@@ -10,11 +10,11 @@ import { currentLiveVersion, issueLiveAccess } from '../../src/previews/live.js'
 
 vi.mock('../../src/gameplay/policy.js', () => ({ paidApisDuringGameplay: () => false }));
 
-it('issues a private capability only for the active ticket and its granted workspace', async () => {
+it.each(['games/demo', ''])('issues a private capability for game source path %j', async (gamePath) => {
   const home = await mkdtemp(join(tmpdir(), 'live-access-'));
   try {
     const workspace = join(home, 'workspace');
-    const live = join(workspace, 'games/demo/.gm/live');
+    const live = join(workspace, gamePath, '.gm/live');
     const version = '11111111-1111-1111-1111-111111111111';
     await mkdir(join(live, 'versions', version, 'design'), { recursive: true });
     await writeFile(join(live, 'versions', version, 'index.html'), '<title>Demo</title>');
@@ -38,7 +38,7 @@ it('issues a private capability only for the active ticket and its granted works
       slug: 'demo',
       githubOwner: 'example',
       githubRepo: 'games',
-      githubPath: 'games/demo',
+      githubPath: gamePath,
     } as GameRow;
     expect(await currentLiveVersion(deps, game, '12', home)).toBe(version);
     const access = await issueLiveAccess(deps, game, '12', home);

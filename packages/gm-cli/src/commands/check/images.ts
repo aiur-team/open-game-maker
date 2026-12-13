@@ -1,5 +1,5 @@
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { gameDir } from '../../outbox.js';
+import { gameDir, rethrowAmbiguousGame } from '../../outbox.js';
 import { checkImageSlots } from '../../image-slots-check.js';
 import { checkLoading } from '../../loading-check.js';
 
@@ -14,7 +14,8 @@ export const command: GmCommand = {
     let game = ctx.cwd;
     try {
       game = gameDir(ctx.cwd);
-    } catch {
+    } catch (error) {
+      rethrowAmbiguousGame(error);
       // Allow checking a game directory directly.
     }
     const errors = [...(await checkLoading(game)), ...(await checkImageSlots(game))];

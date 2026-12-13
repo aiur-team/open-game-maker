@@ -85,6 +85,12 @@ function pathsFromLogs(paths: string[]): Map<string, string> {
 }
 
 function build(config: Config): void {
+  const sources = config.sources.map((source): Source => {
+    const appPreviewOrigin =
+      source.appPreviewOrigin ??
+      config.sources.find((peer) => peer.repository === source.repository && peer.appPreviewOrigin)?.appPreviewOrigin;
+    return appPreviewOrigin === undefined ? source : { ...source, appPreviewOrigin };
+  });
   mkdirSync(config.output, { recursive: true });
   mkdirSync(config.state, { recursive: true, mode: 0o700 });
   if (existsSync(join(config.state, 'pending.json')))
@@ -131,7 +137,7 @@ function build(config: Config): void {
     version?: number;
     reason: string;
   }[] = [];
-  const open = config.sources.flatMap((source) => {
+  const open = sources.flatMap((source) => {
     const commands = collectCommands(source, run, media, (entry) => {
       quarantined.push(entry);
       writeState(join(config.state, 'quarantined-commands.json'), quarantined);
@@ -158,7 +164,7 @@ function build(config: Config): void {
   });
   for (const [name, path] of Object.entries(config.feeds ?? {})) {
     if (!existsSync(path)) throw new Error(`Missing feed: ${path}`);
-    open.push(...feedCards(name, readFileSync(path, 'utf8'), (item) => stager.stage(item), config.sources));
+    open.push(...feedCards(name, readFileSync(path, 'utf8'), (item) => stager.stage(item), sources));
   }
   if (config.playLinks && !existsSync(config.playLinks)) throw new Error('Missing play-links file');
   const playLinks = config.playLinks ? readJson<Record<string, string>>(config.playLinks, {}) : {};
@@ -181,7 +187,7 @@ function build(config: Config): void {
   }
   const labelsByTicket = new Map<string, string[]>();
   const sourceOf = (card: Card) => {
-    const source = config.sources.find((item) => item.key === card.repo && (item.id ?? '') === (card.source ?? ''));
+    const source = sources.find((item) => item.key === card.repo && (item.id ?? '') === (card.source ?? ''));
     if (!source) throw new Error(`Unknown card repository: ${card.repo}`);
     return source;
   };

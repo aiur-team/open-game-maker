@@ -170,7 +170,7 @@ The transient unit uses
 `~/.local/state/ogm/scratch/heavy-run.sh` and builds in a dedicated worktree under
 `~/.local/share/ogm/web-preview/checkout`. The first run copies the generated asset inputs from the stack and
 installs dependencies from the host's pnpm store. A staging failure leaves the current build live and the next pass
-retries. The updater's Netlify hold and deploy cap still govern the production deploy.
+retries. The [public app deploy runbook](web-deploy.md) covers the separate Netlify schedule and cap.
 
 3. After the first preview build is staged, enable and start the loopback server. Mount only the preview port so
    the existing API, rooms and games ingress stays in place. Replace `<local-port>` with `OGM_WEB_PREVIEW_PORT`.
@@ -185,7 +185,7 @@ tailscale funnel status
 
 Check that 8444 points to loopback in Serve and is absent from Funnel. From a tailnet client, read
 `https://<tailnet-host>:8444/ogm-build.json` and compare its `sha` with `git ls-remote origin refs/heads/main`.
-Set `appPreviewOrigin` on the core source in the private [review-page config](../../tools/review-page/README.md).
+Set `appPreviewOrigin` on a core source in the private [review-page config](../../tools/review-page/README.md).
 For the rollout card, use the QA account to open the preview in a 390 × 844 browser, confirm `/api/v1/me` succeeds,
 and feed the screenshot and preview route into the review page as a core round.
 

@@ -1,0 +1,105 @@
+diff --git a/build_all.sh b/build_all.sh
+index 7f13de7..f3dac54 100755
+--- a/build_all.sh
++++ b/build_all.sh
+@@ -15,8 +15,6 @@ emcc --clear-cache --clear-ports
+ ./build_zstd.sh
+ ./build_libarchive.sh # uses zstd
+ ./build_webshims.sh
+-./build_openssl.sh
+-./build_curl.sh      # uses webshims, openssl, zlib
+ ./build_libzip.sh
+
+ # Luanti
+@@ -25,5 +23,5 @@ emcc --clear-cache --clear-ports
+ # Virtual file system
+ ./build_fsroot.sh
+
+-# Finished product
+-./build_www.sh
++# The OGM boot page owns the static document and staging.
++# Build artifacts are luanti/bin/{luanti.js,luanti.wasm} and fsroot.tar.zst.
+diff --git a/build_fsroot.sh b/build_fsroot.sh
+index e8d9410..6a8cfa6 100755
+--- a/build_fsroot.sh
++++ b/build_fsroot.sh
+@@ -36,28 +36,12 @@ mkdir -p games
+ popd
+
+
+-# These live outside /luanti, outside of OPFS.
+-rm -rf certsroot
+-mkdir -p certsroot/etc/ssl/certs
+-# May be a symlink, use cat to copy contents
+-cat /etc/ssl/certs/ca-certificates.crt > certsroot/etc/ssl/certs/ca-certificates.crt
+-
+-
+ # Make fsroot.tar
+ rm -f fsroot.tar
+ pushd fsroot
+ tar cf ../fsroot.tar .
+ popd
+
+-# Make certs.tar
+-rm -f certs.tar
+-pushd certsroot
+-tar cf ../certs.tar .
+-popd
+-
+ # Compress with ZSTD
+ rm -f fsroot.tar.zst
+ zstd --ultra -22 fsroot.tar
+-
+-rm -f certs.tar.zst
+-zstd --ultra -22 certs.tar
+diff --git a/build_libarchive.sh b/build_libarchive.sh
+index 9cb7c3d..a37a6ae 100755
+--- a/build_libarchive.sh
++++ b/build_libarchive.sh
+@@ -18,7 +18,7 @@ emconfigure ./configure \
+   --disable-bsdcpio \
+   --enable-posix-regex-lib=libc \
+   --disable-xattr --disable-acl --without-nettle --without-lzo2 \
+-  --without-cng  --without-lz4 \
++  --without-cng --without-lz4 --without-openssl \
+   --without-xml2 --without-expat \
+   --with-zstd \
+   --prefix="$INSTALL_DIR"
+diff --git a/build_libzip.sh b/build_libzip.sh
+index 7fa8dbc..fef5ea6 100755
+--- a/build_libzip.sh
++++ b/build_libzip.sh
+@@ -12,6 +12,9 @@ export CFLAGS="$CFLAGS --use-port=zlib"
+ export LDFLAGS="$LDFLAGS -L${INSTALL_DIR}/lib --use-port=zlib"
+
+ emcmake cmake \
++    -DENABLE_OPENSSL=OFF \
++    -DENABLE_GNUTLS=OFF \
++    -DENABLE_MBEDTLS=OFF \
+     -DCMAKE_INSTALL_PREFIX="$INSTALL_DIR"
+
+ emmake make
+diff --git a/build_luanti.sh b/build_luanti.sh
+index 38bb0a7..973fc9f 100755
+--- a/build_luanti.sh
++++ b/build_luanti.sh
+@@ -18,7 +18,7 @@ export EMSDK_EXTRA="-sUSE_SDL=2 $EMSDK_PORTS $EMSDK_CANVAS $EMSDK_MODULE"
+ export CFLAGS="$CFLAGS $EMSDK_EXTRA"
+ export CXXFLAGS="$CXXFLAGS $EMSDK_EXTRA"
+ export LDFLAGS="$LDFLAGS $EMSDK_EXTRA -sPTHREAD_POOL_SIZE=22 -s EXPORTED_RUNTIME_METHODS=ccall,cwrap -s INITIAL_MEMORY=2013265920 -sMIN_WEBGL_VERSION=2 -sUSE_WEBGL2 -sWASMFS=1"
+-export LDFLAGS="$LDFLAGS -L$INSTALL_DIR/lib -larchive -lssl -lcrypto -lemsocket -lwebsocket.js"
++export LDFLAGS="$LDFLAGS -L$INSTALL_DIR/lib -larchive -lemsocket_loopback"
+
+ # Create a dummy .o file to use as a substitute for the OpenGLES2 / EGL libraries,
+ # since Emscripten doesn't actually provide those. (the symbols are resolved through
+@@ -48,8 +48,8 @@ if ! $INCREMENTAL; then
+       -DZSTD_INCLUDE_DIR="$INSTALL_DIR/include" \
+       -DEGL_LIBRARY="$DUMMY_OBJECT" \
+       -DEGL_INCLUDE_DIR="$DUMMY_INCLUDE_DIR" \
+-      -DCURL_LIBRARY="$INSTALL_DIR/lib/libcurl.a" \
+-      -DCURL_INCLUDE_DIR="$INSTALL_DIR/include" \
++      -DENABLE_CURL=OFF \
++      -DENABLE_OPENSSL=OFF \
+       -DCMAKE_INSTALL_PREFIX="$BUILD_DIR/luanti-install" \
+       -DLIBZIP_LIBRARY="$INSTALL_DIR/lib/libzip.a" \
+       -DLIBZIP_INCLUDE_DIR="$INSTALL_DIR/include" \

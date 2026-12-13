@@ -25,7 +25,7 @@ it('opens the configured app preview from core UI cards and preserves other revi
         } } }));
       }`,
     );
-    const gamesAiur = executable('games-aiur', "console.log('Commands captured')");
+    const idleAiur = executable('idle-aiur', "console.log('Commands captured')");
     const gh = executable(
       'gh',
       `const args = process.argv.slice(2);
@@ -39,7 +39,7 @@ it('opens the configured app preview from core UI cards and preserves other revi
       });
       let result;
       if (args[0] === 'pr') result = [];
-      else if (args[1] === 'list') result = (repository.endsWith('/core') ? [1, 2, 7, 8] : [3]).map(issue);
+      else if (args[1] === 'list') result = (args.includes('pc:human-review') ? [9] : repository.endsWith('/core') ? [1, 2, 7, 8] : [3]).map(issue);
       else if (args.includes('comments')) result = { comments: [] };
       else result = { labels: labels(Number(args[2])) };
       console.log(JSON.stringify(result));`,
@@ -72,8 +72,23 @@ it('opens the configured app preview from core UI cards and preserves other revi
       config,
       JSON.stringify({
         sources: [
-          { ...source, key: 'core', repository: 'example/core', decideRepo: 'core', appPreviewOrigin: origin },
-          { ...source, aiur: gamesAiur, key: 'open-games', repository: 'example/games', decideRepo: 'og' },
+          {
+            ...source,
+            aiur: idleAiur,
+            key: 'core',
+            repository: 'example/core',
+            decideRepo: 'core',
+            appPreviewOrigin: origin,
+          },
+          {
+            ...source,
+            id: 'pc',
+            key: 'core',
+            repository: 'example/core',
+            decideRepo: 'core',
+            reviewLabel: 'pc:human-review',
+          },
+          { ...source, aiur: idleAiur, key: 'open-games', repository: 'example/games', decideRepo: 'og' },
         ],
         mediaRoots: [root],
         feeds: { rounds },

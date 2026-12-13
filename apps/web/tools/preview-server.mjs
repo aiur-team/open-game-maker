@@ -143,12 +143,17 @@ export function createPreviewServer({ dir, api, origin }) {
       return res.writeHead(503, { 'cache-control': 'no-store' }).end('preview: no build available\n');
     }
     if (root !== releaseRoot) {
-      const headerFile = join(root, '_headers');
-      headerBlocks = existsSync(headerFile) ? parseHeaders(readFileSync(headerFile, 'utf8')) : [];
-      const redirectsFile = join(root, '_redirects');
-      rules = parseRedirects(
-        existsSync(redirectsFile) ? readFileSync(redirectsFile, 'utf8') : renderRedirects(api, origin),
-      );
+      try {
+        const headerFile = join(root, '_headers');
+        const headers = existsSync(headerFile) ? parseHeaders(readFileSync(headerFile, 'utf8')) : [];
+        const redirectsFile = join(root, '_redirects');
+        rules = parseRedirects(
+          existsSync(redirectsFile) ? readFileSync(redirectsFile, 'utf8') : renderRedirects(api, origin),
+        );
+        headerBlocks = headers;
+      } catch {
+        return res.writeHead(503, { 'cache-control': 'no-store' }).end('preview: build routing unavailable\n');
+      }
       releaseRoot = root;
     }
     const url = new URL(req.url ?? '/', 'http://preview.invalid');

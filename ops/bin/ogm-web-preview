@@ -102,7 +102,6 @@ case "$1" in
       exec systemd-run --user --quiet --collect --unit="$unit" \
         --setenv="PATH=$PATH" --setenv="OGM_ENV_DIR=$env_dir" \
         --setenv="OGM_WEB_PREVIEW_DIR=$state" \
-        --setenv="OGM_WEB_DEPLOY_LOCK=${OGM_WEB_DEPLOY_LOCK:-}" \
         "$HOME/.local/state/ogm/scratch/heavy-run.sh" "$(realpath "${BASH_SOURCE[0]}")" ensure "$checkout" "$sha"
     fi
 

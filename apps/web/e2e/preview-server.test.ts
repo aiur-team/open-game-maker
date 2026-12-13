@@ -139,13 +139,20 @@ describe('internal app preview server', () => {
     await mkdir(release);
     await writeFile(join(release, 'index.html'), '<title>second</title>');
     await writeFile(join(release, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n');
+    await mkdir(join(release, '_redirects'));
+    await writeFile(join(release, 'ogm-build.json'), JSON.stringify({ sha: 'b'.repeat(40) }));
+    await symlink(release, join(scratch, 'next'));
+    await rename(join(scratch, 'next'), join(scratch, 'current'));
+
+    const unavailable = await fetch(`${base}/ogm-build.json`);
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.get('cache-control')).toBe('no-store');
+
+    await rm(join(release, '_redirects'), { recursive: true });
     await writeFile(
       join(release, '_redirects'),
       '/moved https://api.example.test/api/v1/me 200\n/assets/* /404 404\n/* /index.html 200\n',
     );
-    await writeFile(join(release, 'ogm-build.json'), JSON.stringify({ sha: 'b'.repeat(40) }));
-    await symlink(release, join(scratch, 'next'));
-    await rename(join(scratch, 'next'), join(scratch, 'current'));
 
     const marker = await fetch(`${base}/ogm-build.json`);
     expect(marker.headers.get('cache-control')).toBe('no-store');

@@ -51,7 +51,8 @@ may also specify `id` and `reviewLabel` when the same repository is served by
 more than one Aiur instance; its `aiur` and optional `gh` paths must address
 that instance.
 
-Set the optional `appPreviewOrigin` on the core source to the `OGM_WEB_PREVIEW_ORIGIN` from the host's `web.env`.
+Set the optional `appPreviewOrigin` on a core source to the `OGM_WEB_PREVIEW_ORIGIN` from the host's `web.env`.
+Other sources for the same repository inherit it when they omit the setting.
 Review cards for `role:ui` tickets and `role:design` tickets with `design:approved` get an **Open app preview** link
 to the current main build. For an unlabeled core round or a link straight to a screen, set the `link` field in its
 `feeds.rounds` entry to an HTTPS URL on that same origin. Include the ticket number and attach any photo or clip for
