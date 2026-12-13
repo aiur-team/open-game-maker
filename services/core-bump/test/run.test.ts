@@ -26,7 +26,8 @@ function fakeGitHub(
       if (init.failOn === repo) throw new Error(`cannot read ${repo}`);
       return init.base ?? 'main';
     },
-    async readFile() {
+    async readFile(_repo, path) {
+      if (path !== 'vendor/core.json') return null;
       return init.pin === undefined ? JSON.stringify({ core: { sha: OLD } }) : init.pin;
     },
     async openPullWithPrefix() {
