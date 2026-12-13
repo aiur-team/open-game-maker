@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
+import { isScaledImageFilename } from './asset-filenames.js';
 
 const email = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu;
 
@@ -34,7 +35,7 @@ function personalFilename(path: string, profileNames: string[]): boolean {
   const basename = posix.basename(path.replaceAll('\\', '/'));
   const folded = basename.toLocaleLowerCase();
   return (
-    email.test(basename) ||
+    (email.test(basename) && !isScaledImageFilename(basename)) ||
     profileNames.some((term) => term.trim().length > 1 && folded.includes(term.trim().toLocaleLowerCase()))
   );
 }

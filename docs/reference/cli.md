@@ -854,6 +854,14 @@ gm packs scenes [--setting <setting>] [--json]
 
 Pack search matches all supplied filters against non-quarantined collection cards with effective `in-game` rights. Cameras are `isometric`, `top-down`, `third-person`, `first-person` and `side`; settings use the controlled pack settings in the asset-card schema. A card without pack-level `cameras` or `settings` falls back to its tagged `pov_fit` and settings, the same values the New Game form offers. Scene search lists matching pre-assembled sources and their preview paths; `null` means no scene preview has been made. Unknown metadata does not match a filter. Intake preserves Unity scenes, prefabs and metadata sidecars and proposes settings from their names; these tags should be reviewed against the content. Supply `--style <family>` and `--cameras <comma-separated cameras>` to `gm packs import` when the pack's style or views are known and are not in the registry. Mixed-license imports discard scene and prefab sources until those sources can carry individual rights.
 
+## Rebuild taxonomy thumbnails
+
+```text
+gm packs thumbnails [--json]
+```
+
+Builds 256 px and 512 px WebP images for catalogue taxonomy nodes and reports scenes, grids, reused output and nodes without usable media. Confirmed pack imports, mirror syncs and licence confirmations also refresh the thumbnails. Use the full backfill after registering a capture or updating existing pack previews. See [the local asset library reference](local-asset-library.md#taxonomy-thumbnails) for capture registration.
+
 ## Assemble a Unity building
 
 ```text
@@ -919,6 +927,9 @@ Measured audio cards are searchable before model tagging and their text rows sho
 `--exclude-ai-generated` removes every card with that typed marker.
 
 `--allowed` restricts results to the current game's allowlist, before applying the result limit.
+
+Searches can read the saved catalogue in parallel. If a search needs to load or rebuild the full catalogue and
+another search is already doing so, retry after it finishes.
 
 ## Catalogue a tool
 

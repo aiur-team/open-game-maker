@@ -61,13 +61,19 @@ it('shows the scope with its options and lets only the editor replace it', async
         id: 't1:kenney-castle-kit@1',
         cardType: 'collection',
         pack: { id: 'kenney-castle-kit' },
-        previews: { specimen: '/api/catalog/assets/kit/media/specimen' },
+        previews: { sheet: '/api/catalog/assets/kit/media/sheet' },
       },
     ],
     packs: [
-      pack('kenney-castle-kit', 'Kenney', 'kenney', ['kenney-lowpoly-3d'], ['kenney-castle-kit/walls']),
+      pack(
+        'kenney-castle-kit',
+        'kenney',
+        'kenney',
+        ['chunky-low-poly', 'kenney-lowpoly-3d'],
+        ['kenney-castle-kit/walls'],
+      ),
       pack('kenney-tiny-dungeon', 'Kenney', 'kenney', ['kenney-tiny']),
-      pack('kaykit-dungeon-pack', 'KayKit', 'kaykit', ['kaykit']),
+      pack('kaykit-dungeon-pack', 'kaykit', 'kaykit', ['kaykit']),
     ],
   } as unknown as CatalogIndex;
   let stored: AssetScope = EMPTY_ASSET_SCOPE;
@@ -102,10 +108,16 @@ it('shows the scope with its options and lets only the editor replace it', async
       { id: 'kaykit', label: 'KayKit', packs: 1, assets: 2 },
       { id: 'kenney', label: 'Kenney', packs: 2, assets: 4 },
     ],
+    styles: [
+      { id: 'chunky-low-poly', label: 'Chunky low poly', packs: 1, assets: 2 },
+      { id: 'kaykit', label: 'KayKit Complete', packs: 1, assets: 2 },
+      { id: 'kenney-lowpoly-3d', label: 'Kenney low-poly 3D', packs: 1, assets: 2 },
+      { id: 'kenney-tiny', label: 'Kenney Tiny', packs: 1, assets: 2 },
+    ],
   });
   expect((view.packs as { id: string }[]).find((item) => item.id === 'kenney-castle-kit')).toMatchObject({
     subpacks: [{ id: 'kenney-castle-kit/walls', label: 'walls', assets: 1 }],
-    previews: { specimen: '/api/catalog/assets/kit/media/specimen' },
+    previews: { sheet: '/api/catalog/assets/kit/media/sheet' },
   });
   expect(execute).toHaveBeenCalledWith(expect.objectContaining({ includeScope: true, gameId: game }));
 

@@ -1,5 +1,7 @@
 import { readdirSync } from 'node:fs';
 
+import Ajv2020 from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 import { toJSONSchema } from 'zod';
 
@@ -89,11 +91,18 @@ describe('handheld fixtures', () => {
     expect(path?.join('.')).toBe(expectedPath);
   });
 
-  it.each(Object.entries(handheldSchemas))('schemas/%s.json matches its Zod source', (stem, schema) => {
-    expect(loadJson(`schemas/${stem}.json`)).toEqual({
+  it.each(Object.entries(handheldSchemas))('schemas/%s.json is current and accepts its fixtures', (stem, schema) => {
+    const expected = {
       ...toJSONSchema(schema, { target: 'draft-2020-12' }),
       $id: `https://open-game-maker-2000.local/schemas/${stem}.json`,
-    });
+    };
+    const ajv = new Ajv2020.default({ allErrors: true, strict: true, strictRequired: false, allowUnionTypes: true });
+    addFormats.default(ajv);
+    const validate = ajv.compile(expected);
+    for (const file of validFiles.filter((file) => stemOf(file) === stem)) {
+      expect(validate(loadJson(`fixtures/handheld/${file}`)), `${file}: ${JSON.stringify(validate.errors)}`).toBe(true);
+    }
+    expect(loadJson(`schemas/${stem}.json`)).toEqual(expected);
   });
 });
 
@@ -133,6 +142,13 @@ describe('handheld contract', () => {
     game.url = game.url.replace(game.gameId, gameId);
     game.gameId = gameId;
     expect(handheldLibrarySchema.parse(library)).toEqual(library);
+  });
+
+  it('rejects a registered user ID in a game stamp', () => {
+    const stamp = loadJson<HandheldGameStamp>('fixtures/handheld/game-stamp.json');
+    const result = handheldGameStampSchema.safeParse({ ...stamp, gameId: stamp.gameId.replace(/^g_/u, 'u_') });
+
+    expect(result.error?.issues[0]?.path).toEqual(['gameId']);
   });
 
   it.each(['https://ogm.example', ''])('rejects a download URL for a different export (%s)', (origin) => {
@@ -180,9 +196,21 @@ describe('handheld contract', () => {
     expect(result.error?.issues[0]?.path).toEqual(['files', path]);
   });
 
-  it.each(['Assets/JUMP.MP3', 'assets', 'game.js/extra.txt'])('rejects conflicting pak member %s', (path) => {
+  it.each(['Assets/JUMP.MP3', 'Assets/other.mp3', 'assets', 'game.js/extra.txt'])(
+    'rejects conflicting pak member %s',
+    (path) => {
+      const fixture = loadJson<OgmPakManifest>('fixtures/handheld/pak-manifest/ogm.json');
+      const member = fixture.files['rights.json'];
+      const files = { ...fixture.files, [path]: member };
+      const result = ogmPakManifestSchema.safeParse({ ...fixture, files, sizeBytes: fixture.sizeBytes + member.size });
+      expect(result.error?.issues[0]?.path).toEqual(['files', path]);
+    },
+  );
+
+  it('rejects a reserved record key before it can disappear from the pak file list', () => {
     const fixture = loadJson<OgmPakManifest>('fixtures/handheld/pak-manifest/ogm.json');
-    const files = { ...fixture.files, [path]: fixture.files['rights.json'] };
+    const path = '__proto__';
+    const files = { ...fixture.files, [path]: { ...fixture.files['rights.json'], size: 0 } };
     const result = ogmPakManifestSchema.safeParse({ ...fixture, files });
     expect(result.error?.issues[0]?.path).toEqual(['files', path]);
   });

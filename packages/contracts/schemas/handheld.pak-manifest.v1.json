@@ -34,14 +34,14 @@
         "icon": {
           "type": "string",
           "maxLength": 240,
-          "pattern": "^(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+          "pattern": "^(?!__proto__$)(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
         },
         "files": {
           "type": "object",
           "propertyNames": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+            "pattern": "^(?!__proto__$)(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
           },
           "additionalProperties": {
             "type": "object",
@@ -229,14 +229,14 @@
         "icon": {
           "type": "string",
           "maxLength": 240,
-          "pattern": "^(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+          "pattern": "^(?!__proto__$)(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
         },
         "files": {
           "type": "object",
           "propertyNames": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+            "pattern": "^(?!__proto__$)(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
           },
           "additionalProperties": {
             "type": "object",
@@ -360,7 +360,7 @@
             "file": {
               "type": "string",
               "maxLength": 240,
-              "pattern": "^(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+              "pattern": "^(?!__proto__$)(?!.*\\.(?:\\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
             },
             "sram": {
               "type": "string",
