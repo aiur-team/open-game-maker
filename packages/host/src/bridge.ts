@@ -395,7 +395,11 @@ export class HostBridge {
     let payload: unknown = parsed.data.payload;
     if (parsed.data.t === 'error') {
       const { code, message } = parsed.data.payload;
-      if (code === 'runtime-unsupported' || (code === 'boot_failed' && this.textEntryRequestId)) {
+      if (
+        code === 'runtime-unsupported' ||
+        code === 'runtime-out-of-memory' ||
+        (code === 'boot_failed' && this.textEntryRequestId)
+      ) {
         return this.fatal(code, message);
       }
       const failure = this.failureForHost(parsed.data.payload);
