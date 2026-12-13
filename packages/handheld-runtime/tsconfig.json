@@ -4,5 +4,5 @@
     "composite": false,
     "noEmit": true
   },
-  "include": ["test/**/*.test.ts"]
+  "include": ["scripts/measure-rom-save.ts", "test/**/*.test.ts"]
 }

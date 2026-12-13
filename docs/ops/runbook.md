@@ -8,7 +8,7 @@ Everything runs as `<user>` under `systemd --user`; nothing here needs sudo. Ste
 ```
 ops/bin/ogm-host-setup.sh --dry-run   # what it would do
 ops/bin/ogm-host-setup.sh             # dirs, units into ~/.config/systemd/user, enable services + backup timer
-ops/bin/ogm-host-setup.sh --stop      # disable and stop them all
+ops/bin/ogm-host-setup.sh --stop      # disable and stop the units that setup enables by default
 ```
 
 Units are rendered from `ops/systemd/` with this checkout's path; re-run after pulling unit changes. A service whose
@@ -28,32 +28,55 @@ each service with `ops/bin/ogm-prod-start <api|games|rooms|commit>`. It installs
 `ogm-prod-<service>` unit, and logs to `~/ogm-stack.<service>.log`. Check placement with
 `systemd-cgls --user-unit ogm-prod.slice`.
 
-`ogm-agents-capture.slice` is a three-core CPU cap for worker captures. Its parent `ogm-agents.slice` also enforces
-the agent memory and task limits. Installing the slice alone does not route workers into it: the host supervisor must
-start the capture inside it before entering the worker sandbox. Sandboxed workers cannot assume a user systemd bus is
-available and must not move themselves to a sibling slice. To install just this unit after updating the checkout:
+The API writes `<file>.br` beside each text file a build serves right after the build goes live, so the games host
+streams it instead of compressing on request.
+
+### Install a worker capture slice
+
+Check the fleet's actual cgroup with `cat /proc/<worker-pid>/cgroup`. Use `ogm-agents-capture.slice` for workers
+under `ogm-agents.slice` and `ogm-games-capture.slice` for workers under `ogm-games.slice`. Each child caps its
+captures at three CPU cores and inherits its parent's resource limits. Configure the host supervisor to put the
+capture in that child before entering the worker sandbox. The supervisor owns placement so the worker can run
+`gm look shell` without access to the host's user systemd bus.
+
+Set `capture_parent` to the verified parent for the fleet and run this block from the updated checkout.
 
 ```sh
 (
   set -eu
+  case "${capture_parent:-}" in
+    ogm-agents.slice|ogm-games.slice) capture_unit="${capture_parent%.slice}-capture.slice" ;;
+    *) echo 'set capture_parent to ogm-agents.slice or ogm-games.slice' >&2; exit 1 ;;
+  esac
   unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
   install -d -m 0755 "$unit_dir"
-  unit_tmp=$(mktemp "$unit_dir/.ogm-agents-capture.slice.XXXXXX")
+  unit_tmp=$(mktemp "$unit_dir/.$capture_unit.XXXXXX")
   trap 'rm -f -- "$unit_tmp"' EXIT
-  install -m 0644 ops/patches/ogm-agents-capture.slice "$unit_tmp"
-  mv -f "$unit_tmp" "$unit_dir/ogm-agents-capture.slice"
+  install -m 0644 "ops/patches/$capture_unit" "$unit_tmp"
+  mv -f -- "$unit_tmp" "$unit_dir/$capture_unit"
   systemctl --user daemon-reload
-  systemctl --user show ogm-agents-capture.slice -p FragmentPath -p CPUQuotaPerSecUSec
+  systemctl --user show "$capture_unit" -p FragmentPath -p CPUQuotaPerSecUSec
 )
 ```
 
 Confirm the printed `FragmentPath` names the installed unit and `CPUQuotaPerSecUSec` represents three CPU seconds per
-second. Before relying on this cap, verify the worker and its browser are both in the capture slice and that its
-effective `cpu.max` reflects the quota. The host supervisor wiring and this real-worker check remain to be done on the
-NUC.
+second. During a real worker capture, use `/proc/<pid>/cgroup` for the worker and browser to confirm both run beneath
+the selected child. Check its `cpu.max` and the applicable `memory.max` and `pids.max` values in that hierarchy.
+If the host periodically moves worker processes between cgroups, confirm placement across one of those passes.
 
-The API writes `<file>.br` beside each text file a build serves right after the build goes live, so the games host
-streams it instead of compressing on request.
+### Retire host stills
+
+Workers run `gm look shell --dist <game-dist> --out <round-stills>` in the capped environment and attach the stills
+to their review round. Blobs' `playArea.tap` supplies the default journey. For a specific mode, pass its journey
+with `--tap` and use a separate output directory. For an independent production play check and its signed-in shell
+stills, use `ops/bin/ogm-qa-game-play --game <slug>` on the host.
+
+Update both fleet prompts to have workers capture and attach stills. On the Executor host, remove the dormant
+stills branch, stills judge, and Blobs mode fan-out from `host-steps.sh`. Retire the `shell-local/` directory, shell game list
+and refresh script after removing their live references. Run `bash -n` and `shellcheck -S error` on the updated
+shell scripts before installing them. Confirm three consecutive rounds attach worker stills, including Blobs
+and Dusk Helm, and that the host stills path is absent. Verify the one-minute load stays below 80 during those
+rounds and record its peak on [#1598](https://github.com/its-everdred/open-game-maker/issues/1598).
 
 ## Start, stop, logs
 
@@ -664,7 +687,8 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    instance-owner session. It creates a fresh Aiur daemon for this run, makes a real ticket-scoped Command, and
    checks the answer in Aiur and the round's rework note in a scripted worker's next turn. It fails if either receipt
    is missing. The normal command remains available without a daemon; `--creator-only` cannot verify these verdicts.
-3. After a deploy, auto-update calls `ops/bin/ogm-qa-review-hook <have> <want> --attention <file>`. Its
+3. After a service deploy, auto-update calls `ops/bin/ogm-qa-review-hook <have> <want> --attention <file>`. The
+   [public app publisher](web-deploy.md) runs that hook with `--web` after uploading. Its
    `--creator-only` replacement checks ticket details at four sizes, reads the seeded review, loads and decodes its media, and confirms
    the non-owner Command feed is denied. It reports `qa-review-creator-e2e`; owner review and Command verdicts are
    unchecked. The full `gm qa review-e2e` requires a freshly signed-in instance owner with edit access to the QA game and is not claimed by this check.
@@ -793,6 +817,58 @@ and the check fails. With the setting on it sends nothing and passes.
 Nothing else on the host can reach a paid provider from a game: the games origin's CSP allows `connect-src 'self'`
 only, the voice host opens a provider session only for a token from the two gated routes above, and its narration
 endpoint listens on its internal port, which no ingress exposes, behind the internal secret.
+
+## Gate game releases on a production play check
+
+`OGM_GAME_RELEASE_CHECK=true` in `api.env` holds main builds on the existing release pointer until the host
+passes the exact build and its folded design revision. This requires `OGM_ARTIFACT_RELEASE_GATE=true` in both `api.env` and `games.env`.
+The candidate check uses an operator grant in the deployed game shell. It plays the candidate's stored artifact
+and resolved design through first frame, the manifest's play path and input. The separate signed-in Player matrix
+checks the live tile, its real launch permissions and release overrides. The checker logs inconclusive host results
+for retry. They neither advance the release pointer nor file a repair ticket.
+
+A confirmed candidate failure or a promotion policy refusal leaves the prior release live. A confirmed live failure on the same Player device
+and exact release restores the previous usable release without changing source. If no playable predecessor is
+available, the failed build is withdrawn. The host opens or updates the game's one repair issue in its registered
+repository and stores undelivered failures under the QA state directory for retry. Give the existing commit app
+Issues write access and configure `OGM_COMMIT_INTERNAL_URL` and `OGM_COMMIT_SERVICE_TOKEN` in `api.env`.
+The existing `ogm-qa-release-health.timer` retries pending candidates and repair deliveries. Use the timer's journal
+and the QA evidence folders to investigate a particular build.
+
+### Backfill and rehearse before enabling
+
+On the deployment host, pause game publishers and the deploy reconciler until the cutover checks finish.
+Deploy the code with both switches unset. Take a database backup and preserve the prior service configuration.
+
+1. From the deployed checkout, run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --backfill` and save the JSON.
+   It inventories each non-delisted game, including private and Coming Soon games, and identifies the build its
+   main branch serves. `no_playable_build` records a game with neither an eligible build nor a release. Inspect
+   any such row against expected access before continuing.
+2. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --backfill --apply`. This creates missing or mismatched
+   releases for existing playable artifacts through the normal rights and Git checks. It retains the game's
+   visibility and release state. Resolve any missing artifact, unexpected release or publish refusal before
+   continuing. Rerun the read-only command and confirm `ready: true` and that every playable row names the same
+   build ID on both sides of the switch.
+3. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --rehearse`. This rechecks the inventory and plays each
+   exact backfilled build with the production candidate checker without changing a pointer or filing an issue.
+   Require exit 0. In a separate rehearsal deployment, enable the artifact flag in both services and verify the
+   signed-in Player goes from Games to play and pause on each previously playable release, including a permitted
+   tester's Coming Soon game. Compare the build IDs to the saved inventory.
+4. With production publishers still paused, repeat the read-only comparison. Set
+   `OGM_ARTIFACT_RELEASE_GATE=true` in both production service env files and `OGM_GAME_RELEASE_CHECK=true` in
+   `api.env`. Restart the API and games host via the host's normal service deployment. Run the signed-in smoke
+   check against the backfilled releases before resuming publishing. Enable the existing release-health timer if
+   it is stopped.
+5. Use a disposable registered, listed QA game with a known-good release. Record its live build ID from
+   `GET /api/v1/games/<id>/published`. Run `gm publish <qa-slug> --sha <broken-sha>` for a commit whose bundle
+   builds and passes the game's local tests but throws during startup. Require the release check to fail and
+   verify the signed-in route still serves the recorded good build. Check the registered GitHub repo for one
+   repair issue. Repeat with the same broken commit and check that the issue number stays the same. Repeat with a
+   fixed commit and confirm its build ID becomes live only after the play check passes.
+
+To suspend the new checks during an incident, keep the artifact release flags enabled so players continue to use
+the last release pointer. Pause publishers before altering `OGM_GAME_RELEASE_CHECK`. Rehearse serving changes
+before considering a return to main-branch serving, since the branch can point to an unverified build.
 
 ## Check every game plays on prod
 
@@ -1060,8 +1136,8 @@ permission. Older bundles and event streams may omit it; a cached older client m
 Remove the legacy media URL fields added for web SHA `719be06d6` only after the public `ogm-build.json` marker reports a
 web SHA beyond that build. This applies to chat `url`/`poster`, catalog `thumbnailUrl`, narration `audio_url`/
 `alignment_url`, review-round `url`, and worker detail/sent-message `url` fields.
-Do not install
-`ops/patches/ogm-auto-update-web-gate.patch`: the web deployment cap and quiet hours would hold API releases.
+Use the [nightly public app runbook](web-deploy.md) for the app timer and its separate deploy gate.
+Keep `ops/patches/ogm-auto-update-web-gate.patch` off the updater so the app cap and quiet hours leave API releases moving.
 The non-blocking `ops/patches/ogm-auto-update-web-lag.patch` reports the services and deployed web SHAs and the
 elapsed time since lag was first observed. It reads the public build marker and never holds service updates. A marker
 or ancestry error is logged separately; it does not establish that the builds are compatible. Install the patch on the

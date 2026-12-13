@@ -20,6 +20,7 @@
     "./game": "./dist/game.js",
     "./game-source": "./dist/game-source.js",
     "./input": "./dist/input.js",
+    "./host-buttons": "./dist/host-buttons.js",
     "./handheld": "./dist/handheld.js",
     "./devices": "./dist/devices.js",
     "./input-profile": "./dist/input-profile.js",

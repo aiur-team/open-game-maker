@@ -35,6 +35,7 @@ export function createQaAiurClient(
   return {
     baseUrl: 'qa://aiur',
     startAgentConversation: unsupported,
+    configuredModelRoutes: unsupported,
     async capacity() {
       return unsupported();
     },

@@ -1,6 +1,10 @@
 import type { GameManifest } from '@ogm/contracts/game';
 import { HOST_BUTTONS, MAX_PLAYERS, type ActionFrame, type ActionValue, type HostBinding } from '@ogm/contracts/input';
 
+import type { StandardPad } from './input-profile.js';
+
+export type { StandardPad } from './input-profile.js';
+
 export {
   HOST_BUTTONS,
   hostBindingSchema,
@@ -23,7 +27,7 @@ type FrameCallback = (frame: ActionFrame) => void;
 type SnapshotCallback = (snapshot: PadSnapshot) => void;
 
 export interface GamepadPollerOptions {
-  getGamepads?: () => readonly (Gamepad | null)[];
+  getGamepads?: () => readonly (StandardPad | null)[];
   raf?: (callback: FrameRequestCallback) => number;
   cancelRaf?: (handle: number) => void;
   now?: () => number;
@@ -68,7 +72,7 @@ export class GamepadPoller {
   private readonly claims = new Map<number, number>();
   private readonly blocked = new Map<number, Set<PhysicalBinding>>();
   private readonly previous = new Map<number, { actions: Record<string, ActionValue>; sentAt: number }>();
-  private readonly getGamepads: () => readonly (Gamepad | null)[];
+  private readonly getGamepads: () => readonly (StandardPad | null)[];
   private readonly raf: (callback: FrameRequestCallback) => number;
   private readonly cancelRaf: (handle: number) => void;
   private readonly now: () => number;
@@ -250,7 +254,7 @@ export class GamepadPoller {
     }
   }
 
-  private mapActions(pad: Gamepad): Record<string, ActionValue> {
+  private mapActions(pad: StandardPad): Record<string, ActionValue> {
     const values: Record<string, ActionValue> = Object.create(null) as Record<string, ActionValue>;
     const blocked = this.blocked.get(pad.index);
     for (const [action, kind] of Object.entries(this.actions)) {
@@ -266,7 +270,7 @@ export class GamepadPoller {
     return values;
   }
 
-  private releaseInactiveBindings(pad: Gamepad): void {
+  private releaseInactiveBindings(pad: StandardPad): void {
     const blocked = this.blocked.get(pad.index);
     if (!blocked) return;
     for (const binding of blocked) {
@@ -275,7 +279,7 @@ export class GamepadPoller {
     if (!blocked.size) this.blocked.delete(pad.index);
   }
 
-  private updateDpadBlocks(pad: Gamepad): void {
+  private updateDpadBlocks(pad: StandardPad): void {
     const blocked = this.blocked.get(pad.index) ?? new Set<PhysicalBinding>();
     for (const direction of DPAD_DIRECTIONS) {
       if (this.bindingActive(pad, direction)) blocked.add(direction);
@@ -285,13 +289,13 @@ export class GamepadPoller {
     else this.blocked.delete(pad.index);
   }
 
-  private mappedBindingActive(pad: Gamepad, binding: HostBinding, kind: ActionKinds[string]): boolean {
+  private mappedBindingActive(pad: StandardPad, binding: HostBinding, kind: ActionKinds[string]): boolean {
     if (binding === 'dpad') return DPAD_DIRECTIONS.some((direction) => this.bindingActive(pad, direction));
     if (Object.hasOwn(DPAD_BUTTONS, binding)) return this.bindingActive(pad, binding);
     return this.active(this.readBinding(pad, binding, kind));
   }
 
-  private bindingActive(pad: Gamepad, binding: PhysicalBinding): boolean {
+  private bindingActive(pad: StandardPad, binding: PhysicalBinding): boolean {
     if (Object.hasOwn(STICK_AXES, binding)) {
       const axis = STICK_AXES[binding as StickAxis];
       return this.deadZone(pad.axes[axis] ?? 0) !== 0;
@@ -309,7 +313,7 @@ export class GamepadPoller {
   }
 
   private readBinding(
-    pad: Gamepad,
+    pad: StandardPad,
     binding: HostBinding,
     kind: ActionKinds[string],
     blocked?: ReadonlySet<PhysicalBinding>,
@@ -332,7 +336,7 @@ export class GamepadPoller {
     return kind === 'axis' ? (button?.value ?? 0) : (button?.pressed ?? false);
   }
 
-  private snapshot(pad: Gamepad, playerIndex: number): PadSnapshot {
+  private snapshot(pad: StandardPad, playerIndex: number): PadSnapshot {
     return {
       playerIndex,
       deviceIndex: pad.index,
@@ -342,7 +346,7 @@ export class GamepadPoller {
     };
   }
 
-  private anyButtonPressed(pad: Gamepad): boolean {
+  private anyButtonPressed(pad: StandardPad): boolean {
     return pad.buttons.some((button) => button.pressed || button.value > 0.5);
   }
 

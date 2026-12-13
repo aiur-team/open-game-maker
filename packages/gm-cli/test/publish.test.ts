@@ -42,6 +42,7 @@ let dropUploads = 0;
 let breakUploads = 0;
 // Release-gate refusals the recovery read returns for a failed publish.
 let failedReasons: string[] = [];
+let releaseOutcome: { publishResult: string; skipReason?: string } = { publishResult: 'published' };
 let root: string;
 let origin: string;
 let checkout: string;
@@ -380,6 +381,22 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
         response.end(body);
       };
       if (request.headers['x-ogm-internal'] !== TOKEN) return json(401, '{"error":{"code":"unauthenticated"}}');
+      if (request.method === 'GET' && request.url === '/internal/operator/release-checks?rejectedBuildId=build_held')
+        return json(
+          200,
+          JSON.stringify({
+            enabled: true,
+            artifactReleaseGate: true,
+            rejected: [],
+            live: [],
+            candidates: [{ gameId: 'g_blobs', slug: 'blobs', buildId: 'build_held', gitSha: remoteSha, designRev: 8 }],
+          }),
+        );
+      if (
+        request.method === 'POST' &&
+        request.url === '/internal/operator/games/g_blobs/builds/build_held/release-check'
+      )
+        return json(200, JSON.stringify({ ...releaseOutcome, buildId: 'build_held' }));
       if (request.method === 'GET' && request.url?.startsWith('/internal/operator/games/blobs/review-change/'))
         return json(
           200,
@@ -397,9 +414,9 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
               id: 'g_blobs',
               slug: 'blobs',
               title: 'Blobs',
-              visibility: gameVisibility,
               repo: { owner: 'O', name: 'Games', path: gameRepoPath },
             },
+            visibility: gameVisibility,
             daemon: { port: 4011, checkoutPath: checkout, unit: 'ogm-aiur@blobs.service', status: 'running' },
             branch: { id: 'b_main', name: 'main', latestBuildId: null },
             build: null,
@@ -1777,4 +1794,66 @@ it('confirms a newly landed build after the upload times out', async () => {
   } finally {
     mock.mockRestore();
   }
+});
+
+describe('gm publish release check', () => {
+  it('does not report a staged build live until the scoped production check passes', async () => {
+    git(origin, 'switch', '-q', 'main');
+    git(checkout, 'fetch', '-q', 'origin', 'main:refs/remotes/origin/main');
+    gameCommit('new game change (#1001)');
+    uploadAnswer = {
+      status: 201,
+      body: '{"state":"done","jobId":"j_hold","buildId":"build_held","publishResult":"pending"}',
+    };
+    const probe = join(bin, 'release-probe');
+    writeFileSync(probe, '#!/bin/sh\nexit 75\n', { mode: 0o755 });
+    const pending = await publish(['blobs', '--api', api], { env: { OGM_QA_GAME_PLAY: probe } });
+    expect(pending.code).toBe(75);
+    expect(pending.out.join(' ')).not.toContain('published');
+    expect(requests.some((r) => r.url.endsWith('/release-check'))).toBe(false);
+    expect(requests.some((r) => r.url.endsWith('/prototype-review-check'))).toBe(false);
+    expect(requests.some((r) => r.url.endsWith('/prototype-reviews'))).toBe(true);
+
+    const passing = await publish(['blobs', '--api', api]);
+    expect(passing.code).toBe(0);
+    expect(passing.out.join(' ')).toContain('published games/blobs');
+    const verdict = requests.find((r) => r.url.endsWith('/release-check'))!;
+    expect(JSON.parse(verdict.body.toString())).toEqual({ result: 'passed', designRev: 8 });
+  });
+
+  it('reports a failed release even if the upload finishes after background QA rejects it', async () => {
+    uploadAnswer = {
+      status: 201,
+      body: '{"state":"done","jobId":"j_hold","buildId":"build_held","publishResult":"failed"}',
+    };
+    const run = await publish(['blobs', '--api', api]);
+    expect(run.code).toBe(1);
+    expect(run.err.join(' ')).toContain('release check failed for blobs build build_held');
+    expect(requests.some((r) => r.url.endsWith('/release-check'))).toBe(false);
+  });
+
+  it('uses the release verdict to distinguish private skips from superseded builds', async () => {
+    git(origin, 'switch', '-q', 'main');
+    git(checkout, 'fetch', '-q', 'origin', 'main:refs/remotes/origin/main');
+    gameCommit('another game change (#1002)');
+    uploadAnswer = {
+      status: 201,
+      body: '{"state":"done","jobId":"j_hold","buildId":"build_held","publishResult":"pending"}',
+    };
+    releaseOutcome = { publishResult: 'skipped' };
+    try {
+      const run = await publish(['blobs', '--api', api]);
+      expect(run.code).toBe(0);
+      expect(run.out.join(' ')).toContain('automatic release skipped');
+      expect(requests.some((r) => r.url.endsWith('/prototype-reviews'))).toBe(false);
+
+      gameCommit('a private game change (#1003)');
+      releaseOutcome = { publishResult: 'skipped', skipReason: 'private' };
+      const privateSkip = await publish(['blobs', '--api', api]);
+      expect(privateSkip.code).toBe(0);
+      expect(requests.some((r) => r.url.endsWith('/prototype-reviews'))).toBe(true);
+    } finally {
+      releaseOutcome = { publishResult: 'published' };
+    }
+  });
 });

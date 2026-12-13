@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-import { createFreecivWorkerBridge } from '../src/shim-freeciv/index.js';
+import { JSDOM } from 'jsdom';
+
+import { mountFreecivClient } from '../src/shim-freeciv/index.js';
 
 // Read the pinned patch rather than copying GPL source into the SDK.
 const patchPath = process.argv[2];
@@ -58,7 +60,8 @@ class ProtocolWorker {
     const postMessage = (data: unknown, transfer: Transferable[] = []) => {
       this.onmessage?.({ data: structuredClone(data, { transfer }) } as MessageEvent<unknown>);
     };
-    const importScripts = () => {
+    const importScripts = (url: string) => {
+      assert.equal(url, 'https://example.invalid/freeciv-server.js');
       const module = self.Module!;
       module.FS = {
         mkdirTree() {},
@@ -114,12 +117,20 @@ const engine = wgpipe as typeof wgpipe & { attach(socket: typeof socket, port: M
 
 let worker: ProtocolWorker | undefined;
 const source = new Uint8Array([1, 2, 3]);
-const bridge = createFreecivWorkerBridge({
+const restore = new Uint8Array([6, 7]);
+const resumePath = '/wg/resume.sav.gz';
+// JSDOM does not execute or fetch the script. Supply the pinned build's client API by hand.
+const dom = new JSDOM('<canvas></canvas>', { url: 'https://example.invalid/' });
+const canvas = dom.window.document.querySelector('canvas')!;
+const client = mountFreecivClient({
+  canvas,
+  clientScriptUrl: '/freeciv-sdl2.js',
   createWorker: () => {
     worker = new ProtocolWorker();
     return worker as unknown as Worker;
   },
-  files: () => ({ '/data/demo': source }),
+  files: { '/data/demo': source },
+  restore,
   maxFilesBytes: 100,
   maxSaveBytes: 100,
   onSave: (bytes) => saves.push(bytes),
@@ -129,11 +140,39 @@ const bridge = createFreecivWorkerBridge({
 });
 
 try {
-  assert.equal(bridge.hooks.wgStartServer(['--file', '/wg/restore.sav']), true);
-  assert.deepEqual(mainArgs, ['--file', '/wg/restore.sav']);
+  assert.equal(dom.window.document.querySelector('script')?.src, 'https://example.invalid/freeciv-sdl2.js');
+  const { Module: module } = dom.window as unknown as {
+    Module: Pick<StubModule, 'callMain' | 'onRuntimeInitialized'> & {
+      FS: Pick<StubModule['FS'], 'mkdirTree' | 'writeFile'>;
+      canvas: HTMLCanvasElement;
+      wgStartServer(args: string[]): boolean;
+      wgPipe: { connect(port: number): MessagePort | null };
+    };
+  };
+  assert.equal(module.canvas, canvas);
+  const clientFiles = new Map<string, Uint8Array>();
+  module.FS = {
+    mkdirTree() {},
+    writeFile(path, bytes) {
+      clientFiles.set(path, bytes);
+    },
+  };
+  module.callMain = (args) => {
+    assert.deepEqual(args, ['--file', resumePath]);
+    assert.deepEqual([...clientFiles.get('/data/demo')!], [1, 2, 3]);
+    assert.deepEqual([...clientFiles.get(resumePath)!], [6, 7]);
+    // The pinned client forwards --file to the local worker when it starts the server.
+    assert.equal(module.wgStartServer(args), true);
+  };
+  module.onRuntimeInitialized();
+  const clientPort = module.wgPipe.connect(5556);
+  assert.ok(clientPort);
+  await client.started;
+  assert.deepEqual(mainArgs, ['--file', resumePath]);
   assert.deepEqual([...files.get('/data/demo')!], [1, 2, 3]);
+  assert.deepEqual([...files.get(resumePath)!], [6, 7]);
   assert.deepEqual([...source], [1, 2, 3]);
-  const clientPort = bridge.hooks.wgPipe.connect(5556)!;
+  assert.deepEqual([...restore], [6, 7]);
   assert.ok(accepted);
   engine.attach(socket, clientPort);
   const received = new Promise<void>((resolve, reject) => {
@@ -150,17 +189,18 @@ try {
   accepted.postMessage(new Uint8Array([4, 5]).buffer);
   await received;
   assert.deepEqual([...socket.recv_queue[0]!], [4, 5]);
-  assert.equal(bridge.requestSnapshot(), true);
+  assert.equal(client.requestSnapshot(), true);
   assert.deepEqual(
     saves.map((bytes) => [...bytes]),
     [[8, 9]],
   );
   const wakes = wgpipe.wakes;
-  bridge.dispose();
+  client.dispose();
   assert.equal(socket.closed, true);
   assert.equal(wgpipe.wakes, wakes + 1);
   assert.equal(worker!.terminated, true);
-  console.log('PASS pinned worker and client socket glue with a fake engine');
+  console.log('PASS Freeciv client launch, restore file handoff, and pinned worker and socket glue with a fake engine');
 } finally {
-  bridge.dispose();
+  client.dispose();
+  dom.window.close();
 }
