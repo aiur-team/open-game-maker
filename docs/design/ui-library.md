@@ -5,6 +5,8 @@ library: `apps/web/src/components/glass` (import from `../components/glass`), bu
 (`docs/design/ogm-glass/tokens.json`, generated into `apps/web/src/glass-tokens.css`). A look change is made once, in
 the tokens or the component, and every screen picks it up.
 
+The host's framework-free Glass components live in `packages/host/src/components/glass/` and appear in the same catalogue.
+
 **Never write your own button, card, modal, form-control or progress CSS on a screen.** A screen stylesheet only lays
 components out (grid, gap, position). If the library lacks a variant, add it to the library (component, CSS, a row in
 [ogm-glass/components.md](ogm-glass/components.md), an entry in the catalogue) in the same PR.
@@ -23,7 +25,7 @@ example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
 
 ## Rules (the catalogue repeats them per collection)
 
-- Words on a button: `GlassButton`. An icon alone: `GlassOrb` (needs `aria-label`). One filled (tone) button per view.
+- Pill: `GlassButton`. Circle: `GlassOrb`. Icon-only controls need `aria-label`. Use one primary role colour per view and the light pill for the passkey option.
 - A surface that groups content: `GlassPane`; a picture card: `GlassCover`.
 - A blocking question: `GlassDialog`; a panel over the screen: `GlassSheet`; a list of actions: `GlassMenu` +
   `GlassMenuItem`.
@@ -31,6 +33,7 @@ example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
   `GlassSwitch`, items saved later `GlassCheckbox`; a range `GlassSlider`.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
 - Lists: `GlassRow`; sections of one screen: `GlassSegmented`.
+- Use `Icon name="edit"` for every pencil. See `/admin/ui#edit-icon`.
 - **Glass or flat.** Chrome is glass (controls, navigation, the composer, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.
 - One glass recipe for every shape (circle, pill, panel): frosted fill, a thin rim brightest at top and bottom

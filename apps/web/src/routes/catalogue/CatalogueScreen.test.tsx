@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { useDock } from '../../features/build-chat/dock';
@@ -21,7 +21,7 @@ const asset = (id: string, title: string) => ({
   rights: { uses: ['in-game', 'style-reference'] },
   previews: {},
 });
-function renderAt(url: string | { pathname: string; state: unknown }) {
+function renderAt(url: string | { pathname: string; state: unknown }, history: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function View() {
     const location = useLocation();
@@ -31,14 +31,13 @@ function renderAt(url: string | { pathname: string; state: unknown }) {
       <div>{location.pathname + location.search}</div>
     );
   }
+  const router = createMemoryRouter([{ path: '*', element: <View /> }], { initialEntries: [...history, url] });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[url]}>
-        <View />
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return client;
+  return Object.assign(router, { client });
 }
 const page = (value: object = {}) =>
   Response.json({ categories: [], assets: [], trail: [], packs: {}, nextCursor: null, ...value });
@@ -73,6 +72,155 @@ it('drills through look and family before the asset category, then follows the b
   expect(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByText('/all?sort=recent')).toBeVisible();
+});
+
+it('opens a linked audio album and steps up from the current breadcrumb path', async () => {
+  const nodes = [
+    { id: 'audio', label: 'Audio' },
+    { id: 'music', label: 'Music' },
+    { id: 'chiptune', label: 'Chiptune' },
+    { id: 'pack', label: 'Chip Album' },
+  ];
+  const track = {
+    ...asset('track', 'Track'),
+    kind: 'music',
+    pack: { id: 'pack', title: 'Chip Album' },
+    previews: { source: '/api/catalog/assets/track/media/source' },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/packs')) return Response.json({ packs: [{ id: 'pack', title: 'Chip Album' }] });
+      if (!url.endsWith('/browser')) return Response.json([]);
+      const { path } = JSON.parse(String(init?.body)) as { path: string[] };
+      return page({ trail: nodes.slice(0, path.length), assets: path.length >= 3 ? [track] : [] });
+    }),
+  );
+  renderAt('/all/catalogue?at=music&sub=all&genre=chiptune&open=pack');
+  const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumbs' }));
+  const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(await screen.findByRole('button', { name: 'Play Track' })).toBeEnabled();
+  expect(breadcrumbs.getByRole('button', { name: 'Chip Album' })).toHaveAttribute('aria-current', 'page');
+  back();
+  expect(breadcrumbs.getByRole('button', { name: 'Chiptune' })).toHaveAttribute('aria-current', 'page');
+  expect(breadcrumbs.queryByRole('button', { name: 'Chip Album' })).toBeNull();
+  back();
+  expect(breadcrumbs.getByRole('button', { name: 'Music' })).toHaveAttribute('aria-current', 'page');
+  fireEvent.click(breadcrumbs.getByRole('button', { name: 'Audio' }));
+  back();
+  expect(breadcrumbs.getByRole('button', { name: 'Assets' })).toHaveAttribute('aria-current', 'page');
+  back();
+  expect(screen.getByText('/all')).toBeVisible();
+});
+
+it('loads sound effects directly when an older link names an album without a category', async () => {
+  const track = {
+    ...asset('thud', 'Thud'),
+    kind: 'sfx',
+    pack: { id: 'impact', title: 'Impact Sounds' },
+    previews: { source: '/api/catalog/assets/thud/media/source' },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/packs')) return Response.json({ packs: [{ id: 'impact', title: 'Impact Sounds' }] });
+      if (!url.endsWith('/browser')) return Response.json([]);
+      const { packs, results } = JSON.parse(String(init?.body)) as { packs?: string[]; results?: boolean };
+      return page({ assets: packs?.includes('impact') && results ? [track] : [], packs: { impact: 1 } });
+    }),
+  );
+  renderAt('/all/catalogue?kind=sfx&pack=impact');
+  const album = await screen.findByRole('group', { name: 'Impact Sounds' });
+  expect(within(album).getByRole('button', { name: 'Play Thud' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.queryByRole('group', { name: 'Impact Sounds' })).toBeNull();
+  expect(
+    within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('button', { name: 'SFX' }),
+  ).toHaveAttribute('aria-current', 'page');
+});
+
+it('uses the type filter without treating it as a genre on an older music link', async () => {
+  const requests: object[] = [];
+  const track = { ...asset('loop', 'Music Loop'), kind: 'music', pack: { id: 'loops', title: 'Loops' } };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/packs')) return Response.json({ packs: [] });
+      if (!url.endsWith('/browser')) return Response.json([]);
+      const body = JSON.parse(String(init?.body)) as { path: string[]; types?: string[]; results?: boolean };
+      requests.push(body);
+      return page({ assets: body.path.length === 2 && body.types?.includes('loop') && body.results ? [track] : [] });
+    }),
+  );
+  renderAt('/all/catalogue?at=music&sub=loop');
+  expect(await screen.findByRole('group', { name: 'Loops' })).toBeVisible();
+  expect(requests).toContainEqual(expect.objectContaining({ path: ['audio', 'music'], types: ['loop'] }));
+});
+
+it.each([
+  { category: 'visual', label: 'Visual', via: 'breadcrumbs' },
+  { category: 'visual', label: 'Visual', via: 'browser history' },
+  { category: 'animation', label: 'Animation', via: 'breadcrumbs' },
+])('keeps the $label pack while browsing and clears it at Assets via $via', async ({ category, label, via }) => {
+  const pack = 'mini-dungeon';
+  const path = [
+    { id: category, label },
+    { id: 'lowpoly', label: 'Low poly' },
+  ];
+  const family = { id: 'kenney-3d', label: 'Kenney 3D', packs: 2, samples: [] };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/browser')) return Response.json(url.endsWith('/packs') ? { packs: [] } : []);
+      const body = JSON.parse(String(init?.body)) as { path: string[]; packs?: string[]; facetsOnly?: boolean };
+      const narrowed = body.packs?.includes(pack);
+      const packs = { [pack]: 1, 'mini-farm': 1 };
+      if (body.facetsOnly) return page({ packs });
+      if (!body.path.length)
+        return page({
+          categories: narrowed ? [] : [{ id: 'audio', label: 'Audio', count: 1, packs: 1, samples: [] }],
+        });
+      if (body.path.length === 3)
+        return page({ trail: [...path, family], assets: narrowed ? [asset('orc', 'Orc')] : [asset('pig', 'Pig')] });
+      return page({ trail: path, packs, categories: [{ ...family, count: narrowed ? 1 : 2 }] });
+    }),
+  );
+  const router = renderAt(`/all/catalogue?browse=${category}&browse=lowpoly`, ['/all/catalogue']);
+  expect(await screen.findByRole('button', { name: 'Kenney 3D, 2 assets' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Filter by pack' }));
+  fireEvent.click(screen.getByRole('button', { name: /mini-dungeon/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' }));
+  expect(await screen.findByRole('button', { name: 'Orc' })).toBeVisible();
+  const returnTo = async (name: string) => {
+    if (via === 'browser history') await act(() => router.navigate(-1));
+    else fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('button', { name }));
+  };
+  await returnTo('Low poly');
+  expect(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' })).toBeVisible();
+  await returnTo('Assets');
+  expect(await screen.findByRole('button', { name: 'Audio, 1 assets' })).toBeVisible();
+});
+
+it('keeps the selected Pixel view when opening a family', async () => {
+  const path = [
+    { id: 'visual', label: 'Visual' },
+    { id: 'pixel', label: 'Pixel' },
+  ];
+  const family = { id: 'pixel-family', label: 'Pixel family', count: 1, packs: 1, samples: [] };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/browser')) return Response.json(url.endsWith('/packs') ? { packs: [] } : []);
+      const body = JSON.parse(String(init?.body)) as { path: string[]; view?: string };
+      if (body.path.length < 3) return page({ trail: path.slice(0, body.path.length), categories: [family] });
+      return page({ trail: [...path, family], assets: body.view === 'iso' ? [asset('iso', 'Isometric tree')] : [] });
+    }),
+  );
+  renderAt('/all/catalogue?browse=visual&browse=pixel');
+  const [isometric] = await screen.findAllByRole('button', { name: 'Isometric' });
+  fireEvent.click(isometric!);
+  fireEvent.click(await screen.findByRole('button', { name: 'Pixel family, 1 assets' }));
+  expect(await screen.findByRole('button', { name: 'Isometric tree' })).toBeVisible();
 });
 
 it('uses game approvals by default, exposes all three states and reallows a disliked asset', async () => {
@@ -156,7 +304,7 @@ it('attaches assets to the main draft when the editor uses the main branch ID', 
 });
 
 it('keeps manual asset actions and returns to the copy without opening chat', async () => {
-  const client = browseFromEditorVersion({ id: 'v2', name: 'Preview' });
+  const { client } = browseFromEditorVersion({ id: 'v2', name: 'Preview' });
   const tile = await screen.findByRole('button', { name: 'Orc, Allowed' });
   await waitFor(() => expect(client.getQueryState(['games', 'game', 'branches'])?.status).toBe('success'));
   fireEvent.click(tile);

@@ -6,10 +6,15 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from './base-doc.js';
 
-export async function publishedSnapshot(deps: AppDeps, source: BaseDocSource, gameId: string, buildId: string) {
+export async function publishedSnapshotWithRelease(
+  deps: AppDeps,
+  source: BaseDocSource,
+  gameId: string,
+  buildId: string,
+) {
   const row = deps.sqlite
     .prepare(
-      `SELECT s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id WHERE g.id = ?`,
+      `SELECT r.id AS release_id, s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id WHERE g.id = ?`,
     )
     .get(gameId) as
     | {
@@ -19,6 +24,7 @@ export async function publishedSnapshot(deps: AppDeps, source: BaseDocSource, ga
         entries_json: string;
         entity_ops_json: string;
         sha256: string;
+        release_id: string;
       }
     | undefined;
   if (!row || row.build_id !== buildId) throw new HttpError(404, 'build_not_found');
@@ -35,8 +41,16 @@ export async function publishedSnapshot(deps: AppDeps, source: BaseDocSource, ga
     };
     const result = fold(await source.load(gameId, buildId), workingSet);
     if (result.sha256 !== row.sha256) throw new Error('snapshot_hash_mismatch');
-    return { rev: row.head_rev, buildId, doc: result.doc };
+    return {
+      design: { rev: row.head_rev, buildId, doc: result.doc },
+      branchId: row.branch_id,
+      releaseId: row.release_id,
+    };
   } catch {
     throw new HttpError(404, 'build_not_found');
   }
+}
+
+export async function publishedSnapshot(deps: AppDeps, source: BaseDocSource, gameId: string, buildId: string) {
+  return (await publishedSnapshotWithRelease(deps, source, gameId, buildId)).design;
 }

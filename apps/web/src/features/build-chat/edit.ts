@@ -2,6 +2,8 @@ import type { CreateJobRequest } from '@ogm/contracts';
 
 import type { EditDraft } from './dock';
 
+export const EDIT_JOB_COMPLEXITY = 2;
+
 export const AGENT_EDITS_REQUIRE_MAIN = 'Agent edits are only available on the main version.';
 
 export function buildChatTitle(branchId: string, title: string): string {
@@ -19,7 +21,7 @@ export function editJobRequest(
     gameId: target.gameId,
     branchId: target.branchId,
     kind: 'feature',
-    complexity: 2,
+    complexity: EDIT_JOB_COMPLEXITY,
     plan: {
       title: line.length > 120 ? `${line.slice(0, 119)}…` : line,
       summary: text.slice(0, 4000),

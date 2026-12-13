@@ -1,0 +1,70 @@
+{
+  "v": 1,
+  "id": "trimui-smart-pro",
+  "name": "TrimUI Smart Pro",
+  "match": {
+    "gamepadId": ["OGM profile trimui-smart-pro"]
+  },
+  "source": {
+    "kind": "sdl-joystick",
+    "buttons": {
+      "0": "south",
+      "1": "east",
+      "2": "west",
+      "3": "north",
+      "4": "l1",
+      "5": "r1",
+      "6": "select",
+      "7": "start",
+      "8": "menu"
+    },
+    "hat": true,
+    "axes": {
+      "0": "leftX",
+      "1": "leftY",
+      "2": "l2",
+      "3": "rightX",
+      "4": "rightY",
+      "5": "r2"
+    }
+  },
+  "controls": {
+    "physical": true,
+    "touch": false,
+    "sticks": 2,
+    "analogTriggers": true,
+    "buttons": [
+      "south",
+      "east",
+      "west",
+      "north",
+      "l1",
+      "r1",
+      "l2",
+      "r2",
+      "select",
+      "start",
+      "up",
+      "down",
+      "left",
+      "right",
+      "menu"
+    ]
+  },
+  "faceLabels": {
+    "south": "B",
+    "east": "A",
+    "west": "Y",
+    "north": "X"
+  },
+  "confirm": "east",
+  "system": {
+    "pause": "start",
+    "home": "menu",
+    "back": "select"
+  },
+  "screen": {
+    "w": 1280,
+    "h": 720
+  }
+}

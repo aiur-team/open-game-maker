@@ -85,13 +85,16 @@ export class Github {
   }
 
   pages<T>(path: string): T[] {
-    return JSON.parse(
-      execFileSync('gh', ['api', '--paginate', '--slurp', `repos/${this.repo}/${path}`], {
-        encoding: 'utf8',
-        timeout: 60_000,
-        maxBuffer: 16 * 1024 * 1024,
-      }),
-    ) as T[];
+    // GitHub CLI 2.46 supports emitting each page as a compact JSON line with jq.
+    const output = execFileSync('gh', ['api', '--paginate', '--jq', 'tojson', `repos/${this.repo}/${path}`], {
+      encoding: 'utf8',
+      timeout: 60_000,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    return output
+      .trimEnd()
+      .split('\n')
+      .map((line) => JSON.parse(line) as T);
   }
 
   pulls() {

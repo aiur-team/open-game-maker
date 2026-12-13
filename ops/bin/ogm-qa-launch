@@ -254,7 +254,7 @@ prod game-health game S7 "every published game" "real mobile role matrix through
   "$bin/ogm-qa-game-health" --repo "$repo"
 prod coming-soon game S8 dusk-helm "Coming Soon refuses the QA account and unsigned fetches" "" \
   "$bin/ogm-qa-coming-soon"
-prod catalogue app S9 catalogue "all tabs and audio playback" "" $gm qa catalogue-check
+prod catalogue app S9 catalogue "phone browse, listings and audio playback" "" $gm qa catalogue-check
 
 # --- the table ----------------------------------------------------------------------------------------------------
 if awk -F'\t' '$6 != "pass" { bad = 1 } END { exit !bad }' "$rows"; then verdict=NO-GO; else verdict=GO; fi

@@ -75,6 +75,7 @@ function pullAfterLanding(entry, remote) {
 }
 
 function mockGithub(args) {
+  assert.ok(!args.includes('--slurp'), 'unknown flag: --slurp');
   const state = readJson(process.env.CORE_BATCH_FIXTURE);
   const remote = process.env.CORE_BATCH_REMOTE;
   if (args[0] === 'api' && args[1] === 'user') return actor;
@@ -83,15 +84,20 @@ function mockGithub(args) {
   assert.ok(endpoint, `Unexpected gh command ${args.join(' ')}`);
   const methodIndex = args.findIndex((value) => value === '--method' || value === '-X');
   const method = methodIndex === -1 ? 'GET' : args[methodIndex + 1];
-  const paginated = (value) => (args.includes('--slurp') ? [value] : value);
+  const paginated = (...pages) => {
+    assert.ok(args.includes('--paginate'));
+    assert.equal(args[args.indexOf('--jq') + 1], 'tojson');
+    return pages.map((page) => JSON.stringify(page)).join('\n');
+  };
   const path = endpoint.slice(`repos/${repository}/`.length).split('?')[0];
   const [kind, id, operation] = path.split('/');
 
   if (method === 'GET') {
     if (kind === 'pulls' && !id) {
-      return paginated(
-        state.pulls.map((entry) => pullAfterLanding(entry, remote)).filter((entry) => entry.state === 'open'),
-      );
+      const open = state.pulls
+        .map((entry) => pullAfterLanding(entry, remote))
+        .filter((entry) => entry.state === 'open');
+      return open.length > 1 ? paginated(open.slice(0, 1), open.slice(1)) : paginated(open);
     }
     if (kind === 'pulls' && operation === 'reviews') return paginated([]);
     if (kind === 'pulls')
@@ -103,8 +109,12 @@ function mockGithub(args) {
       return state.issues[id] ?? { number: Number(id), title: `Issue ${id}`, labels: [], state: 'open' };
     }
     if (kind === 'commits' && operation === 'check-runs') {
-      const checkRuns = state.checks[id] ? [required(id, state.checks[id])] : [];
-      return paginated({ total_count: checkRuns.length, check_runs: checkRuns });
+      const conclusion = state.checks[id];
+      if (!conclusion) return paginated({ total_count: 0, check_runs: [] });
+      return paginated(
+        { total_count: 2, check_runs: [required(id, 'success')] },
+        { total_count: 2, check_runs: [{ ...required(id, conclusion), id: 2 }] },
+      );
     }
     if (kind === 'commits' && operation === 'statuses') return paginated([]);
     if (kind === 'actions' && id === 'jobs') return { run_id: 500, run_attempt: 1 };
@@ -548,7 +558,7 @@ if (command === 'aiur-main') {
 } else if (command === 'gh') {
   const response = mockGithub(args);
   assert.notEqual(response, undefined, `Missing fixture response for ${args.join(' ')}`);
-  console.log(JSON.stringify(response));
+  console.log(args.includes('--paginate') ? response : JSON.stringify(response));
 } else if (command === 'pc' || command === 'nuc') {
   process.exitCode = mockRunner(command, ...args);
 } else if (command === 'land') {
