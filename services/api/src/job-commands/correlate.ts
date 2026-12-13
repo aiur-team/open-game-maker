@@ -72,6 +72,10 @@ export function answeredOption(decision: Decision): string | undefined {
   return answer.selected_option_id ?? answer.option_id ?? answer.option ?? undefined;
 }
 
+export function answeredVersion(decision: Decision): number | undefined {
+  return (decision.active_answer ?? decision.answer)?.decision_version;
+}
+
 export function statusOf(decision: Decision): 'open' | 'answered' | 'moot' {
   if (decision.active_answer != null || decision.answer != null) return 'answered';
   if (mootStatuses.has(decision.decision_status)) return 'moot';
@@ -97,12 +101,18 @@ export function nativeDraftChoicePatch(
 ): Partial<StoredCommand> | undefined {
   if (!row.jobId.startsWith('draft:') || command.command_id !== decision.decision_id) return undefined;
   // Keep the displayed answer and choices together when enrichment preserves the recorded answer.
-  if (
-    command.status === 'answered' &&
-    statusOf(decision) === 'answered' &&
-    answeredOption(decision) === command.option_id
-  )
-    return {};
+  if (statusOf(decision) === 'answered') {
+    const selected = answeredOption(decision);
+    if (command.status === 'answered' && selected === command.option_id) return {};
+    const acceptedVersion = answeredVersion(decision);
+    if (
+      acceptedVersion !== undefined &&
+      acceptedVersion === command.version &&
+      command.options.some(({ id }) => id === selected)
+    ) {
+      return { answer_version: acceptedVersion };
+    }
+  }
   const options = isNativeChoice(decision) ? decision.options.map(({ id, label }) => ({ id, label })) : [];
   const optionsChanged =
     options.length !== command.options.length ||

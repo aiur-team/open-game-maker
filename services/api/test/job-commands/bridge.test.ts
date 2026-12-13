@@ -467,6 +467,13 @@ describe('command routes and inbox', () => {
   it.each([
     { result: 'accepted', state: 'answered', decisionStatus: 'decided', selected: 'iron', status: 'answered' },
     {
+      result: 'accepted before enrichment',
+      state: 'answered',
+      decisionStatus: 'decided',
+      selected: 'iron',
+      status: 'answered',
+    },
+    {
       result: 'answered elsewhere',
       state: 'conflict',
       decisionStatus: 'decided',
@@ -475,6 +482,13 @@ describe('command routes and inbox', () => {
     },
     {
       result: 'answered elsewhere after relabeling',
+      state: 'conflict',
+      decisionStatus: 'decided',
+      selected: 'iron',
+      status: 'answered',
+    },
+    {
+      result: 'answered elsewhere at a newer revision',
       state: 'conflict',
       decisionStatus: 'decided',
       selected: 'iron',
@@ -494,11 +508,14 @@ describe('command routes and inbox', () => {
       { id: 'glass', label: 'Glass' },
     ];
     const relabeled = example.result === 'answered elsewhere after relabeling';
+    const enriched = example.result === 'accepted before enrichment';
+    const acceptedAtNewRevision = example.result === 'answered elsewhere at a newer revision';
+    const acceptsAnswer = example.state === 'answered';
     const updated = {
       ...open,
       version: example.result === 'accepted' ? open.version : 3,
       decision_status: example.decisionStatus,
-      ...(example.result === 'stale' ? { options: revisedOptions, recommendation: null } : {}),
+      ...(example.result === 'stale' || enriched ? { options: revisedOptions, recommendation: null } : {}),
       ...(relabeled
         ? {
             options: [
@@ -507,9 +524,18 @@ describe('command routes and inbox', () => {
             ],
           }
         : {}),
-      ...(example.selected === undefined ? {} : { answer: { selected_option_id: example.selected } }),
+      ...(example.selected === undefined
+        ? {}
+        : {
+            answer: {
+              selected_option_id: example.selected,
+              ...(enriched ? { decision_version: open.version } : {}),
+              ...(acceptedAtNewRevision ? { decision_version: 3 } : {}),
+            },
+          }),
     };
     let listed = open;
+    let polledCommand: ReturnType<typeof parseCommand> = null;
     const requests: { path: string; token: string | null; body: unknown }[] = [];
     const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const path = new URL(String(input)).pathname;
@@ -518,8 +544,14 @@ describe('command routes and inbox', () => {
       requests.push({ path, token, body });
       if (path === '/api/v1/decisions') return Response.json({ decisions: [listed] });
       if (path === '/api/v1/commands/scope') return Response.json({ token: 'scoped' });
-      if (path === `/api/v1/commands/${DECISION_ID}/answer`)
+      if (path === `/api/v1/commands/${DECISION_ID}/answer`) {
+        if (enriched) {
+          listed = updated;
+          await poller.tick();
+          polledCommand = parseCommand(listSince(deps.sqlite, DRAFT_JOB_ID, 0)[0]!);
+        }
         return Response.json({ command: { state: example.state } });
+      }
       if (path === `/api/v1/decisions/${DECISION_ID}`) return Response.json(updated);
       return Response.json({ error: 'human_required' }, { status: 403 });
     });
@@ -551,9 +583,9 @@ describe('command routes and inbox', () => {
         headers: { ...json, ...as('owner') },
         body: JSON.stringify({ option_id: optionId, expected_version: expectedVersion }),
       });
-    const response = await answer('iron', relabeled || example.result === 'accepted' ? open.version : undefined);
+    const response = await answer('iron', open.version);
 
-    if (example.result === 'accepted') {
+    if (acceptsAnswer) {
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({ status: 'answered', option_id: 'iron' });
     } else {
@@ -577,6 +609,11 @@ describe('command routes and inbox', () => {
       expect(command?.recommend).toBeUndefined();
     }
     if (relabeled) expect(command?.options).toEqual(updated.options);
+    if (enriched) {
+      const acceptedChoice = { options: open.options, answer_version: open.version, option_id: 'iron' };
+      expect(polledCommand).toMatchObject(acceptedChoice);
+      expect(command).toMatchObject(acceptedChoice);
+    }
     if (example.result === 'accepted') {
       const callsAfterAnswer = requests.length;
       expect((await answer('iron', open.version)).status).toBe(200);

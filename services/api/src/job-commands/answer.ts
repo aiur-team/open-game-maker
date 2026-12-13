@@ -9,7 +9,7 @@ import { notifyExecutor } from '../design-decisions/notify.js';
 import { isDesignJob, latestForCommand, tryRecordDesignDecision } from '../design-decisions/store.js';
 import { reviewDecisionFields, reviewProblem } from '../reviews/review-answer.js';
 import { jobTitle, tryRecordReview } from '../reviews/store.js';
-import { answeredOption, nativeDraftChoicePatch, statusOf } from './correlate.js';
+import { answeredOption, answeredVersion, nativeDraftChoicePatch, statusOf } from './correlate.js';
 import { correctAnswer } from './correction.js';
 import { commandRuntime } from './runtime.js';
 
@@ -239,6 +239,7 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
 
   try {
     let decided: Decision;
+    let confirmedDraftRevision = false;
     // Draft choices and verdict reviews use the creator grant so Aiur can accept decisions that require a human.
     if (input.creatorId && job.aiur.ticket) {
       if (!client.answerAsCreator) return { kind: 'client_unavailable' };
@@ -252,6 +253,8 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
       });
       decided = await client.decision(command.decision_id);
       const winner = winnerPatch(decided, row, command);
+      const acceptedVersion = draft && fields === undefined ? answeredVersion(decided) : undefined;
+      confirmedDraftRevision = acceptedVersion === (input.expectedVersion ?? command.version);
       const visibleChoiceChanged =
         input.expectedVersion !== undefined &&
         (decided.question !== command.question ||
@@ -260,7 +263,9 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
       // A plain choice must match the stored answer. Custom reviews carry their choice in the review payload.
       if (
         fields === undefined &&
-        (winner.status !== 'answered' || winner.option_id !== optionId || visibleChoiceChanged)
+        (winner.status !== 'answered' ||
+          winner.option_id !== optionId ||
+          (acceptedVersion === undefined ? visibleChoiceChanged : !confirmedDraftRevision))
       ) {
         if (winner.status !== 'open') await writeInbox(deps, job, command, row, winner.option_id, winner.status);
         updateCommand(deps.sqlite, row.id, winner);
@@ -288,6 +293,15 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
 
     const patch = {
       ...winnerPatch(decided, row, command),
+      // A poll may have refreshed the row after submission. Retain the options the creator actually answered.
+      ...(confirmedDraftRevision
+        ? {
+            question: command.question,
+            options: command.options,
+            recommend: command.recommend,
+            choice_kind: command.choice_kind,
+          }
+        : {}),
       status: 'answered' as const,
       option_id: optionId,
       answer_origin: input.source,
