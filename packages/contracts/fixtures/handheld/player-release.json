@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "target": "miyoo-mini",
+  "version": "0.3.1",
+  "file": "ogm-player-miyoo-mini-0.3.1.zip",
+  "sha256": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+  "sizeBytes": 3145728,
+  "builtAt": "2026-12-13T21:40:00Z",
+  "sources": {
+    "quickjsNg": "6ec2310",
+    "minimp3": "afb604c"
+  }
+}

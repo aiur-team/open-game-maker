@@ -27,6 +27,7 @@ self.addEventListener('fetch', (event) => {
     request.method !== 'GET' ||
     url.origin !== location.origin ||
     url.pathname.endsWith('/sw.js') ||
+    url.pathname === '/ogm-build.json' ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/auth/') ||
     url.searchParams.has('ogm-version')

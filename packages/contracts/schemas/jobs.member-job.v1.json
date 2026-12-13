@@ -304,6 +304,18 @@
     "usageUnits": {
       "type": "number",
       "minimum": 0
+    },
+    "reservationUsedPercent": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

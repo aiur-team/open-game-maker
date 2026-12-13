@@ -12,13 +12,14 @@ import {
   buildIndex,
   catalogMedia,
   writeIndex,
+  type CatalogIndex,
 } from '@ogm/asset-cards';
 import { PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import { afterEach, expect, it } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
-import { safeMediaFile } from '../src/catalog/media.js';
+import { resolveCatalogMediaFile, safeMediaFile } from '../src/catalog/media.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
 
 const fixture = fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url));
@@ -37,6 +38,55 @@ function npy(descr: string, shape: number[], bytes: Buffer): Buffer {
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
+
+it('does not expose an inspiration preview with reference-only rights', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'catalog-inspiration-rights-'));
+  roots.push(root);
+  const source = join(root, 'inspiration/sample/1/extracted/map.png');
+  const preview = join(root, 'private/previews/sample.png');
+  mkdirSync(dirname(source), { recursive: true });
+  mkdirSync(dirname(preview), { recursive: true });
+  writeFileSync(source, 'source');
+  writeFileSync(preview, 'preview');
+  const id = 't1:sample/map@1';
+  const audioId = 't1:sample/sound@1';
+  const audio = join(root, 'inspiration/sample/1/extracted/sound.wav');
+  writeFileSync(audio, 'sound');
+  const catalog = {
+    recovered: new Map([
+      [
+        id,
+        {
+          rights: { uses: ['derive-layout', 'vision-input'] },
+          sourcePath: 'inspiration/sample/1/extracted/map.png',
+          previews: { thumb: 'private/previews/sample.png' },
+        },
+      ],
+      [
+        audioId,
+        {
+          rights: { uses: ['in-game'] },
+          sourcePath: 'inspiration/sample/1/extracted/sound.wav',
+          previews: {},
+        },
+      ],
+    ]),
+  } as unknown as CatalogIndex;
+  expect(await resolveCatalogMediaFile(root, catalog, id, 'thumb')).toBeUndefined();
+  expect((await resolveCatalogMediaFile(root, catalog, audioId, 'source'))?.path).toBe(audio);
+  for (const [extension, mime] of [
+    ['aif', 'audio/aiff'],
+    ['aiff', 'audio/aiff'],
+    ['opus', 'audio/ogg'],
+  ]) {
+    const name = `sound.${extension}`;
+    writeFileSync(join(dirname(audio), name), 'sound');
+    catalog.recovered.get(audioId)!.sourcePath = `inspiration/sample/1/extracted/${name}`;
+    expect((await resolveCatalogMediaFile(root, catalog, audioId, 'source'))?.mime).toBe(mime);
+  }
+  catalog.recovered.get(audioId)!.rights.uses = ['vision-input'];
+  expect(await resolveCatalogMediaFile(root, catalog, audioId, 'source')).toBeUndefined();
+}, 60_000);
 
 it('serves only indexed media to signed-in users with byte ranges', async () => {
   const root = mkdtempSync(join(tmpdir(), 'catalog-media-'));

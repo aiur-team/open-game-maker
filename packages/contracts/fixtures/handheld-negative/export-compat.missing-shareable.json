@@ -1,0 +1,30 @@
+{
+  "target": "miyoo-mini",
+  "buildId": "build_01JF8Z6Q3W5Y7A9C1E3G5J7K9M",
+  "compatible": true,
+  "checks": [
+    {
+      "key": "kind",
+      "ok": true
+    },
+    {
+      "key": "size",
+      "ok": true,
+      "bytes": 538273,
+      "limit": 25165824
+    },
+    {
+      "key": "rights",
+      "ok": false,
+      "modes": {
+        "personal": {
+          "allowed": true,
+          "blockers": []
+        }
+      }
+    }
+  ],
+  "firmwares": ["spruce", "onion", "allium", "minui"],
+  "defaultFirmware": "spruce",
+  "canShare": false
+}

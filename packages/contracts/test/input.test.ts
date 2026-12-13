@@ -19,6 +19,21 @@ describe('input contract', () => {
     expect(inputJson(doc)).toBe(false);
   });
 
+  it('validates browser pad identity, bindings, and optional sample time on gamepad frames', () => {
+    const browserGamepad = { deviceIndex: 3, bindings: { jump: 'a' } };
+    const doc = { ...frame(), source: 'gamepad', browserGamepad };
+    expect(actionFrameSchema.parse(doc).browserGamepad).toEqual(browserGamepad);
+    expect(inputJson(doc)).toBe(true);
+
+    const timed = { ...doc, browserGamepad: { ...browserGamepad, sampledAt: 1_797_120_000_000.25 } };
+    expect(actionFrameSchema.parse(timed).browserGamepad).toEqual(timed.browserGamepad);
+    expect(inputJson(timed)).toBe(true);
+
+    const invalid = { ...doc, browserGamepad: { ...browserGamepad, deviceIndex: -1 } };
+    expect(actionFrameSchema.safeParse(invalid).success).toBe(false);
+    expect(inputJson(invalid)).toBe(false);
+  });
+
   it('rejects more than 32 actions in one frame', () => {
     const actions = Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`a${i}`, true]));
     expect(actionFrameSchema.safeParse({ ...frame(), actions }).success).toBe(false);
@@ -31,6 +46,14 @@ describe('input contract', () => {
     expect(rigInputMappingSchema.safeParse({ ...mapping, pointer: { buttons: { '0': 'attack' } } }).success).toBe(true);
     expect(rigInputMappingSchema.safeParse({ ...mapping, pointer: { buttons: { '0': 1 } } }).success).toBe(false);
     expect(rigInputMappingSchema.safeParse(mapping).success).toBe(true);
+  });
+
+  it('accepts positional gamepad bindings and rejects legacy labels at the action path', () => {
+    const mapping = { keyboard: {}, touch: 'stick', gamepad: { jump: 'south', move: 'dpad' }, pointerLock: false };
+    expect(rigInputMappingSchema.parse(mapping).gamepad).toEqual(mapping.gamepad);
+
+    const legacy = rigInputMappingSchema.safeParse({ ...mapping, gamepad: { jump: 'a' } });
+    expect(legacy.error?.issues[0]?.path).toEqual(['gamepad', 'jump']);
   });
 
   it('rejects unknown sources and views', () => {

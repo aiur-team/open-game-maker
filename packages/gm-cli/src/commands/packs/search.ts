@@ -1,7 +1,7 @@
 import { loadIndex } from '@ogm/asset-cards';
 import { EXIT, type GmCommand } from '../../command.js';
-import { requireAssetsRoot } from '../../context.js';
-import { discoverPacks, printSafeJson, terminalText } from '../../packs/discovery.js';
+import { printSafeJson, requireAssetsRoot } from '../../context.js';
+import { discoverPacks, terminalText } from '../../packs/discovery.js';
 
 export const command: GmCommand = {
   name: 'packs search',

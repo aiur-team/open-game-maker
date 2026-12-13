@@ -111,6 +111,7 @@ type PlatformHudProps = {
 
 const defaultSaveApi: PlatformSaveApi = { list: getOptionalSaves, read: getSave, write: putSave };
 const defaultCreditsApi = (gameId: string, buildId: string) => getCredits(gameId, buildId);
+const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
 
 function loadGameOptions(gameId: string, options: NonNullable<GameManifest['gameOptions']>) {
   let stored: unknown;
@@ -371,8 +372,17 @@ export function PlatformHud({
 
   useEffect(() => {
     if (!paused) return;
+    const owner = Symbol();
+    pausedHudOwners.set(frame, owner);
     frame.pause();
-    return () => frame.resume();
+    return () => {
+      // A remount can claim the same paused frame before the outgoing HUD releases it.
+      queueMicrotask(() => {
+        if (pausedHudOwners.get(frame) !== owner) return;
+        pausedHudOwners.delete(frame);
+        frame.resume();
+      });
+    };
   }, [frame, paused]);
 
   useEffect(() => {
@@ -591,7 +601,7 @@ export function PlatformHud({
   return (
     <div className="platform-hud">
       {runSheet ? (
-        <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed>
+        <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed data-gamepad-escape-target>
           <MenuPanel
             className="platform-pause-dialog"
             label={runOptions.title}
@@ -637,6 +647,7 @@ export function PlatformHud({
           ref={page === 'more' ? listenForMoreKeys : undefined}
           className="platform-pause-shade mf mf-shade"
           data-gm-overlay-allowed
+          data-gamepad-escape-target
           onPointerDown={(event) => {
             if (event.target === event.currentTarget && page === 'pause' && !resumeAt && !resumeDisabled) onResume();
           }}

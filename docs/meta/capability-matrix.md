@@ -1,9 +1,8 @@
 # Capability matrix
 
-Which skill or method wins for each kind of work, and the evidence. The hourly meta-improve pass updates it (step 7,
-"Capability gaps"). Once a row has a winner, tickets of that kind name that skill and the role label that loads it:
-update the role in `skills/gm-core/references/roles.md` and the kind in `capabilities.json` beside it, which
-`gm skills route` reads to label new asks.
+Comparison results and open bake-offs support the filing defaults. When a comparison changes a default, update the role
+and the route that `gm skills route` uses at filing. [Skill capability lookup](../../skills/CAPABILITIES.md),
+[ticket roles](../../skills/gm-core/references/roles.md), [machine-readable routes](../../skills/gm-core/references/capabilities.json).
 
 | Kind of work | Candidates | Compared? | Winner | Evidence |
 |---|---|---|---|---|

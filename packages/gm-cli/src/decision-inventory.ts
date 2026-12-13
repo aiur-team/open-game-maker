@@ -4,12 +4,28 @@ import { basename, join } from 'node:path';
 import { CreatorDecision, DecisionInventory, type DecisionInventory as Inventory } from '@ogm/contracts';
 
 import { CommandError, UsageError } from './command.js';
-import { gameDir, workspaceRoot } from './outbox.js';
+import { AmbiguousGameError, gameDir, hasRootGame, workspaceRoot } from './outbox.js';
+import { previewGame } from './preview-game.js';
 
-export function inventoryPath(cwd: string): { file: string; slug: string } {
+/** A standalone worker's checkout name can be a ticket number. Its preview claim supplies the local inventory slug. */
+export function inventoryGameSlug(root: string, game: string): string {
+  if (game === root && hasRootGame(root)) {
+    try {
+      const context = JSON.parse(readFileSync(join(root, '.gm/context/preview.json'), 'utf8')) as { token?: unknown };
+      if (typeof context.token === 'string') return previewGame(root, game, context.token);
+    } catch {
+      // Local and unscoped checkouts can still resolve their inventory without a preview credential.
+    }
+  }
+  return basename(game);
+}
+
+export function inventoryPath(cwd: string): { file: string; slug: string; rootGame: boolean } {
   const root = workspaceRoot(cwd);
-  const slug = basename(gameDir(cwd, root));
-  return { file: inventoryFile(root, slug), slug };
+  const game = gameDir(cwd, root);
+  const slug = inventoryGameSlug(root, game);
+  const rootGame = game === root;
+  return { file: inventoryFile(root, slug, rootGame), slug, rootGame };
 }
 
 /** A game's inventory paths relative to the instance root, in resolution order: game-local first, then the root. */
@@ -17,9 +33,30 @@ export function inventoryCandidates(slug: string): [string, string] {
   return [`games/${slug}/docs/decisions.json`, `docs/${slug}/decisions.json`];
 }
 
+/** Resolve a named game's layout; do not silently choose when a root game and a folder game both exist. */
+export function namedGameIsRoot(root: string, slug: string): boolean {
+  if (!hasRootGame(root)) return false;
+  if (existsSync(join(root, '.ogm-build.json'))) return true;
+  const folder = join(root, 'games', slug);
+  const [local, shared] = inventoryCandidates(slug).map((path) => join(root, path));
+  const namedInventory = slug !== '' && (existsSync(local!) || existsSync(shared!));
+  const folderGame =
+    existsSync(join(folder, 'gm.manifest.json')) ||
+    (existsSync(join(folder, 'package.json')) && existsSync(join(folder, 'manifest.json'))) ||
+    (existsSync(folder) && namedInventory);
+  if (existsSync(join(root, 'package.json'))) {
+    if (folderGame) throw new AmbiguousGameError();
+    return true;
+  }
+  return !folderGame && (!namedInventory || slug === basename(root));
+}
+
 /** The file `gm decisions` writes: game-local if it exists, else the root path. Gates read both (`inventoryRecords`). */
-export function inventoryFile(root: string, slug: string): string {
+export function inventoryFile(root: string, slug: string, rootGame?: boolean): string {
   const [local, shared] = inventoryCandidates(slug).map((path) => join(root, path)) as [string, string];
+  const standalone = join(root, 'docs', 'decisions.json');
+  const isRootGame = rootGame ?? namedGameIsRoot(root, slug);
+  if (isRootGame && hasRootGame(root)) return existsSync(standalone) || !existsSync(shared) ? standalone : shared;
   return existsSync(local) ? local : shared;
 }
 
@@ -34,7 +71,17 @@ export function mergeInventory<T>(local: T[], shared: T[]): T[] {
 }
 
 /** The merged inventory read leniently, each entry with the root-relative path that records it. */
-export function inventoryRecords(root: string, slug: string): { entry: unknown; path: string }[] {
+export function inventoryRecords(root: string, slug: string, rootGame?: boolean): { entry: unknown; path: string }[] {
+  const standalone = join(root, 'docs', 'decisions.json');
+  const isRootGame = rootGame ?? namedGameIsRoot(root, slug);
+  if (isRootGame && hasRootGame(root)) {
+    const file = inventoryFile(root, slug, true);
+    if (!existsSync(file)) return [];
+    const path = file === standalone ? 'docs/decisions.json' : inventoryCandidates(slug)[1];
+    const value = readInventoryJson(file);
+    if (!Array.isArray(value)) throw new CommandError(`invalid decision inventory: ${path} is not an array`);
+    return value.map((entry: unknown) => ({ entry, path }));
+  }
   const [local, shared] = inventoryCandidates(slug).map((path) => {
     const file = join(root, path);
     if (!existsSync(file)) return [];
@@ -49,9 +96,10 @@ export function inventoryRecords(root: string, slug: string): { entry: unknown; 
  * `own` (the writable file, read strictly) plus the valid root entries it lacks. These only add lookups, so a root file
  * the game's PR cannot fix never fails a gate that `own` passes.
  */
-export function withSharedEntries(root: string, slug: string, own: Inventory): Inventory {
+export function withSharedEntries(root: string, slug: string, own: Inventory, rootGame?: boolean): Inventory {
+  if (inventoryFile(root, slug, rootGame) === join(root, 'docs', 'decisions.json')) return own;
   const shared = join(root, inventoryCandidates(slug)[1]);
-  if (shared === inventoryFile(root, slug) || !existsSync(shared)) return own;
+  if (shared === inventoryFile(root, slug, rootGame) || !existsSync(shared)) return own;
   try {
     return mergeInventory(
       own,
@@ -218,7 +266,8 @@ export function answeredOverlap(
   cwd: string,
   ask: { id?: string; topic: string; question: string },
 ): { repeats: AnsweredEntry[]; related: AnsweredEntry[] } {
-  const answered = answeredEntries(inventoryRecords(workspaceRoot(cwd), inventoryPath(cwd).slug));
+  const { slug, rootGame } = inventoryPath(cwd);
+  const answered = answeredEntries(inventoryRecords(workspaceRoot(cwd), slug, rootGame));
   const repeats = answered.filter(
     (entry) => (ask.id && entry.id === ask.id) || (entry.question && sameText(entry.question, ask.question)),
   );
