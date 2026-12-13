@@ -178,4 +178,17 @@ describe('filing a bug from the play menu (#1326)', () => {
     expect(sent).toHaveLength(REPORT_TEXT_MAX);
     expect(sent.startsWith('The goblin froze\n\n')).toBe(true);
   });
+
+  it('keeps the full snapshot link when the bug description fills the report limit', async () => {
+    const report = vi.fn().mockResolvedValue({ queued: true });
+    const snapshotLink = 'https://example.test/g/game?build=build_1&snapshot=snap_1';
+    await fileBug(
+      { admit: vi.fn(), report },
+      { ...target, owner: false },
+      { ...bug, text: 'x'.repeat(REPORT_TEXT_MAX), snapshotLink },
+    );
+    const sent = report.mock.calls[0]![0].text as string;
+    expect(sent.length).toBeLessThanOrEqual(REPORT_TEXT_MAX);
+    expect(sent).toContain(`Snapshot: ${snapshotLink}`);
+  });
 });

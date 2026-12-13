@@ -25,6 +25,7 @@ export {
 } from './GlassChrome';
 export { GlassDialog } from './GlassDialog';
 export { GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';
+export { GlassComposerCost } from './GlassComposerCost';
 export { GlassSelectionDots } from './GlassSelectionDots';
 export { GlassCheckbox, GlassField, GlassNoteField, GlassSegmented, GlassSelect, GlassSlider } from './GlassForms';
 export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice } from './GlassMedia';

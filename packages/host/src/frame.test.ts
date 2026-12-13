@@ -149,8 +149,10 @@ describe('createGameFrame', () => {
       const bridge = frame.bridge as unknown as { receive(message: unknown): void; transport: { send: () => void } };
       const send = vi.spyOn(bridge.transport, 'send').mockImplementation(() => undefined);
       try {
+        let trackedId: string | undefined;
         if (when === 'before') {
-          frame.send('editor.arena', { phase: 'edit', layout: [] });
+          trackedId = frame.sendTracked('editor.arena', { phase: 'edit', layout: [] });
+          expect(trackedId).toEqual(expect.any(String));
           expect(send).not.toHaveBeenCalled();
         }
         bridge.receive({
@@ -182,7 +184,9 @@ describe('createGameFrame', () => {
           expect((await frame.captureReplay())?.meta.replayable).toBe(true);
           frame.send('editor.arena', { phase: 'edit', layout: [] });
         }
-        expect(send).toHaveBeenCalledWith(expect.objectContaining({ t: 'editor.arena' }));
+        expect(send).toHaveBeenCalledWith(
+          expect.objectContaining({ t: 'editor.arena', ...(trackedId ? { id: trackedId } : {}) }),
+        );
         expect((await frame.captureReplay())?.meta.replayable).toBe(false);
       } finally {
         frame.dispose();
