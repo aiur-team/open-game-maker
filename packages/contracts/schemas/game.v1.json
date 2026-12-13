@@ -64,6 +64,41 @@
               "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$"
             }
           },
+          "arena": {
+            "type": "object",
+            "properties": {
+              "enemies": {
+                "minItems": 1,
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": [
+              "enemies"
+            ],
+            "additionalProperties": false
+          },
           "actions": {
             "maxItems": 100,
             "type": "array",

@@ -8,6 +8,15 @@ describe('C6 pause-halts', () => {
     expect((await c06Pause.run(fakeContext())).status).toBe('pass');
   });
 
+  it('rejects an external descriptor whose runtime reports a regular game', async () => {
+    const ctx = fakeContext({ manifest: { capabilities: ['external-game'] } });
+    ctx.open = fakeContext().open;
+
+    const result = await c06Pause.run(ctx);
+
+    expect(result).toMatchObject({ status: 'fail', detail: expect.stringContaining('runtime manifest') });
+  });
+
   it('requires an external probe and detects simulation movement while the SDK tick is paused', async () => {
     const movingSimulation = (capabilities: string[]) => {
       const ctx = fakeContext({ manifest: { capabilities } });

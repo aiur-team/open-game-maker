@@ -15,6 +15,8 @@ export const c06Pause: Check = {
   async run(ctx) {
     return withSession(ctx, {}, async (session) => {
       const external = session.manifest.capabilities.includes('external-game');
+      if (!external && ctx.game.manifest.capabilities.includes('external-game'))
+        return fail('runtime manifest must declare the external-game capability from the source descriptor');
       if (external && !session.manifest.capabilities.includes('external-state-probe'))
         return fail('external game must provide a simulation state probe for the pause check');
       if (external) {

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
@@ -55,6 +55,20 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
     const outputDirectories = ['.host', 'design', ...BUILD_KINDS.map((kind) => `build-${kind}`)];
     if (!sourceDirectory || outputDirectories.includes(sourceDirectory))
       throw new Error('Conformance output would overwrite files in the game directory');
+    // Vite empties build directories and report writers follow symlinks at their output paths.
+    const generatedPaths = [
+      ...outputDirectories,
+      '.host/game.mjs',
+      '.host/index.html',
+      '.host/main.js',
+      'manifest.json',
+      'conformance.json',
+      ...STILL_VIEWPORTS.map(({ name }) => `still-${name}.png`),
+    ];
+    const symlink = generatedPaths.find((path) =>
+      lstatSync(join(outDir, path), { throwIfNoEntry: false })?.isSymbolicLink(),
+    );
+    if (symlink) throw new Error(`Conformance output path is a symlink: ${symlink}`);
   }
   await mkdir(join(outDir, '.host'), { recursive: true });
   const closers: Closer[] = [];

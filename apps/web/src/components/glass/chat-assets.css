@@ -1,0 +1,46 @@
+.ogm-glass-asset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding-inline: 4px;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-glass-fill));
+  color: var(--ogm-ink-ink);
+  font: var(--ogm-component-message-system-font);
+}
+.ogm-glass-asset-chip > img {
+  flex: none;
+  border-radius: var(--ogm-radius-sm);
+  background: var(--ogm-component-orb-fill);
+  object-fit: contain;
+}
+.ogm-glass-asset-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ogm-glass-asset-chip > .ogm-glass-orb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ogm-glass-asset-chip > .ogm-glass-orb::after {
+  content: none;
+}
+.ogm-glass-asset-chip > .ogm-glass-orb .icon svg {
+  width: 14px;
+  height: 14px;
+}
+.ogm-asset-drawer-grip {
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 5px;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-component-border-light-tb);
+}

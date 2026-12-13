@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { launch } from '@ogm/gm-verify';
+import { acquireSlot, launch } from '@ogm/gm-verify';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CHECKS } from '../src/checks/index.js';
@@ -32,6 +32,24 @@ describe('runConformance', () => {
       expect(launch).not.toHaveBeenCalled();
     } finally {
       vi.mocked(launch).mockReset();
+    }
+  });
+
+  it('rejects a generated build directory linked to the source before writing outputs', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'gm-sdk-generated-output-'));
+    const gameDir = join(root, 'game');
+    const outDir = join(root, 'report');
+    mkdirSync(gameDir);
+    mkdirSync(outDir);
+    symlinkSync(gameDir, join(outDir, 'build-test'), 'dir');
+    vi.mocked(acquireSlot).mockRejectedValueOnce(new Error('output validation must finish before acquiring a slot'));
+
+    try {
+      await expect(runConformance({ gameDir, outDir, runtimeDir: root })).rejects.toThrow(/Conformance output/);
+      expect(existsSync(join(outDir, '.host'))).toBe(false);
+      expect(acquireSlot).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(acquireSlot).mockReset();
     }
   });
 

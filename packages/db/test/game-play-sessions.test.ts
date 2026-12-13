@@ -59,6 +59,7 @@ it('preserves historical aggregate play counts when upgrading', () => {
       '20261210041448_drop_families.sql',
       '20261210221222_variant_offers.sql',
       '20261211004418_play_snapshots.sql',
+      '20261212122110_devices.sql',
     ]);
     expect(sqlite.prepare('SELECT game_id, plays FROM game_play_totals').all()).toEqual([{ game_id: 'g', plays: 7 }]);
     expect(migrate({ sqlite }).applied).toEqual([]);

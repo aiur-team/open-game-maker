@@ -16,9 +16,12 @@ import { refusalsForCheck } from './rules.js';
 import { MIME } from './commands/packs/index.js';
 import { loadPublishIndex } from './publish-index-cache.js';
 
+// Special files must reach the descriptor's type check without blocking the worker on open.
+const inventoryReadFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+
 export async function readPublishLock(game: string): Promise<AssetsLock | null> {
   const lockPath = join(game, 'assets.lock.json');
-  const file = await open(lockPath, constants.O_RDONLY | constants.O_NOFOLLOW).catch((error: NodeJS.ErrnoException) => {
+  const file = await open(lockPath, inventoryReadFlags).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null;
     if (error.code === 'ELOOP') throw new Error('assets.lock.json must be a regular file');
     throw error;
@@ -55,13 +58,11 @@ export async function readPublishInventory(game: string): Promise<AssetsLock | n
   });
   if (hostDir && !hostDir.isDirectory()) throw new Error('host-media must be a directory');
   for (const path of ['loading-assets.json', ...(hostDir ? ['host-media/assets.lock.json'] : [])]) {
-    const file = await open(join(game, path), constants.O_RDONLY | constants.O_NOFOLLOW).catch(
-      (error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return null;
-        if (error.code === 'ELOOP') throw new Error(`${path} must be a regular file`);
-        throw error;
-      },
-    );
+    const file = await open(join(game, path), inventoryReadFlags).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      if (error.code === 'ELOOP') throw new Error(`${path} must be a regular file`);
+      throw error;
+    });
     if (!file) continue;
     let loading: LockEntry[];
     try {
