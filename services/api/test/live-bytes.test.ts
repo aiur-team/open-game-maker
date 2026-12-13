@@ -185,7 +185,9 @@ it.each([
     const refreshedAccessId = 'lv-22222222-2222-2222-2222-222222222222';
     const cancel = vi.fn();
     const responseHeaders = { 'content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' };
-    const fetch = vi.fn(async (_target: URL) => new Response('refreshed live bytes', { headers: responseHeaders }));
+    const fetch = vi.fn<(target: URL) => Promise<Response>>(
+      async () => new Response('refreshed live bytes', { headers: responseHeaders }),
+    );
     const reopen = async () => {
       state.accessId = refreshedAccessId;
       expect((await app.request(live)).status).toBe(200);

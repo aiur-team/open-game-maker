@@ -7,6 +7,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
+import { gameManifestSchema } from '@ogm/contracts/game';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
@@ -14,6 +15,7 @@ import {
   type Bridge,
   type HostBridgeOptions as TransportOptions,
 } from '@ogm/iframe-bridge';
+import { z } from 'zod';
 
 export type Role = 'owner' | 'editor' | 'player' | 'watcher';
 export type HostFailure = { code: string; message: string };
@@ -48,8 +50,43 @@ export function canApply(role: Role): boolean {
   return role === 'owner' || role === 'editor';
 }
 
-function parseInbound(raw: unknown): Envelope<string, unknown> | null {
+const readyPadEnvelope = z.looseObject({
+  t: z.literal('ready'),
+  payload: z.looseObject({
+    manifest: z.looseObject({
+      portable: z.looseObject({ pad: z.record(z.string(), z.unknown()) }),
+    }),
+  }),
+});
+const ignoredStartBindings = Symbol('ignoredStartBindings');
+type InboundEnvelope = Envelope<string, unknown> & { [ignoredStartBindings]?: string[] };
+
+function parseInbound(raw: unknown): InboundEnvelope | null {
   const message = gameToHostSchema.safeParse(raw);
+  if (message.success && (message.data.t !== 'ready' || message.data.payload.manifest.portable)) {
+    return message.data;
+  }
+  // The wire schema drops invalid optional fields. Inspect the original pad before losing its valid bindings.
+  const ready = readyPadEnvelope.safeParse(raw);
+  if (ready.success) {
+    const { payload } = ready.data;
+    const { manifest } = payload;
+    const { portable } = manifest;
+    const startActions = Object.keys(portable.pad).filter((action) => portable.pad[action] === 'start');
+    if (startActions.length) {
+      const pad = { ...portable.pad };
+      // Validate the action names and other values with a legal placeholder before removing Start.
+      for (const action of startActions) pad[action] = 'south';
+      if (gameManifestSchema.shape.portable.safeParse({ ...portable, pad }).success) {
+        for (const action of startActions) delete pad[action];
+        const recovered = gameToHostSchema.safeParse({
+          ...ready.data,
+          payload: { ...payload, manifest: { ...manifest, portable: { ...portable, pad } } },
+        });
+        if (recovered.success) return { ...recovered.data, [ignoredStartBindings]: startActions };
+      }
+    }
+  }
   if (message.success) return message.data;
   const hello = gameHelloSchema.safeParse(raw);
   return hello.success ? hello.data : null;
@@ -203,6 +240,17 @@ export class HostBridge {
     return this.saveForHost(result.data.payload.save);
   }
 
+  /** Request the game's final save flush before the host suspends. */
+  async suspend(): Promise<void> {
+    if (!this.readyPayload) throw new BridgeError('not_ready');
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'lifecycle.suspend', payload: {} });
+    const reply = await this.transport.request<Envelope<string, unknown>>(request, 250);
+    const result = gameToHostSchema.safeParse(reply);
+    if (!result.success || result.data.t !== 'lifecycle.suspend.ack' || result.data.replyTo !== request.id) {
+      throw new Error('Suspend was not acknowledged');
+    }
+  }
+
   /** Serialize the running game now, for a named snapshot (#2330). Games built before it time out. */
   async captureSave(): Promise<HostPayload<'save.restore'>> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
@@ -279,7 +327,7 @@ export class HostBridge {
     this.queued.length = 0;
   }
 
-  private receive(message: Envelope<string, unknown>): void {
+  private receive(message: InboundEnvelope): void {
     if (this.closed || message.t === 'hello') return;
     const parsed = gameToHostSchema.safeParse(message);
     if (!parsed.success) return;
@@ -300,6 +348,11 @@ export class HostBridge {
         return this.fatal('protocol-mismatch', `expected protocol ${SDK_PROTOCOL}`);
       }
       if (this.readyPayload) return;
+      const ignored = message[ignoredStartBindings];
+      if (ignored) {
+        const details = this.options.ownedData ? '' : ` ${JSON.stringify(ignored)}`;
+        console.error(`Ignoring portable.pad actions${details} bound to reserved start`);
+      }
       this.readyPayload = parsed.data.payload;
       if (this.readyTimer) clearTimeout(this.readyTimer);
       this.resolveReady(parsed.data.payload);

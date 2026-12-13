@@ -1,4 +1,4 @@
-import { gameHeaders, webTierSchema, type ViewId, type WebTier } from '@ogm/contracts';
+import { gameHeaders, webTierSchema, type Profile, type Tier, type ViewId, type WebTier } from '@ogm/contracts';
 import {
   chromium,
   webkit,
@@ -28,6 +28,23 @@ export const VIEWPORTS: Record<ViewportName, BrowserContextOptions> = {
   tablet: { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   'tablet-landscape': { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 };
+
+/** Portable standard §7, with the Mini Flip panel dimensions from HX-03. */
+export const PROFILE_VIEWPORTS = {
+  mini: [
+    { width: 752, height: 560 },
+    { width: 640, height: 480 },
+  ],
+  'handheld-linux': [
+    { width: 640, height: 480 },
+    { width: 1280, height: 720 },
+  ],
+  'handheld-android': [
+    { width: 640, height: 480 },
+    { width: 1920, height: 1080 },
+  ],
+  deck: [{ width: 1280, height: 800 }],
+} as const satisfies Record<Exclude<Profile, 'web'>, readonly { width: number; height: number }[]>;
 
 const PAST_PAUSE = 'Cannot fast-forward to the past';
 
@@ -111,8 +128,8 @@ export type AppFrame = {
   localUrl?: string;
 };
 
-/** The host frame page for a local build served at `gamesUrl`; the shell passes that URL's query on to the game. */
-export function hostFrameUrl(shellUrl: string, gamesUrl: string, tier: WebTier, title: string): string {
+/** The capture shell forwards query parameters to the frame of a local web or portable build. */
+export function hostFrameUrl(shellUrl: string, gamesUrl: string, tier: Tier, title: string): string {
   const url = new URL('host-shell.html', shellUrl);
   url.searchParams.set('games', gamesUrl);
   url.searchParams.set('tier', tier);

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema } from '@ogm/contracts';
@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { completeBuildCache } from '../builds/cache-plan.js';
+import { hasDeclaredUiLibrary, verifyUiLibraryContents } from '../builds/ui-library.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
 
 /** Install a prebuilt template as a private draft, without replacing a build that has already landed. */
@@ -22,8 +23,23 @@ export async function installStarterBuild(
   if (!/^[0-9a-f]{40}$/.test(gitSha)) throw new Error('starter_sha_invalid');
   const readJson = async (...path: string[]) => JSON.parse(await readFile(join(source, ...path), 'utf8')) as unknown;
   const manifest = builtGameManifestSchema.parse(await readJson('manifest.json'));
+  const localLock = join(source, 'assets.lock.json');
+  const templateLock = join(source, '..', '..', 'assets.lock.json');
+  const localLockStat = await lstat(localLock).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  const templateLockStat = localLockStat
+    ? undefined
+    : await lstat(templateLock).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+      });
+  if (!(await hasDeclaredUiLibrary(source, manifest.uiLibrary))) throw new Error('starter_manifest_invalid');
   DesignDocSchema.parse(await readJson('design', 'design.json'));
   creditsDocumentSchema.parse(await readJson('credits.json'));
+  if (!(await verifyUiLibraryContents(source, manifest.uiLibrary, localLockStat ? localLock : templateLock)))
+    throw new Error('starter_manifest_invalid');
   // Starter assets must remain relative to their build so the isolated frame can resolve them.
   if ((await readFile(join(source, 'index.html'), 'utf8')).includes('="/assets/'))
     throw new Error('starter_root_assets');
@@ -38,6 +54,8 @@ export async function installStarterBuild(
   try {
     await mkdir(staging, { recursive: true });
     await cp(source, staging, { recursive: true });
+    if (manifest.uiLibrary && !localLockStat && templateLockStat?.isFile())
+      await cp(templateLock, join(staging, 'assets.lock.json'));
     // The built-in templates have no locked assets; gm build normally writes this manifest for game builds.
     await mkdir(join(staging, 'assets'), { recursive: true });
     const assetManifest = join(staging, 'assets', 'manifest.json');
@@ -49,14 +67,16 @@ export async function installStarterBuild(
       },
     );
     if (!hasAssetManifest) {
-      const lock = await readFile(join(source, '..', '..', 'assets.lock.json'), 'utf8').catch(
-        (error: NodeJS.ErrnoException) => {
+      // Only gallery builds use the dist-local lock as verification input.
+      const starterLocks = manifest.uiLibrary ? [localLock, templateLock] : [templateLock];
+      for (const path of starterLocks) {
+        const lock = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
           if (error.code === 'ENOENT') return null;
           throw error;
-        },
-      );
-      if (lock !== null && AssetsLockSchema.parse(JSON.parse(lock)).assets.length > 0)
-        throw new Error('starter_assets_require_build');
+        });
+        if (lock !== null && AssetsLockSchema.parse(JSON.parse(lock)).assets.length > 0)
+          throw new Error('starter_assets_require_build');
+      }
       await writeFile(
         assetManifest,
         JSON.stringify({ version: 1, tiers: ['desktop', 'mobile', 'low'], files: {}, assets: {} }),
@@ -70,7 +90,13 @@ export async function installStarterBuild(
       previousBuildId: null,
       sdkVersion: manifest.sdk,
       privateAssets: true,
+      uiLibrary: manifest.uiLibrary,
     });
+    if (manifest.uiLibrary) {
+      const temporaryDisplay = join(staging, `.ogm-display-${randomUUID()}.tmp`);
+      await writeFile(temporaryDisplay, JSON.stringify({ uiLibrary: manifest.uiLibrary }));
+      await rename(temporaryDisplay, join(staging, '.ogm-display.json'));
+    }
     await markComplete(staging);
     await mkdir(join(deps.config.gamesRoot, gameId), { recursive: true });
     await rename(staging, target);

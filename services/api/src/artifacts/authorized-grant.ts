@@ -13,6 +13,21 @@ import { currentPublishedBuild, publishedBuilds, recentlySupersededBuild } from 
 
 type GrantOptions = { existingFrame?: boolean; snapshotId?: string | undefined };
 
+export function findGrantableBuild(deps: AppDeps, gameId: string, buildId: string) {
+  return deps.db
+    .select()
+    .from(schema.builds)
+    .where(
+      and(
+        eq(schema.builds.id, buildId),
+        eq(schema.builds.gameId, gameId),
+        eq(schema.builds.status, 'tested'),
+        eq(schema.builds.artifact, 'present'),
+      ),
+    )
+    .get();
+}
+
 export async function authorizedGrant(
   deps: AppDeps,
   principal: Principal,
@@ -34,18 +49,7 @@ export async function authorizedGrantRole(
 ): Promise<'owner' | 'player' | null> {
   if (principal.kind !== 'user') return null;
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-  const build = deps.db
-    .select()
-    .from(schema.builds)
-    .where(
-      and(
-        eq(schema.builds.id, buildId),
-        eq(schema.builds.gameId, gameId),
-        eq(schema.builds.status, 'tested'),
-        eq(schema.builds.artifact, 'present'),
-      ),
-    )
-    .get();
+  const build = findGrantableBuild(deps, gameId, buildId);
   if (!game || !build || !(await isComplete(buildDir(deps.config.gamesRoot, game.id, build.id)))) return null;
   const access = (): 'owner' | 'player' | null => {
     const latest = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();

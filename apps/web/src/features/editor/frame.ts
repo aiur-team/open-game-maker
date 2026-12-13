@@ -26,7 +26,12 @@ import type {
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
 
-import { menuHandledStart } from '../../lib/input/gamepad';
+import {
+  dispatchGamepadEscape,
+  gamepadHudDialog,
+  menuHandledStart,
+  registerGamepadStartOwner,
+} from '../../lib/input/gamepad';
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { breadcrumb } from '../telemetry/telemetry';
 
@@ -195,6 +200,10 @@ export type MountGameFrameOptions = {
   onEvent?(kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown): void;
   /** A non-fatal failure inside the game frame; the game keeps running. */
   onFault?(fault: GameFault): void;
+  /** Whether the embedding surface delegates Start to the frame. */
+  canHandleGamepadStart?(): boolean;
+  /** Pause or another host menu has taken input, including before its dialog renders. */
+  isHostMenuOpen?(): boolean;
   onPauseRequest?(): void;
   onRoomMessage?(envelope: Envelope<string, unknown>): void;
   onLoadDone?(measurement: GameLoadDone): void;
@@ -270,6 +279,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let saveWriteSubscribers = 0;
   let startupWriteWindow = true;
   let currentMode = options.mode;
+  const handlesSystemButtons = () =>
+    currentMode === 'play' && current.bridgeState !== 'error' && !options.container.closest('[inert]');
+  const handlesGamepadStart = () => handlesSystemButtons() && options.canHandleGamepadStart?.() !== false;
   let roomMessageSequence = 0;
   const emitRoomMessage = (type: GameToHost['t'], payload: unknown) => {
     roomMessageSequence += 1;
@@ -421,9 +433,18 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       onSystemButton: (button, input) => {
         if (disposed) return;
         if (button === 'pause') {
-          // The app shell may have already used this same Start press to close the menu.
-          if (input.button !== 'start' || !menuHandledStart(input.deviceIndex)) options.onPauseRequest?.();
-        } else if (current.back?.enabled && (options.allowGamepadBack?.() ?? true)) {
+          if (!options.onPauseRequest || !handlesGamepadStart()) return;
+          // The app can consume Start before a route change gives this frame control.
+          if (input.button === 'start' && menuHandledStart(input.deviceIndex)) return;
+          if (!dispatchGamepadEscape()) options.onPauseRequest();
+        } else if (
+          options.hostBack &&
+          handlesSystemButtons() &&
+          current.back?.enabled &&
+          options.allowGamepadBack?.() !== false &&
+          !options.isHostMenuOpen?.() &&
+          !gamepadHudDialog()
+        ) {
           frame.send('navigation.back', {});
         }
       },
@@ -674,6 +695,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       'net.pause.position',
     ] as const
   ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
+  const stopGamepadStart = options.onPauseRequest && registerGamepadStartOwner(handlesGamepadStart);
 
   let currentSettings: PlayerSettings | undefined;
   let editorMusicMuted = false;
@@ -902,6 +924,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     dispose: () => {
       if (disposed) return;
       disposed = true;
+      stopGamepadStart?.();
       clearLoadStall();
       clearFirstFrameTimer();
       saveLoadErrors.clear();
