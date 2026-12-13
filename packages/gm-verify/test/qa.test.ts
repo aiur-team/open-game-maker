@@ -177,9 +177,19 @@ describe('qa report', () => {
     const report = writeQaReport(dir, rules);
     expect(report.verdict).toBe('unchecked');
     const md = readFileSync(report.path, 'utf8');
+    expect(md).toContain('## Journey solo-cpu (desktop)');
     expect(md).toContain('| click "Solo" | pass |');
     expect(md).toContain('| look: Is the board drawn? | unchecked |');
     expect(md).toContain('Unchecked: solo-cpu: clip (ffmpeg not found on PATH)');
+  });
+
+  it('names the input profile in the heading when it overrides the viewport', () => {
+    const dir = runDir();
+    const path = join(dir, 'solo-cpu', 'journey-result.json');
+    const result = JSON.parse(readFileSync(path, 'utf8')) as DriveResult;
+    writeFileSync(path, JSON.stringify({ ...result, profile: 'miyoo-mini-flip' }));
+    const report = writeQaReport(dir, []);
+    expect(readFileSync(report.path, 'utf8')).toContain('## Journey solo-cpu (miyoo-mini-flip)');
   });
 
   it('passes only when every step passed and every look was answered yes, and fails on one no', () => {

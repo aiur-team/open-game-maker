@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,6 +11,7 @@ import { launch } from '../src/browser.js';
 import { fakePadSpec, installFakePad, profileContext } from '../src/handheld/pad.js';
 import { DRIVE_RESULT, driveJourney } from '../src/qa/drive.js';
 import { soloJourneySchema, stepSchema } from '../src/qa/journey.js';
+import { writeQaReport } from '../src/qa/look.js';
 import { Player } from '../src/qa/player.js';
 import { serveQaGame } from './qa-fixture-server.js';
 
@@ -112,11 +113,23 @@ poller.start();`,
       const samples = await page.evaluate(() => (window as unknown as { samples: unknown[] }).samples);
       expect(samples).toContainEqual({ move: { x: 0, y: -1 }, jump: true });
       expect(samples.at(-1)).toEqual({ move: { x: 0, y: 0 }, jump: false });
-      const refused = await player.run(stepSchema.parse({ do: 'pad', buttons: ['r3'] }), 1);
-      expect(refused).toMatchObject({ ok: false, error: expect.stringContaining('has no r3 (button 11)') });
     } finally {
       await page.close();
     }
+  });
+
+  it('rejects a button missing from the profile selected by a journey', async () => {
+    const journey = soloJourneySchema.parse({
+      name: 'miyoo-r3',
+      profile: 'miyoo-mini-flip',
+      steps: [{ do: 'pad', buttons: ['r3'] }],
+    });
+    const result = await driveJourney(browser, game.url, journey, {
+      outDir: output,
+      ffmpegBinary: 'no-such-ffmpeg',
+    });
+    expect(result.verdict).toBe('fail');
+    expect(result.steps[0]).toMatchObject({ ok: false, error: expect.stringContaining('has no r3 (button 11)') });
   });
 
   it.each([
@@ -173,12 +186,18 @@ poller.start();`,
       profile: 'unknown',
       steps: [{ do: 'shot', name: 'x' }],
     });
-    const dir = join(output, journey.name);
-    mkdirSync(dir);
+    const outDir = join(output, 'unknown-profile-run');
+    const dir = join(outDir, journey.name);
+    mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, DRIVE_RESULT), '{"verdict":"pass"}');
-    await expect(driveJourney(browser, game.url, journey, { outDir: output })).rejects.toThrow(
-      'unknown input profile unknown',
-    );
-    expect(existsSync(join(dir, DRIVE_RESULT))).toBe(false);
+    const result = await driveJourney(browser, game.url, journey, { outDir });
+    expect(result).toMatchObject({
+      verdict: 'fail',
+      profile: 'unknown',
+      skipped: 1,
+      steps: [{ ok: false, error: 'unknown input profile unknown' }],
+    });
+    expect(JSON.parse(readFileSync(join(dir, DRIVE_RESULT), 'utf8'))).toEqual(result);
+    expect(writeQaReport(outDir, []).verdict).toBe('fail');
   });
 });
