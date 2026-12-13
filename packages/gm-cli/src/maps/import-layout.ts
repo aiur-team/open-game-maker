@@ -4,11 +4,12 @@ import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { loadInspirationCard, statusAllowed } from '@ogm/asset-cards';
+import { collectionParts } from '@ogm/asset-cards/lock-entry';
 import { layoutMetrics, layoutSourceMatches, polygonArea, validateLayoutSpec } from '@ogm/contracts';
 import type { MapLayoutSpec } from '@ogm/contracts';
 
 import { CommandError } from '../command.js';
-import { libraryPath, relKey, sha256File } from '../packs/hashwalk.js';
+import { libraryPath, relKey, sha256File, walk } from '../packs/hashwalk.js';
 import { lockTargets } from '../packs/tag.js';
 
 type Computed = MapLayoutSpec['tags']['computed'];
@@ -104,6 +105,46 @@ async function currentJson(path: string): Promise<unknown> {
   }
 }
 
+function samePublishedGraph(input: unknown, spec: MapLayoutSpec): boolean {
+  if (isDeepStrictEqual(input, spec)) return true;
+  const checked = validateLayoutSpec(input);
+  if (!checked.ok || checked.spec.rooms.length !== spec.rooms.length) return false;
+  const graph = structuredClone(checked.spec);
+  graph.source.required_use ??= 'derive-layout';
+  delete graph.tags.computed.level_change_count;
+  delete graph.tags.computed.longest_path_rooms;
+  for (const [index, room] of graph.rooms.entries()) {
+    const expected = spec.rooms[index]!;
+    if (room.area_cells === undefined && expected.area_cells !== undefined) room.area_cells = expected.area_cells;
+    if (room.size_class === undefined && expected.size_class !== undefined) room.size_class = expected.size_class;
+  }
+  return isDeepStrictEqual(graph, spec);
+}
+
+async function existingLayoutPath(
+  layouts: string,
+  canonical: string,
+  spec: MapLayoutSpec,
+): Promise<string | undefined> {
+  let found: string | undefined;
+  const canonicalGraph = await currentJson(canonical);
+  if (canonicalGraph !== undefined) {
+    if (!samePublishedGraph(canonicalGraph, spec)) throw new CommandError(`layout "${spec.id}" already exists`);
+    found = canonical;
+  }
+  for await (const file of walk(layouts, layouts)) {
+    if (file.abs === canonical || !file.rel.endsWith('.layout.json')) continue;
+    const graph = await currentJson(file.abs).catch((error: unknown) => {
+      if (!(error instanceof SyntaxError)) throw error;
+    });
+    if (!record(graph) || graph.id !== spec.id || !record(graph.source) || graph.source.card_id !== spec.source.card_id)
+      continue;
+    if (found || !samePublishedGraph(graph, spec)) throw new CommandError(`layout "${spec.id}" already exists`);
+    found = file.abs;
+  }
+  return found;
+}
+
 async function publishJson(path: string, data: unknown, replace: boolean): Promise<void> {
   const temporary = join(dirname(path), `.${randomUUID()}.tmp`);
   try {
@@ -119,7 +160,7 @@ async function publishJson(path: string, data: unknown, replace: boolean): Promi
 
 export async function importLayout(assetsRoot: string, spec: MapLayoutSpec): Promise<string> {
   const root = await realpath(assetsRoot);
-  const collection = spec.source.card_id.split('/')[0]!.slice(3);
+  const { slug: collection } = collectionParts(spec.source.card_id);
   const collectionRoot = join(root, 'inspiration', collection);
   if (!spec.id.startsWith(`layout:${spec.source.card_id.slice(3)}#`))
     throw new CommandError('layout id must be based on its source card id');
@@ -141,9 +182,11 @@ export async function importLayout(assetsRoot: string, spec: MapLayoutSpec): Pro
 }
 
 async function linkLayout(root: string, collectionRoot: string, spec: MapLayoutSpec): Promise<string> {
-  const loaded = await loadInspirationCard(root, spec.source.card_id);
+  const loaded = await loadInspirationCard(root, spec.source.card_id).catch((error: unknown) => {
+    throw new CommandError(error instanceof Error ? error.message : String(error));
+  });
   if (!loaded) throw new CommandError(`no unique inspiration card for "${spec.source.card_id}"`);
-  const { path: cardPath, raw, card } = loaded;
+  const { path: cardPath, raw, card, collectionPath, parent } = loaded;
   if (
     card.kind !== 'inspiration' ||
     card.subkind !== 'map' ||
@@ -159,19 +202,33 @@ async function linkLayout(root: string, collectionRoot: string, spec: MapLayoutS
     throw new CommandError('layout source content hash does not match the map card');
   if ((await realpath(cardPath)) !== cardPath) throw new CommandError('the map card path must not contain symlinks');
 
-  const primary = card.source?.files.find((file) => file.role === 'primary');
-  const sourcePath = primary && libraryPath(collectionRoot, primary.path);
+  const files = card.source?.files ?? [];
+  const primary = files.find((file) => file.role === 'primary') ?? files.find((file) => file.role === undefined);
+  const { version } = collectionParts(card.id);
+  if (version === '.' || version === '..') throw new CommandError('invalid map collection version');
+  const extracted = join(collectionRoot, version, 'extracted');
+  const extractedInfo = await lstat(extracted).catch((error: unknown) => {
+    if (!missing(error)) throw error;
+  });
+  const sourcePath = primary && libraryPath(extractedInfo ? extracted : collectionRoot, primary.path);
   if (
     !sourcePath ||
+    primary?.sha256 !== spec.source.content_hash ||
     (await realpath(sourcePath).catch(() => undefined)) !== sourcePath ||
     !(await lstat(sourcePath)).isFile() ||
     `sha256:${await sha256File(sourcePath)}` !== spec.source.content_hash
   )
     throw new CommandError('layout source content hash could not be verified against the primary map file');
   const layouts = join(collectionRoot, 'layouts');
-  const key = createHash('sha256').update(spec.id).digest('hex');
-  const path = join(layouts, `${key}.layout.json`);
-  if (!isDeepStrictEqual(await currentJson(cardPath), raw)) throw new CommandError('map card changed; retry import');
+  const key = createHash('sha256')
+    .update(JSON.stringify([spec.source.card_id, spec.id]))
+    .digest('hex');
+  const canonical = join(layouts, `${key}.layout.json`);
+  const checkCards = async () => {
+    if (!isDeepStrictEqual(await currentJson(cardPath), raw)) throw new CommandError('map card changed; retry import');
+    if (!isDeepStrictEqual(await currentJson(collectionPath), parent))
+      throw new CommandError('map collection card changed; retry import');
+  };
   const linked = raw.map.layout_spec.id;
   if (linked && linked !== spec.id) throw new CommandError(`map card already links layout "${linked}"`);
   if (
@@ -185,16 +242,18 @@ async function linkLayout(root: string, collectionRoot: string, spec: MapLayoutS
     throw new CommandError('map layout association is locked on the source card');
   await mkdir(layouts, { recursive: true, mode: 0o700 });
   if ((await realpath(layouts)) !== layouts) throw new CommandError('the layouts path must not contain symlinks');
-  const existing = await currentJson(path);
-  if (existing === undefined && !linked) await publishJson(path, spec, false);
-  else if (!isDeepStrictEqual(existing, spec))
-    throw new CommandError(`layout "${spec.id}" already exists or is linked`);
+  const existing = await existingLayoutPath(layouts, canonical, spec);
+  await checkCards();
+  if (!existing) {
+    if (linked) throw new CommandError(`map card links missing layout "${linked}"`);
+    await publishJson(canonical, spec, false);
+  }
 
   // Publish the graph first. A retry can finish linking the same graph after an interrupted card write.
   if (!linked) {
-    if (!isDeepStrictEqual(await currentJson(cardPath), raw)) throw new CommandError('map card changed; retry import');
+    await checkCards();
     raw.map.layout_spec = { id: spec.id, status: 'extracted', confidence: spec.extraction.confidence };
     await publishJson(cardPath, raw, true);
   }
-  return relKey(root, path);
+  return relKey(root, existing ?? canonical);
 }

@@ -74,7 +74,7 @@ that reads the whole index finds the edit and refreshes that pack.
 ## Map-inspiration index
 
 On the asset host, run `gm maps import <layout.json>` for each reviewed graph before rebuilding the index. Use the
-[C3 map layout schema](../research/v0.5/schemas/map-layout-spec.schema.json), with `extraction.status` set to
+[C3 map layout schema](../../packages/contracts/schemas/map-layout-spec.schema.json), with `extraction.status` set to
 `extracted` and `source` set to the exact card ID and source hash used at extraction. The command fills in room
 areas, size classes and `tags.computed`. Before import, verify and record the extraction's polygon validity, room
 overlap, connection placement, graph connectivity, and image grid alignment for gridded maps. Keep candidate JSON,

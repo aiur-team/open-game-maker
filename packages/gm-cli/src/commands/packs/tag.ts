@@ -26,7 +26,7 @@ import {
 
 const REPO = fileURLToPath(new URL('../../../../../', import.meta.url));
 
-type Stage = { label: string; script: string; args: string[] };
+type Stage = { label: string; script: string; args: string[]; inheritsCollectionLock?: boolean };
 
 function stages(kind: TagKind, assetsRoot: string, slugs: readonly string[], workers: number, limit: number): Stage[] {
   const common = [...slugs.flatMap((slug) => ['--only', slug]), '--limit', String(limit), '--json'];
@@ -54,7 +54,8 @@ function stages(kind: TagKind, assetsRoot: string, slugs: readonly string[], wor
       {
         label: 'map cards',
         script: 'scripts/py/maps/tag_maps.py',
-        args: ['cards', '--limit', String(limit), '--json', '--tag-lock-held'],
+        args: ['cards', '--limit', String(limit), '--json', '--tag-lock-fd', '3'],
+        inheritsCollectionLock: true,
       },
     ];
   }
@@ -85,6 +86,7 @@ async function executeStages(options: {
   workers: number;
   limit: number;
   records: WorkerRecord[];
+  collectionLockFd?: number;
 }): Promise<void> {
   const env = workerEnvironment({
     assetsRoot: options.assetsRoot,
@@ -93,6 +95,8 @@ async function executeStages(options: {
   });
   const python = await resolvePython(REPO);
   for (const stage of stages(options.kind, options.assetsRoot, options.slugs, options.workers, options.limit)) {
+    const collectionLockFd = stage.inheritsCollectionLock ? options.collectionLockFd : undefined;
+    if (stage.inheritsCollectionLock && collectionLockFd === undefined) throw new Error('map worker requires a lock');
     const onRecord: RunJsonWorkerOptions['onRecord'] = (record) => {
       assertWorkerRecord(record);
       options.records.push(record);
@@ -105,6 +109,7 @@ async function executeStages(options: {
       cwd: REPO,
       env,
       onRecord,
+      ...(collectionLockFd === undefined ? {} : { collectionLockFd }),
     });
   }
 }
@@ -174,7 +179,16 @@ async function run(ctx: GmContext, args: string[], flags: Record<string, unknown
       const slugs = targets.map((target) => target.slug);
       if (selectedPreviews === 0 || previewFailures.length < selectedPreviews) {
         const workerLimit = limit > 0 ? limit - previewFailures.length : 0;
-        await executeStages({ ctx, assetsRoot, kind, slugs, workers, limit: workerLimit, records });
+        await executeStages({
+          ctx,
+          assetsRoot,
+          kind,
+          slugs,
+          workers,
+          limit: workerLimit,
+          records,
+          ...(kind === 'map' ? { collectionLockFd: unlock.descriptor(targets[0]!.root) } : {}),
+        });
       }
       records.push(...previewFailures);
       const validated = await validateWorkerCards(assetsRoot, targets, records, snapshot);

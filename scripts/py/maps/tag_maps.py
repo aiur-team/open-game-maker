@@ -11,7 +11,7 @@ decides only when they say nothing, and its judgments are ranked by lift against
 Kevin's first review (2026-10-29) added map.is_map, map.usable, map.view and map.scale. They come from folder and file names
 plus ink coverage, not CLIP: zero-shot CLIP called a castle plan a "diagram" and a city panorama "top-down". Non-maps (standees,
 tokens, symbol sheets, papercraft) and unusable maps keep their cards so search can filter them out."""
-import argparse, copy, fcntl, hashlib, json, os, re, subprocess, sys
+import argparse, copy, fcntl, hashlib, json, os, re, stat, subprocess, sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from multiprocessing import Pool
@@ -621,8 +621,24 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--tag-lock-held", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--tag-lock-fd", type=int, help=argparse.SUPPRESS)
     a = ap.parse_args()
+    if a.step == "analyse":
+        run_step(a)
+        return
+    lock_path = COLL_DIR / ".gm-tag.lock"
+    inherited = a.tag_lock_fd is not None
+    fd = a.tag_lock_fd if inherited else os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "r+") as lock:
+        lock_stat = os.fstat(fd)
+        if not stat.S_ISREG(lock_stat.st_mode) or not os.path.samestat(lock_stat, lock_path.lstat()):
+            raise ValueError("invalid map collection lock descriptor")
+        # An inherited fd shares the CLI's existing lock even if the CLI exits.
+        fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if inherited else 0))
+        run_step(a)
+
+
+def run_step(a):
     if (COLL_DIR / "collection.card.json").is_symlink():
         raise ValueError("collection card symlinks are not allowed")
     if (COLL_DIR / "cards").is_symlink():
@@ -649,14 +665,8 @@ def main():
         emit({"done": dict(c)}, a.json, summary=True)
         if c.get("fail"):
             raise SystemExit(1)
-    elif a.tag_lock_held:
-        cards(a.json, a.limit, policy)
     else:
-        # gm packs tag and gm maps import share the same collection lock.
-        lock_path = COLL_DIR / ".gm-tag.lock"
-        with os.fdopen(os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "r+") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            cards(a.json, a.limit, policy)
+        cards(a.json, a.limit, policy)
 
 
 if __name__ == "__main__":

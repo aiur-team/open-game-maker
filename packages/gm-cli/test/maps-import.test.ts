@@ -1,6 +1,15 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { AssetCard, MapLayoutSpec } from '@ogm/contracts';
@@ -113,6 +122,39 @@ describe('gm maps import', () => {
     expect(readdirSync(layouts, { recursive: true, encoding: 'utf8' })).toEqual(files);
   });
 
+  it('reuses a graph at an existing library filename and rejects a conflicting graph with its identity', async () => {
+    const { candidate, importLayout, layouts, sourceCard } = testMap();
+    const pendingCard = readFileSync(sourceCard, 'utf8');
+    expect((await importLayout(candidate)).code).toBe(0);
+    const [published] = readdirSync(layouts);
+    const namedGraph = join(layouts, 'reviewed/dungeon.layout.json');
+    mkdirSync(dirname(namedGraph));
+    renameSync(join(layouts, published!), namedGraph);
+    const legacyGraph = JSON.parse(readFileSync(namedGraph, 'utf8')) as MapLayoutSpec;
+    delete legacyGraph.source.required_use;
+    delete legacyGraph.rooms[0]!.area_cells;
+    delete legacyGraph.rooms[0]!.size_class;
+    legacyGraph.tags.computed.level_change_count = 0;
+    legacyGraph.tags.computed.longest_path_rooms = 4;
+    const savedGraph = JSON.stringify(legacyGraph);
+    writeFileSync(namedGraph, savedGraph);
+    const savedCard = readFileSync(sourceCard, 'utf8');
+    const retry = await importLayout(candidate);
+    expect(retry.code, retry.err.join('\n')).toBe(0);
+
+    writeFileSync(sourceCard, pendingCard);
+    const conflict = await importLayout({ ...candidate, notes: 'A different reviewed layout' });
+    expect(conflict.code).toBe(1);
+    expect(conflict.err.join('\n')).toContain('already exists');
+    expect(readFileSync(sourceCard, 'utf8')).toBe(pendingCard);
+    expect(readdirSync(layouts)).toEqual(['reviewed']);
+    expect(readFileSync(namedGraph, 'utf8')).toBe(savedGraph);
+
+    expect((await importLayout(candidate)).code).toBe(0);
+    expect(readFileSync(sourceCard, 'utf8')).toBe(savedCard);
+    expect(readdirSync(layouts)).toEqual(['reviewed']);
+  });
+
   it('refuses to link a symlinked graph after an interrupted import', async () => {
     const { candidate, importLayout, layouts, sourceCard } = testMap();
     const pendingCard = readFileSync(sourceCard, 'utf8');
@@ -145,6 +187,21 @@ describe('gm maps import', () => {
     expect(existsSync(layouts)).toBe(false);
   });
 
+  it('reads the primary file from the exact versioned extraction folder', async () => {
+    const { root, candidate, card, importLayout, sourceCard } = testMap();
+    const primary = card.source!.files[0]!.path;
+    const original = join(root, ANNUAL, primary);
+    const extracted = join(root, ANNUAL, 'illustrative', 'extracted', primary);
+    mkdirSync(dirname(extracted), { recursive: true });
+    renameSync(original, extracted);
+    writeFileSync(original, 'different map bytes at the old path');
+    delete card.source!.files[0]!.role;
+    writeFileSync(sourceCard, JSON.stringify(card));
+
+    const result = await importLayout(candidate);
+    expect(result.code, result.err.join('\n')).toBe(0);
+  });
+
   it('keeps an explicitly locked layout association', async () => {
     const { card, candidate, importLayout, layouts, sourceCard } = testMap();
     card.provenance['map.layout_spec'] = { by: 'human', locked: true, at: candidate.extraction.at };
@@ -170,6 +227,21 @@ describe('gm maps import', () => {
     const result = await importLayout(candidate);
     expect(result.code).toBe(1);
     expect(result.err.join('\n')).toContain('derive-layout');
+    expect(readFileSync(sourceCard, 'utf8')).toBe(prior);
+    expect(existsSync(layouts)).toBe(false);
+  });
+
+  it('rejects stored collection rights that disagree with their grant basis', async () => {
+    const { root, sourceCard, candidate, importLayout, layouts } = testMap();
+    const collectionPath = join(root, ANNUAL, 'collection.card.json');
+    const collection = JSON.parse(readFileSync(collectionPath, 'utf8')) as AssetCard;
+    collection.rights!.uses = ['vision-input'];
+    writeFileSync(collectionPath, JSON.stringify(collection));
+    const prior = readFileSync(sourceCard, 'utf8');
+
+    const result = await importLayout(candidate);
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('rights=basis');
     expect(readFileSync(sourceCard, 'utf8')).toBe(prior);
     expect(existsSync(layouts)).toBe(false);
   });

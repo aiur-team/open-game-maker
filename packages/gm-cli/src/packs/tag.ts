@@ -1,7 +1,19 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { createReadStream, type Dirent } from 'node:fs';
-import { lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { constants, createReadStream, type Dirent } from 'node:fs';
+import {
+  lstat,
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+  type FileHandle,
+} from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -275,39 +287,42 @@ export async function restoreSnapshot(snapshot: Snapshot): Promise<void> {
   }
 }
 
-/** Kernel locks are released if the holder exits, including after a crash. */
-export async function lockTargets(targets: readonly Pick<TagTarget, 'root' | 'slug'>[]): Promise<() => Promise<void>> {
-  const acquired: Array<{ close: () => void; done: Promise<void> }> = [];
+type TargetLocks = (() => Promise<void>) & { descriptor(root: string): number };
+
+/** Kernel locks last until the CLI and any inheriting worker close the shared descriptor. */
+export async function lockTargets(targets: readonly Pick<TagTarget, 'root' | 'slug'>[]): Promise<TargetLocks> {
+  const acquired = new Map<string, FileHandle>();
   const release = async (): Promise<void> => {
-    for (const lock of acquired.reverse()) {
-      lock.close();
-      await lock.done;
-    }
-    acquired.length = 0;
+    const handles = [...acquired.values()];
+    acquired.clear();
+    await Promise.all(handles.map((handle) => handle.close()));
   };
   try {
     for (const target of [...targets].sort((a, b) => a.root.localeCompare(b.root))) {
+      if (acquired.has(target.root)) continue;
       const path = join(target.root, '.gm-tag.lock');
-      const child = spawn('flock', ['-n', path, 'sh', '-c', 'printf locked; cat >/dev/null'], {
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-      const done = new Promise<void>((resolve) => {
-        child.once('close', () => resolve());
-        child.once('error', () => resolve());
-      });
+      const handle = await open(path, constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW, 0o600);
+      acquired.set(target.root, handle);
+      if (!(await handle.stat()).isFile()) throw new Error(`${target.slug}: collection lock must be a regular file`);
+      // flock acts on the open file description that both processes reference.
+      const child = spawn('flock', ['-n', '3'], { stdio: ['ignore', 'ignore', 'ignore', handle.fd] });
       const ready = await new Promise<boolean>((resolve) => {
-        child.stdout.once('data', () => resolve(true));
-        child.once('close', () => resolve(false));
+        child.once('close', (code) => resolve(code === 0));
         child.once('error', () => resolve(false));
       });
       if (!ready) throw new Error(`${target.slug} is already being tagged or its lock could not be acquired`);
-      acquired.push({ close: () => child.stdin.end(), done });
     }
   } catch (error) {
     await release();
     throw error;
   }
-  return release;
+  return Object.assign(release, {
+    descriptor(root: string): number {
+      const handle = acquired.get(root);
+      if (!handle) throw new Error('no collection lock is held for the worker');
+      return handle.fd;
+    },
+  });
 }
 
 export function assertWorkerRecord(record: WorkerRecord): void {

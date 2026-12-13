@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { join, relative } from 'node:path';
 import process from 'node:process';
 
-import { validateCard, type AssetCard } from '@ogm/contracts';
+import { checkDocuments, validateCard, type AssetCard } from '@ogm/contracts';
 
 import { readIndexJson, writeIndexJson } from './index-json.js';
 import {
@@ -251,15 +251,21 @@ export async function loadInspirationCard(root: string, id: string) {
   const raw = matches[0]!;
   const parents = parsed.valid.filter((card) => card.card_type === 'collection' && card.id === raw.collection);
   const parent = parents[0];
-  const collectionPath = join('inspiration', pack, 'collection.card.json');
-  if (
-    !parent ||
-    parents.length !== 1 ||
-    parsed.sources.get(parent) !== collectionPath ||
-    (await realpath(join(root, collectionPath))) !== join(root, collectionPath)
-  )
-    return null;
-  return { path: join(root, parsed.sources.get(raw)!), raw, card: resolve(raw, { [parent.id]: parent }) };
+  const collectionKey = join('inspiration', pack, 'collection.card.json');
+  const collectionPath = join(root, collectionKey);
+  if (!parent || parents.length !== 1 || parsed.sources.get(parent) !== collectionKey) return null;
+  if ((await realpath(collectionPath)) !== collectionPath) return null;
+  if (parent.status === 'quarantined' || parent.status === 'rejected')
+    throw new Error(`map collection "${parent.id}" is ${parent.status}`);
+  const path = join(root, parsed.sources.get(raw)!);
+  const invalidRights = checkDocuments([
+    { file: collectionPath, doc: parent },
+    { file: path, doc: raw },
+  ]).results.find(
+    (result) => ['rights=basis', 'no-model-rights', 'processing-rule'].includes(result.check) && !result.ok,
+  );
+  if (invalidRights) throw new Error(`invalid map rights: ${invalidRights.check}`);
+  return { path, raw, card: resolve(raw, { [parent.id]: parent }), collectionPath, parent };
 }
 
 /**
