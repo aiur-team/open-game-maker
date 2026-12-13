@@ -9,6 +9,7 @@ type RoomControlProps = {
   branchId: string;
   buildId?: string;
   gameId: string;
+  mode?: 'edit' | 'play';
   authorityMode?: AuthorityMode;
   onRoomCreated?: (room: CreatedRoom) => void;
   onRoomLeave?: () => void | Promise<void>;
@@ -20,6 +21,7 @@ export function InviteRoomControl({
   branchId,
   buildId,
   gameId,
+  mode,
   authorityMode,
   onRoomCreated,
   roomSession,
@@ -27,6 +29,7 @@ export function InviteRoomControl({
 }: RoomControlProps) {
   if (buildId === undefined) return null;
   const activeRoomId = roomSnapshot?.status === 'connected' ? roomSession?.roomId : undefined;
+  if (activeRoomId && roomSnapshot?.role === 'peer') return null;
   return (
     <InviteButton
       branchId={branchId}
@@ -36,6 +39,7 @@ export function InviteRoomControl({
       maxPlayers={roomSnapshot?.maxPlayers}
       onRoomCreated={onRoomCreated}
       roomId={activeRoomId}
+      initialPhase={mode === 'edit' ? 'editing' : 'playing'}
     />
   );
 }

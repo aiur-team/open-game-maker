@@ -410,16 +410,6 @@
   border-color: var(--action-primary);
   color: var(--action-primary);
 }
-.mf-slot img {
-  width: 56px;
-  height: 36px;
-  border-radius: 8px;
-  object-fit: cover;
-}
-.mf .mf-slot[aria-pressed='true'] {
-  background: var(--m-fill-on);
-}
-
 .mf-pill {
   margin-left: 6px;
 }

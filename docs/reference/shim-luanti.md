@@ -2,8 +2,9 @@
 
 `@gm/sdk/shim-luanti` contains the shared launch and world-archive logic for a Luanti WASM game fork. It is preparation
 for Mineclonia and VoxeLibre. Use the [desktop spike runbook](../ops/luanti-desktop-spike.md) for the pinned build,
-pack staging and play/save acceptance checks. OGM frame isolation (#1385), binary save integration (#1386) and
-native live pause still need validation. The adapter targets desktop Chromium and solo play.
+pack staging and play/save acceptance checks. Verify worker startup in OGM's
+[opt-in isolated play document](external-game-import.md#emscripten-browser-artifacts), binary save integration (#1386)
+and native live pause during the spike. The adapter targets desktop Chromium and solo play.
 
 ## Pinned port and build
 

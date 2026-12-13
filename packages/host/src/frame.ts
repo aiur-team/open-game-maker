@@ -1,5 +1,6 @@
 import type { Tier } from '@ogm/contracts/assets';
 import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
+import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 import type { InputProfile } from '@ogm/contracts/input-profile';
@@ -50,6 +51,8 @@ export type GameFrameOptions = GameFrameSource & {
   /** Extra query parameters the game reads at boot, such as a review deck's scenario (`speed=slow`). */
   params?: Readonly<Record<string, string>>;
   mode: 'play' | 'edit' | 'test';
+  /** Let this game participate in the isolated app document's cross-origin policy. */
+  wasmThreads?: boolean;
   /** Hold simulation until the host finishes restoring the saved game. */
   startupHold?: boolean;
   playerIndex: number;
@@ -59,12 +62,18 @@ export type GameFrameOptions = GameFrameSource & {
   inputProfile?: InputProfile;
   onSystemButton?: (button: GamepadSystemButton, input: GamepadSystemInput) => void;
   role: () => Role;
-  onReady?: (manifest: GameManifest, marks: [string, number][], startupHold?: boolean) => void;
+  onReady?: (
+    manifest: GameManifest,
+    marks: [string, number][],
+    startupHold?: boolean,
+    manualAutoSave?: boolean,
+  ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
   onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
+  onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
   onAudioRelay?: (payload: AudioRelayPayload) => void;
@@ -75,6 +84,8 @@ export type GameFrameOptions = GameFrameSource & {
   gateEntryAudio?: boolean;
   onRawKey?: (code: string, down: boolean) => void;
   onError?: (failure: HostFailure) => void;
+  /** The bridge closed the frame after an unrecoverable failure. */
+  onFatal?: (failure: HostFailure) => void;
   /** A non-fatal failure inside the game frame (uncaught error, CSP block, failed asset, lost WebGL context). */
   onFault?: (fault: GamePayload<'fault'>) => void;
   readyTimeoutMs?: number;
@@ -93,7 +104,7 @@ export interface GameFrame {
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
   restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
   captureReport(): Promise<string | undefined>;
-  captureSave(): Promise<HostPayload<'save.restore'>>;
+  captureSave(payload?: HostPayload<'save.capture'>): Promise<HostPayload<'save.restore'>>;
   captureReplay(): Promise<ReplayRecord | undefined>;
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
@@ -144,6 +155,8 @@ function hostedSource(options: GameFrameOptions, origin: string, isPreview: bool
   const source = new URL(path, origin);
   /* The host's own parameters are set after, so a scenario can never change the build or the protocol. */
   for (const [key, value] of Object.entries(options.params ?? {})) source.searchParams.set(key, value);
+  if (options.wasmThreads) source.searchParams.set(WASM_THREADS_PARAM, '1');
+  else source.searchParams.delete(WASM_THREADS_PARAM);
   source.searchParams.set('build', options.build);
   source.searchParams.set('protocol', String(SDK_PROTOCOL));
   source.searchParams.set('frameObserver', '2');
@@ -193,7 +206,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   );
   /* Opaque previews and srcdoc frames match no specific origin in the permissions policy. WebKit requires
    * the wildcard for getGamepads() in these frames. A game-owned fullscreen element would cover the host controls. */
-  iframe.setAttribute('allow', "autoplay *; fullscreen 'none'; gamepad *");
+  const isolationPermission = options.wasmThreads ? '; cross-origin-isolated *' : '';
+  iframe.setAttribute('allow', `autoplay *; fullscreen 'none'; gamepad *${isolationPermission}`);
   iframe.setAttribute('referrerpolicy', 'origin');
   Object.assign(iframe.style, { border: '0', width: '100%', height: '100%', display: 'block' });
   let offlineNonce: string | undefined;
@@ -263,7 +277,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     ...(ownedData ? { ownedData: true } : {}),
     role: options.role,
     readyTimeoutMs: options.readyTimeoutMs,
-    onFatal: dispose,
+    onSceneStartupProgress: options.onSceneStartupProgress,
+    onFatal: (failure) => {
+      dispose();
+      options.onFatal?.(failure);
+    },
     onTextEntry: (request, reply) => {
       // Text entry is external to action-frame replay. The name or code may enter subsequent game state.
       textEntryUsed = true;
@@ -438,7 +456,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
-  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold }) => {
+  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave }) => {
     if (!textEntryUsed) {
       if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
       void recordKeyframe();
@@ -463,7 +481,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     updateOverlayEnabled();
     viewport.sendNow();
     settings.resend();
-    options.onReady?.(normalizedManifest, marks, startupHold === true);
+    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true);
   });
   bridge.on('haptics.pulse', ({ pattern }) => haptics.pulse(pattern));
   bridge.on('save.write', (payload) => options.onSaveWrite?.(payload));

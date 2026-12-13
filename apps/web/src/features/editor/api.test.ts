@@ -44,6 +44,7 @@ function response(status: number, value?: unknown): Response {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('editor API classifications', () => {
@@ -259,6 +260,43 @@ describe('editor API classifications', () => {
     const second = new Headers((fetch.mock.calls[3] as [string, RequestInit])[1].headers);
     expect(first.get('if-match')).toBe('0');
     expect(second.get('idempotency-key')).not.toBe(first.get('idempotency-key'));
+  });
+
+  it('times out a saves list whose response body never arrives', async () => {
+    vi.useFakeTimers();
+    const stalled = response(200, { slots: [] });
+    vi.spyOn(stalled, 'text').mockImplementation(() => new Promise<string>(() => {}));
+    const fetch = vi.fn<(path: string, init: RequestInit) => Promise<Response>>().mockResolvedValue(stalled);
+    vi.stubGlobal('fetch', fetch);
+    const onError = vi.fn();
+    void getOptionalSaves(gameId).catch(onError);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(onError).toHaveBeenCalledWith(new Error('Request timed out'));
+    expect(fetch.mock.calls[0]?.[1].signal?.aborted).toBe(true);
+  });
+
+  it('sends the source revision for a migration within the same slot', async () => {
+    const fetch = vi.fn().mockImplementation(async () => response(200, { revision: 6 }));
+    vi.stubGlobal('fetch', fetch);
+    const context = { branch: 'main', buildId, migratedFromRevision: 1 };
+
+    await putSave(gameId, 'auto', { saveSchemaVersion: 2, data: {} }, 5, context);
+
+    const [, write] = fetch.mock.calls[1] as [string, RequestInit];
+    expect(new Headers(write.headers).get('x-save-migrated-from')).toBe('1');
+  });
+
+  it('sends the release that the save was made under', async () => {
+    const fetch = vi.fn().mockImplementation(async () => response(200, { revision: 1 }));
+    vi.stubGlobal('fetch', fetch);
+    const releaseId = 'release_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+
+    await putSave(gameId, 'auto', { saveSchemaVersion: 1, data: {} }, 0, { branch: 'main', buildId, releaseId });
+
+    const [, write] = fetch.mock.calls[1] as [string, RequestInit];
+    expect(new Headers(write.headers).get('x-save-release')).toBe(releaseId);
   });
 
   // The API keeps the reason in each revision's history; the SDK sends it on every save.write.
