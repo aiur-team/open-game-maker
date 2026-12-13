@@ -2,9 +2,9 @@ import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
 import { randomUUID } from 'node:crypto';
 import { access as fileAccess, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 
-import { creditsDocumentSchema, DesignDocSchema, gameManifestSchema, type ReviewSubmission } from '@ogm/contracts';
+import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema, type ReviewSubmission } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete } from '@ogm/games-host/layout';
 
@@ -92,6 +92,38 @@ export async function createPreview(
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
   if (!game?.githubOwner || !game.githubRepo || !deps.registry.reviewHold)
     throw new BadArchive('review_hold_unavailable');
+  let targetBranch = branchId;
+  if (game.githubPath === '') {
+    const repo = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
+    const issue = Number(ticket);
+    if (!Number.isSafeInteger(issue)) throw new BadArchive('invalid_ticket');
+    const linked = deps.db
+      .select({ branchId: schema.jobs.branchId })
+      .from(schema.jobTickets)
+      .innerJoin(schema.jobs, eq(schema.jobs.id, schema.jobTickets.jobId))
+      .where(
+        and(
+          sql`lower(${schema.jobTickets.repo}) = ${repo}`,
+          eq(schema.jobTickets.issueNumber, issue),
+          eq(schema.jobs.gameId, gameId),
+        ),
+      )
+      .get();
+    const direct =
+      linked ??
+      deps.db
+        .select({ branchId: schema.jobs.branchId })
+        .from(schema.jobs)
+        .where(
+          and(
+            sql`lower(${schema.jobs.aiurRepo}) = ${repo}`,
+            eq(schema.jobs.aiurIssueNumber, issue),
+            eq(schema.jobs.gameId, gameId),
+          ),
+        )
+        .get();
+    if (direct) targetBranch = direct.branchId;
+  }
   const assertAllowed = async () => {
     try {
       if (await deps.registry.reviewHold!(`${game.githubOwner}/${game.githubRepo}`, ticket))
@@ -127,7 +159,7 @@ export async function createPreview(
       await untarGz(archive, temporary);
       const index = await readFile(join(temporary, 'index.html'), 'utf8').catch(() => null);
       if (index === null || index.includes('="/assets/')) throw new BadArchive('index_invalid');
-      const manifest = gameManifestSchema.safeParse(await json(join(temporary, 'manifest.json')));
+      const manifest = builtGameManifestSchema.safeParse(await json(join(temporary, 'manifest.json')));
       if (!manifest.success) throw new BadArchive('manifest_invalid');
       if (!DesignDocSchema.safeParse(await json(join(temporary, 'design', 'design.json'))).success)
         throw new BadArchive('design_invalid');
@@ -152,7 +184,7 @@ export async function createPreview(
       const preview: Preview = {
         gameId,
         ticket,
-        branchId,
+        branchId: targetBranch,
         buildId,
         sha,
         createdAt: new Date().toISOString(),

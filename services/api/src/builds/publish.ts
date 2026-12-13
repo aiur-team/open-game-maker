@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { creditsDocumentSchema, DesignDocSchema, gameDescriptionSchema, gameManifestSchema } from '@ogm/contracts';
+import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema, gameDescriptionSchema } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete, precompressBuild } from '@ogm/games-host/layout';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -155,7 +155,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       throw new PublishFailure('artifact_release_gate_required');
     const staged = stagedDir(deps, jobId);
     const files = join(staged, 'build');
-    const manifest = gameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
+    const manifest = builtGameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
     if (!manifest.success) throw new PublishFailure('manifest_invalid');
     if (manifest.data.description !== undefined && !gameDescriptionSchema.safeParse(manifest.data.description).success)
       throw new PublishFailure('manifest_invalid');
@@ -204,6 +204,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
           logo: manifest.data.logo,
           logoInArt: manifest.data.logoInArt,
           loading: manifest.data.loading,
+          images: manifest.data.images,
           genres: manifest.data.genres,
           description: manifest.data.description,
           tags: manifest.data.tags,
@@ -416,7 +417,9 @@ async function writeDisplayImages(target: string, manifest: DisplayManifest): Pr
     manifest.loading
       ? [...(manifest.loading.portrait ? [manifest.loading.portrait] : []), manifest.loading.landscape]
       : [],
-    Object.values(manifest.images ?? {}).flatMap((slot) => Object.values(slot.variants ?? {})),
+    Object.values(manifest.images ?? {}).flatMap((slot) =>
+      Object.entries(slot.variants ?? {}).flatMap(([viewport, path]) => (viewport === 'handheld-4x3' ? [] : [path])),
+    ),
     Object.keys(cards),
   );
   await publishDisplayImages(target, manifest, cards, rest, false);

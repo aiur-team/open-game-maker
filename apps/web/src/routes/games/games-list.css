@@ -332,9 +332,15 @@
 
 .games-screen .games-play,
 .games-screen .games-edit {
+  width: 100%;
   min-width: 0;
   min-height: var(--h);
   padding: 0 10px;
+}
+
+.games-screen .games-edit > .icon > svg {
+  width: 26px;
+  height: 26px;
 }
 
 .games-screen .games-settings {

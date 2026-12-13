@@ -18,6 +18,9 @@ Each entry shows the component live over a colourful, a flat dark and a flat lig
 with its import line. Register new exports in `apps/web/src/routes/admin/ui/catalogue.tsx` or its
 `canvas-catalogue.tsx` collections. The catalogue tests check export coverage.
 
+Try a swap and undo with catalogue media in the animation example at `/admin/ui#editor-picker-animation` or the music
+example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
+
 ## Rules (the catalogue repeats them per collection)
 
 - Words on a button: `GlassButton`. An icon alone: `GlassOrb` (needs `aria-label`). One filled (tone) button per view.
@@ -28,6 +31,7 @@ with its import line. Register new exports in `apps/web/src/routes/admin/ui/cata
   `GlassSwitch`, items saved later `GlassCheckbox`; a range `GlassSlider`.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
 - Lists: `GlassRow`; sections of one screen: `GlassSegmented`.
+- Use `Icon name="edit"` for every pencil. See `/admin/ui#edit-icon`.
 - **Glass or flat.** Chrome is glass (controls, navigation, the composer, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.
 - One glass recipe for every shape (circle, pill, panel): frosted fill, a thin rim brightest at top and bottom

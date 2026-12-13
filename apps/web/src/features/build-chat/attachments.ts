@@ -3,7 +3,7 @@ import {
   MAX_IMAGE_ATTACHMENT_BYTES,
   MAX_TEXT_ATTACHMENT_BYTES,
   type ChatAttachment,
-} from '@ogm/contracts/browser';
+} from '@ogm/contracts/browser/creation';
 
 import { api } from '../../lib/api/client';
 
@@ -53,6 +53,10 @@ export function addAttachments(current: PendingAttachment[], files: Iterable<Fil
 
 export function isLargeTextPaste(text: string): boolean {
   return text.length > LARGE_PASTE_CHARACTERS || text.split(/\r\n|\r|\n/).length > LARGE_PASTE_LINES;
+}
+
+export async function inlineTextAttachment(file: File): Promise<string> {
+  return `${file.name}:\n${await file.text()}`;
 }
 
 export function addPastedText(current: PendingAttachment[], text: string): PendingAttachment[] {

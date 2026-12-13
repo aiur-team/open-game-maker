@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon';
 import { GlassTag } from '../../components/glass';
 import { Cover } from './Cover';
 import { tiltHandlers } from './tilt';
-import { gameGenres, genreIcon, type GameSummary, type JobView } from './types';
+import { gameGenres, genreIcon, tagArtwork, type GameSummary, type JobView } from './types';
 
 const colors = new Map(records.flatMap((record) => record.displayTags.map((tag) => [tag.key, tag.color] as const)));
 const playerTags = new Set([
@@ -85,7 +85,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
               <span className="game-tag-icons" aria-label={tags.map((tag) => tag.label).join(', ')}>
                 {tags.map((tag) => (
                   <span key={tag.key} style={{ '--tag-color': tag.color } as CSSProperties}>
-                    <Icon name={tag.key} />
+                    <Icon name={tagArtwork(tag.key)} />
                   </span>
                 ))}
               </span>
@@ -151,7 +151,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
                   key={tag}
                   style={{ '--tag-color': colors.get(genreIcon(tag)) ?? 'var(--aqua-b)' } as CSSProperties}
                 >
-                  <Icon name={genreIcon(tag)} />
+                  <Icon name={tagArtwork(genreIcon(tag))} />
                 </span>
               ))}
             </span>
