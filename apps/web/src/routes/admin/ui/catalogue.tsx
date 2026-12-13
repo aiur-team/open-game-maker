@@ -215,7 +215,7 @@ function OptionDemo() {
         <GlassOption
           key={name}
           label={name === 'rpg' ? 'RPG' : name[0]!.toUpperCase() + name.slice(1)}
-          icon={<Icon name={`ng-${name}`} />}
+          icon={<Icon name={name === 'rpg' ? 'edit' : `ng-${name}`} />}
           selected={picked === name}
           accent="create"
           onClick={() => setPicked(name)}
@@ -389,6 +389,22 @@ export const COLLECTIONS: Collection[] = [
             </GlassOrb>
             <GlassOrb aria-label="Lighting" pressed>
               <Icon name="sun" />
+            </GlassOrb>
+          </Row>
+        ),
+      },
+      {
+        id: 'edit-icon',
+        name: 'Edit pencil',
+        status: 'preferred',
+        rule: 'Use <Icon name="edit" /> for the pencil. Label icon-only Edit actions with aria-label="Edit".',
+        importLine: "import { Icon } from '../components/Icon';",
+        exports: [],
+        material: 'glass',
+        demo: () => (
+          <Row>
+            <GlassOrb aria-label="Edit">
+              <Icon name="edit" />
             </GlassOrb>
           </Row>
         ),

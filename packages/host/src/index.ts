@@ -25,7 +25,23 @@ export {
   type HostBinding,
   type HostButton,
   type PadSnapshot,
+  type StandardPad,
 } from './gamepad.js';
+export {
+  INPUT_PROFILES,
+  applyEvdevEvent,
+  emitSdlMapping,
+  matchProfile,
+  profileById,
+  profileFor,
+  profileGetGamepads,
+  resolveConfirm,
+  standardPadFromEvdev,
+  standardPadFromSdl,
+  standardPadFromW3c,
+  type EvdevState,
+  type SdlJoystickState,
+} from './input-profile.js';
 export { TouchOverlay, type TouchOverlayOptions } from './overlay.js';
 export { createTextEntry, type TextEntryButton, type TextEntryEffect, type TextEntryOsk } from './text-entry.js';
 export { mountTextEntry, TEXT_ENTRY_CLOSED_EVENT, type TextEntryViewOptions } from './text-entry-view.js';
