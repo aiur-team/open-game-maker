@@ -119,6 +119,23 @@ describe('createMenu', () => {
     expect(clicks).toEqual(['settings']);
   });
 
+  it('navigates to a control revealed when focus is repaired', () => {
+    const { root } = title();
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    const menu = open({ root });
+    const settings = root.querySelector<HTMLButtonElement>('#settings')!;
+    const play = root.querySelector<HTMLButtonElement>('#play')!;
+    const quit = root.querySelector<HTMLButtonElement>('#quit')!;
+    play.hidden = true;
+    quit.hidden = true;
+    settings.addEventListener('focus', () => {
+      quit.hidden = false;
+    });
+
+    key('ArrowDown');
+    expect(menu.focused).toBe(quit);
+  });
+
   it("presses the focused item from the on-screen controller's A button, once while it is held", () => {
     const { root, clicks } = title();
     open({ root });

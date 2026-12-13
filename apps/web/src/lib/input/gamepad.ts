@@ -29,6 +29,7 @@ export const ZONE_EVENT = 'ogm:zone';
 
 const subscribers = new Set<(f: GamepadSnapshot) => void>();
 const pads = new Map<number, PadState>();
+const startOwners = new Set<() => boolean>();
 let playMode = false;
 
 export function onFrame(cb: (f: GamepadSnapshot) => void): () => void {
@@ -42,6 +43,25 @@ export function setPlayMode(on: boolean): void {
 
 export function menuHandledStart(deviceIndex: number): boolean {
   return pads.get(deviceIndex)?.menuHandledStart === true;
+}
+
+/** A playing frame handles Start itself, including dismissal of its host menus. */
+export function registerGamepadStartOwner(isPlaying: () => boolean): () => void {
+  startOwners.add(isPlaying);
+  return () => startOwners.delete(isPlaying);
+}
+
+export function gamepadHudDialog(): Element | null {
+  return document.querySelector('[data-gamepad-escape-target] [role="dialog"]:not([inert], [inert] *)');
+}
+
+export function dispatchGamepadEscape(): boolean {
+  const active = document.activeElement;
+  const focused = active?.closest('[inert]') ? null : active;
+  return press(
+    'Escape',
+    focused?.closest('[role="dialog"], dialog') ? focused : (gamepadHudDialog() ?? focused ?? document.body),
+  );
 }
 
 export function startGamepadPoller(): () => void {
@@ -89,6 +109,7 @@ function poll(t: number, seedHeld = false): void {
       for (const [i, down] of pressed.entries()) {
         if (!down || state.buttons[i] || (!BUTTON_KEYS[i] && !ZONE_BUTTONS[i])) continue;
         if (padCaptured()) break;
+        if (i === START_BUTTON && [...startOwners].some((isPlaying) => isPlaying())) continue;
         if (BUTTON_KEYS[i]) {
           const handled = press(BUTTON_KEYS[i]);
           if (i === START_BUTTON) state.menuHandledStart = handled;
@@ -136,9 +157,13 @@ function directions(
   }
 }
 
-function press(key: string): boolean {
-  const target = document.activeElement ?? document.body;
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+function press(key: string, target = document.activeElement ?? document.body): boolean {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    code: key === 'Escape' ? key : '',
+    bubbles: true,
+    cancelable: true,
+  });
   target.dispatchEvent(event);
   // a synthetic Enter has no default action: activate the focused control the way a real one would
   if (

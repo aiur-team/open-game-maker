@@ -93,6 +93,29 @@ describe('gamepad poller', () => {
     expect(click).toHaveBeenCalledOnce();
   });
 
+  it('gives controller Escape a keyboard code without making navigation bindable', () => {
+    const keydown = vi.fn();
+    document.querySelector('#start')!.addEventListener('keydown', keydown);
+    setButton(9, true);
+    setButton(13, true);
+    frame(0);
+
+    expect(keydown).toHaveBeenNthCalledWith(1, expect.objectContaining({ key: 'Escape', code: 'Escape' }));
+    expect(keydown).toHaveBeenNthCalledWith(2, expect.objectContaining({ key: 'ArrowDown', code: '' }));
+  });
+
+  it('routes gamepad Escape past an inert HUD to the active HUD', () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div inert><div data-gamepad-escape-target><div id="hidden" role="dialog"></div></div></div>' +
+        '<div data-gamepad-escape-target><div id="shown" role="dialog"></div></div>',
+    );
+
+    input.dispatchGamepadEscape();
+
+    expect(keys).toEqual(['shown:Escape']);
+  });
+
   it('sends nothing to the menus in play mode but still hands frames to the game', () => {
     const frames: number[] = [];
     input.onFrame((f) => frames.push(f.t));

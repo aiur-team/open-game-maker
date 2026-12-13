@@ -184,6 +184,13 @@ export const editorPanelSchema = z.looseObject({
   actions: z.array(editorActionSchema).max(100).optional(),
 });
 
+export const uiLibraryPathSchema = z
+  .string()
+  .max(1024)
+  .regex(/^ui-library\/(?!\.)[^/\\?#%\p{Cc}]+\.html$/u);
+
+export const GAME_BUILD_MAX_ARCHIVE_ENTRIES = 20_000;
+
 export const gameManifestSchema = z.looseObject({
   /** Omit for games that do not declare WebAssembly requirements. */
   wasmRuntime: wasmRuntimeSchema.optional(),
@@ -206,6 +213,8 @@ export const gameManifestSchema = z.looseObject({
     .string()
     .regex(/^media\/[a-zA-Z0-9_-]+\.(png|webp|svg)$/u)
     .optional(),
+  /** Build-relative entry for the game's component gallery, emitted from design/ui-library.json. */
+  uiLibrary: uiLibraryPathSchema.optional(),
   /** Artwork already contains the game title; no separate logo is needed. */
   logoInArt: z.boolean().optional(),
   menus: gameMenusSchema.optional(),
