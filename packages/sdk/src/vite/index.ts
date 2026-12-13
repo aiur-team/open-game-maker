@@ -1,11 +1,19 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { sceneryToDesign } from '../scenery/design.js';
 import { paintedSceneryControls } from '../scenery/painted-controls.js';
 import { assertNoGameMenu, type BundleFile } from './shell-menu.js';
+import {
+  containsPath,
+  exceedsBuildArchiveEntryLimit,
+  missingUiLibraryAssets,
+  uiLibraryArtifacts,
+  uiLibraryCspFiles,
+  uiLibrarySource,
+} from './ui-library.js';
 
 import {
   AssetsLockSchema,
@@ -15,6 +23,13 @@ import {
   parseScenery,
   renderCredits,
   StrictDesignDocSchema,
+  UI_LIBRARY_LOCK_FILE,
+  UI_LIBRARY_MAX_BYTES,
+  UI_LIBRARY_MAX_FILE_BYTES,
+  UI_LIBRARY_MAX_FILES,
+  UI_LIBRARY_PREVIEW_LOCK_FILE,
+  uiLibraryLockEvidence,
+  unverifiedUiLibraryFiles,
   type CreditsDocument,
   type DesignDoc,
   type GameManifest,
@@ -161,30 +176,185 @@ export function sceneryEntityId(itemId: string): string {
   return `e_${encoded}`;
 }
 
-type EmitContext = { emitFile(file: { type: 'asset'; fileName: string; source: string }): string };
+type EmitContext = {
+  emitFile(file: { type: 'asset'; fileName: string; source: string | Uint8Array }): string;
+  warn?(message: string): void;
+};
+type OutputDirectory = { dir?: string };
+type BuildStartContext = {
+  environment: {
+    config: {
+      root: string;
+      build: {
+        write: boolean;
+        outDir: string;
+        rollupOptions: { output?: OutputDirectory | OutputDirectory[] };
+      };
+    };
+  };
+};
+
+function uiLibraryGameRoot(designDir: string): string {
+  const start = resolve(designDir);
+  let current = start;
+  while (basename(current) !== 'design' && dirname(current) !== current) current = dirname(current);
+  return basename(current) === 'design' ? dirname(current) : dirname(start);
+}
+
+function assertGalleryOutsidePublic(sourceDirectory: string, publicDir: string | false | undefined): void {
+  if (!publicDir || !existsSync(publicDir)) return;
+  const publicRoot = realpathSync(publicDir);
+  const galleryRoot = realpathSync(sourceDirectory);
+  if (containsPath(publicRoot, galleryRoot) || containsPath(galleryRoot, publicRoot))
+    throw new Error('design/ui-library.json: gallery must be outside the Vite public directory');
+  if (existsSync(join(publicDir, 'ui-library')))
+    throw new Error('design/ui-library.json: public/ui-library conflicts with the gallery output');
+  const pending = [publicRoot];
+  while (pending.length) {
+    const directory = pending.pop()!;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (entry.isSymbolicLink())
+        throw new Error('design/ui-library.json: Vite public directory cannot contain symbolic links with a gallery');
+      if (entry.isDirectory()) pending.push(join(directory, entry.name));
+    }
+  }
+}
 
 /** Vite plugin: publish the host artifacts and refresh the game's checked-in credits from its current lock. */
 export function gmBuildArtifacts(options: {
   manifest: GameManifest;
   designDir: string;
+  /** Game root for a nonstandard design directory. */
+  gameRoot?: string;
   assetsLockFile?: string;
   creditsFile?: string;
   /** The installed `@gm/sdk` version; defaults to this package's own. */
   sdkVersion?: string;
 }) {
-  const gameRoot = dirname(resolve(options.designDir));
+  const foldedDesignDir = resolve(options.designDir);
+  const gameRoot = options.gameRoot ? resolve(options.gameRoot) : dirname(foldedDesignDir);
+  const galleryRoot = options.gameRoot ? gameRoot : uiLibraryGameRoot(foldedDesignDir);
+  let publicDir: string | false | undefined;
+  let isBuild = false;
+  const preparedOutputs = new WeakSet<BuildStartContext['environment']>();
   return {
     name: 'gm-build-artifacts',
     /* After Vite emits the page, so the menu check also reads index.html. */
     enforce: 'post' as const,
-    generateBundle(this: EmitContext, _output?: unknown, bundle: Record<string, BundleFile> = {}) {
+    configResolved(config: { publicDir: string | false; command?: string; build?: { copyPublicDir?: boolean } }) {
+      publicDir = config.build?.copyPublicDir === false ? false : config.publicDir;
+      isBuild = config.command === 'build';
+      if (isBuild && publicDir) {
+        const source = uiLibrarySource(galleryRoot, foldedDesignDir);
+        if (source) assertGalleryOutsidePublic(dirname(source), publicDir);
+      }
+    },
+    buildStart(this: BuildStartContext) {
+      if (!isBuild || preparedOutputs.has(this.environment)) return;
+      const { root, build } = this.environment.config;
+      if (!build.write) return;
+      const { output } = build.rollupOptions;
+      const outputs = Array.isArray(output) ? output : [output];
+      const publicRoot = publicDir && existsSync(publicDir) ? realpathSync(publicDir) : undefined;
+      // Vite merges public files into every configured output directory at the first renderStart.
+      for (const option of outputs) {
+        const outDir = resolve(root, option?.dir || build.outDir);
+        const previous = join(outDir, 'ui-library');
+        if (
+          !lstatSync(previous, { throwIfNoEntry: false })?.isDirectory() ||
+          !lstatSync(join(outDir, UI_LIBRARY_LOCK_FILE), { throwIfNoEntry: false })?.isFile()
+        )
+          continue;
+        const previousDirectory = realpathSync(previous);
+        const source = uiLibrarySource(galleryRoot, foldedDesignDir);
+        if (source && containsPath(previousDirectory, realpathSync(dirname(source))))
+          throw new Error('design/ui-library.json: gallery source is inside the gallery output directory');
+        if (publicRoot && (containsPath(publicRoot, previousDirectory) || containsPath(previousDirectory, publicRoot)))
+          continue;
+        rmSync(previous, { force: true, recursive: true });
+      }
+      preparedOutputs.add(this.environment);
+    },
+    watchChange(this: BuildStartContext) {
+      preparedOutputs.delete(this.environment);
+    },
+    generateBundle(
+      this: EmitContext,
+      output?: OutputDirectory,
+      bundle: Record<string, BundleFile> = {},
+      isWrite = false,
+    ) {
       assertNoGameMenu(options.manifest, bundle);
+      const lockFile = options.assetsLockFile ?? join(gameRoot, 'assets.lock.json');
+      let library = uiLibraryArtifacts(galleryRoot, foldedDesignDir);
+      let libraryLock: string | undefined;
+      if (library) assertGalleryOutsidePublic(library.sourceDirectory, publicDir);
+      if (library && Object.keys(bundle).some((name) => name === 'ui-library' || name.startsWith('ui-library/'))) {
+        throw new Error('design/ui-library.json: generated files conflict with the gallery output');
+      }
+      if (library) {
+        const lock = AssetsLockSchema.parse(JSON.parse(readFileSync(lockFile, 'utf8')));
+        const hash = (source: Uint8Array) => createHash('sha256').update(source).digest('hex');
+        const missing = missingUiLibraryAssets(galleryRoot, library, lock);
+        const unverified = missing.length ? [] : unverifiedUiLibraryFiles(library.files, lock, hash);
+        const blocked = missing.length || unverified.length ? [] : uiLibraryCspFiles(library.files);
+        let message: string | undefined;
+        if (missing.length)
+          message = `restore locked media beside the gallery before building: ${missing.slice(0, 5).join(', ')}`;
+        else if (unverified.length)
+          message = `register redistributable assets and remove embedded media or authored .br files: ${unverified.slice(0, 5).join(', ')}`;
+        else if (blocked.length)
+          message = `use build-relative dependencies and follow the games host CSP: ${blocked.slice(0, 5).join(', ')}`;
+        if (message) {
+          message = `design/ui-library.json: gallery omitted; ${message}`;
+          if (this.warn) this.warn(message);
+          else console.warn(message);
+          library = undefined;
+        } else {
+          const evidence = uiLibraryLockEvidence(library.files, lock, hash);
+          if (evidence.assets.length) {
+            let rootEvidence: typeof evidence | undefined;
+            try {
+              const rootLock = AssetsLockSchema.parse(
+                JSON.parse(readFileSync(join(galleryRoot, 'assets.lock.json'), 'utf8')),
+              );
+              rootEvidence = uiLibraryLockEvidence(library.files, rootLock, hash);
+            } catch {
+              // Publication stages the game-root lock, so an external lock alone cannot authorize media.
+            }
+            if (JSON.stringify(rootEvidence) !== JSON.stringify(evidence)) {
+              const message =
+                'design/ui-library.json: gallery omitted; its media must match the game-root assets.lock.json';
+              if (this.warn) this.warn(message);
+              else console.warn(message);
+              library = undefined;
+            }
+          }
+          if (library) libraryLock = JSON.stringify(evidence);
+          const size =
+            (library?.files.reduce((total, file) => total + file.source.byteLength, 0) ?? 0) +
+            Buffer.byteLength(libraryLock ?? '');
+          if (
+            library &&
+            (Buffer.byteLength(libraryLock!) > UI_LIBRARY_MAX_FILE_BYTES ||
+              library.files.length + 1 > UI_LIBRARY_MAX_FILES ||
+              size > UI_LIBRARY_MAX_BYTES)
+          ) {
+            const message =
+              'design/ui-library.json: gallery omitted; the gallery and its lock evidence exceed the build limits';
+            if (this.warn) this.warn(message);
+            else console.warn(message);
+            library = undefined;
+            libraryLock = undefined;
+          }
+        }
+      }
       const manifest = gameManifestSchema.parse({
         ...options.manifest,
+        uiLibrary: library?.path,
         sdk: resolvedSdk(options.manifest.sdk, options.sdkVersion ?? ownSdkVersion()),
       });
       let design = foldDesignFiles(options.designDir);
-      const lockFile = options.assetsLockFile ?? join(gameRoot, 'assets.lock.json');
       const scenery = sceneryArtifact(gameRoot, lockFile);
       if (
         manifest.capabilities.includes('scenery') &&
@@ -227,6 +397,32 @@ export function gmBuildArtifacts(options: {
         }
       }
       const credits = regenerateCredits(lockFile, options.creditsFile ?? join(gameRoot, 'CREDITS.md'), gameRoot);
+      if (library) {
+        const paths = [
+          ...Object.keys(bundle),
+          'index.html',
+          MANIFEST_FILE,
+          DESIGN_FILE,
+          CREDITS_FILE,
+          ...(scenery === undefined ? [] : [SCENERY_FILE]),
+          ...(existsSync(join(galleryRoot, 'achievements.json')) ? ['achievements.json'] : []),
+          // Publish and preview stage the source lock under different names. Leave room for one entry.
+          ...(existsSync(join(galleryRoot, 'assets.lock.json')) ? [UI_LIBRARY_PREVIEW_LOCK_FILE] : []),
+          UI_LIBRARY_LOCK_FILE,
+          ...library.files.map(({ fileName }) => fileName),
+        ];
+        if (exceedsBuildArchiveEntryLimit(isWrite ? output?.dir : undefined, paths)) {
+          const message =
+            'design/ui-library.json: gallery omitted; the build would exceed the upload archive entry limit';
+          if (this.warn) this.warn(message);
+          else console.warn(message);
+          delete manifest.uiLibrary;
+          library = undefined;
+          libraryLock = undefined;
+        }
+      }
+      for (const file of library?.files ?? []) this.emitFile({ type: 'asset', ...file });
+      if (libraryLock) this.emitFile({ type: 'asset', fileName: UI_LIBRARY_LOCK_FILE, source: libraryLock });
       this.emitFile({ type: 'asset', fileName: MANIFEST_FILE, source: `${JSON.stringify(manifest, null, 2)}\n` });
       this.emitFile({ type: 'asset', fileName: DESIGN_FILE, source: `${JSON.stringify(design, null, 2)}\n` });
       if (scenery !== undefined) this.emitFile({ type: 'asset', fileName: SCENERY_FILE, source: scenery });

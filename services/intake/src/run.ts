@@ -9,6 +9,8 @@ export type ImportResult = {
   license: string | null;
   rights?: unknown;
   confirmed_by?: string | null;
+  thumbnail_error?: string;
+  taxonomy_error?: string;
 };
 
 export type ImportInvocation = {

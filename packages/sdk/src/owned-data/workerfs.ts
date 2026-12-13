@@ -34,6 +34,53 @@ function overlaps(a: string, b: string): boolean {
   return a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
 }
 
+type FileSystemLookup = Pick<OwnedDataWorkerFs, 'lookupPath'>;
+
+function separateSavePaths(
+  fs: FileSystemLookup,
+  savePaths: readonly string[],
+  configuredMount: string,
+  resolvedMount: string,
+): boolean {
+  return (
+    Array.isArray(savePaths) &&
+    savePaths.every((path) => {
+      if (!validAbsolutePath(path) || overlaps(path, configuredMount) || overlaps(path, resolvedMount)) return false;
+      const resolved = fs.lookupPath(path, { follow: true }).path;
+      return validAbsolutePath(resolved) && !overlaps(resolved, resolvedMount);
+    })
+  );
+}
+
+function nonPersistentAncestors(fs: FileSystemLookup, parent: string): boolean {
+  // syncfs walks nested mounts, so a persistent filesystem anywhere above the data mount is unsafe.
+  let ancestor = '';
+  for (const part of ['', ...parent.split('/').filter(Boolean)]) {
+    if (part) ancestor += `/${part}`;
+    const type = fs.lookupPath(ancestor || '/', { follow: true }).node?.mount?.type;
+    if (!type || typeof type.syncfs === 'function') return false;
+  }
+  return true;
+}
+
+/** Check the mounted path and the adapter's save roots immediately before an allowlisted save export. */
+export function assertOwnedDataSaveIsolation(
+  fs: FileSystemLookup,
+  options: { workerFs: unknown; mount: string; savePaths: readonly string[] },
+): void {
+  const { workerFs, mount, savePaths } = options;
+  if (workerFs == null || !validMountPath(mount)) throw new Error('Cannot isolate owned data from saves');
+  const mounted = fs.lookupPath(mount, { follow: true });
+  // The reviewed adapter passes the canonical mount path used at boot. Do not follow a replacement alias.
+  if (
+    mounted.path !== mount ||
+    mounted.node?.mount?.type !== workerFs ||
+    !separateSavePaths(fs, savePaths, mount, mount) ||
+    !nonPersistentAncestors(fs, mount.slice(0, mount.lastIndexOf('/')))
+  )
+    throw new Error('Cannot isolate owned data from saves');
+}
+
 /**
  * Mount a host-selected pack on a new WORKERFS directory. Filesystem writes to WORKERFS fail rather than entering an
  * IndexedDB save. The adapter must export only its declared savePaths and must never serialize the data mount itself;
@@ -54,8 +101,6 @@ export function mountOwnedData(
     typeof (globalThis as { FileReaderSync?: unknown }).FileReaderSync !== 'function' ||
     options.workerFs == null ||
     !validMountPath(options.mount) ||
-    !Array.isArray(options.savePaths) ||
-    options.savePaths.some((path) => !validAbsolutePath(path) || overlaps(path, options.mount)) ||
     !validOwnedDataFiles(options.files, options.maxBytes)
   )
     throw new Error('Cannot mount owned data');
@@ -64,19 +109,12 @@ export function mountOwnedData(
   const resolvedParent = fs.lookupPath(parent || '/', { follow: true }).path;
   const name = options.mount.slice(options.mount.lastIndexOf('/') + 1);
   const resolvedMount = `${resolvedParent === '/' ? '' : resolvedParent}/${name}`;
-  const resolvedSaves = options.savePaths.map((path) => fs.lookupPath(path, { follow: true }).path);
   if (
     !validMountPath(resolvedMount) ||
-    resolvedSaves.some((path) => path === '/' || !validAbsolutePath(path) || overlaps(path, resolvedMount))
+    !separateSavePaths(fs, options.savePaths, options.mount, resolvedMount) ||
+    !nonPersistentAncestors(fs, resolvedParent)
   )
     throw new Error('Cannot mount owned data');
-  // syncfs walks nested mounts, so an IDBFS (or another persistent backend) anywhere above this path is unsafe.
-  let ancestor = '';
-  for (const part of ['', ...resolvedParent.split('/').filter(Boolean)]) {
-    if (part) ancestor += `/${part}`;
-    const type = fs.lookupPath(ancestor || '/', { follow: true }).node?.mount?.type;
-    if (!type || typeof type.syncfs === 'function') throw new Error('Cannot mount owned data');
-  }
   // The final directory must be fresh so no existing data is hidden.
   fs.mkdir(resolvedMount);
   try {

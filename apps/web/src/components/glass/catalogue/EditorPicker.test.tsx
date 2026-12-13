@@ -3,9 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { EditorPicker } from './EditorPicker';
 
 vi.mock('./AudioPreview', () => ({
-  AudioPreview: ({ candidates, onChoose }: { candidates: { title: string }[]; onChoose(value: unknown): void }) => (
-    <button onClick={() => onChoose(candidates[1])}>{candidates[1]?.title}</button>
-  ),
+  AudioPreview: ({
+    candidates,
+    onChoose,
+  }: {
+    candidates: { title: string }[];
+    onChoose(value: unknown, trigger: HTMLButtonElement): void;
+  }) => <button onClick={(event) => onChoose(candidates[1], event.currentTarget)}>{candidates[1]?.title}</button>,
 }));
 vi.mock('./AnimationPreview', () => ({
   AnimationPreview: ({

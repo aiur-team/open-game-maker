@@ -29,7 +29,9 @@ for (const [group, entries] of Object.entries(tokens.color)) {
     else emit(`${group}-${name}`, token.$value);
   }
 }
-for (const name of ['fill', 'fill-strong', 'blur', 'edge', 'gloss']) emit(`glass-${name}`, tokens.glass[name].$value);
+for (const name of ['fill', 'fill-strong', 'blur', 'edge', 'gloss', 'card-fill', 'card-fill-hi', 'card-gloss']) {
+  emit(`glass-${name}`, tokens.glass[name].$value);
+}
 for (const [name, value] of Object.entries(tokens.component)) emit(`component-${name}`, value);
 for (const [name, value] of Object.entries(tokens.radius)) emit(`radius-${name}`, value);
 for (const [name, value] of Object.entries(tokens.size.orb)) emit(`orb-${name}`, value);

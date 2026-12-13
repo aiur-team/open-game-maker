@@ -27,8 +27,9 @@ export const command: GmCommand = {
     if (expected && !expected.success) throw new UsageError('Invalid Player version', USAGE);
     const source = resolve(ctx.cwd, args[0]!);
     const output = typeof flags.out === 'string' ? resolve(ctx.cwd, flags.out) : undefined;
-    const scratch = await stageHandheld(output);
+    let scratch: string | undefined;
     try {
+      scratch = await stageHandheld(output);
       const pkg = join(scratch, 'pkg');
       const sd = join(scratch, 'sd');
       const files = await stagePlayerPackage(source, pkg);
@@ -43,7 +44,7 @@ export const command: GmCommand = {
     } catch (error) {
       return reportLayout(ctx, [], [{ code: 'player', path: '.', detail: (error as Error).message }]);
     } finally {
-      await rm(scratch, { recursive: true, force: true });
+      if (scratch) await rm(scratch, { recursive: true, force: true });
     }
   },
 };

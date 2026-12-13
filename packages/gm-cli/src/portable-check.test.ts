@@ -72,7 +72,7 @@ describe('profile selection and inputs', () => {
     expect(result.findings.some(({ message }) => message.includes('"dom"'))).toBe(false);
   });
 
-  it('names the legacy RB collision and accepts an explicit deck remap', () => {
+  it('gives seven fallback actions distinct buttons on Deck', () => {
     const actions = {
       attack: 'button',
       block: 'button',
@@ -82,14 +82,18 @@ describe('profile selection and inputs', () => {
       map: 'button',
       inventory: 'button',
     };
-    manifest({ inputs: { actions }, portable: undefined });
-    const legacy = checkPortable(game, 'deck');
-    expect(legacy.ok).toBe(false);
-    expect(legacy.findings).toContainEqual(
-      expect.objectContaining({ code: 'pad-collision', message: expect.stringMatching(/RB.*map.*inventory/u) }),
-    );
+    manifest({ inputs: { actions } });
+    expect(checkPortable(game, 'deck').ok).toBe(true);
     manifest({ inputs: { actions }, portable: portable({ pad: { inventory: 'r2' } }) });
     expect(checkPortable(game, 'deck').ok).toBe(true);
+  });
+
+  it('reserves declared pad positions before filling fallback actions', () => {
+    manifest({
+      inputs: { actions: { jump: 'button', attack: 'button' } },
+      portable: portable({ pad: { attack: 'south' } }),
+    });
+    expect(checkPortable(game, 'mini').ok).toBe(true);
   });
 
   it('keeps a named set reachable when a later action takes an early default position', () => {
@@ -130,6 +134,17 @@ describe('profile selection and inputs', () => {
     );
     expect(checkPortable(game, 'deck').ok).toBe(true);
   });
+
+  it('reports a button sharing the D-pad with a synthesized stick', () => {
+    manifest({ portable: portable({ pad: { jump: 'up' } }) });
+    expect(checkPortable(game, 'mini').findings).toContainEqual(
+      expect.objectContaining({
+        code: 'pad-collision',
+        message: expect.stringMatching(/up.*move.*jump/u),
+      }),
+    );
+    expect(checkPortable(game, 'deck').ok).toBe(true);
+  });
 });
 
 describe('source eligibility and persistence', () => {
@@ -153,7 +168,7 @@ describe('source eligibility and persistence', () => {
     );
   });
 
-  it('rejects invalid restricted source paths without following symlinks or outside paths', () => {
+  it('rejects traversal in restricted source paths', () => {
     manifest({ portable: portable({ sim: ['../src/**'], entries: { mini: { entry: '../main.ts', requires: [] } } }) });
     expect(checkPortable(game, 'mini').findings.map(({ code }) => code)).toEqual(
       expect.arrayContaining(['sim-source-missing', 'profile-entry-missing']),
@@ -172,6 +187,7 @@ describe('source eligibility and persistence', () => {
         "initials.addEventListener('keydown', () => {});",
         "host.scores.submit('wrong-board', 1);",
         "host.scores.submit('score', 1);",
+        "window['onkeyup'] = () => {};",
       ].join('\n'),
     );
     const findings = checkPortable(game, 'deck').findings.filter(({ file }) => file === 'src/menu.tsx');
@@ -181,6 +197,7 @@ describe('source eligibility and persistence', () => {
       ['text-prompt', 4],
       ['raw-key-listener', 5],
       ['undeclared-scoreboard', 6],
+      ['raw-key-listener', 8],
     ]);
   });
 
@@ -198,15 +215,26 @@ describe('source eligibility and persistence', () => {
   });
 
   it('validates ROM metadata and evaluates every profile without web presentation checks', () => {
+    const cartridge = {
+      standard: 1,
+      targets: ['mini'],
+      kind: 'rom',
+      rom: { system: 'gba', file: 'cart/game.gba', sram: 'srm' },
+    };
     manifest({
-      portable: portable({ kind: 'rom', rom: { system: 'gba', file: 'cart/game.gba', sram: 'srm' } }),
+      portable: cartridge,
       saveSchema: undefined,
     });
     write('src/main.ts', "window.addEventListener('keydown', () => {});");
     for (const profile of profileSchema.options)
       expect(checkPortable(game, profile)).toEqual({ ok: true, profiles: [profile], findings: [] });
-    manifest({ portable: portable({ kind: 'rom', rom: { system: 'gba', file: '../cart.gba', sram: 'srm' } }) });
-    expect(checkPortable(game, 'mini').ok).toBe(false);
+    manifest({ portable: { ...cartridge, rom: { ...cartridge.rom, file: '../cart.gba' } } });
+    expect(checkPortable(game, 'mini').findings).toContainEqual(
+      expect.objectContaining({
+        code: 'portable-manifest-invalid',
+        message: expect.stringContaining('portable.rom.file'),
+      }),
+    );
   });
 });
 

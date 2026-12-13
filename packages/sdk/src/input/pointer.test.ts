@@ -170,4 +170,43 @@ describe('pointer input', () => {
     expect(exitPointerLock).toHaveBeenCalledOnce();
     merger.dispose();
   });
+
+  it('releases pointer lock during arena editing and respects the game setting when play resumes', () => {
+    const canvas = document.createElement('canvas');
+    const requestPointerLock = vi.fn();
+    const exitPointerLock = vi.fn(() => {
+      Object.defineProperty(document, 'pointerLockElement', { configurable: true, value: null });
+    });
+    Object.defineProperty(canvas, 'requestPointerLock', { configurable: true, value: requestPointerLock });
+    Object.defineProperty(document, 'exitPointerLock', { configurable: true, value: exitPointerLock });
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false })),
+    );
+    const merger = new InputMerger({ localPlayerIndex: 0, mapping, canvas });
+    const press = () => canvas.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }));
+
+    try {
+      press();
+      expect(requestPointerLock).toHaveBeenCalledOnce();
+      Object.defineProperty(document, 'pointerLockElement', { configurable: true, value: canvas });
+      merger.setLocalInputHeld(true, true);
+      expect(exitPointerLock).toHaveBeenCalledOnce();
+      merger.setPointerLock(true);
+      press();
+      expect(requestPointerLock).toHaveBeenCalledOnce();
+
+      merger.setLocalInputHeld(false);
+      press();
+      expect(requestPointerLock).toHaveBeenCalledTimes(2);
+
+      merger.setLocalInputHeld(true, true);
+      merger.setPointerLock(false);
+      merger.setLocalInputHeld(false);
+      press();
+      expect(requestPointerLock).toHaveBeenCalledTimes(2);
+    } finally {
+      merger.dispose();
+    }
+  });
 });

@@ -14,7 +14,9 @@
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
 /* Two-way voice, full screen (core #2617). Talk live in the chat bar (ChatComposer, live mode) opens this over the
    current screen, blurred. Live voice's one accent is purple, as on the composer's Talk live orb. Mute, end and back to
-   chat are the only controls; ending returns to the conversation with the transcript kept in the thread. */
+   chat are the only controls; ending returns to the conversation with the transcript kept in the thread. The live
+   transcript is the regular chat thread: the creator's words in blue bubbles on the right, the agent's on the left,
+   its reply appearing as it speaks (r10, Kevin 2026-12-12). */
 .vl-bg{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(26px) saturate(1.2) brightness(.85)}
 .vl-dim{position:absolute;inset:0;background:radial-gradient(70% 55% at 50% 38%,rgba(70,40,90,.25),rgba(15,14,22,.78) 75%)}
 .vl-orb{position:relative;display:grid;place-items:center;border-radius:50%}
@@ -31,16 +33,14 @@
 .vl-time{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:16px;background:rgba(15,14,22,.5);
   font:800 14px/1 var(--body);font-variant-numeric:tabular-nums;color:var(--ink);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .vl-time .pulse{width:8px;height:8px;box-shadow:0 0 0 3px color-mix(in srgb,var(--purple) 30%,transparent)}
-.vl-tx{display:flex;flex-direction:column;gap:12px;text-align:center}
-.vl-tx p{margin:0;text-wrap:balance}
-.vl-tx .me{font:600 16px/1.4 var(--body);color:rgba(242,234,214,.74)}
-.vl-tx .ag{font:600 21px/1.35 var(--display);color:var(--ink)}
-.vl-tx .ag .im{color:rgba(242,234,214,.45)}
-.vl-tx .ag .caret{display:inline-block;width:2px;height:20px;margin-left:3px;vertical-align:-3px;border-radius:1px;background:var(--purple)}
+.vl-tx{justify-content:flex-end;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,transparent,#000 34%);mask-image:linear-gradient(180deg,transparent,#000 34%)}
+.vl-tx .msg.a .im{color:rgba(242,234,214,.45)}
+.vl-tx .caret{display:inline-block;width:2px;height:17px;margin-left:3px;vertical-align:-3px;border-radius:1px;background:var(--purple)}
+.vl-tx.lg .msg{font-size:17px}.vl-tx.lg .caret{height:19px}
 .vl-ctl{display:flex;align-items:center;justify-content:center;gap:28px}
 .vl-ctl .orb.lg{width:64px;height:64px}
 .vl-ctl .orb.end{--c:var(--red);width:76px;height:76px;background:var(--gloss),var(--red);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 14px 34px -10px var(--c)}
-.vl-ctl .orb[aria-pressed="true"]{background:var(--gloss),rgba(57,54,67,.75);color:var(--red)}
+.vl-ctl .orb[aria-pressed="true"]{background:var(--gloss),var(--card-fill-strong);color:var(--red)}
 .vl-land .vl-ctl{flex-direction:column;gap:14px}
 </style>
 </helmet>
@@ -51,9 +51,11 @@
 <sc-if value="{{isPhone}}" hint-placeholder-val="{{ true }}">
 <div style="position:absolute;left:0;right:0;top:22px;display:flex;justify-content:center"><span class="vl-time"><span class="pulse"></span>0:42</span></div>
 <div class="{{orbCls}}" style="position:absolute;left:50%;top:150px;width:220px;height:220px;margin-left:-110px" role="img" aria-label="{{orbLabel}}"><i></i><i></i><i></i><span class="core"></span></div>
-<div class="vl-tx" aria-live="polite" style="position:absolute;left:28px;right:28px;top:430px">
-<p class="me">Can the torches flicker a bit more, like a real flame?</p>
-<p class="ag">Sure. I'll add a soft flicker to every torch<span class="im"> and send you a clip</span><i class="caret" aria-hidden="true"></i></p>
+<div class="chat thread vl-tx" aria-live="polite" style="position:absolute;left:16px;right:16px;top:392px;bottom:156px">
+<div class="msg me">Make the torches warmer.</div>
+<div class="msg a">Done. Every torch is a warmer orange now.</div>
+<div class="msg me">Can the torches flicker a bit more, like a real flame?</div>
+<div class="msg a">Sure. I'll add a soft flicker to every torch<span class="im"> and send you a clip</span><i class="caret" aria-hidden="true"></i></div>
 </div>
 <div class="vl-ctl" style="position:absolute;left:0;right:0;bottom:56px">
 <button class="orb lg" aria-label="{{muteLabel}}" aria-pressed="{{mutePressed}}" onClick="{{toggleMute}}"><sc-if value="{{micOn}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg></sc-if><sc-if value="{{micOff}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 10V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.9 2.3M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16"></path></svg></sc-if></button>
@@ -66,9 +68,11 @@
 <div class="{{orbCls}}" style="position:absolute;left:70px;top:75px;width:240px;height:240px" role="img" aria-label="{{orbLabel}}"><i></i><i></i><i></i><span class="core"></span></div>
 <div style="position:absolute;left:360px;right:130px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:22px">
 <div style="display:flex;justify-content:center"><span class="vl-time"><span class="pulse"></span>0:42</span></div>
-<div class="vl-tx" aria-live="polite">
-<p class="me">Can the torches flicker a bit more, like a real flame?</p>
-<p class="ag">Sure. I'll add a soft flicker to every torch<span class="im"> and send you a clip</span><i class="caret" aria-hidden="true"></i></p>
+<div class="chat thread vl-tx" aria-live="polite" style="height:286px">
+<div class="msg me">Make the torches warmer.</div>
+<div class="msg a">Done. Every torch is a warmer orange now.</div>
+<div class="msg me">Can the torches flicker a bit more, like a real flame?</div>
+<div class="msg a">Sure. I'll add a soft flicker to every torch<span class="im"> and send you a clip</span><i class="caret" aria-hidden="true"></i></div>
 </div>
 </div>
 <div class="vl-ctl" style="position:absolute;right:30px;top:0;bottom:0">
@@ -81,9 +85,11 @@
 <sc-if value="{{isDesk}}" hint-placeholder-val="{{ false }}">
 <div style="position:absolute;left:0;right:0;top:36px;display:flex;justify-content:center"><span class="vl-time"><span class="pulse"></span>0:42</span></div>
 <div class="{{orbCls}}" style="position:absolute;left:50%;top:150px;width:300px;height:300px;margin-left:-150px" role="img" aria-label="{{orbLabel}}"><i></i><i></i><i></i><span class="core"></span></div>
-<div class="vl-tx" aria-live="polite" style="position:absolute;left:50%;width:640px;margin-left:-320px;top:510px">
-<p class="me" style="font-size:18px">Can the torches flicker a bit more, like a real flame?</p>
-<p class="ag" style="font-size:26px">Sure. I'll add a soft flicker to every torch<span class="im"> and send you a clip</span><i class="caret" aria-hidden="true"></i></p>
+<div class="chat thread vl-tx lg" aria-live="polite" style="position:absolute;left:50%;width:640px;margin-left:-320px;top:478px;bottom:176px">
+<div class="msg me">Make the torches warmer.</div>
+<div class="msg a">Done. Every torch is a warmer orange now.</div>
+<div class="msg me">Can the torches flicker a bit more, like a real flame?</div>
+<div class="msg a">Sure. I'll add a soft flicker to every torch<span class="im"> and send you a clip</span><i class="caret" aria-hidden="true"></i></div>
 </div>
 <div class="vl-ctl" style="position:absolute;left:0;right:0;bottom:72px">
 <button class="orb lg" aria-label="{{muteLabel}}" aria-pressed="{{mutePressed}}" onClick="{{toggleMute}}"><sc-if value="{{micOn}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg></sc-if><sc-if value="{{micOff}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 10V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.9 2.3M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16"></path></svg></sc-if></button>

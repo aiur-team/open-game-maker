@@ -6,18 +6,24 @@ order: 1
 kicker: Get started
 pair: assets
 ---
+## Set a visibility preference
+
+Connect in **Settings → GitHub** and set **New games** visibility for asset checks. The default is **Private**. The operator controls access to the shared repository.
+
 ## Say what you want
 
-Start a new game and describe it out loud or in writing. Talk through your idea, choose a style and sound, and agree the scope with your agents.
+Describe your new game out loud or in writing. Choose a style and sound, and agree the scope with your agents.
 
 ## Pick a style
 
-Choose a style family: pixel, low poly, isometric and more. One style per game keeps everything looking like it belongs together.
+Pick one style, such as pixel, low poly or isometric, to give your game a consistent look.
 
 ## Bring your own assets
 
-Use art and sound made by people: from asset stores, artists you know, or your own work. Each asset keeps its licence, so private assets never ship and credits stay attached.
+Use human-made art and sound from asset stores, artists you know, or your own work. Licences and credits stay attached. Private assets never ship.
 
 ## Make changes
 
-In the editor, available panels let you tune your game while it plays. For supported scenes, the map maker lets you place and move pieces, undo changes and save.
+Tune your game as it plays. Where available, the map maker lets you place and move pieces, undo changes and save.
+
+Open an Attack or Music slot, preview a choice and use **Swap** to save. **Back to the editor** or Escape closes the picker without swapping.

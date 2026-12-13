@@ -22,6 +22,12 @@ export const playSnapshots = sqliteTable(
     authorId: text('author_id').notNull(),
     thumbnail: text('thumbnail'),
     createdAt: text('created_at').notNull(),
+    /** Captured design and access scope; private editor designs are restricted to editors. */
+    playableDesign: text('playable_design'),
+    /** Release active at capture, if the game uses the release gate. */
+    playableReleaseId: text('playable_release_id'),
+    /** True only when the captured design was visible to players. */
+    playablePublic: integer('playable_public', { mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
     index('play_snapshots_game_created_index').on(table.gameId, table.createdAt),

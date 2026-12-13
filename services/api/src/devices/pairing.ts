@@ -22,15 +22,14 @@ import { deviceDisplayName, findDevice, hashDeviceToken } from './store.js';
 
 const DAY_SECONDS = 24 * 60 * 60;
 const RETRY_WINDOW_MS = 10 * 60_000;
-const ClaimGameIdsSchema = PairGameIdsSchema.or(z.tuple([]));
-const BoundPairTokenRequestSchema = PairTokenRequestSchema.extend({ gameIds: ClaimGameIdsSchema });
 const ClaimSchema = z.strictObject({
   jti: z.string().regex(/^dpr_[0-7][0-9A-HJKMNP-TV-Z]{25}$/u),
   sub: z.string().min(1).max(200),
   exp: z.number().int().positive(),
-  games: ClaimGameIdsSchema,
+  games: PairGameIdsSchema,
 });
 const BoundDeviceSchema = z.strictObject({ deviceId: DeviceIdSchema, publicKey: DevicePublicKeySchema });
+const BoundPairTokenRequestSchema = PairTokenRequestSchema.extend({ gameIds: PairGameIdsSchema });
 
 type Claim = z.infer<typeof ClaimSchema>;
 type BoundDevice = z.infer<typeof BoundDeviceSchema>;
@@ -77,12 +76,13 @@ export function mintClaimToken(
   nowMs = Date.now(),
 ): { claimToken: string; expiresAt: string; pairJson: PairJson } {
   const { userId, device } = input;
-  const request = (device ? BoundPairTokenRequestSchema : PairTokenRequestSchema).parse({
+  const binding = device ? BoundDeviceSchema.parse(device) : undefined;
+  // A file link can pair a specific device without granting a game.
+  const request = (binding ? BoundPairTokenRequestSchema : PairTokenRequestSchema).parse({
     gameIds: input.gameIds,
     exportId: input.exportId,
     ttlDays: input.ttlDays,
   });
-  const binding = device ? BoundDeviceSchema.parse(device) : undefined;
   const account = deviceDisplayName(deps.db, userId);
   const now = new Date(nowMs);
   const claims = ClaimSchema.parse({
