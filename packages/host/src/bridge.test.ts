@@ -18,7 +18,7 @@ const hello: Extract<HostToGame, { t: 'hello' }>['payload'] = {
 
 const liveHandshakes = join(process.cwd(), '../contracts/fixtures/live-builds/bridge');
 
-function ready(id = 'ready-1'): Envelope<'ready', unknown> {
+function ready(id = 'ready-1', portable?: unknown): Envelope<'ready', unknown> {
   return {
     v: 1,
     id,
@@ -39,6 +39,7 @@ function ready(id = 'ready-1'): Envelope<'ready', unknown> {
         gizmos: {},
         saves: false,
         overrides: { aliases: {}, retired: [] },
+        ...(portable === undefined ? {} : { portable }),
       },
       marks: [['boot', 1]],
     },
@@ -88,6 +89,14 @@ function harness(
               }
             : { ...(captureResponse as object), replyTo: message.id }
         ) as R;
+      if (message.t === 'lifecycle.suspend')
+        return (captureResponse ?? {
+          v: 1,
+          id: 'suspend-1',
+          t: 'lifecycle.suspend.ack',
+          payload: {},
+          replyTo: message.id,
+        }) as R;
       if (message.t === 'report.capture')
         return {
           v: 1,
@@ -178,6 +187,64 @@ describe('HostBridge', () => {
     ]);
     bridge.close();
   });
+
+  it.each([false, true])(
+    'drops reserved Start and keeps valid pad bindings with private play %s',
+    async (ownedData) => {
+      const { bridge, inbound, validator } = harness(() => 'owner', { ownedData });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const portable = {
+        standard: 1,
+        targets: ['web'],
+        requires: [],
+        render: { default: { api: 'canvas2d', fit: 'responsive' } },
+        pad: { jump: 'select', pause: 'start' },
+      };
+      try {
+        const message = validator(ready('valid', portable));
+        expect(message).not.toBeNull();
+        expect(error).not.toHaveBeenCalled();
+        inbound(message);
+        const { manifest } = await bridge.whenReady;
+        expect(manifest.portable).toHaveProperty('pad', { jump: 'select' });
+        inbound(validator(ready('duplicate', portable)));
+        expect(error).toHaveBeenCalledExactlyOnceWith(
+          ownedData
+            ? 'Ignoring portable.pad actions bound to reserved start'
+            : 'Ignoring portable.pad actions ["pause"] bound to reserved start',
+        );
+      } finally {
+        bridge.close();
+        error.mockRestore();
+      }
+    },
+  );
+
+  it.each([{ pad: { jump: 'unknown', pause: 'start' } }, { pad: { jump: 'select', '': 'start' } }, { standard: 2 }])(
+    'keeps READY compatible when the portable block with Start is unsupported (%o)',
+    async (override) => {
+      const { bridge, inbound, validator } = harness(() => 'owner');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const portable = {
+        standard: 1,
+        targets: ['web'],
+        requires: [],
+        render: { default: { api: 'canvas2d', fit: 'responsive' } },
+        pad: { jump: 'select', pause: 'start' },
+        ...override,
+      };
+      try {
+        const message = validator(ready('unsupported', portable));
+        expect(message).not.toBeNull();
+        inbound(message);
+        expect((await bridge.whenReady).manifest.portable).toBeUndefined();
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        bridge.close();
+        error.mockRestore();
+      }
+    },
+  );
 
   it('correlates design acknowledgments with the sent update', async () => {
     const test = harness(() => 'owner');
@@ -430,6 +497,36 @@ describe('HostBridge', () => {
     await expect(bridge.restoreSave(save)).resolves.toEqual(save);
     expect(requests.at(-1)).toMatchObject({ t: 'save.restore', payload: save });
     bridge.close();
+  });
+
+  it('waits for the matching suspend acknowledgement within the portable flush budget', async () => {
+    const { bridge, inbound, requests, requestTimeouts } = harness(() => 'player');
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).resolves.toBeUndefined();
+      expect(requests.at(-1)).toMatchObject({ t: 'lifecycle.suspend', payload: {} });
+      expect(requestTimeouts.at(-1)).toBe(250);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  it('rejects an acknowledgement for a different suspend request', async () => {
+    const { bridge, inbound } = harness(() => 'player', {}, false, {
+      v: 1,
+      id: 'other-ack',
+      replyTo: 'another-request',
+      t: 'lifecycle.suspend.ack',
+      payload: {},
+    });
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).rejects.toThrow('Suspend was not acknowledged');
+    } finally {
+      bridge.close();
+    }
   });
 
   it('requests a screenshot from the running game', async () => {
