@@ -3,7 +3,8 @@
  * File lines include comments and blanks. Function and component lines count their full syntax span.
  * Counts file lines in first-party source. Counts functions and components in JS and TS.
  * Pass --base <ref> to enforce the baseline and source ceilings from a trusted base as well.
- * On main, --baseline-since <ref> also checks intervening first-parent revisions (empty: since rollout).
+ * Pass --baseline-since <ref> to check intervening first-parent revisions (empty: since rollout).
+ * Pass --history-head <ref> to follow a batch's commits from a synthetic PR checkout.
  * --snapshot prints the current offenders for baseline maintenance. Baseline entries can only shrink.
  */
 import { execFileSync } from 'node:child_process';
@@ -18,6 +19,7 @@ const { values } = parseArgs({
   options: {
     base: { type: 'string', multiple: true, default: [] },
     'baseline-since': { type: 'string' },
+    'history-head': { type: 'string' },
     snapshot: { type: 'boolean' },
   },
 });
@@ -84,9 +86,10 @@ function resolveCommit(ref) {
   return git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`).trim();
 }
 
-function historyBases(since) {
+function historyBases(since, head) {
   const start = since && resolveCommit(since);
-  const revisions = git('rev-list', '--first-parent', start ? `${start}..HEAD` : 'HEAD')
+  const end = head ? resolveCommit(head) : 'HEAD';
+  const revisions = git('rev-list', '--first-parent', start ? `${start}..${end}` : end)
     .trim()
     .split('\n');
   const ancestors = revisions.slice(1);
@@ -147,7 +150,7 @@ if (values.snapshot) {
   const baseline = readBaseline(readFileSync(join(root, baselinePath), 'utf8'));
   const bases = new Set(values.base.map(resolveCommit));
   if (values['baseline-since'] !== undefined) {
-    for (const base of historyBases(values['baseline-since'])) bases.add(base);
+    for (const base of historyBases(values['baseline-since'], values['history-head'])) bases.add(base);
   }
   const previous = [...bases].map((base) => baseAllowances(base, baseline, current));
   for (const [path, metrics] of current) {

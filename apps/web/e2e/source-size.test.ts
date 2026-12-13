@@ -292,6 +292,23 @@ it.each([true, false])('keeps a superseded reduction with a last successful CI r
   expect(result.err).toContain(`${sourcePath} has 111 lines (maximum 110)`);
 });
 
+it('checks intermediate core batch commits from a synthetic PR merge', () => {
+  const baseline = { [sourcePath]: { lines: 121, spans: { 'function helper': 121 } } };
+  const root = repo({ [sourcePath]: functionOfSize('helper', 121) }, baseline);
+  const base = git(root, 'rev-parse', 'HEAD').trim();
+  write(root, sourcePath, functionOfSize('helper', 110));
+  git(root, 'commit', '-qam', 'batch reduction');
+  write(root, sourcePath, functionOfSize('helper', 111));
+  git(root, 'commit', '-qam', 'batch regrowth');
+  const batchHead = git(root, 'rev-parse', 'HEAD').trim();
+  const prMerge = git(root, 'commit-tree', 'HEAD^{tree}', '-p', base, '-p', batchHead, '-m', 'synthetic merge').trim();
+  git(root, 'checkout', '-q', prMerge);
+
+  const result = lint(root, '--base', base, '--baseline-since', base, '--history-head', batchHead);
+  expect(result.code).toBe(1);
+  expect(result.err).toContain(`${sourcePath} has 111 lines (maximum 110)`);
+});
+
 it('accepts only pre-existing violations while introducing the baseline', () => {
   const root = repo({ [sourcePath]: functionOfSize('helper', 121) });
   rmSync(join(root, baselinePath));
@@ -301,9 +318,10 @@ it('accepts only pre-existing violations while introducing the baseline', () => 
   const initial = lint(root, '--base', 'HEAD');
   expect(initial.code, initial.err).toBe(0);
 
-  proposed[sourcePath].lines += 1;
-  write(root, baselinePath, JSON.stringify(proposed));
+  write(root, sourcePath, functionOfSize('helper', 122));
+  write(root, baselinePath, lint(root, '--snapshot').out);
   const expanded = lint(root, '--base', 'HEAD');
   expect(expanded.code).toBe(1);
   expect(expanded.err).toContain(`${sourcePath} increases the file baseline`);
+  expect(expanded.err).toContain(`${sourcePath} increases the baseline for function helper`);
 });

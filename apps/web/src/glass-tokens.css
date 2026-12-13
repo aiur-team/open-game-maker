@@ -47,6 +47,14 @@
     rgba(255, 255, 255, 0) 80%,
     rgba(255, 255, 255, 0.05)
   );
+  --ogm-glass-card-fill: rgba(14, 13, 20, 0.3);
+  --ogm-glass-card-fill-hi: rgba(14, 13, 20, 0.42);
+  --ogm-glass-card-gloss: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(255, 255, 255, 0) 80%
+  );
   --ogm-component-border-light-tb: rgba(255, 255, 255, 0.38);
   --ogm-component-border-dark-lr: rgba(0, 0, 0, 0.28);
   --ogm-component-shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.16);
@@ -68,7 +76,18 @@
   --ogm-component-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 18px rgba(0, 0, 0, 0.25);
   --ogm-component-action-edge: rgba(255, 255, 255, 0.55);
   --ogm-component-pane-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
-  --ogm-component-row-fill: rgba(57, 54, 67, 0.5);
+  --ogm-component-card-attention-rim: linear-gradient(
+    180deg,
+    var(--ogm-role-needs-you),
+    color-mix(in srgb, var(--ogm-role-needs-you) 45%, transparent)
+  );
+  --ogm-component-card-image-mask: linear-gradient(
+    180deg,
+    var(--ogm-ground-night) 30%,
+    color-mix(in srgb, var(--ogm-ground-night) 50%, transparent) 62%,
+    transparent 92%
+  );
+  --ogm-component-row-fill: var(--ogm-glass-card-fill);
   --ogm-component-row-edge: rgba(242, 234, 214, 0.08);
   --ogm-component-field-fill: rgba(15, 14, 22, 0.45);
   --ogm-component-placeholder: rgba(242, 234, 214, 0.45);
@@ -161,7 +180,7 @@
     var(--ogm-role-danger)
   );
   --ogm-component-menu-font: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
-  --ogm-component-meter-fill: rgba(57, 54, 67, 0.42);
+  --ogm-component-meter-fill: var(--ogm-glass-card-fill);
   --ogm-component-meter-title-font: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-meter-value-font: 700 calc(17px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-meter-detail-font: 700 calc(12px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-body);

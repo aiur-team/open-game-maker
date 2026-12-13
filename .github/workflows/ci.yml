@@ -221,15 +221,22 @@ jobs:
       - name: Source size gate
         env:
           SOURCE_SIZE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          SOURCE_SIZE_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          SOURCE_SIZE_PR_BRANCH: ${{ github.head_ref }}
           MAIN_CI_BASE: ${{ needs.changes.outputs.main_base }}
         run: |
           args=()
           if [[ -n "$SOURCE_SIZE_BASE" && ! "$SOURCE_SIZE_BASE" =~ ^0+$ ]]; then
             args=(--base "$SOURCE_SIZE_BASE")
           fi
-          # Pending main runs can be superseded. Check reductions in every unchecked main revision.
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            # Pending main runs can be superseded.
             args+=(--baseline-since "$MAIN_CI_BASE")
+          elif [[ "$GITHUB_EVENT_NAME" == "merge_group" && ${#args[@]} -gt 0 ]]; then
+            args+=(--baseline-since "$SOURCE_SIZE_BASE")
+          elif [[ "$SOURCE_SIZE_PR_BRANCH" == executor/core-batch/* && ${#args[@]} -gt 0 ]]; then
+            # The synthetic PR merge's first parent skips the batch's individual merges.
+            args+=(--baseline-since "$SOURCE_SIZE_BASE" --history-head "$SOURCE_SIZE_PR_HEAD")
           fi
           node scripts/source-size.mjs "${args[@]}"
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run lint
