@@ -71,6 +71,21 @@ gm games import-build --checkout <new-checkout> --sandbox <native-codex-binary> 
 gm games import-status --checkout <new-checkout> --json
 ```
 
+For a release from the [supported-games catalog](supported-games.md), use its authenticated catalog export and the
+operator-reviewed recipe at the listed commit and path. Save the exact bytes to a new file with the
+[catalog recipe extraction command](supported-games.md#supported-external-games-catalog). Pass all three selection
+flags:
+
+```sh
+gm games import --catalog <catalog.json> --entry <game-id> --release <release-version> \
+  --recipe <recipe.json> --owner <github-owner> --checkout <new-checkout>
+```
+
+The importer requires the recipe's SHA-256 and GitHub upstream repository and revision to match that release before
+creating or reusing a fork. The selected recipe still goes through the normal review, build and evidence checks.
+Review the listed shim release and patches before committing the recipe's integration to the new fork. Apply and
+verify those changes in the fork before calling `import-build`.
+
 `--toolchain` is repeatable; each selected directory is copied into temporary sandbox storage and its `bin` directory
 is added to `PATH`. `--corepack-cache`, `--pnpm-store`, and `--npm-cache` are optional copies of pre-populated offline
 caches; omit them when the recipe does not need them. Copies are discarded after the build and do not update the host's caches.
@@ -120,7 +135,7 @@ independent builds when reproducibility is required.
 After preparing the fork's OGM manifest and daemon configuration, use `gm games register <slug> --repo <owner/repo>
 --folder . --title <title> --checkout <new-checkout>` and the normal release checks. Registration and the existing
 publisher have their own build and rights requirements; this recipe does not bypass them. The supported catalog and
-second-instance proof are separate work.
+second-instance proof are described in the [supported-games catalog reference](supported-games.md).
 
 ## Emscripten browser artifacts
 

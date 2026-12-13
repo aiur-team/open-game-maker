@@ -50,7 +50,15 @@ const SupportedRelease = z
     version,
     upstream: z.object({ repository: httpsUrl, revision, version: text }).strict(),
     licenses: z.array(z.object({ name: text, scope: text }).strict()).min(1),
-    recipe: z.object({ repository: httpsUrl, revision, path: relativePath, patches: z.array(relativePath) }).strict(),
+    recipe: z
+      .object({
+        repository: httpsUrl,
+        revision,
+        path: relativePath,
+        sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+        patches: z.array(relativePath),
+      })
+      .strict(),
     shims: z.array(Shim).min(1),
     compatibility: z
       .object({
