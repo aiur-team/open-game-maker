@@ -32,7 +32,14 @@ import { atlasRow, compareIds } from './catalog-ids.js';
 import type { RecoveredMedia } from './catalog-recover.js';
 import { packOf, setFor } from './families.js';
 import { loadPackTags, tagsOfPack } from './pack-tags.js';
-import { kindsOf, prepareSearchRank, statusAllowed, toolWords, type PreparedSearchRank } from './search.js';
+import {
+  kindsOf,
+  prepareSearchRank,
+  statusAllowed,
+  toolFitsFamily,
+  toolWords,
+  type PreparedSearchRank,
+} from './search.js';
 import type { CardIndex, ResolvedCard, Rights } from './types.js';
 import type { UsedInEntry } from './used-in.js';
 
@@ -77,6 +84,8 @@ export type CatalogAsset = {
   aiGenerated: boolean;
   style: string | null;
   povFit?: string[];
+  /** Tool-compatible style families when the card declares them; `style` remains its scalar catalogue family. */
+  toolStyles?: string[];
   /** The card's narrower type (character, prop, building; ui, loop for audio), when it has one. */
   type?: string;
   tags: string[];
@@ -101,6 +110,8 @@ export type CatalogIndex = {
   packs: CatalogPack[];
   catalogPackCount: number;
   recovered: Map<string, RecoveredMedia>;
+  /** Tool files considered by recovery, including cards currently excluded from search. */
+  toolRecoveryInputs: string[];
   collectionStyles: Map<string, string>;
   uncardedRoots: string[];
   atlas?: { root: string; cards: CardIndex };
@@ -308,6 +319,7 @@ function* buildCatalogSteps(
     packs: [...packs.values()].sort((a, b) => a.id.localeCompare(b.id)),
     assets,
     recovered,
+    toolRecoveryInputs: [],
     collectionStyles,
     catalogPackCount: inputs.length,
     uncardedRoots: [],
@@ -405,6 +417,7 @@ export function toCatalogAsset(
     aiGenerated: card.generation?.method === 'ai',
     style: catalogStyle(card, collection),
     ...(card.resolved.pov_fit?.length ? { povFit: card.resolved.pov_fit } : {}),
+    ...(card.kind === 'tool' && card.tool?.styles?.length ? { toolStyles: [...card.tool.styles] } : {}),
     ...(catalogType(card.kind, card.subkind) ? { type: catalogType(card.kind, card.subkind) } : {}),
     tags: [
       ...new Set([
@@ -441,6 +454,7 @@ export function toCatalogAsset(
   };
   rememberCatalogTaxonomy(asset, card, collection);
   if (card.generated && card.resolved.set) generatedSets.set(asset, card.resolved.set);
+  if (card.card_type === 'asset' && card.kind === 'tool') toolStyles.set(asset, card.tool?.styles ?? []);
   const describe = card.describe;
   extraSearchText.set(
     asset,
@@ -507,8 +521,11 @@ export type CatalogQuery = {
   gamePacks?: string[];
   /** A game's resolved asset scope (`docs/<slug>/assets.scope.json`, #2382). */
   scope?: ResolvedAssetScope;
+  /** Alternative discovery scope for tool cards; non-tool assets still use `scope`. */
+  toolScope?: ResolvedAssetScope;
 };
 
+const toolStyles = new WeakMap<CatalogAsset, readonly string[] | null>();
 function inGameLock(query: CatalogQuery, packId: string, style: string | null, ownSet?: string): boolean {
   if (query.gameFamily && style !== query.gameFamily && style !== 'any') return false;
   if (!query.gameSets?.length || style === 'any') return true;
@@ -529,9 +546,11 @@ export function registerRecoveredSearch(
   kind: string,
   status: ResolvedCard['status'],
   text: string,
+  styles?: readonly string[] | null,
 ): void {
   searchableStatus.set(asset, statusAllowed(kind, status));
   extraSearchText.set(asset, text);
+  if (asset.kind === 'tool' && styles !== undefined) toolStyles.set(asset, styles);
 }
 const postingsByIndex = new WeakMap<CatalogIndex, Map<string, Uint32Array>>();
 /** The per-asset search state, so the persisted snapshot (catalog-snapshot.ts) can save and restore it. */
@@ -543,6 +562,7 @@ export const catalogSearchState = {
   collectionAllowedKinds,
   searchableStatus,
   generatedSets,
+  toolStyles,
 };
 export function searchTokens(text: string): string[] {
   return text
@@ -667,6 +687,7 @@ function catalogFilter(query: CatalogQuery, words: string[]) {
   const genres = query.genres?.length ? query.genres : undefined;
   const tagged = query.tag === undefined ? undefined : packsTagged(query.tag);
   const inScope = query.scope ? assetScopeMatcher(query.scope) : undefined;
+  const inToolScope = query.toolScope ? assetScopeMatcher(query.toolScope) : inScope;
   return (asset: CatalogAsset, tokensVerified = false) => {
     if (query.editorKind) {
       if (asset.unindexed || asset.cardType === 'collection') return false;
@@ -687,7 +708,9 @@ function catalogFilter(query: CatalogQuery, words: string[]) {
       if (query.editorKind === 'animation' && asset.clips.length === 0) return false;
     }
     if (excludedIds.has(asset.id)) return false;
-    if (inScope && !inScope(asset.id)) return false;
+    const tool = asset.kind === 'tool' && asset.cardType !== 'collection';
+    const scope = tool ? inToolScope : inScope;
+    if (scope && !scope(asset.id)) return false;
     if (allowedIds && !allowedIds.has(asset.id) && !allowedPacks.has(asset.pack.id)) return false;
     if (searchableStatus.get(asset) === false) return false;
     if (
@@ -701,7 +724,13 @@ function catalogFilter(query: CatalogQuery, words: string[]) {
       if (!kinds.some((kind) => hasKind(collectionAllowedKinds.get(asset), kind))) return false;
     }
     if (packs && !packs.includes(asset.pack.id)) return false;
-    if (styles && !styles.includes(asset.style ?? NO_STYLE)) return false;
+    const declaredToolStyles = tool ? toolStyles.get(asset) : undefined;
+    if (
+      styles &&
+      !styles.includes(asset.style ?? NO_STYLE) &&
+      !declaredToolStyles?.some((style) => styles.includes(style))
+    )
+      return false;
     if (types && (asset.cardType === 'collection' || !types.includes(asset.type as string))) return false;
     if (genres && !asset.genres?.some((genre) => genres.includes(genre))) return false;
     if (query.license && asset.license !== query.license) return false;
@@ -709,7 +738,11 @@ function catalogFilter(query: CatalogQuery, words: string[]) {
     if (query.use && !asset.rights.uses.some((use) => use === query.use)) return false;
     if (tagged && !tagged.has(asset.pack.id)) return false;
     if (query.aiGenerated !== undefined && asset.aiGenerated !== query.aiGenerated) return false;
-    if (!inGameLock(query, asset.pack.id, asset.style, generatedSets.get(asset))) return false;
+    // Tools work with art-pack sets. Their own compatibility comes from the declared tool styles.
+    const fitsGame = tool
+      ? toolFitsFamily(declaredToolStyles, query.gameFamily, asset.style)
+      : inGameLock(query, asset.pack.id, asset.style, generatedSets.get(asset));
+    if (!fitsGame) return false;
     return tokensVerified || words.length === 0 || words.every((word) => textOf(asset).includes(` ${word} `));
   };
 }
@@ -850,7 +883,9 @@ export function searchCatalogPage(
     };
     if (asset.kind) add('kind', asset.kind);
     add('pack', asset.pack.id);
-    add('style', asset.style ?? NO_STYLE);
+    const toolStyle = asset.kind === 'tool' ? toolStyles.get(asset) : undefined;
+    if (toolStyle?.length) for (const style of new Set([...toolStyle, asset.style ?? NO_STYLE])) add('style', style);
+    else add('style', asset.style ?? NO_STYLE);
     if (asset.type) add('type', asset.type);
     for (const genre of asset.genres ?? []) add('genre', genre);
     add('license', asset.license);
