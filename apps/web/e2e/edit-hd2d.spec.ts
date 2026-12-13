@@ -155,7 +155,10 @@ for (const viewport of [
     const rail = page.getByRole('navigation', { name: 'Editor panels' });
     await rail.getByRole('button', { name: 'Chat', exact: true }).click({ trial: true });
     await panel.getByRole('slider', { name: 'God rays' }).click({ trial: true });
-    await page.getByLabel('Game editor').click({ trial: true });
+    await page
+      .getByRole('toolbar', { name: 'Tools' })
+      .getByRole('button', { name: 'Select', exact: true })
+      .click({ trial: true });
     await testInfo.attach(`visuals-${viewport.width}x${viewport.height}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
