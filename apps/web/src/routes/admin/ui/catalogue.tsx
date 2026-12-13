@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { mountTextEntry } from '@gm/host';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon } from '../../../components/Icon';
 import { Pill } from '../../../components/Pill';
@@ -280,6 +281,27 @@ function OptionDemo() {
         onClick={() => setPicked('other')}
       />
     </Row>
+  );
+}
+
+function TextEntryDemo() {
+  const container = useRef<HTMLDivElement>(null);
+  const session = useRef<ReturnType<typeof mountTextEntry>>(null);
+  useEffect(() => () => session.current?.dispose(), []);
+
+  return (
+    <div ref={container}>
+      <GlassButton
+        onClick={() => {
+          if (!container.current || session.current) return;
+          session.current = mountTextEntry(container.current, { kind: 'initials', maxLength: 3, initial: 'KE' }, () => {
+            session.current = null;
+          });
+        }}
+      >
+        Open text entry
+      </GlassButton>
+    </div>
   );
 }
 
@@ -678,6 +700,16 @@ export const COLLECTIONS: Collection[] = [
         exports: ['GlassTextarea'],
         material: 'glass',
         demo: () => <GlassTextarea aria-label="Notes" rows={3} placeholder="Notes" />,
+      },
+      {
+        id: 'handheld-text-entry',
+        name: 'Handheld text entry',
+        status: 'use',
+        rule: 'Host-owned entry for initials, names and codes with a controller, keyboard or touch.',
+        importLine: "import { mountTextEntry } from '@gm/host';",
+        exports: [],
+        material: 'glass',
+        demo: () => <TextEntryDemo />,
       },
       {
         id: 'glass-note-field',

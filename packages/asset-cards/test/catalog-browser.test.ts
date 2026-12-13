@@ -60,6 +60,7 @@ it('samples four distinct visual looks rather than filling top-level art with th
     packs: [],
     catalogPackCount: 0,
     recovered: new Map(),
+    toolRecoveryInputs: [],
     collectionStyles: new Map(),
     uncardedRoots: [],
     generation: 'varied-art',
