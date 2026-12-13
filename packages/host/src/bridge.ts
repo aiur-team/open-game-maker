@@ -239,6 +239,17 @@ export class HostBridge {
     return this.saveForHost(result.data.payload.save);
   }
 
+  /** Request the game's final save flush before the host suspends. */
+  async suspend(): Promise<void> {
+    if (!this.readyPayload) throw new BridgeError('not_ready');
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'lifecycle.suspend', payload: {} });
+    const reply = await this.transport.request<Envelope<string, unknown>>(request, 250);
+    const result = gameToHostSchema.safeParse(reply);
+    if (!result.success || result.data.t !== 'lifecycle.suspend.ack' || result.data.replyTo !== request.id) {
+      throw new Error('Suspend was not acknowledged');
+    }
+  }
+
   /** Serialize the running game now, for a named snapshot (#2330). Games built before it time out. */
   async captureSave(): Promise<HostPayload<'save.restore'>> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
