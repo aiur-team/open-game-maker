@@ -13,6 +13,7 @@ import { smokePak } from '../src/handheld/smoke.js';
 import { readTar } from '../src/handheld/tar.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/handheld/bundle-mini/', import.meta.url));
+// eslint-disable-next-line no-restricted-properties -- This optional test fixture is outside runtime configuration.
 const ogmrt = process.env.OGMRT_BIN;
 const sdk = '0.0.0-core.531e049a4b80';
 let scratch: string;
