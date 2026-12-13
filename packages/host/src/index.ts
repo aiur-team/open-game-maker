@@ -46,6 +46,8 @@ export {
   type SdlJoystickState,
 } from './input-profile.js';
 export { TouchOverlay, type TouchOverlayOptions } from './overlay.js';
+export { createTextEntry, type TextEntryButton, type TextEntryEffect, type TextEntryOsk } from './text-entry.js';
+export { mountTextEntry, TEXT_ENTRY_CLOSED_EVENT, type TextEntryViewOptions } from './text-entry-view.js';
 export { SettingsController, type Settings } from './settings.js';
 export { ViewportTracker, type ViewportTrackerOptions } from './viewport.js';
 export { bindControlSet, type BoundControls } from './binding.js';

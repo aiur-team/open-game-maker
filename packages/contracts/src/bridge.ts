@@ -40,10 +40,11 @@ import {
   netStatePayloadSchema,
 } from './net.js';
 import { patchSchema } from './patch.js';
-import { textEntryKindSchema } from './portable.js';
+import { textEntryOptionsSchema, textEntryValueSchema } from './portable.js';
 import { ScoreEntryInputSchema, ScoreRowSchema, ScoreScopeSchema, ScoreSubmitResultSchema } from './scores.js';
 
 export { patchSchema, type Patch } from './patch.js';
+export { textEntryOptionsSchema } from './portable.js';
 
 /** A 64 KiB snapshot or event, base64-encoded (the wire is a JSON string). */
 export const NET_DATA_MAX_CHARS = Math.ceil(65_536 / 3) * 4;
@@ -84,7 +85,6 @@ export const phaseSchema = z.enum(['editing', 'migrating', 'playing', 'pausedFor
 export type Phase = z.infer<typeof phaseSchema>;
 
 const empty = z.looseObject({});
-const textEntryLength = 256;
 const webpData = z
   .string()
   .max(32_768)
@@ -131,7 +131,7 @@ export const hostToGameSchema = z
     envelope('lifecycle.resume', empty),
     envelope('lifecycle.suspend', empty),
     envelope('host.quit', empty),
-    envelope('host.textEntry.result', z.looseObject({ value: z.string().max(textEntryLength).nullable() })).extend({
+    envelope('host.textEntry.result', z.looseObject({ value: textEntryValueSchema.nullable() })).extend({
       replyTo: messageId,
     }),
     envelope(
@@ -363,15 +363,7 @@ const readyManifestSchema = builtGameManifestSchema.extend({
 export const gameToHostSchema = z
   .discriminatedUnion('t', [
     envelope('lifecycle.suspend.ack', empty).extend({ replyTo: messageId }),
-    envelope(
-      'host.textEntry.open',
-      z.looseObject({
-        kind: textEntryKindSchema,
-        maxLength: z.number().int().min(1).max(textEntryLength),
-        charset: z.string().min(1).max(textEntryLength).optional(),
-        initial: z.string().max(textEntryLength).optional(),
-      }),
-    ),
+    envelope('host.textEntry.open', textEntryOptionsSchema),
     envelope(
       'haptics.pulse',
       z.looseObject({

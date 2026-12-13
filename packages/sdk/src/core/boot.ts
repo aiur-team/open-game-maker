@@ -105,7 +105,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const marks: [string, number][] = [['start', markNow()]];
   const queued: HostToGame[] = [];
   const events = new EventRing();
-  const runtimeState: { current?: RuntimeImpl<D, S> } = {};
+  const runtimeState: { current?: RuntimeImpl<D, S>; host?: SdkHostApi } = {};
   let mountingHost: SdkHostApi | undefined;
   const saveMachineState: { current?: SaveMachine<S> } = {};
   let flushSuspend: SaveMachine<S>['suspend'] | undefined;
@@ -143,15 +143,16 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     rejectHello = reject;
   });
 
-  const send: SendEnvelope = (type, payload, replyTo) => {
+  const send: SendEnvelope = (type, payload, replyTo, id) => {
     const envelope: Envelope<string, unknown> = {
       v: 1,
-      id: `sdk-${++nextId}`,
+      id: id ?? `sdk-${++nextId}`,
       t: type,
       payload,
       ...(replyTo ? { replyTo } : {}),
     };
     bridge.send(envelope);
+    return envelope.id;
   };
 
   const handleIncoming = (raw: Envelope<string, unknown>) => {
@@ -165,6 +166,11 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     }
     if (envelope.t === 'score.result' && mountingHost) {
       mountingHost.resolveScoreResult(envelope.payload);
+      return;
+    }
+    // A game can choose its player name during mount, before it has a runtime or sends ready.
+    if (envelope.t === 'host.textEntry.result') {
+      runtimeState.host?.closeTextEntry(envelope.replyTo, envelope.payload.value);
       return;
     }
     if (runtimeState.current) dispatchRuntime(envelope);
@@ -233,16 +239,27 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       ? installFaultRelay(window, (fault) => send('fault', fault))
       : () => undefined;
   const rng = runtimeRng();
+  const refreshLocalInputHold = (): void => {
+    if (runtimeState.current) syncLocalInputHold(runtimeState.current);
+  };
   // Mini hosts inject their bundle-local mailbox into the game realm before evaluating its entry point.
   const miniWorker =
     isMini && typeof window !== 'undefined'
       ? (window as Window & { __ogmMiniWorker?: GameWorker }).__ogmMiniWorker
       : undefined;
-  const host = new SdkHostApi(send, (kind, payload) => events.push(++eventCursor, kind, payload), rng, miniWorker);
+  const host = new SdkHostApi(
+    send,
+    (kind, payload) => events.push(++eventCursor, kind, payload),
+    rng,
+    refreshLocalInputHold,
+    miniWorker,
+  );
+  runtimeState.host = host;
   mountingHost = host;
   const designState: { current?: D } = {};
   const syncLocalInputHold = (runtime: RuntimeImpl<D, S>) => {
-    runtime.setLocalInputHeld(arena.inputHeld || reportInputHeld, arena.inputHeld);
+    const holdAllPlayers = arena.inputHeld || host.textEntryActive;
+    runtime.setLocalInputHeld(reportInputHeld || holdAllPlayers, holdAllPlayers);
   };
   const arena = createArenaSession<D, S>({
     getManifest: () => module.manifest,
@@ -280,7 +297,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     },
   });
   try {
-    host.setCapabilities(hello.payload.capabilities);
+    const capabilities = hello.payload.capabilities;
+    host.setCapabilities(
+      replayMode ? capabilities.filter((capability) => capability !== 'host.textEntry') : capabilities,
+    );
     const initialDesign = module.designSchema.parse({});
     designState.current = structuredClone(initialDesign);
     const scenario = startScenario(module, typeof location === 'undefined' ? '' : location.search);
@@ -312,6 +332,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtime.setLocalPlayerIndex(hello.payload.playerIndex);
     runtimeState.current = runtime;
     mountingHost = undefined;
+    if (host.textEntryActive) refreshLocalInputHold();
     runtime.addCleanup(() => {
       cancelPausePreparation?.();
       if (networkResumeTimer !== undefined) clearTimeout(networkResumeTimer);
@@ -589,6 +610,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           host.resolveScoreResult(envelope.payload);
           return;
         case 'navigation.menuResume':
+          if (host.textEntryActive) return;
           menuResumePending = true;
           if (!lifecyclePaused && !networkPaused && !arena.needsRecovery && !cancelPausePreparation)
             deliverMenuResume();
@@ -732,29 +754,25 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope.id,
           );
           return;
-        case 'input.frame':
-          if (
-            (arena.inputHeld || (reportInputHeld && envelope.payload.playerIndex === active.localPlayerIndex)) &&
-            envelope.payload.source !== 'network'
-          ) {
-            if (replayEnabled && !replayMode)
-              send('replay.input', {
-                tick: active.clock.tick,
-                frame: { ...(envelope.payload as ActionFrame), tick: active.clock.tick },
-                applied: false,
-              });
-            return;
-          }
+        case 'input.frame': {
+          const frame = envelope.payload as ActionFrame;
+          const local = frame.source !== 'network';
+          const heldForEditor =
+            local && (arena.inputHeld || (reportInputHeld && frame.playerIndex === active.localPlayerIndex));
           // Paused means the host's own dialog has the controls: game menus only note what is held.
-          deliverMenuFrame(envelope.payload as ActionFrame, !active.clock.paused);
-          if (replayEnabled && !replayMode && active.clock.paused)
+          if (!heldForEditor || host.textEntryActive)
+            deliverMenuFrame(frame, !active.clock.paused && !host.textEntryActive);
+          // A menu action can open text entry synchronously while handling this very frame.
+          const held = heldForEditor || (local && host.textEntryActive);
+          if (replayEnabled && !replayMode && (held || active.clock.paused))
             send('replay.input', {
               tick: active.clock.tick,
-              frame: { ...(envelope.payload as ActionFrame), tick: active.clock.tick },
+              frame: { ...frame, tick: active.clock.tick },
               applied: false,
             });
-          active.acceptHostFrame(envelope.payload as ActionFrame);
+          if (!held) active.acceptHostFrame(frame);
           return;
+        }
         case 'viewport':
           host.updateViewport(envelope.payload as Viewport);
           return;
