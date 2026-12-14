@@ -78,7 +78,10 @@ describe('ticket detail', () => {
     expect(entries.map((item) => item.querySelector('span')?.textContent)).toEqual(['Needs changes', 'Round started']);
     expect(within(dialog).getByText('trailers should loop').tagName).toBe('BLOCKQUOTE');
     expect(within(dialog).getByRole('link', { name: 'Ticket' })).toHaveAttribute('href', view.issueUrl);
-    expect(within(dialog).getByRole('link', { name: 'Open game' })).toHaveAttribute('href', '/g/g%201');
+    const play = within(dialog).getByRole('link', { name: 'Play' });
+    expect(play).toHaveAttribute('href', '/g/g%201');
+    expect(play).toHaveClass('ogm-glass-play');
+    expect(play).not.toHaveTextContent(/\S/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Conversation' }));
     expect(onConversation).toHaveBeenCalled();
   });

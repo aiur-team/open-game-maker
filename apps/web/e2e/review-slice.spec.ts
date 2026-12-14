@@ -9,6 +9,17 @@ const gameId = 'g_fall-1281-8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e90';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
+test('the review checker shows its Play control inside the viewport', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  await installApi(page, []);
+  await page.goto(`/g/${gameId}/review-play-test?build=b_wave`);
+
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(play).toBeEnabled();
+  await expect(play).toBeInViewport({ ratio: 1 });
+  await expect(play).toHaveText('');
+});
+
 test('a review card plays its slice inline, straight into the scenario', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'the slice is judged on the 390x844 phone');
   testInfo.setTimeout(120_000);

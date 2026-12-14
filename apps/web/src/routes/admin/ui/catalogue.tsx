@@ -9,6 +9,7 @@ import {
   CatalogueChip,
   CatalogueIcon,
   CatalogueScopeTile,
+  CatalogueSearch,
   GlassActivityBanner,
   GlassActivityRow,
   GlassAssetBrowser,
@@ -30,6 +31,7 @@ import {
   GlassOrb,
   GlassPane,
   GlassPictureChoice,
+  GlassPlayButton,
   GlassProgress,
   GlassResourceChip,
   GlassResourceMeter,
@@ -88,6 +90,11 @@ const gas = <img src="/resources/gas.svg" alt="" width={16} height={16} />;
 
 function Row({ children }: { children: ReactNode }) {
   return <div className="ui-demo-row">{children}</div>;
+}
+
+function CatalogueSearchDemo() {
+  const [query, setQuery] = useState('Serif');
+  return <CatalogueSearch value={query} onChange={setQuery} clearLabel="Clear font search" />;
 }
 
 function AssetBrowserDemo() {
@@ -248,6 +255,23 @@ function OptionDemo() {
           onClick={() => setPicked(name)}
         />
       ))}
+      <GlassOption
+        label="Solo"
+        icon={<Icon name="ng-single" />}
+        material="catalogue"
+        catalogueSize="tall"
+        accent="info"
+        selected={picked === 'solo'}
+        onClick={() => setPicked('solo')}
+      />
+      <GlassOption
+        label="Other"
+        icon={<Icon name="ng-other" />}
+        material="look"
+        accent="info"
+        selected={picked === 'other'}
+        onClick={() => setPicked('other')}
+      />
     </Row>
   );
 }
@@ -369,7 +393,7 @@ export const COLLECTIONS: Collection[] = [
   {
     id: 'buttons',
     title: 'Buttons',
-    rule: 'Use GlassButton for pills and GlassOrb for circles. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
+    rule: 'Use GlassButton for pills and GlassOrb for circles. Use GlassPlayButton to launch a game. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
     entries: [
       {
         id: 'glass-button',
@@ -384,9 +408,6 @@ export const COLLECTIONS: Collection[] = [
             <Row>
               <GlassButton>Edit</GlassButton>
               <GlassButton labelStyle="body">Mark opened</GlassButton>
-              <GlassButton tone="go" rim="tone">
-                Play
-              </GlassButton>
               <GlassButton tone="create">Create</GlassButton>
               <GlassButton tone="danger">Delete</GlassButton>
             </Row>
@@ -422,6 +443,22 @@ export const COLLECTIONS: Collection[] = [
               </GlassButton>
             </Row>
           </>
+        ),
+      },
+      {
+        id: 'glass-play-button',
+        name: 'GlassPlayButton',
+        status: 'preferred',
+        rule: 'Starts a game or playable build. The filled triangle has the accessible name Play. Use to or href for navigation.',
+        importLine: lib('GlassPlayButton'),
+        exports: ['GlassPlayButton'],
+        material: 'glass',
+        demo: () => (
+          <Row>
+            <GlassPlayButton />
+            <GlassPlayButton size="lg" disabled />
+            <GlassPlayButton wide />
+          </Row>
         ),
       },
       {
@@ -1114,6 +1151,9 @@ export const COLLECTIONS: Collection[] = [
         demo: () => (
           <Row>
             <CatalogueChip>Dungeon</CatalogueChip>
+            <CatalogueChip selected outlined>
+              Serif
+            </CatalogueChip>
             <LicenceBadge kind="CC0" />
             <UsedInBadge count={2} />
             <div className="ui-demo-tile">
@@ -1157,10 +1197,11 @@ export const COLLECTIONS: Collection[] = [
         id: 'catalogue-tools',
         name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail',
         status: 'use',
-        rule: 'Search, icons and the asset detail page.',
+        rule: 'Search, icons and the asset detail page. Pass clearLabel to offer a Clear action when the search contains text.',
         importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'),
         exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'],
         material: 'glass',
+        demo: () => <CatalogueSearchDemo />,
       },
       {
         id: 'editor-picker-animation',

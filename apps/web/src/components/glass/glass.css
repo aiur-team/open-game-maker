@@ -255,6 +255,9 @@
   width: var(--ogm-orb-lg);
   height: var(--ogm-orb-lg);
 }
+.ogm-glass-play {
+  text-decoration: none;
+}
 /* The light pill and active glass toggles use the same ink fill as the active segment. */
 .ogm-glass-button.ogm-tone-light,
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed='true'],

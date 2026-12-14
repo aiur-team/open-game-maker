@@ -90,6 +90,7 @@ function pageParams(filters: Query, cursor: string | null | undefined, limit: nu
 export type CataloguePack = {
   id: string;
   title: string;
+  counts?: Record<string, number>;
   vendor?: string;
   license?: string;
   rights?: { uses: string[]; attribution: string | null } | null;

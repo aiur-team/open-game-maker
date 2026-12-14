@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassMenuItem, GlassOrb, GlassRow } from '../../components/glass';
+import { GlassButton, GlassMenuItem, GlassOrb, GlassPlayButton, GlassRow } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { useEnergy } from '../energy/api';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
@@ -209,19 +209,14 @@ export function EditMenu({
             <Icon name="close" />
           </GlassOrb>
           {play ? (
-            <GlassButton
-              tone="go"
+            <GlassPlayButton
               size="lg"
-              block
               disabled={play.disabled}
               onClick={() => {
                 onClose();
                 play.onSelect();
               }}
-            >
-              <Icon name="play" />
-              Play
-            </GlassButton>
+            />
           ) : null}
           <div className="mf-pair">
             {games ? (

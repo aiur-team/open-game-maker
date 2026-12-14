@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 const voice = vi.hoisted(() => ({ start: vi.fn(), end: vi.fn(), on: vi.fn() }));
 vi.mock('@ogm/voice-client', () => ({
@@ -53,3 +54,30 @@ it('does not overwrite newer typing with a late or empty dictation result', () =
   listener?.({ kind: 'final', text: '  ' });
   expect(change).toHaveBeenCalledTimes(1);
 }, 30_000);
+
+it('keeps the dictated query when releasing the microphone immediately produces final speech', () => {
+  let listener: ((value: { kind: string; text: string }) => void) | undefined;
+  voice.on.mockImplementation((_event, callback) => {
+    listener = callback;
+    return () => {};
+  });
+  voice.end.mockImplementationOnce(() => listener?.({ kind: 'final', text: 'Serif' }));
+
+  function Search() {
+    const [value, setValue] = useState('');
+    return <CatalogueSearch value={value} onChange={setValue} clearLabel="Clear font search" />;
+  }
+
+  render(<Search />);
+  const microphone = screen.getByRole('button', { name: 'Dictate' });
+  Object.defineProperty(microphone, 'setPointerCapture', { value: vi.fn() });
+  fireEvent.pointerDown(microphone);
+  fireEvent.pointerUp(microphone);
+  fireEvent.click(microphone);
+
+  const query = screen.getByRole('textbox', { name: 'Search the catalogue' });
+  expect(query).toHaveValue('Serif');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear font search' }));
+  expect(query).toHaveValue('');
+  expect(query).toHaveFocus();
+});

@@ -12,7 +12,7 @@ import { useArenaButtonFocus } from '../../features/editor/arena';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPlayButton } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
@@ -231,11 +231,7 @@ export function EditPlayBar({
         {onRetryArenaClose ? (
           <ArenaCloseRetry disabled={disabled} onRetry={onRetryArenaClose} />
         ) : (
-          <GlassOrb tone="go" className="editor-play-button" aria-label="Play" disabled={disabled} onClick={onPlay}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 3v18l14-9z" />
-            </svg>
-          </GlassOrb>
+          <GlassPlayButton className="editor-play-button" disabled={disabled} onClick={onPlay} />
         )}
       </FocusZone>
       <output className="sr" aria-live="polite">

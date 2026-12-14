@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import {
   GlassAdjustTile,
+  GlassAdjustPackRow,
+  GlassAssetCount,
   GlassButton,
   GlassChatStep,
   GlassDevAction,
@@ -14,12 +16,14 @@ import {
   GlassEditorPicks,
   GlassEmptyState,
   GlassFontPreview,
+  GlassFontStyles,
   GlassFontTile,
   GlassLogoOption,
   GlassLogoPreview,
   GlassLogoFontChip,
   GlassSegmented,
   GlassSlider,
+  GlassPickCapacity,
   GlassStepDots,
   GlassSummaryRow,
   GlassSwitch,
@@ -170,6 +174,25 @@ function SummaryDemo() {
   );
 }
 
+function AdjustPackDemo() {
+  const [choice, setChoice] = useState<'want' | 'avoid' | undefined>('want');
+  const [opened, setOpened] = useState(false);
+  return (
+    <div className="ui-demo-summary">
+      <GlassAdjustPackRow
+        title="SSI Isometric"
+        detail="112 assets"
+        image={sampleAssets.landscape}
+        usedInCount={2}
+        value={choice}
+        onOpen={() => setOpened(true)}
+        onChange={(value) => setChoice(choice === value ? undefined : value)}
+      />
+      {opened && <span role="status">Opened SSI Isometric</span>}
+    </div>
+  );
+}
+
 function FontTilesDemo() {
   const [selected, setSelected] = useState(fonts[0]?.name);
   return (
@@ -187,6 +210,18 @@ function FontTilesDemo() {
         />
       ))}
     </div>
+  );
+}
+
+function FontStylesDemo() {
+  const [bold, setBold] = useState(false);
+  const [italic, setItalic] = useState(true);
+  return (
+    <GlassFontStyles
+      label="Game text"
+      bold={{ pressed: bold, onClick: () => setBold(!bold) }}
+      italic={{ pressed: italic, onClick: () => setItalic(!italic) }}
+    />
   );
 }
 
@@ -440,6 +475,27 @@ export const NEW_GAME_COLLECTION: Collection = {
       'glass',
       () => <GlassDrillTally wanted={4} unwanted={2} />,
     ),
+    entry(
+      'glass-adjust-pack-row',
+      ['GlassAdjustPackRow'],
+      'Open a pack from a desktop detail pane and record a preference for that pack.',
+      'flat',
+      () => <AdjustPackDemo />,
+    ),
+    entry(
+      'glass-asset-count',
+      ['GlassAssetCount'],
+      'Show the total wanted assets of one type on the Summary screen.',
+      'flat',
+      () => (
+        <div role="list" aria-label="Assets by type">
+          <GlassAssetCount label="Sprites" icon="sprite" count={412} />
+        </div>
+      ),
+    ),
+    entry('glass-pick-capacity', ['GlassPickCapacity'], 'Show how many choices the reader can pick.', 'flat', () => (
+      <GlassPickCapacity count={2} capacity={3} />
+    )),
     entry('glass-step-dots', ['GlassStepDots'], 'Show the current and completed steps in a sequence.', 'flat', () => (
       <GlassStepDots step={6} total={9} />
     )),
@@ -467,6 +523,9 @@ export const NEW_GAME_COLLECTION: Collection = {
     ),
     entry('glass-font-tile', ['GlassFontTile'], 'Compare font samples and choose a face.', 'flat', () => (
       <FontTilesDemo />
+    )),
+    entry('glass-font-styles', ['GlassFontStyles'], 'Toggle bold and italic for a font slot.', 'glass', () => (
+      <FontStylesDemo />
     )),
     entry(
       'glass-logo-preview',
