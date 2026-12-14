@@ -48,3 +48,19 @@ it('ignores the atlas shared-memory file, which reading a WAL database rewrites'
     await rm(root, { recursive: true, force: true });
   }
 }, 60_000);
+
+it('ignores a scratch file created and removed in a pack folder', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'taxonomy-snapshot-'));
+  try {
+    const pack = join(root, 'packs/sample');
+    await mkdir(join(pack, '1/extracted'), { recursive: true });
+    await writeFile(join(pack, 'pack.json'), '{}');
+    await writeFile(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: 'sample', version: '1' }] }));
+    const before = await libraryFileFingerprint(root);
+    await writeFile(join(pack, '.write-probe'), '');
+    await rm(join(pack, '.write-probe'));
+    expect(await libraryFileFingerprint(root)).toBe(before);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60_000);

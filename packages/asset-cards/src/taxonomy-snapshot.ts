@@ -71,7 +71,8 @@ export async function libraryFileFingerprint(root: string): Promise<string> {
       const pack = packs[at]!;
       const digest = createHash('sha256');
       const packRoot = join(root, 'packs', pack.id);
-      const packInfo = await mark(digest, packRoot);
+      // Not marked: the folder's own times change whenever any scratch file comes and goes inside it.
+      const packInfo = await readInfo(packRoot);
       if (packInfo?.isDirectory() && !packInfo.isSymbolicLink()) {
         await mark(digest, join(packRoot, 'pack.json'));
         const versionRoot = join(packRoot, pack.version);
