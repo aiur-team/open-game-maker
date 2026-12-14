@@ -48,6 +48,8 @@ describe('published screenshots', () => {
     expect(checkScreenshots(shots, ledger(root, [published, { ...published, build_id: next }]))).toEqual([
       'shot.png: older than the last blobs publish',
     ]);
+    const pending = { slug: 'blobs', build_id: next, exit: 75 };
+    expect(checkScreenshots(shots, ledger(root, [published, pending]))).not.toEqual([]);
   });
 
   it('never treats unknown provenance or changed bytes as current', () => {
@@ -55,6 +57,8 @@ describe('published screenshots', () => {
     const log = ledger(root, [{ slug: 'blobs', build_id: build, exit: 0 }]);
     const shots = inventory(root, { blobs: null });
     expect(checkScreenshots(shots, log)).toEqual(['shot.png: no recorded blobs build']);
+    expect(checkScreenshots(inventory(root, {}), log)).toEqual(['shot.png: names no game']);
+    inventory(root, { blobs: null });
     writeFileSync(join(root, 'shot.png'), 'other');
     expect(checkScreenshots(shots, log)).toContain('shot.png: missing or changed');
   });

@@ -51,22 +51,22 @@ export async function captureScreenshots(
 
 type Inventory = { images: Record<string, { sha256: string; builds: Record<string, string | null> }> };
 
-/** Check the images that are shown against each game's latest successful publish in the host ledger. */
+/** Check shown images against each game's latest build in the host ledger. A non-zero exit can still release later. */
 export function checkScreenshots(inventory: string, ledger: string): string[] {
   const latest = new Map<string, string>();
   for (const line of readFileSync(ledger, 'utf8').split('\n').filter(Boolean)) {
-    const entry = JSON.parse(line) as { slug?: unknown; build_id?: unknown; exit?: unknown };
-    if (entry.exit === 0 && typeof entry.slug === 'string' && typeof entry.build_id === 'string')
-      latest.set(entry.slug, entry.build_id);
+    const entry = JSON.parse(line) as { slug?: unknown; build_id?: unknown };
+    if (typeof entry.slug === 'string' && typeof entry.build_id === 'string') latest.set(entry.slug, entry.build_id);
   }
   const { images } = JSON.parse(readFileSync(inventory, 'utf8')) as Inventory;
   const failures: string[] = [];
   for (const [file, image] of Object.entries(images)) {
     const path = join(dirname(inventory), file);
     if (!existsSync(path) || digest(path) !== image.sha256) failures.push(`${file}: missing or changed`);
+    if (!Object.keys(image.builds).length) failures.push(`${file}: names no game`);
     for (const [slug, buildId] of Object.entries(image.builds)) {
       const published = latest.get(slug);
-      if (!published) failures.push(`${file}: ${slug} has no successful publish`);
+      if (!published) failures.push(`${file}: ${slug} has no published build`);
       else if (!buildId) failures.push(`${file}: no recorded ${slug} build`);
       else if (buildId !== published) failures.push(`${file}: older than the last ${slug} publish`);
     }

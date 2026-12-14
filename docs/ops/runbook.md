@@ -1215,8 +1215,8 @@ it was captured from (`null` when unknown). After a game publish, run the check 
 gm qa screenshot-check --ledger <publish-ledger.ndjson>
 ```
 
-It fails for every listed image that is older than its game's latest successful publish, has no recorded build, or
-changed without an inventory update. A successful publish can still have skipped its release, so confirm the build is
+It fails for every listed image that is older than the latest build in its game's ledger lines, has no recorded build, or
+changed without an inventory update. A logged build can still be waiting on or have skipped its release, so confirm it is
 live before recapturing.
 
 To capture the exact hosted build into a private host directory:

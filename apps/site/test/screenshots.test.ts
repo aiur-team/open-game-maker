@@ -10,11 +10,9 @@ const inventory = JSON.parse(readFileSync(new URL('screenshots.json', site), 'ut
 
 describe('site screenshot inventory', () => {
   it('lists every capture, so none can go stale unnoticed', () => {
-    const shipped = ['public/', 'public/captures/', 'public/factory/canvas/', 'public/factory/review/'].flatMap((dir) =>
-      readdirSync(new URL(dir, site))
-        .filter((name) => /\.(png|jpe?g|webp|mp4|svg)$/u.test(name))
-        .map((name) => `${dir}${name}`),
-    );
+    const shipped = readdirSync(new URL('public/', site), { recursive: true, encoding: 'utf8' })
+      .filter((name) => /\.(png|jpe?g|webp|avif|gif|svg|mp4|webm)$/iu.test(name))
+      .map((name) => `public/${name}`);
     const listed = new Set([...Object.keys(inventory.images), ...inventory.other]);
     expect(shipped.filter((file) => !listed.has(file))).toEqual([]);
   });
