@@ -15,6 +15,7 @@ it.each(['modulepreload', 'preload'])('drops a %s hint for a chunk, which would 
 it('fires load for a hint, so a page can turn it into a brokered stylesheet', async () => {
   const rewrite = vi.fn<Parameters<typeof installAssetStylesheets>[0]>(async () => ({
     url: 'blob:css',
+    text: '',
     dispose: () => undefined,
   }));
   const installed = installAssetStylesheets(rewrite);
