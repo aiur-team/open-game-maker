@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   chmodSync,
@@ -16,6 +16,13 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { mkdtempSync } from 'node:fs';
 
+import {
+  AssetsLockSchema,
+  creditsFromLock,
+  UI_LIBRARY_LOCK_FILE,
+  UI_LIBRARY_PREVIEW_LOCK_FILE,
+  uiLibraryLockEvidence,
+} from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { createApp as createGamesHost } from '../../../games-host/src/server.js';
 import { eq } from 'drizzle-orm';
@@ -23,7 +30,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import previewRoutes from '../../src/previews/routes.js';
 import roundRoutes from '../../src/review-rounds/routes.js';
-import { answerPreview, listPreviewHistory, previewDirectory } from '../../src/previews/store.js';
+import { answerPreview, createPreview, listPreviewHistory, previewDirectory } from '../../src/previews/store.js';
 import { getRound, postRound, submitRound } from '../../src/review-rounds/store.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
 import type { AiurClient } from '@ogm/aiur-client';
@@ -128,6 +135,87 @@ function enableTracks(deps: ReturnType<typeof setup>['deps']) {
 }
 
 describe('review round previews', () => {
+  it('rejects preview gallery media without matching locked rights and credits', async () => {
+    const { deps } = setup();
+    const files = builtFiles();
+    const manifest = JSON.parse(readFileSync(join(files, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(files, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/index.html' }));
+    mkdirSync(join(files, 'ui-library'));
+    writeFileSync(join(files, 'ui-library/index.html'), '<img src="image.png">');
+    writeFileSync(join(files, 'ui-library/image.png'), Buffer.from([1, 2, 3]));
+    const bytes = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', files, '.']);
+    await expect(createPreview(deps, ids.game, '12', SHA, bytes)).rejects.toThrow('manifest_invalid');
+  });
+
+  it('rejects a preview whose declared gallery is absent', async () => {
+    const { deps } = setup();
+    const files = builtFiles();
+    const manifest = JSON.parse(readFileSync(join(files, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(files, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/missing.html' }));
+    const bytes = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', files, '.']);
+    await expect(createPreview(deps, ids.game, '12', SHA, bytes)).rejects.toThrow('manifest_invalid');
+  });
+
+  it('preserves an authored file at the gallery verification path in a preview without a gallery', async () => {
+    const { deps } = setup();
+    const files = builtFiles();
+    writeFileSync(join(files, UI_LIBRARY_PREVIEW_LOCK_FILE), '{"runtime":true}');
+    const bytes = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', files, '.']);
+    const preview = await createPreview(deps, ids.game, '12', SHA, bytes);
+    const directory = previewDirectory(deps, ids.game, preview.buildId);
+    expect(readFileSync(join(directory, UI_LIBRARY_PREVIEW_LOCK_FILE), 'utf8')).toBe('{"runtime":true}');
+  });
+
+  it('keeps a declared gallery available without preloading it in the preview game', async () => {
+    const { deps } = setup();
+    const files = builtFiles();
+    const manifest = JSON.parse(readFileSync(join(files, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(files, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/index.html' }));
+    mkdirSync(join(files, 'ui-library'));
+    writeFileSync(join(files, 'ui-library/index.html'), '<img src="chip.png">');
+    const image = Buffer.from([1, 2, 3]);
+    const hash = (source: Uint8Array) => createHash('sha256').update(source).digest('hex');
+    const lock = AssetsLockSchema.parse({
+      version: 1,
+      family: 'any',
+      pov: 'side',
+      assets: [
+        {
+          id: 't3:fixtures/chip',
+          path: 'design/ui/chip.png',
+          sha256: hash(image),
+          license: 'CC0-1.0',
+          rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+          credit: {
+            pack: 'fixture',
+            title: 'Fixture',
+            source: { label: 'Fixture' },
+            licenseSource: 'LICENSE',
+            attribution: 'Creator',
+          },
+          added: '2026-11-01',
+        },
+      ],
+    });
+    const proof = uiLibraryLockEvidence([{ fileName: 'ui-library/chip.png', source: image }], lock, hash);
+    writeFileSync(join(files, 'ui-library/chip.png'), image);
+    writeFileSync(join(files, UI_LIBRARY_LOCK_FILE), JSON.stringify(proof));
+    writeFileSync(join(files, 'credits.json'), JSON.stringify(creditsFromLock(lock)));
+    writeFileSync(join(files, UI_LIBRARY_PREVIEW_LOCK_FILE), JSON.stringify(lock));
+    writeFileSync(join(files, 'assets.lock.json'), '{"runtime":true}');
+    const bytes = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', files, '.']);
+    const preview = await createPreview(deps, ids.game, '12', SHA, bytes);
+    const directory = previewDirectory(deps, ids.game, preview.buildId);
+    expect(readFileSync(join(directory, 'ui-library/index.html'), 'utf8')).toBe('<img src="chip.png">');
+    expect(readFileSync(join(directory, 'ui-library/chip.png'))).toEqual(image);
+    expect(readFileSync(join(directory, 'assets.lock.json'), 'utf8')).toBe('{"runtime":true}');
+    expect(existsSync(join(directory, UI_LIBRARY_PREVIEW_LOCK_FILE))).toBe(false);
+    const plan = JSON.parse(readFileSync(join(directory, 'assets/cache-plan.json'), 'utf8')) as {
+      entries: { sourcePath?: string }[];
+    };
+    expect(plan.entries.some((entry) => entry.sourcePath?.startsWith('ui-library/'))).toBe(false);
+  });
+
   it('keeps an existing preview reachable while refusing a new preview for a held ticket', async () => {
     const { deps, upload, list } = setup();
     expect((await upload()).status).toBe(201);
@@ -939,6 +1027,107 @@ describe('review round previews', () => {
 });
 
 describe('preview builds', () => {
+  it.each(['https://', 'ssh://git@'])('seeds only the granted fork game cache via %s', (origin) => {
+    const home = mkdtempSync(join(tmpdir(), 'fork-cache-grant-'));
+    try {
+      const workspace = join(home, 'workspace');
+      const store = join(home, 'store');
+      const bin = join(home, 'bin');
+      const repoHash = createHash('sha256').update(REPO.toLowerCase()).digest('hex');
+      const otherHash = createHash('sha256').update('other-org/other-repo').digest('hex');
+      const seed = join(home, '.config', 'ogm', 'npm-cache');
+      const ownCache = join(seed, repoHash, 'castle-game');
+      const otherCache = join(seed, otherHash, 'castle-game');
+      const unscopedCache = join(seed, 'castle-game');
+      const sharedCache = join(store, 'npm-cache', repoHash, 'castle-game');
+      mkdirSync(workspace);
+      mkdirSync(bin);
+      mkdirSync(ownCache, { recursive: true });
+      mkdirSync(otherCache, { recursive: true });
+      mkdirSync(unscopedCache, { recursive: true });
+      mkdirSync(sharedCache, { recursive: true });
+      writeFileSync(join(ownCache, 'package'), 'own-cache');
+      writeFileSync(join(sharedCache, 'package'), 'shared-cache');
+      writeFileSync(join(otherCache, 'private'), 'other-repository-cache');
+      writeFileSync(join(unscopedCache, 'private'), 'unscoped-cache');
+      symlinkSync(join(otherCache, 'private'), join(ownCache, 'link'));
+      writeFileSync(join(workspace, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+      writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho \'{"state":"open","labels":[{"name":"game:castle-game"}]}\'\n', {
+        mode: 0o755,
+      });
+      writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\nprintf '%s\\n' ${JSON.stringify(store)}\n`, { mode: 0o755 });
+      const hook = fileURLToPath(new URL('../../../../scripts/preview/repository-hook.ts', import.meta.url));
+      const options = {
+        cwd: workspace,
+        env: {
+          HOME: home,
+          PATH: `${bin}:/usr/bin:/bin`,
+          AIUR_HOOK_TICKET_IDENTIFIER: '12',
+          THIS_REPOSITORY_URL: `${origin}github.com/${REPO.toUpperCase()}.git`,
+        },
+      };
+      execFileSync(process.execPath, [hook, 'create'], options);
+      expect(readFileSync(join(workspace, '.gm/cache/npm/package'), 'utf8')).toBe('own-cache');
+      expect(existsSync(join(workspace, '.gm/cache/npm/link'))).toBe(false);
+      expect(existsSync(join(workspace, '.gm/cache/npm/private'))).toBe(false);
+
+      const simulateRenameFailure = join(home, 'rename-error.mjs');
+      writeFileSync(
+        simulateRenameFailure,
+        `import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { basename } from 'node:path';
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => {
+  if (basename(to) === 'npm' && !basename(from).startsWith('.npm-old-')) {
+    throw new Error('simulated cache promotion failure');
+  }
+  rename(from, to);
+};
+syncBuiltinESMExports();
+`,
+      );
+      writeFileSync(join(ownCache, 'package'), 'updated-cache');
+      const failedRefresh = spawnSync(process.execPath, ['--import', simulateRenameFailure, hook, 'create'], {
+        ...options,
+        encoding: 'utf8',
+      });
+      expect(failedRefresh.status).toBe(1);
+      expect(failedRefresh.stderr).toContain('simulated cache promotion failure');
+      expect(readFileSync(join(workspace, '.gm/cache/npm/package'), 'utf8')).toBe('own-cache');
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('puts a standalone job preview on the branch that owns the ticket', async () => {
+    const { deps, upload, editorList } = setup();
+    deps.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, ids.game)).run();
+    deps.db
+      .update(schema.jobs)
+      .set({ branchId: 'b_side', aiurRepo: REPO, aiurIssueNumber: 12 })
+      .where(eq(schema.jobs.id, ids.job))
+      .run();
+    expect((await upload()).status).toBe(201);
+    expect(await (await editorList()).json()).toMatchObject({ previews: [{ branchId: 'b_side' }] });
+  });
+
+  it('finds the job branch for an additional ticket in a standalone repository', async () => {
+    const { deps, upload, editorList } = setup();
+    deps.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, ids.game)).run();
+    deps.db
+      .update(schema.jobs)
+      .set({ branchId: 'b_side', aiurRepo: REPO, aiurIssueNumber: 11 })
+      .where(eq(schema.jobs.id, ids.job))
+      .run();
+    deps.db
+      .insert(schema.jobTickets)
+      .values({ jobId: ids.job, key: 'second', issueNumber: 12, repo: REPO, sig: 'sig' })
+      .run();
+    expect((await upload()).status).toBe(201);
+    expect(await (await editorList()).json()).toMatchObject({ previews: [{ branchId: 'b_side' }] });
+  });
+
   it('requires a signed-in user before issuing live access', async () => {
     const { app } = setup();
     expect((await app.request(`http://example.test/api/v1/games/${ids.game}/live/12`)).status).toBe(401);
@@ -989,6 +1178,24 @@ describe('preview builds', () => {
       execFileSync(process.execPath, [hook, 'create'], hookOptions);
       const token = (JSON.parse(readFileSync(join(workspace, '.gm/context/preview.json'), 'utf8')) as { token: string })
         .token;
+      const logo = await deps.blobStore.put(Buffer.from('selected logo'), 'image/png');
+      const logoRequest = randomUUID();
+      deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue');
+      deps.db
+        .insert(schema.newGameLogoRequests)
+        .values({
+          id: logoRequest,
+          ownerId: ids.user,
+          title: 'Castle Game',
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+        })
+        .run();
+      deps.db
+        .update(schema.games)
+        .set({ newGameLogo: { requestId: logoRequest, index: null } })
+        .where(eq(schema.games.id, ids.game))
+        .run();
       // The planner's creator is a signed-up maker (core#2272: no family membership to check).
       seedAccounts(deps, [
         { kind: 'user', userId: ids.user, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
@@ -1042,7 +1249,7 @@ describe('preview builds', () => {
       await scanPreviewRelay(deps, home, async () => true);
       expect(JSON.parse(readFileSync(join(dir, `${contextRequest}.response`), 'utf8'))).toMatchObject({
         state: 'done',
-        result: expect.objectContaining({ request: 'j_planner' }),
+        result: expect.objectContaining({ request: 'j_planner', logoStatus: 'pending' }),
       });
       deps.registry.plannerBaseVerifier = vi.fn().mockResolvedValue(true);
       const submitChild = async (key: string) => {
@@ -1128,6 +1335,41 @@ describe('preview builds', () => {
         state: 'done',
         result: { plannerChild: true, base: { branch: `ogm/planner-checkpoints/${SHA}`, sha: SHA }, answers: [] },
       });
+      const readLogo = async (ticket: string) => {
+        const id = randomUUID();
+        writeFileSync(
+          join(childDir, `${id}.json`),
+          JSON.stringify({
+            state: 'pending',
+            token: childToken,
+            ticket,
+            slug: 'castle-game',
+            sha: SHA,
+            branch: 'main',
+            kind: 'game-logo',
+          }),
+        );
+        await scanPreviewRelay(deps, home, async () => true);
+        return JSON.parse(readFileSync(join(childDir, `${id}.response`), 'utf8'));
+      };
+      expect(await readLogo('13')).toEqual({ state: 'done', result: { status: 'pending' } });
+      const setLogo = (status: 'failed' | 'ready') =>
+        deps.db
+          .update(schema.newGameLogoRequests)
+          .set({
+            status,
+            generated: status === 'ready' ? { hashes: [logo.hash], source: 'mock-broker/codex-cli' } : null,
+          })
+          .where(eq(schema.newGameLogoRequests.id, logoRequest))
+          .run();
+      setLogo('failed');
+      expect(await readLogo('13')).toEqual({ state: 'done', result: { status: 'failed' } });
+      setLogo('ready');
+      expect(await readLogo('13')).toEqual({
+        state: 'done',
+        result: { data: Buffer.from('selected logo').toString('base64') },
+      });
+      expect(await readLogo('12')).toEqual({ state: 'failed', error: 'preview upload refused' });
       const wrongTicket = randomUUID();
       writeFileSync(
         join(dir, `${wrongTicket}.json`),

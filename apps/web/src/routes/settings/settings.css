@@ -8,7 +8,7 @@
   box-shadow: var(--pop);
 }
 
-.settings-screen > header {
+.settings-screen > .settings-glass-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -49,7 +49,7 @@
 }
 
 @media (max-width: 600px) {
-  .settings-screen > header {
+  .settings-screen > .settings-glass-header {
     flex-wrap: wrap;
     padding-right: 52px;
   }
@@ -103,6 +103,36 @@
   min-width: 0;
   flex-direction: column;
   gap: 14px;
+}
+.settings-files-backdrop {
+  display: grid;
+  padding: max(16px, var(--safe-t)) max(16px, var(--safe-r)) max(16px, var(--safe-b)) max(16px, var(--safe-l));
+  place-items: center;
+}
+.settings-files-backdrop > .ogm-dialog {
+  position: relative;
+  inset: auto;
+  width: min(540px, 100%);
+  max-height: 100%;
+}
+.settings-files-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+  overflow-wrap: anywhere;
+}
+.settings-files-body > p {
+  margin: 0;
+}
+.settings-files-body .ogm-glass-input {
+  min-width: 0;
+  max-width: 100%;
+}
+.settings-files-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 .settings-group {
   display: flex;
@@ -174,6 +204,35 @@
   flex: 1;
   text-overflow: ellipsis;
 }
+.settings-device-list {
+  width: 100%;
+  max-width: 34rem;
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.settings-device-scrim {
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  padding: 20px;
+}
+.ogm-glass-sheet.settings-device-confirm {
+  position: relative;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(100%, 32rem);
+  max-height: 100%;
+  padding: 20px;
+}
+.settings-device-confirm > h2 {
+  padding: 0;
+}
+.settings-device-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
 @media (max-height: 540px) and (orientation: landscape), (min-width: 900px) {
   .settings-glass-content {
     display: grid;
@@ -192,6 +251,14 @@
 .settings-glass {
   padding: calc(var(--safe-t) + 80px) max(14px, var(--safe-r)) max(18px, var(--safe-b)) max(14px, var(--safe-l));
 }
+.settings-glass:has(> .studio-page-header) {
+  padding-top: 0;
+  padding-inline: 0;
+}
+.studio-page-header + .settings-glass-content {
+  width: calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r)));
+  margin-top: var(--ogm-space-5);
+}
 /* Rows that are links keep the row's ink, not the kit's link colour. */
 .settings-glass .settings-row {
   color: var(--ogm-ink-ink);
@@ -201,10 +268,78 @@
   width: 18px;
   height: 18px;
 }
+.settings-glass .settings-touch-side-icon {
+  width: 20px;
+  height: 20px;
+  margin-inline: 6px;
+}
 .settings-glass .icon svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* The import and outbox artboards put the shared header in the app's menu row. */
+.settings-glass.settings-admin-tool {
+  position: relative;
+  padding-block-start: calc(var(--safe-t) + var(--admin-tool-top));
+  padding-inline: max(var(--admin-tool-inset), var(--safe-l)) max(var(--admin-tool-inset), var(--safe-r));
+}
+.settings-admin-tool > .settings-glass-header {
+  min-height: var(--ogm-pill-sm);
+  grid-template-columns: var(--ogm-pill-sm) minmax(0, 1fr) var(--ogm-pill-sm);
+}
+.settings-admin-tool .settings-glass-header h1 {
+  position: absolute;
+  inset-inline: calc(72px - var(--admin-tool-inset));
+  top: var(--admin-tool-title-offset, 0px);
+  overflow: hidden;
+  line-height: var(--ogm-pill-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-admin-tool .settings-glass-content {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  max-width: 640px;
+  margin-block-start: var(--admin-tool-body-gap);
+}
+.app-chrome:has(.settings-admin-tool) {
+  --admin-tool-top: 20px;
+  --admin-tool-inset: 14px;
+  --admin-tool-body-gap: 16px;
+}
+.app-chrome:has(.settings-admin-tool) > .studio-logo {
+  display: none;
+}
+.app-chrome:has(.settings-admin-tool) > .studio-menu-control {
+  top: calc(var(--safe-t) + var(--admin-tool-top));
+  right: max(var(--admin-tool-inset), var(--safe-r));
+  width: var(--ogm-pill-sm);
+  height: var(--ogm-pill-sm);
+}
+.app-chrome:has(.settings-admin-tool) > .studio-menu-control > .studio-menu-button {
+  width: var(--ogm-pill-sm);
+  height: var(--ogm-pill-sm);
+}
+.app-chrome:has(.settings-admin-tool)
+  > .studio-menu-control
+  > .studio-menu-button
+  .menu-circle-ring:has(circle:only-child) {
+  display: none;
+}
+@media (min-width: 900px) {
+  .app-chrome:has(.settings-admin-tool) {
+    --admin-tool-top: 38px;
+    --admin-tool-inset: 40px;
+    --admin-tool-body-gap: 30px;
+    --admin-tool-title-offset: -6px;
+  }
+  .settings-admin-tool > [data-settings-glow] > i {
+    width: 900px;
+    height: 900px;
+  }
 }
 /* Account: Role tags and "View the app as" (Account artboard). */
 .settings-section {
@@ -235,4 +370,34 @@
 }
 .settings-tags .settings-role-admin {
   border-color: var(--ogm-role-agents);
+}
+
+.settings-github-link,
+.settings-visibility-label {
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+.settings-github-link > svg,
+.settings-github-link > .icon {
+  flex: none;
+}
+.settings-github-link .settings-grow {
+  overflow-wrap: anywhere;
+}
+.settings-visibility-label {
+  flex: 0 0 84px;
+}
+.settings-visibility {
+  flex-wrap: wrap;
+}
+.settings-visibility > .ogm-glass-segmented {
+  flex: 1 0 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.settings-visibility-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  font: var(--ogm-component-segment-font);
 }

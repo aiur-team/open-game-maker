@@ -37,3 +37,6 @@ export * from './editor-library.js';
 export * from './image-slots.js';
 export * from './asset-scope.js';
 export * from './supported-games.js';
+export * from './portable.js';
+export { WASM_THREADS_PARAM, requestsIsolatedGameShell } from './game-headers.js';
+export * from './wasm-runtime.js';

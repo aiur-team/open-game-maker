@@ -6,6 +6,9 @@
  */
 import { createGameFrame } from '@gm/host';
 import type { ActionFrame, GmTestHooks } from '@ogm/contracts';
+import { tierSchema } from '@ogm/contracts/assets';
+
+import { shimConformanceShell } from './shim-conformance.js';
 
 import '../../../apps/web/src/tokens.css';
 import '../../../apps/web/src/glass-tokens.css';
@@ -18,7 +21,9 @@ const query = new URLSearchParams(location.search);
 /* The local build's URL: its origin stands in for the games origin and its query goes on to the game. */
 const games = new URL(query.get('games')!);
 const build = query.get('published') === '1' ? 'published' : 'test';
+const tier = tierSchema.safeParse(query.get('tier')).data ?? 'mobile';
 const replayEnabled = games.searchParams.get('replay') === '1';
+const conformance = query.get('shimConformance') === '1' ? shimConformanceShell() : undefined;
 
 type ReplayFrameBridge = {
   advanceTime(ms: number): Promise<unknown>;
@@ -41,12 +46,15 @@ const frame = createGameFrame({
   gameId: 'local',
   buildId: 'local',
   build,
-  params: { ...Object.fromEntries(games.searchParams), capture: '1', tier: query.get('tier') ?? 'mobile' },
+  params: { ...Object.fromEntries(games.searchParams), capture: '1', tier },
+  ...(tier === 'mini' ? { tier } : {}),
   mode: 'play',
   playerIndex: 0,
-  capabilities: ['host.back'],
+  capabilities: ['host.back', ...(conformance ? ['host.pause', 'host.menuResume'] : [])],
+  ...(conformance ? { startupHold: true, inputMapping: { gamepad: { a: 'south', start: 'start' } } } : {}),
   role: () => 'owner',
-  onReady: () => {
+  onReady: (_manifest, _marks, startupHold) => {
+    conformance?.ready(startupHold === true);
     Reflect.set(window, '__gmBootReady', true);
     if (!replayEnabled) return;
     const request = frame.request.bind(frame);
@@ -61,6 +69,7 @@ const frame = createGameFrame({
     Reflect.set(window, '__ogmReplayFrame', replay);
   },
   onLoad: (event) => {
+    conformance?.load(event);
     if (event.t === 'load.frame') {
       firstFrame = true;
       updateBack();
@@ -71,6 +80,8 @@ const frame = createGameFrame({
     updateBack();
   },
 });
+
+conformance?.attach(frame);
 
 frame.on('host.back', (state) => {
   backEnabled = state.enabled;

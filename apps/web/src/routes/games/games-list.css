@@ -39,6 +39,11 @@
   scroll-margin-top: var(--bar);
 }
 
+/* Coming soon: the art and logo show in grey; the Coming soon badge keeps its colour. */
+.game-cover[data-coming-soon] > :not(.game-new-badge) {
+  filter: grayscale(1);
+}
+
 /* Game card */
 .games-screen .game-tile {
   overflow: hidden;
@@ -227,6 +232,14 @@
   min-width: 0;
 }
 
+.games-screen .games-detail-logo {
+  display: block;
+  width: min(100%, 12rem);
+  height: 3rem;
+  object-fit: contain;
+  object-position: left center;
+}
+
 .games-screen .games-plays-pill {
   flex: none;
   gap: 4px;
@@ -314,32 +327,25 @@
   height: 100%;
 }
 
-/* Play and Edit take half each of what's left; the cog is a fixed circle at the right. */
+/* Keep the targets square and leave room for the Edit label at larger text sizes. */
 .games-screen .games-spotlight-actions {
-  --h: 50px;
+  --minimum-action-size: 50px;
+  --action-size: max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1)));
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, var(--action-size));
+  justify-content: start;
   gap: 10px;
 }
 
-.games-screen .games-spotlight-actions[data-buttons='2'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.games-screen .games-spotlight-actions > * {
+  width: 100%;
+  height: var(--action-size);
+  padding: 0;
 }
 
-.games-screen .games-spotlight-actions[data-buttons='3'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--h);
-}
-
-.games-screen .games-play,
-.games-screen .games-edit {
-  min-width: 0;
-  min-height: var(--h);
-  padding: 0 10px;
-}
-
-.games-screen .games-settings {
-  width: var(--h);
-  height: var(--h);
+.games-screen .games-edit > .icon > svg {
+  width: 26px;
+  height: 26px;
 }
 
 /* A review notice would sit on the opened game's X; it moves to the top left while a game is open. */
@@ -355,6 +361,29 @@
     --rowpeek: 0.4;
     --cols: 2;
     --cg: 12px;
+  }
+
+  /* GamesLandscape.dc.html wraps tags. */
+  .games-screen .games-detail-tags {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .games-screen .games-detail-tags li {
+    width: fit-content;
+    max-width: 100%;
+    height: auto;
+    min-height: 28px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .games-screen .games-detail-tags .icon {
+    flex: none;
   }
 
   /* Closed: a cover grid, two across on a phone and three on a tablet, the next row always partly showing. */
@@ -469,13 +498,13 @@
   }
 
   .games-screen .games-detail-tags li {
-    height: 32px;
+    min-height: 32px;
     padding: 0 12px 0 9px;
     font-size: 14px;
   }
 
   .games-screen .games-spotlight-actions {
-    --h: 56px;
+    --minimum-action-size: 56px;
   }
 
   .games-screen .games-close {
@@ -546,13 +575,8 @@
     font-size: 13px;
   }
 
-  .games-screen .games-detail-tags {
-    margin: 0 -16px;
-    padding: 0 16px;
-  }
-
   .games-screen .games-spotlight-actions {
-    --h: 46px;
+    --minimum-action-size: 46px;
     gap: 8px;
   }
 }

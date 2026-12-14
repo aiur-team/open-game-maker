@@ -40,7 +40,7 @@ its box. Show it beside the action's words; without `host.controls`, show the wo
   `runtime.attachInput`; the host's controls menu sends `keyboardBindings` and the runtime applies them. Escape is the
   host's. List other runtime hotkeys in `controlReservedKeys`.
 - Mouse: `pointer.buttons` in the `runtime.attachInput` mapping; touch never triggers them.
-- Pad: the host maps buttons in declaration order (A, X, B, Y, LB, RB); declare actions in priority order.
+- Declare button actions in priority order. The host's default gamepad map uses `south`, `west`, `east`, `north`, `l1`, `r1` in declaration order.
 
 ## Forgiveness windows
 

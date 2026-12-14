@@ -1,58 +1,138 @@
-.glass-users-top {
+.glass-users {
   display: flex;
+  flex-direction: column;
 }
-.glass-users .game-access-top h1 {
+.glass-users-layout {
+  position: relative;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 20px max(14px, var(--safe-r)) max(24px, var(--safe-b)) max(14px, var(--safe-l));
 }
-.glass-users-tabs {
-  display: block;
+.admin-content .glass-users-layout {
+  padding: 0;
 }
-.glass-users-row .game-access-name > span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font:
-    600 17px/1.2 Fredoka,
-    Nunito,
-    sans-serif;
+.glass-users-directory {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow: auto;
 }
-.glass-users-form {
-  bottom: 24px;
-}
-.glass-users-input {
+.glass-users-directory .game-access-caption {
   display: flex;
   align-items: center;
-  min-height: 56px;
-  padding: 6px 16px;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0 6px;
+  font: var(--ogm-type-cap);
+}
+.glass-users-directory .glass-users-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 0;
+  border-radius: var(--ogm-radius-pill);
+  color: var(--ogm-ink-ink);
+  background: var(--access-art-13);
+  font: var(--ogm-component-status-font);
+  letter-spacing: 0;
+}
+.glass-users-agents {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+.glass-users-agents .icon {
+  flex: none;
+  color: var(--ogm-role-agents);
+}
+.glass-users-agents .icon,
+.glass-users-agents .icon svg {
+  width: 18px;
+  height: 18px;
+}
+.glass-users-agents > strong {
+  flex: 1;
+}
+.glass-users-energy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.glass-users-energy .glass-users-meter {
+  width: 42px;
+  height: 5px;
+}
+.glass-users-form:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+}
+@media (min-height: 550px) {
+  .glass-users-form:not([hidden]) {
+    overflow: visible;
+  }
+}
+.glass-users-form > .glass-users-invite-pane {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 10px;
+}
+.glass-users-input {
+  position: relative;
+  display: block;
+}
+.glass-users-input > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 .glass-users-input .ogm-glass-input {
-  flex: 1;
-  min-width: 0;
-}
-.glass-users-segment-wrap {
-  padding: 4px 10px 10px;
+  height: 52px;
+  padding-inline-start: 44px;
 }
 .glass-users-form > .glass-users-primary {
   margin-top: auto;
 }
-.glass-users-scrim {
-  position: absolute;
+.glass-users-overlay {
+  position: fixed;
+  z-index: var(--ogm-component-overlay-z);
   inset: 0;
+}
+.glass-users-overlay .glass-users-sheet {
+  max-width: 80rem;
+  margin-inline: auto;
+}
+.ogm-glass-scrim.glass-users-scrim {
   z-index: 6;
-  background: var(--access-art-39);
-  backdrop-filter: blur(5px);
 }
 /* The sheet is a GlassSheet; this places it at the bottom and lays out its content. */
 .glass-users .glass-users-sheet {
   top: auto;
+  right: max(10px, var(--safe-r));
+  bottom: max(10px, var(--safe-b));
+  left: max(10px, var(--safe-l));
   z-index: 7;
+  max-height: calc(100% - 20px - var(--safe-t) - var(--safe-b));
   padding: 24px 16px 16px;
   align-items: center;
   gap: 16px;
 }
-.glass-users-sheet h2 {
+.glass-users .glass-users-sheet h2 {
   margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
   font:
     600 24px/1.15 Fredoka,
     Nunito,
@@ -63,53 +143,40 @@
   height: 64px;
   font-size: 28px;
 }
-.glass-users-landscape-invite {
+.glass-users-sheet-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.glass-users-done {
+  grid-column: 2;
+}
+.glass-users[data-landscape] .glass-users-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 8px;
+  padding-top: 10px;
+  padding-bottom: max(10px, var(--safe-b));
+}
+.glass-users[data-landscape] .glass-users-tabs {
+  grid-column: 1 / -1;
+}
+.glass-users[data-landscape] .glass-users-active-heading {
   display: none;
 }
-@media (orientation: landscape) and (max-height: 600px) {
-  .glass-users .game-access-top h1 {
-    flex: none;
-  }
-  .glass-users .glass-users-add {
-    display: none;
-  }
-  .glass-users .game-access-body {
-    top: 64px;
-    left: 14px;
-    right: auto;
-    bottom: 10px;
-    width: calc(50% - 22px);
-  }
-  .glass-users-tabs {
-    position: fixed;
-    z-index: 1;
-    top: 12px;
-    left: 175px;
-    width: min(420px, calc(100% - 190px));
-  }
-  .glass-users .game-access-caption {
-    display: none;
-  }
-  .glass-users-landscape-invite {
-    position: absolute;
-    top: 64px;
-    right: 14px;
-    width: calc(50% - 22px);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .glass-users-landscape-invite .game-access-caption {
-    display: block;
-    padding: 0 6px;
-  }
-  .glass-users .glass-users-sheet {
-    left: 25%;
-    right: 25%;
-    max-height: calc(100% - 20px);
-    overflow: auto;
-  }
+.glass-users[data-landscape] .glass-users-form {
+  gap: 12px;
 }
-.glass-users-input {
-  gap: 10px;
+.glass-users-form .game-access-caption {
+  padding: 0 6px;
+  margin-bottom: 0;
+}
+.glass-users[data-landscape] .glass-users-form > .glass-users-primary {
+  margin-top: 0;
+}
+.glass-users[data-landscape] .glass-users-sheet {
+  left: 25%;
+  right: 25%;
 }

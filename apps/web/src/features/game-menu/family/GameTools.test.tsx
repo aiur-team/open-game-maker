@@ -38,8 +38,9 @@ afterEach(() => {
 
 const users = [
   { email: 'player@example.test', name: 'Player', userId: 'player', role: 'player', access: 'hide' },
-  { email: 'editor@example.test', name: 'Editor', userId: 'editor', role: 'maker', access: 'play' },
+  { email: 'maker@example.test', name: 'Alexis', userId: 'maker', role: 'maker', access: 'play' },
   { email: 'owner@example.test', name: 'Owner', userId: 'owner', role: 'maker', access: 'edit' },
+  { email: 'invite@example.test', name: null, userId: null, role: 'player', access: 'hide' },
 ];
 
 const releases = [1, 2].map((n) => ({
@@ -141,6 +142,16 @@ it('opens Activity and Versions in place, with Back and Escape returning', () =>
   expect(path()).toBe('/all');
 });
 
+it('explains the agent-edit limit on the version edit link', async () => {
+  branches_.push({ id: 'b2', name: 'Night sky', status: 'active' });
+  renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  fireEvent.click((await screen.findByText('Night sky')).closest('button')!);
+  const edit = screen.getByRole('link', { name: /^Edit Night sky/ });
+  expect(edit).toHaveTextContent('Agent edits are only available on the main version.');
+  expect(edit).toHaveAttribute('href', '/g/g1?v=b2&mode=edit');
+});
+
 // Core #2423: tiles, rows, folds, segmented choices, orbs and status pills come from the UI library.
 it('builds every tool from the UI library', async () => {
   variants_ = {
@@ -172,25 +183,74 @@ it('builds every tool from the UI library', async () => {
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
-  expect(await screen.findByRole('group', { name: 'Editor access' })).toHaveClass('ogm-glass-segmented');
+  expect(await screen.findByRole('group', { name: 'Alexis access' })).toHaveClass('ogm-glass-segmented');
   expect(rawControls(container)).toEqual([]);
 });
 
-it('changes someone’s access in place and keeps Edit off for players', async () => {
+it('groups game access by owner, users and invites while keeping the access controls', async () => {
   const { fetcher } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
-  const editor = await screen.findByRole('group', { name: 'Editor access' });
-  expect(screen.queryByRole('group', { name: 'Owner access' })).toBeNull();
+  const members = await screen.findByRole('list', { name: 'Users' });
+  const maker = within(members).getByRole('group', { name: 'Alexis access' });
+  expect(within(members).getByText('Maker')).toBeVisible();
+  expect(within(screen.getByRole('list', { name: 'Owner' })).queryByRole('group')).toBeNull();
+  const invited = screen.getByRole('list', { name: 'Invited' });
+  expect(within(invited).getByRole('group', { name: 'invite@example.test access' })).toBeVisible();
   expect(
-    within(screen.getByRole('group', { name: 'Player access' })).getByRole('button', { name: 'Edit' }),
+    within(within(members).getByRole('group', { name: 'Player access' })).getByRole('button', { name: 'Edit' }),
   ).toBeDisabled();
-  fireEvent.click(within(editor).getByRole('button', { name: 'Edit' }));
+  fireEvent.click(within(maker).getByRole('button', { name: 'Edit' }));
   await waitFor(() =>
     expect(fetcher).toHaveBeenCalledWith(
-      '/api/v1/games/g1/access/editor%40example.test',
+      '/api/v1/games/g1/access/maker%40example.test',
       expect.objectContaining({ method: 'PUT', body: JSON.stringify({ access: 'edit' }) }),
     ),
   );
+});
+
+it('sends a play invitation for this game and only submits once while sending', async () => {
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Invite by email' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Invite by email' }));
+  fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'guest@example.test' } });
+
+  let finishSend: (response: Response) => void = () => {};
+  fetcher.mockImplementationOnce(() => new Promise((resolve) => (finishSend = resolve)));
+  fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
+  const sending = await dialog.findByRole('button', { name: 'Sending…' });
+  expect(sending).toBeDisabled();
+  fireEvent.click(sending);
+  expect(fetcher.mock.calls.filter(([path]) => path === '/api/v1/invites')).toHaveLength(1);
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/v1/invites',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ kind: 'play', email: 'guest@example.test', gameId: 'g1' }),
+    }),
+  );
+
+  finishSend(new Response(null, { status: 201 }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Access' })).toBeVisible();
+});
+
+it('keeps the invitation address and lets the owner retry after a sending error', async () => {
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Invite by email' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Invite by email' }));
+  const email = dialog.getByLabelText('Email');
+  fireEvent.change(email, { target: { value: 'guest@example.test' } });
+
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 502 }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Couldn’t send the invitation.');
+  expect(email).toHaveValue('guest@example.test');
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 201 }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
 });
 
 // An admin may release another creator's coming-soon game but not manage its people.
@@ -219,7 +279,9 @@ it('lists releases newest first and offers roll back only for older ones', async
   expect(screen.queryByRole('button', { name: /^Roll back/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^v1/ }));
   expect(screen.getByRole('button', { name: /^Roll back to v1/ })).toBeVisible();
-  expect(screen.getByRole('link', { name: /^Play v1/ })).toHaveAttribute('href', '/g/g1?build=b1');
+  const play = screen.getByRole('link', { name: 'Play' });
+  expect(play).toHaveAttribute('href', '/g/g1?build=b1');
+  expect(play).not.toHaveTextContent(/\S/);
 });
 
 it('makes a private game playable by listing and releasing it', async () => {
@@ -283,8 +345,11 @@ it('lists the original and the variants, and makes your own version from the pub
   const { fetcher, path } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
   expect(await screen.findByRole('link', { name: /Blobs VS Blocks\s*Original/ })).toHaveAttribute('href', '/g/g0');
-  expect(screen.getByRole('link', { name: /Blobs Zen\s*Ada$/ })).toHaveAttribute('href', '/g/g2?mode=play');
-  expect(screen.getByRole('link', { name: /Blobs Night/ })).toHaveTextContent('Not published');
+  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Zen\s*Ada$/ })).toHaveAttribute(
+    'href',
+    '/g/g2?mode=play',
+  );
+  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Night.*Not published/ })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Make my own version' }));
   await waitFor(() => expect(path()).toBe('/g/g9'));
   expect(fetcher).toHaveBeenCalledWith(

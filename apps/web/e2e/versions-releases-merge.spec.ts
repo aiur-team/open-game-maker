@@ -17,7 +17,8 @@ test('shows derived versions and disables creation at five active versions', asy
   await expect(page.getByRole('button', { name: 'New version from here' })).toBeEnabled();
   if (testInfo.project.name === 'phone') {
     await expectTarget(page.getByRole('button', { name: 'Switch to main' }), 64);
-    await expectTarget(page.getByRole('button', { name: 'Play main' }), 64);
+    const main = page.getByRole('article', { name: 'main version' });
+    await expectTarget(main.getByRole('button', { name: 'Play', exact: true }), 64);
   }
 
   api.useFiveActiveVersions();
@@ -33,8 +34,7 @@ test('shows derived versions and disables creation at five active versions', asy
   }
 });
 
-test('publishes edited preview text only from main', async ({ page }, testInfo) => {
-  test.slow(); // this case opens a second game shell to prove the branch-specific publish gate
+test('publishes edited preview text from main', async ({ page }, testInfo) => {
   const api = await installVersioningRoutes(page);
   await installAuthRoutes(page, { signedIn: true });
   await page.goto('/g/game/releases?v=main');
@@ -51,9 +51,18 @@ test('publishes edited preview text only from main', async ({ page }, testInfo) 
     .toEqual([{ buildId: 'build_main', changelog: { summary: 'A sharper release note', items: [] } }]);
 
   await expect(page).toHaveURL(/\/g\/game\?v=main$/);
-  await page.goto('/g/game/releases?v=ae3', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+});
+
+test('does not offer publishing on a derived version', async ({ page }) => {
+  await installVersioningRoutes(page);
+  await installAuthRoutes(page, { signedIn: true });
+  await page.goto('/g/game/releases?v=ae3');
+
+  await expect(page).toHaveURL(/\/g\/game\/releases\?v=ae3$/);
+  await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Published release' })).toContainText('2.1.0');
+  await expect(page.getByText('Loading releases…', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
 });
 
 test('previews affected saves before rollback', async ({ page }) => {
@@ -74,16 +83,19 @@ test('plays the live and kept releases, older ones are history only', async ({ p
   await page.goto('/g/game/releases?v=main');
 
   await expect(page.getByRole('article', { name: '2.1.0 release' })).toContainText('Live');
-  await expect(page.getByRole('article', { name: '2.0.0 release' })).toContainText('Kept');
-  await expect(page.getByRole('article', { name: '1.9.0 release' })).toContainText('History only');
-  await expect(page.getByRole('button', { name: 'Play 1.9.0' })).toHaveCount(0);
+  const kept = page.getByRole('article', { name: '2.0.0 release' });
+  const history = page.getByRole('article', { name: '1.9.0 release' });
+  await expect(kept).toContainText('Kept');
+  await expect(history).toContainText('History only');
+  await expect(history.getByRole('button', { name: /^Play\b/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Roll back to 1.9.0' })).toHaveCount(0);
-  if (testInfo.project.name === 'phone') await expectTarget(page.getByRole('button', { name: 'Play 2.0.0' }), 44);
+  const play = kept.getByRole('button', { name: 'Play', exact: true });
+  if (testInfo.project.name === 'phone') await expectTarget(play, 44);
   await page.screenshot({ path: testInfo.outputPath('releases-live.png') });
-  await page.getByRole('article', { name: '1.9.0 release' }).scrollIntoViewIfNeeded();
+  await history.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('releases-history.png') });
 
-  await page.getByRole('button', { name: 'Play 2.0.0' }).click();
+  await play.click();
   await expect(page).toHaveURL(/\/g\/game\?build=build_old$/);
 });
 

@@ -19,7 +19,7 @@ const SKILL = fileURLToPath(new URL('./SKILL.md', import.meta.url));
 const sdkExports = {
   HudModel: hudModelSchema,
   SpokenText,
-  Viewport: { w: 1, h: 1, dpr: 1, orientation: 1, safe: 1 } satisfies Record<keyof Viewport, 1>,
+  Viewport: { w: 1, h: 1, dpr: 1, orientation: 1, safe: 1, controlsInset: 1 } satisfies Record<keyof Viewport, 1>,
   PlayerSettings: {
     mute: 1,
     volume: 1,
@@ -40,6 +40,7 @@ const sdkExports = {
   >,
   HostApi: {
     capabilities: 1,
+    worker: 1,
     input: 1,
     rng: 1,
     viewport: { current: 1, onChange: 1 } satisfies Record<keyof HostApi['viewport'], 1>,
@@ -51,7 +52,9 @@ const sdkExports = {
     requestPause: 1,
     back: { set: 1, on: 1 } satisfies Record<keyof NonNullable<HostApi['back']>, 1>,
     controls: { set: 1, glyph: 1 } satisfies Record<keyof NonNullable<HostApi['controls']>, 1>,
+    textEntry: { open: 1 } satisfies Record<keyof NonNullable<HostApi['textEntry']>, 1>,
     editor: { setPanels: 1 } satisfies Record<keyof NonNullable<HostApi['editor']>, 1>,
+    scenes: { list: 1, read: 1 } satisfies Record<keyof NonNullable<HostApi['scenes']>, 1>,
     runOptions: 1,
   } satisfies Record<keyof HostApi, unknown>,
   GameInstance: {
@@ -70,6 +73,7 @@ const sdkExports = {
     setSelection: 1,
     setCamera: 1,
     editorAction: 1,
+    editorArena: 1,
     net: 1,
     qa: 1,
     canSaveNow: 1,

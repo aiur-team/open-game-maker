@@ -10,7 +10,7 @@ pair: reviews
 
 Review cards show pictures, clips or a playable slice. Tap the one you like, or say what to change. Open a task's conversation to type or talk with its agent.
 
-The Reviews list shows how long each item has been waiting. To dismiss a round, question, or quick voice chat, swipe it left or tap its X. You have five seconds to tap Undo; after that, the worker receives the dismissal. A dismissed question is hidden from the list without choosing an answer for you.
+The Reviews list shows how long each item has waited. Swipe left or tap X to dismiss a round, question, or quick voice chat. Tap Undo within five seconds. Dismissing a question hides it without answering it.
 
 ## Three steps
 
@@ -19,3 +19,7 @@ The Reviews list shows how long each item has been waiting. To dismiss a round, 
 3. **Build:** the finished piece, on every screen size.
 
 You can approve or ask for changes at each step. While you decide, the agents keep building their best guess, so nothing stalls.
+
+## Activity
+
+Open Activity from the Studio menu and pick a game. Switch between List, Board, Timeline and Build order. Board dots switch columns on phones. Open a ticket for its conversation.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AssetDecision, AssetDecisions } from './asset-decisions.js';
 import {
   AssetAllowlist,
   AssetAllowlistEntry,
@@ -79,6 +80,9 @@ export const CommitOp = z.discriminatedUnion('kind', [
       includePackRules: z.boolean().optional(),
       dislikes: z.array(AssetDislike).max(100).optional(),
       includeDislikes: z.boolean().optional(),
+      decisions: z.array(AssetDecision).max(100).optional(),
+      includeDecisions: z.boolean().optional(),
+      preserveUnchangedDecisions: z.boolean().optional(),
       /** Replaces the game's `assets.scope.json` (#2382). */
       scope: AssetScope.optional(),
       includeScope: z.boolean().optional(),
@@ -167,6 +171,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
         .regex(/^[A-Za-z0-9_-]{1,100}$/)
         .optional(),
       reconcile: z.boolean().optional(),
+      // An automated repair issue keeps one idempotency key across repeated failures of a game.
+      updateExisting: z.boolean().optional(),
     })
     .strict(),
   z
@@ -189,6 +195,7 @@ export const CommitResult = z.discriminatedUnion('ok', [
       allowlist: AssetAllowlist.optional(),
       packRules: AssetPackRules.optional(),
       dislikes: AssetDislikes.optional(),
+      decisions: AssetDecisions.optional(),
       scope: AssetScope.optional(),
     })
     .strict(),

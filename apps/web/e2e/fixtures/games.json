@@ -16,6 +16,7 @@
     {
       "id": "g_2",
       "title": "Goblin Cellar",
+      "tagline": "Build a dungeon full of goblins.",
       "ownerId": "u1",
       "canEdit": true,
       "repo": { "owner": "its-everdred", "name": "goblin-cellar", "url": "https://example.test/goblin-cellar" },

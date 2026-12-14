@@ -153,14 +153,23 @@ the first round offers the creator a few very different options, later rounds na
 game's component library built up front: the components in the game's code, a gallery page that shows every
 component with its states and variants, and `games/<slug>/design/ui-library.json` pointing at both, so `gm context`
 hands it to every later UI ticket and agents reuse components instead of recreating them. Screen and HUD tickets
-build from that library; a component they need and it lacks is added to the library first.
+build from that library; a component they need and it lacks is added to the library first. Keep its HTML and local
+dependencies in a dedicated gallery directory inside the game. The gallery ships in the game build and is accessible
+to anyone who can access the build. Register gallery media in `assets.lock.json` with matching bytes, credits and
+public-audience, redistributable in-game rights; do not embed media in HTML, CSS or scripts.
 
 ## Always a thumbnail, loading image and trailer
 
 Every game plan files three media tickets in the Build Order with native blocked-by edges: the **thumbnail**
-(`role:visual`, blocked on the logo and look tickets), the **loading image** (`role:visual`, blocked on the look tickets)
+(`role:visual`, blocked on the look and any outstanding logo ticket), the **loading image** (`role:visual`, blocked on the look tickets)
 and the **trailer** (`role:visual`, `role:audio`, `gm-trailer`, blocked on the gameplay tickets). What each must be,
 capture and the refresh rule: [`game-media.md`](game-media.md).
+
+For a logo chosen in New Game, use `logo.localPath` from the private context as the selected PNG. Design
+the thumbnail and loading art around that image and keep their backgrounds free of title lettering.
+If `logoStatus` is `pending`, refresh the context before handing off the media tickets. If it is `failed`,
+plan title-free backgrounds and record that the selected PNG is unavailable. Keep the logo file private until
+it is used as approved game media.
 
 Write the game manifest’s games-list description in at most 30 characters; check that it fits completely on two lines on a narrow phone and run `gm check`.
 

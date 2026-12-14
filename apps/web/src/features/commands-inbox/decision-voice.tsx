@@ -4,6 +4,7 @@ import type { VoiceTarget } from '@ogm/contracts';
 import { VoiceClient, type VoiceClientOptions } from '@ogm/voice-client';
 
 import { Icon } from '../../components/Icon';
+import { withDeadline } from '../../lib/api/deadline';
 import { probeVoice, voiceReconnectToken, type VoiceAvailability } from '../build-chat/voice';
 import { beginLiveVoice } from '../voice-preferences/live';
 import { loadVoicePreferences } from '../voice-preferences/settings';
@@ -25,7 +26,7 @@ type DecisionVoiceProps = {
   onSpeaking(speaking: boolean): void;
   onHeard(): void;
   autoStart?: boolean;
-  probe?: (target: VoiceTarget) => Promise<VoiceAvailability>;
+  probe?: (target: VoiceTarget, signal?: AbortSignal) => Promise<VoiceAvailability>;
   createVoiceClient?: (options: VoiceClientOptions) => VoiceClient;
 };
 
@@ -43,30 +44,31 @@ export function useDecisionVoice({
   const [starting, setStarting] = useState(false);
   const [notice, setNotice] = useState('');
   const clientRef = useRef<VoiceClient | undefined>(undefined);
+  const startAttempt = useRef(0);
   const callbacks = useRef({ onLive, onSpeaking, onHeard });
   callbacks.current = { onLive, onSpeaking, onHeard };
 
   // The button only appears where voice works: the voice host is configured and the target is one the creator may
   // talk to. The token it mints is short-lived, so a press asks for a fresh one.
-  const [available, setAvailable] = useState(false);
+  const [availability, setAvailability] = useState<{ targetKey: string; available: boolean }>();
   const targetKey = JSON.stringify(target);
+  const available = availability?.targetKey === targetKey && availability?.available === true;
+  const checkingAvailability = targetKey !== undefined && availability?.targetKey !== targetKey;
   useEffect(() => {
-    let current = true;
     if (!targetKey) {
-      setAvailable(false);
+      setAvailability(undefined);
       return;
     }
-    probe(JSON.parse(targetKey) as DecisionVoiceTarget).then(
+    const check = new AbortController();
+    withDeadline(check.signal, (signal) => probe(JSON.parse(targetKey) as DecisionVoiceTarget, signal)).then(
       (voice) => {
-        if (current) setAvailable(voice.available);
+        if (!check.signal.aborted) setAvailability({ targetKey, available: voice.available });
       },
       () => {
-        if (current) setAvailable(false);
+        if (!check.signal.aborted) setAvailability({ targetKey, available: false });
       },
     );
-    return () => {
-      current = false;
-    };
+    return () => check.abort();
   }, [probe, targetKey]);
 
   // Leaving the decision ends the call, including one still starting: a press whose token or microphone arrives after
@@ -95,11 +97,12 @@ export function useDecisionVoice({
 
   const start = async () => {
     if (!target || starting || clientRef.current) return;
+    const attempt = ++startAttempt.current;
     setStarting(true);
     setNotice('');
     try {
       const voice = await probe(target);
-      if (!mounted.current) return;
+      if (!mounted.current || attempt !== startAttempt.current) return;
       if (!voice.available) {
         setNotice('Voice is not available right now.');
         return;
@@ -136,11 +139,22 @@ export function useDecisionVoice({
       setClient(created);
       callbacks.current.onLive(true);
     } catch {
+      if (attempt !== startAttempt.current) return;
       const failed = clientRef.current;
       failed?.end();
       if (failed) stop(failed);
     } finally {
-      setStarting(false);
+      if (attempt === startAttempt.current) setStarting(false);
+    }
+  };
+
+  const end = () => {
+    ++startAttempt.current;
+    setStarting(false);
+    const ending = clientRef.current;
+    if (ending) {
+      ending.end();
+      stop(ending);
     }
   };
 
@@ -155,16 +169,14 @@ export function useDecisionVoice({
   return {
     target,
     available,
+    checkingAvailability,
     live,
     starting,
     notice,
+    end,
     toggle: () => {
-      if (client) {
-        client.end();
-        stop(client);
-      } else {
-        void start();
-      }
+      if (client) end();
+      else void start();
     },
   };
 }

@@ -4,6 +4,7 @@ export const EDITOR_FOCUS_ZONES = {
   palette: 'editor-palette',
   canvas: 'editor-canvas',
   inspector: 'editor-inspector',
+  arena: 'editor-arena',
 } as const;
 
 export type EditorFocusZone = (typeof EDITOR_FOCUS_ZONES)[keyof typeof EDITOR_FOCUS_ZONES];

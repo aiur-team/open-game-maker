@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { CatalogueTileFrame, CatalogueTileImage, CatalogueWaveform, LicenceBadge } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
@@ -10,8 +10,17 @@ import type {
   AssetBrowserOpenReview,
   AssetBrowserReview,
 } from './types';
+import './asset-browser.css';
 
-export function BrowserImage({ image, icon = 'art' }: { image?: AssetBrowserImage; icon?: string }) {
+export function BrowserImage({
+  image,
+  icon = 'art',
+  onError,
+}: {
+  image?: AssetBrowserImage;
+  icon?: string;
+  onError?: () => void;
+}) {
   if (!image) {
     return (
       <span className="catalogue-image-fallback">
@@ -19,8 +28,72 @@ export function BrowserImage({ image, icon = 'art' }: { image?: AssetBrowserImag
       </span>
     );
   }
+  const srcSet = image.src2x ? `${image.src} 1x, ${image.src2x} 2x` : undefined;
   return (
-    <CatalogueTileImage key={image.src} src={image.src} className={`asset-browser-image-${image.mode ?? 'cover'}`} />
+    <CatalogueTileImage
+      key={image.src}
+      src={image.src}
+      srcSet={srcSet}
+      className={`asset-browser-image-${image.mode ?? 'cover'}`}
+      onError={onError}
+    />
+  );
+}
+
+function BrowserMosaic({ images, onError }: { images: readonly AssetBrowserImage[]; onError?(source: string): void }) {
+  return (
+    <span className="asset-browser-mosaic" data-size={Math.min(images.length, 4)}>
+      {images.slice(0, 4).map((image, index) => (
+        <BrowserImage key={index} image={image} onError={onError && (() => onError(image.src))} />
+      ))}
+    </span>
+  );
+}
+
+export function CatalogueScopeTile({
+  title,
+  subtitle,
+  description,
+  images,
+  state,
+  onClick,
+}: {
+  title: string;
+  subtitle: string;
+  description: string;
+  images: readonly AssetBrowserImage[];
+  state?: 'included' | 'excluded';
+  onClick(): void;
+}) {
+  const [failed, setFailed] = useState<ReadonlySet<string>>();
+  const valid = images.filter((image) => !failed?.has(image.src));
+  const image = valid[0];
+  const missing = (source: string) => setFailed((existing) => new Set(existing).add(source));
+  return (
+    <CatalogueTileFrame
+      className="catalogue-scope-tile"
+      title={title}
+      subtitle={subtitle}
+      aria-label={[title, description, state].filter(Boolean).join(', ')}
+      aria-pressed={state === 'included'}
+      data-scope-state={state}
+      onClick={onClick}
+      media={
+        <>
+          {valid.length > 1 ? (
+            <BrowserMosaic images={valid} onError={missing} />
+          ) : (
+            <BrowserImage image={image} icon="pack" onError={image && (() => missing(image.src))} />
+          )}
+          <span
+            className={`asset-browser-marker${state === 'included' ? ' is-selected' : state === 'excluded' ? ' is-disliked' : ''}`}
+            aria-hidden="true"
+          >
+            <CatalogueIcon name={state === 'excluded' ? 'minus' : 'check'} size={16} />
+          </span>
+        </>
+      }
+    />
   );
 }
 
@@ -38,6 +111,9 @@ export function BrowserCategoryCard({
   onReview: AssetBrowserOpenReview;
 }) {
   const samples = category.images ?? [];
+  const [failedThumbnail, setFailedThumbnail] = useState<string>();
+  const thumbnail = category.thumbnail;
+  const thumbnailKey = thumbnail && `${thumbnail.src} ${thumbnail.src2x ?? ''}`;
   // Different tracks or sprites may share the same source artwork.
   const images = category.varied ? [...new Map(samples.map((sample) => [sample.src, sample])).values()] : samples;
   const mosaic = category.varied
@@ -53,12 +129,12 @@ export function BrowserCategoryCard({
         onClick={onOpen}
         media={
           <>
-            {mosaic ? (
-              <span className="asset-browser-mosaic" data-size={Math.min(images.length, 4)}>
-                {images.slice(0, 4).map((image, index) => (
-                  <BrowserImage key={index} image={image} />
-                ))}
-              </span>
+            {thumbnail && thumbnailKey !== failedThumbnail ? (
+              <BrowserImage image={thumbnail} icon={category.icon} onError={() => setFailedThumbnail(thumbnailKey)} />
+            ) : category.thumbnailPending ? (
+              <BrowserImage icon={category.icon} />
+            ) : mosaic ? (
+              <BrowserMosaic images={images} />
             ) : (
               <BrowserImage image={category.thumb ?? images[0]} icon={category.icon} />
             )}

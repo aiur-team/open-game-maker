@@ -43,6 +43,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'maximum child tickets in an automated New Game plan (default 1)',
   },
   {
+    name: 'OGM_NEW_GAME_LOGO_WORKSPACE',
+    unit: 'shared',
+    kind: 'path',
+    doc: 'private workspace shared by the API and mock broker for New Game logo requests',
+  },
+  {
     name: 'OGM_ANALYTICS_RETENTION_DAYS',
     unit: 'api',
     kind: 'int',
@@ -327,6 +333,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'internal app preview origins (space-separated) that may sign in (optional)',
   },
   { name: 'OGM_ASSETS_ROOT', unit: 'shared', kind: 'path', doc: 'assets-local library root for gm and intake' },
+  {
+    name: 'OGM_FORK_ASSET_HISTORY_DIR',
+    unit: 'gm',
+    kind: 'path',
+    doc: 'private persistent backup directory for fork builds',
+  },
   { name: 'OGM_STATE_DIR', unit: 'intake', kind: 'path', doc: '~/.local/state/ogm (intake status root)' },
   { name: 'GM_SKILLS_DIR', unit: 'gm', kind: 'path', doc: 'platform skill-pack root used by gm skills sync' },
   { name: 'GM_EVENTS_FILE', unit: 'gm', kind: 'path', doc: 'JSONL file gm appends activity events to' },
@@ -365,6 +377,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     unit: 'shared',
     kind: 'bool',
     doc: 'api + games-host serve game artifacts only for released builds (default false until #1505)',
+  },
+  {
+    name: 'OGM_GAME_RELEASE_CHECK',
+    unit: 'api',
+    kind: 'bool',
+    doc: 'hold game releases for the real-path check (default false, requires the artifact release gate)',
   },
   {
     name: 'OGM_REQUIRE_GAME_GRANTS',

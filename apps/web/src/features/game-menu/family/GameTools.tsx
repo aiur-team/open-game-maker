@@ -1,13 +1,26 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
-import { GlassMenuItem, GlassOrb, GlassRow, GlassSegmented } from '../../../components/glass';
+import {
+  GlassButton,
+  GlassDialog,
+  GlassField,
+  GlassInput,
+  GlassMenuItem,
+  GlassOrb,
+  GlassSegmented,
+  GlassTag,
+  GlassUserList,
+  GlassUserRow,
+} from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
+import { adminKeys } from '../../../routes/admin/api';
 import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
 import { VariantsTool } from './VariantsTool';
 import { VersionsTool } from './VersionsTool';
+import './access-tool.css';
 import './menu-family.css';
 
 export type ToolName = 'activity' | 'versions' | 'variants' | 'access' | 'settings';
@@ -34,9 +47,10 @@ type User = {
   access: 'hide' | 'play' | 'edit';
 };
 const accessPath = (gameId: string) => `/games/${encodeURIComponent(gameId)}/access`;
+export const gameAccessKey = (gameId: string) => ['game-access', gameId] as const;
 const useAccess = (gameId: string, enabled: boolean) =>
   useQuery({
-    queryKey: ['game-access', gameId],
+    queryKey: gameAccessKey(gameId),
     queryFn: () => api<{ users: User[] }>(accessPath(gameId)),
     retry: false,
     enabled,
@@ -52,7 +66,7 @@ export function GameToolTiles({
   tools: readonly ToolName[];
   onOpen(tool: ToolName): void;
 }) {
-  const activity = useActivity(game.id);
+  const activity = useActivity(game.id, tools.includes('activity'));
   const access = useAccess(game.id, game.canManageAccess === true);
   const working = activity.rows.filter((row) => row.state === 'work').length;
   const people = access.data?.users.length;
@@ -85,6 +99,74 @@ const ACCESS = [
   { value: 'play', icon: 'play', label: 'Play' },
   { value: 'edit', icon: 'edit', label: 'Edit' },
 ] as const;
+const ROLE_LABELS: Record<User['role'], string> = { admin: 'Admin', maker: 'Maker', player: 'Player' };
+
+function InviteByEmail({ gameId }: { gameId: string }) {
+  const queryClient = useQueryClient();
+  const fieldId = useId();
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const invite = useMutation({
+    mutationFn: (recipient: string) =>
+      api('/invites', { method: 'POST', json: { kind: 'play', email: recipient, gameId } }),
+    retry: false,
+    onSuccess: () => {
+      setOpen(false);
+      void queryClient.invalidateQueries({ queryKey: adminKeys.invites() });
+    },
+  });
+
+  function close() {
+    if (!invite.isPending) setOpen(false);
+  }
+
+  return (
+    <>
+      <GlassMenuItem
+        onClick={() => {
+          invite.reset();
+          setEmail('');
+          setOpen(true);
+        }}
+      >
+        Invite by email
+      </GlassMenuItem>
+      {invite.isSuccess ? <p role="status">Invitation sent.</p> : null}
+      {open ? (
+        <GlassDialog title="Invite by email" onClose={close}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const recipient = email.trim();
+              if (recipient && !invite.isPending) invite.mutate(recipient);
+            }}
+          >
+            <GlassField id={fieldId} label="Email">
+              <GlassInput
+                id={fieldId}
+                type="email"
+                autoComplete="email"
+                required
+                disabled={invite.isPending}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </GlassField>
+            {invite.isError ? <p role="alert">Couldn’t send the invitation. Try again.</p> : null}
+            <div className="mf-quiet">
+              <GlassButton size="sm" disabled={invite.isPending} onClick={close}>
+                Cancel
+              </GlassButton>
+              <GlassButton tone="go" size="sm" type="submit" disabled={invite.isPending}>
+                {invite.isPending ? 'Sending…' : 'Send invitation'}
+              </GlassButton>
+            </div>
+          </form>
+        </GlassDialog>
+      ) : null}
+    </>
+  );
+}
 
 function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
   const queryClient = useQueryClient();
@@ -95,47 +177,68 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
     mutationKey,
     mutationFn: ({ email, access }: Pick<User, 'email' | 'access'>) =>
       api(`${accessPath(gameId)}/${encodeURIComponent(email)}`, { method: 'PUT', json: { access } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['game-access', gameId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: gameAccessKey(gameId) }),
   });
-  const people = [...(users.data?.users ?? [])].sort(
-    (a, b) => Number(b.userId === ownerId) - Number(a.userId === ownerId),
-  );
+  const people = users.data?.users ?? [];
+  const owner = people.find((user) => user.userId === ownerId);
+  const members = people.filter((user) => user.userId !== null && user.userId !== ownerId);
+  const invited = people.filter((user) => user.userId === null);
+
+  function accessRow(user: User) {
+    const name = user.name || user.email;
+    return (
+      <GlassUserRow
+        key={user.email}
+        name={name}
+        role={user.userId === null ? 'invited' : user.role}
+        detail={ROLE_LABELS[user.role]}
+        action={
+          <div className="mf-seg">
+            <GlassSegmented
+              label={`${name} access`}
+              value={user.access}
+              disabled={pending}
+              options={ACCESS.map((option) => ({
+                value: option.value,
+                label: <Icon name={option.icon} />,
+                ariaLabel: option.label,
+                disabled: option.value === 'edit' && user.role === 'player',
+              }))}
+              onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
+            />
+          </div>
+        }
+      />
+    );
+  }
+
   return (
     <>
       {users.isPending ? <p className="mf-note">Loading…</p> : null}
       {users.isError ? <p role="alert">Couldn’t load access.</p> : null}
-      <div className="mf-rows">
-        {people.map((user) => {
-          const name = user.name || user.email;
-          return (
-            <GlassRow key={user.email}>
-              <span className="mf-who" aria-hidden="true">
-                {name.charAt(0).toUpperCase()}
-              </span>
-              <span className="mf-grow">
-                {name}
-                {user.userId === ownerId ? <small className="mf-sub">Owner</small> : null}
-              </span>
-              {user.userId === ownerId ? null : (
-                <span className="mf-seg">
-                  <GlassSegmented
-                    label={`${name} access`}
-                    value={user.access}
-                    disabled={pending}
-                    options={ACCESS.map((option) => ({
-                      value: option.value,
-                      label: <Icon name={option.icon} />,
-                      ariaLabel: option.label,
-                      disabled: option.value === 'edit' && user.role === 'player',
-                    }))}
-                    onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
-                  />
-                </span>
-              )}
-            </GlassRow>
-          );
-        })}
-      </div>
+      {users.isSuccess && people.length === 0 ? <p className="mf-note">No users.</p> : null}
+      {owner ? (
+        <GlassUserList label="Owner">
+          <GlassUserRow name={owner.name || owner.email} role="owner" detail="Owner" />
+        </GlassUserList>
+      ) : null}
+      {members.length > 0 ? (
+        <section>
+          <div className="mf-access-section">
+            Users <GlassTag>{members.length}</GlassTag>
+          </div>
+          <GlassUserList label="Users">{members.map(accessRow)}</GlassUserList>
+        </section>
+      ) : null}
+      {invited.length > 0 ? (
+        <section>
+          <div className="mf-access-section">
+            Invited <GlassTag>{invited.length}</GlassTag>
+          </div>
+          <GlassUserList label="Invited">{invited.map(accessRow)}</GlassUserList>
+        </section>
+      ) : null}
+      {users.isSuccess ? <InviteByEmail key={gameId} gameId={gameId} /> : null}
       {update.isError ? <p role="alert">Couldn’t change access.</p> : null}
     </>
   );
@@ -150,7 +253,7 @@ export function GameTool({
 }: {
   tool: ToolName;
   game: ToolGame;
-  /** The Settings tool's rows, which the edit menu owns. */
+  /** The Settings tool's rows come from the caller. */
   settings?: ReactNode;
   onNavigate?(): void;
 }) {
@@ -162,16 +265,28 @@ export function GameTool({
 }
 
 /** The cog's expansion under a selected game: tiles, then the opened tool with Back, all in place. */
-export function CogTools({ game, onEscape }: { game: ToolGame; onEscape(): void }) {
+export function CogTools({
+  game,
+  onEscape,
+  managementTools = true,
+  settings,
+}: {
+  game: ToolGame;
+  onEscape(): void;
+  managementTools?: boolean;
+  settings?: ReactNode;
+}) {
   const [tool, setTool] = useState<ToolName>();
   const root = useRef<HTMLDivElement>(null);
+  const tools: ToolName[] = managementTools ? ['activity', 'versions', 'variants'] : [];
+  if (managementTools && game.canManageAccess) tools.push('access');
+  if (settings) tools.push('settings');
+  const activeTool = tool && tools.includes(tool) ? tool : undefined;
   useEffect(() => {
+    if (tool && !activeTool) setTool(undefined);
     root.current?.querySelector('button')?.focus({ preventScroll: true });
     root.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [tool]);
-  const tools: ToolName[] = game.canManageAccess
-    ? ['activity', 'versions', 'variants', 'access']
-    : ['activity', 'versions', 'variants'];
+  }, [tool, activeTool]);
   return (
     <div
       ref={root}
@@ -181,19 +296,19 @@ export function CogTools({ game, onEscape }: { game: ToolGame; onEscape(): void 
         if (event.key !== 'Escape' || !event.currentTarget.contains(event.target as Node)) return;
         event.preventDefault();
         event.stopPropagation();
-        if (tool) setTool(undefined);
+        if (activeTool) setTool(undefined);
         else onEscape();
       }}
     >
-      {tool ? (
+      {activeTool ? (
         <>
           <div className="mf-tool-head">
             <GlassOrb size="sm" aria-label="Back" onClick={() => setTool(undefined)}>
               <Icon name="caretLeft" />
             </GlassOrb>
-            <h3>{toolLabel(tool)}</h3>
+            <h3>{toolLabel(activeTool)}</h3>
           </div>
-          <GameTool tool={tool} game={game} />
+          <GameTool tool={activeTool} game={game} settings={settings} />
         </>
       ) : (
         <GameToolTiles game={game} tools={tools} onOpen={setTool} />

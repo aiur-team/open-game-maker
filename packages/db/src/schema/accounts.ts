@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const createdAt = () => text('created_at').notNull();
+type LogoReservation = { title: string; expiresAt: number };
 
 export const games = sqliteTable(
   'games',
@@ -9,6 +10,14 @@ export const games = sqliteTable(
     id: text('id').primaryKey(),
     ownerId: text('owner_id').notNull(),
     title: text('title').notNull(),
+    newGameLogo: text('new_game_logo', { mode: 'json' }).$type<{
+      requestId: string;
+      index: number | null;
+      fallbackRequestId?: string;
+      awaitingRequest?: LogoReservation;
+      awaitingFallback?: LogoReservation;
+      fallbacks?: { requestId: string; awaiting?: LogoReservation }[];
+    }>(),
     creatorName: text('creator_name'),
     // The shareable URL segment. Unique per instance, nullable only for rows written before slugs existed.
     slug: text('slug'),
@@ -44,6 +53,24 @@ export const games = sqliteTable(
   ],
 );
 
+export const newGameLogoRequests = sqliteTable(
+  'new_game_logo_requests',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    title: text('title').notNull(),
+    lookId: text('look_id'),
+    vibe: text('vibe'),
+    createdAt: createdAt(),
+    status: text('status', { enum: ['pending', 'ready', 'failed', 'fallback'] }).notNull(),
+    generated: text('generated', { mode: 'json' }).$type<{
+      hashes: Array<`sha256:${string}`>;
+      source: string;
+    }>(),
+  },
+  (table) => [index('new_game_logo_requests_owner_created').on(table.ownerId, table.createdAt)],
+);
+
 // Every slug a game has ever had, so a renamed game still opens from the link someone already shared. `slug` is the
 // primary key because a slug belongs to exactly one game for the life of the instance (#513).
 export const gameSlugs = sqliteTable(
@@ -73,6 +100,7 @@ export const invitations = sqliteTable(
     kind: text('kind', { enum: ['play', 'room'] }).notNull(),
     email: text('email').notNull(),
     tokenHash: text('token_hash').notNull(),
+    roomCode: text('room_code'),
     gameId: text('game_id')
       .notNull()
       .references(() => games.id, { onDelete: 'cascade' }),
@@ -86,6 +114,7 @@ export const invitations = sqliteTable(
   },
   (table) => [
     uniqueIndex('invitations_token_hash_unique').on(table.tokenHash),
+    uniqueIndex('invitations_room_code_unique').on(table.roomCode),
     index('invitations_email_index').on(table.email),
     index('invitations_inviter_created_index').on(table.inviterId, table.createdAt),
     check('invitations_kind_check', sql`${table.kind} IN ('play', 'room')`),

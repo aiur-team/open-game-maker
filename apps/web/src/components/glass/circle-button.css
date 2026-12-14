@@ -11,13 +11,13 @@
   .game-access-back,
   .new-style-icon-button,
   .new-mini,
+  .edit-workspace-editor > summary,
   .job-conversation-close,
   .review-screen-close,
   .review-screen-step,
   .review-screen-voice,
   .review-deck-thumb,
-  .review-deck-undo,
-  .review-deck-replay
+  .review-deck-undo
 ):where(:not([hidden])) {
   display: grid;
   place-content: center;

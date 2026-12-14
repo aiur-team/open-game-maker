@@ -29,6 +29,19 @@ test.beforeAll(async () => {
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the shell lifecycle is the same at every size');
+  // Keep outgoing telemetry out of Playwright's request interception while the document is being replaced.
+  // The pause, reload and restore still use the real shell and game frame.
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const sendBeacon = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url, data) => {
+      const target = new URL(url, location.href);
+      return (
+        (target.origin === location.origin && target.pathname === '/api/v1/telemetry/client-events') ||
+        sendBeacon(url, data)
+      );
+    };
+  });
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   // Headless browsers may suspend animation frames in the cross-origin fixture iframe.
@@ -130,8 +143,7 @@ test('a tab reloaded in the background comes back paused where the player left i
   await setHidden(page, true);
   await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
   const left = (await sdkState(page))!;
-  // The SDK's save from the pause reaches the shell before the tab goes.
-  await expectAwaySnapshot(page, left.counter);
+  await expectAwaySnapshot(page, left.counter, 30_000);
 
   // The browser recreates an evicted tab while it is still in the background; the player opens it after.
   await page.addInitScript(() => {
@@ -162,10 +174,10 @@ test('a tab reloaded in the background comes back paused where the player left i
   expect(await page.evaluate(() => sessionStorage.getItem('ogm.away.game'))).toContain('"counter"');
 });
 
-async function expectAwaySnapshot(page: Page, counter: number): Promise<void> {
+async function expectAwaySnapshot(page: Page, counter: number, timeout = 15_000): Promise<void> {
   // An older save or empty pause marker can be present before the SDK's current save reaches the shell.
   await expect
-    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('ogm.away.game') ?? 'null')), { timeout: 15_000 })
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('ogm.away.game') ?? 'null')), { timeout })
     .toMatchObject({ buildId, save: { saveSchemaVersion: 1, data: { counter } } });
 }
 

@@ -33,12 +33,14 @@ export function Hd2dPanel({
   report,
   apply,
   onSave,
+  saveDisabledReason,
 }: {
   /** What the running scene renders, as the game last reported it. */
   report?: Hd2dReport;
   apply?: (doc: Hd2dDoc, weather?: string) => void;
   /** Keeps the tuned document; `false` when it could not be sent, so Reset still returns to the last kept look. */
   onSave?: (doc: Hd2dDoc) => Promise<boolean>;
+  saveDisabledReason?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<TabId>('shafts');
@@ -140,7 +142,8 @@ export function Hd2dPanel({
               size="sm"
               className="hd2d-save"
               aria-label="Save lighting"
-              disabled={kept !== undefined && sameDoc(kept, draft)}
+              disabled={Boolean(saveDisabledReason) || (kept !== undefined && sameDoc(kept, draft))}
+              title={saveDisabledReason}
               onClick={() => {
                 const saved = draft;
                 void onSave(saved).then((sent) => sent && setKept(saved));

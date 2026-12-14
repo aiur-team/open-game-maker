@@ -1,0 +1,182 @@
+/* VoiceLiveFull from the UX canvas export (796b3e5db). */
+.ogm-glass-scrim.ogm-voice-scrim {
+  z-index: 1100;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* A separate layer keeps the blurred view visible to the timer and controls' own backdrop filters. */
+.ogm-voice-scrim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ogm-component-voice-scrim-fill);
+  -webkit-backdrop-filter: blur(26px) saturate(1.2) brightness(0.85);
+  backdrop-filter: blur(26px) saturate(1.2) brightness(0.85);
+}
+
+.ogm-voice-dialog {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ogm-ink-ink);
+}
+
+.ogm-voice-dialog > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ogm-voice-orb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.ogm-voice-orb-core {
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  background: var(--ogm-component-voice-core-fill);
+  box-shadow: var(--ogm-component-voice-core-shadow);
+  animation: ogm-voice-breathe 3.2s var(--ogm-motion-ease) infinite;
+}
+
+.ogm-voice-orb-core::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 7%;
+  height: 34%;
+  border-radius: 50%;
+  background: var(--ogm-component-voice-core-highlight);
+}
+
+.ogm-voice-orb > i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ogm-role-agents) 50%, transparent);
+  animation: ogm-voice-ring 3.2s var(--ogm-motion-ease) infinite;
+}
+
+.ogm-voice-orb > i:nth-child(2) {
+  inset: 9%;
+  border-color: color-mix(in srgb, var(--ogm-role-agents) 32%, transparent);
+  animation-delay: 0.5s;
+}
+
+.ogm-voice-orb > i:nth-child(3) {
+  inset: -10%;
+  border-color: color-mix(in srgb, var(--ogm-role-agents) 18%, transparent);
+  animation-delay: 1s;
+}
+
+.ogm-voice-orb[data-muted='true'] .ogm-voice-orb-core {
+  background: var(--ogm-component-voice-muted-core-fill);
+  box-shadow: var(--ogm-component-voice-muted-core-shadow);
+  animation: none;
+}
+
+.ogm-voice-orb[data-muted='true'] > i {
+  animation: none;
+  opacity: 0.25;
+}
+
+@keyframes ogm-voice-breathe {
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+@keyframes ogm-voice-ring {
+  0% {
+    transform: scale(0.94);
+    opacity: 0.9;
+  }
+  70%,
+  100% {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ogm-voice-orb > i,
+  .ogm-voice-orb .ogm-voice-orb-core {
+    animation: none;
+  }
+}
+
+.ogm-voice-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-component-scrim-fill);
+  color: var(--ogm-ink-ink);
+  font: 800 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  font-variant-numeric: tabular-nums;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.ogm-voice-timer > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ogm-role-agents);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ogm-role-agents) 30%, transparent);
+}
+
+.ogm-voice-dialog [role='log']:not([data-reviewing]):not(:focus-visible) {
+  -webkit-mask-image: var(--ogm-component-voice-transcript-mask);
+  mask-image: var(--ogm-component-voice-transcript-mask);
+}
+
+.ogm-voice-dialog .ogm-message-agent {
+  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+}
+
+.ogm-voice-dialog .ogm-message-self {
+  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+}
+
+.ogm-voice-interim {
+  color: var(--ogm-component-placeholder);
+}
+
+.ogm-voice-caret {
+  display: inline-block;
+  width: 2px;
+  height: calc(var(--ogm-voice-caret-height, 17px) * var(--ogm-text-scale, 1));
+  margin-inline-start: 3px;
+  vertical-align: -3px;
+  border-radius: 1px;
+  background: var(--ogm-role-agents);
+}
+
+.ogm-voice-dialog .ogm-glass-orb.ogm-tone-glass {
+  border-radius: 50%;
+  box-shadow: var(--ogm-component-orb-shadow);
+}
+
+.ogm-glass-orb.ogm-voice-end {
+  width: var(--ogm-voice-end-size, 76px);
+  height: var(--ogm-voice-end-size, 76px);
+  box-shadow: var(--ogm-component-voice-end-shadow);
+}
+
+.ogm-glass-orb.ogm-tone-glass.ogm-voice-mute[aria-pressed='true'] {
+  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+  color: var(--ogm-role-danger);
+}

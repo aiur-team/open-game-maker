@@ -98,7 +98,7 @@ for (const [device, viewport] of Object.entries(landscapes)) {
         return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
       }),
     ).toBe(true);
-    await expect(spotlight.getByRole('button', { name: 'Play Goblin Cellar' })).toBeInViewport({ ratio: 1 });
+    await expect(spotlight.getByRole('button', { name: 'Play', exact: true })).toBeInViewport({ ratio: 1 });
     if (viewport.height < 600) {
       // Kevin, approved 2026-12-01: on a phone held sideways the opened game fills the screen, details on the left,
       // cover on the right. The menu stays reachable over it ("make menu accessible from game select").

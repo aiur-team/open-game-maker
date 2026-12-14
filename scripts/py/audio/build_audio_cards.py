@@ -242,7 +242,7 @@ def load(packs: Path, only="*"):
     for sc in sorted(packs.glob("*/*/analysis/**/*.analysis.json")):
         rel = sc.relative_to(packs)
         pid, sidecar_version = rel.parts[0], rel.parts[1]
-        if not matches_any(pid, only):
+        if not matches_any(pid, only) or name_tags.is_metadata_only(pid):
             continue
         pack = packs / pid
         if pid not in policies:

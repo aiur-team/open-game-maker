@@ -2,6 +2,7 @@ import type { AssetCard } from '@ogm/contracts';
 
 import { inFamily, packOf, setFor } from './families.js';
 import { sourceFileKind } from './catalog-kind.js';
+import type { CatalogHit } from './catalog-snapshot.js';
 import type { CardIndex, ResolvedCard, SearchQuery } from './types.js';
 
 type Status = AssetCard['status'];
@@ -62,6 +63,19 @@ export function toolWords(card: AssetCard): string[] {
     tool.integration?.npm ?? '',
     tool.note ?? '',
   ].filter(Boolean);
+}
+
+/** Multiple declared tool styles are alternatives; an `any` lock also keeps scalar `any` matches. */
+export function toolFitsFamily(
+  styles: readonly string[] | null | undefined,
+  family: string | undefined,
+  scalarStyle: string | null | undefined,
+): boolean {
+  if (!family) return true;
+  if (styles === null) return false;
+  return (
+    !styles?.length || styles.includes('any') || styles.includes(family) || (family === 'any' && scalarStyle === 'any')
+  );
 }
 
 function tokens(text: string | undefined): string[] {
@@ -182,7 +196,9 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
   )
     return false;
 
-  if (q.family && card.resolved.style_family !== q.family) return false;
+  const tool = card.card_type === 'asset' && card.kind === 'tool';
+  const toolStyles: readonly string[] | undefined = tool ? card.tool?.styles : undefined;
+  if (q.family && card.resolved.style_family !== q.family && !toolStyles?.includes(q.family)) return false;
   if (q.moods?.length) {
     // The generated card type gives these fields as fixed-length tuple unions, so compare as plain string lists.
     const moods: readonly string[] = card.describe?.moods ?? [];
@@ -198,8 +214,18 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
   if (q.set !== undefined) {
     if (set !== q.set) return false;
   }
-  if (q.gameFamily && !inFamily(card, q.gameFamily)) return false;
-  if (q.gameSets?.length && card.resolved.style_family !== 'any') {
+  if (
+    q.gameFamily &&
+    !(tool
+      ? toolFitsFamily(toolStyles, q.gameFamily, card.resolved.style_family)
+      : inFamily(card, q.gameFamily) ||
+        (q.gameFamily === 'isometric-2d' &&
+          !card.resolved.style_family &&
+          card.collection &&
+          index.collections[card.collection]?.collection_info?.drawn_view === 'iso'))
+  )
+    return false;
+  if (q.gameSets?.length && card.resolved.style_family !== 'any' && !tool) {
     if ((!set || !q.gameSets.includes(set)) && (!pack || !q.gamePacks?.includes(pack))) return false;
   }
   if (q.pov && !(card.resolved.pov_fit ?? []).includes(q.pov)) return false;
@@ -344,25 +370,39 @@ export function info(index: CardIndex, ids: string[]): (ResolvedCard | { id: str
   return ids.map((id) => byId.get(id) ?? { id, missing: true });
 }
 
+function safeRowText(value: string): string {
+  return [...value]
+    .map((character) => {
+      const code = character.codePointAt(0)!;
+      return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || BIDI_CONTROLS.has(code) ? '?' : character;
+    })
+    .join('');
+}
+
+function formatPreview(preview?: string): string {
+  return preview ? `  preview=${safeRowText(preview)}` : '';
+}
+
 /** One search row: `id  kind/subkind  status  family  title`. */
 export function formatRow(card: ResolvedCard): string {
   const kind =
     card.card_type === 'asset'
       ? `${card.kind ?? '-'}/${searchSubkind(card) ?? '-'}`
       : `collection/${kindsOf(card).join('+') || '-'}`;
-  const safe = (value: string): string =>
-    [...value]
-      .map((character) => {
-        const code = character.codePointAt(0)!;
-        return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || BIDI_CONTROLS.has(code) ? '?' : character;
-      })
-      .join('');
-  const generation = card.generation?.method === 'ai' ? `  [AI-generated: ${safe(card.generation.tool)}]` : '';
+  const generation = card.generation?.method === 'ai' ? `  [AI-generated: ${safeRowText(card.generation.tool)}]` : '';
   const madeBy = card.generated ? '  [Made by Game Maker]' : '';
   const status =
     card.status === 'measured' && kindsOf(card).includes('audio') ? 'measured [low-confidence]' : card.status;
-  const tool = card.tool ? `  ${safe(card.tool.url)}` : '';
-  const preview = card.card_type === 'asset' && card.kind === 'tool' && (card.previews?.sheet ?? card.previews?.thumb);
-  const previewRow = preview ? `  preview=${safe(preview)}` : '';
-  return `${[card.id, kind, status, card.resolved.style_family ?? '-', card.title].map(safe).join('  ')}${tool}${previewRow}${generation}${madeBy}`;
+  const tool = card.tool ? `  ${safeRowText(card.tool.url)}` : '';
+  const preview =
+    card.card_type === 'asset' && card.kind === 'tool' ? (card.previews?.sheet ?? card.previews?.thumb) : undefined;
+  return `${[card.id, kind, status, card.resolved.style_family ?? '-', card.title].map(safeRowText).join('  ')}${tool}${formatPreview(preview)}${generation}${madeBy}`;
+}
+
+/** A recovered catalogue asset has no fully validated card, but it can still have a tool preview. */
+export function formatCatalogRow({ asset, card, recoveredToolPreview }: CatalogHit): string {
+  if (card) return formatRow(card);
+  const preview = asset.kind === 'tool' && asset.rights.uses.length ? recoveredToolPreview : undefined;
+  const label = [asset.id, String(asset.kind), asset.title].map(safeRowText).join('  ');
+  return `${label}${formatPreview(preview)}${asset.aiGenerated ? '  [AI-generated]' : ''}`;
 }

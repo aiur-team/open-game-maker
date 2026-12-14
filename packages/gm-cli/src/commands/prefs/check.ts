@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { EXIT, type GmCommand } from '../../command.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameDir, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
 import { findPlayAreaGame } from '../../play-area-config.js';
 import {
   checkInstalledPreferenceSections,
@@ -29,7 +29,8 @@ export const command: GmCommand = {
     try {
       const root = workspaceRoot(ctx.cwd);
       game = gameDir(ctx.cwd, root);
-    } catch {
+    } catch (error) {
+      rethrowAmbiguousGame(error);
       // Outside a repository, there is no enclosing game workspace.
     }
     const requireSkill = findPlayAreaGame(ctx.cwd, game) !== undefined;

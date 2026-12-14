@@ -33,6 +33,7 @@ export type DraftScopeAssistant = {
     draftId: string;
     choices: import('@ogm/contracts').ScopeChoices;
     hardCapMicroUsd: number;
+    offerQuickReplies?: boolean;
     beforeDispatch?: () => void;
   }): Promise<{
     repo: string;
@@ -40,7 +41,10 @@ export type DraftScopeAssistant = {
   }>;
   close(input: { repo: string; ticket?: string; draftId: string }): Promise<void>;
   usageAvailable?(input: { repo: string; ticket: string }): Promise<boolean>;
-  transcript(input: { repo: string; ticket: string }): Promise<{ body: string; turn_id: string | null }[]>;
+  transcript(input: {
+    repo: string;
+    ticket: string;
+  }): Promise<{ body: string; turn_id: string | null; role?: string; timestamp?: string }[]>;
 };
 // The GitHub account an App installation belongs to. A login is only answered for proof of ownership.
 export type GitHubInstallationLookup = {

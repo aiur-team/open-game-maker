@@ -67,8 +67,53 @@ describe('filing a bug from the play menu (#1326)', () => {
     expect(file.size).toBeGreaterThan(0);
     expect(post).toHaveBeenCalledWith(
       '/jobs/job-7/chat',
-      expect.objectContaining({ json: { text: 'Recent game screenshots and replay', attachments: [file.name] } }),
+      expect.objectContaining({ json: { text: 'Game session replay', attachments: [file.name] } }),
     );
+  });
+
+  it.each(['repair admission', 'replay upload'])('stops replay delivery if cancelled during %s', async (stage) => {
+    const replay = {
+      version: 1 as const,
+      meta: {
+        game: 'g1',
+        buildId: 'b1',
+        seed: 11,
+        mode: 'play',
+        device: { w: 390, h: 844, dpr: 2 },
+        replayable: true,
+      },
+      inputs: [],
+      keyframes: [],
+      events: [],
+    };
+    const controller = new AbortController();
+    const admission = { kind: 'accepted' as const, jobId: 'job-7' };
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const admit = vi.fn(async () => {
+      if (stage === 'repair admission') await pending;
+      return admission;
+    });
+    upload.mockImplementation(async () => {
+      if (stage === 'replay upload') await pending;
+      return { id: 'replay-1' };
+    });
+
+    const result = fileBug(
+      { admit, report: vi.fn() },
+      { ...target, owner: true },
+      { ...bug, replay, signal: controller.signal },
+    );
+    await vi.waitFor(() => expect(stage === 'repair admission' ? admit : upload).toHaveBeenCalledOnce());
+    controller.abort();
+    finish();
+    await expect(result).resolves.toEqual({ jobId: admission.jobId });
+
+    if (stage === 'repair admission') expect(upload).not.toHaveBeenCalled();
+    else expect(upload.mock.calls[0]?.[3]?.aborted).toBe(true);
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('stores the replay bundle with a regular player report', async () => {
@@ -177,5 +222,18 @@ describe('filing a bug from the play menu (#1326)', () => {
     const sent = report.mock.calls[0]![0].text as string;
     expect(sent).toHaveLength(REPORT_TEXT_MAX);
     expect(sent.startsWith('The goblin froze\n\n')).toBe(true);
+  });
+
+  it('keeps the full snapshot link when the bug description fills the report limit', async () => {
+    const report = vi.fn().mockResolvedValue({ queued: true });
+    const snapshotLink = 'https://example.test/g/game?build=build_1&snapshot=snap_1';
+    await fileBug(
+      { admit: vi.fn(), report },
+      { ...target, owner: false },
+      { ...bug, text: 'x'.repeat(REPORT_TEXT_MAX), snapshotLink },
+    );
+    const sent = report.mock.calls[0]![0].text as string;
+    expect(sent.length).toBeLessThanOrEqual(REPORT_TEXT_MAX);
+    expect(sent).toContain(`Snapshot: ${snapshotLink}`);
   });
 });

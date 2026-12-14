@@ -71,6 +71,21 @@ gm games import-build --checkout <new-checkout> --sandbox <native-codex-binary> 
 gm games import-status --checkout <new-checkout> --json
 ```
 
+For a release from the [supported-games catalog](supported-games.md), use its authenticated catalog export and the
+operator-reviewed recipe at the listed commit and path. Save the exact bytes to a new file with the
+[catalog recipe extraction command](supported-games.md#supported-external-games-catalog). Pass all three selection
+flags:
+
+```sh
+gm games import --catalog <catalog.json> --entry <game-id> --release <release-version> \
+  --recipe <recipe.json> --owner <github-owner> --checkout <new-checkout>
+```
+
+The importer requires the recipe's SHA-256 and GitHub upstream repository and revision to match that release before
+creating or reusing a fork. The selected recipe still goes through the normal review, build and evidence checks.
+Review the listed shim release and patches before committing the recipe's integration to the new fork. Apply and
+verify those changes in the fork before calling `import-build`.
+
 `--toolchain` is repeatable; each selected directory is copied into temporary sandbox storage and its `bin` directory
 is added to `PATH`. `--corepack-cache`, `--pnpm-store`, and `--npm-cache` are optional copies of pre-populated offline
 caches; omit them when the recipe does not need them. Copies are discarded after the build and do not update the host's caches.
@@ -120,4 +135,52 @@ independent builds when reproducibility is required.
 After preparing the fork's OGM manifest and daemon configuration, use `gm games register <slug> --repo <owner/repo>
 --folder . --title <title> --checkout <new-checkout>` and the normal release checks. Registration and the existing
 publisher have their own build and rights requirements; this recipe does not bypass them. The supported catalog and
-second-instance proof are separate work.
+second-instance proof are described in the [supported-games catalog reference](supported-games.md).
+
+## Games that require player-owned files
+
+Keep original game files and extracts out of the source repository, artifact, CI fixtures, asset library, and review
+media. The app stores each import on the player's device. Before supporting a data-backed game, follow the adapter and
+verification requirements in [player-owned game data](owned-game-data.md).
+
+## Emscripten browser artifacts
+
+Use the single-thread profile for ordinary embedded play. Pin the port checkout and its data in the import recipe.
+[`packages/sdk/scripts/build-browser-wasm.mjs`](../../packages/sdk/scripts/build-browser-wasm.mjs) links trusted
+C or C++ sources, objects or static archives using Emscripten 5.0.4. The script requires the named compiler release
+from [emsdk](https://github.com/emscripten-core/emsdk/tree/5.0.4) and takes a fresh output directory.
+
+```sh
+node <core>/packages/sdk/scripts/build-browser-wasm.mjs --out <runtime-dir> <port-source>
+node <core>/packages/sdk/scripts/build-browser-wasm.mjs --out <threaded-runtime-dir> --threads <port-source>
+```
+
+Use `--data <path>` to preload a build-controlled file or tree at `/game-data` in MEMFS. Stage the generated
+`engine.mjs` (single-thread) or `engine.js` (threaded), `engine.wasm` and any `engine.data` beside one another, with the `.br` sidecars on disk. The games host
+negotiates Brotli at the original URLs. Copy the generated `wasm-runtime.json` into `gm.manifest.json` as `wasmRuntime`.
+Add `webgl` or `webgl2` when the port uses that renderer. The generated block tracks the SIMD, bulk-memory and thread
+link flags. Keep the engine script and WASM fetch behind the SDK preflight. The single-thread ES module exports its
+factory. The threaded profile provides `globalThis.OgmWasmEngine` after loading its classic script. Each factory
+initializes the engine without running main. Call `module.callMain(args)` after the port's host hooks are installed.
+Keep the compiled script as a staged file so the factory loads its sidecars from the same directory. Pass
+`locateFile` to the factory if the build puts sidecars elsewhere.
+
+The recipe disables dynamic code execution. An opaque draft frame cannot start a worker directly from the build URL.
+The threaded profile rewrites the pinned compiler's default pthread startup to use a classic Blob worker that imports
+the staged `engine.js` with `importScripts`. Keep the default factory worker entry and a pool of two concurrent
+pthread workers for this profile. Emscripten 5.0.4 rejects its `CROSS_ORIGIN` setting with `DYNAMIC_EXECUTION=0`.
+The ordinary profile can also use application-managed workers. Start a dedicated Blob worker that imports a
+build-controlled staged module, terminate it on disposal, and revoke any object URLs the shim created. CSP continues
+to allow Blob workers and same-origin scripts. [Emscripten pthreads](https://emscripten.org/docs/porting/pthreads.html)
+
+Threaded play can reload the `/g/<slug>` document once into a separate browser isolation context. The host opts that
+frame in to the same embedder policy and preserves the frame sandbox even on signed draft URLs. The SDK checks the
+frame's actual isolation and WebAssembly atomics before mounting. Browsers, editor embeds and hosts where isolation
+cannot be established see the existing compatibility message. Keep a separate single-thread build when the game
+needs to support those contexts.
+
+For a long engine startup, call `beginWasmStartup(runtime)` from `@gm/sdk/shim-core` after headless SDK boot. Forward
+engine errors to `fail(error)` and call `finish()` on the first rendered frame and on disposal. It refreshes the host's
+loading timer for up to two minutes and recognizes common browser and Emscripten memory allocation failures. Test
+pause, resume and exit against the actual upstream worker, simulation and audio behavior. Removing the game frame
+ends the dedicated workers it owns.

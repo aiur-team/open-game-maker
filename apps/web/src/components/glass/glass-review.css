@@ -1,0 +1,68 @@
+/* Full-bleed picture choice and note well from ux-canvas/project/Review.dc.html. */
+.ogm-glass-choice.ogm-choice-review {
+  height: var(--ogm-review-choice-height, 236px);
+  border: 0;
+  background: var(--ogm-ground-night);
+}
+
+.ogm-choice-review > :is(img, video) {
+  height: 100%;
+}
+
+.ogm-choice-review .ogm-choice-letter {
+  inset: 12px auto auto 12px;
+  background: var(--ogm-glass-gloss), var(--ogm-ink-ink);
+  font: 700 calc(18px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
+}
+
+.ogm-glass-choice.ogm-choice-review[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 var(--ogm-component-choice-ring) var(--ogm-role-needs-you),
+    0 16px 40px -12px var(--ogm-role-needs-you);
+}
+
+.ogm-choice-review[aria-pressed='true'] .ogm-choice-letter {
+  background: var(--ogm-glass-gloss), var(--ogm-role-needs-you);
+}
+
+.ogm-glass-note-field.ogm-note-review {
+  align-items: flex-end;
+  border-radius: var(--ogm-radius-xl);
+  background: var(--ogm-glass-fill);
+  box-shadow: var(--ogm-component-pane-shadow);
+  backdrop-filter: var(--ogm-glass-blur);
+}
+
+.ogm-glass-note-field.ogm-note-review::before {
+  background: var(--ogm-component-rim);
+}
+
+.ogm-note-review .ogm-note-input {
+  min-height: var(--ogm-pill-sm);
+  padding: 10px 12px;
+  resize: none;
+}
+
+.ogm-note-review .ogm-note-input::placeholder {
+  color: color-mix(in srgb, var(--ogm-ink-ink) 50%, transparent);
+}
+
+.ogm-note-review .ogm-glass-checkbox {
+  gap: 8px;
+  min-height: var(--ogm-pill-sm);
+  padding-inline: 8px;
+  white-space: nowrap;
+  color: var(--ogm-role-chat);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+}
+
+.ogm-note-review .ogm-glass-checkbox > input {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+
+.ogm-note-review .ogm-glass-checkbox > input:not(:checked) {
+  border: 2px solid var(--ogm-role-chat);
+  background: transparent;
+}

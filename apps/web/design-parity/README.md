@@ -8,16 +8,16 @@ inventory entries and selects a screen when its source, a declared resource, or 
 commits from the merge base of the supplied revision and HEAD, not uncommitted files. Add a screen only after its design is approved and its
 fixture and offline resources are reproducible.
 
-The New Game entry uses the exported genre canvas in `prototypes/ogm-glass/NgGenre.html`. Kevin approved this direction
-with a selection indicator and label on 2026-12-11; the updated canvas has not yet been exported into this repository
-(#2551). The inventory's `pendingDesignUpdate` records that limitation, and the report cannot pass until an updated
-source replaces it and the field is removed. The current export still produces an advisory comparison and a sheet; it
-must not be presented as the completed approved design. Its fixture signs in a synthetic creator, mocks the app APIs, visits `/new`,
-and chooses Adventure and RPG as in the artboard. It removes only the initial title-screen poster and its preloads from
-the served app shell; those are gone by the time this route is visible and need host-local title-town assets. The app's
+The New Game entry uses the approved [Genre canvas](../../../docs/design/ux-canvas/project/NgGenre.dc.html) at
+390×844. Its tracked `support.js` renders the artboard with `glass.css`, `catalogue.css` and the local fonts described
+below. The export includes the “Pick up to 3” label and selection circles. [Kevin's Genre approval in #2551](https://github.com/its-everdred/open-game-maker/issues/2551#issuecomment-7647427195)
+
+The fixture signs in a synthetic creator, mocks the app APIs, visits `/new`, and chooses Adventure and RPG as in the
+artboard. Parity compares the header, choices and selection circles. The fixture removes the initial title-screen poster
+and its preloads from the served app shell because they require host-local title-town assets and disappear before `/new` is visible. The app's
 JavaScript, CSS and route are otherwise the built app. Unexpected API calls, failed resources, external requests and
 missing parts are errors. Inline image data, including CSS backgrounds, is rejected because it cannot be verified by
-the resource capture. The original prototype stays unchanged.
+the resource capture.
 
 The Fredoka and Nunito font files are from the Google Fonts repository at commit
 `97b86ff6f36da243cc5de16185f9e82eebec2970`; each font's SIL Open Font License is alongside it. During capture the
@@ -40,24 +40,35 @@ The report records the Git head, whether the checkout is dirty, source and desig
 the supplied app build, frame and part scores, errors and `pass`. `app-build` runs the web build and records its HEAD
 and output fingerprint in the build directory. Parity cannot pass if that receipt is absent, stale, or does not match
 the captured build. Design resources must be committed files. A `pendingDesignUpdate`, missing resource or capture error cannot pass. A dirty tree cannot pass either. The command
-returns 1 for visual differences and tool errors; a CI caller must keep both advisory:
+returns 1 for visual differences and tool errors.
 
-```sh
-if screens=$(gm design changed origin/main --app); then
-  if [ -n "$screens" ]; then
-    gm design app-build || echo 'App parity build failed'
-  fi
-  while read -r kind screen; do
-    [ "$kind" = app ] || continue
-    gm design parity --app --screen "$screen" || echo "App parity reported differences or an error: $screen"
-  done <<EOF
-$screens
-EOF
-else
-  echo 'App parity selection failed'
-fi
-```
+Core CI selects app screens against the pull request's base commit. When selection returns at least one screen, the
+**App design parity (advisory)** job builds the app once and compares each selected screen at its declared viewports.
+Look for warnings in the job and download the JSON reports and available comparison sheets from the `app-design-parity` artifact. Parity
+results and job failures are advisory. Pull requests with an empty selection skip the job.
 
 The plain selection format is `app <screen>`; with `--json` it is an array of `{ "app": true, "screen": "..." }`.
 Without `--app`, selection and parity retain the existing game interface and behavior.
 Use a fresh `--out` directory for each run: malformed CLI arguments are rejected before any existing report is replaced.
+
+## VoiceLive
+
+The VoiceLive canvas export has separate phone, short landscape and desktop artboards. The capture script extracts the
+approved r10 artboards from commit `796b3e5db` and compares them to a signed-in Edit tab with an active VoiceLive call.
+Run it on a render host. If the approved commit is missing from your checkout, fetch `origin main` first.
+
+1. Build the parity scorer with `pnpm --filter @ogm/gm-cli exec tsc -b`.
+2. Start Chromium with an unused loopback remote debugging port and a separate user data directory. Sign in to the
+   app build under review, open Edit for a real game, and start a two-way voice call. Speak and wait for the reply
+   so both sides have captions.
+3. While the call is open, run the capture with a fresh output directory and the browser's loopback endpoint.
+
+```sh
+node apps/web/design-parity/capture-voice-live.mjs "$review_dir" http://127.0.0.1:19261
+```
+
+The script captures 390×844, 844×390 and 1440×900 from the same call. It restores the browser viewport when it
+finishes. The comparison sheets show the artboard on the left and the app on the right. The report checks part
+bounds within 2 CSS pixels. Image scores are advisory because a real game and call have a different backdrop,
+transcript and timer. Inspect the sheets alongside the scores. Keep captures from private games in the internal
+review directory. Supplying only the output directory renders the artboards and records their bounds.

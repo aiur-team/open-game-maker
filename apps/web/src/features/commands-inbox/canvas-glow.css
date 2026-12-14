@@ -1,0 +1,42 @@
+/* The four glows in ux-canvas/project/glass.css. */
+.canvas-glow-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--ogm-ground-night);
+}
+
+.canvas-glow-backdrop span {
+  position: absolute;
+  width: clamp(330px, 62.5vw, 900px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  filter: blur(8px);
+}
+
+.canvas-glow-backdrop span:nth-child(1) {
+  top: 10%;
+  left: 10%;
+  background: var(--ogm-glow-canvas-1);
+}
+
+.canvas-glow-backdrop span:nth-child(2) {
+  top: 16%;
+  left: 92%;
+  background: var(--ogm-glow-canvas-2);
+}
+
+.canvas-glow-backdrop span:nth-child(3) {
+  top: 92%;
+  left: 30%;
+  background: var(--ogm-glow-canvas-3);
+}
+
+.canvas-glow-backdrop span:nth-child(4) {
+  top: 86%;
+  left: 88%;
+  background: var(--ogm-glow-canvas-4);
+}

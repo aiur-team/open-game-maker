@@ -110,6 +110,26 @@ describe('API client', () => {
     await expect(api('/session', { method: 'DELETE' })).resolves.toBeUndefined();
   });
 
+  it('cancels an oversized response before buffering the remaining body', async () => {
+    const cancel = vi.fn();
+    let chunksRead = 0;
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          chunksRead++;
+          controller.enqueue(new TextEncoder().encode('0123456789'));
+          if (chunksRead === 10) controller.close();
+        },
+        cancel,
+      },
+      { highWaterMark: 0 },
+    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(stream)));
+    await expect(api('/scene', { maxResponseBytes: 15 })).rejects.toThrow('response too large');
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(chunksRead).toBe(2);
+  });
+
   it('posts JSON with first-party credentials', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), {

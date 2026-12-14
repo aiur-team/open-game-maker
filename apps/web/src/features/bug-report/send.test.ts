@@ -46,6 +46,19 @@ describe('sendReport', () => {
       JSON.parse((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body as string),
     ).not.toHaveProperty('screenshot');
   });
+  it('does not take an automatic screenshot after the player excludes the preview', async () => {
+    const fetchMock = vi.fn(async () => created());
+    vi.stubGlobal('fetch', fetchMock);
+    const capture = vi.fn().mockResolvedValue('data:image/webp;base64,UklGRg==');
+    bug.registerReportCapture('g1', capture);
+    bug.setBugContext({ gameId: 'g1' });
+
+    await bug.sendReport({ text: 'stuck', omitScreenshot: true });
+
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(capture).not.toHaveBeenCalled();
+    expect(body).toEqual({ gameId: 'g1', text: 'stuck' });
+  });
   it('files the report with the screen context and leaves nothing queued', async () => {
     const fetchMock = vi.fn(async () => created());
     vi.stubGlobal('fetch', fetchMock);
@@ -68,6 +81,19 @@ describe('sendReport', () => {
     });
   });
 
+  it('uses the error recorded with the report even if the screen has encountered another error', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => created());
+    vi.stubGlobal('fetch', fetchMock);
+    bug.captureError(new Error('original failure'));
+    const error = bug.lastReportError();
+    bug.captureError(new Error('later failure'));
+
+    await bug.sendReport({ text: 'the door is stuck' }, { context: { gameId: 'g1', buildHash: 'b1' }, error });
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.error).toMatchObject({ message: 'original failure' });
+  });
+
   it('keeps the report when the network is down', async () => {
     vi.stubGlobal(
       'fetch',
@@ -87,7 +113,18 @@ describe('sendReport', () => {
       vi.fn(async () => created()),
     );
     const captures = [{ label: 'Now', image: 'data:image/webp;base64,YWJj' }];
-    await expect(bug.sendReport({ text: 'stuck', captures })).rejects.toThrow('report_captures_not_stored');
+    const { ReportCaptureRejected } = await import('./send');
+    const failure = await bug.sendReport({ text: 'stuck', captures }).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ message: 'report_captures_not_stored' });
+    expect(failure).not.toBeInstanceOf(ReportCaptureRejected);
+    expect(queued()).toEqual([]);
+  });
+
+  it('identifies a screenshot payload rejected before storage', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 413 })));
+    const { ReportCaptureRejected } = await import('./send');
+    const captures = [{ label: 'Now', image: 'data:image/webp;base64,YWJj' }];
+    await expect(bug.sendReport({ text: 'stuck', captures })).rejects.toBeInstanceOf(ReportCaptureRejected);
     expect(queued()).toEqual([]);
   });
 

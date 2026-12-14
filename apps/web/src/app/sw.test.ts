@@ -24,8 +24,42 @@ describe('service worker shell', () => {
     expect(worker).toContain("pathname.endsWith('/sw.js')");
   });
 
+  it('leaves an isolated play navigation to the network document loader', () => {
+    const origin = 'https://app.example.test';
+    const handlers = new Map<string, (event: unknown) => void>();
+    runInNewContext(worker, {
+      self: { addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler) },
+      location: { origin },
+      URL,
+      fetch: vi.fn().mockResolvedValue(new Response('normal shell')),
+    });
+    const respondWith = vi.fn();
+    const navigate = (path: string) =>
+      handlers.get('fetch')!({ request: { method: 'GET', mode: 'navigate', url: origin + path }, respondWith });
+
+    navigate('/g/game?wasmThreads=1');
+    expect(respondWith).not.toHaveBeenCalled();
+    navigate('/g/game/versions?wasmThreads=1');
+    expect(respondWith).toHaveBeenCalledOnce();
+  });
+
   it('keeps background asset refreshes alive until caching finishes', () => {
     expect(worker).toContain('event.waitUntil(network.catch');
+  });
+
+  it('leaves build marker requests on the network', () => {
+    const handlers = new Map<string, (event: unknown) => void>();
+    runInNewContext(worker, {
+      URL,
+      location: { origin: 'https://preview.example.test:8444' },
+      self: { addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler) },
+    });
+    const respondWith = vi.fn();
+    handlers.get('fetch')!({
+      request: { method: 'GET', url: 'https://preview.example.test:8444/ogm-build.json' },
+      respondWith,
+    });
+    expect(respondWith).not.toHaveBeenCalled();
   });
 
   it('uses a stable notification tag for retries of the same push', () => {

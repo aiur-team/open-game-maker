@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 
 import type { MemberBudgetStatus, ScopeChoices } from '@ogm/contracts';
 
-import { GlassButton, GlassPane } from '../../components/glass';
+import { GlassButton, GlassChatMessage, GlassComposerChrome, GlassPane } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { answerJobCommand } from '../build-chat/commands';
@@ -16,16 +16,20 @@ import { admitNewGame, type AdmissionResult, type SupportedOffer } from './admit
 import { energyRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
 import { Offers } from './Offers';
+import { ScopeQuickReply } from './ScopeQuickReply';
 import { useScopeSession } from './useScopeSession';
+import './scope-chat.css';
 
 export function ScopeChat({
   gameId,
   choices,
+  canAnswerCommands = false,
   onSession,
   onFinish,
 }: {
   gameId: string;
   choices: ScopeChoices;
+  canAnswerCommands?: boolean;
   onSession?(sessionId: string): void;
   onFinish?(input: {
     gameId: string;
@@ -81,10 +85,12 @@ export function ScopeChat({
   );
 
   // Like any chat, the newest line stays in view.
-  const lastTurn = scopeSession.turns.at(-1)?.id;
+  const lastTurn = scopeSession.turns.at(-1);
+  const lastTurnId = lastTurn?.id;
+  const lastCommand = lastTurn?.quickReply?.command;
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [lastTurn, scopeSession.status]);
+  }, [lastTurnId, lastCommand, canAnswerCommands, scopeSession.status]);
 
   useEffect(() => {
     if (scopeSession.sessionId) onSession?.(scopeSession.sessionId);
@@ -144,12 +150,22 @@ export function ScopeChat({
   const conversation = (
     <>
       <div className="talk-log" ref={log} role="log" aria-live="polite">
-        {scopeSession.turns.map(({ id, text, who }) => (
-          <p className={`build-chat-row text ${who === 'you' ? 'creator' : 'agent'}`} key={id}>
-            {text}
-          </p>
-        ))}
-        {scopeSession.status === 'connecting' ? <p className="talk-status">Connecting…</p> : null}
+        {scopeSession.turns.map(({ id, text, who, quickReply }) =>
+          quickReply ? (
+            <ScopeQuickReply
+              key={id}
+              id={id}
+              canAnswer={canAnswerCommands}
+              onAnswer={scopeSession.confirmQuickReply}
+              {...quickReply}
+            />
+          ) : (
+            <GlassChatMessage className="talk-message" key={id} tone={who === 'you' ? 'self' : 'agent'}>
+              {text}
+            </GlassChatMessage>
+          ),
+        )}
+        {scopeSession.status === 'connecting' ? <GlassChatMessage tone="system">Connecting…</GlassChatMessage> : null}
         {failed ? (
           <p className="scope-error" role="alert">
             {scopeSession.status === 'reauthenticate' ? (
@@ -169,18 +185,21 @@ export function ScopeChat({
           </p>
         ) : null}
       </div>
-      <AiurComposer
-        jobId={scopeSession.jobId ?? 'draft:pending'}
-        voiceTarget={scopeSession.jobId ? voiceTarget : undefined}
-        voicePending={!failed && !scopeSession.jobId}
-        dictationTarget={dictationTarget}
-        placeholder="Message the builder"
-        attachmentsEnabled={Boolean(scopeSession.jobId)}
-        assetDraftKey={newGameAssetDraftKey}
-        assetGame={gameId === 'new-draft' ? undefined : { id: gameId, name: gameId }}
-        postText={(_jobId, text, attachments) => scopeSession.send(text, attachments)}
-        onOptimistic={scopeSession.jobId ? scopeSession.addMessage : undefined}
-      />
+      <GlassComposerChrome className="talk-composer">
+        <AiurComposer
+          jobId={scopeSession.jobId ?? 'draft:pending'}
+          voiceTarget={scopeSession.jobId ? voiceTarget : undefined}
+          voicePending={!failed && !scopeSession.jobId}
+          dictationTarget={dictationTarget}
+          publishedChat={scopeSession.messages}
+          placeholder="Type or talk"
+          attachmentsEnabled={Boolean(scopeSession.jobId)}
+          assetDraftKey={newGameAssetDraftKey}
+          assetGame={gameId === 'new-draft' ? undefined : { id: gameId, name: gameId }}
+          postText={(_jobId, text, attachments) => scopeSession.send(text, attachments)}
+          onOptimistic={scopeSession.jobId ? scopeSession.addMessage : undefined}
+        />
+      </GlassComposerChrome>
     </>
   );
 
@@ -232,14 +251,13 @@ export function ScopeChat({
           </p>
         ) : null}
         <footer className="scope-controls">
-          <span className="grow" />
           <GlassButton
-            className="scope-finish"
-            tone="go"
+            tone="create"
+            block
             disabled={!scopeSession.scope || submitting || Boolean(refusal) || waitingForAdmin}
             onClick={() => void admit('now')}
           >
-            {submitting ? 'Starting…' : 'Finish'}
+            {submitting ? 'Starting…' : 'Make the plan'}
           </GlassButton>
         </footer>
       </section>

@@ -12,6 +12,8 @@ type Method = 'magic-link' | 'passkey' | 'google';
 export function SignInScreen() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  // Google callbacks and passkeys belong to the production origin. Preview magic links use this page's origin.
+  const preview = import.meta.env.VITE_WEB_PREVIEW === '1';
   const next = safeNext(params.get('next'), '/all');
   const fromInvite = next.startsWith('/join/') || next.startsWith('/welcome');
   const magicCompleted = params.get('magic') === '1' && !params.has('error');
@@ -21,7 +23,7 @@ export function SignInScreen() {
   const { data: session, isPending: sessionPending } = useSession();
   const [email, setEmail] = useState('');
   // Null until the API says which methods it has; the email form is the fallback while Google is off.
-  const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(null);
+  const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(preview ? false : null);
   const [passkeyAvailable, setPasskeyAvailable] = useState<boolean | null>(null);
   const [pending, setPending] = useState<Method | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export function SignInScreen() {
   }, []);
 
   useEffect(() => {
+    if (preview) return;
     let current = true;
     void getAuthCapabilities().then(
       ({ providers }) => {
@@ -49,10 +52,10 @@ export function SignInScreen() {
     return () => {
       current = false;
     };
-  }, []);
+  }, [preview]);
 
   useEffect(() => {
-    if (!('PublicKeyCredential' in window)) {
+    if (preview || !('PublicKeyCredential' in window)) {
       setPasskeyAvailable(false);
       return;
     }
@@ -69,7 +72,7 @@ export function SignInScreen() {
     return () => {
       current = false;
     };
-  }, [fromInvite, googleAvailable, session, sessionPending]);
+  }, [fromInvite, googleAvailable, preview, session, sessionPending]);
 
   useEffect(() => {
     if (!sessionPending && session && !magicCompleted && !reauth) finish();
@@ -130,9 +133,9 @@ export function SignInScreen() {
 
   const passkeyButton = passkeyAvailable && (
     <GlassButton
+      tone="light"
       size="lg"
       block
-
       disabled={pending !== null}
       onClick={() =>
         void run('passkey', async () => {
@@ -165,7 +168,6 @@ export function SignInScreen() {
               tone="go"
               size="lg"
               block
-
               disabled={pending !== null}
               onClick={() =>
                 void run('google', () =>
@@ -203,7 +205,7 @@ export function SignInScreen() {
           <GlassField id="signin-email" label="Email">
             <GlassInput
               id="signin-email"
-              autoComplete={fromInvite ? 'email' : 'email webauthn'}
+              autoComplete={fromInvite || preview ? 'email' : 'email webauthn'}
 
               required
               type="email"

@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { DesignDoc } from '@ogm/contracts/browser';
-import { GlassButton } from '../../components/glass';
+import { GlassPlayButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { getBuildDesign, requestDraftGrant } from '../../features/editor/api';
 import { mountGameFrame } from '../../features/editor/frame';
+import '../../features/commands-inbox/review-deck.css';
 import '../slice/slice.css';
 
 /** The checker opens the same build, grant and scenario as the embedded card. */
@@ -95,11 +96,13 @@ export function ReviewPlayTestScreen() {
     <main className="slice-screen">
       <div className="review-deck-playable-frame" ref={container} />
       {failed || design.isError || !safe ? (
-        <p role="status">The game did not load.</p>
+        <p className="review-deck-playable-state slice-screen-state" role="status">
+          The game did not load.
+        </p>
       ) : !started ? (
-        <GlassButton tone="go" aria-label="Play" disabled={!snapshot} onClick={() => setStarted(true)}>
-          Play
-        </GlassButton>
+        <div className="review-deck-playable-ended">
+          <GlassPlayButton size="fab" disabled={!snapshot} onClick={() => setStarted(true)} />
+        </div>
       ) : null}
     </main>
   );

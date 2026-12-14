@@ -149,13 +149,8 @@
     "backdrop-filter": 3,
     "box-shadow": 2
   },
-  "apps/web/src/routes/admin/glass-users.css": {
-    "backdrop-filter": 1
-  },
   "apps/web/src/routes/admin/ui/catalogue.tsx": {
-    "own-button": 1,
-    "own-chip-tag": 1,
-    "own-toast": 1
+    "own-chip-tag": 1
   },
   "apps/web/src/routes/admin/ui/ui-library.css": {
     "backdrop-filter": 2
@@ -170,7 +165,7 @@
     "raw-colour": 1
   },
   "apps/web/src/routes/game/PlatformHud.tsx": {
-    "own-button": 3
+    "own-button": 1
   },
   "apps/web/src/routes/game/edit-workspace.css": {
     "box-shadow": 1
@@ -213,10 +208,6 @@
   },
   "apps/web/src/routes/new/StyleStep.tsx": {
     "own-button": 3
-  },
-  "apps/web/src/routes/new/new.css": {
-    "backdrop-filter": 2,
-    "box-shadow": 1
   },
   "apps/web/src/routes/review/review-screen.css": {
     "backdrop-filter": 1

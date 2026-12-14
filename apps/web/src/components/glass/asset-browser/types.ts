@@ -4,12 +4,13 @@ import type { LicenceKind } from '../Catalogue';
 export type AssetBrowserSurface = 'catalogue' | 'newgame' | 'picks' | 'drawer' | 'allowlist';
 export type AssetBrowserScope = 'allowed' | 'all';
 export type AssetBrowserSort = 'pack' | 'az' | 'za';
-export type AssetBrowserImage = { src: string; mode?: 'pixel' | 'contain' | 'cover' };
+export type AssetBrowserImage = { src: string; src2x?: string; mode?: 'pixel' | 'contain' | 'cover' };
 
 export type AssetBrowserItem = {
   id: string;
   name: string;
   pack?: string;
+  packId?: string;
   subtitle?: string;
   image?: string;
   imageMode?: AssetBrowserImage['mode'];
@@ -32,6 +33,8 @@ export type AssetBrowserCategory = {
   count: number;
   icon?: string;
   thumb?: AssetBrowserImage;
+  thumbnail?: AssetBrowserImage;
+  thumbnailPending?: boolean;
   images?: readonly AssetBrowserImage[];
   varied?: boolean;
   waveform?: readonly number[];
@@ -62,7 +65,7 @@ export type AssetBrowserReview = {
   canAllow: boolean;
   readOnly?: boolean;
   selection?: { label: string; pressed: boolean | 'mixed'; onToggle(): void | Promise<boolean> };
-  onApply(vote: AssetBrowserVote | null | undefined, note?: string): void | Promise<boolean>;
+  onApply(vote: AssetBrowserVote | null | undefined, note?: string): void | boolean | Promise<boolean>;
   onDoneUnchanged?(): void;
   onDetails?(): void;
 };
@@ -106,6 +109,7 @@ export type GlassAssetBrowserProps = {
   reviewQueue?: AssetBrowserReviewQueue;
   reviewTotals?: AssetBrowserReviewTotals;
   onSelectionNote?: (items: readonly AssetBrowserItem[]) => AssetBrowserReview;
+  onReviewOpen?: () => void;
   packs?: AssetBrowserFacet;
   facet?: AssetBrowserFacet;
   sort?: { value: AssetBrowserSort; onCycle(): void; onChange?(value: AssetBrowserSort): void };
