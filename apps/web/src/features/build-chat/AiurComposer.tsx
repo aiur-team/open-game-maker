@@ -1,12 +1,5 @@
 import { useEffect, useId, useRef, useState, type ComponentProps, type RefObject } from 'react';
-import {
-  captionsReducer,
-  Dictation,
-  VoiceClient,
-  type CaptionLine,
-  type Captions,
-  type ServerFrame,
-} from '@ogm/voice-client';
+import { Dictation, VoiceClient, type ServerFrame } from '@ogm/voice-client';
 import type { VoiceTarget } from '@ogm/contracts';
 import { MAX_CHAT_ATTACHMENTS } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement, ComposerErrorDetail } from '@aiur/conversation';
@@ -18,7 +11,11 @@ import {
   type UploadAttachment,
 } from './attachments';
 import type { Composer } from './Composer';
+import { ComposerVoiceTranscript } from './ComposerVoiceTranscript';
+import { emptyVoiceTranscript, reduceVoiceTranscript, unpublishedVoiceTurns, voiceTurns } from './voice-transcript';
+import { VoiceLive } from './VoiceLive';
 import { codedError, describeComposerError, reportComposerError } from './composer-errors';
+import { drawComposerWave } from './composer-wave';
 import { connectDictation, probeVoice, voiceProbeFailure, voiceReconnectToken, type VoiceAvailability } from './voice';
 import type { StreamedChatMessage } from './stream';
 import { beginLiveVoice } from '../voice-preferences/live';
@@ -35,6 +32,7 @@ type Props = Pick<ComponentProps<typeof Composer>, 'jobId' | 'voiceTarget' | 'po
   onOptimistic?: (message: StreamedChatMessage) => void;
   onFailed?: (messageId: string) => void;
   uploadAttachment?: UploadAttachment;
+  publishedChat?: readonly StreamedChatMessage[];
   /** Conversations whose replies can be read aloud show that action here. */
   readAloud?: boolean;
   draftRef?: RefObject<ComposerElement | null>;
@@ -50,15 +48,6 @@ type Props = Pick<ComponentProps<typeof Composer>, 'jobId' | 'voiceTarget' | 'po
   voicePending?: boolean;
 };
 
-interface VoiceTranscript {
-  captions: Captions;
-  order: string[];
-}
-
-type OrderedCaption = CaptionLine & { speaker: 'you' | 'agent' };
-const VOICE_TAG =
-  /\[(?:(?:warm|curious|excited|sad|angry|sarcastic|surprised|soft|mischievous|annoyed|appalled|thoughtful|nervous|frustrated|calm|flat|playful|cheerful|bright|apologetic|amused|delighted|serious|sincere|hopeful|proud|relieved|impressed|intrigued|interested|enthusiastic|energetic|confident|kind|dramatic|emphatic|eager|patient|quiet|loud|sympathetic|empathetic|tender|joyful|gleeful|wistful|amazed|smug|teasing|determined|hesitant|exasperated|skeptical|pleased|focused|resigned)(?:ally|ly)?(?: tone)?|gentle|gently|happy|happily|friendly|encouraging|reassuring|upbeat|deadpan|satisfied|whispers?|whispering|laughs?(?: softly)?|laughing|chuckles?|chuckling|giggles?|giggling|sighs?|sighing|crying|shouts?|shouting|clears throat|short pause|long pause|pauses?|exhales(?: sharply)?|inhales(?: deeply)?|gasps?|hesitates?|stammers?|smiles?|smiling|grins?|grinning|snorts?)\]/gi;
-
 /** Host adapters for the pinned upstream composer; no provider credentials enter the component. */
 export function AiurComposer({
   jobId,
@@ -71,6 +60,7 @@ export function AiurComposer({
   onOptimistic,
   onFailed,
   uploadAttachment = uploadChatAttachment,
+  publishedChat,
   reading = 'inline',
   readAloud = false,
   draftRef,
@@ -85,13 +75,17 @@ export function AiurComposer({
   voicePending = false,
 }: Props) {
   const ref = useRef<ComposerElement>(null);
+  const returnVoiceFocus = useRef(false);
+  const showVoiceButton = useRef<HTMLButtonElement>(null);
   const instance = useId();
   const assetsKey = assetDraftKey ?? instance;
   const sending = useRef(false);
   const voiceRef = useRef<VoiceClient | undefined>(undefined);
   const releaseLiveRef = useRef<(() => void) | undefined>(undefined);
   const microphoneMuted = useRef(false);
+  const toggleComposerMicrophone = useRef<() => void>(undefined);
   const voiceStarting = useRef(false);
+  const messagesBeforeVoice = useRef<ReadonlySet<string>>(new Set());
   const cancelDictation = useRef<(() => void) | undefined>(undefined);
   const activeDictation = useRef<Dictation | undefined>(undefined);
   const dictationFailed = useRef(false);
@@ -111,16 +105,30 @@ export function AiurComposer({
     onFailed,
     uploadAttachment,
     wasAdmissionReused,
+    publishedChat,
   });
-  callbacks.current = { postText, startJob, onPosted, onOptimistic, onFailed, uploadAttachment, wasAdmissionReused };
+  callbacks.current = {
+    postText,
+    startJob,
+    onPosted,
+    onOptimistic,
+    onFailed,
+    uploadAttachment,
+    wasAdmissionReused,
+    publishedChat,
+  };
   const [error, setError] = useState('');
-  const [voiceLive, setVoiceLive] = useState(false);
-  /* A call that dropped and could not reconnect keeps its transcript on screen until the next call (#2285). */
-  const [voiceDropped, setVoiceDropped] = useState(false);
-  const [voiceTranscript, setVoiceTranscript] = useState<VoiceTranscript>({
-    captions: { you: [], builder: [] },
-    order: [],
-  });
+  const [voiceStartedAt, setVoiceStartedAt] = useState<number>();
+  const [voiceFullScreen, setVoiceFullScreen] = useState(false);
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<'connecting' | 'listening' | 'speaking'>('connecting');
+  const [voiceTranscript, setVoiceTranscript] = useState(emptyVoiceTranscript);
+  const showVoice = voiceStartedAt !== undefined && voiceFullScreen;
+  useEffect(() => {
+    if (showVoice || !returnVoiceFocus.current) return;
+    returnVoiceFocus.current = false;
+    (showVoiceButton.current ?? ref.current?.shadowRoot?.querySelector<HTMLElement>('[part="mic"]'))?.focus();
+  }, [showVoice, voiceStartedAt]);
   useEffect(
     () => () => {
       voiceRef.current?.end();
@@ -290,13 +298,17 @@ export function AiurComposer({
       }
     };
     const toggleMicrophone = () => {
-      if (!isVoiceActive()) return;
+      const voice = voiceRef.current;
+      if (!voice && !isVoiceActive()) return;
       microphoneMuted.current = !microphoneMuted.current;
-      if (element.hasAttribute('data-voice-live')) voiceRef.current?.setMuted(microphoneMuted.current);
-      else (activeDictation.current ?? dictation)?.setMuted(microphoneMuted.current);
+      if (voice) {
+        voice.setMuted(microphoneMuted.current);
+        setVoiceMuted(microphoneMuted.current);
+      } else (activeDictation.current ?? dictation)?.setMuted(microphoneMuted.current);
       if (microphoneMuted.current) drawComposerWave(element, 0);
       syncMicrophone();
     };
+    toggleComposerMicrophone.current = toggleMicrophone;
     const microphonePointer = (event: Event) => {
       if (!microphone || !isVoiceActive() || !event.composedPath().includes(microphone)) return;
       const pointer = event as PointerEvent;
@@ -375,6 +387,8 @@ export function AiurComposer({
                     if (value.kind !== 'final') {
                       hadDictationText = Boolean(value.text.trim());
                       onPartial(value.text);
+                      // The vendor updates the textarea value without firing an input event.
+                      element.dispatchEvent(new Event('input'));
                       return;
                     }
                     cleanup();
@@ -452,8 +466,11 @@ export function AiurComposer({
                 preparedCapture.current = undefined;
                 window.clearTimeout(preparedTimer.current);
                 microphoneMuted.current = false;
-                setVoiceTranscript({ captions: { you: [], builder: [] }, order: [] });
-                setVoiceDropped(false);
+                const existingMessageIds = new Set(callbacks.current.publishedChat?.map(({ id }) => id));
+                let nextTranscript = emptyVoiceTranscript;
+                let started = false;
+                setVoiceMuted(false);
+                setVoiceStatus('connecting');
                 let openingPending = initialText;
                 const restoreOpening = () => {
                   if (openingPending && element.isConnected) {
@@ -466,29 +483,35 @@ export function AiurComposer({
                 releaseLiveRef.current = releaseLive;
                 voiceRef.current = voice;
                 voice.on('ended', (frame) => {
-                  setVoiceDropped(frame.reason === 'transport_lost');
+                  if (voiceRef.current !== voice) return;
+                  if (showVoiceButton.current?.matches(':focus')) returnVoiceFocus.current = true;
+                  voiceRef.current = undefined;
                   releaseLive();
                   if (releaseLiveRef.current === releaseLive) releaseLiveRef.current = undefined;
                   restoreOpening();
-                  if (voiceRef.current === voice) voiceRef.current = undefined;
-                  setVoiceLive(false);
+                  setVoiceStartedAt(undefined);
+                  setVoiceFullScreen(false);
+                  if (frame.reason === 'transport_lost') setError('Live voice disconnected. Try again.');
                   element.removeAttribute('data-recording');
                   onEnd();
                 });
-                voice.on('transcript', (frame) =>
-                  setVoiceTranscript((current) => reduceVoiceTranscript(current, frame)),
-                );
-                voice.on('agent_text', (frame) =>
-                  setVoiceTranscript((current) => reduceVoiceTranscript(current, frame)),
-                );
-                voice.on('interrupted', (frame) =>
-                  setVoiceTranscript((current) => reduceVoiceTranscript(current, frame)),
-                );
+                const updateTranscript = (frame: ServerFrame) => {
+                  if (voiceRef.current !== voice) return;
+                  nextTranscript = reduceVoiceTranscript(nextTranscript, frame);
+                  if (started) setVoiceTranscript(nextTranscript);
+                };
+                voice.on('transcript', updateTranscript);
+                voice.on('agent_text', updateTranscript);
+                voice.on('interrupted', updateTranscript);
                 voice.on('error', (frame) => {
                   if (frame.code === 'mic_lost') setError(frame.message);
                 });
+                voice.on('state', (frame) => {
+                  if (voiceRef.current !== voice) return;
+                  if (frame.state === 'speaking' || frame.state === 'listening') setVoiceStatus(frame.state);
+                });
                 const offState = voice.on('state', (frame) => {
-                  const capabilities = (frame as unknown as { capabilities?: { text?: boolean } }).capabilities;
+                  const capabilities = frame.capabilities as { text?: boolean } | undefined;
                   if (!capabilities?.text) return;
                   offState();
                   if ((openingPending || openingAssets.length) && voiceRef.current === voice) {
@@ -500,7 +523,13 @@ export function AiurComposer({
                 try {
                   if (input) input.readOnly = true;
                   await voice.startFromGesture();
-                  if (voiceRef.current === voice) setVoiceLive(true);
+                  if (voiceRef.current !== voice) throw codedError('cancelled', 'The voice conversation ended');
+                  started = true;
+                  messagesBeforeVoice.current = existingMessageIds;
+                  setVoiceTranscript(nextTranscript);
+                  returnVoiceFocus.current = true;
+                  setVoiceStartedAt(Date.now());
+                  setVoiceFullScreen(true);
                 } catch (error) {
                   releaseLive();
                   if (releaseLiveRef.current === releaseLive) releaseLiveRef.current = undefined;
@@ -515,8 +544,6 @@ export function AiurComposer({
                   stop: async () => {
                     restoreOpening();
                     voice.end();
-                    setVoiceLive(false);
-                    if (voiceRef.current === voice) voiceRef.current = undefined;
                   },
                 };
               },
@@ -630,6 +657,7 @@ export function AiurComposer({
     };
     element.addEventListener('aiur-composer-error', onError);
     return () => {
+      toggleComposerMicrophone.current = undefined;
       element.removeEventListener('aiur-composer-error', onError);
       element.removeEventListener('pointerdown', microphonePointer, true);
       element.removeEventListener('click', microphoneKeyboard, true);
@@ -657,40 +685,23 @@ export function AiurComposer({
     inlineTextAttachments,
     taggedMessageLimit,
   ]);
-  const captionsById = new Map<string, OrderedCaption>([
-    ...voiceTranscript.captions.you.map((line) => [line.id, { ...line, speaker: 'you' }] as const),
-    ...voiceTranscript.captions.builder.map((line) => [line.id, { ...line, speaker: 'agent' }] as const),
-  ]);
-  const orderedCaptions = voiceTranscript.order.flatMap((id) => {
-    const caption = captionsById.get(id);
-    return caption ? [caption] : [];
-  });
+  const turns = voiceTurns(voiceTranscript);
   return (
     <>
       <div className="build-chat-composer-stack">
-        {(voiceLive || voiceDropped) && (
-          <section
-            className="build-chat-messages build-chat-voice"
-            aria-label="Live voice conversation"
-            role="log"
-            aria-live="polite"
-          >
-            {orderedCaptions.map((caption) => (
-              <p
-                className={`build-chat-row text ${caption.speaker === 'you' ? 'creator' : 'agent'}`}
-                key={caption.id}
-                aria-label={caption.speaker}
-              >
-                {caption.speaker === 'agent'
-                  ? caption.text
-                      .replace(VOICE_TAG, '')
-                      .replace(/\s+([.,!?])/g, '$1')
-                      .trim()
-                  : caption.text}
-              </p>
-            ))}
-          </section>
-        )}
+        <ComposerVoiceTranscript
+          turns={publishedChat ? unpublishedVoiceTurns(turns, publishedChat, messagesBeforeVoice.current) : turns}
+          buttonRef={showVoiceButton}
+          covered={showVoice}
+          onShowVoice={
+            voiceStartedAt === undefined
+              ? undefined
+              : () => {
+                  returnVoiceFocus.current = true;
+                  setVoiceFullScreen(true);
+                }
+          }
+        />
         <ComposerAssetInput
           composer={ref}
           sending={sending}
@@ -703,6 +714,17 @@ export function AiurComposer({
         {readAloud && <ReadAloudToggle />}
         {error && <p role="alert">{error}</p>}
       </div>
+      {showVoice && (
+        <VoiceLive
+          turns={turns}
+          status={voiceStatus}
+          startedAt={voiceStartedAt}
+          muted={voiceMuted}
+          onMute={() => toggleComposerMicrophone.current?.()}
+          onEnd={() => voiceRef.current?.end()}
+          onChat={() => setVoiceFullScreen(false)}
+        />
+      )}
     </>
   );
 }
@@ -711,26 +733,6 @@ let optimisticCount = 0;
 
 function checkTaggedMessageLength(length: number, limit: number): void {
   if (length > limit) throw codedError('tagged_message_too_long', `Tagged message exceeds ${limit} characters`);
-}
-
-function reduceVoiceTranscript(state: VoiceTranscript, frame: ServerFrame): VoiceTranscript {
-  const captions = captionsReducer(state.captions, frame);
-  const surviving = new Set([...captions.you, ...captions.builder].map(({ id }) => id));
-  const order = state.order.filter((id) => surviving.has(id));
-  const existing = new Set(order);
-  const added = [...captions.you, ...captions.builder].map(({ id }) => id).filter((id) => !existing.has(id));
-  return { captions, order: [...order, ...added] };
-}
-
-function drawComposerWave(element: ComposerElement, level: number): void {
-  const bars = element.shadowRoot?.querySelectorAll<HTMLElement>('[part="waveform"] i');
-  if (!bars) return;
-  const phase = performance.now() / 160;
-  bars.forEach((bar, index) => {
-    const envelope = 0.25 + (Math.sin(index * 0.9 + phase) + 1) * 0.3;
-    const height = Math.max(0.1, Math.min(1, level * envelope * 3.2));
-    bar.style.transform = `scaleY(${height.toFixed(2)})`;
-  });
 }
 
 function optimisticMessage(jobId: string, text: string, files: File[]): StreamedChatMessage {

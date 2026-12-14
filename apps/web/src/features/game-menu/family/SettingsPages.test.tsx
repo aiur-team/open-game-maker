@@ -27,7 +27,7 @@ it('builds every settings page from the UI library', () => {
   rerender(<RunOptionsPage options={OPTIONS} values={{}} onChange={vi.fn()} onPlay={vi.fn()} />);
   expect(screen.getByRole('group', { name: 'Pace' })).toHaveClass('ogm-glass-segmented');
   expect(screen.getByRole('button', { name: 'Lower foes' })).toHaveClass('ogm-glass-orb');
-  expect(screen.getByRole('button', { name: 'Play' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+  expect(screen.getByRole('button', { name: 'Play' })).toHaveClass('ogm-glass-button', 'ogm-glass-play', 'ogm-tone-go');
   expect(rawControls(container)).toEqual([]);
   rerender(<ControlsPage actions={{}} bindings={{ Space: 'jump' }} onChange={vi.fn()} onReset={vi.fn()} />);
   expect(screen.getByRole('button', { name: 'Reset controls' })).toHaveClass('ogm-glass-button');

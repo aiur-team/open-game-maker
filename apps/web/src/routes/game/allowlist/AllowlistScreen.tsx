@@ -153,7 +153,7 @@ export function AllowlistScreen() {
             readOnly={readOnly}
             onOpenAsset={setDetail}
             onAttach={
-              readOnly || returnToEditor
+              readOnly || returnToEditor || chatBranch !== 'main'
                 ? undefined
                 : (items) => {
                     stageChatAssets(editorAssetDraftKey(gameId, chatBranch), items);

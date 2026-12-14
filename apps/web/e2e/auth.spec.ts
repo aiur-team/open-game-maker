@@ -4,11 +4,15 @@ import { GOOGLE_CHOOSER, installAuthRoutes } from './fixtures/auth-routes';
 
 test.use({ serviceWorkers: 'block' });
 
+const primaryActionGlow = /rgb\(148, 215, 66\) 0px 12px 30px -10px$/;
+
 test('Start goes straight to the magic-link sent state', async ({ page }) => {
   await installAuthRoutes(page);
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  const start = page.getByRole('button', { name: 'Start', exact: true });
+  await expect(start).toHaveCSS('box-shadow', primaryActionGlow);
+  await start.click();
   await expect(page).toHaveURL(/\/signin\?next=%2Fall$/);
   const sendButton = page.getByRole('button', { name: 'Send sign-in link' });
   expect((await sendButton.boundingBox())!.height).toBeGreaterThanOrEqual(64);
@@ -32,6 +36,7 @@ test('Start leads to Google when it is configured', async ({ page }) => {
   await expect(page).toHaveURL(/\/signin\?next=%2Fall$/);
   const google = page.getByRole('button', { name: 'Continue with Google' });
   expect((await google.boundingBox())!.height).toBeGreaterThanOrEqual(64);
+  await expect(google).toHaveCSS('box-shadow', primaryActionGlow);
   await expect(page.getByLabel('Email')).toHaveCount(0);
   await google.click();
   await expect(page).toHaveURL(GOOGLE_CHOOSER);

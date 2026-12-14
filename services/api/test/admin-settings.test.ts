@@ -290,16 +290,86 @@ describe('admin games and mail', () => {
     });
     expect(invited.status).toBe(201);
     type Mail = { id: string; to: string; text: string };
-    const unopened = async () =>
-      ((await (await call(X.admin, 'GET', '/mail?unopened=1')).json()) as { mail: Mail[] }).mail;
+    const unopened = async () => {
+      const response = await call(X.admin, 'GET', '/mail?unopened=1');
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      return ((await response.json()) as { mail: Mail[] }).mail;
+    };
     const link = (await unopened()).find((mail) => mail.to === 'cousin@example.com');
     expect(link?.text).toMatch(/https:\/\/app\.example\.test\/welcome\?invite=[\w-]+$/u);
     expect((await call(X.admin, 'POST', `/mail/${link!.id}/opened`)).status).toBe(204);
     expect((await unopened()).map((mail) => mail.id)).not.toContain(link!.id);
+    const opened = await call(X.admin, 'GET', `/mail/${link!.id}`);
+    expect(opened.status).toBe(200);
+    expect(await opened.json()).toMatchObject({
+      message: { id: link!.id, openedAt: expect.any(String) },
+    });
 
     const invites = (await (await call(X.admin, 'GET', '/invites')).json()) as { invitations: { id: string }[] };
     expect(invites.invitations).toHaveLength(2);
     expect((await call(X.admin, 'DELETE', `/invites/${X.invite}`)).status).toBe(204);
+  });
+
+  it('reads opened mail by ID after it falls outside the list limit', async () => {
+    const { deps, call } = await seededApp();
+    const message = {
+      id: 'm-older',
+      to: X.player.email.toUpperCase(),
+      subject: 'Older message',
+      text: 'Original plain text',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      openedAt: NOW,
+    };
+    deps.db
+      .insert(schema.mailOutbox)
+      .values([
+        { ...message, html: '<p>HTML is excluded from the admin outbox response.</p>' },
+        ...Array.from({ length: 50 }, (_, index) => ({
+          id: `m-newer-${index}`,
+          to: X.player.email,
+          subject: 'Newer message',
+          text: 'Newer plain text',
+          createdAt: '2026-02-01T00:00:00.000Z',
+        })),
+      ])
+      .run();
+
+    const list = await call(X.admin, 'GET', '/mail');
+    const { mail } = (await list.json()) as { mail: { id: string }[] };
+    expect(mail).toHaveLength(50);
+    expect(mail.map(({ id }) => id)).not.toContain(message.id);
+
+    const detail = await call(X.admin, 'GET', `/mail/${message.id}?unopened=1`);
+    expect(detail.status).toBe(200);
+    expect(detail.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(await detail.json()).toEqual({ message });
+  });
+
+  it('refuses mail reads and writes when the signed-in admin has changed', async () => {
+    const { app, call, deps } = await seededApp();
+    const message = {
+      id: 'm-other-admin',
+      to: X.admin2.email,
+      subject: 'Account mail',
+      text: 'Private message',
+      createdAt: NOW,
+    };
+    deps.db.insert(schema.mailOutbox).values(message).run();
+    const headers = { ...asUser(X.admin2.userId), 'x-ogm-expected-user-id': X.admin.userId };
+
+    for (const [method, path] of [
+      ['GET', '/mail'],
+      ['GET', `/mail/${message.id}`],
+      ['POST', `/mail/${message.id}/opened`],
+    ] as const) {
+      const response = await app.request(`/api/v1/admin${path}`, { method, headers });
+      expect(response.status, path).toBe(409);
+      expect(await response.json()).toEqual({ error: 'admin_account_changed' });
+      if (method === 'GET') expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    }
+
+    const detail = await call(X.admin2, 'GET', `/mail/${message.id}`);
+    expect(await detail.json()).toEqual({ message: { ...message, openedAt: null } });
   });
 
   // An admin reads mail by address (core#2272): their own, non-admin accounts' and unclaimed invitees', never another
@@ -352,11 +422,19 @@ describe('admin games and mail', () => {
       ((await (await call(actor, 'GET', '/mail')).json()) as { mail: { id: string }[] }).mail.map((row) => row.id);
     expect((await ids(X.admin)).sort()).toEqual(['m-admin', 'm-player', X.mail].sort());
     expect((await ids(Y.admin)).sort()).toEqual(['m-player', X.mail].sort());
+    const expectMailNotFound = async (id: string) => {
+      const detail = await call(X.admin, 'GET', `/mail/${id}`);
+      expect(detail.status).toBe(404);
+      expect(detail.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(await detail.json()).toEqual({ error: 'mail_not_found' });
+    };
+    for (const id of ['m-owner', 'm-admin2', 'm-new-admin', 'm-unknown']) await expectMailNotFound(id);
     expect((await call(X.admin, 'POST', '/mail/m-owner/opened')).status).toBe(404);
     expect((await call(X.admin, 'POST', '/mail/m-admin2/opened')).status).toBe(404);
 
     // A revoked invitation's address stops being readable.
     await call(X.admin, 'DELETE', `/invites/${X.invite}`);
     expect(await ids(X.admin)).not.toContain(X.mail);
+    await expectMailNotFound(X.mail);
   });
 });

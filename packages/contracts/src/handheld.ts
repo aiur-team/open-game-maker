@@ -35,6 +35,8 @@ export function comparePlayerVersions(left: PlayerVersion, right: PlayerVersion)
 
 /** Standard §1.3 mini row (24 MB) and §4.2 item 3 (64 KiB saves). */
 export const MINI_BUNDLE_MAX_BYTES = 25_165_824;
+/** Standard S7 allows a warning band up to 1.25 times the Mini bundle budget. */
+export const MINI_PAK_HARD_MAX_BYTES = (MINI_BUNDLE_MAX_BYTES * 5) / 4;
 export const MINI_SAVE_MAX_BYTES = 65_536;
 export const OGMPAK_MANIFEST_FILE = 'ogmpak.json';
 export const HANDHELD_GAME_STAMP_FILE = 'game.json';
@@ -77,7 +79,7 @@ export const pakSavesSchema = z.strictObject({
 
 export const pakFileSchema = z.strictObject({
   sha256: Sha256Schema,
-  size: z.number().int().nonnegative().max(MINI_BUNDLE_MAX_BYTES),
+  size: z.number().int().nonnegative().max(MINI_PAK_HARD_MAX_BYTES),
 });
 
 const pakFilesSchema = z
@@ -103,7 +105,7 @@ const pakShape = {
   /** Every member except ogmpak.json itself. */
   files: pakFilesSchema,
   /** Sum of the listed members, excluding tar headers, padding, and the manifest itself. */
-  sizeBytes: miniPayloadBytes,
+  sizeBytes: archiveBytes.max(MINI_PAK_HARD_MAX_BYTES),
   scoreboards: z.array(scoreboardDeclSchema).max(8),
   saves: pakSavesSchema,
 };

@@ -16,7 +16,7 @@ export function SettingsActivity() {
     ...list.filter((job) => !isTerminal(job.state) && games.some((game) => game.id === job.gameId)).map(jobBucket),
   ];
   return (
-    <Link className="ogm-glass-row settings-row" to="/all/activity">
+    <Link className="ogm-glass-row ogm-surface-card settings-row" to="/all/activity">
       <span className="settings-icon settings-icon-activity">
         <Icon name="activity" />
       </span>

@@ -4,6 +4,8 @@ import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { createChatJobDirectory } from '../../src/build-chat/job-directory.js';
+import { getChatRuntime } from '../../src/build-chat/routes.js';
 import { insertChatRow } from '../../src/build-chat/store.js';
 import { sweepExpiredDrafts } from '../../src/game-drafts/cleanup.js';
 import { createGameRow } from '../../src/games/games.js';
@@ -40,7 +42,11 @@ async function setup() {
   });
   const close = vi.fn().mockResolvedValue(undefined);
   const transcript = vi.fn(async () => [
-    { body: `\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: latestDraftId })}\n\`\`\``, turn_id: 'turn-1' },
+    {
+      body: `\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: latestDraftId })}\n\`\`\``,
+      turn_id: 'turn-1',
+      role: 'assistant',
+    },
   ]);
   deps.registry.draftScopeAssistant = { create, close, transcript };
   return { deps, create, close, ...(await makeApp(deps)) };
@@ -259,6 +265,19 @@ describe('temporary game drafts', () => {
     });
   });
 
+  it('enables draft quick replies for the command owner', async () => {
+    const { deps, app, create } = await setup();
+    deps.config.instanceOwnerId = user.userId;
+    const response = await app.request('/api/v1/game-drafts', {
+      method: 'POST',
+      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
+      body: JSON.stringify({ choices }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ offerQuickReplies: true }));
+  });
+
   it('does not spend a new-game unit when scope drafts are abandoned', async () => {
     const { app, create } = await setup();
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -443,6 +462,83 @@ describe('temporary game drafts', () => {
       scope: { session_id: draftId },
     });
     expect(deps.db.select().from(schema.games).all()).toEqual([]);
+  });
+
+  it('accepts a corrected scope from the newest assistant reply', async () => {
+    const { deps, app } = await setup();
+    const headers = asUser(user.userId);
+    const started = await app.request('/api/v1/game-drafts', {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ choices }),
+    });
+    expect(started.status).toBe(201);
+    const { draftId } = (await started.json()) as { draftId: string };
+    const malformed = { body: '```ogm-scope\n{\n```', turn_id: 'turn-1', role: 'assistant' };
+    const corrected = {
+      body: `\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: draftId })}\n\`\`\``,
+      turn_id: 'turn-2',
+      role: 'assistant',
+    };
+    const assistant = deps.registry.draftScopeAssistant!;
+    assistant.transcript = vi.fn().mockResolvedValueOnce([malformed]).mockResolvedValue([corrected, malformed]);
+    const poll = () => app.request(`/api/v1/game-drafts/${draftId}`, { headers });
+
+    expect(await (await poll()).json()).toMatchObject({ status: 'open' });
+    expect(await (await poll()).json()).toMatchObject({ status: 'agreed', scope: { session_id: draftId } });
+  });
+
+  it('delivers new assistant transcript rows once through the draft chat', async () => {
+    const { app, deps } = await setup();
+    deps.registry.chatJobs = createChatJobDirectory(deps.db);
+    const greetingAt = '2026-11-27T00:00:00Z';
+    const initial = [
+      { body: 'Which camera fits?', turn_id: 'question', role: 'assistant', timestamp: 'unavailable' },
+      { body: 'I want a bakery game.', turn_id: 'request', role: 'user' },
+      { body: 'Internal tool output', turn_id: 'tool', role: 'tool' },
+      { body: 'Unclassified transcript row', turn_id: 'unknown' },
+      { body: 'Tell me about the game.', turn_id: null, role: 'assistant', timestamp: greetingAt },
+    ];
+    const followUp = { body: 'Would a top-down view work?', turn_id: null, role: 'assistant' };
+    deps.registry.draftScopeAssistant!.transcript = vi
+      .fn()
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValue([followUp, ...initial]);
+    const headers = asUser(user.userId);
+    const started = await app.request('/api/v1/game-drafts', {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ choices }),
+    });
+    expect(started.status).toBe(201);
+    const { draftId, jobId } = (await started.json()) as { draftId: string; jobId: string };
+    insertChatRow(deps.sqlite, {
+      id: `m_${'a'.repeat(32)}`,
+      jobId,
+      actor: 'agent',
+      kind: 'text',
+      text: 'Unclassified row from an earlier draft poll',
+    });
+    const wake = vi.fn();
+    const unsubscribe = getChatRuntime(deps).hub.subscribe(jobId, wake);
+    try {
+      for (let poll = 0; poll < 3; poll += 1) {
+        expect((await app.request(`/api/v1/game-drafts/${draftId}`, { headers })).status).toBe(200);
+      }
+      const history = await app.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/chat/messages`, { headers });
+      expect(history.status).toBe(200);
+      const wireId = expect.stringMatching(/^m_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u);
+      expect(await history.json()).toMatchObject({
+        messages: [
+          { id: wireId, at: greetingAt, actor: 'agent', text: 'Tell me about the game.' },
+          { id: wireId, actor: 'agent', text: 'Which camera fits?' },
+          { id: wireId, actor: 'agent', text: 'Would a top-down view work?' },
+        ],
+      });
+      expect(wake).toHaveBeenCalledTimes(2);
+    } finally {
+      unsubscribe();
+    }
   });
 
   it('promotes a finished draft idempotently and refuses to abandon it', async () => {

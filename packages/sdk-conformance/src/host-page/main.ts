@@ -69,6 +69,13 @@ const api: ConfApi = {
   send: (type, payload) => {
     frame.send(type as 'lifecycle.pause', payload as never);
   },
+  async suspend() {
+    const before = saves.length;
+    const started = performance.now();
+    await frame.bridge.suspend();
+    const elapsedMs = performance.now() - started;
+    return { elapsedMs, ...(saves.length > before ? { save: saves.at(-1) } : {}) };
+  },
   barrier,
   setViewport(width: number, height: number, safe: Insets) {
     frame.send('viewport', { w: width, h: height, dpr: devicePixelRatio, orientation: 'landscape', safe });

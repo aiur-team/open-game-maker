@@ -1,8 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRef } from 'react';
 import { expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import { GlassComposerCost } from '../../components/glass';
+import * as apiClient from '../../lib/api/client';
 import { AiurComposer } from './AiurComposer';
 import { resetChatAssetDrafts, stageChatAssets } from './asset-draft';
+import { useEditComposerEstimate } from './useEditComposerEstimate';
 
 const fake = vi.hoisted(() => ({
   listeners: new Map<string, (value: unknown) => void>(),
@@ -701,6 +705,67 @@ it('keeps the microphone as a mute control and shows both live voice transcripts
   expect(lines.map((line) => line.classList.contains('agent'))).toEqual([false, true]);
 });
 
+it.each(['dictation', 'live voice'])('quotes an edit before sending during %s', async (mode) => {
+  const estimateApi = vi.spyOn(apiClient, 'api').mockResolvedValue({
+    sizeClass: 'medium',
+    confidence: 'low',
+    fits: false,
+    rangeUnits: [15, 40],
+    allowance: { rangePercent: [8, 12], remainingPercent: 8, overBalance: true },
+  });
+  const startJob = vi.fn().mockResolvedValue('job-1');
+  function Draft() {
+    const draftRef = useRef<ComposerElement>(null);
+    const estimate = useEditComposerEstimate(draftRef, 'game');
+    return (
+      <>
+        <GlassComposerCost {...estimate} />
+        <AiurComposer
+          jobId="draft"
+          draftRef={draftRef}
+          voiceTarget={voiceTarget}
+          startJob={startJob}
+          postText={vi.fn()}
+        />
+      </>
+    );
+  }
+  try {
+    const { container } = render(<Draft />);
+    const composer = container.querySelector<ComposerElement>('aiur-composer')!;
+    const shadow = composer.shadowRoot!;
+    const mic = shadow.querySelector<HTMLButtonElement>('[part="mic"]')!;
+    const send = shadow.querySelector<HTMLButtonElement>('[part="send"]')!;
+    const text = 'Make the sky purple';
+    fireEvent.click(mic);
+    await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
+    expect(estimateApi).not.toHaveBeenCalled();
+
+    if (mode === 'live voice') {
+      fireEvent.click(shadow.querySelector('[part="voice"]')!);
+      act(() => fake.listeners.get('transcript')!({ kind: 'final', text: '' }));
+      await waitFor(() => expect(composer).toHaveAttribute('data-voice-live'));
+      fireEvent.input(shadow.querySelector('textarea')!, { target: { value: text } });
+    } else {
+      act(() => fake.listeners.get('transcript')!({ kind: 'partial', text }));
+    }
+
+    await waitFor(() => {
+      expect(estimateApi).toHaveBeenCalledWith('/budget/estimate', expect.anything());
+      expect(container.querySelector('.glass-composer-cost-pills')).toHaveTextContent('8% left~12%');
+      expect(container.querySelector('.glass-composer-cost-status')).toHaveTextContent('Estimated 12%, 8% left');
+    });
+    expect(startJob).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(send);
+      if (mode === 'dictation') fake.listeners.get('transcript')!({ kind: 'final', text });
+    });
+    expect(startJob).toHaveBeenCalledWith(text);
+  } finally {
+    estimateApi.mockRestore();
+  }
+});
+
 it.each(['Enter', 'Space'])('starts dictation on idle microphone %s and mutes on the next activation', async (code) => {
   fake.dictationMuted.mockClear();
   const { container } = render(<AiurComposer jobId="draft" voiceTarget={voiceTarget} postText={vi.fn()} />);
@@ -723,8 +788,7 @@ it.each(['Enter', 'Space'])('starts dictation on idle microphone %s and mutes on
   expect(fake.dictationMuted).toHaveBeenCalledWith(true);
 });
 
-// #2285: a call that drops and cannot reconnect keeps what was said on screen; a call the creator ends does not.
-it('keeps the voice transcript on screen when the call drops', async () => {
+it.each(['transport_lost', 'user_end'])('keeps captions after %s and a failed restart', async (reason) => {
   const { container } = render(<AiurComposer jobId="draft" voiceTarget={voiceTarget} postText={vi.fn()} />);
   const composer = container.querySelector('aiur-composer') as ComposerElement;
   await waitFor(() => expect(composer.adapters.voice).toBeDefined());
@@ -732,12 +796,26 @@ it('keeps the voice transcript on screen when the call drops', async () => {
   fake.listeners.get('voice:transcript')!({ type: 'transcript', kind: 'final', text: 'Make the sky purple' });
   await waitFor(() => expect(container).toHaveTextContent('Make the sky purple'));
 
-  act(() => fake.listeners.get('voice:ended')!({ type: 'ended', reason: 'transport_lost' }));
+  act(() => fake.listeners.get('voice:ended')!({ type: 'ended', reason }));
+  fake.start.mockRejectedValueOnce(new Error('Microphone denied'));
+  await expect(composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' })).rejects.toThrow(
+    'Microphone denied',
+  );
   expect(container.querySelector('[aria-label="Live voice conversation"]')).toHaveTextContent('Make the sky purple');
+});
 
-  await composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' });
-  act(() => fake.listeners.get('voice:ended')!({ type: 'ended', reason: 'user_end' }));
-  await waitFor(() => expect(container.querySelector('[aria-label="Live voice conversation"]')).toBeNull());
+it('returns focus to the microphone when a call drops while Show live voice is focused', async () => {
+  const { container } = render(<AiurComposer jobId="draft" voiceTarget={voiceTarget} postText={vi.fn()} />);
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.voice).toBeDefined());
+  await act(() => composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back to chat' }));
+  expect(screen.getByRole('button', { name: 'Show live voice' })).toHaveFocus();
+
+  act(() => fake.listeners.get('voice:ended')!({ type: 'ended', reason: 'transport_lost' }));
+
+  expect(composer.shadowRoot!.activeElement).toBe(composer.shadowRoot!.querySelector('[part="mic"]'));
 });
 
 it('restores unsent opening words when voice ends before text is available', async () => {

@@ -10,9 +10,9 @@ export type VoiceAvailability =
 
 type VoiceTokenResponse = { token: string; url: string; expires_at: string };
 
-export async function probeVoice(target: VoiceTarget): Promise<VoiceAvailability> {
+export async function probeVoice(target: VoiceTarget, signal?: AbortSignal): Promise<VoiceAvailability> {
   try {
-    const response = await api<VoiceTokenResponse>('/voice/token', { method: 'POST', json: { target } });
+    const response = await api<VoiceTokenResponse>('/voice/token', { method: 'POST', json: { target }, signal });
     return { available: true, token: response.token, url: response.url, expiresAt: response.expires_at };
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 503)) return voiceProbeFailure(error);
@@ -35,6 +35,10 @@ export function voiceProbeFailure(error: unknown): VoiceAvailability {
   return { available: false, code: error instanceof ApiError ? `api_${error.status}` : 'probe_failed' };
 }
 
-export function connectDictation(target: VoiceTarget): Promise<DictationConnection> {
-  return api<VoiceTokenResponse>('/voice/dictation-token', { method: 'POST', reauthenticate: true, json: { target } });
+export function connectDictation(
+  target: VoiceTarget,
+  { registerBriefing = true }: { registerBriefing?: boolean } = {},
+): Promise<DictationConnection> {
+  const path = registerBriefing ? '/voice/dictation-token' : '/voice/dictation-token?briefing=false';
+  return api<VoiceTokenResponse>(path, { method: 'POST', reauthenticate: true, json: { target } });
 }

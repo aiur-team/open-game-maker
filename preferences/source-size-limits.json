@@ -1,0 +1,15 @@
+{
+  "id": "source-size-limits",
+  "date": "2026-12-12",
+  "quote": "also improved by pushing and enforcing file limits, function limits, component breakdowns etc",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2886",
+  "scope": "all",
+  "topic": "source-size-limits",
+  "value": "size-limits-enforced",
+  "owner_ticket": 2886,
+  "check": {
+    "kind": "review-only",
+    "reason": "Enforced by the core required CI source-size gate at scripts/source-size.mjs. The preference registry has no named rule for repository source size."
+  },
+  "status": "active"
+}

@@ -1,0 +1,118 @@
+section.new-game-screen[data-frame='canvas'][data-step='talk'] {
+  padding-bottom: 24px;
+}
+
+.new-game-screen[data-frame='canvas'][data-step='talk'] > header.new-game-head {
+  align-content: start;
+}
+
+.new-game-screen[data-frame='canvas'][data-step='talk'] > header.new-game-head h1 {
+  font-size: 26px;
+}
+
+.new-game-screen:has(.talk-host) .new-game-body {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-height: 0;
+}
+
+/* NewGameChat.dc.html: selected choices above the thread, composer above the plan action. */
+.talk-picks {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 6px;
+  width: min(100%, 900px);
+  margin: 0 auto 12px;
+  max-height: 24%;
+  overflow-y: auto;
+}
+
+.talk-host,
+.talk-chat {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.talk-host {
+  width: min(100%, 900px);
+  margin-inline: auto;
+}
+
+.talk-chat {
+  flex-direction: column;
+  gap: 20px;
+}
+
+.talk-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding-bottom: 8px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.talk-log > * {
+  flex: none;
+}
+
+.talk-log > :first-child {
+  margin-block-start: auto;
+}
+
+.talk-message {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.talk-replies {
+  display: flex;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.talk-chat > aiur-conversation {
+  flex: 1;
+  min-height: 0;
+}
+
+.talk-composer,
+.scope-controls {
+  flex: none;
+}
+
+.scope-controls {
+  margin-inline: 2px;
+}
+
+.scope-offers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.scope-allowance {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.scope-error {
+  margin-inline: auto;
+  text-align: center;
+}
+
+@media (max-height: 540px) {
+  .talk-chat {
+    gap: 8px;
+  }
+}

@@ -85,6 +85,35 @@ test('title Start is a primary-size target without a menu', async ({ page }) => 
   await expect(page.locator('.title-town iframe')).toHaveCount(0);
 });
 
+test('landscape title unlocks sound and starts email sign-in', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'this flow uses the landscape phone artboard');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await stubTown(page);
+  await page.goto('/');
+
+  const sound = page.getByText('Tap for sound', { exact: true });
+  const start = page.getByRole('button', { name: 'Start', exact: true });
+  await expect(sound).toBeVisible();
+  await expect(start).toBeVisible();
+  const soundBox = (await sound.boundingBox())!;
+  const startBox = (await start.boundingBox())!;
+
+  // The compact landscape artboard puts the hint just below the logo and Start above the safe edge.
+  expect(soundBox.y + soundBox.height / 2).toBeCloseTo(242, 0);
+  expect(startBox).toMatchObject({ width: 352, height: 52 });
+  expect(390 - startBox.y - startBox.height).toBeCloseTo(24, 0);
+
+  await page.touchscreen.tap(soundBox.x + soundBox.width / 2, soundBox.y + soundBox.height / 2);
+  await expect(sound).toHaveCount(0);
+  await expect(start).toBeVisible();
+  await start.tap();
+  await expect(page).toHaveURL(/\/signin\?next=%2Fall$/);
+  await page.getByLabel('Email').fill('kim@example.com');
+  await page.getByRole('button', { name: 'Send sign-in link' }).tap();
+  await expect(page.getByRole('status')).toContainText('kim@example.com');
+});
+
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 1180, height: 820 },

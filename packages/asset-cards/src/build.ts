@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, realpath, rename, stat, unlink, utimes } from 'node:fs/promises';
+import { readFile, readdir, realpath, rename, stat, unlink, utimes } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join, relative } from 'node:path';
 import process from 'node:process';
@@ -17,14 +17,14 @@ import {
   sourceDigest,
   writeIdIndex,
   type BuildInfo,
-  type CardSource,
+  type CardSource as SampledSource,
   type Identity,
 } from './id-index.js';
 import { refreshIndex } from './index-refresh.js';
 import { captureStamps, type LibraryStamps } from './index-stamps.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
 import { newerEquivalent } from './index-equivalent.js';
-import { lockIndex } from './index-lock.js';
+import { ensureIndexDirectory, lockIndex } from './index-lock.js';
 import { resolve } from './resolve.js';
 import { SoundSetCardSchema, type SoundSetCard } from './sound-set.js';
 import type { CardIndex, IndexError, ResolvedCard } from './types.js';
@@ -93,9 +93,11 @@ type Parsed = {
   errors: IndexError[];
   /** Pack key (`<top>/<id>`) and sampled source of each valid card. */
   roots: WeakMap<AssetCard, string>;
-  sources: WeakMap<AssetCard, CardSource>;
+  sources: WeakMap<AssetCard, SampledSource>;
   soundSetPacks: string[];
 };
+
+export type CardSource = { path: string; sha256: string };
 
 function packKey(path: string): string {
   return path.split(/[\\/]/).slice(0, 2).join('/');
@@ -162,11 +164,22 @@ export function packFacts(parsed: Parsed): BuildInfo['packs'] {
   return packs;
 }
 
-async function buildFromFiles(root: string, files: readonly string[], stamps?: LibraryStamps): Promise<CardIndex> {
+async function buildFromFiles(
+  root: string,
+  files: readonly string[],
+  stamps?: LibraryStamps,
+  sources?: Map<ResolvedCard, CardSource>,
+): Promise<CardIndex> {
   const parsed = await parseCardFiles(root, files);
   const { errors } = parsed;
   const readErrors = errors.length;
   const { cards, collections, vocab, resolved, failed } = await resolveIndexCards(parsed.valid, parsed.roots, errors);
+  if (sources) {
+    cards.forEach((card, index) => {
+      const { path, digest } = parsed.sources.get(resolved[index]!)!;
+      sources.set(card, { path, sha256: digest });
+    });
+  }
   const index: CardIndex = {
     version: CARD_INDEX_VERSION,
     built: new Date().toISOString(),
@@ -235,14 +248,17 @@ export async function buildIndex(root: string): Promise<CardIndex> {
 export async function buildPackIndex(
   root: string,
   packIds: readonly string[],
-  { includeInspiration = false } = {},
+  {
+    includeInspiration = false,
+    sources,
+  }: { includeInspiration?: boolean; sources?: Map<ResolvedCard, CardSource> } = {},
 ): Promise<CardIndex> {
   const files: string[] = [];
   const tops = includeInspiration ? TOPS : ['packs', 'sets'];
   for (const id of [...new Set(packIds)].filter((candidate) => PACK_ID.test(candidate)).sort()) {
     for (const top of tops) files.push(...(await cardFilesFor(root, top, id)));
   }
-  return buildFromFiles(root, files);
+  return buildFromFiles(root, files, undefined, sources);
 }
 
 /** Find the source document and freshly resolved rights for an inspiration card that will be edited. */
@@ -293,13 +309,12 @@ export async function writeIndex(
 
 async function publishIndex(root: string, index: CardIndex, started?: number, sampledAt?: number): Promise<string> {
   const path = join(root, INDEX_PATH);
-  const directory = join(root, 'index');
+  const directory = ensureIndexDirectory(root);
   const temporary = join(directory, `.cards.index.${process.pid}.${randomUUID()}.tmp`);
   const info = buildInfo.get(index);
   if (info && started !== undefined && publishedIndexStarted(root) > started) {
     throw new Error('a newer card index build has already published');
   }
-  await mkdir(directory, { recursive: true });
   try {
     // Equivalent resolved JSON can carry different source evidence. A build with source facts publishes both.
     if (!info && started !== undefined && (await newerEquivalent(path, temporary, index, started))) {

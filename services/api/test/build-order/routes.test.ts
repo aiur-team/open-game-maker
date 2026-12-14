@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 
@@ -90,5 +91,10 @@ describe('build order route', () => {
     expect((await app.request(url, { headers: asUser(player) })).status).toBe(403);
     deps.registry.trackerTickets = async () => ({ stale: true, tickets: [] });
     expect((await app.request(`${url}/roads`, { headers: asUser(user) })).status).toBe(503);
+
+    deps.db.update(schema.games).set({ githubOwner: null, githubRepo: null }).where(eq(schema.games.id, game)).run();
+    const unlinked = await app.request(url, { headers: asUser(user) });
+    expect(unlinked.status).toBe(200);
+    expect(await unlinked.json()).toEqual({ features: [] });
   });
 });

@@ -13,6 +13,7 @@ export { CATALOG_KINDS, catalogKind, type CatalogKind } from './catalog-kind.js'
 export { catalogMedia, type CatalogMedia, type CatalogMediaRole } from './catalog-media.js';
 export { loadCatalog } from './catalog-load.js';
 export { CATALOG_SNAPSHOT_PATH, searchCatalogue, writeCatalogSnapshot, type CatalogHit } from './catalog-snapshot.js';
+export { TOOLS_PACK_MANIFEST } from './tools-pack.js';
 export {
   NO_USAGE,
   USED_IN_PATH,
@@ -48,6 +49,7 @@ export {
   loadInspirationCard,
   loadIndex,
   writeIndex,
+  type CardSource,
 } from './build.js';
 export { formatRow, info, kindsOf, passes, search, spreadTies, statusAllowed } from './search.js';
 export { CatalogCursorExpired, decodeCatalogCursor } from './catalog-cursor.js';

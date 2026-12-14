@@ -1,3 +1,16 @@
+.build-chat-chat-head:has(.glass-composer-cost-pills) {
+  flex-wrap: wrap;
+}
+
+.build-chat-chat-head:has(.glass-composer-cost-pills) h3 {
+  flex: 1 1 6rem;
+}
+
+.build-chat-edit-cost:has(.glass-composer-cost-pills) {
+  padding-inline: 8px;
+  flex: none;
+}
+
 .conversation-tabs {
   display: flex;
   align-self: flex-start;
@@ -248,6 +261,10 @@
   width: 100%;
   min-width: 0;
   gap: 8px;
+}
+
+.build-chat-show-voice {
+  justify-self: end;
 }
 
 .build-chat-voice .build-chat-row {

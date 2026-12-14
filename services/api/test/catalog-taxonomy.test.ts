@@ -84,6 +84,7 @@ async function checkScopedTaxonomy(published: boolean) {
     catalogPackCount: 0,
     generation: 'fixture',
     recovered: new Map(),
+    toolRecoveryInputs: [],
     uncardedRoots: [],
   } as unknown as CatalogIndex;
   const execute = vi.fn(async () => ({

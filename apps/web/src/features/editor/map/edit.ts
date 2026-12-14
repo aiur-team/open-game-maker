@@ -1,4 +1,4 @@
-import type { SceneDoc, ScenePackAdapter, SceneTile } from '@ogm/contracts/browser';
+import type { SceneDoc, SceneObject, ScenePackAdapter, SceneTile } from '@ogm/contracts/browser';
 
 /**
  * The map maker's edits on a scene document (#1209). Game-agnostic: each returns a new document (or the same one when
@@ -7,7 +7,7 @@ import type { SceneDoc, ScenePackAdapter, SceneTile } from '@ogm/contracts/brows
 
 export type Cell = { x: number; y: number };
 /** A painted cell on one tile layer. */
-export type TileRef = { layer: string; cell: string };
+export type TileRef = { layer: string; cell: string; objectId?: string };
 
 export const cellKey = ({ x, y }: Cell): string => `${x},${y}`;
 export const parseCell = (cell: string): Cell => {
@@ -15,8 +15,16 @@ export const parseCell = (cell: string): Cell => {
   return { x, y };
 };
 
-export function tileAt(doc: SceneDoc, ref: TileRef): SceneTile | undefined {
-  return doc.layers[ref.layer]?.tiles?.[ref.cell];
+export function tileAt(doc: SceneDoc, ref: TileRef): SceneTile | SceneObject | undefined {
+  return ref.objectId ? doc.objects[ref.objectId] : doc.layers[ref.layer]?.tiles?.[ref.cell];
+}
+
+function nextObjectId(doc: SceneDoc): string {
+  let id: string;
+  do {
+    id = `object-${crypto.randomUUID()}`;
+  } while (doc.objects[id]);
+  return id;
 }
 
 function inBounds(doc: SceneDoc, cell: Cell): boolean {
@@ -49,6 +57,17 @@ export function paint(
   facing?: string,
 ): SceneDoc {
   if (!inBounds(doc, cell)) return doc;
+  if (doc.layers[layer]?.kind === 'objects') {
+    const point = adapter.snap(cell, adapter.placement(asset));
+    if (
+      Object.values(doc.objects).some(
+        (obj) => obj.layer === layer && obj.pose.x === point.x && obj.pose.y === point.y && obj.asset === asset,
+      )
+    )
+      return doc;
+    const id = nextObjectId(doc);
+    return { ...doc, objects: { ...doc.objects, [id]: { asset, layer, pose: point, rotation: 0 } } };
+  }
   const key = cellKey(cell);
   const current = doc.layers[layer]?.tiles?.[key];
   const nextFacing = facing ?? adapter.facings(asset)[0];
@@ -66,6 +85,11 @@ export function paint(
 
 export function erase(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): SceneDoc {
   if (!tileAt(doc, ref)) return doc;
+  if (ref.objectId) {
+    const objects = { ...doc.objects };
+    delete objects[ref.objectId];
+    return { ...doc, objects };
+  }
   return joined(
     withTiles(doc, ref.layer, (tiles) => {
       delete tiles[ref.cell];
@@ -80,6 +104,14 @@ export function erase(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): S
 export function move(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, to: Cell): SceneDoc {
   const tile = tileAt(doc, ref);
   const key = cellKey(to);
+  if (ref.objectId) {
+    const object = doc.objects[ref.objectId];
+    if (!object || key === ref.cell || !inBounds(doc, to)) return doc;
+    const point = adapter.snap(to, adapter.placement(object.asset));
+    const moved = { ...object, pose: { ...object.pose, ...point } };
+    delete moved.lockedBy;
+    return { ...doc, objects: { ...doc.objects, [ref.objectId]: moved } };
+  }
   if (!tile || key === ref.cell || !inBounds(doc, to) || tileAt(doc, { layer: ref.layer, cell: key })) return doc;
   const moved: SceneTile = { ...tile };
   delete moved.lockedBy;
@@ -98,6 +130,14 @@ export function move(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, to:
 export function rotate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): SceneDoc {
   const tile = tileAt(doc, ref);
   if (!tile) return doc;
+  if (ref.objectId) {
+    const object = doc.objects[ref.objectId];
+    if (!object) return doc;
+    return {
+      ...doc,
+      objects: { ...doc.objects, [ref.objectId]: { ...object, rotation: ((object.rotation ?? 0) + 90) % 360 } },
+    };
+  }
   const facings = adapter.facings(tile.asset);
   if (facings.length < 2) return doc;
   const next = facings[(facings.indexOf(tile.facing ?? facings[0]!) + 1) % facings.length]!;
@@ -122,6 +162,25 @@ export function duplicate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef
       for (let dx = -ring; dx <= ring; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
         const cell = { x: from.x + dx, y: from.y + dy };
+        if (ref.objectId) {
+          const object = doc.objects[ref.objectId];
+          if (!object) continue;
+          const point = adapter.snap(cell, adapter.placement(object.asset));
+          if (
+            !inBounds(doc, point) ||
+            Object.values(doc.objects).some(
+              (entry) => entry.layer === ref.layer && entry.pose.x === point.x && entry.pose.y === point.y,
+            )
+          )
+            continue;
+          const id = nextObjectId(doc);
+          const copy = { ...object, pose: { ...object.pose, ...point } };
+          delete copy.lockedBy;
+          return {
+            doc: { ...doc, objects: { ...doc.objects, [id]: copy } },
+            ref: { layer: ref.layer, cell: cellKey(point), objectId: id },
+          };
+        }
         if (!inBounds(doc, cell) || tileAt(doc, { layer: ref.layer, cell: cellKey(cell) })) continue;
         const key = cellKey(cell);
         const copy = { ...tile };

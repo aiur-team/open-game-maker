@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +90,43 @@ it('serves the last completed snapshot while the card index is being rewritten',
     ]) {
       expect(forbidden).not.toHaveBeenCalled();
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('serves a tools pack omitted from catalog.json once its manifest is valid and the catalogue republishes', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'catalog-cache-tools-'));
+  try {
+    cpSync(fixture, root, { recursive: true });
+    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon' }] }));
+    const source = join(root, 'packs', 'kenney-mini-dungeon');
+    const tools = join(root, 'packs', 'ogm-tools');
+    mkdirSync(join(tools, 'cards'), { recursive: true });
+    const collection = JSON.parse(readFileSync(join(source, 'collection.card.json'), 'utf8'));
+    collection.id = 't1:ogm-tools@2.0';
+    writeFileSync(join(tools, 'collection.card.json'), JSON.stringify(collection));
+    const card = JSON.parse(readFileSync(join(source, 'cards', 'character-orc.card.json'), 'utf8'));
+    Object.assign(card, {
+      id: 't1:ogm-tools/snow@2.0',
+      collection: collection.id,
+      kind: 'tool',
+      subkind: 'library',
+      legacy_metadata: true,
+    });
+    writeFileSync(join(tools, 'cards', 'snow.card.json'), JSON.stringify(card));
+    const manifest = join(tools, 'pack.json');
+    writeFileSync(manifest, 'null');
+    await publishCatalog(root);
+
+    const load = catalogCache(root);
+    const before = await load();
+    expect(before?.packs.map(({ id }) => id)).not.toContain('ogm-tools');
+    expect(before?.snapshot.asset(card.id)).toBeUndefined();
+
+    writeFileSync(manifest, JSON.stringify({ id: 'ogm-tools' }));
+    await publishCatalog(root);
+    expect((await load())?.snapshot.asset(card.id)?.kind).toBe('tool');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -101,6 +101,9 @@ describe('migrate', () => {
         '20261210221222_variant_offers.sql',
         '20261211004418_play_snapshots.sql',
         '20261212122110_devices.sql',
+        '20261213020817_snapshot_playable_build.sql',
+        '20261213035613_room_share_codes.sql',
+        '20261213152114_new_game_logos.sql',
       ],
     });
     expect(migrate({ sqlite })).toEqual({ applied: [] });
@@ -188,6 +191,9 @@ describe('migrate', () => {
       'migration:20261210221222_variant_offers.sql',
       'migration:20261211004418_play_snapshots.sql',
       'migration:20261212122110_devices.sql',
+      'migration:20261213020817_snapshot_playable_build.sql',
+      'migration:20261213035613_room_share_codes.sql',
+      'migration:20261213152114_new_game_logos.sql',
     ]);
     sqlite.close();
   });

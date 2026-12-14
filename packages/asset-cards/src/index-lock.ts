@@ -1,13 +1,22 @@
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+
+/** Detached refreshes can outlive a library. Create its index directory only while its root exists. */
+export function ensureIndexDirectory(root: string): string {
+  const directory = join(root, 'index');
+  try {
+    mkdirSync(directory);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !statSync(directory).isDirectory()) throw error;
+  }
+  return directory;
+}
 
 /** Hold an OS-managed lock until released; process exit also releases it. */
 export async function lockIndex(root: string): Promise<(() => Promise<void>) | null> {
   try {
-    const directory = join(root, 'index');
-    await mkdir(directory, { recursive: true });
-    return await lockFile(join(directory, '.cards.index.lock'));
+    return await lockFile(join(ensureIndexDirectory(root), '.cards.index.lock'));
   } catch {
     return null;
   }

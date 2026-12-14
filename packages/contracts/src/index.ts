@@ -76,3 +76,7 @@ export * from './portable.js';
 export * from './handheld.js';
 export * from './input-profile.js';
 export * from './devices.js';
+export * from './portable-bundle.js';
+export * from './wasm-runtime.js';
+export * from './ui-library.js';
+export * from './game-csp.js';

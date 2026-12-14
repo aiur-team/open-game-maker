@@ -1,9 +1,4 @@
 @media (max-width: 600px) {
-  /* The title starts below the fixed logo and menu button instead of under them. */
-  .admin-shell {
-    padding-top: calc(var(--safe-t) + 64px);
-  }
-
   .admin-table-wrap {
     overflow: visible;
     border: 0;

@@ -2,7 +2,7 @@ import type { Patch } from '@ogm/contracts/bridge';
 import type { GameManifest, SaveData } from '@ogm/contracts/game';
 import type { Browser, BrowserContext, Frame, Page } from 'playwright';
 
-import type { GameText, OpenOptions, Session, TargetHit } from './types.js';
+import type { GameText, OpenOptions, Session, SuspendObservation, TargetHit } from './types.js';
 
 export const READY_TIMEOUT_MS = 60_000;
 const GLOBAL_NAMES = ['__gm', 'render_game_to_text', 'advanceTime', '__frame', '__ready', '__marks'];
@@ -129,6 +129,10 @@ export class BrowserSession implements Session {
 
   async pause(): Promise<void> {
     await this.sendAndSettle('lifecycle.pause', {});
+  }
+
+  async suspend(): Promise<SuspendObservation> {
+    return this.page.evaluate(() => window.__conf.suspend());
   }
 
   async resume(): Promise<void> {

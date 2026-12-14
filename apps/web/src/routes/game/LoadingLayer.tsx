@@ -5,13 +5,14 @@ import { GlassProgress } from '../../components/glass';
 import type { GameFrameState } from '../../features/editor/frame';
 import { Cover } from '../games/Cover';
 import { DisplayImage as ResponsiveImage } from '../games/DisplayImage';
-import type { DisplayImage } from '../games/types';
+import type { DisplayImage, GameSummary } from '../games/types';
 
 type LoadingGame = {
   title: string;
   coverUrl?: string | null;
   logoUrl?: string | null;
   logoInArt?: boolean;
+  logoStatus?: GameSummary['logoStatus'];
   loadingUrls?: { portrait?: string; landscape: string };
   loadingImages?: { portrait?: DisplayImage; landscape: DisplayImage };
   slotImages?: { loading?: Partial<Record<ViewportId, DisplayImage>> };

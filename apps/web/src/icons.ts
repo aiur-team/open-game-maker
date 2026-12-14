@@ -9,6 +9,8 @@ const line = (body: string) =>
 /** A 24-unit line icon drawn on the 256 grid (16 / 10.667 keeps the stroke weight). */
 const mock = (body: string, stroke = 1.5) => line(`<g transform="scale(10.667)" stroke-width="${stroke}">${body}</g>`);
 const newGame = (body: string) => mock(body, 2);
+const touchButtons = (cx: number) =>
+  newGame(`<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="${cx}" cy="12" r="2.5" fill="currentColor"/>`);
 
 const duo = (fill: string, body: string) =>
   svg(
@@ -35,9 +37,59 @@ const artwork: Record<string, string> = {
   'ng-craft': newGame('<path d="M14 4l6 6-3 3-6-6zM11 7 4 20M14 13l-2 2"/>'),
   'ng-tcg': newGame('<rect x="3" y="6" width="11" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/>'),
   'ng-rhythm': newGame('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+  'ng-retro': newGame(
+    '<rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M8.5 14h7"/>',
+  ),
+  'ng-future': newGame(
+    '<path d="M12 3c3 2 5 5.5 5 9.5L15 15H9l-2-2.5C7 8.5 9 5 12 3z"/><circle cx="12" cy="9.5" r="1.6"/><path d="M9 15l-2 4 3-1M15 15l2 4-3-1"/>',
+  ),
+  'ng-cool': newGame(
+    '<path d="M2 9h20"/><path d="M3.5 9c0 4 1.4 6 3.8 6s3.4-2 3.4-6M13.3 9c0 4 1 6 3.4 6s3.8-2 3.8-6"/>',
+  ),
+  'ng-cute': newGame('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+  'ng-old': newGame('<path d="M7 3h10M7 21h10M8 3v3a4 4 0 0 0 8 0V3M8 21v-3a4 4 0 0 1 8 0v3"/>'),
+  'ng-creepy': newGame(
+    '<path d="M12 3a7 7 0 0 0-7 7v4l2 2v3h10v-3l2-2v-4a7 7 0 0 0-7-7z"/><circle cx="9" cy="11" r="1.5"/><circle cx="15" cy="11" r="1.5"/><path d="M10 19v-2M14 19v-2"/>',
+  ),
+  'ng-cozy': newGame(
+    '<path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3c0 1.5 1 1.5 1 3M12.5 3c0 1.5 1 1.5 1 3"/>',
+  ),
+  'ng-epic': newGame('<path d="M4 18h16M4 18 3 7l5 4 4-6 4 6 5-4-1 11"/>'),
+  'ng-surreal': newGame('<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  'ng-funny': newGame(
+    '<circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0"/><path d="M9 9.5h.01M15 9.5h.01"/>',
+  ),
+  'ng-calm': newGame('<path d="M5 19c0-8 5-14 14-14 0 9-6 14-14 14z"/><path d="M5 19 13 11"/>'),
+  'ng-dungeon': newGame('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>'),
+  'ng-forest': newGame('<path d="M12 3 6 11h3l-4 6h14l-4-6h3z"/><path d="M12 17v4"/>'),
+  'ng-space': newGame(
+    '<circle cx="12" cy="12" r="5"/><path d="M4.5 15.5C2.5 18 3 19.5 6 19c3-.5 8-3.5 11.5-7S21.5 5 19 4.5c-1-.2-2.3.2-3.6 1"/>',
+  ),
+  'ng-city': newGame('<path d="M4 21V8l6-3v16M10 21V10h10v11M3 21h18M14 13h2M14 16h2M6.5 11h1M6.5 14h1"/>'),
+  'ng-ocean': newGame(
+    '<path d="M3 8c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M3 13c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M3 18c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/>',
+  ),
+  'ng-desert': newGame(
+    '<path d="M12 21V5a2 2 0 0 1 4 0v16M12 14H9a2 2 0 0 1-2-2V9M16 12h1.5a2 2 0 0 0 2-2V8M5 21h14"/>',
+  ),
+  'ng-sky': newGame('<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z"/>'),
+  'ng-snow': newGame('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6l2.5-1.5M9.5 19.5 12 18l2.5 1.5"/>'),
+  'ng-castle': newGame('<path d="M4 21V9h3V6h2v3h2V6h2v3h2V6h2v3h3v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>'),
+  'ng-farm': newGame('<path d="M3 21V10l9-6 9 6v11z"/><path d="M8 21v-7h8v7M8 14l8 7M16 14l-8 7"/>'),
+  'ng-haunted': newGame(
+    '<path d="M6 20V11a6 6 0 0 1 12 0v9l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><path d="M10 11h.01M14 11h.01"/>',
+  ),
+  'ng-single': newGame('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  'ng-multi': newGame(
+    '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2a5.5 5.5 0 0 1 6 5.8"/>',
+  ),
   'ng-other': newGame('<path d="M12 5v14M5 12h14"/>'),
   menu: line('<path d="M40 72h176M40 128h176M40 184h176"/>'),
+  activityBuildOrder: newGame('<path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/>'),
+  activityExternal: newGame('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   activity: mock('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
+  mail: newGame('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+  download: newGame('<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>'),
   menuActivity: newGame('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
   menuSettings: newGame(
     '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
@@ -80,6 +132,8 @@ const artwork: Record<string, string> = {
   settings: line(
     '<circle cx="128" cy="128" r="32"/><path d="M128 32v24M128 200v24M32 128h24M200 128h24M60 60l17 17M179 179l17 17M60 196l17-17M179 77l17-17"/>',
   ),
+  touchButtonsLeft: touchButtons(7.5),
+  touchButtonsRight: touchButtons(16.5),
   more: line('<path d="M64 128h.01M128 128h.01M192 128h.01" stroke-width="28"/>'),
   compare: line('<path d="M176 144l32 32-32 32M48 176h160M80 112 48 80l32-32M208 80H48"/>'),
   rpg: svg(
@@ -363,6 +417,7 @@ const CENTRE: Record<string, [number, number]> = {
   'ng-racing': [-11, 5],
   'ng-platformer': [0, -5],
   'ng-rhythm': [-5, 0],
+  'ng-castle': [0, 16],
   edit: [-8, 8],
   credits: [0, 20],
   signOut: [-4, 0],

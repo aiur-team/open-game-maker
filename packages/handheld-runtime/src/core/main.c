@@ -1,8 +1,10 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "cli_game.h"
+#include "mix.h"
 #include "ogm.h"
 #include "replay.h"
+#include "wav.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -24,12 +26,14 @@ typedef struct {
   const char *replay;
   const char *trace;
   const char *stats;
+  const char *audio_dump;
   uint32_t ticks;
   dump_t *dumps;
   size_t dump_count;
   bool state_json;
   bool explicit_size;
   bool quiet;
+  bool rss;
   bool version;
   ogm_opts_t runtime;
 } cli_t;
@@ -48,6 +52,7 @@ static void usage(void) {
         "  --host <host.js>  --replay <r.bin|record.json>  --ticks <N>\n"
         "  --dump <T>:<path.png|.ppm>  --state-json  --trace <file.jsonl>  "
         "--stats-json <file>\n"
+        "  --audio-dump <file.wav>  --rss\n"
         "  --logical <W>x<H>  --seed <u32>  --pad-id <profile>\n"
         "  --test-api  --real-time  --worker-sync  --quiet  --version\n",
         stderr);
@@ -107,6 +112,7 @@ static const char *parse_args(cli_t *cli, int argc, char **argv) {
   } switches[] = {
       {"--state-json", &cli->state_json},
       {"--quiet", &cli->quiet},
+      {"--rss", &cli->rss},
       {"--test-api", &cli->runtime.test_api},
       {"--real-time", &cli->runtime.real_time},
       {"--worker-sync", &cli->runtime.worker_sync},
@@ -119,6 +125,7 @@ static const char *parse_args(cli_t *cli, int argc, char **argv) {
       {"--game", &cli->game_dir},    {"--host", &cli->host},
       {"--replay", &cli->replay},    {"--trace", &cli->trace},
       {"--stats-json", &cli->stats}, {"--pad-id", &cli->runtime.pad_id},
+      {"--audio-dump", &cli->audio_dump},
   };
   for (int arg = 1; arg < argc; arg++) {
     const char *flag = argv[arg];
@@ -213,6 +220,19 @@ static bool pace_tick(const struct timespec *start, uint32_t tick) {
   return status == 0;
 }
 
+static unsigned long rss_kb(void) {
+  FILE *file = fopen("/proc/self/status", "r");
+  if (!file)
+    return 0;
+  char line[128];
+  unsigned long kb = 0;
+  while (fgets(line, sizeof(line), file))
+    if (sscanf(line, "VmRSS: %lu", &kb) == 1)
+      break;
+  fclose(file);
+  return kb;
+}
+
 static int run_ticks(const cli_t *cli, stats_t *stats, ogm_rt_t *rt,
                      ogm_replay_t *replay, FILE *trace) {
   uint32_t limit = cli->ticks ? cli->ticks : UINT32_MAX;
@@ -257,9 +277,13 @@ static int run_ticks(const cli_t *cli, stats_t *stats, ogm_rt_t *rt,
       if (window > stats->max_per60)
         stats->max_per60 = window;
       last_window = stats->work;
-      if (!cli->quiet)
-        printf("perf t=%" PRIu32 " work_units=%" PRIu64 " heap_kb=%zu\n",
+      if (!cli->quiet) {
+        printf("perf t=%" PRIu32 " work_units=%" PRIu64 " heap_kb=%zu",
                stats->ticks, window, ogm_rt_heap_bytes(rt) / 1024);
+        if (cli->rss)
+          printf(" rss_kb=%lu", rss_kb());
+        putchar('\n');
+      }
     }
   }
   return 0;
@@ -355,12 +379,29 @@ int main(int argc, char **argv) {
     cli.runtime.h = game.h;
     cli.runtime.startup_status = &status;
     qsort(cli.dumps, cli.dump_count, sizeof(*cli.dumps), compare_dumps);
-    ogm_rt_t *rt = ogm_rt_new(&cli.runtime);
+    ogm_wav_t wav = {0};
+    if (cli.audio_dump) {
+      if (ogm_wav_open(&wav, cli.audio_dump, OGM_AUDIO_HZ)) {
+        cli.runtime.audio_sink = ogm_wav_write;
+        cli.runtime.audio_user = &wav;
+      } else {
+        fprintf(stderr, "ogmrt: could not open audio dump: %s\n", cli.audio_dump);
+        status = OGM_ERROR;
+      }
+    }
+    ogm_rt_t *rt = !status ? ogm_rt_new(&cli.runtime) : NULL;
     if (rt) {
       status = run_game(&cli, &stats, rt, game.entry);
       ogm_rt_free(rt);
     } else {
       stats.outcome = status == OGM_OOM ? "oom" : "error";
+    }
+    if (wav.file && !ogm_wav_close(&wav)) {
+      fprintf(stderr, "ogmrt: could not write audio dump: %s\n", cli.audio_dump);
+      if (!status) {
+        stats.outcome = "error";
+        status = OGM_ERROR;
+      }
     }
   }
   ogm_cli_game_free(&game);

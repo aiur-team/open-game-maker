@@ -16,6 +16,8 @@ it('keeps room sends on the reviewed literal-message allowlist', () => {
 
   expect(calls).toEqual([
     "src/features/room/RoomControls.tsx: roomSession.send({ t: 'kick', userId });",
+    "src/features/room/RoomLayer.tsx: onClick={() => session.send({ t: 'net.ready', ready: !localSeat.ready })}",
+    "src/features/room/RoomLayer.tsx: onClick={() => session.send({ t: 'net.start.request' })}",
     // This reply goes to the game frame, not the room wire.
     'src/features/room/game-room-request.ts: options.send({',
     'src/features/room/session.ts: send: (message) => client.send(message),',
