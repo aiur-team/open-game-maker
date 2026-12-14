@@ -105,7 +105,7 @@ const testRestore = z.looseObject({ save, tick: z.number().int().nonnegative().o
 const playMode = z.enum(['play', 'edit']);
 const testMs = z.looseObject({ ms: z.number().min(0) });
 const cameraCommand = z.looseObject({ mode: z.enum(['follow', 'free']), target: z.string().min(1).optional() });
-const placementResult = z.discriminatedUnion('ok', [
+const editorOperationResult = z.discriminatedUnion('ok', [
   z.looseObject({ ok: z.literal(true) }),
   z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
 ]);
@@ -174,6 +174,8 @@ export const hostToGameSchema = z
       z.looseObject({ rev: z.number().int().min(0), doc: z.unknown(), patches: z.array(patchSchema) }),
     ),
     envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
+    /** Open the selected revision in an editing session. The game owns how it renders the document. */
+    envelope('editor.scene.load', SceneHeadSchema),
     envelope(
       'editor.arena',
       z.looseObject({
@@ -396,6 +398,7 @@ export const gameToHostSchema = z
         reportCaptureAsync: z.boolean().optional(),
         manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
+        sceneLoading: z.boolean().optional(),
       }),
     ),
     envelope('load.frame', z.looseObject({})),
@@ -430,6 +433,7 @@ export const gameToHostSchema = z
       z.looseObject({ rev: z.number().int().min(0), result: z.enum(['live', 'restart-scene']) }),
     ),
     envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
+    envelope('editor.scene.loaded', editorOperationResult),
     envelope(
       'editor.panels.set',
       z.looseObject({
@@ -447,7 +451,7 @@ export const gameToHostSchema = z
     envelope('editor.arenaApplied', z.looseObject({ phase: z.enum(['reset', 'close']), operationId: messageId })),
     envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
-    envelope('editor.placement', placementResult),
+    envelope('editor.placement', editorOperationResult),
     envelope(
       'editor.screen',
       z.union([

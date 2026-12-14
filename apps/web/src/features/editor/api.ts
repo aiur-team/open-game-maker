@@ -210,8 +210,8 @@ export type EditorScene = {
   models?: Record<string, string>;
 };
 
-export function getEditorScene(gameId: string, scene: string): Promise<EditorScene> {
-  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}`);
+export function getEditorScene(gameId: string, scene: string, signal?: AbortSignal): Promise<EditorScene> {
+  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}`, { signal });
 }
 
 /** Start a blank model scene; the server owns its game identity and first revision. */
@@ -229,7 +229,11 @@ export function saveEditorScene(
   scene: string,
   body: { baseRev: number; doc: SceneDoc; label?: string },
 ): Promise<{ rev: number; doc: SceneDoc; saved: boolean }> {
-  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, { method: 'POST', json: body });
+  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, {
+    method: 'POST',
+    json: body,
+    signal: AbortSignal.timeout(15_000),
+  });
 }
 
 export function getFallbackPalette(gameId: string): Promise<FallbackPalette> {

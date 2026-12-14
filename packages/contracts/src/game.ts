@@ -505,6 +505,8 @@ export interface GameInstance<D, S> {
   dispose(): void;
   /** Run a declared transient editor action in edit mode. */
   editorAction?(id: string): void;
+  /** Open the map maker's saved scene in edit mode. Apply it synchronously, or throw before changing the current scene. */
+  loadScene?(head: SceneHead): undefined;
   /** Synchronously apply an authored arena layout or begin/reset a transient combat test. */
   editorArena?(update: ArenaUpdate): void;
   /** Deterministic given `next` (E04-15). */

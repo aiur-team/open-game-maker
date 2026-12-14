@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc } from '@ogm/contracts/browser';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneHead } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
 import { GlassMenuItem, GlassOrb, GlassPane } from '../../../components/glass';
@@ -25,7 +25,7 @@ import {
   type TileRef,
 } from './edit';
 import { MapCanvas, type MapPointer, type PressResult } from './MapCanvas';
-import { assetLabels, packFor, type Point, type Sprites } from './pack';
+import { assetLabels, packFor, type MapPack, type Point, type Sprites } from './pack';
 import './map-editor.css';
 
 type Tool = 'select' | 'paint' | 'erase';
@@ -36,6 +36,7 @@ type Draft = { rev: number; saved: SceneDoc; history: History; sprites: Sprites 
  * must find the edits where they were (edit → play → edit, as in the Goblin Cellar proof of concept).
  */
 const drafts = new Map<string, Draft>();
+const pendingSaves = new Map<string, Promise<unknown>>();
 
 function sceneSprites(opened: EditorScene, packAdapter = opened.doc.packAdapter): Sprites {
   const sprites: Sprites = { ...opened.sprites };
@@ -55,6 +56,9 @@ type MapEditorProps = {
   scene: string;
   /** Whether a scene document opened, so the page can keep the game's own overlays out of the way. */
   onOpen?(open: boolean): void;
+  /** The persisted head when this scene opens or saves, or null if the scene could not be read. */
+  onSceneHead?(head: SceneHead | null): void;
+  onSaving?(saving: boolean): void;
 };
 
 /**
@@ -65,68 +69,123 @@ export function MapEditor(props: MapEditorProps) {
   return <MapEditorScene key={`${props.gameId}/${props.scene}`} {...props} />;
 }
 
-function MapEditorScene({ gameId, scene, onOpen }: MapEditorProps) {
+function MapEditorScene({ gameId, scene, onOpen, onSceneHead, onSaving }: MapEditorProps) {
   const key = `${gameId}/${scene}`;
-  const [draft, setDraftState] = useState<Draft | undefined>(() => drafts.get(key));
+  const [draft, setDraftState] = useState<Draft | undefined>(() =>
+    pendingSaves.has(key) ? undefined : drafts.get(key),
+  );
   const [failed, setFailed] = useState(false);
+  const [reading, setReading] = useState(true);
+  const sceneHeadCallback = useRef(onSceneHead);
+  useLayoutEffect(() => {
+    sceneHeadCallback.current = onSceneHead;
+  }, [onSceneHead]);
+  const reportSceneHead = (head: SceneHead | null) => sceneHeadCallback.current?.(head);
   const setDraft = (next: Draft) => {
     drafts.set(key, next);
     setDraftState(next);
   };
 
   useEffect(() => {
-    let current = true;
-    const kept = drafts.get(key);
-    void getEditorScene(gameId, scene)
-      .then((opened: EditorScene) => {
-        if (!current) return;
-        const held = drafts.get(key);
-        /* Unsaved edits stay; otherwise the head (perhaps an agent's newer revision) is what opens. */
-        if (held && held.history.present !== held.saved) {
-          setDraft({ ...held, sprites: sceneSprites(opened, held.history.present.packAdapter) });
-          return;
-        }
-        setDraft({ rev: opened.rev, saved: opened.doc, history: historyOf(opened.doc), sprites: sceneSprites(opened) });
+    const controller = new AbortController();
+    const pending = pendingSaves.get(key);
+    setDraftState(pending ? undefined : drafts.get(key));
+    setFailed(false);
+    setReading(true);
+    async function openScene() {
+      // A save may still be finishing if this scene was closed and reopened.
+      if (pending) await pending.catch(() => undefined);
+      if (controller.signal.aborted) return;
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
+      const opened = await getEditorScene(gameId, scene, signal);
+      if (controller.signal.aborted) return;
+      reportSceneHead({ doc: opened.doc, rev: opened.rev });
+      const held = drafts.get(key);
+      /* Unsaved edits stay; otherwise the head (perhaps an agent's newer revision) is what opens. */
+      if (held && held.history.present !== held.saved) {
+        setDraft({ ...held, sprites: sceneSprites(opened, held.history.present.packAdapter) });
+        return;
+      }
+      setDraft({ rev: opened.rev, saved: opened.doc, history: historyOf(opened.doc), sprites: sceneSprites(opened) });
+    }
+    void openScene()
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        reportSceneHead(null);
+        const kept = drafts.get(key);
+        if (kept) setDraftState(kept);
+        else setFailed(true);
       })
-      .catch(() => current && !kept && setFailed(true));
-    return () => {
-      current = false;
-    };
+      .finally(() => {
+        if (!controller.signal.aborted) setReading(false);
+      });
+    return () => controller.abort();
     /* reopen only when the scene changes */
   }, [key]);
 
-  const open = draft !== undefined && !failed;
+  const present = draft?.history.present;
+  const sprites = draft?.sprites;
+  const pack = useMemo(
+    () => (present && sprites ? packFor(present, sprites) : undefined),
+    [present?.packAdapter, present?.layers, sprites],
+  );
+  const open = pack !== undefined && !failed;
   useEffect(() => {
     onOpen?.(open);
     return () => onOpen?.(false);
   }, [open, onOpen]);
 
   /* A scenario chip names no scene document: nothing opens, and the game stays in view. */
-  if (!draft || failed) return null;
-  return <MapEditorReady gameId={gameId} scene={scene} draft={draft} setDraft={setDraft} />;
+  if (!draft || !pack || failed) return null;
+  return (
+    <MapEditorReady
+      gameId={gameId}
+      scene={scene}
+      draft={draft}
+      pack={pack}
+      reading={reading}
+      setDraft={setDraft}
+      onSceneHead={reportSceneHead}
+      onSaving={onSaving}
+    />
+  );
 }
 
 function MapEditorReady({
   gameId,
   scene,
   draft,
+  pack,
+  reading,
   setDraft,
+  onSceneHead,
+  onSaving,
 }: {
   gameId: string;
   scene: string;
   draft: Draft;
+  pack: MapPack;
+  reading: boolean;
   setDraft(next: Draft): void;
+  onSceneHead(head: SceneHead): void;
+  onSaving?(saving: boolean): void;
 }) {
   const doc = draft.history.present;
-  const pack = useMemo(() => packFor(doc, draft.sprites), [doc.packAdapter, doc.layers, draft.sprites]);
   const [tool, setTool] = useState<Tool>('select');
-  const [group, setGroup] = useState<string>(pack?.groups[0] ?? '');
+  const [group, setGroup] = useState<string>(pack.groups[0] ?? '');
   const [armed, setArmed] = useState<string>();
   const [selection, setSelection] = useState<TileRef>();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [layersOpen, setLayersOpen] = useState(false);
   const [hover, setHover] = useState<Cell>();
   const [saving, setSaving] = useState(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   /** A stroke or drag in progress: the document it started from, and where a dragged piece would land. */
   const stroke = useRef<{
     start: SceneDoc;
@@ -151,7 +210,6 @@ function MapEditorReady({
   }, []);
 
   const items = useMemo(() => {
-    if (!pack) return {};
     const byGroup: Record<string, string[]> = {};
     for (const asset of Object.keys(draft.sprites).sort()) {
       const sprite = draft.sprites[asset]!;
@@ -164,7 +222,6 @@ function MapEditorReady({
 
   const labels = useMemo(() => assetLabels(Object.keys(draft.sprites)), [draft.sprites]);
 
-  if (!pack) return null;
   const activePack = pack;
   const adapter = pack.adapter;
   const shown = strokeDoc ?? doc;
@@ -268,29 +325,34 @@ function MapEditorReady({
   }
 
   async function save() {
-    if (!dirty || saving) return;
+    const key = `${gameId}/${scene}`;
+    if (!dirty || reading || pendingSaves.has(key)) return;
     editorSfx('confirm');
     setSaving(true);
+    onSaving?.(true);
     try {
-      const result = await saveEditorScene(gameId, scene, { baseRev: draft.rev, doc, label: 'Map maker' });
+      const pending = saveEditorScene(gameId, scene, { baseRev: draft.rev, doc, label: 'Map maker' });
+      pendingSaves.set(key, pending);
+      const result = await pending;
       /* Edits made while the save was out are newer than this render's draft: start from the kept one. */
-      const latest = drafts.get(`${gameId}/${scene}`) ?? draft;
+      const latest = drafts.get(key) ?? draft;
+      const next = { ...latest, rev: result.rev, saved: result.doc };
       if (latest.history.present === doc) {
         /* The head comes back with Kevin's units locked (and any agent work merged around them). */
-        setDraft({
-          ...latest,
-          rev: result.rev,
-          saved: result.doc,
-          history: { ...latest.history, present: result.doc },
-        });
+        next.history = { ...latest.history, present: result.doc };
+      }
+      if (mounted.current) {
+        setDraft(next);
+        onSceneHead({ doc: result.doc, rev: result.rev });
       } else {
-        /* Keep the newer edits on screen and unsaved; the next save sends them on top of this revision. */
-        setDraft({ ...latest, rev: result.rev, saved: result.doc });
+        drafts.set(key, next);
       }
     } catch {
       pushToast('Not saved');
     } finally {
-      setSaving(false);
+      pendingSaves.delete(key);
+      onSaving?.(false);
+      if (mounted.current) setSaving(false);
     }
   }
 
@@ -407,10 +469,10 @@ function MapEditorReady({
         <GlassPane strong className="map-pill">
           <GlassOrb
             className="map-save"
-            tone={!dirty || saving ? 'glass' : 'go'}
+            tone={!dirty || reading || saving ? 'glass' : 'go'}
             aria-label={dirty ? 'Save' : 'Saved'}
             aria-busy={saving}
-            disabled={!dirty || saving}
+            disabled={!dirty || reading || saving}
             onClick={() => void save()}
           >
             <Icon name="check" />

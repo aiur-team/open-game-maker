@@ -5,14 +5,14 @@ import { atlasRow } from './catalog-ids.js';
 import { atlasTaxonomy, taxonomyAtlas, taxonomyPackSets } from './catalog-taxonomy-data.js';
 import { taxonomyAssetIndex } from './catalog-taxonomy-index.js';
 import { catalogTaxonomy } from './catalog-taxonomy.js';
-import type { CatalogIndex } from './catalog.js';
+import type { CatalogSource } from './catalog-snapshot.js';
 import { taxonomyThumbnailNodePaths } from './taxonomy-thumbnail-selection.js';
 import { taxonomyThumbnailNodeKey, thumbnailRightsKey, type TaxonomyThumbnail } from './taxonomy-thumbnail-store.js';
 import type { TaxonomyAssignment } from './taxonomy.js';
 
-async function eligibleSources(catalog: CatalogIndex, ids: ReadonlySet<string>) {
+async function eligibleSources(catalog: CatalogSource, ids: ReadonlySet<string>) {
   const sets = taxonomyPackSets();
-  const { byId } = await taxonomyAssetIndex(catalog.assets);
+  const byId = catalog.snapshot ?? (await taxonomyAssetIndex(catalog.assets)).byId;
   const assignments = new Map<string, { nodes: Set<string>; rights: string; canAppearInScene: boolean }>();
   const record = (source: TaxonomyAssignment, rights: Parameters<typeof thumbnailRightsKey>[0]) => {
     assignments.set(source.id, {
@@ -30,7 +30,7 @@ async function eligibleSources(catalog: CatalogIndex, ids: ReadonlySet<string>) 
       atlasIds.push(id);
       continue;
     }
-    const asset = byId.get(id);
+    const asset = 'asset' in byId ? byId.asset(id) : byId.get(id);
     if (asset && asset.cardType !== 'collection' && catalogAssetVisible(asset) && asset.rights.uses.length)
       record(catalogTaxonomy(asset, sets), asset.rights);
   }
@@ -55,13 +55,14 @@ async function eligibleSources(catalog: CatalogIndex, ids: ReadonlySet<string>) 
 
 /** Resolve the current rights and taxonomy of the contributors to one or more thumbnails. */
 export async function taxonomyThumbnailEligibility(
-  catalog: CatalogIndex,
+  catalog: CatalogSource,
   entries: Iterable<Pick<TaxonomyThumbnail, 'assetIds'>>,
 ): Promise<(key: string, entry: Pick<TaxonomyThumbnail, 'kind' | 'assetIds' | 'rights'>) => boolean> {
   const ids = new Set<string>();
   for (const entry of entries) for (const id of entry.assetIds) ids.add(id);
   if (!ids.size) return () => false;
   const sources = await eligibleSources(catalog, ids);
+  if (catalog.snapshot && !catalog.snapshot.isCurrent()) return () => false;
   return (key, entry) => {
     if (!entry.assetIds.length) return false;
     if (entry.kind === 'grid') {

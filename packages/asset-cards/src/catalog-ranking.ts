@@ -44,13 +44,18 @@ function compareAssets(a: RankedCatalogAsset, b: RankedCatalogAsset): number {
   return compareCatalogRank(a.rank, b.rank) || compareIds(a.asset.id, b.asset.id);
 }
 
-function keepInPack(pack: RankedCatalogAsset[], row: RankedCatalogAsset, limit: number): void {
-  if (pack.length === limit && compareAssets(row, pack[pack.length - 1]!) >= 0) return;
+function keepInPack(
+  pack: RankedCatalogAsset[],
+  row: RankedCatalogAsset,
+  limit: number,
+  compare: typeof compareAssets,
+): void {
+  if (pack.length === limit && compare(row, pack[pack.length - 1]!) >= 0) return;
   let start = 0;
   let end = pack.length;
   while (start < end) {
     const middle = Math.floor((start + end) / 2);
-    if (compareAssets(row, pack[middle]!) < 0) end = middle;
+    if (compare(row, pack[middle]!) < 0) end = middle;
     else start = middle + 1;
   }
   pack.splice(start, 0, row);
@@ -58,32 +63,47 @@ function keepInPack(pack: RankedCatalogAsset[], row: RankedCatalogAsset, limit: 
 }
 
 /** Count every match, but retain only rows that can still reach the first `limit` results. */
-export function rankCatalogMatches(
+export function* rankCatalogMatches(
   assets: Iterable<CatalogAsset>,
   rank: (asset: CatalogAsset) => CatalogRank,
   worded: boolean,
   limit?: number,
   filter?: (asset: CatalogAsset) => boolean,
-): { ranked: RankedCatalogAsset[]; matches: Record<string, number>; total: number } {
+  count?: (asset: CatalogAsset) => void,
+  orderedOffset?: number,
+  project?: (asset: CatalogAsset) => CatalogAsset,
+  alphabetical?: (a: CatalogAsset, b: CatalogAsset) => number,
+): Generator<void, { ranked: RankedCatalogAsset[]; matches: Record<string, number>; total: number }> {
   const rows: RankedCatalogAsset[] = [];
   const packs = new Map<string, RankedCatalogAsset[]>();
   const matches: Record<string, number> = Object.create(null) as Record<string, number>;
   let total = 0;
+  let processed = 0;
+  const compare = alphabetical
+    ? (a: RankedCatalogAsset, b: RankedCatalogAsset) =>
+        alphabetical(a.asset, b.asset) || compareIds(a.asset.id, b.asset.id)
+    : compareAssets;
+  const row = (asset: CatalogAsset) => ({ rank: rank(asset), asset: project ? project(asset) : asset });
   for (const asset of assets) {
+    if (++processed % 512 === 0) yield;
     if (filter && !filter(asset)) continue;
+    count?.(asset);
     const id = asset.pack.id;
     matches[id] = (matches[id] ?? 0) + 1;
     total++;
-    if (limit === undefined) rows.push({ asset, rank: rank(asset) });
+    if (orderedOffset !== undefined) {
+      if (total > orderedOffset && rows.length < limit!) rows.push(row(asset));
+    } else if (limit === undefined) rows.push(row(asset));
     else if (limit > 0) {
       // A discarded row has `limit` predecessors from its own pack, even after ties alternate between packs.
       const key = worded ? id : '';
       let pack = packs.get(key);
       if (!pack) packs.set(key, (pack = []));
-      keepInPack(pack, { asset, rank: rank(asset) }, limit);
+      keepInPack(pack, row(asset), limit, compare);
     }
   }
-  const ordered = (limit === undefined ? rows : [...packs.values()].flat()).sort(compareAssets);
+  if (orderedOffset !== undefined) return { ranked: rows, matches, total };
+  const ordered = (limit === undefined ? rows : [...packs.values()].flat()).sort(compare);
   const ranked = worded
     ? spreadTies(
         ordered,

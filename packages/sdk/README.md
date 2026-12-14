@@ -162,6 +162,14 @@ For a camera-based editable surface, add `editor.project` to manifest capabiliti
 or `null` when the ray misses. The editor uses the result for placement and translation, preserving negative world
 coordinates. Games without the capability retain the legacy logical-coordinate mapping.
 
+### Opening saved scenes
+
+Implement `GameInstance.loadScene({ rev, doc })` to open a saved scene from the editor's Scenes strip. The SDK
+advertises the hook when the game is ready. Apply the document to the running game synchronously and validate anything
+the game requires before replacing its current scene. Throw if the document cannot be opened so the editor can report
+the failure. The hook receives the persisted scene revision. The game owns its save and design state.
+A scene-load request can contain up to 16,777,216 serialized characters, including the scene head and its envelope.
+
 ## Editor camera
 
 The host sends `editor.camera { mode: 'follow' | 'free', target?: entityId }` (a room watcher's Follow/Free toggle).

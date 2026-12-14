@@ -1,9 +1,9 @@
-import { sharedCardIndex } from '../catalog/card-index-cache.js';
 import { extname } from 'node:path';
 import { and, desc, eq, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 
-import { fallbackEditorPalette, packOf, type ResolvedCard } from '@ogm/asset-cards';
+import { fallbackEditorPalette, packOf } from '@ogm/asset-cards';
+import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import { loadEnv } from '@ogm/config';
 import { AgreedScope, type AssetsLock } from '@ogm/contracts';
 import { schema } from '@ogm/db';
@@ -140,23 +140,22 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new HttpError(404, 'editor_assets_unavailable');
         }
       }
-      let cards: ResolvedCard[] = [];
-      const thumbnails = new Map<string, string>();
-      if (assetsRoot && assets.length > 0) {
-        const index = await sharedCardIndex(assetsRoot);
-        cards = index.cards;
-        const packs = new Set(assets.map((asset) => packOf(asset.id)).filter((pack) => pack !== undefined));
-        await Promise.all(
-          Object.values(index.collections).map(async (card) => {
-            const pack = packOf(card.id);
-            if (!pack || !packs.has(pack)) return;
-            const url = await thumbnailUrl(c.get('deps').blobStore, card);
-            if (url) thumbnails.set(pack, url);
-          }),
-        );
-      }
       const ids = assets.map((entry) => entry.id);
-      const palette = fallbackEditorPalette(ids, cards, (card) => thumbnails.get(packOf(card.id) ?? ''));
+      const packs = new Set(ids.map(packOf).filter((pack) => pack !== undefined));
+      const index =
+        assetsRoot && ids.length > 0
+          ? await readPublishedCards(assetsRoot, { ids, collectionPacks: [...packs] })
+          : undefined;
+      const thumbnails = new Map<string, string>();
+      await Promise.all(
+        Object.values(index?.collections ?? {}).map(async (card) => {
+          const pack = packOf(card.id);
+          if (!pack || !packs.has(pack)) return;
+          const url = await thumbnailUrl(deps.blobStore, card);
+          if (url) thumbnails.set(pack, url);
+        }),
+      );
+      const palette = fallbackEditorPalette(ids, index?.cards ?? [], (card) => thumbnails.get(packOf(card.id) ?? ''));
       const locked = new Map(assets.map((asset) => [asset.id, asset]));
       palette.palette.items = palette.palette.items.map((item) => {
         const thumbnail = item.thumbnail ?? thumbnails.get(packOf(item.prefab) ?? '');
@@ -207,18 +206,18 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       return c.json(palette);
     })
     .get('/games/:gameId/editor/scenes', async (c) => {
-      const target = checkout(c);
+      const game = authorizedGame(c, 'game.edit');
+      const target = sceneCheckout(c.get('deps').db, game);
       c.header('Cache-Control', 'private, no-store');
-      let files;
-      try {
-        files = await listSceneDocs(target.checkout, target.path, sceneGameSlugs(c.get('deps').db, target.game));
-      } catch {
-        throw new HttpError(404, 'scenery_source_unavailable');
-      }
-      /* Once a scene is opened, the shared store (#1209) holds its history; the repository copy only lists the rest. */
-      const shared = listScenes(c.get('deps').db, target.game.id);
+      const db = c.get('deps').db;
+      const files = target
+        ? await listSceneDocs(target.checkout, target.path, sceneGameSlugs(db, game)).catch(() => undefined)
+        : undefined;
+      /* The shared scene history remains available while the repository checkout is offline. */
+      const shared = listScenes(db, game.id);
+      if (!files && shared.length === 0) throw new HttpError(404, 'scenery_source_unavailable');
       const ids = new Set(shared.map((scene) => scene.id));
-      const scenes = [...shared, ...files.filter((scene) => !ids.has(scene.id))].sort((a, b) =>
+      const scenes = [...shared, ...(files ?? []).filter((scene) => !ids.has(scene.id))].sort((a, b) =>
         a.id.localeCompare(b.id),
       );
       return c.json({ scenes });

@@ -9,6 +9,7 @@ export interface GameBridgeOptions {
   validate: Validator;
   onMessage: (env: Envelope<string, unknown>) => void;
   helloPayload: unknown;
+  allowLargeScene?: boolean;
 }
 let nextHelloId = 0;
 // prettier-ignore
