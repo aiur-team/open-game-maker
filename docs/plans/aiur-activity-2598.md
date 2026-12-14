@@ -17,6 +17,9 @@ Activity implementation can start once Kevin signs off on the updated Activity p
   3. More than one repository in a mount, for "All my games".
   4. Host rows with no ticket, for OGM jobs.
   5. A grant that does not travel in one request header. The token names every member, so OGM caps a game at about 300 tickets, fewer for longer repository names.
+- The proxy merged in [#2978](https://github.com/its-everdred/open-game-maker/pull/2978). Both Aiur packages were still at `52ff6755` afterwards.
+- The five gaps do not concern the ticket modal. `@aiur/ticket-detail/view` has slots for the document, conversation and composer, but it writes its own `Close` and `Refresh` button text and a `Document` heading. OGM's app UI uses icon buttons with no visible label, so the host needs a way to supply them.
+- The [sign-off](../design/ux-canvas/signoff.md) on `main` marks the Activity, BuildOrder and TicketChat artboards as changed and awaiting Kevin's look. The screens and the modal wait for that.
 
 ## Aiur issue handoff for the PC session
 
