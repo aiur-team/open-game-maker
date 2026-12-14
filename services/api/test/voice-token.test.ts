@@ -280,6 +280,27 @@ describe('POST /api/v1/voice/token', () => {
 });
 
 describe('POST /api/v1/voice/dictation-token', () => {
+  it('can mint a report dictation token without replacing the active conversation briefing', async () => {
+    const { request, gameId } = await setup();
+    const conversation = buildTarget(gameId);
+    const report = {
+      kind: 'edit',
+      game_id: gameId,
+      session_id: '123e4567-e89b-42d3-a456-426614174000',
+      creator_id: creator.userId,
+    };
+    expect((await request(creator, conversation)).status).toBe(200);
+
+    const response = await request(creator, report, '/api/v1/voice/dictation-token?briefing=false');
+
+    expect(response.status).toBe(200);
+    expect(decode(((await response.json()) as { token: string }).token).claims).toMatchObject({
+      scope: 'dictate',
+      target: report,
+    });
+    expect(activeTargetFor(creator.userId)).toEqual(conversation);
+  });
+
   it('allows only the instance owner to dictate a core review and never mints a conversational token for it', async () => {
     const { request } = await setup();
     const target = {

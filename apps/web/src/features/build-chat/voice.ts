@@ -35,6 +35,10 @@ export function voiceProbeFailure(error: unknown): VoiceAvailability {
   return { available: false, code: error instanceof ApiError ? `api_${error.status}` : 'probe_failed' };
 }
 
-export function connectDictation(target: VoiceTarget): Promise<DictationConnection> {
-  return api<VoiceTokenResponse>('/voice/dictation-token', { method: 'POST', reauthenticate: true, json: { target } });
+export function connectDictation(
+  target: VoiceTarget,
+  { registerBriefing = true }: { registerBriefing?: boolean } = {},
+): Promise<DictationConnection> {
+  const path = registerBriefing ? '/voice/dictation-token' : '/voice/dictation-token?briefing=false';
+  return api<VoiceTokenResponse>(path, { method: 'POST', reauthenticate: true, json: { target } });
 }

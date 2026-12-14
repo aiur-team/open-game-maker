@@ -50,12 +50,20 @@ test('a review card plays its slice inline, straight into the scenario', async (
   expect(elapsed, 'tap to a running slice').toBeLessThan(5_000);
   expect(await game.evaluate(() => window.__fixture.params)).toMatchObject({ scenario: 'endless/wave-3' });
   await slice.getByRole('button', { name: 'Menu' }).click();
-  await slice.getByRole('button', { name: /report a (bug|problem)/i }).click();
-  await expect(slice.getByRole('textbox').first()).toBeVisible();
+  const pause = slice.getByRole('dialog', { name: /^(Paused|Game menu)$/ });
+  await pause.getByRole('button', { name: 'Report a bug' }).click();
+  const report = slice.getByRole('dialog', { name: 'Report a bug' });
+  const description = report.getByRole('textbox', { name: 'Describe the issue' });
+  const typeInstead = report.getByRole('button', { name: 'Type instead' });
+  await expect(description.or(typeInstead)).toBeVisible();
+  if (await typeInstead.isVisible()) await typeInstead.click();
+  await expect(description).toBeEditable();
   /* The reviewed build, not the branch head. */
   expect(designs).toContain(`/api/v1/games/${gameId}/builds/b_wave/design`);
   await page.waitForTimeout(1_000);
   await capture(page, testInfo, 'review-slice-playing');
+  await report.getByRole('button', { name: 'Cancel' }).click();
+  await expect(pause.getByRole('button', { name: 'Resume' })).toBeVisible();
   await testInfo.attach('tap-to-slice-ms', { body: String(elapsed), contentType: 'text/plain' });
 });
 

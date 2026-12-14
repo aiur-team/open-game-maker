@@ -240,6 +240,9 @@
   -webkit-backdrop-filter: var(--ogm-component-orb-blur);
   backdrop-filter: var(--ogm-component-orb-blur);
 }
+.ogm-glass-orb.ogm-orb-over-artwork {
+  --ogm-component-orb-fill: color-mix(in srgb, var(--night-3) 85%, transparent);
+}
 .ogm-glass-orb.ogm-size-sm {
   width: var(--ogm-orb-sm);
   height: var(--ogm-orb-sm);
@@ -767,6 +770,42 @@ textarea.ogm-glass-input {
   ),
 .ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
   box-shadow: var(--ogm-component-action-shadow);
+}
+.ogm-glass-button.ogm-shape-screenshot {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 9 / 16;
+  border: 1px solid color-mix(in srgb, var(--ogm-ink-ink) 18%, transparent);
+  border-radius: var(--ogm-radius-sm);
+  background: var(--ogm-ground-night);
+  box-shadow: none;
+}
+.ogm-glass-button.ogm-shape-screenshot[aria-pressed='false'] {
+  opacity: 0.45;
+}
+.ogm-shape-screenshot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ogm-shape-screenshot > b {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 3px 6px;
+  border-radius: var(--ogm-radius-xs);
+  color: var(--ogm-ink-ink);
+  background: color-mix(in srgb, var(--ogm-ground-night) 75%, transparent);
+  font: 800 calc(11px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.ogm-glass-tag.ogm-tag-danger {
+  border-color: var(--ogm-role-danger);
+  color: var(--ogm-role-danger-ink);
 }
 .ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded)::before {
   content: none;

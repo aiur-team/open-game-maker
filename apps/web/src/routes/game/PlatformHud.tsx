@@ -27,7 +27,8 @@ import {
 } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
-import { BugComposer, type BugCapture, type BugReplay, type FileBug } from '../../features/game-menu/BugComposer';
+import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/BugComposer';
+import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
 import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
@@ -84,6 +85,10 @@ type PlatformHudProps = {
   captureBugReplay?(): Promise<BugReplay | undefined>;
   /** The host's log that rides along with a bug. */
   bugLog?(): string;
+  bugVersion?: string;
+  bugPrivateIssue?: boolean;
+  bugErrorCount?(): number;
+  bugDictationOwner?: { gameId: string; creatorId: string };
   onResume(): void;
 };
 
@@ -158,6 +163,10 @@ export function PlatformHud({
   captureBugStills,
   captureBugReplay,
   bugLog,
+  bugVersion,
+  bugPrivateIssue,
+  bugErrorCount,
+  bugDictationOwner,
   onResume,
 }: PlatformHudProps) {
   const visible = open ?? paused;
@@ -179,6 +188,7 @@ export function PlatformHud({
   const [settings, setSettings] = useState<PlayerSettings>(() => loadSettings());
   const [page, setPage] = useState<Page>('pause');
   const [log, setLog] = useState('');
+  const [reportErrorCount, setReportErrorCount] = useState(0);
   const [optionValues, setOptionValues] = useState<Record<string, boolean | string | number>>(() =>
     loadGameOptions(gameId, gameOptions ?? []),
   );
@@ -357,6 +367,7 @@ export function PlatformHud({
   const openBug = onFileBug
     ? () => {
         setLog(bugLog?.() ?? '');
+        setReportErrorCount(bugErrorCount?.() ?? 0);
         setPage('bug');
       }
     : undefined;
@@ -476,7 +487,20 @@ export function PlatformHud({
           </MenuPanel>
         </div>
       ) : null}
-      {visible && page === 'saves' && slots !== undefined ? (
+      {visible && page === 'bug' && onFileBug ? (
+        <BugReportSheet
+          log={log}
+          gameTitle={gameTitle}
+          version={bugVersion}
+          privateIssue={bugPrivateIssue}
+          errorCount={reportErrorCount}
+          dictationOwner={bugDictationOwner}
+          fileBug={onFileBug}
+          captureStills={captureBugStills}
+          captureReplay={captureBugReplay}
+          onBack={back}
+        />
+      ) : visible && page === 'saves' && slots !== undefined ? (
         <SaveSlotsSheet
           slots={slots}
           historyThumbnails={historyThumbnails}
@@ -528,23 +552,13 @@ export function PlatformHud({
         >
           <MenuPanel
             className="platform-pause-dialog"
-            label={page === 'pause' ? label : page === 'bug' ? 'File a bug' : (title ?? label)}
+            label={page === 'pause' ? label : (title ?? label)}
             title={page === 'pause' ? (gameTitle ?? label) : (title ?? label)}
-            onBack={page === 'pause' || page === 'bug' ? undefined : back}
+            onBack={page === 'pause' ? undefined : back}
             backRef={backRef}
-            bare={page === 'bug'}
             onKeyDown={page === 'more' ? undefined : handleMenuKeyDown}
           >
-            {page === 'bug' && onFileBug ? (
-              <BugComposer
-                backRef={backRef}
-                log={log}
-                fileBug={onFileBug}
-                captureStills={captureBugStills}
-                captureReplay={captureBugReplay}
-                onBack={() => setPage('pause')}
-              />
-            ) : page === 'pause' ? (
+            {page === 'pause' ? (
               <PlayRoot
                 pauseName={pauseName}
                 countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
