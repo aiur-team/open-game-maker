@@ -33,7 +33,8 @@ The "design pass" column names the pass that last changed the artboard. All four
 - **held** (2026-12-12, Executor): the held-screens pass, listed under the state above.
 - **handheld** (2026-12-12, Executor): the Handheld page (#2664, #2657, #2691, #2701, #2640, #2668, #2683, #2667,
   #2670, #2671, #2672, #2711).
-- **r12** (2026-12-12): Editor v2 (#2871), a new page; every artboard on it is "new (r12); awaiting his look".
+- **r12** (2026-12-12): Editor v2 (#2871), a new page.
+- **r13** (2026-12-12): his notes on the r12 Editor v2 cards (#2871).
 - **r11** (2026-12-12): Kevin's wave 11 note on the cost estimate over the balance (#2622). ComposerCostOver is
   "changes requested, applied (r11)" and waits for his look.
 - **r10** (2026-12-12): Kevin's wave 10 note on two-way voice (#2617). Every artboard it changed is "changes
@@ -142,18 +143,20 @@ The sound browser also follows the one asset browser (ABSound, below).
 | V2CellarArenaDesktop | signed off (r12 review) | approved | none | r12 |
 | V2CellarArena, V2CellarArenaLandscape | no verdict yet (left unpicked in the r12 review) | — | unchanged since r12 | r12 |
 | V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop | signed off (r12 review) | approved | none | r12 |
-| V2BlobsStage, V2BlobsStageLandscape, V2BlobsStageDesktop | superseded: removed in r13, removal approved (r13 card, 2026-12-13) | "map now makes no sense with new redesign and background, remove that tab" | the Stage tab and its three artboards are gone from the canvas | r13 |
+| V2BlobsStage, V2BlobsStageLandscape, V2BlobsStageDesktop | signed off: removal approved (r13 card, 2026-12-13); removed, do not build | "map now makes no sense with new redesign and background, remove that tab" | the Stage tab and its three artboards are gone from the canvas | r13 |
 | V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop | signed off (r13 card, 2026-12-13) | approved | the category nav is Rules and Sound (no Stage tile) | r13 |
 | V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop | signed off (r12 review) | approved | none | r12 |
 | V2LokiTuning, V2LokiTuningLandscape | signed off (r13 card, 2026-12-13) | "add top level arena to choose between all enemies and stats to test", then approved | an Arena tile before Tuning in the category nav | r13 |
-| V2LokiTuningDesktop | changes requested; applied (r13); not listed in the r13 card verdict | "add top level arena to choose between all enemies and stats to test" | an Arena tile before Tuning in the category nav | r13 |
+| V2LokiTuningDesktop | changes requested; applied (r13), awaiting his look (not listed in the r13 card verdict) | "add top level arena to choose between all enemies and stats to test" | an Arena tile before Tuning in the category nav | r13 |
 | V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop | signed off (r13 card, 2026-12-13) | approved | Arena › Enemies or Bosses, the picked one's health, damage, speed and count, Test | r13 |
 | V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop | signed off (r12 review) | approved | none | r12 |
 | V2PlaceDrag | signed off (r13 card, 2026-12-13) | "no background once you drag off the card, make item start to animate if it has an idle animation. some of the chosen settings aren't needed like "placement" and some should be sliders not buttons", then approved | the dragged brute has no card behind it and plays an idle loop | r13 |
-| V2PlaceDrop, V2PlaceEdit, V2PlacePlay | signed off with notes (r12 review: all 13 flow artboards approved); notes applied (r13) | (as above) | Place 2 and 3 play the idle loop; Place 4 unchanged | r13 |
+| V2PlaceDrop, V2PlaceEdit | changes requested; applied (r13), awaiting his look (approved with a note in r12; not listed in the r13 card verdict) | (as above) | Place 2 and 3 play the idle loop | r13 |
+| V2PlacePlay | signed off (r12 review: all 13 flow artboards approved) | (as above) | none | r12 |
 | V2SceneCrypt | signed off (r13 card, 2026-12-13) | (as above), then approved | the dragged gravestone has no card behind it (no idle: it has none) | r13 |
-| V2SceneNew, V2SceneFloors, V2SceneSettings, V2ScenePool, V2SceneTry | signed off with notes (r12 review); notes applied (r13) | (as above) | How often is a slider | r13 |
-| V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape | signed off with notes (r12 review); notes applied (r13) | (as above) | no Placement; Quick spawn, Floor shown and Scenes are sliders | r13 |
+| V2SceneSettings | changes requested; applied (r13), awaiting his look (approved with a note in r12; not listed in the r13 card verdict) | (as above) | How often is a slider | r13 |
+| V2SceneNew, V2SceneFloors, V2ScenePool, V2SceneTry | signed off (r12 review) | (as above) | none | r12 |
+| V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape | changes requested; applied (r13), awaiting his look (approved with a note in r12; not listed in the r13 card verdict) | (as above) | no Placement; Quick spawn, Floor shown and Scenes are sliders | r13 |
 | V2NavCollapsed, V2NavCollapsedLandscape | signed off (r12 review) | approved | none | r12 |
 
 ## Play / Edit test
