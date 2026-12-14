@@ -100,7 +100,7 @@ The forfeit *policy* (`continue` / `skip` / `surrender`) is the game's: the room
 
 ## Paired devices
 
-A paired handheld joins with a grant that also carries `deviceId` and `buildId`. The API issues one only for a protocol-2 `playing` room, and the room refuses it elsewhere or for any other build. A device never holds the editor session.
+A paired handheld joins with a grant that also carries `deviceId` and `buildId`. The API issues one only for a `playing` room. The room also requires protocol 2 and the grant's build, refuses it while the owner has switched the room to editing, and drops seated devices at that switch. A device never holds the editor session.
 
 Removing a device calls `POST /internal/devices/:deviceId/revoke`: its sessions are closed and its earlier grants are refused. The seat belongs to the account, so it gets the ordinary rejoin window and the account's browser keeps or retakes it.
 

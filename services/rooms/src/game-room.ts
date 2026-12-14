@@ -202,7 +202,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (this.ending) rejection({ code: 'ROOM_ENDED' }, 410);
     const refused = deviceRefusal(grant, options.data.buildId, {
       buildId: this.state.pin.buildId,
-      matchRoom: this.isV2 && this.initialPhase === 'playing',
+      matchRoom: this.isV2 && this.initialPhase === 'playing' && this.state.phase === 'playing',
     });
     if (refused === 'GRANT_INVALID') rejection({ code: refused }, 401);
     if (refused === 'BUILD_MISMATCH') rejection({ code: refused, expected: this.state.pin.toJSON() }, 409);
@@ -415,9 +415,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   /* No forced leave: the seat is the account's, so it gets the ordinary rejoin window instead of a forfeit. */
-  evictDevice(deviceId: string): void {
+  evictDevices(deviceId?: string): void {
     for (const client of [...this.clients]) {
-      if (clientGrant(client).deviceId !== deviceId) continue;
+      const held = clientGrant(client).deviceId;
+      if (held === undefined || (deviceId !== undefined && held !== deviceId)) continue;
       client.send('ended', { reason: 'revoked' });
       client.leave(4001);
     }
@@ -1286,6 +1287,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   private setPhase(phase: GameRoomState['phase']): void {
     if (phase !== 'playing') this.clearMatchPause();
+    if (phase === 'editing' || phase === 'migrating') this.evictDevices();
     this.state.phase = phase;
     this.state.phaseAt = Date.now();
     if (phase === 'ended') this.matchAwayHolds.clear();
@@ -1374,7 +1376,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
 export function revokeDevice(deviceId: string): void {
   markDeviceRevoked(deviceId);
-  for (const room of liveRooms.values()) room.evictDevice(deviceId);
+  for (const room of liveRooms.values()) room.evictDevices(deviceId);
 }
 
 export function roomCount(): number {

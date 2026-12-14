@@ -48,6 +48,21 @@ export function requireDevicePaired(deps: AppDeps, principal: RoomPrincipal): vo
   }
 }
 
+/* A removed device's session outlives a failed eviction, so keep trying for about as long as a grant lasts. */
+const EVICTION_RETRY_MS = [2_000, 10_000, 60_000, 300_000];
+
+async function evictDevice(deps: AppDeps, deviceId: string, fetchImpl: typeof fetch, retryMs: number[]) {
+  try {
+    await revokeRelayDevice(deps, deviceId, fetchImpl);
+  } catch (error) {
+    const [delay, ...later] = retryMs;
+    if (delay !== undefined) {
+      setTimeout(() => void evictDevice(deps, deviceId, fetchImpl, later).catch(() => {}), delay).unref();
+    }
+    throw error;
+  }
+}
+
 /** A device can only be in an open room its account hosts or joined, so without one rooms need not be reachable. */
 export async function invalidateDeviceRoomAccess(
   deps: AppDeps,
@@ -68,5 +83,5 @@ export async function invalidateDeviceRoomAccess(
       ),
     )
     .get();
-  if (openRoom) await revokeRelayDevice(deps, deviceId, fetchImpl);
+  if (openRoom) await evictDevice(deps, deviceId, fetchImpl, EVICTION_RETRY_MS);
 }

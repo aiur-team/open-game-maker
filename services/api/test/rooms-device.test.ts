@@ -4,6 +4,8 @@ import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mintClaimToken } from '../src/devices/pairing.js';
+import { revokeDevice } from '../src/devices/store.js';
+import { invalidateDeviceRoomAccess } from '../src/rooms/device.js';
 import { createRoom, createRoomInvitation, freshRoomGrant } from '../src/rooms/rooms.js';
 import { asUser, installUsers, makeApp, makeDeps, seedAccounts, type TestUser } from './helpers.js';
 
@@ -45,11 +47,14 @@ async function fixture() {
     .run();
   deps.db.insert(schema.gameEarlyAccess).values({ gameId: 'g-1', userId: member.userId }).run();
   let rooms = 0;
-  const relay = vi.fn(async (url: string | URL | Request) =>
-    String(url).endsWith('/internal/rooms')
-      ? Response.json({ roomId: `room-${(rooms += 1)}` }, { status: 201 })
-      : new Response(null, { status: 204 }),
-  );
+  const options = { protocol: 2, mode: 'host', teams: 'none', spectators: 'off', pauseOnDisconnect: true };
+  const relay = vi.fn(async (url: string | URL | Request) => {
+    if (String(url).endsWith('/internal/rooms')) {
+      return Response.json({ roomId: `room-${(rooms += 1)}` }, { status: 201 });
+    }
+    if (String(url).endsWith('/options')) return Response.json({ ...options, rulesetHash: '', ownerCanRejoin: true });
+    return new Response(null, { status: 204 });
+  });
   vi.stubGlobal('fetch', relay);
   const { app } = await makeApp(deps);
 
@@ -146,7 +151,7 @@ describe('a paired device in online rooms', () => {
 
     expect((await send(`/rooms/${roomId}/grant`, asDevice)).status).toBe(403);
     deps.db.delete(schema.gameEarlyAccess).run();
-    expect((await send(`/join/${token}`, asDevice)).status).toBeGreaterThanOrEqual(403);
+    expect((await send(`/join/${token}`, asDevice)).status).toBe(403);
 
     deps.db.insert(schema.gameEarlyAccess).values({ gameId: 'g-1', userId: member.userId }).run();
     expect((await send(`/join/${token}`, asDevice)).status).toBe(200);
@@ -174,5 +179,55 @@ describe('a paired device in online rooms', () => {
     expect(members().all()).toMatchObject([{ revokedAt: null }]);
     /* A request that authenticated just before the removal still signs nothing. */
     await expect(freshRoomGrant(deps, { ...member, deviceId }, roomId)).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe('a paired device in online rooms, beyond the first join', () => {
+  it('loses fresh grants with the account’s play access, even for a creator account', async () => {
+    const { deps, send, asDevice, hostRoom } = await fixture();
+    installUsers(deps, [owner, { ...member, capability: 'creator' }]);
+    const { roomId, token } = await hostRoom({ initialPhase: 'playing', protocol: 2 });
+    expect((await send(`/join/${token}`, asDevice)).status).toBe(200);
+
+    deps.db.delete(schema.gameEarlyAccess).run();
+    expect((await send(`/rooms/${roomId}/grant`, asDevice)).status).toBe(403);
+  });
+
+  it('is never handed an older match with other options', async () => {
+    const { send, asDevice } = await fixture();
+    const create = (maxPlayers: number) =>
+      send('/games/g-1/rooms', asDevice, {
+        branchId: 'main',
+        buildId: 'build-1',
+        initialPhase: 'playing',
+        protocol: 2,
+        maxPlayers,
+      });
+
+    const roomIdFor = async (maxPlayers: number) =>
+      ((await (await create(maxPlayers)).json()) as { roomId: string }).roomId;
+    const first = await roomIdFor(4);
+    expect(await roomIdFor(4)).toBe(first);
+    expect(await roomIdFor(2)).not.toBe(first);
+  });
+
+  it('is evicted from a room its account hosts, retrying until rooms answers', async () => {
+    const { deps, relay, send, asDevice } = await fixture();
+    const body = { branchId: 'main', buildId: 'build-1', initialPhase: 'playing', protocol: 2 };
+    expect((await send('/games/g-1/rooms', asDevice, body)).status).toBe(201);
+    revokeDevice(deps.db, member.userId, deviceId);
+    relay.mockClear();
+    relay.mockResolvedValueOnce(new Response(null, { status: 500 }));
+
+    vi.useFakeTimers();
+    try {
+      await expect(invalidateDeviceRoomAccess(deps, member.userId, deviceId, relay)).rejects.toMatchObject({
+        status: 503,
+      });
+      await vi.advanceTimersByTimeAsync(2_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(relay).toHaveBeenCalledTimes(2);
   });
 });
