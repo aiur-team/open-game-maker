@@ -12,7 +12,7 @@ import {
 import { swipeReviewMedia } from '../../../packages/gm-cli/src/qa-review-touch';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installNewRoutes } from './fixtures/new-routes';
-import { installGameApi } from './support/mock-game-api';
+import { buildId, installGameApi } from './support/mock-game-api';
 
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const runningJob = {
@@ -375,6 +375,10 @@ test('opens the play route from a build toast', async ({ page, hasTouch }) => {
   await page.route('**/api/v1/games/resolve/g_forest', (route) => json(route, { game: forest }));
   await page.route('**/api/v1/games/g_forest', (route) => json(route, forest));
   await page.route('**/api/v1/games/g_forest/play', (route) => json(route, { played: true }));
+  /* Play is recorded once the play document has a design snapshot to load. */
+  await page.route('**/api/v1/games/g_forest/branches/main/design', (route) =>
+    json(route, { rev: 1, buildId, doc: { globals: {} } }),
+  );
   await page.route('**/api/v1/notifications/stream', (route) =>
     route.fulfill({
       contentType: 'text/event-stream',

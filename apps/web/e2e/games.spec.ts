@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
 import { commandFixture } from '../src/features/commands-inbox/fixtures';
+import { buildId } from './support/mock-game-api';
 
 test.setTimeout(90_000);
 test.use({ reducedMotion: 'reduce' });
@@ -315,7 +316,7 @@ test('fits the spotlight actions at maximum text size with a landscape safe-area
   await page.addStyleTag({ content: '.games-screen { --safe-l: 47px; }' });
 
   const play = page.getByRole('button', { name: 'Play', exact: true });
-  const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
   const settings = page.getByRole('button', { name: 'Goblin Cellar settings' });
   await expect(play).toBeEnabled();
   await expect(edit).toBeVisible();
@@ -359,6 +360,14 @@ test('orders the library after playing two games', async ({ page }) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1);
     return route.fulfill({ json: games.find((game) => game.id === id) });
   });
+  // A play is recorded once its play document can load (566a7d573), so each game needs a build snapshot.
+  const doc = JSON.parse(readFileSync(new URL('./fixtures/bridge-game/design/design.json', import.meta.url), 'utf8'));
+  await page.route(/\/api\/v1\/games\/g_[ab]\/branches\/main\/design$/, (route) =>
+    route.fulfill({ json: { rev: 1, buildId, doc } }),
+  );
+  await page.route(/\/api\/v1\/games\/g_[ab]\/published$/, (route) =>
+    route.fulfill({ status: 404, json: { error: 'not_found' } }),
+  );
   await page.route(/\/api\/v1\/games\/g_[ab]\/play$/, (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-2)!;
     const lastPlayedAt = `2026-11-15T00:00:0${++sequence}.000Z`;
@@ -486,7 +495,7 @@ test('wraps landscape tags without replacing the game actions', async ({ page })
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/all?test&spotlight=g_2');
-  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  const play = page.getByRole('button', { name: 'Play', exact: true });
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
   await expect(play.locator('svg')).toBeVisible();
   await expect(edit.locator('svg')).toBeVisible();

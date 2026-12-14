@@ -767,6 +767,10 @@ textarea.ogm-glass-input {
 .ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded)::before {
   content: none;
 }
+/* After the soft button shadow above, so a glassy button keeps its own tinted glow (#2579). */
+.ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded) {
+  box-shadow: var(--ogm-component-glassy-shadow);
+}
 .ogm-glass-scrim {
   position: fixed;
   z-index: var(--ogm-component-overlay-z);
