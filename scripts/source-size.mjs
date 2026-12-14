@@ -14,7 +14,9 @@ import { parseArgs } from 'node:util';
 
 import { isSourceFile, limits, measureSource } from './source-size-metrics.mjs';
 
-const baselinePath = 'scripts/source-size-baseline.json';
+// Renamed from source-size-baseline.json (#2939): bases without this file take the rollout path, which sets each
+// entry from the base tree. Red merges had left the old baseline below main for 283 files.
+const baselinePath = 'scripts/source-size-allowances.json';
 const { values } = parseArgs({
   options: {
     base: { type: 'string', multiple: true, default: [] },

@@ -178,7 +178,7 @@ async function installBugCaptureFrame(page: Page) {
     } else if (message.t === 'design.apply') {`,
   );
   // The app fetches game bytes from its own origin and hands them to the frame (registered after installFrameAssetApi).
-  await page.route('**/api/v1/artifacts/bytes/game/*/index.html', (route) =>
+  await page.route('**/api/v1/artifacts/bytes/game/*/index.html*', (route) =>
     route.fulfill({
       headers: {
         'content-type': 'application/octet-stream',
@@ -229,7 +229,8 @@ for (const viewport of viewports) {
     await dialog.getByRole('button', { name: 'Back' }).click();
     // Ticket 1455: the game's copies and Make my own version open in place too.
     await dialog.getByRole('button', { name: /^Variants/ }).click();
-    await expect(dialog.getByRole('link', { name: /Goblin Cellar Night/ })).toBeVisible();
+    const variant = dialog.getByRole('link', { name: 'Play', exact: true }).first();
+    await expect(variant).toHaveAccessibleDescription(/Goblin Cellar Night/);
     await expect(dialog.getByRole('button', { name: 'Make my own version' })).toBeEnabled();
     // Ticket 2340: a change offered back by a copy's maker waits under Offered back.
     await expect(dialog.getByRole('button', { name: 'Review Chain counter sound' })).toBeEnabled();
@@ -240,7 +241,6 @@ for (const viewport of viewports) {
     await expect(dialog.getByRole('link', { name: /^Minerals .*Gas / })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`edit-more-${viewport.name}.png`), timeout: 400_000 });
     await dialog.getByRole('button', { name: 'Back' }).click();
-
     await dialog.getByRole('button', { name: 'Close menu' }).click();
     await expect(dialog).toBeHidden();
   });
