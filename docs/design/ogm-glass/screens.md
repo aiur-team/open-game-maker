@@ -15,9 +15,12 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Home / game selection | [Home](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Home) | existing | `/all` GamesScreen | #1419, #1405 (Coming soon card) |
 | Home, card tilts toward the thumb | [HomeTilt](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeTilt) | existing | `/all` Tile, `tilt.ts` | #2160, #2161 |
 | Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail uses the shared Edit pencil alongside Play | #1419, #2843 |
-| New Game steps | [NewGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGame) | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537 |
+| New Game steps | NgGenre, NgVibe, NgLook, NgWorld, NgPlayers | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537, #2580 |
+| New Game assets | ABNewGame | existing | `/new?step=adjust` uses the shared `AssetBrowser` | #2538, #2580 |
+| New Game asset summary | NgSummary | existing | `/new?step=summary` AdjustSummary | #2580 |
+| New Game Fonts | NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NgFontsLandscape, NgFontsDesktop | existing | `/new?step=fonts` FontsStep | #2580 |
 | New Game Logo | [NgLogo, NgLogoLandscape, NgLogoDesktop](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr) | existing | `/new?step=logo`, step 10 of 11 between Sound and Talk. The separate logo chat generates transparent images and accepts optional catalogue font feedback. Skip uses the first generated option. | #2590 |
-| New Game interview | [NewGameChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGameChat) | Monday | scope-chat | #1424, #1412, #1413 |
+| New Game interview | [NewGameChat](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-NewGameChat) | existing | `/new?step=talk` ScopeChat, with draft Command replies and the shared composer | #1424, #1412, #1413, #2580 |
 | Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud, mid-edge buttons with count and availability | #1420, #1394, #2395 |
 | Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`), held rings and nubs clear of mid-edge buttons | #1542, #2395 |
 | Handheld text entry | [PlayerName](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName), [PlayerName640](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName640) | approved | `host.textEntry` overlay, `packages/host/src/text-entry-view.ts` | #2711 |

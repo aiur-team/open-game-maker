@@ -26,6 +26,23 @@ function OptionDemo() {
           onClick={() => setPicked(name)}
         />
       ))}
+      <GlassOption
+        label="Solo"
+        icon={<Icon name="ng-single" />}
+        material="catalogue"
+        catalogueSize="tall"
+        accent="info"
+        selected={picked === 'solo'}
+        onClick={() => setPicked('solo')}
+      />
+      <GlassOption
+        label="Other"
+        icon={<Icon name="ng-other" />}
+        material="look"
+        accent="info"
+        selected={picked === 'other'}
+        onClick={() => setPicked('other')}
+      />
     </div>
   );
 }

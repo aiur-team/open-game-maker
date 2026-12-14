@@ -57,6 +57,27 @@ describe('OtherTile dictation', () => {
     expect(dictation.pressEnd).toHaveBeenCalledOnce();
     expect(off).toHaveBeenCalledOnce();
   });
+
+  it('uses the same available length for dictated and edited text', () => {
+    let listener: ((transcript: { kind: 'final'; text: string }) => void) | undefined;
+    const dictation = {
+      pressStart: vi.fn(),
+      pressEnd: vi.fn(),
+      on: (_event: 'transcript', next: typeof listener) => {
+        listener = next;
+        return vi.fn();
+      },
+    };
+    const onChange = vi.fn();
+    render(<OtherTile title="World" full={false} maxLength={8} onChange={onChange} dictation={dictation} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    act(() => listener?.({ kind: 'final', text: 'Moon base and beyond' }));
+    const transcript = screen.getByRole('textbox', { name: 'Your own world' });
+    expect(transcript).toHaveValue('Moon bas');
+    fireEvent.change(transcript, { target: { value: 'Very long world' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onChange).toHaveBeenCalledWith('Very lon');
+  });
 });
 
 describe('OtherTile library controls (core 2423)', () => {

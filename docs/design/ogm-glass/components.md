@@ -46,12 +46,15 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Picture choice | `GlassPictureChoice` | A Command option: media (16:10) over a Fredoka 15 label and an optional orange caps line (Builder's pick); near-clear fill, 1 px `glass.edge` rim, radius 12; pressed = orange rim and glow; read-only while the builder has not asked yet (core #2478). |
 | Note field | `GlassNoteField` | A review note: textarea plus its Re-review checkbox and dictate button in one radius-20 box, field fill, 1 px `glass.edge` rim; the caps label above the text is optional (core #2478). `presentation="review"` applies the compact composer with a radius-28 pane and glossy rim from Review. |
 | Option tile | `.opt` | New Game tiles are 92 px with a tinted icon and a near-clear fill. Selected tiles fill with 14% of the hue and a matching rim and glow. The `GlassOption` device material uses the 150 px handheld tile, neutral icon, visible focus ring and optional corner status from the Handheld canvas. |
+| New Game choices | `.qt`, `.look`, `.pickn` | `GlassOption` provides the catalogue choice, tall player choice and illustrated Look choice. `GlassPickCapacity` shows the total capacity and filled picks on Vibe and World. |
 | Rimmed row card | `.ulist`, Handheld guide rows | `GlassRow` with `material="card"` uses the card fill, soft gloss and shared glass rim. Use it for a standalone file row or an illustrated guide step. |
 | Selection dots | `GlassSelectionDots` | One dot per allowed selection. Filled dots indicate picks, with an accessible count. |
 | Scroll parallax | `GlassScrollParallax` | Opt-in viewport tilt and art movement for cards; reduced motion stays flat. |
 | Game cover | `.cover` | Fixed aspect, badges top left. A centered, contained logo or a logo painted into the cover supplies the game's name. The fallback uses a Fredoka name over a bottom shade. Use `logo` or `logoInArt` on `GlassCover` (#2551). |
 | Asset tile | `AssetTile` | Catalogue image, name, pack and licence. Its image loads lazily, can select a separate 2x source, and releases either in-flight request when the tile or image changes. |
 | Asset scope tile | `CatalogueScopeTile` | A 4:3 image or mosaic showing the artist or style's own artwork. The check means included, the red minus means excluded, and the empty mark means clear. |
+| Catalogue search | `CatalogueSearch` | Search with dictation. Pass `clearLabel` to offer a Clear action while the field contains text. Clearing returns focus to the field. |
+| Catalogue filter | `CatalogueChip` | Toggle a catalogue filter. Set `outlined` for the Fonts filter's selected outline. |
 | New game | `.orb.new` 64 | Round yellow + at bottom right (Kevin 2026-11-13). |
 | Touch controls | PlayView artboard | Translucent glass pads with action icons, never letters (core #1394). Mid-edge buttons clear the held floating sticks. A zero count or an unavailable action dims the button and blocks touch, with any count still visible (core #2395). |
 | Handheld text entry | PlayerName and PlayerName640 artboards | Host Glass modal with character slots, staggered QWERTY rows, an aqua focus ring, green Done and a green insertion marker. Shift, Backspace, Space and Done use labelled icons. Controller hints depict button positions. Preview at `/admin/ui#forms`. |
@@ -75,11 +78,14 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Empty state | `GlassEmptyState` | A centred message in a pane, with an optional icon and next action. |
 | Want / don't want | `GlassWantButtons` | Two named buttons for asset preferences. Use the sound variant for Like and Dislike. |
 | Adjust tile | `GlassAdjustTile` | Set, pack or asset preview with drill and usage counts, licence and preference buttons. |
+| Adjust pack row | `GlassAdjustPackRow` | Desktop detail panel row with a thumbnail, asset count, usage badge and pack preference buttons. |
+| Asset count | `GlassAssetCount` | Summary tile pairing a type icon with the count of wanted assets. |
 | Drill tally | `GlassDrillTally` | Accessible count of wanted and unwanted items. |
 | Step dots | `GlassStepDots` | Current, complete and upcoming steps with a single accessible progress label. |
 | Summary row | `GlassSummaryRow` | A selected or avoided asset with optional image, detail, usage count and a way back to the pick. |
 | Font preview card | `GlassFontPreview` | The title and game text over cover art, using the selected faces. |
 | Font tile | `GlassFontTile` | A selectable font sample with name, category and licence. |
+| Font style toggles | `GlassFontStyles` | Bold and italic controls beside a font-slot label. A face can disable a style it cannot supply. |
 | Logo preview | `GlassLogoPreview` | A centered game logo on a transparency grid. |
 | Logo option | `GlassLogoOption` | A selectable generated image in the logo chat, with a blue selection border. |
 | Logo font chip | `GlassLogoFontChip` | A liked or disliked catalogue font attached to a logo chat message. |

@@ -16,25 +16,25 @@ type FocusTarget = { kind: 'family' | 'set'; id: string };
 export function StyleStep({
   families,
   selected,
+  selectedPickerFamilyId,
   other,
-  full,
+  otherMaxLength,
   suggestedTags = [],
   suggestedBy,
-  onFull,
   onOtherChange,
   onSelect,
 }: {
   families: CatalogFamily[];
   selected: string[];
+  selectedPickerFamilyId?: string;
   other: string | undefined;
-  full: boolean;
+  otherMaxLength?: number;
   /** Use tags the picked genres suggest; their packs and styles come first (#1540). */
   suggestedTags?: readonly string[];
   /** The picked genre those tags come from; its badge marks the promoted styles and sets. */
   suggestedBy?: Option;
-  onFull(): void;
   onOtherChange(value: string | undefined): void;
-  onSelect(id: string, camera: string | undefined): void;
+  onSelect(id: string, camera: string | undefined, pickerFamilyId: string): void;
 }) {
   const [view, setView] = useState<View>({ kind: 'families' });
   const root = useRef<HTMLDivElement>(null);
@@ -124,8 +124,9 @@ export function StyleStep({
         : fallback && (cameras.length === 0 || fallback === '3d' || cameras.includes(fallback))
           ? fallback
           : undefined;
-    onSelect(choice.id, camera);
-    focusTarget.current = { kind: 'family', id: view.kind === 'detail' ? view.familyId : choice.familyId };
+    const pickerFamilyId = view.kind === 'detail' ? view.familyId : choice.familyId;
+    onSelect(choice.id, camera, pickerFamilyId);
+    focusTarget.current = { kind: 'family', id: pickerFamilyId };
     setView({ kind: 'families' });
   };
 
@@ -136,9 +137,24 @@ export function StyleStep({
   return (
     <div className="new-style-step" ref={root}>
       {view.kind === 'families' ? (
-        <div className="new-option-grid" role="group" aria-label="What should it look like?">
-          <FamilyStep families={familyOptions} suggestedBy={suggestedBy} onOpen={openFamily} />
-          <OtherTile title="Style" value={other} full={full} onFull={onFull} onChange={onOtherChange} />
+        <div className="new-option-grid" role="group" aria-label="What should it look like?" data-layout="look">
+          <FamilyStep
+            families={familyOptions}
+            catalog={families}
+            selected={selected[0]}
+            selectedPickerFamilyId={selectedPickerFamilyId}
+            suggestedTags={suggestedTags}
+            suggestedBy={suggestedBy}
+            onOpen={openFamily}
+          />
+          <OtherTile
+            title="Style"
+            value={other}
+            maxLength={otherMaxLength}
+            full={false}
+            look
+            onChange={onOtherChange}
+          />
         </div>
       ) : null}
 
