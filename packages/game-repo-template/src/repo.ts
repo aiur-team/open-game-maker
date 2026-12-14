@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
-import { AssetsLockSchema, renderCredits, type AssetsLock } from '@ogm/contracts';
+import { AssetsLockSchema, gameManifestSchema, renderCredits, type AssetsLock } from '@ogm/contracts';
 
 import type { CorePinBundle } from './core-pin.js';
 import { renderDaemonFiles } from './daemon-files.js';
@@ -107,8 +107,12 @@ const STANDALONE_FILES = [
   ['tests/conformance.test.ts', 'standalone/tests/conformance.test.ts'],
   ['tsconfig.json', 'standalone/tsconfig.json'],
   ['vite.config.ts', 'standalone/vite.config.ts'],
+  ['vitest.config.ts', 'standalone/vitest.config.ts'],
 ] as const;
 const UPSTREAM = 'upstream/engine.ts';
+const LOCK_FIELDS = 'phase id sha256 path source files license rights credit meta derived_from set added'.split(' ');
+// The lock is committed, so it carries no host path and no signed URL.
+const PRIVATE_VALUE = /\/home\/|\/Users\/|https?:\/\/[^"]*\?/;
 const CORE_REPOSITORY = 'https://github.com/its-everdred/open-game-maker';
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -125,17 +129,25 @@ export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate
   const lock = AssetsLockSchema.parse({ version: 1, family: 'any', pov: 'side', assets: ctx.assets ?? [] });
   const loose = lock.assets.find((entry) => entry.source !== 'blob');
   if (loose) throw new Error(`${loose.id}: a standalone game records licensed assets as blob references`);
+  const extra = lock.assets.flatMap((entry) => Object.keys(entry).filter((key) => !LOCK_FIELDS.includes(key)));
+  if (extra.length || PRIVATE_VALUE.test(JSON.stringify(lock.assets))) {
+    throw new Error(`asset entries carry private data: ${extra.join(', ') || 'a host path or signed URL'}`);
+  }
 
-  const upstream = readTemplate(`standalone/${UPSTREAM}`);
-  const manifest = JSON.parse(readTemplate('standalone/gm.manifest.json')) as Record<string, unknown>;
+  const upstream = pin.upstream.content;
+  const manifest = gameManifestSchema.parse({
+    ...JSON.parse(readTemplate('standalone/gm.manifest.json')),
+    id: slug,
+    title,
+  });
   const source = {
     upstream: {
       repository: CORE_REPOSITORY,
       revision: pin.sha,
+      path: pin.upstream.path,
       license: 'CC0-1.0',
       files: { [UPSTREAM]: sha256(upstream) },
     },
-    kit: { revision: pin.sha, sha256: sha256(pin.kit) },
     toolchain: { node: '24.14.0', pnpm: '10.33.0' },
   };
 
@@ -153,11 +165,10 @@ export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate
     { path: 'AGENTS.md', content: fill(readTemplate('standalone/AGENTS.md'), { slug }) },
     { path: 'CREDITS.md', content: renderCredits(lock) },
     { path: 'assets.lock.json', content: json(lock) },
-    { path: 'gm.manifest.json', content: json({ ...manifest, id: slug, title }) },
+    { path: 'gm.manifest.json', content: json(manifest) },
     { path: 'package.json', content: json({ ...pin.manifest, name: slug }) },
     { path: 'pnpm-lock.yaml', content: pin.lock },
     { path: 'source.json', content: json(source) },
-    { path: 'tests/kit/conformance.ts', content: pin.kit },
     { path: UPSTREAM, content: upstream },
     ...pin.files,
   ];

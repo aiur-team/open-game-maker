@@ -15,7 +15,7 @@ CI (`ci / required`) runs exactly these:
 ## Rules
 
 - `upstream/` is pinned by `source.json`; change both together, and never edit `generated/`.
-- Core is pinned in `vendor/`. Move it with `scripts/bump-core.sh`, never by hand.
+- Core and the conformance kit are pinned in `vendor/`. Move it with `scripts/bump-core.sh`, never by hand.
 - `assets.lock.json` holds blob references only. Never commit licensed bytes, keys or `.aiur/config`.
 - Open the pull request with `Closes #<issue>` as its first line and a `## Local tests` section listing each command
   you ran and its result.

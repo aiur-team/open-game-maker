@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ActionFrame, PlayerSettings } from '@ogm/contracts';
+import type { ActionFrame, GameManifest, HostApi, PlayerSettings } from '@ogm/contracts';
 import { createShimHostV1 } from '@gm/sdk/shim-core';
+import { registerShimConformance, type ShimConformanceFixture, type ShimObservation } from 'ogm-shim-kit';
 import { test } from 'vitest';
 
 import { createEngine } from '../generated/upstream/engine.js';
 import { sourcePins, stage } from '../scripts/stage.ts';
-import { adapter } from '../src/adapter.js';
-import { registerShimConformance, type ShimConformanceFixture, type ShimObservation } from './kit/conformance.js';
+import { createGame } from '../src/adapter.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sample = { format: 1, bytes: [19, 128, 27], slot: 'slot-1' };
@@ -34,7 +34,7 @@ const fixture: ShimConformanceFixture = {
   name: 'standalone',
   saved: sample,
   stages: true,
-  open() {
+  async open() {
     const inputs = new Set<(dt: number, frames: ActionFrame[]) => void>();
     const ticks = new Set<() => void>();
     const volumes = new Set<(settings: PlayerSettings) => void>();
@@ -93,25 +93,28 @@ const fixture: ShimConformanceFixture = {
         }),
       },
     );
-    const shim = adapter.boot(
+    const game = createGame({ saves: true } as GameManifest, {
+      ...engine,
+      start() {
+        order.push('engine-read');
+        engine.start();
+      },
+      write(bytes) {
+        engine.write(bytes);
+        order.push('restore');
+      },
+      hold(next) {
+        if (next !== held) counts[next ? 'inputDowns' : 'inputUps'] += 1;
+        held = next;
+        engine.hold(next);
+      },
+    });
+    // The SDK mounts the module and holds it paused before the adapter boots.
+    const instance = await game.module.mount({} as HostApi, undefined);
+    instance.pause();
+    const shim = game.boot(
       {
         title: 'Fixture',
-        engine: {
-          ...engine,
-          start() {
-            order.push('engine-read');
-            engine.start();
-          },
-          write(bytes) {
-            engine.write(bytes);
-            order.push('restore');
-          },
-          hold(next) {
-            if (next !== held) counts[next ? 'inputDowns' : 'inputUps'] += 1;
-            held = next;
-            engine.hold(next);
-          },
-        },
         onStep: (callback) => subscribe(ticks, callback),
         draw() {
           counts.renderedFrames += 1;
@@ -123,7 +126,6 @@ const fixture: ShimConformanceFixture = {
       },
       host,
     );
-    shim.setPaused(true);
 
     function dispatch(actions: ActionFrame['actions'], cancelPending = false) {
       const frame: ActionFrame = { playerIndex: 0, tick: tick++, source: 'gamepad', actions, cancelPending };
@@ -132,7 +134,8 @@ const fixture: ShimConformanceFixture = {
 
     function setPaused(value: boolean) {
       paused = value;
-      shim.setPaused(value);
+      if (value) instance.pause();
+      else instance.resume();
     }
 
     return {
@@ -176,18 +179,16 @@ const fixture: ShimConformanceFixture = {
       setVolume(volume, mute) {
         for (const callback of volumes) callback({ volume, mute, textScale: 1, reduceMotion: false });
       },
-      dispose() {
-        shim.dispose();
-        host.dispose();
-      },
+      // Only the game's own teardown: the host's would hide a subscription the adapter kept.
+      dispose: () => instance.dispose(),
       close() {
-        shim.dispose();
+        instance.dispose();
         host.dispose();
       },
       save: {
         restore(save) {
           try {
-            shim.restore({ saveSchemaVersion: save.format, data: [...save.bytes] });
+            instance.restore({ saveSchemaVersion: save.format, data: [...save.bytes] });
             return true;
           } catch {
             return false;

@@ -19,6 +19,9 @@ import {
 
 const ROOTS = ['@gm/sdk', '@ogm/contracts'];
 const KIT = 'packages/gm-verify/src/shims/conformance.ts';
+// The #2694 conformance kit imports nothing, so its one source file is the package; it moves with the core pin.
+const KIT_PACKAGE = 'ogm-shim-kit';
+const UPSTREAM = 'packages/game-repo-template/templates/standalone/upstream/engine.ts';
 const SECTIONS = ['dependencies', 'devDependencies'] as const;
 
 type Dependencies = Record<string, string>;
@@ -34,8 +37,8 @@ export type CorePinBundle = {
   manifest: PinnedManifest;
   lock: string;
   files: { path: string; content: string | Uint8Array }[];
-  // The #2694 conformance kit at the same commit. It imports nothing, so the game keeps a copy.
-  kit: string;
+  // The CC0 fixture engine at the same commit.
+  upstream: { path: string; content: string };
 };
 
 async function must(run: RunCommand, file: string, args: string[], cwd: string): Promise<string> {
@@ -44,8 +47,9 @@ async function must(run: RunCommand, file: string, args: string[], cwd: string):
   return result.stdout;
 }
 
-function pinManifest(manifest: PinnedManifest, specifiers: Map<string, string>): PinnedManifest {
+function pinManifest(manifest: PinnedManifest, specifiers: Map<string, string>, kit: string): PinnedManifest {
   const next = structuredClone(manifest);
+  next.devDependencies = { ...next.devDependencies, [KIT_PACKAGE]: kit };
   for (const section of SECTIONS) {
     for (const name of Object.keys(next[section] ?? {})) {
       if (specifiers.has(name)) next[section]![name] = specifiers.get(name)!;
@@ -75,6 +79,9 @@ export async function assembleCorePin(input: {
   const declared = SECTIONS.flatMap((section) => Object.keys(input.manifest[section] ?? {}));
   const workspace = await loadWorkspace(coreRoot, run);
   const order = releaseOrder(workspace, [...ROOTS, ...declared.filter(isCorePackageName)]);
+  // Stale `dist/` output would be vendored under this commit's name.
+  const filters = order.flatMap((pkg) => ['--filter', pkg.name]);
+  await must(run, 'pnpm', [...filters, 'run', 'build'], coreRoot);
   const names = new Map(order.map((pkg) => [pkg.name, pkg.name]));
   const versions = new Map(order.map((pkg) => [pkg.name, coreVersion(pkg.version, sha)]));
   const work = await mkdtemp(join(tmpdir(), 'ogm-core-pin-'));
@@ -97,10 +104,21 @@ export async function assembleCorePin(input: {
       specifiers.set(pkg.name, `file:${file}`);
       packages[pkg.name] = { bytes: bytes.length, file, integrity: integrityOf(bytes), version: staged.version };
     }
+    const kit = join(work, 'kit');
+    await mkdir(kit);
+    await writeFile(join(kit, 'conformance.ts'), await readFile(join(coreRoot, KIT), 'utf8'));
+    const version = coreVersion('0.0.0', sha);
+    await writeFile(
+      join(kit, 'package.json'),
+      JSON.stringify({ name: KIT_PACKAGE, version, type: 'module', exports: './conformance.ts' }),
+    );
+    const archive = await packTarball({ dir: kit, outDir: join(work, 'pack', KIT_PACKAGE), run });
+    const kitFile = `${folder}/${basename(archive)}`;
+    files.push({ path: kitFile, content: await readFile(archive) });
     const inventory = `${JSON.stringify({ v: 1, core: { sha, packages } }, null, 2)}\n`;
     files.push({ path: `${folder}/core.json`, content: inventory }, { path: 'vendor/core.json', content: inventory });
 
-    const manifest = pinManifest(input.manifest, specifiers);
+    const manifest = pinManifest(input.manifest, specifiers, `file:${kitFile}`);
     const project = join(work, 'project');
     for (const file of files) {
       await mkdir(dirname(join(project, file.path)), { recursive: true });
@@ -119,7 +137,7 @@ export async function assembleCorePin(input: {
       manifest,
       lock: await readFile(join(project, 'pnpm-lock.yaml'), 'utf8'),
       files,
-      kit: await readFile(join(coreRoot, KIT), 'utf8'),
+      upstream: { path: UPSTREAM, content: await readFile(join(coreRoot, UPSTREAM), 'utf8') },
     };
   } finally {
     await rm(work, { recursive: true, force: true });

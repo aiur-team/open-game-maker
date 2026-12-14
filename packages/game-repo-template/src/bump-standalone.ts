@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
@@ -8,6 +9,11 @@ import { WORKSPACE_ROOT } from './files.js';
 const [sha, target] = process.argv.slice(2);
 if (!sha || !target) throw new Error('usage: bump-standalone <core sha> <game directory>');
 const dir = resolve(target);
+const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=no', '--', 'packages', 'third_party'], {
+  cwd: WORKSPACE_ROOT,
+  encoding: 'utf8',
+});
+if (dirty.trim() !== '') throw new Error(`the core checkout has local changes:\n${dirty}`);
 const pin = await assembleCorePin({
   coreRoot: WORKSPACE_ROOT,
   manifest: JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as PinnedManifest,

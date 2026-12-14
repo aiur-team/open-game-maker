@@ -61,7 +61,6 @@ describe('renderStandaloneTemplate', () => {
         'source.json',
         'src/main.ts',
         'tests/conformance.test.ts',
-        'tests/kit/conformance.ts',
         'tsconfig.json',
         'upstream/engine.ts',
         'vendor/core/aaaaaaaaaaaa/gm-sdk.tgz',
@@ -78,6 +77,7 @@ describe('renderStandaloneTemplate', () => {
     const engine = createHash('sha256').update(text(ctx, 'upstream/engine.ts')).digest('hex');
     expect(source.upstream).toMatchObject({
       revision: fakePin.sha,
+      path: fakePin.upstream.path,
       license: 'CC0-1.0',
       files: { 'upstream/engine.ts': engine },
     });
@@ -104,6 +104,17 @@ describe('renderStandaloneTemplate', () => {
   });
 
   it.each([
+    { receiptPath: 'receipt' },
+    { credit: { ...blob.credit, source: { label: 'Fixture', url: 'https://example.test/pack?signature=x' } } },
+    { meta: { note: '/home/someone/receipt' } },
+  ])('refuses an asset entry carrying private data: %j', (field) => {
+    expect(() => renderStandaloneTemplate({ ...ctx, assets: [{ ...blob, ...field } as typeof blob] })).toThrow(
+      /private data/,
+    );
+  });
+
+  it.each([
+    [{ title: 'x'.repeat(81) }, /title/],
     [{ port: 0 }, /server port/],
     [{ port: 70_000 }, /server port/],
     [{ slug: '../escape' }, /game slug/],

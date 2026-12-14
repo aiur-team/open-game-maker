@@ -15,7 +15,7 @@ function checkout(home: string, origin: string, config: (sample: string) => stri
     title: 'Lantern',
     repo: 'example/lantern',
     port: 4210,
-    pin: { sha: 'a'.repeat(40), manifest: {}, lock: '', files: [], kit: '' },
+    pin: { sha: 'a'.repeat(40), manifest: {}, lock: '', files: [], upstream: { path: '', content: '' } },
   });
   for (const file of files) {
     mkdirSync(join(dir, dirname(file.path)), { recursive: true });

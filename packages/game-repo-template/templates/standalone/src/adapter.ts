@@ -1,5 +1,6 @@
-import type { ActionFrame, PlayerSettings, SaveData } from '@ogm/contracts';
-import type { ShimAdapterV1, ShimRuntimeV1 } from '@gm/sdk/shim-core';
+import type { ActionFrame, GameManifest, GameModule, PlayerSettings, SaveData } from '@ogm/contracts';
+import type { ShimAdapterV1, ShimHostV1, ShimRuntimeV1 } from '@gm/sdk/shim-core';
+import { z } from 'zod';
 
 import type { Engine } from '../generated/upstream/engine.js';
 
@@ -13,7 +14,7 @@ export type AdapterConfig = {
   requestPause(): void;
 };
 
-export type AdapterRuntime = ShimRuntimeV1<number[]> & { restore(save: SaveData<unknown>): void };
+export type AdapterRuntime = ShimRuntimeV1<number[]>;
 
 export function saveBytes(save: SaveData<unknown>): number[] {
   const { saveSchemaVersion, data } = save;
@@ -67,7 +68,6 @@ export const adapter = {
         if (start && !startHeld) config.requestPause();
         startHeld = start;
       },
-      restore: (save) => engine.write(saveBytes(save)),
       captureSave: () => ({ saveSchemaVersion: SAVE_SCHEMA, data: engine.read() }),
       dispose() {
         if (disposed) return;
@@ -98,3 +98,43 @@ export const adapter = {
     return runtime;
   },
 } satisfies ShimAdapterV1<AdapterConfig, number[]>;
+
+/** The SDK module and the adapter around one engine, so the pause and restore wiring is what the tests drive. */
+export function createGame(manifest: GameManifest, engine: Engine) {
+  let shim: AdapterRuntime | undefined;
+  let paused = false;
+  const setPaused = (value: boolean) => {
+    paused = value;
+    shim?.setPaused(value);
+  };
+  const module: GameModule<unknown, number[]> = {
+    manifest,
+    designSchema: z.looseObject({}).prefault({}),
+    controls: [],
+    async mount() {
+      return {
+        pause: () => setPaused(true),
+        resume: () => setPaused(false),
+        dispose: () => shim?.dispose(),
+        applyDesign: () => 'live',
+        serialize: () => ({ saveSchemaVersion: SAVE_SCHEMA, data: engine.read() }),
+        restore: (save: SaveData<number[]>) => engine.write(saveBytes(save)),
+        net: {
+          spawn() {},
+          despawn() {},
+          snapshot: () => ({ tick: 0, state: null }),
+          applySnapshot() {},
+          hud: () => ({}),
+        },
+      };
+    },
+  };
+  return {
+    module,
+    boot(config: Omit<AdapterConfig, 'engine'>, host: ShimHostV1<number[]>): AdapterRuntime {
+      shim = adapter.boot({ ...config, engine }, host);
+      shim.setPaused(paused);
+      return shim;
+    },
+  };
+}

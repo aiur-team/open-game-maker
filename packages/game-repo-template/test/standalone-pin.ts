@@ -6,5 +6,5 @@ export const fakePin: CorePinBundle = {
   manifest: { name: 'standalone-game', dependencies: { '@gm/sdk': 'file:vendor/core/aaaaaaaaaaaa/gm-sdk.tgz' } },
   lock: "lockfileVersion: '9.0'\n",
   files: [{ path: 'vendor/core/aaaaaaaaaaaa/gm-sdk.tgz', content: new Uint8Array([1, 2, 3]) }],
-  kit: '// kit\n',
+  upstream: { path: 'upstream/engine.ts', content: '// engine\n' },
 };

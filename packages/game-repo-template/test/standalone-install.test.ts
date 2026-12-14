@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -34,6 +43,11 @@ it('a fresh root game installs from its lock, typechecks, builds, passes conform
   }
   const game = join(work, 'lantern');
   for (const file of files) {
+    if (typeof file.content !== 'string') continue;
+    expect(file.content, file.path).not.toContain(WORKSPACE_ROOT);
+    expect(file.content, file.path).not.toMatch(/\/home\/|\/Users\/|ghp_|github_pat_|BEGIN [A-Z ]*PRIVATE KEY/);
+  }
+  for (const file of files) {
     const path = join(game, file.path);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, file.content);
@@ -56,13 +70,18 @@ it('a fresh root game installs from its lock, typechecks, builds, passes conform
   const report = run('pnpm', ['run', 'test']);
   expect(report).toContain('8 passed');
 
-  // Bumping to the commit already pinned reproduces the same manifest, lock and tarballs.
-  const before = ['package.json', 'pnpm-lock.yaml', 'vendor/core.json'].map((path) =>
-    readFileSync(join(game, path), 'utf8'),
-  );
+  // A game pinned elsewhere comes back to this commit's manifest, lock and tarballs.
+  const read = (path: string) => readFileSync(join(game, path), 'utf8');
+  const tracked = ['package.json', 'pnpm-lock.yaml', 'vendor/core.json'];
+  const before = tracked.map(read);
+  const folder = `vendor/core/${pin.sha.slice(0, 12)}`;
+  const stale = 'vendor/core/000000000000';
+  writeFileSync(join(game, 'package.json'), read('package.json').replaceAll(folder, stale));
+  renameSync(join(game, folder), join(game, stale));
+  rmSync(join(game, 'vendor/core.json'));
   run('bash', ['scripts/bump-core.sh', pin.sha]);
-  expect(
-    ['package.json', 'pnpm-lock.yaml', 'vendor/core.json'].map((path) => readFileSync(join(game, path), 'utf8')),
-  ).toEqual(before);
+  expect(tracked.map(read)).toEqual(before);
+  expect(existsSync(join(game, stale))).toBe(false);
+  expect(pin.files.filter((file) => !existsSync(join(game, file.path)))).toEqual([]);
   await verifyStandaloneVendoredLock(game, pin.sha);
-}, 600_000);
+}, 1_800_000);

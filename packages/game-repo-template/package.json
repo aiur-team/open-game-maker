@@ -23,7 +23,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "lint": "eslint src",
-    "pretest": "pnpm --filter @ogm/iframe-bridge --filter @gm/sdk --filter @ogm/core-release --filter @ogm/game-repo-template build"
+    "pretest": "tsc -b"
   },
   "dependencies": {
     "@ogm/contracts": "workspace:*",
