@@ -35,22 +35,34 @@ describe('job graph', () => {
 
 describe('required', () => {
   const script = (jobs.required.steps as Step[])[0].run ?? '';
-  const results = ['CHANGES', 'PR_BODY', 'GATES', 'WORKSPACE', 'BROWSER', 'OPS', 'VOICE_HOST', 'HANDHELD'];
+  // The step's own env block, as [variable, job it reads], so a miswired variable fails too.
+  const env = Object.entries((jobs.required.steps as { env: Record<string, string> }[])[0].env).map(
+    ([variable, value]) => [variable, /needs\.(\w+)\.result/.exec(value)?.[1] ?? ''],
+  );
+  const needs: string[] = jobs.required.needs;
+  const skippable = ['voice_host', 'handheld_runtime'];
   const run = (overrides: Record<string, string>) => {
-    const env = Object.fromEntries(results.map((name) => [`${name}_RESULT`, overrides[name] ?? 'success']));
-    return spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, ...env } }).status;
+    const results = Object.fromEntries(env.map(([variable, job]) => [variable, overrides[job] ?? 'success']));
+    return spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, ...results } }).status;
   };
 
   it('passes when only the path-filtered jobs are skipped', () => {
-    expect(jobs.required.needs).toContain('gates');
+    expect(env.map(([, job]) => job).sort()).toEqual([...needs].sort());
+    expect(needs).toContain('gates');
     expect(run({})).toBe(0);
-    expect(run({ VOICE_HOST: 'skipped', HANDHELD: 'skipped' })).toBe(0);
+    expect(run({ voice_host: 'skipped', handheld_runtime: 'skipped' })).toBe(0);
   });
 
   it('fails on a failed gate or any other skipped or failed job', () => {
-    expect(run({ GATES: 'failure', WORKSPACE: 'skipped', BROWSER: 'skipped', OPS: 'skipped' })).toBe(1);
-    for (const name of results) expect(run({ [name]: 'failure' }), name).toBe(1);
-    for (const name of results.slice(0, -2)) expect(run({ [name]: 'skipped' }), name).toBe(1);
+    expect(run({ gates: 'failure', workspace: 'skipped', browser: 'skipped', ops: 'skipped' })).toBe(1);
+    for (const job of needs) expect(run({ [job]: 'failure' }), job).toBe(1);
+    for (const job of needs.filter((id) => !skippable.includes(id))) expect(run({ [job]: 'skipped' }), job).toBe(1);
+  });
+
+  it('is read the same way by the core batch, which names the jobs it treats as red', () => {
+    const batch = readFileSync(join(root, 'ops/executor/core-batch-github.ts'), 'utf8');
+    // The browser matrix is matched by prefix there.
+    for (const job of needs.filter((id) => id !== 'browser')) expect(batch).toContain(`'${jobs[job].name}'`);
   });
 });
 
@@ -86,12 +98,19 @@ describe('change detection', () => {
   writeFileSync(join(scratch, 'bin/gh'), `#!/usr/bin/env bash\necho ${base}\n`);
   chmodSync(join(scratch, 'bin/gh'), 0o755);
 
-  const detect = (event: string) => {
-    const output = join(scratch, 'bin', `${event}.out`);
+  const detect = (event: string, headSha = head) => {
+    const output = join(scratch, 'bin', `${event}-${headSha}.out`);
     const script = (jobs.changes.steps as Step[]).find((step) => step.id === 'detect')?.run ?? '';
     execFileSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
       cwd: scratch,
-      env: { ...env, EVENT_NAME: event, PR_BASE_SHA: base, PR_HEAD_SHA: head, GITHUB_SHA: head, GITHUB_OUTPUT: output },
+      env: {
+        ...env,
+        EVENT_NAME: event,
+        PR_BASE_SHA: base,
+        PR_HEAD_SHA: headSha,
+        GITHUB_SHA: headSha,
+        GITHUB_OUTPUT: output,
+      },
     });
     return Object.fromEntries(
       readFileSync(output, 'utf8')
@@ -104,5 +123,13 @@ describe('change detection', () => {
   it('filters a docs-only pull request but runs every job on a main push', () => {
     expect(detect('pull_request')).toMatchObject({ voice_host: 'false', handheld: 'false' });
     expect(detect('push')).toMatchObject({ browser: 'true', voice_host: 'true', handheld: 'true' });
+  });
+
+  it('turns the path filters on for a pull request that touches those paths', () => {
+    for (const path of ['services/voice-host', 'packages/handheld-runtime']) {
+      mkdirSync(join(scratch, path), { recursive: true });
+      writeFileSync(join(scratch, path, 'changed'), 'changed\n');
+    }
+    expect(detect('pull_request', commit('native change'))).toMatchObject({ voice_host: 'true', handheld: 'true' });
   });
 });
