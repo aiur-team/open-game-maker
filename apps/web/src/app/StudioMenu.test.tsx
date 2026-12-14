@@ -601,12 +601,25 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('region', { name: 'Activity' })).toBeVisible();
   });
 
-  it('does not describe build progress while a creator is playing', () => {
+  it('shows only the glass hamburger while a creator is playing', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.workers = [{ ticket: '12', title: 'Forest backdrop', percent: 50, etaSeconds: 10 }];
     renderMenu('/g/game-1');
-    expect(screen.getByRole('button', { name: 'Menu' })).not.toHaveAccessibleDescription(/build progress/);
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    expect(menu).toHaveClass('ogm-glass-orb');
+    expect(menu.closest('.studio-menu-control')).toHaveAttribute('data-play-view');
+    expect(menu.querySelector('.menu-circle-ring')).toBeNull();
+    expect(menu).not.toHaveAccessibleDescription(/build progress/);
   });
+  it('keeps the editor hamburger in a room without game ownership', () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    renderMenu('/g/game-1?mode=edit&room=room-1');
+
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    expect(menu.closest('.studio-menu-control')).not.toHaveAttribute('data-play-view');
+    expect(menu).not.toHaveClass('ogm-orb-over-artwork');
+  });
+
   it('draws the same menu button for every game, whatever look its controls ask for', () => {
     const view = render(
       <MemoryRouter>
@@ -1787,7 +1800,7 @@ describe('StudioMenu', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Build the moon gate/ }));
 
-    expect(screen.getByRole('dialog', { name: 'Build the moon gate' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Main version · Build the moon gate' })).toBeVisible();
     expect(screen.getByText('conversation job-1')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
   });

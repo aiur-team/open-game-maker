@@ -1,6 +1,6 @@
 import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ActivityScreen } from './ActivityScreen';
 import { openConversation } from '../../features/build-chat/conversation';
@@ -163,6 +163,24 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 describe('Activity', () => {
+  it.each([
+    { origin: 'the People directory', routeState: { fromAdmin: true }, back: '/admin' },
+    { origin: 'the Games tracker', routeState: { activityBack: 'games' }, back: '/all' },
+  ])('returns to $back when opened from $origin', ({ routeState, back }) => {
+    function CurrentPath() {
+      return <output aria-label="Current path">{useLocation().pathname}</output>;
+    }
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/all/activity', search: '?ticket=own%2312', state: routeState }]}>
+        <ActivityScreen />
+        <CurrentPath />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('Current path').textContent).toBe(back);
+  });
+
   it.each([
     { from: 'games', destination: 'Games' },
     { from: undefined, destination: 'Settings' },
@@ -664,7 +682,9 @@ describe('Activity', () => {
         <ActivityScreen />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
+    const play = screen.getByRole('link', { name: /^Play / });
+    expect(play).toHaveAttribute('href', '/g/own');
+    expect(play).not.toHaveTextContent(/\S/);
     state.completed = false;
   });
 

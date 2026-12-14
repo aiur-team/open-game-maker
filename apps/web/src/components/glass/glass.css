@@ -205,6 +205,9 @@
   border-color: var(--ogm-ink-rule);
   box-shadow: none;
 }
+.ogm-glass-button.ogm-tone-ghost.ogm-accent-danger {
+  color: var(--ogm-role-danger-ink);
+}
 .ogm-glass-button.ogm-embedded {
   border: 0;
   box-shadow: none;
@@ -240,6 +243,9 @@
   -webkit-backdrop-filter: var(--ogm-component-orb-blur);
   backdrop-filter: var(--ogm-component-orb-blur);
 }
+.ogm-glass-orb.ogm-orb-over-artwork {
+  --ogm-component-orb-fill: color-mix(in srgb, var(--night-3) 85%, transparent);
+}
 .ogm-glass-orb.ogm-size-sm {
   width: var(--ogm-orb-sm);
   height: var(--ogm-orb-sm);
@@ -251,6 +257,9 @@
 .ogm-glass-orb.ogm-size-lg {
   width: var(--ogm-orb-lg);
   height: var(--ogm-orb-lg);
+}
+.ogm-glass-play {
+  text-decoration: none;
 }
 /* The light pill and active glass toggles use the same ink fill as the active segment. */
 .ogm-glass-button.ogm-tone-light,
@@ -388,6 +397,9 @@
   background: var(--ogm-component-row-fill);
   text-align: left;
 }
+.ogm-glass-row.ogm-surface-card {
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+}
 .ogm-glass-row.ogm-row-sm {
   min-height: 44px;
   gap: 8px;
@@ -412,6 +424,11 @@
   color: var(--ogm-ink-ink);
   background: var(--ogm-component-field-fill);
   font: var(--ogm-component-field-font);
+}
+.ogm-glass-input.ogm-input-flat {
+  border: 0;
+  box-shadow: none;
+  background: var(--ogm-component-field-flat-fill);
 }
 textarea.ogm-glass-input {
   height: auto;
@@ -449,6 +466,7 @@ textarea.ogm-glass-input {
   background: var(--ogm-glass-gloss), var(--ogm-component-white);
 }
 .ogm-glass-progress {
+  display: block;
   height: 8px;
   overflow: hidden;
   border-radius: var(--ogm-component-bar-radius);
@@ -755,15 +773,57 @@ textarea.ogm-glass-input {
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
   box-shadow: var(--ogm-component-shadow-soft);
 }
-.ogm-glass-button:not(.ogm-embedded):is(
+.ogm-glass-button:not(.ogm-embedded, .ogm-no-action-glow):is(
     .ogm-tone-go,
     .ogm-tone-create,
     .ogm-tone-warn,
     .ogm-tone-info,
     .ogm-tone-danger
   ),
-.ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
+.ogm-glass-orb:not(.ogm-no-action-glow):is(
+    .ogm-tone-go,
+    .ogm-tone-create,
+    .ogm-tone-info,
+    .ogm-tone-danger,
+    .ogm-tone-live
+  ) {
   box-shadow: var(--ogm-component-action-shadow);
+}
+.ogm-glass-button.ogm-shape-screenshot {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 9 / 16;
+  border: 1px solid color-mix(in srgb, var(--ogm-ink-ink) 18%, transparent);
+  border-radius: var(--ogm-radius-sm);
+  background: var(--ogm-ground-night);
+  box-shadow: none;
+}
+.ogm-glass-button.ogm-shape-screenshot[aria-pressed='false'] {
+  opacity: 0.45;
+}
+.ogm-shape-screenshot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ogm-shape-screenshot > b {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 3px 6px;
+  border-radius: var(--ogm-radius-xs);
+  color: var(--ogm-ink-ink);
+  background: color-mix(in srgb, var(--ogm-ground-night) 75%, transparent);
+  font: 800 calc(11px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.ogm-glass-tag.ogm-tag-danger {
+  border-color: var(--ogm-role-danger);
+  color: var(--ogm-role-danger-ink);
 }
 .ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded)::before {
   content: none;
@@ -821,9 +881,26 @@ textarea.ogm-glass-input {
   font: var(--ogm-component-segment-font);
   cursor: pointer;
 }
+.ogm-glass-segmented.ogm-block {
+  width: 100%;
+}
+.ogm-glass-segmented.ogm-block > button {
+  height: var(--ogm-pill-sm);
+  min-width: 0;
+}
+.ogm-glass-segmented.ogm-segment-flat {
+  border: 0;
+}
+.ogm-glass-segmented.ogm-segment-flat.ogm-block {
+  gap: 2px;
+  padding: 3px;
+}
 .ogm-glass-segmented > button[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
   background: var(--ogm-glass-gloss), var(--ogm-ink-ink);
+}
+.ogm-glass-segmented[data-tone='info'] > button[aria-pressed='true'] {
+  background: var(--ogm-glass-gloss), var(--ogm-role-working);
 }
 .ogm-glass-segmented > button:disabled {
   opacity: var(--ogm-component-disabled-opacity);

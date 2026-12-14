@@ -12,11 +12,14 @@ export function GlassDialog({
   inert,
   title,
   onClose,
+  returnFocus,
   className,
   backdropClassName,
+  gameOverlay,
   closeOnBackdrop,
   placement,
   role,
+  renderHeading,
   variant = 'sheet',
   heading,
   inline,
@@ -26,11 +29,14 @@ export function GlassDialog({
   inert?: boolean;
   title: ReactNode;
   onClose(): void;
+  returnFocus?(invoker: HTMLElement | null): void;
   className?: string;
   backdropClassName?: string;
+  gameOverlay?: boolean;
   closeOnBackdrop?: boolean;
   placement?: 'bottom';
   role?: 'dialog' | 'alertdialog';
+  renderHeading?(title: ReactNode, id: string): ReactNode;
   variant?: 'sheet' | 'live-voice';
   heading?(titleId: string): ReactNode;
   inline?: boolean;
@@ -42,6 +48,7 @@ export function GlassDialog({
       inert={inert}
       title={title}
       onClose={onClose}
+      returnFocus={returnFocus}
       className={[
         variant === 'live-voice' ? 'ogm-voice-dialog' : 'ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog',
         variant === 'sheet' && placement === 'bottom' && 'ogm-bottom',
@@ -52,8 +59,10 @@ export function GlassDialog({
       backdropClassName={['ogm-glass-scrim', variant === 'live-voice' && 'ogm-voice-scrim', backdropClassName]
         .filter(Boolean)
         .join(' ')}
+      gameOverlay={gameOverlay}
       closeOnBackdrop={closeOnBackdrop}
       role={role}
+      renderHeading={renderHeading}
       isolateEvents={variant === 'live-voice'}
       heading={heading}
       inline={inline}

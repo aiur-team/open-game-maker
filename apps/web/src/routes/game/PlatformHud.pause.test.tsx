@@ -389,13 +389,18 @@ describe('PlatformHud pause panel', () => {
     renderPaused({ onFileBug, bugLog: () => 'game game' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-    const page = screen.getByRole('dialog', { name: 'File a bug' });
+    const page = screen.getByRole('dialog', { name: 'Report a bug' });
+    expect(within(page).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     fireEvent.change(within(page).getByRole('textbox', { name: 'Describe the issue' }), {
       target: { value: 'Frozen goblin' },
     });
     fireEvent.click(within(page).getByRole('button', { name: 'Send' }));
 
-    await waitFor(() => expect(onFileBug).toHaveBeenCalledWith('Frozen goblin', 'game game', expect.any(String), []));
+    await waitFor(() =>
+      expect(onFileBug).toHaveBeenCalledWith('Frozen goblin', 'game game', expect.any(String), [], undefined, {
+        signal: expect.any(AbortSignal),
+      }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     expect(screen.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   });

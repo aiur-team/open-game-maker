@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { matchPath, Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { matchPath, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
+import { StudioPageHeader, useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { AdminError, FreshSignIn, isTransientAdminError } from './AdminError';
-import { AdminTools } from './AdminTools';
 import { useAdminMe } from './api';
 import { requireAdmin } from './guard';
 import { registerAdminTestApi } from './test-state';
@@ -10,7 +10,7 @@ import './admin.css';
 import './admin-mobile.css';
 
 const links = [
-  ['.', 'Oversight'],
+  ['.', 'People'],
   ['invites', 'Invites'],
   ['users', 'Users'],
   ['budgets', 'Budgets'],
@@ -23,6 +23,8 @@ const links = [
 export function AdminLayout() {
   const me = useAdminMe();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const desktop = useApprovedDesktopLayout();
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const tool = matchPath('/admin/mail/*', pathname) ? 'mail' : matchPath('/admin/import', pathname) ? 'import' : null;
   const { data, error, isError, isPending, isRefetchError } = me;
@@ -48,31 +50,53 @@ export function AdminLayout() {
     }
   }, [authorized, data, isError, isPending, needsSignIn, tool, transientRefetchError]);
 
-  if (needsSignIn) return <FreshSignIn />;
-  if (isPending) return <p className="admin-state">Loading admin…</p>;
-  const keepOpenTool =
-    transientRefetchError && lastAuthorizedTool.current?.tool === tool && lastAuthorizedTool.current.data === data;
-  if (isError && !keepOpenTool) return <AdminError errors={[error]} />;
+  const people = Boolean(matchPath('/admin', pathname));
+  const approvedDesktop = desktop && people;
+  const backPath = people ? '/all' : '/admin';
+  const previousTool = lastAuthorizedTool.current;
+  const keepOpenTool = transientRefetchError && previousTool?.tool === tool && previousTool.data === data;
+  if (needsSignIn || isPending || (isError && !keepOpenTool)) {
+    return (
+      <>
+        <StudioPageHeader title="Admin" onBack={() => navigate(backPath)} />
+        {needsSignIn ? (
+          <FreshSignIn />
+        ) : isPending ? (
+          <p className="admin-state">Loading admin…</p>
+        ) : (
+          <AdminError errors={[error]} />
+        )}
+      </>
+    );
+  }
   if (!authorized) return <Navigate replace to="/all" />;
-  /* These screens lay out their own full-width pages. */
-  if (tool || ['/admin/users', '/admin/ui'].some((path) => matchPath(path, pathname))) return <Outlet />;
+  /* The tools, compact directory and catalogue lay out their own full-width pages. */
+  if (tool) return <Outlet />;
+  const standalone = (people && !desktop) || matchPath('/admin/users', pathname) || matchPath('/admin/ui', pathname);
+  const shell = approvedDesktop ? 'admin-shell admin-shell-desktop' : 'admin-shell';
 
   return (
-    <div className="admin-shell">
-      <header className="admin-head">
-        <h1>Admin</h1>
-      </header>
-      <nav aria-label="Admin sections" className="admin-nav">
-        {links.map(([to, label]) => (
-          <NavLink key={to} end={to === '.'} to={to}>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-      {matchPath('/admin', pathname) && <AdminTools />}
-      <div className="admin-content">
-        <Outlet />
+    <>
+      {!standalone && !approvedDesktop && <StudioPageHeader title="Admin" onBack={() => navigate(backPath)} />}
+      <div className={standalone ? undefined : shell}>
+        {approvedDesktop && (
+          <header className="admin-head">
+            <h1>Admin</h1>
+          </header>
+        )}
+        {!standalone && (
+          <nav aria-label="Admin sections" className="admin-nav">
+            {links.map(([to, label]) => (
+              <NavLink key={to} end={to === '.'} to={to}>
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        <div className={standalone ? undefined : 'admin-content'}>
+          <Outlet />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

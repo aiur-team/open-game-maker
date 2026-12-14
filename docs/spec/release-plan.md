@@ -27,7 +27,7 @@ The product has to make sense on its own at every version. V1 is a complete game
 |---|---|---|
 | Sign-in | Email required as the recovery path, plus passkey and/or Google (passkey + Google both recommended, B10). The operator allow-list controls admission; there is no age screen | Decided (email, allow-list); method Working |
 | Accounts and family | Owner and admins, peer admin management, member invites, invite-only play for adult player accounts. Admins set spending limits and build concurrency (default: 1 creation + 3 edit builds). Admins cannot take over another adult's game | Decided (roles, limits); takeover rule Working |
-| Admin UI | Membership, invites, budgets, concurrency, game oversight (listing and abuse handling, not editing others' games) | Working |
+| Admin UI | Membership, invites, budgets, concurrency. Game listing and abuse controls are in each game's settings. | Working |
 | Build analytics | Admins see each build's aiur phase timeline (dispatch → implement → test → PR → merge), cost and retries, plus Game Maker's game-activity breakdown (animation, playtesting, level building and so on), per build and rolled up. No prompt or source text is stored (C2) | Decided |
 | Creation | Guided creation by voice, text or images: clarify, agree scope, build and test through aiur. AI feature additions use one coding agent with skills | Decided |
 | Budget-aware voice | The voice agent reads the creator's remaining allocation and an estimate of each request. When a change won't fit, it offers to trim it, split it, queue it for the reset, or ask an admin. Admission still reserves the money (C2) | Decided (behaviour); V1 placement assumed |

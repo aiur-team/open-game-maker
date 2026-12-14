@@ -12,7 +12,10 @@ export function Dialog({
   title,
   className,
   backdropClassName,
+  gameOverlay,
+  renderHeading,
   onClose,
+  returnFocus,
   heading,
   inline,
   part,
@@ -23,9 +26,12 @@ export function Dialog({
 }: {
   inert?: boolean;
   title: ReactNode;
+  renderHeading?(title: ReactNode, id: string): ReactNode;
   className: string;
   backdropClassName: string;
+  gameOverlay?: boolean;
   onClose(): void;
+  returnFocus?(invoker: HTMLElement | null): void;
   /** Custom dialog heading. Put the provided id on its title for the accessible name. */
   heading?(titleId: string): ReactNode;
   /** Keep a dialog inside its overlay host's stacking context. */
@@ -41,6 +47,7 @@ export function Dialog({
   const titleId = useId();
   const dialogRef = useRef<HTMLElement>(null);
   const invokerRef = useRef<HTMLElement | null>(document.activeElement as HTMLElement | null);
+  const returnFocusRef = useRef(returnFocus);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -49,10 +56,18 @@ export function Dialog({
       ? invokerRef.current
       : (document.activeElement as HTMLElement | null);
     (dialog?.querySelector<HTMLElement>(FOCUSABLE) ?? dialog)?.focus();
-    return () => invoker?.focus();
+    return () => {
+      if (returnFocusRef.current) returnFocusRef.current(invoker);
+      else invoker?.focus();
+    };
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (gameOverlay && event.key === 'Enter') {
+      // Keep native confirmation in the dialog before the window's spatial navigation handles Enter.
+      event.stopPropagation();
+      return;
+    }
     // A child dialog can be portalled outside this one while its events still bubble through React.
     if (!event.currentTarget.contains(event.target as Node)) return;
     if (event.key === 'Escape') {
@@ -94,7 +109,7 @@ export function Dialog({
   const content = (
     <div
       className={backdropClassName}
-      data-gm-overlay-allowed={inline || undefined}
+      data-gm-overlay-allowed={gameOverlay || inline ? '' : undefined}
       onPointerDown={(event) => {
         if (inline && event.target === event.currentTarget) event.preventDefault();
         if (isolateEvents) event.stopPropagation();
@@ -122,7 +137,7 @@ export function Dialog({
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
-        {heading ? heading(titleId) : <h2 id={titleId}>{title}</h2>}
+        {renderHeading ? renderHeading(title, titleId) : heading ? heading(titleId) : <h2 id={titleId}>{title}</h2>}
         {children}
       </section>
     </div>

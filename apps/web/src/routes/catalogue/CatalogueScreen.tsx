@@ -113,6 +113,7 @@ export function CatalogueScreen() {
       : undefined;
   const returnBranch = from ? new URL(from, window.location.origin).searchParams.get('v')?.trim() || 'main' : 'main';
   const branches = useBranches(context && returnBranch !== 'main' ? context.id : null);
+  const jobBranch = jobBranchName(returnBranch, branches.data);
   function changePath(next: readonly string[]) {
     const nextParams = new URLSearchParams(params);
     for (const key of ['at', 'style', 'sub', 'pack', 'open', 'genre', 'kind', 'browse', 'fpack', 'ftype', 'ftag'])
@@ -159,16 +160,15 @@ export function CatalogueScreen() {
             });
           }}
           onAttach={
-            context && returnBranch !== 'main' && branches.isPending
+            context && jobBranch !== 'main'
               ? undefined
               : (items) => {
                   if (context && gameId) {
                     const returnPath = from?.includes('mode=edit')
                       ? from
                       : `/g/${encodeURIComponent(gameId)}?mode=edit`;
-                    const branch = jobBranchName(returnBranch, branches.data);
-                    stageChatAssets(editorAssetDraftKey(gameId, branch), items);
-                    useDock.getState().startEdit({ gameId, branchId: branch, title: context.name });
+                    stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items);
+                    useDock.getState().startEdit({ gameId, branchId: jobBranch, title: context.name });
                     navigate(returnPath);
                   } else if (from?.startsWith('/new') || !thread) {
                     stageChatAssets(newGameAssetDraftKey, items);
