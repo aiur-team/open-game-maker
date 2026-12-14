@@ -1,3 +1,4 @@
+import { initialReleaseFields } from '../builds/release-notes.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { cp, lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -111,7 +112,7 @@ export async function installStarterBuild(
             id: buildId,
             gameId,
             branchId: branch.id,
-            gitSha,
+            ...initialReleaseFields(gitSha),
             sdkVersion: manifest.sdk,
             saveSchemaVersion:
               Number.isSafeInteger(saveSchemaVersion) && (saveSchemaVersion as number) >= 0

@@ -90,6 +90,7 @@ Every skill links here and to the index below; `gm help <command>` prints flags.
 | gm-3d | Any 3D model, rig, clip, LOD or budget, export, or 3D render work. |
 | gm-dream-loop | Matching a game render to approved concept art. |
 | gm-reference-qa | Comparing a 3D asset (in Blender and in game) to its reference before review. |
+| gm-release-version | Before merging a game ticket: classify the change and record its concise release note for `gm publish`. |
 | gm-build | Installing or building in the network-off sandbox. |
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
 | gm-qa | QA-ing a hosted build like a player: phone and desktop, journeys, rooms across devices, report. |

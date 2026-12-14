@@ -31,6 +31,8 @@ import { BuildCacheError, completeBuildCache } from './cache-plan.js';
 import { BadArchive, untarGz } from './untar.js';
 import { makeDisplayImages, type DisplayImage } from './display-images.js';
 import { hasDeclaredUiLibrary, verifyUiLibraryContents } from './ui-library.js';
+import { readStagedRelease } from './release-notes.js';
+import { PublishFailure } from './publish-failure.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
@@ -154,8 +156,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   try {
     if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
       throw new PublishFailure('artifact_release_gate_required');
-    const staged = stagedDir(deps, jobId);
-    const files = join(staged, 'build');
+    const { staged, files, releaseNotes } = await readStagedRelease(stagedDir(deps, jobId));
     const manifest = builtGameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
     if (!manifest.success || !(await hasDeclaredUiLibrary(files, manifest.data.uiLibrary)))
       throw new PublishFailure('manifest_invalid');
@@ -183,6 +184,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         sdkVersion: manifest.data.sdk,
         saveSchemaVersion: Number.isSafeInteger(saveSchemaVersion) ? (saveSchemaVersion as number) : 0,
         achievementCatalogHash: createHash('sha256').update(achievements).digest('hex'),
+        ...(releaseNotes ? { releaseNotes } : {}),
         artifactPath: join(deps.config.gamesRoot, job.gameId),
       });
       buildId = build.id;
@@ -567,8 +569,6 @@ function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed', failureR
     deps.log({ event: 'build_job_not_settled', jobId, state, reason: errorName(error) });
   }
 }
-
-class PublishFailure extends Error {}
 
 // One line per refused item: `auto_publish_failed` alone hid restorebound's missing files for days (#1786).
 function gateErrors(error: unknown): string[] {

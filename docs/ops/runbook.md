@@ -321,6 +321,25 @@ Run one now:
 systemctl --user start ogm-backup && journalctl --user -u ogm-backup -n 5
 ```
 
+## Release changelog rollout and backfill
+
+Pause and drain publishers, then take and verify a database backup before deploying the release-changelog changes.
+Record release and tag-reservation counts and run `PRAGMA foreign_key_check` for comparison. Deploy the games host
+and API first; the API applies the two `release_changelog` migrations on startup. Confirm both migration markers,
+the counts, and the foreign-key check before starting the updated CLI and daemon hooks. New automatic builds without
+changelog metadata are refused, so rebuild any work staged by an older daemon.
+
+For each game, use a checkout containing its release tags and commits. Preview the last 50 releases with
+`gm release changelog-backfill <slug> --checkout <game-repository> --limit 50`, review the resulting ticket wording and
+links, and only then rerun the command with `--apply` when authorized. It preserves existing notes and adds a separate
+supplement to the immutable release record. Do not run it against a shared database as part of development or tests.
+Check the game's Versions view and published release after applying. Investigate `release_notes_missing`,
+`release_notes_stale`, `release_notes_invalid`, and unclassified-change errors before resuming affected publishers.
+
+To roll back, stop or revert updated builders before the API: an older API does not remove their internal metadata
+from uploaded artifacts. The additive schema may remain, but older API versions will not show supplemented notes.
+Restoring a database backup discards releases written after that backup, so coordinate that separately.
+
 ## Restore
 
 ```

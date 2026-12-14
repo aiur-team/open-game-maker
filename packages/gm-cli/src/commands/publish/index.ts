@@ -40,6 +40,8 @@ import {
   writePublishSandbox,
 } from '../../publish-sandbox.js';
 import { publishBuildHash } from '../../publish-build-hash.js';
+import { stageReleaseArtifact } from '../../publish-note-stage.js';
+import { readFacts } from '../../publish-facts.js';
 import {
   legacyBlobGrants,
   readPublishInventory,
@@ -92,19 +94,6 @@ const OUTPUT_BYTES = 64 * 1024 * 1024;
 // The archive the daemon's hook uploads: dist/ plus the repository's own manifest, base design, achievements and
 // asset lock (the API's release rights check judges the build's a/ files against it).
 const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json', 'assets.lock.json'];
-
-type Facts = {
-  gameId: string;
-  slug: string;
-  repoPath: string;
-  repoVisibility: 'public' | 'private';
-  /** Listed in the public catalogue; a private game is not. */
-  listed: boolean;
-  checkout: string;
-  repo: { owner: string; name: string };
-  lastReviewedSha: string | null;
-  previousBuildSha: string | null;
-};
 
 class RequestUncertain extends CommandError {}
 class RequestTimeout extends RequestUncertain {}
@@ -221,51 +210,6 @@ export async function request(url: string, init: RequestInit): Promise<{ status:
   }
 }
 
-async function readFacts(api: string, token: string, slug: string): Promise<Facts> {
-  const url = `${api}/internal/operator/games/${encodeURIComponent(slug)}`;
-  const { status, body } = await request(url, {
-    headers: { 'x-ogm-internal': token },
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (status === 404) throw new UsageError(`game "${slug}" is not registered at ${api}`, 'register the game first');
-  if (status === 401) throw new UsageError(`the API at ${api} refused the internal token`, 'check api.env');
-  if (status !== 200) throw new CommandError(`the API answered HTTP ${status} for game "${slug}": ${body}`);
-  let answer: {
-    game?: {
-      id?: string;
-      slug?: string | null;
-      repoVisibility?: 'public' | 'private' | null;
-      repo?: { path?: string | null; owner?: string | null; name?: string | null };
-    };
-    visibility?: 'listed' | 'private';
-    daemon?: { checkoutPath?: string | null } | null;
-    latestPrototypeReview?: { sha?: string } | null;
-    build?: { gitSha?: string } | null;
-  };
-  try {
-    answer = JSON.parse(body) as typeof answer;
-  } catch {
-    throw new CommandError(`the API's answer for game "${slug}" is not JSON: ${body.slice(0, 200)}`);
-  }
-  const gameId = answer.game?.id ?? '';
-  // `''` is a standalone game at the repository root; only a missing path means no source is registered.
-  const repoPath = answer.game?.repo?.path;
-  if (!gameId) throw new CommandError(`the API's answer for "${slug}" carried no game id`);
-  if (repoPath == null)
-    throw new UsageError(`game "${slug}" has no repository folder registered`, 'register the game first');
-  return {
-    gameId,
-    slug: answer.game?.slug || slug,
-    repoPath,
-    repoVisibility: answer.game?.repoVisibility === 'private' ? 'private' : 'public',
-    listed: answer.visibility === 'listed',
-    checkout: answer.daemon?.checkoutPath ?? '',
-    repo: { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' },
-    lastReviewedSha: answer.latestPrototypeReview?.sha ?? null,
-    previousBuildSha: answer.build?.gitSha ?? null,
-  };
-}
-
 export const command: GmCommand = {
   name: 'publish',
   summary: "build a registered game at its repository's main (or a commit) and publish it",
@@ -300,7 +244,7 @@ export const command: GmCommand = {
       if (!ctx.json) ctx.out(line);
     };
 
-    const facts = await readFacts(api, token, slug);
+    const facts = await readFacts(api, token, slug, request);
     const standalone = facts.repoPath === ROOT_GAME_PATH;
     if (flags['dry-run'] === true) {
       if (ctx.json) printJson(ctx, facts);
@@ -936,7 +880,7 @@ export const command: GmCommand = {
       });
 
       stage = mkdtempSync(join(workRoot, `${facts.slug}-stage.`));
-      cpSync(productionSnapshot, stage, { recursive: true, verbatimSymlinks: true });
+      stageReleaseArtifact(git, stage, productionSnapshot, commit, facts);
       // The API's unpacker reads ustar only.
       const tar = exec('tar', ['--format=ustar', '-czf', archive, '-C', stage, '.'], workRoot);
       if (!tar.ok) throw new CommandError(`cannot archive the build: ${tail(tar.err, 3)}`);

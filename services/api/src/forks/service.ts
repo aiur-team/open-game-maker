@@ -1,3 +1,4 @@
+import { initialReleaseFields } from '../builds/release-notes.js';
 import { mkdir, realpath, rmdir, symlink, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -193,7 +194,7 @@ export async function forkGame(
     id: buildId,
     gameId,
     branchId,
-    gitSha: result.sha,
+    ...initialReleaseFields(result.sha),
     sdkVersion: source.build.sdkVersion,
     saveSchemaVersion: source.build.saveSchemaVersion,
     migratesFromSchema: source.build.migratesFromSchema,
