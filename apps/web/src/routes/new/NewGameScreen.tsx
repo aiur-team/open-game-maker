@@ -31,6 +31,7 @@ import { NewGameFrame } from './NewGameFrame';
 import { useNewGameLogo } from './new-game-logo';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
+import { saveSoundDislikes } from './sound-review';
 import { StyleStep } from './StyleStep';
 import { GenreFooter } from './GenreFooter';
 import {
@@ -84,6 +85,9 @@ export function NewGameScreen({
   const [assetPicks, setAssetPicks] = useState<readonly AssetBrowserItem[]>([]);
   const [soundPicks, setSoundPicks] = useState<readonly AssetBrowserItem[]>([]);
   const [soundRatings, setSoundRatings] = useState<SoundRatings>({});
+  const soundReviewSnapshot = useRef<SoundRatings | null>(null);
+  const settledSoundDislikes = useRef(new Set<string>());
+  const [soundReviewsLocked, setSoundReviewsLocked] = useState(false);
   const [soundSearch, setSoundSearch] = useState('');
   const [soundQuery, setSoundQuery] = useState('');
   const [assetPath, setAssetPath] = useState<readonly string[]>();
@@ -170,6 +174,14 @@ export function NewGameScreen({
       gameId = await ensureGame(choices, { title, logo: logoSelection });
       const inventory = await loadAdjustInventory(adjust, adjustStyles, true, { assetPacks: soundPacks.current });
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
+      if (Object.values(soundRatings).some(({ kind }) => kind === 'avoid')) {
+        // Retry unresolved dislikes with the same review snapshot.
+        if (!soundReviewSnapshot.current) {
+          soundReviewSnapshot.current = soundRatings;
+          setSoundReviewsLocked(true);
+        }
+        await saveSoundDislikes(gameId, soundReviewSnapshot.current, settledSoundDislikes.current);
+      }
     } catch (error) {
       const refusal = admissionRefusal(error);
       if (refusal) return refusal;
@@ -282,6 +294,7 @@ export function NewGameScreen({
   const soundNotes = soundReviewNotes(soundRatings);
   const otherMaxLength = current ? customScopeAnswerLimit(choices, current.key, soundNotes) : undefined;
   const rateSound = (items: readonly AssetBrowserItem[], vote?: AssetBrowserVote | null, note?: string) => {
+    if (soundReviewSnapshot.current) return false;
     const updated = { ...soundRatings };
     const at = new Date().toISOString();
     for (const { id, name, image } of items) {
@@ -424,6 +437,7 @@ export function NewGameScreen({
                 audioLayout={soundStep || undefined}
                 soundRatings={soundStep ? soundRatings : undefined}
                 onSoundRate={soundStep ? rateSound : undefined}
+                soundReviewsLocked={soundStep && soundReviewsLocked}
                 initialSelection={picks}
                 onSelectionChange={setPicks}
                 onOpenAsset={(asset) => {
