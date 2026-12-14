@@ -1,0 +1,15 @@
+{
+  "id": "ui-theme-backgrounds",
+  "date": "2026-12-11",
+  "quote": "All of the white background options looked bad. I think what we should do is stick with the dark mode where the colors are a little more subtle in the background, and for a light mode we can have the colors be a bit brighter and change some of the UI elements to be more light mode friendly.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2489",
+  "scope": "role:ui",
+  "topic": "ui-theme-backgrounds",
+  "value": "subtle-dark-brighter-colour-light",
+  "owner_ticket": 2489,
+  "check": {
+    "kind": "review-only",
+    "reason": "A reviewer must inspect the background colours and light-mode component variants against the approved design."
+  },
+  "status": "active"
+}

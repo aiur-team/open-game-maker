@@ -179,6 +179,9 @@
 .settings-icon-activity {
   color: var(--ogm-role-agents);
 }
+.settings-icon-theme {
+  color: var(--ogm-role-create);
+}
 .settings-icon-signout {
   color: var(--ogm-role-danger);
 }

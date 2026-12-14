@@ -11,6 +11,7 @@ import { registerServiceWorker } from './app/sw-register';
 import { installTestHook } from './app/testHook';
 import { flushQueue, installErrorCapture } from './features/bug-report';
 import { installTextScale } from './features/settings/text-scale';
+import { installTheme } from './features/settings/theme';
 import { installTelemetry } from './features/telemetry/telemetry';
 import { initFocus, startGamepadPoller } from './lib/input';
 import { watchPlayDocument } from './routes/game/play-document';
@@ -20,6 +21,7 @@ import './app/reviews.css';
 
 applyHashRedirect();
 installTextScale();
+installTheme();
 
 const router = createAppRouter();
 watchPlayDocument(router, new URL(window.location.href), () => window.location.reload());

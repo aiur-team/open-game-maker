@@ -1,0 +1,15 @@
+{
+  "id": "ui-dark-card-fills",
+  "date": "2026-12-12",
+  "quote": "i dont like the light grey we started using on card backgrounds, i prefer darker and more transparent. same in all locations",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2489#issuecomment-7647901917",
+  "scope": "role:ui",
+  "topic": "ui-dark-card-fills",
+  "value": "shared-translucent-dark-card-fill",
+  "owner_ticket": 2489,
+  "check": {
+    "kind": "review-only",
+    "reason": "The catalogue browser test checks the shared card material. A reviewer checks that each app page uses it on card surfaces."
+  },
+  "status": "active"
+}
