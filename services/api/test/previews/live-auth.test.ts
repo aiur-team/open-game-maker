@@ -11,7 +11,7 @@ vi.mock('../../src/previews/live.js', () => ({
   issueLiveAccess: async () => ({ accessId: 'lv-11111111-1111-1111-1111-111111111111', version: 'v', design: {} }),
 }));
 
-it('returns a session-bound alias and forbids caching the live capability', async () => {
+it('returns a live generation without a browser capability and forbids caching', async () => {
   const { deps } = world();
   let signedIn = true;
   deps.registry.principalResolvers = [
@@ -39,10 +39,9 @@ it('returns a session-bound alias and forbids caching the live capability', asyn
   });
   expect(response.status).toBe(200);
   expect(response.headers.get('cache-control')).toBe('no-store');
-  const body = (await response.json()) as { accessId: string };
-  expect(body.accessId).toMatch(/^pv-/u);
-  expect(body.accessId).not.toBe('lv-11111111-1111-1111-1111-111111111111');
-  expect(await validPreview(deps, ids.game, body.accessId)).toBe('lv-11111111-1111-1111-1111-111111111111');
+  const body = (await response.json()) as { version: string };
+  expect(body.version).toBe('v');
+  expect(body).not.toHaveProperty('accessId');
   const stale = await app.request(`http://example.test/api/v1/games/${ids.game}/live/12?generation=old`, {
     headers: { cookie: 'session=owner' },
   });
@@ -51,11 +50,31 @@ it('returns a session-bound alias and forbids caching the live capability', asyn
     headers: { cookie: 'session=owner' },
   });
   expect(pinned.status).toBe(200);
+  deps.config.allowLegacyFrameAssets = true;
+  const authenticated = await app.request(`http://example.test/api/v1/games/${ids.game}/live/12`, {
+    headers: { cookie: 'session=owner', 'x-ogm-live-transport': '1' },
+  });
+  expect(authenticated.status).toBe(200);
+  expect(await authenticated.json()).not.toHaveProperty('accessId');
+  const legacy = await app.request(`http://example.test/api/v1/games/${ids.game}/live/12`, {
+    headers: { cookie: 'session=owner' },
+  });
+  expect(legacy.status).toBe(200);
+  const { accessId } = (await legacy.json()) as { accessId: string };
+  expect(accessId).toMatch(/^pv-/u);
+  expect(await validPreview(deps, ids.game, accessId)).toBe('lv-11111111-1111-1111-1111-111111111111');
   signedIn = false;
-  expect(await validPreview(deps, ids.game, body.accessId)).toBeNull();
+  expect(await validPreview(deps, ids.game, accessId)).toBeNull();
+  expect(
+    (
+      await app.request(`http://example.test/api/v1/games/${ids.game}/live/12`, {
+        headers: { cookie: 'session=owner' },
+      })
+    ).status,
+  ).toBe(401);
 });
 
-it('allows an editor to view a live preview and revokes its alias on access removal', async () => {
+it('allows an editor to view a live preview and denies access after removal', async () => {
   const { deps } = world();
   const email = 'editor@example.test';
   const now = new Date();
@@ -89,14 +108,13 @@ it('allows an editor to view a live preview and revokes its alias on access remo
     .run();
   const granted = await request();
   expect(granted.status).toBe(200);
-  const body = (await granted.json()) as { accessId: string };
-  expect(await validPreview(deps, ids.game, body.accessId)).toBe('lv-11111111-1111-1111-1111-111111111111');
+  expect(await granted.json()).not.toHaveProperty('accessId');
   deps.db
     .update(schema.gameAccess)
     .set({ access: 'hide' })
     .where(and(eq(schema.gameAccess.gameId, ids.game), eq(schema.gameAccess.email, email)))
     .run();
-  expect(await validPreview(deps, ids.game, body.accessId)).toBeNull();
+  expect((await request()).status).not.toBe(200);
 });
 
 it('revokes a cross-game administrator preview when the administrator is demoted', async () => {
@@ -154,10 +172,8 @@ it('allows only an administrator to resolve and open another game’s active liv
   expect(await resolution.json()).toMatchObject({ game: { id: ids.game, owner: false } });
   const response = await open();
   expect(response.status).toBe(200);
-  const { accessId } = (await response.json()) as { accessId: string };
-  expect(await validPreview(deps, ids.game, accessId)).toBe('lv-11111111-1111-1111-1111-111111111111');
+  expect(await response.json()).not.toHaveProperty('accessId');
   admin = false;
   expect((await resolve()).status).toBe(404);
   expect((await open()).status).not.toBe(200);
-  expect(await validPreview(deps, ids.game, accessId)).toBeNull();
 });

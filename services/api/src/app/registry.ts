@@ -127,6 +127,7 @@ export interface Registry {
     | ((
         repo: { owner: string; name: string },
         id: string,
+        options?: { fresh?: boolean },
       ) => Promise<import('../worker-progress/tracker.js').TrackerTicket | null>)
     | null;
   ticketConversation:

@@ -153,8 +153,10 @@ it('opens the authorized workspace generation at the linked scenario', async () 
   );
   expect(mounts[0]).toMatchObject({
     gameId: 'g1',
-    buildId: 'pv-token',
+    buildId: 'generation',
+    authenticatedAssets: true,
     live: true,
+    liveTicket: '12',
     liveVersion: 'generation',
     params: { scenario: 'yard' },
   });

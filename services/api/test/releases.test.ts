@@ -544,7 +544,7 @@ describe('release routes', () => {
       releaseId: release.id,
       version: '1.0.0',
       buildId: ids.build,
-      buildUrl: `https://games.example.test/g/${ids.game}/${ids.build}/`,
+      buildUrl: new URL(`/g/${ids.game}?build=${ids.build}&mode=play&slice=1`, deps.config.appOrigin).href,
     });
     const unchanged = await app.request(`/api/v1/games/${ids.game}/published`, {
       headers: { ...asUser(ids.user), 'if-none-match': `"${release.id}"` },

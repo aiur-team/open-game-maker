@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { bridgeState } from './support/visibility';
 import { installComposerVoiceErrorFixtures } from './support/voice-error-fixtures';
 
 const jobId = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
@@ -404,15 +405,7 @@ test('asking for a change with no build running starts an edit job and streams i
   await page.goto('/g/game?test');
   await expect.poll(() => jobResponses).toBeGreaterThan(0);
   // Jobs can load before the game frame. Wait for the host pause menu to register before opening it.
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          () => (window as Window & { __ogmHost?: { game?: { bridgeState: string } } }).__ogmHost?.game?.bridgeState,
-        ),
-      { timeout: 60_000 },
-    )
-    .toBe('ready');
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   await expect(page.locator('.platform-hud')).toHaveCount(1, { timeout: 60_000 });
   // Open the editor from the play menu before asking for a change.
   await page.getByRole('button', { name: 'Menu' }).click();

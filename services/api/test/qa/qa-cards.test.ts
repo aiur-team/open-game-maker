@@ -4,7 +4,6 @@ import { schema } from '@ogm/db';
 import { expect, it } from 'vitest';
 
 import { INTERNAL_TOKEN, installUsers, makeApp, makeDeps } from '../helpers.js';
-import { validGrant } from '../../src/artifacts/grants.js';
 
 const now = '2026-11-01T00:00:00.000Z';
 
@@ -82,12 +81,9 @@ it('lists every game but QA and delisted ones with its card media, only for the 
   const { games } = (await response.json()) as { games: Array<Record<string, unknown>> };
   expect(games.map((item) => item.id).sort()).toEqual(['g_art', 'g_plain']);
   const art = games.find((item) => item.id === 'g_art')!;
-  const cover = new URL(art.coverUrl as string);
-  const logo = new URL(art.logoUrl as string);
-  expect(cover.pathname).toMatch(/^\/d\/g_art\/build1\/[^/]+\/media\/thumbnail\.png$/u);
+  const cover = new URL(art.coverUrl as string, 'https://app.example');
+  const logo = new URL(art.logoUrl as string, 'https://app.example');
+  expect(cover.pathname).toBe('/api/v1/artifacts/media/d/g_art/build1/media/thumbnail.png');
   expect(logo.pathname).toBe(cover.pathname.replace('thumbnail.png', 'logo.png'));
   expect(cover.href).not.toContain(INTERNAL_TOKEN);
-  const grant = cover.pathname.split('/')[4]!;
-  expect(await validGrant(deps, grant, 'g_art', 'build1')).toBe(true);
-  expect(await validGrant(deps, grant, 'g_art', 'other')).toBe(false);
 });

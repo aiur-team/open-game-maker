@@ -39,6 +39,17 @@ export function healthFrameBuildMatches(
   try {
     const url = new URL(raw);
     const parts = url.pathname.split('/');
+    if (parts[1] === 'frame-bootstrap') {
+      if (
+        url.origin !== new URL(gamesOrigin).origin ||
+        parts.length !== 5 ||
+        parts[2] !== gameId ||
+        parts[4] !== 'index.html' ||
+        !parts[3]
+      )
+        return undefined;
+      return parts[3] === buildId;
+    }
     if (url.origin !== new URL(gamesOrigin).origin || !['d', 'g'].includes(parts[1] ?? '') || parts[2] !== gameId)
       return undefined;
     if (!parts[3] || parts[4] === undefined || (parts[1] === 'd' && (!parts[4] || parts[5] === undefined)))

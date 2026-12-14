@@ -175,6 +175,10 @@ export type MountGameFrameOptions = {
   preview?: boolean;
   live?: boolean;
   liveVersion?: string;
+  authenticatedAssets?: boolean;
+  previewTicket?: string;
+  liveTicket?: string;
+  snapshotId?: string;
   wasmThreads?: boolean;
   /** The embedding surface renders and handles the shared Back button. */
   hostBack?: boolean;
@@ -429,7 +433,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const observeOrigin = (event: MessageEvent) => {
     if (event.origin === trustedOrigin) return;
     if (
-      (options.preview || options.live || options.draftGrant) &&
+      (options.preview || options.live || options.draftGrant || options.authenticatedAssets) &&
       event.origin === 'null' &&
       event.source === options.container.querySelector('iframe')?.contentWindow
     )
@@ -449,6 +453,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...(options.preview ? { preview: true } : {}),
       ...(options.live ? { live: true } : {}),
       ...(options.liveVersion ? { liveVersion: options.liveVersion } : {}),
+      ...(options.authenticatedAssets ? { authenticatedAssets: true } : {}),
+      ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
+      ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
+      ...(options.snapshotId ? { snapshotId: options.snapshotId } : {}),
       ...(options.draftGrant ? { draftGrant: options.draftGrant } : {}),
 
       build: options.build ?? 'draft',
@@ -719,6 +727,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     sceneGrant = grant;
     hasPlayerSceneGrant = true;
   }
+  const sceneAccessQuery = new URLSearchParams({
+    build: options.buildId,
+    ...(options.snapshotId ? { snapshot: options.snapshotId } : {}),
+  });
   async function renewSceneGrant() {
     if (sceneWorkClosed) return;
     const controller = new AbortController();
@@ -726,8 +738,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     const timeout = setTimeout(() => controller.abort(), 8_000);
     try {
       const result = await api<{ grant: string }>(
-        `/games/${encodeURIComponent(options.gameId)}/scene-access?build=${encodeURIComponent(options.buildId)}`,
-        { signal: controller.signal, maxResponseBytes: 4096 },
+        `/games/${encodeURIComponent(options.gameId)}/scene-access?${sceneAccessQuery}`,
+        {
+          signal: controller.signal,
+          maxResponseBytes: 4096,
+        },
       );
       acceptSceneGrant(result.grant);
     } catch {

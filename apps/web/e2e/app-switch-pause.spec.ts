@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { buildId, installGameApi } from './support/mock-game-api';
-import { bridgeOrigin, bridgeState, gameFrame, setHidden } from './support/visibility';
+import { bridgeState, gameFrame, setHidden } from './support/visibility';
 
 type SdkState = { tick: number; paused: boolean; counter: number };
 
@@ -48,14 +48,19 @@ test.beforeEach(async ({ page }, testInfo) => {
   // Keep its simulation clock running so this test exercises the pause messages.
   const frameClock =
     '<script>window.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 16); window.cancelAnimationFrame = clearTimeout;</script>';
-  await page.route(`${bridgeOrigin}/d/game/**/index.html*`, (route) =>
+  await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
     route.fulfill({
-      contentType: 'text/html',
+      contentType: 'application/octet-stream',
+      headers: { 'x-ogm-asset-content-type': 'text/html', 'x-ogm-transformed-integrity': 'identity' },
       body: `<html><body>${frameClock}<script type="module" src="./solo-sdk-game.js"></script></body></html>`,
     }),
   );
-  await page.route(`${bridgeOrigin}/d/game/**/solo-sdk-game.js`, (route) =>
-    route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: bundle }),
+  await page.route('**/api/v1/artifacts/bytes/game/**/solo-sdk-game.js', (route) =>
+    route.fulfill({
+      contentType: 'application/octet-stream',
+      headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
+      body: bundle,
+    }),
   );
 });
 

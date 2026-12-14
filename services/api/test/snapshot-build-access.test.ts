@@ -264,6 +264,7 @@ describe('snapshot build access', () => {
 
   it.each(['delisting', 'failed build', 'failed release'])('reopens legacy captures until %s', async (kind) => {
     const { deps, source } = setup();
+    deps.config.allowLegacyFrameAssets = true;
     insertBuild(deps, source, { id: ids.build });
     insertBuild(deps, source, { id: ids.build2 });
     deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
@@ -572,6 +573,7 @@ describe('snapshot build access', () => {
 
   it('pins a released design and its scenes until the snapshot grant is revoked by rollback', async () => {
     const { deps, source } = setup({ now: () => new Date(Date.now() - 3 * 60 * 60_000) });
+    deps.config.allowLegacyFrameAssets = true;
     deps.config.artifactReleaseGate = true;
     insertBuild(deps, source, { id: ids.build });
     insertBuild(deps, source, { id: ids.build2 });
@@ -621,10 +623,10 @@ describe('snapshot build access', () => {
     const second = await publish(app, ids.build2);
     expect(second.status).toBe(201);
     const release2 = ((await second.json()) as { id: string }).id;
-    const grant = await app.request('/api/v1/artifacts/grant', {
-      method: 'POST',
+    /* The snapshot's scene grant comes from scene access, so it outlives the legacy frame grant route. */
+    deps.config.allowLegacyFrameAssets = false;
+    const grant = await app.request(`/api/v1/games/${ids.game}/scene-access?${buildQuery}&snapshot=${id}`, {
       headers,
-      body: JSON.stringify({ gameId: ids.game, buildId: ids.build, snapshotId: id }),
     });
     expect(grant.status).toBe(200);
     const { grant: token } = (await grant.json()) as { grant: string };
@@ -636,6 +638,10 @@ describe('snapshot build access', () => {
     expect(sceneList.status).toBe(200);
     expect(await sceneList.json()).toEqual({ scenes: [sceneRef] });
     expect(await (await app.request(sceneRead, { headers: sceneHeaders })).json()).toEqual({ head });
+    expect(
+      (await app.request(`/api/v1/games/${ids.game}/scene-access?${buildQuery}&snapshot=missing`, { headers })).status,
+    ).toBe(404);
+    deps.config.allowLegacyFrameAssets = true;
     const authorized = async () =>
       (await (
         await app.request('/api/v1/artifacts/authorize', {
@@ -681,6 +687,7 @@ describe('snapshot build access', () => {
 
   it.each(['manual rollback', 'failed release check'])('revokes a capture after %s on the same build', async (kind) => {
     const { deps, source } = setup();
+    deps.config.allowLegacyFrameAssets = true;
     deps.config.artifactReleaseGate = true;
     insertBuild(deps, source, { id: ids.build });
     deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
@@ -790,6 +797,37 @@ describe('snapshot build access', () => {
     expect(await (await app.request(designPath, { headers })).json()).toMatchObject({
       doc: { globals: { 'world.gravity': 77 } },
     });
+    const checkAccess = () =>
+      app.request('/api/v1/artifacts/access', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ gameId: ids.game, buildId: ids.build, snapshotId: id }),
+      });
+    const framePath = '/api/v1/artifacts/frame-bindings';
+    const frameHeaders = { ...headers, 'x-ogm-artifact-request': '1', 'sec-fetch-site': 'same-origin' };
+    const registerFrame = () =>
+      app.request(framePath, {
+        method: 'POST',
+        headers: frameHeaders,
+        body: JSON.stringify({ id: 'a'.repeat(32), kind: 'build', game: ids.game, build: ids.build, snapshotId: id }),
+      });
+    expect((await checkAccess()).status).toBe(200);
+    const registration = await registerFrame();
+    expect(registration.status).toBe(200);
+    const { binding } = (await registration.json()) as { binding: string };
+    const boundHeaders = { ...frameHeaders, 'x-ogm-frame-binding': binding };
+    const readAsset = () =>
+      app.request(`/api/v1/artifacts/bytes/${ids.game}/${ids.build}/index.html`, { headers: boundHeaders });
+    const renewFrame = () => app.request(`${framePath}/renew`, { method: 'POST', headers: boundHeaders });
+    const hostFetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('bytes', { headers: { 'x-ogm-transformed-integrity': 'identity' } }));
+    try {
+      expect(await (await readAsset()).text()).toBe('bytes');
+    } finally {
+      hostFetch.mockRestore();
+    }
+    expect((await renewFrame()).status).toBe(200);
     if (kind === 'failed release check') {
       deps.config.gameReleaseCheck = true;
       const verdict = await app.request(`/internal/operator/games/castle-game/builds/${ids.build}/release-check`, {
@@ -810,6 +848,10 @@ describe('snapshot build access', () => {
     expect((await app.request(designPath, { headers })).status).toBe(404);
     expect((await app.request(`/api/v1/games/${ids.game}/snapshots/${id}`, { headers })).status).toBe(404);
     expect((await snapshotGrant()).status).toBe(404);
+    expect((await checkAccess()).status).toBe(404);
+    expect((await registerFrame()).status).toBe(404);
+    expect((await readAsset()).status).toBe(404);
+    expect((await renewFrame()).status).toBe(404);
     expect(await authorize()).toMatchObject({ allowed: false });
     expect((await captureChangedDesign()).status).toBe(404);
     expect((await app.request(`/api/v1/games/${ids.game}/snapshots/${oldId}`, { headers })).status).toBe(200);

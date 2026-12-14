@@ -211,7 +211,7 @@ function gameState(page: Page): Promise<GameHook | undefined> {
 }
 
 async function playFrameState(page: Page): Promise<{ attached: boolean; bridgeState?: string; mode?: string }> {
-  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/d/`));
+  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame || frame.isDetached()) return { attached: false };
 
   try {

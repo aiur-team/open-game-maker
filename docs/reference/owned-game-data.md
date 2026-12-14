@@ -37,8 +37,9 @@ uploads the files.
 
 The host's `OwnedDataFrameLaunch` option requires the exact approved game and archived build, the chosen pack, the
 adapter's SHA-256 integrity value, and an in-memory browser session check. The approved build is served via a private
-`/d/` grant in published play mode. Scenario parameters, replay, rooms, and host audio mirroring are unavailable in
-this frame. The host creates an opaque `srcdoc` document containing only the integrity-pinned classic adapter script
+`/d/` grant in published play mode. Launching a reviewed adapter with `OGM_ENFORCE_FRAME_ASSET_AUTH` enabled requires
+an authenticated asset transport that preserves this script pin. Scenario parameters, replay, rooms, and host audio
+mirroring are unavailable in this frame. The host creates an opaque `srcdoc` document containing only the integrity-pinned classic adapter script
 `ogm-owned-data-adapter.js`. The script calls `receiveOwnedData` synchronously to open a dedicated port using a
 per-document challenge. The host rechecks the session before delivering Blob files over that port. A replacement
 document cannot inherit the port. The ordinary JSON bridge carries no pack data.

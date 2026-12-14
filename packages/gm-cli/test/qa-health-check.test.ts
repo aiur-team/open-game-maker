@@ -42,6 +42,11 @@ describe('health check diagnostics', () => {
     expect(compare('https://games.example.test/d/g1/b1/grant/index.html')).toBe(true);
     expect(compare('https://games.example.test/d/g1/b1/grant/')).toBe(true);
     expect(compare('https://games.example.test/g/g1/b1/')).toBe(true);
+    expect(compare('https://games.example.test/frame-bootstrap/g1/b1/index.html')).toBe(true);
+    expect(compare('https://games.example.test/frame-bootstrap/g1/b2/index.html')).toBe(false);
+    expect(compare('https://games.example.test/frame-bootstrap/g2/b1/index.html')).toBeUndefined();
+    expect(compare('https://other.example.test/frame-bootstrap/g1/b1/index.html')).toBeUndefined();
+    expect(compare('https://games.example.test/frame-bootstrap/g1/b1/extra.html')).toBeUndefined();
     expect(compare('https://games.example.test/g/g1/b2/index.html?secret=value')).toBe(false);
     expect(compare('https://games.example.test/d/g1/private-grant')).toBeUndefined();
     expect(compare('https://games.example.test/d/g1/private-grant/other/index.html')).toBe(false);
@@ -260,11 +265,20 @@ describe('health check diagnostics', () => {
     { base: '/g/g1/b1/', file: 'assets/cache-plan.json', required: false },
     { base: '/d/g1/b1/grant/', file: 'assets/startup.js', required: true },
     { base: '/d/g1/b1/grant/', file: 'assets/cache-plan.json', required: false, startupError: true },
-  ])('records evidence from $base for $file', async ({ base, file, required, startupError }) => {
+    { base: '/api/v1/artifacts/bytes/g1/b1/', file: 'assets/startup.js', required: true },
+    { base: '/api/v1/artifacts/bytes/g1/b1/', file: 'assets/cache-plan.json', required: false },
+    {
+      base: '/api/v1/artifacts/bytes/g1/b1/',
+      file: 'assets/startup.js',
+      required: false,
+      authorizationLost: true,
+    },
+  ])('records evidence from $base for $file', async ({ base, file, required, startupError, authorizationLost }) => {
     const root = mkdtempSync(join(tmpdir(), 'health-release-'));
     const app = 'https://app.example.test';
     const games = 'https://games.example.test';
-    const entry = `${games}${base}index.html`;
+    const authenticated = base.startsWith('/api/');
+    const entry = authenticated ? `${games}/frame-bootstrap/g1/b1/index.html` : `${games}${base}index.html`;
     const trace = startupError ? [] : [{ ms: 100, dir: 'in', t: 'error', n: 1 }];
     const startupMessage = 'startup failed for fixture-session';
     try {
@@ -276,13 +290,19 @@ describe('health check diagnostics', () => {
       );
       const listeners = new Map<string, (event: unknown) => void>();
       let reportError: ((source: unknown, message: unknown) => void) | undefined;
-      const respond = (url: string, status: number, navigation = false) =>
+      const respond = (url: string, status: number, navigation = false, method = 'GET', missing = true) =>
         listeners.get('response')!({
           url: () => url,
           status: () => status,
           ok: () => status === 200,
-          request: () => ({ method: () => 'GET', isNavigationRequest: () => navigation }),
-          headers: () => (status === 404 ? { 'x-ogm-artifact-status': 'missing' } : {}),
+          request: () => ({
+            url: () => url,
+            method: () => method,
+            frame: () => mainFrame,
+            headers: () => ({ 'x-ogm-artifact-request': '1' }),
+            isNavigationRequest: () => navigation,
+          }),
+          headers: () => (status === 404 && missing ? { 'x-ogm-artifact-status': 'missing' } : {}),
           json: async () => ({ buildId: 'b1', releaseId: 'r1' }),
         });
       const tile = {
@@ -300,8 +320,9 @@ describe('health check diagnostics', () => {
         locator: () => tile,
         waitForURL: async () => {
           respond(`${app}/api/v1/games/g1/published`, 200);
-          respond(entry, 200, true);
-          respond(`${games}${base}${file}`, 404);
+          respond(entry, 200, true, authenticated ? 'POST' : 'GET');
+          if (authenticated && !authorizationLost) respond(`${app}${base}index.html`, 200);
+          respond(`${authenticated ? app : games}${base}${file}`, 404, false, 'GET', !authorizationLost);
           listeners.get('console')!({
             type: () => 'error',
             text: () => 'Failed to load resource: the server responded with a status of 404',
@@ -353,8 +374,8 @@ describe('health check diagnostics', () => {
         trace,
         observedReleaseIds: ['r1'],
         observedBuild: 'b1',
-        buildDocumentLoaded: true,
-        releaseTransportFailed: false,
+        buildDocumentLoaded: !authorizationLost,
+        releaseTransportFailed: !!authorizationLost,
         missingBuildFiles: required ? [file] : [],
         gameFrameFaults: startupError
           ? [createHash('sha256').update('startup failed for <redacted>').digest('hex')]
@@ -363,6 +384,7 @@ describe('health check diagnostics', () => {
           ...(startupError ? ['the game frame reported an uncaught JavaScript error'] : []),
           'the shell shows Try again',
           ...(required ? [expect.stringContaining('game asset HTTP 404:')] : []),
+          ...(authorizationLost ? [expect.stringContaining('HTTP 404 https://app.example.test/')] : []),
         ],
         httpErrors: [expect.stringContaining(file)],
       });

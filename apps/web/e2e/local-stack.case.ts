@@ -317,6 +317,7 @@ for (const viewport of [
         expect(starter).toBeDefined();
         const host = await startLocalGamesHost(api.deps.config.gamesRoot, webOrigin);
         try {
+          api.deps.config.gamesOrigin = host.origin;
           const frameCanOpen = new Promise<void>((resolve) => {
             releaseFrame = resolve;
           });
@@ -330,9 +331,13 @@ for (const viewport of [
               await route.fulfill({ response });
             },
           );
-          // Grants need a Better Auth session, which this header-authenticated stack lacks (covered by
-          // artifact-access.test.ts); the local games host accepts any well-formed grant.
-          await page.route('**/api/v1/artifacts/grant', (route) => route.fulfill({ json: { grant: 'g'.repeat(43) } }));
+          // The local API uses a header principal; attach its real test session
+          // only to app-origin artifact requests, never to the games host.
+          await page.route('**/api/v1/artifacts/**', (route) =>
+            route.continue({
+              headers: { ...route.request().headers(), authorization: `Bearer ${api!.sessionToken}` },
+            }),
+          );
           const errors: string[] = [];
           page.on('pageerror', (error) => errors.push(error.message));
           await page.goto(`${webOrigin}/g/${job.game_id}`, { waitUntil: 'domcontentloaded' });

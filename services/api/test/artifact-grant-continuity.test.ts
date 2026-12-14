@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app/app.js';
 import routes from '../src/artifacts/routes.js';
 import { issueGrant, validGrant } from '../src/artifacts/grants.js';
-import { issueSessionGrant, readOperatorGrant } from '../src/artifacts/session-grants.js';
+import { invalidateArtifactGrants, issueSessionGrant, readOperatorGrant } from '../src/artifacts/session-grants.js';
 import { INTERNAL_TOKEN } from './helpers.js';
 import { hash, ids, insertBuild, setup } from './release-fixtures.js';
 
@@ -13,6 +13,7 @@ const player = 'u_00000000-0000-4000-8000-000000000088';
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
 function playerApp(deps: ReturnType<typeof setup>['deps']) {
+  deps.config.allowLegacyFrameAssets = true;
   // The game is private; the player opens it through an early-access grant.
   deps.db.insert(schema.gameEarlyAccess).values({ gameId: ids.game, userId: player }).run();
   deps.registry.principalResolvers = [
@@ -111,14 +112,113 @@ function playerSession(deps: ReturnType<typeof setup>['deps']) {
 }
 
 describe('artifact grant continuity', () => {
+  it('keeps only already-bound player frames through a bounded republish grace', async () => {
+    const { deps, source } = setup();
+    deps.config.artifactReleaseGate = true;
+    deps.db.update(schema.games).set({ releaseState: 'released' }).where(eq(schema.games.id, ids.game)).run();
+    deps.db.insert(schema.gameEarlyAccess).values({ gameId: ids.game, userId: player }).run();
+    insertBuild(deps, source, { id: ids.build, createdAt: hoursAgo(5) });
+    insertBuild(deps, source, { id: ids.build2, createdAt: hoursAgo(4) });
+    release(deps, 1, ids.build, hoursAgo(3));
+    deps.registry.principalResolvers = [
+      async (c) => {
+        c.set('sessionId', 'player-session');
+        return { kind: 'user', userId: player, displayName: 'Player', platformRole: 'none', capability: 'player' };
+      },
+    ];
+    const app = createApp(deps);
+    app.route('/api/v1/artifacts', routes);
+    const hostFetch = vi.fn(
+      async () => new Response('asset', { headers: { 'x-ogm-transformed-integrity': 'identity' } }),
+    );
+    vi.stubGlobal('fetch', hostFetch);
+    const headers = { 'x-ogm-artifact-request': '1', 'sec-fetch-site': 'same-origin' };
+    const registration = (id: string) =>
+      app.request('/api/v1/artifacts/frame-bindings', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ id, kind: 'build', game: ids.game, build: ids.build }),
+      });
+    const path = `/api/v1/artifacts/bytes/${ids.game}/${ids.build}/index.html`;
+    const renew = (token: string) =>
+      app.request('/api/v1/artifacts/frame-bindings/renew', {
+        method: 'POST',
+        headers: { ...headers, 'x-ogm-frame-binding': token },
+      });
+    const read = (token: string) => app.request(path, { headers: { ...headers, 'x-ogm-frame-binding': token } });
+    try {
+      const registered = await registration('a'.repeat(32));
+      expect(registered.status).toBe(200);
+      const { binding } = (await registered.json()) as { binding: string };
+      release(deps, 2, ids.build2, new Date().toISOString());
+      expect((await registration('b'.repeat(32))).status).toBe(404);
+      expect((await read(binding)).status).toBe(200);
+      const refreshed = await renew(binding);
+      expect(refreshed.status).toBe(200);
+      const { binding: renewed } = (await refreshed.json()) as { binding: string };
+      expect((await read(renewed)).status).toBe(200);
+      deps.db.update(schema.games).set({ publishedReleaseId: null }).where(eq(schema.games.id, ids.game)).run();
+      expect((await read(renewed)).status).toBe(404);
+      expect((await renew(renewed)).status).toBe(404);
+      deps.db.update(schema.games).set({ publishedReleaseId: 'rel_2' }).where(eq(schema.games.id, ids.game)).run();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3 * 3_600_000);
+      try {
+        expect((await read(renewed)).status).toBe(404);
+        expect((await renew(renewed)).status).toBe(404);
+      } finally {
+        clock.mockRestore();
+      }
+      expect((await read(renewed)).status).toBe(200);
+      deps.db
+        .update(schema.games)
+        .set({ delistedAt: new Date().toISOString() })
+        .where(eq(schema.games.id, ids.game))
+        .run();
+      expect((await read(renewed)).status).toBe(404);
+      expect((await renew(renewed)).status).toBe(404);
+      deps.db.update(schema.games).set({ delistedAt: null }).where(eq(schema.games.id, ids.game)).run();
+      deps.db.delete(schema.gameEarlyAccess).where(eq(schema.gameEarlyAccess.userId, player)).run();
+      expect((await read(renewed)).status).toBe(404);
+      expect((await renew(renewed)).status).toBe(404);
+      deps.db.insert(schema.gameEarlyAccess).values({ gameId: ids.game, userId: player }).run();
+      invalidateArtifactGrants(deps.db, 'user', player);
+      expect((await read(renewed)).status).toBe(404);
+      expect((await renew(renewed)).status).toBe(404);
+      const currentFrame = await app.request('/api/v1/artifacts/frame-bindings', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ id: 'c'.repeat(32), kind: 'build', game: ids.game, build: ids.build2 }),
+      });
+      expect(currentFrame.status).toBe(200);
+      const current = (await currentFrame.json()) as { binding: string };
+      release(deps, 3, ids.build, new Date().toISOString(), 'rollback');
+      expect(
+        (
+          await app.request(path.replace(ids.build, ids.build2), {
+            headers: { ...headers, 'x-ogm-frame-binding': current.binding },
+          })
+        ).status,
+      ).toBe(404);
+      expect((await renew(current.binding)).status).toBe(404);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('keeps a player’s open build playable for a while after a newer build replaces it', async () => {
     const { deps, source } = setup();
     insertBuild(deps, source, { id: ids.build, createdAt: hoursAgo(5) });
     deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
     const { post, allowed } = playerApp(deps);
-    const response = await post('grant', { gameId: ids.game, buildId: ids.build });
+    const response = await post('access', { gameId: ids.game, buildId: ids.build });
     expect(response.status).toBe(200);
-    const { grant } = (await response.json()) as { grant: string };
+    const grant = await issueGrant(
+      deps,
+      ids.game,
+      ids.build,
+      player,
+      new Headers({ cookie: 'session=player' }),
+      'player',
+    );
     expect(await allowed(ids.build, grant)).toBe(true);
 
     insertBuild(deps, source, { id: ids.build2, createdAt: new Date().toISOString() });
@@ -126,7 +226,7 @@ describe('artifact grant continuity', () => {
     // The game already loading this build keeps the files it has not fetched yet.
     expect(await allowed(ids.build, grant)).toBe(true);
     // Nobody gets a new grant for the replaced build: a reload moves to the new one.
-    expect((await post('grant', { gameId: ids.game, buildId: ids.build })).status).toBe(404);
+    expect((await post('access', { gameId: ids.game, buildId: ids.build })).status).toBe(404);
 
     // The grace is bounded.
     deps.db

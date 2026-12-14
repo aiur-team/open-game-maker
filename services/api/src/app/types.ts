@@ -27,6 +27,7 @@ export interface AppDeps {
     jobTokenSecret: string;
     blobSigningKey: string;
     appOrigin: string;
+    previewOrigins?: readonly string[];
     publicOrigin: string;
     roomsInternalUrl: string;
     roomsInternalSecret: string;
@@ -49,6 +50,7 @@ export interface AppDeps {
     artifactReleaseGate?: boolean;
     gameReleaseCheck?: boolean;
     requireGameGrants?: boolean;
+    allowLegacyFrameAssets?: boolean;
     vapidKeyFile: string;
     assetWatchToken?: string;
     vapidSubject: string;
@@ -90,5 +92,11 @@ export interface AppDeps {
 }
 
 export type ApiBindings = {
-  Variables: { deps: AppDeps; principal: Principal; requestId: string; agentAuthenticated: boolean };
+  Variables: {
+    deps: AppDeps;
+    principal: Principal;
+    requestId: string;
+    agentAuthenticated: boolean;
+    sessionId?: string;
+  };
 };

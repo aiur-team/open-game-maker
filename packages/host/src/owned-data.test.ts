@@ -135,6 +135,7 @@ describe('approved owned-data frames', () => {
     for (const overrides of [
       { gameId: 'other' },
       { buildId: 'replacement' },
+      { authenticatedAssets: true },
       { preview: true },
       { live: true },
       { mode: 'edit' as const },

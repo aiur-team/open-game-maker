@@ -23,7 +23,7 @@ async function resolveLiveGrant(deps: AppDeps, game: GameRow, ticket: string, ho
     throw new HttpError(404, 'live_preview_not_found');
   const repo = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
   const issue = await deps.registry
-    .trackerTicket({ owner: game.githubOwner, name: game.githubRepo }, ticket)
+    .trackerTicket({ owner: game.githubOwner, name: game.githubRepo }, ticket, { fresh: true })
     .catch(() => null);
   const gameLabels = issue?.labels.filter((label) => label.startsWith('game:')) ?? [];
   if (!issue || issue.closedAt || gameLabels.length !== 1 || gameLabels[0] !== `game:${game.slug}`)

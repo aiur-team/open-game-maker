@@ -32,6 +32,7 @@ function bearer(c: Context): string | null {
 export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
   return async (c, next) => {
     c.set('agentAuthenticated', false);
+    c.set('sessionId', undefined);
     const deps = c.get('deps');
     const token = bearer(c);
     let principal: Principal | null = null;
@@ -68,7 +69,12 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
       if (/^\/api\/v1\/games\/[^/]+\/branches\/[^/]+\/reapply\/[^/]+$/u.test(c.req.path))
         throw new HttpError(403, 'qa_read_only');
       const read = c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS';
-      const grant = c.req.method === 'POST' && c.req.path === '/api/v1/artifacts/grant';
+      const grant =
+        c.req.method === 'POST' &&
+        (c.req.path === '/api/v1/artifacts/access' ||
+          c.req.path === '/api/v1/artifacts/frame-bindings' ||
+          c.req.path === '/api/v1/artifacts/frame-bindings/renew' ||
+          (deps.config.allowLegacyFrameAssets === true && c.req.path === '/api/v1/artifacts/grant'));
       // Catalogue browse uses a POST body for its read-only filters.
       const catalogueBrowse = c.req.method === 'POST' && c.req.path === '/api/catalog/browser';
       const snapshot = c.req.method === 'POST' && /^\/api\/v1\/games\/[^/]+\/snapshots$/u.test(c.req.path);

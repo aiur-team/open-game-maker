@@ -5,7 +5,7 @@ import type { CreateJobRequest } from '@ogm/contracts';
 
 import type { Report } from '../src/features/bug-report/send';
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { installGameApi } from './support/mock-game-api';
+import { installFrameAssetApi, installGameApi } from './support/mock-game-api';
 
 type GameHook = { bridgeState: string };
 type FixtureHook = { messages: Array<{ t: string }>; send(type: string, payload: object): void };
@@ -57,7 +57,6 @@ async function installMenuData(page: Page) {
     const path = url.pathname.slice('/api/v1'.length);
     const json = (body: unknown) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    if (path === '/artifacts/grant') return json({ grant: 'fixture-grant' });
     if (path === '/games' && route.request().method() === 'GET')
       return json({ games: [{ id: 'game', title: 'Goblin Cellar', ownerId: 'u1', live: true }] });
     if (path === '/games/game' && route.request().method() === 'GET')
@@ -151,7 +150,7 @@ function gameState(page: Page): Promise<GameHook | undefined> {
 }
 
 function fixtureFrame(page: Page) {
-  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/d/`));
+  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame) throw new Error('Bridge fixture frame is missing');
   return frame;
 }
@@ -178,8 +177,17 @@ async function installBugCaptureFrame(page: Page) {
       send('error', { code: 'save_unavailable', message: 'No save in this fixture' }, message.id);
     } else if (message.t === 'design.apply') {`,
   );
-  await page.route(`${bridgeOrigin}/d/game/**/index.html*`, (route) =>
-    route.fulfill({ contentType: 'text/html', body }),
+  // The app fetches game bytes from its own origin and hands them to the frame (registered after installFrameAssetApi).
+  await page.route('**/api/v1/artifacts/bytes/game/*/index.html', (route) =>
+    route.fulfill({
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-ogm-asset-content-type': 'text/html',
+        'x-ogm-transformed-integrity': 'identity',
+        'cache-control': 'no-store',
+      },
+      body: body.replaceAll('new URL(document.referrer).origin', JSON.stringify(new URL(route.request().url()).origin)),
+    }),
   );
 }
 
@@ -193,6 +201,7 @@ for (const viewport of viewports) {
     await installAuthRoutes(page, { signedIn: true });
     await installGameApi(page);
     await installMenuData(page);
+    await installFrameAssetApi(page);
     await openGame(page, 'mode=edit&test');
 
     const menu = page.getByRole('button', { name: 'Menu' });
@@ -246,6 +255,7 @@ for (const viewport of viewports) {
     await installAuthRoutes(page, { signedIn: true });
     await installGameApi(page);
     await installMenuData(page);
+    await installFrameAssetApi(page);
     await installBugCaptureFrame(page);
     const reports: Report[] = [];
     const jobs: CreateJobRequest[] = [];

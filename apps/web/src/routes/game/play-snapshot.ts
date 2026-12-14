@@ -33,18 +33,12 @@ export function failSnapshotOpen(id: string): void {
  * player's auto save. A payload one schema older goes through the game's `migrate`; anything else the SDK refuses and
  * the player is told the snapshot cannot open on this build.
  */
-export function snapshotRestoreOptions(
-  gameId: string,
-  snapshotId: string,
-  buildId: string,
-  onRestored?: () => void,
-  continuation?: SaveData<unknown>,
-) {
+export function snapshotRestoreOptions(gameId: string, snapshotId: string, buildId: string, onRestored?: () => void) {
   return {
     startupRestore: async (): Promise<SaveData<unknown>> => {
       const snapshot = await getPlaySnapshot(gameId, snapshotId);
       if (snapshot.buildId !== buildId) throw new Error('snapshot_build_mismatch');
-      return continuation ?? snapshot.save;
+      return snapshot.save;
     },
     failStartupOnRestoreError: true,
     onStartupRestored: onRestored,

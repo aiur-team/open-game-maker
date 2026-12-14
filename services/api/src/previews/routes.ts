@@ -16,8 +16,12 @@ import { isReviewAdmin } from '../games/review-admin.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { requirePrincipal } from '../app/principal.js';
 import { bindPreview, canAccessDraft } from '../artifacts/grants.js';
+import { artifactEpoch } from '../artifacts/session-grants.js';
+import { allowedAppOrigin } from '../artifacts/app-origin.js';
+import { currentArtifactSession } from '../artifacts/current-session.js';
 import type { GameRow } from '../games/games.js';
 import { issueLiveAccess } from './live.js';
+import { rememberLiveBinding } from './live-bindings.js';
 import { captureRoundTrack } from '../review-rounds/capture-track.js';
 import { requireCommandOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from '../review-rounds/older-feedback.js';
@@ -50,14 +54,24 @@ const Verdict = z
   })
   .strict();
 
-function bindPreviews<T extends { accessId: string }>(c: Context<ApiBindings>, game: GameRow, previews: T[]): T[] {
+function bindPreviews<T extends { accessId: string; accessExpiresAt: string }>(
+  c: Context<ApiBindings>,
+  game: GameRow,
+  previews: T[],
+): Omit<T, 'accessId' | 'accessExpiresAt'>[] {
   c.header('Cache-Control', 'no-store');
+  const deps = c.get('deps');
   const principal = requirePrincipal(c, ['user']);
-  if (!isReviewAdmin(c.get('deps'), principal) && !canAccessDraft(c.get('deps'), game, principal)) return [];
-  return previews.map((preview) => ({
-    ...preview,
-    accessId: bindPreview(c.get('deps'), game.id, preview.accessId, principal.userId, c.req.raw.headers),
-  }));
+  if (!isReviewAdmin(deps, principal) && !canAccessDraft(deps, game, principal)) return [];
+  return previews.map(({ accessId, accessExpiresAt, ...preview }) => {
+    return deps.config.allowLegacyFrameAssets === true
+      ? {
+          ...preview,
+          accessId: bindPreview(deps, game.id, accessId, principal.userId, c.req.raw.headers),
+          accessExpiresAt,
+        }
+      : preview;
+  });
 }
 
 export default new Hono<ApiBindings>()
@@ -88,24 +102,43 @@ export default new Hono<ApiBindings>()
     });
   })
   .get('/games/:gameId/live/:ticket', async (c) => {
+    const deps = c.get('deps');
     const game = authorizedReviewGame(c);
     c.header('Cache-Control', 'no-store');
     const principal = requirePrincipal(c, ['user']);
-    const round = latestRoundForTicket(c.get('deps').db, game.id, c.req.param('ticket'));
+    const round = latestRoundForTicket(deps.db, game.id, c.req.param('ticket'));
     const isLiveReview =
       round &&
       round.verdict === null &&
       (JSON.parse(round.media) as { kind: string; ref: string }[]).some(
         (item) => item.kind === 'build' && item.ref === `live-${round.id}`,
       );
-    if (!(isReviewAdmin(c.get('deps'), principal) && isLiveReview) && !canAccessDraft(c.get('deps'), game, principal))
+    if (!(isReviewAdmin(deps, principal) && isLiveReview) && !canAccessDraft(deps, game, principal))
       throw new HttpError(404, 'live_preview_not_found');
-    const live = await issueLiveAccess(c.get('deps'), game, c.req.param('ticket'));
+    const origin = c.req.header('origin');
+    const site = c.req.header('sec-fetch-site');
+    if (!allowedAppOrigin(deps, origin) || (site && site !== 'same-origin'))
+      throw new HttpError(404, 'live_preview_not_found');
+    const userEpoch = artifactEpoch(deps.db, 'user', principal.userId);
+    const gameEpoch = artifactEpoch(deps.db, 'game', game.id);
+    const live = await issueLiveAccess(deps, game, c.req.param('ticket'));
+    if (
+      !currentArtifactSession(c) ||
+      userEpoch !== artifactEpoch(deps.db, 'user', principal.userId) ||
+      gameEpoch !== artifactEpoch(deps.db, 'game', game.id)
+    )
+      throw new HttpError(404, 'live_preview_not_found');
     const expectedGeneration = c.req.query('generation');
     if (expectedGeneration !== undefined && expectedGeneration !== live.version)
       throw new HttpError(409, 'live_preview_changed');
-    const accessId = bindPreview(c.get('deps'), game.id, live.accessId, principal.userId, c.req.raw.headers);
-    return c.json({ gameId: game.id, ...live, accessId });
+    rememberLiveBinding(deps, principal.userId, game.id, c.req.param('ticket'), live.version, live.accessId, game);
+    const legacy = deps.config.allowLegacyFrameAssets === true && c.req.header('x-ogm-live-transport') !== '1';
+    return c.json({
+      gameId: game.id,
+      version: live.version,
+      design: live.design,
+      ...(legacy ? { accessId: bindPreview(deps, game.id, live.accessId, principal.userId, c.req.raw.headers) } : {}),
+    });
   })
   .get('/games/:gameId/editor/previews', async (c) => {
     const game = authorizedGame(c, 'game.edit');

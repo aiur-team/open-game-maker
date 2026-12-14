@@ -1,4 +1,4 @@
-import type { Page } from 'playwright';
+import type { Frame, Page } from 'playwright';
 
 /** `[x, y, width, height]` in viewport fractions. */
 export type Region = readonly [number, number, number, number];
@@ -69,6 +69,48 @@ export async function pixelStats(page: Page, png: Buffer, before?: Buffer, regio
 /** A frame for measuring only: CSS pixels, so a 2x phone decodes a quarter of the pixels on every poll. */
 export function frame(page: Page): Promise<Buffer> {
   return page.screenshot({ scale: 'css' });
+}
+
+/** Capture the game's pixels without the app's loading cover or other overlays. */
+export async function gameFramePixels(page: Page, target: Frame, path?: string): Promise<Buffer> {
+  const element = await target.frameElement();
+  const box = await element.boundingBox();
+  if (!box) throw new Error('game frame is not visible');
+  const border = await element.evaluate((node) => {
+    const style = getComputedStyle(node as Element);
+    return [style.borderLeftWidth, style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth].map(
+      parseFloat,
+    );
+  });
+  const [left, top, right, bottom] = border;
+  const previous = await element.getAttribute('data-gm-qa-pixels');
+  await element.evaluate((node) => (node as Element).setAttribute('data-gm-qa-pixels', ''));
+  try {
+    const style = await page.addStyleTag({
+      content: 'html * { visibility: hidden !important } iframe[data-gm-qa-pixels] { visibility: visible !important }',
+    });
+    try {
+      if (!(await style.evaluate((node) => Boolean((node as HTMLStyleElement).sheet))))
+        throw new Error('cannot isolate game frame pixels from shell overlays');
+      return await page.screenshot({
+        scale: 'css',
+        ...(path ? { path } : {}),
+        clip: {
+          x: box.x + left!,
+          y: box.y + top!,
+          width: box.width - left! - right!,
+          height: box.height - top! - bottom!,
+        },
+      });
+    } finally {
+      await style.evaluate((node) => (node as Element).remove());
+    }
+  } finally {
+    await element.evaluate((node, value) => {
+      if (value === null) (node as Element).removeAttribute('data-gm-qa-pixels');
+      else (node as Element).setAttribute('data-gm-qa-pixels', value);
+    }, previous);
+  }
 }
 
 export function isBlank(stats: PixelStats): boolean {

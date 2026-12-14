@@ -12,8 +12,8 @@ scratch=$(mktemp -d)
 server_pid=
 trap '[[ -n $server_pid ]] && kill $server_pid 2> /dev/null; rm -rf -- "$scratch"' EXIT
 
-export HOME=$scratch/home
-export OGM_ENV_DIR=$HOME/.config/ogm/env
+export OGM_ENV_DIR=$scratch/env
+export OGM_QA_ROOT=$scratch/qa
 mkdir -p "$OGM_ENV_DIR"
 printf 'OGM_API_PORT=1\nOGM_INTERNAL_TOKEN=internal-token-for-qa-tests\n' > "$OGM_ENV_DIR/api.env"
 printf 'OGM_GAMES_ORIGIN=https://games.example:10000\n' > "$OGM_ENV_DIR/games.env"
@@ -40,10 +40,8 @@ const facts = (slug, latestBuildId, path = `games/${slug}`) => ({
 });
 const server = createServer((request, response) => {
   const ok = request.headers['x-ogm-internal'] === 'internal-token-for-qa-tests';
-  const access = /^\/internal\/operator\/games\/([^/]+)\/builds\/([^/]+)\/access$/.exec(request.url ?? '');
   const body =
-    access ? { url: `https://games.example:10000/d/g_${access[1]}/${access[2]}/grant/` }
-    : request.url === '/internal/operator/games/blobs' ? facts('blobs', 'build_new')
+    request.url === '/internal/operator/games/blobs' ? facts('blobs', 'build_new')
     : request.url === '/internal/operator/games/empty' ? facts('empty', null)
     : request.url === '/internal/operator/games/rooted' ? facts('rooted', 'build_root', '')
     : null;
@@ -71,13 +69,13 @@ chmod +x "$scratch/gm"
 export OGM_GM=$scratch/gm
 export GM_LOG=$scratch/gm.log
 
-"$qa" blobs --api "$api" --clients 3 > "$scratch/out.txt" 2> "$scratch/err.txt" ||
+"$qa" blobs --api "$api" --clients 3 --storage-states "$scratch/host.json,$scratch/guest1.json,$scratch/guest2.json" > "$scratch/out.txt" 2> "$scratch/err.txt" ||
   fail "ogm-qa failed: $(cat "$scratch/err.txt")"
-url=https://games.example:10000/d/g_blobs/build_new/grant/
-run=$HOME/.local/state/ogm/qa/blobs/build_new
+url=https://games.example:10000/g/g_blobs/build_new/
+run=$OGM_QA_ROOT/blobs/build_new
 game=$checkout/games/blobs
 expected="$game | qa open --url $url --out $run
-$game | qa room --url $url --journey $journeys/online-2p.json --clients 3 --out $run
+$game | qa room --url $url --journey $journeys/online-2p.json --clients 3 --out $run --storage-states $scratch/host.json,$scratch/guest1.json,$scratch/guest2.json
 $game | qa drive --url $url --journey $journeys/solo-cpu.json --out $run
 $game | qa playtest . --all-modes --url $url --out $run/playtest
 $game | qa look --out $run
@@ -92,13 +90,13 @@ assert_not_grep '/grant/' "$scratch/out.txt"
 GM_FAIL_DRIVE=1 "$qa" blobs --api "$api" --build build_old --out "$scratch/run" > /dev/null 2>&1 &&
   fail "a failed drive should fail the run" || assert_eq 1 "$?" 'failed step exit'
 assert_eq 6 "$(wc -l < "$GM_LOG" | tr -d ' ')" 'every step ran after the failure'
-assert_grep "qa open --url https://games.example:10000/d/g_blobs/build_old/grant/ --out $scratch/run" "$GM_LOG"
+assert_grep "qa open --url https://games.example:10000/g/g_blobs/build_old/ --out $scratch/run" "$GM_LOG"
 
 # An empty repo path keeps the fields after it in place: the run plays rooted's build from the checkout root.
 : > "$GM_LOG"
 "$qa" rooted --api "$api" --out "$scratch/rooted" > /dev/null 2> "$scratch/err.txt" ||
   fail "a game at its repository's root should run: $(cat "$scratch/err.txt")"
-assert_eq "$checkout | qa open --url https://games.example:10000/d/g_rooted/build_root/grant/ --out $scratch/rooted" \
+assert_eq "$checkout | qa open --url https://games.example:10000/g/g_rooted/build_root/ --out $scratch/rooted" \
   "$(head -n 1 "$GM_LOG")" 'rooted game runs from the checkout root'
 
 # Refusals: bad usage, a game with no build, an unknown game, no token, no origin.

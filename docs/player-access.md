@@ -10,7 +10,9 @@ An administrator sets the catalogue with `PUT /api/v1/admin/player-catalogue` an
 
 An owner can explicitly hide a catalogue game from a Player using the game's access screen. New Player invitations do not automatically hide games. Audited hide choices remain in force; an owner can change one to Play on the game's access screen. When a Player signs in, unaudited hide rows are removed as generated defaults. Older hide confirmations that were never audited cannot be distinguished from those defaults and may also be removed.
 
-Game grants are required by default in both the API and games host; the games host refuses to start with `OGM_REQUIRE_GAME_GRANTS=false`. Configure `OGM_API_INTERNAL_URL` for the games host and keep grants enabled in the API. This disables public `/g/` build and `/a/` blob URLs; the app uses session-bound `/d/` URLs instead. Deploy the API, web app and games host together and verify both games, their media and creator previews before inviting Players. The existing release gate is separate and is not a substitute for this setting.
+The app requests each game or pack asset using the signed-in player's session. The API checks access and reads the bytes from games-host, then the app passes them to the opaque game frame. The frame receives no session cookie or reusable asset URL. Signing out or revoking access stops subsequent requests.
+
+The games host refuses to start with `OGM_REQUIRE_GAME_GRANTS=false` and denies public `/g/` and `/a/` requests. After deploying the authenticated web shell, enable `OGM_ENFORCE_FRAME_ASSET_AUTH` in the API and games host to deny the legacy `/d/`, `/p/` and `/l/` routes. Follow the rollout and verification steps in the [operations runbook](ops/runbook.md). The release gate still controls which build Players can access.
 
 With the release gate enabled, Players receive the published build and its saved design snapshot. Until a legacy game has releases enabled, its tested main build and current main-branch overrides remain its live version.
 

@@ -29,11 +29,19 @@ it('checks trailer candidate builds in one batch and excludes failed builds', ()
   expect(reads).toHaveLength(1);
 });
 
-it.each(['list', 'detail'] as const)(
-  'serves coming-soon trailers to authorized viewers through the %s and keeps them private',
-  async (route) => {
+it.each([
+  { route: 'list', legacy: false },
+  { route: 'detail', legacy: false },
+  { route: 'list', legacy: true },
+] as const)(
+  'serves private coming-soon trailers through the $route (legacy transport: $legacy)',
+  async ({ route, legacy }) => {
     const { deps, source } = setup();
     deps.config.artifactReleaseGate = true;
+    if (legacy) {
+      deps.config.allowLegacyFrameAssets = true;
+      delete deps.config.artifactProofSecret;
+    }
     const buildId = insertBuild(deps, source);
     const directory = join(deps.config.gamesRoot, ids.game, buildId);
     mkdirSync(join(directory, 'media'), { recursive: true });
@@ -102,7 +110,10 @@ it.each(['list', 'detail'] as const)(
       version: 'test',
       workerScript: join(directory, 'unused'),
       releaseGate: true,
+      requireGameGrants: true,
+      allowLegacyFrameAssets: legacy,
       authorizationReuseMs: 0,
+      artifactProofSecret: deps.config.artifactProofSecret,
       authorize: async (request) => {
         const response = await app.request('/api/v1/artifacts/authorize', {
           method: 'POST',
@@ -112,10 +123,8 @@ it.each(['list', 'detail'] as const)(
         return ((await response.json()) as { allowed: boolean }).allowed;
       },
     });
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: URL, init: RequestInit) => host.request(url.href, init)),
-    );
+    const fetchFromHost = vi.fn((url: URL, init: RequestInit) => host.request(url.href, init));
+    vi.stubGlobal('fetch', fetchFromHost);
     const expectedUrl = `/api/v1/artifacts/media/d/${ids.game}/${buildId}/media/trailer-landscape.mp4`;
     const read = async (session: string) => {
       const path = route === 'list' ? '/api/v1/games' : `/api/v1/games/${ids.game}`;
@@ -198,11 +207,15 @@ it.each(['list', 'detail'] as const)(
     // Early-access players may see the tested card trailer even before a first release, but no other build files.
     deps.db.update(schema.games).set({ publishedReleaseId: null }).where(eq(schema.games.id, ids.game)).run();
     expect((await read(player.session)).trailerUrl).toBe(expectedUrl);
+    fetchFromHost.mockClear();
     const partial = await app.request(expectedUrl, { headers: { cookie: player.session, range: 'bytes=0-6' } });
     expect(partial.status).toBe(206);
     expect(partial.headers.get('content-range')).toBe('bytes 0-6/13');
     expect(partial.headers.get('cache-control')).toBe('no-store');
     expect(await partial.text()).toBe('trailer');
+    expect(fetchFromHost).toHaveBeenCalledTimes(legacy ? 0 : 1);
+    if (!legacy)
+      expect(fetchFromHost.mock.calls[0]![0].pathname).toBe(`/h/${ids.game}/${buildId}/media/trailer-landscape.mp4`);
     const head = await app.request(expectedUrl, { headers: { cookie: player.session }, method: 'HEAD' });
     expect(head.status).toBe(200);
     expect(head.headers.get('content-length')).toBe('13');
@@ -218,15 +231,12 @@ it.each(['list', 'detail'] as const)(
     expect(
       (await app.request(expectedUrl.replace(buildId, draftId), { headers: { cookie: player.session } })).status,
     ).toBe(404);
-    expect(
-      (
-        await app.request('/api/v1/artifacts/grant', {
-          method: 'POST',
-          headers: { cookie: player.session, 'content-type': 'application/json' },
-          body: JSON.stringify({ gameId: ids.game, buildId }),
-        })
-      ).status,
-    ).toBe(404);
+    const grant = await app.request('/api/v1/artifacts/grant', {
+      method: 'POST',
+      headers: { cookie: player.session, 'content-type': 'application/json' },
+      body: JSON.stringify({ gameId: ids.game, buildId }),
+    });
+    expect(grant.status).toBe(404);
     expect((await host.request(`/g/${ids.game}/${buildId}/index.html`)).status).toBe(404);
 
     // A checked first build may not be eligible for public card media until it has a release.

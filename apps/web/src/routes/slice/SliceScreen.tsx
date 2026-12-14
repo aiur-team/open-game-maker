@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router';
 
 import { GlassPlayButton } from '../../components/glass';
-import { getBuildDesign, getDesignSnapshot, requestDraftGrant } from '../../features/editor/api';
+import { getBuildDesign, getDesignSnapshot, requestArtifactAccess } from '../../features/editor/api';
 import { mountGameFrame, type GameFrameState } from '../../features/editor/frame';
 import { playLinkDenial } from '../play/api';
 import '../../features/commands-inbox/review-deck.css';
@@ -25,7 +25,7 @@ function SliceGame({ gameId, onPlay }: { gameId: string; onPlay?: () => void }) 
   const seed = search.get('seed')?.trim() || undefined;
   const [started, setStarted] = useState(false);
   const [state, setState] = useState<GameFrameState['bridgeState']>('connecting');
-  const [grantError, setGrantError] = useState<unknown>();
+  const [accessError, setAccessError] = useState<unknown>();
   const container = useRef<HTMLDivElement>(null);
   const design = useQuery({
     queryKey: buildId ? ['build-design', gameId, buildId] : ['design', gameId, 'main'],
@@ -39,15 +39,15 @@ function SliceGame({ gameId, onPlay }: { gameId: string; onPlay?: () => void }) 
     if (!started || element === null || snapshot === undefined) return;
     let cancelled = false;
     let controller: ReturnType<typeof mountGameFrame> | undefined;
-    void requestDraftGrant(gameId, snapshot.buildId)
-      .then(({ grant }) => {
+    void requestArtifactAccess(gameId, snapshot.buildId)
+      .then(() => {
         if (cancelled) return;
         controller = mountGameFrame({
           container: element,
           gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
           gameId,
           buildId: snapshot.buildId,
-          draftGrant: grant,
+          authenticatedAssets: true,
           mode: 'play',
           design: snapshot,
           params: { ...(scenario ? { scenario } : {}), ...(seed ? { seed } : {}) },
@@ -57,7 +57,7 @@ function SliceGame({ gameId, onPlay }: { gameId: string; onPlay?: () => void }) 
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setGrantError(error);
+          setAccessError(error);
           setState('error');
         }
       });
@@ -72,7 +72,7 @@ function SliceGame({ gameId, onPlay }: { gameId: string; onPlay?: () => void }) 
       <div className="review-deck-playable-frame" ref={container} />
       {design.isError || state === 'error' ? (
         <p className="review-deck-playable-state slice-screen-state" role="status">
-          {[design.error, grantError].some((error) => playLinkDenial(error) === 'coming_soon') ? (
+          {[design.error, accessError].some((error) => playLinkDenial(error) === 'coming_soon') ? (
             <span className="game-new-badge live-coming-soon">Coming soon</span>
           ) : (
             'The game did not load.'

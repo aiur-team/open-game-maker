@@ -52,6 +52,7 @@ function harness(
   options: Partial<
     Pick<
       HostBridgeOptions,
+      | 'authenticatedBoot'
       | 'monitorIntervalMs'
       | 'now'
       | 'onFatal'
@@ -837,6 +838,66 @@ describe('HostBridge', () => {
     }
     expect(onFatal).not.toHaveBeenCalled();
     vi.advanceTimersByTime(11);
+    expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+  });
+
+  it('extends the authenticated boot idle timer on asset progress but enforces the absolute deadline', () => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    const { bridge, inbound } = harness(() => 'owner', {
+      readyTimeoutMs: 30_000,
+      authenticatedBoot: true,
+      monitorIntervalMs: 0,
+      onFatal,
+    });
+    for (let index = 0; index < 14; index += 1) {
+      vi.advanceTimersByTime(20_000);
+      bridge.noteAuthenticatedBootProgress();
+      expect(onFatal).not.toHaveBeenCalled();
+    }
+    vi.advanceTimersByTime(19_999);
+    bridge.noteAuthenticatedBootProgress();
+    inbound({
+      v: 1,
+      id: 'sdk-progress',
+      t: 'load.progress',
+      payload: { phase: 'ready', loaded: 1, total: 2, cachedBytes: 0 },
+    });
+    expect(onFatal).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+  });
+
+  it('allows a slow authenticated bootstrap navigation before asset progress begins', () => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    const { bridge } = harness(() => 'owner', { authenticatedBoot: true, monitorIntervalMs: 0, onFatal });
+    vi.advanceTimersByTime(60_000);
+    expect(onFatal).not.toHaveBeenCalled();
+    bridge.noteAuthenticatedBootProgress();
+    vi.advanceTimersByTime(30_000);
+    expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+  });
+
+  it('does not extend legacy startup when authenticated progress is reported', () => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    const { bridge } = harness(() => 'owner', { readyTimeoutMs: 10, onFatal });
+    vi.advanceTimersByTime(8);
+    bridge.noteAuthenticatedBootProgress();
+    vi.advanceTimersByTime(2);
+    expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+  });
+
+  it('fails authenticated startup after asset progress stops', () => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    const { bridge } = harness(() => 'owner', { readyTimeoutMs: 10, authenticatedBoot: true, onFatal });
+    vi.advanceTimersByTime(8);
+    bridge.noteAuthenticatedBootProgress();
+    vi.advanceTimersByTime(9);
+    expect(onFatal).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
   });
 

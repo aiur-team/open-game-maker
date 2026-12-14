@@ -9,7 +9,7 @@ import type { DisplayImage } from '../builds/display-images.js';
 import type { gameLogoMedia } from '../new-game/logos.js';
 import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
 import { findGrantableBuild } from '../artifacts/authorized-grant.js';
-import { canAccessDraft, issueGrant } from '../artifacts/grants.js';
+import { canAccessDraft } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import type { Principal } from '@ogm/contracts';
 import { completeBuildTrailerFile } from './main-trailer.js';
@@ -242,24 +242,16 @@ export async function gameMedia(
             completeBuildTrailerFile(directory),
             manifestMedia(directory, owner),
           ]);
-          const origin = viewer ? '/api/v1/artifacts/media' : deps.config.gamesOrigin.replace(/\/$/, '');
-          let grant: string | undefined;
-          if (operatorHeaders) {
-            try {
-              grant = await issueGrant(deps, gameId, buildId, `qa-cards:${gameId}`, operatorHeaders, 'operator');
-            } catch {
-              return [gameId, {}] as const;
-            }
-          }
-          const prefix = viewer
-            ? `${origin}/d/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`
-            : grant
-              ? `${origin}/d/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/${grant}/`
+          const origin =
+            viewer || operatorHeaders ? '/api/v1/artifacts/media' : deps.config.gamesOrigin.replace(/\/$/, '');
+          const prefix =
+            viewer || operatorHeaders
+              ? `${origin}/d/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`
               : `${origin}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
           const base = `${prefix}media`;
           const assetUrl = (path: string) =>
             path.startsWith('/a/')
-              ? grant || viewer
+              ? operatorHeaders || viewer
                 ? `${prefix}a/${path.slice(3)}`
                 : `${origin}${path}`
               : `${prefix}${path}`;

@@ -40,6 +40,8 @@ export interface HostBridgeOptions {
   hello: Extract<HostToGame, { t: 'hello' }>['payload'];
   role: () => Role;
   readyTimeoutMs?: number;
+  /** Accept bounded, trusted host-side asset progress before game startup. */
+  authenticatedBoot?: boolean;
   requestTimeoutMs?: number;
   monitorIntervalMs?: number;
   now?: () => number;
@@ -116,6 +118,7 @@ export class HostBridge {
   private resolveReady!: (payload: ReadyPayload) => void;
   private rejectReady!: (error: Error) => void;
   private readyPayload: ReadyPayload | undefined;
+  private readonly authenticatedBootDeadline: number | undefined;
   private textEntryRequestId: string | undefined;
   private textEntryResult: { id: string; value: string | null } | undefined;
   private readyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -129,6 +132,7 @@ export class HostBridge {
 
   constructor(private readonly options: HostBridgeOptions) {
     this.now = options.now ?? (() => performance.now());
+    this.authenticatedBootDeadline = options.authenticatedBoot ? this.now() + 5 * 60_000 : undefined;
     this.whenReady = new Promise((resolve, reject) => {
       this.resolveReady = resolve;
       this.rejectReady = reject;
@@ -158,7 +162,7 @@ export class HostBridge {
         this.fatal('bridge-connect', error instanceof Error ? error.message : 'bridge connection failed');
       }
     });
-    this.armReadyTimer();
+    this.armReadyTimer(options.readyTimeoutMs ?? (options.authenticatedBoot ? 120_000 : undefined));
     const monitorIntervalMs = options.monitorIntervalMs ?? 250;
     if (monitorIntervalMs > 0) {
       this.monitorTimer = setInterval(() => this.monitorDrops(), monitorIntervalMs);
@@ -168,6 +172,12 @@ export class HostBridge {
   get dropped(): number {
     const dropped = this.transport.stats().dropped;
     return dropped.invalid + dropped.rateLimited + dropped.tooLarge;
+  }
+
+  /** Reset the startup idle timer only for a bounded authenticated asset boot. */
+  noteAuthenticatedBootProgress(): void {
+    if (this.closed || this.readyPayload || this.authenticatedBootDeadline === undefined) return;
+    this.armReadyTimer();
   }
 
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
@@ -423,7 +433,7 @@ export class HostBridge {
     }
     /*
      * A game still downloading its startup assets reports load.progress before ready. Each report restarts the
-     * deadline, so a slow phone link only fails when the frame goes silent (Dusk Helm on iPhone, 2026-11-24).
+     * idle timer, so slow phone links can keep booting while data arrives (Dusk Helm on iPhone, 2026-11-24).
      */
     if (parsed.data.t === 'load.progress' && !this.readyPayload) this.armReadyTimer();
     if (parsed.data.t === 'host.textEntry.open' && this.options.onTextEntry) {
@@ -471,10 +481,14 @@ export class HostBridge {
     }
   }
 
-  private armReadyTimer(): void {
+  private armReadyTimer(timeoutMs = this.options.readyTimeoutMs ?? 30_000): void {
+    if (this.authenticatedBootDeadline !== undefined) {
+      const remaining = this.authenticatedBootDeadline - this.now();
+      if (remaining <= 0 && this.readyTimer !== undefined) return;
+      timeoutMs = Math.max(0, Math.min(timeoutMs, remaining));
+    }
     if (this.readyTimer) clearTimeout(this.readyTimer);
     if (this.textEntryRequestId) return;
-    const timeoutMs = this.options.readyTimeoutMs ?? 30_000;
     this.readyTimer = setTimeout(() => this.fatal('ready-timeout', 'game did not become ready in time'), timeoutMs);
   }
 

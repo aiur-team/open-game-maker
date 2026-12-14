@@ -2,8 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HostBridge } from './bridge.js';
 import { createGameFrame, HostError } from './frame.js';
+import * as assetNavigate from './asset-navigate.js';
+import * as audioOutput from './audio-output.js';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
 
 describe('createGameFrame', () => {
   it.each([true, false])('scopes the iframe isolation opt-in to threaded launches (%s)', (wasmThreads) => {
@@ -104,6 +109,182 @@ describe('createGameFrame', () => {
     } finally {
       frame.dispose();
     }
+  });
+
+  it('binds authenticated navigation before appending and never puts draft grants in its URL', async () => {
+    let connected!: (value: boolean) => void;
+    const promise = new Promise<boolean>((resolve) => (connected = resolve));
+    const stop = vi.fn();
+    const navigate = vi.spyOn(assetNavigate, 'navigateAssetFrame').mockImplementation((frame) => {
+      expect(frame.isConnected).toBe(false);
+      expect(frame.hasAttribute('src')).toBe(false);
+      return { connected: promise, dispose: stop };
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const onError = vi.fn();
+    const progress = vi.spyOn(HostBridge.prototype, 'noteAuthenticatedBootProgress');
+    const frame = createGameFrame({
+      container,
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g',
+      buildId: 'b',
+      draftGrant: 'secret-grant',
+      authenticatedAssets: true,
+      params: { scenario: 'slow', draftGrant: 'secret-grant', DraFtGrAnt: 'other-secret' },
+      build: 'draft',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      role: () => 'owner',
+      onError,
+    });
+    expect(frame.iframe.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
+    expect(frame.iframe.hasAttribute('src')).toBe(false);
+    const config = navigate.mock.calls[0]![1];
+    expect(config.params?.get('scenario')).toBe('slow');
+    expect(config.params?.get('frameObserver')).toBe('2');
+    expect(config.params?.toString()).not.toMatch(/draftgrant|secret/iu);
+    config.onProgress?.();
+    expect(progress).toHaveBeenCalledOnce();
+    frame.iframe.dispatchEvent(new Event('load'));
+    frame.iframe.dispatchEvent(new Event('load'));
+    connected(true);
+    await Promise.resolve();
+    expect(onError).not.toHaveBeenCalled();
+    expect(stop).not.toHaveBeenCalled();
+    frame.iframe.dispatchEvent(new Event('load'));
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'frame-navigation' }));
+    expect(stop).toHaveBeenCalledOnce();
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('reports bootstrap failure and disposes the authenticated navigation', async () => {
+    let connected!: (value: boolean) => void;
+    const stop = vi.fn();
+    vi.spyOn(assetNavigate, 'navigateAssetFrame').mockReturnValue({
+      connected: new Promise<boolean>((resolve) => (connected = resolve)),
+      dispose: stop,
+    });
+    const onError = vi.fn();
+    const container = document.createElement('div');
+    document.body.append(container);
+    createGameFrame({
+      container,
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g',
+      buildId: 'b',
+      authenticatedAssets: true,
+      build: 'published',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      role: () => 'player',
+      onError,
+    });
+    connected(false);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'frame-bootstrap' })));
+    expect(stop).toHaveBeenCalledOnce();
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('acknowledges only its own opaque frame once after reconnecting host audio', () => {
+    vi.spyOn(assetNavigate, 'navigateAssetFrame').mockReturnValue({
+      connected: new Promise<boolean>(() => undefined),
+      dispose: vi.fn(),
+    });
+    const reconnect = vi.fn();
+    vi.spyOn(audioOutput, 'hostAudioOutput').mockReturnValue({ reconnect, stop: vi.fn(), release: vi.fn() });
+    const callbacks = vi.spyOn(HostBridge.prototype, 'on');
+    const onLoad = vi.fn();
+    const container = document.createElement('div');
+    document.body.append(container);
+    const frame = createGameFrame({
+      container,
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g',
+      buildId: 'b',
+      authenticatedAssets: true,
+      build: 'published',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      role: () => 'player',
+      onLoad,
+      audioOutput: { context: {} as AudioContext, destination: {} as AudioNode },
+    });
+    const post = vi.spyOn(frame.iframe.contentWindow!, 'postMessage');
+    const data = { type: 'ogm.asset.classics-ready', challenge: 'a'.repeat(32) };
+    const emit = (source: MessageEventSource | null, origin: string, payload: unknown = data) => {
+      window.dispatchEvent(new MessageEvent('message', { data: payload, origin, source }));
+    };
+    emit(window, 'null');
+    emit(frame.iframe.contentWindow, 'https://games.test');
+    emit(frame.iframe.contentWindow, 'null', { ...data, challenge: 'invalid' });
+    expect(reconnect).not.toHaveBeenCalled();
+    emit(frame.iframe.contentWindow, 'null');
+    emit(frame.iframe.contentWindow, 'null');
+    expect(reconnect).toHaveBeenCalledOnce();
+    expect(post).toHaveBeenCalledWith({ type: 'ogm.asset.classics-ack', challenge: data.challenge }, '*');
+    const onReady = callbacks.mock.calls.find(([type]) => type === 'ready')?.[1] as (payload: unknown) => void;
+    onReady({ manifest: { inputs: { actions: {} } }, marks: [] });
+    emit(frame.iframe.contentWindow, 'https://games.test', { type: 'ogm.frame.ready.v2' });
+    expect(onLoad).not.toHaveBeenCalled();
+    emit(frame.iframe.contentWindow, 'null', { type: 'ogm.frame.ready.v2' });
+    expect(onLoad).toHaveBeenCalledWith({ t: 'load.frame', payload: {} });
+    frame.dispose();
+  });
+
+  it.each([
+    [{ preview: true }, 'missing preview ticket'],
+    [{ live: true }, 'missing live ticket'],
+  ] as const)('rejects an unsupported authenticated frame: %s', (extra, expected) => {
+    const container = document.createElement('div');
+    expect(() =>
+      createGameFrame({
+        container,
+        gamesOrigin: 'https://games.test',
+        appOrigin: 'https://app.test',
+        gameId: 'g',
+        buildId: 'b',
+        authenticatedAssets: true,
+        build: 'draft',
+        mode: 'play',
+        playerIndex: 0,
+        capabilities: [],
+        role: () => 'owner',
+        ...extra,
+      }),
+    ).toThrow(expected);
+    expect(container.childElementCount).toBe(0);
+  });
+
+  it('passes the immutable preview context to authenticated navigation', () => {
+    const navigate = vi.spyOn(assetNavigate, 'navigateAssetFrame').mockReturnValue({
+      connected: new Promise<boolean>(() => undefined),
+      dispose: vi.fn(),
+    });
+    const frame = createGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g',
+      buildId: 'preview-12345678-1234-1234-1234-123456789abc',
+      preview: true,
+      previewTicket: '123',
+      authenticatedAssets: true,
+      build: 'draft',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      role: () => 'owner',
+    });
+    expect(navigate).toHaveBeenCalledWith(frame.iframe, expect.objectContaining({ previewTicket: '123' }));
+    expect(frame.iframe.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
+    frame.dispose();
   });
 
   it('records the SDK applied tick instead of host elapsed time', async () => {

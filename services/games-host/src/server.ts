@@ -19,9 +19,10 @@ import { AUDIO_DIAG_HTML, AUDIO_DIAG_JS } from './audio-diag.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
 import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
 import { rewriteRootReferences } from './root-references.js';
-import { scanLegacyText } from './text-scan.js';
+import { scanLegacyText, transformedIntegrity } from './text-scan.js';
 import { authorizationResource, type AuthorizationDiagnostic } from './auth-diagnostics.js';
 import { createArtifactProofVerifier } from './artifact-proof.js';
+import { frameBootstrap } from './frame-bootstrap.js';
 
 export interface GamesHostOptions {
   appOrigin: string;
@@ -29,10 +30,13 @@ export interface GamesHostOptions {
   uptimeSec?: () => number;
   version: string;
   workerScript: string;
-  /** Off (the default until #1505 ships private releases and their backfill): /g/ and /a/ serve every complete
-   * build as they did before #1473; draft grants (/d/) and previews (/p/) are checked either way. */
+  /** Trusted frame runtime compiled from @gm/host; absent means the new bootstrap stays unavailable. */
+  frameRuntimeSource?: string;
+  /** Gate enabled for deployments that still use the release registry for legacy public routes. */
   releaseGate?: boolean;
   requireGameGrants?: boolean;
+  /** Keep authorization-scoped draft, preview and live paths during the app-shell rollout. */
+  allowLegacyFrameAssets?: boolean;
   authorize?: (request: {
     gameId?: string;
     buildId?: string;
@@ -178,8 +182,18 @@ export function createApp(options: GamesHostOptions): Hono {
       if (scoped)
         context.res.headers.set('Content-Security-Policy', `${scoped}; sandbox allow-scripts allow-pointer-lock`);
     }
-    if (url.pathname.startsWith('/h/')) {
+    if (/^\/h(?:p|l)?\//u.test(url.pathname)) {
       context.res.headers.set('Cache-Control', 'no-store');
+      if (
+        (context.res.status === 200 || context.res.status === 206) &&
+        !context.res.headers.has('X-OGM-Transformed-Integrity')
+      ) {
+        const path = new URL(context.req.url).pathname;
+        context.res.headers.set(
+          'X-OGM-Transformed-Integrity',
+          /^\/hl\/[^/]+\/[^/]+\/[^/]+\/index\.html$/u.test(path) ? 'unverifiable' : 'identity',
+        );
+      }
     } else if (
       context.res.status === 200 &&
       cacheableFiles.has(context.req.raw) &&
@@ -198,6 +212,8 @@ export function createApp(options: GamesHostOptions): Hono {
   app.use('/l/*', secureResponse);
   app.use('/d/*', secureResponse);
   app.use('/h/*', secureResponse);
+  app.use('/hp/*', secureResponse);
+  app.use('/hl/*', secureResponse);
   app.use('/a/*', secureResponse);
   app.use('/game-cache.js', secureResponse);
   app.use('/diag/*', secureResponse);
@@ -208,9 +224,12 @@ export function createApp(options: GamesHostOptions): Hono {
     ['sandboxed.html', 'open.html'].includes(c.req.param('mode')) ? c.html(AUDIO_DIAG_HTML) : c.text('Not Found', 404),
   );
 
-  // Private launch mode only serves builds and shared assets through a checked /d/ grant.
+  // The rollout never reopens public build or pack URLs.
   app.use('/g/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));
   app.use('/a/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));
+  const allowLegacyFrameAssets = options.allowLegacyFrameAssets ?? !options.requireGameGrants;
+  for (const route of ['/d/*', '/p/*', '/l/*'])
+    app.use(route, async (c, next) => (allowLegacyFrameAssets ? next() : c.text('Not Found', 404)));
 
   app.get('/healthz', (context) =>
     context.json(
@@ -225,23 +244,40 @@ export function createApp(options: GamesHostOptions): Hono {
     ),
   );
 
+  // The POST body binds one frame channel. It does not authorize game or asset bytes.
+  app.post('/frame-bootstrap/:gameId/:buildId/index.html', (context) =>
+    frameBootstrap(
+      context.req.raw,
+      options.appOrigin,
+      context.req.param('gameId'),
+      context.req.param('buildId'),
+      options.frameRuntimeSource ?? '',
+    ),
+  );
+
   const serveGame: Handler = async (context) => {
     const gameId = context.req.param('gameId') ?? '';
     const buildId = context.req.param('buildId') ?? '';
     let directory: string;
     try {
-      if (buildId.startsWith('preview-')) return context.text('Not Found', 404);
-      const previewId = new URL(context.req.url).pathname.startsWith('/p/')
-        ? await options.resolvePreview?.(gameId, buildId).catch(() => null)
-        : undefined;
-      directory = new URL(context.req.url).pathname.startsWith('/p/')
-        ? previewId
-          ? ((await previewDirectory(options.root, gameId, previewId)) ?? '')
-          : ''
-        : buildDir(options.root, gameId, buildId);
-      if (buildId.startsWith('pv-') && !new URL(context.req.url).pathname.startsWith('/p/'))
-        return context.text('Not Found', 404);
-      if (!directory) return context.text('Not Found', 404);
+      const isHeaderPreview = new URL(context.req.url).pathname.startsWith('/hp/');
+      if (isHeaderPreview) {
+        if (!isServableId(gameId) || !/^preview-[0-9a-f-]{36}$/u.test(buildId)) return context.text('Not Found', 404);
+        directory = join(options.root, '.previews', gameId, '.builds', buildId);
+      } else {
+        if (buildId.startsWith('preview-')) return context.text('Not Found', 404);
+        const previewId = new URL(context.req.url).pathname.startsWith('/p/')
+          ? await options.resolvePreview?.(gameId, buildId).catch(() => null)
+          : undefined;
+        directory = new URL(context.req.url).pathname.startsWith('/p/')
+          ? previewId
+            ? ((await previewDirectory(options.root, gameId, previewId)) ?? '')
+            : ''
+          : buildDir(options.root, gameId, buildId);
+        if (buildId.startsWith('pv-') && !new URL(context.req.url).pathname.startsWith('/p/'))
+          return context.text('Not Found', 404);
+        if (!directory) return context.text('Not Found', 404);
+      }
     } catch (error) {
       if (error instanceof BadId) {
         return context.text('Not Found', 404);
@@ -260,7 +296,7 @@ export function createApp(options: GamesHostOptions): Hono {
       return context.text('Not Found', 404);
     }
 
-    const isHeaderGrant = new URL(context.req.url).pathname.startsWith('/h/');
+    const isHeaderGrant = /^\/h(?:p)?\//u.test(new URL(context.req.url).pathname);
     const isDraft = isHeaderGrant || new URL(context.req.url).pathname.startsWith('/d/');
     const grant = isDraft && !isHeaderGrant ? context.req.param('grant') : undefined;
     const url = new URL(context.req.url);
@@ -390,8 +426,9 @@ export function createApp(options: GamesHostOptions): Hono {
     };
     const observeFrame = new URL(context.req.url).searchParams.get('frameObserver') === '2';
     if ((isPreview || observeFrame) && relativePath === 'index.html') {
-      let html = await readFile(file, 'utf8').catch(() => null);
-      if (html === null) return context.text('Not Found', 404);
+      const bytes = await readFile(file).catch(() => null);
+      if (bytes === null) return context.text('Not Found', 404);
+      let html = bytes.toString('utf8');
       if (isPreview || isDraft) html = bootstrapPreviewHtml(html);
       if (observeFrame)
         html = observeFrameHtml(
@@ -401,6 +438,8 @@ export function createApp(options: GamesHostOptions): Hono {
         );
       if (isDraft) html = scopeLegacyAssets(html, gameId, buildId, 'index.html', draftIndex?.source);
       else if (forkSource) html = scopeForkAssets(html, gameId, buildId, forkSource, false, true);
+      if (isHeaderGrant && html !== bytes.toString('utf8'))
+        context.header('X-OGM-Transformed-Integrity', transformedIntegrity(bytes, html));
       context.header('content-type', 'text/html; charset=utf-8');
       return context.req.method === 'HEAD' ? context.body(null, 200) : context.body(html, 200);
     }
@@ -425,15 +464,19 @@ export function createApp(options: GamesHostOptions): Hono {
                 /\.(?:html|svg)$/u.test(relativePath),
               )
             : text;
-      const scan = relativePath === 'index.html' ? undefined : await scanLegacyText(file, scope, roots, rewrite);
+      const scan =
+        relativePath === 'index.html' ? undefined : await scanLegacyText(file, scope, roots, rewrite, isHeaderGrant);
       if (scan?.status === 'missing') return context.text('Not Found', 404);
       if (scan?.status === 'unchanged') {
         await markHashedAsset();
         return serveFile(context, file, { ETag: `"${buildId}:${encodeURIComponent(relativePath)}"` });
       }
-      if (scan?.status === 'rewritten') return serveTransformed(context, scan.text, mimeForPath(file));
-      let text = await readFile(file, 'utf8').catch(() => null);
-      if (text === null) return context.text('Not Found', 404);
+      if (scan?.status === 'rewritten' && isHeaderGrant && !scan.integrity) return context.text('Unavailable', 503);
+      if (scan?.status === 'rewritten')
+        return serveTransformed(context, scan.text, mimeForPath(file), isHeaderGrant ? scan.integrity : undefined);
+      const bytes = await readFile(file).catch(() => null);
+      if (bytes === null) return context.text('Not Found', 404);
+      let text = bytes.toString('utf8');
       const original = text;
       if (relativePath === 'index.html' && isDraft) text = bootstrapPreviewHtml(text);
       text = rewrite(text);
@@ -441,7 +484,12 @@ export function createApp(options: GamesHostOptions): Hono {
         await markHashedAsset();
         return serveFile(context, file, { ETag: `"${buildId}:${encodeURIComponent(relativePath)}"` });
       }
-      return serveTransformed(context, text, mimeForPath(file));
+      return serveTransformed(
+        context,
+        text,
+        mimeForPath(file),
+        isHeaderGrant ? transformedIntegrity(bytes, text) : undefined,
+      );
     }
     await markHashedAsset();
     return serveFile(context, file, {
@@ -489,6 +537,19 @@ export function createApp(options: GamesHostOptions): Hono {
   app.on(['GET', 'HEAD'], '/g/:gameId/:buildId/*', serveGame);
   app.on(['GET', 'HEAD'], '/d/:gameId/:buildId/:grant/*', serveGame);
   app.on(['GET', 'HEAD'], '/h/:gameId/:buildId/*', serveGame);
+  app.on(['GET', 'HEAD'], '/hp/:gameId/:buildId/*', serveGame);
+  app.on(['GET', 'HEAD'], '/hl/:gameId/:accessId/:version/*', async (context, next) => {
+    const url = new URL(context.req.url);
+    if (
+      !verifyArtifactProof(
+        context.req.header('x-ogm-artifact-proof') ?? '',
+        context.req.method,
+        url.pathname + url.search,
+      )
+    )
+      return context.text('Not Found', 404);
+    return liveAsset(options.root, async (_gameId, accessId) => accessId, options.audioOutput !== false)(context, next);
+  });
   app.on(['GET', 'HEAD'], '/p/:gameId/:buildId/*', serveGame);
   app.on(['GET', 'HEAD'], '/l/:gameId/:accessId', liveEntry(options.root, options.resolvePreview));
   app.on(['GET', 'HEAD'], '/l/:gameId/:accessId/', liveEntry(options.root, options.resolvePreview));
@@ -503,8 +564,9 @@ export function createApp(options: GamesHostOptions): Hono {
   return app;
 }
 
-function serveTransformed(context: Context, text: string, contentType: string): Response {
+function serveTransformed(context: Context, text: string, contentType: string, integrity?: string): Response {
   const headers = new Headers({ 'Content-Type': contentType, Vary: 'Accept-Encoding' });
+  if (integrity) headers.set('X-OGM-Transformed-Integrity', integrity);
   const encoding = preferredEncoding(context.req.header('Accept-Encoding'));
   if (encoding) headers.set('Content-Encoding', encoding);
   if (context.req.method === 'HEAD') return new Response(null, { headers });

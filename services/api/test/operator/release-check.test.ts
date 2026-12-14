@@ -3,13 +3,14 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { schema } from '@ogm/db';
+import { createArtifactProofVerifier } from '@ogm/games-host/artifact-proof';
 import { eq } from 'drizzle-orm';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { FsBaseDocSource } from '../../src/design/base-doc.js';
 import { recentlySupersededBuild } from '../../src/artifacts/published.js';
 import { setReleaseRuntime } from '../../src/releases/routes.js';
-import { builtFiles } from '../builds/fixtures.js';
+import { builtFiles, manifest } from '../builds/fixtures.js';
 import { asUser, installUsers, INTERNAL_TOKEN, makeApp } from '../helpers.js';
 import { designDoc, ids, insertBuild, now, publish, setup, sha } from '../release-fixtures.js';
 
@@ -89,7 +90,25 @@ it('serves the last release while a broken build is checked, then restores it if
   expect(await reviewGaps()).not.toContain(bad.buildId);
   expect(await live()).toEqual(first);
   expect(await authorizePublic(bad.buildId)).toEqual({ allowed: false });
-  expect((await app.request(`${game}/builds/${bad.buildId}/access`, { method: 'POST', headers })).status).toBe(200);
+  const candidate = `${game}/builds/${bad.buildId}`;
+  expect((await app.request(`${candidate}/access`, { method: 'POST', headers })).status).toBe(404);
+  expect((await app.request(`${candidate}/files/manifest.json`)).status).toBe(401);
+  const validProof = createArtifactProofVerifier(deps.config.artifactProofSecret!);
+  const manifestPath = `/h/${ids.game}/${bad.buildId}/manifest.json`;
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async (input, init) => {
+    const url = new URL(input as URL);
+    const proof = new Headers(init?.headers).get('x-ogm-artifact-proof') ?? '';
+    expect(url.href).toBe(`${deps.config.gamesOrigin}${manifestPath}`);
+    expect(validProof(proof, init?.method ?? '', manifestPath)).toBe(true);
+    return Response.json(manifest());
+  });
+  try {
+    const artifact = await app.request(`${candidate}/files/manifest.json`, { headers });
+    expect(artifact.status).toBe(200);
+    expect(await artifact.json()).toEqual(manifest());
+  } finally {
+    fetch.mockRestore();
+  }
   expect(await (await publish(app, bad.buildId)).json()).toEqual({ error: 'release_check_required' });
   expect((await app.request(`${game}/builds/${bad.buildId}/release-check`, { method: 'POST' })).status).toBe(401);
   expect(await (await verdict(bad.buildId, 'passed', undefined, headRev() + 1)).json()).toMatchObject({

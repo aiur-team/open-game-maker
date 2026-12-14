@@ -391,6 +391,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'deny public game and blob URLs; require scoped game grants (default true)',
   },
   {
+    name: 'OGM_ENFORCE_FRAME_ASSET_AUTH',
+    unit: 'shared',
+    kind: 'bool',
+    doc: 'disable legacy frame URLs in API and games-host after the authenticated web shell deploys',
+  },
+  {
     name: 'OGM_BUILDER_WORKSPACES_ROOT',
     unit: 'api',
     kind: 'path',

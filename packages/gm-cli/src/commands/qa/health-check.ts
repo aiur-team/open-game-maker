@@ -36,7 +36,13 @@ import {
   type CaptureInterval,
 } from '../../qa-health-check.js';
 import { readEnvFile } from '../publish/index.js';
-import { observeGameFrameFaults, OPTIONAL_BUILD_CACHE_PLAN } from '../../qa-play-route.js';
+import {
+  observeGameFrameFaults,
+  OPTIONAL_BUILD_CACHE_PLAN,
+  scopedPlayAssetRequestFile,
+  scopedPlayDocument,
+  scopedPlayTarget,
+} from '../../qa-play-route.js';
 import { tapGameStep } from '../../qa-tap-path.js';
 import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
@@ -99,7 +105,14 @@ export const command: GmCommand = {
     const consoleLog: string[] = [];
     const network: string[] = [];
     const httpErrors: string[] = [];
-    const httpResponses: { url: string; method: string; status: number; errorCode?: string; optional?: boolean }[] = [];
+    const httpResponses: {
+      url: string;
+      method: string;
+      status: number;
+      errorCode?: string;
+      optional?: boolean;
+      authenticatedMissing?: boolean;
+    }[] = [];
     const responseReadings: Promise<void>[] = [];
     const markResponseOverflow = () => {
       if (!failures.includes('health response collection exceeded limit'))
@@ -174,8 +187,11 @@ export const command: GmCommand = {
           )
         ) {
           const failure =
-            healthAssetFailure(response.url, games ?? '', response.status) ??
-            `HTTP ${response.status} ${healthResource(response.url)}`;
+            healthAssetFailure(
+              response.url,
+              response.authenticatedMissing ? (app ?? '') : (games ?? ''),
+              response.status,
+            ) ?? `HTTP ${response.status} ${healthResource(response.url)}`;
           if (failures.length < 100) failures.push(failure);
         }
       }
@@ -385,22 +401,36 @@ export const command: GmCommand = {
           }
         });
         const launchOrigins = new Set([new URL(app).origin, new URL(games).origin]);
+        const target = scopedPlayTarget(app, games, gameId, buildId, false);
         page.on('response', (response) => {
           const status = response.status();
           const url = new URL(response.url());
+          const request = response.request();
+          const method = request.method();
+          const appFile = scopedPlayAssetRequestFile(target, request, page.mainFrame());
+          const legacyFile =
+            healthFrameBuildMatches(url.href, games, gameId, buildId) === true &&
+            (url.pathname.startsWith('/g/') || url.pathname.startsWith('/d/'))
+              ? url.pathname
+                  .split('/')
+                  .slice(url.pathname.startsWith('/d/') ? 5 : 4)
+                  .join('/')
+              : undefined;
+          const assetFile = appFile ?? legacyFile;
+          const attestedMissing = status === 404 && response.headers()['x-ogm-artifact-status'] === 'missing';
           let optional = false;
           if (launchOrigins.has(url.origin) && status >= 500) releaseTransportFailed = true;
-          if (status === 404 && healthFrameBuildMatches(url.href, games, gameId, buildId) === true) {
-            if (response.headers()['x-ogm-artifact-status'] === 'missing') {
-              const unscoped = `/g/${gameId}/${buildId}/`;
-              const scoped = `/d/${gameId}/${buildId}/`;
-              const file = url.pathname.startsWith(unscoped)
-                ? url.pathname.slice(unscoped.length)
-                : url.pathname.startsWith(scoped)
-                  ? url.pathname.slice(scoped.length).split('/').slice(1).join('/')
-                  : '';
-              optional = file === OPTIONAL_BUILD_CACHE_PLAN;
-              if (!optional) missingBuildFiles.add(file.endsWith('/') || file === '' ? `${file}index.html` : file);
+          if (
+            !response.ok() &&
+            method === 'POST' &&
+            scopedPlayDocument(target, url) === 'bootstrap' &&
+            request.isNavigationRequest()
+          )
+            releaseTransportFailed = true;
+          if (assetFile !== undefined && [401, 403, 404].includes(status)) {
+            if (attestedMissing) {
+              optional = assetFile === OPTIONAL_BUILD_CACHE_PLAN;
+              if (!optional) missingBuildFiles.add(assetFile.replace(/(^|\/)$/u, '$1index.html'));
             } else releaseTransportFailed = true;
           }
           if (
@@ -409,7 +439,7 @@ export const command: GmCommand = {
             response.ok() &&
             url.origin === app &&
             url.pathname === `/api/v1/games/${gameId}/published` &&
-            response.request().method() === 'GET'
+            method === 'GET'
           ) {
             if (responseReadings.length >= 2000) markResponseOverflow();
             else
@@ -428,10 +458,10 @@ export const command: GmCommand = {
               );
           }
           if (
-            response.request().isNavigationRequest() &&
             response.ok() &&
-            healthFrameBuildMatches(url.href, games, gameId, buildId) === true &&
-            /\/(?:index\.html)?$/u.test(url.pathname)
+            method === 'GET' &&
+            ((appFile === 'index.html' && status === 200) ||
+              (legacyFile !== undefined && request.isNavigationRequest() && /\/(?:index\.html)?$/u.test(url.pathname)))
           )
             buildDocumentLoaded = true;
           if (status >= 400) {
@@ -443,9 +473,10 @@ export const command: GmCommand = {
             httpErrors.push(detail);
             const recorded: (typeof httpResponses)[number] = {
               url: response.url(),
-              method: response.request().method(),
+              method,
               status,
               optional,
+              authenticatedMissing: appFile !== undefined && attestedMissing,
             };
             httpResponses.push(recorded);
             const deniedUrl = new URL(recorded.url);

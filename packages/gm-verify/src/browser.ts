@@ -92,9 +92,9 @@ export function launchWebkit(): Promise<Browser> {
   return launchScoped(webkit, { headless: true, env: { ...process.env, ...MUTED_AUDIO_ENV } });
 }
 
-/** The WebGL `UNMASKED_RENDERER_WEBGL` string of this page's GPU process. */
-export async function rendererString(page: Page): Promise<string> {
-  return page.evaluate(() => {
+/** The WebGL `UNMASKED_RENDERER_WEBGL` string available to the selected page or frame. */
+export async function rendererString(target: Page | Frame): Promise<string> {
+  return target.evaluate(() => {
     const gl = (document.createElement('canvas').getContext('webgl2') ??
       document.createElement('canvas').getContext('webgl')) as WebGLRenderingContext | null;
     if (!gl) return 'no WebGL';
@@ -139,6 +139,8 @@ export function hostFrameUrl(shellUrl: string, gamesUrl: string, tier: Tier, tit
 
 /** A game build file on the games origin: `/g/<gameId>/<buildId>/<file>`. The app's own `/g/<gameId>` page has no file. */
 export const GAME_FILE = /^\/g\/[^/]+\/[^/]+\/(.*)$/;
+export const AUTHENTICATED_FRAME = /^\/frame-bootstrap\/([^/]+)\/([^/]+)\/index\.html$/u;
+export const LEGACY_FRAME = /^\/d\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/[A-Za-z0-9_-]{43,2048}\/index\.html$/u;
 
 /**
  * Serves the games origin from the local build: `/g/<gameId>/<buildId>/<file>` is `<file>`, and once that origin is
@@ -147,6 +149,46 @@ export const GAME_FILE = /^\/g\/[^/]+\/[^/]+\/(.*)$/;
 export async function routeGameToLocal(context: BrowserContext, app: AppFrame & { localUrl: string }): Promise<void> {
   const appOrigin = new URL(app.url).origin;
   let gamesOrigin: string | undefined;
+  // The app authenticates the frame and then fetches each asset from its own origin.
+  // Replace only byte responses, retaining the real app's binding and bootstrap flow.
+  await context.route(
+    (url) => url.origin === appOrigin && /^\/api\/v1\/artifacts\/bytes\/[^/]+\/[^/]+\/.+/u.test(url.pathname),
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.fallback();
+      const url = new URL(request.url());
+      const match = /^\/api\/v1\/artifacts\/bytes\/[^/]+\/[^/]+\/(.+)$/u.exec(url.pathname);
+      if (!match) return route.fallback();
+      const local = new URL(match[1]!, app.localUrl);
+      if (local.origin !== new URL(app.localUrl).origin || !local.pathname.startsWith(new URL(app.localUrl).pathname))
+        return route.fulfill({ status: 403, body: 'invalid local build path' });
+      const range = request.headers()['range'];
+      const response = await fetch(local, {
+        method: request.method(),
+        redirect: 'manual',
+        ...(range ? { headers: { range } } : {}),
+      });
+      const headers: Record<string, string> = {
+        'content-type': 'application/octet-stream',
+        'x-ogm-asset-content-type': response.headers.get('content-type') ?? 'application/octet-stream',
+        'x-ogm-transformed-integrity': 'identity',
+        'cache-control': 'no-store',
+      };
+      for (const name of [
+        'content-range',
+        'accept-ranges',
+        ...(response.headers.has('content-encoding') ? [] : ['content-length']),
+      ]) {
+        const value = response.headers.get(name);
+        if (value) headers[name] = value;
+      }
+      return route.fulfill({
+        status: response.status,
+        headers,
+        body: request.method() === 'HEAD' ? '' : Buffer.from(await response.arrayBuffer()),
+      });
+    },
+  );
   await context.route(
     (url) => url.origin !== appOrigin && (GAME_FILE.test(url.pathname) || url.origin === gamesOrigin),
     async (route) => {
@@ -177,23 +219,45 @@ export async function routeGameToLocal(context: BrowserContext, app: AppFrame & 
  * Before the game's scripts run, its frame's address gains the capture parameters (`gameUrl`), so the SDK installs the
  * test hooks inside the app shell too. The app frame itself is left alone.
  */
-function captureParams({ appOrigin, tier }: { appOrigin: string; tier: WebTier }): void {
+export function captureParams({ appOrigin, tier }: { appOrigin: string; tier: WebTier }): void {
   const here = new URL(location.href);
-  if (here.origin === appOrigin || !/^\/g\/[^/]+\/[^/]+\//.test(here.pathname)) return;
+  if (
+    here.origin === appOrigin ||
+    (!/^\/g\/[^/]+\/[^/]+\//u.test(here.pathname) &&
+      !/^\/frame-bootstrap\/[^/]+\/[^/]+\/index\.html$/u.test(here.pathname))
+  )
+    return;
   here.searchParams.set('build', 'test');
   here.searchParams.set('capture', '1');
   here.searchParams.set('tier', tier);
   history.replaceState(history.state, '', here.href);
 }
 
+export type GameFrameSelection = { allowLegacy?: boolean; expectedBuildUrl?: string };
+
 /** The game's frame inside the app shell, once the app has mounted it. */
-export async function gameFrame(page: Page, appOrigin: string, timeoutMs: number): Promise<Frame> {
+export async function gameFrame(
+  page: Page,
+  appOrigin: string,
+  timeoutMs: number,
+  options: GameFrameSelection = {},
+): Promise<Frame> {
+  const expected = options.expectedBuildUrl ? new URL(options.expectedBuildUrl) : undefined;
+  const [, , gameId, buildId] = expected?.pathname.split('/') ?? [];
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const frame = page.frames().find((candidate) => {
       try {
         const url = new URL(candidate.url());
-        return url.origin !== appOrigin && GAME_FILE.test(url.pathname);
+        if (url.origin === appOrigin) return false;
+        const authenticated = AUTHENTICATED_FRAME.exec(url.pathname);
+        const legacy = options.allowLegacy ? LEGACY_FRAME.exec(url.pathname) : null;
+        if (!expected) return authenticated !== null || legacy !== null || GAME_FILE.test(url.pathname);
+        if (url.origin !== expected.origin) return false;
+        const match = authenticated ?? legacy;
+        return match
+          ? match[1] === gameId && match[2] === buildId
+          : options.allowLegacy === true && url.pathname === `/g/${gameId}/${buildId}/index.html`;
       } catch {
         return false;
       }
@@ -208,7 +272,7 @@ export async function gameFrame(page: Page, appOrigin: string, timeoutMs: number
       throw new Error(
         signIn
           ? `the app showed Sign in at ${page.url()}: the storage state is signed out; mint a new one with ops/bin/ogm-qa-signin`
-          : `the app at ${page.url()} mounted no game frame within ${timeoutMs} ms`,
+          : `the app at ${page.url()} mounted no ${expected ? `frame for game ${gameId}, build ${buildId}` : 'game frame'} within ${timeoutMs} ms`,
       );
     }
     await page.waitForTimeout(200);

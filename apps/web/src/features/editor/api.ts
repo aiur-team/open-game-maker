@@ -30,11 +30,21 @@ import { api, ApiError, apiFetch, sse } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { createStableId } from './transactions';
 
-export function requestDraftGrant(gameId: string, buildId: string, snapshotId?: string): Promise<{ grant: string }> {
-  return api('/artifacts/grant', { method: 'POST', json: { gameId, buildId, ...(snapshotId ? { snapshotId } : {}) } });
+export function requestArtifactAccess(
+  gameId: string,
+  buildId: string,
+  snapshotId?: string,
+): Promise<{ allowed: boolean }> {
+  return api('/artifacts/access', { method: 'POST', json: { gameId, buildId, ...(snapshotId ? { snapshotId } : {}) } });
 }
 
-export async function requestSceneGrant(gameId: string, buildId: string): Promise<{ grant: string }> {
+export async function requestSceneGrant(
+  gameId: string,
+  buildId: string,
+  snapshotId?: string,
+): Promise<{ grant: string }> {
+  /* A snapshot's grant is bound to that snapshot's build. */
+  const query = new URLSearchParams({ build: buildId, ...(snapshotId ? { snapshot: snapshotId } : {}) });
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
@@ -45,7 +55,7 @@ export async function requestSceneGrant(gameId: string, buildId: string): Promis
   });
   try {
     return await Promise.race([
-      api<{ grant: string }>(`/games/${encodeURIComponent(gameId)}/scene-access?build=${encodeURIComponent(buildId)}`, {
+      api<{ grant: string }>(`/games/${encodeURIComponent(gameId)}/scene-access?${query}`, {
         signal: controller.signal,
       }),
       deadline,
@@ -100,7 +110,7 @@ export type ScenerySource = {
   updatedAt?: string;
 };
 export type FallbackPalette = { mode: 'request'; palette: GameManifest['palette'] };
-export type EditorPreview = { ticket: string; branchId?: string; buildId: string; accessId: string; createdAt: string };
+export type EditorPreview = { ticket: string; branchId?: string; buildId: string; createdAt: string };
 export type EditorStage = { kind: 'image' | 'clip'; url: string; poster?: string; at?: string };
 export type Lease = { token: number; expiresAt: string };
 export type TransactionBody = {

@@ -13,6 +13,7 @@ import { InvalidSceneError, SceneBaseUnavailableError, sha256Canonical } from '@
 
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
+import { authorizedGrantRole } from '../artifacts/authorized-grant.js';
 import { issueGrant } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import type { ApiBindings } from '../app/types.js';
@@ -199,8 +200,20 @@ export default new Hono<ApiBindings>()
     const game = authorizedGame(c, 'game.play');
     const principal = requirePrincipal(c, ['user']);
     const build = c.req.query('build');
+    const snapshot = c.req.query('snapshot');
     const deps = c.get('deps');
-    if (!build || currentPublishedBuild(deps, game.id) !== build) throw new HttpError(404, 'build_not_found');
+    if (!build) throw new HttpError(404, 'build_not_found');
+    if (snapshot !== undefined) {
+      /* A saved snapshot keeps reading the scene pool of the build it captured, without the legacy frame grant. */
+      const role = await authorizedGrantRole(deps, principal, game.id, build, c.req.raw.headers, {
+        snapshotId: snapshot,
+      });
+      if (role !== 'player') throw new HttpError(404, 'build_not_found');
+      const grant = await issueGrant(deps, game.id, build, principal.userId, c.req.raw.headers, 'player', snapshot);
+      c.header('Cache-Control', 'private, no-store');
+      return c.json({ grant });
+    }
+    if (currentPublishedBuild(deps, game.id) !== build) throw new HttpError(404, 'build_not_found');
     let complete = false;
     try {
       complete = await isComplete(buildDir(deps.config.gamesRoot, game.id, build));

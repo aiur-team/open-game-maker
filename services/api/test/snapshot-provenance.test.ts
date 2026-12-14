@@ -12,6 +12,7 @@ const save = { saveSchemaVersion: 1, data: { room: 'boss-door' } };
 
 async function playerGame() {
   const { deps, source } = setup();
+  deps.config.allowLegacyFrameAssets = true;
   insertBuild(deps, source, { id: ids.build });
   insertBuild(deps, source, { id: ids.build2 });
   deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
