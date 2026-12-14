@@ -122,3 +122,31 @@ it('reports invalid cards without publishing an incomplete backfill', () => {
     rmSync(root, { recursive: true, force: true });
   }
 }, 120_000);
+
+it('names the changed input so an operator can tell what to hold still before retrying', () => {
+  const root = mkdtempSync(join(tmpdir(), 'taxonomy-backfill-changed-'));
+  const output = join(root, 'taxonomy.sqlite');
+  const script = fileURLToPath(new URL('../dist/taxonomy-backfill.js', import.meta.url));
+  try {
+    cpSync(FIXTURE, root, { recursive: true });
+    const catalog = join(root, 'catalog.json');
+    writeFileSync(catalog, JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon', version: '2.0' }] }));
+    // Rewrites the catalogue between the first fingerprint and the final check.
+    const preload = `import { appendFileSync } from 'node:fs';
+      const log = console.error;
+      console.error = (line) => {
+        if (line.endsWith('assigning assets')) appendFileSync(${JSON.stringify(catalog)}, ' ');
+        log(line);
+      };`;
+    const run = () =>
+      execFileSync(
+        process.execPath,
+        ['--import', `data:text/javascript,${encodeURIComponent(preload)}`, script, root, output],
+        { timeout: 120_000, stdio: 'pipe' },
+      );
+    expect(run).toThrow(/Library changed during backfill \(.*catalog\.json/u);
+    expect(existsSync(output)).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 120_000);

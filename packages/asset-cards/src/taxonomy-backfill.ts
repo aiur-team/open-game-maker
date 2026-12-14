@@ -109,16 +109,18 @@ try {
     const report = { built: new Date().toISOString(), cardErrors, ...tree };
     console.error('taxonomy backfill: verifying library inputs');
     const catalogAfter = statSync(`${root}/catalog.json`);
+    const changed = await changedPacks(root, stamps);
     if (
       catalogBefore.ino !== catalogAfter.ino ||
       catalogBefore.size !== catalogAfter.size ||
       catalogBefore.mtimeMs !== catalogAfter.mtimeMs ||
-      catalogBefore.ctimeMs !== catalogAfter.ctimeMs ||
-      cardsBefore !== (await cardFingerprint(root)) ||
-      filesBefore !== (await libraryFileFingerprint(root)) ||
-      (await changedPacks(root, stamps)).length
+      catalogBefore.ctimeMs !== catalogAfter.ctimeMs
     )
-      throw new Error('Library changed during backfill; retry with a fresh output path');
+      changed.push('catalog.json');
+    if (cardsBefore !== (await cardFingerprint(root))) changed.push('card files');
+    if (filesBefore !== (await libraryFileFingerprint(root))) changed.push('pack files or atlas database');
+    if (changed.length)
+      throw new Error(`Library changed during backfill (${changed.join(', ')}); retry with a fresh output path`);
     db.prepare('INSERT INTO metadata (key, value) VALUES (?, ?)').run('coverage', JSON.stringify(report));
     db.exec('COMMIT');
     db.close();
