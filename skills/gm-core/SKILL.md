@@ -111,6 +111,7 @@ Every skill links here and to the index below; `gm help <command>` prints flags.
 | gm-design-mock | `phase:mock`: what a mock round delivers, in what order, and its gates; writes the game's art direction. |
 | gm-design-prototype | Executor only: `phase:prototype` Claude Design work (variations on a canvas, exported source); a worker asks with `Executor:` in the workpad. |
 | gm-design-implement | `phase:build` / `phase:polish`, building UI from exported design source, or rebuilding an approved scene mock in the engine (`references/scene-clone.md`). |
+| gm-design-pixelart | A new pixel-art character sheet (4-direction walk) by image generation from a style master plus a pose-mannequin card; grid-exact extraction and a pilot gate. |
 | gm-editor-tuning | The code contract for `src/tunables.ts`, editor panels, and arena placement and playtests. |
 | gm-repair | Repairing a failed build or verification gate. |
 | gm-set-<set> | Using a set's adapter named by `gm.lock.json`; its pack doc holds the learnings. |
