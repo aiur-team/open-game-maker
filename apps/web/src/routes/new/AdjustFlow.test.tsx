@@ -9,7 +9,9 @@ const calls = vi.hoisted(() => ({
   save: vi.fn().mockResolvedValue(undefined),
   admit: vi.fn().mockResolvedValue({ kind: 'accepted' }),
   stage: vi.fn(),
+  dislikes: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock('./sound-review', () => ({ saveSoundDislikes: calls.dislikes }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockResolvedValue({}), ApiError: class extends Error {} }));
 vi.mock('./useCreateGame', () => ({ useCreateGame: () => async () => 'game' }));
@@ -25,14 +27,25 @@ vi.mock('../../components/asset-browser/AssetBrowser', () => ({
     onAttach,
     onOpenAsset,
     onSelectionChange,
+    onSoundRate,
+    soundReviewsLocked,
   }: {
     initialPath: string[];
     onAttach(items: { id: string; name: string }[]): void;
     onOpenAsset(asset: { id: string }): void;
     onSelectionChange(items: { id: string; name: string }[]): void;
+    onSoundRate?(items: { id: string; name: string }[], vote: 'want' | 'avoid', note?: string): boolean;
+    soundReviewsLocked?: boolean;
   }) => (
     <>
       <output aria-label="Browser location">{initialPath.join('/')}</output>
+      {onSoundRate && (
+        <>
+          <output aria-label="Sound reviews locked">{String(!!soundReviewsLocked)}</output>
+          <button onClick={() => onSoundRate([{ id: 'hum', name: 'Hum' }], 'avoid', 'Too sharp')}>Dislike hum</button>
+          <button onClick={() => onSoundRate([{ id: 'hum', name: 'Hum' }], 'want')}>Like hum</button>
+        </>
+      )}
       <button onClick={() => onSelectionChange([{ id: 'hero', name: 'Hero' }])}>Select hero</button>
       <button onClick={() => onAttach([{ id: 'hero', name: 'Hero' }])}>Attach hero</button>
       <button onClick={() => onOpenAsset({ id: 'hero' })}>Preview hero</button>
@@ -174,4 +187,43 @@ it('does not admit a game when saving its asset choices fails', async () => {
   await waitFor(() => expect(calls.save).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled());
   expect(calls.admit).not.toHaveBeenCalled();
+});
+
+it('records sound dislikes after creating the game and retries them from the reviews held at the first Finish', async () => {
+  calls.save.mockClear();
+  calls.admit.mockClear();
+  calls.dislikes.mockClear().mockRejectedValueOnce(new Error('offline'));
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/new?step=sound']}>
+        <Routes>
+          <Route path="/new" element={<NewGameScreen />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Dislike hum' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+  await waitFor(() => expect(calls.dislikes).toHaveBeenCalledTimes(1));
+  const [gameId, held] = calls.dislikes.mock.calls[0]!;
+  expect(gameId).toBe('game');
+  expect(held).toEqual({ hum: expect.objectContaining({ kind: 'avoid', note: 'Too sharp' }) });
+  // The game already exists, so a failed dislike save must not admit it.
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled());
+  expect(calls.admit).not.toHaveBeenCalled();
+
+  // Reviews freeze once the game holds them: a later change must not alter what the retry sends.
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('status', { name: 'Sound reviews locked' })).toHaveTextContent('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Like hum' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+  await waitFor(() => expect(calls.admit).toHaveBeenCalledTimes(1));
+  expect(calls.dislikes).toHaveBeenCalledTimes(2);
+  expect(calls.dislikes.mock.calls[1]?.[1]).toBe(held);
+  expect(calls.save.mock.calls.at(-1)?.[1]).toEqual(expect.objectContaining({ asset: { hum: 'avoid' } }));
 });
