@@ -1,0 +1,127 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
+
+import {
+  coreVersion,
+  DEFAULT_SCOPE,
+  integrityOf,
+  isCorePackageName,
+  loadWorkspace,
+  packTarball,
+  registryProfile,
+  releaseOrder,
+  runCommand,
+  shortCoreSha,
+  stagePackage,
+  type RunCommand,
+} from '@ogm/core-release';
+
+const ROOTS = ['@gm/sdk', '@ogm/contracts'];
+const KIT = 'packages/gm-verify/src/shims/conformance.ts';
+const SECTIONS = ['dependencies', 'devDependencies'] as const;
+
+type Dependencies = Record<string, string>;
+export type PinnedManifest = Record<string, unknown> & {
+  dependencies?: Dependencies;
+  devDependencies?: Dependencies;
+  pnpm?: { overrides?: Dependencies };
+};
+
+/** A standalone game's exact core pin: the vendored tarballs, the manifest naming them and the lock hashing them. */
+export type CorePinBundle = {
+  sha: string;
+  manifest: PinnedManifest;
+  lock: string;
+  files: { path: string; content: string | Uint8Array }[];
+  // The #2694 conformance kit at the same commit. It imports nothing, so the game keeps a copy.
+  kit: string;
+};
+
+async function must(run: RunCommand, file: string, args: string[], cwd: string): Promise<string> {
+  const result = await run(file, args, { cwd, env: {} });
+  if (result.code !== 0) throw new Error(`${file} ${args[0]} failed (exit ${result.code}): ${result.stderr.trim()}`);
+  return result.stdout;
+}
+
+function pinManifest(manifest: PinnedManifest, specifiers: Map<string, string>): PinnedManifest {
+  const next = structuredClone(manifest);
+  for (const section of SECTIONS) {
+    for (const name of Object.keys(next[section] ?? {})) {
+      if (specifiers.has(name)) next[section]![name] = specifiers.get(name)!;
+    }
+  }
+  for (const name of ROOTS) {
+    if (!next.devDependencies?.[name]) next.dependencies = { ...next.dependencies, [name]: specifiers.get(name)! };
+  }
+  // The tarballs name each other by version; the overrides resolve those to the vendored bytes.
+  next.pnpm = { ...next.pnpm, overrides: { ...next.pnpm?.overrides, ...Object.fromEntries(specifiers) } };
+  return next;
+}
+
+/**
+ * Packs the core closure of a built core checkout at `HEAD` and resolves the game's lockfile against it. Pass the
+ * game's current manifest and lock to move an existing game to this commit.
+ */
+export async function assembleCorePin(input: {
+  coreRoot: string;
+  manifest: PinnedManifest;
+  lock?: string;
+  run?: RunCommand;
+}): Promise<CorePinBundle> {
+  const { coreRoot, run = runCommand } = input;
+  const sha = (await must(run, 'git', ['rev-parse', 'HEAD'], coreRoot)).trim();
+  const folder = `vendor/core/${shortCoreSha(sha)}`;
+  const declared = SECTIONS.flatMap((section) => Object.keys(input.manifest[section] ?? {}));
+  const workspace = await loadWorkspace(coreRoot, run);
+  const order = releaseOrder(workspace, [...ROOTS, ...declared.filter(isCorePackageName)]);
+  const names = new Map(order.map((pkg) => [pkg.name, pkg.name]));
+  const versions = new Map(order.map((pkg) => [pkg.name, coreVersion(pkg.version, sha)]));
+  const work = await mkdtemp(join(tmpdir(), 'ogm-core-pin-'));
+  try {
+    const files: CorePinBundle['files'] = [];
+    const specifiers = new Map<string, string>();
+    const packages: Record<string, unknown> = {};
+    for (const pkg of [...order].sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const staged = await stagePackage({
+        pkg,
+        profile: registryProfile({ scope: DEFAULT_SCOPE }),
+        names,
+        versions,
+        stagingRoot: join(work, 'stage'),
+      });
+      const tarball = await packTarball({ dir: staged.dir, outDir: join(work, 'pack', staged.version), run });
+      const bytes = await readFile(tarball);
+      const file = `${folder}/${basename(tarball)}`;
+      files.push({ path: file, content: bytes });
+      specifiers.set(pkg.name, `file:${file}`);
+      packages[pkg.name] = { bytes: bytes.length, file, integrity: integrityOf(bytes), version: staged.version };
+    }
+    const inventory = `${JSON.stringify({ v: 1, core: { sha, packages } }, null, 2)}\n`;
+    files.push({ path: `${folder}/core.json`, content: inventory }, { path: 'vendor/core.json', content: inventory });
+
+    const manifest = pinManifest(input.manifest, specifiers);
+    const project = join(work, 'project');
+    for (const file of files) {
+      await mkdir(dirname(join(project, file.path)), { recursive: true });
+      await writeFile(join(project, file.path), file.content);
+    }
+    await writeFile(join(project, 'package.json'), JSON.stringify(manifest));
+    if (input.lock !== undefined) await writeFile(join(project, 'pnpm-lock.yaml'), input.lock);
+    await must(
+      run,
+      'pnpm',
+      ['install', '--lockfile-only', '--ignore-workspace', '--ignore-scripts', '--ignore-pnpmfile'],
+      project,
+    );
+    return {
+      sha,
+      manifest,
+      lock: await readFile(join(project, 'pnpm-lock.yaml'), 'utf8'),
+      files,
+      kit: await readFile(join(coreRoot, KIT), 'utf8'),
+    };
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
