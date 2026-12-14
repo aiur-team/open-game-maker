@@ -1,5 +1,5 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { AiurHttpError, AiurUnavailableError, type AiurClient, type Decision } from '@ogm/aiur-client';
+import type { AiurClient, Decision } from '@ogm/aiur-client';
 import { decisionKeyFromMarker } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { captureRoundTrack } from './capture-track.js';
@@ -117,25 +117,12 @@ export function verdictOf(
   return { verdict: option, notes, reReview };
 }
 
-const VERDICT_FAILURE_BACKOFF_MS = 30_000;
-type VerdictRetry = { failures: Map<string, number>; now: () => number };
-const ticketKey = (gameId: string, ticket: string) => JSON.stringify([gameId, ticket]);
-
-function unavailable(error: unknown): boolean {
-  return (
-    error instanceof AiurUnavailableError ||
-    (error instanceof AiurHttpError && (error.status === 429 || error.status >= 500)) ||
-    (error instanceof Error && error.message === 'review_daemon_unavailable')
-  );
-}
-
 // A Command opts in with `--key <round-id>` and explicit verdict option IDs. Only the game owner's answer counts.
 export async function syncCommandVerdicts(
   db: Db,
-  clientForGame: (gameId: string) => Promise<AiurClient>,
+  clientForGame: (gameId: string) => Promise<Pick<AiurClient, 'decisions'>>,
   now: () => string,
   log: (line: Record<string, unknown>) => void,
-  retry?: VerdictRetry,
 ): Promise<void> {
   const rounds = db
     .select()
@@ -148,42 +135,13 @@ export async function syncCommandVerdicts(
       ),
     )
     .all();
-  if (retry) {
-    const active = new Set(
-      rounds
-        .filter((round) => round.track !== 'prototype-publish')
-        .map((round) => ticketKey(round.gameId, round.ticket)),
-    );
-    for (const [key, failedAt] of retry.failures) {
-      const elapsed = retry.now() - failedAt;
-      if (!active.has(key) || elapsed < 0 || elapsed >= VERDICT_FAILURE_BACKOFF_MS) retry.failures.delete(key);
-    }
-  }
-  const fetched = new Map<string, Decision[]>();
   for (const round of rounds) {
     if (round.track === 'prototype-publish') continue;
-    const key = ticketKey(round.gameId, round.ticket);
-    const failedAt = retry?.failures.get(key);
-    if (retry && failedAt !== undefined) {
-      const elapsed = retry.now() - failedAt;
-      if (elapsed >= 0 && elapsed < VERDICT_FAILURE_BACKOFF_MS) continue;
-      retry.failures.delete(key);
-    }
     try {
       const game = db.select().from(schema.games).where(eq(schema.games.id, round.gameId)).get();
       if (!game?.ownerId) continue;
-      let decisions = fetched.get(key);
-      if (!decisions) {
-        try {
-          const client = await clientForGame(round.gameId);
-          decisions = await client.decisions({ ticket: round.ticket, limit: 100 }, AbortSignal.timeout(15000));
-        } catch (error) {
-          if (retry && unavailable(error)) retry.failures.set(key, retry.now());
-          throw error;
-        }
-        retry?.failures.delete(key);
-        fetched.set(key, decisions);
-      }
+      const client = await clientForGame(round.gameId);
+      const decisions = await client.decisions({ ticket: round.ticket, limit: 100 }, AbortSignal.timeout(15000));
       const matching = decisions
         .filter(
           (decision) =>

@@ -115,10 +115,18 @@ export function parseCommand(row: ChatRow): StoredCommand | null {
   return row.commandJson === null ? null : (JSON.parse(row.commandJson) as StoredCommand);
 }
 
+const commandQueries = new WeakMap<Sqlite, ReturnType<Sqlite['prepare']>>();
+
+// The background loops read every job's Commands on each pass, so compile the query once per database.
 export function listCommands(sqlite: Sqlite, jobId: string): ChatRow[] {
-  return sqlite
-    .prepare(`SELECT ${columns} FROM build_chat_messages WHERE job_id = ? AND kind = 'command' ORDER BY seq ASC`)
-    .all(jobId) as ChatRow[];
+  let query = commandQueries.get(sqlite);
+  if (!query) {
+    query = sqlite.prepare(
+      `SELECT ${columns} FROM build_chat_messages WHERE job_id = ? AND kind = 'command' ORDER BY seq ASC`,
+    );
+    commandQueries.set(sqlite, query);
+  }
+  return query.all(jobId) as ChatRow[];
 }
 
 export function findCommand(sqlite: Sqlite, jobId: string, identifier: string): ChatRow | null {
