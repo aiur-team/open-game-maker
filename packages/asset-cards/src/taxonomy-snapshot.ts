@@ -11,6 +11,9 @@ export async function libraryFileFingerprint(root: string): Promise<string> {
     packs: Array<{ id?: unknown; version?: unknown }>;
   };
   if (!Array.isArray(raw.packs)) throw new Error('Invalid catalogue packs');
+  const atlas = atlasDatabasePath(root);
+  // SQLite rewrites a WAL database's shared-memory file on every read, including this backfill's own.
+  const atlasSharedMemory = `${atlas}-shm`;
   const readInfo = async (path: string) => {
     try {
       return await lstat(path);
@@ -38,7 +41,9 @@ export async function libraryFileFingerprint(root: string): Promise<string> {
   ): Promise<void> => {
     const info = known ?? (await mark(target, directory));
     if (!info?.isDirectory() || info.isSymbolicLink()) return;
-    const entries = (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name));
+    const entries = (await readdir(directory, { withFileTypes: true }))
+      .filter((entry) => join(directory, entry.name) !== atlasSharedMemory)
+      .sort((a, b) => a.name.localeCompare(b.name));
     for (let at = 0; at < entries.length; at += 64) {
       const batch = entries.slice(at, at + 64);
       const paths = batch.map((entry) => join(directory, entry.name));
@@ -79,7 +84,6 @@ export async function libraryFileFingerprint(root: string): Promise<string> {
   };
   await Promise.all(Array.from({ length: Math.min(8, packs.length) }, worker));
   for (const digest of digests) hash.update(digest);
-  const atlas = atlasDatabasePath(root);
   await mark(hash, atlas);
   await mark(hash, `${atlas}-wal`);
   return hash.digest('hex');
