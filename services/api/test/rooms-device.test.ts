@@ -133,7 +133,7 @@ describe('a paired device in online rooms', () => {
     expect((await send(`/rooms/${editor.roomId}/revoke`, asDevice, { userId: owner.userId })).status).toBe(403);
 
     const invitation = await createRoomInvitation(deps, owner, editor.roomId, {});
-    deps.db.update(schema.invitations).set({ kind: 'play' }).run();
+    deps.db.update(schema.invitations).set({ kind: 'play', roomId: null }).run();
     expect((await send(`/join/${invitation.url.split('/').at(-1)!}`, asDevice)).status).toBe(403);
   });
 

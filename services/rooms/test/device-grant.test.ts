@@ -143,6 +143,8 @@ describe('paired device grants', () => {
 
     expect(room.state.seats[0]?.forfeited).toBe(false);
     const browser = await connect(harness.testServer, room, 'player', 'player');
-    expect((await browser.waitForMessage('welcome')).you).toMatchObject({ seat: 0 });
+    await waitFor(() => room.state.seats[0]?.connected === true, 'account back in its seat');
+    expect(room.state.seats[0]?.userId).toBe('player');
+    expect(browser.roomId).toBe(room.roomId);
   });
 });
