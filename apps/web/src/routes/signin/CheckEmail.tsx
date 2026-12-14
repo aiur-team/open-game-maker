@@ -33,20 +33,28 @@ const CODE_ERRORS: Record<string, string> = {
   TOO_MANY_ATTEMPTS: 'Too many tries. Send a new link.',
 };
 
+// These leave no code to retype, so the screen offers another email.
+const SPENT = new Set(['OTP_EXPIRED', 'TOO_MANY_ATTEMPTS']);
+
 export function CheckEmail({
   email,
+  linkFailed,
+  onResend,
   onSigningIn,
   onSignedIn,
   onChangeEmail,
 }: {
   email: string;
+  linkFailed: boolean;
+  onResend: () => Promise<{ error: unknown }>;
   onSigningIn: (busy: boolean) => void;
   onSignedIn: () => void;
   onChangeEmail: () => void;
 }) {
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(linkFailed ? 'That link did not work. Enter the code, or send a new link.' : '');
+  const [spent, setSpent] = useState(linkFailed);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,11 +66,27 @@ export function CheckEmail({
       if (result.error) throw result.error;
       onSignedIn();
     } catch (caught) {
-      const known = CODE_ERRORS[(caught as { code?: string }).code ?? ''];
+      const reason = (caught as { code?: string }).code ?? '';
+      const known = CODE_ERRORS[reason];
+      setSpent(SPENT.has(reason));
       setError(known ?? authErrorMessage(caught, 'Could not sign in with that code.'));
       setPending(false);
       onSigningIn(false);
     }
+  }
+
+  async function resend() {
+    setPending(true);
+    try {
+      const result = await onResend();
+      if (result.error) throw result.error;
+      setCode('');
+      setError('');
+      setSpent(false);
+    } catch (caught) {
+      setError(authErrorMessage(caught, 'Could not send a new link.'));
+    }
+    setPending(false);
   }
 
   return (
@@ -93,6 +117,11 @@ export function CheckEmail({
               {pending ? 'Signing in…' : 'Sign in'}
             </GlassButton>
           </form>
+          {spent && (
+            <GlassButton tone="light" size="lg" block disabled={pending} onClick={() => void resend()}>
+              Send a new link
+            </GlassButton>
+          )}
           <GlassButton tone="ghost" size="sm" block onClick={onChangeEmail}>
             Use another email
           </GlassButton>

@@ -161,7 +161,9 @@ describe('emailed sign-in code', () => {
     expect(await screen.findByLabelText('Email')).toBeVisible();
     expect(localStorage.length).toBe(0);
   });
+});
 
+describe('a sign-in code or link that failed', () => {
   it.each([
     ['INVALID_OTP', 'That code is not right.'],
     ['OTP_EXPIRED', 'That code has expired. Send a new link.'],
@@ -174,6 +176,32 @@ describe('emailed sign-in code', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+    expect(screen.queryAllByRole('button', { name: 'Send a new link' })).toHaveLength(code === 'INVALID_OTP' ? 0 : 1);
+  });
+
+  it('sends a new link to the same address once the code is spent', async () => {
+    auth.authClient.signIn.emailOtp.mockResolvedValue({ data: null, error: { code: 'OTP_EXPIRED' } });
+    renderSignIn();
+    await sendLink();
+    enterCode('000000');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send a new link' }));
+
+    await vi.waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(auth.authClient.signIn.magicLink).toHaveBeenCalledTimes(2);
+    expect(auth.authClient.signIn.magicLink.mock.lastCall![0]).toMatchObject({ email: 'kim@example.com' });
+    expect(screen.getByLabelText('Enter code')).toHaveValue('');
+  });
+
+  it('says a link did not work and keeps the code usable', async () => {
+    renderSignIn();
+    await sendLink();
+    cleanup();
+    renderSignIn('/signin?next=%2Fgames&magic=1&error=EXPIRED_TOKEN');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('That link did not work.');
+    expect(screen.getByRole('button', { name: 'Send a new link' })).toBeEnabled();
+    enterCode('123456');
+    expect(await screen.findByRole('heading', { name: 'Games destination' })).toBeVisible();
   });
 });
 
