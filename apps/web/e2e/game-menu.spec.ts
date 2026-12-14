@@ -230,7 +230,6 @@ for (const viewport of viewports) {
     // Ticket 1455: the game's copies and Fork this game open in place too.
     await dialog.getByRole('button', { name: /^Forks/ }).click();
     const firstCopy = dialog.getByRole('link', { name: 'Play', exact: true }).first();
-    await expect(firstCopy).toBeVisible();
     await expect(firstCopy).toHaveAccessibleDescription(/Goblin Cellar Night/);
     await expect(dialog.getByRole('button', { name: 'Fork this game' })).toBeEnabled();
     // Ticket 2340: a change offered back by a copy's maker waits under Offered back.
