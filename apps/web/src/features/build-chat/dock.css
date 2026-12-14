@@ -27,8 +27,7 @@
 
 .build-chat-panel-head,
 .build-chat-chat-head,
-.build-chat-queued-actions,
-.build-chat-composer-actions {
+.build-chat-queued-actions {
   display: flex;
   align-items: center;
   gap: 8px;

@@ -1,0 +1,15 @@
+{
+  "id": "ui-bright-button-glow",
+  "date": "2026-12-11",
+  "quote": "i do like the glow of the bright buttons we have in design, lets make that true everywhere",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2489#issuecomment-7645068776",
+  "scope": "role:ui",
+  "topic": "ui-bright-button-glow",
+  "value": "shared-accent-glow-in-every-theme",
+  "owner_ticket": 2489,
+  "check": {
+    "kind": "review-only",
+    "reason": "The catalogue browser test checks the button and orb glow in all three themes. A reviewer checks its appearance against the design."
+  },
+  "status": "active"
+}

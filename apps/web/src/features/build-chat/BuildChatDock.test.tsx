@@ -236,7 +236,7 @@ describe('BuildChatDock', () => {
           <Chat
             draft={{ gameId: 'g_1', branchId: 'main', title: 'Goblin Cellar' }}
             heading={false}
-            useAiurComposer
+            showEditEstimate
             onBack={() => {}}
           />
         </MemoryRouter>

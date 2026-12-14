@@ -18,7 +18,6 @@ import '../../src/routes/review/review-screen.css';
 import '../../src/routes/title/title.css';
 import '../../src/app/reviews.css';
 import '../../src/features/bug-report/bug.css';
-import '../../src/features/build-chat/chat.css';
 import '../../src/features/commands-inbox/commands-inbox.css';
 import '../../src/features/commands-inbox/review-deck.css';
 import '../../src/features/commands-inbox/review-glass.css';
@@ -81,7 +80,6 @@ const circles: [string, string][] = [
   ['review-deck-undo', 'review-screen'],
   ['review-deck-thumb', 'build-review-dialog'],
   ['review-deck-undo', 'build-review-dialog'],
-  ['build-chat-attach', ''],
   ['commands-inbox-open', ''],
 ];
 

@@ -51,6 +51,8 @@ import {
 } from '../features/commands-inbox/commands';
 import { QuestionSession } from '../features/commands-inbox/QuestionSession';
 import { ExecutorThread } from '../features/executor-thread/ExecutorThread';
+import { ChatBar } from '../features/chat-bar/ChatBar';
+import { useDock } from '../features/build-chat/dock';
 import {
   closeThread,
   openThread,
@@ -68,6 +70,7 @@ import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
 import { useGameMenu, type GameMenuAction } from './GameMenu';
+import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel, combinedPercent, missingReviewTargets } from '../features/worker-builds/BuildTracker';
 import { useWorkers } from '../features/worker-builds/useWorkers';
@@ -172,6 +175,7 @@ export function StudioMenu() {
   const navigate = useNavigate();
   const game = matchPath('/g/:gameId/*', location.pathname);
   const isGameView = Boolean(game);
+  const gamePlay = gameRootMode(location.pathname, location.search) === 'play';
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));
@@ -259,9 +263,9 @@ export function StudioMenu() {
   const buildingJobs = useMemo(() => visibleJobs.filter(isBuilding), [visibleJobs]);
   // Blocking still controls the menu state; its badge uses the approved orange for every open review.
   const blocked = canCreate && decisions.commands.some((command) => command.blocking);
-  // The instance owner's thread with the Executor. A reply only raises a count, never text over the screen; its text
-  // shows when the owner opens the thread.
+  // The menu's unread count and chat previews share the instance owner's Executor thread.
   const threadAccess = useThreadAccess(actionPrincipal, session?.session?.id);
+  const dockView = useDock((state) => state.view);
   useThreadPolling(actionPrincipal, threadAccess, session?.session?.id);
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
   const newestThreadText = useNewestThreadText(threadAccess ? actionPrincipal : undefined);
@@ -1110,6 +1114,9 @@ export function StudioMenu() {
       ) : null}
       {createPortal(tray, trayHost)}
       {canCreate && reviewPrincipal ? <JobConversationModal /> : null}
+      {canCreate && threadAccess && creatorId && !gamePlay && dockView === 'collapsed' && !open && !deck && !questions
+        ? createPortal(<ChatBar key={location.pathname} creatorId={creatorId} />, document.body)
+        : null}
       {canCreate && threadAccess && creatorId ? (
         <ExecutorThread
           creatorId={creatorId}

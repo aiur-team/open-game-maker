@@ -88,8 +88,10 @@ describe('shared design tokens', () => {
     expect(stripTypeScriptComments('fixture.tsx', source)).not.toContain('#000');
   }, 60_000);
 
-  it('meets WCAG AA for the shared text and primary-action pairs', () => {
-    const tokens = parseColors(readFileSync(tokenPath, 'utf8'));
+  it('meets WCAG AA for the base theme’s shared text and primary-action pairs', () => {
+    const base = readFileSync(tokenPath, 'utf8').match(/^:root\s*\{([^}]+)\}/)?.[1];
+    expect(base).toBeDefined();
+    const tokens = parseColors(base!);
 
     expect(tokens.get('--action-primary')).toBe('#94d742');
     expectContrast(tokens, '--text', '--surface-page');

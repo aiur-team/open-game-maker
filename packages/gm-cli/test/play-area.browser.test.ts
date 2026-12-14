@@ -87,9 +87,11 @@ it('publishes all shell stills and reports an undeclared play area without faili
 }, 240_000);
 
 it('fails gm check for an overlapping header and passes with the header beside the board', async () => {
-  const root = tempDir();
+  const workspace = tempDir();
+  const root = join(workspace, 'games', 'board');
   const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));
   try {
+    mkdirSync(root, { recursive: true });
     cpSync(fixture, join(root, 'source'), { recursive: true });
     const html = join(root, 'source/index.html');
     const source = readFileSync(html, 'utf8');
@@ -123,11 +125,11 @@ it('fails gm check for an overlapping header and passes with the header beside t
     writeFileSync(join(root, 'index.html'), '');
     const git = (...args: string[]) =>
       execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: root });
-    git('init', '-q');
+    git('init', '-q', workspace);
     git('add', 'package.json');
     git('commit', '-qm', 'fixture');
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    const env = { ...process.env, GM_VERIFY_SOFTWARE_GL: '1', XDG_RUNTIME_DIR: root };
+    const env = { ...process.env, GM_VERIFY_SOFTWARE_GL: '1', XDG_RUNTIME_DIR: workspace };
     const overlap = await gm(['check', '--json'], { cwd: root, env });
     expect(overlap.code).toBe(1);
     expect(JSON.parse(overlap.out[0]!).playArea).toMatchObject({ ok: false });
@@ -136,6 +138,6 @@ it('fails gm check for an overlapping header and passes with the header beside t
     const side = await gm(['check', '--json'], { cwd: root, env });
     expect(JSON.parse(side.out[0]!).playArea).toMatchObject({ ok: true });
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(workspace, { recursive: true, force: true });
   }
 }, 600_000);

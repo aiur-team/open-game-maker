@@ -85,7 +85,6 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
             heading={false}
             conversationTitle={title}
             suspendLimitSheet={settingsOpen}
-            useAiurComposer
           />
         </AiurConversation>
       </GlassDialog>

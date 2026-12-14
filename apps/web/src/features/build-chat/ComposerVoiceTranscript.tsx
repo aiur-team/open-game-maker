@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { GlassOrb } from '../../components/glass';
+import { GlassChatMessage, GlassOrb } from '../../components/glass';
 import type { VoiceTurn } from './voice-transcript';
 
 export function ComposerVoiceTranscript({
@@ -37,13 +37,14 @@ export function ComposerVoiceTranscript({
           aria-live={covered ? 'off' : 'polite'}
         >
           {turns.map(({ id, speaker, text }) => (
-            <p
+            <GlassChatMessage
               className={`build-chat-row text ${speaker === 'user' ? 'creator' : 'agent'}`}
               key={id}
+              tone={speaker === 'user' ? 'self' : 'agent'}
               aria-label={speaker === 'user' ? 'you' : 'agent'}
             >
               {text}
-            </p>
+            </GlassChatMessage>
           ))}
         </section>
       )}

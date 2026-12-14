@@ -77,7 +77,6 @@
 @media (orientation: landscape) and (max-width: 1200px) {
   .games-new {
     right: max(16px, calc(var(--safe-r) + 16px));
-    bottom: max(24px, calc(var(--safe-b) + 16px));
     left: auto;
     padding: 0;
     font-size: 15px;

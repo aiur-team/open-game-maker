@@ -71,7 +71,7 @@
 }
 
 .new-game-screen.new-game-asset-step {
-  height: calc(100dvh - max(16px, var(--safe-t)) - max(16px, var(--safe-b)));
+  height: calc(100dvh - max(16px, var(--safe-t)) - max(16px, var(--safe-b), var(--executor-chat-clearance, 0px)));
   min-height: 0;
   grid-template-rows: 80px minmax(0, 1fr);
   padding: 0;
