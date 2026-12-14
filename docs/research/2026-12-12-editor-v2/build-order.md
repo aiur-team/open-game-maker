@@ -45,9 +45,11 @@ Critical path: E1 → E2 → E4 → E8.
 
 ## Design status
 
-Every Editor v2 artboard is approved, or approved with notes that r13 applied, except: `V2CellarArena` and
-`V2CellarArenaLandscape` have no verdict (their desktop version is approved), and `V2LokiTuningDesktop` was not listed
-in the r13 verdict (its portrait and landscape versions are approved).
+Verdicts are in `signoff.md`. Still open, none of them a rejection:
+
+- `V2CellarArena`, `V2CellarArenaLandscape`: no verdict (the desktop version is approved).
+- `V2PlaceDrop`, `V2PlaceEdit`, `V2SceneSettings`, `V2SettingsArena`, `V2SettingsMap`, `V2SettingsArenaLandscape`,
+  `V2LokiTuningDesktop`: approved with a note in r12, changed by r13, not yet looked at again.
 
 ## Ideas carried from the closed v1 stack (Kevin, 2026-12-14)
 
