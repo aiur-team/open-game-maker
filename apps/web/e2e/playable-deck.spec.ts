@@ -84,7 +84,9 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
   await capture(page, testInfo, 'playable-slow');
 
   // After its seconds the slice pauses, and the deck's verdict and "play again" take over.
-  await expect(page.getByRole('button', { name: 'Play Slow again' })).toBeVisible({ timeout: SECONDS * 1000 + 5_000 });
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({
+    timeout: SECONDS * 1000 + 5_000,
+  });
   await expect.poll(() => slow.evaluate(() => window.__fixture.paused)).toBe(true);
   await capture(page, testInfo, 'playable-slow-paused');
   await page.getByRole('button', { name: 'Like', exact: true }).click();
@@ -95,7 +97,7 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
   await expect.poll(() => medium.evaluate(() => window.__fixture.params.lead_in)).toBe('one-chain');
   await page.waitForTimeout(1_500);
   await capture(page, testInfo, 'playable-medium');
-  await expect(page.getByRole('button', { name: 'Play Medium again' })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({
     timeout: SECONDS * 1000 + 5_000,
   });
 
@@ -123,7 +125,7 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
     .toEqual(['Slow', 'Medium', 'Fast']);
   // The tag can read Fast a moment before the fast frame navigates.
   await expect.poll(() => loaded).toEqual(['slow', 'medium', 'fast']);
-  await expect(page.getByRole('button', { name: 'Play Medium again' })).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({
     timeout: SECONDS * 1000 + 5_000,
   });
   await expect(page.locator('.review-deck-progress')).toHaveText('2 of 3');
@@ -131,7 +133,9 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
 
   await expect(page.locator('.review-deck-progress')).toHaveText('3 of 3');
   await gameFrame(page, 'fast');
-  await expect(page.getByRole('button', { name: 'Play Fast again' })).toBeVisible({ timeout: SECONDS * 1000 + 5_000 });
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({
+    timeout: SECONDS * 1000 + 5_000,
+  });
   await page.getByRole('button', { name: 'Like', exact: true }).click();
 
   // The last vote answers through the job's Command route with the whole map.

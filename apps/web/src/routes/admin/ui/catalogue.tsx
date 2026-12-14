@@ -30,6 +30,7 @@ import {
   GlassOrb,
   GlassPane,
   GlassPictureChoice,
+  GlassPlayButton,
   GlassProgress,
   GlassResourceChip,
   GlassResourceMeter,
@@ -375,7 +376,7 @@ export const COLLECTIONS: Collection[] = [
   {
     id: 'buttons',
     title: 'Buttons',
-    rule: 'Use GlassButton for pills and GlassOrb for circles. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
+    rule: 'Use GlassButton for pills and GlassOrb for circles. Use GlassPlayButton to launch a game. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
     entries: [
       {
         id: 'glass-button',
@@ -390,9 +391,6 @@ export const COLLECTIONS: Collection[] = [
             <Row>
               <GlassButton>Edit</GlassButton>
               <GlassButton labelStyle="body">Mark opened</GlassButton>
-              <GlassButton tone="go" rim="tone">
-                Play
-              </GlassButton>
               <GlassButton tone="create">Create</GlassButton>
               <GlassButton tone="danger">Delete</GlassButton>
             </Row>
@@ -427,6 +425,22 @@ export const COLLECTIONS: Collection[] = [
               </GlassButton>
             </Row>
           </>
+        ),
+      },
+      {
+        id: 'glass-play-button',
+        name: 'GlassPlayButton',
+        status: 'preferred',
+        rule: 'Starts a game or playable build. The filled triangle has the accessible name Play. Use to or href for navigation.',
+        importLine: lib('GlassPlayButton'),
+        exports: ['GlassPlayButton'],
+        material: 'glass',
+        demo: () => (
+          <Row>
+            <GlassPlayButton />
+            <GlassPlayButton size="lg" disabled />
+            <GlassPlayButton wide />
+          </Row>
         ),
       },
       {

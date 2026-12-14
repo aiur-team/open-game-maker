@@ -136,3 +136,5 @@ The wave 3 export at `b87c84ed` supplies the icons and flat, hairline-edged Stud
 In New Game, Genre shows “Pick up to 3” and three selection dots above Next. At the limit, the remaining genre tiles dim and disable. Sound and Catalogue share album browsing, including breadcrumbs, album art and real waveforms. New Game can allow or dislike tracks for the new game. Skip and Next float at the bottom of Sound, with Next beside Search in short landscape.
 
 Sign In uses a light passkey button with dark text. In Games detail, the triangle opens Play and the pencil opens Edit. Tags wrap in landscape. A game cover uses the logo supplied by the game, including artwork with its logo baked in.
+
+Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Variants and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.

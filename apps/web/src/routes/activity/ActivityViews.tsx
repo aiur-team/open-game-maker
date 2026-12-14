@@ -66,12 +66,14 @@ export function ActivityPlay({ entry, spatialFocus = false }: { entry: ActivityE
   return (
     <Link
       ref={ref}
-      className="ogm-glass-button ogm-tone-go ogm-size-sm"
+      className="ogm-glass-orb ogm-tone-go ogm-size-md ogm-glass-play"
       to={`/g/${encodeURIComponent(entry.gameId)}`}
       aria-label={`Play ${entry.title}${entry.gameTitle ? ` in ${entry.gameTitle}` : ''}`}
       onFocus={spatialFocus ? () => focusSelf() : undefined}
     >
-      Play
+      <svg viewBox="0 0 24 24" width={24} height={24} aria-hidden="true">
+        <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
+      </svg>
     </Link>
   );
 }

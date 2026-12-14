@@ -264,7 +264,9 @@ it('lists releases newest first and offers roll back only for older ones', async
   expect(screen.queryByRole('button', { name: /^Roll back/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^v1/ }));
   expect(screen.getByRole('button', { name: /^Roll back to v1/ })).toBeVisible();
-  expect(screen.getByRole('link', { name: /^Play v1/ })).toHaveAttribute('href', '/g/g1?build=b1');
+  const play = screen.getByRole('link', { name: 'Play' });
+  expect(play).toHaveAttribute('href', '/g/g1?build=b1');
+  expect(play).not.toHaveTextContent(/\S/);
 });
 
 it('makes a private game playable by listing and releasing it', async () => {
@@ -328,8 +330,11 @@ it('lists the original and the variants, and makes your own version from the pub
   const { fetcher, path } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
   expect(await screen.findByRole('link', { name: /Blobs VS Blocks\s*Original/ })).toHaveAttribute('href', '/g/g0');
-  expect(screen.getByRole('link', { name: /Blobs Zen\s*Ada$/ })).toHaveAttribute('href', '/g/g2?mode=play');
-  expect(screen.getByRole('link', { name: /Blobs Night/ })).toHaveTextContent('Not published');
+  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Zen\s*Ada$/ })).toHaveAttribute(
+    'href',
+    '/g/g2?mode=play',
+  );
+  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Night.*Not published/ })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Make my own version' }));
   await waitFor(() => expect(path()).toBe('/g/g9'));
   expect(fetcher).toHaveBeenCalledWith(

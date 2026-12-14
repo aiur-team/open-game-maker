@@ -7,6 +7,7 @@ import type {
   Ref,
   TextareaHTMLAttributes,
 } from 'react';
+import { Link, type LinkProps } from 'react-router';
 
 import { glassActivation } from './activation';
 import './glass.css';
@@ -81,6 +82,10 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
+
+const orbClasses = (tone: NonNullable<OrbProps['tone']>, size: NonNullable<OrbProps['size']>, className?: string) =>
+  classes('ogm-glass-orb', `ogm-tone-${tone}`, `ogm-size-${size}`, className);
+
 export function GlassOrb({
   tone = 'glass',
   size = 'md',
@@ -99,13 +104,7 @@ export function GlassOrb({
       {...(pressed === undefined ? {} : { 'aria-pressed': pressed })}
       type={type}
       onClick={glassActivation(props['aria-disabled'], onClick)}
-      className={classes(
-        'ogm-glass-orb',
-        `ogm-tone-${tone}`,
-        `ogm-size-${size}`,
-        pressed !== undefined && 'ogm-toggle',
-        className,
-      )}
+      className={orbClasses(tone, size, classes(pressed !== undefined && 'ogm-toggle', className))}
     >
       {children}
       {badge != null && (
@@ -114,6 +113,53 @@ export function GlassOrb({
         </span>
       )}
     </button>
+  );
+}
+
+type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
+  wide?: boolean;
+  to?: never;
+  href?: never;
+};
+type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & { wide?: never } & (
+    (Pick<LinkProps, 'to' | 'onClick'> & { href?: never }) | { href: string; to?: never }
+  );
+
+/** The app's game launch action. Links retain native link navigation and buttons act in place. */
+export function GlassPlayButton({ className, size = 'md', wide, ...props }: PlayButtonProps | PlayLinkProps) {
+  const playClass = classes('ogm-glass-play', className);
+  const iconSize = wide ? 28 : 24;
+  const icon = (
+    <svg viewBox="0 0 24 24" width={iconSize} height={iconSize} aria-hidden="true">
+      <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
+    </svg>
+  );
+
+  if (props.to !== undefined) {
+    return (
+      <Link {...props} className={orbClasses('go', size, playClass)} aria-label="Play">
+        {icon}
+      </Link>
+    );
+  }
+  if (props.href !== undefined) {
+    return (
+      <a {...props} className={orbClasses('go', size, playClass)} aria-label="Play">
+        {icon}
+      </a>
+    );
+  }
+  if (wide) {
+    return (
+      <GlassButton {...props} className={playClass} tone="go" size="lg" aria-label="Play">
+        {icon}
+      </GlassButton>
+    );
+  }
+  return (
+    <GlassOrb {...props} className={playClass} tone="go" size={size} aria-label="Play">
+      {icon}
+    </GlassOrb>
   );
 }
 
