@@ -13,7 +13,7 @@ WHEN NEW.`owner_id` IN (
   JOIN `allowed_users` a ON a.`email` = lower(u.`email`)
   LEFT JOIN `qa_users` q ON q.`email` = a.`email`
   WHERE a.`added_by` IN ('qa', 'qa-health') OR q.`email` IS NOT NULL
-)
+) OR NEW.owner_id IN (SELECT json_extract(`value`, '$.userId') FROM `app_meta` WHERE `key` = 'qa:review')
 BEGIN
   UPDATE `games` SET `test` = 1 WHERE `id` = NEW.`id`;
 END;

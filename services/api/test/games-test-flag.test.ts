@@ -40,7 +40,7 @@ async function setup() {
     expect(response.status).toBe(200);
     return ((await response.json()) as { games: { title: string }[] }).games.map((game) => game.title).sort();
   };
-  return { deps, games, titles };
+  return { app, deps, games, titles };
 }
 
 describe('test games', () => {
@@ -54,6 +54,21 @@ describe('test games', () => {
     for (const viewer of [admin, maintainer]) expect(await titles(viewer, '/games')).toEqual(['Real']);
     expect(await titles(admin, '/admin/games')).toEqual(['Real']);
     expect(await titles(admin, '/me/review-games')).toEqual(['Real']);
+  });
+
+  it('keeps their builds out of the admin builds table', async () => {
+    const { app, deps, games } = await setup();
+    for (const game of [games.review, games.real])
+      deps.sqlite
+        .prepare(
+          `INSERT INTO jobs (id, game_id, branch_id, creator_id, kind, complexity, state, start, slot, plan,
+             reservation, hard_cap_micro_usd, usage_micro_usd, created_at, updated_at)
+           VALUES (?, ?, 'main', ?, 'feature', 3, 'done', 'now', 'edit', '{}', '{}', 1, 0, 't', 't')`,
+        )
+        .run(`j-${game.id}`, game.id, game.ownerId);
+    const response = await app.request('/api/v1/admin/builds', { headers: asUser(admin.userId) });
+    const { builds } = (await response.json()) as { builds: { game: { title: string } }[] };
+    expect(builds.map((build) => build.game.title)).toEqual(['Real']);
   });
 
   it('hides them even from an account given access', async () => {

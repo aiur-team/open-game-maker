@@ -710,7 +710,7 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    [public app publisher](web-deploy.md) runs that hook with `--web` after uploading. Its
    `--creator-only` replacement checks ticket details at four sizes, reads the seeded review, loads and decodes its media, and confirms
    the non-owner Command feed is denied. It reports `qa-review-creator-e2e`; owner review and Command verdicts are
-   unchecked. The full `gm qa review-e2e` requires a freshly signed-in instance owner with edit access to the QA game and is not claimed by this check.
+   unchecked. The full `gm qa review-e2e` requires a freshly signed-in instance owner with edit access to the QA game and is not claimed by this check. The QA game is a test game, so the owner's lists no longer name it: the full owner checks cannot pass until they read it another way.
    It runs when the deploy changed the review deck (`apps/web/src/**review**`,
    `apps/web/src/features/{worker-builds,commands-inbox}/`, `apps/web/src/app/StudioMenu*`) or the review API
    (`services/api/src/{review-rounds,commands,previews,qa,worker-progress,blobs,blob-proxy}/`) and appends one line to the attention file when the run fails, which wakes the Executor. Its log is

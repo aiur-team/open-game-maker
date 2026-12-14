@@ -162,7 +162,7 @@ const routes = new Hono<ApiBindings>()
     return c.json(budgetOverview(c.get('deps'), new Date()));
   })
   .get('/games', (c) => {
-    admin(c, 'game.delist');
+    const listed = listsGame(admin(c, 'game.delist'));
     const query = parseQuery(c, z.object({ includeDelisted: flag }));
     const games = c
       .get('deps')
@@ -179,7 +179,6 @@ const routes = new Hono<ApiBindings>()
       .where(query.includeDelisted === '1' ? undefined : isNull(schema.games.delistedAt))
       .orderBy(desc(schema.games.createdAt))
       .all();
-    const listed = listsGame(actorFromPrincipal(requirePrincipal(c, ['user'])));
     return c.json({
       games: games
         .filter(({ game }) => listed(game))
@@ -342,8 +341,8 @@ const routes = new Hono<ApiBindings>()
     return c.json({ flag: response }, 201);
   })
   .get('/builds', async (c) => {
-    admin(c, 'admin.analytics.read');
-    return c.json({ builds: await instanceBuilds(c.get('deps')) });
+    const actor = admin(c, 'admin.analytics.read');
+    return c.json({ builds: await instanceBuilds(c.get('deps'), actor) });
   })
   .get('/intake', (c) => {
     admin(c, 'admin.settings.set');
