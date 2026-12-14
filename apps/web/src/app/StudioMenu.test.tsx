@@ -98,7 +98,7 @@ function GlobalMenuState() {
 
 const state = vi.hoisted(() => ({
   admin: { data: { platformRole: 'none', capability: 'creator' }, attested: true } as {
-    data?: { platformRole: 'maintainer' | 'admin' | 'none'; capability?: 'creator' | 'player' };
+    data?: { platformRole: 'maintainer' | 'admin' | 'none'; capability?: 'creator' | 'player'; commandOwner?: boolean };
     attested?: boolean;
   },
   adminReviewGames: null as null | { games: { id: string; ownerId: string; title: string; slug: string | null }[] },
@@ -1686,6 +1686,24 @@ describe('StudioMenu', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole('dialog', { name: /Topic d1/ })).not.toBeInTheDocument();
+  });
+
+  it('closes an open decision if command ownership is revoked', () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    state.admin = { data: { platformRole: 'none', capability: 'creator', commandOwner: true } };
+    state.decisions = [decision('d1')];
+    const view = renderMenu('/games');
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Which d1/ }));
+    expect(screen.getByRole('dialog', { name: /Topic d1/ })).toBeVisible();
+    state.admin = { data: { platformRole: 'none', capability: 'creator', commandOwner: false } };
+    view.rerender(
+      <MemoryRouter initialEntries={['/games']}>
+        <TestStudioMenu />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('dialog', { name: /Topic d1/ })).toBeNull();
   });
 
   it('groups jobs by game and distinguishes paused, parked, and playable work', () => {

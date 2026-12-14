@@ -16,6 +16,9 @@ vi.mock('../../lib/api/client', async (original) => {
   const actual = await original<typeof import('../../lib/api/client')>();
   return { ...actual, api: vi.fn() };
 });
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'u_owner' }, session: { id: 'session_1' } } }),
+}));
 vi.mock('../../features/commands-inbox/ReviewDeck', async () => {
   const { markSent } = await import('../../features/commands-inbox/drafts');
   return {
