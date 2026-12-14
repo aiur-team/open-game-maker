@@ -219,6 +219,21 @@ export function createPreviewServer({ dir, api, origin }) {
       if (matchRule(block.pattern, url.pathname) || block.pattern === url.pathname)
         Object.assign(headers, block.headers);
     if (url.pathname === '/ogm-build.json') headers['cache-control'] = 'no-store';
+    // Validators let no-cache files (town bakes, sw.js) revalidate with a 304 instead of re-downloading (#2999 bandwidth).
+    if (target.status === 200 && headers['cache-control'] !== 'no-store') {
+      let stat;
+      try {
+        stat = statSync(file);
+      } catch {
+        return res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found\n');
+      }
+      headers.etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+      headers['last-modified'] = stat.mtime.toUTCString();
+      if (req.headers['if-none-match'] === headers.etag) {
+        res.writeHead(304, headers);
+        return res.end();
+      }
+    }
     res.writeHead(target.status, headers);
     if (req.method === 'HEAD') return res.end();
     createReadStream(file)

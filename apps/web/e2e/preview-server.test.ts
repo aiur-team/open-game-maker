@@ -91,6 +91,17 @@ describe('internal app preview server', () => {
     expect((await fetch(`${base}/`)).status).toBe(200);
   });
 
+  it('revalidates static files with an ETag and answers 304 (#2999 bandwidth)', async () => {
+    const first = await fetch(`${base}/town/models.bin.gz`);
+    const etag = first.headers.get('etag');
+    expect(etag).toMatch(/^W\/"/u);
+    expect(first.headers.get('last-modified')).toBeTruthy();
+    const again = await fetch(`${base}/town/models.bin.gz`, { headers: { 'if-none-match': etag! } });
+    expect(again.status).toBe(304);
+    expect(await again.text()).toBe('');
+    expect((await fetch(`${base}/ogm-build.json`)).headers.get('etag')).toBeNull();
+  });
+
   it('treats a failed static file lookup as a miss', async () => {
     vi.mocked(statSync).mockImplementationOnce(() => {
       throw new Error('fixture file lookup failed');
