@@ -37,6 +37,8 @@ A standalone game has a root `gm.manifest.json`. It uses one of these pin files:
   in `vendor/core/<sha12>/core.json`, the exact `file:` dependencies and `pnpm-lock.yaml`. The job checks the root
   importer and compares the archive bytes with their lockfile integrity before and after the bump. Keep the SDK and
   contracts in the pinned closure. A standalone game's scripts run without the GitHub App installation token.
+  A game from the standalone template needs `STACK` in the job's environment: a clean core checkout at the target
+  commit, with dependencies installed.
 - `vendor/core-packages.json` for a registry game. The Executor must verify the existing public npm trusted-publisher
   workflow before switching a game to this mode. The job checks the configured scope, repository, exact package versions
   and published integrities across the recorded release set, and resolves the version suffix to the full core commit.

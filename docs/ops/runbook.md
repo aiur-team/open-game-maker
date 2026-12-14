@@ -593,7 +593,7 @@ It runs two parts and never creates or deletes a game on prod:
 - **Prod:** the QA session, `ogm-qa-signin`, `gm qa voice-e2e`, `gm qa review-e2e`, `gm qa ticket-chat`,
   `qa-energy-budget`, `ogm-qa-paid-apis`, `ogm-qa-game-boot`, `ogm-qa-game-play` and `ogm-qa-coming-soon`.
 
-The dedicated QA creator signs in through a fresh magic link. The full review and ticket-chat owner verdict checks
+The dedicated QA creator signs in afresh through the internal endpoint. The full review and ticket-chat owner verdict checks
 still require an instance-owner session with access to the QA game; without one the launch report remains NO-GO.
 
 The table keeps app checks and game checks apart, records the checkout, where each row ran and on which surface, and
@@ -601,33 +601,31 @@ lists every prod write with its reason under Prod writes; a new check that write
 every row passed: a failed or skipped test is NO-GO. Exit codes: 0 GO, 1 NO-GO, 64 bad usage. `--attention <file>`
 (or `OGM_QA_ATTENTION`) appends one line on NO-GO; each check's log is in the run's `logs/`.
 
-## Sign the QA account in
+## Sign a QA account in
+
+Three QA accounts exist, one per account type: `qa-health-maker@<app host>`, `qa-health-player@<app host>` and
+`qa-health-admin@<app host>`. Every other address is refused (409 `qa_email_not_fixed`). They have no magic-link,
+passkey or Google sign-in: the API's internal endpoint on loopback, with the internal token, is the only way in. A
+session ends 24 hours after it was minted, and every mint and refusal is logged (`qa-sign-in`,
+`qa-sign-in-refused`). QA accounts appear in no other account's people lists, and their bug reports on a person's game
+are stored already declined. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
+change or invite anyone.
 
 Headless capture of the app shell (`gm run --frame app`, the Executor's `executor/shell-shots.mjs` with `STORAGE=…`)
-lands on the Sign in card unless it carries a signed-in Playwright storage state. The QA account is an allow-list account
-like any other, and its state lives outside git at `~/.config/ogm/qa/storage.json` (directory 700, file 600):
+needs a signed-in Playwright storage state, kept outside git at `~/.config/ogm/qa/storage.json` (directory 700, file
+600). Run `ops/bin/ogm-qa-signin` (`--role maker|player|admin`, default maker). `--origin http://127.0.0.1:5173` sets
+the cookie for the local stack; `--out` writes elsewhere. Exit codes: 0 saved, 1 sign-in failed, 64 bad usage, 65 no
+token, port or origin.
 
-1. Put the QA address on the allow list (Admin › Users) and in `api.env`: `OGM_QA_EMAILS=<address>`, then restart the
-   API. Mail to that address stays in the admin inbox even with `SMTP_URL` set, so the host can read its links.
-2. Run `ops/bin/ogm-qa-signin`. It asks the app for a magic link, reads it from the admin inbox in the database, opens it
-   in Chromium and saves the state. It prints the account and its type, never the cookie.
-
-To exercise the tester journey, run `ops/bin/ogm-qa-signin --admin-state <admin-storage.json>` on the host. The
-admin storage state must contain a signed-in administrator. The QA address must be in
-`OGM_QA_EMAILS`; the command adds a fresh address as a player from Admin › Users, opens the emailed link at
-phone size, follows the title and game-selection screens, and starts Blobs Endless. The QA address must not already be on the allow list. The check removes the allow-list entry it created. It does not save a session state in this mode.
-
-Sessions last 7 days: run it again when a capture shows Sign in. `--origin http://127.0.0.1:5173` signs in to the local
-stack instead of `OGM_APP_ORIGIN`; `--out` writes elsewhere. Exit codes: 0 saved, 1 sign-in failed, 64 bad usage, 65 no
-address, origin or database.
+To remove older QA accounts, run `ops/bin/ogm-qa-accounts-purge` on the host and read its plan, then run it again with
+`--apply`. It backs the database up beside itself, ends every QA session, deletes all but the three accounts with their
+games, and declines the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
+operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
+`ops/bin/ogm-qa-health-sessions`.
 
 ## Check new game creation on prod
 
-The QA creator signs in through the normal magic-link flow at the start of each host run. Add its dedicated address to
-`OGM_QA_EMAILS` so the sign-in message is available in the host inbox. The QA host also needs a working systemd
-user bus that permits transient scopes; sign-in fails closed if its browser cannot be contained in one. Internally minted sessions alone do not have
-agent-route proof; the separate QA player account remains restricted. Magic-link requests are limited to ten per hour
-per address and per source IP; schedule repeated QA runs accordingly and wait for the limit to reset if necessary.
+`ops/bin/ogm-qa-session` signs the QA maker in at the start of each host run.
 
 On the host after deploy, run `gm qa new-game-e2e --sha <deployed sha>` with the QA creator session from
 `ops/bin/ogm-qa-session`. The host needs ffmpeg, its user service manager, and a `gh` credential with write access to
@@ -677,12 +675,12 @@ that owns one private game (`QA Review`), never a person's account. It is separa
 for play checks. The QA game has no repository and no aiur instance: its rounds and Commands are seeded on the host, and what
 the app sends to aiur for it is recorded on the host instead of starting an agent.
 
-1. `ops/bin/ogm-qa-session` creates the QA account the first time (`qa@<app host>` unless `--email` names another
-   address no one signs in with), then signs in through a magic link and writes the session into `~/.config/ogm/env/qa.env` (mode 600). It prints the
+1. `ops/bin/ogm-qa-session` signs the QA maker in (creating it and its game the first time) and writes the session
+   into `~/.config/ogm/env/qa.env` (mode 600). It prints the
    account, the game and the key names it wrote, never the cookie. Its default output, including with a configured
    `OGM_ENV_DIR`, also refreshes
    `~/.config/ogm/qa/storage.json` (mode 600) for signed-in browser captures. A custom `--out` does not replace that
-   shared browser state. The agent proof still expires after 24 hours; run the sign-in again for later captures.
+   shared browser state. The session and its agent proof expire after 24 hours; run it again for later captures.
 2. After obtaining a fresh instance-owner session with edit access to the QA game, run
    `gm qa review-e2e --sha <deployed sha>`, at 390×844, 844×390, 820×1180 and 1180×820: seeds a round (picture, clip,
    sound) and a Command (A picture, B clip, C sound), verifies the image decodes and the video and audio load, swipes
@@ -925,7 +923,7 @@ in WebKit with an iPhone profile and Chromium with an Android profile. The iPhon
 matrix output and the saved report identify the emulated DPR. Check native-DPR rendering on a physical iPhone separately.
 The checker uses live launch and artifact requests and verifies each session's identity and relationship to the game
 before play. A missing path, wrong or expired session, bridge error, Try again, game asset 403/404 or browser error
-prevents a passing check. An unprovisioned owner session is reported as a skipped owner leg. Session setup errors,
+prevents a passing check. An unprovisioned maker or admin session is reported as a skipped leg. Session setup errors,
 capture-slot timeouts and browser deadline timeouts report an incomplete check (exit 2). A game that starts directly
 in play declares `"playArea": { "tap": "" }`. An absent tap path is a failure.
 Blank-page and rendered-page frame controls check the host before each leg and again after a first-frame or tap
@@ -949,18 +947,17 @@ visible canvas (for example, `@0.5,0.8`).
 Signed-in game-list media uses the app's API origin, which forwards media to the games host with its existing grant.
 The game frame remains on the separate games origin.
 
-Run `ops/bin/ogm-qa-health-sessions` on the host to provision a dedicated QA owner session and one session per account
-type: player, maker and admin. Each is a new account made for the check, never an existing one. It writes the session
-files with mode `0600` and never prints cookies. Run it once. The hourly and publish drain then runs it with `--renew`, which only re-signs existing session files
-within a day of their seven-day expiry and never writes a new one; a failed renewal adds one Executor attention
-line. The QA account can read every game but cannot edit, publish,
-delete, change access or spend; its play-record request is refused so QA does not change play counts. The maker and admin
-legs must not own the game. The health report
+Run `ops/bin/ogm-qa-health-sessions` on the host to provision a session for each of the three QA accounts: player,
+maker and admin. It writes the session files with mode `0600` and never prints cookies; `qa-health-owner.env` holds the
+admin session, for `gm qa catalogue-check` and `--role owner`. Run it once. The hourly and publish drain then runs it
+with `--renew`, which re-signs existing session files within a day of expiry (so every run, with 24-hour sessions) and
+never writes a new one; a failed renewal adds one Executor attention line. The maker and admin legs must not own the
+game. The health report
 records the role actually used for each leg. A shared `qa-health-owner.env` takes precedence over older per-game
 owner files. Install the hourly timer with
 `ops/bin/ogm-host-setup.sh`. Deploy runs the matrix; game-publish queues it. Failures append P0 lines to the
 configured Executor attention file and retain a still, console and network log in a unique run directory under
-`assets-local/review/app/game-health/`. A missing player session leaves the check incomplete; missing owner, maker and admin sessions are
+`assets-local/review/app/game-health/`. A missing player session leaves the check incomplete; missing maker and admin sessions are
 reported as skipped until an operator provisions them.
 Set `OGM_QA_ATTENTION` in `qa-hook.env` to the writable Executor attention file, or configure the remembered
 `attention-path` under the QA state directory. Without a writable destination, requests stay pending and cannot
@@ -1205,3 +1202,29 @@ a normal update completes.
 After a web or API deployment, an operator with a signed-in admin account opens `/admin/users` and confirms the user list loads.
 If the session predates agent proof, sign in again and confirm the browser returns to Users. Do not invite users or
 change roles during the check.
+
+### Published screenshot evidence
+
+`apps/site/screenshots.json` lists each marketing-site image that shows a published game, with its hash and the build
+it was captured from (`null` when unknown). After a game publish, run the check from the repository root:
+
+```
+gm qa screenshot-check --ledger <publish-ledger.ndjson>
+```
+
+It fails for every listed image that is older than the latest build in its game's ledger lines, has no recorded build, or
+changed without an inventory update. A logged build can still be waiting on or have skipped its release, so confirm it is
+live before recapturing.
+
+To capture the exact hosted build into a private host directory:
+
+```
+gm qa screenshot-capture <slug> <build-id> <full-sha> --out <private-screenshot-root>
+```
+
+The capture opens phone portrait first, then phone landscape, both tablet orientations and desktop. It keeps the previous
+complete set if a capture fails, and resolves a temporary access grant that is not retained with the images. When you
+replace a site image, update its hash and build in the inventory. Never copy private game captures to the public site.
+
+Game tiles, covers and loading art come from each published build's own media, so a game changes them in its repository.
+The check does not cover them or a build's trailer.

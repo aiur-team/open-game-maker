@@ -10,11 +10,13 @@ token=${OGM_INTERNAL_TOKEN:-$(env_value api OGM_INTERNAL_TOKEN)}
 port=${OGM_API_PORT:-$(env_value api OGM_API_PORT)}
 email=${OGM_QA_EMAIL:-$(env_value qa OGM_QA_EMAIL)}
 [[ -n $token && $port =~ ^[0-9]+$ ]] || { printf '%s\n' 'qa-energy-budget: internal token or API port missing' >&2; exit 65; }
-[[ -n $email || $# -eq 1 ]] || { printf '%s\n' 'qa-energy-budget: run ogm-qa-session first' >&2; exit 65; }
 if [[ $# -eq 0 ]]; then
   repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-  "${OGM_QA_SESSION_CMD:-$repo/ops/bin/ogm-qa-session}" --email "$email" || exit $?
+  "${OGM_QA_SESSION_CMD:-$repo/ops/bin/ogm-qa-session}" ${OGM_QA_EMAIL:+--email "$OGM_QA_EMAIL"} || exit $?
+  # The session just written names the account, whatever an older qa.env held.
+  email=${OGM_QA_EMAIL:-$(env_value qa OGM_QA_EMAIL)}
 fi
+[[ -n $email || $# -eq 1 ]] || { printf '%s\n' 'qa-energy-budget: run ogm-qa-session first' >&2; exit 65; }
 cookie_name=$(env_value qa OGM_QA_SESSION_COOKIE_NAME)
 cookie_value=$(env_value qa OGM_QA_SESSION_COOKIE)
 game_id=$(env_value qa OGM_QA_GAME_ID)
