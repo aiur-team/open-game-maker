@@ -99,7 +99,7 @@ them; the file list below is where to look for them.
 | `features/game-menu/family/PlayRoot.tsx` | GlassButton, GlassOrb | – |
 | `features/game-menu/family/SettingsPages.tsx` | GlassButton, GlassSwitch, GlassRow, GlassSlider, GlassSelect, GlassPane, GlassSegmented, GlassOrb, GlassPlayButton | button: 104 |
 | `features/game-menu/family/Sound.tsx` | GlassRow, GlassSlider, GlassButton | – |
-| `features/game-menu/family/VariantsTool.tsx` | GlassRow, GlassPlayButton, GlassOrb, GlassMenuItem | – |
+| `features/game-menu/family/ForksTool.tsx` | GlassRow, GlassPlayButton, GlassOrb, GlassMenuItem | – |
 | `features/game-menu/family/VersionsTool.tsx` | GlassRow, GlassPlayButton, GlassMenuItem, GlassSegmented, GlassStatus | – |
 | `features/handheld-export/DeckExportSheet.tsx` | GlassRow, GlassSheet, GlassOrb, GlassOption, GlassStatus, GlassButton | – |
 | `features/owned-data/OwnedDataImportForm.tsx` | GlassSegmented, GlassField, GlassInput, GlassButton | – |

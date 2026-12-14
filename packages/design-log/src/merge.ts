@@ -145,7 +145,7 @@ export function sideDelta(baseDoc: DesignDoc, transactions: readonly Transaction
 const OUTSIDE_TX_ID = 'tx_00000000000000000000000000';
 
 /**
- * The target's side of a merge whose target has no transaction log shared with the source (a variant's change offered
+ * The target's side of a merge whose target has no transaction log shared with the source (a fork's change offered
  * back to its original): for each path the source changed, what the target holds now, where it differs from the
  * source's base. An entity the target no longer has reads as deleted, so the plan raises the same delete-vs-edit card.
  */

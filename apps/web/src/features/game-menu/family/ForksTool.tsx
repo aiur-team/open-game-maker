@@ -7,11 +7,11 @@ import { Icon } from '../../../components/Icon';
 import { api, ApiError } from '../../../lib/api/client';
 
 type Offer = { id: string; title: string; from: { id: string; title: string }; creatorName: string };
-type Variants = {
+type Forks = {
   forkedFrom: { id: string; title: string } | null;
   forkReleaseId: string | null;
   canOffer: boolean;
-  variants: Array<{ id: string; title: string; creatorName: string; published: boolean }>;
+  forks: Array<{ id: string; title: string; creatorName: string; published: boolean }>;
   offers: Offer[];
 };
 type Version = { id: string; name: string; status: string; headRev: number };
@@ -24,13 +24,13 @@ const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item mf-act';
  * The game this one was copied from, the published copies of it, and making your own copy. A copy's maker offers a
  * version's changes back; the original's owner reviews an offer in a new version (the merge screen) or declines it.
  */
-export function VariantsTool({ gameId, onNavigate }: { gameId: string; onNavigate?(): void }) {
-  const variantTitleId = useId();
+export function ForksTool({ gameId, onNavigate }: { gameId: string; onNavigate?(): void }) {
+  const forkTitleId = useId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const variants = useQuery({
-    queryKey: ['game', gameId, 'variants'],
-    queryFn: () => api<Variants>(`/games/${encodeURIComponent(gameId)}/variants`),
+  const forks = useQuery({
+    queryKey: ['game', gameId, 'forks'],
+    queryFn: () => api<Forks>(`/games/${encodeURIComponent(gameId)}/forks`),
   });
   const fork = useMutation({
     mutationFn: (releaseId: string) =>
@@ -41,13 +41,13 @@ export function VariantsTool({ gameId, onNavigate }: { gameId: string; onNavigat
     onSuccess: async ({ game }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['games'] }),
-        queryClient.invalidateQueries({ queryKey: ['game', gameId, 'variants'] }),
+        queryClient.invalidateQueries({ queryKey: ['game', gameId, 'forks'] }),
       ]);
       onNavigate?.();
       navigate(`${gamePath(game.id)}?mode=edit`);
     },
   });
-  const data = variants.data;
+  const data = forks.data;
   const versions = useQuery({
     queryKey: ['game', gameId, 'offerable-versions'],
     queryFn: () => api<{ branches: Version[] }>(`/games/${encodeURIComponent(gameId)}/branches`),
@@ -68,7 +68,7 @@ export function VariantsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         { method: 'POST' },
       ),
     onSuccess: async ({ plan }) => {
-      await queryClient.invalidateQueries({ queryKey: ['game', gameId, 'variants'] });
+      await queryClient.invalidateQueries({ queryKey: ['game', gameId, 'forks'] });
       onNavigate?.();
       const target = new URLSearchParams({ target: plan.targetBranchId });
       navigate(`${gamePath(gameId)}/merge/${encodeURIComponent(plan.id)}?${target}`);
@@ -77,14 +77,14 @@ export function VariantsTool({ gameId, onNavigate }: { gameId: string; onNavigat
   const decline = useMutation({
     mutationFn: (offerId: string) =>
       api(`/games/${encodeURIComponent(gameId)}/offers/${encodeURIComponent(offerId)}/decline`, { method: 'POST' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['game', gameId, 'variants'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['game', gameId, 'forks'] }),
   });
   const deciding = review.isPending || decline.isPending;
   return (
     <>
-      {variants.isPending ? <p className="mf-note">Loading…</p> : null}
-      {variants.isError ? <p role="alert">Variants unavailable</p> : null}
-      {data && (data.forkedFrom || data.variants.length > 0) ? (
+      {forks.isPending ? <p className="mf-note">Loading…</p> : null}
+      {forks.isError ? <p role="alert">Forks unavailable</p> : null}
+      {data && (data.forkedFrom || data.forks.length > 0) ? (
         <div className="mf-rows">
           {data.forkedFrom ? (
             <Link className={ROW_LINK} to={gamePath(data.forkedFrom.id)} onClick={onNavigate}>
@@ -95,17 +95,17 @@ export function VariantsTool({ gameId, onNavigate }: { gameId: string; onNavigat
               </span>
             </Link>
           ) : null}
-          {data.variants.map((variant) => (
-            <GlassRow key={variant.id} className="mf-act">
+          {data.forks.map((fork) => (
+            <GlassRow key={fork.id} className="mf-act">
               <GlassPlayButton
-                to={`${gamePath(variant.id)}?mode=play`}
-                aria-describedby={`${variantTitleId}-${variant.id}`}
+                to={`${gamePath(fork.id)}?mode=play`}
+                aria-describedby={`${forkTitleId}-${fork.id}`}
                 onClick={onNavigate}
               />
-              <span className="mf-grow" id={`${variantTitleId}-${variant.id}`}>
-                {variant.title}
+              <span className="mf-grow" id={`${forkTitleId}-${fork.id}`}>
+                {fork.title}
                 <small className="mf-sub">
-                  {variant.published ? variant.creatorName : `${variant.creatorName} · Not published`}
+                  {fork.published ? fork.creatorName : `${fork.creatorName} · Not published`}
                 </small>
               </span>
             </GlassRow>
@@ -183,7 +183,7 @@ export function VariantsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         <div className="mf-rows">
           <GlassMenuItem className="mf-act" disabled={fork.isPending} onClick={() => fork.mutate(data.forkReleaseId!)}>
             <Icon name="fork" />
-            <span className="mf-grow">{fork.isPending ? 'Making your version…' : 'Make my own version'}</span>
+            <span className="mf-grow">{fork.isPending ? 'Creating fork…' : 'Fork this game'}</span>
           </GlassMenuItem>
         </div>
       ) : null}
@@ -191,7 +191,7 @@ export function VariantsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         <p role="alert">
           {fork.error instanceof ApiError && fork.error.status === 422
             ? 'This game uses assets that can’t be copied'
-            : 'Couldn’t make your version'}
+            : 'Couldn’t create your fork'}
         </p>
       ) : null}
     </>
