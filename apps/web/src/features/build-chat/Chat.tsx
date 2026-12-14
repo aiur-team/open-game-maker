@@ -131,7 +131,7 @@ export function Chat({
   const { voiceTarget, editTarget } = useChatVoiceTarget({
     job,
     canPost,
-    gameId: target.gameId,
+    draftGameId: streamId === undefined ? target.gameId : undefined,
     conversationVoiceTarget,
   });
 

@@ -1,29 +1,29 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { MemberJob, VoiceTarget } from '@ogm/contracts';
 import { useSession } from '../../lib/api/session';
 
-/** Who a chat's microphone talks to: the live build, else the game itself, so Dictate and Talk live always show. */
+/** Who a chat's microphone talks to: its live build, or the game itself before there is a build. */
 export function useChatVoiceTarget({
   job,
   canPost,
-  gameId,
+  draftGameId,
   conversationVoiceTarget,
 }: {
   job?: MemberJob;
   canPost: boolean;
-  gameId: string;
+  /** Set only while the chat has no build: the dock passes no target of its own, and the mic must still be there. */
+  draftGameId?: string;
   conversationVoiceTarget?: VoiceTarget;
 }) {
   const creatorId = useSession().data?.user?.id;
-  // A new session per build, so a later spoken request never dedupes into a finished one.
-  const voiceSession = useMemo(() => crypto.randomUUID(), [job?.id]);
-  // The dock passes no target of its own.
+  const [voiceSession] = useState(() => crypto.randomUUID());
+  // Never for a finished build's chat: it can send several requests, and they would share this session's admission key.
   const gameTarget = useMemo<Extract<VoiceTarget, { kind: 'edit' }> | undefined>(
     () =>
-      creatorId && gameId && !(job && canPost)
-        ? { kind: 'edit', game_id: gameId, creator_id: creatorId, session_id: voiceSession }
+      creatorId && draftGameId
+        ? { kind: 'edit', game_id: draftGameId, creator_id: creatorId, session_id: voiceSession }
         : undefined,
-    [creatorId, gameId, job, canPost, voiceSession],
+    [creatorId, draftGameId, voiceSession],
   );
   // A queued job has no ticket yet; its conversation still takes voice as an edit target bound to the job (#2096).
   const voiceTarget = useMemo<VoiceTarget | undefined>(
