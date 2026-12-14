@@ -19,6 +19,7 @@ import { newGameViewport } from '../../qa-new-game-viewport.js';
 import { verifyNewGame } from '../../qa-new-game-verify.js';
 import { withBrowser } from '../../qa.js';
 import { readEnvFile } from '../publish/index.js';
+import { qaAppOrigin } from '../../qa-origin.js';
 
 const LEGACY_QA_GAMES = [
   'g_46f6bd39-1167-4e4b-8381-ba7d80f31af1',
@@ -72,7 +73,7 @@ export const command: GmCommand = {
   example: 'qa new-game-e2e --sha 56d3dc1a2',
   flags: {
     sha: { type: 'string', help: 'deployed commit used for the evidence folder' },
-    origin: { type: 'string', help: 'app origin (default: OGM_APP_ORIGIN in api.env)' },
+    origin: { type: 'string', help: 'app origin (default: the QA origin, the tailnet preview; never the public app)' },
     api: { type: 'string', help: 'loopback API origin (default: OGM_API_PORT in api.env)' },
     out: { type: 'string', help: 'stills, MP4s and recovery state folder' },
   },
@@ -92,7 +93,7 @@ export const command: GmCommand = {
     }
     const instanceRepo = (apiEnv.OGM_INSTANCE_REPO ?? '').toLowerCase();
     const repo = (apiEnv.OGM_QA_INSTANCE_REPO ?? '').toLowerCase();
-    const origin = (flags.origin as string | undefined) ?? apiEnv.OGM_APP_ORIGIN ?? '';
+    const origin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, flags.origin as string | undefined);
     const apiUrl =
       (flags.api as string | undefined) ?? (apiEnv.OGM_API_PORT ? `http://127.0.0.1:${apiEnv.OGM_API_PORT}` : '');
     if (

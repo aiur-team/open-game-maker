@@ -8,6 +8,7 @@ import { withBrowser, withWebkit } from '../../qa.js';
 import { costLine, elevenLabsUsage, voiceE2e, voiceE2eStepsPassed } from '../../qa-voice-e2e.js';
 import { executorVoiceE2e, executorVoiceStepsPassed } from '../../qa-executor-voice.js';
 import { readEnvFile } from '../publish/index.js';
+import { qaAppOrigin } from '../../qa-origin.js';
 
 // Each run replaces the QA game's voice build, so two runs at once (the deploy hook and a manual run) would delete each
 // other's build mid-call: one run at a time per host, as the review E2E does.
@@ -31,7 +32,7 @@ export const command: GmCommand = {
     sha: { type: 'string', help: 'the deployed commit, which names the stills folder (default: this checkout)' },
     browser: { type: 'string', help: 'chromium (default) or webkit, the engine of every iPhone browser' },
     target: { type: 'string', help: 'build (default), or executor on an isolated QA-owned instance' },
-    origin: { type: 'string', help: 'the app origin (default: OGM_APP_ORIGIN in api.env)' },
+    origin: { type: 'string', help: 'the app origin (default: the QA origin, the tailnet preview)' },
     api: { type: 'string', help: 'the API the host reaches (default: http://127.0.0.1:<OGM_API_PORT>)' },
     out: { type: 'string', help: 'stills and log folder (default: assets-local/review/app/voice-e2e/<sha>)' },
   },
@@ -44,7 +45,7 @@ export const command: GmCommand = {
     const api = readEnvFile(join(envDir, 'api.env'));
     const qa = readEnvFile(join(envDir, 'qa.env'));
     const voice = readEnvFile(join(envDir, 'voice-host.env'));
-    const origin = ((flags.origin as string | undefined) ?? api.OGM_APP_ORIGIN ?? '').replace(/\/$/, '');
+    const origin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, flags.origin as string | undefined);
     const apiUrl =
       (flags.api as string | undefined) ?? (api.OGM_API_PORT ? `http://127.0.0.1:${api.OGM_API_PORT}` : '');
     const done = (code: number) => {

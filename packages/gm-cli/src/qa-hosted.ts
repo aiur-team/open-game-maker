@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { UsageError, type GmContext } from './command.js';
 import { readEnvFile } from './commands/publish/index.js';
+import { qaAppOrigin } from './qa-origin.js';
 
 /** Resolve an OGM games-host build to its signed-in, opaque app-shell route. */
 type HostedRoomTarget = {
@@ -31,7 +32,7 @@ export function hostedBuild(
   const match = /^\/g\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/?$/u.exec(target.pathname);
   if (!match || target.username || target.password || target.hash)
     throw new UsageError('expected a games-host build URL', 'gm help qa open');
-  const appOrigin = ctx.env?.OGM_APP_ORIGIN ?? api.OGM_APP_ORIGIN;
+  const appOrigin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: directory }, ctx.env?.OGM_APP_ORIGIN);
   if (!appOrigin) throw new UsageError('OGM_APP_ORIGIN is required', 'check api.env');
   const qa = readEnvFile(join(directory, 'qa.env'));
   if (

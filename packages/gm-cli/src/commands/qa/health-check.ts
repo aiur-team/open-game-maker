@@ -48,6 +48,7 @@ import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
 import { samplePlayFrames } from '../../qa-play-frame-rate.js';
 import { measureScopedConcurrentFrames, sampleCanvasFrames } from '../../qa-concurrent-frame-control.js';
+import { qaAppOrigin } from '../../qa-origin.js';
 
 const USER_AGENTS = {
   iphone:
@@ -82,7 +83,7 @@ export const command: GmCommand = {
     device: { type: 'string', help: 'iphone WebKit or android Chromium' },
     out: { type: 'string', help: 'failure still and diagnostic report directory' },
     'expect-build': { type: 'boolean', help: 'require the selected build to match the supplied build id' },
-    app: { type: 'string', help: 'app origin to open instead of OGM_APP_ORIGIN, such as the internal preview' },
+    app: { type: 'string', help: 'app origin to open instead of the QA origin (the tailnet preview)' },
   },
   async run(ctx, args, flags) {
     const [gameId, buildId] = args;
@@ -159,7 +160,7 @@ export const command: GmCommand = {
     const shared = join(envDir, `qa-health-${role}.env`);
     const sessionFile = role === 'owner' && existsSync(shared) ? shared : existsSync(perGame) ? perGame : shared;
     const session = readEnvFile(sessionFile);
-    const app = (typeof flags.app === 'string' ? flags.app : api.OGM_APP_ORIGIN)?.replace(/\/$/u, '');
+    const app = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, typeof flags.app === 'string' ? flags.app : undefined);
     const games = api.OGM_GAMES_ORIGIN?.replace(/\/$/u, '');
     const safeText = (value: string) => {
       const withoutSession = session.OGM_QA_SESSION_COOKIE

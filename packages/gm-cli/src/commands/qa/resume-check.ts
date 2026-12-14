@@ -15,6 +15,7 @@ import {
   type ResumeSample,
 } from '../../qa-resume-check.js';
 import { readEnvFile } from '../publish/index.js';
+import { qaAppOrigin } from '../../qa-origin.js';
 
 class FrameControlError extends Error {}
 
@@ -37,9 +38,8 @@ export const command: GmCommand = {
     if (args.length || !URL.canParse(app) || !/^https?:$/u.test(new URL(app).protocol) || typeof flags.out !== 'string')
       throw new UsageError('provide --app and --out', 'gm help qa resume-check');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
-    const api = readEnvFile(join(envDir, 'api.env'));
-    if (!matchesConfiguredOrigin(app, api.OGM_APP_ORIGIN))
-      throw new UsageError('--app must match OGM_APP_ORIGIN in api.env', 'gm help qa resume-check');
+    if (!matchesConfiguredOrigin(app, qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir })))
+      throw new UsageError('--app must match the QA app origin (the tailnet preview)', 'gm help qa resume-check');
     const qa = readEnvFile(join(envDir, 'qa.env'));
     if (!qa.OGM_QA_SESSION_COOKIE_NAME || !qa.OGM_QA_SESSION_COOKIE) {
       ctx.err('qa resume-check: QA session missing; run ops/bin/ogm-qa-session');

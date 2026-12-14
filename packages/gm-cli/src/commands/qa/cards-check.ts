@@ -14,6 +14,7 @@ import {
 } from '../../qa-cards-check.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
 import { readEnvFile } from '../publish/index.js';
+import { qaAppOrigin } from '../../qa-origin.js';
 
 /*
  * 2026-11-23: on Kevin's iPhone the games list showed each card's logo, then blanked it (#1312). This opens the
@@ -41,10 +42,9 @@ export const command: GmCommand = {
     if (!(holdMs > 0 && loadMs > 0))
       throw new UsageError('--hold and --load must be positive', 'gm help qa cards-check');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
-    const api = readEnvFile(join(envDir, 'api.env'));
     // The QA session cookie goes only to the configured app.
-    if (!matchesConfiguredOrigin(app, api.OGM_APP_ORIGIN))
-      throw new UsageError('--app must match OGM_APP_ORIGIN in api.env', 'gm help qa cards-check');
+    if (!matchesConfiguredOrigin(app, qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir })))
+      throw new UsageError('--app must match the QA app origin (the tailnet preview)', 'gm help qa cards-check');
     const qa = readEnvFile(join(envDir, 'qa.env'));
     if (!(qa.OGM_QA_SESSION_COOKIE_NAME && qa.OGM_QA_SESSION_COOKIE)) {
       ctx.err(`qa cards-check: missing the QA session in ${envDir}/qa.env; run ops/bin/ogm-qa-session`);

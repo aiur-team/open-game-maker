@@ -1,0 +1,60 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { UsageError } from './command.js';
+import { readEnvFile } from './commands/publish/index.js';
+
+/**
+ * The app origin automated QA opens (#2999; '' when none is configured). QA never runs against the public Netlify app: its traffic used up Kevin's
+ * Netlify credits (2026-12-14). The order is OGM_QA_APP_ORIGIN (process env, then web.env), then the tailnet preview
+ * (web.env OGM_WEB_PREVIEW_ORIGIN, the pre-prod staging app), then api.env OGM_APP_ORIGIN. A public host
+ * (weaver.makeopen.games, makeopen.games, *.netlify.app, or web.env OGM_PUBLIC_APP_ORIGIN / OGM_APP_ALIAS_ORIGINS) is
+ * refused unless OGM_QA_ALLOW_PUBLIC=1 is set for a one-off manual run. An explicit --app/--origin is checked the same way.
+ */
+export function qaAppOrigin(
+  env: Record<string, string | undefined> | undefined,
+  explicit?: string,
+  home = homedir(),
+): string {
+  const directory = env?.OGM_ENV_DIR || join(home, '.config', 'ogm', 'env');
+  const web = readEnvFile(join(directory, 'web.env'));
+  const api = readEnvFile(join(directory, 'api.env'));
+  const raw =
+    explicit ||
+    env?.OGM_QA_APP_ORIGIN ||
+    web.OGM_QA_APP_ORIGIN ||
+    web.OGM_WEB_PREVIEW_ORIGIN ||
+    api.OGM_APP_ORIGIN ||
+    '';
+  if (!raw) return ''; /* callers report a missing origin their own way */
+  let origin: string;
+  try {
+    origin = new URL(raw).origin;
+  } catch {
+    throw new UsageError(`invalid QA app origin ${raw}`, 'check web.env OGM_WEB_PREVIEW_ORIGIN');
+  }
+  const publicOrigins = [web.OGM_PUBLIC_APP_ORIGIN, ...(web.OGM_APP_ALIAS_ORIGINS ?? '').split(/\s+/u)];
+  if (isPublicAppOrigin(origin, publicOrigins) && env?.OGM_QA_ALLOW_PUBLIC !== '1')
+    throw new UsageError(
+      `QA refuses the public app ${origin} (Netlify)`,
+      'QA runs against the tailnet preview (web.env OGM_WEB_PREVIEW_ORIGIN); OGM_QA_ALLOW_PUBLIC=1 only for a manual run',
+    );
+  return origin;
+}
+
+export function isPublicAppOrigin(origin: string, extra: readonly (string | undefined)[] = []): boolean {
+  let host: string;
+  try {
+    host = new URL(origin).hostname;
+  } catch {
+    return false;
+  }
+  if (host === 'makeopen.games' || host.endsWith('.makeopen.games') || host.endsWith('.netlify.app')) return true;
+  return extra.some((value) => {
+    if (!value) return false;
+    try {
+      return new URL(value).origin === new URL(origin).origin;
+    } catch {
+      return false;
+    }
+  });
+}
