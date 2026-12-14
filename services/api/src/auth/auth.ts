@@ -4,18 +4,19 @@ import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import { bearer, magicLink } from 'better-auth/plugins';
+import { bearer } from 'better-auth/plugins';
 import { eq } from 'drizzle-orm';
 
 import { schema, type Db } from '@ogm/db';
 
 import { normalizeEmail } from './access.js';
+import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins } from './email-sign-in.js';
 import type { AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import { recordAgentProof } from './agent-proof.js';
 
-export const MAGIC_LINK_TTL_SEC = 15 * 60;
+export { MAGIC_LINK_TTL_SEC } from './email-sign-in.js';
 export const MAGIC_LINK_RESPONSE = {
   status: true,
   message: 'If this address can sign in, a link is on its way',
@@ -36,6 +37,9 @@ const PASSKEY_SIGN_IN_PATHS = new Set([
   '/passkey/verify-authentication',
   '/passkey/authenticate',
 ]);
+
+// Sign-ins that prove the mailbox or a passkey.
+const AGENT_PROOF_PATHS = new Set(['/magic-link/verify', '/sign-in/email-otp', '/passkey/verify-authentication']);
 
 const signInNotAllowed = () =>
   new APIError('FORBIDDEN', { message: 'sign in is not allowed', code: 'SIGN_IN_NOT_ALLOWED' });
@@ -111,35 +115,20 @@ export function createAuth(deps: {
       },
     }),
     emailAndPassword: { enabled: false },
+    disabledPaths: DISABLED_EMAIL_OTP_PATHS,
     user: {
       additionalFields: { nameSetupRequired: { type: 'boolean', required: false, input: false, defaultValue: true } },
     },
     session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
     socialProviders: google,
     plugins: [
-      magicLink({
-        expiresIn: MAGIC_LINK_TTL_SEC,
-        sendMagicLink: async ({ email, url, token }, ctx) => {
-          // A link asked for on a preview opens on that preview, so its session cookie lands where it was asked for.
-          const origin = ctx?.headers?.get('origin');
-          const { pathname, search } = new URL(url);
-          const link = origin && previewOrigins.includes(origin) ? new URL(`${pathname}${search}`, origin).href : url;
-          try {
-            await mail.send({
-              to: email,
-              subject: 'Your Open Game Maker sign-in link',
-              text: `Open this link to sign in (it works once, for 15 minutes):\n\n${link}\n`,
-            });
-          } catch {
-            db.delete(schema.verification)
-              .where(eq(schema.verification.identifier, `magic-link:${token}`))
-              .run();
-            log({ event: 'auth-magic-link-mail-failed', level: 'error' });
-            return;
-          }
-        },
+      ...emailSignInPlugins({ db, mail, previewOrigins, log }),
+      // HTTPS previews use the app's passkeys as related origins: the web deploy lists them in /.well-known/webauthn.
+      passkey({
+        rpID: new URL(appOrigin).hostname,
+        rpName: 'Open Game Maker',
+        origin: [appOrigin, ...previewOrigins.filter((origin) => origin.startsWith('https:'))],
       }),
-      passkey({ rpID: new URL(appOrigin).hostname, rpName: 'Open Game Maker', origin: appOrigin }),
       bearer(),
     ],
     hooks: {
@@ -194,7 +183,7 @@ export function createAuth(deps: {
             if (!user || !isAllowed(user.email)) throw signInNotAllowed();
           },
           after: async (session, ctx) => {
-            if (ctx?.path === '/magic-link/verify' || ctx?.path === '/passkey/verify-authentication') {
+            if (AGENT_PROOF_PATHS.has(ctx?.path ?? '')) {
               recordAgentProof(db, session.id, session.userId);
             }
           },

@@ -224,6 +224,7 @@ node "$ROOT/apps/web/tools/stage-prototype.mjs" \
 # its separately captured Goblin Cellar stills.
 cp -R "$ROOT/apps/web/public/proto/art/." "$DEPLOY_DIR/proto/art/"
 printf '%s\n' "$REDIRECTS" >"$DEPLOY_DIR/_redirects"
+node "$ROOT/apps/web/tools/webauthn-origins.mjs" "$DEPLOY_DIR"
 if [[ "$INSTANCE_ALL_ASSETS" == 0 && -d "$DEPLOY_DIR/art/packs" ]]; then
   find "$DEPLOY_DIR/art/packs" -maxdepth 1 -type f -name 'synty-*' -delete
 fi
