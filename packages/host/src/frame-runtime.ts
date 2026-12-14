@@ -12,6 +12,8 @@ import { installAssetWorkers } from './asset-worker.js';
 import { installAssetHtml } from './asset-html.js';
 import { installAssetReadyState } from './asset-ready-state.js';
 import { installAssetStylesheets } from './asset-stylesheet.js';
+import { installAssetCssValues } from './asset-css-values.js';
+import { waitForHostAfterClassics } from './asset-host-ready.js';
 
 const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 const MAX_CLASSIC_BYTES = 16 * 1024 * 1024;
@@ -20,44 +22,6 @@ const MAX_CLASSIC_SCRIPTS = 256;
 const CLASSIC_LOAD_TIMEOUT_MS = 30_000;
 const MAX_RESOURCE_BYTES = 64 * 1024 * 1024;
 const MAX_RESOURCES = 2048;
-
-async function waitForHostAfterClassics(appOrigin: string): Promise<void> {
-  const origin = new URL(appOrigin);
-  if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== appOrigin)
-    throw new TypeError('invalid app origin');
-  const challenge = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-  await new Promise<void>((resolve, reject) => {
-    const cleanup = () => {
-      clearTimeout(timer);
-      window.removeEventListener('message', receive);
-    };
-    const receive = (event: MessageEvent) => {
-      if (
-        !event.isTrusted ||
-        event.source !== window.parent ||
-        event.origin !== appOrigin ||
-        event.data?.type !== 'ogm.asset.classics-ack' ||
-        event.data?.challenge !== challenge
-      )
-        return;
-      cleanup();
-      resolve();
-    };
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error('host did not acknowledge frame readiness'));
-    }, 10_000);
-    window.addEventListener('message', receive);
-    try {
-      window.parent.postMessage({ type: 'ogm.asset.classics-ready', challenge }, appOrigin);
-    } catch (error) {
-      cleanup();
-      reject(error);
-    }
-  });
-}
 
 /**
  * Bootstrap a frame that has an authenticated port and a response-header CSP
@@ -90,6 +54,7 @@ export async function startFrameRuntime(options: {
   let dynamicHtml: ReturnType<typeof installAssetHtml> | undefined;
   let readyState: ReturnType<typeof installAssetReadyState> | undefined;
   let dynamicStylesheets: ReturnType<typeof installAssetStylesheets> | undefined;
+  let cssValues: ReturnType<typeof installAssetCssValues> | undefined;
   let closed = false;
   const dispose = () => {
     if (closed) return;
@@ -105,6 +70,7 @@ export async function startFrameRuntime(options: {
     attempt(() => media?.dispose());
     attempt(() => dynamicHtml?.dispose());
     attempt(() => dynamicStylesheets?.dispose());
+    attempt(() => cssValues?.dispose());
     attempt(() => images?.dispose());
     attempt(() => scripts?.dispose());
     attempt(() => xhr?.dispose());
@@ -360,6 +326,7 @@ export async function startFrameRuntime(options: {
       };
     });
     media = installAssetMedia(root.href, options.gameId, options.buildId, client);
+    cssValues = installAssetCssValues(root.href, client);
     const eagerImages: Promise<void>[] = [];
     for (const resource of mediaResources) {
       resource.element.setAttribute(resource.attribute, resource.src);

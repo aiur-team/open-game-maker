@@ -1,5 +1,6 @@
 import { parse, serialize, type DefaultTreeAdapterTypes as Html } from 'parse5';
 import { ident, parse as parseCss, tokenize, tokenTypes, walk as walkCss } from 'css-tree';
+import { checkSvgElement, SVG_NAMESPACE } from './asset-svg.js';
 
 const MAX_INLINE_CSS = 128 * 1024;
 const MAX_TOTAL_INLINE_CSS = 512 * 1024;
@@ -371,6 +372,11 @@ export function prepareAssetDocument(
         continue;
       }
       if (!('tagName' in node)) continue;
+      if (node.namespaceURI === SVG_NAMESPACE) {
+        checkSvgElement(node, (css) => safeStyle(css, false));
+        walk(node);
+        continue;
+      }
       if (node.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !tags.has(node.tagName))
         throw new Error('unsupported game document element');
       if (node.attrs.some((attr) => attr.name === 'data-ogm-resource')) throw new Error('reserved resource marker');

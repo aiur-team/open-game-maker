@@ -29,6 +29,11 @@ export function installAssetStylesheets(
   };
   const assign = (link: HTMLLinkElement, value: string) => {
     clear(link);
+    // A preload hint would fetch the file directly. Its consumer loads it through the transport.
+    if (/(?:^|\s)(?:modulepreload|preload|prefetch)(?:\s|$)/iu.test(link.rel) && !/^(?:blob|data):/iu.test(value)) {
+      removeAttribute.call(link, 'href');
+      return;
+    }
     if (!isStylesheet(link.rel) || !value || /^(?:blob|data):/iu.test(value)) {
       href.set!.call(link, value);
       return;

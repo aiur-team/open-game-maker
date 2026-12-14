@@ -260,3 +260,27 @@ it.each([
 ])('fails closed on unsupported resource markup: %s', (html) => {
   expect(() => prepareAssetDocument(html, root)).toThrow();
 });
+
+it('keeps inline SVG icons, which a game uses for its HUD before any of its code runs', () => {
+  const result = prepareAssetDocument(
+    '<svg viewBox="0 0 8 8" aria-hidden="true"><defs><linearGradient id="half"><stop offset=".5" class="on"/></linearGradient></defs><g fill="none" stroke="currentColor"><path d="M0 0h8" fill="url(#half)"/></g></svg>',
+    root,
+  );
+  expect(result.markup).toContain('<linearGradient id="half">');
+  expect(result.markup).toContain('fill="url(#half)"');
+  expect(result.resources).toEqual([]);
+});
+
+it.each([
+  '<svg><image href="./a.png"/></svg>',
+  '<svg><use href="./a.svg#icon"/></svg>',
+  '<svg><script>alert(1)</script></svg>',
+  '<svg><style>path{}</style></svg>',
+  '<svg><foreignObject></foreignObject></svg>',
+  '<svg onload="alert(1)"></svg>',
+  '<svg><path fill="url(https://other.test/a.svg#p)"/></svg>',
+  '<svg><path fill="u\\72l(./a.png)"/></svg>',
+  '<svg style="background:url(./a.png)"></svg>',
+])('rejects SVG that could load or run something: %s', (html) => {
+  expect(() => prepareAssetDocument(html, root)).toThrow('unsupported');
+});
