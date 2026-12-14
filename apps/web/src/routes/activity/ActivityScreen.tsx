@@ -11,7 +11,6 @@ import {
   GlassButton,
   GlassEmptyState,
   GlassOrb,
-  GlassPane,
   GlassPinnedNav,
   GlassSegmented,
   GlassSelect,
@@ -28,6 +27,7 @@ import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
 import { activityTime, activityWithPlan } from './activity-order';
+import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
 import './activity.css';
@@ -477,15 +477,3 @@ const jobStatus = (job: MemberJob) =>
       : jobBucket(job) === 'next'
         ? 'Queued'
         : 'Working';
-
-function ActivityError({ text, onRetry }: { text: string; onRetry(): void }) {
-  return (
-    <GlassPane className="activity-error" role="alert">
-      <Icon name="bug" />
-      <span>{text}</span>
-      <GlassOrb size="sm" aria-label="Retry" onClick={onRetry}>
-        <Icon name="replay" />
-      </GlassOrb>
-    </GlassPane>
-  );
-}

@@ -44,7 +44,7 @@ import {
 import { EditorChrome } from '../../features/editor/EditorChrome';
 import { HintStrip } from '../../features/editor/HintStrip';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
-import { ReplayViewer } from '../../features/editor/ReplayViewer';
+import { ReplayControls } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
 import { persistAchievement } from '../../features/editor/hud/achievements-api';
@@ -2194,16 +2194,7 @@ export function GameScreen({
       <div className="game-stage" ref={setStageElement}>
         {mode === 'edit' && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
         {mode === 'edit' && frameController?.seekReplay ? (
-          <GlassButton
-            className="replay-viewer-toggle"
-            onClick={() => setReplayViewerOpen((open) => !open)}
-            aria-expanded={replayViewerOpen}
-          >
-            Replay
-          </GlassButton>
-        ) : null}
-        {mode === 'edit' && replayViewerOpen && frameController?.seekReplay ? (
-          <ReplayViewer frame={frameController} onClose={() => setReplayViewerOpen(false)} />
+          <ReplayControls frame={frameController} open={replayViewerOpen} onOpenChange={setReplayViewerOpen} />
         ) : null}
         {frameState.bridgeState === 'ready' &&
         frameState.firstFrame &&

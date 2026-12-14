@@ -9,17 +9,10 @@ import { inlineTextAttachment } from '../build-chat/attachments';
 import { buildChatTitle } from '../build-chat/edit';
 import { ConversationReviews } from './ConversationReviews';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
+import { TicketHeading } from './TicketHeading';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
-import {
-  GlassButton,
-  GlassChatMessage,
-  GlassChatStep,
-  GlassDialog,
-  GlassPinnedNav,
-  GlassOrb,
-  GlassSegmented,
-} from '../../components/glass';
+import { GlassButton, GlassChatMessage, GlassDialog, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 
 export type ConversationTarget =
@@ -251,46 +244,5 @@ export function TicketConversation({
         </>
       )}
     />
-  );
-}
-
-function TicketHeading({
-  id,
-  heading,
-  reviewVoice,
-  hasReviews,
-  tab,
-  onTabChange,
-  working,
-}: {
-  id: string;
-  heading: ReactNode;
-  reviewVoice?: ReactNode;
-  hasReviews: boolean;
-  tab: 'chat' | 'reviews';
-  onTabChange(tab: 'chat' | 'reviews'): void;
-  working: boolean;
-}) {
-  return (
-    <GlassPinnedNav className="conversation-dialog-head">
-      <h2 id={id}>{heading}</h2>
-      {reviewVoice}
-      {hasReviews && (
-        <GlassSegmented
-          label="Conversation"
-          value={tab}
-          options={[
-            { value: 'chat', label: 'Chat' },
-            { value: 'reviews', label: 'Reviews' },
-          ]}
-          onValueChange={(value) => onTabChange(value === 'reviews' ? 'reviews' : 'chat')}
-        />
-      )}
-      {working && (
-        <GlassChatStep state="working" role="status">
-          Working
-        </GlassChatStep>
-      )}
-    </GlassPinnedNav>
   );
 }
