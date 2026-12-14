@@ -1208,15 +1208,26 @@ change roles during the check.
 
 ### Published screenshot evidence
 
-After a successful game publish, capture the exact hosted build in a private host directory:
+`apps/site/screenshots.json` lists each marketing-site image that shows a published game, with its hash and the build
+it was captured from (`null` when unknown). After a game publish, run the check from the repository root:
+
+```
+gm qa screenshot-check --ledger <publish-ledger.ndjson>
+```
+
+It fails for every listed image that is older than its game's latest successful publish, has no recorded build, or
+changed without an inventory update. A successful publish can still have skipped its release, so confirm the build is
+live before recapturing.
+
+To capture the exact hosted build into a private host directory:
 
 ```
 gm qa screenshot-capture <slug> <build-id> <full-sha> --out <private-screenshot-root>
-gm qa screenshot-check <slug> --out <private-screenshot-root> --ledger <publish-ledger.ndjson>
 ```
 
 The capture opens phone portrait first, then phone landscape, both tablet orientations and desktop. It keeps the previous
-complete set if a capture fails. Each set records the build ID, source commit and hashes for all five images. The check
-fails for missing or modified images or when the latest successful build in the publish ledger differs. The capture resolves a temporary access grant from the operator API and verifies the latest registered build ID and commit before opening it. The grant is not retained with the images.
-The directory is private evidence, not a publishing mechanism: refresh each public site's image slots separately after
-reviewing the captures. Never copy private game captures to public sites.
+complete set if a capture fails, and resolves a temporary access grant that is not retained with the images. When you
+replace a site image, update its hash and build in the inventory. Never copy private game captures to the public site.
+
+Game tiles, covers and loading art come from each published build's own media, so a game changes them in its repository.
+The check does not cover them or a build's trailer.

@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { captureScreenshots, checkScreenshots, SCREENSHOT_VIEWS } from '../src/screenshot-freshness.js';
+import { captureScreenshots, checkScreenshots } from '../src/screenshot-freshness.js';
 
 const sha = 'a'.repeat(40);
 const build = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
@@ -29,32 +30,43 @@ const capture = async (dir: string, views: string[]) => {
 };
 
 describe('published screenshots', () => {
-  it('detects a newer publish and changed image bytes', async () => {
+  const next = 'build_01BX5ZZKBKACTAV9WEVGEMMVS0';
+  function inventory(dir: string, builds: Record<string, string | null>) {
+    writeFileSync(join(dir, 'shot.png'), 'shot');
+    const path = join(dir, 'screenshots.json');
+    const sha256 = createHash('sha256').update('shot').digest('hex');
+    writeFileSync(path, JSON.stringify({ images: { 'shot.png': { sha256, builds } } }));
+    return path;
+  }
+
+  it('flags a shown image once its game publishes again', () => {
     const root = setup();
-    const log = ledger(root, [{ slug: 'blobs', build_id: build, sha, exit: 0 }]);
-    await captureScreenshots(root, 'blobs', build, sha, capture);
-    expect(checkScreenshots(root, 'blobs', log)).toEqual([]);
-    const pointer = readFileSync(join(root, 'blobs', 'current'), 'utf8').trim();
-    writeFileSync(join(root, 'blobs', pointer, `open-${SCREENSHOT_VIEWS[0]}.png`), 'changed');
-    expect(checkScreenshots(root, 'blobs', log)).toContain('missing or changed image: phone');
-    const newer = ledger(root, [
-      { slug: 'blobs', build_id: 'build_01BX5ZZKBKACTAV9WEVGEMMVS0', sha: 'b'.repeat(40), exit: 0 },
+    const shots = inventory(root, { blobs: build });
+    const published = { slug: 'blobs', build_id: build, exit: 0 };
+    const failed = { slug: 'blobs', build_id: null, exit: 1 };
+    expect(checkScreenshots(shots, ledger(root, [published, failed]))).toEqual([]);
+    expect(checkScreenshots(shots, ledger(root, [published, { ...published, build_id: next }]))).toEqual([
+      'shot.png: older than the last blobs publish',
     ]);
-    expect(checkScreenshots(root, 'blobs', newer)).toContain('screenshots are stale for the latest published build');
   });
+
+  it('never treats unknown provenance or changed bytes as current', () => {
+    const root = setup();
+    const log = ledger(root, [{ slug: 'blobs', build_id: build, exit: 0 }]);
+    const shots = inventory(root, { blobs: null });
+    expect(checkScreenshots(shots, log)).toEqual(['shot.png: no recorded blobs build']);
+    writeFileSync(join(root, 'shot.png'), 'other');
+    expect(checkScreenshots(shots, log)).toContain('shot.png: missing or changed');
+  });
+
   it('keeps the prior complete capture when a new one fails', async () => {
     const root = setup();
-    const log = ledger(root, [{ slug: 'blobs', build_id: build, sha, exit: 0 }]);
     await captureScreenshots(root, 'blobs', build, sha, capture);
+    const pointer = readFileSync(join(root, 'blobs', 'current'), 'utf8');
     await expect(
       captureScreenshots(root, 'blobs', build, sha, async () => ({ verdict: 'fail', viewports: [] })),
     ).rejects.toThrow();
-    expect(checkScreenshots(root, 'blobs', log)).toEqual([]);
-  });
-  it('rejects absent evidence and unsafe identities', async () => {
-    const root = setup();
-    const log = ledger(root, [{ slug: 'blobs', build_id: build, sha, exit: 0 }]);
-    expect(checkScreenshots(root, 'blobs', log)).not.toEqual([]);
+    expect(readFileSync(join(root, 'blobs', 'current'), 'utf8')).toBe(pointer);
     await expect(captureScreenshots(root, '../blobs', build, sha, capture)).rejects.toThrow('invalid game slug');
   });
 });

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 export const SCREENSHOT_VIEWS = ['phone', 'phone-landscape', 'tablet', 'tablet-landscape', 'desktop'] as const;
 type View = (typeof SCREENSHOT_VIEWS)[number];
@@ -49,40 +49,27 @@ export async function captureScreenshots(
   }
 }
 
-/** The publish ledger is authoritative; a missing capture or modified image is never fresh. */
-export function checkScreenshots(root: string, slug: string, ledger: string): string[] {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return ['invalid game slug'];
-  try {
-    const entries = readFileSync(ledger, 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as Record<string, unknown>);
-    const publish = entries
-      .filter((entry) => entry.slug === slug && entry.exit === 0 && typeof entry.build_id === 'string')
-      .at(-1);
-    if (!publish || typeof publish.sha !== 'string' || typeof publish.build_id !== 'string')
-      return ['no successful published build in ledger'];
-    validateIdentity(slug, publish.build_id, publish.sha);
-    const game = join(root, slug);
-    const pointer = readFileSync(join(game, 'current'), 'utf8').trim();
-    if (!/^capture-build_[0-9A-Z]{20,}-[0-9]+-[a-f0-9]+$/.test(pointer)) return ['invalid capture pointer'];
-    const dir = join(game, pointer);
-    const manifest = JSON.parse(readFileSync(join(dir, 'screenshots.json'), 'utf8')) as Manifest;
-    const failures: string[] = [];
-    if (
-      manifest.version !== 1 ||
-      manifest.slug !== slug ||
-      manifest.buildId !== publish.build_id ||
-      manifest.sha !== publish.sha
-    )
-      failures.push('screenshots are stale for the latest published build');
-    for (const view of SCREENSHOT_VIEWS) {
-      const file = join(dir, `open-${view}.png`);
-      if (!existsSync(file) || !manifest.images?.[view] || digest(file) !== manifest.images[view])
-        failures.push(`missing or changed image: ${view}`);
-    }
-    return failures;
-  } catch (error) {
-    return [`cannot verify screenshots: ${error instanceof Error ? error.message : String(error)}`];
+type Inventory = { images: Record<string, { sha256: string; builds: Record<string, string | null> }> };
+
+/** Check the images that are shown against each game's latest successful publish in the host ledger. */
+export function checkScreenshots(inventory: string, ledger: string): string[] {
+  const latest = new Map<string, string>();
+  for (const line of readFileSync(ledger, 'utf8').split('\n').filter(Boolean)) {
+    const entry = JSON.parse(line) as { slug?: unknown; build_id?: unknown; exit?: unknown };
+    if (entry.exit === 0 && typeof entry.slug === 'string' && typeof entry.build_id === 'string')
+      latest.set(entry.slug, entry.build_id);
   }
+  const { images } = JSON.parse(readFileSync(inventory, 'utf8')) as Inventory;
+  const failures: string[] = [];
+  for (const [file, image] of Object.entries(images)) {
+    const path = join(dirname(inventory), file);
+    if (!existsSync(path) || digest(path) !== image.sha256) failures.push(`${file}: missing or changed`);
+    for (const [slug, buildId] of Object.entries(image.builds)) {
+      const published = latest.get(slug);
+      if (!published) failures.push(`${file}: ${slug} has no successful publish`);
+      else if (!buildId) failures.push(`${file}: no recorded ${slug} build`);
+      else if (buildId !== published) failures.push(`${file}: older than the last ${slug} publish`);
+    }
+  }
+  return failures;
 }
