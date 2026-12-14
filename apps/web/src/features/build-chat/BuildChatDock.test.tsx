@@ -27,14 +27,15 @@ vi.mock('./jobs', async (importOriginal) => ({
   useBudgetUnitLabel: () => 'coins',
   useMyJobs: () => ({ jobs: jobState.jobs }),
 }));
-
 vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),
-  api: (path: string, ...args: unknown[]) => (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
+  // The composer probes live voice on mount; that request stays out of the `api` call counts.
+  api: (path: string, ...args: unknown[]) =>
+    path === '/voice/token'
+      ? Promise.reject(new Error('no voice'))
+      : (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
 }));
-
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
-
 vi.mock('./stream', async (importOriginal) => {
   const original = await importOriginal<typeof import('./stream')>();
   return {
@@ -47,7 +48,6 @@ vi.mock('./stream', async (importOriginal) => {
     ),
   };
 });
-
 beforeEach(() => {
   useDock.getState().reset();
   resetChatAssetDrafts();
