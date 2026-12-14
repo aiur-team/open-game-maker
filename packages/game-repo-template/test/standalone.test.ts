@@ -111,10 +111,23 @@ describe('renderStandaloneTemplate', () => {
     { license: 'file:///tmp/receipt' },
     { license: 'C:\\receipt' },
     { credit: { ...blob.credit, source: { label: 'Fixture', url: 'https://user@example.test/pack' } } },
+    { license: 'Saved at /root/receipt' },
+    { license: 'ghp_fixture' },
+    { rights: { ...blob.rights, receipt: 'receipt' } },
+    { credit: { ...blob.credit, source: { label: 'Fixture', url: 'https://example.test/pack#access_token=x' } } },
   ])('refuses an asset entry carrying private data: %j', (field) => {
     expect(() => renderStandaloneTemplate({ ...ctx, assets: [{ ...blob, ...field } as typeof blob] })).toThrow(
       /private data/,
     );
+  });
+
+  it('keeps ordinary attribution text and page anchors', () => {
+    const credit = {
+      ...blob.credit,
+      attribution: 'Press "/" to open; https://example.test or mail a@example.test',
+      source: { label: 'Profile: fixture', url: 'https://example.test/pack#license' },
+    };
+    expect(JSON.parse(text({ ...ctx, assets: [{ ...blob, credit }] }, 'assets.lock.json')).assets).toHaveLength(1);
   });
 
   it.each([

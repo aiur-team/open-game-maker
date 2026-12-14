@@ -38,10 +38,6 @@ function createRig() {
   const order: ShimObservation['order'][number][] = [];
   const counts = { completions: 0, progress: 0, renderedFrames: 0, inputDowns: 0, inputUps: 0, hostPauses: 0 };
   let registrations = 0;
-  let startupHold = true;
-  let paused = true;
-  let pauseRequested = false;
-  let tick = 0;
 
   function subscribe<T>(set: Set<T>, callback: T): () => void {
     set.add(callback);
