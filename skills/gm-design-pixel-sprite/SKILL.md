@@ -90,3 +90,5 @@ inside the budget, or say so in the report.
 `ai_generated: true` with route, number of generations, prompts. The generated art is a review option and design
 reference until the creator approves it ([gm-sprite-forge](../gm-sprite-forge/SKILL.md): a generated image is not the
 production sprite of a pack-clone game).
+
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

@@ -104,6 +104,7 @@ Every skill links here and to the index below; `gm help <command>` prints flags.
 | gm-audio | Music, sound effects, the mix and loudness, hit and combo sound recipes. |
 | gm-multiplayer-ready | Structuring player state or building multiplayer. |
 | gm-image-mock | Making any one generated image: broker, art brief, aspect sets, critique. |
+| gm-design-pixel-sprite | A new pixel-art character sheet with walk cycle from words, no pack to clone: one pipeline over gm-pixel-art, gm-sprite-animation and gm-sprite-forge. |
 | gm-scope-options | Redirect only (split 2026-12-08): New Game → gm-new-game; an edit → gm-editor. |
 | gm-design-loop | Any look request (from gm-new-game or gm-editor): the mock → prototype → implement wrapper; see [gm-design-loop](../gm-design-loop/SKILL.md). |
 | gm-design-review | Any creator round or decision: when, what it shows, posting, never blocking, verdicts. |
