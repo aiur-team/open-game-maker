@@ -56,7 +56,7 @@ async function setup(
         ? tickets.map((t) => ({ ...t, title: 'T', closedAt: null, updatedAt: at, outcome: '', url: '' }))
         : [],
   });
-  const buildActivity = vi.fn(async (..._args: unknown[]): Promise<unknown> => snapshot(row('10')));
+  const buildActivity = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => snapshot(row('10')));
   deps.aiurClientForGame = async () => ({ buildActivity }) as never;
   const { app } = await makeApp(deps);
   return {
@@ -117,7 +117,7 @@ describe('build activity routes', () => {
     buildActivity.mockRejectedValueOnce(new AiurHttpError(409, 'resync_required', 'stale', 'aiur'));
     const response = await get('/history?cursor=old');
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ error: { code: 'resync_required' } });
+    expect(await response.json()).toMatchObject({ error: 'resync_required' });
   });
 
   it('shows a game with no tickets as empty without asking Aiur for an empty grant', async () => {
