@@ -324,6 +324,7 @@ export function GameScreen({
   const containerRef = useRef<HTMLDivElement>(null);
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const frameRef = useRef<GameFrameController | undefined>(undefined);
+  const frameFaults = useRef({ count: 0 });
   const frameReleaseId = useRef<string | undefined>(undefined);
   const frameBuildId = useRef<string | undefined>(undefined);
   const framePermit = useRef<{ frame: GameFrameController; permit?: string } | undefined>(undefined);
@@ -403,6 +404,7 @@ export function GameScreen({
   const [adopted, setAdopted] = useState<{ gameId: string; branch: string; snapshot: DesignSnapshot }>();
   const [pendingBuild, setPendingBuild] = useState<{ snapshot: DesignSnapshot; report: ReapplyReport }>();
   const [publishedRelease, setPublishedRelease] = useState<PublishedRelease>();
+  const [lastRunningRelease, setLastRunningRelease] = useState<PublishedRelease>();
   const releaseIdAtLaunch = useEffectEvent((buildId: string) =>
     getRunningReleaseId(gameId, buildId, design.data?.release, publishedRelease),
   );
@@ -467,6 +469,10 @@ export function GameScreen({
   const frameSnapshot = pinnedSnapshot ? linkedSnapshot : activeSnapshot;
   /* The build the frame runs: saves, away state, extras and thumbnails belong to it, not to the branch head. */
   const runningBuildId = linkedSnapshot?.buildId ?? frameSnapshot?.buildId;
+  const runningRelease = publishedRelease?.buildId === runningBuildId ? publishedRelease : undefined;
+  useEffect(() => {
+    if (runningRelease) setLastRunningRelease(runningRelease);
+  }, [runningRelease]);
   const shippedDesign = useQuery({
     queryKey: ['build-design', gameId, runningBuildId],
     queryFn: () => getBuildDesign(gameId, runningBuildId!),
@@ -605,7 +611,7 @@ export function GameScreen({
     : ((!canInspect || publishedBuild) &&
         !('legacy' in (design.data?.snapshot ?? {})) &&
         design.data?.snapshot.buildId === runningBuildId) ||
-      (publishedRelease?.buildId !== undefined && publishedRelease.buildId === runningBuildId);
+      runningRelease !== undefined;
   const build = published ? 'published' : 'draft';
   const recordAchievement = useEffectEvent((buildId: string, kind: GameEventKind, payload: unknown) => {
     if (kind !== 'achievement' || mode !== 'play' || !verified || isSlice || snapshotId) return;
@@ -1045,6 +1051,8 @@ export function GameScreen({
         return;
       }
     }
+    const faults = { count: 0 };
+    frameFaults.current = faults;
     const restoreOnStart =
       mode === 'play' &&
       !isSlice &&
@@ -1133,7 +1141,10 @@ export function GameScreen({
                 )
                   recordAchievement(snapshot.buildId, kind, payload);
               },
-              onFault: reportFault,
+              onFault: (fault) => {
+                faults.count += 1;
+                reportFault(fault);
+              },
               canHandleGamepadStart: () => modeRef.current === 'play',
               isHostMenuOpen: () => editMenuOpenRef.current,
               onPauseRequest: () => {
@@ -1481,10 +1492,16 @@ export function GameScreen({
     }
   }, [navigate, room.session]);
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
+  const filesBugAsOwner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
+  const creatorId = filesBugAsOwner ? session?.user.id : undefined;
+  const bugDictationOwner = useMemo(() => (creatorId ? { gameId, creatorId } : undefined), [gameId, creatorId]);
+  const bugVersion =
+    runningRelease?.version ??
+    (lastRunningRelease?.buildId === runningBuildId ? lastRunningRelease?.version : undefined);
   const signedIn = session?.user?.id !== undefined;
   /** Keeps this moment of play as a named snapshot (#2330) and returns its link; rejects when it cannot. */
   const keepMoment = useCallback(
-    async (name: string): Promise<string> => {
+    async (name: string, options?: { omitThumbnail?: boolean; signal?: AbortSignal }): Promise<string> => {
       const frame = frameRef.current;
       if (
         roomIdRef.current !== undefined ||
@@ -1501,6 +1518,7 @@ export function GameScreen({
         gameId,
         buildId: runningBuildId,
         name,
+        ...options,
         capture: async () => {
           const save = await frame.captureSave!();
           const after = frame.captureDesign?.();
@@ -1565,7 +1583,7 @@ export function GameScreen({
     | undefined
   >(undefined);
   const fileBug = useCallback<FileBug>(
-    async (text, log, attempt, captures, replay) => {
+    async (text, log, attempt, captures, replay, play) => {
       const key = JSON.stringify([bugScope, attempt]);
       if (bugAttempt.current?.key !== key) {
         const current = bugContext();
@@ -1587,7 +1605,7 @@ export function GameScreen({
           // The report and job share the original moment even if a later step needs retrying.
           moment:
             signedIn && frame && frameRef.current === frame
-              ? keepMoment(`Bug: ${text}`).catch(() => undefined)
+              ? keepMoment(`Bug: ${text}`, play && { omitThumbnail: true, signal: play.signal }).catch(() => undefined)
               : Promise.resolve(undefined),
         };
       }
@@ -1597,10 +1615,10 @@ export function GameScreen({
         {
           admit: admitJob,
           report: (input) =>
-            sendReport(input, {
+            sendReport(play ? { ...input, requireDelivery: true } : input, {
               context: report.context,
               error: report.error,
-              skipScreenshot: !report.frame || frameRef.current !== report.frame,
+              skipScreenshot: Boolean(play) || !report.frame || frameRef.current !== report.frame,
             }),
         },
         { ...report.target, owner: report.target.owner && mayRepairBug },
@@ -1611,6 +1629,8 @@ export function GameScreen({
           captures: report.captures,
           replay: report.replay,
           ...(moment ? { snapshotLink: moment } : {}),
+          omitScreenshot: Boolean(play),
+          signal: play?.signal,
         },
       );
       if (result.jobId) {
@@ -1621,7 +1641,7 @@ export function GameScreen({
     },
     [branches.data, bugScope, gameId, jobBranch, keepMoment, mayRepairBug, queryClient, runningBuildId, signedIn],
   );
-  const captureBugStills = useCallback(async (): Promise<BugCapture[]> => {
+  const captureBugStills = useCallback(async (allowLegacyScreenshot = false): Promise<BugCapture[]> => {
     const frame = frameRef.current;
     const details = bugDetails.current;
     const context = bugContext();
@@ -1640,9 +1660,13 @@ export function GameScreen({
       [5_000, '−5 s'],
       [10_000, '−10 s'],
     ] as const;
-    const images = frame
+    const images: Awaited<ReturnType<GameFrameController['captureStill']>>[] = frame
       ? await Promise.all(requests.map(async ([offsetMs]) => frame.captureStill(offsetMs))).catch(() => [])
       : [];
+    if (allowLegacyScreenshot && !images[0] && frame) {
+      const image = await frame.captureReport?.().catch(() => undefined);
+      if (image) images[0] = { image };
+    }
     const captures = requests.flatMap((request, index) =>
       images[index] ? [{ label: request[1], ...images[index]! }] : [],
     );
@@ -1650,6 +1674,7 @@ export function GameScreen({
     bugOrigins.current.set(captures, origin);
     return captures;
   }, []);
+  const capturePlayBugStills = useCallback(() => captureBugStills(true), [captureBugStills]);
   const captureLook = useCallback(async () => (await frameRef.current?.captureStill(0))?.image, []);
   const captureBugReplay = useCallback(
     async (): Promise<BugReplay | undefined> => frameRef.current?.captureReplay?.(),
@@ -2085,6 +2110,8 @@ export function GameScreen({
           <GlassOrb
             className="studio-back-button studio-menu-button"
             data-game-play="true"
+            data-play-view={mode === 'play' || undefined}
+            overArtwork={mode === 'play'}
             aria-label={frameState.back.label ?? 'Back'}
             onClick={() => frameRef.current?.back?.()}
           >
@@ -2183,7 +2210,7 @@ export function GameScreen({
             gameOptions={frameState.manifest.gameOptions}
             runOptions={frameState.runOptions}
             onRunOptionsClose={(play) => frameRef.current?.closeRunOptions?.(play)}
-            open={menuOpen || room.snapshot?.matchPause !== undefined}
+            open={isGameRoute && (menuOpen || room.snapshot?.matchPause !== undefined)}
             paused={
               roomId === undefined
                 ? menuOpen
@@ -2250,9 +2277,13 @@ export function GameScreen({
             }
             onMoreHost={setMoreHost}
             onFileBug={fileBug}
-            captureBugStills={captureBugStills}
+            captureBugStills={capturePlayBugStills}
             captureBugReplay={captureBugReplay}
             bugLog={readBugLog}
+            bugVersion={bugVersion}
+            bugPrivateIssue={!filesBugAsOwner || game.data?.repoVisibility === 'private'}
+            bugErrorCount={() => frameFaults.current.count + Number(Boolean(frameState.error))}
+            bugDictationOwner={bugDictationOwner}
             onResume={() => {
               if (roomHeld) return;
               setCloseLocked(false);

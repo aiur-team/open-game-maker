@@ -21,6 +21,7 @@ import {
 
 import { Icon } from '../components/Icon';
 import {
+  CatalogueIcon,
   GlassActivityBanner,
   GlassButton,
   GlassMenuItem,
@@ -276,13 +277,15 @@ export function StudioMenu() {
   const menuSessions =
     gameId === undefined ? decisions.sessions : decisions.sessions.filter((session) => session.game_id === gameId);
   const menuBadge = pendingReviews + menuDecisions.length + menuSessions.length;
+  const editRequested = new URLSearchParams(location.search).get('mode') === 'edit';
   // In a game's editor the menu is the paused modal (#1326): its badge counts only what is ready for review.
   const isEdit =
     gameId !== undefined &&
-    new URLSearchParams(location.search).get('mode') === 'edit' &&
+    editRequested &&
     admin.attested !== false &&
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
+  const isPlayView = !editRequested && Boolean(matchPath('/g/:gameId', location.pathname));
   useEffect(() => {
     if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
     previousGameMenuOpen.current = menu.open;
@@ -879,7 +882,7 @@ export function StudioMenu() {
   );
 
   return (
-    <div ref={root} className="studio-menu-control">
+    <div ref={root} className="studio-menu-control" data-play-view={isPlayView || undefined}>
       {hasStudioHeader && !libraryMenu && <div className="studio-library-volume">{volumeCircle}</div>}
       {hasStudioHeader && !libraryMenu && (
         <span id="studio-header-menu-hint" className="sr">
@@ -890,12 +893,13 @@ export function StudioMenu() {
         ref={trigger}
         type="button"
         className="studio-menu-button"
+        overArtwork={isPlayView}
         hidden={pausePanelVisible}
         aria-hidden={open || undefined}
         tabIndex={open ? -1 : undefined}
         data-game-play={Boolean(isGameView && controls)}
         data-library={libraryMenu || undefined}
-        data-building={canCreate && buildingJobs.length > 0}
+        data-building={!isPlayView && canCreate && buildingJobs.length > 0}
         data-blocking={blocked}
         aria-label="Menu"
         aria-describedby={badge > 0 || menuProgress !== undefined ? 'studio-menu-requests' : undefined}
@@ -909,8 +913,14 @@ export function StudioMenu() {
           setSheet(undefined);
         }}
       >
-        <MenuRing percent={menuProgress} />
-        <Icon name="menu" />
+        {isPlayView ? (
+          <CatalogueIcon name="menu" size={22} />
+        ) : (
+          <>
+            <MenuRing percent={menuProgress} />
+            <Icon name="menu" />
+          </>
+        )}
         {badge > 0 && !open ? (
           <span className="studio-menu-badge" aria-hidden="true">
             {badge}

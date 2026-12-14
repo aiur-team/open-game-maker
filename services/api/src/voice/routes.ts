@@ -175,7 +175,7 @@ routes.post('/api/v1/voice/dictation-token', async (c) => {
     principal.userId,
     target,
     VOICE_DICTATION_TOKEN_SCOPE,
-    target.game_id !== 'core' && !isNewGameDictation(target),
+    c.req.query('briefing') !== 'false' && target.game_id !== 'core' && !isNewGameDictation(target),
   );
   const url = new URL(body.url);
   url.searchParams.set('mode', 'dictate');
