@@ -15,10 +15,13 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Home / game selection | [Home](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Home) | existing | `/all` GamesScreen | #1419, #1405 (Coming soon card) |
 | Home, card tilts toward the thumb | [HomeTilt](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeTilt) | existing | `/all` Tile, `tilt.ts` | #2160, #2161 |
 | Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail uses the shared Edit pencil alongside Play | #1419, #2843 |
-| New Game steps | [NewGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGame) | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537 |
+| New Game steps | NgGenre, NgVibe, NgLook, NgWorld, NgPlayers | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537, #2580 |
+| New Game assets | ABNewGame | existing | `/new?step=adjust` uses the shared `AssetBrowser` | #2538, #2580 |
+| New Game asset summary | NgSummary | existing | `/new?step=summary` AdjustSummary | #2580 |
+| New Game Fonts | NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NgFontsLandscape, NgFontsDesktop | existing | `/new?step=fonts` FontsStep | #2580 |
 | New Game Logo | [NgLogo, NgLogoLandscape, NgLogoDesktop](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr) | existing | `/new?step=logo`, step 10 of 11 between Sound and Talk. The separate logo chat generates transparent images and accepts optional catalogue font feedback. Skip uses the first generated option. | #2590 |
-| New Game interview | [NewGameChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGameChat) | Monday | scope-chat | #1424, #1412, #1413 |
-| Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud, mid-edge buttons with count and availability | #1420, #1394, #2395 |
+| New Game interview | [NewGameChat](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-NewGameChat) | existing | `/new?step=talk` ScopeChat, with draft Command replies and the shared composer | #1424, #1412, #1413, #2580 |
+| Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud, mid-edge buttons with count and availability. StudioMenu uses the translucent 48 px GlassOrb with a 22 px hamburger, 14 px inside the top and right safe insets. The deeper glass fill keeps the icon legible over bright artwork. When the game exposes Back, it aligns with Menu. | #1420, #1394, #2395, #2582 |
 | Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`), held rings and nubs clear of mid-edge buttons | #1542, #2395 |
 | Handheld text entry | [PlayerName](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName), [PlayerName640](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName640) | approved | `host.textEntry` overlay, `packages/host/src/text-entry-view.ts` | #2711 |
 | Pause menu (play) | [PauseMenu](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseMenu) | existing | PlatformHud, game-menu/family | #1420, #2155 |
@@ -33,7 +36,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Agent conversation | [AgentChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-AgentChat) | Monday | build-chat, EditConversation | #1450, #1427 |
 | Edit request cost | [ComposerCost](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-ComposerCost), [ComposerCostOver](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-ComposerCostOver) | Approved (export r11) | EditConversation, build-chat, `GlassComposerCost` | #2622 |
 | Two-way voice | [VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop (r10)](https://github.com/its-everdred/open-game-maker/blob/796b3e5db77243a58e6aa17e1ce33795268ec344/docs/design/ux-canvas/project/VoiceLiveFull.dc.html) | existing | `features/build-chat/VoiceLive` overlay from the composer. Mute leaves the call open, Back to chat returns to the conversation during the call, and End closes the call and keeps the transcript in chat. | #1413, #1425, #2617 |
-| Report a bug | [BugReport](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-BugReport) | Monday | BugComposer, bug-report | #1334, #1450, #1408 |
+| Report a bug | [BugReport](../ux-canvas/project/BugReport.dc.html) | approved | `BugReportSheet` over Play, with selectable recent screenshots, logs, typed reports and authorized dictation | #2582 |
 | Review question | [Review](../ux-canvas/project/Review.dc.html) | existing | `/:slug/review/:number`, shared picture choices and note field, commands-inbox for rich reviews | #2584 |
 | Activity List, Board, Timeline and Build Order | [Activity](../ux-canvas/project/Activity.dc.html), [Board](../ux-canvas/project/ActivityBoard.dc.html), [Timeline](../ux-canvas/project/BuildOrder.dc.html), [Build Order](../ux-canvas/project/ActivityBuildOrder.dc.html) | existing | `/all/activity` puts the scope picker beside the icon-only view switch. Board shows five status columns on desktop and pages through up to two columns at a time on narrow screens. Timeline plots scoped work with `GlassTimelineSpan`. Build Order uses Aiur's published waves and dependency lines. | #2584 |
 | Ticket conversation | [TicketChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TicketChat) | Monday | TicketConversation, `GlassChatStep` | #1451, #1417, #2537 |
@@ -62,9 +65,21 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Editor desktop / landscape | [EditorDesktop](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-EditorDesktop), [EditorLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-EditorLandscape) | existing + Monday chat | EditWorkspace | #1420, #1450 |
 | Pause landscape | [PauseLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseLandscape) | existing | game-menu/family | #1420, #2155 |
 
-Instance users have a Player, Editor, or Admin type. An owner sets Hide, Play, or Edit for each user on each game;
-Player users cannot receive Edit access. Editor type permits creating games but does not itself grant access to
+Instance users have a Player, Maker, or Admin type. An owner sets Hide, Play, or Edit for each user on each game;
+Player users cannot receive Edit access. Maker type permits creating games but does not itself grant access to
 another owner's game.
+
+**2026-12-12 (#2583, wave 4).** Settings, Admin, Users and Invite share the compact phone header, with Back and Menu on
+either side of the centred title. Admin opens on People. Admin, Users and game Access share the divided user list and
+role-coloured avatars. Invitations have their own list. Admin and Users open the same invite form, shown beside the
+users list on short landscape screens. Rotation preserves the email and type. The account name and invite email use
+flat fields inside their glass cards. The User Type sheet pairs a full-width selector with a red Remove user button at
+the lower left and Done at the lower right.
+
+People links to All agents, Mail and Import a game. Mail and Import open full-width pages with Back to People.
+
+Admins and maintainers use the game cog's Settings for release, early access and moderation. They can reopen Settings
+for a game marked Delisted in their Games library.
 
 ## Layout rules for screens without their own landscape or desktop artboard
 
@@ -94,7 +109,7 @@ Canvas page **Developer console**. All of it is **Monday design, post-Monday bui
 
 **Top level.** The editor opens on a few big picks in fixed order: Map (map maker; browse by type, set, tags, search), Arena (combat test ground), Visuals (lighting/HD-2D, shaders and filters, pixel finish, colour grade, 2D/3D mix), Characters (classes, gear, enemies), Tuning (gameplay numbers), Audio (music, SFX, voices), Chat (the agent, always last). A game's manifest declares which picks it supports; others never show (Blobs: Visuals, Tuning, Chat). Each pick opens its panel beside the live, playable game. Picks are icon-only (names in aria-label); the open panel's header names it.
 
-**Dev panel.** Grouped controls (slider, toggle, segmented, colour swatches, action buttons: spawn, clear, reset, teleport). A control changed from its default shows a yellow dot, a yellow value and a reset arrow; the header counts changes. Footer: Revert (drop unsaved changes) and Save as default (write to the game's design). Changes apply live. Phone portrait: a bottom sheet capped at the lower half, scrolling, collapsible to its header; the game stays visible above. Landscape: a 340 px right drawer, with Arena's spawn strip floating over the game. Desktop: the 420 px right panel used by chat.
+**Dev panel.** Grouped controls (slider, toggle, segmented, colour swatches, action buttons: spawn, clear, reset, teleport). A control changed from its default shows a yellow dot, a yellow value and a reset arrow; the header counts changes. Footer: Revert (drop unsaved changes) and Save as default (request an agent edit on the main version). Changes apply live. Phone portrait: a bottom sheet capped at the lower half, scrolling, collapsible to its header; the game stays visible above. Landscape: a 340 px right drawer, with Arena's spawn strip floating over the game. Desktop: the 420 px right panel used by chat.
 
 **Camera.** Camera angle controls are a game-declared option, shown only when a game exposes them. Dusk Helm's camera is fixed isometric (Kevin 2026-11-27), so its Arena and Visuals have no camera controls; zoom appears only if the game declares it.
 
@@ -133,3 +148,5 @@ The wave 3 export at `b87c84ed` supplies the icons and flat, hairline-edged Stud
 In New Game, Genre shows “Pick up to 3” and three selection dots above Next. At the limit, the remaining genre tiles dim and disable. Sound and Catalogue share album browsing, including breadcrumbs, album art and real waveforms. New Game can allow or dislike tracks for the new game. Skip and Next float at the bottom of Sound, with Next beside Search in short landscape.
 
 Sign In uses a light passkey button with dark text. In Games detail, the triangle opens Play and the pencil opens Edit. Tags wrap in landscape. A game cover uses the logo supplied by the game, including artwork with its logo baked in.
+
+Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Variants and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.

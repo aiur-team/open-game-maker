@@ -318,7 +318,15 @@ export function ActivityScreen() {
       <header className="activity-header">
         <GlassOrb
           aria-label="Back"
-          onClick={() => navigate(location.state?.activityBack === 'games' ? '/all' : '/settings')}
+          onClick={() =>
+            navigate(
+              location.state?.fromAdmin === true
+                ? '/admin'
+                : location.state?.activityBack === 'games'
+                  ? '/all'
+                  : '/settings',
+            )
+          }
         >
           <Icon name="caretLeft" />
         </GlassOrb>

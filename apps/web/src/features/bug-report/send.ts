@@ -1,9 +1,8 @@
 import { api, ApiError } from '../../lib/api/client';
 import { bugContext, setBugContext, type BugContext } from './slice';
 
-// POST /api/v1/reports (OGM-015). A report is never lost: when the route can't be reached (offline, not deployed yet,
-// a server error) it waits in localStorage and is sent on the next load. The queue holds only what the player typed,
-// the screen's ids and the last error's summary.
+// POST /api/v1/reports (OGM-015). Eligible reports wait in localStorage when the route can't be reached and are sent
+// on the next load. The queue holds only what the player typed, the screen's ids and the last error's summary.
 export type ReportError = { type: string; message: string; frames: string[] };
 export type Report = BugContext & {
   text?: string;
@@ -24,6 +23,12 @@ export type ReportResult =
       capturesStored?: number;
     }
   | { queued: true };
+
+export class ReportCaptureRejected extends Error {
+  constructor(options?: ErrorOptions) {
+    super('report_captures_not_stored', options);
+  }
+}
 
 const QUEUE_KEY = 'ogm.reports.queue';
 const FRAMES = 5;
@@ -53,11 +58,13 @@ export async function sendReport(
     requestKey?: string;
     liveTicket?: string;
     omitError?: boolean;
+    omitScreenshot?: boolean;
+    requireDelivery?: boolean;
     captures?: { label: string; image: string }[];
   },
   options?: { context: BugContext; error?: ReportError; skipScreenshot?: boolean },
 ): Promise<ReportResult> {
-  const { omitError, ...fields } = input;
+  const { omitError, omitScreenshot, requireDelivery, ...fields } = input;
   const current = bugContext();
   const report: Report = {
     ...(options?.context ?? current),
@@ -65,6 +72,7 @@ export async function sendReport(
     ...(omitError ? {} : { error: options ? options.error : lastError }),
   };
   if (
+    !omitScreenshot &&
     !options?.skipScreenshot &&
     capture &&
     capture.gameId === report.gameId &&
@@ -79,11 +87,15 @@ export async function sendReport(
   try {
     const result = await post(report);
     if (report.captures?.length && result.capturesStored !== report.captures.length) {
+      if (result.capturesStored === 0) throw new ReportCaptureRejected();
       throw new Error('report_captures_not_stored');
     }
     return result;
   } catch (e) {
-    if (!unreachable(e) || report.liveTicket || report.captures?.length) throw e;
+    if (report.captures?.length && e instanceof ApiError && e.status === 413) {
+      throw new ReportCaptureRejected({ cause: e });
+    }
+    if (requireDelivery || !unreachable(e) || report.liveTicket || report.captures?.length) throw e;
     const queuedReport = { ...report };
     delete queuedReport.screenshot;
     writeQueue([...readQueue(), queuedReport]);

@@ -11,6 +11,7 @@ export function ConfirmDialog({
   error,
   onConfirm,
   onCancel,
+  returnFocus,
 }: {
   title: string;
   children: ReactNode;
@@ -19,6 +20,7 @@ export function ConfirmDialog({
   error?: string;
   onConfirm(): void | Promise<void>;
   onCancel(): void;
+  returnFocus?(invoker: HTMLElement | null): void;
 }) {
   return (
     <GlassDialog
@@ -27,6 +29,7 @@ export function ConfirmDialog({
       onClose={() => {
         if (!busy) onCancel();
       }}
+      returnFocus={returnFocus}
       className="admin-dialog"
       backdropClassName="admin-dialog-backdrop"
     >

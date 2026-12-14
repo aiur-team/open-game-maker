@@ -19,11 +19,14 @@ vi.mock('../../components/asset-browser/AssetBrowser', () => ({
   }: {
     game: { id: string; name: string };
     surface: string;
-    onAttach(items: { id: string; name: string }[]): void;
+    onAttach?(items: { id: string; name: string }[]): void;
   }) => (
-    <button onClick={() => onAttach([{ id: 'knight', name: 'Knight' }])}>
-      {surface}: {game.name}
-    </button>
+    <>
+      <p>
+        {surface}: {game.name}
+      </p>
+      {onAttach && <button onClick={() => onAttach([{ id: 'knight', name: 'Knight' }])}>Add to chat</button>}
+    </>
   ),
 }));
 
@@ -68,7 +71,7 @@ function Screen() {
 afterEach(cleanup);
 
 describe('EditorChrome', () => {
-  it('opens the shared picks sheet over the editor and sends IDs to the existing chat', () => {
+  it('opens the shared picks sheet and attaches assets to chat only on main', () => {
     const onAttachAssets = vi.fn();
     const openChat = vi.fn();
     const withAssetSlot = {
@@ -84,7 +87,7 @@ describe('EditorChrome', () => {
         },
       ],
     };
-    render(
+    const editor = (agentEditDisabledReason?: string) => (
       <PanelNavigationContext.Provider
         value={{ chat: vi.fn(), closeChat: vi.fn(), map: vi.fn(), closeMap: vi.fn(), openChat, chatOpen: false }}
       >
@@ -93,6 +96,7 @@ describe('EditorChrome', () => {
           gameName="Sample"
           manifest={withAssetSlot}
           session={session}
+          agentEditDisabledReason={agentEditDisabledReason}
           onCommand={vi.fn()}
           onTool={vi.fn()}
           onUndo={vi.fn()}
@@ -102,18 +106,25 @@ describe('EditorChrome', () => {
           onInstanceCount={vi.fn()}
           onAttachAssets={onAttachAssets}
         />
-      </PanelNavigationContext.Provider>,
+      </PanelNavigationContext.Provider>
     );
+    const { rerender } = render(editor());
     fireEvent.click(screen.getByRole('button', { name: 'Music' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
     expect(screen.getByRole('region', { name: 'Add assets' })).toHaveClass('ogm-glass-sheet');
     fireEvent.click(screen.getByRole('button', { name: 'Back to the editor' }));
     expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
-    fireEvent.click(screen.getByRole('button', { name: 'picks: Sample' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to chat' }));
     expect(onAttachAssets).toHaveBeenCalledWith([{ id: 'knight', name: 'Knight' }]);
     expect(openChat).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
+
+    rerender(editor('Agent edits are only available on the main version.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
+    expect(screen.getByText('picks: Sample')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add to chat' })).toBeNull();
   });
   it('opens the first category with a placeable starter item', () => {
     const starter = {

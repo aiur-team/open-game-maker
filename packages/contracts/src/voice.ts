@@ -31,6 +31,8 @@ export const VoiceTarget = z.discriminatedUnion('kind', [
     creator_id: z.string().min(1),
     session_id: z.string().uuid(),
     job_id: z.string().min(1).optional(),
+    // Edit jobs run on main. Reject explicit version targets so an instruction cannot fall through to main.
+    branch_id: z.literal('main').optional(),
   }),
   // A ticket's Conversation (#2275): `game_id` is the game, or `core` for a core ticket (`daemon: 'pc'` for the PC's).
   z.object({

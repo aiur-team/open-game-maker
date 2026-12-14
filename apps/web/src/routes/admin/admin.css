@@ -1,11 +1,24 @@
 .admin-shell {
   display: grid;
+  width: min(calc(100% - var(--studio-orb-left) - var(--studio-orb-right)), 80rem);
   min-width: 0;
   gap: 24px;
-  padding-block: 32px 96px;
+  margin-inline: auto;
+  padding-block: var(--ogm-space-5) 96px;
 }
 
-.admin-head,
+.admin-shell-desktop {
+  width: 100%;
+  padding-top: 32px;
+}
+
+.admin-head h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(2.75rem, 9vw, 6rem);
+  line-height: 0.9;
+}
+
 .admin-title-row {
   display: flex;
   align-items: end;
@@ -13,17 +26,11 @@
   gap: 20px;
 }
 
-.admin-head h1,
 .admin-content h2,
 .admin-content h3,
 .admin-content h4 {
   margin: 0;
   font-family: var(--display);
-}
-
-.admin-head h1 {
-  font-size: clamp(2.75rem, 9vw, 6rem);
-  line-height: 0.9;
 }
 
 .admin-content h2 {
@@ -73,28 +80,23 @@
 .admin-tool-links {
   display: grid;
   gap: 16px;
-  width: min(100%, 640px);
 }
 
 .admin-tool-links .ogm-glass-row > span:nth-child(2) {
   flex: 1;
 }
 
-.admin-tool-links .icon {
+.admin-tool-links a:not(.glass-users-agents) .icon {
   display: block;
   flex: 0 0 20px;
   width: 20px;
   height: 20px;
 }
 
-.admin-tool-links .icon svg {
+.admin-tool-links a:not(.glass-users-agents) .icon svg {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-.admin-tool-links .ogm-glass-row:first-child .icon {
-  color: var(--ogm-role-agents);
 }
 
 .admin-content,

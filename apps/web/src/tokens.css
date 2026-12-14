@@ -384,8 +384,7 @@ select {
   min-height: var(--tap-secondary);
 }
 
-button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set),
-button.editor-play-button {
+button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set) {
   background-image: var(--button-sheen);
 }
 

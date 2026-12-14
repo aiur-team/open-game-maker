@@ -5,7 +5,7 @@ import { GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover, hasCoverTitle } from './Cover';
 import { tiltHandlers } from './tilt';
-import { gameGenres, genreIcon, tagArtwork, type GameSummary, type JobView } from './types';
+import { gameGenres, genreIcon, isGameSetupIncomplete, tagArtwork, type GameSummary, type JobView } from './types';
 
 const playerTags = new Set(['solo', 'multiplayer', 'coop', 'co-op 2', 'versus', 'versus 2', 'online']);
 
@@ -14,18 +14,21 @@ type TileProps = {
   sharedCover?: boolean;
   /** On the first screen: its art loads first. */
   eager?: boolean;
+  canModerate?: boolean;
   selected: boolean;
   tabIndex: number;
   onClick(): void;
   onFocus(): void;
 };
 
-export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, eager }: TileProps) {
-  const unavailable = game.creationStatus === 'creating' || game.creationStatus === 'failed';
+export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, eager, canModerate }: TileProps) {
+  const unavailable = !game.delistedAt && isGameSetupIncomplete(game);
   const comingSoon = game.releaseState === 'coming_soon';
+  const disabled = unavailable && !comingSoon && !canModerate;
+  const badge = game.delistedAt ? 'Delisted' : comingSoon ? 'Coming soon' : undefined;
   const statusLabel = game.creationStatus === 'creating' ? 'Creating' : 'Setup failed';
-  const accessibleName = comingSoon
-    ? `${game.title}: Coming soon`
+  const accessibleName = badge
+    ? `${game.title}: ${badge}`
     : unavailable
       ? `${game.title}: ${statusLabel}`
       : game.tagline
@@ -38,9 +41,9 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
         type="button"
         data-parallax-card
         className="game-tile showcase-tile"
-        aria-label={`${unavailable || comingSoon ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}`}
+        aria-label={`${unavailable || badge ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}`}
         aria-pressed={selected}
-        disabled={unavailable && !comingSoon}
+        disabled={disabled}
         tabIndex={tabIndex}
         onClick={onClick}
         onFocus={onFocus}
@@ -54,8 +57,8 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
               {game.creationStatus === 'creating' ? 'Creating…' : 'Setup failed'}
             </span>
           )}
-          {comingSoon ? (
-            <span className="game-new-badge">Coming soon</span>
+          {badge ? (
+            <span className="game-new-badge">{badge}</span>
           ) : (
             game.showcase.badge && <span className="game-new-badge">{game.showcase.badge}</span>
           )}
@@ -108,9 +111,9 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
       data-parallax-card
       className="game-tile"
       aria-label={`${label}${game.demo ? ', Demo' : ''}`}
-      aria-description={comingSoon ? undefined : typeof rating === 'number' ? `Rating ${rating}` : 'New'}
+      aria-description={badge ? undefined : typeof rating === 'number' ? `Rating ${rating}` : 'New'}
       aria-pressed={selected}
-      disabled={unavailable && !comingSoon}
+      disabled={disabled}
       tabIndex={tabIndex}
       onClick={onClick}
       onFocus={onFocus}
@@ -124,8 +127,8 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
             {game.creationStatus === 'creating' ? 'Creating…' : 'Setup failed'}
           </span>
         )}
-        {comingSoon ? (
-          <span className="game-new-badge">Coming soon</span>
+        {badge ? (
+          <span className="game-new-badge">{badge}</span>
         ) : (
           <span className="game-new-badge">{typeof rating === 'number' ? `★ ${rating}` : 'New'}</span>
         )}

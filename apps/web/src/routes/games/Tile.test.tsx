@@ -95,6 +95,20 @@ it('marks a restricted coming soon game for its viewer', () => {
   expect(screen.getByText('Coming soon')).toBeVisible();
 });
 
+it('announces the delisted state without the rating it replaces', () => {
+  const game = {
+    id: 'g',
+    ownerId: 'o',
+    repo: null,
+    title: 'Old game',
+    createdAt: '',
+    delistedAt: '2026-12-11T00:00:00Z',
+    stats: { rating: 4.2 },
+  };
+  render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'Old game: Delisted' })).not.toHaveAccessibleDescription();
+});
+
 describe('showcase tile', () => {
   it('replaces the title with a declared logo while retaining the accessible name', () => {
     const game = { ...curatedFixtures()[0]!, logoUrl: '/logo.png' };

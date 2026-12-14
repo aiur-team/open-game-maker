@@ -6,6 +6,7 @@ import {
   GlassButton,
   GlassOrb,
   GlassPane,
+  GlassPlayButton,
   GlassRow,
   GlassSegmented,
   GlassSelect,
@@ -357,10 +358,7 @@ export function RunOptionsPage({
           </GlassPane>
         );
       })}
-      <GlassButton ref={playRef} tone="go" size="lg" block className="mf-play" onClick={onPlay}>
-        <Icon name="play" />
-        Play
-      </GlassButton>
+      <GlassPlayButton ref={playRef} wide className="mf-play" onClick={onPlay} />
     </div>
   );
 }
