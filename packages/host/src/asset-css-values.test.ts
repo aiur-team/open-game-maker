@@ -49,6 +49,19 @@ it('brokers build URLs that game code writes into styles, so the frame CSP never
   sheet.remove();
 });
 
+it('keeps a fragment and the text node a game holds', async () => {
+  stubUrls();
+  const values = installAssetCssValues(root, { request: async () => reply() });
+  const sheet = document.createElement('style');
+  const node = document.createTextNode(`.a{filter:url(${media}#blur)}`);
+  sheet.append(node);
+  document.head.append(sheet);
+  await vi.waitFor(() => expect(node.data).toBe('.a{filter:url("blob:6-1#blur")}'));
+  expect(sheet.firstChild).toBe(node);
+  values.dispose();
+  sheet.remove();
+});
+
 it('leaves references the transport does not own, and survives a missing file', async () => {
   stubUrls();
   const request = vi.fn(async () => ({ ...reply(), status: 404 }));
@@ -93,6 +106,12 @@ it('loads a FontFace from brokered bytes and adds that face to the document', as
   expect((real.source as ArrayBuffer).byteLength).toBe(6);
   fonts.add(face);
   expect([...faces]).toEqual([real]);
+  faces.clear();
+  // Added without a load call: the bytes are still fetched, and the real face takes its place.
+  const lazy = new FontFace('Fredoka', `url("${root}font/fredoka.ttf")`) as unknown as Face & { loaded: Promise<Face> };
+  fonts.add(lazy);
+  const later = await lazy.loaded;
+  await vi.waitFor(() => expect([...faces]).toEqual([later]));
   values.dispose();
   expect(globalThis.FontFace).toBe(Face);
 });

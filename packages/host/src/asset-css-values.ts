@@ -23,7 +23,7 @@ function createStore(rootUrl: string, client: Reader) {
   let disposed = false;
 
   const pathFor = (reference: string): string | undefined => {
-    if (!reference || reference.startsWith('#')) return undefined;
+    if (!reference || /^(?:#|data:|blob:)/iu.test(reference)) return undefined;
     let url: URL;
     try {
       url = new URL(reference, document.baseURI);
@@ -70,7 +70,7 @@ function createStore(rootUrl: string, client: Reader) {
   /** Never throws: past the limits a reference stays as written and the frame CSP blocks it. */
   const rewrite = (css: string, holder?: Element): string =>
     css.replace(CSS_URL, (match, double?: string, single?: string, bare?: string) => {
-      const reference = double ?? single ?? bare ?? '';
+      const [reference = '', fragment] = (double ?? single ?? bare ?? '').split(/(?=#)/u);
       let asset = placeholders.get(reference);
       const path = asset ? undefined : pathFor(reference);
       try {
@@ -80,7 +80,7 @@ function createStore(rootUrl: string, client: Reader) {
       }
       if (!asset) return match;
       if (!asset.url && holder) asset.holders.add(holder);
-      return `url("${asset.url ?? asset.placeholder}")`;
+      return `url("${asset.url ?? asset.placeholder}${fragment ?? ''}")`;
     });
   const apply = (element: Element): void => {
     const style = element.getAttribute('style');
@@ -88,9 +88,12 @@ function createStore(rootUrl: string, client: Reader) {
       const next = rewrite(style, element);
       if (next !== style) element.setAttribute('style', next);
     }
-    if (element.localName === 'style' && element.textContent?.includes('url(')) {
-      const next = rewrite(element.textContent, element);
-      if (next !== element.textContent) element.textContent = next;
+    if (element.localName !== 'style') return;
+    // Edit the text nodes in place: a game may hold one and keep updating it.
+    for (const node of element.childNodes) {
+      if (!(node instanceof Text) || !node.data.includes('url(')) continue;
+      const next = rewrite(node.data, element);
+      if (next !== node.data) node.data = next;
     }
   };
   const dispose = () => {
@@ -150,7 +153,7 @@ function patchStyle({ rewrite }: Store): () => void {
   const handler: ProxyHandler<CSSStyleDeclaration> = {
     get(target, key) {
       const value: unknown = Reflect.get(target, key, target);
-      return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+      return typeof value === 'function' && key !== 'constructor' ? (value.bind(target) as unknown) : value;
     },
     set(target, key, value: unknown) {
       const next = typeof value === 'string' && value.includes('url(') ? rewrite(value) : value;
@@ -176,6 +179,7 @@ function patchFontFace({ pathFor, objectUrl, load }: Store): () => void {
   if (typeof NativeFontFace !== 'function') return () => undefined;
   const fonts = document.fonts;
   const loaded = new WeakMap<FontFace, FontFace>();
+  const unloaded = new WeakSet<FontFace>();
   const nativeAdd = fonts?.add;
   const PatchedFontFace = class extends NativeFontFace {
     constructor(family: string, source: string | BufferSource, descriptors?: FontFaceDescriptors) {
@@ -184,19 +188,28 @@ function patchFontFace({ pathFor, objectUrl, load }: Store): () => void {
       super(family, path ? `url("${objectUrl([])}")` : source, descriptors);
       if (!path) return;
       let pending: Promise<FontFace> | undefined;
+      let settle: (face: FontFace) => void;
+      const ready = new Promise<FontFace>((resolve) => (settle = resolve));
+      Object.defineProperty(this, 'loaded', { get: () => ready });
       this.load = () =>
         (pending ??= load(path).bytes.then(async (bytes) => {
           const face = await new NativeFontFace(family, bytes.slice(0), descriptors).load();
           loaded.set(this, face);
-          if (fonts?.delete(this)) fonts.add(face);
+          if (fonts?.delete(this)) nativeAdd!.call(fonts, face);
+          settle(face);
           return face;
         }));
+      unloaded.add(this);
     }
   };
   globalThis.FontFace = PatchedFontFace;
   if (nativeAdd)
     fonts.add = function (face: FontFace) {
-      return nativeAdd.call(this, loaded.get(face) ?? face);
+      const real = loaded.get(face);
+      const added = nativeAdd.call(this, real ?? face);
+      // A page may add a face and leave the browser to load it, which would only load the placeholder.
+      if (!real && unloaded.has(face)) void face.load().catch(() => undefined);
+      return added;
     };
   return () => {
     if (globalThis.FontFace === PatchedFontFace) globalThis.FontFace = NativeFontFace;

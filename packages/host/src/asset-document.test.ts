@@ -271,7 +271,14 @@ it('keeps inline SVG icons, which a game uses for its HUD before any of its code
   expect(result.resources).toEqual([]);
 });
 
+it('accepts what drawing tools export', () => {
+  const svg =
+    '<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve"><path style="fill:url(#g);stroke:red" shape-rendering="crispEdges"/></svg>';
+  expect(() => prepareAssetDocument(svg, root)).not.toThrow();
+});
+
 it.each([
+  '<svg><path xlink:href="#a"/></svg>',
   '<svg><image href="./a.png"/></svg>',
   '<svg><use href="./a.svg#icon"/></svg>',
   '<svg><script>alert(1)</script></svg>',
