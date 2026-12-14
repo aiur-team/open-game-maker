@@ -81,13 +81,17 @@ export function reviewPlayGate(deps: AppDeps, url: string, userId: string): Revi
   if (!gate) {
     const preview = deps.config.previewOrigins?.[0];
     if (!preview) return { state: 'unchecked' };
-    const session = previewPlaySession(deps, preview);
     gate = createReviewPlayGate(deps.config.appOrigin, async (target) => {
       const verify = await import('@ogm/gm-verify');
       const slot = await verify.acquireSlot();
       try {
-        const opened = await session(target);
-        const result = { ...(await verify.checkReviewPlay(opened.url, undefined, opened.cookie)), url: target };
+        /* A broken host setup otherwise reads as a broken build: the queue only records `fail`. */
+        const opened = await previewPlaySession(deps, preview, target).catch((error: Error) => {
+          deps.log({ event: 'review-play-check-setup-failed', level: 'warn', reason: error.message });
+          throw error;
+        });
+        const checked = await verify.checkReviewPlay(opened.url, undefined, opened.cookie).finally(opened.end);
+        const result = { ...checked, url: target };
         const key = `review:play-check:${createHash('sha256').update(target).digest('hex')}`;
         const value = JSON.stringify({
           browser: result.browser,
