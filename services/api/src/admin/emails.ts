@@ -4,6 +4,7 @@ import { and, gt, isNull, ne } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { qaEmails } from '../auth/qa-accounts.js';
 
 export async function emailsFor(deps: AppDeps, userIds: string[]): Promise<Map<string, string | null>> {
   const directory = deps.registry.userDirectory;
@@ -42,5 +43,8 @@ export async function mailRecipients(deps: AppDeps, actor: Actor, now = new Date
   for (const { email } of pending) {
     if (!admins.has(email.toLowerCase()) && (await directory.userIdForEmail(email)) === null) emails.push(email);
   }
-  return [...new Set(emails.filter((email): email is string => Boolean(email)).map((email) => email.toLowerCase()))];
+  const own = emails[0]?.toLowerCase();
+  const qa = qaEmails(deps.db);
+  const all = emails.filter((email): email is string => Boolean(email)).map((email) => email.toLowerCase());
+  return [...new Set(all.filter((email) => email === own || !qa.has(email)))];
 }

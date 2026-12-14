@@ -212,7 +212,7 @@ for (const viewport of [
         if (chooseLogo) {
           const directed = nextLogoRequest();
           const direction = 'Frame the title with leafy branches and an owl.';
-          await page.getByPlaceholder('Describe your logo').fill(direction);
+          await page.getByRole('textbox', { name: 'Describe your logo' }).fill(direction);
           await tap('Send');
           logoRequest = await directed;
           expect(logoRequest.status()).toBe(202);

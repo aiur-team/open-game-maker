@@ -14,7 +14,6 @@ import { Conversation } from '../build-chat/Conversation';
 import { executorAssetDraftKey } from '../build-chat/asset-draft';
 import { codedError } from '../build-chat/composer-errors';
 import type { ExecutorVoicePoint, OpenExecutorVoice } from '../build-chat/voice';
-import { useExecutorReplyReader } from './useExecutorReplyReader';
 import { startExecutorVoiceSession } from './voice-session';
 import {
   closeThread,
@@ -78,7 +77,6 @@ export function ExecutorThread({
   const retry = useRef<{ key: string; id: string; after: number }>(undefined);
   const cropUpload = useRef<{ crop: Blob; attachment: Promise<ScreenshotAttachment> }>(undefined);
   const messages = threadMessages({ journal, queued, local });
-  useExecutorReplyReader(creatorId, open);
 
   if (!open) return null;
 
@@ -213,7 +211,6 @@ export function ExecutorThread({
             ) : null
           }
           composer={{
-            readAloud: true,
             jobId: 'executor-thread',
             assetDraftKey: executorAssetDraftKey,
             assetGame: context.game_id ? { id: context.game_id, name: title } : undefined,

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { VoiceTarget } from '@ogm/contracts';
 import { api, ApiError } from '../../lib/api/client';
@@ -7,7 +7,6 @@ import { blobUrl } from '../../lib/blob-url';
 import { Conversation } from '../build-chat/Conversation';
 import { inlineTextAttachment } from '../build-chat/attachments';
 import { buildChatTitle } from '../build-chat/edit';
-import { createReplyReader } from '../voice-preferences/reply-reader';
 import { ConversationReviews } from './ConversationReviews';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
 import '../build-chat/conversation-modal.css';
@@ -48,8 +47,6 @@ export function TicketConversation({
   // Pasted text never uploads; the composer hands back its id and the words go into the message.
   const pasted = useRef(new Map<string, string>());
   const retry = useRef<{ key: string; id: string }>(undefined);
-  const replyReader = useRef<ReturnType<typeof createReplyReader> | undefined>(undefined);
-  const knownReplies = useRef<Set<string> | undefined>(undefined);
   const source = 'source' in ticket ? `core:${ticket.daemon ?? 'core'}` : ticket.gameId;
   const gameId = 'source' in ticket ? 'core' : ticket.gameId;
   const daemon = 'source' in ticket ? ticket.daemon : undefined;
@@ -81,7 +78,6 @@ export function TicketConversation({
           actor?: 'creator';
           pending?: boolean;
           id?: string;
-          narrationId?: string;
           images?: { name: string; id: string }[];
         }[];
         workerUnavailable: boolean;
@@ -115,38 +111,6 @@ export function TicketConversation({
     refetchInterval: (query) => (query.state.data?.running || query.state.data?.mediaPending ? 15_000 : 300_000),
     retry: false,
   });
-  useEffect(() => {
-    const reader = createReplyReader(0);
-    replyReader.current = reader;
-    knownReplies.current = undefined;
-    return () => {
-      reader.dispose();
-      if (replyReader.current === reader) replyReader.current = undefined;
-    };
-  }, [creatorId, source, ticket.ticket]);
-  useEffect(() => {
-    if (conversation.isError || conversation.data?.workerUnavailable) {
-      return;
-    }
-    if (!conversation.isFetchedAfterMount || !conversation.data) return;
-    const identified = conversation.data.messages.filter((message) => message.narrationId);
-    if (!knownReplies.current) {
-      knownReplies.current = new Set(identified.map((message) => message.narrationId!));
-      return;
-    }
-    for (const message of identified) {
-      const id = message.narrationId!;
-      if (knownReplies.current.has(id)) continue;
-      knownReplies.current.add(id);
-      replyReader.current?.push({
-        id: `ticket:${source}:${ticket.ticket}:${id}`,
-        actor: 'agent',
-        kind: 'text',
-        text: message.text,
-        at: '1970-01-01T00:00:00.000Z',
-      });
-    }
-  }, [conversation.data, conversation.isError, conversation.isFetchedAfterMount, source, ticket.ticket]);
   async function deliver(message: { text: string; id: string; attachments?: string[] }) {
     await queryClient.cancelQueries({ queryKey: ['ticket-conversation', creatorId, source, ticket.ticket] });
     try {
@@ -204,7 +168,6 @@ export function TicketConversation({
               tab === 'chat' && !conversation.isError
                 ? {
                     dictationTarget,
-                    readAloud: true,
                     jobId: ticket.ticket,
                     voiceTarget,
                     assetGame: 'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId },

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
@@ -11,10 +11,10 @@ import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-ch
 import { energyRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
 import { clearSavedRequest, readSavedRequest, saveRefusedRequest, type SavedRequest } from '../energy/saved-request';
-import { createReplyReader } from '../voice-preferences/reply-reader';
 import { Offers } from '../scope-chat/Offers';
 import { AllowanceStatus } from '../scope-chat/ScopeChat';
 import { Conversation } from './Conversation';
+import { useChatVoiceTarget } from './useChatVoiceTarget';
 import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
 import { editJobRequest } from './edit';
@@ -116,16 +116,10 @@ export function Chat({
   useEffect(() => {
     if (streamId === undefined) return;
     since.current = 0;
-    const reader = createReplyReader(0);
-    const unsubscribe = subscribeChat(streamId, since.current, (message, sequence, live) => {
+    return subscribeChat(streamId, since.current, (message, sequence) => {
       since.current = Math.max(since.current, sequence);
-      if (live) reader.push(message);
       setMessages((current) => reduceMessages(current, message));
     });
-    return () => {
-      unsubscribe();
-      reader.dispose();
-    };
   }, [streamId]);
 
   useEffect(() => {
@@ -134,30 +128,12 @@ export function Chat({
 
   const addMessage = (message: StreamedChatMessage) => setMessages((current) => reduceMessages(current, message));
   const removeMessage = (messageId: string) => setMessages((current) => current.filter(({ id }) => id !== messageId));
-  const [voiceSession] = useState(() => crypto.randomUUID());
-  // A queued job has no ticket yet; its conversation still takes voice as an edit target bound to the job (#2096).
-  const voiceTarget = useMemo<VoiceTarget | undefined>(
-    () =>
-      conversationVoiceTarget ??
-      (job && canPost
-        ? job.aiurIssueNumber === null
-          ? {
-              kind: 'edit',
-              game_id: job.gameId,
-              creator_id: job.creatorId,
-              session_id: voiceSession,
-              job_id: job.id,
-            }
-          : {
-              kind: 'build',
-              game_id: job.gameId,
-              job_id: job.id,
-              ticket: String(job.aiurIssueNumber),
-              creator_id: job.creatorId,
-            }
-        : undefined),
-    [canPost, job, conversationVoiceTarget, voiceSession],
-  );
+  const { voiceTarget, editTarget } = useChatVoiceTarget({
+    job,
+    canPost,
+    draftGameId: streamId === undefined ? target.gameId : undefined,
+    conversationVoiceTarget,
+  });
 
   const admit = async (
     text: string,
@@ -173,8 +149,8 @@ export function Chat({
       admissionKeyRef.current = {
         text,
         key:
-          conversationVoiceTarget?.kind === 'edit'
-            ? `voice-edit:${conversationVoiceTarget.game_id}:${conversationVoiceTarget.session_id}`
+          editTarget?.kind === 'edit'
+            ? `voice-edit:${editTarget.game_id}:${editTarget.session_id}`
             : `edit:${crypto.randomUUID()}`,
       };
     try {
@@ -313,7 +289,6 @@ export function Chat({
         <Conversation
           beforeComposer={admissionStatus}
           composer={{
-            readAloud: true,
             reading: composerReading,
             publishedChat: messages,
             placeholder: draft ? 'Ask for a change' : undefined,

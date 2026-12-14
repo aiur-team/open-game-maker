@@ -6,6 +6,18 @@
 
 Activity implementation can start once Kevin signs off on the updated Activity pages and the Executor records the approved export SHA. The wave 2 pass C canvas (`1797046231-b7d4`) is included in export `1797047536-afb5` at `b619b7fa492de73c056a94897bc3e02ba515e335` in [#2593](https://github.com/its-everdred/open-game-maker/pull/2593). Its [signoff](https://github.com/its-everdred/open-game-maker/blob/b619b7fa492de73c056a94897bc3e02ba515e335/docs/design/ux-canvas/signoff.md#review--activity) records Activity and TicketChat awaiting a look, a missing standalone Board artboard, and two BuildOrder artboards that mount Activity’s Timeline. The later #2598 request specifies **List, Board, Timeline and Build Order** as distinct views and one Aiur-style ticket modal in Glass. The gate requires a signed-off export covering those views and the ticket modal at the supported sizes. [Executor hold on #2584](https://github.com/its-everdred/open-game-maker/issues/2584#issuecomment-7644647847).
 
+## State on 2026-12-14
+
+- [aiur#9041](https://github.com/aiur-team/aiur/pull/9041) shipped `@aiur/build-activity`, `@aiur/ticket-detail` and the scoped read API.
+- [#2597](https://github.com/its-everdred/open-game-maker/pull/2597) built the approved List, Board, Timeline and Build Order in OGM with OGM renderers.
+- OGM now proxies the read API at `/api/v1/games/:gameId/build-activity/{snapshot,history,build-order}`. No screen reads it yet.
+- The screens keep the OGM renderers until the package can draw the approved design. Missing at `52ff6755`:
+  1. A card cover image or a card render hook (`ActivityMember` has no image; `BuildActivityOptions` has no hook).
+  2. Host-chosen Board columns. The package has Backlog, To do, In progress and Done; the design adds In review.
+  3. More than one repository in a mount, for "All my games".
+  4. Host rows with no ticket, for OGM jobs.
+  5. A grant that does not travel in one request header. The token names every member, so OGM caps a game at about 300 tickets, fewer for longer repository names.
+
 ## Aiur issue handoff for the PC session
 
 **Issue title** — Export Build dashboard ticket views and detail for host apps

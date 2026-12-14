@@ -4,9 +4,17 @@ Shared runtime contracts for Open Game Maker. C3 asset cards and map
 layouts remain JSON-Schema-first; newer families are authored in Zod and emit
 committed JSON Schema.
 
-Each new family owns one `src/<family>.ts` file, exports a `<family>Schemas`
-record (`health.ts` keeps its original `schemas`), and adds one line to the
-append-only `src/index.ts` barrel. A `<family>.vN` stem pairs with
+Each new family owns one `src/<family>.ts` file and exports a `<family>Schemas`
+record (`health.ts` keeps its original `schemas`). The build makes the family
+available as `@ogm/contracts/<family>`, for example `@ogm/contracts/room`.
+Use family imports in new code. For browser runtime imports, choose a
+browser-compatible family or use `@ogm/contracts/browser`. The `card` and
+`validate` families use Node APIs.
+
+Existing root imports remain supported by the append-only `src/index.ts` barrel.
+Keep new private helpers under `src/internal/`.
+
+A `<family>.vN` stem pairs with
 `fixtures/<family>.vN.json`; a `<family>.<shape>.vN` stem pairs with
 `fixtures/<family>/<shape>.json`, or with every file in `fixtures/<family>/<shape>/`.
 Negative fixtures live in `fixtures/<family>-negative/`.

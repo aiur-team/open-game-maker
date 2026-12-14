@@ -41,14 +41,14 @@ describe.skipIf(!release)('isolated review daemon', () => {
         });
       const session = await internal('/internal/qa/session', {
         method: 'POST',
-        body: JSON.stringify({ email: 'qa@example.test' }),
+        body: JSON.stringify({ email: 'qa-health-maker@app.example.test' }),
       });
       expect(session.status).toBe(200);
       const account = (await session.json()) as { userId: string; gameId: string };
       const signed = await signIn(
         app,
         () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[],
-        'qa@example.test',
+        'qa-health-maker@app.example.test',
       );
       deps.config.instanceOwnerId = account.userId;
       const cookie = { cookie: signed.session, 'content-type': 'application/json' };

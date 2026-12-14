@@ -118,6 +118,7 @@ describe('health check diagnostics', () => {
         expect(check(role, 'POST', path, 401, role, 'fresh_sign_in_required')).toBe(false);
       }
       expect(check('maker', 'GET', path, 401, 'admin', 'fresh_sign_in_required')).toBe(false);
+      expect(check('owner', 'GET', path, 401, 'owner', 'fresh_sign_in_required')).toBe(true);
       expect(check('player', 'GET', path, 401, 'player', 'fresh_sign_in_required')).toBe(false);
     }
     expect(check('maker', 'GET', '/api/v1/games/g2/commands', 401, 'maker', 'fresh_sign_in_required')).toBe(false);
@@ -404,8 +405,7 @@ describe('health check diagnostics', () => {
     const maker = { user: { id: 'maker' }, capability: 'creator', platformRole: 'none' };
     const admin = { user: { id: 'admin' }, capability: 'creator', platformRole: 'admin' };
     const qa = { user: { id: 'qa' }, capability: 'creator', platformRole: 'qa' };
-    expect(healthRoleMatches('owner', owner, game)).toBe(true);
-    expect(healthRoleMatches('owner', qa, game)).toBe(true);
+    for (const me of [owner, qa, admin]) expect(healthRoleMatches('owner', me, game)).toBe(true);
     expect(healthRoleMatches('owner', { user: { id: 'qa' }, platformRole: 'none' }, game)).toBe(false);
     expect(healthRoleMatches('owner', { platformRole: 'qa' }, game)).toBe(false);
     expect(healthRoleMatches('player', player, game)).toBe(true);
