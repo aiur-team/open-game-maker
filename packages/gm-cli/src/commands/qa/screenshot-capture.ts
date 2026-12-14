@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { withBrowser } from '../../qa.js';
 import { hostEnv, request } from '../publish/index.js';
-import { captureScreenshots, validateIdentity } from '../../screenshot-freshness.js';
+import { captureScreenshots, validateIdentity, withoutUrls } from '../../screenshot-freshness.js';
 
 export const command: GmCommand = {
   name: 'qa screenshot-capture',
@@ -44,8 +44,9 @@ export const command: GmCommand = {
         return await withBrowser(ctx, (browser) =>
           qaOpen(browser, grant, { outDir: dir, viewports: views, timeoutMs: 180_000 }),
         );
-      } catch {
-        throw new Error('hosted screenshot capture failed');
+      } catch (error) {
+        // eslint-disable-next-line preserve-caught-error -- a cause would print the access URL
+        throw new Error(`hosted screenshot capture failed: ${withoutUrls(String(error))}`);
       } finally {
         // The access URL is a capability; never retain the QA report alongside the images.
         rmSync(join(dir, 'qa-open.json'), { force: true });
