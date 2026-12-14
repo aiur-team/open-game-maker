@@ -14,6 +14,7 @@ type Props = {
   placeholder?: boolean;
   /** Keep the art on screen until changed art has loaded (positioned layers: covers and list logos). */
   keepShown?: boolean;
+  parallaxArt?: boolean;
 };
 
 type Layer = {
@@ -117,7 +118,11 @@ function smallest({ image, variants }: Props): string | undefined {
   return source?.sources.webp.reduce((best, entry) => (entry.width < best.width ? entry : best)).path;
 }
 
-function renderImage({ image, variants, src, sizes, priority = false }: Props, { className, onLoad, style }: Layer) {
+function renderImage(
+  { image, variants, src, sizes, priority = false, parallaxArt }: Props,
+  { className, onLoad, style }: Layer,
+) {
+  const art = parallaxArt ? '' : undefined;
   if (variants && Object.keys(variants).length > 0) {
     return (
       <picture className="game-display-picture">
@@ -151,6 +156,7 @@ function renderImage({ image, variants, src, sizes, priority = false }: Props, {
             width={image.width}
             height={image.height}
             alt=""
+            data-parallax-art={art}
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : 'auto'}
           />
@@ -161,6 +167,7 @@ function renderImage({ image, variants, src, sizes, priority = false }: Props, {
             style={style}
             src={src}
             alt=""
+            data-parallax-art={art}
             width={320}
             height={180}
             loading={priority ? 'eager' : 'lazy'}
@@ -178,6 +185,7 @@ function renderImage({ image, variants, src, sizes, priority = false }: Props, {
         style={style}
         src={src}
         alt=""
+        data-parallax-art={art}
         width={320}
         height={180}
         loading={priority ? 'eager' : 'lazy'}
@@ -198,6 +206,7 @@ function renderImage({ image, variants, src, sizes, priority = false }: Props, {
         width={image.width}
         height={image.height}
         alt=""
+        data-parallax-art={art}
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
       />

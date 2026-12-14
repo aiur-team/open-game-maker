@@ -36,6 +36,7 @@ import {
 } from '../review-rounds/play-checks.js';
 import { postPrototypeReview } from './prototype-review.js';
 import { appCheckRecordBody, checkRecordBody, passedChecks, recordChecks } from '../builds/check-records.js';
+import { operatorArtifactBytes } from './artifact-bytes.js';
 import { issueGrant } from '../artifacts/grants.js';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { backfillReleases, inspectReleaseBackfill } from '../releases/backfill.js';
@@ -565,8 +566,9 @@ const routes = new Hono<ApiBindings>()
     return c.json({ number, path: reviewPath(game.slug, number) });
   })
   .post('/games/:ref/builds/:buildId/access', async (c) => {
-    requireOperator(c);
     const deps = c.get('deps');
+    if (deps.config.allowLegacyFrameAssets !== true) return c.notFound();
+    requireOperator(c);
     const game = gameFor(deps, c.req.param('ref'));
     const build = deps.db
       .select()
@@ -583,12 +585,13 @@ const routes = new Hono<ApiBindings>()
     if (!build || !(await isComplete(buildDir(deps.config.gamesRoot, game.id, build.id))))
       throw new HttpError(404, 'build_not_found');
     const grant = await issueGrant(deps, game.id, build.id, 'operator', c.req.raw.headers, 'operator');
-    return c.json(
-      { grant, url: `${deps.config.gamesOrigin.replace(/\/$/u, '')}/d/${game.id}/${build.id}/${grant}/` },
-      200,
-      { 'Cache-Control': 'no-store' },
-    );
+    const url = new URL(
+      `/d/${encodeURIComponent(game.id)}/${encodeURIComponent(build.id)}/${grant}/`,
+      deps.config.gamesOrigin,
+    ).href;
+    return c.json({ grant, url }, 200, { 'Cache-Control': 'no-store' });
   })
+  .on(['GET', 'HEAD'], '/games/:ref/builds/:buildId/files/*', operatorArtifactBytes)
   .get('/games/:ref/builds/:jobId', (c) => {
     requireOperator(c);
     const deps = c.get('deps');

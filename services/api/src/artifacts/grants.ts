@@ -224,7 +224,13 @@ export async function inspectGrant(
   token: string,
   gameId: string,
   buildId: string,
-): Promise<{ allowed: boolean; cacheable: boolean }> {
+): Promise<{
+  allowed: boolean;
+  cacheable: boolean;
+  userId?: string;
+  kind?: 'player' | 'owner';
+  snapshotBound?: boolean;
+}> {
   const operator = readOperatorGrant(deps, token, gameId, buildId);
   const sessionGrant = operator ? null : readSessionGrant(deps, token, gameId, buildId);
   const grant = sessionGrant ? { ...sessionGrant, gameId, buildId, expires: Infinity } : grants.get(deps)?.get(token);
@@ -246,7 +252,13 @@ export async function inspectGrant(
   if (operator || !grant) return { allowed: operator, cacheable: false };
   const allowed = await validOwner(deps, grant);
   // Historical snapshot files must recheck authorization after a rollback.
-  return { allowed, cacheable: allowed && sessionGrant !== null && !grant.snapshotId };
+  return {
+    allowed,
+    cacheable: allowed && sessionGrant !== null && !grant.snapshotId,
+    ...(allowed
+      ? { userId: grant.userId, kind: grant.kind ?? 'owner', snapshotBound: grant.snapshotId !== undefined }
+      : {}),
+  };
 }
 
 export async function validPreview(deps: AppDeps, gameId: string, accessId: string): Promise<string | null> {

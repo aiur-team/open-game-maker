@@ -38,6 +38,14 @@ const UNAVAILABLE = new Set([
 function creatorText(action: ComposerErrorDetail['action'], code: string): string {
   if (code === 'mic_denied') return MIC_BLOCKED;
   if (code === 'starting') return 'Still starting. Try again in a moment.';
+  if (code === 'dictation_interrupted') return 'Dictation stopped when you left the app. Review the draft.';
+  if (code === 'incomplete_transcript') return 'Review the dictation before continuing.';
+  if (code === 'instruction_required') return 'Write a message to start the build.';
+  if (code === 'point_in_voice') return 'End the call before sending this comment as text.';
+  if (code === 'executor_attachments_full') return 'Remove attachments before sending.';
+  if (code === 'executor_delivery_unknown') return 'The message may have arrived. Check the thread before resending.';
+  if (code === 'delivery_unknown') return 'The voice message may have arrived. Check the thread before resending.';
+  if (code.startsWith('speech_playback_')) return 'Could not play the Executor reply. Read it in the conversation.';
   if (code === 'tagged_message_too_long')
     return 'Message too long with tagged assets. Shorten the message, remove tags, or remove a text attachment.';
   if (action === 'send') return 'Message not sent.';

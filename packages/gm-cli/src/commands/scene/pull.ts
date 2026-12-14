@@ -26,7 +26,7 @@ export const command: GmCommand = {
     const ticket = await ticketFor(ctx);
     const author = `agent:${ticket}`;
     const pack = typeof flags.pack === 'string' ? flags.pack : undefined;
-    const remote = sceneRemote(ctx, ticket, ref.scene);
+    const remote = sceneRemote(ctx, ticket, ref.game, ref.scene);
     const store = await withSceneLock(ref, async () => {
       const local = async () => persistMigration(ref, await readStore(ref, pack), author, new Date());
       if (!remote) return local();

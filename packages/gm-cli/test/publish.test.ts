@@ -841,7 +841,7 @@ describe('gm publish', () => {
     ]);
     const upload = requests.find((r) => r.method === 'POST')!;
     expect(upload).toMatchObject({ url: '/internal/operator/games/blobs/builds', token: TOKEN, sha: remoteSha });
-    expect(requests.some((r) => r.url.endsWith('/builds/build_publish/access') && r.token === TOKEN)).toBe(true);
+    expect(requests.some((r) => r.url.endsWith('/builds/build_publish/access'))).toBe(false);
     const review = requests.find((r) => r.url.endsWith('/prototype-reviews'))!;
     expect(JSON.parse(review.body.toString())).toMatchObject({
       track: 'prototype-publish',

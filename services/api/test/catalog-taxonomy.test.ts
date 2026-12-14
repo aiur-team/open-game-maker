@@ -1,12 +1,30 @@
+import { mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { schema } from '@ogm/db';
-import type { CatalogIndex } from '@ogm/asset-cards';
-import { expect, it, vi } from 'vitest';
+import {
+  buildIndex,
+  INDEX_PATH,
+  openPublishedCatalog,
+  writeCatalogSnapshot,
+  writeIndex,
+  type CatalogIndex,
+} from '@ogm/asset-cards';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
 import { allowlistRoutes, prefix } from '../src/asset-allowlist/routes.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
 
-it('serves authorized game-scoped taxonomy counts with pack exclusions', async () => {
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+it.each([false, true])('serves scoped taxonomy (SQLite: %s)', checkScopedTaxonomy, 60_000);
+
+async function checkScopedTaxonomy(published: boolean) {
   const creator = 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X7';
   const other = 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X8';
   const game = 'g_01K8Z6Y7X8P9Q0R1S2T3V4W5X9';
@@ -38,6 +56,7 @@ it('serves authorized game-scoped taxonomy counts with pack exclusions', async (
     })
     .run();
   const asset = {
+    title: 'Asset',
     kind: 'sprite',
     style: 'pixel-art',
     license: 'CC0-1.0',
@@ -62,6 +81,11 @@ it('serves authorized game-scoped taxonomy counts with pack exclusions', async (
       { ...asset, id: 'three', pack: { id: 'other' } },
     ],
     packs: [],
+    catalogPackCount: 0,
+    generation: 'fixture',
+    recovered: new Map(),
+    toolRecoveryInputs: [],
+    uncardedRoots: [],
   } as unknown as CatalogIndex;
   const execute = vi.fn(async () => ({
     ok: true as const,
@@ -90,11 +114,24 @@ it('serves authorized game-scoped taxonomy counts with pack exclusions', async (
       ],
     },
   }));
+  const root = published ? mkdtempSync(join(tmpdir(), 'catalog-taxonomy-published-')) : undefined;
+  if (root) roots.push(root);
+  const publish = async () => {
+    if (!root) return catalog;
+    const index = await buildIndex(root);
+    await writeIndex(root, index);
+    await writeCatalogSnapshot(root, catalog, index, Date.now());
+    const snapshot = openPublishedCatalog(root);
+    expect(snapshot?.assets).toEqual([]);
+    snapshot!.usedIn = new Map(catalog.assets.map(({ id, usedIn }) => [id, usedIn]));
+    return snapshot!;
+  };
+  let source = await publish();
   const app = createApp(deps);
   app.route(
     prefix,
     allowlistRoutes(
-      async () => catalog,
+      async () => source,
       () => ({ execute }),
     ),
   );
@@ -120,7 +157,12 @@ it('serves authorized game-scoped taxonomy counts with pack exclusions', async (
   expect((await app.request(`${url}?view=unknown`, { headers: asUser(creator) })).status).toBe(400);
   const branch = `${url}/assets?type=visual&look=pixel-art&family=pixel-art&content=unknown&pack=pack`;
   expect((await app.request(branch, { headers: asUser(other) })).status).toBe(404);
-  const firstPage = await app.request(`${branch}&scope=all&limit=1`, { headers: asUser(creator) });
+  const [firstPage, parallelPage] = await Promise.all([
+    app.request(`${branch}&scope=all&limit=1`, { headers: asUser(creator) }),
+    app.request(`${branch}&scope=all&limit=2`, { headers: asUser(creator) }),
+  ]);
+  expect(parallelPage.status).toBe(200);
+  expect(await parallelPage.json()).toMatchObject({ assets: [{ id: 'one' }, { id: 'two' }] });
   expect(firstPage.status).toBe(200);
   const firstBody = (await firstPage.json()) as {
     assets: { id: string; usedIn: { game: string; file: string; line: number }[] }[];
@@ -153,6 +195,7 @@ it('serves authorized game-scoped taxonomy counts with pack exclusions', async (
     genres: ['ambient'],
     pack: { id: 'audio' },
   } as unknown as CatalogIndex['assets'][number]);
+  source = await publish();
   const audio = await app.request(`${url}/assets?scope=all&type=audio&audioKind=music&audioStyle=ambient&pack=audio`, {
     headers: asUser(creator),
   });
@@ -291,4 +334,18 @@ it('serves authorized game-scoped taxonomy counts with pack exclusions', async (
   });
   const legacyPage = await app.request(`${branch}&scope=all&state=disliked`, { headers: asUser(creator) });
   expect(await legacyPage.json()).toMatchObject({ assets: [{ id: 'two' }], nextCursor: null });
-}, 60_000);
+  if (root) {
+    const path = join(root, INDEX_PATH);
+    renameSync(path, `${path}.older`);
+    execute.mockClear();
+    const staleGrant = await app.request(decisionUrl, {
+      method: 'PATCH',
+      headers: { ...asUser(creator), 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: ['one'], state: 'allowed' }),
+    });
+    expect(staleGrant.status).toBe(503);
+    expect(execute).not.toHaveBeenCalled();
+    const staleRead = await app.request(`${url}?scope=all`, { headers: asUser(creator) });
+    expect(await staleRead.json()).toMatchObject({ total: 4 });
+  }
+}

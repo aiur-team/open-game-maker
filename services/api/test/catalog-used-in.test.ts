@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { run } from '../../../packages/gm-cli/src/cli.js';
 import { createApp } from '../src/app/app.js';
 import { catalogCache } from '../src/catalog/cache.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
+import { publishCatalog } from './publish-catalog.js';
 
 const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
 const WALL = 't1:kenney-mini-dungeon/wall@2.0';
@@ -78,6 +79,7 @@ it('serves the same used-in places through the API as gm assets used-in prints',
       },
     ]);
     const app = createApp(deps);
+    await publishCatalog(root);
     app.route(prefix, catalogRoutes({ assetsRoot: root }));
     for (const id of [ORC, WALL]) {
       const response = await app.request(`/api/catalog/assets/${encodeURIComponent(id)}`, {
@@ -94,26 +96,18 @@ it('serves the same used-in places through the API as gm assets used-in prints',
   }
 }, 180_000);
 
-it('picks up a rebuilt index without a restart', async () => {
+it('picks up updated usage without rebuilding the catalogue', async () => {
   const { root, repo, game } = await fixture();
   try {
     await gm(['assets', 'used-in', '--write'], repo, root);
-    let now = 0;
-    const load = catalogCache(root, () => now);
-    expect((await load())?.assets.find((asset) => asset.id === WALL)?.usedIn).toHaveLength(1);
+    await publishCatalog(root);
+    const load = catalogCache(root);
+    expect((await load())?.snapshot.asset(WALL)?.usedIn).toHaveLength(1);
 
-    // The game stops using the wall and the next merge's publish rebuilds the index.
+    // A game publish updates the usage file independently of the catalogue snapshot.
     writeFileSync(join(game, 'src', 'arena.ts'), `spawn('${ORC}');\n`);
     await gm(['assets', 'used-in', '--write'], repo, root);
-    now = 6000;
-    await load();
-    await vi.waitFor(
-      async () => expect((await load())?.assets.find((asset) => asset.id === WALL)?.usedIn).toEqual([]),
-      {
-        timeout: 20_000,
-        interval: 100,
-      },
-    );
+    expect((await load())?.snapshot.asset(WALL)?.usedIn).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -124,8 +118,9 @@ it('keeps serving the catalogue, with no usage, when the used-in index is damage
   try {
     mkdirSync(join(root, 'index'), { recursive: true });
     writeFileSync(join(root, 'index', 'used-in.json'), '{"version": 1, "games": {');
+    await publishCatalog(root);
     const catalogue = await catalogCache(root)();
-    expect(catalogue?.assets.find((asset) => asset.id === ORC)?.usedIn).toEqual([]);
+    expect(catalogue?.snapshot.asset(ORC)?.usedIn).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

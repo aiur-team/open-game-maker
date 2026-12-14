@@ -7,6 +7,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
+import type { SceneHead } from '@ogm/contracts/browser';
 import type { TextEntryOptions } from '@ogm/contracts/game';
 import { gameManifestSchema } from '@ogm/contracts/game';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
@@ -34,13 +35,17 @@ export interface HostBridgeOptions {
   iframe: HTMLIFrameElement;
   origin: string;
   opaqueOrigin?: boolean;
+  offlineNonce?: string;
   ownedData?: boolean;
   hello: Extract<HostToGame, { t: 'hello' }>['payload'];
   role: () => Role;
   readyTimeoutMs?: number;
+  /** Accept bounded, trusted host-side asset progress before game startup. */
+  authenticatedBoot?: boolean;
   requestTimeoutMs?: number;
   monitorIntervalMs?: number;
   now?: () => number;
+  onSceneStartupProgress?: () => void;
   onFatal?: (failure: HostFailure) => void;
   onTextEntry?: (request: TextEntryOptions, reply: (value: string | null) => void) => void;
   transportFactory?: TransportFactory;
@@ -49,6 +54,15 @@ export interface HostBridgeOptions {
 export function canApply(role: Role): boolean {
   return role === 'owner' || role === 'editor';
 }
+
+const editorMessages = new Set<HostToGame['t']>([
+  'design.apply',
+  'hd2d.apply',
+  'mode.set',
+  'editor.action',
+  'editor.scene.load',
+  'editor.arena',
+]);
 
 const readyPadEnvelope = z.looseObject({
   t: z.literal('ready'),
@@ -104,15 +118,21 @@ export class HostBridge {
   private resolveReady!: (payload: ReadyPayload) => void;
   private rejectReady!: (error: Error) => void;
   private readyPayload: ReadyPayload | undefined;
+  private readonly authenticatedBootDeadline: number | undefined;
   private textEntryRequestId: string | undefined;
   private textEntryResult: { id: string; value: string | null } | undefined;
   private readyTimer: ReturnType<typeof setTimeout> | undefined;
+  private sceneActivityStartedAt: number | undefined;
+  private readonly startupScenes = new Set<string>();
+  private sceneStartupFailures = 0;
+  private sceneFailureStartedAt: number | undefined;
   private monitorTimer: ReturnType<typeof setInterval> | undefined;
   private observedDrops = 0;
   private closed = false;
 
   constructor(private readonly options: HostBridgeOptions) {
     this.now = options.now ?? (() => performance.now());
+    this.authenticatedBootDeadline = options.authenticatedBoot ? this.now() + 5 * 60_000 : undefined;
     this.whenReady = new Promise((resolve, reject) => {
       this.resolveReady = resolve;
       this.rejectReady = reject;
@@ -132,6 +152,7 @@ export class HostBridge {
     this.transport = factory(options.iframe, {
       gameOrigin: options.origin,
       ...(options.opaqueOrigin ? { opaqueOrigin: true } : {}),
+      ...(options.offlineNonce ? { offlineNonce: options.offlineNonce } : {}),
       validate: parseInbound,
       onMessage: (message) => this.receive(message),
       hello,
@@ -141,7 +162,7 @@ export class HostBridge {
         this.fatal('bridge-connect', error instanceof Error ? error.message : 'bridge connection failed');
       }
     });
-    this.armReadyTimer();
+    this.armReadyTimer(options.readyTimeoutMs ?? (options.authenticatedBoot ? 120_000 : undefined));
     const monitorIntervalMs = options.monitorIntervalMs ?? 250;
     if (monitorIntervalMs > 0) {
       this.monitorTimer = setInterval(() => this.monitorDrops(), monitorIntervalMs);
@@ -153,20 +174,19 @@ export class HostBridge {
     return dropped.invalid + dropped.rateLimited + dropped.tooLarge;
   }
 
+  /** Reset the startup idle timer only for a bounded authenticated asset boot. */
+  noteAuthenticatedBootProgress(): void {
+    if (this.closed || this.readyPayload || this.authenticatedBootDeadline === undefined) return;
+    this.armReadyTimer();
+  }
+
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
     return this.sendTracked(type, payload) !== undefined;
   }
 
   /** Return the envelope id so callers can match an acknowledgment to this particular update. */
   sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined {
-    if (
-      (type === 'design.apply' ||
-        type === 'hd2d.apply' ||
-        type === 'mode.set' ||
-        type === 'editor.action' ||
-        type === 'editor.arena') &&
-      !canApply(this.options.role())
-    ) {
+    if (editorMessages.has(type) && !canApply(this.options.role())) {
       this.report(this.failureForHost({ code: 'forbidden', message: `${type} is not allowed for the current role` }));
       return undefined;
     }
@@ -181,11 +201,41 @@ export class HostBridge {
         (parsed.data.t === 'mode.set' && parsed.data.payload.mode === 'edit'))
     )
       return undefined;
-    if (!this.readyPayload) {
+    if (!this.readyPayload && parsed.data.t !== 'scenes.result') {
       this.queued.push(parsed.data);
       return parsed.data.id;
     }
+    let sceneStartupProgress = false;
+    // Finished scene requests are startup progress, including failures a game may handle with a fallback.
+    if (!this.readyPayload && parsed.data.t === 'scenes.result') {
+      const now = this.now();
+      this.sceneActivityStartedAt ??= now;
+      if (parsed.data.payload.ok && parsed.data.payload.kind === 'read') {
+        const doc = parsed.data.payload.head.doc;
+        const key = `${doc.game}/${doc.scene}`;
+        if (!this.startupScenes.has(key) && this.startupScenes.size < 1_000) {
+          this.startupScenes.add(key);
+          this.sceneActivityStartedAt = now;
+        }
+      }
+      // A retry loop must not keep the loading screen alive forever, even if some requests succeed.
+      if (now - this.sceneActivityStartedAt < 120_000) {
+        if (parsed.data.payload.ok) {
+          this.sceneStartupFailures = 0;
+          this.sceneFailureStartedAt = undefined;
+          sceneStartupProgress = true;
+        } else {
+          // Give a failed pool time to settle, but bound both the number and duration of retries.
+          this.sceneFailureStartedAt ??= now;
+          sceneStartupProgress = this.sceneStartupFailures++ < 1_000 && now - this.sceneFailureStartedAt < 120_000;
+        }
+      }
+    }
     this.transport.send(parsed.data);
+    if (sceneStartupProgress) {
+      this.armReadyTimer();
+      this.options.onSceneStartupProgress?.();
+    }
     return parsed.data.id;
   }
 
@@ -245,13 +295,18 @@ export class HostBridge {
     }
   }
 
-  /** Serialize the running game now, for a named snapshot (#2330). Games built before it time out. */
-  async captureSave(): Promise<HostPayload<'save.restore'>> {
+  /** Serialize the running game now. Games built before capture support time out. */
+  async captureSave(payload: HostPayload<'save.capture'> = {}): Promise<HostPayload<'save.restore'>> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
-    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'save.capture', payload: {} });
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'save.capture', payload });
     const reply = await this.transport.request<Envelope<string, unknown>>(request, 2000);
     const result = gameToHostSchema.safeParse(reply);
-    if (result.success && result.data.t === 'save.captured') return this.saveForHost(result.data.payload.save);
+    if (result.success && result.data.t === 'save.captured') {
+      if (payload.forAutoSave && !result.data.payload.autoSaveReady) {
+        throw new Error('This game build does not support manual Auto saves');
+      }
+      return this.saveForHost(result.data.payload.save);
+    }
     if (result.success && result.data.t === 'error') throw new Error(this.failureForHost(result.data.payload).message);
     throw new TypeError('invalid save.captured reply');
   }
@@ -295,6 +350,21 @@ export class HostBridge {
     const result = gameToHostSchema.safeParse(reply);
     if (!result.success || result.data.t !== 'editor.picked') throw new TypeError('invalid editor.picked reply');
     return result.data.payload.targets;
+  }
+
+  async loadScene(head: SceneHead): Promise<void> {
+    if (!this.readyPayload) throw new BridgeError('not_ready');
+    if (!canApply(this.options.role())) throw new Error('Scene loading is not allowed for the current role');
+    if (!this.readyPayload.sceneLoading) throw new Error('This build cannot load saved scenes');
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'editor.scene.load', payload: head });
+    const reply = await this.transport.request<Envelope<string, unknown>>(
+      request,
+      this.options.requestTimeoutMs ?? 10_000,
+    );
+    const result = gameToHostSchema.safeParse(reply);
+    if (!result.success || result.data.t !== 'editor.scene.loaded')
+      throw new TypeError('invalid editor.scene.loaded reply');
+    if (!result.data.payload.ok) throw new Error(result.data.payload.reason);
   }
 
   on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void {
@@ -352,14 +422,7 @@ export class HostBridge {
       if (this.readyTimer) clearTimeout(this.readyTimer);
       this.resolveReady(parsed.data.payload);
       for (const queued of this.queued.splice(0)) {
-        if (
-          (queued.t === 'design.apply' ||
-            queued.t === 'hd2d.apply' ||
-            queued.t === 'mode.set' ||
-            queued.t === 'editor.action' ||
-            queued.t === 'editor.arena') &&
-          !canApply(this.options.role())
-        ) {
+        if (editorMessages.has(queued.t) && !canApply(this.options.role())) {
           this.report(
             this.failureForHost({ code: 'forbidden', message: `${queued.t} is not allowed for the current role` }),
           );
@@ -370,7 +433,7 @@ export class HostBridge {
     }
     /*
      * A game still downloading its startup assets reports load.progress before ready. Each report restarts the
-     * deadline, so a slow phone link only fails when the frame goes silent (Dusk Helm on iPhone, 2026-11-24).
+     * idle timer, so slow phone links can keep booting while data arrives (Dusk Helm on iPhone, 2026-11-24).
      */
     if (parsed.data.t === 'load.progress' && !this.readyPayload) this.armReadyTimer();
     if (parsed.data.t === 'host.textEntry.open' && this.options.onTextEntry) {
@@ -393,7 +456,11 @@ export class HostBridge {
     let payload: unknown = parsed.data.payload;
     if (parsed.data.t === 'error') {
       const { code, message } = parsed.data.payload;
-      if (code === 'runtime-unsupported' || (code === 'boot_failed' && this.textEntryRequestId)) {
+      if (
+        code === 'runtime-unsupported' ||
+        code === 'runtime-out-of-memory' ||
+        (code === 'boot_failed' && this.textEntryRequestId)
+      ) {
         return this.fatal(code, message);
       }
       const failure = this.failureForHost(parsed.data.payload);
@@ -414,10 +481,14 @@ export class HostBridge {
     }
   }
 
-  private armReadyTimer(): void {
+  private armReadyTimer(timeoutMs = this.options.readyTimeoutMs ?? 30_000): void {
+    if (this.authenticatedBootDeadline !== undefined) {
+      const remaining = this.authenticatedBootDeadline - this.now();
+      if (remaining <= 0 && this.readyTimer !== undefined) return;
+      timeoutMs = Math.max(0, Math.min(timeoutMs, remaining));
+    }
     if (this.readyTimer) clearTimeout(this.readyTimer);
     if (this.textEntryRequestId) return;
-    const timeoutMs = this.options.readyTimeoutMs ?? 30_000;
     this.readyTimer = setTimeout(() => this.fatal('ready-timeout', 'game did not become ready in time'), timeoutMs);
   }
 

@@ -14,6 +14,7 @@ import { assetDecisionResolver } from '@ogm/contracts';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import type { CatalogSource } from '../catalog/cache.js';
 import { productionCatalog } from '../catalog/production.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import { CommitUnavailable, HttpCommitClient, type CommitClient } from '../releases/commit-client.js';
@@ -48,7 +49,9 @@ const assetIds = new WeakMap<
   { length: number; byId: Map<string, CatalogIndex['assets'][number]> }
 >();
 
-function indexedAssetById(index: CatalogIndex, id: string) {
+function indexedAssetById(index: CatalogSource, id: string) {
+  const published = index.snapshot?.asset(id);
+  if (published) return published;
   let ids = assetIds.get(index.assets);
   if (ids?.length !== index.assets.length) {
     ids = { length: index.assets.length, byId: new Map() };
@@ -58,7 +61,7 @@ function indexedAssetById(index: CatalogIndex, id: string) {
   return ids.byId.get(id);
 }
 
-function assetById(index: CatalogIndex, id: string) {
+function assetById(index: CatalogSource, id: string) {
   const found = indexedAssetById(index, id);
   if (found) return found;
   if (!index.atlas || !isAtlasSpriteId(id)) return undefined;
@@ -79,7 +82,7 @@ function assetById(index: CatalogIndex, id: string) {
 }
 
 /** Resolve decision subjects once, including lazy atlas rows in one SQLite query. */
-function decisionAssets(index: CatalogIndex, ids: readonly string[]) {
+function decisionAssets(index: CatalogSource, ids: readonly string[]) {
   const result = new Map<string, { pack: { id: string }; canAllow: boolean }>();
   const atlasIds: string[] = [];
   for (const id of ids) {
@@ -99,7 +102,7 @@ function decisionAssets(index: CatalogIndex, ids: readonly string[]) {
 }
 
 export function allowlistRoutes(
-  index: () => Promise<CatalogIndex | undefined>,
+  index: () => Promise<CatalogSource | undefined>,
   commitFor?: (c: ApiBindings['Variables']['deps']) => CommitClient,
   thumbnails?: TaxonomyThumbnailConfig,
 ): Hono<ApiBindings> {
@@ -149,7 +152,8 @@ export function allowlistRoutes(
       if (!isCurrentGameEditor(c.get('deps'), game, principal)) return c.json({ error: 'forbidden' }, 403);
       const body = await parseBody(c, decisionChange);
       const catalog = await index();
-      if (!catalog) return c.json({ error: 'catalog_unavailable' }, 503);
+      if (!catalog || (body.state === 'allowed' && catalog.snapshot?.isCurrent() === false))
+        return c.json({ error: 'catalog_unavailable' }, 503);
       const resolved = decisionAssets(catalog, body.ids);
       if (body.ids.some((id) => !resolved.has(id) || (body.state === 'allowed' && !resolved.get(id)?.canAllow)))
         return c.json({ error: 'unknown_asset' }, 400);
@@ -238,7 +242,8 @@ export function allowlistRoutes(
       if (!isCurrentGameEditor(c.get('deps'), game, principal)) return c.json({ error: 'forbidden' }, 403);
       const body = await parseBody(c, rules);
       const catalog = await index();
-      if (!catalog) return c.json({ error: 'catalog_unavailable' }, 503);
+      if (!catalog || ((body.packAdditions.length || body.restore.length) && catalog.snapshot?.isCurrent() === false))
+        return c.json({ error: 'catalog_unavailable' }, 503);
       if (
         body.packAdditions.some((id) => {
           const pack = catalog.packs.find((item) => item.id === id);
@@ -295,7 +300,7 @@ export function allowlistRoutes(
       if (!isCurrentGameEditor(c.get('deps'), game, principal)) return c.json({ error: 'forbidden' }, 403);
       const body = await parseBody(c, change);
       const catalog = await index();
-      if (!catalog) return c.json({ error: 'catalog_unavailable' }, 503);
+      if (!catalog || catalog.snapshot?.isCurrent() === false) return c.json({ error: 'catalog_unavailable' }, 503);
       const resolved = decisionAssets(catalog, body.ids);
       if (body.ids.some((id) => !resolved.get(id)?.canAllow)) return c.json({ error: 'unknown_asset' }, 400);
       const deps = c.get('deps');

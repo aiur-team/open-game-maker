@@ -28,6 +28,7 @@ const leaning = (tile: ReturnType<Page['locator']>) =>
 
 test('leans toward a sliding thumb and eases back without opening the game', async ({ page }) => {
   const { tile, box, at, lift } = await open(page, 'no-preference');
+  const resting = await tile.evaluate((element) => getComputedStyle(element).transform);
   const y = box.y + box.height / 2;
   await at('touchStart', box.x + box.width * 0.2, y);
   for (let step = 1; step <= 6; step += 1) await at('touchMove', box.x + box.width * (0.2 + step * 0.1), y);
@@ -35,7 +36,7 @@ test('leans toward a sliding thumb and eases back without opening the game', asy
   expect(await leaning(tile)).toBe(true);
   await lift();
   await expect(tile).not.toHaveClass(/is-tilting/);
-  await expect.poll(() => leaning(tile)).toBe(false);
+  await expect.poll(() => tile.evaluate((element) => getComputedStyle(element).transform)).toBe(resting);
   await page.waitForTimeout(500);
   await expect(page.locator('[data-game-id="g_2"]')).not.toHaveClass(/is-selected/);
 });

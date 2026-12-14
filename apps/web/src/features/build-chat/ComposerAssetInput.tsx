@@ -9,25 +9,25 @@ import { ComposerAssetDrawer, type ComposerAssetGame } from './ComposerAssetDraw
 const slotStyles = `
   slot[name='asset-tags'] { display:contents; }
   slot[name='asset-send'] { display:none; }
-  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-live])) .send:disabled { display:none; }
-  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-live])) .send:disabled + slot[name='asset-send'] { display:contents; }
+  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-live], [data-live-call])) .send:disabled { display:none; }
+  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-live], [data-live-call])) .send:disabled + slot[name='asset-send'] { display:contents; }
   ::slotted([slot='asset-send']) { order:5; }
 `;
 
 export function ComposerAssetInput({
   composer,
-  sending,
   placeholder,
   draftOnly,
   attachmentsEnabled,
+  sendDisabled,
   draftKey,
   game,
 }: {
   composer: RefObject<ComposerElement | null>;
-  sending: RefObject<boolean>;
   placeholder: string;
   draftOnly: boolean;
   attachmentsEnabled: boolean;
+  sendDisabled: boolean;
   draftKey: string;
   game?: ComposerAssetGame;
 }) {
@@ -37,8 +37,9 @@ export function ComposerAssetInput({
 
   useLayoutEffect(() => {
     defineComposer();
-    const shadow = composer.current?.shadowRoot;
-    if (!shadow || draftOnly) return;
+    const element = composer.current;
+    if (!element?.shadowRoot || draftOnly) return;
+    const shadow = element.shadowRoot;
     // Project the host controls into the pinned upstream composer without forking its attachment implementation.
     const style = document.createElement('style');
     style.textContent = slotStyles;
@@ -53,6 +54,16 @@ export function ComposerAssetInput({
     const attach = shadow.querySelector<HTMLButtonElement>('[part="attach"]');
     attach?.setAttribute('aria-haspopup', 'dialog');
     attach?.setAttribute('aria-label', 'Add assets');
+    // The asset drawer can tag catalogue assets before the conversation accepts file uploads.
+    const showAssetPicker = () => {
+      if (attach?.hidden && !element.hasAttribute('data-recording')) attach.hidden = false;
+    };
+    const observer = !attachmentsEnabled && attach ? new MutationObserver(showAssetPicker) : undefined;
+    if (observer && attach) {
+      observer.observe(attach, { attributes: true, attributeFilter: ['hidden'] });
+      observer.observe(element, { attributes: true, attributeFilter: ['data-recording'] });
+      showAssetPicker();
+    }
     const openDrawer = (event: MouseEvent) => {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -60,6 +71,7 @@ export function ComposerAssetInput({
     };
     attach?.addEventListener('click', openDrawer, true);
     return () => {
+      observer?.disconnect();
       attach?.removeEventListener('click', openDrawer, true);
       attach?.removeAttribute('aria-haspopup');
       attach?.setAttribute('aria-label', 'Attach files');
@@ -67,11 +79,11 @@ export function ComposerAssetInput({
       tags.remove();
       send.remove();
     };
-  }, [composer, draftOnly]);
+  }, [composer, draftOnly, attachmentsEnabled]);
 
   const sendTagsOnly = async () => {
     const element = composer.current;
-    if (!element?.onSend || !canSendOnlyTags(element) || sending.current || !readChatAssets(draftKey).length) return;
+    if (sendDisabled || !element?.onSend || !canSendOnlyTags(element) || !readChatAssets(draftKey).length) return;
     // The upstream composer accepts text and files. Add the host's asset-only send through the same adapter.
     setSendingTagsOnly(true);
     try {
@@ -89,6 +101,7 @@ export function ComposerAssetInput({
     const element = composer.current;
     if (
       draftOnly ||
+      sendDisabled ||
       !assets.length ||
       event.key !== 'Enter' ||
       event.shiftKey ||
@@ -112,6 +125,7 @@ export function ComposerAssetInput({
           ref: composer,
           placeholder,
           'data-asset-tags': showTags ? '' : undefined,
+          'data-send-disabled': sendDisabled ? '' : undefined,
           onKeyDownCapture: sendTagsOnEnter,
         },
         showTags && (
@@ -132,7 +146,7 @@ export function ComposerAssetInput({
             aria-label="Send tagged assets"
             size="sm"
             tone="info"
-            disabled={sendingTagsOnly}
+            disabled={sendingTagsOnly || sendDisabled}
             onClick={() => void sendTagsOnly()}
           >
             <Icon name="send" />
@@ -167,6 +181,8 @@ function canSendOnlyTags(element: ComposerElement): boolean {
     !element.value.trim() &&
     !element.attachments.length &&
     !element.hasAttribute('data-recording') &&
-    !element.hasAttribute('data-voice-live')
+    !element.hasAttribute('data-voice-live') &&
+    !element.hasAttribute('data-live-call') &&
+    !element.shadowRoot?.querySelector('textarea')?.readOnly
   );
 }

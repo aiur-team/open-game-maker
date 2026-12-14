@@ -12,6 +12,7 @@ const validEnvironment = {
   OGM_GAMES_ROOT: './games',
   OGM_APP_ORIGIN: 'https://makeopen.games',
   OGM_API_INTERNAL_URL: 'http://127.0.0.1:4300',
+  OGM_ARTIFACT_PROOF_SECRET: 'test-artifact-proof-secret',
 };
 const defaultWorkerScript = fileURLToPath(new URL('../../../packages/host/dist/game-cache.js', import.meta.url));
 
@@ -25,12 +26,38 @@ describe('games-host environment', () => {
       workerScript: defaultWorkerScript,
       releaseGate: false,
       requireGameGrants: true,
+      enforceFrameAssetAuth: false,
       audioOutput: true,
       apiInternalUrl: 'http://127.0.0.1:4300',
+      artifactProofSecret: 'test-artifact-proof-secret',
     });
     // The iPhone audio hand-off's deploy-free off switch (#1636).
     expect(loadGamesHostEnv({ ...validEnvironment, OGM_GAMES_AUDIO_OUTPUT: 'false' }).audioOutput).toBe(false);
   });
+
+  it('allows a staged deployment without a proof secret', () => {
+    const config = loadGamesHostEnv({ ...validEnvironment, OGM_ARTIFACT_PROOF_SECRET: undefined });
+    expect(config).toMatchObject({ enforceFrameAssetAuth: false, requireGameGrants: true });
+    expect(config.artifactProofSecret).toBeUndefined();
+  });
+
+  it.each([undefined, '', 's3cr3t'])(
+    'requires a valid proof secret in enforced mode without disclosing it',
+    (secret) => {
+      try {
+        loadGamesHostEnv({
+          ...validEnvironment,
+          OGM_ENFORCE_FRAME_ASSET_AUTH: 'true',
+          OGM_ARTIFACT_PROOF_SECRET: secret,
+        });
+        throw new Error('expected configuration to fail');
+      } catch (error) {
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toContain('OGM_ARTIFACT_PROOF_SECRET');
+        if (secret) expect((error as Error).message).not.toContain(secret);
+      }
+    },
+  );
 
   it('uses the existing API port when the games environment has no API URL', () => {
     const directory = mkdtempSync(join(tmpdir(), 'games-host-api-'));

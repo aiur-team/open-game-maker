@@ -1,7 +1,7 @@
 .catalogue-screen {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  height: calc(100dvh - var(--executor-chat-clearance, 0px));
   min-height: 0;
   color: var(--ogm-ink-ink);
   font-family: var(--ogm-font-body);

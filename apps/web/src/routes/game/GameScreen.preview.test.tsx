@@ -44,7 +44,7 @@ const editorApi = vi.hoisted(() => ({
   postAnalyticsEvent: vi.fn(),
   putSave: vi.fn(),
   releaseLease: vi.fn(),
-  requestDraftGrant: vi.fn(),
+  requestSceneGrant: vi.fn(),
   submitReapply: vi.fn(),
 }));
 
@@ -121,6 +121,7 @@ function GameMenuProbe() {
               type="button"
               aria-label={action.label}
               disabled={action.disabled}
+              title={action.title}
               onClick={() => {
                 if (action.checked === undefined) setOpen(false);
                 action.onSelect();
@@ -155,7 +156,7 @@ beforeEach(() => {
   preview.mountSceneryPreview.mockReturnValue(host.controller);
   useDock.getState().reset();
   editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', canEdit: true, ownerId: 'owner' });
-  editorApi.requestDraftGrant.mockResolvedValue({ grant: 'test-grant' });
+  editorApi.requestSceneGrant.mockResolvedValue({ grant: 'scene-grant' });
   editorApi.getFallbackPalette.mockResolvedValue({ mode: 'request', palette: { categories: [], items: [] } });
   editorApi.getEditorPreviews.mockResolvedValue({ previews: [] });
   editorApi.getEditorStage.mockResolvedValue({ stage: null });
@@ -198,11 +199,10 @@ afterEach(() => {
 });
 
 describe('GameScreen previews', () => {
-  it('obtains an owner grant before mounting a draft', async () => {
+  it('mounts drafts through authenticated frame assets', async () => {
     renderGame('/g/game?mode=edit');
-    await waitFor(() => expect(editorApi.requestDraftGrant).toHaveBeenCalledWith('game', 'build'));
     await waitFor(() =>
-      expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ draftGrant: 'test-grant' })),
+      expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ authenticatedAssets: true })),
     );
   });
   it('advances from an approved concept to a populated scenery diorama', async () => {
@@ -363,14 +363,31 @@ describe('GameScreen previews', () => {
     });
     editorApi.getEditorPreviews.mockResolvedValue({
       previews: [
-        { ticket: '12', branchId: 'main', buildId: 'preview-1', accessId: 'pv-1', createdAt: '2026-11-13T00:00:00Z' },
+        {
+          ticket: '12',
+          branchId: 'main',
+          buildId: 'preview-11111111-1111-1111-1111-111111111111',
+          accessId: 'pv-1',
+          createdAt: '2026-11-13T00:00:00Z',
+        },
       ],
     });
     renderGame('/g/game?mode=edit');
     await waitFor(() =>
-      expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'pv-1', preview: true })),
+      expect(host.mountGameFrame).toHaveBeenCalledWith(
+        expect.objectContaining({
+          buildId: 'preview-11111111-1111-1111-1111-111111111111',
+          preview: true,
+          previewTicket: '12',
+          authenticatedAssets: true,
+        }),
+      ),
     );
-    expect(editorApi.getPreviewDesign).toHaveBeenCalledWith('game', '12', 'preview-1');
+    expect(editorApi.getPreviewDesign).toHaveBeenCalledWith(
+      'game',
+      '12',
+      'preview-11111111-1111-1111-1111-111111111111',
+    );
     expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument();
     expect(preview.mountSceneryPreview).not.toHaveBeenCalled();
     act(() =>
@@ -401,9 +418,18 @@ describe('GameScreen previews', () => {
         },
       }),
     );
-    await waitFor(() => expect(editorApi.getScenerySource).toHaveBeenCalledWith('game', 'main', 'preview-1'));
+    await waitFor(() =>
+      expect(editorApi.getScenerySource).toHaveBeenCalledWith(
+        'game',
+        'main',
+        'preview-11111111-1111-1111-1111-111111111111',
+      ),
+    );
     const item = await screen.findByRole('button', { name: 'Skeleton' });
-    expect(item.querySelector('img')).toHaveAttribute('src', 'http://127.0.0.1:10000/p/game/pv-1/art/skeleton.png');
+    expect(item.querySelector('img')).toHaveAttribute(
+      'src',
+      '/api/v1/artifacts/media/p/game/12/preview-11111111-1111-1111-1111-111111111111/art/skeleton.png',
+    );
     fireEvent.pointerDown(item, { pointerId: 1 });
     const canvas = screen.getByLabelText('Editor canvas');
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
@@ -420,7 +446,13 @@ describe('GameScreen previews', () => {
     });
     editorApi.getEditorPreviews.mockResolvedValue({
       previews: [
-        { ticket: '12', branchId: 'other', buildId: 'preview-1', accessId: 'pv-1', createdAt: '2026-11-13T00:00:00Z' },
+        {
+          ticket: '12',
+          branchId: 'other',
+          buildId: 'preview-11111111-1111-1111-1111-111111111111',
+          accessId: 'pv-1',
+          createdAt: '2026-11-13T00:00:00Z',
+        },
       ],
     });
     editorApi.getEditorStage.mockResolvedValue({ stage: { kind: 'image', url: 'https://example.test/concept.webp' } });
@@ -440,11 +472,21 @@ describe('GameScreen previews', () => {
     });
     editorApi.getEditorPreviews.mockResolvedValue({
       previews: [
-        { ticket: '12', branchId: 'b_side', buildId: 'preview-1', accessId: 'pv-1', createdAt: '2026-11-13T00:00:00Z' },
+        {
+          ticket: '12',
+          branchId: 'b_side',
+          buildId: 'preview-11111111-1111-1111-1111-111111111111',
+          accessId: 'pv-1',
+          createdAt: '2026-11-13T00:00:00Z',
+        },
       ],
     });
     renderGame('/g/game?v=b_side&mode=edit');
-    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'pv-1' })));
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenCalledWith(
+        expect.objectContaining({ buildId: 'preview-11111111-1111-1111-1111-111111111111' }),
+      ),
+    );
     act(() =>
       host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
         bridgeState: 'ready',
@@ -853,6 +895,72 @@ describe('GameScreen previews', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cave' }));
     await waitFor(() => expect(fallbackAdmission.admitJob).toHaveBeenCalledOnce());
     expect(fallbackAdmission.admitJob.mock.calls[0]?.[0].plan.summary).toContain('lighting to cave');
+    expect(fallbackAdmission.admitJob.mock.calls[0]?.[0].branchId).toBe('main');
+    expect(editorApi.postTransaction).not.toHaveBeenCalled();
+  });
+
+  it('disables agent lighting, fallback palette, and chat on a version without a build', async () => {
+    branchList.value = [{ id: 'b_side', name: 'side' }];
+    editorApi.getDesignSnapshot.mockResolvedValue({
+      rev: 0,
+      buildId: editorApi.NO_BUILD_ID,
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+    });
+    const lighting = {
+      version: 1,
+      items: [],
+      terrain: [],
+      lighting: 'warm-forest',
+      camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
+    };
+    editorApi.getScenerySource.mockResolvedValue({ scene: lighting, assets: [] });
+    editorApi.getFallbackPalette.mockResolvedValue({
+      mode: 'request',
+      palette: {
+        categories: [{ id: 'trees', label: 'Trees', kind: 'items' }],
+        items: [{ prefab: 't3:fixture/tree', label: 'Tree', category: 'trees' }],
+      },
+    });
+    const { container } = renderGame('/g/game?v=b_side&mode=edit');
+    await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled());
+    act(() =>
+      preview.mountSceneryPreview.mock.calls.at(-1)?.[3]({
+        bridgeState: 'ready',
+        dropped: 0,
+        manifest: {
+          capabilities: ['scenery'],
+          palette: { categories: [{ id: 'light', label: 'Light', kind: 'panel' }], items: [] },
+          tools: ['place'],
+          gizmos: {},
+          presentation: { minLogical: { w: 100, h: 100 } },
+          dimension: '3d',
+          view: 'fixed',
+        },
+      }),
+    );
+    const reason = 'Agent edits are only available on the main version.';
+    fireEvent.click(await screen.findByRole('button', { name: 'Trees' }));
+    const tree = screen.getByRole('button', { name: 'Tree' });
+    expect(tree).toBeDisabled();
+    expect(tree).toHaveAccessibleDescription(reason);
+    fireEvent.pointerDown(tree, { pointerId: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+    const cave = screen.getByRole('button', { name: 'Cave' });
+    expect(cave).toBeDisabled();
+    expect(cave).toHaveAccessibleDescription(reason);
+    fireEvent.click(cave);
+    const chat = screen.getByRole('button', { name: 'Chat' });
+    expect(chat).toBeDisabled();
+    expect(chat).toHaveAccessibleDescription(reason);
+    const hint = screen.getByText(reason);
+    expect(hint).toBeVisible();
+    expect(hint.closest('.game-stage')).not.toBeNull();
+    expect(container.querySelector('aiur-composer')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    const ask = await screen.findByRole('button', { name: 'Ask for a change' });
+    expect(ask).toBeDisabled();
+    expect(ask).toHaveAccessibleDescription(reason);
+    expect(fallbackAdmission.admitJob).not.toHaveBeenCalled();
     expect(editorApi.postTransaction).not.toHaveBeenCalled();
   });
 

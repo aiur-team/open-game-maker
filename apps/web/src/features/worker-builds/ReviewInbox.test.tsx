@@ -374,7 +374,7 @@ it('allows playing clips attached to a playable review', () => {
           {
             kind: 'preview',
             gameId: 'g',
-            preview: { ticket: '12', buildId: 'b', accessId: 'access', createdAt: '2026-01-01' },
+            preview: { ticket: '12', buildId: 'b', createdAt: '2026-01-01' },
             round: { id: 'a', ticket: '12', question: null, media: [{ kind: 'clip', url: '/clip.mp4' }], buildId: 'b' },
           },
         ]}
@@ -397,7 +397,7 @@ it('places a concept target beside a playable preview', () => {
           {
             kind: 'preview',
             gameId: 'g',
-            preview: { ticket: '12', buildId: 'b', accessId: 'access', createdAt: '2026-01-01' },
+            preview: { ticket: '12', buildId: 'b', createdAt: '2026-01-01' },
             round: {
               id: 'a',
               ticket: '12',
@@ -436,7 +436,7 @@ it('recovers an unavailable playable when its preview arrives', async () => {
             kind: 'preview',
             gameId: 'g',
             round,
-            preview: { ticket: '12', buildId: 'b', accessId: 'a', createdAt: '2026-01-01' },
+            preview: { ticket: '12', buildId: 'b', createdAt: '2026-01-01' },
           },
         ]}
       />

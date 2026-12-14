@@ -26,6 +26,8 @@ export const apiEnvSpec = {
   OGM_BLOB_PUT_MAX_BYTES: { kind: 'int', default: '67108864' },
   OGM_DATA_DIR: { kind: 'path' },
   OGM_GAMES_ROOT: { kind: 'path', required: false },
+  OGM_NEW_GAME_LOGO_WORKSPACE: { kind: 'path', required: false },
+  OGM_ASSETS_ROOT: { kind: 'path', required: false },
   OGM_GAMES_ORIGIN: { kind: 'url' },
   OGM_INTERNAL_TOKEN: { kind: 'secret' },
   OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret', required: false },
@@ -77,10 +79,14 @@ export const apiEnvSpec = {
   OGM_ARTIFACT_RELEASE_GATE: { kind: 'bool', required: false },
   OGM_GAME_RELEASE_CHECK: { kind: 'bool', required: false },
   OGM_REQUIRE_GAME_GRANTS: { kind: 'bool', required: false },
+  OGM_ENFORCE_FRAME_ASSET_AUTH: { kind: 'bool', required: false },
 } as const;
 
 export function loadApiEnv(source?: Record<string, string | undefined>) {
   const env = loadEnv('api', apiEnvSpec, source);
+  if (env.OGM_ENFORCE_FRAME_ASSET_AUTH && !env.OGM_ARTIFACT_PROOF_SECRET) {
+    throw new ConfigError('api', ['OGM_ARTIFACT_PROOF_SECRET'], []);
+  }
   if (env.OGM_PUBLIC_API_PORT === env.OGM_API_PORT) {
     throw new ConfigError('api', [], [{ name: 'OGM_PUBLIC_API_PORT', reason: 'must differ from OGM_API_PORT' }]);
   }

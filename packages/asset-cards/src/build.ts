@@ -9,11 +9,15 @@ import { readIndexJson, writeIndexJson } from './index-json.js';
 import {
   buildInfo,
   identityOf,
+  publishedIdentity,
+  publishedIndexStarted,
   readBuildInfo,
   restampIdIndex,
   sameIdentity,
+  sourceDigest,
   writeIdIndex,
   type BuildInfo,
+  type CardSource as SampledSource,
   type Identity,
 } from './id-index.js';
 import { refreshIndex } from './index-refresh.js';
@@ -87,11 +91,13 @@ type Parsed = {
   valid: AssetCard[];
   soundSets: SoundSetCard[];
   errors: IndexError[];
-  /** Pack key (`<top>/<id>`) and relative source path of each valid card. */
+  /** Pack key (`<top>/<id>`) and sampled source of each valid card. */
   roots: WeakMap<AssetCard, string>;
-  sources: WeakMap<AssetCard, string>;
+  sources: WeakMap<AssetCard, SampledSource>;
   soundSetPacks: string[];
 };
+
+export type CardSource = { path: string; sha256: string };
 
 function packKey(path: string): string {
   return path.split(/[\\/]/).slice(0, 2).join('/');
@@ -135,7 +141,7 @@ export async function parseCardFiles(root: string, files: readonly string[]): Pr
     if (result.ok) {
       parsed.valid.push(result.card);
       parsed.roots.set(result.card, packKey(path));
-      parsed.sources.set(result.card, path);
+      parsed.sources.set(result.card, { path, digest: sourceDigest(contents) });
     } else parsed.errors.push({ path, errors: result.errors });
   }
   return parsed;
@@ -158,11 +164,22 @@ export function packFacts(parsed: Parsed): BuildInfo['packs'] {
   return packs;
 }
 
-async function buildFromFiles(root: string, files: readonly string[], stamps?: LibraryStamps): Promise<CardIndex> {
+async function buildFromFiles(
+  root: string,
+  files: readonly string[],
+  stamps?: LibraryStamps,
+  sources?: Map<ResolvedCard, CardSource>,
+): Promise<CardIndex> {
   const parsed = await parseCardFiles(root, files);
   const { errors } = parsed;
   const readErrors = errors.length;
   const { cards, collections, vocab, resolved, failed } = await resolveIndexCards(parsed.valid, parsed.roots, errors);
+  if (sources) {
+    cards.forEach((card, index) => {
+      const { path, digest } = parsed.sources.get(resolved[index]!)!;
+      sources.set(card, { path, sha256: digest });
+    });
+  }
   const index: CardIndex = {
     version: CARD_INDEX_VERSION,
     built: new Date().toISOString(),
@@ -177,7 +194,7 @@ async function buildFromFiles(root: string, files: readonly string[], stamps?: L
     buildInfo.set(index, {
       stamps,
       packs: packFacts(parsed),
-      paths: resolved.map((card) => parsed.sources.get(card)!),
+      sources: resolved.map((card) => parsed.sources.get(card)!),
       errorPacks: [
         ...errors.slice(0, readErrors).map((error) => packKey(error.path)),
         ...failed.map((card) => parsed.roots.get(card)!),
@@ -231,14 +248,17 @@ export async function buildIndex(root: string): Promise<CardIndex> {
 export async function buildPackIndex(
   root: string,
   packIds: readonly string[],
-  { includeInspiration = false } = {},
+  {
+    includeInspiration = false,
+    sources,
+  }: { includeInspiration?: boolean; sources?: Map<ResolvedCard, CardSource> } = {},
 ): Promise<CardIndex> {
   const files: string[] = [];
   const tops = includeInspiration ? TOPS : ['packs', 'sets'];
   for (const id of [...new Set(packIds)].filter((candidate) => PACK_ID.test(candidate)).sort()) {
     for (const top of tops) files.push(...(await cardFilesFor(root, top, id)));
   }
-  return buildFromFiles(root, files);
+  return buildFromFiles(root, files, undefined, sources);
 }
 
 /** Find the source document and freshly resolved rights for an inspiration card that will be edited. */
@@ -253,11 +273,11 @@ export async function loadInspirationCard(root: string, id: string) {
   const parent = parents[0];
   const collectionKey = join('inspiration', pack, 'collection.card.json');
   const collectionPath = join(root, collectionKey);
-  if (!parent || parents.length !== 1 || parsed.sources.get(parent) !== collectionKey) return null;
+  if (!parent || parents.length !== 1 || parsed.sources.get(parent)?.path !== collectionKey) return null;
   if ((await realpath(collectionPath)) !== collectionPath) return null;
   if (parent.status === 'quarantined' || parent.status === 'rejected')
     throw new Error(`map collection "${parent.id}" is ${parent.status}`);
-  const path = join(root, parsed.sources.get(raw)!);
+  const path = join(root, parsed.sources.get(raw)!.path);
   const invalidRights = checkDocuments([
     { file: collectionPath, doc: parent },
     { file: path, doc: raw },
@@ -278,12 +298,29 @@ export async function writeIndex(
   started?: number,
   sampledAt?: number,
 ): Promise<string> {
+  const release = await lockIndex(root);
+  if (!release) throw new Error('could not acquire the card index publication lock');
+  try {
+    return await publishIndex(root, index, started, sampledAt);
+  } finally {
+    await release();
+  }
+}
+
+async function publishIndex(root: string, index: CardIndex, started?: number, sampledAt?: number): Promise<string> {
   const path = join(root, INDEX_PATH);
   const directory = ensureIndexDirectory(root);
   const temporary = join(directory, `.cards.index.${process.pid}.${randomUUID()}.tmp`);
+  const info = buildInfo.get(index);
+  if (info && started !== undefined && publishedIndexStarted(root) > started) {
+    throw new Error('a newer card index build has already published');
+  }
   try {
-    if (started !== undefined && (await newerEquivalent(path, temporary, index, started))) {
+    // Equivalent resolved JSON can carry different source evidence. A build with source facts publishes both.
+    if (!info && started !== undefined && (await newerEquivalent(path, temporary, index, started))) {
+      const existing = identityOf(await stat(path));
       await unlink(temporary);
+      publishedIdentity.set(index, existing);
       return path;
     }
     await unlink(temporary).catch(() => undefined);
@@ -291,18 +328,12 @@ export async function writeIndex(
     if (sampledAt !== undefined) await utimes(temporary, new Date(), new Date(sampledAt));
     const written = await stat(temporary);
     await rename(temporary, path);
-    const info = buildInfo.get(index);
     const published = await stat(path);
-    if (info && published.dev === written.dev && published.ino === written.ino) {
-      try {
-        await writeIdIndex(root, index, info, offsets, identityOf(published));
-      } catch (error) {
-        process.emitWarning(
-          `could not write the card ID index: ${error instanceof Error ? error.message : String(error)}`,
-          { code: 'OGM_ASSET_ID_INDEX_NOT_WRITTEN' },
-        );
-      }
-    }
+    if (published.dev !== written.dev || published.ino !== written.ino)
+      throw new Error(`${INDEX_PATH} was replaced during publication`);
+    const identity = identityOf(published);
+    if (info) await writeIdIndex(root, index, info, offsets, identity, started ?? Date.now());
+    publishedIdentity.set(index, identity);
   } catch (error) {
     await unlink(temporary).catch(() => undefined);
     throw error;
@@ -431,6 +462,7 @@ export async function loadIndex(root: string): Promise<CardIndex> {
   if (seen && seen.changed.length === 0) {
     // Every file was just checked, so the stamps taken before that check are safe for the fast readers.
     await restampIdIndex(root, seen.identity, seen.stamps);
+    publishedIdentity.set(seen.index, seen.identity);
     return seen.index;
   }
   const release = await lockIndex(root);
@@ -441,7 +473,10 @@ export async function loadIndex(root: string): Promise<CardIndex> {
       const now = await stat(join(root, INDEX_PATH)).catch(() => undefined);
       if (!base || !now || !sameIdentity(identityOf(now), base.identity)) {
         base = await examine(root);
-        if (base && base.changed.length === 0) return base.index;
+        if (base && base.changed.length === 0) {
+          publishedIdentity.set(base.index, base.identity);
+          return base.index;
+        }
       }
     }
     const started = Date.now();
@@ -452,7 +487,8 @@ export async function loadIndex(root: string): Promise<CardIndex> {
         : undefined;
     const index = refreshed ?? (await buildIndex(root));
     try {
-      await writeIndex(root, index, started, refreshed ? base!.sampledAt : undefined);
+      // The refresh already holds the same lock as the explicit index writer.
+      if (release) await publishIndex(root, index, started, refreshed ? base!.sampledAt : undefined);
     } catch (error) {
       process.emitWarning(
         `asset card index is stale and could not be written; using a fresh in-memory index (${error instanceof Error ? error.message : String(error)})`,
@@ -461,6 +497,6 @@ export async function loadIndex(root: string): Promise<CardIndex> {
     }
     return index;
   } finally {
-    release?.();
+    await release?.();
   }
 }

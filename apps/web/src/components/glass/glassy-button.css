@@ -1,0 +1,10 @@
+/*
+ * A glassy button outside an embedded context uses the soft button border, so it drops its edge and keeps its own
+ * tinted glow (ticket 2579). Both selectors outrank the generic button rules in glass.css, wherever this file loads.
+ */
+.ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded)::before {
+  content: none;
+}
+.ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded) {
+  box-shadow: var(--ogm-component-glassy-shadow);
+}

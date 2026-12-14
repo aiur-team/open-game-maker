@@ -552,37 +552,16 @@ assert_grep 'ok build_new: ok' "$scratch/out"
 assert_grep 'exit=0 qa-game-play' "$scratch/out"
 mv "$scratch/api.env.saved" "$scratch/env/api.env"
 
-# The frame check's scoped access backs off 2 s, 5 s, 15 s like `gm qa play-check`, then reports a host problem; a
-# refusal (bad token) fails at once and is no host problem.
-python3 - "$check" << 'PY2' || fail 'scoped access does not retry with backoff before a host problem'
+# Frame checks pass an ordinary build locator to the authenticated app shell; no capability URL is issued.
+python3 - "$check" << 'PY2' || fail 'frame check did not create the authenticated build locator'
 import importlib.machinery, importlib.util, sys
 loader = importlib.machinery.SourceFileLoader('qa_game_play', sys.argv[1])
 module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
 loader.exec_module(module)
-waits, calls = [], []
-module.time.sleep = waits.append
-def refused(*args, **kwargs):
-    calls.append(1)
-    raise OSError('connection refused')
-module.urllib.request.urlopen = refused
-try:
-    module.scoped_url({'OGM_API_PORT': '1', 'OGM_INTERNAL_TOKEN': 't'}, 'https://games.example', 'g', 'b')
-    sys.exit('no error')
-except module.HostProblem as error:
-    assert 'check/host problem' in str(error), error
-assert waits == [2, 5, 15] and len(calls) == 4, (waits, calls)
-waits.clear()
-def unauthorized(*args, **kwargs):
-    raise module.urllib.error.HTTPError('http://x', 401, 'Unauthorized', {}, None)
-module.urllib.request.urlopen = unauthorized
-try:
-    module.scoped_url({'OGM_API_PORT': '1', 'OGM_INTERNAL_TOKEN': 't'}, 'https://games.example', 'g', 'b')
-    sys.exit('no error')
-except module.HostProblem:
-    sys.exit('a refusal was called a host problem')
-except RuntimeError as error:
-    assert 'refused: HTTP 401' in str(error), error
-assert waits == [], waits
+module.urllib.request.urlopen = lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError('unexpected grant request'))
+api = {'OGM_API_PORT': '1', 'OGM_INTERNAL_TOKEN': 't'}
+assert module.scoped_url(api, 'https://games.example', 'g', 'b') == 'https://games.example/g/g/b/'
+assert module.scoped_url(api, 'https://games.example', 'game with spaces', 'build') == 'https://games.example/g/game%20with%20spaces/build/'
 PY2
 
 # Bad usage.

@@ -52,8 +52,9 @@ Both `musicVolume` and `gameOptions` are optional for compatibility with older h
 The emitted JSON Schema checks option structure; cross-field checks for unique IDs, valid defaults, and number steps
 are enforced by the Zod manifest validator used by the SDK and host.
 
-Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in the game manifest to also offer
-player-selected slots in Settings. While a manual slot is selected, save events update that slot and the automatic save.
+Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in the game manifest to offer slots 1–3
+under **Menu → More → Saves**. **Save here** writes the running game's state to the chosen slot. Routine saves continue
+to update Auto save.
 For games declaring manual slots, the SDK captures a small image of the largest game canvas when the browser permits
 it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Older game builds
 with an existing automatic save must be rebuilt with the current SDK before that save can be restored or updated safely.
@@ -160,6 +161,14 @@ For a camera-based editable surface, add `editor.project` to manifest capabiliti
 `screenToWorld(nx, ny)` on the instance. The host supplies normalized frame coordinates; return a world-space position
 or `null` when the ray misses. The editor uses the result for placement and translation, preserving negative world
 coordinates. Games without the capability retain the legacy logical-coordinate mapping.
+
+### Opening saved scenes
+
+Implement `GameInstance.loadScene({ rev, doc })` to open a saved scene from the editor's Scenes strip. The SDK
+advertises the hook when the game is ready. Apply the document to the running game synchronously and validate anything
+the game requires before replacing its current scene. Throw if the document cannot be opened so the editor can report
+the failure. The hook receives the persisted scene revision. The game owns its save and design state.
+A scene-load request can contain up to 16,777,216 serialized characters, including the scene head and its envelope.
 
 ## Editor camera
 

@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
+import type { CatalogSource } from './cache.js';
 import { catalogueUsageCount } from './usage.js';
 import { audioRole, type waveformCache } from './waveforms.js';
 
@@ -53,9 +54,12 @@ const browserRequest = z.strictObject({
 });
 
 /** The in-game grid needs neither detailed previews nor animation and source metadata. */
+function tileThumbnail({ id, kind }: Pick<CatalogAsset, 'id' | 'kind'>): string {
+  return `/api/catalog/assets/${encodeURIComponent(id)}/media/tile${kind !== 'model' ? '?pixel=1' : ''}`;
+}
+
 function tileAsset(asset: CatalogAsset) {
   const image = asset.previews.thumb ?? asset.previews.specimen ?? asset.previews.diorama ?? asset.previews.sheet;
-  const pixel = asset.kind !== 'model';
   return {
     id: asset.id,
     title: asset.title,
@@ -65,9 +69,7 @@ function tileAsset(asset: CatalogAsset) {
     license: asset.license,
     rights: { uses: asset.rights.uses, attribution: asset.rights.attribution },
     usedIn: asset.usedIn,
-    previews: image
-      ? { thumb: `/api/catalog/assets/${encodeURIComponent(asset.id)}/media/tile${pixel ? '?pixel=1' : ''}` }
-      : {},
+    previews: image ? { thumb: tileThumbnail(asset) } : {},
   };
 }
 
@@ -85,7 +87,7 @@ function editorTileAsset(asset: CatalogAsset) {
 }
 
 export function catalogAssetRoutes(
-  index: () => Promise<CatalogIndex | undefined>,
+  index: () => Promise<CatalogSource | undefined>,
   waveforms?: ReturnType<typeof waveformCache>,
 ): Hono<ApiBindings> {
   const withWaveform = async (
@@ -106,7 +108,11 @@ export function catalogAssetRoutes(
   };
   // Most pages request many waveforms at once; index only audio entries once per catalogue generation.
   const audioIndexes = new WeakMap<CatalogIndex, Map<string, CatalogIndex['assets'][number]>>();
-  const audioAsset = (catalog: CatalogIndex, id: string) => {
+  const audioAsset = (catalog: CatalogSource, id: string) => {
+    if (catalog.snapshot) {
+      const asset = catalog.snapshot.asset(id);
+      return asset && audioRole(asset) ? asset : undefined;
+    }
     let assets = audioIndexes.get(catalog);
     if (!assets) {
       assets = new Map();
@@ -116,24 +122,29 @@ export function catalogAssetRoutes(
     return assets.get(id);
   };
   const packArt = new WeakMap<CatalogIndex, Map<string, string>>();
-  const browserTile = async (asset: CatalogAsset, catalog: CatalogIndex, includeWaveforms = true) => {
+  const browserTile = async (asset: CatalogAsset, catalog: CatalogSource, includeWaveforms = true) => {
     const audio = audioRole(asset);
     const waveform = includeWaveforms ? (await withWaveform(asset, catalog)).waveform : undefined;
     const tile = tileAsset(asset);
     let image = tile.previews.thumb;
     if (!image && audio) {
-      let artwork = packArt.get(catalog);
-      if (!artwork) {
-        artwork = new Map();
-        for (const candidate of catalog.assets) {
-          if (candidate.cardType !== 'collection' && (!audioRole(candidate) || artwork.has(candidate.pack.id)))
-            continue;
-          const cover = tileAsset(candidate).previews.thumb;
-          if (cover) artwork.set(candidate.pack.id, cover);
+      if (catalog.snapshot) {
+        const cover = catalog.snapshot.scope.audioArt.get(asset.pack.id);
+        if (cover) image = tileThumbnail(cover);
+      } else {
+        let artwork = packArt.get(catalog);
+        if (!artwork) {
+          artwork = new Map();
+          for (const candidate of catalog.assets) {
+            if (candidate.cardType !== 'collection' && (!audioRole(candidate) || artwork.has(candidate.pack.id)))
+              continue;
+            const cover = tileAsset(candidate).previews.thumb;
+            if (cover) artwork.set(candidate.pack.id, cover);
+          }
+          packArt.set(catalog, artwork);
         }
-        packArt.set(catalog, artwork);
+        image = artwork.get(asset.pack.id);
       }
-      image = artwork.get(asset.pack.id);
     }
     return {
       ...tile,
@@ -166,32 +177,29 @@ export function catalogAssetRoutes(
         if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
         try {
           // The client may narrow this signed-in catalogue by IDs. All game edits still use the authorized allowlist API.
-          const page = searchCatalogPage(
-            source,
-            {
-              browse: {
-                path: body.path,
-                view: body.view,
-                sort: body.sort,
-                mode: body.facetsOnly ? 'facets' : body.results ? 'results' : 'categories',
-              },
-              words: body.q,
-              packs: body.packs,
-              kinds: body.kinds,
-              types: body.types,
-              editorKind: body.editorKind,
-              editorRig: body.editorRig || undefined,
-              styles: body.editorStyle ? [body.editorStyle, 'any'] : undefined,
-              tag: body.tag,
-              use: body.use,
-              allowedIds: body.allowed?.ids,
-              allowedPacks: body.allowed?.packs,
-              excludedIds: body.allowed?.excluded,
+          const query: CatalogQuery = {
+            browse: {
+              path: body.path,
+              view: body.view,
+              sort: body.sort,
+              mode: body.facetsOnly ? 'facets' : body.results ? 'results' : 'categories',
             },
-            48,
-            body.cursor,
-            !body.cursor,
-          );
+            words: body.q,
+            packs: body.packs,
+            kinds: body.kinds,
+            types: body.types,
+            editorKind: body.editorKind,
+            editorRig: body.editorRig || undefined,
+            styles: body.editorStyle ? [body.editorStyle, 'any'] : undefined,
+            tag: body.tag,
+            use: body.use,
+            allowedIds: body.allowed?.ids,
+            allowedPacks: body.allowed?.packs,
+            excludedIds: body.allowed?.excluded,
+          };
+          const page = source.snapshot
+            ? await source.snapshot.search(query, 48, body.cursor, !body.cursor)
+            : searchCatalogPage(source, query, 48, body.cursor, !body.cursor);
           const { assets, nextCursor, facets, browser } = page;
           const categories =
             body.results || body.facetsOnly
@@ -304,7 +312,9 @@ export function catalogAssetRoutes(
       const cursor = c.req.query('cursor');
       if (cursor && !decodeCatalogCursor(cursor)) return c.json({ error: 'invalid_cursor' }, 400);
       try {
-        const page = searchCatalogPage(source, query, limit, cursor);
+        const page = source.snapshot
+          ? await source.snapshot.search(query, limit, cursor)
+          : searchCatalogPage(source, query, limit, cursor);
         if (view !== 'tile')
           return c.json({
             ...page,
@@ -347,7 +357,8 @@ export function catalogAssetRoutes(
       requirePrincipal(c, ['user']);
       const source = await index();
       if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
-      let asset = source.assets.find((item) => item.id === c.req.param('id'));
+      const id = c.req.param('id');
+      let asset = source.snapshot?.asset(id) ?? source.assets.find((item) => item.id === id);
       if (!asset && source.atlas) {
         const card = cardById(source.atlas.root, source.atlas.cards, c.req.param('id'));
         const pack = source.packs.find((item) => item.id === 'angais-pixel-art-atlas');

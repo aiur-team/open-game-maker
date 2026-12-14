@@ -22,9 +22,10 @@ import type {
   PlayerSettings,
   Pose,
   SaveData,
+  SceneHead,
   TargetRef,
 } from '@ogm/contracts/browser';
-import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
+import { BRIDGE_MAX_BYTES, hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
 
 import {
   dispatchGamepadEscape,
@@ -34,6 +35,8 @@ import {
 } from '../../lib/input/gamepad';
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { breadcrumb } from '../telemetry/telemetry';
+import { api } from '../../lib/api/client';
+import type { SceneRef } from '@ogm/contracts/browser';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings' | 'restoreSave'> & {
   iframe?: HTMLIFrameElement;
@@ -47,6 +50,7 @@ type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSet
   captureReplay?: GameFrame['captureReplay'];
   project?: GameFrame['project'];
   pick?: GameFrame['pick'];
+  loadScene?: GameFrame['loadScene'];
   releaseAudio?: GameFrame['releaseAudio'];
 };
 
@@ -61,6 +65,9 @@ export type GameFrameState = {
   bridgeState: 'connecting' | 'ready' | 'error';
   dropped: number;
   manifest?: GameManifest;
+  /** The SDK can update its fallback checkpoint when capturing a manual Auto save. */
+  manualAutoSave?: boolean;
+  sceneLoading?: boolean;
   error?: string;
   errorCode?: string;
   /** Do not write over an existing save after startup restore failed. */
@@ -98,6 +105,8 @@ export type GameFrameController = {
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
   applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
   editorAction?(id: string): void;
+  /** Loads a saved scene in a game that implements the scene-loading hook. */
+  loadScene?(head: SceneHead): Promise<void>;
   editorArena?(update: ArenaUpdate): string | undefined;
   onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
   onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
@@ -144,8 +153,8 @@ export type GameFrameController = {
   netInfo(timeoutMs?: number): Promise<unknown>;
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
   captureReport?(): Promise<string | undefined>;
-  /** The running game serialized now, for a named snapshot (#2330); rejects when the build cannot answer. */
-  captureSave?(): Promise<SaveData<unknown>>;
+  /** The running game serialized now. Rejects when the build cannot answer. */
+  captureSave?: GameFrame['captureSave'];
   /** The design most recently sent to this game frame. */
   captureDesign?(): { rev: number; buildId: string; doc: DesignDoc };
   /** Changes whenever a design update is sent, including an update to the same revision. */
@@ -166,6 +175,11 @@ export type MountGameFrameOptions = {
   preview?: boolean;
   live?: boolean;
   liveVersion?: string;
+  authenticatedAssets?: boolean;
+  previewTicket?: string;
+  liveTicket?: string;
+  snapshotId?: string;
+  wasmThreads?: boolean;
   /** The embedding surface renders and handles the shared Back button. */
   hostBack?: boolean;
   allowGamepadBack?(): boolean;
@@ -174,6 +188,10 @@ export type MountGameFrameOptions = {
   /** Back had no handler in the game: reload it at its root screen. */
   onRootRequest?: () => void;
   draftGrant?: string;
+  /** Keep an explicit grant for its build for the lifetime of the frame unless renewal is enabled. */
+  sceneGrant?: string;
+  /** Renew a published scene grant without reloading the running game. */
+  refreshSceneGrant?: boolean;
   mode: 'play' | 'edit';
   gateEntryAudio?: boolean;
   design: { rev: number; doc: DesignDoc };
@@ -227,6 +245,7 @@ function startupTimer(isPaused: () => boolean) {
   };
   return {
     refresh,
+    active: () => pending !== undefined,
     arm(callback: () => void, timeout: number) {
       pending = { callback, timeout };
       refresh();
@@ -289,6 +308,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let expectsFirstFrame = false;
   let lastLoadProgress: GameLoadProgress | undefined;
   const mountedAt = performance.now();
+  let sceneWorkClosed = false;
+  let sceneRateTimer: ReturnType<typeof setTimeout> | undefined;
+  let sceneGrantTimer: ReturnType<typeof setTimeout> | undefined;
+  const queuedSceneRequests: Extract<GameToHost, { t: 'scenes.request' }>['payload'][] = [];
+  const sceneControllers = new Set<AbortController>();
+  const closeSceneWork = () => {
+    if (sceneWorkClosed) return;
+    sceneWorkClosed = true;
+    if (sceneRateTimer !== undefined) clearTimeout(sceneRateTimer);
+    if (sceneGrantTimer !== undefined) clearTimeout(sceneGrantTimer);
+    queuedSceneRequests.length = 0;
+    for (const controller of sceneControllers) controller.abort();
+  };
   type PlacementRequest = {
     prefab: string;
     pose: Pose;
@@ -302,6 +334,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const arenaErrors = new Set<(failure: ArenaFailure) => void>();
   let arenaOperation = 0;
   let pendingStartupRestore: { resolve(): void; reject(error: Error): void } | undefined;
+  let cancelStartupRestore: (() => void) | undefined;
   const startupWrites: SaveData<unknown>[] = [];
   let saveWriteSubscribers = 0;
   let startupWriteWindow = true;
@@ -317,6 +350,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
 
   const snapshot = (): GameFrameState => ({ ...current, dropped: frame.bridge.dropped + wrongOriginDrops });
   const publish = () => options.onState?.(snapshot());
+  const startupStopped = () =>
+    disposed || current.errorCode === 'runtime-unsupported' || current.errorCode === 'runtime-out-of-memory';
   const handleTextEntryChange = (open: boolean) => {
     if (disposed || textEntryOpen === open) return;
     textEntryOpen = open;
@@ -398,7 +433,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const observeOrigin = (event: MessageEvent) => {
     if (event.origin === trustedOrigin) return;
     if (
-      (options.preview || options.live || options.draftGrant) &&
+      (options.preview || options.live || options.draftGrant || options.authenticatedAssets) &&
       event.origin === 'null' &&
       event.source === options.container.querySelector('iframe')?.contentWindow
     )
@@ -418,16 +453,23 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...(options.preview ? { preview: true } : {}),
       ...(options.live ? { live: true } : {}),
       ...(options.liveVersion ? { liveVersion: options.liveVersion } : {}),
+      ...(options.authenticatedAssets ? { authenticatedAssets: true } : {}),
+      ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
+      ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
+      ...(options.snapshotId ? { snapshotId: options.snapshotId } : {}),
       ...(options.draftGrant ? { draftGrant: options.draftGrant } : {}),
 
       build: options.build ?? 'draft',
       ...(options.params === undefined ? {} : { params: options.params }),
       mode: options.mode,
+      // Merge previews also need COEP when opened within an isolated game document.
+      wasmThreads: options.wasmThreads ?? window.crossOriginIsolated === true,
       ...(options.replay ? { replay: options.replay } : {}),
       gateEntryAudio: options.gateEntryAudio,
       ...(options.startupRestore ? { startupHold: true } : {}),
       playerIndex: 0,
       capabilities: [
+        'scenes',
         'events.achievement',
         ...(options.hostBack ? ['host.back'] : []),
         ...(options.onPauseRequest ? ['host.pause', 'host.menuResume'] : []),
@@ -467,7 +509,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           frame.send('navigation.back', {});
         }
       },
-      onReady: (manifest, marks, startupHold) => {
+      onReady: (manifest, marks, startupHold, manualAutoSave, sceneLoading) => {
         if (current.bridgeState === 'error') return;
         /* A game built on a newer core than this app: it plays with today's controls; the note rides with any crash. */
         const ignored = unknownControlKeys(manifest.inputs.controls);
@@ -486,6 +528,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             ...current,
             bridgeState: 'ready',
             manifest,
+            manualAutoSave,
+            sceneLoading,
             load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
           };
           armFirstFrameTimer(loadObserved && current.load?.done ? 60_000 : 20_000);
@@ -497,13 +541,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           return;
         }
         let timer: ReturnType<typeof setTimeout>;
-        const deadline = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('save restore timed out')), 10_000);
-        });
         let restoring = true;
+        const deadline = new Promise<void>((resolve, reject) => {
+          timer = setTimeout(() => reject(new Error('save restore timed out')), 10_000);
+          cancelStartupRestore = () => {
+            restoring = false;
+            pendingStartupRestore?.resolve();
+            resolve();
+          };
+        });
         const restore = Promise.resolve().then(async () => {
+          if (startupStopped()) return;
           const save = await options.startupRestore!(manifest);
-          if (!restoring || disposed || (currentMode !== 'play' && !options.onStartupRestored) || !save) return;
+          if (!restoring || startupStopped() || (currentMode !== 'play' && !options.onStartupRestored) || !save) return;
           if (current.bridgeState === 'error') throw new Error('startup design failed');
           if (!startupHold) {
             current = { ...current, startupRecoveryUnavailable: true };
@@ -522,7 +572,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         });
         void Promise.race([restore, deadline])
           .catch((error: unknown) => {
-            if (!disposed) {
+            if (!startupStopped()) {
               current = {
                 ...current,
                 startupSaveError: true,
@@ -545,14 +595,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             restoring = false;
             clearTimeout(timer);
             pendingStartupRestore = undefined;
+            cancelStartupRestore = undefined;
             finish();
           });
       },
       onLoad: handleLoad,
+      onSceneStartupProgress: () => {
+        if (loadStallTimer.active()) loadStallTimer.arm(stallLoad, 20_000);
+      },
       onTextEntryChange: handleTextEntryChange,
       onSaveWrite: options.onSaveWrite,
       onEvent: options.onEvent,
       onFault: options.onFault,
+      onFatal: closeSceneWork,
       onError: (failure) => {
         /* The game declined an optional command (a camera mode, selection) or an HD-2D edit, and keeps running. */
         if (failure.code === 'unsupported' || failure.code === 'hd2d_rejected') return;
@@ -592,9 +647,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           for (const callback of saveLoadErrors) callback(failure.message);
           return;
         }
+        if (failure.code === 'boot_failed') closeSceneWork();
         loadStallTimer.clear();
         firstFrameTimer.clear();
         current = { ...current, bridgeState: 'error', error: failure.message, errorCode: failure.code };
+        if (startupStopped()) cancelStartupRestore?.();
         publish();
       },
     });
@@ -659,6 +716,117 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     if (disposed) return;
     current = { ...current, runOptions: request };
     publish();
+  });
+  let activeSceneRequests = 0;
+  const recentSceneRequests: number[] = [];
+  let sceneGrant = options.sceneGrant ?? options.draftGrant;
+  let hasPlayerSceneGrant = Boolean(options.sceneGrant);
+  const sceneGrantIsPinned = options.sceneGrant !== undefined && !options.refreshSceneGrant;
+  function acceptSceneGrant(grant: string | undefined) {
+    if (sceneWorkClosed || sceneGrantIsPinned || !grant) return;
+    sceneGrant = grant;
+    hasPlayerSceneGrant = true;
+  }
+  const sceneAccessQuery = new URLSearchParams({
+    build: options.buildId,
+    ...(options.snapshotId ? { snapshot: options.snapshotId } : {}),
+  });
+  async function renewSceneGrant() {
+    if (sceneWorkClosed) return;
+    const controller = new AbortController();
+    sceneControllers.add(controller);
+    const timeout = setTimeout(() => controller.abort(), 8_000);
+    try {
+      const result = await api<{ grant: string }>(
+        `/games/${encodeURIComponent(options.gameId)}/scene-access?${sceneAccessQuery}`,
+        {
+          signal: controller.signal,
+          maxResponseBytes: 4096,
+        },
+      );
+      acceptSceneGrant(result.grant);
+    } catch {
+      // Keep the last valid grant across temporary failures or replacement of the running build.
+    } finally {
+      clearTimeout(timeout);
+      sceneControllers.delete(controller);
+      if (!sceneWorkClosed) sceneGrantTimer = setTimeout(renewSceneGrant, hasPlayerSceneGrant ? 5 * 60_000 : 30_000);
+    }
+  }
+  if (options.refreshSceneGrant)
+    sceneGrantTimer = setTimeout(renewSceneGrant, hasPlayerSceneGrant ? 5 * 60_000 : 30_000);
+  function startSceneRequest(request: Extract<GameToHost, { t: 'scenes.request' }>['payload']) {
+    const { requestId } = request;
+    activeSceneRequests++;
+    const controller = new AbortController();
+    sceneControllers.add(controller);
+    const timeout = setTimeout(() => controller.abort(), 8_000);
+    const root = `/games/${encodeURIComponent(options.gameId)}/scenes`;
+    const result =
+      request.kind === 'list'
+        ? api<{ scenes: SceneRef[]; grant?: string }>(`${root}?build=${encodeURIComponent(options.buildId)}`, {
+            signal: controller.signal,
+            maxResponseBytes: BRIDGE_MAX_BYTES - 1024,
+            ...(sceneGrant ? { headers: { 'x-ogm-scene-grant': sceneGrant } } : {}),
+          }).then(({ scenes, grant }) => {
+            acceptSceneGrant(grant);
+            return { kind: 'list' as const, scenes };
+          })
+        : api<{ head: SceneHead; grant?: string }>(
+            `${root}/${encodeURIComponent(request.ref.scene)}?build=${encodeURIComponent(options.buildId)}&rev=${request.ref.rev}&hash=${request.ref.hash}`,
+            {
+              signal: controller.signal,
+              maxResponseBytes: BRIDGE_MAX_BYTES - 1024,
+              ...(sceneGrant ? { headers: { 'x-ogm-scene-grant': sceneGrant } } : {}),
+            },
+          ).then(({ head, grant }) => {
+            acceptSceneGrant(grant);
+            return { kind: 'read' as const, head };
+          });
+    void result
+      .then((payload) => {
+        if (sceneWorkClosed) return;
+        // Include room for the envelope, so an oversized response fails instead of silently timing out.
+        if (new TextEncoder().encode(JSON.stringify(payload)).length > BRIDGE_MAX_BYTES - 1024) {
+          frame.send('scenes.result', { requestId, ok: false });
+        } else frame.send('scenes.result', { requestId, ok: true, ...payload });
+      })
+      .catch(() => {
+        if (!sceneWorkClosed) frame.send('scenes.result', { requestId, ok: false });
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        sceneControllers.delete(controller);
+        activeSceneRequests--;
+        drainSceneRequests();
+      });
+  }
+  function drainSceneRequests() {
+    if (sceneWorkClosed) return;
+    const now = performance.now();
+    while (recentSceneRequests[0] !== undefined && now - recentSceneRequests[0] >= 1_000) recentSceneRequests.shift();
+    while (queuedSceneRequests.length && activeSceneRequests < 4 && recentSceneRequests.length < 12) {
+      recentSceneRequests.push(now);
+      startSceneRequest(queuedSceneRequests.shift()!);
+    }
+    if (queuedSceneRequests.length && recentSceneRequests.length >= 12 && !sceneRateTimer) {
+      sceneRateTimer = setTimeout(
+        () => {
+          sceneRateTimer = undefined;
+          drainSceneRequests();
+        },
+        Math.max(1, 1_001 - (now - recentSceneRequests[0]!)),
+      );
+    }
+  }
+  const stopScenes = frame.on('scenes.request', (request) => {
+    if (sceneWorkClosed) return;
+    if (activeSceneRequests + queuedSceneRequests.length >= 8) {
+      frame.send('scenes.result', { requestId: request.requestId, ok: false });
+      return;
+    }
+    queuedSceneRequests.push(request);
+    drainSceneRequests();
   });
   const stopBack = frame.on('host.back', (back) => {
     if (disposed) return;
@@ -734,7 +902,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopEntryVolume = onChange(() => sendEntryLevel('ogm.entry-audio.level.v1'));
     },
     captureReport: () => frame.captureReport?.() ?? Promise.resolve(undefined),
-    captureSave: () => frame.captureSave?.() ?? Promise.reject(new Error('Snapshot capture unavailable')),
+    captureSave: (payload) => frame.captureSave?.(payload) ?? Promise.reject(new Error('Snapshot capture unavailable')),
     captureDesign: () => {
       if (!appliedDesign || pendingDesign) throw new Error('Design update is not confirmed');
       return structuredClone({ ...appliedDesign, buildId: options.buildId });
@@ -810,6 +978,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     },
     editorAction: (id) => {
       frame.send('editor.action', { id });
+    },
+    loadScene: async (head) => {
+      if (disposed || current.bridgeState !== 'ready' || !current.sceneLoading || !frame.loadScene) {
+        throw new Error('Scene loading unavailable');
+      }
+      // The editor can be playing the game. Bracket the request with mode messages, in bridge order.
+      if (currentMode === 'edit') return frame.loadScene(head);
+      frame.setMode('edit');
+      try {
+        return frame.loadScene(head);
+      } finally {
+        frame.setMode(currentMode);
+      }
     },
     editorArena: (update) => {
       const operationId = `arena-${++arenaOperation}`;
@@ -944,6 +1125,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     dispose: () => {
       if (disposed) return;
       disposed = true;
+      cancelStartupRestore?.();
       loadStallTimer.clear();
       firstFrameTimer.clear();
       stopGamepadStart?.();
@@ -957,6 +1139,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopHostPause();
       stopPauseRequest();
       stopRunOptions();
+      stopScenes();
+      closeSceneWork();
       stopBack();
       stopRootRequest();
       stopHd2d();

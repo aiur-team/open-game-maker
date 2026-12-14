@@ -12,6 +12,7 @@ import {
   type LoadSender,
   type PrepareDependencies,
 } from './cache.js';
+import { AssetLoader } from './loader.js';
 
 const databases: string[] = [];
 
@@ -176,16 +177,14 @@ describe('prepare asset cache', () => {
     expect(context.messages.some((message) => message.t === 'load.done')).toBe(true);
   });
 
-  it('fetches private preview assets without writing the shared cache or ledger', async () => {
+  it('fetches legacy private preview assets without writing the shared cache or ledger', async () => {
+    const planUrl = 'https://game.test/p/game/pv-secret/assets/cache-plan.json';
     const ready = { ...entry('a', 4), url: '../a/a.webp' };
     const stream = { ...entry('b', 3, 'stream'), url: '../a/b.mp3' };
     const context = setup(plan([ready, stream]));
     const lockRequest = vi.spyOn(context.locks, 'request');
     const databaseOpen = vi.spyOn(indexedDB, 'open');
-    const result = await prepare(
-      { plan: 'https://game.test/p/game/pv-secret/assets/cache-plan.json', tier: 'desktop', send: context.send },
-      context,
-    );
+    const result = await prepare({ plan: planUrl, tier: 'desktop', send: context.send }, context);
     await vi.waitFor(() => expect(context.requestOrder.some((url) => url.includes('/a/b.mp3'))).toBe(true));
     expect(result?.fetchedFiles).toBe(1);
     expect(context.cacheStorage.opened).toEqual([]);
@@ -194,6 +193,40 @@ describe('prepare asset cache', () => {
     expect(context.evictionScheduler).not.toHaveBeenCalled();
     expect(lockRequest).not.toHaveBeenCalled();
     databaseOpen.mockRestore();
+  });
+  it('fetches authenticated frame assets only when the loader uses them', async () => {
+    const ready = { ...entry('a', 4), url: '../a/a.webp' };
+    const stream = { ...entry('b', 3, 'stream'), url: '../a/b.mp3' };
+    const context = setup(plan([ready, stream]));
+    const manifest = {
+      version: 1,
+      tiers: ['desktop', 'mobile', 'low'],
+      files: { '../a/a.webp': { bytes: 4, decoders: [] } },
+      assets: { image: { file: { '*': '../a/a.webp' }, license: { id: 'CC0-1.0', use: 'any' } } },
+    };
+    const original = context.fetcher.getMockImplementation()!;
+    context.fetcher.mockImplementation(async (input, init) =>
+      String(input).endsWith('manifest.json') ? Response.json(manifest) : original(input, init),
+    );
+    const loader = new AssetLoader({
+      manifestUrl: 'https://game.test/frame-bootstrap/game/build/assets/manifest.json',
+      tier: 'desktop',
+      fetch: context.fetcher,
+      cacheStorage: context.cacheStorage,
+      send: context.send,
+    });
+    const result = await loader.prepare();
+    expect(result).toMatchObject({ fetchedFiles: 0, fetchedBytes: 0, cachedFiles: 0, cachedBytes: 0 });
+    expect(context.messages.find((message) => message.t === 'load.done')?.payload).toMatchObject({
+      fetchedFiles: 0,
+      fetchedBytes: 0,
+    });
+    expect(context.requestOrder.some((url) => url.includes('/a/'))).toBe(false);
+    await loader.load();
+    await loader.preload(['image']);
+    expect(context.requestOrder.filter((url) => url.includes('/a/a.webp'))).toHaveLength(1);
+    expect(context.requestOrder.some((url) => url.includes('/a/b.mp3'))).toBe(false);
+    expect(context.cacheStorage.opened).toEqual([]);
   });
   it('does not fetch lazy-only entries during ready or stream preparation', async () => {
     const ready = { ...entry('a', 4), assetPhasesByTier: { desktop: ['boot'] } };

@@ -1,5 +1,7 @@
 @import '../../glass-tokens.css';
 @import './circle-button.css';
+@import './glassy-button.css';
+@import './chat-composer.css';
 
 :is(
   .ogm-glass-button,
@@ -95,8 +97,27 @@
   font: var(--ogm-component-button-font-lg);
   padding: 0 32px;
 }
+@media (orientation: landscape) and (max-height: 500px) {
+  .ogm-glass-button.ogm-size-lg.ogm-landscape-compact {
+    min-height: var(--ogm-pill-md);
+    font: var(--ogm-component-button-font);
+    padding: 0 22px;
+  }
+}
+.ogm-glass-button.ogm-size-sheet {
+  min-height: var(--ogm-pill-lg);
+  padding: 0 32px;
+  font: 600 calc(22px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ogm-glass-button.ogm-size-sheet {
+    min-height: var(--ogm-pill-md);
+    padding: 0 26px;
+    font: var(--ogm-component-button-font);
+  }
+}
 .ogm-glass-button.ogm-button-label-body {
-  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+  font: var(--ogm-component-button-body-font);
 }
 .ogm-glass-button.ogm-shape-card {
   border-radius: var(--ogm-radius-lg);
@@ -114,7 +135,6 @@
   display: flex;
   width: 100%;
 }
-
 .ogm-tone-go,
 .ogm-accent-go {
   --ogm-action-color: var(--ogm-role-go);
@@ -187,6 +207,9 @@
   border-color: var(--ogm-ink-rule);
   box-shadow: none;
 }
+.ogm-glass-button.ogm-tone-ghost.ogm-accent-danger {
+  color: var(--ogm-role-danger-ink);
+}
 .ogm-glass-button.ogm-embedded {
   border: 0;
   box-shadow: none;
@@ -222,6 +245,9 @@
   -webkit-backdrop-filter: var(--ogm-component-orb-blur);
   backdrop-filter: var(--ogm-component-orb-blur);
 }
+.ogm-glass-orb.ogm-orb-over-artwork {
+  --ogm-component-orb-fill: color-mix(in srgb, var(--night-3) 85%, transparent);
+}
 .ogm-glass-orb.ogm-size-sm {
   width: var(--ogm-orb-sm);
   height: var(--ogm-orb-sm);
@@ -233,6 +259,9 @@
 .ogm-glass-orb.ogm-size-lg {
   width: var(--ogm-orb-lg);
   height: var(--ogm-orb-lg);
+}
+.ogm-glass-play {
+  text-decoration: none;
 }
 /* The light pill and active glass toggles use the same ink fill as the active segment. */
 .ogm-glass-button.ogm-tone-light,
@@ -263,6 +292,11 @@
   box-shadow: var(--ogm-component-pane-shadow);
   -webkit-backdrop-filter: var(--ogm-glass-blur);
   backdrop-filter: var(--ogm-glass-blur);
+}
+.ogm-card-surface {
+  --ogm-card-surface-fill: var(--card-fill, var(--ogm-component-card-fill-fallback));
+  --ogm-card-surface-fill-hi: var(--card-fill-hi, var(--ogm-component-card-fill-hi-fallback));
+  --ogm-card-surface-gloss: var(--card-gloss, var(--ogm-component-card-gloss-fallback));
 }
 .ogm-glass-pane::before,
 .ogm-glass-menu-item.ogm-menu-glossy::before {
@@ -365,6 +399,22 @@
   background: var(--ogm-component-row-fill);
   text-align: left;
 }
+.ogm-glass-row.ogm-surface-card {
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+}
+.ogm-glass-row.ogm-row-sm {
+  min-height: 44px;
+  gap: 8px;
+  padding-block: 4px;
+  background: var(--ogm-glass-gloss), var(--ogm-component-row-fill);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+}
+
+.ogm-glass-row.ogm-row-card {
+  position: relative;
+  border-color: transparent;
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+}
 .ogm-glass-input {
   width: 100%;
   height: var(--ogm-pill-md);
@@ -376,6 +426,11 @@
   color: var(--ogm-ink-ink);
   background: var(--ogm-component-field-fill);
   font: var(--ogm-component-field-font);
+}
+.ogm-glass-input.ogm-input-flat {
+  border: 0;
+  box-shadow: none;
+  background: var(--ogm-component-field-flat-fill);
 }
 textarea.ogm-glass-input {
   height: auto;
@@ -413,10 +468,14 @@ textarea.ogm-glass-input {
   background: var(--ogm-glass-gloss), var(--ogm-component-white);
 }
 .ogm-glass-progress {
+  display: block;
   height: 8px;
   overflow: hidden;
   border-radius: var(--ogm-component-bar-radius);
   background: var(--ogm-component-progress-track);
+}
+.ogm-glass-progress.ogm-progress-lg {
+  height: 10px;
 }
 .ogm-glass-progress > span {
   display: block;
@@ -443,6 +502,18 @@ textarea.ogm-glass-input {
   background: var(--ogm-component-tag-fill);
   font: var(--ogm-component-tag-font);
 }
+.ogm-glass-tag.ogm-tag-sm {
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 6px;
+  border: 0;
+  border-radius: var(--ogm-radius-pill);
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-component-row-fill);
+  font: 800 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+}
+
 .ogm-glass-menu-item {
   cursor: pointer;
   font: var(--ogm-component-menu-font);
@@ -615,7 +686,7 @@ textarea.ogm-glass-input {
   align-self: flex-start;
   border-bottom-left-radius: var(--ogm-component-message-tail-radius);
   color: var(--ogm-ink-ink);
-  background: var(--ogm-component-message-agent-fill);
+  background: var(--card-fill-hi, var(--ogm-glass-card-fill-hi));
 }
 .ogm-message-self {
   align-self: flex-end;
@@ -636,86 +707,63 @@ textarea.ogm-glass-input {
   background: transparent;
   font: var(--ogm-component-message-system-font);
 }
-.ogm-glass-composer {
-  --aiur-composer-bg: var(--ogm-glass-fill-strong);
-  --aiur-composer-fg: var(--ogm-ink-ink);
-  --aiur-composer-muted: var(--ogm-component-composer-placeholder);
-  --aiur-composer-line: var(--ogm-component-border-light-tb);
-  --aiur-composer-button-bg: var(--ogm-component-orb-fill);
-  --aiur-composer-accent: var(--ogm-role-chat);
-  --aiur-composer-on-accent: var(--ogm-ink-dark);
-  --aiur-composer-focus: var(--ogm-role-chat);
-  --aiur-composer-radius: var(--ogm-radius-xl);
-  --aiur-composer-font: var(--ogm-font-body);
-  --aiur-composer-shadow: var(--ogm-component-shadow-soft);
-}
-.ogm-glass-composer aiur-composer {
-  /* The existing composer sets these on its host; override only inside the kit. */
-  --blue-b: var(--ogm-role-chat);
-  --muted: var(--ogm-component-composer-placeholder);
-  --aiur-composer-bg: var(--ogm-glass-fill-strong) !important;
-  --aiur-composer-fg: var(--ogm-ink-ink) !important;
-  --aiur-composer-muted: var(--ogm-component-composer-placeholder) !important;
-  --aiur-composer-line: var(--ogm-component-border-light-tb) !important;
-  --aiur-composer-button-bg: var(--ogm-component-orb-fill) !important;
-  --aiur-composer-accent: var(--ogm-role-chat) !important;
-  --aiur-composer-on-accent: var(--ogm-ink-dark) !important;
-  --aiur-composer-focus: var(--ogm-role-chat) !important;
-  --aiur-composer-radius: var(--ogm-radius-xl) !important;
-  --aiur-composer-font: var(--ogm-font-body) !important;
-  --aiur-composer-shadow: var(--ogm-component-shadow-soft) !important;
-}
-.ogm-glass-composer aiur-composer::part(card) {
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-}
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer::part(card) {
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  background: var(--ogm-glass-fill-strong);
-  box-shadow: var(--ogm-component-shadow-soft);
-}
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer::part(input) {
-  color: var(--ogm-ink-ink);
-}
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer::part(attach),
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer::part(mic),
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer::part(voice),
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer::part(cancel) {
-  color: var(--ogm-ink-ink);
-  background: var(--ogm-component-orb-fill);
-}
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer::part(send),
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer[data-recording]::part(mic),
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer[data-voice-live]::part(mic),
-.ogm-glass-composer aiur-composer.build-chat-aiur-composer[data-voice-live]::part(voice) {
-  color: var(--ogm-ink-dark);
-  background: var(--ogm-role-chat);
-}
-.ogm-glass-composer aiur-composer::part(attach),
-.ogm-glass-composer aiur-composer::part(mic),
-.ogm-glass-composer aiur-composer::part(voice),
-.ogm-glass-composer aiur-composer::part(send) {
-  border: 0;
-  box-shadow: none;
-  animation: none;
-}
 .ogm-glass-button:not(.ogm-embedded, .ogm-rim-tone),
 .ogm-glass-orb {
   border: 1px solid;
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
   box-shadow: var(--ogm-component-shadow-soft);
 }
-.ogm-glass-button:not(.ogm-embedded):is(
+.ogm-glass-button:not(.ogm-embedded, .ogm-no-action-glow):is(
     .ogm-tone-go,
     .ogm-tone-create,
     .ogm-tone-warn,
     .ogm-tone-info,
     .ogm-tone-danger
   ),
-.ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
+.ogm-glass-orb:not(.ogm-no-action-glow):is(
+    .ogm-tone-go,
+    .ogm-tone-create,
+    .ogm-tone-info,
+    .ogm-tone-danger,
+    .ogm-tone-live
+  ) {
   box-shadow: var(--ogm-component-action-shadow);
 }
-.ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded)::before {
-  content: none;
+.ogm-glass-button.ogm-shape-screenshot {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 9 / 16;
+  border: 1px solid color-mix(in srgb, var(--ogm-ink-ink) 18%, transparent);
+  border-radius: var(--ogm-radius-sm);
+  background: var(--ogm-ground-night);
+  box-shadow: none;
+}
+.ogm-glass-button.ogm-shape-screenshot[aria-pressed='false'] {
+  opacity: 0.45;
+}
+.ogm-shape-screenshot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ogm-shape-screenshot > b {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 3px 6px;
+  border-radius: var(--ogm-radius-xs);
+  color: var(--ogm-ink-ink);
+  background: color-mix(in srgb, var(--ogm-ground-night) 75%, transparent);
+  font: 800 calc(11px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.ogm-glass-tag.ogm-tag-danger {
+  border-color: var(--ogm-role-danger);
+  color: var(--ogm-role-danger-ink);
 }
 .ogm-glass-scrim {
   position: fixed;
@@ -770,9 +818,26 @@ textarea.ogm-glass-input {
   font: var(--ogm-component-segment-font);
   cursor: pointer;
 }
+.ogm-glass-segmented.ogm-block {
+  width: 100%;
+}
+.ogm-glass-segmented.ogm-block > button {
+  height: var(--ogm-pill-sm);
+  min-width: 0;
+}
+.ogm-glass-segmented.ogm-segment-flat {
+  border: 0;
+}
+.ogm-glass-segmented.ogm-segment-flat.ogm-block {
+  gap: 2px;
+  padding: 3px;
+}
 .ogm-glass-segmented > button[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
   background: var(--ogm-glass-gloss), var(--ogm-ink-ink);
+}
+.ogm-glass-segmented[data-tone='info'] > button[aria-pressed='true'] {
+  background: var(--ogm-glass-gloss), var(--ogm-role-working);
 }
 .ogm-glass-segmented > button:disabled {
   opacity: var(--ogm-component-disabled-opacity);
@@ -791,6 +856,10 @@ textarea.ogm-glass-input {
   font: var(--ogm-component-segment-font);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ogm-glass-segmented.ogm-segment-icons {
+  flex: none;
+  padding: 3px;
 }
 .ogm-glass-segmented.ogm-segment-icons > button {
   display: grid;
@@ -1024,6 +1093,38 @@ textarea.ogm-glass-input {
 }
 .ogm-option-icon {
   color: var(--ogm-action-color);
+}
+.ogm-glass-option.ogm-option-device {
+  min-height: 150px;
+  gap: 10px;
+  padding: 14px 8px;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+}
+.ogm-option-device::before {
+  background: var(--ogm-component-rim);
+}
+.ogm-option-device .ogm-option-icon {
+  color: inherit;
+}
+.ogm-option-device .ogm-glass-status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  height: 22px;
+}
+.ogm-option-device:is(:disabled, [aria-disabled='true']) {
+  opacity: 1;
+  cursor: default;
+}
+.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) {
+  opacity: 0.55;
+}
+.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) .ogm-option-icon {
+  color: var(--ogm-ink-muted);
+}
+.ogm-option-device:focus {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
 }
 .ogm-glass-option.ogm-option-catalogue {
   min-height: 92px;
@@ -1280,8 +1381,13 @@ div.ogm-choice-picture {
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost)::after,
 .ogm-glass-orb::after,
+.ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,
-.ogm-glass-select::after {
+.ogm-glass-select::after,
+.ogm-work-card-illustrated::after,
+.ogm-work-card-activity::after,
+.ogm-work-card-board::after,
+.ogm-work-card-build-order::after {
   position: absolute;
   inset: calc(-1 * var(--ogm-component-rim-width));
   content: '';
@@ -1378,6 +1484,33 @@ div.ogm-choice-picture {
   border-right: 2px solid var(--ogm-ink-ink-2);
   border-bottom: 2px solid var(--ogm-ink-ink-2);
   transform: translateY(-70%) rotate(45deg);
+}
+.ogm-glass-select[data-appearance='scope'] {
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-glass-gloss), var(--ogm-component-activity-scope-fill);
+}
+.ogm-glass-select[data-appearance='scope'] > select {
+  min-width: 0;
+  height: 46px;
+  padding-inline: 12px 32px;
+  overflow: hidden;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
+  text-overflow: ellipsis;
+}
+.ogm-glass-select[data-appearance='scope'] .ogm-glass-select-image {
+  position: absolute;
+  inset: 3px auto auto 4px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--ogm-radius-pill);
+  object-fit: cover;
+  pointer-events: none;
+}
+.ogm-glass-select[data-appearance='scope'] .ogm-glass-select-image + select {
+  padding-inline-start: 52px;
+}
+.ogm-glass-select[data-appearance='scope']::before {
+  right: 14px;
 }
 
 .ogm-glass-checkbox {

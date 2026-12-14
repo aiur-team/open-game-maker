@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
@@ -44,6 +45,7 @@ export async function startLocalApi(
       sqlite,
       config: {
         internalToken: INTERNAL_TOKEN,
+        artifactProofSecret: 'test-artifact-proof-secret',
         jobTokenSecret: JOB_SECRET,
         blobSigningKey: BLOB_KEY,
         appOrigin: 'http://127.0.0.1:43179',
@@ -101,6 +103,21 @@ export async function startLocalApi(
     deps.registry.repoProvisioner = options.repoProvisioner ?? null;
     deps.registry.draftScopeAssistant = options.draftScopeAssistant ?? null;
     const { app } = await makeApp(deps);
+    // The system test's header principal still needs a real session for the
+    // authenticated asset endpoints and their per-request session checks.
+    const sessionId = `system-${randomUUID()}`;
+    const sessionToken = randomUUID();
+    const now = Date.now();
+    sqlite
+      .prepare('INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)')
+      .run(user.userId, 'Creator', user.email, now, now);
+    sqlite
+      .prepare('INSERT INTO session (id, token, user_id, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(sessionId, sessionToken, user.userId, now + 86_400_000, now, now);
+    deps.registry.principalResolvers.unshift(async (c) => {
+      if (c.req.header('x-test-user') === user.userId) c.set('sessionId', sessionId);
+      return null;
+    });
     const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
     await new Promise<void>((resolve, reject) => {
       server.once('listening', resolve);
@@ -109,6 +126,7 @@ export async function startLocalApi(
     return {
       origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
       userId: user.userId,
+      sessionToken,
       deps,
       async close() {
         try {

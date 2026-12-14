@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BridgeError } from '../src/errors.js';
 import { TokenBucket } from '../src/limits.js';
-import { attachPort } from '../src/port.js';
+import { attachPort, LARGE_SCENE_MAX_CHARS } from '../src/port.js';
 import { closePorts, message, nextData, ports, validate } from './helpers.js';
 
 const opened: MessagePort[] = [];
@@ -51,6 +51,31 @@ describe('bridge limits', () => {
       new BridgeError('too_large'),
     );
     expect(bridge.stats().sent).toBe(0);
+  });
+
+  it('allows a large scene request only on an opted-in receiver', async () => {
+    const [local, peer] = ports();
+    opened.push(local, peer);
+    const hostMessage = vi.fn();
+    const gameMessage = vi.fn();
+    const host = attachPort(local, { validate, onMessage: hostMessage });
+    const game = attachPort(peer, { validate, onMessage: gameMessage, allowLargeScene: true });
+    const scene = { ...message('scene'), t: 'editor.scene.load', payload: 'x'.repeat(BRIDGE_MAX_BYTES) };
+
+    host.send(scene);
+    await vi.waitFor(() => expect(gameMessage).toHaveBeenCalledWith(scene));
+    game.send(scene);
+    await vi.waitFor(() => expect(host.stats().dropped.tooLarge).toBe(1));
+    expect(hostMessage).not.toHaveBeenCalledWith(scene);
+
+    local.postMessage(JSON.stringify({ ...scene, t: 'other' }));
+    local.postMessage(JSON.stringify({ ...scene, replyTo: 'unrelated' }));
+    await vi.waitFor(() => expect(game.stats().dropped.tooLarge).toBe(2));
+    expect(gameMessage.mock.calls.filter(([envelope]) => envelope.t === 'editor.scene.load')).toEqual([[scene]]);
+
+    expect(() => host.send({ ...scene, payload: 'x'.repeat(LARGE_SCENE_MAX_CHARS) })).toThrowError(
+      new BridgeError('too_large'),
+    );
   });
 
   it('accepts a large frame only as the reply to a pending still request', async () => {

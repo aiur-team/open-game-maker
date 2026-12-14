@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { speak } from '../src/speak.js';
+import { speak, unlockSpeech } from '../src/speak.js';
 
 class FakeUtterance {
   onend: (() => void) | null = null;
-  onerror: (() => void) | null = null;
+  onerror: ((event: { error: string }) => void) | null = null;
   lang = '';
   rate = 1;
+  volume = 1;
 
   constructor(readonly text: string) {}
 }
@@ -52,14 +53,44 @@ describe('speak', () => {
     expect(onEnd).toHaveBeenCalledOnce();
   });
 
+  it('unlocks iOS speech from a gesture without playing audible words', () => {
+    unlockSpeech();
+    expect(utterances).toEqual([expect.objectContaining({ volume: 0 })]);
+  });
+
+  it('reports a synthesis error and continues with the remaining sentences', () => {
+    const onError = vi.fn();
+    const onEnd = vi.fn();
+    speak('One. Two.', { onError, onEnd });
+
+    utterances[0]?.onerror?.({ error: 'not-allowed' });
+    expect(onError).toHaveBeenCalledExactlyOnceWith('not-allowed');
+    expect(utterances[1]?.text).toBe('Two.');
+    utterances[1]?.onend?.();
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it('reports unavailable synthesis and completes the queue entry', async () => {
+    Reflect.deleteProperty(globalThis, 'speechSynthesis');
+    const onError = vi.fn();
+    const onEnd = vi.fn();
+    speak('One.', { onError, onEnd });
+
+    await Promise.resolve();
+    expect(onError).toHaveBeenCalledExactlyOnceWith('unsupported');
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
   it('cancels the active sentence and does not start another', () => {
     const onSentence = vi.fn();
-    const handle = speak('One. Two.', { onSentence });
+    const onError = vi.fn();
+    const handle = speak('One. Two.', { onSentence, onError });
 
     handle.cancel();
-    utterances[0]?.onend?.();
+    utterances[0]?.onerror?.({ error: 'canceled' });
 
     expect(synthesis.cancel).toHaveBeenCalledOnce();
     expect(onSentence).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
   });
 });

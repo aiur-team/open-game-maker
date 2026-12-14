@@ -299,12 +299,12 @@ it('reports a stale pinned live generation separately from a missing frame', asy
   access.dispose();
 });
 
-it('reports a denied target artifact grant as unavailable before blaming the missing frame', async () => {
+it('reports a denied slice artifact access check as unavailable before blaming the missing frame', async () => {
   vi.useFakeTimers();
   const { page, tap } = setup({ frame: false });
   tap.mockImplementation(async () => {
     page.emit('response', {
-      url: () => `${origin}/api/v1/artifacts/grant`,
+      url: () => `${origin}/api/v1/artifacts/access`,
       request: () => ({ method: () => 'POST', postDataJSON: () => ({ gameId: 'game', buildId: 'b1' }) }),
       status: () => 404,
     });
@@ -314,20 +314,35 @@ it('reports a denied target artifact grant as unavailable before blaming the mis
   expect(await pending).toMatchObject({ verdict: 'fail', failure: 'game_unavailable' });
 });
 
-it('only attributes artifact-grant denials for the selected game and build', async () => {
+it('only attributes frame-binding denials for the selected game and build', async () => {
   const page = new EventEmitter();
   const access = watchReviewAccess(page as unknown as Page, `${origin}/play/restorebound?build=b1`, true);
-  const response = (path: string, status: number, body: unknown, gameId?: string, buildId?: string) => ({
+  const response = (
+    path: string,
+    status: number,
+    body: unknown,
+    binding?: { game: string; build: string; kind: string; ticket?: string },
+  ) => ({
     url: () => `${origin}/api/v1/${path}`,
-    request: () => ({ method: () => (gameId ? 'POST' : 'GET'), postDataJSON: () => ({ gameId, buildId }) }),
+    request: () => ({ method: () => (binding ? 'POST' : 'GET'), postDataJSON: () => binding }),
     status: () => status,
     json: async () => body,
   });
   page.emit('response', response('games/resolve/restorebound', 200, { game: { id: 'g-actual' } }));
-  page.emit('response', response('artifacts/grant', 404, {}, 'other', 'b1'));
-  page.emit('response', response('artifacts/grant', 404, {}, 'g-actual', 'other'));
+  page.emit('response', response('artifacts/frame-bindings', 404, {}, { game: 'other', build: 'b1', kind: 'build' }));
+  page.emit(
+    'response',
+    response('artifacts/frame-bindings', 404, {}, { game: 'g-actual', build: 'other', kind: 'build' }),
+  );
+  page.emit(
+    'response',
+    response('artifacts/frame-bindings', 404, {}, { game: 'g-actual', build: 'b1', kind: 'preview', ticket: '42' }),
+  );
   expect(await access.failure()).toBeUndefined();
-  page.emit('response', response('artifacts/grant', 404, {}, 'g-actual', 'b1'));
+  page.emit(
+    'response',
+    response('artifacts/frame-bindings', 404, {}, { game: 'g-actual', build: 'b1', kind: 'build' }),
+  );
   expect((await access.failure())?.failure).toBe('game_unavailable');
   access.dispose();
 });
@@ -336,13 +351,13 @@ it.each([
   [401, 'session_expired'],
   [403, 'access_denied'],
 ] as const)(
-  'classifies a matching artifact-grant HTTP %i without hiding it as a boot failure',
+  'classifies a matching frame-binding HTTP %i without hiding it as a boot failure',
   async (status, expected) => {
     const page = new EventEmitter();
     const access = watchReviewAccess(page as unknown as Page, url, true);
     page.emit('response', {
-      url: () => `${origin}/api/v1/artifacts/grant`,
-      request: () => ({ method: () => 'POST', postDataJSON: () => ({ gameId: 'game', buildId: 'b1' }) }),
+      url: () => `${origin}/api/v1/artifacts/frame-bindings`,
+      request: () => ({ method: () => 'POST', postDataJSON: () => ({ game: 'game', build: 'b1', kind: 'build' }) }),
       status: () => status,
       json: async () => ({ error: 'forbidden' }),
     });
@@ -350,6 +365,22 @@ it.each([
     access.dispose();
   },
 );
+
+it('matches a live binding denial only for the selected ticket and generation', async () => {
+  const page = new EventEmitter();
+  const access = watchReviewAccess(page as unknown as Page, `${origin}/live/game/42?generation=selected`, true);
+  const denial = (ticket: string, build: string) => ({
+    url: () => `${origin}/api/v1/artifacts/frame-bindings`,
+    request: () => ({ method: () => 'POST', postDataJSON: () => ({ game: 'game', kind: 'live', ticket, build }) }),
+    status: () => 404,
+  });
+  page.emit('response', denial('43', 'selected'));
+  page.emit('response', denial('42', 'old'));
+  expect(await access.failure()).toBeUndefined();
+  page.emit('response', denial('42', 'selected'));
+  expect((await access.failure())?.failure).toBe('game_unavailable');
+  access.dispose();
+});
 
 it('reports the coming-soon denial on a slug play link before any game frame loads', async () => {
   vi.useFakeTimers();

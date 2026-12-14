@@ -2,9 +2,10 @@ import { join } from 'node:path';
 
 import type { Frame, Page } from 'playwright';
 
+import { gameFrame, type GameFrameSelection } from '../browser.js';
 import { fakePadSpec, installFakePad, resolvePadStep, type FakePadSpec } from '../handheld/pad.js';
 import { describeStep, fill, type ExpectStep, type Step } from './journey.js';
-import { frame, isBlank, isChanged, pixelStats } from './pixels.js';
+import { frame, gameFramePixels, isBlank, isChanged, pixelStats } from './pixels.js';
 import { redactJoinTokens } from './open.js';
 import { hostControl } from './host-control.js';
 
@@ -38,6 +39,7 @@ export class Player {
   private readonly startedAt: number;
   private target: Page | Frame;
   private readonly autoGameFrame: boolean;
+  private readonly frameSelection: GameFrameSelection | undefined;
   private readonly padSpec: FakePadSpec;
 
   constructor(
@@ -50,6 +52,7 @@ export class Player {
       startedAt?: number;
       target?: Frame;
       autoGameFrame?: boolean;
+      frameSelection?: GameFrameSelection;
       padSpec?: FakePadSpec;
     },
   ) {
@@ -59,6 +62,7 @@ export class Player {
     this.startedAt = options.startedAt ?? Date.now();
     this.target = options.target ?? page;
     this.autoGameFrame = options.autoGameFrame ?? false;
+    this.frameSelection = options.frameSelection;
     this.padSpec = options.padSpec ?? fakePadSpec();
   }
 
@@ -97,6 +101,7 @@ export class Player {
     if (this.target !== this.page || !this.autoGameFrame) return undefined;
     const url = new URL(this.page.url());
     if (!/^\/g\/[^/]+\/?$/.test(url.pathname)) return undefined;
+    if (this.frameSelection) return gameFrame(this.page, url.origin, timeoutMs, this.frameSelection);
     const element = await this.page.locator('iframe[title="Game"]').first().elementHandle({ timeout: timeoutMs });
     const game = await element?.contentFrame();
     if (!game) throw new Error('game frame is unavailable');
@@ -106,40 +111,7 @@ export class Player {
   private async pixels(timeoutMs = 30_000): Promise<Buffer> {
     const target = (await this.hostedGameFrame(timeoutMs)) ?? this.target;
     if (target === this.page) return frame(this.page);
-    const element = await (target as Frame).frameElement();
-    const box = await element.boundingBox();
-    if (!box) throw new Error('game frame is not visible');
-    const border = await element.evaluate((node) => {
-      const style = getComputedStyle(node as Element);
-      return [style.borderLeftWidth, style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth].map(
-        parseFloat,
-      );
-    });
-    const [left, top, right, bottom] = border;
-    const previous = await element.getAttribute('data-gm-qa-pixels');
-    await element.evaluate((node) => (node as Element).setAttribute('data-gm-qa-pixels', ''));
-    const style = await this.page.addStyleTag({
-      content: 'html * { visibility: hidden !important } iframe[data-gm-qa-pixels] { visibility: visible !important }',
-    });
-    try {
-      if (!(await style.evaluate((node) => Boolean((node as HTMLStyleElement).sheet))))
-        throw new Error('cannot isolate game frame pixels from shell overlays');
-      return await this.page.screenshot({
-        scale: 'css',
-        clip: {
-          x: box.x + left!,
-          y: box.y + top!,
-          width: box.width - left! - right!,
-          height: box.height - top! - bottom!,
-        },
-      });
-    } finally {
-      await style.evaluate((node) => (node as Element).remove());
-      await element.evaluate((node, value) => {
-        if (value === null) (node as Element).removeAttribute('data-gm-qa-pixels');
-        else (node as Element).setAttribute('data-gm-qa-pixels', value);
-      }, previous);
-    }
+    return gameFramePixels(this.page, target as Frame);
   }
 
   async shot(name: string): Promise<string> {

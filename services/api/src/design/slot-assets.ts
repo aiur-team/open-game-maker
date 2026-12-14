@@ -1,5 +1,5 @@
+import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import { libraryLockEntry } from '@ogm/asset-cards/lock-entry';
-import { loadIdIndex } from '@ogm/asset-cards/lookup';
 import { SLOT_MUSIC_PHASE, type ControlDecl, type DesignDoc, type EditorCommand, type Patch } from '@ogm/contracts';
 import type { LockEntry } from '@ogm/contracts/assets';
 import { apply, canonical } from '@ogm/design-log';
@@ -82,7 +82,11 @@ export function createSlotAssetLocker(options: {
         options.log({ event: 'design.slot_assets_unlocked', gameId, ids: wanted, reason: 'no_asset_library' });
         return 'unavailable';
       }
-      const index = await loadIdIndex(options.assetsRoot, wanted);
+      const index = await readPublishedCards(options.assetsRoot, { ids: wanted, requireCurrentSources: true });
+      if (!index) {
+        options.log({ event: 'design.slot_assets_unlocked', gameId, ids: wanted, reason: 'asset_index_unavailable' });
+        return 'unavailable';
+      }
       const entries: LockEntry[] = [];
       for (const id of wanted) {
         const built = await libraryLockEntry(options.assetsRoot, index, id, today());

@@ -29,10 +29,10 @@ import {
   type StateSample,
   tapErrorTail,
 } from '../../qa-play-check.js';
-import { fetchBuildJson, loadFactor } from '../../qa-play-fetch.js';
+import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
 import { readEnvFile } from '../publish/index.js';
-import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactUrl } from '../../qa-artifact-access.js';
+import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
 import { tapGameStep } from '../../qa-tap-path.js';
 import { forgetAway, keepPageError, menuHasLeaveGame, walkBackScreens } from '../../qa-play-screens.js';
 import { backScreens } from '@ogm/contracts/game';
@@ -60,8 +60,9 @@ import {
   installPlayRoutes,
   observeGameFrameFaults,
   openScopedPlay,
-  playGrant,
   releasePlayDesign,
+  scopedPlayDocument,
+  scopedPlayTarget,
   watchScopedPlayNetwork,
   type PlayPage,
 } from '../../qa-play-route.js';
@@ -240,47 +241,54 @@ async function runViewport(
     return EXIT.host;
   }
 
-  let build = `${games}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
-  if (api.OGM_INTERNAL_TOKEN && api.OGM_API_PORT) {
+  if (!api.OGM_INTERNAL_TOKEN || !api.OGM_API_PORT) {
+    ctx.err('qa play-check: operator artifact access is not configured');
+    return EXIT.host;
+  }
+  const readBuildJson = async (file: string): Promise<BuildJsonResult> => {
     try {
-      build = await operatorArtifactUrl({
+      const response = await operatorArtifactRead({
         apiPort: api.OGM_API_PORT,
         token: api.OGM_INTERNAL_TOKEN,
         game: gameId,
         build: buildId,
-        gamesOrigin: games,
+        file,
+        retryNotFound: true,
+        acceptMissing: releaseCheck,
       });
-    } catch (error) {
-      if (!(error instanceof AccessUnavailableError)) {
-        ctx.err(
-          `qa play-check: scoped build access refused (${error instanceof Error ? error.message : String(error)})`,
-        );
-        return EXIT.host;
+      if (response.status === 404 && response.headers.get('x-ogm-artifact-status') === 'missing') {
+        void response.body?.cancel().catch(() => undefined);
+        return { error: `${file}: HTTP 404`, failure: 'artifact' };
       }
-      // After its retries this is the host's internal API, never the game: exit 75 so the hook plays it again later.
-      ctx.err(
-        `qa play-check: check/host problem: scoped build access unavailable after ${ACCESS_RETRY_MS.length + 1} tries (${error instanceof Error ? error.message : String(error)})`,
-      );
-      return EXIT.host;
+      if (!response.ok) return { error: `${file}: HTTP ${response.status}`, failure: 'host' };
+      try {
+        return { value: await response.json() };
+      } catch (error) {
+        return {
+          error: `${file}: ${error instanceof SyntaxError ? 'invalid JSON' : 'could not read response'}`,
+          failure: error instanceof SyntaxError ? 'artifact' : 'host',
+        };
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'operator artifact access unavailable';
+      const diagnostic =
+        error instanceof AccessUnavailableError
+          ? `check/host problem: scoped build access unavailable after ${ACCESS_RETRY_MS.length + 1} tries (${message})`
+          : `scoped build access refused (${message})`;
+      ctx.err(`qa play-check: ${diagnostic}`);
+      return { error: `${file}: ${diagnostic}`, failure: 'host' };
     }
-  }
-  const buildUrl = new URL(build);
-  const grant = playGrant(buildUrl, gameId, buildId);
-  if (releaseCheck && !grant) {
-    ctx.err('qa play-check: release checking requires operator access scoped to the requested build');
-    return EXIT.host;
-  }
-  const buildJson = async (name: string) => {
-    const result = await fetchBuildJson(new URL(name, buildUrl), { scopedRelease: releaseCheck });
-    if (result.error) result.error = result.error.replace(/(\/d\/[^/]+\/[^/]+\/)[^/]+/u, '$1<redacted>');
-    return result;
   };
+  // Read both files so a malformed artifact still wins over a simultaneous host failure.
   const fetched = await Promise.all([
-    buildJson('manifest.json'),
+    readBuildJson('manifest.json'),
     designRev === undefined
-      ? buildJson('design/design.json')
+      ? readBuildJson('design/design.json')
       : releasePlayDesign({ port: api.OGM_API_PORT, token: api.OGM_INTERNAL_TOKEN, gameId, buildId, designRev }),
   ]);
+  const candidate = releaseCheck
+    ? scopedPlayTarget(app, games, gameId, buildId, ['1', 'true'].includes(api.OGM_ENFORCE_FRAME_ASSET_AUTH ?? ''))
+    : undefined;
   const [manifestResult, docResult] = fetched;
   const manifest = manifestResult?.value as PlayManifest | undefined;
   const doc = docResult?.value;
@@ -503,17 +511,12 @@ async function runViewport(
     await context.addInitScript(disableBackdropFilter);
     /* A reload must open the title as a first visit does, not resume the game this check just played. */
     await context.addInitScript(forgetAway);
-    if (releaseCheck) {
-      const entry = new URL('index.html', buildUrl);
+    if (candidate) {
       await context.exposeBinding('__ogmQaGameFrameFault', ({ frame, page }, message: unknown) => {
         if (page !== measuredPage || typeof message !== 'string' || !message || !keepFault(message)) return;
         const frameUrl = frame.url();
         const source = URL.canParse(frameUrl) ? new URL(frameUrl) : undefined;
-        if (
-          frame.parentFrame() === page.mainFrame() &&
-          source?.origin === entry.origin &&
-          source.pathname === entry.pathname
-        )
+        if (frame.parentFrame() === page.mainFrame() && source && scopedPlayDocument(candidate, source))
           errors.push(`pageerror: ${message.slice(0, 300)}`);
         else observedHostProblem ??= 'check/host problem: a browser script outside the candidate game frame failed';
       });
@@ -521,8 +524,8 @@ async function runViewport(
     }
     const page = await context.newPage();
     measuredPage = page;
-    if (releaseCheck)
-      stopWatchingNetwork = watchScopedPlayNetwork(page, app, buildUrl, (kind, problem) => {
+    if (candidate)
+      stopWatchingNetwork = watchScopedPlayNetwork(page, candidate, (kind, problem) => {
         if (kind === 'artifact') missingArtifact ??= problem;
         else observedHostProblem ??= problem;
       });
@@ -551,7 +554,6 @@ async function runViewport(
       buildId,
       title: manifest.title ?? gameId,
       doc,
-      ...(grant ? { grant } : {}),
       ...(designRev === undefined ? {} : { designRev }),
     });
     if (!releaseCheck)
@@ -567,7 +569,7 @@ async function runViewport(
     // Page errors can identify a game failure during navigation, even if navigation itself does not complete.
     navigationStarted = true;
     const openingTimeout = left(30_000 * factor);
-    if (releaseCheck) await openScopedPlay(page, opening, buildUrl, openingTimeout);
+    if (candidate) await openScopedPlay(page, opening, candidate, openingTimeout);
     else await page.goto(opening, { timeout: openingTimeout });
     gameOpened = true;
     const state = () =>

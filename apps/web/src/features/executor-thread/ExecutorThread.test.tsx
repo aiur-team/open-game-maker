@@ -1,10 +1,12 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
+import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-control';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import { VoiceClient } from '@ogm/voice-client';
 
 import { executorAssetDraftKey, resetChatAssetDrafts, stageChatAssets } from '../build-chat/asset-draft';
+import * as speechQueue from '../voice-preferences/speech-queue';
 import { ExecutorThread } from './ExecutorThread';
 import {
   pull,
@@ -40,6 +42,7 @@ beforeEach(() => {
     after: 0,
     loaded: false,
     open: true,
+    pointed: undefined,
   });
   vi.stubGlobal(
     'fetch',
@@ -63,6 +66,8 @@ beforeEach(() => {
           202,
         );
       if (method === 'POST' && url.endsWith('/uploads')) return json({ upload_id: 'up_1' }, 201);
+      if (method === 'POST' && url.endsWith('/voice/token'))
+        return json({ token: 'test-token', url: 'wss://voice.example.test' });
       return json(pages.shift() ?? { messages: [], next_after: 0, queued: [] });
     }),
   );
@@ -73,8 +78,155 @@ afterEach(() => {
   resetChatAssetDrafts();
   vi.unstubAllGlobals();
 });
-
 describe('executor thread', () => {
+  it('sends the original point and crop even after the current game changes', async () => {
+    const crop = new Blob(['image'], { type: 'image/webp' });
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL() {
+          return 'blob:crop';
+        }
+        static revokeObjectURL() {}
+      },
+    );
+    useThreadStore.setState({
+      owner: OWNER,
+      pointed: {
+        component: 'GlassButton',
+        label: 'New game',
+        route: '/all',
+        viewport: '390x844@3x',
+        build: 'abc123',
+        crop,
+      },
+    });
+    render(
+      <ExecutorThread
+        creatorId={OWNER}
+        title="Executor"
+        context={{ game_id: 'g_1', screen: '/g/g_1' }}
+        commands={[]}
+        onOpenCommand={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('GlassButton')).toBeTruthy();
+    const composer = document.querySelector('aiur-composer') as ComposerElement;
+    await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+    expectNoStandingSoundControl();
+    await composer.onSend!('Make this bigger', []);
+    const sent = calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST');
+    expect(sent?.body).toMatchObject({
+      text: 'Make this bigger',
+      context: {
+        screen: '/all',
+        element: { component: 'GlassButton', label: 'New game', viewport: '390x844@3x', build: 'abc123' },
+      },
+      attachments: [{ upload_id: 'up_1', kind: 'screenshot', mime_type: 'image/webp' }],
+    });
+    expect(sent?.body).not.toHaveProperty('context.game_id');
+    expect(useThreadStore.getState().pointed).toBeUndefined();
+  });
+
+  it('keeps the point and send locked while uploading even if the dialog reopens', async () => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL() {
+          return 'blob:crop';
+        }
+        static revokeObjectURL() {}
+      },
+    );
+    const defaultFetch = globalThis.fetch;
+    let finishUpload!: (response: Response) => void;
+    const upload = new Promise<Response>((resolve) => {
+      finishUpload = resolve;
+    });
+    const uploadStarted = vi.fn();
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/uploads')) {
+        uploadStarted();
+        return upload;
+      }
+      return defaultFetch(input, init);
+    });
+    useThreadStore.setState({
+      owner: OWNER,
+      pointed: {
+        component: 'GlassButton',
+        route: '/all',
+        viewport: '390x844@3x',
+        build: 'abc123',
+        crop: new Blob(['image'], { type: 'image/png' }),
+      },
+    });
+    render(<ExecutorThread creatorId={OWNER} title="Executor" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
+    const composer = document.querySelector('aiur-composer') as ComposerElement;
+    await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+    composer.value = 'Make this bigger';
+    let sent!: Promise<boolean>;
+    act(() => {
+      sent = composer.send();
+    });
+    try {
+      await waitFor(() => expect(uploadStarted).toHaveBeenCalledOnce());
+      expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
+      act(() => useThreadStore.getState().setOpen(false));
+      act(() => useThreadStore.getState().setOpen(true));
+      const reopened = document.querySelector('aiur-composer') as ComposerElement;
+      expect(reopened).not.toBe(composer);
+      await expect(reopened.onSend!('Another comment', [])).rejects.toMatchObject({ code: 'starting' });
+      expect(uploadStarted).toHaveBeenCalledOnce();
+    } finally {
+      await act(async () => {
+        finishUpload(json({ upload_id: 'up_1' }, 201));
+        expect(await sent).toBe(true);
+      });
+    }
+    expect(useThreadStore.getState().pointed).toBeUndefined();
+  });
+
+  it('keeps the selected crop when the other attachments fill the thread limit', async () => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL() {
+          return 'blob:crop';
+        }
+        static revokeObjectURL() {}
+      },
+    );
+    const pointed = {
+      component: 'GlassButton',
+      route: '/all',
+      viewport: '390x844@3x',
+      build: 'abc123',
+      crop: new Blob(['image'], { type: 'image/png' }),
+    };
+    useThreadStore.setState({ owner: OWNER, pointed });
+    render(<ExecutorThread creatorId={OWNER} title="Executor" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
+    const composer = document.querySelector('aiur-composer') as ComposerElement;
+    await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+    const extraImages = Array.from({ length: 6 }, (_, index) => {
+      const file = new File(['image'], `shot-${index}.png`, { type: 'image/png' });
+      return { name: file.name, file };
+    });
+    await expect(composer.onSend!('Make this bigger', extraImages)).rejects.toMatchObject({
+      code: 'executor_attachments_full',
+    });
+    expect(useThreadStore.getState().pointed).toBe(pointed);
+    expect(calls.filter((call) => call.url.endsWith('/messages') && call.method === 'POST')).toHaveLength(0);
+
+    await composer.onSend!('Make this bigger', extraImages.slice(1));
+    expect(calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST')?.body).toMatchObject({
+      attachments: [
+        ...extraImages.slice(1).map(() => expect.objectContaining({ kind: 'image' })),
+        { upload_id: 'up_1', kind: 'screenshot', mime_type: 'image/png' },
+      ],
+    });
+  });
+
   it('marks the first history load complete only after all pages arrive', async () => {
     pages = [
       { messages: Array.from({ length: 100 }, (_, index) => reply(index + 1, 'History')), next_after: 100, queued: [] },
@@ -86,6 +238,58 @@ describe('executor thread', () => {
     unsubscribe();
     expect(observed.slice(-2)).toEqual([false, true]);
     expect(useThreadStore.getState().journal).toHaveLength(101);
+  });
+
+  it('reads the reply to a typed attachment and explains playback failures without ending the call', async () => {
+    const start = vi.spyOn(VoiceClient.prototype, 'startFromGesture').mockResolvedValue(undefined);
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const speak = vi.spyOn(speechQueue, 'enqueueSpeech').mockImplementation(() => {});
+    try {
+      useThreadStore.setState({ owner: OWNER, journal: [reply(1, 'Already seen')], after: 1, loaded: true });
+      render(<ExecutorThread creatorId={OWNER} title="Executor" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
+      await waitFor(() => expect(calls.some((call) => call.url.endsWith('/voice/token'))).toBe(true));
+      const composer = document.querySelector('aiur-composer') as ComposerElement;
+      await act(async () => {
+        await composer.adapters.voice!.start({ initialText: '', onEnd: vi.fn() });
+      });
+      await waitFor(() => expect(composer).toHaveAttribute('data-live-call'));
+
+      pages = [
+        {
+          messages: [
+            reply(2, 'Earlier reply'),
+            { ...reply(3, 'Keep this image'), role: 'operator', request_id: 5 },
+            reply(4, 'Image kept'),
+          ],
+          queued: [],
+          next_after: 4,
+        },
+      ];
+      const file = new File(['image'], 'example.png', { type: 'image/png' });
+      await act(async () => {
+        await composer.onSend!('Keep this image', [{ name: file.name, file }]);
+      });
+      const journal = within(screen.getByRole('log', { name: '' }));
+      expect(journal.getByText('Image kept')).toBeVisible();
+      expect(screen.getAllByText('Image kept')).toHaveLength(1);
+      expect(speak).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 'Image kept', {
+        onEnd: expect.any(Function),
+        onError: expect.any(Function),
+      });
+      act(() => speak.mock.calls[0]![2]!.onError?.('voice-unavailable'));
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not play the Executor reply. Read it in the conversation. (voice: speech_playback_voice-unavailable)',
+      );
+      expect(composer).toHaveAttribute('data-live-call');
+      expect(journal.getByText('Image kept')).toBeVisible();
+      expect(calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST')?.body).toMatchObject({
+        attachments: [{ upload_id: 'up_1', kind: 'image', mime_type: 'image/png' }],
+      });
+    } finally {
+      speak.mockRestore();
+      hidden.mockRestore();
+      start.mockRestore();
+    }
   });
 
   it('shows a reply’s pictures, clip and sound inline', async () => {
@@ -131,8 +335,10 @@ describe('executor thread', () => {
     await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
     composer.value = 'Make Endless the big button';
     await composer.send();
-    await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
-    const sent = calls.find((call) => call.method === 'POST')!;
+    await waitFor(() =>
+      expect(calls.some((call) => call.method === 'POST' && call.url.endsWith('/thread/messages'))).toBe(true),
+    );
+    const sent = calls.find((call) => call.method === 'POST' && call.url.endsWith('/thread/messages'))!;
     expect(sent.url).toBe('/api/v1/me/executor/thread/messages');
     expect(sent.body).toMatchObject({
       text: 'Make Endless the big button',
@@ -142,14 +348,17 @@ describe('executor thread', () => {
   });
 
   // A send whose reply was lost may already be queued in aiur: the retry must be the same message, not a second one.
-  it('retries a failed send under the same request id', async () => {
+  it.each(['network error', 'unknown delivery'])('keeps a pointed draft and retries after %s', async (failure) => {
+    const pointed = { component: 'GlassButton', route: '/all', viewport: '390x844@3x', build: 'abc123' };
+    useThreadStore.setState({ owner: OWNER, pointed });
     const fetchMock = vi.mocked(fetch);
     const original = fetchMock.getMockImplementation()!;
     let failed = false;
     fetchMock.mockImplementation(async (input, init) => {
-      if (!failed && init?.method === 'POST') {
+      if (!failed && init?.method === 'POST' && String(input).endsWith('/thread/messages')) {
         failed = true;
         calls.push({ url: String(input), method: 'POST', body: JSON.parse(String(init.body)) });
+        if (failure === 'unknown delivery') return json({ message: { delivery: 'outcome_unknown' } }, 202);
         return json({ error: 'core_daemon_unavailable' }, 502);
       }
       return original(input, init);
@@ -158,9 +367,12 @@ describe('executor thread', () => {
     const composer = document.querySelector('aiur-composer') as ComposerElement;
     await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
     composer.value = 'Ship it';
-    await composer.send();
-    await waitFor(() => expect(composer.value).toBe('Ship it'));
-    await composer.send();
+    await act(async () => expect(await composer.send()).toBe(false));
+    expect(composer.value).toBe('Ship it');
+    expect(useThreadStore.getState().pointed).toBe(pointed);
+    if (failure === 'unknown delivery')
+      expect(await screen.findByText(/message may have arrived.*executor_delivery_unknown/)).toBeVisible();
+    await act(async () => expect(await composer.send()).toBe(true));
     /* The composer also reports the failed send to /voice/client-error; count only thread posts. */
     const posts = () => calls.filter((call) => call.method === 'POST' && call.url.endsWith('/thread/messages'));
     await waitFor(() => expect(posts()).toHaveLength(2));
@@ -168,6 +380,7 @@ describe('executor thread', () => {
       body: { client_request_id: string };
     }>;
     expect(second!.body.client_request_id).toBe(first!.body.client_request_id);
+    expect(useThreadStore.getState().pointed).toBeUndefined();
   });
 
   it('uploads a screenshot to the thread and sends it as an attachment', async () => {
@@ -294,8 +507,8 @@ describe('executor thread', () => {
     render(<ExecutorThread creatorId={OWNER} title="Blobs" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
     expect(screen.queryByText(/private/u)).toBeNull();
     for (const text of [example, '<command-name>example</command-name>', 'Make it blue'])
-      expect(screen.getByText(text).closest('article')?.classList.contains('creator')).toBe(true);
-    expect(screen.getByText('Done').closest('article')?.classList.contains('agent')).toBe(true);
+      expect(screen.getByText(text).closest('.ogm-glass-message')).toHaveClass('ogm-message-self');
+    expect(screen.getByText('Done').closest('.ogm-glass-message')).toHaveClass('ogm-message-agent');
   });
 
   it('hides the context note from the creator’s own messages', () => {

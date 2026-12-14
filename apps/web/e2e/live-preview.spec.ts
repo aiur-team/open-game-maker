@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { installFrameAssetApi } from './support/mock-game-api';
+import { gameFrame } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -15,13 +17,13 @@ async function openLivePreview(page: Page) {
       return route.fulfill({
         json: {
           gameId: 'g_demo',
-          accessId: 'pv-11111111-1111-1111-1111-111111111111',
           version: '22222222-2222-2222-2222-222222222222',
           design: { rev: 0, doc: { schemaVersion: 1, globals: {}, entities: {} } },
         },
       });
     return route.fulfill({ status: 404, json: { error: 'not_mocked' } });
   });
+  await installFrameAssetApi(page);
   await page.goto('/live/demo/12?scenario=yard');
 }
 
@@ -29,10 +31,19 @@ test('opens the signed-in ticket workspace in an isolated frame at the requested
   await openLivePreview(page);
   const frame = page.locator('iframe[title="Game"]');
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-pointer-lock');
-  await expect(frame).toHaveAttribute(
-    'src',
-    /\/l\/g_demo\/pv-11111111-1111-1111-1111-111111111111\/22222222-2222-2222-2222-222222222222\/index\.html\?.*scenario=yard/,
-  );
+  await expect(frame).not.toHaveAttribute('src');
+  await expect
+    .poll(() => {
+      const game = gameFrame(page);
+      if (!game) return false;
+      const url = new URL(game.url());
+      return (
+        url.pathname === '/frame-bootstrap/g_demo/22222222-2222-2222-2222-222222222222/index.html' &&
+        url.searchParams.get('scenario') === 'yard'
+      );
+    })
+    .toBe(true);
+  await expect(page.frameLocator('iframe[title="Game"]').getByText('Bridge fixture')).toBeVisible();
 });
 
 test('phone players can tap Menu in a live review build', async ({ page }, testInfo) => {
@@ -45,10 +56,7 @@ test('phone players can tap Menu in a live review build', async ({ page }, testI
   await expect(page.locator('body')).toHaveCSS('position', 'fixed');
 
   await expect
-    .poll(async () => {
-      const frame = page.frames().find((candidate) => /^https?:\/\/[^/]+\/l\/g_demo\//.test(candidate.url()));
-      return frame?.evaluate(() => (window as Window & { __fixture?: { mode: string } }).__fixture?.mode);
-    })
+    .poll(() => gameFrame(page)?.evaluate(() => (window as Window & { __fixture?: { mode: string } }).__fixture?.mode))
     .toBe('play');
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   await expect(menu).toBeVisible();

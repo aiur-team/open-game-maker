@@ -1,5 +1,5 @@
 import { startCapture, type CaptureHandle } from './audio/capture.js';
-import { PcmPlayer } from './audio/playback.js';
+import { PcmPlayer, type PlaybackProgress } from './audio/playback.js';
 import {
   decode,
   encode,
@@ -12,10 +12,15 @@ import {
 
 export interface VoiceClientOptions {
   url: string;
-  token: string;
+  token: string | (() => Promise<string>);
   target: Record<string, unknown>;
   onLevel?: (level: number) => void;
   captureContext?: AudioContext;
+  playbackContext?: AudioContext;
+  /** The host may play replies from a separate, authenticated conversation. */
+  playAgentAudio?: boolean;
+  /** An external reply player can temporarily hold outgoing audio to prevent feedback. */
+  shouldSendAudio?: () => boolean;
   /** A fresh token for the one reconnect after a dropped call; without it the first token is reused. */
   reconnectToken?: () => Promise<string>;
 }
@@ -39,7 +44,7 @@ type FrameListener = (frame: ServerFrame) => void;
 
 export class VoiceClient {
   private readonly listeners = new Map<ServerFrameType, Set<FrameListener>>();
-  private readonly player = new PcmPlayer();
+  private readonly player: PcmPlayer;
   private socket: WebSocket | undefined;
   private startPromise: Promise<void> | undefined;
   private capture: CaptureHandle | undefined;
@@ -55,6 +60,7 @@ export class VoiceClient {
 
   constructor(private readonly options: VoiceClientOptions) {
     this.preparedCapture = options.captureContext;
+    this.player = new PcmPlayer(undefined, options.playbackContext);
   }
 
   startFromGesture(): Promise<void> {
@@ -73,7 +79,8 @@ export class VoiceClient {
     this.reconnected = false;
     this.startFailure = undefined;
     this.muted = false;
-    const playbackReady = this.player.unlock();
+    this.watchVisibility();
+    const playbackReady = this.options.playAgentAudio === false ? Promise.resolve() : this.player.unlock();
     const preparedCapture = this.preparedCapture;
     this.preparedCapture = undefined;
     const captureReady = startCapture(
@@ -103,7 +110,12 @@ export class VoiceClient {
         if (this.startFailure) throw this.startFailure;
         return;
       }
-      await this.connect(this.options.token);
+      const token = await this.token();
+      if (this.endRequested) {
+        if (this.startFailure) throw this.startFailure;
+        return;
+      }
+      await this.connect(token);
       if (this.endRequested) {
         if (this.startFailure) throw this.startFailure;
         return;
@@ -111,9 +123,9 @@ export class VoiceClient {
       this.startedAt = Date.now();
       this.stoppedAt = undefined;
       this.send({ type: 'start', target: this.options.target });
-      this.watchVisibility();
     } catch (error) {
       this.stopCapture();
+      this.unwatchVisibility();
       if (this.startFailure) throw this.startFailure;
       if (this.endRequested) return;
       this.player.close();
@@ -139,6 +151,10 @@ export class VoiceClient {
     this.capture?.setMuted(muted);
   }
 
+  recoverMicrophone(): void {
+    void this.capture?.recoverSource();
+  }
+
   sendText(text: string): void {
     if (this.textEnabled) this.send({ type: 'text', text });
   }
@@ -160,6 +176,11 @@ export class VoiceClient {
     listeners.add(listener as FrameListener);
     this.listeners.set(type, listeners);
     return () => listeners.delete(listener as FrameListener);
+  }
+
+  /** How much of the reply audio has been heard; see `PcmPlayer.progress`. */
+  playbackProgress(): PlaybackProgress | undefined {
+    return this.player.progress();
   }
 
   minutes(): number {
@@ -228,7 +249,7 @@ export class VoiceClient {
   }
 
   private handleFrame(frame: ServerFrame): void {
-    if (frame.type === 'agent_audio') this.player.enqueue(frame);
+    if (frame.type === 'agent_audio' && this.options.playAgentAudio !== false) this.player.enqueue(frame);
     if (frame.type === 'interrupted') this.player.stop();
     if (frame.type === 'state') {
       const capabilities = (frame as Record<string, unknown>).capabilities;
@@ -280,7 +301,7 @@ export class VoiceClient {
     const deadline = Date.now() + RECONNECT_WINDOW_MS;
     for (;;) {
       try {
-        const token = this.options.reconnectToken ? await this.options.reconnectToken() : this.options.token;
+        const token = await (this.options.reconnectToken?.() ?? this.token());
         if (this.endRequested) return;
         await this.connect(token);
         if (this.endRequested) {
@@ -289,8 +310,12 @@ export class VoiceClient {
         }
         this.send({ type: 'start', target: this.options.target });
         return;
-      } catch {
+      } catch (error) {
         if (this.endRequested) return;
+        if (error instanceof VoiceClientError && error.code === 'session_expired') {
+          this.emit({ v: 1, type: 'error', code: error.code, message: error.message });
+          break;
+        }
         if (Date.now() + RECONNECT_RETRY_MS > deadline) break;
         await new Promise((resolve) => setTimeout(resolve, RECONNECT_RETRY_MS));
         if (this.endRequested) return;
@@ -304,10 +329,14 @@ export class VoiceClient {
   }
 
   private sendAudio(dataBase64: string): void {
-    if (this.muted) return;
+    if (this.muted || this.options.shouldSendAudio?.() === false) return;
     if (this.socket?.readyState === WebSocket.OPEN) {
       this.send({ type: 'audio', data_b64: dataBase64 });
     }
+  }
+
+  private token(): string | Promise<string> {
+    return typeof this.options.token === 'string' ? this.options.token : this.options.token();
   }
 
   private send(frame: ClientFrameInput): void {

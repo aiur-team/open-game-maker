@@ -82,7 +82,7 @@ Roles: role:gameplay, role:qa
 
 | Asset | Ticket | Roles | Blocked by |
 |---|---|---|---|
-| Thumbnail | <composed art-only scene; follow the Thumbnail rule in game-media.md> | game:<slug>, role:visual | <logo and graphics/look tickets> |
+| Thumbnail | <composed art-only scene; follow the Thumbnail rule in game-media.md> | game:<slug>, role:visual | <graphics/look and any outstanding logo ticket> |
 | Loading image | <loading image ticket> | game:<slug>, role:visual | <graphics/look tickets> |
 | Trailer | <trailer ticket; made with gm-trailer> | game:<slug>, role:visual, role:audio | <gameplay tickets> |
 
@@ -95,7 +95,7 @@ skeleton
 ├─ flow diagram
 │  └─ UI library (mock → prototype → implement; ends in the component library)
 ├─ <feature>: one ticket (mock → prototype → build → polish)
-├─ logo + graphics/look → thumbnail
+├─ graphics/look (+ outstanding logo, if any) → thumbnail
 ├─ graphics/look → loading image
 └─ gameplay → trailer
 ```

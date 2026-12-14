@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
+import type { AgreedScope, ChatCommand, ScopeChoices } from '@ogm/contracts';
 
 import { ApiError } from '../../lib/api/client';
-import { reduceMessages, type StreamedChatMessage } from '../build-chat/stream';
-import { createReplyReader } from '../voice-preferences/reply-reader';
+import { reduceMessagesInArrivalOrder, type StreamedChatMessage } from '../build-chat/stream';
 import { scopeTransport, type ScopeTransport } from './transport';
 
-export type ScopeTurn = { id: string; who: 'you' | 'builder'; text: string };
+export type ScopeTurn = {
+  id: string;
+  who: 'you' | 'builder';
+  text: string;
+  quickReply?: { jobId: string; command: ChatCommand };
+};
 export type ScopeStatus = 'connecting' | 'open' | 'agreed' | 'unavailable' | 'error' | 'reauthenticate';
 
 /**
@@ -47,10 +51,22 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
   const latestScope = useRef<string | undefined>(undefined);
   const retainDraft = useRef(false);
   const choicesKey = JSON.stringify(choices);
+  const addMessage = useCallback(
+    (message: StreamedChatMessage) => setMessages((existing) => reduceMessagesInArrivalOrder(existing, message)),
+    [],
+  );
+  const confirmQuickReply = useCallback((replyJobId: string, id: string, optionId: string) => {
+    setMessages((existing) =>
+      existing.map((message) =>
+        message.job_id === replyJobId && message.id === id && message.command?.status === 'open'
+          ? { ...message, command: { ...message.command, status: 'answered', option_id: optionId } }
+          : message,
+      ),
+    );
+  }, []);
 
   useEffect(() => {
     let current = true;
-    const reader = createReplyReader(0);
     let refreshing = false;
     let stopStream: (() => void) | undefined;
     let poll: ReturnType<typeof setInterval> | undefined;
@@ -107,10 +123,9 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
       setSessionId(createdSessionId);
       setJobId(createdJobId);
       setStatus('open');
-      stopStream = transport.subscribe(createdJobId, (message, live) => {
+      stopStream = transport.subscribe(createdJobId, (message) => {
         if (current) {
-          if (live) reader.push(message);
-          setMessages((existing) => reduceMessages(existing, message));
+          addMessage(message);
         }
       });
       void refresh(createdSessionId).catch(pollFailed);
@@ -161,17 +176,11 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
       clearTimeout(retry);
       clearInterval(poll);
       stopStream?.();
-      reader.dispose();
       if (sessionIdForCleanup && !retainDraft.current) {
         void transport.abandonSession(gameId, sessionIdForCleanup).catch(() => undefined);
       }
     };
-  }, [attempt, choicesKey, gameId, transport]);
-
-  const addMessage = useCallback(
-    (message: StreamedChatMessage) => setMessages((existing) => reduceMessages(existing, message)),
-    [],
-  );
+  }, [addMessage, attempt, choicesKey, gameId, transport]);
   const retain = useCallback(() => {
     retainDraft.current = true;
   }, []);
@@ -208,25 +217,40 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
       });
   }, [addMessage, jobId, queued, status, transport]);
 
-  const turns: ScopeTurn[] = [
-    ...messages.flatMap((message) =>
-      message.text && message.actor !== 'system'
-        ? [
-            {
-              id: message.id,
-              who: message.actor === 'creator' ? ('you' as const) : ('builder' as const),
-              text: message.text,
-            },
-          ]
-        : [],
-    ),
-    ...queued,
-  ];
+  // Keep stream order when multiple messages share a timestamp.
+  const orderedMessages = useMemo(
+    () => [...messages].sort((first, second) => Date.parse(first.at) - Date.parse(second.at)),
+    [messages],
+  );
+  const transcript = useMemo(
+    () =>
+      orderedMessages.flatMap<ScopeTurn>(({ id, actor, text, job_id: replyJobId, command }) => {
+        if (actor === 'system') return [];
+        // Single text choices can be answered in the interview. Media and multi-pick reviews need their review surface.
+        if (
+          actor === 'agent' &&
+          command &&
+          command.choice_kind !== 'media' &&
+          command.pick !== 'many' &&
+          command.options.length > 0 &&
+          command.options.every((option) => !option.media_id && !option.playable)
+        ) {
+          return [{ id, who: 'builder', text: command.question, quickReply: { jobId: replyJobId, command } }];
+        }
+        return text ? [{ id, who: actor === 'creator' ? 'you' : 'builder', text }] : [];
+      }),
+    [orderedMessages],
+  );
 
-  // A new attempt is a new draft: the failed one was already closed. The creator's own words carry over and are sent to
-  // the new draft, so a lost conversation never makes them say it all again.
+  // A new draft carries the creator's messages and agreed choices forward as text.
   const tryAgain = useCallback(() => {
-    const said = messages.flatMap((message) => (message.actor === 'creator' && message.text ? [message.text] : []));
+    const said = transcript.flatMap(({ who, text, quickReply }) => {
+      if (who === 'you') return [text];
+      const command = quickReply?.command;
+      if (command?.status !== 'answered') return [];
+      const option = command.options.find(({ id }) => id === command.option_id);
+      return option ? [`My answer to “${command.question}” was “${option.label}”.`] : [];
+    });
     setSessionId(undefined);
     setJobId(undefined);
     setScope(undefined);
@@ -239,7 +263,20 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     setStatus('connecting');
     setError('');
     setAttempt((current) => current + 1);
-  }, [messages]);
+  }, [transcript]);
 
-  return { sessionId, jobId, scope, turns, status, error, send, addMessage, retain, tryAgain };
+  return {
+    sessionId,
+    jobId,
+    scope,
+    turns: [...transcript, ...queued],
+    messages,
+    status,
+    error,
+    send,
+    addMessage,
+    confirmQuickReply,
+    retain,
+    tryAgain,
+  };
 }

@@ -3,16 +3,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   observeGameFrameFaults,
   openScopedPlay,
-  playGrant,
   releasePlayDesign,
+  scopedPlayDocument,
+  scopedPlayTarget,
   watchScopedPlayNetwork,
   type PlayPage,
 } from '../src/qa-play-route.js';
 
 const token = 'a'.repeat(43);
 const games = 'https://games.example.test';
+const app = 'https://app.example.test';
 const build = new URL(`/d/game/candidate/${token}/`, games);
-const opening = 'https://app.example.test/g/game?test=1&build=candidate';
+const opening = `${app}/g/game?test=1&build=candidate`;
+const target = scopedPlayTarget(app, games, 'game', 'candidate', false);
+const enforced = scopedPlayTarget(app, games, 'game', 'candidate', true);
+const bootstrap = `${games}/frame-bootstrap/game/candidate/index.html?protocol=1`;
+const index = `${app}/api/v1/artifacts/bytes/game/candidate/index.html`;
+const legacy = new URL('index.html?protocol=1', build).href;
+const mainFrame = {};
+const gameFrame = { parentFrame: () => mainFrame };
 type Predicate = Parameters<PlayPage['waitForResponse']>[0];
 
 afterEach(() => vi.unstubAllGlobals());
@@ -57,61 +66,108 @@ describe('scoped candidate play', () => {
     });
   });
 
-  it('accepts only the grant scoped to the requested game and build', () => {
-    expect(playGrant(build, 'game', 'candidate')).toBe(token);
-    expect(playGrant(build, 'other', 'candidate')).toBeUndefined();
-    expect(playGrant(build, 'game', 'live')).toBeUndefined();
-    expect(playGrant(new URL('manifest.json', build), 'game', 'candidate')).toBeUndefined();
+  it('recognizes only the exact candidate document and honors enforced transport', () => {
+    expect(scopedPlayDocument(enforced, new URL(bootstrap))).toBe('bootstrap');
+    expect(scopedPlayDocument(enforced, new URL(bootstrap.replace('/candidate/', '/live/')))).toBeUndefined();
+    expect(scopedPlayDocument(enforced, new URL(legacy))).toBeUndefined();
+    expect(scopedPlayDocument(target, new URL(legacy))).toBe('legacy');
+    expect(scopedPlayDocument(target, new URL(legacy.replace('/candidate/', '/live/')))).toBeUndefined();
   });
 
-  it('allows an absent cache plan without ignoring an authorization failure or a missing required asset', () => {
-    const listeners = new Map<string, (response: unknown) => void>();
-    const page = { on: (event: string, listener: (response: unknown) => void) => listeners.set(event, listener) };
-    const problem = vi.fn();
-    watchScopedPlayNetwork(page as unknown as PlayPage, new URL(opening).origin, build, problem);
-    const response = (path: string, missing: boolean) =>
-      listeners.get('response')!({
-        status: () => 404,
-        headers: () => (missing ? { 'x-ogm-artifact-status': 'missing' } : {}),
-        request: () => ({ url: () => new URL(path, build).href }),
-      });
-
-    response('assets/cache-plan.json', true);
-    expect(problem).not.toHaveBeenCalled();
-    response('assets/cache-plan.json', false);
-    expect(problem).toHaveBeenLastCalledWith('host', expect.stringContaining('HTTP 404'));
-    response('assets/startup.js', true);
-    expect(problem).toHaveBeenLastCalledWith('artifact', expect.stringContaining('missing file'));
-  });
-
-  it.each([
-    { actual: new URL('index.html?protocol=1', build).href, navigation: true, ok: true, expected: true },
-    { actual: new URL('index.html', build).href, navigation: true, ok: false, expected: false },
-    { actual: new URL('index.html', build).href, navigation: false, ok: true, expected: false },
-    { actual: `${games}/d/game/live/${token}/index.html`, navigation: true, ok: true, expected: false },
-    {
-      actual: `https://other.example.test/d/game/candidate/${token}/index.html`,
-      navigation: true,
-      ok: true,
-      expected: false,
-    },
-  ])(
-    'requires a successful document from the scoped game origin ($actual)',
-    async ({ actual, navigation, ok, expected }) => {
-      const response = {
-        url: () => actual,
-        request: () => ({ isNavigationRequest: () => navigation }),
-        ok: () => ok,
+  it.each([build.href, app + target.assetPrefix])(
+    'allows an absent cache plan without ignoring an authorization failure or missing required asset (%s)',
+    (assetRoot) => {
+      const listeners = new Map<string, (response: unknown) => void>();
+      const page = {
+        on: (event: string, listener: (response: unknown) => void) => listeners.set(event, listener),
+        mainFrame: () => mainFrame,
       };
-      const waitForResponse = vi.fn(async (predicate: Predicate) => {
-        if (typeof predicate === 'function' && (await predicate(response as never))) return response;
-        throw new Error('wait timed out');
-      });
-      const goto = vi.fn(async () => expect(waitForResponse).toHaveBeenCalledOnce());
-      const result = openScopedPlay({ goto, waitForResponse } as unknown as PlayPage, opening, build, 100);
-      if (expected) await expect(result).resolves.toBeUndefined();
-      else await expect(result).rejects.toThrow('could not load the requested scoped build');
-      expect(goto).toHaveBeenCalledWith(opening, { timeout: 100 });
+      const problem = vi.fn();
+      watchScopedPlayNetwork(page as unknown as PlayPage, target, problem);
+      const response = (path: string, missing: boolean) =>
+        listeners.get('response')!({
+          status: () => 404,
+          headers: () => (missing ? { 'x-ogm-artifact-status': 'missing' } : {}),
+          request: () => ({
+            url: () => new URL(path, assetRoot).href,
+            method: () => 'GET',
+            frame: () => mainFrame,
+            headers: () => ({ 'x-ogm-artifact-request': '1' }),
+          }),
+        });
+
+      response('assets/cache-plan.json', true);
+      expect(problem).not.toHaveBeenCalled();
+      response('assets/cache-plan.json', false);
+      expect(problem).toHaveBeenLastCalledWith('host', expect.stringContaining('HTTP 404'));
+      response('assets/startup.js', true);
+      expect(problem).toHaveBeenLastCalledWith('artifact', expect.stringContaining('missing file'));
     },
   );
+
+  const document = (url: string, method = 'GET', navigation = true, status = 200) => ({
+    url,
+    method,
+    navigation,
+    status,
+  });
+  const bootstrapNavigation = document(bootstrap, 'POST');
+  const assetRead = { ...document(index, 'GET', false), broker: true, fromMain: true };
+  it.each([
+    { name: 'authenticated game', actual: [bootstrapNavigation, assetRead], expected: true },
+    { name: 'bootstrap without game bytes', actual: [bootstrapNavigation], expected: false },
+    { name: 'game bytes without a bootstrap', actual: [assetRead], expected: false },
+    { name: 'GET bootstrap', actual: [document(bootstrap), assetRead], expected: false },
+    { name: 'denied byte request', actual: [bootstrapNavigation, { ...assetRead, status: 404 }], expected: false },
+    { name: 'partial byte request', actual: [bootstrapNavigation, { ...assetRead, status: 206 }], expected: false },
+    {
+      name: 'byte request from an iframe',
+      actual: [bootstrapNavigation, { ...assetRead, fromMain: false }],
+      expected: false,
+    },
+    {
+      name: 'byte request without the broker marker',
+      actual: [bootstrapNavigation, { ...assetRead, broker: false }],
+      expected: false,
+    },
+    {
+      name: 'different build bytes',
+      actual: [bootstrapNavigation, { ...assetRead, url: index.replace('/candidate/', '/live/') }],
+      expected: false,
+    },
+    { name: 'legacy navigation during rollout', actual: [document(legacy)], expected: true },
+    { name: 'legacy navigation after enforcement', actual: [document(legacy)], expected: false, enforce: true },
+    { name: 'denied legacy navigation', actual: [document(legacy, 'GET', true, 404)], expected: false },
+    { name: 'legacy subresource', actual: [document(legacy, 'GET', false)], expected: false },
+    { name: 'wrong legacy build', actual: [document(legacy.replace('/candidate/', '/live/'))], expected: false },
+    {
+      name: 'wrong games origin',
+      actual: [document(legacy.replace(games, 'https://other.example.test'))],
+      expected: false,
+    },
+  ])('requires evidence of the requested game document for $name', async ({ actual, enforce, expected }) => {
+    const waitForResponse = vi.fn(async (predicate: Predicate) => {
+      for (const request of actual) {
+        const response = {
+          url: () => request.url,
+          request: () => ({
+            url: () => request.url,
+            method: () => request.method,
+            isNavigationRequest: () => request.navigation,
+            frame: () => ('fromMain' in request && request.fromMain ? mainFrame : gameFrame),
+            headers: () => ('broker' in request && request.broker ? { 'x-ogm-artifact-request': '1' } : {}),
+          }),
+          status: () => request.status,
+        };
+        if (typeof predicate === 'function' && (await predicate(response as never))) return response;
+      }
+      throw new Error('wait timed out');
+    });
+    const goto = vi.fn(async () => expect(waitForResponse).toHaveBeenCalledOnce());
+    const page = { goto, waitForResponse, mainFrame: () => mainFrame };
+    const result = openScopedPlay(page as unknown as PlayPage, opening, enforce ? enforced : target, 100);
+    if (expected) await expect(result).resolves.toBeUndefined();
+    else await expect(result).rejects.toThrow('could not load the requested scoped build');
+    expect(goto).toHaveBeenCalledWith(opening, { timeout: 100 });
+  });
 });

@@ -17,7 +17,9 @@ into one run directory (`--out`, default `shots/qa`) so `gm qa look` sees the wh
 2. `gm qa drive --url <build> --journey games/<name>/qa/journeys/<j>.json`: plays one solo journey and records
    `journey.mp4` and `journey.gif`. A missing expect fails the journey and stops it there, with a `fail-<n>.png`; a
    console error while it plays fails it too.
-3. `gm qa room --url <build> --journey <room>.json --clients 2-4`: seat 0 (desktop) creates the room, the others
+3. `gm qa room --url <build> --journey <room>.json --clients 2 --storage-states <host-state>,<guest-state>`:
+   provide one Playwright storage state per client, each signed in as a distinct authorized user; keep these files outside
+   the repository. Seat 0 (desktop) creates the room, the others
    (phone, desktop, phone) join with what it read. Checks seats, the countdown within `countdownSpreadMs` on every
    client, seat 0's move seen by the others, and the last seat dropping and rejoining. Writes `room.png` (tiled) and
    `room.mp4` (stacked). `gm qa room --local` runs this game's local build through the seeded network simulator
@@ -32,7 +34,8 @@ into one run directory (`--out`, default `shots/qa`) so `gm qa look` sees the wh
    look was answered yes; an unanswered look, a look whose still changed since it was answered, or a missing clip
    reports `unchecked` (exit 1), not pass.
 
-The Executor runs all four against a game's newest build with `ops/bin/ogm-qa <slug>` on the host.
+The Executor runs all four against a game's newest build with
+`ops/bin/ogm-qa <slug> --storage-states <host-state>,<guest-state>` on the host.
 
 ## Every mode: `gm qa playtest`
 

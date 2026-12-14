@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { withGamesCacheBrowser } from '../../qa.js';
+import { operatorArtifactRead } from '../../qa-artifact-access.js';
 import {
   buildGamesCacheReport,
   buildAfterPublishReport,
@@ -15,6 +16,7 @@ import {
 import { readEnvFile } from '../publish/index.js';
 
 type ImageProbe = { url: string } | null;
+type MeasuredCacheEntry = BuildCacheEntry & { originalFile?: string };
 type NetworkSample = {
   url: string;
   status: number;
@@ -22,6 +24,8 @@ type NetworkSample = {
   fromCache: boolean;
   transferSize: number;
   duration: number;
+  method: string;
+  finished: boolean;
 };
 
 export const command: GmCommand = {
@@ -90,14 +94,18 @@ export const command: GmCommand = {
             url: parsed.origin,
           },
         ]);
-        const started = new Map<string, { url: string; timestamp: number }>();
+        const started = new Map<string, { url: string; timestamp: number; method: string }>();
         const networkByRequest = new Map<string, NetworkSample>();
         const networkByUrl = new Map<string, NetworkSample[]>();
         const cacheServed = new Set<string>();
         cdp.on(
           'Network.requestWillBeSent',
-          (event: { requestId: string; timestamp: number; request: { url: string } }) => {
-            started.set(event.requestId, { url: event.request.url, timestamp: event.timestamp });
+          (event: { requestId: string; timestamp: number; request: { url: string; method: string } }) => {
+            started.set(event.requestId, {
+              url: event.request.url,
+              timestamp: event.timestamp,
+              method: event.request.method,
+            });
           },
         );
         cdp.on('Network.requestServedFromCache', (event: { requestId: string }) => cacheServed.add(event.requestId));
@@ -127,6 +135,8 @@ export const command: GmCommand = {
               ),
               transferSize: 0,
               duration: start ? (event.timestamp - start.timestamp) * 1000 : 0,
+              method: start?.method ?? '',
+              finished: false,
             };
             networkByRequest.set(event.requestId, value);
             const samples = networkByUrl.get(value.url) ?? [];
@@ -141,6 +151,7 @@ export const command: GmCommand = {
             const start = started.get(event.requestId);
             if (value) {
               value.transferSize = event.encodedDataLength;
+              value.finished = true;
               if (start) value.duration = (event.timestamp - start.timestamp) * 1000;
             }
           },
@@ -224,48 +235,129 @@ export const command: GmCommand = {
           const internalToken = api.OGM_INTERNAL_TOKEN ?? ctx.env?.OGM_INTERNAL_TOKEN;
           if (!apiPort || !/^\d+$/u.test(apiPort) || !internalToken)
             throw new UsageError('configure OGM_API_PORT and OGM_INTERNAL_TOKEN in api.env', 'check api.env');
-          const access = async (buildId: string): Promise<string> => {
-            const response = await context.request.post(
-              `http://127.0.0.1:${apiPort}/internal/operator/games/${encodeURIComponent(game)}/builds/${encodeURIComponent(buildId)}/access`,
-              { headers: { 'x-ogm-internal': internalToken }, timeout: 30_000 },
-            );
-            if (!response.ok()) throw new Error(`artifact access for ${buildId} returned HTTP ${response.status()}`);
-            const body = (await response.json()) as { url?: unknown };
-            if (typeof body.url !== 'string' || new URL(body.url).origin !== gamesUrl.origin)
-              throw new Error('artifact access returned an unexpected origin');
-            return body.url;
-          };
-          const previousUrl = await access(previousBuildId);
-          const currentUrl = await access(afterPublish);
-          const readPlan = async (buildId: string): Promise<BuildCacheEntry[]> => {
-            const buildUrl = buildId === previousBuildId ? previousUrl : currentUrl;
-            const url = new URL('assets/cache-plan.json', buildUrl);
-            const response = await context.request.get(url.toString(), { timeout: 30_000 }).catch(() => {
-              throw new Error(`cache plan request failed for ${buildId}`);
-            });
-            if (!response.ok()) throw new Error(`cache plan for ${buildId} returned HTTP ${response.status()}`);
+          const buildUrl = (buildId: string) =>
+            new URL(`/g/${encodeURIComponent(builds.gameId)}/${encodeURIComponent(buildId)}/`, gamesUrl).href;
+          const readFile = (buildId: string, file: string) =>
+            operatorArtifactRead({ apiPort, token: internalToken, game, build: buildId, file });
+          const readPlan = async (buildId: string): Promise<MeasuredCacheEntry[]> => {
+            const base = buildUrl(buildId);
+            const url = new URL('assets/cache-plan.json', base);
+            const response = await readFile(buildId, 'assets/cache-plan.json');
             const plan = (await response.json()) as {
               entries?: Array<{ sourcePath?: string; url: string; bytes: number; sha256: string }>;
             };
             if (!Array.isArray(plan.entries)) throw new Error(`cache plan for ${buildId} has no entries`);
-            return plan.entries.map((entry) => ({
-              sourcePath: entry.sourcePath ?? entry.url,
-              url: new URL(entry.url, entry.sourcePath && entry.url === entry.sourcePath ? buildUrl : url).toString(),
-              bytes: entry.bytes,
-              identity: entry.sha256,
-            }));
+            return plan.entries.map((entry) => {
+              if (
+                typeof entry.url !== 'string' ||
+                typeof entry.sha256 !== 'string' ||
+                !/^[0-9a-f]{64}$/u.test(entry.sha256) ||
+                (entry.sourcePath !== undefined && typeof entry.sourcePath !== 'string')
+              )
+                throw new Error(`cache plan for ${buildId} has an invalid entry`);
+              // Games-host rewrites absolute addresses to ./ paths relative to the game document.
+              const buildRelative = entry.url.startsWith('./') || entry.url === entry.sourcePath;
+              const resolved = new URL(entry.url, buildRelative ? base : url);
+              if (
+                resolved.origin !== gamesUrl.origin ||
+                resolved.username ||
+                resolved.password ||
+                resolved.search ||
+                resolved.hash
+              )
+                throw new Error(`cache plan for ${buildId} has an unsafe URL`);
+              return {
+                sourcePath: entry.sourcePath ?? entry.url,
+                originalFile: entry.sourcePath,
+                url: resolved.toString(),
+                bytes: entry.bytes,
+                identity: entry.sha256,
+              };
+            });
           };
           const previous = await readPlan(previousBuildId);
           const current = await readPlan(afterPublish);
-          for (const url of [previousUrl, currentUrl]) {
-            await page.goto(url, { waitUntil: 'networkidle', timeout: 60_000 }).catch(() => {
-              throw new Error('restricted build navigation failed');
-            });
+          const prefix = (buildId: string) =>
+            `/api/v1/artifacts/bytes/${encodeURIComponent(builds.gameId)}/${encodeURIComponent(buildId)}/`;
+          const assetPaths = (entry: MeasuredCacheEntry, buildId: string): string[] => {
+            const url = new URL(entry.url);
+            const scoped = new URL(buildUrl(buildId)).pathname;
+            const address = url.pathname.startsWith(scoped)
+              ? url.pathname.slice(scoped.length)
+              : /^\/a\/[0-9a-f]{64}\.[a-z0-9]{1,12}$/u.test(url.pathname)
+                ? url.pathname.slice(1)
+                : '';
+            if (!address) throw new Error(`cache plan for ${buildId} has an out-of-scope entry`);
+            const paths = new Set([address]);
+            // Plans also name the original file; the bootstrap requests index.html
+            // and games may request that path rather than its shared hash URL.
+            if (entry.originalFile && !entry.originalFile.startsWith('/')) {
+              const source = new URL(entry.originalFile, buildUrl(buildId));
+              if (
+                source.origin !== gamesUrl.origin ||
+                !source.pathname.startsWith(scoped) ||
+                source.search ||
+                source.hash
+              )
+                throw new Error(`cache plan for ${buildId} has an out-of-scope source path`);
+              paths.add(source.pathname.slice(scoped.length));
+            }
+            return [...paths].map((path) =>
+              path
+                .split('/')
+                .map((part) => encodeURIComponent(decodeURIComponent(part)))
+                .join('/'),
+            );
+          };
+          const measured = (buildId: string, path: string) =>
+            [...networkByUrl.entries()]
+              .filter(([url]) => {
+                const address = new URL(url);
+                return address.origin === parsed.origin && address.pathname === prefix(buildId) + path;
+              })
+              .flatMap(([, samples]) => samples)
+              .filter((sample) => sample.method === 'GET' && sample.finished && [200, 206].includes(sample.status));
+
+          for (const [buildId, entries] of [
+            [previousBuildId, previous],
+            [afterPublish, current],
+          ] as const) {
+            const opening = new URL(`/g/${encodeURIComponent(builds.gameId)}`, parsed.origin);
+            opening.searchParams.set('test', '1');
+            opening.searchParams.set('build', buildId);
+            await page.goto(opening.href, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+            try {
+              await page.waitForFunction(
+                () => {
+                  const host = window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } };
+                  return (
+                    host.__ogmHost?.game?.bridgeState === 'ready' && !!document.querySelector('iframe[title="Game"]')
+                  );
+                },
+                null,
+                { timeout: 60_000 },
+              );
+              await page.waitForLoadState('networkidle', { timeout: 30_000 });
+            } catch {
+              throw new Error(`authenticated frame or network measurement unavailable for build ${buildId}`);
+            }
+            if (
+              !measured(buildId, 'index.html').length ||
+              !entries.some((entry) => assetPaths(entry, buildId).some((path) => measured(buildId, path).length))
+            )
+              throw new Error(`authenticated asset measurements unavailable for build ${buildId}`);
           }
-          const samples = current.map((entry) => {
-            const url = entry.url;
-            const captured = networkByUrl.get(url)?.at(-1);
-            return { url, transferSize: captured?.transferSize ?? 0 };
+          const urls = new Set(current.map((entry) => entry.url));
+          const samples = [...urls].map((url) => {
+            const paths = new Set(
+              current.filter((entry) => entry.url === url).flatMap((entry) => assetPaths(entry, afterPublish)),
+            );
+            return {
+              url,
+              transferSize: [...paths]
+                .flatMap((path) => measured(afterPublish, path))
+                .reduce((sum, sample) => sum + sample.transferSize, 0),
+            };
           });
           const report = buildAfterPublishReport({
             game,

@@ -6,10 +6,14 @@ export { DAEMON_LABEL_SUFFIXES, LABELS, isDaemonLabel, STATE_SUFFIXES, type Temp
 export {
   parseTemplateRef,
   renderRepoTemplate,
+  renderStandaloneTemplate,
   REQUIRED_CHECKS,
   type Engine,
   type FileMode,
   type RepoTemplate,
+  type StandaloneCtx,
+  type StandaloneFile,
+  type StandaloneTemplate,
   type TemplateCtx,
   type TemplateFile,
 } from './repo.js';

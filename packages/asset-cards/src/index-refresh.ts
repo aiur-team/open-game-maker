@@ -3,7 +3,7 @@ import { relative } from 'node:path';
 import type { AssetCard } from '@ogm/contracts';
 
 import { packFacts, parseCardFiles } from './build.js';
-import { buildInfo, type BuildInfo } from './id-index.js';
+import { buildInfo, type BuildInfo, type CardSource } from './id-index.js';
 import { CARD_INDEX_VERSION } from './index-constants.js';
 import type { LibraryStamps } from './index-stamps.js';
 import { resolve } from './resolve.js';
@@ -12,7 +12,7 @@ import type { CardIndex, IndexError, ResolvedCard } from './types.js';
 
 type Pack = {
   cards: ResolvedCard[];
-  paths: string[];
+  sources: CardSource[];
   readErrors: IndexError[];
   resolveErrors: IndexError[];
   soundSets: SoundSetCard[];
@@ -21,13 +21,13 @@ type Pack = {
 };
 
 function emptyPack(): Pack {
-  return { cards: [], paths: [], readErrors: [], resolveErrors: [], soundSets: [], vocab: '', refs: [] };
+  return { cards: [], sources: [], readErrors: [], resolveErrors: [], soundSets: [], vocab: '', refs: [] };
 }
 
 /** The previous index split back into its packs, using the sidecar's attribution. */
 function previousPacks(index: CardIndex, info: BuildInfo): Map<string, Pack> | undefined {
   if (
-    info.paths.length !== index.cards.length ||
+    info.sources.length !== index.cards.length ||
     info.errorPacks.length !== index.errors.length ||
     info.soundSetPacks.length !== index.soundSets.length
   )
@@ -41,7 +41,7 @@ function previousPacks(index: CardIndex, info: BuildInfo): Map<string, Pack> | u
   for (const [at, card] of index.cards.entries()) {
     if (!card.library_root) return undefined;
     pack(card.library_root).cards.push(card);
-    pack(card.library_root).paths.push(info.paths[at]!);
+    pack(card.library_root).sources.push(info.sources[at]!);
   }
   for (const [at, error] of index.errors.entries()) {
     const key = info.errorPacks[at]!;
@@ -129,7 +129,7 @@ export async function refreshIndex(
       if (++processed % 128 === 0) await new Promise<void>((next) => setImmediate(next));
       try {
         pack.cards.push({ ...resolve(card, raw), library_root: parsed.roots.get(card) });
-        pack.paths.push(parsed.sources.get(card)!);
+        pack.sources.push(parsed.sources.get(card)!);
       } catch (error) {
         pack.resolveErrors.push({ path: card.id, errors: [error instanceof Error ? error.message : String(error)] });
       }
@@ -158,7 +158,7 @@ export async function refreshIndex(
         .filter(([, pack]) => pack.vocab || pack.refs.length)
         .map(([key, pack]) => [key, { vocab: pack.vocab, refs: pack.refs }]),
     ),
-    paths: packs.flatMap(([, pack]) => pack.paths),
+    sources: packs.flatMap(([, pack]) => pack.sources),
     errorPacks: [
       ...packs.flatMap(([key, pack]) => pack.readErrors.map(() => key)),
       ...packs.flatMap(([key, pack]) => pack.resolveErrors.map(() => key)),

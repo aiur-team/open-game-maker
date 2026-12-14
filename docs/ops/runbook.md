@@ -143,8 +143,18 @@ creator PII terms. The Aiur Executor's unit needs the same `OGM_INTERNAL_TOKEN`:
 context through the API's `/internal/new-game` routes, can mint a scoped one-hour token for the worker it starts, and
 puts neither credential in the parent issue ([New Game request parent issue](../reference/new-game-request.md)).
 For authenticated asset byte requests, generate a separate `OGM_ARTIFACT_PROOF_SECRET` and set the same value in
-`api.env` and `games.env` (mode `0600`); restart both services after changing it. The byte endpoint returns 503 when
-the API secret is absent, and the games host denies requests when its secret is absent or differs.
+`api.env` and `games.env` (mode `0600`). Build the games host with the frame runtime. Frame setup fails if either
+service lacks the secret or the values differ. Restart both services after changing it.
+
+The service rollout preserves existing signed-in draft, preview and live links while the current web shell is deployed.
+Keep `OGM_REQUIRE_GAME_GRANTS` enabled throughout. After the services update, verify signed-in play in an authorized
+preview of the authenticated web shell. Include builds that load assets on demand and play media. Deploy the
+verified shell and confirm its revision in `ogm-build.json`. Verify a signed-in game, preview and live build request
+bytes through the app. Confirm that no [approved player-owned data adapter](../reference/owned-game-data.md) still
+relies on `/d/` for its integrity-pinned script. Set `OGM_ENFORCE_FRAME_ASSET_AUTH=true` in both `api.env` and
+`games.env` and restart both services. This disables the legacy grant endpoint and denies the old games-host asset URLs. Reload tabs that still
+use the previous shell. Games built with an older SDK can download planned assets twice until they are rebuilt
+with the current SDK.
 Each proof is restricted to one method and path and expires after 30 seconds. Replay tracking is local to a games-host
 process, so a captured proof could be replayed after a restart or against a second instance before it expires. Keep
 service-to-service traffic private and do not log request headers.
@@ -508,26 +518,24 @@ takes the gzipped archive with the commit in `x-gm-sha`. The upload writes a `fe
 settles — `done` for a published build, `failed` for a refused archive — so the release history reads like any other
 build's.
 
-Set `OGM_API_INTERNAL_URL=http://127.0.0.1:<api-port>` in the games service environment and restart games-host
-after the API. The host denies artifact requests if this authorization service is unavailable. Current listed
-releases alone authorize public build and legacy shared-blob URLs; owner draft URLs expire after 30 minutes without renewal and their session
-and role are rechecked for every request. The updated game cache worker stops using its old build and blob caches.
-Treat `/d/` and `/p/` URLs as credentials: exclude their paths from proxy access logs and never share them.
-The published-release API returns a session-scoped `/d/` URL for private and coming-soon releases; its response is not
-cacheable.
-Purge any reverse proxy or CDN caches for `/g/` and `/a/` during rollout and verify the new worker has activated.
-Previously downloaded or cached bytes cannot be recalled, including copies held by old clients.
+Set `OGM_API_INTERNAL_URL=http://127.0.0.1:<api-port>` in the games service environment. After enforcement, the
+published-release API returns a link to the signed-in app. The app fetches game and pack bytes through the session-bound frame endpoints and
+hands them to the sandbox. The API checks the session and entitlement per request. Games-host requires a scoped proof
+for the corresponding host request. Keep request headers and legacy credential paths out of proxy access logs.
+
+After enabling `OGM_ENFORCE_FRAME_ASSET_AUTH`, purge any reverse proxy or CDN caches for `/g/`, `/a/`, `/d/`, `/p/`
+and `/l/`. Verify the new game cache worker has activated and raw requests to those games-host paths return 404.
+Clients can retain bytes they already downloaded.
 
 ### Verify a game-workspace publish
 
 An agent workspace does not have the host's internal token or signed-in QA session. For a ticket that needs a merged
 game published and played in the app, the operator runs the following on the API host after the merge:
 
-1. Run `gm publish <slug> --sha <merged-sha> --json` and retain its output. Confirm `state` is `done` and the returned
-   `sha` is the merged commit; record the `buildId` and `play` link with the ticket's evidence.
+1. Run `gm publish <slug> --sha <merged-sha> --json` and retain its output. Confirm the command exits 0, `state` is
+   `done`, and the returned `sha` is the merged commit. Record the `buildId` and `play` link with the ticket's evidence.
 2. Open the returned play link in a browser signed in as the QA account. In the browser's network panel, confirm the
-   loaded game files use `/g/<gameId>/<buildId>/` with the `buildId` returned by publish. The play link follows the
-   current build, which may have changed since the publish.
+   loaded game files use `/api/v1/artifacts/bytes/<gameId>/<buildId>/` with the `buildId` returned by publish.
 3. Exercise the ticket's actual gameplay acceptance steps in that browser. Record the steps, results, observed build ID,
    and a screen recording in a ticket- and build-specific directory under the shared `assets-local/review/` library.
    Give the agent that evidence directory and the publish output to inspect.
@@ -561,6 +569,8 @@ report passed, 1 a step failed or a look is unanswered, 64 bad usage, 65 no game
 For a room hosted inside the signed-in app, give `gm qa room` one Playwright storage state per client using
 `--storage-states <host-state>,<guest-state>`. The states must belong to distinct authorized users and stay outside
 the repository. Use the app game URL as `--url`; the journey can read and interact with the game iframe.
+The executor wrapper accepts the same list with `ops/bin/ogm-qa <slug> --storage-states <host-state>,<guest-state>`;
+provide one state for each client selected by `--clients`.
 For a journey using `roomClients` to verify reconnection, add `?test` to the app game URL and to the guest's
 invitation navigation. The check reads the host's room test state and requires the specified number of connected members.
 
@@ -710,6 +720,17 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    `/settings/energy` and the QA game's review inbox, requires their reads and loaded screen states, and fails the hook for
    an error or incomplete screen. Its log is `~/.local/state/ogm/qa/app-routes-e2e/<sha>.log`.
 
+   Changes to room entry, the shared room shell or the rooms service run `ops/bin/ogm-qa-rooms.ts`.
+   Two signed-in iPhone WebKit contexts use the QA creator and `qa-health-player.env` sessions. Both
+   accounts need play access to Blobs. They verify that the invite URL and four-digit code reach the same
+   live room, both players can ready up and the host can start, and either account can host after leaving
+   or following an invalid invitation.
+   For the creator check, set `OGM_QA_ROOMS_OWNER_GAME=<game-id>` in `qa-hook.env` to a playable test
+   game owned by the QA creator. The check uses the account's default QA game if it has a build on main.
+   It fails and names the missing check if either account is unavailable or the creator has no playable
+   test game. The journey creates and ends rooms under the QA accounts. Its log is
+   `~/.local/state/ogm/qa/rooms-e2e/<sha>.log`.
+
    Every app deploy also measures phone performance after signing in the QA creator. The check uses a fresh Chromium
    context for each surface, an Android-sized viewport, 4x CPU slowdown and a 4G network profile (150 ms latency,
    1.6 Mbps down); it is an emulation, not a physical-phone benchmark. Service workers are blocked to prevent writes
@@ -763,17 +784,18 @@ only that abandoned directory. Do not weaken the namespace isolation if the host
 
 ## Check voice on prod
 
-`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, edit-chat dictation and two-way voice in the deployed
-app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a build named `QA voice` (filed and released,
-so the build takes no job slot and no daemon runs it), opens New Game chat and the build chat from the menu's builds
-sheet, and replaces the microphone with recorded speech (`packages/gm-cli/qa/voice-e2e/`, 4.84 s in all):
+`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, ticket-chat dictation and two-way voice in the deployed
+app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a ticket named `QA voice`. Open the ticket's
+conversation from Activity. The check replaces the microphone with recorded speech from
+`packages/gm-cli/qa/voice-e2e/` (4.84 s in all).
 
-1. New Game: dictates "Make the sky blue." and passes when the composer shows the clip's words. The words are cleared,
-   never sent; the runner uses a QA draft fixture instead of filing a real request.
-2. Edit chat: repeats the same dictation check in the seeded build chat. The words are cleared, never sent.
-3. Two-way: taps "Start voice chat", plays "Hello, can you hear me?" once the session is listening, and passes when the
-   agent's audio streams back over the socket, the app plays it, and the creator's spoken turn is stored in the build's
-   chat. It hangs up as soon as the reply arrives.
+1. In New Game, tap Voice, dictate "Make the sky blue.", and tap Send. The complete phrase must reach the seeded QA
+   draft and the dictation socket must close cleanly.
+2. In the QA ticket conversation, repeat those steps. Both messages go to QA fixtures.
+3. Tap Voice, then Talk live, which opens Live voice. Play "Hello, can you hear me?" once the call is listening. The
+   check looks for the final transcript and the reply's audio on the live socket and matches it to the audio the app
+   played. It checks both captions in Live voice, mutes and unmutes, returns to chat, reopens Live voice and ends the
+   call. Both captions remain in chat.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, saves a still per step and `voice-e2e.json` (steps, socket tally, cost) in
@@ -785,6 +807,21 @@ a deploy that touches a path in `ops/voice-paths` (the list CI's voice host job 
 `~/.local/state/ogm/qa/voice-e2e/<sha>.log`, cuts off a run that takes longer than `OGM_QA_TIMEOUT_SEC` (3600), and
 appends a `qa-voice-e2e failed` line to the attention file when it
 fails. Run `ops/bin/ogm-voice-host build` and `restart` before it when the voice host changed.
+
+`gm qa voice-e2e --target executor --browser webkit --sha <deployed sha>` checks the pinned Executor chat. It sends
+text and waits for a reply, then uses Voice and Send to send dictated speech and see its reply in the journal. It
+starts a call with Voice and Talk live, delivers a spoken turn to the Executor thread, and verifies that browser
+speech synthesis completes the matching journal reply. It ends the call with Close voice.
+Run it only on an isolated QA instance because it writes real messages and uses voice credits. Sign in as that
+instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` in its separate `qa.env`. The
+standard QA-role session is limited to build fixtures. The result and screenshots are saved as
+`executor-voice-e2e.json` and `executor-*.png`.
+
+On the physical iPhone, sign in to production in Safari, open the pinned chat, and send text. Tap Voice, dictate, and
+tap Send. Tap Voice again, then Talk live. Speak twice and confirm each reply appears once in the journal and plays
+aloud. Tap Talk live again to return to dictation, then tap Close voice. On the UI library page, use Point at something
+to select and comment on a component. Confirm the posted comment has the component, crop, route, viewport, and build
+SHA, and check that the bar clears the bottom safe area.
 
 ## Check the ticket chat round trip
 
@@ -830,11 +867,12 @@ endpoint listens on its internal port, which no ingress exposes, behind the inte
 ## Gate game releases on a production play check
 
 `OGM_GAME_RELEASE_CHECK=true` in `api.env` holds main builds on the existing release pointer until the host
-passes the exact build and its folded design revision. This requires `OGM_ARTIFACT_RELEASE_GATE=true` in both `api.env` and `games.env`.
-The candidate check uses an operator grant in the deployed game shell. It plays the candidate's stored artifact
-and resolved design through first frame, the manifest's play path and input. The separate signed-in Player matrix
-checks the live tile, its real launch permissions and release overrides. The checker logs inconclusive host results
-for retry. They neither advance the release pointer nor file a repair ticket.
+passes the exact build and its folded design revision. This requires `OGM_ARTIFACT_RELEASE_GATE=true` in both
+`api.env` and `games.env`. Provision the QA session with `ops/bin/ogm-qa-session` before running the candidate checker.
+It reads the exact build's manifest and folded design revision through the header-authenticated operator API. The
+deployed game shell uses the QA session to load that build and check the first frame, the manifest's play path and
+input. The separate signed-in Player matrix checks the live tile, its launch permissions and release overrides. The
+checker logs inconclusive host results for retry and leaves the release pointer in place.
 
 A confirmed candidate failure or a promotion policy refusal leaves the prior release live. A confirmed live failure on the same Player device
 and exact release restores the previous usable release without changing source. If no playable predecessor is
@@ -885,12 +923,11 @@ before considering a return to main-branch serving, since the branch can point t
 tile, published build, manifest tap path, one input and pause menu. It runs the owner, player, maker and admin sessions
 in WebKit with an iPhone profile and Chromium with an Android profile. The iPhone profile uses emulated DPR 1;
 matrix output and the saved report identify the emulated DPR. Check native-DPR rendering on a physical iPhone separately.
-Launch API calls and artifact grants are not mocked;
-the session's identity and relationship to each game are checked before play. A missing path, wrong or expired
-session, bridge error, Try again, game asset 403/404 or browser error prevents a passing check, except that an
-unprovisioned owner session is reported as a skipped owner leg. Session setup errors, capture-slot timeouts and browser
-deadline timeouts report an incomplete check (exit 2) rather than a game failure (exit 1). A game that starts directly
-in play declares `"playArea": { "tap": "" }`; an absent tap path is a failure.
+The checker uses live launch and artifact requests and verifies each session's identity and relationship to the game
+before play. A missing path, wrong or expired session, bridge error, Try again, game asset 403/404 or browser error
+prevents a passing check. An unprovisioned owner session is reported as a skipped owner leg. Session setup errors,
+capture-slot timeouts and browser deadline timeouts report an incomplete check (exit 2). A game that starts directly
+in play declares `"playArea": { "tap": "" }`. An absent tap path is a failure.
 Blank-page and rendered-page frame controls check the host before each leg and again after a first-frame or tap
 timeout. A failed control or a rate below 20 fps reports host starvation as inconclusive (exit 75); other observed
 game failures remain failures. The report retains the measured frame rates and any original timeout.
@@ -1003,13 +1040,13 @@ windows changed, so one small puzzle piece moving counts but a piece falling on 
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
 that moves nothing is reported as unchecked instead, unless the host should have drawn the game's declared `move`
 stick. One game plays at a time, in the capture slot, and
-each play has a load-adjusted wall-time budget capped at 340 s; capture-slot waiting is capped at 90 s. Published JSON fetches retry transient failures and report their final cause. Transport, access and temporary server failures are inconclusive; a 404 is also inconclusive because it can hide a denied grant. Invalid build JSON fails the check. A boot timeout is inconclusive. After a failure, a shell frame probe below 10 frames in 3 s, or one that cannot run, makes the result inconclusive (exit 75), but not after a failed tap, a game page error or a replay mismatch: those stay game failures (#2118). A tab crash or page over 4 GB is a game failure after navigation completes; before that, the host could not open the game. Before each tap, and again when a tap times out, the check waits up to 20 s for two animation frames within 1 s; a timed-out tap without them is `inconclusive: renderer starved (software compositing)` with the measured frame gaps (exit 75), since Playwright's tap needs consecutive frames to settle and software WebKit drawing `backdrop-filter` can fire one every ~10 s (#2124). The check's browser also turns `backdrop-filter` off in the shell and the game (an init script), because software WebKit drawing it on a loaded host starved every Blobs play (#2131); the published game is unchanged, its stills show the glass flat, and `play-check.json` records `backdropFilter: "off"`. A game that fails is played once more and fails only when both plays fail: a loaded host
+each play has a load-adjusted wall-time budget capped at 340 s; capture-slot waiting is capped at 90 s. Operator JSON reads retry transient failures and report their final cause. Transport, access and temporary server failures are inconclusive. A release check treats a 404 as a missing artifact only when games-host confirms the file is missing. Invalid build JSON fails the check. A boot timeout is inconclusive. After a failure, a shell frame probe below 10 frames in 3 s, or one that cannot run, makes the result inconclusive (exit 75), but not after a failed tap, a game page error or a replay mismatch: those stay game failures (#2118). A tab crash or page over 4 GB is a game failure after navigation completes; before that, the host could not open the game. Before each tap, and again when a tap times out, the check waits up to 20 s for two animation frames within 1 s; a timed-out tap without them is `inconclusive: renderer starved (software compositing)` with the measured frame gaps (exit 75), since Playwright's tap needs consecutive frames to settle and software WebKit drawing `backdrop-filter` can fire one every ~10 s (#2124). The check's browser also turns `backdrop-filter` off in the shell and the game (an init script), because software WebKit drawing it on a loaded host starved every Blobs play (#2131); the published game is unchanged, its stills show the glass flat, and `play-check.json` records `backdropFilter: "off"`. A game that fails is played once more and fails only when both plays fail: a loaded host
 can miss one boot, a broken game misses both.
 
-The QA account cannot read a private game it has no access to, so the check answers that game's own API routes from its
-published build (`design/design.json`) and absorbs its writes; the shell, auth, the rest of the API and the games host
-are production's. Stills (`play.png`, `ingame.png`, `input.png`, `end.png`) and `play-check.json` (verdict, bridge
-trace, page errors) land in `assets-local/review/app/play-check/<build>/`, with per-orientation evidence in `phone/` and `phone-landscape/`.
+The check pins the app's game metadata and design to the selected build and absorbs its writes. It uses the deployed
+shell and real QA authentication for frame and asset access. Stills (`play.png`, `ingame.png`, `input.png`, `end.png`)
+and `play-check.json` (verdict, bridge trace, page errors) land in `assets-local/review/app/play-check/<build>/`.
+Per-orientation evidence goes in `phone/` and `phone-landscape/`.
 
 Every `play-check.json` carries a verdict of `pass`, `fail` or `inconclusive-host` (#2150), the build it played (game id,
 build id, and the core pin from the build manifest's `sdk`), the device (viewport, size, device scale, WebKit, touch)
@@ -1168,3 +1205,29 @@ a normal update completes.
 After a web or API deployment, an operator with a signed-in admin account opens `/admin/users` and confirms the user list loads.
 If the session predates agent proof, sign in again and confirm the browser returns to Users. Do not invite users or
 change roles during the check.
+
+### Published screenshot evidence
+
+`apps/site/screenshots.json` lists each marketing-site image that shows a published game, with its hash and the build
+it was captured from (`null` when unknown). After a game publish, run the check from the repository root:
+
+```
+gm qa screenshot-check --ledger <publish-ledger.ndjson>
+```
+
+It fails for every listed image that is older than the latest build in its game's ledger lines, has no recorded build, or
+changed without an inventory update. A logged build can still be waiting on or have skipped its release, so confirm it is
+live before recapturing.
+
+To capture the exact hosted build into a private host directory:
+
+```
+gm qa screenshot-capture <slug> <build-id> <full-sha> --out <private-screenshot-root>
+```
+
+The capture opens phone portrait first, then phone landscape, both tablet orientations and desktop. It keeps the previous
+complete set if a capture fails, and resolves a temporary access grant that is not retained with the images. When you
+replace a site image, update its hash and build in the inventory. Never copy private game captures to the public site.
+
+Game tiles, covers and loading art come from each published build's own media, so a game changes them in its repository.
+The check does not cover them or a build's trailer.

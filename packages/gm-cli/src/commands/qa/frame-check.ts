@@ -1,6 +1,7 @@
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { frameFailures, observeFrame } from '../../qa-frame-check.js';
+import { hostedBuild } from '../../qa-hosted.js';
 
 /*
  * 2026-11-23: the app also answered on its bare domain, which the games host's frame-ancestors did not list, and
@@ -27,6 +28,7 @@ export const command: GmCommand = {
     if (!Number.isFinite(timeout) || timeout <= 0) throw new UsageError('invalid timeout', 'gm help qa frame-check');
 
     const canonical = new URL(apps[0]!).origin;
+    const hosted = hostedBuild(ctx, frameUrl);
     const verify = await import('@ogm/gm-verify');
     const browser = await verify.launchWebkit().catch((error: Error) => {
       throw new Error(
@@ -38,7 +40,7 @@ export const command: GmCommand = {
     const results = [];
     try {
       for (const [index, app] of apps.entries()) {
-        const observation = await observeFrame(browser, app, frameUrl, timeout * 1000);
+        const observation = await observeFrame(browser, app, frameUrl, timeout * 1000, hosted);
         results.push({ ...observation, failures: frameFailures(observation, index ? canonical : undefined) });
       }
     } finally {

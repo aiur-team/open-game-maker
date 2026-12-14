@@ -2,12 +2,12 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { redactCapabilities } from './redact.js';
 import { join } from 'node:path';
 
-import type { Browser, Page } from 'playwright';
+import type { Browser, Frame, Page } from 'playwright';
 
-import { VIEWPORTS, isSoftware, rendererString } from '../browser.js';
+import { gameFrame, VIEWPORTS, isSoftware, rendererString } from '../browser.js';
 import { ConsoleCollector } from '../console.js';
 import type { ConsoleEntry, ViewportName } from '../report.js';
-import { frame, isBlank, pixelStats } from './pixels.js';
+import { gameFramePixels, isBlank, pixelStats } from './pixels.js';
 
 export const OPEN_TIMEOUT_MS = 30_000;
 const POLL_MS = 250;
@@ -67,7 +67,7 @@ export async function gotoBuild(
   }
 }
 
-async function readyFlag(page: Page): Promise<boolean> {
+async function readyFlag(page: Page | Frame): Promise<boolean> {
   return page
     .evaluate(() => {
       const w = window as unknown as { __gm?: { ready?: boolean }; __ready?: boolean };
@@ -82,22 +82,54 @@ async function openOne(
   viewport: ViewportName,
   outDir: string,
   timeoutMs: number,
+  app?: { url: string; cookie: { name: string; value: string; url: string }; requireAuthenticated?: boolean },
 ): Promise<OpenViewport> {
+  const still = `open-${viewport}.png`;
+  const stillPath = join(outDir, still);
+  rmSync(stillPath, { force: true });
   const context = await browser.newContext(VIEWPORTS[viewport]);
   const collector = new ConsoleCollector();
   try {
+    if (app) await context.addCookies([app.cookie]);
     const page = await context.newPage();
     watchConsole(page, collector);
     const started = Date.now();
     const failures: string[] = [];
-    const opened = await gotoBuild(page, url, { waitUntil: 'commit', timeout: timeoutMs });
+    const opened = await gotoBuild(page, app?.url ?? url, { waitUntil: 'commit', timeout: timeoutMs });
     if (opened) failures.push(opened);
+    let target: Page | Frame = page;
+    if (app && !opened) {
+      try {
+        target = await gameFrame(page, new URL(app.url).origin, timeoutMs, {
+          expectedBuildUrl: url,
+          allowLegacy: app.requireAuthenticated !== true,
+        });
+      } catch (error) {
+        failures.push(errorText(error));
+      }
+    }
+    if (app && target === page)
+      return {
+        viewport,
+        renderer: 'unavailable',
+        software: false,
+        readyHook: false,
+        ttiMs: null,
+        blank: true,
+        still: '',
+        console: collector.list(),
+        failures,
+      };
+    const screenshot = async (path?: string) =>
+      target === page
+        ? page.screenshot({ ...(path ? { path } : { scale: 'css' as const }) })
+        : gameFramePixels(page, target as Frame, path);
     let ttiMs: number | null = null;
     let readyHook = false;
     /* Checks once more after the deadline, so a slow boot reads as slow (with its time), not as never interactive. */
     for (;;) {
-      readyHook = await readyFlag(page);
-      if (readyHook || !isBlank(await pixelStats(page, await frame(page)))) {
+      readyHook = await readyFlag(target);
+      if (readyHook || !isBlank(await pixelStats(page, await screenshot()))) {
         ttiMs = Date.now() - started;
         break;
       }
@@ -106,10 +138,9 @@ async function openOne(
     }
     /* A frame or two after ready, so the still shows what a player sees rather than the first paint. */
     await page.waitForTimeout(500);
-    const still = `open-${viewport}.png`;
-    const png = await page.screenshot({ path: join(outDir, still) });
+    const png = await screenshot(stillPath);
     const blank = isBlank(await pixelStats(page, png));
-    const renderer = await rendererString(page);
+    const renderer = await rendererString(target);
     const entries = collector.list();
     if (ttiMs === null) failures.push(`not interactive after ${timeoutMs}ms`);
     else if (ttiMs > timeoutMs) failures.push(`interactive after ${ttiMs}ms, over the ${timeoutMs}ms limit`);
@@ -136,13 +167,20 @@ async function openOne(
 export async function qaOpen(
   browser: Browser,
   url: string,
-  options: { outDir: string; viewports?: ViewportName[]; timeoutMs?: number },
+  options: {
+    outDir: string;
+    viewports?: ViewportName[];
+    timeoutMs?: number;
+    app?: { url: string; cookie: { name: string; value: string; url: string }; requireAuthenticated?: boolean };
+  },
 ): Promise<QaOpenResult> {
   mkdirSync(options.outDir, { recursive: true });
   rmSync(join(options.outDir, 'qa-open.json'), { force: true });
   const viewports: OpenViewport[] = [];
   for (const viewport of options.viewports ?? (['phone', 'desktop'] as const)) {
-    viewports.push(await openOne(browser, url, viewport, options.outDir, options.timeoutMs ?? OPEN_TIMEOUT_MS));
+    viewports.push(
+      await openOne(browser, url, viewport, options.outDir, options.timeoutMs ?? OPEN_TIMEOUT_MS, options.app),
+    );
   }
   const result: QaOpenResult = {
     url,

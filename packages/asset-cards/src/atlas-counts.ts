@@ -20,7 +20,7 @@ function signature(file: string): string | undefined {
 }
 
 /** Prepare exact single-term FTS counts off the request thread, retaining them across restarts. */
-export function warmAtlasCounts(file: string): void {
+export function warmAtlasCounts(file: string, persist = true): void {
   const version = signature(file);
   if (!version || prepared.get(file)?.signature === version || warming.has(file)) return;
   try {
@@ -45,7 +45,7 @@ export function warmAtlasCounts(file: string): void {
          const rows = db.prepare('SELECT term, doc FROM vocab').all();
          db.close();
          const data = { signature: workerData.version, terms: Object.fromEntries(rows.map(row => [row.term, row.doc])) };
-         try {
+         if (workerData.persist) try {
            writeFileSync(workerData.temp, JSON.stringify(data), { mode: 0o600, flag: 'wx' });
            renameSync(workerData.temp, workerData.file + '.counts.json');
          } catch { try { unlinkSync(workerData.temp); } catch {} }
@@ -54,7 +54,7 @@ export function warmAtlasCounts(file: string): void {
       {
         eval: true,
         execArgv: process.execArgv.filter((arg) => !arg.startsWith('--input-type')),
-        workerData: { file, version, temp: `${file}.${process.pid}.${randomUUID()}.counts.tmp` },
+        workerData: { file, version, persist, temp: `${file}.${process.pid}.${randomUUID()}.counts.tmp` },
       },
     );
     worker.once('message', (data: Counts | null) => {

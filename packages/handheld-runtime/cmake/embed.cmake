@@ -1,6 +1,6 @@
 set(output "#include <stddef.h>\n\n")
 
-foreach(name IN ITEMS prelude fingerprint)
+foreach(name IN ITEMS prelude fingerprint audio)
     file(READ "${JS_DIR}/${name}.js" bytes HEX)
     string(REGEX REPLACE "(................................)" "\\1\n" bytes "${bytes}")
     string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bytes "${bytes}")

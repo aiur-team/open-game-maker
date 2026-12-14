@@ -136,16 +136,16 @@ script must use the default `dist` directory. Release numbers can skip after a f
 tag cannot block the next release.
 
 After a successful publish, `gm publish` checks merged PRs since the last reviewed build and posts one prototype review
-for creator-visible changes. It captures the hosted build with `gm qa playtest --all-modes`; when capture fails, it
-posts any stills that were produced and marks the clip unchecked. A missing `## Prototype review` section posts the
+for creator-visible changes. It captures the uploaded production snapshot with `gm qa playtest --all-modes --dist`.
+When capture fails, it posts any stills that were produced and marks the clip unchecked. A missing `## Prototype review` section posts the
 play link with “Limitations not stated” and reports the merged PRs that need review notes. If every PR says
 `Prototype review: none`, no round is posted. The review links to the published build and carries current works,
 limitations and eligible decision ids. When the merged PRs' Play links name a `scenario=`, the latest one rides on the
 build, and the review card embeds that slice (`/g/<gameId>/play?build=<buildId>&scenario=<name>`) to play in place.
 
-The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link and `OGM_GAMES_ORIGIN` for scoped capture. Set
-`OGM_PUBLISH_BUILD_TIMEOUT_MS` in that file to change the production build deadline in milliseconds; it defaults to
-1,800,000 (30 minutes). A timed-out build reports its deadline directly and is not reported as missing `dist/` output.
+The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link. Set `OGM_PUBLISH_BUILD_TIMEOUT_MS` in that
+file to change the production build deadline. It defaults to 1,800,000 milliseconds (30 minutes). A timed-out build
+reports its deadline directly.
 
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
 
@@ -156,6 +156,10 @@ and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the 
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
+
+`gm qa voice-e2e --target build|executor` checks voice in the deployed app. The default `build` target exercises New Game
+and ticket chat. The `executor` target exercises text, dictation and live voice in the pinned chat with an isolated
+owner session. See [voice QA setup](../ops/runbook.md#check-voice-on-prod) for the required session and fixtures.
 
 The post-publish check runs through `ops/bin/ogm-qa-review-hook`; it also plays the published game in the production
 shell with `gm qa play-check <game id> <build id> --out <dir>` in iPhone-size WebKit (first frame, first tap path, one input, and a 60-second crash watch; see the ops
@@ -776,6 +780,25 @@ that both match the `@ogm/contracts` schemas the publisher and API read. It also
 (a key defined in two files fails the build). The creator feedback ledger `design/feedback.json` is skipped, so a game
 that carries one still builds. Exits 1 naming each missing or invalid file. Warns, without failing, for each host-drawn
 touch button with no icon in the manifest's `inputs.icons` (stderr `warning ...` lines; `warnings` in `--json`).
+
+## Export a browser game
+
+```text
+gm export html [--dist <directory>] [--mode personal|shareable] [--out <file>] [--single-file]
+```
+
+Packages a built game for offline Chromium play. Use the unpacked build directory with its `assets.lock.json` and
+`credits.json`. Build it with an SDK version that supports offline exports. The default input is `dist` and the default
+rights mode is `shareable`. Choose `personal` for your devices only when the asset export gate permits it. Missing rights,
+missing assets and mismatched asset digests stop the export before a file is created. Reference media through the build's
+asset inventory and place CSS resource URLs in the bundled stylesheets, so their inputs can be checked before export.
+
+Extract the ZIP and open `index.html` directly or serve the extracted directory over HTTP. The page includes the game,
+browser host controls and approved resources. `--single-file` writes an HTML file with embedded credits up to 24 MiB.
+The ZIP includes `credits.json` and `offline-export.json` and prints the output size.
+
+Custom game entrypoints signal the first rendered frame through `runtime.hooks.ready`. The offline host uses that signal
+to dismiss loading and show touch controls.
 
 ## Pause, resume and inspect build tickets
 

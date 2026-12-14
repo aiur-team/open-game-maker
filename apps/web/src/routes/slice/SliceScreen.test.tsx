@@ -24,7 +24,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       requests.push(String(input));
-      if (String(input).includes('/artifacts/grant')) return Response.json({ grant: 'grant' });
+      if (String(input).includes('/artifacts/access')) return Response.json({ allowed: true });
       return new Response(JSON.stringify({ rev: 3, buildId: 'build_reviewed', doc: { entities: [] } }), {
         headers: { 'content-type': 'application/json' },
       });
@@ -56,7 +56,7 @@ describe('SliceScreen', () => {
       vi.stubGlobal(
         'fetch',
         vi.fn(async (input: RequestInfo | URL) => {
-          const grant = String(input).includes('/artifacts/grant');
+          const grant = String(input).includes('/artifacts/access');
           if ((stage === 'grant') !== grant) {
             return Response.json({ rev: 3, buildId: 'build_reviewed', doc: { entities: [] } });
           }
@@ -103,7 +103,7 @@ describe('SliceScreen', () => {
     expect(mounts[0]).toMatchObject({
       gameId: 'g_blobs',
       buildId: 'build_reviewed',
-      draftGrant: 'grant',
+      authenticatedAssets: true,
       mode: 'play',
       params: { scenario: 'endless/wave-3', seed: '7' },
     });

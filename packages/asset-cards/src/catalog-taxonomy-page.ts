@@ -4,7 +4,8 @@ import { ATLAS_PACK, isAtlasSpriteId, searchAtlasPage } from './atlas.js';
 import { atlasAssignment, atlasRevision, atlasSummary } from './atlas-taxonomy.js';
 import { atlasMonsterSubset } from './atlas-batch.js';
 import { atlasRow } from './catalog-ids.js';
-import { toCatalogAsset, type CatalogAsset, type CatalogIndex } from './catalog.js';
+import { toCatalogAsset, type CatalogAsset } from './catalog.js';
+import type { CatalogSource } from './catalog-snapshot.js';
 import { catalogAssetVisible } from './catalog-state.js';
 import { catalogTaxonomy } from './catalog-taxonomy.js';
 import { atlasTaxonomy, taxonomyAtlas, taxonomyPackSets } from './catalog-taxonomy-data.js';
@@ -64,7 +65,7 @@ function matches(item: TaxonomyAssignment, branch: TaxonomyBranch, options: Cata
 
 /** Page the assets below one counted pack branch without materializing the lazy atlas. */
 export async function catalogTaxonomyPage(
-  index: CatalogIndex,
+  index: CatalogSource,
   options: CatalogTaxonomyOptions,
   branch: TaxonomyBranch,
   limit: number,
@@ -99,17 +100,20 @@ export async function catalogTaxonomyPage(
   const atlas = taxonomyAtlas(index);
 
   if (initial.phase === 'regular') {
-    const candidates = (await taxonomyAssetIndex(index.assets)).byPack.get(branch.pack) ?? [];
-    for (let offset = initial.after; offset < candidates.length; offset++) {
-      if (offset % 512 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
-      const asset = candidates[offset]!;
+    const candidates = index.snapshot
+      ? index.snapshot.rows(branch.pack, initial.after)
+      : regularRows((await taxonomyAssetIndex(index.assets)).byPack.get(branch.pack) ?? [], initial.after);
+    let offset = initial.after;
+    for (const { asset, full } of candidates) {
+      const position = offset++;
+      if (position % 512 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
       if (asset.cardType === 'collection' || !catalogAssetVisible(asset) || asset.pack.id !== branch.pack) continue;
       if (atlas && isAtlasSpriteId(asset.id)) continue;
       if (!scope.includes(asset.id, asset.pack.id)) continue;
       const taxonomy = catalogTaxonomy(asset, sets);
       if (!matches(taxonomy, branch, options)) continue;
-      if (assets.length === limit) return { assets, nextCursor: next('regular', offset) };
-      assets.push({ ...asset, taxonomy });
+      if (assets.length === limit) return { assets, nextCursor: next('regular', position) };
+      assets.push({ ...full(), taxonomy });
     }
   }
 
@@ -181,4 +185,11 @@ export async function catalogTaxonomyPage(
     }
   }
   return { assets, nextCursor: null };
+}
+
+function* regularRows(assets: readonly CatalogAsset[], offset: number) {
+  for (let at = offset; at < assets.length; at++) {
+    const asset = assets[at]!;
+    yield { asset, full: () => asset };
+  }
 }

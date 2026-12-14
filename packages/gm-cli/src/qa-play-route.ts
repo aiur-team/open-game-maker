@@ -27,12 +27,47 @@ export function observeGameFrameFaults(): void {
   });
 }
 
-/** Only accept a scoped grant for the exact build under test. */
-export function playGrant(build: URL, gameId: string, buildId: string): string | undefined {
-  const prefix = `/d/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
-  return build.pathname.startsWith(prefix)
-    ? /^([A-Za-z0-9_-]{43,2048})\/$/u.exec(build.pathname.slice(prefix.length))?.[1]
-    : undefined;
+export function scopedPlayTarget(app: string, games: string, gameId: string, buildId: string, enforce: boolean) {
+  const scope = `${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}`;
+  return {
+    appOrigin: new URL(app).origin,
+    gamesOrigin: new URL(games).origin,
+    bootstrapPath: `/frame-bootstrap/${scope}/index.html`,
+    assetPrefix: `/api/v1/artifacts/bytes/${scope}/`,
+    legacyPrefix: enforce ? undefined : `/d/${scope}/`,
+  };
+}
+type ScopedPlayTarget = ReturnType<typeof scopedPlayTarget>;
+
+export function scopedPlayAssetFile(target: ScopedPlayTarget, url: URL): string | undefined {
+  if (url.origin === target.appOrigin && url.pathname.startsWith(target.assetPrefix))
+    return url.pathname.slice(target.assetPrefix.length) || undefined;
+}
+
+export function scopedPlayAssetRequestFile(
+  target: ScopedPlayTarget,
+  request: PlayRequest,
+  mainFrame: ReturnType<PlayPage['mainFrame']>,
+): string | undefined {
+  const file = scopedPlayAssetFile(target, new URL(request.url()));
+  if (!file || !['GET', 'HEAD'].includes(request.method()) || request.headers()['x-ogm-artifact-request'] !== '1')
+    return undefined;
+  try {
+    if (request.frame() === mainFrame) return file;
+  } catch {
+    // Browser-owned requests can have no frame.
+  }
+}
+
+function legacyFile(target: ScopedPlayTarget, url: URL): string | undefined {
+  if (url.origin !== target.gamesOrigin || !target.legacyPrefix || !url.pathname.startsWith(target.legacyPrefix))
+    return undefined;
+  return /^[A-Za-z0-9_-]{43,2048}\/(.+)$/u.exec(url.pathname.slice(target.legacyPrefix.length))?.[1];
+}
+
+export function scopedPlayDocument(target: ScopedPlayTarget, url: URL): 'bootstrap' | 'legacy' | undefined {
+  if (url.origin === target.gamesOrigin && url.pathname === target.bootstrapPath) return 'bootstrap';
+  if (legacyFile(target, url) === 'index.html') return 'legacy';
 }
 
 export async function releasePlayDesign(input: {
@@ -64,14 +99,8 @@ export async function releasePlayDesign(input: {
 export async function installPlayRoutes(
   page: PlayPage,
   app: string,
-  input: { gameId: string; buildId: string; title: string; doc: unknown; grant?: string; designRev?: number },
+  input: { gameId: string; buildId: string; title: string; doc: unknown; designRev?: number },
 ): Promise<void> {
-  if (input.grant)
-    await page.route(`${app}/api/v1/artifacts/grant`, async (route) => {
-      const body = route.request().postDataJSON() as { gameId?: unknown; buildId?: unknown };
-      if (body?.gameId !== input.gameId || body.buildId !== input.buildId) return route.fallback();
-      return route.fulfill({ status: 200, contentType: 'application/json', json: { grant: input.grant } });
-    });
   const prefix = `/api/v1/games/${input.gameId}`;
   await page.route(`${app}${prefix}**`, async (route) => {
     const request = route.request();
@@ -82,68 +111,100 @@ export async function installPlayRoutes(
   });
 }
 
-/** A candidate verdict needs the deployed shell to load the scoped game's document. */
-export async function openScopedPlay(page: PlayPage, opening: string, build: URL, timeout: number): Promise<void> {
-  const entry = new URL('index.html', build);
+/** The bootstrap alone has no game bytes. Require the authenticated index response for the same build. */
+export async function openScopedPlay(
+  page: PlayPage,
+  opening: string,
+  target: ScopedPlayTarget,
+  timeout: number,
+): Promise<void> {
+  let bootstrapLoaded = false;
+  let indexLoaded = false;
   const received = page
     .waitForResponse(
       (response) => {
         const url = new URL(response.url());
-        return (
-          response.request().isNavigationRequest() && url.origin === entry.origin && url.pathname === entry.pathname
-        );
+        const request = response.request();
+        const document = scopedPlayDocument(target, url);
+        try {
+          if (
+            request.method() === 'GET' &&
+            scopedPlayAssetRequestFile(target, request, page.mainFrame()) === 'index.html'
+          ) {
+            if (response.status() !== 200) return true;
+            indexLoaded = true;
+          } else {
+            if (!document || !request.isNavigationRequest() || request.frame().parentFrame() !== page.mainFrame())
+              return false;
+            if (document === 'legacy') return request.method() === 'GET';
+            if (request.method() !== 'POST') return false;
+            if (response.status() !== 200) return true;
+            bootstrapLoaded = true;
+          }
+        } catch {
+          // A Playwright request can lack a frame until navigation has been attached.
+          return false;
+        }
+        return bootstrapLoaded && indexLoaded;
       },
       { timeout },
     )
     .catch(() => undefined);
   await page.goto(opening, { timeout });
   const response = await received;
-  if (!response?.ok()) throw new Error('the shell could not load the requested scoped build');
+  if (response?.status() !== 200) throw new Error('the shell could not load the requested scoped build');
 }
 
 /** Keep network evidence for this build and the shell resources needed to launch it. */
 export function watchScopedPlayNetwork(
   page: PlayPage,
-  app: string,
-  build: URL,
+  target: ScopedPlayTarget,
   onProblem: (kind: 'host' | 'artifact', problem: string) => void,
 ): () => void {
-  const appOrigin = new URL(app).origin;
-  const candidate = (url: URL) => url.origin === build.origin && url.pathname.startsWith(build.pathname);
-  const source = (request: PlayRequest): string | undefined => {
+  const source = (request: PlayRequest): { name: string; file?: string } | undefined => {
     const url = new URL(request.url());
-    if (candidate(url)) return 'the scoped game';
-    if (url.origin === build.origin && url.pathname.startsWith('/a/')) {
+    const file = scopedPlayAssetRequestFile(target, request, page.mainFrame()) ?? legacyFile(target, url);
+    if (file) return { name: 'the scoped game', file };
+    if (scopedPlayDocument(target, url) === 'bootstrap') return { name: 'the game frame bootstrap' };
+    if (target.legacyPrefix && url.origin === target.gamesOrigin && url.pathname.startsWith('/a/')) {
       // Shared asset paths are global. Count a request only when the candidate's document made it.
       try {
-        if (candidate(new URL(request.frame().url()))) return 'a shared game asset';
+        if (scopedPlayDocument(target, new URL(request.frame().url())) === 'legacy')
+          return { name: 'a shared game asset' };
       } catch {
         return undefined;
       }
     }
     if (
-      url.origin === appOrigin &&
+      url.origin === target.appOrigin &&
       (['document', 'script', 'stylesheet'].includes(request.resourceType()) ||
-        ['/auth/get-session', '/api/v1/me', '/api/v1/artifacts/grant'].includes(url.pathname))
+        [
+          '/auth/get-session',
+          '/api/v1/me',
+          '/api/v1/artifacts/grant',
+          '/api/v1/artifacts/frame-bindings',
+          '/api/v1/artifacts/frame-bindings/renew',
+        ].includes(url.pathname))
     )
-      return 'the app shell';
+      return { name: 'the app shell' };
     return undefined;
   };
   const response = (item: PlayResponse) => {
     const status = item.status();
-    // A denied scoped grant can also look like a missing file. Its 404 is ambiguous.
+    // A denied scope can also look like a missing file. Only the host can attest absence.
     if (![401, 403, 404, 408, 425, 429].includes(status) && status < 500) return;
     const request = item.request();
     const from = source(request);
-    if (status === 404 && from === 'the scoped game' && item.headers()['x-ogm-artifact-status'] === 'missing') {
-      if (new URL(request.url()).pathname === `${build.pathname}${OPTIONAL_BUILD_CACHE_PLAN}`) return;
+    if (status === 404 && from?.file && item.headers()['x-ogm-artifact-status'] === 'missing') {
+      if (from.file === OPTIONAL_BUILD_CACHE_PLAN) return;
       onProblem('artifact', 'an authorized request found a missing file in the scoped build (HTTP 404)');
-    } else if (from) onProblem('host', `check/host problem: ${from} returned HTTP ${status} during candidate play`);
+    } else if (from)
+      onProblem('host', `check/host problem: ${from.name} returned HTTP ${status} during candidate play`);
   };
   const failed = (request: PlayRequest) => {
     if (/abort|cancel|target closed/iu.test(request.failure()?.errorText ?? '')) return;
     const from = source(request);
-    if (from) onProblem('host', `check/host problem: a request to ${from} failed during candidate play`);
+    if (from) onProblem('host', `check/host problem: a request to ${from.name} failed during candidate play`);
   };
   page.on('response', response);
   page.on('requestfailed', failed);
