@@ -5,17 +5,19 @@ import { useSaveName } from '../../features/account/NameForm';
 import { useCapability, useRealAccount } from '../../lib/api/capability';
 import { useSession } from '../../lib/api/session';
 import { APP_ROLES, type AppRole, realRole, setViewAs, useViewAs } from '../../lib/api/view-as';
+import { SettingsGitHub } from './SettingsGitHub';
 
-const ROLE_LABELS: Record<AppRole, string> = { player: 'Player', creator: 'Game maker', admin: 'Admin' };
+const ROLE_LABELS: Record<AppRole, string> = { player: 'Player', creator: 'Maker', admin: 'Admin' };
 
 export function SettingsAccount() {
   const { data: session } = useSession();
   const capability = useCapability();
   if (!session?.user) return null;
   const name = capability.data?.name || session.user.name || session.user.email;
+  const canConnectGitHub = capability.data?.capability === 'creator' && capability.data.platformRole !== 'qa';
   return (
     <>
-      <GlassRow className="settings-row settings-account">
+      <GlassRow className="ogm-surface-card settings-row settings-account">
         <span className="settings-account-avatar" aria-hidden="true">
           {name.charAt(0).toUpperCase()}
         </span>
@@ -24,6 +26,7 @@ export function SettingsAccount() {
           <small>{session.user.email}</small>
         </span>
       </GlassRow>
+      {canConnectGitHub && <SettingsGitHub key={session.user.id} />}
       <AccountRole userId={session.user.id} />
     </>
   );
@@ -42,7 +45,7 @@ function AccountRole({ userId }: { userId: string }) {
         <h2 className="settings-cap" id="settings-role">
           Role
         </h2>
-        <GlassRow className="settings-row settings-tags">
+        <GlassRow className="ogm-surface-card settings-row settings-tags">
           {roles.map((role) => (
             <GlassTag key={role} className={`settings-role-${role}`}>
               {ROLE_LABELS[role]}
@@ -81,6 +84,7 @@ function NameField({ initialName }: { initialName: string }) {
         }}
       >
         <GlassInput
+          variant="flat"
           aria-label="Name"
           autoComplete="name"
           required

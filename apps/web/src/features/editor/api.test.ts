@@ -5,6 +5,7 @@ import { savesListPath, savesPath, type DesignDoc } from '@ogm/contracts/browser
 import {
   getOptionalPublished,
   getDesignSnapshot,
+  getPlaySnapshot,
   getFallbackPalette,
   getScenerySource,
   getEditorPreviews,
@@ -43,9 +44,19 @@ function response(status: number, value?: unknown): Response {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('editor API classifications', () => {
+  it('fetches a play snapshot without reusing a cached authorization response', async () => {
+    const fetch = vi.fn().mockResolvedValue(response(200, { id: 'snap_1' }));
+    vi.stubGlobal('fetch', fetch);
+    await getPlaySnapshot(gameId, 'snap_1');
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/v1/games/${gameId}/snapshots/snap_1`,
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+  });
   it('loads playable previews and the exact preview build design', async () => {
     const fetch = vi
       .fn()
@@ -79,8 +90,15 @@ describe('editor API classifications', () => {
   });
   it('represents an unbuilt snapshot with the reserved empty build id', async () => {
     const doc = { schemaVersion: 1, globals: {}, entities: {} };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, { rev: 0, buildId: null, doc })));
-    await expect(getDesignSnapshot(gameId, 'main')).resolves.toEqual({ rev: 0, buildId: NO_BUILD_ID, doc });
+    const fetch = vi.fn().mockResolvedValue(response(200, { rev: 0, buildId: null, doc }));
+    vi.stubGlobal('fetch', fetch);
+    const controller = new AbortController();
+    await expect(getDesignSnapshot(gameId, 'main', controller.signal)).resolves.toEqual({
+      rev: 0,
+      buildId: NO_BUILD_ID,
+      doc,
+    });
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal: controller.signal }));
   });
   it('posts one load activity through the analytics ingest client', async () => {
     const fetch = vi.fn().mockResolvedValue(response(202, { accepted: 1, rejected: [] }));
@@ -104,8 +122,18 @@ describe('editor API classifications', () => {
 
   it('preserves the server-provided inverse for undo', async () => {
     const inverseCommands = [{ op: 'reset', control: 'hero.speed', targets: 'global' }];
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, { rev: 5, inverseCommands })));
-    await expect(postTransaction(gameId, 'main', body())).resolves.toEqual({ ok: true, rev: 5, inverseCommands });
+    const fetch = vi.fn().mockResolvedValue(response(200, { rev: 5, inverseCommands }));
+    vi.stubGlobal('fetch', fetch);
+    const controller = new AbortController();
+    await expect(postTransaction(gameId, 'main', body(), controller.signal)).resolves.toEqual({
+      ok: true,
+      rev: 5,
+      inverseCommands,
+    });
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal: controller.signal }));
+    expect(new Headers((fetch.mock.calls[0]?.[1] as RequestInit).headers).get('x-ogm-asset-lock-recovery')).toBe(
+      'snapshot-v1',
+    );
   });
 
   it('reports 409 as a conflict with the authoritative head revision', async () => {
@@ -121,6 +149,24 @@ describe('editor API classifications', () => {
       ok: false,
       kind: 'lease-lost',
       holder: 'other-session',
+    });
+  });
+
+  it('gives a useful retry message when a selected asset could not be locked', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(503, { error: 'slot_asset_unavailable' })));
+    await expect(postTransaction(gameId, 'main', body())).resolves.toEqual({
+      ok: false,
+      kind: 'asset-unavailable',
+      message: 'Could not save this asset. Please try your changes again.',
+    });
+  });
+
+  it('suggests another asset when the selected asset cannot be shipped', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(422, { error: 'slot_asset_refused' })));
+    await expect(postTransaction(gameId, 'main', body())).resolves.toEqual({
+      ok: false,
+      kind: 'asset-unavailable',
+      message: 'This asset could not be added. Choose another or report it, then retry your changes.',
     });
   });
 
@@ -216,6 +262,43 @@ describe('editor API classifications', () => {
     expect(second.get('idempotency-key')).not.toBe(first.get('idempotency-key'));
   });
 
+  it('times out a saves list whose response body never arrives', async () => {
+    vi.useFakeTimers();
+    const stalled = response(200, { slots: [] });
+    vi.spyOn(stalled, 'text').mockImplementation(() => new Promise<string>(() => {}));
+    const fetch = vi.fn<(path: string, init: RequestInit) => Promise<Response>>().mockResolvedValue(stalled);
+    vi.stubGlobal('fetch', fetch);
+    const onError = vi.fn();
+    void getOptionalSaves(gameId).catch(onError);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(onError).toHaveBeenCalledWith(new Error('Request timed out'));
+    expect(fetch.mock.calls[0]?.[1].signal?.aborted).toBe(true);
+  });
+
+  it('sends the source revision for a migration within the same slot', async () => {
+    const fetch = vi.fn().mockImplementation(async () => response(200, { revision: 6 }));
+    vi.stubGlobal('fetch', fetch);
+    const context = { branch: 'main', buildId, migratedFromRevision: 1 };
+
+    await putSave(gameId, 'auto', { saveSchemaVersion: 2, data: {} }, 5, context);
+
+    const [, write] = fetch.mock.calls[1] as [string, RequestInit];
+    expect(new Headers(write.headers).get('x-save-migrated-from')).toBe('1');
+  });
+
+  it('sends the release that the save was made under', async () => {
+    const fetch = vi.fn().mockImplementation(async () => response(200, { revision: 1 }));
+    vi.stubGlobal('fetch', fetch);
+    const releaseId = 'release_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+
+    await putSave(gameId, 'auto', { saveSchemaVersion: 1, data: {} }, 0, { branch: 'main', buildId, releaseId });
+
+    const [, write] = fetch.mock.calls[1] as [string, RequestInit];
+    expect(new Headers(write.headers).get('x-save-release')).toBe(releaseId);
+  });
+
   // The API keeps the reason in each revision's history; the SDK sends it on every save.write.
   it('records the reason the game saved for, and checkpoint when it sent none the API accepts', async () => {
     const fetch = vi.fn().mockImplementation(async () => response(200, { revision: 1 }));
@@ -254,6 +337,22 @@ describe('editor API classifications', () => {
       vi.restoreAllMocks();
     }
     expect(leaseDevice(6)).toBe(leaseDevice(4));
+  });
+
+  it('maps the published endpoint response to release identity for the requested game', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          response(200, { releaseId: 'release-2', buildId, version: '1.0.0', buildUrl: 'https://games.example.test/' }),
+        ),
+    );
+    await expect(getOptionalPublished(gameId)).resolves.toMatchObject({
+      available: true,
+      modified: true,
+      value: { gameId, buildId, id: 'release-2', version: '1.0.0' },
+    });
   });
 
   it('uses a conditional published request and preserves the ETag on 304', async () => {

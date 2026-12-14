@@ -43,6 +43,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'maximum child tickets in an automated New Game plan (default 1)',
   },
   {
+    name: 'OGM_NEW_GAME_LOGO_WORKSPACE',
+    unit: 'shared',
+    kind: 'path',
+    doc: 'private workspace shared by the API and mock broker for New Game logo requests',
+  },
+  {
     name: 'OGM_ANALYTICS_RETENTION_DAYS',
     unit: 'api',
     kind: 'int',
@@ -231,6 +237,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'separate owner/repository for games created by the QA account',
   },
   {
+    name: 'OGM_QA_AIUR_RELEASE_DIR',
+    unit: 'api',
+    kind: 'path',
+    doc: 'development Aiur release used only by the isolated review-daemon check',
+  },
+  {
     name: 'OGM_BUILDER_BOT_TOKEN',
     unit: 'api',
     kind: 'secret',
@@ -274,6 +286,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'secret',
     doc: 'service -> API bearer (X-Ogm-Service names the caller)',
   },
+  {
+    name: 'OGM_ARTIFACT_PROOF_SECRET',
+    unit: 'api',
+    kind: 'secret',
+    doc: 'shared API and games-host key for authenticated asset requests',
+  },
   { name: 'OGM_ASSET_WATCH_TOKEN', unit: 'api', kind: 'secret', doc: 'scoped asset watcher credential' },
   { name: 'OGM_JOB_TOKEN_SECRET', unit: 'api', kind: 'secret', doc: 'HMAC key for gmj1 job tokens' },
   {
@@ -315,6 +333,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'internal app preview origins (space-separated) that may sign in (optional)',
   },
   { name: 'OGM_ASSETS_ROOT', unit: 'shared', kind: 'path', doc: 'assets-local library root for gm and intake' },
+  {
+    name: 'OGM_FORK_ASSET_HISTORY_DIR',
+    unit: 'gm',
+    kind: 'path',
+    doc: 'private persistent backup directory for fork builds',
+  },
   { name: 'OGM_STATE_DIR', unit: 'intake', kind: 'path', doc: '~/.local/state/ogm (intake status root)' },
   { name: 'GM_SKILLS_DIR', unit: 'gm', kind: 'path', doc: 'platform skill-pack root used by gm skills sync' },
   { name: 'GM_EVENTS_FILE', unit: 'gm', kind: 'path', doc: 'JSONL file gm appends activity events to' },
@@ -355,10 +379,22 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'api + games-host serve game artifacts only for released builds (default false until #1505)',
   },
   {
+    name: 'OGM_GAME_RELEASE_CHECK',
+    unit: 'api',
+    kind: 'bool',
+    doc: 'hold game releases for the real-path check (default false, requires the artifact release gate)',
+  },
+  {
     name: 'OGM_REQUIRE_GAME_GRANTS',
     unit: 'shared',
     kind: 'bool',
     doc: 'deny public game and blob URLs; require scoped game grants (default true)',
+  },
+  {
+    name: 'OGM_ENFORCE_FRAME_ASSET_AUTH',
+    unit: 'shared',
+    kind: 'bool',
+    doc: 'disable legacy frame URLs in API and games-host after the authenticated web shell deploys',
   },
   {
     name: 'OGM_BUILDER_WORKSPACES_ROOT',

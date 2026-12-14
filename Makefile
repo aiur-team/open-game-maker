@@ -7,6 +7,7 @@ DRIVE_SYNC_PYTHON := scripts/py/drive-sync/.venv/bin/python
 test: test-py
 
 test-py:
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I -m unittest discover -s scripts/meta/skill-usage -p 'test_*.py'
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/py/drive-sync/test_drive_sync.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_audit.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_check_glb.py
@@ -20,6 +21,7 @@ test-py:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/py/audio/test_labels.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/py/audio/test_style_montages.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/py/audio/test_pixabay_cards.py
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/py/audio/test_sfx_library.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/py/audio/test_music_clips.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I skills/gm-trailer/scripts/test_trailer.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/py/maps/test_layout_fields.py

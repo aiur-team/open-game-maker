@@ -42,6 +42,47 @@ interface ReadInputs {
 }
 
 describe('ready manifest from a game built on a newer core', () => {
+  it('keeps owned-data declarations optional and forward-compatible on the wire', () => {
+    const valid = { id: 'example', title: 'Example', accepts: ['folder'], detect: [{ path: 'marker' }], mount: '/RCT' };
+    for (const ownedData of ['legacy value', null, { ...valid, futureField: true }]) {
+      const message = {
+        ...ready,
+        payload: { ...ready.payload, manifest: { ...ready.payload.manifest, ownedData } },
+      };
+      expect(gameManifestSchema.safeParse(message.payload.manifest).success).toBe(false);
+      const result = gameToHostSchema.safeParse(message);
+      expect(result.success).toBe(true);
+      if (result.success && result.data.t === 'ready') expect(result.data.payload.manifest.ownedData).toBeUndefined();
+      expect(bridgeJson(message)).toBe(true);
+    }
+    const message = {
+      ...ready,
+      payload: { ...ready.payload, manifest: { ...ready.payload.manifest, ownedData: valid } },
+    };
+    const result = gameToHostSchema.safeParse(message);
+    expect(result.success).toBe(true);
+    if (result.success && result.data.t === 'ready') expect(result.data.payload.manifest.ownedData).toEqual(valid);
+  });
+  it('accepts future runtime declarations on the wire while keeping build manifests strict', () => {
+    const runtime = { family: 'future-engine', features: ['memory64'], memoryMiB: 256 };
+    const message = {
+      ...ready,
+      payload: { ...ready.payload, manifest: { ...ready.payload.manifest, wasmRuntime: runtime } },
+    };
+    expect(gameManifestSchema.safeParse(message.payload.manifest).success).toBe(false);
+    expect(gameToHostSchema.safeParse(message).success).toBe(true);
+    expect(bridgeJson(message)).toBe(true);
+  });
+
+  it.each(['browser', { engine: 'legacy' }, null])('accepts a legacy wasmRuntime value on the wire: %s', (runtime) => {
+    const message = {
+      ...ready,
+      payload: { ...ready.payload, manifest: { ...ready.payload.manifest, wasmRuntime: runtime } },
+    };
+    expect(gameToHostSchema.safeParse(message).success).toBe(true);
+    expect(bridgeJson(message)).toBe(true);
+  });
+
   it('accepts control set and button keys the host does not know', () => {
     const message = readyWith({ grip: 'north', later: { any: 1 } }, { haptic: 'strong' });
     expect(gameToHostSchema.safeParse(message).success).toBe(true);

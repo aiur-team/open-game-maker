@@ -19,8 +19,10 @@ export interface GamesHostEnv {
   apiInternalUrl?: string;
   releaseGate: boolean;
   requireGameGrants: boolean;
+  enforceFrameAssetAuth: boolean;
   audioOutput: boolean;
   gamesOrigin?: string;
+  artifactProofSecret?: string;
 }
 
 export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnvironment): GamesHostEnv {
@@ -29,8 +31,10 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
     OGM_API_INTERNAL_URL: configuredApiInternalUrl,
     OGM_ARTIFACT_RELEASE_GATE: releaseGate,
     OGM_REQUIRE_GAME_GRANTS: requireGameGrants,
+    OGM_ENFORCE_FRAME_ASSET_AUTH: enforceFrameAssetAuth,
     OGM_GAMES_AUDIO_OUTPUT: audioOutput,
     OGM_GAMES_ORIGIN: configuredGamesOrigin,
+    OGM_ARTIFACT_PROOF_SECRET: artifactProofSecret,
   } = loadEnv(
     'games',
     {
@@ -38,8 +42,10 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
       OGM_API_INTERNAL_URL: { kind: 'string', required: false },
       OGM_ARTIFACT_RELEASE_GATE: { kind: 'bool', required: false },
       OGM_REQUIRE_GAME_GRANTS: { kind: 'bool', required: false },
+      OGM_ENFORCE_FRAME_ASSET_AUTH: { kind: 'bool', default: 'false' },
       OGM_GAMES_AUDIO_OUTPUT: { kind: 'bool', required: false },
       OGM_GAMES_ORIGIN: { kind: 'string', required: false },
+      OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret', required: false },
     },
     environment,
   );
@@ -47,6 +53,9 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
   const host = environment.OGM_GAMES_BIND ?? GAMES_HOST;
   if (requireGameGrants === false) {
     throw new Error('OGM_REQUIRE_GAME_GRANTS cannot be disabled on the games host');
+  }
+  if (enforceFrameAssetAuth && !artifactProofSecret) {
+    throw new Error('OGM_ARTIFACT_PROOF_SECRET is required when OGM_ENFORCE_FRAME_ASSET_AUTH is enabled');
   }
   if (apiInternalUrl) {
     const parsed = new URL(apiInternalUrl);
@@ -84,8 +93,10 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
     ...(apiInternalUrl ? { apiInternalUrl } : {}),
     releaseGate: releaseGate === true,
     requireGameGrants: true,
+    enforceFrameAssetAuth,
     audioOutput: audioOutput !== false,
     ...(configuredGamesOrigin ? { gamesOrigin: new URL(configuredGamesOrigin).origin } : {}),
+    artifactProofSecret,
   };
 }
 

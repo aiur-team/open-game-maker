@@ -1,19 +1,33 @@
 import { execFileSync } from 'node:child_process';
 
-export type PlayGateConfig = { command: string; origins: string[]; storageState?: string };
+export type PlayGateConfig = { command: string; origins: string[]; storageState?: string; liveStorageState?: string };
 
 /** Refuse unconfigured origins before opening a URL from ticket text in a signed-in browser. */
 export function checkedPlay(url: string, config?: PlayGateConfig, record?: (report: unknown) => void): boolean {
   if (!config || !URL.canParse(url) || !config.origins.includes(new URL(url).origin)) return false;
   const target = new URL(url);
   if (/^\/(?:g|play)\//u.test(target.pathname) && !target.searchParams.get('build')) return false;
+  const live = target.pathname.startsWith('/live/');
+  const storageState = live ? (config.liveStorageState ?? config.storageState) : config.storageState;
+  if (!storageState) {
+    record?.({
+      url,
+      verdict: 'fail',
+      failure: 'session_missing',
+      reason: live ? 'live review session is missing' : 'review QA session is missing',
+    });
+    return false;
+  }
   try {
     const args = ['qa', 'review-play', url, '--json'];
-    if (config.storageState) args.push('--storage-state', config.storageState);
+    args.push(live ? '--require-session' : '--require-qa');
+    args.push('--storage-state', storageState);
     const result = JSON.parse(execFileSync(config.command, args, { encoding: 'utf8', timeout: 12 * 60_000 })) as {
       url?: unknown;
       browser?: unknown;
       verdict?: unknown;
+      sessionRole?: unknown;
+      sessionVerified?: unknown;
       durationMs?: unknown;
       generation?: unknown;
       viewport?: { width?: unknown; height?: unknown; deviceScaleFactor?: unknown; hasTouch?: unknown };
@@ -23,6 +37,7 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
       result.url === url &&
       result.browser === 'webkit' &&
       result.verdict === 'pass' &&
+      (live ? result.sessionVerified === true : result.sessionRole === 'qa') &&
       typeof result.durationMs === 'number' &&
       result.durationMs >= 60_000 &&
       result.viewport?.width === 390 &&

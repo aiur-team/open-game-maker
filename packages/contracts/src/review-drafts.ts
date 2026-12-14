@@ -14,6 +14,8 @@ export const ReviewDraftDeck = z
   .object({
     reReview: z.boolean().optional(),
     note: ReviewReason.optional(),
+    // A tentative picture selection is saved independently of the deck's votes.
+    picture: OptionId.optional(),
     // The cards judged so far, oldest first: undo takes the last one back.
     cards: z
       .array(

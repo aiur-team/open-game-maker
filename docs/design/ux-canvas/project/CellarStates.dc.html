@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HUD and button states</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cellar-ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&amp;family=Nunito:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#ffb648}a:hover{color:#ffd889}
+</style>
+</helmet>
+<div class="gc-screen" style="width: 960px; height: 720px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 28px; background: #2b2838">
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+    <div class="gc-chip gc-hearts" role="img" aria-label="Health 5 of 5">
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+    </div>
+    <div class="gc-chip gc-hearts" role="img" aria-label="Health 1 of 5">
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-empty" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-empty" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-empty" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-empty" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+    </div>
+    <div class="gc-chip gc-hearts" role="img" aria-label="Health 0 of 5">
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-empty" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-empty" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-empty" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-empty" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-empty" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+    </div>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+    <div class="gc-chip">
+      <div class="gc-count gc-zero" role="img" aria-label="Health potions 0">
+        <span class="gc-count-tag"><img src="assets/potion-health.png" alt=""><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg></span>
+        <span>0</span>
+      </div>
+      <div class="gc-sep"></div>
+      <div class="gc-count gc-zero" role="img" aria-label="Fire potions 0">
+        <span class="gc-count-tag"><img src="assets/potion-fire.png" alt=""><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 228c-42 0-72-28-72-68 0-48 40-72 48-132 36 22 64 56 64 96 12-6 20-18 24-32 16 18 24 42 24 68 0 40-30 68-88 68Z"/></svg></span>
+        <span>0</span>
+      </div>
+    </div>
+    <div class="gc-chip">
+      <div class="gc-count" role="img" aria-label="Health potions 1">
+        <span class="gc-count-tag"><img src="assets/potion-health.png" alt=""><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg></span>
+        <span>1</span>
+      </div>
+      <div class="gc-sep"></div>
+      <div class="gc-count gc-zero" role="img" aria-label="Fire potions 0">
+        <span class="gc-count-tag"><img src="assets/potion-fire.png" alt=""><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 228c-42 0-72-28-72-68 0-48 40-72 48-132 36 22 64 56 64 96 12-6 20-18 24-32 16 18 24 42 24 68 0 40-30 68-88 68Z"/></svg></span>
+        <span>0</span>
+      </div>
+    </div>
+    <div class="gc-chip">
+      <div class="gc-count" role="img" aria-label="Health potions 3">
+        <span class="gc-count-tag"><img src="assets/potion-health.png" alt=""><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg></span>
+        <span>3</span>
+      </div>
+      <div class="gc-sep"></div>
+      <div class="gc-count" role="img" aria-label="Fire potions 2">
+        <span class="gc-count-tag"><img src="assets/potion-fire.png" alt=""><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 228c-42 0-72-28-72-68 0-48 40-72 48-132 36 22 64 56 64 96 12-6 20-18 24-32 16 18 24 42 24 68 0 40-30 68-88 68Z"/></svg></span>
+        <span>2</span>
+      </div>
+    </div>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+    <div class="gc-chip gc-floor" role="img" aria-label="Floor 1 of 3">
+      <img src="assets/stairs.png" alt="" style="width: 28px; height: 28px; display: block">
+      <div><b>1</b><span>/3</span></div>
+    </div>
+    <div class="gc-chip gc-floor" role="img" aria-label="Floor 2 of 3">
+      <img src="assets/stairs.png" alt="" style="width: 28px; height: 28px; display: block">
+      <div><b>2</b><span>/3</span></div>
+    </div>
+    <div class="gc-chip gc-floor" role="img" aria-label="Floor 3 of 3">
+      <img src="assets/stairs.png" alt="" style="width: 28px; height: 28px; display: block">
+      <div><b>3</b><span>/3</span></div>
+    </div>
+    <div class="gc-chip">
+      <div class="gc-count" role="img" aria-label="Goblins left 5">
+        <img src="assets/character-orc.png" alt="">
+        <span>5</span>
+      </div>
+      <div class="gc-sep"></div>
+      <div class="gc-count" role="img" aria-label="Coins 0">
+        <img src="assets/coin.png" alt="" style="width: 24px; height: 24px">
+        <span>0</span>
+      </div>
+    </div>
+    <div class="gc-chip">
+      <div class="gc-count gc-zero" role="img" aria-label="Goblins left 0">
+        <img src="assets/character-orc.png" alt="">
+        <span>0</span>
+      </div>
+      <div class="gc-sep"></div>
+      <div class="gc-count" role="img" aria-label="Coins 12">
+        <img src="assets/coin.png" alt="" style="width: 24px; height: 24px">
+        <span>12</span>
+      </div>
+    </div>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+    <div style="position: relative; width: 200px; height: 220px; border-radius: 20px; overflow: hidden; background: #34304a">
+  <button class="host-btn host-btn-attack" type="button" aria-label="Attack"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M216 40v40l-96 96-40-40 96-96Z"/><path d="m64 128 64 64M92 164l-52 52"/></g></svg></button>
+    </div>
+    <div style="position: relative; width: 200px; height: 220px; border-radius: 20px; overflow: hidden; background: #34304a">
+  <button class="host-btn host-btn-attack" type="button" aria-label="Attack"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M216 40v40l-96 96-40-40 96-96Z"/><path d="m64 128 64 64M92 164l-52 52"/></g></svg></button>
+  <button class="host-btn host-btn-heal" type="button" aria-label="Drink health potion"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></g></svg></button>
+    </div>
+    <div style="position: relative; width: 200px; height: 220px; border-radius: 20px; overflow: hidden; background: #34304a">
+  <button class="host-btn host-btn-attack" type="button" aria-label="Attack"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M216 40v40l-96 96-40-40 96-96Z"/><path d="m64 128 64 64M92 164l-52 52"/></g></svg></button>
+  <button class="host-btn host-btn-heal" type="button" aria-label="Drink health potion"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></g></svg></button>
+  <button class="host-btn host-btn-fire" type="button" aria-label="Throw fire potion"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 228c-42 0-72-28-72-68 0-48 40-72 48-132 36 22 64 56 64 96 12-6 20-18 24-32 16 18 24 42 24 68 0 40-30 68-88 68Z"/><path d="M128 228c-18 0-32-14-32-32 0-24 20-36 32-60 12 24 32 36 32 60 0 18-14 32-32 32Z"/></g></svg></button>
+    </div>
+    <div style="position: relative; width: 200px; height: 220px; border-radius: 20px; overflow: hidden; background: #34304a">
+  <button class="host-btn host-btn-attack host-btn-pressed" type="button" aria-label="Attack"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M216 40v40l-96 96-40-40 96-96Z"/><path d="m64 128 64 64M92 164l-52 52"/></g></svg></button>
+  <button class="host-btn host-btn-heal" type="button" aria-label="Drink health potion"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></g></svg></button>
+  <button class="host-btn host-btn-fire" type="button" aria-label="Throw fire potion"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 228c-42 0-72-28-72-68 0-48 40-72 48-132 36 22 64 56 64 96 12-6 20-18 24-32 16 18 24 42 24 68 0 40-30 68-88 68Z"/><path d="M128 228c-18 0-32-14-32-32 0-24 20-36 32-60 12 24 32 36 32 60 0 18-14 32-32 32Z"/></g></svg></button>
+    </div>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+    <button class="host-btn" type="button" aria-label="Drink health potion" style="position: static; width: 96px; height: 96px"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></g></svg></button>
+    <button class="host-btn" type="button" aria-label="Throw fire potion" style="position: static; width: 96px; height: 96px"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 228c-42 0-72-28-72-68 0-48 40-72 48-132 36 22 64 56 64 96 12-6 20-18 24-32 16 18 24 42 24 68 0 40-30 68-88 68Z"/><path d="M128 228c-18 0-32-14-32-32 0-24 20-36 32-60 12 24 32 36 32 60 0 18-14 32-32 32Z"/></g></svg></button>
+    <button class="host-btn" type="button" aria-label="Attack" style="position: static; width: 96px; height: 96px"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M216 40v40l-96 96-40-40 96-96Z"/><path d="m64 128 64 64M92 164l-52 52"/></g></svg></button>
+    <button class="gc-primary" type="button" aria-label="Play again"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M64 72v48h48M66 118a72 72 0 1 1-4 72"/></g></svg></button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -15,6 +15,10 @@ pnpm --filter @ogm/config exec ogm-env-init api
 
 The initializer generates secret values, reuses shared secrets from existing unit files, and leaves non-secret values blank for the operator. It never prints a secret.
 
+`OGM_ARTIFACT_PROOF_SECRET` is shared only by `api.env` and `games.env`; initializing either file first creates it, and the other reuses it. If both files already exist, add the same value to each private file before starting the services. The initializer refuses to overwrite files unless `--force` is supplied and refuses to proceed if the two existing values differ.
+
+Set `OGM_ENFORCE_FRAME_ASSET_AUTH=true` in both files after deploying the authenticated web shell. Both services require the proof secret in this mode. The [rollout steps](../../docs/ops/runbook.md) describe when to retire the legacy frame URLs.
+
 For a local run, source the same unit file explicitly:
 
 ```sh

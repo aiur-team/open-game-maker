@@ -2,6 +2,7 @@ import type {
   DesignTx,
   JoinRejection,
   Membership,
+  NetSeat,
   Phase,
   Presence,
   RoomPin,
@@ -38,6 +39,7 @@ export type RoomStore = {
   maxPlayers?: number;
   ended?: RoomEndedReason;
   rttMs?: number;
+  matchLobby?: { seats: readonly NetSeat[]; hasStarted: boolean };
   matchPause?: { by: string; name: string; resumeAt: number };
   serverOffsetMs?: number;
   bind(controller: RoomController): void;

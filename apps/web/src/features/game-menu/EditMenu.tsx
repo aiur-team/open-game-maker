@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassMenuItem, GlassOrb, GlassRow } from '../../components/glass';
+import { GlassButton, GlassMenuItem, GlassOrb, GlassPlayButton, GlassRow } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { useEnergy } from '../energy/api';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
@@ -11,7 +11,7 @@ import type { ReviewCommand, ReviewTarget } from '../worker-builds/review-comman
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { GameTool, GameToolTiles, toolLabel, type ToolGame, type ToolName } from './family/GameTools';
-import { MenuPanel } from './family/MenuPanel';
+import { MenuPanel, MenuShade } from './family/MenuPanel';
 import { Switch } from './family/SettingsPages';
 import { SoundBlock } from './family/Sound';
 import { decisionSub, type ReviewCard } from './model';
@@ -26,12 +26,14 @@ export type EditMenuAction = {
   label: string;
   icon: string;
   disabled?: boolean;
+  title?: string;
   checked?: boolean;
   onSelect(): void;
 };
 
 type EditMenuProps = {
   open: boolean;
+  suspended?: boolean;
   onClose(): void;
   cards: readonly ReviewCard[];
   reviewsEntry?: ReactElement;
@@ -77,6 +79,7 @@ type EditMenuProps = {
  */
 export function EditMenu({
   open,
+  suspended = false,
   onClose,
   cards,
   reviewsEntry,
@@ -104,6 +107,7 @@ export function EditMenu({
 }: EditMenuProps) {
   const first = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
+  const shade = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<'more' | ToolName>();
   const [soundOpen, setSoundOpen] = useState(false);
   const [review, setReview] = useState<ReviewCard>();
@@ -137,32 +141,40 @@ export function EditMenu({
     setReview(undefined);
   }, [open, view]);
 
-  const trapFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+  const escape = (event: KeyboardEvent<HTMLDivElement>) => {
     // A dialog portalled out of the menu handles its own keys.
     if (!event.currentTarget.contains(event.target as Node)) return;
     if (event.key === 'Escape' && view && !sheet) {
       // Back one level; otherwise the studio menu's own Escape closes it.
       event.preventDefault();
       setView(undefined);
-      return;
-    }
-    if (event.key !== 'Tab') return;
-    const elements = [
-      ...event.currentTarget.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ),
-    ].filter((element) => !element.closest('[hidden], [inert]') && element.getClientRects().length > 0);
-    if (!elements.length) return;
-    const start = elements[0]!;
-    const end = elements[elements.length - 1]!;
-    if (event.shiftKey && document.activeElement === start) {
-      event.preventDefault();
-      end.focus();
-    } else if (!event.shiftKey && document.activeElement === end) {
-      event.preventDefault();
-      start.focus();
     }
   };
+
+  useEffect(() => {
+    const container = shade.current;
+    if (!container || !open || suspended) return;
+    // The editor portals come from a different React tree, so handle their Tab presses in the DOM.
+    const trapTab = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.defaultPrevented) return;
+      const scope = container.querySelector(':scope > [data-editor-asset-overlay]') ?? container;
+      const elements = [
+        ...scope.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter((element) => !element.closest('[hidden], [inert]') && element.getClientRects().length > 0);
+      const first = elements[0];
+      const last = elements.at(-1);
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (!scope.contains(active) || (event.shiftKey ? active === first : active === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    container.addEventListener('keydown', trapTab);
+    return () => container.removeEventListener('keydown', trapTab);
+  }, [open, suspended]);
 
   const leave = () => {
     onClose();
@@ -170,23 +182,27 @@ export function EditMenu({
   };
 
   return (
-    <div
+    <MenuShade
+      id="studio-menu-panel"
+      label="Menu"
+      ref={shade}
       className="mf mf-shade game-menu-shade"
       data-gm-overlay-allowed
-      hidden={!open}
+      data-editor-asset-overlay-host
+      hidden={!open || suspended}
+      onKeyDown={escape}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <MenuPanel
-        id="studio-menu-panel"
         label="Menu"
         title={view ? (view === 'more' ? 'More' : toolLabel(view)) : title}
         onBack={view && !sheet ? () => setView(undefined) : undefined}
         bare={Boolean(sheet)}
         wide
+        modal={false}
         backRef={back}
-        onKeyDown={trapFocus}
       >
         {sheet ? <div className="mf-body">{sheet}</div> : null}
         <div className="mf-root" hidden={Boolean(sheet || view)}>
@@ -194,19 +210,14 @@ export function EditMenu({
             <Icon name="close" />
           </GlassOrb>
           {play ? (
-            <GlassButton
-              tone="go"
+            <GlassPlayButton
               size="lg"
-              block
               disabled={play.disabled}
               onClick={() => {
                 onClose();
                 play.onSelect();
               }}
-            >
-              <Icon name="play" />
-              Play
-            </GlassButton>
+            />
           ) : null}
           <div className="mf-pair">
             {games ? (
@@ -284,6 +295,7 @@ export function EditMenu({
               <GlassOrb
                 aria-label={ask.label}
                 disabled={ask.disabled}
+                title={ask.title}
                 onClick={() => {
                   onClose();
                   ask.onSelect();
@@ -408,7 +420,7 @@ export function EditMenu({
           onClose={() => setReview(undefined)}
         />
       ) : null}
-    </div>
+    </MenuShade>
   );
 }
 

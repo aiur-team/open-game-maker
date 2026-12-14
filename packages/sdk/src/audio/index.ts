@@ -1,6 +1,7 @@
 import type { Rng } from '../core/rng.js';
 import { createAudioGraph, type AudioBuses, type BusName, type MusicBusControls } from './context.js';
 import { MusicPlayer, type MusicOptions, type MusicStem } from './music.js';
+import { createNativeAudio, type OgmAudioNative } from './native.js';
 import { CueRenderer, type CueMetrics, type RenderOptions } from './render.js';
 import { AudioRelay, type AudioBridge } from './relay.js';
 import { SampleBank, SamplePlayer, type AudioHandle, type AudioLoader, type PlayOptions } from './samples.js';
@@ -12,6 +13,13 @@ import { AudioUnlock, type AudioStatus } from './unlock.js';
 import { generateZzfx, ZzfxPlayer, type ZzfxOptions } from './zzfx.js';
 import { songSchema } from './song.schema.js';
 
+export {
+  createImportedAudio,
+  type ImportedAudio,
+  type ImportedAudioBackend,
+  type ImportedAudioOptions,
+  type ImportedPcmProducer,
+} from '../external/audio.js';
 export { songSchema, type Song } from './song.schema.js';
 export { SpokenText, type SpokenTextEntry, type SpokenTextHandle, type SpokenTextOptions } from './spoken-text.js';
 export { groupSentences, splitSentences, type AlignmentSegment, type TimedSentence } from './sentences.js';
@@ -80,13 +88,22 @@ type OfflineAudioWindow = Window & {
 };
 
 export function createAudio(options: CreateAudioOptions): GmAudio {
+  const native = (globalThis as { ogm?: { audio?: OgmAudioNative } }).ogm?.audio;
+  if (native) return createNativeAudio(options, native);
+
   const win = options.win ?? globalThis.window;
   if (!win) throw new Error('createAudio requires a browser Window');
   const graph = createAudioGraph(win, options.AudioContextCtor);
   const rng = options.rng;
   const random = typeof rng === 'function' ? rng : () => rng.next();
-  const fetcher = options.fetch ?? win.fetch?.bind(win) ?? globalThis.fetch;
-  if (!fetcher) throw new Error('createAudio requires fetch when no audio loader is supplied');
+  // Mini frames guard fetch. Synthesized audio and supplied loaders do not need it.
+  const fetcher: typeof globalThis.fetch =
+    options.fetch ??
+    ((...args) => {
+      const fetchSample = win.fetch?.bind(win) ?? globalThis.fetch;
+      if (!fetchSample) throw new Error('createAudio requires fetch when no audio loader is supplied');
+      return fetchSample(...args);
+    });
 
   let settings = normalizeSettings(options.settings ?? { mute: false, volume: 1 });
   graph.master.gain.value = settings.mute ? 0 : 1;

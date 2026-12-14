@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { creditsDocumentSchema, DesignDocSchema, gameDescriptionSchema, gameManifestSchema } from '@ogm/contracts';
+import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema, gameDescriptionSchema } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete, precompressBuild } from '@ogm/games-host/layout';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -20,16 +20,22 @@ import { markTerminal } from '../jobs/spend-cap.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
 import { publish, registerBuild, ReleaseError, updateBuild } from '../releases/service.js';
+import {
+  recordReleaseCheck,
+  releaseCheckActor,
+  releaseCheckEnabled,
+  skipSupersededCandidates,
+} from '../releases/release-check-store.js';
 import { withArtifactMutation } from './artifact-lock.js';
 import { BuildCacheError, completeBuildCache } from './cache-plan.js';
 import { BadArchive, untarGz } from './untar.js';
 import { makeDisplayImages, type DisplayImage } from './display-images.js';
+import { hasDeclaredUiLibrary, verifyUiLibraryContents } from './ui-library.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
 
 const SYSTEM_ACTOR = 'system:builder';
-const SYSTEM_PUBLISH_ACTOR = 'u_00000000000000000000000000';
 const SWITCH_ATTEMPTS = 3;
 
 // `.staging` never matches the games-host id pattern, so nothing under it is ever served.
@@ -146,10 +152,13 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   let switched = false;
   const checkId = await readFile(join(stagedDir(deps, jobId), 'check-id'), 'utf8').catch(() => '');
   try {
+    if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
+      throw new PublishFailure('artifact_release_gate_required');
     const staged = stagedDir(deps, jobId);
     const files = join(staged, 'build');
-    const manifest = gameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
-    if (!manifest.success) throw new PublishFailure('manifest_invalid');
+    const manifest = builtGameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
+    if (!manifest.success || !(await hasDeclaredUiLibrary(files, manifest.data.uiLibrary)))
+      throw new PublishFailure('manifest_invalid');
     if (manifest.data.description !== undefined && !gameDescriptionSchema.safeParse(manifest.data.description).success)
       throw new PublishFailure('manifest_invalid');
     if (!DesignDocSchema.safeParse(await readJson(join(files, 'design', 'design.json'))).success) {
@@ -158,6 +167,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     if (!creditsDocumentSchema.safeParse(await readJson(join(files, 'credits.json'))).success) {
       throw new PublishFailure('credits_invalid');
     }
+    if (!(await verifyUiLibraryContents(files, manifest.data.uiLibrary))) throw new PublishFailure('manifest_invalid');
     const integrations = await scanBuild(files);
     if (integrations.credentials.length > 0) throw new PublishFailure('provider_credential');
     if (integrations.paid.length > 0 && !paidApisDuringGameplay(deps.db)) throw new PublishFailure('paid_integration');
@@ -189,6 +199,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         previousBuildId,
         sdkVersion: manifest.data.sdk,
         privateAssets: true,
+        uiLibrary: manifest.data.uiLibrary,
       });
       await rename(files, buildTarget);
       await writeFile(
@@ -197,6 +208,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
           logo: manifest.data.logo,
           logoInArt: manifest.data.logoInArt,
           loading: manifest.data.loading,
+          images: manifest.data.images,
+          uiLibrary: manifest.data.uiLibrary,
           genres: manifest.data.genres,
           description: manifest.data.description,
           tags: manifest.data.tags,
@@ -235,7 +248,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       .from(schema.branches)
       .where(eq(schema.branches.id, published.branchId))
       .get();
-    let publishResult: 'published' | 'skipped' | 'skipped_private' | 'failed' =
+    let publishResult: 'pending' | 'published' | 'skipped' | 'skipped_private' | 'failed' =
       checkId &&
       game?.visibility === 'private' &&
       game.releaseState === 'released' &&
@@ -253,12 +266,15 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         reason: 'legacy_hook',
       });
     }
-    if (checkId && game?.visibility === 'listed' && branch?.name === 'main') {
+    if (checkId && branch?.name === 'main' && releaseCheckEnabled(deps)) {
+      recordReleaseCheck(deps, published.buildId, 'pending');
+      publishResult = 'pending';
+    } else if (checkId && game?.visibility === 'listed' && branch?.name === 'main') {
       try {
         await publish(deps, release, {
           gameId: job.gameId,
           buildId: published.buildId,
-          actor: SYSTEM_PUBLISH_ACTOR,
+          actor: releaseCheckActor,
           requireListed: true,
           activeJobId: jobId,
         });
@@ -283,14 +299,10 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     }
     if (checkId)
       deps.db.update(schema.publishChecks).set({ publishResult }).where(eq(schema.publishChecks.id, checkId)).run();
+    if (publishResult === 'pending') skipSupersededCandidates(deps, published.branchId);
 
     if (publishResult === 'failed') {
-      deps.db
-        .update(schema.jobs)
-        .set({ failureReasons: JSON.stringify(errors) })
-        .where(eq(schema.jobs.id, jobId))
-        .run();
-      settle(deps, jobId, 'failed');
+      settle(deps, jobId, 'failed', errors);
       return { state: 'failed', reason: 'auto_publish_failed', errors };
     }
 
@@ -298,8 +310,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     deps.log({ event: 'build_published', jobId, gameId: job.gameId, buildId: published.buildId });
     return { state: 'done', buildId: published.buildId };
   } catch (error) {
-    const reason =
-      error instanceof PublishFailure || error instanceof BuildCacheError ? error.message : errorName(error);
+    const validationError = error instanceof PublishFailure || error instanceof BuildCacheError;
+    const reason = validationError ? error.message : errorName(error);
     if (checkId)
       deps.db
         .update(schema.publishChecks)
@@ -314,7 +326,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     if (target) await rm(target, { recursive: true, force: true }).catch(() => undefined);
     if (buildId) await rm(displayMarker(deps, buildId), { force: true }).catch(() => undefined);
     if (buildId) await updateBuild(deps, release, buildId, 'failed').catch(() => undefined);
-    settle(deps, jobId, 'failed');
+    settle(deps, jobId, 'failed', [validationError ? reason : 'build_publish_failed']);
     deps.log({ event: 'build_publish_failed', jobId, gameId: job.gameId, reason });
     return { state: 'failed', reason };
   } finally {
@@ -328,6 +340,7 @@ type DisplayManifest = {
   logo?: string;
   logoInArt?: boolean;
   loading?: { portrait?: string; landscape: string };
+  uiLibrary?: string;
   genres?: string[];
   description?: string;
   tags?: string[];
@@ -410,7 +423,9 @@ async function writeDisplayImages(target: string, manifest: DisplayManifest): Pr
     manifest.loading
       ? [...(manifest.loading.portrait ? [manifest.loading.portrait] : []), manifest.loading.landscape]
       : [],
-    Object.values(manifest.images ?? {}).flatMap((slot) => Object.values(slot.variants ?? {})),
+    Object.values(manifest.images ?? {}).flatMap((slot) =>
+      Object.entries(slot.variants ?? {}).flatMap(([viewport, path]) => (viewport === 'handheld-4x3' ? [] : [path])),
+    ),
     Object.keys(cards),
   );
   await publishDisplayImages(target, manifest, cards, rest, false);
@@ -432,6 +447,7 @@ async function publishDisplayImages(
         logo: manifest.logo,
         logoInArt: manifest.logoInArt,
         loading: manifest.loading,
+        uiLibrary: manifest.uiLibrary,
         genres: manifest.genres,
         description: manifest.description,
         tags: manifest.tags,
@@ -537,8 +553,15 @@ export function startBuildSweep(deps: AppDeps, options: { graceMs: number; inter
 }
 
 // A job cancelled while its build was publishing has already ended; its terminal state stands.
-function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed'): void {
+function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed', failureReasons?: readonly string[]): void {
   try {
+    // The operator polls by job ID after losing the upload response, so keep the same refusal on the job.
+    if (state === 'failed' && failureReasons && awaitsBuild(deps, jobId))
+      deps.db
+        .update(schema.jobs)
+        .set({ failureReasons: JSON.stringify(failureReasons) })
+        .where(eq(schema.jobs.id, jobId))
+        .run();
     markTerminal(lifecycle(deps), jobId, state, { deferRelease: true });
   } catch (error) {
     deps.log({ event: 'build_job_not_settled', jobId, state, reason: errorName(error) });

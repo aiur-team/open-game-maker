@@ -2,11 +2,11 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assetManifestSchema, cachePlanSchema, type Tier, type ViewId } from '@ogm/contracts';
+import { assetManifestSchema, cachePlanSchema, webTierSchema, type ViewId, type WebTier } from '@ogm/contracts';
 import type { Browser, Request } from 'playwright';
 
 import { measureBudgets, type Measured, type TierBudgetOverrides } from './budgets.js';
-import { hostFrameUrl, launch, openGame, type AppFrame, type OpenedGame } from './browser.js';
+import { AUTHENTICATED_FRAME, hostFrameUrl, launch, openGame, type AppFrame, type OpenedGame } from './browser.js';
 import { pageExceededMemory } from './browser-scope.js';
 import {
   FfmpegMissingError,
@@ -50,7 +50,7 @@ export type RunVerifyOptions = ActivityContext & {
   app?: { url: string; storageState: string };
   /** Retained for callers that supply a title to the host frame. */
   title?: string;
-  tier: Tier;
+  tier: WebTier;
   rig?: ViewId;
   frames?: number[];
   timeline?: { from: number; to: number; step: number };
@@ -93,8 +93,9 @@ export function newRunId(): string {
 async function lazyBytes(
   game: OpenedGame,
   url: string,
-  tier: Tier,
+  tier: WebTier,
   requested: Set<string>,
+  brokerRoot?: URL,
 ): Promise<number | undefined> {
   const manifestUrl = new URL('assets/manifest.json', url).href;
   let raw: unknown;
@@ -130,9 +131,28 @@ async function lazyBytes(
     if (Object.keys(parsed.data.files).some((file) => !files.has(file))) return undefined;
   }
   let total = 0;
+  const root = new URL('.', game.game.url());
+  const assets = new URL('assets/', root);
   for (const file of files) {
-    const assetUrl = new URL(file, new URL('assets/', game.game.url()));
-    if (!requested.has(assetUrl.origin + assetUrl.pathname)) total += parsed.data.files[file]?.bytes ?? 0;
+    const asset = new URL(file, assets);
+    if (requested.has(asset.origin + asset.pathname)) continue;
+    if (brokerRoot && asset.origin === root.origin) {
+      const path = asset.pathname.startsWith(root.pathname)
+        ? asset.pathname.slice(root.pathname.length)
+        : /^\/a\/[0-9a-f]{64}\.[a-z0-9]{1,12}$/u.test(asset.pathname)
+          ? asset.pathname.slice(1)
+          : undefined;
+      if (path) {
+        try {
+          // Match the broker's per-segment encoding of the requested file.
+          const encoded = path.split('/').map(decodeURIComponent).map(encodeURIComponent).join('/');
+          if (requested.has(brokerRoot.href + encoded)) continue;
+        } catch {
+          // An invalid escape cannot match a broker request.
+        }
+      }
+    }
+    total += parsed.data.files[file]?.bytes ?? 0;
   }
   return total;
 }
@@ -171,6 +191,8 @@ export async function runVerify(options: RunVerifyOptions): Promise<RunVerifyRes
   let slot: Awaited<ReturnType<typeof acquireSlot>> | undefined;
   let timer: NodeJS.Timeout | undefined;
   try {
+    if (!webTierSchema.safeParse(options.tier).success)
+      throw new Error('web verification tier must be desktop, mobile, or low');
     slot = await acquireSlot(options.slots);
     timer = setTimeout(() => {
       timedOut = true;
@@ -254,10 +276,19 @@ export async function runVerify(options: RunVerifyOptions): Promise<RunVerifyRes
           if (info.textureBytes !== undefined)
             measured.textureBytes = Math.max(measured.textureBytes ?? 0, info.textureBytes);
         }
-        const gameFrame = game.game === game.page ? game.page.mainFrame() : game.game;
+        const mainFrame = game.page.mainFrame();
+        const gameFrame = game.game === game.page ? mainFrame : game.game;
+        const scope = frame === 'app' && AUTHENTICATED_FRAME.exec(new URL(game.game.url()).pathname);
+        const brokerRoot = scope
+          ? new URL(`/api/v1/artifacts/bytes/${scope[1]}/${scope[2]}/`, game.page.url())
+          : undefined;
         const belongsToGame = (request: Request): boolean => {
           try {
             let frame = request.frame();
+            if (brokerRoot && frame === mainFrame) {
+              const target = new URL(request.url());
+              if (target.origin === brokerRoot.origin && target.pathname.startsWith(brokerRoot.pathname)) return true;
+            }
             while (frame) {
               if (frame === gameFrame) return true;
               const parent = frame.parentFrame();
@@ -294,6 +325,7 @@ export async function runVerify(options: RunVerifyOptions): Promise<RunVerifyRes
                 return url.origin + url.pathname;
               }),
             ),
+            brokerRoot,
           );
         }
         if (last) {

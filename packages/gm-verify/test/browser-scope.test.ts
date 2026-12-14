@@ -14,7 +14,11 @@ it('builds an isolated 4 GB scope and preserves browser arguments', () => {
     writeFileSync(fake, '#!/bin/sh\nprintf "%s\\n" "$@"\n');
     chmodSync(fake, 0o700);
     const wrapper = join(dir, 'browser');
-    writeFileSync(wrapper, scopedBrowserCommand("/browser's path", '/tmp/oom marker'), { mode: 0o700 });
+    const cgroup = join(dir, 'cgroup');
+    writeFileSync(cgroup, '0::/user.slice/run-1.scope\n');
+    writeFileSync(wrapper, scopedBrowserCommand("/browser's path", '/tmp/oom marker', undefined, cgroup), {
+      mode: 0o700,
+    });
     const args = execFileSync(wrapper, ['--some flag', 'value'], {
       env: { ...process.env, PATH: `${dir}:${process.env.PATH ?? ''}` },
       encoding: 'utf8',
@@ -33,6 +37,32 @@ it('builds an isolated 4 GB scope and preserves browser arguments', () => {
       '/bin/sh',
     ]);
     expect(args.slice(-4)).toEqual(['/tmp/oom marker', "/browser's path", '--some flag', 'value']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it.each(['ogm-agents', 'ogm-games'])('keeps a browser under the %s capture slice', (parent) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gm-capture-slice-'));
+  try {
+    const fake = join(dir, 'systemd-run');
+    const cgroup = join(dir, 'cgroup');
+    const wrapper = join(dir, 'browser');
+    writeFileSync(fake, '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o700 });
+    writeFileSync(wrapper, scopedBrowserCommand('/browser', join(dir, 'oom'), undefined, cgroup), { mode: 0o700 });
+    const env = { ...process.env, PATH: `${dir}:${process.env.PATH ?? ''}` };
+
+    const captureSlice = `${parent}-capture.slice`;
+    const parentPath = `/user.slice/${parent}.slice`;
+    writeFileSync(cgroup, `0::${parentPath}/${captureSlice}/run-1.scope\n`);
+    const scopedArgs = execFileSync(wrapper, { env, encoding: 'utf8' }).split('\n');
+    expect(scopedArgs).toContain(`--slice=${captureSlice}`);
+    expect(scopedArgs).toContain('--property=CPUQuota=300%');
+
+    writeFileSync(cgroup, `0::${parentPath}/${captureSlice}-other/run-1.scope\n`);
+    const unscopedArgs = execFileSync(wrapper, { env, encoding: 'utf8' }).split('\n');
+    expect(unscopedArgs).not.toContain(`--slice=${captureSlice}`);
+    expect(unscopedArgs).not.toContain('--property=CPUQuota=300%');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

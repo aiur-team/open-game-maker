@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const out = join(repo, 'docs/design/ui-library-audit.md');
-const LIBRARY_DIR = 'apps/web/src/components/glass/';
+export const LIBRARY_DIRECTORIES = ['apps/web/src/components/glass/', 'packages/host/src/components/glass/'];
 
 export const SURFACES = [
   { name: 'Web app', root: 'apps/web/src', ext: /\.tsx$/ },
@@ -25,21 +25,45 @@ export const SURFACES = [
 
 /* Library components, by the kind of element they replace. */
 export const LIBRARY = {
-  button: ['GlassButton', 'GlassOrb', 'GlassMenuItem', 'GlassChoice', 'GlassOption'],
-  'card / panel': ['GlassPane', 'GlassCover', 'GlassActivityBanner'],
-  'modal / sheet': ['GlassDialog', 'GlassSheet'],
-  input: ['GlassInput', 'GlassTextarea', 'GlassField', 'GlassComposerChrome'],
+  button: [
+    'GlassButton',
+    'GlassOrb',
+    'GlassPlayButton',
+    'GlassMenuItem',
+    'GlassChoice',
+    'GlassOption',
+    'GlassWantButtons',
+    'GlassDevAction',
+    'GlassEditorPick',
+    'SoundReviewButton',
+  ],
+  'card / panel': [
+    'GlassPane',
+    'GlassCover',
+    'GlassActivityBanner',
+    'GlassEmptyState',
+    'GlassAdjustTile',
+    'GlassFontPreview',
+    'GlassFontTile',
+    'GlassDevPanel',
+    'GlassDevControlGroup',
+    'GlassDevPanelActions',
+    'AudioBrowserLayout',
+    'SoundAlbum',
+  ],
+  'modal / sheet': ['GlassDialog', 'GlassSheet', 'GlassSaveSheet'],
+  input: ['GlassInput', 'GlassTextarea', 'GlassField', 'GlassComposerChrome', 'GlassDevControl', 'GlassDevSwatches'],
   select: ['GlassSelect'],
   checkbox: ['GlassCheckbox'],
   toggle: ['GlassSwitch'],
   slider: ['GlassSlider'],
-  'progress bar': ['GlassProgress', 'GlassResourceMeter'],
-  'chip / tag': ['GlassTag', 'GlassStatus', 'GlassResourceChip'],
+  'progress bar': ['GlassProgress', 'GlassResourceMeter', 'GlassStepDots', 'GlassSelectionDots'],
+  'chip / tag': ['GlassTag', 'GlassStatus', 'GlassResourceChip', 'GlassDrillTally'],
   tabs: ['GlassSegmented'],
-  'list row': ['GlassRow', 'GlassActivityRow'],
+  'list row': ['GlassRow', 'GlassActivityRow', 'GlassSummaryRow', 'GlassSaveSlot', 'GlassSaveHistory', 'SoundTrack'],
   toast: ['GlassToast'],
-  menu: ['GlassMenu'],
-  message: ['GlassChatMessage'],
+  menu: ['GlassMenu', 'GlassEditorPicks'],
+  message: ['GlassChatMessage', 'GlassChatStep'],
 };
 
 /* Own markup: element patterns that bypass the library. Order matters: the first match on a line wins. */
@@ -76,7 +100,7 @@ export function scan() {
     for (const path of walk(join(repo, surface.root)).sort()) {
       const file = relative(repo, path);
       if (!surface.ext.test(file) || /\.(test|spec)\.|\/test\/|\.d\.ts$/.test(file)) continue;
-      if (file.startsWith(LIBRARY_DIR)) continue;
+      if (LIBRARY_DIRECTORIES.some((directory) => file.startsWith(directory))) continue;
       readFileSync(path, 'utf8')
         .split('\n')
         .forEach((text, index) => {

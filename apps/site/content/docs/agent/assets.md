@@ -20,6 +20,10 @@ Record an asset with `gm assets use` as soon as the code names it: the build fai
 
 Every asset has a card: what it is, its style family, views, tags and its rights. Cards are written by intake code and confirmed by an admin; models propose tags, never rights.
 
+## Scope for a game
+
+`docs/<slug>/assets.scope.json` selects the artists, styles, collections and sub-collections a game draws from, with explicit exclusions. The game's asset screen links to scope settings. `gm assets scope` shows or edits the selection; use `gm assets search --game <slug>` to search within it. An `--any-scope` search requires a reason and does not change the scope. Scope narrows discovery; it does not grant rights.
+
 ## Rights
 
 {{rights}}

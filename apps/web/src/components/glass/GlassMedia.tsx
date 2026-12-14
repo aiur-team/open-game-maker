@@ -1,16 +1,19 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
 import { glassActivation } from './activation';
 import './glass.css';
+import './glass-review.css';
 
 const classes = (...items: (string | undefined | false)[]) => items.filter(Boolean).join(' ');
 type Accent = 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
 
-type OptionProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-pressed'> & {
+type OptionProps = Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-pressed'> & {
   label: string;
   icon: ReactNode;
-  selected: boolean;
+  selected?: boolean;
   accent: Accent;
-  material?: 'catalogue';
+  material?: 'catalogue' | 'look' | 'device';
+  catalogueSize?: 'tall';
+  glossy?: boolean;
   /** A marker the caller places over the tile, such as a suggestion badge. */
   badge?: ReactNode;
 };
@@ -21,6 +24,8 @@ export function GlassOption({
   selected,
   accent,
   material,
+  catalogueSize,
+  glossy,
   badge,
   className,
   type = 'button',
@@ -32,14 +37,22 @@ export function GlassOption({
       {...props}
       type={type}
       aria-pressed={selected}
+      data-catalogue-size={catalogueSize}
       onClick={glassActivation(props['aria-disabled'], onClick)}
-      className={classes('ogm-glass-option', `ogm-tone-${accent}`, material && `ogm-option-${material}`, className)}
+      className={classes(
+        'ogm-glass-option',
+        `ogm-tone-${accent}`,
+        material && `ogm-option-${material}`,
+        glossy && 'ogm-option-glossy',
+        className,
+      )}
     >
-      <span className="ogm-option-icon" aria-hidden="true">
+      <span className="ogm-option-icon" aria-hidden={material !== 'look' || undefined}>
         {icon}
+        {material === 'look' && badge}
       </span>
-      {badge}
-      <span>{label}</span>
+      {material !== 'look' && badge}
+      <span className="ogm-option-label">{label}</span>
     </button>
   );
 }
@@ -48,19 +61,37 @@ type CoverProps = Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'children'> & {
   title: string;
   image: string;
   imageAlt?: string;
+  logo?: string;
+  /** The cover art already contains the game's logo. */
+  logoInArt?: boolean;
   aspect?: 'wide' | 'phone';
   badges?: ReactNode;
 };
 
-export function GlassCover({ title, image, imageAlt = '', aspect = 'wide', badges, className, ...props }: CoverProps) {
+export function GlassCover({
+  title,
+  image,
+  imageAlt = '',
+  logo,
+  logoInArt = false,
+  aspect = 'wide',
+  badges,
+  className,
+  ...props
+}: CoverProps) {
   return (
     <div {...props} className={classes('ogm-glass-cover', `ogm-cover-${aspect}`, className)}>
-      <img src={image} alt={imageAlt} />
-      <span className="ogm-cover-shade" aria-hidden="true" />
+      <img src={image} alt={logoInArt ? title : imageAlt} data-parallax-art />
+      {logo && !logoInArt && <img className="ogm-cover-logo" src={logo} alt={title} />}
+      {!logo && !logoInArt && (
+        <>
+          <span className="ogm-cover-shade" aria-hidden="true" />
+          <div className="ogm-cover-meta">
+            <span className="ogm-cover-name">{title}</span>
+          </div>
+        </>
+      )}
       {badges && <div className="ogm-cover-badges">{badges}</div>}
-      <div className="ogm-cover-meta">
-        <span className="ogm-cover-name">{title}</span>
-      </div>
     </div>
   );
 }
@@ -69,6 +100,7 @@ type ChoiceProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'a
   'aria-label': string;
   letter: string;
   selected: boolean;
+  presentation?: 'review';
   children: ReactNode;
 };
 
@@ -76,6 +108,7 @@ export function GlassChoice({
   letter,
   selected,
   children,
+  presentation,
   className,
   type = 'button',
   onClick,
@@ -88,7 +121,7 @@ export function GlassChoice({
       type={type}
       aria-pressed={selected}
       onClick={glassActivation(props['aria-disabled'], onClick)}
-      className={classes('ogm-glass-choice', className)}
+      className={classes('ogm-glass-choice', presentation === 'review' && 'ogm-choice-review', className)}
     >
       {children}
       <span className="ogm-choice-letter" aria-hidden="true">

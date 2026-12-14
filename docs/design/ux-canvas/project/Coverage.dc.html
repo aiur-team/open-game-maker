@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coverage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5b3fd1}a:hover{color:#3a2496}
+table{border-collapse:collapse;width:100%}
+td,th{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid #e4def0;font-size:14px;line-height:1.4}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#5d5670}
+</style>
+</helmet>
+<div style="box-sizing: border-box; padding: 48px; max-width: 1440px; font-family: Nunito, sans-serif; color: #1d1828; background: #fbf9ff">
+<h1 style="margin: 0 0 8px; font-size: 40px">Coverage: prod screen to artboard</h1>
+<p style="margin: 0 0 24px; font-size: 16px; color: #4a4459">62 prod screens and surfaces from apps/web on core main, 2026-12-02. design: newest design artboard. prod: live capture as the QA creator. fixture: admin screen from the prod build with e2e fixtures.</p>
+<div style="overflow-x: auto">
+<table>
+<tr><th>#</th><th>Route / surface</th><th>Source</th><th>Artboards</th></tr>
+<tr><td>1</td><td>/ title (signed out, sound off)</td><td>routes/title/TitleScreen.tsx, TitleTown.tsx</td><td>design: Main, TitleSound; prod: title</td></tr>
+<tr><td>2</td><td>/ title (signed in)</td><td>routes/title</td><td>design: Main; prod: title-signedin</td></tr>
+<tr><td>3</td><td>/signin sign in (magic link, passkey) + PasskeyOffer</td><td>routes/signin</td><td>design: SignIn; prod: signin</td></tr>
+<tr><td>4</td><td>/login (redirects to /signin)</td><td>routes/login</td><td>same as 3</td></tr>
+<tr><td>5</td><td>/join/:inviteToken invite join (invalid token, signed out → sign in)</td><td>routes/join</td><td>design: Join; prod: join-invalid</td></tr>
+<tr><td>6</td><td>/welcome first-run (redirects when done)</td><td>routes/welcome</td><td>prod: welcome</td></tr>
+<tr><td>7</td><td>/connect/github connect GitHub</td><td>routes/connect/ConnectGitHubScreen.tsx</td><td>prod: connect-github</td></tr>
+<tr><td>8</td><td>/all games grid</td><td>routes/games/GamesScreen.tsx, GameCell, Tile, ShowcaseCover</td><td>design: Games; prod: games (+ landscape, desktop)</td></tr>
+<tr><td>9</td><td>/games (redirects to /all)</td><td>routes/games-redirect</td><td>same as 8</td></tr>
+<tr><td>10</td><td>Studio menu (orb)</td><td>app/StudioMenu.tsx, StudioChrome</td><td>design: Account; prod: games-menu</td></tr>
+<tr><td>11</td><td>Studio menu: Decisions</td><td>app/StudioMenu.tsx, features/commands-inbox</td><td>design: Review; not in prod&#x27;s Studio menu for QA</td></tr>
+<tr><td>12</td><td>Studio menu: Build progress</td><td>app/StudioMenu.tsx, features/worker-builds/BuildTracker</td><td>design: Activity, BuildOrder; not in prod&#x27;s Studio menu for QA</td></tr>
+<tr><td>13</td><td>Game detail (opened from the grid)</td><td>routes/games/GameDetail.tsx, GameTrailer, GameAccess, GameSettings</td><td>design: GamesOpen, GamesOpenPlayer, AccessEntry, Access; prod: games-detail-gc</td></tr>
+<tr><td>14</td><td>Game detail: tags</td><td>routes/games/GameDetail.tsx</td><td>prod: games-detail-tags</td></tr>
+<tr><td>15</td><td>/new New Game: genre</td><td>routes/new/NewGameScreen.tsx, options.ts</td><td>design: NgGenre; prod: new-genre</td></tr>
+<tr><td>16</td><td>/new?step=vibe</td><td>routes/new</td><td>prod: new-vibe</td></tr>
+<tr><td>17</td><td>/new?step=family look / style family</td><td>routes/new/FamilyStep.tsx, StyleStep.tsx</td><td>design: NgLook, NgAdjust*; prod: new-family</td></tr>
+<tr><td>18</td><td>/new?step=sound</td><td>routes/new/AudioStyleStep.tsx</td><td>design: New Game Music (page New Game: sound); prod skips the step (no carded audio)</td></tr>
+<tr><td>19</td><td>/new?step=world</td><td>routes/new</td><td>prod: new-world</td></tr>
+<tr><td>20</td><td>/new?step=players</td><td>routes/new</td><td>prod: new-players</td></tr>
+<tr><td>21</td><td>/new?step=view</td><td>routes/new</td><td>prod: new-view</td></tr>
+<tr><td>22</td><td>/new?step=talk interview</td><td>routes/new + features/scope-chat</td><td>design: NewGameChat (not captured: opening it starts a session)</td></tr>
+<tr><td>23</td><td>New Game: fonts, summary</td><td>(designed, not in prod)</td><td>design: NgFonts*, NgSummary</td></tr>
+<tr><td>24</td><td>/all/catalogue catalogue</td><td>routes/catalogue/CatalogueScreen.tsx, components/glass/Catalogue*</td><td>design: CatHome (+L, desktop); prod: catalogue (+ landscape, desktop)</td></tr>
+<tr><td>25</td><td>/all/catalogue/asset/:id asset detail (animation, audio, model, map, sheet previews)</td><td>routes/catalogue-detail, components/glass/catalogue/*</td><td>design: CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap; not captured (asset tiles are not links in prod); prod: catalogue loads</td></tr>
+<tr><td>26</td><td>/settings</td><td>routes/settings/SettingsScreen.tsx</td><td>design: Settings; prod: settings</td></tr>
+<tr><td>27</td><td>/settings/credits</td><td>routes/settings/CreditsScreen.tsx</td><td>prod: settings-credits</td></tr>
+<tr><td>28</td><td>/settings/energy Minerals and Gas</td><td>features/energy/EnergyScreen.tsx, EnergyWindows, EnergyHistory</td><td>design: Resources; prod: settings-energy</td></tr>
+<tr><td>29</td><td>/g/:gameId play view (+ PlatformHud, LoadingLayer, UpdateIndicator)</td><td>routes/game/GameScreen.tsx</td><td>design: PlayView; prod: play-gc (+ landscape, desktop)</td></tr>
+<tr><td>30</td><td>Play menu (player / editor)</td><td>routes/game/PauseMenu.tsx, app/GameMenu.tsx</td><td>design: PauseMenuPlayer, PauseMenu, PauseLandscape; prod: play-gc-menu</td></tr>
+<tr><td>31</td><td>Play menu: More / shared settings</td><td>routes/game/PauseMenu.tsx, SharedSettings.tsx</td><td>not in prod&#x27;s play menu for QA</td></tr>
+<tr><td>32</td><td>Report a bug</td><td>features/game-menu/BugComposer.tsx, features/bug-report/BugButton.tsx</td><td>design: BugReport; prod: play-gc-bug</td></tr>
+<tr><td>33</td><td>Limit reached</td><td>features/energy</td><td>design: LimitReached</td></tr>
+<tr><td>34</td><td>/g/:gameId?mode=edit edit workspace (Rail, Palette, Inspector, Tools, HintStrip, SceneStrip, MapEditor, Hd2dPanel, DevPanel)</td><td>routes/game/EditWorkspace.tsx, features/editor/*</td><td>design: Editor, EditorPicks, Visuals, Arena, DevPanelKit (+L, desktop); prod: edit-gc shows the edit link opening play (QA is a player on Goblin Cellar); app shell with owner mocked: ?mode=edit renders the game with its play HUD and no editor chrome (phone, landscape, tablet boards)</td></tr>
+<tr><td>35</td><td>Edit chat (conversation, composer, voice)</td><td>routes/game/EditConversation.tsx, features/build-chat/*, features/scope-chat/*</td><td>design: AgentChat, VoiceLive, ChatA/B; needs owner session</td></tr>
+<tr><td>36</td><td>Edit menu</td><td>features/game-menu/EditMenu.tsx</td><td>design: EditMenu; needs owner session</td></tr>
+<tr><td>37</td><td>Editor pickers (animation, music)</td><td>features/editor/library/AssetLibrary.tsx</td><td>design: CatEditorAnim, CatEditorMusic</td></tr>
+<tr><td>38</td><td>/g/:gameId/versions versions + publish (NewVersionDialog, VersioningDialog, PublishSection)</td><td>routes/game/versions/*</td><td>design: Versions; prod: versions-gc</td></tr>
+<tr><td>39</td><td>/g/:gameId/releases releases (PublishDialog, RollbackDialog)</td><td>routes/game/releases/*</td><td>prod: releases-gc</td></tr>
+<tr><td>40</td><td>/g/:gameId/merge/:planId? merge (ConflictCard, SideBySide)</td><td>routes/game/merge/*</td><td>prod: merge-gc</td></tr>
+<tr><td>41</td><td>/g/:gameId/assets game allowlist</td><td>routes/game/allowlist/AllowlistScreen.tsx</td><td>design: CatAllowlist, CatAllowAdd, CatFlag; prod: assets-gc</td></tr>
+<tr><td>42</td><td>/g/:gameId/play playable slice</td><td>routes/slice/SliceScreen.tsx</td><td>prod: slice-gc</td></tr>
+<tr><td>43</td><td>/:slug short game link (→ page, play, edit)</td><td>routes/game-link</td><td>prod: slug-gc</td></tr>
+<tr><td>44</td><td>/:slug/review[/:n] review deck (ReviewDeck, DecisionDeck, SwipeVerdict, ReviewMatrix, RoundMedia, ReReviewCheckbox)</td><td>routes/review/*, features/commands-inbox/*, features/worker-builds/*</td><td>design: Review, PicksTabs; prod: review-qa, review-blobs</td></tr>
+<tr><td>45</td><td>/game/:gameId/review/:commandId legacy review link (redirects to 44)</td><td>routes/review</td><td>same as 44</td></tr>
+<tr><td>46</td><td>Ticket conversation / job modal</td><td>features/worker-builds/TicketConversation.tsx, TicketDetail, features/build-chat/JobConversationModal.tsx</td><td>design: TicketChat</td></tr>
+<tr><td>47</td><td>Executor thread</td><td>features/executor-thread/ExecutorThread.tsx</td><td>(QA gets 403; design: none)</td></tr>
+<tr><td>48</td><td>/play/:ref public play</td><td>routes/play/PlayScreen.tsx</td><td>prod: play-ref</td></tr>
+<tr><td>49</td><td>/g/showcase/:id showcase play</td><td>routes/showcase</td><td>prod: showcase</td></tr>
+<tr><td>50</td><td>/live/:slug/:ticket live review build</td><td>routes/live/LiveScreen.tsx</td><td>prod: live</td></tr>
+<tr><td>51</td><td>Rooms: entry, members, invite, watcher, phase screens</td><td>features/room/*</td><td>design: none; not captured (needs a live room)</td></tr>
+<tr><td>52</td><td>/audio-debug</td><td>routes/audio-debug</td><td>dev tool, not mirrored</td></tr>
+<tr><td>53</td><td>Unknown route</td><td>app/router.tsx</td><td>prod: not-found</td></tr>
+<tr><td>54</td><td>/admin oversight</td><td>routes/admin/Oversight.tsx</td><td>design: Admin; fixture: admin</td></tr>
+<tr><td>55</td><td>/admin/members</td><td>routes/admin/Members.tsx</td><td>fixture: admin-members</td></tr>
+<tr><td>56</td><td>/admin/invites</td><td>routes/admin/Invites.tsx</td><td>design: UsersInvite; fixture: admin-invites</td></tr>
+<tr><td>57</td><td>/admin/users (GlassUsers, ConfirmDialog, UserBudgetSettings)</td><td>routes/admin/Users.tsx, GlassUsers.tsx</td><td>design: Users, UserType, UsersLandscape; fixture: admin-users</td></tr>
+<tr><td>58</td><td>/admin/budgets (WeeklyBudget)</td><td>routes/admin/Budgets.tsx</td><td>fixture: admin-budgets</td></tr>
+<tr><td>59</td><td>/admin/energy</td><td>features/energy/EnergyAdmin.tsx</td><td>fixture: admin-energy</td></tr>
+<tr><td>60</td><td>/admin/builds (Rollups, ActivityBars)</td><td>routes/admin/builds/BuildsList.tsx</td><td>fixture: admin-builds</td></tr>
+<tr><td>61</td><td>/admin/builds/:jobId (Timeline)</td><td>routes/admin/builds/BuildDetail.tsx</td><td>fixture: admin-build-detail</td></tr>
+<tr><td>62</td><td>/admin/intake</td><td>routes/admin/Intake.tsx</td><td>fixture: admin-intake</td></tr>
+</table>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2992}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

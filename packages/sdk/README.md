@@ -52,8 +52,9 @@ Both `musicVolume` and `gameOptions` are optional for compatibility with older h
 The emitted JSON Schema checks option structure; cross-field checks for unique IDs, valid defaults, and number steps
 are enforced by the Zod manifest validator used by the SDK and host.
 
-Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in the game manifest to also offer
-player-selected slots in Settings. While a manual slot is selected, save events update that slot and the automatic save.
+Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in the game manifest to offer slots 1–3
+under **Menu → More → Saves**. **Save here** writes the running game's state to the chosen slot. Routine saves continue
+to update Auto save.
 For games declaring manual slots, the SDK captures a small image of the largest game canvas when the browser permits
 it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Older game builds
 with an existing automatic save must be rebuilt with the current SDK before that save can be restored or updated safely.
@@ -160,6 +161,14 @@ For a camera-based editable surface, add `editor.project` to manifest capabiliti
 `screenToWorld(nx, ny)` on the instance. The host supplies normalized frame coordinates; return a world-space position
 or `null` when the ray misses. The editor uses the result for placement and translation, preserving negative world
 coordinates. Games without the capability retain the legacy logical-coordinate mapping.
+
+### Opening saved scenes
+
+Implement `GameInstance.loadScene({ rev, doc })` to open a saved scene from the editor's Scenes strip. The SDK
+advertises the hook when the game is ready. Apply the document to the running game synchronously and validate anything
+the game requires before replacing its current scene. Throw if the document cannot be opened so the editor can report
+the failure. The hook receives the persisted scene revision. The game owns its save and design state.
+A scene-load request can contain up to 16,777,216 serialized characters, including the scene head and its envelope.
 
 ## Editor camera
 
@@ -322,6 +331,24 @@ quality down to off. The `gm-vfx` skill covers authoring effects by script and t
 
 Every screen but the title and live play shows the host Back. An open `createMenu` menu gets it by itself; pass `rootScreen: true` on the title and on a choice that is part of live play (an upgrade draft), where Back would end the run. For a screen drawn without `createMenu`, call `host.back?.set({ enabled: true, label: 'Back' })` and register its action with `host.back?.on(() => ...)`. Back runs those handlers while enabled, else the menu's `onBack`, else the host reloads the game at its title, leaving any room first. Declare screens no mode's tap path passes through in the manifest's `screens` (`{ id, tap }`) so `gm qa play-check` and conformance C12 walk them. Mark `root: true` on a path that ends on the title (past a splash screen).
 
+### Host text entry
+
+Use the host's letter grid for initials, player names and codes. It accepts controller, keyboard and touch input.
+
+```ts
+const initials = await host.textEntry?.open({ kind: 'initials', maxLength: 3 });
+if (initials != null) saveInitials(initials);
+```
+
+Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. Initials and
+names use a QWERTY grid with Shift and Space. Name entry accepts hyphens and apostrophes from a physical keyboard. Code
+entry includes a number row. Pass `charset` to set the available keys and `initial` to prefill the entry. Declare the
+kinds your portable game uses in `portable.text`.
+
+Back deletes the last character and cancels an empty entry. Start accepts the current value. The host suspends the
+game's menu input while the grid has focus. Cancellation resolves to `null`. Hosts that lack text-entry support
+leave `host.textEntry` undefined.
+
 ### Editor developer panels
 
 A game may declare `editorPanels` in its manifest to expose supported editor picks. Each panel names
@@ -338,3 +365,66 @@ flow. Undeclared panel and control IDs are ignored, and hidden panels are remove
 # Screen parity parts
 
 Screens compared with an approved design can expose their current visible bounds to capture tools with `reportParts(() => ({ board: { x, y, w, h } }))`. Coordinates are CSS pixels relative to the game frame. Return fresh bounds after layout changes, and call the returned cleanup function when the screen unmounts. Project Three.js objects into the game-frame viewport before reporting their bounds.
+
+## Pixel-art 3D characters in Phaser
+
+`createPixelCharacters` in `@gm/sdk/three` renders animated glTF rigs into Phaser canvas textures. One offscreen
+Three.js renderer is shared by all characters in the system. The default render is downsampled with nearest-neighbor
+sampling into a 128 × 128 cell, then given hard alpha, brightness bands, palette colors, and a one-pixel outer outline.
+Colors use `#rrggbb`; `outline: null` disables the outline. `shadingBands` defaults to four and may be 2–256.
+The finish reads pixels back to the CPU and uploads a texture for each character each frame. Profile the actual models
+and palettes on the target device, especially detailed textures with many changing colors.
+
+```ts
+import { createPixelCharacters } from '@gm/sdk/three';
+
+// Call from a Phaser Scene's create method. Use same-origin or CORS-enabled model resources.
+const characters = createPixelCharacters(this);
+const hero = await characters.load('/characters/hero.glb', {
+  key: 'hero-3d',
+  x: 120,
+  y: 160,
+  palette: ['#1a1c2c', '#3b5275', '#a94f38', '#e2ad78', '#ffffff'],
+});
+hero.play('walk');
+hero.setDirection('south-east'); // eight compass directions, in 45° steps
+
+// Later, in response to game events:
+const run = () => hero.play('run', { fadeSeconds: 0.3 });
+const attack = () => hero.play('attack', { fadeSeconds: 0.2, loop: false });
+const aim = () => hero.setFacing(Math.PI / 3); // free angle in radians
+const equip = () => hero.swapMesh('Hand', sword); // pass null to remove it
+
+// In the scene's update method (Phaser's delta is milliseconds):
+characters.update(delta / 1000);
+// In scene shutdown:
+characters.dispose();
+```
+
+`load` accepts glTF/GLB URLs and configures the existing meshopt decoder. For other extensions, provide a configured
+`GLTFLoader` in the system's `loader` option. `add({ gltf, ... })` accepts an already loaded `{ scene, animations }`;
+each instance clones the skeleton, so clips and hand attachments can change independently. `play` requires a named clip,
+`swapMesh` requires a named bone, and the game owns any attached mesh. The camera frames the bind pose; set
+`framingScale` (default 1.25) when long equipment or animations need more room. A loaded model is disposed by the system;
+models passed to `add` remain owned by the caller, which should dispose shared geometry, materials, and textures after all
+users are finished. Disposing a character removes its sprite and texture; disposing the system also disposes its own
+renderer. A renderer supplied in options remains caller-owned and is configured to the requested offscreen size.
+Use a dedicated renderer with an alpha-enabled WebGL context (`new WebGLRenderer({ alpha: true })`) because the system
+changes its size, pixel ratio, and clear color. A custom loader supplied to `load` must return a model whose resources
+are owned by that load; use `add` for models or textures shared with other owners.
+
+For the procedural, pack-free demo, build and serve the SDK fixture on a machine authorized for GPU rendering:
+
+```sh
+pnpm --filter @gm/sdk exec tsx src/three/pixel-character/fixture/build.ts
+pnpm --filter @gm/sdk exec tsx src/audio/fixture/server.ts
+```
+
+Open `http://127.0.0.1:4181/pixel-character/` for two characters. Use `?characters=1` and `?characters=3` for the
+other measurements; add `&full-palette=1` to exercise a 120-color palette (the browser performance probe uses it).
+The page and browser console report average frame interval, FPS, overlay update time, estimated
+canvas bytes, renderer geometry/texture counts, and JavaScript heap when the browser exposes it. Browser APIs do not
+expose total GPU memory; canvas bytes are an estimate, not a complete GPU-memory measurement. The demo cycles
+walk → run → attack and swaps the hand equipment. Run its browser checks with
+`pnpm --filter @gm/sdk exec playwright test --config playwright.config.ts src/three/pixel-character/browser.spec.ts`.
+Set `GM_VERIFY_SOFTWARE_GL=1` for CI's software-rendering correctness run; performance measurements require a real GPU.

@@ -7,8 +7,10 @@ const line = (body: string) =>
   `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
 
 /** A 24-unit line icon drawn on the 256 grid (16 / 10.667 keeps the stroke weight). */
-const mock = (body: string) => line(`<g transform="scale(10.667)" stroke-width="1.5">${body}</g>`);
-const newGame = (body: string) => line(`<g transform="scale(10.667)" stroke-width="2">${body}</g>`);
+const mock = (body: string, stroke = 1.5) => line(`<g transform="scale(10.667)" stroke-width="${stroke}">${body}</g>`);
+const newGame = (body: string) => mock(body, 2);
+const touchButtons = (cx: number) =>
+  newGame(`<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="${cx}" cy="12" r="2.5" fill="currentColor"/>`);
 
 const duo = (fill: string, body: string) =>
   svg(
@@ -20,7 +22,6 @@ const artwork: Record<string, string> = {
     '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
   ),
   'ng-adventure': newGame('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5z"/>'),
-  'ng-rpg': newGame('<path d="M14.5 4 20 9.5 9.5 20H4v-5.5zM12 7l5 5"/>'),
   'ng-sports': newGame('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/>'),
   'ng-racing': newGame('<path d="M5 21V4h12l-2 4 2 4H5"/>'),
   'ng-strategy': newGame(
@@ -36,9 +37,76 @@ const artwork: Record<string, string> = {
   'ng-craft': newGame('<path d="M14 4l6 6-3 3-6-6zM11 7 4 20M14 13l-2 2"/>'),
   'ng-tcg': newGame('<rect x="3" y="6" width="11" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/>'),
   'ng-rhythm': newGame('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+  'ng-retro': newGame(
+    '<rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="8.5" cy="12" r="2"/><circle cx="15.5" cy="12" r="2"/><path d="M8.5 14h7"/>',
+  ),
+  'ng-future': newGame(
+    '<path d="M12 3c3 2 5 5.5 5 9.5L15 15H9l-2-2.5C7 8.5 9 5 12 3z"/><circle cx="12" cy="9.5" r="1.6"/><path d="M9 15l-2 4 3-1M15 15l2 4-3-1"/>',
+  ),
+  'ng-cool': newGame(
+    '<path d="M2 9h20"/><path d="M3.5 9c0 4 1.4 6 3.8 6s3.4-2 3.4-6M13.3 9c0 4 1 6 3.4 6s3.8-2 3.8-6"/>',
+  ),
+  'ng-cute': newGame('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+  'ng-old': newGame('<path d="M7 3h10M7 21h10M8 3v3a4 4 0 0 0 8 0V3M8 21v-3a4 4 0 0 1 8 0v3"/>'),
+  'ng-creepy': newGame(
+    '<path d="M12 3a7 7 0 0 0-7 7v4l2 2v3h10v-3l2-2v-4a7 7 0 0 0-7-7z"/><circle cx="9" cy="11" r="1.5"/><circle cx="15" cy="11" r="1.5"/><path d="M10 19v-2M14 19v-2"/>',
+  ),
+  'ng-cozy': newGame(
+    '<path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3c0 1.5 1 1.5 1 3M12.5 3c0 1.5 1 1.5 1 3"/>',
+  ),
+  'ng-epic': newGame('<path d="M4 18h16M4 18 3 7l5 4 4-6 4 6 5-4-1 11"/>'),
+  'ng-surreal': newGame('<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  'ng-funny': newGame(
+    '<circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0"/><path d="M9 9.5h.01M15 9.5h.01"/>',
+  ),
+  'ng-calm': newGame('<path d="M5 19c0-8 5-14 14-14 0 9-6 14-14 14z"/><path d="M5 19 13 11"/>'),
+  'ng-dungeon': newGame('<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>'),
+  'ng-forest': newGame('<path d="M12 3 6 11h3l-4 6h14l-4-6h3z"/><path d="M12 17v4"/>'),
+  'ng-space': newGame(
+    '<circle cx="12" cy="12" r="5"/><path d="M4.5 15.5C2.5 18 3 19.5 6 19c3-.5 8-3.5 11.5-7S21.5 5 19 4.5c-1-.2-2.3.2-3.6 1"/>',
+  ),
+  'ng-city': newGame('<path d="M4 21V8l6-3v16M10 21V10h10v11M3 21h18M14 13h2M14 16h2M6.5 11h1M6.5 14h1"/>'),
+  'ng-ocean': newGame(
+    '<path d="M3 8c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M3 13c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M3 18c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/>',
+  ),
+  'ng-desert': newGame(
+    '<path d="M12 21V5a2 2 0 0 1 4 0v16M12 14H9a2 2 0 0 1-2-2V9M16 12h1.5a2 2 0 0 0 2-2V8M5 21h14"/>',
+  ),
+  'ng-sky': newGame('<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z"/>'),
+  'ng-snow': newGame('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6l2.5-1.5M9.5 19.5 12 18l2.5 1.5"/>'),
+  'ng-castle': newGame('<path d="M4 21V9h3V6h2v3h2V6h2v3h2V6h2v3h3v12z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/>'),
+  'ng-farm': newGame('<path d="M3 21V10l9-6 9 6v11z"/><path d="M8 21v-7h8v7M8 14l8 7M16 14l-8 7"/>'),
+  'ng-haunted': newGame(
+    '<path d="M6 20V11a6 6 0 0 1 12 0v9l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><path d="M10 11h.01M14 11h.01"/>',
+  ),
+  'ng-single': newGame('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  'ng-multi': newGame(
+    '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2a5.5 5.5 0 0 1 6 5.8"/>',
+  ),
   'ng-other': newGame('<path d="M12 5v14M5 12h14"/>'),
   menu: line('<path d="M40 72h176M40 128h176M40 184h176"/>'),
+  activityBuildOrder: newGame('<path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/>'),
+  activityExternal: newGame('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   activity: mock('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
+  mail: newGame('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+  download: newGame('<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>'),
+  menuActivity: newGame('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
+  menuSettings: newGame(
+    '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  ),
+  menuAdmin: newGame('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/>'),
+  menuSignOut: newGame('<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>'),
+  toastReady: line('<g transform="scale(10.667)" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></g>'),
+  toastPlay: svg('<path d="M69.33 58.67v138.66L186.67 128z"/>'),
+  activityList: mock(
+    '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    2,
+  ),
+  activityBoard: mock(
+    '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>',
+    2,
+  ),
+  activityTimeline: mock('<path d="M4 6h8M8 12h10M6 18h7"/>', 2),
   games: line(
     '<rect x="40" y="40" width="72" height="72" rx="12"/><rect x="144" y="40" width="72" height="72" rx="12"/><rect x="40" y="144" width="72" height="72" rx="12"/><rect x="144" y="144" width="72" height="72" rx="12"/>',
   ),
@@ -64,6 +132,8 @@ const artwork: Record<string, string> = {
   settings: line(
     '<circle cx="128" cy="128" r="32"/><path d="M128 32v24M128 200v24M32 128h24M200 128h24M60 60l17 17M179 179l17 17M60 196l17-17M179 77l17-17"/>',
   ),
+  touchButtonsLeft: touchButtons(7.5),
+  touchButtonsRight: touchButtons(16.5),
   more: line('<path d="M64 128h.01M128 128h.01M192 128h.01" stroke-width="28"/>'),
   compare: line('<path d="M176 144l32 32-32 32M48 176h160M80 112 48 80l32-32M208 80H48"/>'),
   rpg: svg(
@@ -157,9 +227,6 @@ const artwork: Record<string, string> = {
   cartoon: svg(
     '<path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216ZM80,108a12,12,0,1,1,12,12A12,12,0,0,1,80,108Zm104,0a8,8,0,0,1-8,8H152a8,8,0,0,1,0-16h24A8,8,0,0,1,184,108Zm-9.08,48c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8Z"/>',
   ),
-  sketch: svg(
-    '<path d="M221.66,90.34,192,120,136,64l29.66-29.66a8,8,0,0,1,11.31,0L221.66,79A8,8,0,0,1,221.66,90.34Z" opacity="0.2"/><path d="M227.32,73.37,182.63,28.69a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H216a8,8,0,0,0,0-16H115.32l112-112A16,16,0,0,0,227.32,73.37ZM48,163.31l88-88L180.69,120l-88,88H48Zm144-54.62L147.32,64l24-24L216,84.69Z"/>',
-  ),
   iso: svg(
     '<path d="M224,80l-96,56L32,80l96-56Z" opacity="0.2"/><path d="M230.91,172A8,8,0,0,1,228,182.91l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,36,169.09l92,53.65,92-53.65A8,8,0,0,1,230.91,172ZM220,121.09l-92,53.65L36,121.09A8,8,0,0,0,28,134.91l96,56a8,8,0,0,0,8.06,0l96-56A8,8,0,1,0,220,121.09ZM24,80a8,8,0,0,1,4-6.91l96-56a8,8,0,0,1,8.06,0l96,56a8,8,0,0,1,0,13.82l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,24,80Zm23.88,0L128,126.74,208.12,80,128,33.26Z"/>',
   ),
@@ -243,9 +310,6 @@ const artwork: Record<string, string> = {
   ),
   other: svg(
     '<path d="M194.82,151.43l-55.09,20.3-20.3,55.09a7.92,7.92,0,0,1-14.86,0l-20.3-55.09-55.09-20.3a7.92,7.92,0,0,1,0-14.86l55.09-20.3,20.3-55.09a7.92,7.92,0,0,1,14.86,0l20.3,55.09,55.09,20.3A7.92,7.92,0,0,1,194.82,151.43Z" opacity="0.2"/><path d="M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z"/>',
-  ),
-  pencil: svg(
-    '<path d="M221.66,90.34,192,120,136,64l29.66-29.66a8,8,0,0,1,11.31,0L221.66,79A8,8,0,0,1,221.66,90.34Z" opacity="0.2"/><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/>',
   ),
   speak: svg(
     '<path d="M224,128A96,96,0,0,1,79.93,211.11h0L42.54,223.58a8,8,0,0,1-10.12-10.12l12.47-37.39h0A96,96,0,1,1,224,128Z" opacity="0.2"/><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-4-1.08,7.85,7.85,0,0,0-2.53.42L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Zm12-88a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm-44,0a12,12,0,1,1-12-12A12,12,0,0,1,96,128Zm88,0a12,12,0,1,1-12-12A12,12,0,0,1,184,128Z"/>',
@@ -337,6 +401,7 @@ const artwork: Record<string, string> = {
   ),
   layers: line('<path d="m32 176 96 56 96-56"/><path d="m32 128 96 56 96-56"/><path d="m32 80 96 56 96-56-96-56Z"/>'),
   arrowLeft: line('<path d="M208 128H48M104 72l-56 56 56 56"/>'),
+  arrowRight: line('<path d="M48 128h160M152 72l56 56-56 56"/>'),
   eye: line(
     '<path d="M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72Z"/><circle cx="128" cy="128" r="40"/>',
   ),
@@ -352,6 +417,7 @@ const CENTRE: Record<string, [number, number]> = {
   'ng-racing': [-11, 5],
   'ng-platformer': [0, -5],
   'ng-rhythm': [-5, 0],
+  'ng-castle': [0, 16],
   edit: [-8, 8],
   credits: [0, 20],
   signOut: [-4, 0],
@@ -359,6 +425,8 @@ const CENTRE: Record<string, [number, number]> = {
   publish: [0, -8],
   rollback: [2, 23],
   play: [16, 0],
+  menuSignOut: [5, 0],
+  toastReady: [0, 3],
   replay: [-2, 23],
   rpg: [-4, 4],
   platformer: [-4, 4],
@@ -376,7 +444,6 @@ const CENTRE: Record<string, [number, number]> = {
   creepy: [0, -4],
   cozy: [8, -8],
   epic: [0, -12],
-  sketch: [4, -4],
   retro3d: [0, -12],
   lowpoly: [-4, 0],
   dungeon: [4, -4],
@@ -389,7 +456,6 @@ const CENTRE: Record<string, [number, number]> = {
   party: [0, 8],
   bots: [0, -12],
   other: [4, -4],
-  pencil: [4, -4],
   mic: [0, 4],
   soundOn: [4, 0],
   soundOff: [4, 0],

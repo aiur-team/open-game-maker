@@ -1,4 +1,4 @@
-import type { MapLayoutSpec } from './card.js';
+import type { AssetCard, MapLayoutSpec } from './card.js';
 
 export type LayoutMetrics = {
   loop_count: number;
@@ -14,11 +14,17 @@ export type LayoutMetrics = {
 type Connection = MapLayoutSpec['connections'][number];
 type StringConnection = Connection & { from: string; to: string };
 
+export function layoutSourceMatches(spec: MapLayoutSpec, card: Pick<AssetCard, 'id' | 'source'> | null): boolean {
+  if (!card?.source || card.id !== spec.source.card_id || card.source.content_hash !== spec.source.content_hash)
+    return false;
+  return card.source.files.every((file) => file.role !== 'primary' || file.sha256 === spec.source.content_hash);
+}
+
 function hasStringEndpoints(connection: Connection): connection is StringConnection {
   return typeof connection.from === 'string' && typeof connection.to === 'string';
 }
 
-function polygonArea(polygon: Array<[number, number]>): number {
+export function polygonArea(polygon: Array<[number, number]>): number {
   return (
     Math.abs(
       polygon.reduce((sum, [x, y], index) => {

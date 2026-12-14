@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
-import { GlassButton, GlassSegmented } from '../../components/glass';
+import { GlassButton, GlassComposerCost, GlassSegmented } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
 import { energyRefusalText } from '../energy/api';
@@ -13,14 +14,16 @@ import { clearSavedRequest, readSavedRequest, saveRefusedRequest, type SavedRequ
 import { createReplyReader } from '../voice-preferences/reply-reader';
 import { Offers } from '../scope-chat/Offers';
 import { AllowanceStatus } from '../scope-chat/ScopeChat';
-import { Composer } from './Composer';
-import { AiurComposer } from './AiurComposer';
+import { Conversation } from './Conversation';
+import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
 import { editJobRequest } from './edit';
+import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
-import { MessageList } from './MessageList';
+import { MessageRows } from './MessageList';
 import { ConversationReviews } from '../worker-builds/ConversationReviews';
 import { reduceMessages, subscribeChat, type StreamedChatMessage } from './stream';
+import { useEditComposerEstimate } from './useEditComposerEstimate';
 import './chat.css';
 
 type Refusal = Extract<AdmissionResult, { kind: 'refused' }>;
@@ -34,11 +37,15 @@ export function Chat({
   jobId,
   job,
   draft,
+  awaitingAdmittedJob = false,
   onBack,
   onAdmitted,
   onMessages,
   heading = true,
-  useAiurComposer = false,
+  conversationTitle,
+  headerActions,
+  suspendLimitSheet = false,
+  showEditEstimate = false,
   composerReading = 'inline',
   dictationTarget,
   conversationVoiceTarget,
@@ -46,12 +53,16 @@ export function Chat({
   jobId?: string;
   job?: MemberJob;
   draft?: EditDraft;
+  awaitingAdmittedJob?: boolean;
   onBack(): void;
   onAdmitted?(jobId: string, draft: EditDraft): void;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   // The dock keeps its own header; the conversation modal already names the job, so it hides this one.
   heading?: boolean;
-  useAiurComposer?: boolean;
+  conversationTitle?: string;
+  headerActions?: ReactNode;
+  suspendLimitSheet?: boolean;
+  showEditEstimate?: boolean;
   composerReading?: 'inline' | 'stacked';
   dictationTarget?: VoiceTarget;
   conversationVoiceTarget?: VoiceTarget;
@@ -60,10 +71,17 @@ export function Chat({
   const target: EditDraft = job
     ? { gameId: job.gameId, branchId: job.branchId, title: job.plan.title }
     : (draft ?? { gameId: '', branchId: 'main', title: '' });
+  const title = conversationTitle ?? target.title;
   const canPost = streamId !== undefined && !(job && job.id === streamId && isTerminal(job.state));
+  const assetDraftKey = editorAssetDraftKey(target.gameId, target.branchId);
+  const composerRef = useRef<ComposerElement>(null);
+  const estimateGameId =
+    showEditEstimate && !canPost && !awaitingAdmittedJob && target.branchId === 'main' ? target.gameId : undefined;
+  const estimate = useEditComposerEstimate(composerRef, estimateGameId);
+  const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
   const [tab, setTab] = useState<'chat' | 'reviews'>('chat');
-  const [pendingText, setPendingText] = useState('');
+  const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -86,6 +104,7 @@ export function Chat({
     enabled: waitingForAdmin,
     refetchInterval: waitingForAdmin ? 30_000 : false,
   });
+  const paused = job && budgetPauseLabel(job);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -140,7 +159,11 @@ export function Chat({
     [canPost, job, conversationVoiceTarget, voiceSession],
   );
 
-  const admit = async (text: string, start: 'now' | 'at_reset'): Promise<string | undefined> => {
+  const admit = async (
+    text: string,
+    start: 'now' | 'at_reset',
+    assets: readonly ChatAsset[] = [],
+  ): Promise<string | undefined> => {
     if (admittingRef.current) throw new Error('admission in flight');
     admittingRef.current = true;
     setSubmitting(true);
@@ -157,7 +180,11 @@ export function Chat({
     try {
       const result = await admitJob(editJobRequest(target, text, start, admissionKeyRef.current.key));
       if (result.kind === 'refused') {
-        setPendingText(text);
+        setPendingDraft({ text, assets });
+        if (waitingForAdmin && result.error !== 'energy_limit_reached') {
+          setAdmissionError('The build still exceeds the available allowance.');
+        }
+        setWaitingForAdmin(false);
         if (result.error === 'energy_limit_reached') {
           const saved = { text, resetsAt: result.resetsAt };
           saveRefusedRequest(limitScope, saved);
@@ -171,6 +198,7 @@ export function Chat({
       clearSavedRequest(limitScope);
       admissionKeyRef.current = undefined;
       admissionReused.current = result.reused === true && result.samePlan !== true;
+      setPendingDraft(undefined);
       setRefusal(undefined);
       setWaitingForAdmin(false);
       void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
@@ -184,8 +212,10 @@ export function Chat({
   };
 
   const retry = async (start: 'now' | 'at_reset') => {
+    if (!pendingDraft) return;
     try {
-      await admit(pendingText, start);
+      const id = await admit(pendingDraft.text, start, pendingDraft.assets);
+      if (id && !admissionReused.current) removeChatAssets(assetDraftKey, pendingDraft.assets);
     } catch {
       setAdmissionError('The build could not be started. Try again.');
     }
@@ -193,29 +223,77 @@ export function Chat({
 
   const choose = (offer: SupportedOffer) => {
     if (offer === 'queue') return retry('at_reset');
+    setAdmissionError('');
     setWaitingForAdmin(true);
   };
 
+  const admissionStatus = (
+    <>
+      {limit && !suspendLimitSheet ? (
+        <LimitReachedSheet
+          resetsAt={limit.resetsAt}
+          request={limit.text}
+          remindUrl={editUrl}
+          onEditByHand={() => {
+            setLimit(undefined);
+            if (`${window.location.pathname}${window.location.search}` !== editUrl) window.location.assign(editUrl);
+          }}
+          onClose={() => setLimit(undefined)}
+        />
+      ) : null}
+      {refusal && !waitingForAdmin ? (
+        <Offers
+          offers={refusal.offers}
+          message={energyRefusalText(refusal.window, refusal.resetsAt, refusal.reason)}
+          disabled={submitting}
+          onChoose={(offer) => void choose(offer)}
+        />
+      ) : null}
+      {refusal && waitingForAdmin ? (
+        <AllowanceStatus
+          budget={budget.data}
+          fallback={refusal}
+          disabled={submitting}
+          slot="edit"
+          onTry={() => void retry('now')}
+        />
+      ) : null}
+      {admissionError ? (
+        <p className="scope-admission-error" role="alert">
+          {admissionError}
+        </p>
+      ) : null}
+    </>
+  );
+
   return (
-    <section className="build-chat-chat" aria-label={`${job?.plan.title ?? target.title} build chat`}>
+    <section className="build-chat-chat" aria-label={`${title} build chat`}>
       {heading ? (
         <header className="build-chat-chat-head">
           <GlassButton className="build-chat-back" size="sm" onClick={onBack}>
             Back
           </GlassButton>
-          <h3>{job?.plan.title ?? target.title}</h3>
+          <h3>{title}</h3>
+          {headerActions}
+          {costPills}
         </header>
-      ) : null}
-      {job?.aiurIssueNumber != null && (
+      ) : (
+        costPills && <div className="build-chat-edit-cost">{costPills}</div>
+      )}
+      {(job?.aiurIssueNumber != null || (!heading && headerActions)) && (
         <div className="build-chat-tabs">
-          <GlassSegmented
-            label="Conversation"
-            value={tab}
-            options={CONVERSATION_TABS}
-            onValueChange={(value) => setTab(value as typeof tab)}
-          />
+          {job?.aiurIssueNumber != null && (
+            <GlassSegmented
+              label="Conversation"
+              value={tab}
+              options={CONVERSATION_TABS}
+              onValueChange={(value) => setTab(value as typeof tab)}
+            />
+          )}
+          {!heading && headerActions}
         </div>
       )}
+      {paused && <p role="status">{paused}</p>}
       {job?.aiurIssueNumber != null && (
         <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
           <ConversationReviews
@@ -228,67 +306,30 @@ export function Chat({
         </div>
       )}
       <div style={{ display: tab === 'chat' ? 'contents' : 'none' }}>
-        <MessageList messages={messages} />
-        {limit ? (
-          <LimitReachedSheet
-            resetsAt={limit.resetsAt}
-            request={limit.text}
-            remindUrl={editUrl}
-            onEditByHand={() => {
-              setLimit(undefined);
-              if (`${window.location.pathname}${window.location.search}` !== editUrl) window.location.assign(editUrl);
-            }}
-            onClose={() => setLimit(undefined)}
-          />
-        ) : null}
-        {refusal && !waitingForAdmin ? (
-          <Offers
-            offers={refusal.offers}
-            message={energyRefusalText(refusal.window, refusal.resetsAt, refusal.reason)}
-            disabled={submitting}
-            onChoose={(offer) => void choose(offer)}
-          />
-        ) : null}
-        {refusal && waitingForAdmin ? (
-          <AllowanceStatus
-            budget={budget.data}
-            fallback={refusal}
-            disabled={submitting}
-            slot="edit"
-            onTry={() => void retry('now')}
-          />
-        ) : null}
-        {admissionError ? (
-          <p className="scope-admission-error" role="alert">
-            {admissionError}
-          </p>
-        ) : null}
-        {useAiurComposer ? (
-          <AiurComposer
-            readAloud
-            reading={composerReading}
-            initialDraft={savedReady ? savedRequest?.text : undefined}
-            dictationTarget={dictationTarget}
-            jobId={streamId ?? `edit-${target.gameId}-${target.branchId}`}
-            voiceTarget={voiceTarget}
-            postText={postChatText}
-            startJob={canPost ? undefined : (text) => admit(text, 'now')}
-            wasAdmissionReused={() => admissionReused.current}
-            onOptimistic={addMessage}
-            onPosted={addMessage}
-            onFailed={removeMessage}
-          />
-        ) : (
-          <Composer
-            jobId={streamId ?? `edit-${target.gameId}-${target.branchId}`}
-            voiceTarget={voiceTarget}
-            postText={postChatText}
-            startJob={canPost ? undefined : (text) => admit(text, 'now')}
-            onOptimistic={addMessage}
-            onPosted={addMessage}
-            onFailed={removeMessage}
-          />
-        )}
+        <Conversation
+          beforeComposer={admissionStatus}
+          composer={{
+            readAloud: true,
+            reading: composerReading,
+            publishedChat: messages,
+            placeholder: draft ? 'Ask for a change' : undefined,
+            initialDraft: savedReady ? savedRequest?.text : undefined,
+            dictationTarget,
+            jobId: streamId ?? `edit-${target.gameId}-${target.branchId}`,
+            voiceTarget,
+            assetDraftKey,
+            assetGame: target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined,
+            postText: postChatText,
+            draftRef: composerRef,
+            startJob: canPost ? undefined : (text, assets) => admit(text, 'now', assets),
+            wasAdmissionReused: () => admissionReused.current,
+            onOptimistic: addMessage,
+            onPosted: addMessage,
+            onFailed: removeMessage,
+          }}
+        >
+          <MessageRows messages={messages} />
+        </Conversation>
       </div>
     </section>
   );

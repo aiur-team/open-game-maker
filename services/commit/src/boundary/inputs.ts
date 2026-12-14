@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 
-import { AssetsLockSchema, gameSourcePath, gameSourcePrefix, type AssetsLock } from '@ogm/contracts';
+import {
+  AssetsLockSchema,
+  PRIVATE_CATALOGUE_TILE_MARKER,
+  gameSourcePath,
+  gameSourcePrefix,
+  type AssetsLock,
+} from '@ogm/contracts';
 
 import { mapConcurrent } from '../concurrency.js';
 import { GitHubRequestError } from '../github-request.js';
@@ -48,7 +54,7 @@ function binaryFile(path: string, content: Buffer): boolean {
   return binaryExtension(path) || content.includes(0);
 }
 
-type BlobFacts = { bytes: number; sha256: string; nul: boolean; text?: string };
+type BlobFacts = { bytes: number; sha256: string; nul: boolean; privateCatalogueTile?: boolean; text?: string };
 
 // A git blob sha names its bytes, so the facts read from one never change. Release checks of a mostly unchanged game
 // tree reuse them instead of refetching every blob and spending the App's hourly GitHub budget (#2360).
@@ -114,6 +120,7 @@ async function fetchBlob(
       bytes: response.data.size,
       sha256: createHash('sha256').update(raw).digest('hex'),
       nul,
+      ...(raw.includes(PRIVATE_CATALOGUE_TILE_MARKER) ? { privateCatalogueTile: true } : {}),
       ...(raw.byteLength <= MAX_TEXT_BYTES && !nul ? { text: raw.toString('utf8') } : {}),
     };
     cache.set(key, facts);
@@ -125,6 +132,7 @@ async function fetchBlob(
     bytes: facts.bytes,
     sha256: facts.sha256,
     binary,
+    ...(facts.privateCatalogueTile ? { privateCatalogueTile: true } : {}),
     ...(facts.text !== undefined && !binary ? { content: facts.text } : {}),
   };
 }
@@ -343,6 +351,7 @@ function inlineFiles(source: { path: string; content: string; mode?: string }[])
       bytes: raw.byteLength,
       sha256: createHash('sha256').update(raw).digest('hex'),
       binary,
+      ...(raw.includes(PRIVATE_CATALOGUE_TILE_MARKER) ? { privateCatalogueTile: true } : {}),
       ...(binary ? {} : { content }),
       ...(mode === undefined ? {} : { mode }),
     };

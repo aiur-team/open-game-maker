@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -160,9 +160,9 @@ describe('gm packs blocklist', () => {
 
   it('rejects traversal preview and manifest keys during card validation', async () => {
     const root = rightsLibrary();
-    const outside = `${basename(root).toLowerCase()}-outside`;
-    writeFileSync(join(dirname(root), outside), 'outside bytes');
-    const traversal = `nested/../../${outside}`;
+    const outside = tempDir();
+    writeFileSync(join(outside, 'outside'), 'outside bytes');
+    const traversal = `nested/../../${basename(outside)}/outside`;
 
     const cardPath = join(root, ANNUAL, 'cards/example-dungeon-01.card.json');
     const card = JSON.parse(readFileSync(cardPath, 'utf8'));
@@ -186,8 +186,7 @@ describe('gm packs blocklist', () => {
 
   it('refuses a preview whose parent symlink escapes the asset library', async () => {
     const root = rightsLibrary();
-    const outside = join(dirname(root), `${basename(root).toLowerCase()}-outside-dir`);
-    mkdirSync(outside);
+    const outside = tempDir();
     writeFileSync(join(outside, 'preview.webp'), 'outside preview');
     symlinkSync(outside, join(root, 'linked'));
     const cardPath = join(root, ANNUAL, 'cards/example-dungeon-01.card.json');

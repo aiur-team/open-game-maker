@@ -1,9 +1,8 @@
 # Capability matrix
 
-Which skill or method wins for each kind of work, and the evidence. The hourly meta-improve pass updates it (step 7,
-"Capability gaps"). Once a row has a winner, tickets of that kind name that skill and the role label that loads it:
-update the role in `skills/gm-core/references/roles.md` and the kind in `capabilities.json` beside it, which
-`gm skills route` reads to label new asks.
+Comparison results and open bake-offs support the filing defaults. When a comparison changes a default, update the role
+and the route that `gm skills route` uses at filing. [Skill capability lookup](../../skills/CAPABILITIES.md),
+[ticket roles](../../skills/gm-core/references/roles.md), [machine-readable routes](../../skills/gm-core/references/capabilities.json).
 
 | Kind of work | Candidates | Compared? | Winner | Evidence |
 |---|---|---|---|---|
@@ -16,4 +15,4 @@ update the role in `skills/gm-core/references/roles.md` and the kind in `capabil
 | Image mock of a screen (not a game asset) | `gm-image-mock` | Partly: open-games #119 compared 3 styles × 3 image models × 3 tools | See #119 | — |
 | Real screen vs target screenshot | `gm-dream-loop`, visual-verdict, pixelmatch, `gm look score/judge` | Three Blobs cases; framing differs | Provisional: `gm-dream-loop` with `gm look score/judge` | #707: gated verdicts gave actionable fixes; model observations need checking against the images. See [evaluation](concept-parity-evaluation.md). |
 | Self-scoring loop | `gm-dream-loop`, visual-verdict, pixelmatch, Blender MCP | Three visual cases; Blender transport not verified | Provisional: `gm-dream-loop` with `gm look score/judge` | #707: dream-loop named the review order but tied scores; the installed core judge scored 6, 4, 4. Crops limit the comparison. |
-| Game UI from a code design source | Codex medium, Codex high, Claude; each with role:ui + role:design skills, and with ce-design-iterator + frontend-design added | No: protocol fixed on the Blobs pause screen, waiting on a `pause` entry in decisions.json and a `data-part` export | — | [bake-off protocol](game-ui-bakeoff.md) |
+| Game UI from a code design source | Codex medium, Codex high, Claude; each with role:ui + role:design skills, and with ce-design-iterator + frontend-design added | Partly: two Claude arms reported scores; four Codex arms await runs | — | [bake-off protocol](game-ui-bakeoff.md); complete comparable scores and costs pending (#2061) |

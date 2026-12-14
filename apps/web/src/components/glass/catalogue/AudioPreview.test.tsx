@@ -5,6 +5,7 @@ import { AudioPreview } from './AudioPreview';
 const calls = vi.hoisted(() => ({
   play: vi.fn().mockResolvedValue(undefined),
   pause: vi.fn(),
+  addTrack: vi.fn(),
   select: vi.fn(),
   seek: vi.fn().mockResolvedValue(undefined),
   dispose: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('./audio-preview-engine', () => ({
     position = 0;
     play = calls.play;
     pause = calls.pause;
+    addTrack = calls.addTrack;
     select = calls.select;
     seek = calls.seek;
     dispose = calls.dispose;
@@ -78,8 +80,9 @@ it('lets the user choose an audio type and a different comparison track', () => 
   );
   fireEvent.click(screen.getByRole('button', { name: 'SFX' }));
   expect(type).toHaveBeenCalledWith('sfx');
-  fireEvent.click(screen.getByRole('button', { name: 'Play Third song' }));
-  expect(choose).toHaveBeenCalledWith(third);
+  const candidate = screen.getByRole('button', { name: 'Play Third song' });
+  fireEvent.click(candidate);
+  expect(choose).toHaveBeenCalledWith(third, candidate);
   expect(screen.getByText('1:05')).toBeVisible();
 });
 

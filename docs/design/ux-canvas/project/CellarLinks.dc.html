@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goblin Cellar: play / edit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&amp;family=Nunito:wght@700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1a1208}a:hover{color:#000}
+.cl-bg{background:#120d18 url(assets/scene-390x844.jpg) center / cover}
+</style>
+</helmet>
+<div class="cl-bg" style="width: 390px; height: 844px; box-sizing: border-box; padding: 48px 24px; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; font-family: Nunito, sans-serif">
+<h1 style="margin: 0 0 auto; font-family: Fredoka, sans-serif; font-size: 40px; color: #fff3d6; text-shadow: 0 2px 8px #000">Goblin Cellar</h1>
+<a href="https://weaver.makeopen.games/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7" target="_blank" rel="noopener" style="display: flex; align-items: center; justify-content: center; height: 64px; border-radius: 20px; background: #8be04e; font-size: 22px; font-weight: 800; text-decoration: none">Play</a>
+<a href="https://weaver.makeopen.games/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=edit" target="_blank" rel="noopener" style="display: flex; align-items: center; justify-content: center; height: 64px; border-radius: 20px; background: #ffd34d; font-size: 22px; font-weight: 800; text-decoration: none">Edit</a>
+<a href="https://weaver.makeopen.games/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7/play" target="_blank" rel="noopener" style="display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 20px; background: #f3e9ff; font-size: 18px; font-weight: 800; text-decoration: none">Playable slice</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,23 +1,24 @@
 """The deterministic half of the weekly pack watch (skill `gm-pack-watch`): who we own packs from, which findings are
 new, and what was already surfaced.
 
-The agent does the looking (store pages, release lists, choosing themed sets); this module keeps the parts that must
-not drift between runs: one artist list from the library, one key per finding so a card is never shown twice, the
-last-checked time per source, and Kevin's card shape (2026-12-10: "i don't want to approve every item, more so sets
-of 5+"), so a finding without themed sets of five or more pieces never reaches a card.
+The agent reads store pages and writes the dated report. This module lists owned sources, records source checks,
+and selects reviews: updates to owned packs with themed sets of five or more pieces, and active multi-pack sales.
+New releases and single-pack sales stay in the report. Each queued review has a deduplication key.
 
     python3 -I scripts/assets/pack_watch.py owned <assets-local>
-    python3 -I scripts/assets/pack_watch.py fresh <state.json> <findings.json>
-    python3 -I scripts/assets/pack_watch.py record <state.json> <findings.json> [--checked <source>=<YYYY-MM-DD>] ...
+    python3 -I scripts/assets/pack_watch.py fresh <state.json> <findings.json> [--library <assets-local>]
+    python3 -I scripts/assets/pack_watch.py review <ticket-findings.json> [--library <assets-local>]
+    python3 -I scripts/assets/pack_watch.py record <state.json> [<queued-reviews.json>] [--checked <source>=<YYYY-MM-DD>] ...
     python3 -I scripts/assets/pack_watch.py last <state.json> [<source>]
     python3 -I scripts/assets/pack_watch.py pending <assets-local> <state.json> [--since <YYYY-MM-DD>]
 
 `pending` prints, one per line, every owned source (the `owned` artist keys) not recorded as checked on or after
 `--since` (default today): the runner's measure of how much of the sweep is left.
 
-`findings.json` is a list of findings:
-``{"kind": "update" | "new-pack", "artist", "title", "url", "price", "licence", "change", "pack" (owned id, updates),
-"version" or "released" (updates), "sets": [{"name", "items": [5+ names], "preview"}]}``.
+`findings.json` contains `update`, `bundle-sale`, `new-pack` and `single-pack-sale` findings. Reviews require
+`artist`, `title`, `url`, `price`, `licence` and `change`. Updates also require `pack` (owned id), `version` or
+`released`, and `sets` (name, 5+ items and preview for each set). Bundle sales require `packs` (included pack
+names) and `ends` (YYYY-MM-DD). `review` filters a filed ticket without hiding reviews already recorded in state.
 The state file is private (mode 0600) and holds no download links: store pages only.
 """
 
@@ -29,13 +30,15 @@ import os
 import re
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-KINDS = ("update", "new-pack")
+REVIEW_KINDS = ("update", "bundle-sale")
+REPORT_ONLY_KINDS = ("new-pack", "single-pack-sale")
 MIN_SET_ITEMS = 5
 PACK_PAGES = Path(__file__).resolve().parent / "version-watch" / "pack-pages.json"
+DEFAULT_LIBRARY = Path(__file__).resolve().parents[2] / "assets-local"
 
 
 def _read(path: Path) -> dict:
@@ -119,13 +122,23 @@ def owned(root: Path) -> dict[str, list[dict]]:
 
 
 def finding_key(finding: dict) -> str:
-    """One key per thing Kevin decides on: a new pack once, an update once per release (files added under an unchanged
-    version carry the page's update date in `released`)."""
+    """An update once per release, or a bundle sale once for its store page and advertised end date."""
     url = store_page(finding.get("url")) or ""
-    if finding.get("kind") == "update":
-        version = version_key(_text(finding.get("version")) or "")
-        return f"update|{url}|{version}|{_text(finding.get('released')) or ''}"
-    return f"new-pack|{url}"
+    if finding["kind"] == "bundle-sale":
+        return f"bundle-sale|{url}|{_text(finding.get('ends'))}"
+    version = version_key(_text(finding.get("version")) or "")
+    return f"update|{url}|{version}|{_text(finding.get('released')) or ''}"
+
+
+def bundle_end(finding: dict) -> date | None:
+    value = _text(finding.get("ends"))
+    if value is None:
+        return None
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.isoformat() == value else None
 
 
 def problems(finding: object) -> list[str]:
@@ -133,18 +146,29 @@ def problems(finding: object) -> list[str]:
     if not isinstance(finding, dict):
         return ["finding is not an object"]
     errors: list[str] = []
-    if finding.get("kind") not in KINDS:
-        errors.append(f"kind must be one of {', '.join(KINDS)}")
+    kind = finding.get("kind")
+    if kind not in REVIEW_KINDS:
+        return [f"kind must be one of {', '.join(REVIEW_KINDS + REPORT_ONLY_KINDS)}"]
     for field in ("artist", "title", "price", "licence", "change"):
         if not _text(finding.get(field)):
             errors.append(f"{field} is missing")
     if not store_page(finding.get("url")):
         errors.append("url must be a public https store page (no download link)")
-    if finding.get("kind") == "update":
-        if not _text(finding.get("pack")):
-            errors.append("an update names the owned pack id")
-        if not (_text(finding.get("version")) or _text(finding.get("released"))):
-            errors.append("an update names its version or release date")
+    if kind == "bundle-sale":
+        price = _text(finding.get("price"))
+        if price and price.casefold() != "free" and not re.search(r"\d", price):
+            errors.append("a bundle sale names its advertised price")
+        packs = finding.get("packs")
+        distinct = {name.casefold() for pack in packs if (name := _text(pack))} if isinstance(packs, list) else set()
+        if len(distinct) < 2:
+            errors.append("a bundle sale names at least two distinct asset packs")
+        if bundle_end(finding) is None:
+            errors.append("a bundle sale names a valid end date (YYYY-MM-DD)")
+        return errors
+    if not _text(finding.get("pack")):
+        errors.append("an update names the owned pack id")
+    if not (_text(finding.get("version")) or _text(finding.get("released"))):
+        errors.append("an update names its version or release date")
     sets = finding.get("sets")
     if not isinstance(sets, list) or not sets:
         errors.append(f"a card offers themed sets of {MIN_SET_ITEMS}+ pieces, not single items")
@@ -184,31 +208,43 @@ def save_state(path: Path, state: dict) -> None:
         raise
 
 
-def fresh(state: dict, findings: list) -> tuple[list[dict], dict[str, list[str]]]:
-    """Valid findings not surfaced before (and not repeated within this run), plus the problems of invalid ones."""
+def fresh(state: dict, findings: list, *, owned_ids: set[str] | None = None) -> tuple[list[dict], dict[str, list[str]]]:
+    """Select eligible, unqueued reviews and flag malformed candidates."""
     out: list[dict] = []
     invalid: dict[str, list[str]] = {}
     seen = set(state["surfaced"])
+    today = datetime.now(timezone.utc).date()
     for index, finding in enumerate(findings):
+        if isinstance(finding, dict) and finding.get("kind") in REPORT_ONLY_KINDS:
+            continue
         errors = problems(finding)
+        if (
+            not errors
+            and finding["kind"] == "update"
+            and owned_ids is not None
+            and _text(finding["pack"]) not in owned_ids
+        ):
+            errors.append("the update's pack id is not in the owned library")
         if errors:
             title = _text(finding.get("title")) if isinstance(finding, dict) else None
             invalid[title or f"finding {index + 1}"] = errors
             continue
+        if finding["kind"] == "bundle-sale":
+            end = bundle_end(finding)
+            if end is not None and end < today:
+                continue
         key = finding_key(finding)
         if key in seen:
             continue
         seen.add(key)
-        out.append({**finding, "key": key})
+        out.append({**finding, "url": store_page(finding["url"]), "key": key})
     return out, invalid
 
 
 def record(state: dict, findings: list, checked: dict[str, str], today: str) -> dict:
-    for finding in findings:
-        if isinstance(finding, dict) and not problems(finding):
-            state["surfaced"].setdefault(
-                finding_key(finding), {"date": today, "title": finding["title"], "artist": finding["artist"]}
-            )
+    queued, _ = fresh(state, findings)
+    for finding in queued:
+        state["surfaced"][finding["key"]] = {"date": today, "title": finding["title"], "artist": finding["artist"]}
     state["sources"].update(checked)
     return state
 
@@ -244,10 +280,13 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("owned").add_argument("assets_local", type=Path)
     fresh_cmd = sub.add_parser("fresh")
     fresh_cmd.add_argument("state", type=Path)
-    fresh_cmd.add_argument("findings", type=Path)
+    review_cmd = sub.add_parser("review")
+    for select_cmd in (fresh_cmd, review_cmd):
+        select_cmd.add_argument("findings", type=Path)
+        select_cmd.add_argument("--library", type=Path, default=DEFAULT_LIBRARY)
     record_cmd = sub.add_parser("record")
     record_cmd.add_argument("state", type=Path)
-    record_cmd.add_argument("findings", type=Path)
+    record_cmd.add_argument("findings", type=Path, nargs="?")
     record_cmd.add_argument("--checked", action="append", default=[], help="<source>=<YYYY-MM-DD>")
     record_cmd.add_argument("--today", default=datetime.now(timezone.utc).date().isoformat())
     last_cmd = sub.add_parser("last")
@@ -266,16 +305,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "owned":
         print(json.dumps(owned(args.assets_local), indent=2))
         return 0
-    state = load_state(args.state)
+    state = {"surfaced": {}} if args.command == "review" else load_state(args.state)
     if args.command == "last":
         if args.source:
             print(state["sources"].get(args.source.lower(), ""))
         else:
             print(json.dumps(state["sources"], indent=2, sort_keys=True))
         return 0
-    findings = _findings(args.findings)
-    if args.command == "fresh":
-        new, invalid = fresh(state, findings)
+    findings = _findings(args.findings) if args.findings is not None else []
+    if args.command in ("fresh", "review"):
+        owned_ids = {pack["id"] for packs in owned(args.library).values() for pack in packs}
+        new, invalid = fresh(state, findings, owned_ids=owned_ids)
         for title, errors in invalid.items():
             print(f"not a card: {title}: {'; '.join(errors)}", file=sys.stderr)
         print(json.dumps(new, indent=2))

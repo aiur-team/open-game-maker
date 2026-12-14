@@ -13,7 +13,41 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { buildFingerprint, verifyLocalBuild } from '../src/look/parity-build.js';
+import { buildFingerprint, runParityBuildCommand, verifyLocalBuild } from '../src/look/parity-build.js';
+
+it('stops a detached-stdio descendant when a timed-out build parent exits', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'parity-build-descendant-'));
+  let pid = 0;
+  try {
+    const child = `process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(${JSON.stringify(join(root, 'child.pid'))}, String(process.pid)); setInterval(() => {}, 1000);`;
+    const parent = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(child)}], {stdio:'ignore'}); setInterval(() => {}, 1000);`;
+    await expect(
+      runParityBuildCommand(process.execPath, ['-e', parent], root, 2_000, new AbortController().signal),
+    ).rejects.toMatchObject({ code: 'ETIMEDOUT' });
+    pid = Number(readFileSync(join(root, 'child.pid'), 'utf8'));
+    await expect
+      .poll(() => {
+        try {
+          process.kill(pid, 0);
+          return (
+            process.platform !== 'linux' || !readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.startsWith('Z')
+          );
+        } catch {
+          return false;
+        }
+      })
+      .toBe(false);
+  } finally {
+    if (pid) {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {
+        /* Already gone. */
+      }
+    }
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 20_000);
 
 it('binds the whole build tree and refuses symlinks', () => {
   const root = mkdtempSync(join(tmpdir(), 'parity-build-'));

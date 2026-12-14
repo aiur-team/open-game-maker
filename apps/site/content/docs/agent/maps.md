@@ -18,6 +18,10 @@ Map-source choice belongs to the agent. Never ask the creator to choose a map so
 
 Find render material with `gm maps search --tilesets --type <style-set>` and draw the derived map with the set adapter. Never use the inspiration source's art.
 
+## Map maker
+
+For supported scene documents, the editor's map maker offers a searchable asset library, selection, painting, erasing, moving pieces, undo and redo, and saving a scene revision. A scene linked from a ticket or review card can open there. This editor is separate from the inspiration search above.
+
 ## Before handoff
 
 - Spawn-to-goal is reachable and every promised room, loop, secret and lock exists.

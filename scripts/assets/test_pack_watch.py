@@ -5,11 +5,13 @@ Run: python3 -I scripts/assets/test_pack_watch.py -v
 
 from __future__ import annotations
 
+import io
 import json
 import stat
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,16 +24,40 @@ SET = {"name": "mine shaft set", "items": ["rails", "cart", "ore", "supports", "
 
 def finding(**overrides: object) -> dict:
     base = {
-        "kind": "new-pack",
+        "kind": "update",
         "artist": "Kenney",
         "title": "Mini Shop",
         "url": "https://kenney.nl/assets/mini-shop",
         "price": "free",
         "licence": "CC0-1.0",
-        "change": "new kit, 30 models",
+        "change": "30 new models",
+        "pack": "kenney-mini-shop",
+        "version": "2.1",
         "sets": [SET],
     }
     return {**base, **overrides}
+
+
+def bundle(**overrides: object) -> dict:
+    return {
+        "kind": "bundle-sale",
+        "artist": "Humble Bundle",
+        "title": "Landscape bundle",
+        "url": "https://www.humblebundle.com/software/landscape",
+        "price": "$20",
+        "licence": "unknown",
+        "change": "Two packs discounted together",
+        "ends": "2099-12-20",
+        "packs": ["Forest props", "Cave props"],
+        **overrides,
+    }
+
+
+def library(root: Path) -> Path:
+    pack = root / "packs" / "kenney-mini-shop"
+    pack.mkdir(parents=True)
+    (pack / "pack.json").write_text(json.dumps({"id": "kenney-mini-shop", "vendor": "kenney"}))
+    return root
 
 
 class CardShapeTest(unittest.TestCase):
@@ -52,9 +78,16 @@ class CardShapeTest(unittest.TestCase):
         self.assertTrue(pack_watch.problems(finding(url="http://kenney.nl/assets/mini-shop")))
 
     def test_an_update_names_its_pack_and_release(self) -> None:
-        errors = pack_watch.problems(finding(kind="update"))
+        errors = pack_watch.problems(finding(pack=None, version=None))
         self.assertIn("an update names the owned pack id", errors)
         self.assertIn("an update names its version or release date", errors)
+
+    def test_a_bundle_sale_needs_price_end_date_and_multiple_packs(self) -> None:
+        self.assertEqual(pack_watch.problems(bundle()), [])
+        self.assertIn("price is missing", pack_watch.problems(bundle(price="")))
+        self.assertIn("a bundle sale names its advertised price", pack_watch.problems(bundle(price="unknown")))
+        self.assertTrue(pack_watch.problems(bundle(ends="2099-02-30")))
+        self.assertTrue(pack_watch.problems(bundle(packs=["Forest props", " forest props "])))
 
 
 class StateTest(unittest.TestCase):
@@ -99,6 +132,52 @@ class StateTest(unittest.TestCase):
     def test_record_skips_invalid_findings(self) -> None:
         state = pack_watch.record({"surfaced": {}, "sources": {}}, [finding(sets=[])], {}, "2026-12-14")
         self.assertEqual(state["surfaced"], {})
+
+    def test_weekly_cli_only_queues_and_records_eligible_reviews(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.json"
+            findings_path = Path(tmp) / "findings.json"
+            review_path = Path(tmp) / "reviews.json"
+            owned_library = str(library(Path(tmp) / "library"))
+            findings = [
+                finding(),
+                bundle(url="https://www.humblebundle.com/software/landscape/?ref=sample#terms"),
+                finding(kind="new-pack"),
+                finding(kind="single-pack-sale"),
+                bundle(ends="2000-01-01"),
+            ]
+            findings_path.write_text(json.dumps(findings))
+
+            # Source checks during the sweep must leave the eventual ticket candidates fresh.
+            self.assertEqual(pack_watch.main(["record", str(state_path), "--checked", "kenney=2026-12-14"]), 0)
+            self.assertEqual(pack_watch.load_state(state_path), {"surfaced": {}, "sources": {"kenney": "2026-12-14"}})
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(pack_watch.main(["fresh", str(state_path), str(findings_path), "--library", owned_library]), 0)
+            reviews = json.loads(output.getvalue())
+            self.assertEqual([row["kind"] for row in reviews], ["update", "bundle-sale"])
+            self.assertEqual(reviews[1]["url"], "https://www.humblebundle.com/software/landscape")
+            self.assertEqual(json.loads(findings_path.read_text()), findings)
+
+            review_path.write_text(json.dumps(reviews))
+            self.assertEqual(pack_watch.main(["record", str(state_path), str(review_path)]), 0)
+            state = pack_watch.load_state(state_path)
+            self.assertEqual(set(state["surfaced"]), {row["key"] for row in reviews})
+            self.assertEqual(pack_watch.fresh(state, findings), ([], {}))
+
+    def test_card_creation_refilters_existing_tickets_without_deduping_filed_reviews(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            findings_path = Path(tmp) / "ticket.json"
+            owned_library = str(library(Path(tmp) / "library"))
+            findings_path.write_text(json.dumps([
+                finding(), bundle(), finding(kind="new-pack", key="new-pack|legacy"),
+                finding(title="Unowned pack", pack="unowned-pack"),
+            ]))
+            for command in (["review"], ["fresh", str(Path(tmp) / "state.json")]):
+                with self.subTest(command=command[0]):
+                    with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()) as errors:
+                        self.assertEqual(pack_watch.main([*command, str(findings_path), "--library", owned_library]), 1)
+                    self.assertEqual([row["kind"] for row in json.loads(output.getvalue())], ["update", "bundle-sale"])
+                    self.assertIn("the update's pack id is not in the owned library", errors.getvalue())
 
 
 class OwnedTest(unittest.TestCase):

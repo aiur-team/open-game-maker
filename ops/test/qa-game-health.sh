@@ -26,6 +26,11 @@ cat > "$scratch/gm" <<'GM'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CALLS"
 role=$6 device=$8 out=${10}
+if [[ $role == player && $device == android && ${STARVED_ONCE:-} == 1 && ! -e $STARVED_MARKER ]]; then
+  touch "$STARVED_MARKER"
+  printf '{"failures":["inconclusive: host frame control failed or fell below 20 fps"]}\n' > "$out/health-check.json"
+  exit 75
+fi
 if [[ $role == player && $device == android && ${STARVED:-} == 1 ]]; then
   printf '{"failures":["inconclusive: host frame control failed or fell below 20 fps"]}\n' > "$out/health-check.json"
   exit 75
@@ -107,6 +112,28 @@ assert_grep 'blobs maker/android: ok (emulated DPR: 2.75; session role: maker)' 
 assert_grep 'blobs admin/iphone: ok (emulated DPR: 1; session role: admin)' "$scratch/out"
 assert_grep 'g2 admin/android: ok' "$scratch/out"
 if grep -Fq 'family' "$scratch/calls"; then fail 'no family leg remains'; fi
+cat > "$scratch/high-load.cjs" <<'JS'
+const os = require('node:os');
+os.loadavg = () => [90, 90, 90];
+require('node:module').syncBuiltinESMExports();
+JS
+: > "$scratch/calls"
+NODE_OPTIONS="--require=$scratch/high-load.cjs" STARVED_ONCE=1 STARVED_MARKER="$scratch/starved" \
+  "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
+assert_eq 9 "$(wc -l < "$scratch/calls")" 'a load-starved leg is retried exactly once'
+assert_grep 'blobs player/android: ok' "$scratch/out"
+
+# A persistent starvation stays inconclusive after one retry; it never becomes a pass.
+: > "$scratch/calls"
+set +e
+NODE_OPTIONS="--require=$scratch/high-load.cjs" STARVED=1 \
+  "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 75 "$rc" 'persistent starvation remains inconclusive'
+assert_eq 9 "$(wc -l < "$scratch/calls")" 'persistent starvation is retried only once'
+assert_grep 'first evidence' "$scratch/out"
+
 set +e
 STARVED=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?

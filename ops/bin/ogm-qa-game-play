@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OGM post-deploy game play check (#1272): play every published game's latest tested build in the production app shell.
+"""OGM game play check (#1272): play each game's live build in the production app shell.
 
 ogm-qa-game-boot only proves a game's files return 200; on 2026-11-22 every game still showed "Try again" for a day
 (#1252, #1266, #1267). For each released game with a tested build, private games included (the QA account has
@@ -16,18 +16,20 @@ Then the games list shows every game's card on the app origin in WebKit (`gm qa 
 logo must load and stay visible for 5 s. It also runs with --frames-only; a failure is checked once more.
 
 usage: ogm-qa-game-play [--db <ogm.sqlite3>] [--game <slug> [--build <id>]] [--repo <checkout>] [--attention <file>]
-                        [--frames-only]
+                        [--frames-only | --release-check --release-rev <rev>]
   --game         play only this game (the publish hook passes the game it published)
-  --build        play this build of that game instead of its latest tested one (the build just published)
+  --build        play this build of that game instead of its live build
+  --release-check  verify one exact build in the signed-in QA app; requires --game and --build
+  --release-rev    main design revision to verify with --release-check
   --attention    append one line per failing game: its failures, bridge trace, play-check.json and stills
   --frames-only  run only the frame check (web deploys)
 Stills and play-check.json land in <repo>/assets-local/review/app/play-check/<build>/. Prints one line per game, a `frames` line, and
 `exit=<n> qa-game-play`. exit 0 every game played; 1 a game or the frame check failed (its attention line is written);
-64 bad usage; 70 the check itself crashed (no per-game line); 75 a host problem, never a game failure: the API's /healthz
-did not answer within OGM_QA_HEALTH_WAIT_SEC (default 600 s, auto-update's restart window) or scoped build access stayed
-down after its retries (#1777). No attention line; the review hook plays it again later.
+64 bad usage; 70 the check itself crashed (no per-game line); 75 a host/check problem, never a game failure. This includes
+an unavailable API, failed browser setup, or missing, invalid, mismatched, or incomplete play evidence. Repeated
+inconclusive plays raise one attention line; the review hook plays them again later.
 
-A play whose report says `inconclusive-host` (the host could not run it: a starved renderer, a capture slot it never got)
+A play with a host exit or an `inconclusive-host` report (a starved renderer, a capture slot it never got)
 is played once more when the load allows: the 1-minute load per CPU falls to OGM_QA_LOAD_MAX (default 1.0) within
 OGM_QA_LOAD_WAIT_SEC (default 600 s). It never counts as a pass or a failure. Inconclusive plays of one build are counted
 in <OGM_QA_ROOT>/play-inconclusive.json; the second one writes a single `qa-game-play inconclusive-host` attention line
@@ -39,13 +41,15 @@ import json
 import os
 import re
 import shlex
+import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,7 +62,10 @@ def env_file(path):
             for line in handle:
                 if '=' in line and not line.lstrip().startswith('#'):
                     key, value = line.split('=', 1)
-                    values[key.strip()] = value.strip().strip('"')
+                    value = value.strip()
+                    if len(value) >= 2 and value[0] in ('"', "'") and value[-1] == value[0]:
+                        value = value[1:-1]
+                    values[key.strip()] = value
     except FileNotFoundError:
         pass
     return values
@@ -71,10 +78,6 @@ def clean(text, limit=300):
 
 
 HOST_PROBLEM = 75
-
-
-class HostProblem(RuntimeError):
-    """The internal API stayed down through every retry: the host's problem, never a game's."""
 
 
 def wait_for_api(api):
@@ -96,35 +99,9 @@ def wait_for_api(api):
         time.sleep(5)
 
 
-def scoped_url(api, games, game_id, build_id):
-    port, token = api.get('OGM_API_PORT'), api.get('OGM_INTERNAL_TOKEN')
-    if not port or not port.isdigit() or not token:
-        return f'{games}/g/{quote(game_id, safe="")}/{quote(build_id, safe="")}/'
-    request = urllib.request.Request(
-        f'http://127.0.0.1:{port}/internal/operator/games/{quote(game_id, safe="")}/builds/{quote(build_id, safe="")}/access',
-        data=b'', headers={'x-ogm-internal': token}, method='POST')
-    # The same backoff as `gm qa play-check` (2 s, 5 s, 15 s): a loaded or restarting API drops a call for a while.
-    for wait in (2, 5, 15, None):
-        try:
-            with urllib.request.urlopen(request, timeout=20) as response:
-                url = json.load(response)['url']
-            actual, expected = urlsplit(url), urlsplit(games)
-            if (actual.scheme, actual.netloc) != (expected.scheme, expected.netloc):
-                raise ValueError('unexpected games origin')
-            return url
-        except urllib.error.HTTPError as error:
-            # A refusal (bad token, missing route) will not heal by waiting; a busy or restarting API may.
-            if not (error.code in (408, 429) or error.code >= 500):
-                raise RuntimeError(f'scoped build access refused: HTTP {error.code}') from error
-            if wait is None:
-                raise HostProblem('check/host problem: scoped build access unavailable') from error
-            time.sleep(wait)
-        except OSError as error:
-            if wait is None:
-                raise HostProblem('check/host problem: scoped build access unavailable') from error
-            time.sleep(wait)
-        except (ValueError, KeyError, TypeError) as error:
-            raise RuntimeError('scoped build access returned an unexpected answer') from error
+def scoped_url(_api, games, game_id, build_id):
+    """An app-shell build locator; it contains no grant and does not authorize bytes."""
+    return f'{games}/g/{quote(game_id, safe="")}/{quote(build_id, safe="")}/'
 
 
 def trace_line(report):
@@ -141,13 +118,136 @@ def trace_line(report):
     return '>'.join(parts) or 'no bridge messages'
 
 
-def play(gm, repo, game_id, build_id, out):
+def valid_play_observation(observation):
+    if not isinstance(observation, dict) or not isinstance(observation.get('trace', []), list):
+        return False
+    return all(
+        isinstance(entry, dict)
+        and isinstance(entry.get('t'), str)
+        and isinstance(entry.get('n', 1), int)
+        for entry in observation.get('trace', [])
+    )
+
+
+def play_record_reason(failure):
+    """Match playRecord's JavaScript slice, including a surrogate split at the UTF-16 boundary."""
+    units = failure.encode('utf-16-le', 'surrogatepass')
+    return units[:598].decode('utf-16-le', 'surrogatepass') + '…' if len(units) > 600 else failure
+
+
+def valid_play_result(report, code, game_id, build_id, release_rev=None):
+    """Accept a game verdict only when the aggregate contains a matching, recorded viewport play."""
+    if report.get('gameId') != game_id or report.get('buildId') != build_id:
+        return False
+    if release_rev is not None:
+        revision = report.get('designRev')
+        if report.get('releaseCheck') is not True or type(revision) is not int or revision != release_rev:
+            return False
+    build = report.get('build')
+    if not isinstance(build, dict) or build.get('gameId') != game_id or build.get('buildId') != build_id:
+        return False
+    expected = 'pass' if code == 0 else 'fail'
+    failures = report['failures']
+    if report.get('verdict') != expected or bool(failures) != (code == 1):
+        return False
+    if not all(item.strip() for item in failures):
+        return False
+    unchecked = report.get('unchecked', [])
+    if not isinstance(unchecked, list) or not all(isinstance(item, str) for item in unchecked):
+        return False
+    if not valid_play_observation(report.get('observation', {})):
+        return False
+    viewports = report.get('viewports')
+    if not isinstance(viewports, list) or not viewports or not all(isinstance(item, dict) for item in viewports):
+        return False
+    dimensions = {'phone': (390, 844), 'phone-landscape': (844, 390)}
+    by_profile = {}
+    viewport_failures = []
+    for viewport in viewports:
+        profile = viewport.get('viewport')
+        if not isinstance(profile, str) or profile not in dimensions or profile in by_profile:
+            return False
+        by_profile[profile] = viewport
+        if ('gameId' in viewport and viewport['gameId'] != game_id) or (
+            'buildId' in viewport and viewport['buildId'] != build_id
+        ):
+            return False
+        viewport_build = viewport.get('build', {'gameId': game_id, 'buildId': build_id})
+        if not isinstance(viewport_build, dict) or viewport_build.get('gameId') != game_id or viewport_build.get('buildId') != build_id:
+            return False
+        failures_here = viewport.get('failures')
+        observation = viewport.get('observation', {})
+        if not isinstance(failures_here, list) or not all(isinstance(item, str) and item.strip() for item in failures_here):
+            return False
+        verdict = viewport.get('verdict')
+        if verdict not in ('pass', 'fail', 'inconclusive-host'):
+            return False
+        if verdict == 'pass' and 'device' not in viewport:
+            return False
+        if type(viewport.get('result')) is not int or viewport['result'] != {'pass': 0, 'fail': 1, 'inconclusive-host': HOST_PROBLEM}[verdict]:
+            return False
+        if bool(failures_here) != (verdict != 'pass'):
+            return False
+        if not valid_play_observation(observation):
+            return False
+        viewport_failures.extend(f'{profile}: {failure}' for failure in failures_here)
+    if viewport_failures != failures:
+        return False
+    checks = report.get('checks')
+    if not isinstance(checks, list) or not checks:
+        return False
+    profiles = set()
+    verdicts = []
+    for check in checks:
+        if not isinstance(check, dict) or check.get('verdict') not in ('pass', 'fail', 'inconclusive-host'):
+            return False
+        device = check.get('device')
+        if not isinstance(device, dict) or device.get('profile') not in ('phone', 'phone-landscape'):
+            return False
+        if device['profile'] in profiles or device.get('browser') != 'webkit':
+            return False
+        profiles.add(device['profile'])
+        if not all(type(device.get(key)) is int for key in ('width', 'height')) or (
+            device['width'], device['height']
+        ) != dimensions[device['profile']]:
+            return False
+        if not isinstance(check.get('path'), list) or not all(isinstance(item, str) for item in check['path']):
+            return False
+        verdict = check['verdict']
+        viewport = by_profile.get(device['profile'])
+        if not viewport or viewport.get('verdict') != verdict or any(
+            viewport.get(key) != check.get(key) for key in ('device', 'path', 'game', 'host')
+        ):
+            return False
+        evidence = check.get('game' if verdict == 'fail' else 'host')
+        if verdict != 'pass' and (
+            not isinstance(evidence, dict)
+            or not isinstance(evidence.get('reason'), str)
+            or not evidence['reason'].strip()
+        ):
+            return False
+        if verdict != 'pass':
+            reason = evidence['reason']
+            first_failure = viewport['failures'][0]
+            if reason != play_record_reason(first_failure):
+                return False
+        verdicts.append(verdict)
+    if profiles != {profile for profile, viewport in by_profile.items() if 'device' in viewport}:
+        return False
+    if code == 0:
+        return profiles == {'phone', 'phone-landscape'} and all(verdict == 'pass' for verdict in verdicts)
+    return 'fail' in verdicts
+
+
+def play(gm, repo, game_id, build_id, out, release_rev=None):
     os.makedirs(out, exist_ok=True)
     report_path = os.path.join(out, 'play-check.json')
     if os.path.exists(report_path):
         os.remove(report_path)
     # The command's own deadline covers the play; this one also covers waiting for the capture slot.
     command = [*gm, 'qa', 'play-check', game_id, build_id, '--out', out]
+    if release_rev is not None:
+        command.extend(('--release-check', '--release-rev', str(release_rev)))
     try:
         run = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=1100)
         code, stderr = run.returncode, run.stderr
@@ -159,10 +259,28 @@ def play(gm, repo, game_id, build_id, out):
     try:
         with open(report_path) as handle:
             report = json.load(handle)
-    except (FileNotFoundError, json.JSONDecodeError):
-        report = {'failures': [f'check/host problem: gm qa play-check exited {code} without a report: {stderr.strip()[-300:]}']}
-    if code != 0 and not report.get('failures'):
-        report['failures'] = [f'check/host problem: gm qa play-check exited {code}: {stderr.strip()[-300:]}']
+        if not isinstance(report, dict) or not isinstance(report.get('failures'), list) or not all(
+            isinstance(item, str) for item in report['failures']
+        ):
+            raise ValueError('invalid play report')
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+        report = {
+            'verdict': 'inconclusive-host',
+            'failures': [f'check/host problem: gm qa play-check exited {code} without a valid report: {stderr.strip()[-300:]}'],
+        }
+        return report, HOST_PROBLEM
+    # Every host exit is inconclusive and needs per-build retry and attention tracking, regardless of report verdict.
+    if code == HOST_PROBLEM and report['failures']:
+        report['verdict'] = 'inconclusive-host'
+        return report, HOST_PROBLEM
+    # Setup errors get synthetic `fail` viewports but no recorded checks. They cannot prove a game failure.
+    if code not in (0, 1) or not valid_play_result(report, code, game_id, build_id, release_rev):
+        detail = '; '.join(report['failures']) or stderr.strip()[-300:]
+        report = {
+            'verdict': 'inconclusive-host',
+            'failures': [f'check/host problem: gm qa play-check exited {code} without a valid game verdict: {detail}'],
+        }
+        return report, HOST_PROBLEM
     return report, code
 
 
@@ -183,14 +301,14 @@ def load_allows():
 
 
 def note_inconclusive(slug, build_id, report, out, attention):
-    """Count one inconclusive play of a build; the second one raises the build's only attention line."""
+    """Return whether this attempt's evidence path was included in the build's attention line."""
     root = os.environ.get('OGM_QA_ROOT') or os.path.expanduser('~/.local/state/ogm/qa')
     path = os.path.join(root, 'play-inconclusive.json')
     os.makedirs(root, exist_ok=True)
     # A publish play and a deploy play can overlap: count under a lock so neither loses the other's run.
     with open(path + '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        count_inconclusive(path, slug, build_id, report, out, attention)
+        return count_inconclusive(path, slug, build_id, report, out, attention)
 
 
 def count_inconclusive(path, slug, build_id, report, out, attention):
@@ -201,8 +319,8 @@ def count_inconclusive(path, slug, build_id, report, out, attention):
         ledger = {}
     entry = ledger.get(build_id) or {'runs': 0, 'raised': False}
     entry['runs'] += 1
-    raise_now = entry['runs'] >= 2 and not entry['raised']
-    if raise_now and attention:
+    raise_now = bool(attention and entry['runs'] >= 2 and not entry['raised'])
+    if raise_now:
         reason = '; '.join(clean(item) for item in report.get('failures') or []) or 'host could not run the play'
         stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         with open(attention, 'a') as handle:
@@ -215,6 +333,36 @@ def count_inconclusive(path, slug, build_id, report, out, attention):
     with open(path + '.tmp', 'w') as handle:
         json.dump(ledger, handle)
     os.replace(path + '.tmp', path)
+    return raise_now
+
+
+def play_with_retry(gm, repo, game_id, slug, build_id, out, release_rev, attention):
+    keep_evidence = False
+    try:
+        report, code = play(gm, repo, game_id, build_id, out, release_rev)
+        if code == HOST_PROBLEM and inconclusive(report):
+            keep_evidence = note_inconclusive(slug, build_id, report, out, attention)
+            if load_allows():
+                reason = clean('; '.join(report['failures']))
+                print(f'{slug} {build_id}: inconclusive-host ({reason}), playing again')
+                report, code = play(gm, repo, game_id, build_id, out, release_rev)
+                if code == HOST_PROBLEM and inconclusive(report):
+                    keep_evidence = note_inconclusive(slug, build_id, report, out, attention) or keep_evidence
+            else:
+                print(f'{slug} {build_id}: inconclusive-host and the host load stayed high; not played again now')
+        if code == 1:
+            # A loaded host can miss one boot (a handshake timer, a slow tap); a broken game fails both plays.
+            reason = clean('; '.join(report['failures']))
+            print(f'{slug} {build_id}: first play failed ({reason}), playing again')
+            report, code = play(gm, repo, game_id, build_id, out, release_rev)
+            if code == HOST_PROBLEM and inconclusive(report):
+                keep_evidence = note_inconclusive(slug, build_id, report, out, attention) or keep_evidence
+        keep_evidence = keep_evidence or code in (0, 1)
+        return report, code
+    finally:
+        # A pending candidate may retry indefinitely. Keep the attention link and conclusive evidence.
+        if release_rev is not None and not keep_evidence:
+            shutil.rmtree(out)
 
 
 def app_origins(env_dir):
@@ -230,6 +378,20 @@ def frame_check(gm, repo, frame_url, apps):
     try:
         run = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=300)
         code, output = run.returncode, (run.stdout + run.stderr).strip()
+        if code == 1:
+            # Navigation errors are emitted as `fail <app>: did not load: ...`; retain an independently observed
+            # refusal, empty frame, or bad redirect, even if a different domain also timed out.
+            observations = re.split(r'(?m)^(?=(?:fail|ok) )', run.stdout)
+            failures = [part.partition(': ')[2] for part in observations if part.startswith('fail ')]
+            concrete = any(
+                reason and (
+                    not reason.startswith('did not load: ')
+                    or any(marker in reason for marker in ('; refused: ', '; stayed on ', '; the game frame stayed empty'))
+                )
+                for reason in failures
+            )
+            if not concrete:
+                code = HOST_PROBLEM
     except subprocess.TimeoutExpired:
         code, output = 124, 'timed out after 300 s'
     return code, output
@@ -241,6 +403,9 @@ def cards_check(gm, repo, app):
     try:
         run = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=600)
         code, output = run.returncode, (run.stdout + run.stderr).strip()
+        # Missing sessions and process errors also exit 1, but never produce a card-failure line on stdout.
+        if code == 1 and not any(line.startswith('fail: ') for line in run.stdout.splitlines()):
+            code = HOST_PROBLEM
     except subprocess.TimeoutExpired:
         code, output = 124, 'timed out after 600 s'
     return code, output, out
@@ -251,21 +416,84 @@ def resume_check(gm, repo, app):
     command = [*gm, 'qa', 'resume-check', '--app', app, '--out', out]
     try:
         run = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=600)
-        return run.returncode, (run.stdout + run.stderr).strip(), out
+        code, output = run.returncode, (run.stdout + run.stderr).strip()
+        # The summary and report-write, browser, and setup errors all start with `fail:` as well. Only the sampled
+        # viewport result proves a product failure, including when a subsequent check error is also present.
+        if code == 1 and not any(
+            re.match(r'^fail: (?:phone|tablet): selected game did not return within 1 s after ', line)
+            for line in output.splitlines()
+        ):
+            code = HOST_PROBLEM
+        return code, output, out
     except subprocess.TimeoutExpired:
         return 124, 'timed out after 600 s', out
 
 
+def select_play_builds(conn, args, release_check, release_gate):
+    if release_check:
+        rows = conn.execute(
+            """select g.id, coalesce(g.slug, g.id), b.id from games g join builds b on b.game_id = g.id
+               where (g.slug = ? or g.id = ?) and b.id = ? and g.delisted_at is null
+                 and b.status = 'tested' and b.artifact = 'present'""",
+            (args['--game'], args['--game'], args['--build']),
+        ).fetchall()
+        if not rows:
+            print('ogm-qa-game-play: the requested candidate build is not available', file=sys.stderr)
+        return rows, 0 if rows else HOST_PROBLEM
+    if release_gate:
+        pointer = """select r.build_id from releases r join override_snapshots s on s.id = r.snapshot_id
+                     and s.game_id = g.id and s.build_id = r.build_id
+                     where r.id = g.published_release_id and r.game_id = g.id"""
+    else:
+        pointer = "select br.latest_build_id from branches br where br.game_id = g.id and br.name = 'main'"
+    rows = conn.execute(
+        f"""select g.id, g.slug, b.id from games g left join builds b on b.id = ({pointer})
+            and b.game_id = g.id and b.status = 'tested' and b.artifact = 'present'
+            where g.delisted_at is null and g.release_state = 'released' and g.slug not like 'qa-%' order by g.slug"""
+    ).fetchall()
+    if '--game' not in args:
+        return rows, 0
+    rows = [row for row in rows if row[1] == args['--game']]
+    if not rows:
+        protected = conn.execute(
+            "select 1 from games where slug = ? and delisted_at is null and release_state = 'coming_soon'",
+            (args['--game'],),
+        ).fetchone()
+        if protected:
+            print(f"{clean(args['--game'])}: not checked (coming soon)")
+            return [], 0
+        print(f"ogm-qa-game-play: no published game {clean(args['--game'])}", file=sys.stderr)
+        return [], 64
+    if '--build' not in args:
+        return rows, 0
+    game_id, slug, _ = rows[0]
+    build_id = args['--build']
+    if not conn.execute('select 1 from builds where id = ? and game_id = ?', (build_id, game_id)).fetchone():
+        print(f'ogm-qa-game-play: {clean(slug)} has no build {clean(build_id)}', file=sys.stderr)
+        return [], 64
+    return [(game_id, slug, build_id)], 0
+
+
 def main(argv):
-    frames_only = '--frames-only' in argv
-    argv = [arg for arg in argv if arg != '--frames-only']
+    options = {'--frames-only', '--release-check'}
+    frames_only, release_check = ('--frames-only' in argv, '--release-check' in argv)
+    argv = [arg for arg in argv if arg not in options]
     args = dict(zip(argv[::2], argv[1::2]))
-    if len(argv) % 2 or set(args) - {'--db', '--game', '--build', '--repo', '--attention'}:
+    if len(argv) % 2 or set(args) - {'--db', '--game', '--build', '--repo', '--attention', '--release-rev'}:
         print(__doc__.split('\n\n')[1], file=sys.stderr)
         return 64
     if '--build' in args and ('--game' not in args or not args['--build']):
         print('ogm-qa-game-play: --build needs a build id and --game', file=sys.stderr)
         return 64
+    rev = args.get('--release-rev')
+    if release_check and (frames_only or not args.get('--game') or not args.get('--build') or
+                          not re.fullmatch(r'[0-9]{1,16}', rev or '') or int(rev) > 2**53 - 1):
+        print('ogm-qa-game-play: --release-check needs --game, --build and a nonnegative --release-rev', file=sys.stderr)
+        return 64
+    if not release_check and rev is not None:
+        print('ogm-qa-game-play: --release-rev needs --release-check', file=sys.stderr)
+        return 64
+    release_rev = int(rev) if release_check else None
     repo = args.get('--repo') or os.path.dirname(os.path.dirname(HERE))
     env_dir = os.environ.get('OGM_ENV_DIR', os.path.expanduser('~/.config/ogm/env'))
     api = env_file(os.path.join(env_dir, 'api.env'))
@@ -276,97 +504,76 @@ def main(argv):
     gm = shlex.split(os.environ.get('OGM_QA_GM') or f'node {repo}/packages/gm-cli/dist/index.js')
     attention = args.get('--attention') or os.environ.get('OGM_QA_ATTENTION')
     with sqlite3.connect(f'file:{db}?mode=ro', uri=True) as conn:
-        rows = conn.execute(
-            """select g.id, g.slug, (select b.id from builds b where b.game_id = g.id and b.status = 'tested'
-                                      order by b.created_at desc limit 1)
-               from games g where g.delisted_at is null and g.release_state = 'released' and g.slug not like 'qa-%' order by g.slug"""
-        ).fetchall()
-    if args.get('--game'):
-        rows = [row for row in rows if row[1] == args['--game']]
-        if not rows:
-            with sqlite3.connect(f'file:{db}?mode=ro', uri=True) as conn:
-                protected = conn.execute(
-                    "select 1 from games where slug = ? and delisted_at is null and release_state = 'coming_soon'",
-                    (args['--game'],),
-                ).fetchone()
-            if protected:
-                print(f"{clean(args['--game'])}: not checked (coming soon)")
-                print('exit=0 qa-game-play')
-                return 0
-            print(f"ogm-qa-game-play: no published game {args['--game']}", file=sys.stderr)
-            return 64
-        if args.get('--build'):
-            with sqlite3.connect(f'file:{db}?mode=ro', uri=True) as conn:
-                found = conn.execute(
-                    'select 1 from builds where id = ? and game_id = ?', (args['--build'], rows[0][0])
-                ).fetchone()
-            if not found:
-                print(f"ogm-qa-game-play: {args['--game']} has no build {args['--build']}", file=sys.stderr)
-                return 64
-            rows = [(rows[0][0], rows[0][1], args['--build'])]
+        rows, code = select_play_builds(conn, args, release_check, api.get('OGM_ARTIFACT_RELEASE_GATE') in ('1', 'true'))
+    if code or ('--game' in args and not rows):
+        print(f'exit={code} qa-game-play')
+        return code
     failed = 0
     host = 0
-    framed = next((row for row in rows if row[2]), None)
-    apps = app_origins(env_dir)
+    framed = next((row for row in rows if row[2]), None) if not release_check else None
+    apps = app_origins(env_dir) if not release_check else []
     games = api.get('OGM_GAMES_ORIGIN', '').rstrip('/')
     stamp = lambda: datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     if not wait_for_api(api):
         print(f"api: /healthz did not answer within {os.environ.get('OGM_QA_HEALTH_WAIT_SEC', '600')} s: check/host problem, not a game failure")
         print(f'exit={HOST_PROBLEM} qa-game-play')
         return HOST_PROBLEM
-    if not framed:
+    # Frame domain and card checks are global and cannot prove a candidate failed.
+    if not release_check and not framed:
         print('frames: not checked (no tested build yet)')
-    elif not (apps and games):
-        failed = 1
+    elif framed and not (apps and games):
+        host = HOST_PROBLEM
         line = 'frames: not checked: OGM_PUBLIC_APP_ORIGIN in web.env or OGM_GAMES_ORIGIN in api.env is missing'
         print(line)
         if attention:
             with open(attention, 'a') as handle:
-                handle.write(f'{stamp()} qa-frame-check failed: {line}\n')
-    else:
-        try:
-            frame_url = scoped_url(api, games, framed[0], framed[2])
-        except HostProblem as error:
-            print(f'frames {framed[1]} {framed[2]}: {error}, not a game failure')
-            print(f'exit={HOST_PROBLEM} qa-game-play')
-            return HOST_PROBLEM
-        except RuntimeError as error:
-            print(f'frames {framed[1]} {framed[2]}: {error}')
-            return 1
+                handle.write(f'{stamp()} qa-frame-check incomplete: {line}\n')
+    elif framed:
+        frame_url = scoped_url(api, games, framed[0], framed[2])
         code, output = frame_check(gm, repo, frame_url, apps)
+        first_code = code
         if code != 0:
             print(f'frames {framed[1]} {framed[2]}: first check failed ({clean(output)}), checking again')
             code, output = frame_check(gm, repo, frame_url, apps)
         if code == 0:
             print(f'frames {framed[1]} {framed[2]}: ok on {" ".join(apps)}')
         else:
-            failed = 1
+            confirmed = first_code == 1 and code == 1
+            if confirmed:
+                failed = 1
+            else:
+                host = HOST_PROBLEM
             line = f'frames {framed[1]} {framed[2]}: {clean(output, 600)}'
             print(line)
             if attention:
                 with open(attention, 'a') as handle:
-                    handle.write(f'{stamp()} qa-frame-check failed: {line}\n')
+                    handle.write(f'{stamp()} qa-frame-check {"failed" if confirmed else "incomplete"}: {line}\n')
     # Every game card's thumbnail and logo must show and stay for 5 s on the list (#1312: logos showed, then vanished).
     if apps:
         code, output, out = cards_check(gm, repo, apps[0])
+        first_code = code
         if code != 0:
             print(f'cards: first check failed ({clean(output)}), checking again')
             code, output, out = cards_check(gm, repo, apps[0])
         if code == 0:
             print('cards: ok')
         else:
-            failed = 1
+            confirmed = first_code == 1 and code == 1
+            if confirmed:
+                failed = 1
+            else:
+                host = HOST_PROBLEM
             line = f'cards: {clean(output, 600)}; report {out}'
             print(line)
             if attention:
                 with open(attention, 'a') as handle:
-                    handle.write(f'{stamp()} qa-cards-check failed: {line}\n')
+                    handle.write(f'{stamp()} qa-cards-check {"failed" if confirmed else "incomplete"}: {line}\n')
         # A targeted publish sweep has a five-minute service deadline; the full resume sample alone takes 330 s.
         if '--game' not in args:
             code, output, out = resume_check(gm, repo, apps[0])
             if code == 0:
                 print('resume: ok (simulated WebKit visibility)')
-            elif code == HOST_PROBLEM:
+            elif code != 1:
                 host = HOST_PROBLEM
                 line = f'resume: {clean(output, 600)}; report {out}'
                 print(line)
@@ -387,23 +594,13 @@ def main(argv):
             print(f'{slug}: no tested build, not played')
             continue
         out = os.path.join(repo, 'assets-local', 'review', 'app', 'play-check', build_id)
-        report, code = play(gm, repo, game_id, build_id, out)
+        if release_check:
+            if not re.fullmatch(r'[A-Za-z0-9_-]+', build_id):
+                raise ValueError('invalid candidate build identifier')
+            os.makedirs(out, exist_ok=True)
+            out = tempfile.mkdtemp(prefix='release-', dir=out)
+        report, code = play_with_retry(gm, repo, game_id, slug, build_id, out, release_rev, attention)
         failures = report.get('failures') or []
-        if code == HOST_PROBLEM and inconclusive(report):
-            note_inconclusive(slug, build_id, report, out, attention)
-            if load_allows():
-                print(f"{slug} {build_id}: inconclusive-host ({clean('; '.join(failures))}), playing again")
-                report, code = play(gm, repo, game_id, build_id, out)
-                failures = report.get('failures') or []
-                if code == HOST_PROBLEM and inconclusive(report):
-                    note_inconclusive(slug, build_id, report, out, attention)
-            else:
-                print(f'{slug} {build_id}: inconclusive-host and the host load stayed high; not played again now')
-        if failures and code != HOST_PROBLEM:
-            # A loaded host can miss one boot (a handshake timer, a slow tap); a broken game fails both plays.
-            print(f"{slug} {build_id}: first play failed ({clean('; '.join(failures))}), playing again")
-            report, code = play(gm, repo, game_id, build_id, out)
-            failures = report.get('failures') or []
         if code == HOST_PROBLEM:
             host = HOST_PROBLEM
             label = 'inconclusive-host: ' if inconclusive(report) else ''

@@ -14,12 +14,14 @@ dir=${OGM_PACK_WATCH_DIR:-$HOME/.local/state/ogm/pack-watch}
 library=${OGM_PACK_WATCH_LIBRARY:-$repo/assets-local}
 day=$(date -u +%F)
 report=$dir/$day.md
+findings=$dir/$day-findings.json
 state=$dir/state.json
 skill=$repo/.claude/skills/gm-pack-watch/SKILL.md
 tool=$repo/scripts/assets/pack_watch.py
 attention=${HS_ATTENTION:-${OGM_QA_ATTENTION:-}}
 umask 077
 mkdir -p "$dir" || exit 1
+if [[ ! -e $findings ]]; then printf '[]\n' > "$findings" || exit 1; fi
 log=$dir/$day.log
 started=$(date +%s)
 limit=${OGM_PACK_WATCH_TIMEOUT:-1800}   # seconds per pass
@@ -28,12 +30,12 @@ deadline=$((started + ${OGM_PACK_WATCH_BUDGET:-9000}))  # 2.5 h for all passes, 
 
 left() { python3 -I "$tool" pending "$library" "$state" --since "$day"; }
 rules="Read $skill first and follow it. Run its scripts by absolute path from $repo (the library is $library, the \
-state file $state); keep every file you make (findings.json, previews, notes) in $dir and never write inside $repo."
+state file $state); keep every file you make (findings, previews, notes) in $dir and never write inside $repo."
 sweep_prompt() {
   printf '%s' "Part A of the gm-pack-watch skill for $day, steps 1-4, for these owned sources only: $1. $rules For \
 each source: read its store front newest first back to its last check (step 3) and check its owned packs for \
-updates (step 2, from public pages; nothing is downloaded), add any finding to $dir/findings.json, then record it at \
-once with \`python3 -I $tool record $state $dir/findings.json --checked <source>=$day\`. Checked means you read \
+updates (step 2, from public pages; nothing is downloaded), append findings to $findings, then mark the source \
+checked with \`python3 -I $tool record $state --checked <source>=$day\`. Checked means you read \
 those pages: what public pages cannot show (release order, exact dates, full file lists) is noted in \
 $dir/notes-$day.md and does not hold the source back. Leave a source unrecorded only when its pages could not be \
 reached, and say why in the notes. A source that is a bundle or library rather than a creator (Humble, Sonniss GDC, \
@@ -41,8 +43,9 @@ Pixabay) has no store front of new releases: compare its owned packs with the pu
 record it. End with a one-line summary."
 }
 finish_prompt="Part A of the gm-pack-watch skill for $day, steps 5-7: every owned source is recorded as checked today. \
-$rules Drop repeats and bad cards from $dir/findings.json, file the one ticket for the fresh findings, record them, \
-and write the report to $report (use $dir/notes-$day.md for what failed). End with a one-line summary."
+$rules Append public multi-pack bundle sales to $findings and use \`python3 -I $tool fresh $state $findings --library $library\` to \
+select reviews. File one ticket if there are selected reviews and record only the reviews in the filed ticket. \
+Include all findings in the report at $report (use $dir/notes-$day.md for what failed). End with a one-line summary."
 
 codex_run() {
   CODEX_HOME=${OGM_PACK_WATCH_CODEX_HOME:-$HOME/.aiur/accounts/codex/gamebuilder} timeout "$pass_limit" \

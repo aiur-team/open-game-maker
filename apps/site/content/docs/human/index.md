@@ -17,7 +17,8 @@ Open Game Maker is a game factory that supports humans. You bring the ideas and 
 - {shipped} Review pictures and playable builds, then approve
 - {shipped} Play on phone, tablet and desktop
 - {shipped} An editor with every game
+- {shipped} Talk with an agent about a task and review its work
 - {shipped} Invite people to play
 - {launch} Hosted Open Game Maker, by invite
 - {launch} Play together online
-- {soon} Editing on your phone
+- {soon} Export to handheld devices

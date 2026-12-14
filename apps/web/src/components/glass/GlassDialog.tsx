@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Dialog } from '../Dialog';
 import './glass.css';
+import './glass-voice.css';
 
 /**
  * Modal sheet reuses the app's focus trap and focus restoration. `className` and `backdropClassName` only add a
@@ -8,27 +9,64 @@ import './glass.css';
  * stays the library's. `role` is `alertdialog` for a question that interrupts (a destructive confirm).
  */
 export function GlassDialog({
+  inert,
   title,
   onClose,
+  returnFocus,
   className,
   backdropClassName,
+  gameOverlay,
+  closeOnBackdrop,
+  placement,
   role,
+  renderHeading,
+  variant = 'sheet',
+  heading,
+  inline,
+  part,
   children,
 }: {
+  inert?: boolean;
   title: ReactNode;
   onClose(): void;
+  returnFocus?(invoker: HTMLElement | null): void;
   className?: string;
   backdropClassName?: string;
+  gameOverlay?: boolean;
+  closeOnBackdrop?: boolean;
+  placement?: 'bottom';
   role?: 'dialog' | 'alertdialog';
+  renderHeading?(title: ReactNode, id: string): ReactNode;
+  variant?: 'sheet' | 'live-voice';
+  heading?(titleId: string): ReactNode;
+  inline?: boolean;
+  part?: string;
   children?: ReactNode;
 }) {
   return (
     <Dialog
+      inert={inert}
       title={title}
       onClose={onClose}
-      className={['ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog', className].filter(Boolean).join(' ')}
-      backdropClassName={['ogm-glass-scrim', backdropClassName].filter(Boolean).join(' ')}
+      returnFocus={returnFocus}
+      className={[
+        variant === 'live-voice' ? 'ogm-voice-dialog' : 'ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog',
+        variant === 'sheet' && placement === 'bottom' && 'ogm-bottom',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      backdropClassName={['ogm-glass-scrim', variant === 'live-voice' && 'ogm-voice-scrim', backdropClassName]
+        .filter(Boolean)
+        .join(' ')}
+      gameOverlay={gameOverlay}
+      closeOnBackdrop={closeOnBackdrop}
       role={role}
+      renderHeading={renderHeading}
+      isolateEvents={variant === 'live-voice'}
+      heading={heading}
+      inline={inline}
+      part={part}
     >
       {children}
     </Dialog>

@@ -22,6 +22,12 @@ facet counts count individual assets. Font cards use `kind=font` and include the
 Use the returned `nextCursor` as an opaque value for the next page of the same search. A cursor from another search, or
 one issued before the catalogue was rebuilt, returns `409` with `restart: true`: fetch the first page again.
 
+Taxonomy tree nodes can include `thumbnail: { url, url2x }` for 256 px and 512 px cover images. A node keeps its cover when the game scope or filters change. The authenticated media route rechecks the depicted catalogue assets and their current rights.
+
+In a game's editor, open Assets and select Asset scope to set which artists, styles, packs and sub-packs the game draws from.
+Choose Artists, Styles, or Packs. Artist and style cards show artwork from their own packs when available. Activate a card
+to cycle through clear, included, and excluded. The Save asset scope check stores the current draft.
+
 ## Layout
 
 ```
@@ -42,13 +48,14 @@ assets-local/
   previews/<hh>/<hash>-<kind>.<ext>   # card previews (thumb, sheet, waveform PNG, 2 s clip OGG) of shareable assets
   private/
     previews/<hh>/...                  # previews of private vendors' assets (never served publicly)
+    catalogue-thumbnails/taxonomy-v1/ # content-addressed taxonomy card WebP images and their manifest
     hash-manifests/<name>.txt          # "sha256  bytes  path" of every file of a collection, carded or not
     blocklist/redistribution-none.txt  # gm packs blocklist: the commit check's hash feed (OGM_BLOCKLIST_FILE)
   derived/<pack-id>/                   # variants made from a pack's files; inherit its rights
   derived/kaykit/lineups/              # set-wide thumbnail lineups per category, paginated (preprocess_kaykit.py)
   audio-styles/<style>-<mood>.mp3      # 60 s style montages the Sound step plays (style_montages.py), host-local
   index/cards.index.json               # gm's card index (gm packs index rebuilds it; a stale one is refreshed per changed pack)
-  index/cards.ids.sqlite               # sidecar: card offsets and per-pack stamps for gm assets use/register and search
+  index/cards.ids.sqlite               # card lookups, editor set/pack slices, offsets and per-pack stamps
   index/maps.index.json                # gm maps index: rights-gated map and tileset metadata
   index/catalog-search.sqlite          # gm assets search / gm work search snapshot (gm packs index; a stale one answers with a warning while one background rebuild refreshes it)
   inbox/                               # Drive watch-folder intake (scripts/drive-sync/)
@@ -64,11 +71,31 @@ renamed and no collection card changes; they also check the files behind each ca
 place can therefore be missed by a search that would newly match it until `gm packs index` runs, or until any command
 that reads the whole index finds the edit and refreshes that pack.
 
+The API reads complete SQLite publications from `cards.ids.sqlite` and `catalog-search.sqlite`.
+Browsing can use the preceding publication while a writer prepares a replacement. Thumbnail grants
+require a sidecar for the current card JSON. Slot locks also verify the selected source cards against
+the publication. Run the updated `gm packs index` once when upgrading from older SQLite formats,
+before starting the API. Include `--import-previews` if the library serves imported thumbnail blobs. The host's
+`ogm-index-freshness rebuild` also updates both publications and preserves unchanged preview hashes.
+The ID sidecar stores card payloads alongside the existing offsets and preprojects placeable pieces
+for editor browsing by style set or pack. Allow disk space for the previous database and its replacement
+during the rebuild. The host rebuild gives the card index process a 4096 MiB Node old-space budget.
+
 - **Pack ids** are `<vendor>-<name>` in kebab case, e.g. `synty-polygon-viking-realm` or `kenney-racing-kit`. Kenney's `Archive` and `Early access` copies add `-archive` and `-early-access` suffixes, because their names clash with current packs.
 - **Versions** come from the vendor: the archive name for Synty (`v3`, `1.0.4`), and the pack's `License.txt` for Kenney (`2.0`), falling back to the bundle version. A new version goes in a new folder next to the old one, and `current` in `pack.json` moves to it.
 - **Packs from a bundle** keep no originals of their own. `pack.json` points at the bundle and the path inside it.
 
 ## Map-inspiration index
+
+On the asset host, run `gm maps import <layout.json>` for each reviewed graph before rebuilding the index. Use the
+[C3 map layout schema](../../packages/contracts/schemas/map-layout-spec.schema.json), with `extraction.status` set to
+`extracted` and `source` set to the exact card ID and source hash used at extraction. The command fills in room
+areas, size classes and `tags.computed`. Before import, verify and record the extraction's polygon validity, room
+overlap, connection placement, graph connectivity, and image grid alignment for gridded maps. Keep candidate JSON,
+source maps and imported graphs private. Leave uncertain extractions as image references for review.
+
+Keep each source card version tied to its original image hash. If the image changes, create or update its versioned
+source card through intake before extracting from the new bytes. Retagging preserves intake-owned source metadata.
 
 `gm maps index` writes `index/maps.index.json`: one row per inspiration map and one per tileset. A map row carries its C3 §12 layout joined from a validated layout spec, plus the card's own `map.layout` block. Vision-authorized map rows also include the title, collection, source and thumbnail paths and source hash. A tileset row carries its set, biome, drawn features and grid.
 
@@ -82,6 +109,8 @@ returns no source file or preview path; rendering comes from the game's chosen v
 ## Hash blocklist and preview blobs
 
 `gm packs blocklist` hashes every file of each collection whose resolved `redistribution` is `none`: `packs/<id>/<version>/{originals,extracted}` (or all of `inspiration/<id>/`), every preview its cards reference, `derived/<id>/`, and the lines of its `collection_info.hash_manifest` (re-prefixed `manifest/<id>/`). It writes one sorted `sha256  bytes  path` line per file to `$OGM_BLOCKLIST_FILE`, else `private/blocklist/redistribution-none.txt`, with paths relative to `assets-local/`. The commit service refuses any file whose sha256 is listed. Re-runs only hash files whose size or mtime changed (`private/blocklist/cache.json`); `--no-cache` rehashes everything. Rights come from a fresh read of the cards, and an unreadable collection card makes the command exit 1.
+
+Every resized catalogue tile carries an embedded private-preview marker, including tiles from free assets: the same preview bytes can be shared by cards with different rights. The commit service rejects unchanged marked files, including small or renamed files, in its diff and release checks. Free assets remain available through the normal vendoring path. This is an accidental-copy safeguard, not access control: re-encoding can remove metadata, and a PR check runs after a push to a public branch. Keep paid previews out of public repositories. Deploy the marker-aware commit service before the API; the API checks its authenticated loopback capability before serving a marked tile and falls back to the original authorized preview if the check fails. If rolling the commit service back to a version without marker support, stop publication and public-repository pushes until a marker-aware guard is restored.
 
 `gm packs index --import-previews` copies `previews/`, `private/previews/` and `private/hash-manifests/` into the blob store at `$OGM_BLOB_ROOT` (content-addressed, idempotent) and records `previews.blob` and `visibility` (`private` for `private/` keys) on the index entries. A public collection's own preview outside those folders (usually `packs/<id>/icon.png`) is copied too, so the New Game tiles can show it; private and paid collections' are not. Card files and originals are never written or moved.
 
@@ -184,7 +213,7 @@ assets-local/packs/<pack-id>/
 ## Audio: carding every library and finding it by mood
 
 Every music track and sound effect gets a C3 audio card, so a game build never has to listen to a file to choose it.
-One pass runs over the whole library, in this order:
+For collections whose licences allow local model processing, run:
 
 ```sh
 .venv/bin/python -I scripts/py/audio/analyze.py --packs assets-local/packs       # measures + CLAP embeddings, one sidecar per file
@@ -200,6 +229,21 @@ carries `collection_info.search_summary`, one line saying what the library holds
 answer to "which pack has feet on gravel" before opening anything. Mood, genre, instrument and `game_fit` values are
 the enums in `packages/contracts/schemas/asset-card.schema.json`; `scripts/py/audio/test_labels.py` fails if the card
 step's label table and that schema drift apart.
+
+For installed Sonniss GameAudioGDC packs, use the metadata-only card and listing tool on the asset host. Build the
+Contracts validator first. The first command reports gaps for the selected packs. Add `--write` only after that review,
+and run the write through the existing heavy-work wrapper.
+
+```sh
+pnpm --filter @ogm/contracts build
+python3 -I scripts/py/audio/sfx_library.py --packs assets-local/packs --only 'sonniss-*'
+~/.local/state/ogm/scratch/heavy-run.sh python3 -I scripts/py/audio/sfx_library.py --packs assets-local/packs --only 'sonniss-*' --write
+gm packs index
+```
+
+The tool fills missing item cards from filenames, library folders, optional Filelist metadata, and local audio
+measurements. It preserves existing cards and inherits the collection's recorded rights. Its per-pack `listing.txt`
+groups the effects by library. The normal audio analysis and model-card passes skip these packs.
 
 Search by the direction, not the pack:
 
@@ -277,6 +321,27 @@ Confirmation recomputes effective rights from the licence table and makes draft/
 requires effective `vision-input` rights, honors `local-only` processing, and restores prior card files if a worker or
 schema validation fails. Human or vendor guidance in `pack.json` is copied to descriptive hints; it is not recorded as
 a measured fact. Private collections write derivatives only below `private/previews/`.
+
+### Taxonomy thumbnails
+
+Confirmed game pack imports refresh taxonomy thumbnails after the cards are installed. If a refresh fails, `thumbnail_error` appears in the import result and in the Drive intake service log for queued imports. Fix the cause and rerun `gm packs thumbnails --json`. On the asset host, the job runs in `ogm-heavy.slice`. Repeat runs reuse the same content-addressed WebP files.
+
+To use a capture from an owned game or scene, put the still in `private/catalogue-thumbnails/taxonomy-v1/captures/` and add an entry to `scenes.json` in the parent directory. Use the taxonomy path from the catalogue tree and list the current catalogue asset IDs visible in the capture so the API can check their rights. `capture` is the image's file name.
+
+```json
+{
+  "version": 1,
+  "scenes": [
+    {
+      "node": ["visual", "pixel-art", "example-family"],
+      "capture": "example-scene.png",
+      "assetIds": ["t1:example-pack/character@1", "t1:example-pack/tree@1"]
+    }
+  ]
+}
+```
+
+Run `gm packs thumbnails --json` after changing the registry. A usable scene takes precedence over the 2×2 grid of representative previews selected by tag coverage. The report names nodes whose assets have no usable image.
 
 ## Pinned tier-2 mirrors
 

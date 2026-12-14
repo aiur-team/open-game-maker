@@ -1,4 +1,13 @@
-import type { AssetManifest, CachePlan, Tier } from '@ogm/contracts';
+import {
+  PROFILES,
+  profileSchema,
+  type AssetManifest,
+  type CachePlan,
+  type CachePlanEntry,
+  type PortableBudgets,
+  type Profile,
+  type Tier,
+} from '@ogm/contracts';
 
 import type { AssetBudgetReport, BuiltFileInfo } from './types.js';
 
@@ -51,4 +60,72 @@ export function budgetReport(
     .filter((metric) => values[metric] > limits[metric])
     .map((metric) => ({ metric, value: values[metric], limit: limits[metric] }));
   return { tier, phase, ...values, exceeded };
+}
+
+type ByteMetric = 'bundle' | 'boot';
+
+export type ProfileBudgetReport = {
+  profile: Profile;
+  tier: Tier;
+  bundleBytes: number;
+  bootBytes: number;
+  limits: Pick<PortableBudgets, ByteMetric>;
+  exceeded: Array<{
+    metric: ByteMetric;
+    value: number;
+    limit: number;
+    status: 'warn' | 'fail';
+    largestFiles: Array<{ path: string; bytes: number; ids?: string[] }>;
+  }>;
+};
+
+function largestFiles(entries: CachePlanEntry[]): ProfileBudgetReport['exceeded'][number]['largestFiles'] {
+  return [...entries]
+    .sort((left, right) => right.bytes - left.bytes || left.url.localeCompare(right.url))
+    .slice(0, 5)
+    .map(({ sourcePath, url, bytes, ids }) => ({
+      path: sourcePath ?? url,
+      bytes,
+      ...(ids?.length ? { ids } : {}),
+    }));
+}
+
+export function profileBudgetReports(plan: CachePlan): ProfileBudgetReport[] {
+  const rows: ProfileBudgetReport[] = [];
+  for (const profile of profileSchema.options) {
+    const { assetTiers, budgets } = PROFILES[profile];
+    for (const tier of assetTiers) {
+      if (!plan.tiers.includes(tier)) continue;
+      const totals = plan.totals[tier];
+      if (!totals) throw new Error(`cache plan is missing totals for ${tier}`);
+      const entries = plan.entries.filter((entry) => entry.tiers.includes('*') || entry.tiers.includes(tier));
+      // Asset residency is tier-specific and can differ from the cache's ready/stream scheduling.
+      const bootEntries = entries.filter(
+        (entry) => entry.assetPhasesByTier?.[tier]?.includes('boot') ?? entry.phase === 'boot',
+      );
+      const bundleBytes = totals.boot.bytes + totals.ready.bytes + totals.stream.bytes;
+      const bootBytes = bootEntries.reduce((total, entry) => total + entry.bytes, 0);
+      const limits = {
+        ...(budgets.bundle === undefined ? {} : { bundle: budgets.bundle }),
+        ...(budgets.boot === undefined ? {} : { boot: budgets.boot }),
+      };
+      const exceeded: ProfileBudgetReport['exceeded'] = [];
+      for (const [metric, value, files] of [
+        ['bundle', bundleBytes, entries],
+        ['boot', bootBytes, bootEntries],
+      ] as const) {
+        const limit = limits[metric];
+        if (limit === undefined || value < limit) continue;
+        exceeded.push({
+          metric,
+          value,
+          limit,
+          status: value >= limit * 1.25 ? 'fail' : 'warn',
+          largestFiles: largestFiles(files),
+        });
+      }
+      rows.push({ profile, tier, bundleBytes, bootBytes, limits, exceeded });
+    }
+  }
+  return rows;
 }

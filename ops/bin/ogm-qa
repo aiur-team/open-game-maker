@@ -2,11 +2,12 @@
 # OGM executor QA: play a registered game's newest build like a player with the four gm qa commands, and leave one run
 # directory with the stills, clips, look requests and qa-report.md.
 #
-# usage: ogm-qa <game-slug> [--build <buildId>] [--clients 2-4] [--out <dir>] [--checkout <path>] [--api <url>]
+# usage: ogm-qa <game-slug> [--build <buildId>] [--clients 2-4] [--storage-states <paths>] [--out <dir>] [--checkout <path>] [--api <url>]
 #        ogm-qa launch [...]   the launch go/no-go, ops/bin/ogm-qa-launch (#1423)
 #
 #   --build     the build to play (default: the newest build on the game's main branch)
 #   --clients   clients for each room journey (default 2)
+#   --storage-states  comma-separated Playwright storage states for distinct authorized room players
 #   --out       the run directory (default: $OGM_QA_ROOT/<slug>/<buildId>, OGM_QA_ROOT ~/.local/state/ogm/qa)
 #   --checkout  the repository checkout holding <game>/qa/journeys (default: the daemon row's registered checkout)
 #   --api       the API's loopback base URL (default: http://127.0.0.1:$OGM_API_PORT)
@@ -24,7 +25,7 @@ set -uo pipefail
 [[ ${1:-} == launch ]] && shift && exec "$(dirname -- "${BASH_SOURCE[0]}")/ogm-qa-launch" "$@"
 
 usage() {
-  printf 'usage: ogm-qa <game-slug> [--build <buildId>] [--clients 2-4] [--out <dir>] [--checkout <path>] [--api <url>]\n' >&2
+  printf 'usage: ogm-qa <game-slug> [--build <buildId>] [--clients 2-4] [--storage-states <paths>] [--out <dir>] [--checkout <path>] [--api <url>]\n' >&2
   exit 64
 }
 
@@ -34,8 +35,14 @@ clients=2
 out=
 checkout=
 api=
+storage_states=
 while (($#)); do
   case $1 in
+    --storage-states)
+      [[ $# -ge 2 ]] || usage
+      storage_states=$2
+      shift 2
+      ;;
     --build | --clients | --out | --checkout | --api)
       [[ $# -ge 2 ]] || usage
       declare "${1#--}=$2"
@@ -86,10 +93,8 @@ IFS=$'\x1f' read -r game_id repo_path daemon_checkout latest < <(printf '%s' "$f
 [[ -n $game_id ]] || fail "the API's answer for \"$slug\" carried no game id" 65
 build=${build:-$latest}
 [[ -n $build ]] || fail "game \"$slug\" has no build on main yet; publish one first (ops/bin/ogm-publish $slug)" 65
-access=$(curl -fsS --max-time 20 -X POST -H "x-ogm-internal: $token" "$api/internal/operator/games/$slug/builds/$build/access" 2> /dev/null) ||
-  fail "the API could not authorize the selected build" 65
-url=$(printf '%s' "$access" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>process.stdout.write(JSON.parse(s).url ?? ""))')
-[[ $url == "${origin%/}/d/"* ]] || fail "the API returned an unexpected games origin" 65
+[[ $game_id =~ ^[A-Za-z0-9_-]+$ && $build =~ ^[A-Za-z0-9_-]+$ ]] || fail "invalid game or build identifier" 65
+url=${origin%/}/g/$game_id/$build/
 
 checkout=${checkout:-$daemon_checkout}
 game_dir=${checkout:+$checkout/$repo_path}
@@ -105,7 +110,7 @@ step() {
   local displayed=("$@")
   for i in "${!displayed[@]}"; do [[ ${displayed[$i]} == "$url" ]] && displayed[$i]='<scoped-build-url>'; done
   printf '== gm %s\n' "${displayed[*]}"
-  (cd "$game_dir" && "${gm[@]}" "$@") || worst=1
+  (cd "$game_dir" && OGM_GAMES_ORIGIN="$origin" "${gm[@]}" "$@") || worst=1
 }
 
 printf 'qa %s build %s\n' "$slug" "$build"
@@ -114,7 +119,9 @@ shopt -s nullglob
 for journey in "$game_dir"/qa/journeys/*.json; do
   kind=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).kind ?? "solo"' "$journey")
   if [[ $kind == room ]]; then
-    step qa room --url "$url" --journey "$journey" --clients "$clients" --out "$out"
+    room_states=()
+    [[ -z $storage_states ]] || room_states=(--storage-states "$storage_states")
+    step qa room --url "$url" --journey "$journey" --clients "$clients" --out "$out" "${room_states[@]}"
   else
     step qa drive --url "$url" --journey "$journey" --out "$out"
   fi

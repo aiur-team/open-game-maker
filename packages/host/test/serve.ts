@@ -10,6 +10,7 @@ const templateRoots = new Map([
 ]);
 const sharedBlobPath = `/a/${'a'.repeat(64)}.glb`;
 const requestCounts = new Map<string, number>();
+let offlineRelease = 'b1';
 
 function html(response: ServerResponse, body: string): void {
   response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -47,11 +48,47 @@ const app = createServer(async (request, response) => {
 });
 
 const game = createServer(async (request, response) => {
-  const path = new URL(request.url ?? '/', 'http://127.0.0.1:4174').pathname;
+  const url = new URL(request.url ?? '/', 'http://127.0.0.1:4174');
+  const path = url.pathname;
   if (path === '/test/request-counts') {
     if (request.method === 'DELETE') requestCounts.clear();
     response.writeHead(200, { 'content-type': 'application/json' });
     return response.end(JSON.stringify(Object.fromEntries(requestCounts)));
+  }
+  if (path === '/api/v1/games/offline-game/published') {
+    const build = url.searchParams.get('build');
+    if (request.method === 'PUT' && (build === 'b1' || build === 'b2')) offlineRelease = build;
+    response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    return response.end(
+      JSON.stringify({
+        buildId: offlineRelease,
+        buildUrl: `/g/offline-game/${offlineRelease}/index.html?standalone=1`,
+      }),
+    );
+  }
+  const offlineBuild = /^\/g\/offline-game\/(b[12])\/(.*)$/u.exec(path);
+  if (offlineBuild) {
+    const [, build, resource] = offlineBuild;
+    if (build !== offlineRelease || !['index.html', 'game.js', 'private.txt', 'retry.txt'].includes(resource ?? '')) {
+      response.writeHead(404, { 'cache-control': 'no-store' });
+      return response.end('release unavailable');
+    }
+    if (resource === 'private.txt') {
+      response.writeHead(200, { 'cache-control': 'private, no-store' });
+      return response.end('private data');
+    }
+    if (resource === 'retry.txt') {
+      const count = requestCounts.get(path) ?? 0;
+      requestCounts.set(path, count + 1);
+      response.writeHead(count === 0 ? 503 : 200, { 'cache-control': count === 0 ? 'no-store' : 'public, max-age=0' });
+      return response.end('retry fixture');
+    }
+    if (resource === 'game.js') {
+      requestCounts.set(path, (requestCounts.get(path) ?? 0) + 1);
+      return file(response, `${root}/dist/test/stub-game/main.js`, { 'cache-control': 'public, max-age=0' });
+    }
+    response.setHeader('Cache-Control', url.search === '?standalone=1' ? 'public, max-age=0' : 'no-store');
+    response.setHeader('Vary', 'Accept');
   }
   if (path === sharedBlobPath || /^\/g\/cache-game\/[^/]+\/game\.js$/.test(path)) {
     requestCounts.set(path, (requestCounts.get(path) ?? 0) + 1);
@@ -94,7 +131,7 @@ const game = createServer(async (request, response) => {
     );
   }
   if (path === sharedBlobPath) {
-    response.writeHead(200, { 'content-type': 'model/gltf-binary', 'cache-control': 'no-store' });
+    response.writeHead(200, { 'content-type': 'model/gltf-binary', 'cache-control': 'public, max-age=0' });
     return response.end('fixture-asset');
   }
   const templateMatch = /^\/g\/(game-[23]d)\/b1\/index\.html$/u.exec(path);

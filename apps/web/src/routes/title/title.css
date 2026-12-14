@@ -9,6 +9,15 @@
   background: var(--surface-page);
 }
 
+.title-screen::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--ogm-component-title-backdrop);
+  content: '';
+  pointer-events: none;
+}
+
 .title-town {
   /* the whole screen, under iOS Safari's toolbars and the home indicator too: the screen box is 100svh (so Start stays
      above the toolbar), which stops short of the bottom once the toolbar floats or hides */
@@ -67,6 +76,7 @@
   width: min(300px, 100%);
   height: auto;
   margin-inline: auto;
+  filter: drop-shadow(0 10px 24px var(--shadow-color));
 }
 
 .title-logo img[data-instance-logo='custom'] {
@@ -79,10 +89,6 @@
   z-index: 2;
   display: grid;
   width: min(100%, 22rem);
-}
-
-.title-start.ogm-glass-button {
-  box-shadow: var(--ogm-component-action-shadow);
 }
 
 /* Tap for sound (prototypes/ogm-glass/TitleSound.html): a glass pill until the first tap starts the audio. The blue
@@ -185,6 +191,6 @@
     height: calc(100svh - 210px);
   }
   .title-sound {
-    top: calc(100svh - 141px);
+    top: calc(100svh - 148px);
   }
 }

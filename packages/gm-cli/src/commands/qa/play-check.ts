@@ -12,7 +12,7 @@ import {
   expectsHostStick,
   firstTapPath,
   frameStddev,
-  gameApiAnswer,
+  hasTapPath,
   installPlayTrace,
   judgePlay,
   moveKey,
@@ -29,10 +29,10 @@ import {
   type StateSample,
   tapErrorTail,
 } from '../../qa-play-check.js';
-import { fetchBuildJson, loadFactor } from '../../qa-play-fetch.js';
+import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
 import { readEnvFile } from '../publish/index.js';
-import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactUrl } from '../../qa-artifact-access.js';
+import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
 import { tapGameStep } from '../../qa-tap-path.js';
 import { forgetAway, keepPageError, menuHasLeaveGame, walkBackScreens } from '../../qa-play-screens.js';
 import { backScreens } from '@ogm/contracts/game';
@@ -46,6 +46,8 @@ import {
   webglRenderer,
 } from '../../qa-play-frame-rate.js';
 import {
+  BROWSER_SETUP_STOP,
+  BUILD_FETCH_STOP,
   classifyPlay,
   combinedVerdict,
   definitivePlayFailure,
@@ -54,8 +56,17 @@ import {
   type PlayRecord,
 } from '../../qa-play-record.js';
 import { recordPlayCheck } from '../../qa-play-report.js';
+import {
+  installPlayRoutes,
+  observeGameFrameFaults,
+  openScopedPlay,
+  releasePlayDesign,
+  scopedPlayDocument,
+  scopedPlayTarget,
+  watchScopedPlayNetwork,
+  type PlayPage,
+} from '../../qa-play-route.js';
 
-type Page = Awaited<ReturnType<Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launchWebkit']>>['newPage']>>;
 /* Blobs reports its first frame about 50 s in on the host under load; leave room before calling a boot failed. */
 const BOOT_MS = 110_000;
 /* Idle state sampling before the frame baseline: long enough for the game's own periodic changes, a piece landing. */
@@ -66,12 +77,14 @@ const SCREENS_MAX_MS = 200_000;
 
 export const command: GmCommand = {
   name: 'qa play-check',
-  summary: 'play a published build in the production app shell on phone portrait and landscape',
+  summary: 'play a build in the production app shell on phone portrait and landscape',
   usage:
-    '<game id> <build id> --out <dir> [--mode <id>] [--require-replay] [--web-dist <dir>] [--stall <seconds>] [--timeout 170]',
+    '<game id> <build id> --out <dir> [--release-check --release-rev <rev>] [--mode <id>] [--require-replay] [--web-dist <dir>] [--stall <seconds>] [--timeout 170]',
   example: 'qa play-check g_123 build_456 --out assets-local/review/app/play-check/blobs',
   flags: {
     out: { type: 'string', help: 'stills and play-check.json' },
+    'release-check': { type: 'boolean', help: 'verify the exact scoped build for promotion in the deployed shell' },
+    'release-rev': { type: 'number', help: 'exact main design revision to verify for promotion' },
     mode: { type: 'string', help: 'play the named manifest mode (repeat the check once per mode)' },
     'require-replay': { type: 'boolean', help: 'fail unless the captured replay verifies at least one keyframe' },
     'web-dist': { type: 'string', help: "serve the shell from this web build instead of production's (replays)" },
@@ -144,16 +157,17 @@ export const command: GmCommand = {
       checks: checks.map(({ verdict, device, path, host, game }) => ({ verdict, device, path, host, game })),
     };
     /* A pass the API never heard of leaves the round held with nothing to post it: not done, and not the game's fault. */
-    const unrecorded = checks.length ? await recordPlayCheck(ctx, record) : undefined;
+    const unrecorded = checks.length && !flags['release-check'] ? await recordPlayCheck(ctx, record) : undefined;
     if (unrecorded && verdict === 'pass') failures.push(`check/host problem: ${unrecorded}`);
+    const finalVerdict = unrecorded && verdict === 'pass' ? 'inconclusive-host' : verdict;
     writeFileSync(
       join(out, 'play-check.json'),
-      `${JSON.stringify({ gameId: args[0], buildId: args[1], ...record, failures, unchecked, observation: results.find((item) => item.failures?.length)?.observation ?? results[0]?.observation, viewports: results }, null, 2)}\n`,
+      `${JSON.stringify({ gameId: args[0], buildId: args[1], ...(flags['release-check'] ? { releaseCheck: true, designRev: flags['release-rev'] } : {}), ...record, verdict: finalVerdict, failures, unchecked, observation: results.find((item) => item.failures?.length)?.observation ?? results[0]?.observation, viewports: results }, null, 2)}\n`,
     );
     if (cleanup.backstop !== undefined) ctx.onTestTimeout?.(cleanup.backstop);
     if (ctx.json)
       printJson(ctx, {
-        verdict,
+        verdict: finalVerdict,
         out: relative(ctx.cwd, out) || '.',
         failures,
         unchecked,
@@ -180,6 +194,18 @@ function validateArgs(ctx: Parameters<GmCommand['run']>[0], args: string[], flag
   if (!Number.isFinite(stall) || stall < 0 || stall > 60)
     throw new UsageError('--stall must be between 0 and 60 seconds', 'gm help qa play-check');
   const webDist = typeof flags['web-dist'] === 'string' ? resolve(ctx.cwd, flags['web-dist']) : undefined;
+  const releaseRev = flags['release-rev'];
+  if (
+    flags['release-check']
+      ? typeof releaseRev !== 'number' || !Number.isSafeInteger(releaseRev) || releaseRev < 0
+      : releaseRev !== undefined
+  )
+    throw new UsageError('--release-check requires a nonnegative --release-rev', 'gm help qa play-check');
+  if (flags['release-check'] && (webDist || flags.mode || flags['require-replay'] || stall))
+    throw new UsageError(
+      '--release-check must run the deployed shell with the default play path',
+      'gm help qa play-check',
+    );
   if (webDist && !existsSync(join(webDist, 'index.html')))
     throw new UsageError('--web-dist has no index.html', 'gm help qa play-check');
 }
@@ -192,6 +218,8 @@ async function runViewport(
   cleanup: { stalled: boolean; priorGameFailure: boolean; backstop?: number },
 ): Promise<number> {
   const [gameId, buildId] = args as [string, string];
+  const releaseCheck = flags['release-check'] === true;
+  const designRev = flags['release-rev'] as number | undefined;
   const timeout = flags.timeout as number;
   const stall = flags.stall as number;
   const webDist = typeof flags['web-dist'] === 'string' ? resolve(ctx.cwd, flags['web-dist']) : undefined;
@@ -201,49 +229,66 @@ async function runViewport(
   const games = api.OGM_GAMES_ORIGIN?.replace(/\/$/u, '');
   if (!app || !games || !URL.canParse(app) || !URL.canParse(games)) {
     ctx.err(`qa play-check: OGM_APP_ORIGIN and OGM_GAMES_ORIGIN must be set in ${envDir}/api.env`);
-    return EXIT.failed;
+    return EXIT.host;
   }
   const qa = readEnvFile(join(envDir, 'qa.env'));
   if (!(qa.OGM_QA_SESSION_COOKIE_NAME && qa.OGM_QA_SESSION_COOKIE)) {
     ctx.err(`qa play-check: missing the QA session in ${envDir}/qa.env; run ops/bin/ogm-qa-session`);
-    return EXIT.failed;
+    return EXIT.host;
   }
   if (qa.OGM_QA_SESSION_EXPIRES && Date.parse(qa.OGM_QA_SESSION_EXPIRES) <= Date.now()) {
     ctx.err('qa play-check: the QA session expired; run ops/bin/ogm-qa-session');
-    return EXIT.failed;
+    return EXIT.host;
   }
 
-  let build = `${games}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
-  if (api.OGM_INTERNAL_TOKEN && api.OGM_API_PORT) {
+  if (!api.OGM_INTERNAL_TOKEN || !api.OGM_API_PORT) {
+    ctx.err('qa play-check: operator artifact access is not configured');
+    return EXIT.host;
+  }
+  const readBuildJson = async (file: string): Promise<BuildJsonResult> => {
     try {
-      build = await operatorArtifactUrl({
+      const response = await operatorArtifactRead({
         apiPort: api.OGM_API_PORT,
         token: api.OGM_INTERNAL_TOKEN,
         game: gameId,
         build: buildId,
-        gamesOrigin: games,
+        file,
+        retryNotFound: true,
+        acceptMissing: releaseCheck,
       });
-    } catch (error) {
-      if (!(error instanceof AccessUnavailableError)) {
-        ctx.err(
-          `qa play-check: scoped build access refused (${error instanceof Error ? error.message : String(error)})`,
-        );
-        return EXIT.failed;
+      if (response.status === 404 && response.headers.get('x-ogm-artifact-status') === 'missing') {
+        void response.body?.cancel().catch(() => undefined);
+        return { error: `${file}: HTTP 404`, failure: 'artifact' };
       }
-      // After its retries this is the host's internal API, never the game: exit 75 so the hook plays it again later.
-      ctx.err(
-        `qa play-check: check/host problem: scoped build access unavailable after ${ACCESS_RETRY_MS.length + 1} tries (${error instanceof Error ? error.message : String(error)})`,
-      );
-      return EXIT.host;
+      if (!response.ok) return { error: `${file}: HTTP ${response.status}`, failure: 'host' };
+      try {
+        return { value: await response.json() };
+      } catch (error) {
+        return {
+          error: `${file}: ${error instanceof SyntaxError ? 'invalid JSON' : 'could not read response'}`,
+          failure: error instanceof SyntaxError ? 'artifact' : 'host',
+        };
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'operator artifact access unavailable';
+      const diagnostic =
+        error instanceof AccessUnavailableError
+          ? `check/host problem: scoped build access unavailable after ${ACCESS_RETRY_MS.length + 1} tries (${message})`
+          : `scoped build access refused (${message})`;
+      ctx.err(`qa play-check: ${diagnostic}`);
+      return { error: `${file}: ${diagnostic}`, failure: 'host' };
     }
-  }
-  const fetched = await Promise.all(
-    ['manifest.json', 'design/design.json'].map(async (name) => {
-      const result = await fetchBuildJson(new URL(name, build));
-      if (result.error) result.error = result.error.replace(/(\/d\/[^/]+\/[^/]+\/)[^/]+/u, '$1<redacted>');
-      return result;
-    }),
-  );
+  };
+  // Read both files so a malformed artifact still wins over a simultaneous host failure.
+  const fetched = await Promise.all([
+    readBuildJson('manifest.json'),
+    designRev === undefined
+      ? readBuildJson('design/design.json')
+      : releasePlayDesign({ port: api.OGM_API_PORT, token: api.OGM_INTERNAL_TOKEN, gameId, buildId, designRev }),
+  ]);
+  const candidate = releaseCheck
+    ? scopedPlayTarget(app, games, gameId, buildId, ['1', 'true'].includes(api.OGM_ENFORCE_FRAME_ASSET_AUTH ?? ''))
+    : undefined;
   const [manifestResult, docResult] = fetched;
   const manifest = manifestResult?.value as PlayManifest | undefined;
   const doc = docResult?.value;
@@ -252,12 +297,37 @@ async function runViewport(
   let replayPath: string | undefined;
   let replayVerification: ReplayRunnerResult | { skipped: string } | undefined;
   let renderer: string | null = null;
+  let observedHostProblem: string | undefined;
+  let missingArtifact: string | undefined;
   const report = (observation: PlayObservation, errors: string[], frameCount?: number, frameCheckFailed = false) => {
     const redact = (value: string) =>
       value.replace(/(\/(?:d\/[^/\s"?]+\/[^/\s"?]+|p\/[^/\s"?]+)\/)[^/\s"?]+/gu, '$1<redacted>');
     const safeObservation = JSON.parse(redact(JSON.stringify(observation))) as PlayObservation;
     const safeErrors = errors.map(redact);
-    const { verdict: outcome, ...verdict } = classifyPlay(safeObservation, safeErrors, frameCount, frameCheckFailed);
+    const {
+      verdict: judged,
+      failures,
+      unchecked,
+    } = classifyPlay(safeObservation, safeErrors, frameCount, {
+      frameCheckFailed,
+      requireInputEvidence: releaseCheck,
+    });
+    const hostStop =
+      releaseCheck &&
+      /^(?:check\/host problem:|inconclusive:)/u.test(safeObservation.stopped ?? '') &&
+      !definitivePlayFailure(safeObservation, safeErrors)
+        ? safeObservation.stopped
+        : undefined;
+    const hostProblem = observedHostProblem ?? hostStop;
+    const outcome = missingArtifact ? 'fail' : hostProblem ? 'inconclusive-host' : judged;
+    const verdict = {
+      failures: missingArtifact
+        ? [`game/shell problem: ${missingArtifact}`]
+        : hostProblem && outcome === 'inconclusive-host'
+          ? [hostProblem]
+          : failures,
+      unchecked,
+    };
     const hostFailure = outcome === 'inconclusive-host';
     const label = hostFailure ? 'inconclusive' : 'fail';
     const record = playRecord({
@@ -338,7 +408,9 @@ async function runViewport(
     tapPathDeclared: manifest
       ? typeof flags.mode === 'string'
         ? manifest.modes?.some((mode) => mode.id === flags.mode) === true
-        : startsInPlay(manifest)
+        : releaseCheck
+          ? hasTapPath(manifest)
+          : startsInPlay(manifest)
       : false,
     frameStddev: null,
     idleChange: null,
@@ -355,11 +427,19 @@ async function runViewport(
           ? [`${index === 0 ? 'manifest.json' : 'design/design.json'}: empty JSON`]
           : [],
     );
-    observation.stopped = `check/host problem: published build fetch failed: ${failures.join('; ')}`;
+    const hostOnly = fetched.every((item) => (item.error ? item.failure === 'host' : Boolean(item.value)));
+    const fetchStop = releaseCheck
+      ? 'candidate build data is invalid:'
+      : 'check/host problem: published build fetch failed:';
+    observation.stopped = `${hostOnly ? BUILD_FETCH_STOP : fetchStop} ${failures.join('; ')}`;
     return report(observation, []);
   }
   if (typeof flags.mode === 'string' && !manifest.modes?.some((mode) => mode.id === flags.mode)) {
     observation.stopped = `check/host problem: published build has no mode "${flags.mode}"`;
+    return report(observation, []);
+  }
+  if (releaseCheck && !observation.tapPathDeclared) {
+    observation.stopped = 'the candidate manifest names no play tap path';
     return report(observation, []);
   }
 
@@ -397,17 +477,25 @@ async function runViewport(
   }
   // Past the deadline the browser closes, every pending step throws, and the report still gets written.
   let deadlineExpired = false;
+  let navigationStarted = false;
+  let gameOpened = false;
   const stop = setTimeout(() => {
     deadlineExpired = true;
-    observation.stopped = `inconclusive: exceeded ${Math.round(budgetMs / 1000)} s wall-time budget (load factor ${factor.toFixed(2)}); game or host may be slow`;
+    const reason = `inconclusive: exceeded ${Math.round(budgetMs / 1000)} s wall-time budget (load factor ${factor.toFixed(2)}); game or host may be slow`;
+    observation.stopped = gameOpened ? reason : `${BROWSER_SETUP_STOP} ${reason}`;
     void browser.close();
   }, deadline - Date.now());
   let crashWatch: ReturnType<typeof verify.watchReviewCrash> | undefined;
   let memoryTimer: ReturnType<typeof setInterval> | undefined;
   let memoryPending: Promise<void> | undefined;
-  let measuredPage: Page | undefined;
+  let measuredPage: PlayPage | undefined;
+  let stopWatchingNetwork: (() => void) | undefined;
   let frameCount: number | undefined;
   let frameCheckFailed = false;
+  /* While the Back walk reloads the page, WebKit fails the old page's in-flight API calls "due to access control
+     checks" (#2213): the check's own navigation, never the game, so only those are dropped. */
+  let reloading = false;
+  const keepFault = (message: string) => navigationStarted && keepPageError(reloading, message);
   try {
     const context = await browser.newContext({
       viewport: { width: viewport.width, height: viewport.height },
@@ -423,8 +511,24 @@ async function runViewport(
     await context.addInitScript(disableBackdropFilter);
     /* A reload must open the title as a first visit does, not resume the game this check just played. */
     await context.addInitScript(forgetAway);
+    if (candidate) {
+      await context.exposeBinding('__ogmQaGameFrameFault', ({ frame, page }, message: unknown) => {
+        if (page !== measuredPage || typeof message !== 'string' || !message || !keepFault(message)) return;
+        const frameUrl = frame.url();
+        const source = URL.canParse(frameUrl) ? new URL(frameUrl) : undefined;
+        if (frame.parentFrame() === page.mainFrame() && source && scopedPlayDocument(candidate, source))
+          errors.push(`pageerror: ${message.slice(0, 300)}`);
+        else observedHostProblem ??= 'check/host problem: a browser script outside the candidate game frame failed';
+      });
+      await context.addInitScript(observeGameFrameFaults);
+    }
     const page = await context.newPage();
     measuredPage = page;
+    if (candidate)
+      stopWatchingNetwork = watchScopedPlayNetwork(page, candidate, (kind, problem) => {
+        if (kind === 'artifact') missingArtifact ??= problem;
+        else observedHostProblem ??= problem;
+      });
     crashWatch = verify.watchReviewCrash(page, browser);
     observation.peakJsHeapBytes = null;
     observation.peakDecodedImageBytes = null;
@@ -445,51 +549,29 @@ async function runViewport(
     };
     sampleMemory();
     memoryTimer = setInterval(sampleMemory, 1000);
-    const scoped = new URL(build).pathname.match(/^\/d\/[^/]+\/[^/]+\/([A-Za-z0-9_-]{43,2048})\//u);
-    if (scoped)
-      await page.route(`${app}/api/v1/artifacts/grant`, async (route) => {
-        const body = route.request().postDataJSON() as { gameId?: unknown; buildId?: unknown };
-        if (body?.gameId !== gameId || body.buildId !== buildId) return route.fallback();
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ grant: scoped[1] }),
-        });
-      });
-    /* While the Back walk reloads the page, WebKit fails the old page's in-flight API calls "due to access control
-       checks" (#2213): the check's own navigation, never the game, so only those are dropped. */
-    let reloading = false;
-    page.on('pageerror', (error) => {
-      if (keepPageError(reloading, error.message)) errors.push(`pageerror: ${error.message.slice(0, 300)}`);
+    await installPlayRoutes(page, app, {
+      gameId,
+      buildId,
+      title: manifest.title ?? gameId,
+      doc,
+      ...(designRev === undefined ? {} : { designRev }),
     });
-    const prefix = `/api/v1/games/${gameId}`;
-    const title = manifest.title ?? gameId;
-    await page.route(`${app}/api/v1/games/${gameId}**`, async (route) => {
-      const request = route.request();
-      const path = new URL(request.url()).pathname;
-      if (path !== prefix && !path.startsWith(`${prefix}/`)) return route.continue();
-      const answer = gameApiAnswer({
-        gameId,
-        buildId,
-        title,
-        doc,
-        method: request.method(),
-        path: path.slice(prefix.length),
+    if (!releaseCheck)
+      page.on('pageerror', (error) => {
+        if (keepFault(error.message)) errors.push(`pageerror: ${error.message.slice(0, 300)}`);
       });
-      return route.fulfill({
-        status: answer.status,
-        ...(answer.body === undefined ? {} : { contentType: 'application/json', body: JSON.stringify(answer.body) }),
-      });
-    });
     if (webDist) await serveShell(page, app, webDist);
 
     const opened = Date.now();
     progress('opening the game');
     const opening = `${app}/g/${encodeURIComponent(gameId)}?test=1&build=${encodeURIComponent(buildId)}`;
     observation.steps!.push(typeof flags.mode === 'string' ? `open the game (mode ${flags.mode})` : 'open the game');
-    await page.goto(opening, {
-      timeout: left(30_000 * factor),
-    });
+    // Page errors can identify a game failure during navigation, even if navigation itself does not complete.
+    navigationStarted = true;
+    const openingTimeout = left(30_000 * factor);
+    if (candidate) await openScopedPlay(page, opening, candidate, openingTimeout);
+    else await page.goto(opening, { timeout: openingTimeout });
+    gameOpened = true;
     const state = () =>
       page
         .evaluate(() => {
@@ -514,7 +596,11 @@ async function runViewport(
       if (now.bridge === 'ready' && frameAt !== undefined && (done || Date.now() - frameAt > 15_000)) break;
       // A stall the shell recovers from is fine (#1267); an error that holds for 30 s is what a player sees.
       errorSince = now.bridge === 'error' ? (errorSince ?? Date.now()) : undefined;
-      if (errorSince !== undefined && Date.now() - errorSince > 30_000) break;
+      if (errorSince !== undefined && Date.now() - errorSince > 30_000) {
+        if (releaseCheck && !now.trace.some((entry) => entry.dir === 'in' && entry.t === 'error'))
+          observation.stopped = 'inconclusive: the shell reported a bridge error without a game error';
+        break;
+      }
       if (Date.now() > bootEnd) {
         observation.stopped = bootDeadlineFailure(now.bridge, frameAt !== undefined);
         break;
@@ -547,9 +633,11 @@ async function runViewport(
             if (Date.now() >= deadline - 1_000)
               observation.stopped = 'inconclusive: wall-time budget expired while waiting for a tap';
             else if (error instanceof Error && error.name === 'TimeoutError') {
-              const starvedLine = await starved().catch(() => undefined);
+              const starvedLine = await starved().catch(() =>
+                releaseCheck ? 'check/host problem: could not measure renderer after tap timeout' : undefined,
+              );
               if (starvedLine) observation.stopped ??= starvedLine;
-              else {
+              else if (!releaseCheck || !observation.stopped) {
                 observation.tapFailed = text;
                 observation.tapError = tapErrorTail(error.message);
               }
@@ -561,13 +649,27 @@ async function runViewport(
       }
       if (!observation.stopped) await page.waitForTimeout(3_000);
       const frame = observation.stopped ? null : await page.locator('.game-frame').boundingBox();
-      if (frame && observation.tapFailed === undefined) {
+      const canTryInput = frame && observation.tapFailed === undefined;
+      const visibleControlBox = async (control: ReturnType<PlayPage['locator']>, required = false) => {
+        if (required) {
+          // The frame sends its gameplay controls to the shell after the play tap.
+          try {
+            await control.waitFor({ state: 'visible', timeout: left(10_000) });
+          } catch (error) {
+            if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error;
+            const starvation = observation.stopped ? undefined : await starved();
+            observation.stopped ??= starvation ?? 'the required mobile move stick is missing';
+            return null;
+          }
+        } else if (!(await control.isVisible())) return null;
+        const box = await control.boundingBox({ timeout: left(5_000) });
+        if (!box) throw new Error('a mobile control disappeared before input');
+        return box;
+      };
+      const moveStick = page.locator('[data-stick="move"]').first();
+      const stick = canTryInput ? await visibleControlBox(moveStick, releaseCheck && observation.expectsStick) : null;
+      if (frame && canTryInput && !observation.stopped) {
         const shot = () => page.screenshot({ clip: frame, scale: 'css', timeout: left(20_000 * factor) });
-        const stick = await page
-          .locator('[data-stick="move"]')
-          .first()
-          .boundingBox()
-          .catch(() => null);
         // The stick moves with the input: measure the game's drawn area only.
         // Its nub travels up to 22 px past the stick's box (packages/host/src/overlay.ts).
         const nub = 22;
@@ -608,22 +710,18 @@ async function runViewport(
           baseline.idlePeak,
           !baseline.settled,
         ];
-        const dpad = await page
-          .locator('[data-stick="move"][data-dpad] [data-direction="right"]')
-          .first()
-          .boundingBox()
-          .catch(() => null);
+        const right = page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first();
+        const dpad = stick ? await visibleControlBox(right) : null;
         const key = moveKey(manifest);
-        const input: PlayInput = stick ? 'stick' : key ? 'key' : 'swipe';
+        const tapButton = page.locator('button[data-action]:visible:not([aria-disabled="true"])').first();
+        const hostTap = releaseCheck && !stick && !key && (await tapButton.isVisible());
+        const input: PlayInput = stick ? 'stick' : key ? 'key' : hostTap ? 'tap' : 'swipe';
         observation.mouseSwipe = input === 'swipe';
         observation.syntheticTouch = input === 'stick';
-        const touchTarget = dpad
-          ? page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first()
-          : stick
-            ? page.locator('[data-stick="move"]').first()
-            : null;
+        const touchTarget = dpad ? right : stick ? moveStick : null;
         await keepState();
         if (input === 'key') await page.keyboard.down(key!);
+        else if (input === 'tap') await tapButton.tap({ timeout: left(10_000) });
         else {
           const from = dpad
             ? { x: dpad.x + dpad.width / 2, y: dpad.y + dpad.height / 2 }
@@ -659,10 +757,12 @@ async function runViewport(
         const afterState = await gameState();
         if (input === 'key') await page.keyboard.up(key!);
         else if (touchTarget) await touchTarget.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch' });
-        else await page.mouse.up();
+        else if (input === 'swipe') await page.mouse.up();
         writeFileSync(join(out, 'input.png'), moved);
         observation.input = input;
-        observation.steps!.push(input === 'key' ? `hold ${key} 800 ms` : `${dpad ? 'd-pad' : input} right`);
+        observation.steps!.push(
+          input === 'key' ? `hold ${key} 800 ms` : input === 'tap' ? 'tap gameplay' : `${dpad ? 'd-pad' : input} right`,
+        );
         observation.inputChange = await changedShare(idle, moved, exclude, area);
         observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
         progress(
@@ -743,16 +843,19 @@ async function runViewport(
   } catch (error) {
     const message = error instanceof Error ? error.message.split('\n')[0]! : String(error);
     errors.push(`check: ${message}`);
-    observation.stopped =
-      !deadlineExpired && crashWatch?.crashed()
+    observation.stopped = !gameOpened
+      ? (observation.stopped ?? `${BROWSER_SETUP_STOP} ${message}`)
+      : !deadlineExpired && crashWatch?.crashed()
         ? 'WebKit tab crash'
         : (observation.stopped ?? `check/host problem: ${message}`);
   } finally {
+    stopWatchingNetwork?.();
     if (memoryTimer) clearInterval(memoryTimer);
     await memoryPending;
     crashWatch?.dispose();
     clearTimeout(stop);
-    if (await verify.pageExceededMemory(browser)) observation.stopped = 'page exceeded 4 GB';
+    if (await verify.pageExceededMemory(browser))
+      observation.stopped = gameOpened ? 'page exceeded 4 GB' : `${BROWSER_SETUP_STOP} browser exceeded 4 GB`;
     if (
       measuredPage &&
       judgePlay(
@@ -775,7 +878,11 @@ async function runViewport(
       if (error instanceof BrowserStoppedError) {
         cleanup.stalled = true;
         cleanup.backstop =
-          cleanup.priorGameFailure || definitivePlayFailure(observation, errors) ? EXIT.failed : EXIT.host;
+          cleanup.priorGameFailure ||
+          missingArtifact ||
+          (!observedHostProblem && definitivePlayFailure(observation, errors))
+            ? EXIT.failed
+            : EXIT.host;
       }
     }
     slot.release();
@@ -784,7 +891,7 @@ async function runViewport(
 }
 
 /** Serve the shell's own files from a local web build; the API and auth still go to production. */
-async function serveShell(page: Page, app: string, dist: string): Promise<void> {
+async function serveShell(page: PlayPage, app: string, dist: string): Promise<void> {
   const root = resolve(dist);
   await page.route(`${app}/**`, async (route) => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname);

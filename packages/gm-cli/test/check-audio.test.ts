@@ -89,6 +89,36 @@ it.skipIf(!ffmpegAvailable)(
     const peakFail = await gm(['check', 'audio', '--file', peak], { cwd: root });
     expect(peakFail.code).toBe(1);
     expect(peakFail.err.join('\n')).toContain('true peak is above the -1 dBFS maximum');
+
+    const miniCue = `${'a'.repeat(64)}.mp3`;
+    const builtAssets = join(root, 'public', 'a');
+    mkdirSync(builtAssets);
+    execFileSync('ffmpeg', [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-i',
+      peak,
+      '-af',
+      'volume=1.2',
+      '-ac',
+      '1',
+      '-ar',
+      '22050',
+      '-b:a',
+      '64k',
+      join(builtAssets, miniCue),
+    ]);
+    writeFileSync(
+      join(publicDir, 'manifest.json'),
+      JSON.stringify({
+        tiers: ['mini'],
+        assets: { 'mini-cue': { file: { mini: `/a/${miniCue}`, '*': '/a/cue.wav' } } },
+      }),
+    );
+    const miniFail = await gm(['check', 'audio', '--file', loud], { cwd: root });
+    expect(miniFail.code).toBe(1);
+    expect(miniFail.err.join('\n')).toContain('cue mini-cue peak is above the -1 dBFS maximum');
     rmSync(root, { recursive: true, force: true });
   },
   30_000,

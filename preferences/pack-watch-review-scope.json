@@ -1,0 +1,15 @@
+{
+  "id": "pack-watch-review-scope",
+  "date": "2026-12-11",
+  "quote": "close all asset cards from review, that was way too many to pick from. i mainly want updates from artists of existing packs i own + big bundle sales.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2480",
+  "scope": "all",
+  "topic": "pack-watch-review-scope",
+  "value": "owned-pack-updates-and-multi-pack-sales",
+  "owner_ticket": 2480,
+  "check": {
+    "kind": "review-only",
+    "reason": "The pack-watch fresh and review commands filter by finding kind and owned pack ID. Confirm the advertised bundle contents and sale terms against the store page."
+  },
+  "status": "active"
+}

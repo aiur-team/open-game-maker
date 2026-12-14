@@ -1,4 +1,10 @@
-import { AiurHttpError, AiurUnavailableError, type AiurClient } from '@ogm/aiur-client';
+import {
+  AiurHttpError,
+  AiurUnavailableError,
+  hasCompleteTicketUsage,
+  type AiurClient,
+  type TicketUsage,
+} from '@ogm/aiur-client';
 import { Reservation, type JobStage } from '@ogm/contracts';
 import { schema, type Db, type Sqlite } from '@ogm/db';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
@@ -33,7 +39,7 @@ export type UsageReconcilerDeps = {
 const ACTIVE_STATES = ['filed', 'running', 'paused_budget'] as const;
 const RECONCILE_STATES = [...ACTIVE_STATES, 'done', 'failed', 'cancelled'] as const;
 const TERMINAL_STAGES = new Set<JobStage>(['done', 'failed', 'cancelled', 'out_of_budget']);
-const RETRYABLE_SKIPS = new Set(['daemon_unavailable', 'usage_unavailable']);
+const RETRYABLE_SKIPS = new Set(['daemon_unavailable', 'usage_unavailable', 'usage_ticket_mismatch', 'usage_stale']);
 const UNRESOLVABLE_RETRY_MS = 5 * 60_000;
 
 function nowFor(deps: UsageReconcilerDeps): Date {
@@ -46,7 +52,14 @@ function usageNote(coverageStatus: string): string {
 }
 
 function money(value: string | undefined): number {
-  return safeMicro(usdToMicro(value ?? '0'));
+  // Aiur preserves decimal precision beyond the integer micro-dollars the ledger can store.
+  return safeMicro(usdToMicro((value ?? '0').replace(/(\.\d{6})\d+$/, '$1')));
+}
+
+function ticketCoverage(usage: TicketUsage, hasUnattributedUsage: boolean): string {
+  if (!hasUnattributedUsage && hasCompleteTicketUsage(usage)) return 'complete';
+  const status = usage.totals.api_equivalent.coverage.status;
+  return status === 'known' || status === 'complete' ? 'partial' : status;
 }
 
 export function createApplyUsage(deps: LifecycleDeps): ApplyUsage {
@@ -69,12 +82,13 @@ export async function reconcileJob(
   if (!job) return { skipped: 'job_not_found' };
   if (job.aiurRepo === null || job.aiurIssueNumber === null) return { skipped: 'job_not_filed' };
   const { aiurRepo, aiurIssueNumber } = job;
+  const ticketNumber = String(aiurIssueNumber);
   const client = await deps.daemonFor(job.gameId);
   if (client === null) return { skipped: 'daemon_unavailable' };
 
-  let usage: Awaited<ReturnType<AiurClient['usage']>>;
+  let usage: TicketUsage;
   try {
-    usage = await client.usage(String(job.aiurIssueNumber));
+    usage = await client.usage(ticketNumber);
   } catch (error) {
     if (
       error instanceof AiurHttpError &&
@@ -85,6 +99,15 @@ export async function reconcileJob(
     if (error instanceof AiurUnavailableError) return { skipped: 'daemon_unavailable' };
     throw error;
   }
+
+  const { owner, repository, identifier } = usage.ticket;
+  // Aiur resolves the number in its configured repository, which can differ from the job's repository.
+  if (identifier !== ticketNumber || `${owner}/${repository}`.toLowerCase() !== aiurRepo.toLowerCase()) {
+    deps.log?.({ event: 'usage-reconcile-ticket-mismatch', jobId });
+    return { skipped: 'usage_ticket_mismatch' };
+  }
+  // A terminal job stops polling after release, so wait for the projection to catch up first.
+  if (usage.state === 'stale' || usage.freshness.status === 'stale') return { skipped: 'usage_stale' };
 
   const { usageMicroUsd, coverage, pessimisticMicroUsd } = deps.sqlite.transaction(() => {
     const observedAt = nowFor(deps);
@@ -97,17 +120,25 @@ export async function reconcileJob(
         .all()
         .map((sample) => [sample.runId, sample.apiEquivalentMicro] as const),
     );
+    let latestRunId = job.aiurRunId;
+    let hasUnattributedUsage = false;
     for (const session of usage.sessions) {
+      const runId = session.run_id;
+      if (runId === null) {
+        hasUnattributedUsage = true;
+        continue;
+      }
+      latestRunId = runId;
       const apiEquivalentMicro = money(session.api_equivalent.amount.USD);
       const providerReportedMicro = money(session.provider_reported.USD);
-      const previous = previousSamples.get(session.run_id);
+      const previous = previousSamples.get(runId);
       // The ledger write comes first: a crash can repeat it safely, while a sample written first could hide missing usage.
       if (previous === undefined || apiEquivalentMicro > previous) {
         recordUsage({
           db: deps.db,
           jobId: job.id,
           microUsd: apiEquivalentMicro,
-          runId: session.run_id,
+          runId,
           at: observedAt,
           zone: settings.resetZone,
           note: usageNote(session.api_equivalent.coverage.status),
@@ -117,7 +148,7 @@ export async function reconcileJob(
         .insert(schema.usageSamples)
         .values({
           jobId: job.id,
-          runId: session.run_id,
+          runId,
           repo: aiurRepo,
           issue: aiurIssueNumber,
           providerReportedMicro,
@@ -140,8 +171,7 @@ export async function reconcileJob(
     }
 
     const total = money(usage.totals.api_equivalent.amount.USD);
-    const coverage = usage.totals.api_equivalent.coverage.status;
-    const latestRunId = usage.sessions.at(-1)?.run_id ?? job.aiurRunId;
+    const coverage = ticketCoverage(usage, hasUnattributedUsage);
     const current = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!;
     const usageMicroUsd = Math.max(current.usageMicroUsd, total);
     if (

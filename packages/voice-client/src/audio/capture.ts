@@ -5,6 +5,7 @@ const TARGET_RATE = 16_000;
 export interface CaptureHandle {
   context: AudioContext;
   setMuted(muted: boolean): void;
+  recoverSource(): Promise<void>;
   stop(): void;
 }
 
@@ -82,8 +83,29 @@ export async function startCapture(
   const nodes: AudioNode[] = [];
   let stopped = false;
   let analyser: AnalyserNode;
-
+  let processor: AudioNode;
+  let source: MediaStreamAudioSourceNode | undefined;
   let muted = false;
+  let recovering = false;
+  const attachSource = (nextStream: MediaStream) => {
+    const tracks = nextStream.getAudioTracks();
+    if (!tracks.length || tracks.some((track) => track.readyState === 'ended')) throw new Error('Microphone ended');
+    for (const track of tracks) {
+      track.enabled = !muted;
+      track.addEventListener(
+        'ended',
+        () => {
+          if (!stopped && stream === nextStream) onFailure?.();
+        },
+        { once: true },
+      );
+    }
+    const nextSource = context.createMediaStreamSource(nextStream);
+    nextSource.connect(analyser);
+    nextSource.connect(processor);
+    source?.disconnect();
+    source = nextSource;
+  };
   const publish = (samples: Float32Array) => {
     const pcm = resamplePcm16(samples, context.sampleRate);
     onChunk(bytesToBase64(new Uint8Array(pcm.buffer)));
@@ -96,10 +118,8 @@ export async function startCapture(
   };
 
   try {
-    const source = context.createMediaStreamSource(stream);
     analyser = context.createAnalyser();
-    source.connect(analyser);
-    nodes.push(source, analyser);
+    nodes.push(analyser);
 
     if (context.audioWorklet) {
       await context.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
@@ -107,37 +127,26 @@ export async function startCapture(
       const muted = context.createGain();
       muted.gain.value = 0;
       worklet.port.onmessage = (event: MessageEvent<Float32Array>) => publish(event.data);
-      source.connect(worklet);
       worklet.connect(muted);
       muted.connect(context.destination);
       nodes.push(worklet, muted);
+      processor = worklet;
     } else {
       console.warn('AudioWorklet is unavailable; using legacy microphone capture.');
-      const processor = context.createScriptProcessor(4096, 1, 1);
+      const scriptProcessor = context.createScriptProcessor(4096, 1, 1);
       const muted = context.createGain();
       muted.gain.value = 0;
-      processor.addEventListener('audioprocess', (event) => {
+      scriptProcessor.addEventListener('audioprocess', (event) => {
         publish(event.inputBuffer.getChannelData(0));
       });
-      source.connect(processor);
-      processor.connect(muted);
+      scriptProcessor.connect(muted);
       muted.connect(context.destination);
-      nodes.push(processor, muted);
+      nodes.push(scriptProcessor, muted);
+      processor = scriptProcessor;
     }
 
     await resumed;
-    const audioTracks = stream.getAudioTracks();
-    if (!audioTracks.length || audioTracks.some((track) => track.readyState === 'ended'))
-      throw new Error('Microphone ended');
-    for (const track of audioTracks) {
-      track.addEventListener(
-        'ended',
-        () => {
-          if (!stopped) onFailure?.();
-        },
-        { once: true },
-      );
-    }
+    attachSource(stream);
   } catch (error) {
     for (const track of stream.getTracks()) track.stop();
     releaseSession();
@@ -152,9 +161,29 @@ export async function startCapture(
       if (isMuted) onLevel?.(0);
       for (const track of stream.getAudioTracks()) track.enabled = !isMuted;
     },
+    async recoverSource() {
+      // Safari can leave the input track muted after a system speech utterance ends (WebKit #218815).
+      if (stopped || recovering || !stream.getAudioTracks().some((track) => track.muted)) return;
+      recovering = true;
+      stream.getTracks().forEach((track) => track.stop());
+      try {
+        const next = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
+        if (stopped) {
+          next.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        stream = next;
+        attachSource(stream);
+      } catch {
+        if (!stopped) onFailure?.();
+      } finally {
+        recovering = false;
+      }
+    },
     stop() {
       if (stopped) return;
       stopped = true;
+      source?.disconnect();
       for (const node of nodes) node.disconnect();
       for (const track of stream.getTracks()) track.stop();
       releaseSession();

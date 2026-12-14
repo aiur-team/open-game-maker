@@ -1,0 +1,75 @@
+.admin-import-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-import-daemon {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.admin-import-visibility {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-import-visibility > span {
+  padding: 0 4px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-label-font);
+  letter-spacing: var(--ogm-component-label-tracking);
+  text-transform: uppercase;
+}
+
+.admin-import-submit {
+  margin-top: 4px;
+}
+
+.admin-import-error {
+  margin: 0;
+  color: var(--ogm-role-danger-ink);
+}
+
+.admin-import-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 26px 18px 20px;
+  text-align: center;
+}
+
+.admin-import-result > h2 {
+  font: var(--ogm-component-sheet-title-font);
+  overflow-wrap: anywhere;
+}
+
+.admin-import-result > dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  width: 100%;
+  margin: 14px 0;
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.3 var(--ogm-font-body);
+  text-align: left;
+}
+
+.admin-import-result > dl > div {
+  display: contents;
+}
+
+.admin-import-result dt {
+  color: var(--ogm-ink-muted);
+}
+
+.admin-import-result dd {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

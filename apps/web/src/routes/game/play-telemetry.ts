@@ -78,6 +78,7 @@ export function usePlayTelemetry(input: {
 
   useEffect(() => {
     if (!failed || !gameId || !(live || designLoadFailed)) return;
+    if (!designLoadFailed && frameState.errorCode === 'runtime-unsupported') return;
     const code = designLoadFailed ? 'design-load-failed' : (frameState.errorCode ?? 'frame-error');
     reportCrash({
       crash: BRIDGE_TIMEOUTS.has(code) ? 'bridge_timeout' : 'try_again',

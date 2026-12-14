@@ -56,6 +56,24 @@ it('keeps the fill aligned with stepped and continuous range values', () => {
   expect(slider).toHaveStyle('--ogm-slider-fill: 100%');
 }, 30_000);
 
+it('shows a slider reset only while changed and returns focus to the range after resetting', () => {
+  const onReset = vi.fn();
+  const reset = { label: 'Reset damage', onReset };
+  const { rerender } = render(<GlassSlider aria-label="Damage" value={1} changed={false} reset={reset} readOnly />);
+  const slider = screen.getByRole('slider', { name: 'Damage' });
+  expect(screen.queryByRole('button', { name: 'Reset damage' })).toBeNull();
+  rerender(<GlassSlider aria-label="Damage" value={2} displayValue="2×" changed reset={reset} onChange={vi.fn()} />);
+  expect(slider).toHaveAttribute('data-changed', 'true');
+  expect(screen.getByText('2×')).toBeVisible();
+  const resetButton = screen.getByRole('button', { name: 'Reset damage' });
+  resetButton.focus();
+  fireEvent.click(resetButton);
+  expect(onReset).toHaveBeenCalledOnce();
+  expect(slider).toHaveFocus();
+  rerender(<GlassSlider aria-label="Damage" value={2} changed reset={reset} readOnly />);
+  expect(resetButton).toBeDisabled();
+}, 30_000);
+
 it('connects a field label to its control', () => {
   render(
     <GlassField id="email" label="Email">

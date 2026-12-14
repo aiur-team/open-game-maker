@@ -26,7 +26,8 @@ import { latestPublishedPrototypeRound, submitRound } from '../review-rounds/sto
 import { withArtifactMutation } from '../builds/artifact-lock.js';
 import { plannerRequest } from './new-game.js';
 import { newGameContext } from '../new-game/context.js';
-import { getAttachment, readBlob } from '../build-chat/attachments.js';
+import { gameLogoSelection } from '../new-game/logos.js';
+import { readBlob } from '../build-chat/attachments.js';
 import { admitPlannerChild, plannerChildStatus } from './planner-child.js';
 import { HttpError } from '../app/errors.js';
 import { AdmissionRefused } from '../jobs/admission.js';
@@ -37,6 +38,8 @@ import type { PreviewTicketVerifier } from './ticket.js';
 
 const exec = promisify(execFile);
 const requestName = /^[0-9a-f-]{36}\.json$/u;
+const SCAN_INTERVAL_MS = 2_000;
+const SCAN_LOG_INTERVAL_MS = 60_000;
 const SHA = /^[0-9a-f]{40}$/u;
 const ticketPattern = /^[1-9]\d{0,15}$/u;
 const branchPattern = /^[A-Za-z0-9_-]{1,200}$/u;
@@ -212,6 +215,17 @@ async function processRequest(
         !(await verifyTicket(`${game.githubOwner}/${game.githubRepo}`, data.ticket, data.slug, !!repoGrant))
       )
         throw new Error('unauthorized');
+      if (data.kind === 'game-logo') {
+        const logo = await gameLogoSelection(deps, game);
+        const bytes = logo?.status === 'ready' && (await readBlob(deps.blobStore, logo.hash));
+        const result = bytes
+          ? { data: bytes.toString('base64') }
+          : logo
+            ? { status: logo.status === 'pending' ? 'pending' : 'failed' }
+            : null;
+        await response.writeFile(Buffer.from(JSON.stringify({ state: 'done', result })));
+        return;
+      }
       if (data.kind === 'planner-worker-context') {
         const repo = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
         const job = deps.db
@@ -285,16 +299,14 @@ async function processRequest(
           await response.writeFile(Buffer.from(JSON.stringify({ state: 'done', result: childResult })));
           return;
         }
-        const context = newGameContext(deps.db, deps.sqlite, requestId);
-        if (!context) throw new Error('unauthorized');
-        let result: unknown = context;
+        const access = await newGameContext(deps, requestId);
+        if (!access) throw new Error('unauthorized');
+        let result: unknown = access.context;
         if (data.kind === 'new-game-attachment') {
-          const attachment = context.attachments.find((item) => item.id === data.attachment);
-          const row = attachment && getAttachment(deps.sqlite, attachment.id);
-          const bytes = row && (await readBlob(deps.blobStore, row.blobHash));
-          if (!attachment || !bytes || !plannerRequest(deps.db, repo, Number(data.ticket), game.id))
+          const attachment = data.attachment && (await access.readAttachment(data.attachment));
+          if (!attachment || !plannerRequest(deps.db, repo, Number(data.ticket), game.id))
             throw new Error('unauthorized');
-          result = { id: attachment.id, data: Buffer.from(bytes).toString('base64') };
+          result = { id: data.attachment, data: attachment.bytes.toString('base64') };
         }
         await response.writeFile(Buffer.from(JSON.stringify({ state: 'done', result })));
         return;
@@ -807,53 +819,72 @@ async function refreshCredential(
   }
 }
 
+type ScanCounts = { directoriesVisited: number; worktreesFound: number; repositoryGrants: number };
+
+async function scanWorkspace(
+  deps: AppDeps,
+  home: string,
+  root: string,
+  verifyTicket: PreviewTicketVerifier,
+  daemon: { slug: string; repo: string },
+): Promise<void> {
+  const hash = createHash('sha256').update(root).digest('hex');
+  const secretRoot = join(home, '.config/ogm/daemons', daemon.slug);
+  const grant = await readFile(join(secretRoot, 'preview-grants', `${hash}.json`), 'utf8')
+    .then(
+      (text) => JSON.parse(text) as { ticket: string; game: string; grant: string },
+      () => null,
+    )
+    .catch(() => null);
+  const secret = await readFile(join(secretRoot, 'hook-secret'), 'utf8').catch(() => '');
+  if (grant && secret.trim())
+    await refreshCredential(
+      root,
+      secret.trim(),
+      daemon.repo,
+      grant.ticket,
+      grant.game,
+      grant.grant,
+      verifyTicket,
+      false,
+    );
+
+  const directory = join(root, '.gm', 'preview');
+  const actual = await realpath(directory).catch(() => '');
+  if (actual !== directory) return;
+  const files = await readdir(directory).catch(() => []);
+  for (const file of files) if (requestName.test(file)) await processRequest(deps, home, directory, file, verifyTicket);
+}
+
 async function scanDirectory(
   deps: AppDeps,
   home: string,
   root: string,
   depth: number,
   verifyTicket: PreviewTicketVerifier,
-  daemon?: { slug: string; repo: string },
+  daemon: { slug: string; repo: string },
+  counts: ScanCounts,
 ): Promise<void> {
   if (depth > 6) return;
+  counts.directoriesVisited += 1;
   const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+  const worktree = entries.some((entry) => entry.name === '.git' && (entry.isFile() || entry.isDirectory()));
+  // Managed hooks write at the checkout root. A worktree’s game, build, and asset trees are not sibling workspaces.
+  if (worktree) counts.worktreesFound += 1;
   for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name === '.git') continue;
-    const path = join(root, entry.name);
-    if (entry.name === '.gm') {
-      if (daemon) {
-        const hash = createHash('sha256').update(root).digest('hex');
-        const secretRoot = join(home, '.config/ogm/daemons', daemon.slug);
-        const grant = await readFile(join(secretRoot, 'preview-grants', `${hash}.json`), 'utf8')
-          .then(
-            (text) => JSON.parse(text) as { ticket: string; game: string; grant: string },
-            () => null,
-          )
-          .catch(() => null);
-        const secret = await readFile(join(secretRoot, 'hook-secret'), 'utf8').catch(() => '');
-        if (grant && secret.trim())
-          await refreshCredential(
-            root,
-            secret.trim(),
-            daemon.repo,
-            grant.ticket,
-            grant.game,
-            grant.grant,
-            verifyTicket,
-            false,
-          );
-      }
-      const directory = join(path, 'preview');
-      const actual = await realpath(directory).catch(() => '');
-      if (actual !== directory) continue;
-      const files = await readdir(directory).catch(() => []);
-      for (const file of files)
-        if (requestName.test(file)) await processRequest(deps, home, directory, file, verifyTicket);
-    } else await scanDirectory(deps, home, path, depth + 1, verifyTicket, daemon);
+    if (!entry.isDirectory() || entry.name === 'node_modules') continue;
+    if (entry.name === '.gm') await scanWorkspace(deps, home, root, verifyTicket, daemon);
+    else if (!worktree)
+      await scanDirectory(deps, home, join(root, entry.name), depth + 1, verifyTicket, daemon, counts);
   }
 }
 
-async function scanRepositoryGrants(deps: AppDeps, home: string, verifyTicket: PreviewTicketVerifier): Promise<void> {
+async function scanRepositoryGrants(
+  deps: AppDeps,
+  home: string,
+  verifyTicket: PreviewTicketVerifier,
+  counts: ScanCounts,
+): Promise<void> {
   const games = await deps.db
     .select({ owner: schema.games.githubOwner, repo: schema.games.githubRepo })
     .from(schema.games);
@@ -884,6 +915,7 @@ async function scanRepositoryGrants(deps: AppDeps, home: string, verifyTicket: P
         createHash('sha256').update(data.workspace).digest('hex') + '.json' !== file
       )
         continue;
+      counts.repositoryGrants += 1;
       await refreshCredential(
         data.workspace,
         secret.trim(),
@@ -915,32 +947,53 @@ export async function scanPreviewRelay(
   deps: AppDeps,
   home = homedir(),
   verifyTicket: PreviewTicketVerifier = async () => false,
-): Promise<void> {
-  await scanRepositoryGrants(deps, home, verifyTicket);
+): Promise<ScanCounts> {
+  const counts: ScanCounts = { directoriesVisited: 0, worktreesFound: 0, repositoryGrants: 0 };
+  await scanRepositoryGrants(deps, home, verifyTicket, counts);
   const rows = await deps.db
     .select({ slug: schema.gameDaemons.slug, repo: schema.gameDaemons.repo })
     .from(schema.gameDaemons);
   for (const { slug, repo } of rows) {
     if (!/^[A-Za-z0-9_-]+$/u.test(slug)) continue;
     const root = join(home, '.local/share/ogm/daemons', slug, 'workspaces');
-    await scanDirectory(deps, home, root, 0, verifyTicket, { slug, repo });
+    await scanDirectory(deps, home, root, 0, verifyTicket, { slug, repo }, counts);
   }
+  return counts;
 }
 
 export function startPreviewRelay(deps: AppDeps, verifyTicket: PreviewTicketVerifier): void {
   let running = false;
+  let lastScanLog = Number.NEGATIVE_INFINITY;
+  let maxScanMs = 0;
+  let completedScans = 0;
+  let skippedScans = 0;
   const scan = async () => {
-    if (running) return;
+    if (running) {
+      skippedScans += 1;
+      return;
+    }
     running = true;
+    const started = performance.now();
     try {
-      await scanPreviewRelay(deps, homedir(), verifyTicket);
+      const counts = await scanPreviewRelay(deps, homedir(), verifyTicket);
+      const finished = performance.now();
+      const scanMs = Math.round(finished - started);
+      maxScanMs = Math.max(maxScanMs, scanMs);
+      completedScans += 1;
+      if (finished - lastScanLog >= SCAN_LOG_INTERVAL_MS) {
+        lastScanLog = finished;
+        deps.log({ event: 'preview_relay_scan', scanMs, maxScanMs, completedScans, skippedScans, ...counts });
+        maxScanMs = 0;
+        completedScans = 0;
+        skippedScans = 0;
+      }
     } catch (error) {
       deps.log({ event: 'preview_relay_scan_failed', reason: error instanceof Error ? error.message : 'Error' });
     } finally {
       running = false;
     }
   };
-  const timer = setInterval(() => void scan(), 2000);
+  const timer = setInterval(() => void scan(), SCAN_INTERVAL_MS);
   timer.unref();
   void scan();
 }

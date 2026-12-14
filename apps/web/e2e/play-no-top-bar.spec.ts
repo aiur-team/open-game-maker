@@ -113,7 +113,7 @@ async function failGame(page: Page): Promise<void> {
 }
 
 function fixture(page: Page) {
-  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/d/`));
+  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame) throw new Error('Bridge fixture frame is missing');
   return frame;
 }

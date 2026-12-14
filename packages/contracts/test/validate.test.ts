@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { run } from '../src/bin/validate-cards.js';
+import type { AssetCard } from '../src/card.js';
 import { checkDocuments } from '../src/validate.js';
 import { cardFixtureDocs, negativeFixture } from './helpers.js';
 
@@ -29,6 +30,21 @@ describe('document checks', () => {
     const snapshot = readFileSync(new URL('__snapshots__/validate-mjs.txt', import.meta.url), 'utf8').trimEnd();
     expect(legacyLines).toBe(snapshot);
   });
+
+  it.each(['different', 'missing', 'different primary'] as const)(
+    'rejects a layout when its card hash is %s',
+    (hashState) => {
+      const docs = cardFixtureDocs();
+      const card = docs.find(({ file }) => file === 'map-profantasy-example-dungeon.json')!.doc as AssetCard;
+      if (hashState === 'different') card.source!.content_hash = `sha256:${'f'.repeat(64)}`;
+      if (hashState === 'missing') delete card.source!.content_hash;
+      if (hashState === 'different primary') card.source!.files[0]!.sha256 = `sha256:${'f'.repeat(64)}`;
+
+      const result = checkDocuments(docs);
+      expect(result.ok).toBe(false);
+      expect(result.results).toContainEqual(expect.objectContaining({ check: 'spec-source-hash', ok: false }));
+    },
+  );
 
   for (const [file, check] of Object.entries(expectedFailure)) {
     it(`${file} fails only ${check}`, () => {

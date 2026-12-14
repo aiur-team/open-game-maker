@@ -1,9 +1,19 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildIndex, loadFamilies, loadIndex, writeIndex } from '@ogm/asset-cards';
+import { buildIndex, carryPreviewBlobs, loadFamilies, readPreviewBlobs, writeIndex } from '@ogm/asset-cards';
 import { styleShowcaseSchema } from '@ogm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -43,17 +53,17 @@ async function library(
 ): Promise<string> {
   const root = mkdtempSync(join(tmpdir(), 'ogm-api-catalog-'));
   cpSync(FIXTURE, root, { recursive: true });
-  const index = await buildIndex(root);
-  const publicTemplate = Object.values(index.collections).find((card) => card.resolved.license === 'CC0-1.0');
-  if (!publicTemplate) throw new Error('fixture needs a public collection');
+  const publicTemplate = JSON.parse(
+    readFileSync(join(root, 'packs', 'kenney-mini-dungeon', 'collection.card.json'), 'utf8'),
+  );
   for (const pack of publicPacks) {
-    if (Object.values(index.collections).some((card) => card.id.startsWith(`t1:${pack}@`))) continue;
-    const card = structuredClone(publicTemplate);
-    card.id = `t1:${pack}@fixture`;
-    card.title = `${pack} fixture`;
-    index.collections[card.id] = card;
-    index.cards.push(card);
+    if (pack === 'kenney-mini-dungeon' || pack === 'synty-polygon-goblin-war-camp') continue;
+    const directory = join(root, 'packs', pack);
+    mkdirSync(directory, { recursive: true });
+    const card = { ...publicTemplate, id: `t1:${pack}@fixture`, title: `${pack} fixture` };
+    writeFileSync(join(directory, 'collection.card.json'), JSON.stringify(card));
   }
+  const index = await buildIndex(root);
   for (const [pack, { hash, visibility }] of Object.entries(thumbs)) {
     const card = Object.values(index.collections).find((c) => c.id.startsWith(`t1:${pack}@`));
     if (!card) throw new Error(`no fixture collection ${pack}`);
@@ -414,10 +424,21 @@ describe('GET /api/catalog/style-families', () => {
       const second = await get(app);
       expect(second.headers.get('etag')).toBe(first.headers.get('etag'));
       expect(head).toHaveBeenCalledTimes(calls);
-      const index = await loadIndex(root);
+      const sidecar = join(root, 'index', 'cards.ids.sqlite');
+      const previousSidecar = `${sidecar}.previous`;
+      const nextSidecar = `${sidecar}.next`;
+      linkSync(sidecar, previousSidecar);
+      const index = await buildIndex(root);
+      carryPreviewBlobs(await readPreviewBlobs(root), index);
       const card = Object.values(index.collections).find((item) => item.id.startsWith('t1:kenney-mini-dungeon@'))!;
       card.title = 'Revised dungeon collection';
       await writeIndex(root, index);
+      renameSync(sidecar, nextSidecar);
+      renameSync(previousSidecar, sidecar);
+      // A reader can see the new JSON before its matching sidecar has been installed.
+      expect((await get(app)).headers.get('etag')).toBe(first.headers.get('etag'));
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      renameSync(nextSidecar, sidecar);
       await vi.waitFor(
         async () => {
           const changed = await get(app);

@@ -59,7 +59,7 @@ it('dismisses a standalone preview by its ticket and build', async () => {
     result.current.dismiss('preview', 'Ready?', undefined, {
       kind: 'standalone-preview',
       gameId: 'g1',
-      preview: { ticket: '42', buildId: 'build-1', accessId: 'access', createdAt: '2026-01-01' },
+      preview: { ticket: '42', buildId: 'build-1', createdAt: '2026-01-01' },
     });
     await Promise.resolve();
   });

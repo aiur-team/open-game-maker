@@ -14,18 +14,20 @@ export function scenarioSeed(name: string): number {
 const MAX_LISTED = 64;
 
 /**
- * The scenario names a build reports in its ready manifest. A name the host would reject is left out and logged, or the
- * whole ready message fails validation and the game never connects.
+ * The scenario names a build reports in its ready manifest. A name the host would reject is left out and logged as an
+ * error, or the whole ready message fails validation and the game never connects. Names past the cap are left out of
+ * the list with a warning only: they still play by link (`startScenario`), so they are not a fault in the build.
  */
 export function declaredScenarios<D, S>(module: GameModule<D, S>): string[] {
   const names = Object.keys(module.scenarios ?? {});
-  const valid = names.filter((name) => SCENARIO_NAME.test(name)).slice(0, MAX_LISTED);
-  const dropped = names.filter((name) => !valid.includes(name));
-  if (dropped.length)
-    console.error(
-      `scenarios not listed (names are lowercase a-z0-9_-, one optional '/', at most ${MAX_LISTED}): ${dropped.join(', ')}`,
-    );
-  return valid;
+  const valid = names.filter((name) => SCENARIO_NAME.test(name));
+  const invalid = names.filter((name) => !SCENARIO_NAME.test(name));
+  const unlisted = valid.slice(MAX_LISTED);
+  if (invalid.length)
+    console.error(`scenarios not listed (names are lowercase a-z0-9_-, one optional '/'): ${invalid.join(', ')}`);
+  if (unlisted.length)
+    console.warn(`scenarios past the first ${MAX_LISTED} not listed (they still play by link): ${unlisted.join(', ')}`);
+  return valid.slice(0, MAX_LISTED);
 }
 
 /**

@@ -6,10 +6,23 @@ const catalog = JSON.parse(readFileSync(new URL('./style-families.json', import.
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const sessionId = 's_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const scopeJobId = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
+const knight = {
+  id: 'e2e:smallscaleint-knight',
+  title: 'Knight',
+  kind: 'sprite',
+  pack: { id: 'smallscaleint-knight', title: 'Knight' },
+  license: 'CC0',
+  rights: { uses: ['in-game', 'vision-input'], attribution: null },
+  aiGenerated: false,
+  previews: {},
+  usedIn: [],
+};
 
 export type NewRouteState = {
   admissions: Array<Record<string, unknown>>;
   gameCreations: number;
+  gameRequests: Array<Record<string, unknown>>;
+  logoRequests: Array<Record<string, unknown>>;
   draftAttachments: Array<Record<string, unknown>>;
   draftCompletions: number;
   scopeMessages: string[];
@@ -21,6 +34,8 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
   const state: NewRouteState = {
     admissions: [],
     gameCreations: 0,
+    gameRequests: [],
+    logoRequests: [],
     draftAttachments: [],
     draftCompletions: 0,
     scopeMessages: [],
@@ -31,9 +46,24 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
   let scopePromoted = false;
 
   await page.route('**/api/catalog/style-families', (route) => json(route, catalog));
-  // The creation flow asks for the Sound step's tiles on every screen. No montage is rendered in this fixture, so the
-  // API offers none and the flow skips the step; answer the request so it never falls through to the dev proxy.
-  await page.route('**/api/catalog/audio-styles', (route) => json(route, { families: [] }));
+  await page.route('**/api/catalog/browser', (route) => {
+    const { path } = route.request().postDataJSON() as { path: string[] };
+    const location = path.join('/');
+    const next =
+      location === 'visual/pixel'
+        ? { id: 'smallscaleint', label: 'SSI (SmallScaleInt)' }
+        : location === 'visual/pixel/smallscaleint'
+          ? { id: 'characters', label: 'Characters' }
+          : undefined;
+    return json(route, {
+      trail: [],
+      categories: next ? [{ ...next, count: 1, packs: 1, samples: [knight] }] : [],
+      packs: path[0] === 'visual' ? { 'smallscaleint-knight': 1 } : {},
+      assets: location === 'visual/pixel/smallscaleint/characters' ? [knight] : [],
+      nextCursor: null,
+    });
+  });
+  await page.route(`**/api/catalog/assets/${encodeURIComponent(knight.id)}`, (route) => json(route, knight));
   await page.route('**/api/catalog/packs', (route) =>
     json(route, {
       packs: [
@@ -51,19 +81,7 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
     const pack = query.get('pack');
     if (!pack) return json(route, { assets: [], facets: { pack: { 'smallscaleint-knight': 1 } }, nextCursor: null });
     return json(route, {
-      assets: [
-        {
-          id: `e2e:${pack}`,
-          title: 'Knight',
-          kind: 'sprite',
-          pack: { id: pack, title: 'Knight' },
-          license: 'CC0',
-          rights: { uses: ['in-game', 'vision-input'], attribution: null },
-          aiGenerated: false,
-          previews: {},
-          usedIn: [],
-        },
-      ],
+      assets: pack === knight.pack.id ? [knight] : [],
       nextCursor: null,
     });
   });
@@ -94,9 +112,22 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
   await page.route('**/api/v1/games', async (route) => {
     if (route.request().method() === 'POST') {
       state.gameCreations += 1;
+      state.gameRequests.push(route.request().postDataJSON() as Record<string, unknown>);
       return json(route, { id: gameId }, 201);
     }
     return json(route, { games: [] });
+  });
+  await page.route('**/api/v1/new-game/logos', (route) => {
+    state.logoRequests.push(route.request().postDataJSON() as Record<string, unknown>);
+    return json(route, {
+      id: `logo-batch-${state.logoRequests.length}`,
+      status: 'ready',
+      options: [0, 1].map((index) => ({
+        index,
+        url: `/e2e/logo-${state.logoRequests.length}-${index}.svg`,
+        meta: { aiGenerated: true, source: 'browser fixture' },
+      })),
+    });
   });
   await page.route('**/api/v1/games/*/assets/allowlist', (route) => {
     const method = route.request().method();
@@ -199,7 +230,7 @@ function agreedScope() {
   return {
     session_id: sessionId,
     revision: 1,
-    title: 'Moonlit Delivery',
+    title: 'Adventure',
     summary: 'Deliver bread between three floating islands.',
     scope: { included: ['three islands'], excluded: ['online multiplayer'] },
     tickets: [

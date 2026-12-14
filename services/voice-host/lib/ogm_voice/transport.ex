@@ -15,6 +15,7 @@ defmodule OgmVoice.Transport do
   require Logger
 
   alias OgmVoice.{Delivery, Target, TranscriptDelivery}
+  alias OgmVoice.ExecutorSocket
   alias VoiceConverse.Ports
   alias VoiceConverse.Transport.WebSock, as: PackageTransport
   @max_token_bytes 8_192
@@ -44,7 +45,9 @@ defmodule OgmVoice.Transport do
       api = if claims, do: api(opts[:instance], claims), else: %{}
       state = PackageTransport.socket_state(Keyword.put(opts, :api, api), not is_nil(claims))
 
-      WebSockAdapter.upgrade(conn, PackageTransport.Socket, state,
+      socket = if claims && claims.target["kind"] == "executor", do: ExecutorSocket, else: PackageTransport.Socket
+
+      WebSockAdapter.upgrade(conn, socket, state,
         max_frame_size: PackageTransport.max_frame_bytes(),
         max_fragmented_message_size: PackageTransport.max_frame_bytes()
       )
@@ -102,34 +105,49 @@ defmodule OgmVoice.Transport do
     %{
       start_session: fn instance, target ->
         if target == authorized_target and Target.creator(target) == subject do
-          case VoiceConverse.start_session(instance, target) do
-            {:ok, conversation_id} = started ->
-              case TranscriptDelivery.watch(instance, conversation_id, target) do
-                :ok ->
-                  started
-
-                {:error, reason} ->
-                  _ = VoiceConverse.end_session(instance, conversation_id, :transcript_delivery_unavailable)
-                  {:error, reason}
-              end
-
-            {:error, _reason} = error ->
-              error
-          end
+          start_session(instance, target)
         else
           {:error, :forbidden}
         end
       end,
       confirm_draft: fn conversation_id, draft_id, edited_text ->
-        :ok = Delivery.watch(draft_id, conversation_id, self())
-        opts = [origin: :client] ++ if(is_nil(edited_text), do: [], else: [edited_text: edited_text])
-
-        with {:error, _reason} = error <- VoiceConverse.confirm_draft(instance, conversation_id, draft_id, opts) do
-          Delivery.unwatch(draft_id)
-          error
-        end
+        confirm_draft(authorized_target, instance, conversation_id, draft_id, edited_text)
       end
     }
+  end
+
+  defp start_session(instance, %{"kind" => "executor", "session_id" => id} = target) when is_binary(id) do
+    opts = [allowed_tools: [], client_session_key: id, client: self()]
+    start_session(instance, target, opts, &TranscriptDelivery.watch_executor(&1, &2, &3, self()))
+  end
+
+  defp start_session(_instance, %{"kind" => "executor"}), do: {:error, :forbidden}
+
+  defp start_session(instance, target), do: start_session(instance, target, [], &TranscriptDelivery.watch/3)
+
+  defp start_session(instance, target, opts, watch) do
+    with {:ok, id} = started <- VoiceConverse.start_session(instance, target, opts) do
+      case watch.(instance, id, target) do
+        :ok ->
+          started
+
+        {:error, reason} ->
+          _ = VoiceConverse.end_session(instance, id, :transcript_delivery_unavailable)
+          {:error, reason}
+      end
+    end
+  end
+
+  defp confirm_draft(%{"kind" => "executor"}, _instance, _id, _draft_id, _text), do: {:error, :capability_unavailable}
+
+  defp confirm_draft(_target, instance, id, draft_id, edited_text) do
+    :ok = Delivery.watch(draft_id, id, self())
+    opts = [origin: :client] ++ if(is_nil(edited_text), do: [], else: [edited_text: edited_text])
+
+    with {:error, _reason} = error <- VoiceConverse.confirm_draft(instance, id, draft_id, opts) do
+      Delivery.unwatch(draft_id)
+      error
+    end
   end
 
   defp claims(conn, opts, scope) do

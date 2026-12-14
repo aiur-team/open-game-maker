@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
 import { TicketScenes } from './TicketScenes';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
-import { GlassDialog, GlassOrb, GlassTag } from '../../components/glass';
+import { GlassDialog, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 
 // One ticket of a game, running or closed, as the API's ticket detail describes it (#873, aiur-team/aiur#8043).
 export type TicketDetailView = {
@@ -113,9 +112,7 @@ export function TicketDetail({
                   <Icon name="link" />
                 </a>
               )}
-              <Link to={`/g/${encodeURIComponent(gameId)}`} aria-label="Open game">
-                <Icon name="play" />
-              </Link>
+              <GlassPlayButton to={`/g/${encodeURIComponent(gameId)}`} size="sm" />
               {onConversation && (
                 <GlassOrb size="sm" aria-label="Conversation" onClick={onConversation}>
                   <Icon name="decisions" />
@@ -125,38 +122,7 @@ export function TicketDetail({
             <TicketScenes gameId={gameId} ticket={ticket} />
             {data.summary && <p className="ticket-detail-summary">{data.summary}</p>}
             {data.running && data.activity && <p className="ticket-detail-activity">{data.activity}</p>}
-            {data.media.length > 0 && (
-              <ul className="ticket-detail-media">
-                {data.media.map((item) => (
-                  <li key={item.id} className={`ticket-detail-${item.kind}`}>
-                    <figure>
-                      {item.kind === 'image' && (
-                        <img src={blobUrl(item.blobId)} alt={item.caption ?? ''} loading="lazy" />
-                      )}
-                      {item.kind === 'video' && (
-                        <video
-                          src={blobUrl(item.blobId)}
-                          controls
-                          playsInline
-                          muted
-                          preload="metadata"
-                          aria-label={item.caption ?? undefined}
-                        />
-                      )}
-                      {item.kind === 'audio' && (
-                        <audio
-                          src={blobUrl(item.blobId)}
-                          controls
-                          preload="metadata"
-                          aria-label={item.caption ?? undefined}
-                        />
-                      )}
-                      {item.caption && <figcaption>{item.caption}</figcaption>}
-                    </figure>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <TicketMedia media={data.media} />
             {data.timeline.length > 0 && (
               <ol className="ticket-detail-timeline">
                 {[...data.timeline].reverse().map((entry, index) => (
@@ -172,5 +138,35 @@ export function TicketDetail({
         )}
       </div>
     </GlassDialog>
+  );
+}
+
+/** The files captured on the ticket itself, separate from its review rounds. */
+export function TicketMedia({ media }: { media: TicketDetailView['media'] }) {
+  if (media.length === 0) return null;
+  return (
+    <ul className="ticket-detail-media">
+      {media.map((item) => (
+        <li key={item.id} className={`ticket-detail-${item.kind}`}>
+          <figure>
+            {item.kind === 'image' && <img src={blobUrl(item.blobId)} alt={item.caption ?? ''} loading="lazy" />}
+            {item.kind === 'video' && (
+              <video
+                src={blobUrl(item.blobId)}
+                controls
+                playsInline
+                muted
+                preload="metadata"
+                aria-label={item.caption ?? undefined}
+              />
+            )}
+            {item.kind === 'audio' && (
+              <audio src={blobUrl(item.blobId)} controls preload="metadata" aria-label={item.caption ?? undefined} />
+            )}
+            {item.caption && <figcaption>{item.caption}</figcaption>}
+          </figure>
+        </li>
+      ))}
+    </ul>
   );
 }

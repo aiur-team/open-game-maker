@@ -1,10 +1,38 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ICONS } from '../../icons';
 import { mergeShowcase } from './showcase';
 import records from './showcase-data.json';
 import { Tile } from './Tile';
 
 afterEach(cleanup);
+
+it.each([
+  [undefined, 'New', 'New'],
+  [4.2, '★ 4.2', 'Rating 4.2'],
+])('uses the real tile data when a showcase slug matches and the server rating is %s', (rating, label, description) => {
+  const game = {
+    id: 'g-goblin',
+    slug: 'goblin-cellar',
+    ownerId: 'o',
+    repo: null,
+    title: 'Goblin Cellar',
+    createdAt: '',
+    publishedReleaseId: 'release',
+    tagline: 'A published dungeon adventure',
+    stats: { rating, plays: 42, version: '2.0' },
+  };
+  const [listedGame] = mergeShowcase([game]);
+  const { container } = render(
+    <Tile game={listedGame!} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
+  );
+
+  expect(container.querySelector('.game-new-badge')).toHaveTextContent(label);
+  const tile = screen.getByRole('button', { name: `${game.title}: ${game.tagline}` });
+  expect(tile).toBeVisible();
+  expect(tile).toHaveAccessibleDescription(description);
+  expect(listedGame).toBe(game);
+});
 
 it.each([false, true])('shows one centered fallback title with demo badge %s', (demo) => {
   const game = {
@@ -24,7 +52,7 @@ it.each([false, true])('shows one centered fallback title with demo badge %s', (
 const curatedFixtures = () =>
   mergeShowcase(
     records.map((record) => ({
-      id: `fixture:${record.id}`,
+      id: `showcase:${record.id}`,
       slug: record.id,
       title: record.title,
       ownerId: 'o',
@@ -42,14 +70,43 @@ it('marks a restricted coming soon game for its viewer', () => {
     createdAt: '',
     releaseState: 'coming_soon' as const,
     canPlay: false,
+    stats: { rating: 4.2 },
   };
   const { rerender } = render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
   expect(screen.getByText('Coming soon')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Soon: Coming soon' })).toBeInTheDocument();
+  const tile = screen.getByRole('button', { name: 'Soon: Coming soon' });
+  expect(tile).toBeInTheDocument();
+  expect(tile).not.toHaveAccessibleDescription();
+  // Kevin 2026-12-13: a coming-soon game's art shows desaturated so it reads as not yet playable.
+  expect(tile.querySelector('.game-cover')).toHaveAttribute('data-coming-soon');
+  rerender(
+    <Tile
+      game={{ ...game, releaseState: 'released' }}
+      selected={false}
+      tabIndex={0}
+      onClick={vi.fn()}
+      onFocus={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('button').querySelector('.game-cover')).not.toHaveAttribute('data-coming-soon');
   rerender(
     <Tile game={{ ...game, canPlay: true }} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
   );
   expect(screen.getByText('Coming soon')).toBeVisible();
+});
+
+it('announces the delisted state without the rating it replaces', () => {
+  const game = {
+    id: 'g',
+    ownerId: 'o',
+    repo: null,
+    title: 'Old game',
+    createdAt: '',
+    delistedAt: '2026-12-11T00:00:00Z',
+    stats: { rating: 4.2 },
+  };
+  render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'Old game: Delisted' })).not.toHaveAccessibleDescription();
 });
 
 describe('showcase tile', () => {
@@ -71,6 +128,25 @@ describe('showcase tile', () => {
     expect(screen.getAllByText('Mossy Leap').length).toBeGreaterThan(0);
     expect(screen.getByText('★ 4.5')).toBeVisible();
     expect(screen.getByLabelText('Platformer, Cute, Retro')).toBeInTheDocument();
+  });
+
+  it('draws the shared pencil for both showcase tag keys without changing their labels', () => {
+    const entry = curatedFixtures()[0]!;
+    const game = {
+      ...entry,
+      showcase: {
+        ...entry.showcase!,
+        displayTags: [
+          { key: 'sketch', label: 'Sketch', kind: 'vibe', color: 'var(--orange-b)' },
+          { key: 'pencil', label: 'Pencil', kind: 'vibe', color: 'var(--purple-b)' },
+        ],
+      },
+    };
+    render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
+    const icons = screen.getByLabelText('Sketch, Pencil').querySelectorAll('svg');
+    expect([...icons].map((icon) => icon.outerHTML)).toEqual([pencil, pencil]);
   });
 });
 
@@ -188,4 +264,19 @@ it('keeps an embedded title accessible without drawing another title or logo', (
   expect(screen.getByRole('button', { name: 'Loki' })).toBeInTheDocument();
   expect(screen.queryByText('Loki')).toBeNull();
   expect(container.querySelector('.game-logo')).toBeNull();
+});
+
+it('keeps a new game accessible while its logo is pending or unavailable', () => {
+  const game = { id: 'g', ownerId: 'o', repo: null, title: 'Lantern Bay', createdAt: '' };
+  const props = { selected: false, tabIndex: 0, onClick: vi.fn(), onFocus: vi.fn() };
+  const { container, rerender } = render(<Tile game={{ ...game, logoStatus: 'pending' }} {...props} />);
+  expect(screen.getByRole('button', { name: 'Lantern Bay' })).toBeInTheDocument();
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
+
+  rerender(<Tile game={{ ...game, coverUrl: '/cover.png', logoStatus: 'failed' }} {...props} />);
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
+
+  rerender(<Tile game={{ ...game, coverUrl: '/cover.png', logoUrl: '/selected.png' }} {...props} />);
+  expect(container.querySelector('img.game-logo')).toHaveAttribute('src', '/selected.png');
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
 });

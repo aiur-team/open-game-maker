@@ -1,0 +1,52 @@
+.ogm-glass-pane:is(.ogm-glass-card, .ogm-glass-well),
+.ogm-glass-menu-item.ogm-menu-glossy.ogm-glass-card {
+  background: var(--card-gloss, var(--ogm-glass-card-gloss)), var(--card-fill, var(--ogm-glass-card-fill));
+}
+
+.ogm-glass-pane.ogm-glass-well {
+  border: 0;
+  box-shadow: none;
+}
+
+.ogm-glass-pane.ogm-glass-well::before {
+  content: none;
+}
+
+.ogm-glass-status.ogm-size-sm {
+  justify-content: center;
+  min-width: 20px;
+  min-height: 20px;
+  height: auto;
+  padding: 0 6px;
+}
+
+.ogm-glass-status.ogm-size-sm.ogm-status-wait {
+  background: var(--ogm-component-switch-fill);
+}
+
+.ogm-glass-menu-item.ogm-glass-card {
+  isolation: isolate;
+  border-radius: var(--ogm-radius-md);
+  -webkit-backdrop-filter: var(--ogm-glass-blur);
+  backdrop-filter: var(--ogm-glass-blur);
+}
+
+.ogm-glass-menu-item.ogm-glass-card::before {
+  background: var(--ogm-component-rim);
+}
+
+.ogm-glass-menu-item.ogm-glass-card[data-card-emphasis='attention']::before {
+  background: var(--ogm-component-card-attention-rim);
+}
+
+.ogm-glass-card-image {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  pointer-events: none;
+  mask-image: var(--ogm-component-card-image-mask);
+}

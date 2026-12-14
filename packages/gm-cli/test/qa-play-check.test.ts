@@ -198,6 +198,7 @@ describe('qa play-check verdict', () => {
     expect(judgePlay(played({ input: 'swipe', expectsStick: false, idleChange: 0, inputChange: 0 }))).toEqual({
       failures: [],
       unchecked: ['no host stick or move key to try, and a swipe changed nothing (idle 0%, input 0%)'],
+      unverifiedInput: 'no host stick or move key to try, and a swipe changed nothing (idle 0%, input 0%)',
     });
     expect(judgePlay(played({ input: 'stick', idleChange: 0, inputChange: 0.004 })).failures).toEqual([
       'one stick did not change the frame (idle 0%, input 0%)',
@@ -367,12 +368,7 @@ describe('qa play-check manifest', () => {
     expect(firstTapPath({ modes: [{ id: 'first', tap: 'Play > Continue>Start' }], playArea: { tap: 'Play' } })).toEqual(
       ['Play', 'Continue', 'Start'],
     );
-    expect(firstTapPath({ playArea: { tap: 'Play>Endless>Blobs>Play' } })).toEqual([
-      'Play',
-      'Endless',
-      'Blobs',
-      'Play',
-    ]);
+    expect(firstTapPath({ playArea: { tap: 'Play>Endless>Play' } })).toEqual(['Play', 'Endless', 'Play']);
     expect(firstTapPath({ playArea: false })).toEqual([]);
   });
 

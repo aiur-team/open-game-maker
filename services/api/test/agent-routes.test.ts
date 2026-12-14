@@ -7,8 +7,8 @@ import * as jobs from '../src/jobs/routes.js';
 import * as chat from '../src/build-chat/routes.js';
 import * as commands from '../src/commands/routes.js';
 import * as jobCommands from '../src/job-commands/routes.js';
-import * as scope from '../src/scope/routes.js';
 import * as drafts from '../src/game-drafts/routes.js';
+import * as newGameLogos from '../src/new-game-logos/routes.js';
 import * as executor from '../src/executor-thread/routes.js';
 import * as workers from '../src/worker-progress/routes.js';
 import * as reviews from '../src/review-rounds/routes.js';
@@ -21,6 +21,7 @@ describe('agent route session boundary', () => {
     '/api/v1/jobs/j/chat',
     '/api/v1/jobs',
     '/api/v1/game-drafts',
+    '/api/v1/new-game/logos',
     '/api/v1/me/executor/thread/messages',
     '/api/v1/me/commands',
     '/api/v1/energy/admin/caps',
@@ -31,7 +32,7 @@ describe('agent route session boundary', () => {
     '/api/v1/core/commands/x/answer',
     '/api/v1/core/inbox-dismissals/x',
     '/api/v1/voice/token',
-    '/api/v1/games/g/scope/sessions',
+    '/api/v1/games/g/editor/previews',
     '/api/v1/games/g/commands',
     '/api/v1/games/g/question-session/dismiss',
     '/api/v1/games/g/inbox-dismissals/x',
@@ -74,7 +75,12 @@ describe('agent route session boundary', () => {
         );
       }
     }
-    for (const path of ['/api/v1/games/g/play', '/api/v1/reports', '/ws/rooms']) {
+    for (const path of [
+      '/api/v1/games/g/play',
+      '/api/v1/games/g/new-game-logo/option.png',
+      '/api/v1/reports',
+      '/ws/rooms',
+    ]) {
       expect(isAgentRoute(path), path).toBe(false);
       expect((await app.request(path)).status, path).toBe(200);
     }
@@ -82,6 +88,9 @@ describe('agent route session boundary', () => {
     expect((await app.request('/api/v1/games', { method: 'POST' })).status).toBe(401);
     expect((await app.request('/api/v1/games/g/provision', { method: 'POST' })).status).toBe(401);
     expect((await app.request('/api/v1/games')).status).toBe(200);
+    expect(
+      (await app.request('/api/v1/new-game/logos', { method: 'POST', headers: { 'x-test-kind': 'stale' } })).status,
+    ).toBe(401);
   });
 
   it('classifies every route in the agent-facing contexts', () => {
@@ -90,8 +99,8 @@ describe('agent route session boundary', () => {
       chat,
       commands,
       jobCommands,
-      scope,
       drafts,
+      newGameLogos,
       executor,
       workers,
       reviews,
@@ -131,4 +140,18 @@ describe('agent route session boundary', () => {
       expect((await app.request(url, { method, headers: asUser('player') })).status, `${method} ${path}`).toBe(403);
     }
   }, 60_000);
+
+  it('leaves retired scope-session and preview-history routes unmounted', async () => {
+    const { app } = await makeApp();
+    for (const [method, path] of [
+      ['GET', '/api/v1/games/g/editor/preview-history'],
+      ['POST', '/api/v1/games/g/scope/sessions'],
+      ['GET', '/api/v1/games/g/scope/sessions/s'],
+      ['POST', '/api/v1/games/g/scope/sessions/s/revisions'],
+      ['POST', '/api/v1/games/g/scope/sessions/s/images'],
+      ['POST', '/api/v1/games/g/scope/sessions/s/abandon'],
+    ] as const) {
+      expect((await app.request(path, { method })).status).toBe(404);
+    }
+  });
 });

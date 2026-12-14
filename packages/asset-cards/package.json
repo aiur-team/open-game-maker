@@ -24,7 +24,7 @@
     "lint": "eslint src",
     "families:coverage": "tsc -b && node dist/families-coverage.js",
     "preindex:build": "pnpm --filter @ogm/contracts --filter @ogm/config build",
-    "index:build": "tsc -b && node scripts/build-index.mjs",
+    "index:build": "tsc -b && NODE_OPTIONS=\"${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=4096\" node scripts/build-index.mjs",
     "atlas:build": "tsc -b && node scripts/build-atlas.mjs",
     "licenses:emit": "tsc -b && node scripts/emit-licenses.mjs && prettier --write data/licenses.json"
   },

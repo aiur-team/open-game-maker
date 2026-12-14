@@ -1,0 +1,90 @@
+/* Goblin Cellar game UI (OG #1132). The game draws .gc-*; .host-* is drawn by the OGM host overlay
+   (core #1394) and is reproduced here only to show the layout the game declares. */
+:root {
+  --gc-cream: #fff4db;
+  --gc-ink: #3a2a20;
+  --gc-glass: rgba(18, 14, 30, 0.52);
+  --gc-glass-strong: rgba(26, 20, 42, 0.78);
+  --gc-edge: rgba(255, 255, 255, 0.34);
+  --gc-heart: #ff5d5d;
+  --gc-accent: #ffb648;          /* the one accent: torch amber (primary button, current floor) */
+  --gc-accent-top: #ffd889;
+  --gc-dim: rgba(14, 10, 24, 0.56);
+  --gc-safe-top: 16px;
+  --gc-safe-side: 16px;
+}
+
+.gc-screen { position: relative; overflow: hidden; background: #2b2838; color: var(--gc-cream);
+  font-family: 'Nunito', system-ui, sans-serif; }
+.gc-scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* HUD */
+.gc-hud-left { position: absolute; top: var(--gc-safe-top); left: var(--gc-safe-side); display: flex;
+  flex-direction: column; align-items: flex-start; gap: 8px; }
+.gc-hud-right { position: absolute; top: 76px; right: var(--gc-safe-side); display: flex; flex-direction: column;
+  align-items: flex-end; gap: 8px; }
+.gc-landscape .gc-hud-left { flex-direction: row; top: 14px; }
+.gc-landscape .gc-hud-right { flex-direction: row; top: 14px; right: 76px; }
+.gc-tablet .gc-hud-left { transform: scale(1.2); transform-origin: top left; top: 20px; left: 20px; }
+.gc-tablet .gc-hud-right { transform: scale(1.2); transform-origin: top right; top: 84px; right: 20px; }
+
+.gc-chip { display: flex; align-items: center; gap: 10px; height: 40px; box-sizing: border-box; padding: 0 12px;
+  border-radius: 20px; background: var(--gc-glass); border: 1px solid var(--gc-edge);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  font: 600 19px/1 'Fredoka', system-ui, sans-serif; color: var(--gc-cream); white-space: nowrap; }
+.gc-hearts { gap: 3px; padding: 0 10px; }
+.gc-hearts svg { width: 22px; height: 22px; display: block; }
+.gc-heart-full { fill: var(--gc-heart); stroke: rgba(58, 16, 16, 0.55); stroke-width: 10; }
+.gc-heart-empty { fill: rgba(255, 244, 219, 0.08); stroke: rgba(255, 244, 219, 0.5); stroke-width: 14; }
+
+.gc-count { display: flex; align-items: center; gap: 2px; }
+.gc-count img { width: 30px; height: 30px; display: block; object-fit: contain; }
+.gc-count-tag { position: relative; }
+.gc-count-tag svg { position: absolute; right: -3px; bottom: -2px; width: 14px; height: 14px; padding: 2px;
+  border-radius: 50%; background: var(--gc-glass-strong); color: var(--gc-cream); }
+.gc-zero { opacity: 0.45; }
+.gc-floor b { color: var(--gc-accent); font-weight: 600; }
+.gc-floor span { opacity: 0.6; }
+.gc-sep { width: 1px; height: 20px; background: var(--gc-edge); }
+
+/* Result screens: the live scene stays rendered underneath, only this layer fades in. */
+.gc-dim { position: absolute; inset: 0; background: var(--gc-dim); backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px); }
+.gc-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 28px 24px 26px;
+  border-radius: 28px; background: var(--gc-glass-strong); border: 1px solid var(--gc-edge);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5); }
+.gc-landscape .gc-card { flex-direction: row; gap: 28px; padding: 22px 28px; }
+.gc-tablet .gc-card { transform: translate(-50%, -50%) scale(1.3); }
+.gc-card-body { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.gc-art { width: 168px; height: 168px; display: block; object-fit: contain;
+  background: radial-gradient(closest-side, rgba(255, 182, 72, 0.38), rgba(255, 182, 72, 0)); }
+.gc-art-defeat { background: radial-gradient(closest-side, rgba(255, 93, 93, 0.22), rgba(255, 93, 93, 0)); }
+.gc-landscape .gc-art { width: 140px; height: 140px; }
+.gc-title { margin: 0; font: 600 40px/1 'Fredoka', system-ui, sans-serif; color: var(--gc-cream); letter-spacing: 0.5px; }
+.gc-stats { display: flex; gap: 8px; }
+.gc-stats .gc-chip { height: 38px; font-size: 18px; box-shadow: none; }
+
+.gc-primary { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; padding: 0;
+  color: var(--gc-ink); border: 1px solid rgba(255, 255, 255, 0.55); cursor: pointer;
+  background: linear-gradient(180deg, var(--gc-accent-top) 0%, var(--gc-accent-top) 46%, var(--gc-accent) 54%, var(--gc-accent) 100%);
+  box-shadow: 0 4px 14px rgba(255, 182, 72, 0.35), 0 2px 0 rgba(0, 0, 0, 0.25); }
+.gc-primary svg { width: 32px; height: 32px; display: block; }
+
+/* OGM host layer (core #1394): drawn by the host from the game's declaration, never by the game. */
+.host-orb { position: absolute; top: 14px; right: 16px; width: 48px; height: 48px; border-radius: 50%; padding: 0;
+  display: grid; place-items: center; color: #fff; border: 1px solid rgba(255, 255, 255, 0.35);
+  background: radial-gradient(circle at 50% 30%, #55546a 0%, #2f2e3d 70%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); }
+.host-orb svg { width: 22px; height: 22px; display: block; }
+.host-stick { position: absolute; left: 24px; bottom: 24px; width: 100px; height: 100px; border-radius: 50%;
+  box-sizing: border-box; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.6); }
+.host-stick span { display: block; width: 44px; height: 44px; margin: 27px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.6); }
+.host-btn { position: absolute; border-radius: 50%; display: grid; place-items: center; padding: 0; box-sizing: border-box;
+  color: #fff; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.6); }
+.host-btn svg { width: 50%; height: 50%; display: block; }
+.host-btn-attack { width: 80px; height: 80px; right: 24px; bottom: 34px; }
+.host-btn-heal { width: 56px; height: 56px; right: 120px; bottom: 46px; }
+.host-btn-fire { width: 56px; height: 56px; right: 36px; bottom: 130px; }
+.host-btn-pressed { background: rgba(255, 255, 255, 0.28); }

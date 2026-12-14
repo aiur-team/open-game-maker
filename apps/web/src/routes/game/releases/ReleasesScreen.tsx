@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
 import type { Release } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassPane, GlassStatus, GlassTag } from '../../../components/glass';
+import { GlassButton, GlassPane, GlassPlayButton, GlassStatus, GlassTag } from '../../../components/glass';
 import { getGame } from '../../../features/editor/api';
 import { SettingsPage } from '../../settings/SettingsPage';
 import { useBuilds, useVersionBranches } from '../versions/api';
@@ -37,6 +37,7 @@ export function releaseStates(history: readonly Release[]): Map<string, ReleaseS
 }
 
 export function ReleasesScreen() {
+  const releaseTitleId = useId();
   const readOnly = useOutletContext<{ readOnly?: boolean } | undefined>()?.readOnly === true;
   const { gameId = '' } = useParams();
   const [searchParams] = useSearchParams();
@@ -106,7 +107,7 @@ export function ReleasesScreen() {
                 <GlassPane role="article" key={release.id} aria-label={`${release.version} release`}>
                   <header>
                     <div>
-                      <h2>{release.version}</h2>
+                      <h2 id={`${releaseTitleId}-${release.id}`}>{release.version}</h2>
                       <p>{new Date(release.publishedAt).toLocaleDateString()}</p>
                     </div>
                     <GlassTag>{states.get(release.id)}</GlassTag>
@@ -121,12 +122,10 @@ export function ReleasesScreen() {
                   ) : null}
                   {states.get(release.id) !== 'History only' ? (
                     <div className="release-actions">
-                      <GlassButton
-                        tone="go"
+                      <GlassPlayButton
+                        aria-describedby={`${releaseTitleId}-${release.id}`}
                         onClick={() => navigate(`${gamePath}?build=${encodeURIComponent(release.buildId)}`)}
-                      >
-                        Play {release.version}
-                      </GlassButton>
+                      />
                       {release.id !== published?.id ? (
                         <GlassButton disabled={readOnly} onClick={() => setRollback(release)}>
                           Roll back to {release.version}

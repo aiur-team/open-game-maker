@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { CommitOp as CommitOpSchema } from '@ogm/contracts';
+import { CommitOp as CommitOpSchema, PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 
@@ -105,6 +105,12 @@ export function createCommitApp(dependencies: ServerDependencies): Hono {
     }
     return undefined;
   };
+
+  app.get('/internal/catalogue/capabilities', (context) => {
+    const refused = refuseCaller(context);
+    if (refused !== undefined) return refused;
+    return context.json({ privateTileMarker: PRIVATE_CATALOGUE_TILE_MARKER });
+  });
 
   app.post('/internal/qa/create-fence/:id', async (context) => {
     const refused = refuseCaller(context);

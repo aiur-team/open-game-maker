@@ -3,6 +3,8 @@ import { createReadStream } from 'node:fs';
 import { open, readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
+import type { ZodError } from 'zod';
+
 import {
   ASSETS_SCHEMA_MINOR,
   AssetsLockSchema,
@@ -12,6 +14,15 @@ import {
 } from '@ogm/contracts/assets';
 
 const LOCK_FILE = 'assets.lock.json';
+
+export class InvalidLockError extends Error {
+  constructor(
+    readonly input: unknown,
+    readonly validation: ZodError,
+  ) {
+    super(`${LOCK_FILE} is invalid: ${validation.message}`, { cause: validation });
+  }
+}
 
 export async function readLock(cwd: string): Promise<AssetsLock | null> {
   const path = join(cwd, LOCK_FILE);
@@ -23,12 +34,16 @@ export async function readLock(cwd: string): Promise<AssetsLock | null> {
     throw error;
   }
 
+  let input: unknown;
   try {
-    return AssetsLockSchema.parse(JSON.parse(text));
+    input = JSON.parse(text) as unknown;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`${LOCK_FILE} is invalid: ${detail}`, { cause: error });
   }
+  const parsed = AssetsLockSchema.safeParse(input);
+  if (!parsed.success) throw new InvalidLockError(input, parsed.error);
+  return parsed.data;
 }
 
 export function upsertLock(lock: AssetsLock, entry: LockEntry): AssetsLock {

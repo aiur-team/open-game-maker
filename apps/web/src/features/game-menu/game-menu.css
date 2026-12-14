@@ -402,16 +402,8 @@
   margin-top: 8px;
 }
 
-.game-menu-comp {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.game-menu-chips + .build-chat-composer-stack {
   padding: 8px 10px 12px;
-}
-
-.game-menu-comp input {
-  flex: 1;
-  min-width: 0;
 }
 
 .game-menu-choice {

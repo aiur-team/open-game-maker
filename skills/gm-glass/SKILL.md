@@ -27,6 +27,8 @@ suggestions.
 
 ## Library upkeep
 
+For core UI, the [source size gate](https://github.com/its-everdred/open-game-maker/blob/main/scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
+
 Find components in the catalogue at `/admin/ui` and the rules in `docs/design/ui-library.md` (core #2422): never write
 your own button, card, modal, form-control or progress CSS on a screen; add a missing variant to the library and its
 catalogue entry (`apps/web/src/routes/admin/ui/catalogue.tsx`). CI's UI library gate (`node apps/web/tools/ui-lint.mjs`)
@@ -71,7 +73,8 @@ carries it to the canvas and the export. Building from an exported design is [gm
 
 Capture the changed screen at 390×844, 844×390, 820×1180, 1180×820 and desktop with the app's Playwright setup, and put
 each capture beside its artboard at the same size; any visible deviation is a defect. Record the side-by-side images and
-the deviations you fixed under `## Local tests` (`gm design parity` compares a game's screens, not app chrome).
+the deviations you fixed under `## Local tests`. For a registered app screen, `gm design app-build` followed by
+`gm design parity --app --screen <id>` adds an advisory comparison; see `apps/web/design-parity/README.md`.
 Check keyboard focus order and a visible focus style on every new control, and that it works with a controller
 (confirm/back, on-screen text entry without a physical keyboard; spec v0.4). When a real device or build is unavailable,
 record the exact post-deploy check instead of claiming it ran. App deploys are capped (Netlify, once an hour, never

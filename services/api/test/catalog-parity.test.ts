@@ -9,6 +9,7 @@ import { run } from '../../../packages/gm-cli/src/cli.js';
 import { createApp } from '../src/app/app.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
+import { publishCatalog } from './publish-catalog.js';
 
 it('returns the same ids in the same order through the API and gm assets search', async () => {
   const root = mkdtempSync(join(tmpdir(), 'catalog-parity-'));
@@ -43,6 +44,7 @@ it('returns the same ids in the same order through the API and gm assets search'
       },
     ]);
     const app = createApp(deps);
+    await publishCatalog(root);
     app.route(prefix, catalogRoutes({ assetsRoot: root }));
     const response = await app.request(
       '/api/catalog/assets?q=orc&kind=model&pack=kenney-mini-dungeon&style=chunky-low-poly&license=CC0-1.0&limit=10',

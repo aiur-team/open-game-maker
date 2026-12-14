@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """OGM post-deploy game boot check (#1197): every published game's latest tested build must serve its scripts.
 
-For each game with a tested build (QA games excluded), GET its operator-issued scoped build URL (following redirects), then
-GET every <script src> and <link rel=modulepreload href> in that page, resolved against the page's final URL. Any
+For each game with a tested build (QA games excluded), read its HTML from the loopback operator API, then
+read every <script src> and <link rel=modulepreload href> through the same build's byte endpoint. Any
 non-200, or a reference that still holds `//a/` in the page or in a script it loads (the c85b055b8 rewrite that 404ed
 every game), fails the check.
 
 usage: ogm-qa-game-boot [--db <ogm.sqlite3>] [--origin <games origin>]
   defaults: $OGM_DATA_DIR/ogm.sqlite3 and OGM_GAMES_ORIGIN, read from $OGM_ENV_DIR/api.env (~/.config/ogm/env)
+  uses OGM_API_PORT and OGM_INTERNAL_TOKEN for operator reads; without them, --origin can check a standalone host
 Prints one line per game and `exit=<n> qa-game-boot`. exit 0 all games boot; 1 a game failed; 64 bad usage.
 """
 
@@ -19,9 +20,9 @@ import sqlite3
 import sys
 import urllib.error
 import urllib.request
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
-# Reuse the grant issuance and origin validation used by the signed-in play check.
+# Reuse the build locator and diagnostic sanitization used by the signed-in play check.
 loader = importlib.machinery.SourceFileLoader('qa_game_play', os.path.join(os.path.dirname(__file__), 'ogm-qa-game-play'))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 play_check = importlib.util.module_from_spec(spec)
@@ -31,6 +32,7 @@ loader.exec_module(play_check)
 # Linear: a leading `[^"']*` made this quadratic on multi-MB bundles (a check ran 9+ minutes, 2026-11-22).
 BROKEN = re.compile(r'//a/[0-9a-f]{64}\.\w+')
 REF = re.compile(r'<(?:script[^>]*\ssrc|link[^>]*rel="modulepreload"[^>]*\shref)="([^"]+)"', re.I)
+SHARED_BLOB = re.compile(r'/a/[0-9a-f]{64}\.[a-z0-9]{1,12}')
 
 
 def env_file(path):
@@ -46,6 +48,11 @@ def env_file(path):
     return values
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def get(url):
     try:
         with urllib.request.urlopen(url, timeout=30) as response:
@@ -56,8 +63,45 @@ def get(url):
         return f'error {error}', url, b''
 
 
-def check(url, slug, build_id):
-    status, final, body = get(url)
+def operator_reader(url, port, token, game_id, build_id):
+    scope = urlsplit(url)
+    endpoint = (
+        f'http://127.0.0.1:{port}/internal/operator/games/{quote(game_id, safe="")}'
+        f'/builds/{quote(build_id, safe="")}/files/'
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+
+    def read(target):
+        try:
+            resolved = urlsplit(target)
+            if (resolved.scheme, resolved.netloc) != (scope.scheme, scope.netloc):
+                return None, target, b''
+            if resolved.path.startswith(scope.path):
+                file = resolved.path[len(scope.path):] or 'index.html'
+            elif SHARED_BLOB.fullmatch(resolved.path):
+                file = resolved.path[1:]
+            else:
+                return None, target, b''
+            parts = [unquote(part, errors='strict') for part in file.split('/')]
+            if any(part in ('', '.', '..') or re.search(r'[/\\\0?#]', part) for part in parts):
+                return None, target, b''
+            path = '/'.join(quote(part, safe='') for part in parts)
+            request = urllib.request.Request(endpoint + path, headers={'x-ogm-internal': token})
+        except (ValueError, UnicodeError):
+            return None, target, b''
+        try:
+            with opener.open(request, timeout=30) as response:
+                return response.status, target, response.read()
+        except urllib.error.HTTPError as error:
+            return error.code, target, b''
+        except OSError:
+            return 'operator API unavailable', target, b''
+
+    return read
+
+
+def check(url, slug, build_id, read):
+    status, final, body = read(url)
     if status != 200:
         return f'{slug} {build_id}: page {status}'
     refs = REF.findall(body.decode('utf8', 'replace'))
@@ -66,7 +110,9 @@ def check(url, slug, build_id):
     for ref in refs:
         if '//a/' in ref:
             return f'{slug} {build_id}: broken reference {ref}'
-        status, _, script = get(urljoin(final, ref))
+        status, _, script = read(urljoin(final, ref))
+        if status is None:
+            return f'{slug} {build_id}: reference outside this build {ref}'
         if status != 200:
             return f'{slug} {build_id}: {ref} {status}'
         text = script.decode('utf8', 'replace')
@@ -90,6 +136,11 @@ def main(argv):
     if not origin or not os.path.exists(db):
         print('ogm-qa-game-boot: no games origin or database', file=sys.stderr)
         return 64
+    port, token = api.get('OGM_API_PORT'), api.get('OGM_INTERNAL_TOKEN')
+    use_operator = bool(port or token or '--origin' not in args)
+    if use_operator and (not token or not port or not re.fullmatch(r'[0-9]{1,5}', port) or not 0 < int(port) <= 65535):
+        print('ogm-qa-game-boot: operator API access is not configured', file=sys.stderr)
+        return 64
     with sqlite3.connect(f'file:{db}?mode=ro', uri=True) as conn:
         rows = conn.execute(
             """select g.id, g.slug, b.id from games g
@@ -103,11 +154,9 @@ def main(argv):
     for game_id, slug, build_id in rows:
         if not build_id:
             continue
-        try:
-            url = play_check.scoped_url(api, origin, game_id, build_id)
-            problem = check(url, slug, build_id)
-        except RuntimeError:
-            problem = f'{slug} {build_id}: scoped build access unavailable'
+        url = play_check.scoped_url(api, origin, game_id, build_id)
+        read = operator_reader(url, port, token, game_id, build_id) if use_operator else get
+        problem = check(url, slug, build_id, read)
         print(play_check.clean(problem, 1000) if problem else f'{slug} {build_id}: ok')
         failed |= bool(problem)
     print(f'exit={int(failed)} qa-game-boot')

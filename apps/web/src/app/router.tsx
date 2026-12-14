@@ -9,7 +9,7 @@ import { useCapability } from '../lib/api/capability';
 import { Toasts, useNotificationFeed } from '../lib/notify';
 import { ScreenErrorBoundary } from './ScreenErrorBoundary';
 import { GameMenuProvider } from './GameMenu';
-import type { ScreenRoute } from './screen';
+import { gameRootMode, type ScreenRoute } from './screen';
 import { StudioBackdrop, StudioLogo } from './StudioChrome';
 import { StudioMenu } from './StudioMenu';
 
@@ -126,13 +126,13 @@ function AppChrome({ children }: { children: ReactNode }) {
   } catch {
     // An invalid URL cannot name a valid route.
   }
+  const editingGame = new URLSearchParams(location.search).get('mode') === 'edit';
   const creatorPage =
     matchPath('/new', path) !== null ||
     matchPath('/all/activity', path) !== null ||
-    (matchPath('/g/:gameId', path) !== null && new URLSearchParams(location.search).get('mode') === 'edit') ||
+    (matchPath('/g/:gameId', path) !== null && editingGame) ||
     Boolean(
       matchPath('/game/:gameId/review/:commandId', path) ||
-      matchPath('/g/showcase/:id', path) ||
       matchPath('/:slug/review/*', path) ||
       matchPath('/:slug/review', path) ||
       matchPath('/:slug/edit', path) ||
@@ -142,15 +142,14 @@ function AppChrome({ children }: { children: ReactNode }) {
     );
   if (creatorPage && capability.isPending) return null;
   if (creatorPage && !canCreate) return <Navigate replace to="/all" />;
-  const gamePlay =
-    matchPath('/g/:gameId', location.pathname) !== null && new URLSearchParams(location.search).get('mode') !== 'edit';
+  const gamePlay = gameRootMode(location.pathname, location.search) === 'play';
   return (
     <div className={`app-chrome${gamePlay ? ' is-game-playing' : ''}`}>
       <StudioBackdrop />
       {!matchPath('/all/activity', path) && <StudioLogo />}
       <StudioMenu />
+      <Toasts playActions={!gamePlay && !matchPath('/play/:ref', path)} />
       <main>{children}</main>
-      <Toasts />
       <div id="chat-dock-slot">{canCreate && <BuildChatDock />}</div>
     </div>
   );

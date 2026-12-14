@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { clearViewAs } from '../../lib/api/view-as';
 import { SettingsAccount } from './SettingsAccount';
+
+vi.mock('./SettingsGitHub', () => ({ SettingsGitHub: () => null }));
 
 const account = vi.hoisted(() => ({
   current: { capability: 'creator', platformRole: 'none', name: 'Kim' } as Record<string, string>,
@@ -48,15 +50,16 @@ it('lets an admin view the app as any lower role, starting on their own', () => 
   account.current = { capability: 'creator', platformRole: 'admin', name: 'Kim' };
   renderAccount();
   const role = screen.getByRole('region', { name: 'Role' });
-  expect(role).toHaveTextContent('PlayerGame makerAdmin');
+  expect(role).toHaveTextContent('PlayerMakerAdmin');
   const viewAs = screen.getByRole('group', { name: 'View as' });
+  expect(within(viewAs).getByRole('button', { name: 'Maker' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Player' }));
   expect(screen.getByRole('button', { name: 'Player' })).toHaveAttribute('aria-pressed', 'true');
   expect(viewAs.querySelectorAll('button')).toHaveLength(3);
 });
 
-it('offers a game maker Player and Game maker, and a player no lens at all', () => {
+it('offers a maker Player and Maker, and a player no lens at all', () => {
   account.current = { capability: 'creator', platformRole: 'none', name: 'Kim' };
   renderAccount();
   expect(screen.getByRole('group', { name: 'View as' }).querySelectorAll('button')).toHaveLength(2);

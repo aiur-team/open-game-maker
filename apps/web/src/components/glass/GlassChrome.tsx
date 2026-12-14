@@ -1,21 +1,49 @@
 import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
-import { GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
+import { Icon } from '../Icon';
+import { GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
 import { glassActivation } from './activation';
+import './chat-assets.css';
 
 const classes = (...items: (string | undefined)[]) => items.filter(Boolean).join(' ');
 
-export function GlassTag({ className, ...props }: HTMLAttributes<HTMLSpanElement>) {
-  return <span {...props} className={classes('ogm-glass-tag', className)} />;
+export function GlassTag({
+  className,
+  tone,
+  size,
+  ...props
+}: HTMLAttributes<HTMLSpanElement> & { tone?: 'danger'; size?: 'sm' }) {
+  return (
+    <span
+      {...props}
+      className={classes(
+        'ogm-glass-tag',
+        tone && `ogm-tag-${tone}`,
+        size === 'sm' ? 'ogm-tag-sm' : undefined,
+        className,
+      )}
+    />
+  );
 }
 
-export function GlassMenuItem({ className, type = 'button', onClick, ...props }: ComponentPropsWithRef<'button'>) {
+export function GlassMenuItem({
+  className,
+  type = 'button',
+  onClick,
+  card,
+  ...props
+}: ComponentPropsWithRef<'button'> & { card?: { image?: string; emphasis?: 'attention' } }) {
+  const { children, ...buttonProps } = props;
   return (
     <button
-      {...props}
+      {...buttonProps}
       type={type}
       onClick={glassActivation(props['aria-disabled'], onClick)}
-      className={classes('ogm-glass-row', 'ogm-glass-menu-item', className)}
-    />
+      data-card-emphasis={card?.emphasis}
+      className={classes('ogm-glass-row', 'ogm-glass-menu-item', card && 'ogm-menu-glossy ogm-glass-card', className)}
+    >
+      {card?.image && <img className="ogm-glass-card-image" src={card.image} alt="" loading="lazy" />}
+      {children}
+    </button>
   );
 }
 
@@ -137,9 +165,32 @@ export function GlassComposerChrome({ className, ...props }: HTMLAttributes<HTML
   return <div {...props} className={classes('ogm-glass-composer', className)} />;
 }
 
-export function GlassMenu({ label, className, ...props }: HTMLAttributes<HTMLDivElement> & { label: string }) {
+export function GlassAssetChip({ label, image, onRemove }: { label: string; image?: string; onRemove(): void }) {
   return (
-    <GlassPane {...props} strong role="group" aria-label={label} className={classes('ogm-glass-menu', className)} />
+    <GlassPane className="ogm-glass-asset-chip">
+      {image && <img src={image} alt="" width={24} height={24} />}
+      <span>{label}</span>
+      <GlassOrb size="sm" aria-label={`Remove ${label}`} onClick={onRemove}>
+        <Icon name="close" />
+      </GlassOrb>
+    </GlassPane>
+  );
+}
+
+export function GlassMenu({
+  label,
+  layout = 'grid',
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { label: string; layout?: 'grid' | 'list' }) {
+  return (
+    <GlassPane
+      {...props}
+      strong
+      role="group"
+      aria-label={label}
+      className={classes('ogm-glass-menu', layout === 'list' ? 'ogm-menu-list' : undefined, className)}
+    />
   );
 }
 
@@ -186,6 +237,33 @@ export function GlassResourceMeter({
   );
 }
 
-export function GlassToast({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <GlassPane {...props} strong role="status" className={classes('ogm-glass-toast', className)} />;
+export function GlassToast({
+  className,
+  icon,
+  action,
+  announce = true,
+  children,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { icon?: ReactNode; action?: ReactNode; announce?: boolean }) {
+  const role = announce ? 'status' : undefined;
+  if (!action) {
+    return (
+      <GlassPane {...props} strong role={role} className={classes('ogm-glass-toast', className)}>
+        {children}
+      </GlassPane>
+    );
+  }
+  return (
+    <GlassPane {...props} strong className={classes('ogm-glass-toast ogm-toast-actionable', className)}>
+      {icon && (
+        <span className="ogm-toast-icon" aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      <span className="ogm-toast-text" role={role}>
+        {children}
+      </span>
+      {action}
+    </GlassPane>
+  );
 }

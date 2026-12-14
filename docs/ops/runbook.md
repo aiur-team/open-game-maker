@@ -8,7 +8,7 @@ Everything runs as `<user>` under `systemd --user`; nothing here needs sudo. Ste
 ```
 ops/bin/ogm-host-setup.sh --dry-run   # what it would do
 ops/bin/ogm-host-setup.sh             # dirs, units into ~/.config/systemd/user, enable services + backup timer
-ops/bin/ogm-host-setup.sh --stop      # disable and stop them all
+ops/bin/ogm-host-setup.sh --stop      # disable and stop the units that setup enables by default
 ```
 
 Units are rendered from `ops/systemd/` with this checkout's path; re-run after pulling unit changes. A service whose
@@ -30,6 +30,53 @@ each service with `ops/bin/ogm-prod-start <api|games|rooms|commit>`. It installs
 
 The API writes `<file>.br` beside each text file a build serves right after the build goes live, so the games host
 streams it instead of compressing on request.
+
+### Install a worker capture slice
+
+Check the fleet's actual cgroup with `cat /proc/<worker-pid>/cgroup`. Use `ogm-agents-capture.slice` for workers
+under `ogm-agents.slice` and `ogm-games-capture.slice` for workers under `ogm-games.slice`. Each child caps its
+captures at three CPU cores and inherits its parent's resource limits. Configure the host supervisor to put the
+capture in that child before entering the worker sandbox. The supervisor owns placement so the worker can run
+`gm look shell` without access to the host's user systemd bus.
+
+Set `capture_parent` to the verified parent for the fleet and run this block from the updated checkout.
+
+```sh
+(
+  set -eu
+  case "${capture_parent:-}" in
+    ogm-agents.slice|ogm-games.slice) capture_unit="${capture_parent%.slice}-capture.slice" ;;
+    *) echo 'set capture_parent to ogm-agents.slice or ogm-games.slice' >&2; exit 1 ;;
+  esac
+  unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  install -d -m 0755 "$unit_dir"
+  unit_tmp=$(mktemp "$unit_dir/.$capture_unit.XXXXXX")
+  trap 'rm -f -- "$unit_tmp"' EXIT
+  install -m 0644 "ops/patches/$capture_unit" "$unit_tmp"
+  mv -f -- "$unit_tmp" "$unit_dir/$capture_unit"
+  systemctl --user daemon-reload
+  systemctl --user show "$capture_unit" -p FragmentPath -p CPUQuotaPerSecUSec
+)
+```
+
+Confirm the printed `FragmentPath` names the installed unit and `CPUQuotaPerSecUSec` represents three CPU seconds per
+second. During a real worker capture, use `/proc/<pid>/cgroup` for the worker and browser to confirm both run beneath
+the selected child. Check its `cpu.max` and the applicable `memory.max` and `pids.max` values in that hierarchy.
+If the host periodically moves worker processes between cgroups, confirm placement across one of those passes.
+
+### Retire host stills
+
+Workers run `gm look shell --dist <game-dist> --out <round-stills>` in the capped environment and attach the stills
+to their review round. Blobs' `playArea.tap` supplies the default journey. For a specific mode, pass its journey
+with `--tap` and use a separate output directory. For an independent production play check and its signed-in shell
+stills, use `ops/bin/ogm-qa-game-play --game <slug>` on the host.
+
+Update both fleet prompts to have workers capture and attach stills. On the Executor host, remove the dormant
+stills branch, stills judge, and Blobs mode fan-out from `host-steps.sh`. Retire the `shell-local/` directory, shell game list
+and refresh script after removing their live references. Run `bash -n` and `shellcheck -S error` on the updated
+shell scripts before installing them. Confirm three consecutive rounds attach worker stills, including Blobs
+and Dusk Helm, and that the host stills path is absent. Verify the one-minute load stays below 80 during those
+rounds and record its peak on [#1598](https://github.com/its-everdred/open-game-maker/issues/1598).
 
 ## Start, stop, logs
 
@@ -95,6 +142,22 @@ The commit file must also set the shared `OGM_INTERNAL_TOKEN` so boundary checks
 creator PII terms. The Aiur Executor's unit needs the same `OGM_INTERNAL_TOKEN`: it reads a New Game request's private
 context through the API's `/internal/new-game` routes, can mint a scoped one-hour token for the worker it starts, and
 puts neither credential in the parent issue ([New Game request parent issue](../reference/new-game-request.md)).
+For authenticated asset byte requests, generate a separate `OGM_ARTIFACT_PROOF_SECRET` and set the same value in
+`api.env` and `games.env` (mode `0600`). Build the games host with the frame runtime. Frame setup fails if either
+service lacks the secret or the values differ. Restart both services after changing it.
+
+The service rollout preserves existing signed-in draft, preview and live links while the current web shell is deployed.
+Keep `OGM_REQUIRE_GAME_GRANTS` enabled throughout. After the services update, verify signed-in play in an authorized
+preview of the authenticated web shell. Include builds that load assets on demand and play media. Deploy the
+verified shell and confirm its revision in `ogm-build.json`. Verify a signed-in game, preview and live build request
+bytes through the app. Confirm that no [approved player-owned data adapter](../reference/owned-game-data.md) still
+relies on `/d/` for its integrity-pinned script. Set `OGM_ENFORCE_FRAME_ASSET_AUTH=true` in both `api.env` and
+`games.env` and restart both services. This disables the legacy grant endpoint and denies the old games-host asset URLs. Reload tabs that still
+use the previous shell. Games built with an older SDK can download planned assets twice until they are rebuilt
+with the current SDK.
+Each proof is restricted to one method and path and expires after 30 seconds. Replay tracking is local to a games-host
+process, so a captured proof could be replayed after a restart or against a second instance before it expires. Keep
+service-to-service traffic private and do not log request headers.
 `OGM_BLOCKLIST_FILE` defaults to `$OGM_DATA_DIR/blocklist.txt`. Set
 `OGM_GITHUB_WEBHOOK_SECRET` when GitHub pull-request webhooks are exposed; the 60-second poller remains active as the
 fallback when it is blank.
@@ -107,7 +170,7 @@ fallback when it is blank.
 
 | Unit file        | Fill                                                                                                                                                                                                                                                                                                                                                                     | Optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_CHAT_POLL_MS`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
+| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_CHAT_POLL_MS`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
 | `rooms.env`      | `OGM_ROOMS_PORT`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `games.env`      | `OGM_GAMES_PORT`, `OGM_GAMES_ROOT`, `OGM_APP_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                                     | `OGM_GAMES_SW` (defaults to the workspace's built `packages/host/dist/game-cache.js`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `voice-host.env` | `OGM_VOICE_PORT`, `OGM_VOICE_INTERNAL_PORT`, `OGM_API_INTERNAL_URL`, `OGM_VOICE_PROVIDER` (`fake`)                                                                                                                                                                                                                                                                       | Live ElevenLabs only: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `OGM_VOICE_LLM`, `OGM_VOICE_CLEANUP_ROOT`; tuning: `OGM_VOICE_MAX_SESSIONS`, `OGM_VOICE_RENDER_DIR`, `OGM_VOICE_NARRATION_ENABLED`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -175,6 +238,11 @@ that is, and no mail is sent to it.
 See [ingress.md](ingress.md): `ops/bin/ogm-ingress.sh` mounts 8443 and 10000 on Tailscale, after Kevin's operator hand
 step.
 
+## Mock broker on the Executor host
+
+If the Executor still starts its own `mock-broker.py`, follow the [scope patch and refusal check](../../ops/patches/ogm-mock-broker-scope.md).
+Keep that broker as the only active instance until the host switches to the `ogm-mock-broker` unit.
+
 ## Run the voice host
 
 The live stack runs its services as detached processes started by the Executor's auto-update, not as the systemd
@@ -206,6 +274,10 @@ One-time host settings (`check-env` lists whichever are still missing):
 - Ingress: `ops/bin/ogm-ingress.sh` mounts `/ws/voice` on 8443 beside `/` and `/ws/rooms`.
 
 Auto-update wiring, in the Executor's `auto-update.sh` (`$STACK` is the stack checkout):
+
+- For gap-free API restarts, install the rollback guard and socket units in the order described in
+  [API socket activation](../../ops/patches/ogm-api-socket-activation.md). The guard must be running before setup
+  enables the sockets, so rollback to an older API can reclaim both ports.
 
 - In `update_ogm`, after the `pnpm -r ... build` succeeds:
   `(cd "$STACK" && ops/bin/ogm-voice-host build > "$HOME/ogm-stack.voice-build.log" 2>&1) || log "ogm: voice host build FAILED (~/ogm-stack.voice-build.log)"`
@@ -335,6 +407,65 @@ A standalone game whose source is its whole repository (an imported fork, for ex
 
 Operator publish can reuse a repository daemon checkout for multiple registered games. Those registrations do not create additional game daemon rows.
 
+### Standalone npm builds
+
+For a standalone fork that uses npm, commit a root `.ogm-build.json` containing
+`{"version":1,"packageManager":"npm"}` and its existing `package-lock.json` or `npm-shrinkwrap.json`. The fork's `package.json` must provide
+`build` and `test` scripts. Its build script must write the complete game artifact to the directory in
+`OGM_BUILD_OUTPUT_DIR` (and may default to `dist` when the variable is absent). It must use relative asset URLs and
+produce `index.html`, `manifest.json`, `design/design.json`, and `credits.json` there. Preview and live builds give
+each invocation a fresh output directory; `gm publish` uses `dist` in a detached worktree at the selected SHA.
+If the test script runs `gm test`, also provide an `ogm:test-build` script that writes that game's test-mode build to
+`OGM_BUILD_OUTPUT_DIR`; the runner does not assume Vite.
+The standalone publish hook uses `unshare` and `ip` on the daemon host to give `gm test` an isolated loopback interface.
+
+The preview, live-build, and publisher paths run `npm ci --offline --include=dev --no-audit --no-fund` and the fork's
+build script in a network-off sandbox; publishing also runs the test script. Provision a compatible npm and seed
+`~/.config/ogm/npm-cache/<repo-hash>/<slug>` with that game's lockfile dependencies using the daemon host account.
+Keep the seed directory owner-only and outside the shared pnpm store. The repository hash is the SHA-256 of the
+lowercased GitHub `owner/repo` name. The trusted repository hook copies that game's cache into the worker workspace,
+and the publisher uses a private copy. Move any existing seed caches from the old store path before updating the
+hooks. A missing package fails the build. This recipe applies at the repository root.
+Standalone pnpm previews and live builds use the same offline sandbox with already-installed dependencies. Their
+build script must accept Vite-compatible `--outDir`, `--base`, and `--mode` options; a script that fixes its output
+directory or ignores those options must be adapted before it can use these paths.
+
+Review previews and the daemon's final build require committed source and refuse ignored local inputs outside their
+runtime directories and dependency cache. Remove local settings and old `dist` before recording a review. Standalone
+builds temporarily set aside ignored `public/a` and `public/assets` outputs and keep tracked files. Before a preview or
+live build that could overwrite either, provision an owner-only, persistent directory **outside** the workspace and
+asset stores, set `OGM_FORK_ASSET_HISTORY_DIR` to its absolute path in the worker environment, and grant the worker
+sandbox write access, while denying other game daemons access to it. Use a separate directory for each game daemon. The
+build checks ownership and permissions and refuses before changing those files when the directory is unavailable. The
+pre-build copies remain in this directory and the command reports their location; regenerated output stays in place.
+For the final hook, copies go under `generated-asset-history` beside the daemon hook secret before the game build starts.
+Remove old copies only after confirming they are no longer needed. If tracked source changes during a build, preview and live
+builds stop and keep its previous copy for recovery; the final hook refuses to upload. These checks do not serialize an
+unrelated editor modifying the same files. Workspaces are temporary: commit source work, because files never captured by a
+build backup still disappear when the workspace is removed, including when the publish hook cannot start. The final hook
+discards its old `dist` before building.
+`gm live-build` remains available for uncommitted iteration, but tracked changes under those two output paths must be
+committed before it builds; this prevents a generator from overwriting edits to original source assets.
+
+The fork must ignore files generated by its asset build under `public/a` and `public/assets`, or remove them before a
+review. Commit original source assets instead; do not blanket-ignore a directory that also contains untracked source.
+An unignored generated file is preserved and reported rather than treated as a completed live build.
+
+Worker previews and live builds stage library assets permitted in public repositories when the worker can read the
+configured asset root. The final hook and operator publish use the registered repository visibility when
+staging library assets. Shared blob entries require independent per-game authorization throughout the standalone
+build and publish flow.
+
+For an externally registered daemon, install the trusted repository workspace hooks described in
+[New Game planning](../reference/new-game-request.md#automatic-planning). Install the deployed `gm-design-loop`
+skill in feature workspaces through those hooks. Give the daemon a tracker label prefix other than `game`, which
+identifies the game on its tickets. Its trusted `before_remove` must also run
+the whole-repository build/upload block from `renderDaemonFiles().hooks` before revoking the repository grant; configure
+the daemon hook secret, internal API URL, asset stager, and asset/blob stores outside the workspace. Keep
+the host's `~/.config/ogm` directory denied in the worker and build sandbox profiles. Registration does not rewrite
+an existing daemon's hooks. Confirm the sandbox can start inside the worker and that the built SHA and artifact are
+accepted before using the daemon for real jobs.
+
 ## Publish a build for a registered game
 
 A game the app registered against a repository whose own tickets are not Game Maker jobs never gets a build: the
@@ -387,26 +518,24 @@ takes the gzipped archive with the commit in `x-gm-sha`. The upload writes a `fe
 settles — `done` for a published build, `failed` for a refused archive — so the release history reads like any other
 build's.
 
-Set `OGM_API_INTERNAL_URL=http://127.0.0.1:<api-port>` in the games service environment and restart games-host
-after the API. The host denies artifact requests if this authorization service is unavailable. Current listed
-releases alone authorize public build and legacy shared-blob URLs; owner draft URLs expire after 30 minutes without renewal and their session
-and role are rechecked for every request. The updated game cache worker stops using its old build and blob caches.
-Treat `/d/` and `/p/` URLs as credentials: exclude their paths from proxy access logs and never share them.
-The published-release API returns a session-scoped `/d/` URL for private and coming-soon releases; its response is not
-cacheable.
-Purge any reverse proxy or CDN caches for `/g/` and `/a/` during rollout and verify the new worker has activated.
-Previously downloaded or cached bytes cannot be recalled, including copies held by old clients.
+Set `OGM_API_INTERNAL_URL=http://127.0.0.1:<api-port>` in the games service environment. After enforcement, the
+published-release API returns a link to the signed-in app. The app fetches game and pack bytes through the session-bound frame endpoints and
+hands them to the sandbox. The API checks the session and entitlement per request. Games-host requires a scoped proof
+for the corresponding host request. Keep request headers and legacy credential paths out of proxy access logs.
+
+After enabling `OGM_ENFORCE_FRAME_ASSET_AUTH`, purge any reverse proxy or CDN caches for `/g/`, `/a/`, `/d/`, `/p/`
+and `/l/`. Verify the new game cache worker has activated and raw requests to those games-host paths return 404.
+Clients can retain bytes they already downloaded.
 
 ### Verify a game-workspace publish
 
 An agent workspace does not have the host's internal token or signed-in QA session. For a ticket that needs a merged
 game published and played in the app, the operator runs the following on the API host after the merge:
 
-1. Run `gm publish <slug> --sha <merged-sha> --json` and retain its output. Confirm `state` is `done` and the returned
-   `sha` is the merged commit; record the `buildId` and `play` link with the ticket's evidence.
+1. Run `gm publish <slug> --sha <merged-sha> --json` and retain its output. Confirm the command exits 0, `state` is
+   `done`, and the returned `sha` is the merged commit. Record the `buildId` and `play` link with the ticket's evidence.
 2. Open the returned play link in a browser signed in as the QA account. In the browser's network panel, confirm the
-   loaded game files use `/g/<gameId>/<buildId>/` with the `buildId` returned by publish. The play link follows the
-   current build, which may have changed since the publish.
+   loaded game files use `/api/v1/artifacts/bytes/<gameId>/<buildId>/` with the `buildId` returned by publish.
 3. Exercise the ticket's actual gameplay acceptance steps in that browser. Record the steps, results, observed build ID,
    and a screen recording in a ticket- and build-specific directory under the shared `assets-local/review/` library.
    Give the agent that evidence directory and the publish output to inspect.
@@ -440,6 +569,8 @@ report passed, 1 a step failed or a look is unanswered, 64 bad usage, 65 no game
 For a room hosted inside the signed-in app, give `gm qa room` one Playwright storage state per client using
 `--storage-states <host-state>,<guest-state>`. The states must belong to distinct authorized users and stay outside
 the repository. Use the app game URL as `--url`; the journey can read and interact with the game iframe.
+The executor wrapper accepts the same list with `ops/bin/ogm-qa <slug> --storage-states <host-state>,<guest-state>`;
+provide one state for each client selected by `--clients`.
 For a journey using `roomClients` to verify reconnection, add `?test` to the app game URL and to the guest's
 invitation navigation. The check reads the host's room test state and requires the specified number of connected members.
 
@@ -515,6 +646,15 @@ change stops cleanup for inspection. `--out` selects another
 evidence directory, and `--origin` and `--api` select the app and loopback API origins. The internal QA routes accept
 only the internal token.
 
+## Register an existing game and read mail
+
+Use **Admin → Import a game** to register a game folder in an existing GitHub repository. Enter the folder as
+`games/<slug>` and give the port and absolute checkout path on the server for its daemon. Game listing and repository visibility
+are separate settings. The result shows the game link and the saved daemon details.
+
+Use **Admin → Mail** to read outbox messages visible to your account. **Unopened** filters the list. Open a message
+to read its recipient, sent and opened times, and body. **Mark opened** updates its status.
+
 ## Check interim weekly limits on prod
 
 Admin > Users sets each account’s weekly new-game and edit limits; a blank limit is unlimited. Defaults are two new
@@ -539,7 +679,10 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
 
 1. `ops/bin/ogm-qa-session` creates the QA account the first time (`qa@<app host>` unless `--email` names another
    address no one signs in with), then signs in through a magic link and writes the session into `~/.config/ogm/env/qa.env` (mode 600). It prints the
-   account, the game and the key names it wrote, never the cookie.
+   account, the game and the key names it wrote, never the cookie. Its default output, including with a configured
+   `OGM_ENV_DIR`, also refreshes
+   `~/.config/ogm/qa/storage.json` (mode 600) for signed-in browser captures. A custom `--out` does not replace that
+   shared browser state. The agent proof still expires after 24 hours; run the sign-in again for later captures.
 2. After obtaining a fresh instance-owner session with edit access to the QA game, run
    `gm qa review-e2e --sha <deployed sha>`, at 390×844, 844×390, 820×1180 and 1180×820: seeds a round (picture, clip,
    sound) and a Command (A picture, B clip, C sound), verifies the image decodes and the video and audio load, swipes
@@ -559,7 +702,12 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    It deletes its fixtures, saves stills per size in `assets-local/review/app/qa-e2e/<sha>/` and ends with
    `exit=<n> qa-review-e2e` (0 passed, 1 failed). `--inject-regression` hides the round's note box and
    `--break-media` answers the review picture with a 404, each to prove a broken deck fails the run.
-3. After a deploy, auto-update calls `ops/bin/ogm-qa-review-hook <have> <want> --attention <file>`. Its
+   For the additional daemon-delivery check, use `gm qa review-e2e --daemon --sha <deployed sha>` with the same
+   instance-owner session. It creates a fresh Aiur daemon for this run, makes a real ticket-scoped Command, and
+   checks the answer in Aiur and the round's rework note in a scripted worker's next turn. It fails if either receipt
+   is missing. The normal command remains available without a daemon; `--creator-only` cannot verify these verdicts.
+3. After a service deploy, auto-update calls `ops/bin/ogm-qa-review-hook <have> <want> --attention <file>`. The
+   [public app publisher](web-deploy.md) runs that hook with `--web` after uploading. Its
    `--creator-only` replacement checks ticket details at four sizes, reads the seeded review, loads and decodes its media, and confirms
    the non-owner Command feed is denied. It reports `qa-review-creator-e2e`; owner review and Command verdicts are
    unchecked. The full `gm qa review-e2e` requires a freshly signed-in instance owner with edit access to the QA game and is not claimed by this check.
@@ -567,6 +715,21 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    `apps/web/src/features/{worker-builds,commands-inbox}/`, `apps/web/src/app/StudioMenu*`) or the review API
    (`services/api/src/{review-rounds,commands,previews,qa,worker-progress,blobs,blob-proxy}/`) and appends one line to the attention file when the run fails, which wakes the Executor. Its log is
    `~/.local/state/ogm/qa/review-e2e/<sha>.log`.
+
+   Every app deploy also runs `gm qa app-routes` with the fresh QA session. It opens `/all/activity`,
+   `/settings/energy` and the QA game's review inbox, requires their reads and loaded screen states, and fails the hook for
+   an error or incomplete screen. Its log is `~/.local/state/ogm/qa/app-routes-e2e/<sha>.log`.
+
+   Changes to room entry, the shared room shell or the rooms service run `ops/bin/ogm-qa-rooms.ts`.
+   Two signed-in iPhone WebKit contexts use the QA creator and `qa-health-player.env` sessions. Both
+   accounts need play access to Blobs. They verify that the invite URL and four-digit code reach the same
+   live room, both players can ready up and the host can start, and either account can host after leaving
+   or following an invalid invitation.
+   For the creator check, set `OGM_QA_ROOMS_OWNER_GAME=<game-id>` in `qa-hook.env` to a playable test
+   game owned by the QA creator. The check uses the account's default QA game if it has a build on main.
+   It fails and names the missing check if either account is unavailable or the creator has no playable
+   test game. The journey creates and ends rooms under the QA accounts. Its log is
+   `~/.local/state/ogm/qa/rooms-e2e/<sha>.log`.
 
    Every app deploy also measures phone performance after signing in the QA creator. The check uses a fresh Chromium
    context for each surface, an Android-sized viewport, 4x CPU slowdown and a 4G network profile (150 ms latency,
@@ -602,19 +765,37 @@ The host routes behind it, `/internal/qa/session`, `/internal/qa/review-fixtures
 `/internal/qa/ticket-fixtures[/<run>]` and `/internal/qa/voice-fixtures[/<run>]`, take only the internal
 token in `x-ogm-internal`.
 
+For `--daemon`, install bubblewrap, Git and `ip` on the API host and enable unprivileged user and network namespaces.
+Build a **development** Aiur release containing the memory-issue endpoint and the control rework API; the isolated
+protocol check was verified against Aiur commit `c91bfa87a1aabaa1d5649893b0a2045de668fc44`. Set
+`OGM_QA_AIUR_RELEASE_DIR=<absolute path to that release>` in `api.env` and restart the API. Run the compiled API with its
+compiled QA worker files; the source-mode development server cannot load those helpers. A production release without the development memory endpoint fails the
+check rather than selecting another tracker.
+
+The daemon starts only on request, in private filesystem, PID, IPC and network namespaces with an empty home, a memory
+tracker, random short-lived local credentials and a scripted worker. Startup probes the host filesystem, loopback and
+IPC boundaries and fails if isolation is missing. It has no provider credentials or external network and cannot reach
+real tickets. Its loopback HTTP endpoint is bridged through a private Unix socket. The sandbox runs as the API user, so
+other processes with that same user can inspect its files or environment; it has no separate CPU or disk quota. The check
+holds the existing QA-game lock, removes the review fixtures and stops the daemon on success or failure; an abandoned
+run is stopped after 45 minutes, and API termination kills the sandbox. A forced API kill can leave a directory named
+`ogm-review-daemon-*` under the API service's temporary directory: after confirming no QA check is running, remove
+only that abandoned directory. Do not weaken the namespace isolation if the host cannot start it.
+
 ## Check voice on prod
 
-`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, edit-chat dictation and two-way voice in the deployed
-app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a build named `QA voice` (filed and released,
-so the build takes no job slot and no daemon runs it), opens New Game chat and the build chat from the menu's builds
-sheet, and replaces the microphone with recorded speech (`packages/gm-cli/qa/voice-e2e/`, 4.84 s in all):
+`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, ticket-chat dictation and two-way voice in the deployed
+app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a ticket named `QA voice`. Open the ticket's
+conversation from Activity. The check replaces the microphone with recorded speech from
+`packages/gm-cli/qa/voice-e2e/` (4.84 s in all).
 
-1. New Game: dictates "Make the sky blue." and passes when the composer shows the clip's words. The words are cleared,
-   never sent; the runner uses a QA draft fixture instead of filing a real request.
-2. Edit chat: repeats the same dictation check in the seeded build chat. The words are cleared, never sent.
-3. Two-way: taps "Start voice chat", plays "Hello, can you hear me?" once the session is listening, and passes when the
-   agent's audio streams back over the socket, the app plays it, and the creator's spoken turn is stored in the build's
-   chat. It hangs up as soon as the reply arrives.
+1. In New Game, tap Voice, dictate "Make the sky blue.", and tap Send. The complete phrase must reach the seeded QA
+   draft and the dictation socket must close cleanly.
+2. In the QA ticket conversation, repeat those steps. Both messages go to QA fixtures.
+3. Tap Voice, then Talk live, which opens Live voice. Play "Hello, can you hear me?" once the call is listening. The
+   check looks for the final transcript and the reply's audio on the live socket and matches it to the audio the app
+   played. It checks both captions in Live voice, mutes and unmutes, returns to chat, reopens Live voice and ends the
+   call. Both captions remain in chat.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, saves a still per step and `voice-e2e.json` (steps, socket tally, cost) in
@@ -626,6 +807,21 @@ a deploy that touches a path in `ops/voice-paths` (the list CI's voice host job 
 `~/.local/state/ogm/qa/voice-e2e/<sha>.log`, cuts off a run that takes longer than `OGM_QA_TIMEOUT_SEC` (3600), and
 appends a `qa-voice-e2e failed` line to the attention file when it
 fails. Run `ops/bin/ogm-voice-host build` and `restart` before it when the voice host changed.
+
+`gm qa voice-e2e --target executor --browser webkit --sha <deployed sha>` checks the pinned Executor chat. It sends
+text and waits for a reply, then uses Voice and Send to send dictated speech and see its reply in the journal. It
+starts a call with Voice and Talk live, delivers a spoken turn to the Executor thread, and verifies that browser
+speech synthesis completes the matching journal reply. It ends the call with Close voice.
+Run it only on an isolated QA instance because it writes real messages and uses voice credits. Sign in as that
+instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` in its separate `qa.env`. The
+standard QA-role session is limited to build fixtures. The result and screenshots are saved as
+`executor-voice-e2e.json` and `executor-*.png`.
+
+On the physical iPhone, sign in to production in Safari, open the pinned chat, and send text. Tap Voice, dictate, and
+tap Send. Tap Voice again, then Talk live. Speak twice and confirm each reply appears once in the journal and plays
+aloud. Tap Talk live again to return to dictation, then tap Close voice. On the UI library page, use Point at something
+to select and comment on a component. Confirm the posted comment has the component, crop, route, viewport, and build
+SHA, and check that the bar clears the bottom safe area.
 
 ## Check the ticket chat round trip
 
@@ -668,18 +864,70 @@ Nothing else on the host can reach a paid provider from a game: the games origin
 only, the voice host opens a provider session only for a token from the two gated routes above, and its narration
 endpoint listens on its internal port, which no ingress exposes, behind the internal secret.
 
+## Gate game releases on a production play check
+
+`OGM_GAME_RELEASE_CHECK=true` in `api.env` holds main builds on the existing release pointer until the host
+passes the exact build and its folded design revision. This requires `OGM_ARTIFACT_RELEASE_GATE=true` in both
+`api.env` and `games.env`. Provision the QA session with `ops/bin/ogm-qa-session` before running the candidate checker.
+It reads the exact build's manifest and folded design revision through the header-authenticated operator API. The
+deployed game shell uses the QA session to load that build and check the first frame, the manifest's play path and
+input. The separate signed-in Player matrix checks the live tile, its launch permissions and release overrides. The
+checker logs inconclusive host results for retry and leaves the release pointer in place.
+
+A confirmed candidate failure or a promotion policy refusal leaves the prior release live. A confirmed live failure on the same Player device
+and exact release restores the previous usable release without changing source. If no playable predecessor is
+available, the failed build is withdrawn. The host opens or updates the game's one repair issue in its registered
+repository and stores undelivered failures under the QA state directory for retry. Give the existing commit app
+Issues write access and configure `OGM_COMMIT_INTERNAL_URL` and `OGM_COMMIT_SERVICE_TOKEN` in `api.env`.
+The existing `ogm-qa-release-health.timer` retries pending candidates and repair deliveries. Use the timer's journal
+and the QA evidence folders to investigate a particular build.
+
+### Backfill and rehearse before enabling
+
+On the deployment host, pause game publishers and the deploy reconciler until the cutover checks finish.
+Deploy the code with both switches unset. Take a database backup and preserve the prior service configuration.
+
+1. From the deployed checkout, run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --backfill` and save the JSON.
+   It inventories each non-delisted game, including private and Coming Soon games, and identifies the build its
+   main branch serves. `no_playable_build` records a game with neither an eligible build nor a release. Inspect
+   any such row against expected access before continuing.
+2. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --backfill --apply`. This creates missing or mismatched
+   releases for existing playable artifacts through the normal rights and Git checks. It retains the game's
+   visibility and release state. Resolve any missing artifact, unexpected release or publish refusal before
+   continuing. Rerun the read-only command and confirm `ready: true` and that every playable row names the same
+   build ID on both sides of the switch.
+3. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --rehearse`. This rechecks the inventory and plays each
+   exact backfilled build with the production candidate checker without changing a pointer or filing an issue.
+   Require exit 0. In a separate rehearsal deployment, enable the artifact flag in both services and verify the
+   signed-in Player goes from Games to play and pause on each previously playable release, including a permitted
+   tester's Coming Soon game. Compare the build IDs to the saved inventory.
+4. With production publishers still paused, repeat the read-only comparison. Set
+   `OGM_ARTIFACT_RELEASE_GATE=true` in both production service env files and `OGM_GAME_RELEASE_CHECK=true` in
+   `api.env`. Restart the API and games host via the host's normal service deployment. Run the signed-in smoke
+   check against the backfilled releases before resuming publishing. Enable the existing release-health timer if
+   it is stopped.
+5. Use a disposable registered, listed QA game with a known-good release. Record its live build ID from
+   `GET /api/v1/games/<id>/published`. Run `gm publish <qa-slug> --sha <broken-sha>` for a commit whose bundle
+   builds and passes the game's local tests but throws during startup. Require the release check to fail and
+   verify the signed-in route still serves the recorded good build. Check the registered GitHub repo for one
+   repair issue. Repeat with the same broken commit and check that the issue number stays the same. Repeat with a
+   fixed commit and confirm its build ID becomes live only after the play check passes.
+
+To suspend the new checks during an incident, keep the artifact release flags enabled so players continue to use
+the last release pointer. Pause publishers before altering `OGM_GAME_RELEASE_CHECK`. Rehearse serving changes
+before considering a return to main-branch serving, since the branch can point to an unverified build.
+
 ## Check every game plays on prod
 
 `ops/bin/ogm-qa-game-health --repo <checkout>` checks each released game through the real signed-in games list,
 tile, published build, manifest tap path, one input and pause menu. It runs the owner, player, maker and admin sessions
 in WebKit with an iPhone profile and Chromium with an Android profile. The iPhone profile uses emulated DPR 1;
 matrix output and the saved report identify the emulated DPR. Check native-DPR rendering on a physical iPhone separately.
-Launch API calls and artifact grants are not mocked;
-the session's identity and relationship to each game are checked before play. A missing path, wrong or expired
-session, bridge error, Try again, game asset 403/404 or browser error prevents a passing check, except that an
-unprovisioned owner session is reported as a skipped owner leg. Session setup errors, capture-slot timeouts and browser
-deadline timeouts report an incomplete check (exit 2) rather than a game failure (exit 1). A game that starts directly
-in play declares `"playArea": { "tap": "" }`; an absent tap path is a failure.
+The checker uses live launch and artifact requests and verifies each session's identity and relationship to the game
+before play. A missing path, wrong or expired session, bridge error, Try again, game asset 403/404 or browser error
+prevents a passing check. An unprovisioned owner session is reported as a skipped owner leg. Session setup errors,
+capture-slot timeouts and browser deadline timeouts report an incomplete check (exit 2). A game that starts directly
+in play declares `"playArea": { "tap": "" }`. An absent tap path is a failure.
 Blank-page and rendered-page frame controls check the host before each leg and again after a first-frame or tap
 timeout. A failed control or a rate below 20 fps reports host starvation as inconclusive (exit 75); other observed
 game failures remain failures. The report retains the measured frame rates and any original timeout.
@@ -744,8 +992,17 @@ only an instance with no tested build skips it. WebKit comes from the setup's
 `playwright install --with-deps chromium webkit`. `apps/web/tools/deploy.sh` runs `ogm-qa-game-play --frames-only`
 after every upload.
 
-`gm qa catalogue-check [--app <app origin>]` opens each catalogue tab with the QA session in WebKit and checks that it
-lists assets. It reads every audio listing page and checks playback for 20 evenly spaced items per category plus items changed since the last successful audit. A final failure appends one
+`gm qa catalogue-check [--app <app origin>]` uses the provisioned `qa-health-owner.env` session in 390 × 844 WebKit.
+It opens Catalogue, Visual and Low poly, applies the SIDEKICK Goblin Fighters pack filter, checks that the displayed
+asset count falls, and opens the pack to check its thumbnail and up to three model previews. The check uses Load more
+to look through up to three pages of each category when the first page has no rendered model.
+Both modes require generated covers for the visited category and pack cards. The full audit records any cover failure
+and continues the listing and audio checks. Run `gm qa catalogue-check --browse-only` to check just the phone journey.
+The owner fixture uses the same session as game health. Provision it with `ops/bin/ogm-qa-health-sessions` and refresh it with
+`ops/bin/ogm-qa-health-sessions --renew`. The full audit checks each asset kind's authenticated listing with the regular
+QA session even when the owner fixture is unavailable, and records an incomplete verdict until the owner journey passes.
+It reads every audio listing page and checks playback for 20 evenly spaced items per category plus items changed since
+the last successful audit. A final failure appends one
 `qa-catalogue-check triggered by ... failed or needs retry` line to the attention file. After catalogue changes, the post-deploy review hook queues a
 durable `ogm-qa-catalogue.service` request after the time-sensitive checks; the web upload also queues an audit after the
 new payload is live. Neither waits for the audit. The retry
@@ -783,13 +1040,13 @@ windows changed, so one small puzzle piece moving counts but a piece falling on 
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
 that moves nothing is reported as unchecked instead, unless the host should have drawn the game's declared `move`
 stick. One game plays at a time, in the capture slot, and
-each play has a load-adjusted wall-time budget capped at 340 s; capture-slot waiting is capped at 90 s. Published JSON fetches retry transient failures and report their final cause. A boot timeout is inconclusive. After a failure, a shell frame probe below 10 frames in 3 s, or one that cannot run, makes the result inconclusive (exit 75), but not after a failed tap, a page error, a replay mismatch, a tab crash or a page over 4 GB: those stay game failures (#2118). Before each tap, and again when a tap times out, the check waits up to 20 s for two animation frames within 1 s; a timed-out tap without them is `inconclusive: renderer starved (software compositing)` with the measured frame gaps (exit 75), since Playwright's tap needs consecutive frames to settle and software WebKit drawing `backdrop-filter` can fire one every ~10 s (#2124). The check's browser also turns `backdrop-filter` off in the shell and the game (an init script), because software WebKit drawing it on a loaded host starved every Blobs play (#2131); the published game is unchanged, its stills show the glass flat, and `play-check.json` records `backdropFilter: "off"`. A game that fails is played once more and fails only when both plays fail: a loaded host
+each play has a load-adjusted wall-time budget capped at 340 s; capture-slot waiting is capped at 90 s. Operator JSON reads retry transient failures and report their final cause. Transport, access and temporary server failures are inconclusive. A release check treats a 404 as a missing artifact only when games-host confirms the file is missing. Invalid build JSON fails the check. A boot timeout is inconclusive. After a failure, a shell frame probe below 10 frames in 3 s, or one that cannot run, makes the result inconclusive (exit 75), but not after a failed tap, a game page error or a replay mismatch: those stay game failures (#2118). A tab crash or page over 4 GB is a game failure after navigation completes; before that, the host could not open the game. Before each tap, and again when a tap times out, the check waits up to 20 s for two animation frames within 1 s; a timed-out tap without them is `inconclusive: renderer starved (software compositing)` with the measured frame gaps (exit 75), since Playwright's tap needs consecutive frames to settle and software WebKit drawing `backdrop-filter` can fire one every ~10 s (#2124). The check's browser also turns `backdrop-filter` off in the shell and the game (an init script), because software WebKit drawing it on a loaded host starved every Blobs play (#2131); the published game is unchanged, its stills show the glass flat, and `play-check.json` records `backdropFilter: "off"`. A game that fails is played once more and fails only when both plays fail: a loaded host
 can miss one boot, a broken game misses both.
 
-The QA account cannot read a private game it has no access to, so the check answers that game's own API routes from its
-published build (`design/design.json`) and absorbs its writes; the shell, auth, the rest of the API and the games host
-are production's. Stills (`play.png`, `ingame.png`, `input.png`, `end.png`) and `play-check.json` (verdict, bridge
-trace, page errors) land in `assets-local/review/app/play-check/<build>/`, with per-orientation evidence in `phone/` and `phone-landscape/`.
+The check pins the app's game metadata and design to the selected build and absorbs its writes. It uses the deployed
+shell and real QA authentication for frame and asset access. Stills (`play.png`, `ingame.png`, `input.png`, `end.png`)
+and `play-check.json` (verdict, bridge trace, page errors) land in `assets-local/review/app/play-check/<build>/`.
+Per-orientation evidence goes in `phone/` and `phone-landscape/`.
 
 Every `play-check.json` carries a verdict of `pass`, `fail` or `inconclusive-host` (#2150), the build it played (game id,
 build id, and the core pin from the build manifest's `sdk`), the device (viewport, size, device scale, WebKit, touch)
@@ -808,6 +1065,9 @@ round as held, not missing, until its build has a phone pass; after that a round
 CPU falls to `OGM_QA_LOAD_MAX` (default 1.0) within `OGM_QA_LOAD_WAIT_SEC` (default 600 s), counts inconclusive plays
 per build in `<OGM_QA_ROOT>/play-inconclusive.json`, and the second one writes a single
 `qa-game-play inconclusive-host` attention line for that build; the review hook adds no line of its own for it.
+The wrapper also treats a missing, invalid or mismatched play report, a missing phone orientation on a passing report,
+and a browser setup failure before a game opens as host problems rather than game failures. A confirmed game failure
+still takes precedence when another check is inconclusive.
 
 `ogm-qa-review-hook` plays the build just published after every publish (`--game <slug> --build <id>`; `gm publish`
 allows the hook 150 minutes for review and replay, and queues game health), and every game after a deploy that touches the boot path
@@ -922,8 +1182,8 @@ permission. Older bundles and event streams may omit it; a cached older client m
 Remove the legacy media URL fields added for web SHA `719be06d6` only after the public `ogm-build.json` marker reports a
 web SHA beyond that build. This applies to chat `url`/`poster`, catalog `thumbnailUrl`, narration `audio_url`/
 `alignment_url`, review-round `url`, and worker detail/sent-message `url` fields.
-Do not install
-`ops/patches/ogm-auto-update-web-gate.patch`: the web deployment cap and quiet hours would hold API releases.
+Use the [nightly public app runbook](web-deploy.md) for the app timer and its separate deploy gate.
+Keep `ops/patches/ogm-auto-update-web-gate.patch` off the updater so the app cap and quiet hours leave API releases moving.
 The non-blocking `ops/patches/ogm-auto-update-web-lag.patch` reports the services and deployed web SHAs and the
 elapsed time since lag was first observed. It reads the public build marker and never holds service updates. A marker
 or ancestry error is logged separately; it does not establish that the builds are compatible. Install the patch on the

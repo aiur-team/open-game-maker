@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
+import { ICONS } from '../../icons';
 import { EditPlayBar, EditWorkspace, GameEditWorkspace } from './EditWorkspace';
 
 /* The real conversation streams from the API; the test plays its messages in directly. */
@@ -23,6 +24,8 @@ it('keeps the game visible while optional editor tools open', () => {
 
   rerender(<EditWorkspace game={<div>Game</div>} chat={<div>Chat</div>} editor={<button>Paint</button>} />);
   const editor = screen.getByLabelText('Game editor');
+  const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
+  expect(editor.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
   expect(screen.getByText('Paint')).not.toBeVisible();
   fireEvent.click(editor);
   expect(screen.getByText('Paint')).toBeVisible();
@@ -220,24 +223,35 @@ it('opens chat and the map chooser from the panel navigation', () => {
     return (
       <>
         <button onClick={navigation.chat}>Panel chat</button>
+        <button onClick={navigation.openChat}>Open asset draft</button>
         <button onClick={navigation.map}>Panel map</button>
       </>
     );
   }
-  render(
+  const workspace = (chatDisabledReason?: string) => (
     <EditWorkspace
       game={<div>Game</div>}
       chat={<div>Conversation</div>}
       editor={<Rail />}
       panelChat
+      chatDisabledReason={chatDisabledReason}
       onPanelMap={map}
-    />,
+    />
   );
+  const { rerender } = render(workspace());
   fireEvent.click(screen.getByLabelText('Game editor'));
   fireEvent.click(screen.getByText('Panel chat'));
   expect(screen.getByText('Conversation')).toBeVisible();
+  fireEvent.click(screen.getByText('Open asset draft'));
+  expect(screen.getByText('Conversation')).toBeVisible();
   fireEvent.click(screen.getByText('Panel map'));
   expect(map).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByText('Panel chat'));
+  rerender(workspace('Agent edits are only available on the main version.'));
+  fireEvent.click(screen.getByText('Open asset draft'));
+  expect(screen.getByText('Conversation')).not.toBeVisible();
+  rerender(workspace());
+  expect(screen.getByText('Conversation')).not.toBeVisible();
 });
 
 // Core #2423: the chat bubble and the editor's Play button are library orbs; unread shows as the orb's badge.

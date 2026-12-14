@@ -1,4 +1,4 @@
-import { and, eq, max } from 'drizzle-orm';
+import { and, eq, max, or } from 'drizzle-orm';
 import type { Decision } from '@ogm/aiur-client';
 import { CREATOR_AUDIENCE_MARKER } from '@ogm/contracts';
 import { schema } from '@ogm/db';
@@ -6,7 +6,8 @@ import { schema } from '@ogm/db';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { postRound } from '../review-rounds/store.js';
-import { QA_TICKET, readQaState, updateQaState, type QaState } from './state.js';
+import type { QaReviewDaemon } from './daemon.js';
+import { QA_DAEMON_TICKET, QA_TICKET, readQaState, updateQaState, type QaState } from './state.js';
 
 export type QaMedia = { still: Uint8Array; clip: Uint8Array; audio: Uint8Array };
 
@@ -22,15 +23,26 @@ function requireQa(deps: AppDeps): QaState {
 
 // One review round with a picture, a clip and a sound, and one three-option Command (A a picture, B a clip, C a
 // sound), both on the QA game's ticket. The round goes straight into the table: a real game's round arrives from its
-// daemon with a committed track, which the QA game does not have; everything after it (the deck, the answer route,
-// the review runner, the aiur boundary) is the real path.
-export async function seedReviewFixtures(deps: AppDeps, run: string, media: QaMedia) {
+// daemon with a committed track, which the QA game does not have; everything after it uses the app's review path.
+// The optional isolated daemon supplies the Command itself and independently records both verdicts.
+export async function seedReviewFixtures(
+  deps: AppDeps,
+  run: string,
+  media: QaMedia,
+  daemon?: QaReviewDaemon,
+  lease?: string,
+) {
   const state = requireQa(deps);
+  const actual = daemon ? await daemon.seed(run, media) : undefined;
+  const ticket = daemon ? QA_DAEMON_TICKET : QA_TICKET;
   const [still, clip, audio] = await Promise.all([
     deps.blobStore.put(media.still, 'image/png'),
     deps.blobStore.put(media.clip, 'video/mp4'),
     deps.blobStore.put(media.audio, 'audio/mpeg'),
   ]);
+  if (daemon && (deps.qaReviewDaemon !== daemon || deps.qaReviewDaemonLease !== lease))
+    throw new HttpError(503, 'qa_daemon_unavailable');
+  if (!daemon && deps.qaReviewDaemonLease !== undefined) throw new HttpError(409, 'qa_daemon_already_running');
   const at = new Date().toISOString();
   const last = deps.db
     .select({ round: max(schema.reviewRounds.round) })
@@ -45,7 +57,7 @@ export async function seedReviewFixtures(deps: AppDeps, run: string, media: QaMe
     category: 'sound',
     audioVerified: true,
     round: (last?.round ?? 0) + 1,
-    ticket: QA_TICKET,
+    ticket,
     sha: '0'.repeat(40),
     media: JSON.stringify([
       { kind: 'still', ref: still.hash },
@@ -62,10 +74,10 @@ export async function seedReviewFixtures(deps: AppDeps, run: string, media: QaMe
     height: kind === 'audio' ? null : 360,
     locator: { kind: 'attachment', attachment_id: hash },
   });
-  const decision: Decision = {
+  const decision: Decision = actual ?? {
     decision_id: decisionId(run),
     version: 1,
-    ticket: { identifier: QA_TICKET },
+    ticket: { identifier: ticket },
     kind: 'direction_checkpoint',
     authority: 'supervisor_allowed',
     blocking: false,
@@ -83,19 +95,21 @@ export async function seedReviewFixtures(deps: AppDeps, run: string, media: QaMe
     decision_status: 'open',
   };
   updateQaState(deps.db, (next) => {
-    next.decisions = [...next.decisions.filter((d) => d.decision_id !== decision.decision_id), decision];
+    if (daemon) next.daemonDecisions = { ...next.daemonDecisions, [run]: decision.decision_id };
+    else next.decisions = [...next.decisions.filter((d) => d.decision_id !== decision.decision_id), decision];
   });
   return {
     gameId: state.gameId,
     roundId: roundId(run),
     decisionId: decision.decision_id,
     options: decision.options.length,
+    mode: daemon ? 'daemon' : 'recorder',
   };
 }
 
 // What the app did with the run's two verdicts: the round's stored verdict and its dispatch, and what reached the QA
 // game's aiur boundary (the round's rework, keyed by its idempotency key, and the Command's answer).
-export function reviewFixtureReport(deps: AppDeps, run: string) {
+export async function reviewFixtureReport(deps: AppDeps, run: string) {
   const state = requireQa(deps);
   const round = deps.db
     .select()
@@ -108,13 +122,24 @@ export function reviewFixtureReport(deps: AppDeps, run: string) {
     .from(schema.reviewDispatchIntents)
     .where(eq(schema.reviewDispatchIntents.roundId, round.id))
     .get();
+  const daemonDecision = state.daemonDecisions?.[run];
+  if (daemonDecision && !deps.qaReviewDaemon) throw new HttpError(503, 'qa_daemon_unavailable');
+  const received = daemonDecision
+    ? await deps.qaReviewDaemon!.received(
+        run,
+        daemonDecision,
+        state.gameId,
+        round.id,
+        intent?.state === 'delivered' || intent?.state === 'consumed',
+      )
+    : state.received.filter(
+        (item) =>
+          (item.kind === 'rework' && item.ticket === QA_TICKET && item.key.startsWith('review-round:')) ||
+          (item.kind === 'answer' && item.decisionId === decisionId(run)),
+      );
   return {
     round: { id: round.id, verdict: round.verdict, notes: round.notes, dispatch: intent?.state ?? null },
-    received: state.received.filter(
-      (item) =>
-        (item.kind === 'rework' && item.ticket === QA_TICKET && item.key.startsWith('review-round:')) ||
-        (item.kind === 'answer' && item.decisionId === decisionId(run)),
-    ),
+    received,
   };
 }
 
@@ -136,12 +161,19 @@ export function deleteReviewFixtures(deps: AppDeps, run?: string) {
     tx.delete(schema.reviewDrafts).where(eq(schema.reviewDrafts.gameId, state.gameId)).run();
     tx.delete(schema.commandReviews).where(eq(schema.commandReviews.gameId, state.gameId)).run();
     tx.delete(schema.reviewAnswerGuards)
-      .where(and(eq(schema.reviewAnswerGuards.source, state.gameId), eq(schema.reviewAnswerGuards.ticket, QA_TICKET)))
+      .where(
+        and(
+          eq(schema.reviewAnswerGuards.source, state.gameId),
+          or(eq(schema.reviewAnswerGuards.ticket, QA_TICKET), eq(schema.reviewAnswerGuards.ticket, QA_DAEMON_TICKET)),
+        ),
+      )
       .run();
     tx.delete(schema.notifications).where(eq(schema.notifications.userId, state.userId)).run();
   });
   updateQaState(deps.db, (next) => {
     next.decisions = next.decisions.filter((d) => run !== undefined && d.decision_id !== decisionId(run));
+    if (run === undefined) next.daemonDecisions = {};
+    else if (next.daemonDecisions) delete next.daemonDecisions[run];
     next.received = next.received.filter(
       (item) =>
         !(item.kind === 'rework' && ours(item.key.replace(/^review-round:/u, ''))) &&

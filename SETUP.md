@@ -379,6 +379,38 @@ Writes: `~/.config/ogm/env/api.env`, `~/.config/ogm/env/ogm-commit.env`
 
 Check: grep -l '^OGM_INTERNAL_TOKEN=' ~/.config/ogm/env/*.env lists both files
 
+### 4.5 Set the same independently generated OGM_ARTIFACT_PROOF_SECRET in api.env and games.env to enable authenticated asset byte requests.
+
+Command:
+
+```sh
+node <<'NODE'
+const { readFileSync, lstatSync, writeFileSync, chmodSync } = require('node:fs');
+const { randomBytes } = require('node:crypto');
+const { homedir } = require('node:os');
+const { join } = require('node:path');
+const files = ['api.env', 'games.env'].map(name => join(homedir(), '.config/ogm/env', name));
+const rows = files.map(path => {
+  if (!lstatSync(path).isFile()) throw new Error('Expected an ordinary env file');
+  const text = readFileSync(path, 'utf8');
+  const values = [...text.matchAll(/^OGM_ARTIFACT_PROOF_SECRET=(.*)$/gm)].map(match => match[1].trim()).filter(Boolean);
+  if (values.length > 1) throw new Error('Duplicate artifact proof secrets');
+  return { path, text, value: values[0] };
+});
+if (rows[0].value && rows[1].value && rows[0].value !== rows[1].value) throw new Error('Artifact proof secrets differ');
+const secret = rows[0].value || rows[1].value || randomBytes(32).toString('hex');
+for (const row of rows) {
+  const text = row.text.replace(/^OGM_ARTIFACT_PROOF_SECRET=.*\n?/gm, '');
+  writeFileSync(row.path, `${text.trimEnd()}\nOGM_ARTIFACT_PROOF_SECRET=${secret}\n`, { mode: 0o600 });
+  chmodSync(row.path, 0o600);
+}
+NODE
+```
+
+Writes: `~/.config/ogm/env/api.env`, `~/.config/ogm/env/games.env`
+
+Check: Both files contain the same OGM_ARTIFACT_PROOF_SECRET and have mode 0600.
+
 ### Ask an agent
 
 > You are setting up Open Game Maker on this machine for me. Clone `https://github.com/its-everdred/open-game-maker` (I have access) if it is not at `~/games/open-game-maker-2000`, read `SETUP.md` at its root, and do **step 4, Set up the instance repository**, sub-steps in order. Run each step's Check before moving on. Stop when you reach a hand step and print it for me exactly as written (sudo, browser sign-ins and consoles are mine); continue after I say done. Never add a provider API key, never authorise spending, never print a secret, and never commit anything under `assets-local/` or `~/.config/ogm`. Report each sub-step as done, skipped (why) or blocked (what you need from me).

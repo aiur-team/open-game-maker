@@ -90,6 +90,16 @@ describe('usePlayTelemetry', () => {
     });
   });
 
+  it('does not report an expected unsupported runtime as a crash', () => {
+    const hook = render(connecting);
+    hook.rerender({
+      frameState: { ...connecting, bridgeState: 'error', errorCode: 'runtime-unsupported', error: 'threads' },
+      failed: true,
+    });
+    expect(telemetry.reportCrash).not.toHaveBeenCalled();
+    expect(telemetry.breadcrumb).toHaveBeenCalledWith('bridge error runtime-unsupported');
+  });
+
   it('names a game that never answered the bridge a bridge timeout', () => {
     const hook = render(connecting);
     hook.rerender({ frameState: { ...connecting, bridgeState: 'error', errorCode: 'ready-timeout' }, failed: true });

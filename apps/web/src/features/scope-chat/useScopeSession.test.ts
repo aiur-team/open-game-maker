@@ -66,6 +66,121 @@ function fakeTransport(): ScopeTransport {
 }
 
 describe('useScopeSession', () => {
+  it('orders a streamed text choice after the creator message regardless of their IDs', async () => {
+    const transport = fakeTransport();
+    const command = {
+      decision_id: 'd_1',
+      question: 'Real-time or turn-based?',
+      options: [{ id: 'turn-based', label: 'Turn-based' }],
+      status: 'open' as const,
+    };
+    vi.mocked(transport.subscribe).mockImplementation((jobId, onMessage) => {
+      onMessage(
+        {
+          id: '01KDH5FHD0PM0RNYKANCADCVG8',
+          job_id: jobId,
+          at: '2026-11-02T06:59:00.000Z',
+          actor: 'agent',
+          kind: 'command',
+          command,
+        },
+        true,
+      );
+      onMessage(
+        {
+          id: 'm_e857cf48-30d5-4f6b-9eff-c1da832dbb03',
+          job_id: jobId,
+          at: '2026-11-02T06:58:00.000Z',
+          actor: 'creator',
+          kind: 'text',
+          text: 'Let us fight goblins after dark.',
+        },
+        true,
+      );
+      return vi.fn();
+    });
+
+    const { result } = renderHook(() => useScopeSession('new-draft', choices, transport));
+    await waitFor(() =>
+      expect(result.current.turns).toEqual([
+        { id: 'm_e857cf48-30d5-4f6b-9eff-c1da832dbb03', who: 'you', text: 'Let us fight goblins after dark.' },
+        {
+          id: '01KDH5FHD0PM0RNYKANCADCVG8',
+          who: 'builder',
+          text: command.question,
+          quickReply: { jobId: 'j_1', command },
+        },
+      ]),
+    );
+  });
+
+  it('keeps consecutive assistant replies with the same timestamp in stream order', async () => {
+    const transport = fakeTransport();
+    vi.mocked(transport.subscribe).mockImplementation((jobId, onMessage) => {
+      const reply = { job_id: jobId, at: '2026-11-02T06:59:00.000Z', actor: 'agent', kind: 'text' } as const;
+      onMessage({ ...reply, id: 'm_f0000000-0000-0000-0000-000000000000', text: 'Start with one island.' }, true);
+      onMessage({ ...reply, id: 'm_10000000-0000-0000-0000-000000000000', text: 'Then unlock the next one.' }, true);
+      return vi.fn();
+    });
+
+    const { result } = renderHook(() => useScopeSession('new-draft', choices, transport));
+    await waitFor(() => expect(result.current.status).toBe('agreed'));
+    expect(result.current.turns.map(({ text }) => text)).toEqual([
+      'Start with one island.',
+      'Then unlock the next one.',
+    ]);
+  });
+
+  it('keeps a same-timestamp reply in place when the stream updates it', async () => {
+    const transport = fakeTransport();
+    vi.mocked(transport.subscribe).mockImplementation((jobId, onMessage) => {
+      const reply = { job_id: jobId, at: '2026-11-02T06:59:00.000Z', actor: 'agent', kind: 'text' } as const;
+      const first = { ...reply, id: 'm_f0000000-0000-0000-0000-000000000000', text: 'Start with one island.' };
+      onMessage(first, true);
+      onMessage({ ...reply, id: 'm_10000000-0000-0000-0000-000000000000', text: 'Then unlock the next one.' }, true);
+      onMessage({ ...first, text: 'Start with a small island.' }, true);
+      return vi.fn();
+    });
+
+    const { result } = renderHook(() => useScopeSession('new-draft', choices, transport));
+    await waitFor(() => expect(result.current.status).toBe('agreed'));
+    expect(result.current.turns.map(({ text }) => text)).toEqual([
+      'Start with a small island.',
+      'Then unlock the next one.',
+    ]);
+  });
+
+  it('keeps native media decisions out of the text quick replies', async () => {
+    const transport = fakeTransport();
+    vi.mocked(transport.subscribe).mockImplementation((jobId, onMessage) => {
+      onMessage(
+        {
+          id: 'm_media',
+          job_id: jobId,
+          at: '2026-11-02T06:59:00.000Z',
+          actor: 'agent',
+          kind: 'command',
+          command: {
+            decision_id: 'd_media',
+            question: 'Which cover looks right?',
+            options: [
+              { id: 'ink', label: 'Ink' },
+              { id: 'paper', label: 'Paper' },
+            ],
+            choice_kind: 'media',
+            status: 'open',
+          },
+        },
+        true,
+      );
+      return vi.fn();
+    });
+
+    const { result } = renderHook(() => useScopeSession('new-draft', choices, transport));
+    await waitFor(() => expect(result.current.status).toBe('agreed'));
+    expect(result.current.turns).toEqual([]);
+  });
+
   it('offers reauthentication when a scope session needs fresh proof', async () => {
     const transport = fakeTransport();
     vi.mocked(transport.createSession).mockRejectedValue(new ApiError(401, { error: 'fresh_sign_in_required' }));
@@ -280,6 +395,47 @@ describe('useScopeSession', () => {
     await act(async () => result.current.tryAgain());
     await waitFor(() => expect(transport.postText).toHaveBeenCalledWith('j_2', 'keep it small'));
     unmount();
+  });
+
+  it('carries a confirmed quick reply into the next draft in conversation order', async () => {
+    vi.useFakeTimers();
+    const transport = fakeTransport();
+    vi.mocked(transport.getSession).mockResolvedValue({ sessionId: 's_1', chatJobId: 'j_1', status: 'open' });
+    const { result } = renderHook(() => useScopeSession('new-draft', choices, transport));
+    await act(async () => Promise.resolve());
+    await act(async () => result.current.send('keep it small'));
+
+    act(() => {
+      result.current.addMessage({
+        id: 'm_3',
+        job_id: 'j_1',
+        at: '2026-11-02T07:01:00.000Z',
+        actor: 'agent',
+        kind: 'command',
+        command: {
+          decision_id: 'd_1',
+          question: 'Real-time or turn-based?',
+          options: [{ id: 'turn-based', label: 'Turn-based' }],
+          status: 'open',
+        },
+      });
+    });
+    act(() => result.current.confirmQuickReply('j_1', 'm_3', 'turn-based'));
+
+    vi.mocked(transport.getSession).mockResolvedValue({ sessionId: 's_1', chatJobId: 'j_1', status: 'abandoned' });
+    await act(async () => vi.advanceTimersByTime(2_000));
+    expect(result.current.status).toBe('error');
+
+    vi.mocked(transport.createSession).mockResolvedValue({ sessionId: 's_2', jobId: 'j_2' });
+    vi.mocked(transport.getSession).mockResolvedValue({ sessionId: 's_2', chatJobId: 'j_2', status: 'open' });
+    vi.mocked(transport.postText).mockClear();
+    await act(async () => result.current.tryAgain());
+    expect(transport.postText).toHaveBeenNthCalledWith(1, 'j_2', 'keep it small');
+    expect(transport.postText).toHaveBeenNthCalledWith(
+      2,
+      'j_2',
+      'My answer to “Real-time or turn-based?” was “Turn-based”.',
+    );
   });
 
   it('keeps an open conversation and its history when a poll fails for a moment', async () => {

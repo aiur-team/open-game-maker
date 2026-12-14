@@ -49,6 +49,7 @@ type PaletteProps = {
   showTabs?: boolean;
   onCategory?(id: string): void;
   onPick(prefab: string): void;
+  pickDisabledReason?(prefab: string): string | undefined;
   sceneryAssets?: readonly { id: string; sha256: string; url: string }[];
   buildPinnedAssets?: boolean;
 };
@@ -60,6 +61,7 @@ export function Palette({
   showTabs = true,
   onCategory,
   onPick,
+  pickDisabledReason,
   sceneryAssets,
   buildPinnedAssets,
 }: PaletteProps) {
@@ -125,14 +127,17 @@ export function Palette({
           .filter((item) => item.category === active)
           .map((item) => {
             const asset = sceneryAsset(item, sceneryAssets, buildPinnedAssets);
+            const disabledReason = pickDisabledReason?.(item.prefab);
             return (
               <button
                 className="palette-item tap-primary"
                 type="button"
                 key={item.prefab}
                 aria-label={`${item.label}${item.madeByGameMaker ? ', Made by Game Maker' : ''}`}
-                title={item.hint}
+                disabled={Boolean(disabledReason)}
+                title={disabledReason ?? item.hint}
                 onPointerDown={(event) => {
+                  if (disabledReason) return;
                   onPick(item.prefab);
                   /* A mouse picks, then clicks the game; a finger stays captured by the piece it pressed, so the palette carries it. */
                   carried.current =

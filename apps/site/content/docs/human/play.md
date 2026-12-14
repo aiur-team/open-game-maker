@@ -10,16 +10,25 @@ pair: publishing
 
 Games run in the browser on phones, tablets and computers. Touch controls are built in, and saves follow you between devices.
 
+The game host provides on-screen controls where needed, along with the menu and settings.
+
+## Bring your own game files
+
+In **Settings → Game files**, import your RollerCoaster Tycoon 2 ZIP or installation folder. Files stay on this device
+and can be deleted here or when signing out from Settings. Playing requires a supported OpenRCT2 build.
+
 ## Share
 
 Invite people to play with a link. Each game gets its own short address.
 
 ## Versions
 
-Every approved change becomes a new version. Try ideas on a copy without touching what your players see.
+Every approved change becomes a new version. Preview design changes on a copy. Map maker saves update a shared scene. Agent edits need the main version.
 
 ## Replay a run
 
-In the editor, open a session replay file to scrub through a run or jump to an event marker. Replays work for games that use the host's seeded random source and provide state snapshots.
+For games that support it, open a session replay in the editor to revisit a run or jump to an event.
 
-Bug reports may include a private, bounded replay attachment retained with the report. A replay marked `truncated: true` starts at a newer keyframe because older input history was removed. Event markers keep their category without the event payload; keyframes still contain the game's serialized state.
+## Handheld export
+
+[Install Open Game Maker on Steam Deck and set up its controls](/docs/steam-deck/).

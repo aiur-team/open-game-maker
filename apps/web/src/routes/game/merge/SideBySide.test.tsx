@@ -19,7 +19,6 @@ const frame = vi.hoisted(() => {
 });
 
 vi.mock('../../../features/editor/frame', () => ({ mountGameFrame: frame.mountGameFrame }));
-vi.mock('../../../features/editor/api', () => ({ requestDraftGrant: vi.fn().mockResolvedValue({ grant: 'grant' }) }));
 
 import { SideBySide } from './SideBySide';
 
@@ -50,7 +49,7 @@ describe('SideBySide', () => {
     );
 
     await waitFor(() => expect(frame.mountGameFrame).toHaveBeenCalledTimes(2));
-    expect(frame.options[0]).toMatchObject({ draftGrant: 'grant' });
+    expect(frame.options[0]).toMatchObject({ authenticatedAssets: true });
     act(() => frame.options[0]?.onState?.({ bridgeState: 'ready', dropped: 0 }));
     act(() => frame.options[1]?.onState?.({ bridgeState: 'error', dropped: 0 }));
 

@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream';
+import sharp from 'sharp';
 import type { Rect } from './score.js';
 
 const types: Record<string, string> = {
@@ -17,6 +18,7 @@ const types: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
   '.json': 'application/json',
 };
 
@@ -115,8 +117,113 @@ export function designParts(): Record<string, Rect> {
   return parts;
 }
 
+/** Annotate existing elements for an exported design or app that cannot be edited for parity. */
+export function annotateParts(selectors: Record<string, string>): void {
+  const used = new Set<Element>();
+  for (const [name, selector] of Object.entries(selectors)) {
+    const matches = document.querySelectorAll(selector);
+    if (matches.length !== 1) throw new Error(`part ${name} matched ${matches.length} elements`);
+    if (used.has(matches[0]!)) throw new Error(`part ${name} matched an already mapped element`);
+    used.add(matches[0]!);
+    matches[0]!.setAttribute('data-part', name);
+  }
+}
+
+/** Inline CSS images have no response to verify, so reject them until a decoder is available. */
+export function inlineCssImages(): string[] {
+  const properties = [
+    'background-image',
+    'mask-image',
+    '-webkit-mask-image',
+    'border-image-source',
+    'list-style-image',
+    'content',
+    'cursor',
+  ];
+  for (const element of document.querySelectorAll('*')) {
+    for (const pseudo of [null, '::before', '::after']) {
+      const style = getComputedStyle(element, pseudo);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      if (pseudo && (style.content === 'none' || style.content === 'normal')) continue;
+      if (properties.some((property) => /data:image\//i.test(style.getPropertyValue(property))))
+        return ['inline CSS image cannot be verified'];
+    }
+  }
+  return [];
+}
+
+/** Font loading can fail even when every request returned HTTP 200. */
+export async function failedFonts(required: string[] = []): Promise<string[]> {
+  await document.fonts.ready;
+  const errors: string[] = [];
+  const loaded = new Set<string>();
+  document.fonts.forEach((face) => {
+    if (face.status === 'error') errors.push(`font failed to load: ${face.family}`);
+    if (face.status === 'loaded') loaded.add(face.family.replace(/^['"]|['"]$/g, '').toLowerCase());
+  });
+  for (const font of required) if (!loaded.has(font.toLowerCase())) errors.push(`required font unavailable: ${font}`);
+  return errors;
+}
+
+/** Inline or cached images may fail without producing a network response. */
+export async function failedImages(): Promise<string[]> {
+  const errors: string[] = [];
+  for (const image of document.images) {
+    const box = image.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0 || box.bottom <= 0 || box.top >= innerHeight) continue;
+    if (/^data:image\//i.test(image.currentSrc || image.src)) errors.push('inline image cannot be verified');
+    if (!image.complete) await image.decode().catch(() => {});
+    if (!image.complete || image.naturalWidth === 0) errors.push('visible image failed to decode');
+  }
+  for (const image of document.querySelectorAll('svg image')) {
+    const box = image.getBoundingClientRect();
+    const source = image.getAttribute('href') ?? image.getAttribute('xlink:href') ?? '';
+    if (box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight && /^data:image\//i.test(source))
+      errors.push('inline image cannot be verified');
+  }
+  return errors;
+}
+
+/** Detect a requested Google font that the offline fixture does not supply but visible text actually uses. */
+export function unsupportedFonts(families: string[]): string[] {
+  const missing = new Set(families.map((name) => name.toLowerCase()));
+  const loaded = new Set<string>();
+  document.fonts.forEach((face) => {
+    if (face.status === 'loaded') loaded.add(face.family.replace(/^['"]|['"]$/g, '').toLowerCase());
+  });
+  const errors = new Set<string>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (!node.textContent?.trim() || !node.parentElement) continue;
+    const element = node.parentElement;
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= innerHeight) continue;
+    const names = getComputedStyle(element)
+      .fontFamily.split(',')
+      .map((name) =>
+        name
+          .trim()
+          .replace(/^['"]|['"]$/g, '')
+          .toLowerCase(),
+      );
+    const firstRequested = names.find((name) => missing.has(name) || name === 'fredoka' || name === 'nunito');
+    if (firstRequested && missing.has(firstRequested)) errors.add(`offline font unavailable: ${firstRequested}`);
+    if (firstRequested && ['fredoka', 'nunito'].includes(firstRequested) && !loaded.has(firstRequested))
+      errors.add(`offline font unavailable: ${firstRequested}`);
+  }
+  return [...errors];
+}
+
+export function unsupportedGoogleFonts(url: URL): string[] {
+  return url.searchParams
+    .getAll('family')
+    .map((family) => family.split(':')[0]!.replace(/\+/g, ' '))
+    .filter((family) => !['fredoka', 'nunito'].includes(family.toLowerCase()));
+}
+
 /**
- * Render the artboard at a fixed CSS-pixel viewport with WebKit. `game` is the same still with the artboard's drawing of
+ * Render the artboard at a fixed CSS-pixel viewport with the supplied browser. `game` is the same still with the artboard's drawing of
  * the OGM host layer (`data-host` elements and everything inside them) hidden. The page runs on a paused clock at `clock.time`, advanced by `clock.ms` as the live game's
  * is after its first frame, with its animations frozen at that time.
  */
@@ -126,6 +233,12 @@ export async function captureDesign(
   width: number,
   height: number,
   clock = { time: Date.now(), ms: 0 },
+  options: {
+    fontStylesheet?: string;
+    parts?: Record<string, string>;
+    strictResources?: boolean;
+    requiredFonts?: string[];
+  } = {},
 ): Promise<{
   image: Buffer;
   game: Buffer;
@@ -139,10 +252,31 @@ export async function captureDesign(
     await context.clock.install({ time: clock.time });
     await context.clock.pauseAt(clock.time);
     const errors = new Set<string>();
+    const missingFonts = new Set<string>();
     await context.route('**/*', async (route) => {
       const target = new URL(route.request().url());
-      if (target.origin === new URL(url).origin) await route.continue();
-      else {
+      let pathname = target.pathname;
+      if (options.strictResources) {
+        try {
+          pathname = decodeURIComponent(pathname);
+        } catch {
+          errors.add('invalid design resource path');
+          await route.abort();
+          return;
+        }
+      }
+      if (options.strictResources && (pathname === '/assets-local' || pathname.startsWith('/assets-local/'))) {
+        errors.add('app design requested host-local assets');
+        await route.abort();
+      } else if (target.origin === new URL(url).origin) await route.continue();
+      else if (
+        options.fontStylesheet &&
+        target.origin === 'https://fonts.googleapis.com' &&
+        target.pathname === '/css2'
+      ) {
+        for (const family of unsupportedGoogleFonts(target)) missingFonts.add(family);
+        await route.fulfill({ status: 302, headers: { location: new URL(options.fontStylesheet, url).href } });
+      } else {
         errors.add('external design resource blocked');
         await route.abort();
       }
@@ -152,11 +286,19 @@ export async function captureDesign(
       socket.close();
     });
     const page = await context.newPage();
+    if (options.strictResources) page.on('pageerror', (error) => errors.add(`design error: ${error.message}`));
     const assets: Record<string, string> = Object.create(null) as Record<string, string>;
     const pending: Promise<void>[] = [];
     let assetsVerified = true;
     page.on('response', (response) => {
       const resource = new URL(response.url());
+      if (
+        options.fontStylesheet &&
+        resource.origin === 'https://fonts.googleapis.com' &&
+        resource.pathname === '/css2' &&
+        response.status() === 302
+      )
+        return;
       if (resource.origin !== new URL(url).origin || !response.ok()) {
         assetsVerified = false;
         errors.add(`design resource returned HTTP ${response.status()}: ${resource.pathname.slice(0, 160)}`);
@@ -165,13 +307,21 @@ export async function captureDesign(
       pending.push(
         response
           .body()
-          .then((body) => {
+          .then(async (body) => {
             const hash = createHash('sha256').update(body).digest('hex');
             if (assets[resource.pathname] && assets[resource.pathname] !== hash) {
               assetsVerified = false;
               errors.add('design resource changed during capture');
             }
             assets[resource.pathname] = hash;
+            if (options.strictResources && response.request().resourceType() === 'image') {
+              try {
+                await sharp(body, { limitInputPixels: 16_777_216 }).raw().toBuffer();
+              } catch {
+                assetsVerified = false;
+                errors.add(`design image failed to decode: ${resource.pathname.slice(0, 160)}`);
+              }
+            }
           })
           .catch(() => {
             assetsVerified = false;
@@ -193,8 +343,16 @@ export async function captureDesign(
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
+    if (options.strictResources)
+      for (const error of await page.evaluate(failedFonts, options.requiredFonts ?? [])) errors.add(error);
+    if (options.strictResources)
+      for (const error of await page.evaluate(unsupportedFonts, [...missingFonts])) errors.add(error);
+    if (options.strictResources) for (const error of await page.evaluate(failedImages)) errors.add(`design ${error}`);
+    if (options.strictResources)
+      for (const error of await page.evaluate(inlineCssImages)) errors.add(`design ${error}`);
     if (clock.ms > 0) await page.clock.runFor(clock.ms);
     await page.evaluate(freezeAnimations, clock.ms);
+    if (options.parts) await page.evaluate(annotateParts, options.parts);
     const parts = await page.evaluate(designParts);
     const image = await page.screenshot();
     let game = image;

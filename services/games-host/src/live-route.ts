@@ -9,6 +9,8 @@ import { FRAME_OBSERVER, FRAME_OBSERVER_FILE, observeFrameHtml } from './frame-o
 import { openLiveFile } from './live-files.js';
 import { mimeForPath } from './mime.js';
 import { bootstrapPreviewHtml, PREVIEW_BOOTSTRAP, PREVIEW_BOOTSTRAP_FILE } from './preview-bootstrap.js';
+import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
+import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
 
 /** The API issues capabilities only after authorizing the game and resolving a ticket-scoped workspace grant. */
 async function liveRoot(
@@ -114,7 +116,7 @@ export function liveEntry(root: string, resolvePreview?: ResolvePreview): Handle
   };
 }
 
-export function liveAsset(root: string, resolvePreview?: ResolvePreview): Handler {
+export function liveAsset(root: string, resolvePreview?: ResolvePreview, audioOutput = false): Handler {
   return async (context) => {
     const gameId = context.req.param('gameId') ?? '';
     const resolved = await resolvePreview?.(gameId, context.req.param('accessId') ?? '').catch(() => null);
@@ -131,6 +133,10 @@ export function liveAsset(root: string, resolvePreview?: ResolvePreview): Handle
       return context.body(PREVIEW_BOOTSTRAP, 200, { 'content-type': 'text/javascript; charset=utf-8' });
     if (path === FRAME_OBSERVER_FILE)
       return context.body(FRAME_OBSERVER, 200, { 'content-type': 'text/javascript; charset=utf-8' });
+    if (path === AUDIO_OUTPUT_FILE && audioOutput)
+      return context.body(AUDIO_OUTPUT, 200, { 'content-type': 'text/javascript; charset=utf-8' });
+    if (path === ENTRY_AUDIO_FILE)
+      return context.body(ENTRY_AUDIO, 200, { 'content-type': 'text/javascript; charset=utf-8' });
     const file = await openLiveFile(grant.root, path, version);
     if (!file) return context.text('Not Found', 404);
     let contents: Buffer;
@@ -153,7 +159,8 @@ export function liveAsset(root: string, resolvePreview?: ResolvePreview): Handle
     }
     if (path === 'index.html') {
       let html = bootstrapPreviewHtml(contents.toString('utf8'));
-      if (new URL(context.req.url).searchParams.get('frameObserver') === '2') html = observeFrameHtml(html);
+      if (new URL(context.req.url).searchParams.get('frameObserver') === '2')
+        html = observeFrameHtml(html, audioOutput, new URL(context.req.url).searchParams.get('entryAudio') === 'hold');
       return context.req.method === 'HEAD'
         ? context.body(null, 200, { 'content-type': 'text/html; charset=utf-8' })
         : context.body(html, 200, { 'content-type': 'text/html; charset=utf-8' });

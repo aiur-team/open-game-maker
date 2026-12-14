@@ -178,8 +178,11 @@ for (const viewport of [
         expect(created).toBe(201);
         const invitation = system.outbox()[sent]?.text.match(/https?:\/\/\S+/)?.[0];
         if (!invitation) throw new Error('missing play invitation');
-        const invitePath = new URL(invitation).pathname;
-        const shellUrl = new URL(`/api/v1/web-shell${invitePath}`, system.origin);
+        const invite = new URL(invitation);
+        expect(invite.pathname).toBe('/welcome');
+        expect(invite.searchParams.get('invite')).toBeTruthy();
+        const invitePath = `${invite.pathname}${invite.search}`;
+        const shellUrl = new URL(`/api/v1/web-shell${invite.pathname}`, system.origin);
         const originalFetch = globalThis.fetch;
         expect((await originalFetch(shellUrl)).status).toBe(200);
         const context = await browser.newContext({ baseURL: new URL(page.url()).origin, viewport, hasTouch: true });
@@ -211,7 +214,7 @@ for (const viewport of [
             },
           });
           await peer.route(
-            '**/join/*',
+            (url) => url.pathname === invite.pathname,
             async (route) => {
               await route.fulfill({ response: await route.fetch({ url: shellUrl.href }) });
             },
@@ -229,6 +232,7 @@ for (const viewport of [
             globalThis.fetch = originalFetch;
           }
           await expect(peer).toHaveURL(/\/signin\?next=/, { timeout: 60_000 });
+          expect(new URL(peer.url()).searchParams.get('next')).toBe(invitePath);
           await peer.getByLabel('Email').fill('peer@example.test');
           const beforeSignIn = system.outbox().length;
           await peer.getByRole('button', { name: 'Send sign-in link' }).tap();
@@ -239,10 +243,8 @@ for (const viewport of [
           await peer.getByRole('button', { name: 'Add a passkey' }).tap();
           await expect(peer).not.toHaveURL(/\/signin/, { timeout: 120_000 });
           await completeNameSetup(peer);
-          await peer.evaluate((path) => {
-            history.pushState(null, '', path);
-            dispatchEvent(new PopStateEvent('popstate'));
-          }, invitePath);
+          await expect(peer).toHaveURL(new RegExp(`/g/${game.gameId}`), { timeout: 120_000 });
+          await peer.goto(invitePath, { waitUntil: 'domcontentloaded' });
           await expect(peer).toHaveURL(new RegExp(`/g/${game.gameId}`), { timeout: 120_000 });
           await expect(peer.getByText('Link expired or already used')).toHaveCount(0);
         } finally {
@@ -250,7 +252,7 @@ for (const viewport of [
         }
       });
 
-      test('an invitee recovers from a failed join page and reopens the invitation', async ({
+      test('an invitee recovers from a failed welcome page and reopens the invitation', async ({
         page,
         system,
         browser,
@@ -276,8 +278,11 @@ for (const viewport of [
         expect(status).toBe(201);
         const inviteUrl = system.outbox()[sent]?.text.match(/https?:\/\/\S+/)?.[0];
         if (!inviteUrl) throw new Error('missing play invitation');
-        const invitePath = new URL(inviteUrl).pathname;
-        const shellUrl = new URL(`/api/v1/web-shell${invitePath}`, system.origin);
+        const invite = new URL(inviteUrl);
+        expect(invite.pathname).toBe('/welcome');
+        expect(invite.searchParams.get('invite')).toBeTruthy();
+        const invitePath = `${invite.pathname}${invite.search}`;
+        const shellUrl = new URL(`/api/v1/web-shell${invite.pathname}`, system.origin);
         const originalFetch = globalThis.fetch;
         expect((await originalFetch(shellUrl)).status).toBe(200);
         try {
@@ -327,11 +332,14 @@ for (const viewport of [
               automaticPresenceSimulation: true,
             },
           });
-          // Model a join page that could not load; the open invitation still lets the invitee sign in by email.
-          await peer.route('**/join/*', (route) => route.fulfill({ status: 503, body: 'Application unavailable' }), {
-            times: 1,
-          });
-          await peer.goto(invitePath, { waitUntil: 'domcontentloaded' });
+          // If Welcome could not load, the open invitation still lets the invitee sign in by email.
+          await peer.route(
+            (url) => url.pathname === invite.pathname,
+            (route) => route.fulfill({ status: 503, body: 'Application unavailable' }),
+            { times: 1 },
+          );
+          const unavailable = await peer.goto(invitePath, { waitUntil: 'domcontentloaded' });
+          expect(unavailable?.status()).toBe(503);
           await peer.goto('/signin', { waitUntil: 'domcontentloaded' });
           await peer.getByLabel('Email').fill('peer@example.test');
           const beforeSignIn = system.outbox().length;
@@ -440,11 +448,11 @@ for (const viewport of [
       try {
         system.configureVoice(provider.url);
         const composer = await openChat(page, system);
-        await composer.getByRole('button', { name: 'Dictate' }).tap();
+        await composer.getByRole('button', { name: 'Voice', exact: true }).tap();
         await expect(composer).toHaveAttribute('data-recording', '');
         // Hold past the 0.3 s (9,600 bytes of 16 kHz PCM16) below which a tap ends without a commit.
         await expect.poll(() => provider.stats().audioBytes, { timeout: 30_000 }).toBeGreaterThanOrEqual(9_600);
-        await composer.getByRole('button', { name: 'Stop and send' }).tap();
+        await composer.getByRole('button', { name: 'Send', exact: true }).tap();
         await expect.poll(() => system.chatTexts(), { timeout: 30_000 }).toEqual(['Make the lantern glow blue']);
         expect(provider.stats().commits).toBe(1);
       } finally {
@@ -530,9 +538,9 @@ for (const viewport of [
         )
         .toBe('ready');
       await page.getByRole('button', { name: 'Menu', exact: true }).tap({ timeout: 120_000 });
-      const menu = page.getByRole('dialog', { name: /^(Paused|Game menu|File a bug)$/ });
+      const menu = page.getByRole('dialog', { name: /^(Paused|Game menu)$/ });
       await menu.getByRole('button', { name: 'Report a bug' }).tap();
-      const bug = menu;
+      const bug = page.getByRole('dialog', { name: 'Report a bug' });
       await bug.getByRole('textbox', { name: 'Describe the issue' }).fill('The lantern vanished');
       await bug.getByRole('button', { name: 'Send', exact: true }).tap();
       await expect
@@ -587,7 +595,7 @@ for (const viewport of [
       await touchControl(flow.getByRole('button', { name: 'Versus CPU', exact: true }));
       await touchControl(flow.getByRole('button', { name: 'Blocks', exact: true }));
       await touchControl(flow.getByRole('button', { name: 'Play', exact: true }));
-      const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/d/`));
+      const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
       if (!frame) throw new Error('hosted Blobs frame is missing');
       await frame.waitForFunction(() => typeof (window as TestWindow).advanceTime === 'function');
       for (let step = 0; step < 60 && (await flow.getAttribute('data-screen')) !== null; step += 1) {
@@ -735,9 +743,7 @@ for (const viewport of [
         for (const target of [page, peer]) {
           const frame = target
             .frames()
-            .find((candidate) =>
-              [`${bridgeOrigin}/d/`, `${bridgeOrigin}/g/`].some((origin) => candidate.url().startsWith(origin)),
-            );
+            .find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
           if (!frame) throw new Error('hosted Blobs frame is missing');
           await expect
             .poll(
@@ -775,9 +781,7 @@ for (const viewport of [
         if (peerPage && !peerPage.isClosed()) {
           const frame = peerPage
             .frames()
-            .find((candidate) =>
-              [`${bridgeOrigin}/d/`, `${bridgeOrigin}/g/`].some((origin) => candidate.url().startsWith(origin)),
-            );
+            .find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
           const lobby = await frame
             ?.locator('#blobs-flow')
             .textContent({ timeout: 5_000 })
@@ -838,7 +842,9 @@ for (const viewport of [
         page
           .frames()
           .find((candidate) =>
-            [bridgeOrigin, 'http://127.0.0.1:10000'].some((origin) => candidate.url().startsWith(`${origin}/d/`)),
+            [bridgeOrigin, 'http://127.0.0.1:10000'].some((origin) =>
+              candidate.url().startsWith(`${origin}/frame-bootstrap/`),
+            ),
           );
       await expect.poll(() => Boolean(gameFrame()), { timeout: 30_000 }).toBe(true);
       const frame = gameFrame()!;

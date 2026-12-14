@@ -16,6 +16,13 @@ for artist in alpha beta gamma; do
   printf '{"id": "%s-pack", "vendor": "%s"}\n' "$artist" "$artist" > "$scratch/library/packs/$artist-pack/pack.json"
 done
 
+cat > "$scratch/findings.json" <<'JSON'
+[
+  {"kind":"bundle-sale","artist":"Example Store","title":"Two-pack sale","url":"https://example.com/bundle","price":"$20","licence":"unknown","change":"Two packs discounted together","packs":["Alpha","Beta"],"ends":"2099-12-20"},
+  {"kind":"new-pack","artist":"Alpha","title":"Report only","url":"https://example.com/new"}
+]
+JSON
+
 # Fake agents. A sweep prompt names its sources after "for these owned sources only: "; $<NAME>_DOES says what to do:
 # sweep = record those sources and, on the last pass, write the report; skip = run but record nothing; fail; hang.
 for name in codex claude; do
@@ -27,12 +34,15 @@ case \${${name^^}_DOES:-fail} in
   sweep)
     if [[ \$prompt == *'owned sources only: '* ]]; then
       sources=\${prompt#*owned sources only: }; sources=\${sources%%.*}
-      printf '[]\n' > "\$OGM_PACK_WATCH_DIR/findings.json"
+      [[ \$prompt == *"record \$OGM_PACK_WATCH_DIR/state.json --checked"* ]] || exit 4
+      cp "$scratch/findings.json" "\$OGM_PACK_WATCH_DIR/$day-findings.json"
       args=(); for s in \$sources; do args+=(--checked "\$s=$day"); done
-      python3 -I "$repo/scripts/assets/pack_watch.py" record "\$OGM_PACK_WATCH_DIR/state.json" \
-        "\$OGM_PACK_WATCH_DIR/findings.json" "\${args[@]}"
+      python3 -I "$repo/scripts/assets/pack_watch.py" record "\$OGM_PACK_WATCH_DIR/state.json" "\${args[@]}"
       printf 'sweep %s\n' "\$sources" >> "$scratch/calls"
     else
+      [[ \$prompt == *"fresh \$OGM_PACK_WATCH_DIR/state.json \$OGM_PACK_WATCH_DIR/$day-findings.json --library $scratch/library"* ]] || exit 4
+      python3 -I "$repo/scripts/assets/pack_watch.py" fresh "\$OGM_PACK_WATCH_DIR/state.json" \
+        "\$OGM_PACK_WATCH_DIR/$day-findings.json" --library "$scratch/library" > "\$OGM_PACK_WATCH_DIR/selected.json" || exit
       printf 'report\n' > "\$OGM_PACK_WATCH_DIR/$day.md"
     fi ;;
   skip) exit 0 ;;
@@ -59,6 +69,8 @@ assert_grep "exit=0 pack-watch $day (codex, pass 3)" "$scratch/ok.out"
 assert_eq "$(printf 'codex\nsweep alpha beta\ncodex\nsweep gamma\ncodex')" "$(cat "$scratch/calls")" \
   'each pass gets the next unchecked sources, then the finish pass'
 [[ ! -e $scratch/ok.attention ]] || fail 'a good run raises no attention'
+assert_grep 'Two-pack sale' "$scratch/ok/selected.json"
+assert_not_grep 'Report only' "$scratch/ok/selected.json"
 
 # Codex runs but records nothing (a silent no-op): Claude redoes it, isolated from the user's plugins and MCP.
 run fallback CODEX_DOES=skip CLAUDE_DOES=sweep || fail 'Claude finishes the run when Codex checks nothing'

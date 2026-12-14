@@ -1,15 +1,15 @@
 import { createReadStream, type Stats } from 'node:fs';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { lstat, readFile, readdir, stat } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import { Readable } from 'node:stream';
 import { constants as zlib, createBrotliCompress, createGzip } from 'node:zlib';
 
 import { Hono, type Context, type Handler, type MiddlewareHandler } from 'hono';
-import { cachePlanSchema } from '@ogm/contracts';
+import { cachePlanSchema, crossOriginIsolationHeaders, WASM_THREADS_PARAM } from '@ogm/contracts';
 
 import { gameHeaders, healthHeaders } from './headers.js';
 import { FRAME_OBSERVER, FRAME_OBSERVER_FILE, observeFrameHtml } from './frame-observer.js';
-import { BadBlobName, BadId, blobPath, buildDir, isComplete, isServableId, resolveFile } from './layout.js';
+import { BadBlobName, BadId, blobPath, buildDir, isComplete, isServableId, lookupBuildFile } from './layout.js';
 import { isCompressiblePath, mimeForPath } from './mime.js';
 import { liveAsset, liveEntry } from './live-route.js';
 import { bootstrapPreviewHtml, PREVIEW_BOOTSTRAP, PREVIEW_BOOTSTRAP_FILE } from './preview-bootstrap.js';
@@ -19,8 +19,10 @@ import { AUDIO_DIAG_HTML, AUDIO_DIAG_JS } from './audio-diag.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
 import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
 import { rewriteRootReferences } from './root-references.js';
-import { scanLegacyText } from './text-scan.js';
+import { scanLegacyText, transformedIntegrity } from './text-scan.js';
 import { authorizationResource, type AuthorizationDiagnostic } from './auth-diagnostics.js';
+import { createArtifactProofVerifier } from './artifact-proof.js';
+import { frameBootstrap } from './frame-bootstrap.js';
 
 export interface GamesHostOptions {
   appOrigin: string;
@@ -28,10 +30,13 @@ export interface GamesHostOptions {
   uptimeSec?: () => number;
   version: string;
   workerScript: string;
-  /** Off (the default until #1505 ships private releases and their backfill): /g/ and /a/ serve every complete
-   * build as they did before #1473; draft grants (/d/) and previews (/p/) are checked either way. */
+  /** Trusted frame runtime compiled from @gm/host; absent means the new bootstrap stays unavailable. */
+  frameRuntimeSource?: string;
+  /** Gate enabled for deployments that still use the release registry for legacy public routes. */
   releaseGate?: boolean;
   requireGameGrants?: boolean;
+  /** Keep authorization-scoped draft, preview and live paths during the app-shell rollout. */
+  allowLegacyFrameAssets?: boolean;
   authorize?: (request: {
     gameId?: string;
     buildId?: string;
@@ -47,6 +52,7 @@ export interface GamesHostOptions {
   audioOutput?: boolean;
   /** This host's public origin. A sandboxed frame's policy names it beside 'self' (see secureResponse). */
   gamesOrigin?: string;
+  artifactProofSecret?: string;
 }
 
 export function createApp(options: GamesHostOptions): Hono {
@@ -57,6 +63,7 @@ export function createApp(options: GamesHostOptions): Hono {
   const fileChecks = new WeakSet<Request>();
   const cacheableFiles = new WeakSet<Request>();
   const immutableFiles = new WeakSet<Request>();
+  const verifyArtifactProof = createArtifactProofVerifier(options.artifactProofSecret ?? '');
   const reportFailure = (context: Context, diagnostic: AuthorizationDiagnostic) => {
     reported.add(context.req.raw);
     options.onAuthorizationFailure?.(diagnostic);
@@ -128,7 +135,7 @@ export function createApp(options: GamesHostOptions): Hono {
     await next();
     if (context.res.status === 404 && !reported.has(context.req.raw)) {
       const pathname = new URL(context.req.url).pathname;
-      const scopedBuild = /^\/(?:d|g)\//u.test(pathname);
+      const scopedBuild = /^\/(?:d|g|h)\//u.test(pathname);
       const gameId = scopedBuild ? context.req.param('gameId') : undefined;
       const buildId = scopedBuild ? context.req.param('buildId') : undefined;
       reportFailure(context, {
@@ -141,16 +148,30 @@ export function createApp(options: GamesHostOptions): Hono {
   });
   const secureResponse: MiddlewareHandler = async (context, next) => {
     await next();
+    const url = new URL(context.req.url);
     for (const [name, value] of gameHeaderEntries) {
       context.res.headers.set(name, value);
     }
+    if (/^\/(?:g|p|d|l)\//u.test(url.pathname) && url.searchParams.get(WASM_THREADS_PARAM) === '1') {
+      const type = context.res.headers.get('Content-Type');
+      const script = type?.startsWith('text/javascript');
+      if (script) context.res.headers.append('Vary', 'Sec-Fetch-Dest');
+      const worker = script && context.req.header('Sec-Fetch-Dest') === 'worker';
+      const isolatedDocument = type?.startsWith('text/html');
+      // A dedicated worker script needs its own COEP when it is fetched from an isolated document.
+      if (worker || isolatedDocument)
+        context.res.headers.set(
+          'Cross-Origin-Embedder-Policy',
+          crossOriginIsolationHeaders['Cross-Origin-Embedder-Policy'],
+        );
+    }
     /* /a/ too: a sandboxed draft frame has an opaque origin, and a game that builds a shared-blob URL at runtime
      * (Goblin Cellar's asset manifest) fetches it cross-origin from there. */
-    if (/^\/a\//u.test(new URL(context.req.url).pathname)) context.res.headers.set('Access-Control-Allow-Origin', '*');
+    if (/^\/a\//u.test(url.pathname)) context.res.headers.set('Access-Control-Allow-Origin', '*');
     /* A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668). */
-    if (/^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(new URL(context.req.url).pathname))
+    if (/^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname))
       context.res.headers.set('Access-Control-Allow-Origin', '*');
-    if (/^\/(?:p|d|l)\/|^\/diag\/audio\/sandboxed\.html$/u.test(new URL(context.req.url).pathname)) {
+    if (/^\/(?:p|d|l)\/|^\/diag\/audio\/sandboxed\.html$/u.test(url.pathname)) {
       context.res.headers.set('Access-Control-Allow-Origin', '*');
       const policy = context.res.headers.get('Content-Security-Policy');
       /* A sandboxed frame has an opaque origin, and WebKit (every iPhone browser) then matches 'self' against nothing:
@@ -161,14 +182,27 @@ export function createApp(options: GamesHostOptions): Hono {
       if (scoped)
         context.res.headers.set('Content-Security-Policy', `${scoped}; sandbox allow-scripts allow-pointer-lock`);
     }
-    if (context.res.status === 200 && cacheableFiles.has(context.req.raw) && immutableFiles.has(context.req.raw)) {
-      context.res.headers.set('Cache-Control', 'private, max-age=31536000, immutable');
-    } else if (
-      context.res.status !== 200 ||
-      /^(?:\/p\/|\/d\/|\/l\/|\/g\/|\/a\/|\/diag\/)/u.test(new URL(context.req.url).pathname)
-    ) {
+    if (/^\/h(?:p|l)?\//u.test(url.pathname)) {
       context.res.headers.set('Cache-Control', 'no-store');
-    } else if (new URL(context.req.url).pathname === '/game-cache.js') {
+      if (
+        (context.res.status === 200 || context.res.status === 206) &&
+        !context.res.headers.has('X-OGM-Transformed-Integrity')
+      ) {
+        const path = new URL(context.req.url).pathname;
+        context.res.headers.set(
+          'X-OGM-Transformed-Integrity',
+          /^\/hl\/[^/]+\/[^/]+\/[^/]+\/index\.html$/u.test(path) ? 'unverifiable' : 'identity',
+        );
+      }
+    } else if (
+      context.res.status === 200 &&
+      cacheableFiles.has(context.req.raw) &&
+      immutableFiles.has(context.req.raw)
+    ) {
+      context.res.headers.set('Cache-Control', 'private, max-age=31536000, immutable');
+    } else if (context.res.status !== 200 || /^(?:\/p\/|\/d\/|\/l\/|\/g\/|\/a\/|\/diag\/)/u.test(url.pathname)) {
+      context.res.headers.set('Cache-Control', 'no-store');
+    } else if (url.pathname === '/game-cache.js') {
       context.res.headers.set('Cache-Control', 'no-cache');
     }
     context.res.headers.delete('set-cookie');
@@ -177,6 +211,9 @@ export function createApp(options: GamesHostOptions): Hono {
   app.use('/p/*', secureResponse);
   app.use('/l/*', secureResponse);
   app.use('/d/*', secureResponse);
+  app.use('/h/*', secureResponse);
+  app.use('/hp/*', secureResponse);
+  app.use('/hl/*', secureResponse);
   app.use('/a/*', secureResponse);
   app.use('/game-cache.js', secureResponse);
   app.use('/diag/*', secureResponse);
@@ -187,9 +224,12 @@ export function createApp(options: GamesHostOptions): Hono {
     ['sandboxed.html', 'open.html'].includes(c.req.param('mode')) ? c.html(AUDIO_DIAG_HTML) : c.text('Not Found', 404),
   );
 
-  // Private launch mode only serves builds and shared assets through a checked /d/ grant.
+  // The rollout never reopens public build or pack URLs.
   app.use('/g/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));
   app.use('/a/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));
+  const allowLegacyFrameAssets = options.allowLegacyFrameAssets ?? !options.requireGameGrants;
+  for (const route of ['/d/*', '/p/*', '/l/*'])
+    app.use(route, async (c, next) => (allowLegacyFrameAssets ? next() : c.text('Not Found', 404)));
 
   app.get('/healthz', (context) =>
     context.json(
@@ -204,23 +244,40 @@ export function createApp(options: GamesHostOptions): Hono {
     ),
   );
 
+  // The POST body binds one frame channel. It does not authorize game or asset bytes.
+  app.post('/frame-bootstrap/:gameId/:buildId/index.html', (context) =>
+    frameBootstrap(
+      context.req.raw,
+      options.appOrigin,
+      context.req.param('gameId'),
+      context.req.param('buildId'),
+      options.frameRuntimeSource ?? '',
+    ),
+  );
+
   const serveGame: Handler = async (context) => {
     const gameId = context.req.param('gameId') ?? '';
     const buildId = context.req.param('buildId') ?? '';
     let directory: string;
     try {
-      if (buildId.startsWith('preview-')) return context.text('Not Found', 404);
-      const previewId = new URL(context.req.url).pathname.startsWith('/p/')
-        ? await options.resolvePreview?.(gameId, buildId).catch(() => null)
-        : undefined;
-      directory = new URL(context.req.url).pathname.startsWith('/p/')
-        ? previewId
-          ? ((await previewDirectory(options.root, gameId, previewId)) ?? '')
-          : ''
-        : buildDir(options.root, gameId, buildId);
-      if (buildId.startsWith('pv-') && !new URL(context.req.url).pathname.startsWith('/p/'))
-        return context.text('Not Found', 404);
-      if (!directory) return context.text('Not Found', 404);
+      const isHeaderPreview = new URL(context.req.url).pathname.startsWith('/hp/');
+      if (isHeaderPreview) {
+        if (!isServableId(gameId) || !/^preview-[0-9a-f-]{36}$/u.test(buildId)) return context.text('Not Found', 404);
+        directory = join(options.root, '.previews', gameId, '.builds', buildId);
+      } else {
+        if (buildId.startsWith('preview-')) return context.text('Not Found', 404);
+        const previewId = new URL(context.req.url).pathname.startsWith('/p/')
+          ? await options.resolvePreview?.(gameId, buildId).catch(() => null)
+          : undefined;
+        directory = new URL(context.req.url).pathname.startsWith('/p/')
+          ? previewId
+            ? ((await previewDirectory(options.root, gameId, previewId)) ?? '')
+            : ''
+          : buildDir(options.root, gameId, buildId);
+        if (buildId.startsWith('pv-') && !new URL(context.req.url).pathname.startsWith('/p/'))
+          return context.text('Not Found', 404);
+        if (!directory) return context.text('Not Found', 404);
+      }
     } catch (error) {
       if (error instanceof BadId) {
         return context.text('Not Found', 404);
@@ -239,9 +296,20 @@ export function createApp(options: GamesHostOptions): Hono {
       return context.text('Not Found', 404);
     }
 
-    const isDraft = new URL(context.req.url).pathname.startsWith('/d/');
-    const grant = isDraft ? context.req.param('grant') : undefined;
-    if (isDraft && (!grant || !/^[A-Za-z0-9_-]{43,2048}$/u.test(grant))) {
+    const isHeaderGrant = /^\/h(?:p)?\//u.test(new URL(context.req.url).pathname);
+    const isDraft = isHeaderGrant || new URL(context.req.url).pathname.startsWith('/d/');
+    const grant = isDraft && !isHeaderGrant ? context.req.param('grant') : undefined;
+    const url = new URL(context.req.url);
+    if (
+      isHeaderGrant &&
+      !verifyArtifactProof(
+        context.req.header('x-ogm-artifact-proof') ?? '',
+        context.req.method,
+        url.pathname + url.search,
+      )
+    )
+      return context.text('Not Found', 404);
+    if (isDraft && !isHeaderGrant && (!grant || !/^[A-Za-z0-9_-]{43,2048}$/u.test(grant))) {
       reportFailure(context, {
         gameId,
         buildId,
@@ -250,10 +318,10 @@ export function createApp(options: GamesHostOptions): Hono {
       });
       return context.text('Not Found', 404);
     }
-    if (!new URL(context.req.url).pathname.startsWith('/p/') && (options.releaseGate || isDraft)) {
+    if (!isHeaderGrant && !new URL(context.req.url).pathname.startsWith('/p/') && (options.releaseGate || isDraft)) {
       const rawPath = new URL(context.req.url).pathname
         .split('/')
-        .slice(isDraft ? 5 : 4)
+        .slice(isDraft && !isHeaderGrant ? 5 : 4)
         .join('/');
       let path: string;
       try {
@@ -282,7 +350,7 @@ export function createApp(options: GamesHostOptions): Hono {
 
     const urlPath = new URL(context.req.url).pathname
       .split('/')
-      .slice(isDraft ? 5 : 4)
+      .slice(isDraft && !isHeaderGrant ? 5 : 4)
       .join('/');
     if (
       !isPreview &&
@@ -313,21 +381,36 @@ export function createApp(options: GamesHostOptions): Hono {
       return context.body(ENTRY_AUDIO, 200, { 'content-type': 'text/javascript; charset=utf-8' });
     if ((isPreview || isDraft) && urlPath === PREVIEW_BOOTSTRAP_FILE)
       return context.body(PREVIEW_BOOTSTRAP, 200, { 'content-type': 'text/javascript; charset=utf-8' });
-    let file = await resolveFile(directory, urlPath);
+    const lookup = await lookupBuildFile(directory, urlPath).catch(() => undefined);
+    if (!lookup) return context.text('Service Unavailable', 503);
+    let file = 'path' in lookup ? lookup.path : null;
     if (isDraft && /^a\/[0-9a-f]{64}\.[a-z0-9]{1,12}$/u.test(urlPath)) {
       const name = urlPath.slice(2);
       if (draftIndex?.names.has(name) || draftIndex?.privateNames.has(name)) {
         const binary = !isCompressiblePath(name) && !name.endsWith('.svg');
         if (file === null && draftIndex.names.has(name)) {
           file = blobPath(options.root, name);
+          if (!(await regularFileStat(file)))
+            return context.text('Not Found', 404, { 'x-ogm-artifact-status': 'missing' });
         }
-        if (file && binary && cacheableFiles.has(context.req.raw) && (await isVerifiedAsset(file, name.slice(0, 64)))) {
+        if (
+          file &&
+          binary &&
+          cacheableFiles.has(context.req.raw) &&
+          !(isWasmRuntimeAsset(file) && (await findBrotliSidecar(context, file))) &&
+          (await isVerifiedAsset(file, name.slice(0, 64)))
+        ) {
           immutableFiles.add(context.req.raw);
         }
       }
     }
     if (file === null) {
-      return context.text('Not Found', 404);
+      // Only a complete build whose request passed authorization can attest that a file is missing.
+      return context.text(
+        'Not Found',
+        404,
+        'missing' in lookup && lookup.missing ? { 'x-ogm-artifact-status': 'missing' } : {},
+      );
     }
 
     // resolveFile returns a real path, which may be inside a fork's source
@@ -338,14 +421,14 @@ export function createApp(options: GamesHostOptions): Hono {
       const hash = draftIndex?.hashedAssets.get(relativePath);
       if (!isDraft || !hash || !cacheableFiles.has(context.req.raw)) return;
       // A precompressed sidecar is served independently and has not been checked against the plan.
-      const sidecar =
-        preferredEncoding(context.req.header('Accept-Encoding')) === 'br' && (await regularFileStat(`${file}.br`));
+      const sidecar = await findBrotliSidecar(context, file!);
       if (!sidecar && (await isVerifiedAsset(file!, hash))) immutableFiles.add(context.req.raw);
     };
     const observeFrame = new URL(context.req.url).searchParams.get('frameObserver') === '2';
     if ((isPreview || observeFrame) && relativePath === 'index.html') {
-      let html = await readFile(file, 'utf8').catch(() => null);
-      if (html === null) return context.text('Not Found', 404);
+      const bytes = await readFile(file).catch(() => null);
+      if (bytes === null) return context.text('Not Found', 404);
+      let html = bytes.toString('utf8');
       if (isPreview || isDraft) html = bootstrapPreviewHtml(html);
       if (observeFrame)
         html = observeFrameHtml(
@@ -355,6 +438,8 @@ export function createApp(options: GamesHostOptions): Hono {
         );
       if (isDraft) html = scopeLegacyAssets(html, gameId, buildId, 'index.html', draftIndex?.source);
       else if (forkSource) html = scopeForkAssets(html, gameId, buildId, forkSource, false, true);
+      if (isHeaderGrant && html !== bytes.toString('utf8'))
+        context.header('X-OGM-Transformed-Integrity', transformedIntegrity(bytes, html));
       context.header('content-type', 'text/html; charset=utf-8');
       return context.req.method === 'HEAD' ? context.body(null, 200) : context.body(html, 200);
     }
@@ -379,15 +464,19 @@ export function createApp(options: GamesHostOptions): Hono {
                 /\.(?:html|svg)$/u.test(relativePath),
               )
             : text;
-      const scan = relativePath === 'index.html' ? undefined : await scanLegacyText(file, scope, roots, rewrite);
+      const scan =
+        relativePath === 'index.html' ? undefined : await scanLegacyText(file, scope, roots, rewrite, isHeaderGrant);
       if (scan?.status === 'missing') return context.text('Not Found', 404);
       if (scan?.status === 'unchanged') {
         await markHashedAsset();
         return serveFile(context, file, { ETag: `"${buildId}:${encodeURIComponent(relativePath)}"` });
       }
-      if (scan?.status === 'rewritten') return serveTransformed(context, scan.text, mimeForPath(file));
-      let text = await readFile(file, 'utf8').catch(() => null);
-      if (text === null) return context.text('Not Found', 404);
+      if (scan?.status === 'rewritten' && isHeaderGrant && !scan.integrity) return context.text('Unavailable', 503);
+      if (scan?.status === 'rewritten')
+        return serveTransformed(context, scan.text, mimeForPath(file), isHeaderGrant ? scan.integrity : undefined);
+      const bytes = await readFile(file).catch(() => null);
+      if (bytes === null) return context.text('Not Found', 404);
+      let text = bytes.toString('utf8');
       const original = text;
       if (relativePath === 'index.html' && isDraft) text = bootstrapPreviewHtml(text);
       text = rewrite(text);
@@ -395,7 +484,12 @@ export function createApp(options: GamesHostOptions): Hono {
         await markHashedAsset();
         return serveFile(context, file, { ETag: `"${buildId}:${encodeURIComponent(relativePath)}"` });
       }
-      return serveTransformed(context, text, mimeForPath(file));
+      return serveTransformed(
+        context,
+        text,
+        mimeForPath(file),
+        isHeaderGrant ? transformedIntegrity(bytes, text) : undefined,
+      );
     }
     await markHashedAsset();
     return serveFile(context, file, {
@@ -442,6 +536,20 @@ export function createApp(options: GamesHostOptions): Hono {
   });
   app.on(['GET', 'HEAD'], '/g/:gameId/:buildId/*', serveGame);
   app.on(['GET', 'HEAD'], '/d/:gameId/:buildId/:grant/*', serveGame);
+  app.on(['GET', 'HEAD'], '/h/:gameId/:buildId/*', serveGame);
+  app.on(['GET', 'HEAD'], '/hp/:gameId/:buildId/*', serveGame);
+  app.on(['GET', 'HEAD'], '/hl/:gameId/:accessId/:version/*', async (context, next) => {
+    const url = new URL(context.req.url);
+    if (
+      !verifyArtifactProof(
+        context.req.header('x-ogm-artifact-proof') ?? '',
+        context.req.method,
+        url.pathname + url.search,
+      )
+    )
+      return context.text('Not Found', 404);
+    return liveAsset(options.root, async (_gameId, accessId) => accessId, options.audioOutput !== false)(context, next);
+  });
   app.on(['GET', 'HEAD'], '/p/:gameId/:buildId/*', serveGame);
   app.on(['GET', 'HEAD'], '/l/:gameId/:accessId', liveEntry(options.root, options.resolvePreview));
   app.on(['GET', 'HEAD'], '/l/:gameId/:accessId/', liveEntry(options.root, options.resolvePreview));
@@ -456,8 +564,9 @@ export function createApp(options: GamesHostOptions): Hono {
   return app;
 }
 
-function serveTransformed(context: Context, text: string, contentType: string): Response {
+function serveTransformed(context: Context, text: string, contentType: string, integrity?: string): Response {
   const headers = new Headers({ 'Content-Type': contentType, Vary: 'Accept-Encoding' });
+  if (integrity) headers.set('X-OGM-Transformed-Integrity', integrity);
   const encoding = preferredEncoding(context.req.header('Accept-Encoding'));
   if (encoding) headers.set('Content-Encoding', encoding);
   if (context.req.method === 'HEAD') return new Response(null, { headers });
@@ -590,20 +699,17 @@ async function serveFile(
   let bodySize: number | undefined = fileStat.size;
   let encoding: 'br' | 'gzip' | null = null;
 
-  if (isCompressiblePath(file)) {
+  const compressible = isCompressiblePath(file);
+  if (compressible || isWasmRuntimeAsset(file)) {
     headers.set('Vary', 'Accept-Encoding');
-    encoding = preferredEncoding(context.req.header('Accept-Encoding'));
-    if (encoding === 'br') {
-      const precompressed = `${file}.br`;
-      const precompressedStat = await regularFileStat(precompressed);
-      if (precompressedStat !== null) {
-        bodyFile = precompressed;
-        bodySize = precompressedStat.size;
-      } else {
-        bodySize = undefined;
-      }
-    } else if (encoding === 'gzip') {
-      bodySize = undefined;
+    const sidecar = await findBrotliSidecar(context, file);
+    if (sidecar) {
+      encoding = 'br';
+      bodyFile = `${file}.br`;
+      bodySize = sidecar.size;
+    } else if (compressible) {
+      encoding = preferredEncoding(context.req.header('Accept-Encoding'));
+      if (encoding) bodySize = undefined;
     }
   }
 
@@ -631,6 +737,27 @@ async function serveFile(
   return new Response(Readable.toWeb(body) as unknown as BodyInit, { headers, status: 200 });
 }
 
+function isWasmRuntimeAsset(file: string): boolean {
+  return /\.(?:wasm|data)$/iu.test(file);
+}
+
+async function findBrotliSidecar(context: Context, file: string): Promise<Stats | null> {
+  const compressible = isCompressiblePath(file);
+  if (
+    (!compressible && !isWasmRuntimeAsset(file)) ||
+    preferredEncoding(context.req.header('Accept-Encoding'), { gzip: compressible }) !== 'br'
+  )
+    return null;
+  try {
+    // A sidecar is adjacent to the resolved build file and must be a regular file itself.
+    const sidecar = await lstat(`${file}.br`);
+    return sidecar.isFile() ? sidecar : null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 async function regularFileStat(file: string): Promise<Stats | null> {
   try {
     const fileStat = await stat(file);
@@ -643,7 +770,7 @@ async function regularFileStat(file: string): Promise<Stats | null> {
   }
 }
 
-function preferredEncoding(header: string | undefined): 'br' | 'gzip' | null {
+function preferredEncoding(header: string | undefined, { gzip: allowGzip = true } = {}): 'br' | 'gzip' | null {
   if (header === undefined) {
     return null;
   }
@@ -665,7 +792,7 @@ function preferredEncoding(header: string | undefined): 'br' | 'gzip' | null {
 
   const wildcard = qualities.get('*') ?? 0;
   const brotli = qualities.get('br') ?? wildcard;
-  const gzip = qualities.get('gzip') ?? wildcard;
+  const gzip = allowGzip ? (qualities.get('gzip') ?? wildcard) : 0;
   if (brotli <= 0 && gzip <= 0) {
     return null;
   }

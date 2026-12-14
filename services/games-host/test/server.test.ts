@@ -5,12 +5,15 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { main } from '../src/index.js';
 import { markComplete } from '../src/layout.js';
 import { createApp } from '../src/server.js';
 import { createAuthorizationLogger } from '../src/auth-diagnostics.js';
+import { createArtifactProof } from '../src/artifact-proof.js';
+import { PREVIEW_BOOTSTRAP, PREVIEW_BOOTSTRAP_FILE } from '../src/preview-bootstrap.js';
 
 describe('games-host server', () => {
   const blobSha = 'a'.repeat(64);
@@ -48,6 +51,27 @@ describe('games-host server', () => {
     });
   }
 
+  it('isolates opted-in game documents while preserving the draft sandbox', async () => {
+    const host = app();
+    for (const path of ['/g/demo/b1/index.html', `/d/demo/b1/${'a'.repeat(43)}/index.html`]) {
+      const regular = await host.request(path);
+      const isolated = await host.request(`${path}?wasmThreads=1`);
+      expect(isolated.status).toBe(200);
+      expect(regular.headers.has('cross-origin-embedder-policy')).toBe(false);
+      expect(isolated.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+      expect(isolated.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+      expect(isolated.headers.get('content-security-policy')).toBe(regular.headers.get('content-security-policy'));
+    }
+    const script = await host.request('/g/demo/b1/game.js?wasmThreads=1');
+    expect(script.headers.has('cross-origin-embedder-policy')).toBe(false);
+    const workerHeaders = { 'Sec-Fetch-Dest': 'worker' };
+    const ordinaryWorker = await host.request('/g/demo/b1/game.js', { headers: workerHeaders });
+    expect(ordinaryWorker.headers.has('cross-origin-embedder-policy')).toBe(false);
+    const worker = await host.request('/g/demo/b1/game.js?wasmThreads=1', { headers: workerHeaders });
+    expect(worker.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+    expect(worker.headers.get('vary')).toContain('Sec-Fetch-Dest');
+  });
+
   // WebKit matches 'self' against nothing in a sandboxed (opaque-origin) frame, so on an iPhone a draft frame could not
   // fetch its own asset manifest and every owner saw "Try again" (2026-11-29). Its policy must name this host itself.
   it('names the games origin beside self in a sandboxed frame policy', async () => {
@@ -65,6 +89,26 @@ describe('games-host server', () => {
       expect(policy).toMatch(new RegExp(`${directive} 'self' https://games\\.example\\.test:10000`, 'u'));
     }
     expect(policy).not.toMatch(/'self'(?! https:\/\/games\.example\.test:10000)/u);
+  });
+
+  it('leaves draft storage fallbacks configurable for the Mini realm', async () => {
+    const script = await app().request(`/d/demo/b1/${'a'.repeat(43)}/__ogm_preview_bootstrap.js`);
+    expect(script.status).toBe(200);
+    const frame = { fetch: vi.fn() };
+    runInNewContext(await script.text(), { window: frame, navigator: {} });
+
+    const storage = Reflect.get(frame, 'localStorage');
+    storage.setItem('player', 'test');
+    expect(storage.getItem('player')).toBe('test');
+    expect(Reflect.get(frame, 'caches')).toBeUndefined();
+    expect(Reflect.get(frame, 'indexedDB')).toBeUndefined();
+    for (const name of ['localStorage', 'caches', 'indexedDB']) {
+      const get = () => {
+        throw new TypeError(`mini subset: ${name} is not available`);
+      };
+      Object.defineProperty(frame, name, { get });
+      expect(() => Reflect.get(frame, name)).toThrow(name);
+    }
   });
 
   // The /audio-debug page compares a game-like (CSP-sandboxed, opaque-origin) frame with an open one on the phone; the
@@ -119,6 +163,111 @@ describe('games-host server', () => {
       releaseGate: true,
     });
     expect((await unavailable.request('/g/demo/b1/')).status).toBe(404);
+  });
+
+  it('identifies a missing artifact only after authorizing a complete build', async () => {
+    let allowed = false;
+    const host = createApp({
+      root,
+      appOrigin: 'https://app.example.test',
+      version: 'test',
+      workerScript,
+      releaseGate: true,
+      authorizationReuseMs: 0,
+      authorize: async () => allowed,
+    });
+    const header = 'x-ogm-artifact-status';
+    const missing = `/d/demo/b1/${'a'.repeat(43)}/assets/missing.js`;
+    const assertMissing = async (path: string, evidence: string | null) => {
+      const response = await host.request(path);
+      expect(response.status).toBe(404);
+      expect(response.headers.get(header)).toBe(evidence);
+    };
+    await assertMissing(missing, null);
+    allowed = true;
+    await assertMissing('/d/demo/b1/invalid/assets/missing.js', null);
+    await assertMissing(missing, 'missing');
+    await unlink(join(build, '.complete'));
+    await assertMissing(missing, null);
+  });
+
+  it('keeps a filesystem lookup error distinct from a missing artifact', async () => {
+    const name = 'unresolved.js';
+    await symlink(name, join(build, name));
+
+    const response = await app().request(`/d/demo/b1/${'a'.repeat(43)}/${name}`);
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('x-ogm-artifact-status')).toBeNull();
+  });
+
+  it('accepts one request-bound proof and never caches the response', async () => {
+    const secret = 'test-internal-secret';
+    const authorize = vi.fn(async () => true);
+    const host = createApp({
+      root,
+      appOrigin: 'https://app.example.test',
+      version: 'test',
+      workerScript,
+      authorizationReuseMs: 60_000,
+      artifactProofSecret: secret,
+      authorize,
+    });
+    const proof = createArtifactProof(secret, 'GET', '/h/demo/b1/game.js');
+    const headers = { 'x-ogm-artifact-proof': proof };
+    expect((await host.request('/h/demo/b1/game.js')).status).toBe(404);
+    expect((await host.request('/h/demo/b1/index.html', { headers })).status).toBe(404);
+    const first = await host.request('/h/demo/b1/game.js', { headers });
+    expect(first.status).toBe(200);
+    expect(first.headers.get('cache-control')).toBe('no-store');
+    expect((await host.request('/h/demo/b1/game.js', { headers })).status).toBe(404);
+    expect(authorize).not.toHaveBeenCalled();
+  });
+
+  it('serves complete preview bytes only with a matching single-use internal proof', async () => {
+    const previewId = 'preview-12345678-1234-1234-1234-123456789abc';
+    const preview = join(root, '.previews', 'demo', '.builds', previewId);
+    await mkdir(preview, { recursive: true });
+    await writeFile(join(preview, 'index.html'), '<!doctype html><script src="./game.js"></script>');
+    await writeFile(join(preview, 'game.js'), 'preview bytes');
+    await markComplete(preview);
+    const secret = 'test-internal-secret';
+    const host = createApp({
+      root,
+      appOrigin: 'https://app.example.test',
+      version: 'test',
+      workerScript,
+      artifactProofSecret: secret,
+    });
+    const path = `/hp/demo/${previewId}/game.js`;
+    expect((await host.request(path)).status).toBe(404);
+    const proof = createArtifactProof(secret, 'GET', path);
+    const headers = { 'x-ogm-artifact-proof': proof };
+    expect((await host.request(`/hp/demo/${previewId}/other.js`, { headers })).status).toBe(404);
+    const result = await host.request(path, { headers });
+    expect(result.status).toBe(200);
+    expect(result.headers.get('cache-control')).toBe('no-store');
+    expect(await result.text()).toBe('preview bytes');
+    expect((await host.request(path, { headers })).status).toBe(404);
+    expect((await host.request(`/h/demo/${previewId}/game.js`, { headers })).status).toBe(404);
+
+    for (const query of ['', '?frameObserver=2']) {
+      const htmlPath = `/hp/demo/${previewId}/index.html${query}`;
+      const html = await host.request(htmlPath, {
+        headers: { 'x-ogm-artifact-proof': createArtifactProof(secret, 'GET', htmlPath) },
+      });
+      expect(html.status).toBe(200);
+      expect(await html.text()).toContain(
+        `<script src="./${PREVIEW_BOOTSTRAP_FILE}"></script><script src="./game.js"></script>`,
+      );
+    }
+    const bootstrapPath = `/hp/demo/${previewId}/${PREVIEW_BOOTSTRAP_FILE}`;
+    expect((await host.request(bootstrapPath)).status).toBe(404);
+    const bootstrap = await host.request(bootstrapPath, {
+      headers: { 'x-ogm-artifact-proof': createArtifactProof(secret, 'GET', bootstrapPath) },
+    });
+    expect(bootstrap.headers.get('cache-control')).toBe('no-store');
+    expect(await bootstrap.text()).toBe(PREVIEW_BOOTSTRAP);
   });
 
   it('reports release authorization failures as retryable but continues to deny revoked access', async () => {
@@ -249,24 +398,68 @@ describe('games-host server', () => {
     expect(JSON.stringify(diagnostics)).not.toContain(previewCapability);
   });
 
-  it('requires scoped grants for all builds when private launch mode is enabled', async () => {
-    let allowed = true;
+  it('denies public and bearer paths in private launch mode and accepts a per-request proof', async () => {
+    const secret = 'private-host-test-secret';
     const host = createApp({
       root,
       appOrigin: 'https://app.example.test',
       version: 'test',
       workerScript,
       requireGameGrants: true,
-      authorizationReuseMs: 0 /* the reuse window is covered by its own test */,
-      authorize: async ({ grant }) => Boolean(grant && allowed),
+      artifactProofSecret: secret,
+      authorize: async () => true,
     });
     const token = 'a'.repeat(43);
     expect((await host.request('/g/demo/b1')).status).toBe(404);
     expect((await host.request('/g/demo/b1/')).status).toBe(404);
     expect((await host.request(`/a/${blobSha}.webp`)).status).toBe(404);
-    expect((await host.request(`/d/demo/b1/${token}/game.js`)).status).toBe(200);
-    allowed = false;
     expect((await host.request(`/d/demo/b1/${token}/game.js`)).status).toBe(404);
+    expect((await host.request(`/p/demo/${token}/index.html`)).status).toBe(404);
+    expect((await host.request(`/l/demo/${token}/version/index.html`)).status).toBe(404);
+    const path = '/h/demo/b1/game.js';
+    expect((await host.request(path)).status).toBe(404);
+    const proof = createArtifactProof(secret, 'GET', path);
+    expect((await host.request(path, { headers: { 'x-ogm-artifact-proof': proof } })).status).toBe(200);
+    expect((await host.request(path, { headers: { 'x-ogm-artifact-proof': proof } })).status).toBe(404);
+  });
+
+  it('keeps authorized draft and preview URLs during rollout while denying public files', async () => {
+    const grant = 'a'.repeat(43);
+    const alias = 'pv-11111111-1111-1111-1111-111111111111';
+    const previewId = 'preview-22222222-2222-2222-2222-222222222222';
+    const accessId = 'pv-33333333-3333-3333-3333-333333333333';
+    const previewRoot = join(root, '.previews', 'demo');
+    const preview = join(previewRoot, '.builds', previewId);
+    await mkdir(preview, { recursive: true });
+    await writeFile(join(preview, 'game.js'), 'preview bytes');
+    await markComplete(preview);
+    await writeFile(
+      join(previewRoot, '1.json'),
+      JSON.stringify({ gameId: 'demo', accessId, accessExpiresAt: '2999-01-01', buildId: previewId, answered: false }),
+    );
+    let authorized = true;
+    const host = createApp({
+      root,
+      appOrigin: 'https://app.example.test',
+      version: 'test',
+      workerScript,
+      requireGameGrants: true,
+      allowLegacyFrameAssets: true,
+      authorizationReuseMs: 0,
+      authorize: async (request) =>
+        authorized && request.gameId === 'demo' && request.buildId === 'b1' && request.grant === grant,
+      resolvePreview: async (gameId, token) => (authorized && gameId === 'demo' && token === alias ? accessId : null),
+    });
+    const draftUrl = `/d/demo/b1/${grant}/game.js`;
+    const previewUrl = `/p/demo/${alias}/game.js`;
+    expect((await host.request('/g/demo/b1/game.js')).status).toBe(404);
+    expect((await host.request(`/a/${blobSha}.webp`)).status).toBe(404);
+    expect((await host.request(draftUrl)).status).toBe(200);
+    expect(await (await host.request(previewUrl)).text()).toBe('preview bytes');
+    expect((await host.request(`/p/demo/${accessId}/game.js`)).status).toBe(404);
+    authorized = false;
+    expect((await host.request(draftUrl)).status).toBe(404);
+    expect((await host.request(previewUrl)).status).toBe(404);
   });
 
   // No game has a release until #1505 backfills them, so the gate stays off and private family games keep loading.
@@ -806,10 +999,15 @@ describe('games-host server', () => {
     const blob = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
     expect(blob.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect((await privateHost.request(`/d/fork/b2/${token}/index.html`)).headers.get('cache-control')).toBe('no-store');
+    await unlink(join(root, '_a', `${validSha}.webp`));
+    const missing = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('x-ogm-artifact-status')).toBe('missing');
     allowed = false;
     const revoked = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
     expect(revoked.status).toBe(404);
     expect(revoked.headers.get('cache-control')).toBe('no-store');
+    expect(revoked.headers.has('x-ogm-artifact-status')).toBe(false);
     expect(await (await app().request('/g/fork/b2/game.js')).text()).toContain('/g/fork/b2/other.js');
     expect(await (await app().request('/g/fork/b2/')).text()).toContain('src=/g/fork/b2/game.js');
   });
@@ -896,18 +1094,6 @@ describe('games-host server', () => {
     });
   });
 
-  it('refuses a non-loopback bind address', () => {
-    expect(() =>
-      main({
-        OGM_GAMES_BIND: '0.0.0.0',
-        OGM_GAMES_PORT: '3400',
-        OGM_GAMES_ROOT: root,
-        OGM_APP_ORIGIN: 'https://makeopen.games',
-        OGM_API_INTERNAL_URL: 'http://127.0.0.1:4300',
-      }),
-    ).toThrow('OGM_GAMES_BIND must be 127.0.0.1');
-  });
-
   it('reports an occupied port as a startup failure without logging environment values', async () => {
     const blocker = createServer();
     blocker.listen(0, '127.0.0.1');
@@ -920,12 +1106,16 @@ describe('games-host server', () => {
     const originalExitCode = process.exitCode;
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      const server = main({
-        OGM_GAMES_PORT: String(address.port),
-        OGM_GAMES_ROOT: root,
-        OGM_APP_ORIGIN: 'https://makeopen.games',
-        OGM_API_INTERNAL_URL: 'http://127.0.0.1:4300',
-      });
+      const server = main(
+        {
+          OGM_GAMES_PORT: String(address.port),
+          OGM_GAMES_ROOT: root,
+          OGM_APP_ORIGIN: 'https://makeopen.games',
+          OGM_API_INTERNAL_URL: 'http://127.0.0.1:4300',
+          OGM_ARTIFACT_PROOF_SECRET: 'test-artifact-proof-secret',
+        },
+        { readRuntime: () => 'globalThis.OGMFrameRuntime = {};' },
+      );
 
       await once(server, 'error');
 

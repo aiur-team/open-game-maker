@@ -11,6 +11,8 @@ import tempfile
 from datetime import datetime
 
 WORKSPACE = re.compile(r'[/\\]\.aiur[/\\]w[/\\][^/\\]+[/\\]([^/\\]+)[/\\](\d+)', re.I)
+PC_WORKSPACE = re.compile(r'^(?P<root>/(?:[^/]+/)*ogm-codex/w/(?P<ticket>\d+))(?:/|$)')
+PC_ORIGIN = re.compile(r'^(?:https://github\.com/|git@github\.com:)its-everdred/(open-game-maker(?:-2000)?|open-games)(?:\.git)?$', re.I)
 SKILL_SCRIPT = re.compile(r'(?:^|[\s/\\])skills[/\\]([\w:.-]+)[/\\]scripts[/\\]', re.I)
 SKILL_PATH = re.compile(r'(?:^|[\s/\\])skills[/\\]([\w:.-]+)[/\\]SKILL\.md', re.I)
 def observe_command(row, command, source=None, skip_look=False):
@@ -55,9 +57,16 @@ def observe_command(row, command, source=None, skip_look=False):
 
 
 
-def workspace(value):
-    match = WORKSPACE.search(value or '')
+def workspace(value, repository_url=None):
+    if not isinstance(value, str):
+        return None
+    match = WORKSPACE.search(value)
     if not match:
+        pc = PC_WORKSPACE.match(value)
+        origin = PC_ORIGIN.fullmatch(repository_url) if isinstance(repository_url, str) else None
+        if pc and origin:
+            repo = 'open-games' if origin.group(1).lower() == 'open-games' else 'open-game-maker'
+            return (repo, int(pc.group('ticket')))
         return None
     name = match.group(1).lower()
     if name not in ('open-game-maker', 'open-game-maker-2000', 'open-games'):
@@ -173,6 +182,34 @@ def fingerprint(source, offset):
     return hashlib.sha256(source.read(min(offset, 256))).hexdigest()
 
 
+def checkpointed_pc_context(source, end_offset):
+    """Find recorded PC provenance in an old, previously unattributed source."""
+    source.seek(0)
+    while source.tell() < end_offset:
+        line = source.readline(end_offset - source.tell())
+        if not line or not line.endswith(b'\n'):
+            break
+        try:
+            record = json.loads(line)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        if record.get('type') != 'session_meta':
+            # Claude's first cwd-bearing record has no Codex session metadata.
+            if isinstance(record.get('cwd'), str):
+                return False
+            continue
+        payload = record.get('payload') or {}
+        if not isinstance(payload, dict):
+            return False
+        cwd, git = payload.get('cwd'), payload.get('git') or {}
+        if isinstance(cwd, str) and PC_WORKSPACE.match(cwd) and isinstance(git, dict):
+            return workspace(cwd, git.get('repository_url')) is not None
+        return False
+    return False
+
+
 def ingest(db, path, initial_context=None, end_offset=None):
     path = str(Path(path).resolve())
     with open(path, 'rb') as source, db:
@@ -187,6 +224,13 @@ def ingest(db, path, initial_context=None, end_offset=None):
             raise ValueError(f'{path}: source replaced or truncated; rebuild the ledger before continuing')
         else:
             offset, context = 0, dict(initial_context or {})
+        if saved and not context.get('repo') and not context.get('_pc_provenance_checked'):
+            if checkpointed_pc_context(source, offset):
+                # No turn could have been attributed from a source whose saved
+                # context lacks a repo. Replay it transactionally, once.
+                offset, context = 0, dict(initial_context or {})
+            else:
+                context['_pc_provenance_checked'] = True
         source.seek(offset)
         context['_source'] = path
         rows = {}
@@ -214,7 +258,8 @@ def ingest(db, path, initial_context=None, end_offset=None):
                 if location:
                     context['repo'], context['ticket'] = location
             if record.get('type') == 'session_meta':
-                location = workspace(payload.get('cwd', ''))
+                git = payload.get('git') or {}
+                location = workspace(payload.get('cwd', ''), git.get('repository_url') if isinstance(git, dict) else None)
                 if location:
                     context['repo'], context['ticket'] = location
             turn = payload.get('turn_id') if record.get('type') in ('turn_context', 'token_usage_record') or payload.get('type') in ('task_started', 'task_complete', 'turn_aborted', 'item_completed') else None
