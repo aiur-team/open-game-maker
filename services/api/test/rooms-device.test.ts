@@ -45,7 +45,7 @@ async function fixture() {
     .run();
   deps.db.insert(schema.gameEarlyAccess).values({ gameId: 'g-1', userId: member.userId }).run();
   let rooms = 0;
-  const relay = vi.fn(async (url: string | URL | Request, _init?: RequestInit) =>
+  const relay = vi.fn(async (url: string | URL | Request) =>
     String(url).endsWith('/internal/rooms')
       ? Response.json({ roomId: `room-${(rooms += 1)}` }, { status: 201 })
       : new Response(null, { status: 204 }),
