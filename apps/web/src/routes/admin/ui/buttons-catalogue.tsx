@@ -154,7 +154,7 @@ export const BUTTONS_COLLECTION: Collection = {
       name: 'GlassPlayButton',
       status: 'preferred',
       rule: 'Starts a game or playable build. The filled triangle has the accessible name Play. Use to or href for navigation.',
-      importLine: lib('GlassPlayButton'),
+      importLine: "import { GlassPlayButton } from '../components/glass';",
       exports: ['GlassPlayButton'],
       material: 'glass',
       demo: () => (
