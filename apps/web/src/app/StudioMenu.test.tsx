@@ -1800,7 +1800,7 @@ describe('StudioMenu', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Build the moon gate/ }));
 
-    expect(screen.getByRole('dialog', { name: 'Build the moon gate' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Main version · Build the moon gate' })).toBeVisible();
     expect(screen.getByText('conversation job-1')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
   });

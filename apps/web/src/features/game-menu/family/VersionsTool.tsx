@@ -15,6 +15,7 @@ import { useBuilds, useVersionBranches } from '../../../routes/game/versions/api
 import { NewVersionDialog } from '../../../routes/game/versions/NewVersionDialog';
 import { canCreateVersion, publishableBuild } from '../../../routes/game/versions/rules';
 import '../../../routes/game/versions/versioning.css';
+import { AGENT_EDITS_REQUIRE_MAIN } from '../../build-chat/edit';
 import { getGame } from '../../editor/api';
 import { Fold } from './Fold';
 
@@ -193,7 +194,7 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
                 `${gamePath}?v=${encodeURIComponent(branch.id)}&mode=edit`,
                 'edit',
                 `Edit ${branch.name}`,
-                'Changes stay in this copy',
+                AGENT_EDITS_REQUIRE_MAIN,
               )}
               {playLink(
                 `${gamePath}?v=${encodeURIComponent(branch.id)}&mode=play`,

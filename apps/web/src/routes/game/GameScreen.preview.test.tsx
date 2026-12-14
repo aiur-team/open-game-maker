@@ -122,6 +122,7 @@ function GameMenuProbe() {
               type="button"
               aria-label={action.label}
               disabled={action.disabled}
+              title={action.title}
               onClick={() => {
                 if (action.checked === undefined) setOpen(false);
                 action.onSelect();
@@ -855,6 +856,72 @@ describe('GameScreen previews', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cave' }));
     await waitFor(() => expect(fallbackAdmission.admitJob).toHaveBeenCalledOnce());
     expect(fallbackAdmission.admitJob.mock.calls[0]?.[0].plan.summary).toContain('lighting to cave');
+    expect(fallbackAdmission.admitJob.mock.calls[0]?.[0].branchId).toBe('main');
+    expect(editorApi.postTransaction).not.toHaveBeenCalled();
+  });
+
+  it('disables agent lighting, fallback palette, and chat on a version without a build', async () => {
+    branchList.value = [{ id: 'b_side', name: 'side' }];
+    editorApi.getDesignSnapshot.mockResolvedValue({
+      rev: 0,
+      buildId: editorApi.NO_BUILD_ID,
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+    });
+    const lighting = {
+      version: 1,
+      items: [],
+      terrain: [],
+      lighting: 'warm-forest',
+      camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
+    };
+    editorApi.getScenerySource.mockResolvedValue({ scene: lighting, assets: [] });
+    editorApi.getFallbackPalette.mockResolvedValue({
+      mode: 'request',
+      palette: {
+        categories: [{ id: 'trees', label: 'Trees', kind: 'items' }],
+        items: [{ prefab: 't3:fixture/tree', label: 'Tree', category: 'trees' }],
+      },
+    });
+    const { container } = renderGame('/g/game?v=b_side&mode=edit');
+    await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled());
+    act(() =>
+      preview.mountSceneryPreview.mock.calls.at(-1)?.[3]({
+        bridgeState: 'ready',
+        dropped: 0,
+        manifest: {
+          capabilities: ['scenery'],
+          palette: { categories: [{ id: 'light', label: 'Light', kind: 'panel' }], items: [] },
+          tools: ['place'],
+          gizmos: {},
+          presentation: { minLogical: { w: 100, h: 100 } },
+          dimension: '3d',
+          view: 'fixed',
+        },
+      }),
+    );
+    const reason = 'Agent edits are only available on the main version.';
+    fireEvent.click(await screen.findByRole('button', { name: 'Trees' }));
+    const tree = screen.getByRole('button', { name: 'Tree' });
+    expect(tree).toBeDisabled();
+    expect(tree).toHaveAccessibleDescription(reason);
+    fireEvent.pointerDown(tree, { pointerId: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+    const cave = screen.getByRole('button', { name: 'Cave' });
+    expect(cave).toBeDisabled();
+    expect(cave).toHaveAccessibleDescription(reason);
+    fireEvent.click(cave);
+    const chat = screen.getByRole('button', { name: 'Chat' });
+    expect(chat).toBeDisabled();
+    expect(chat).toHaveAccessibleDescription(reason);
+    const hint = screen.getByText(reason);
+    expect(hint).toBeVisible();
+    expect(hint.closest('.game-stage')).not.toBeNull();
+    expect(container.querySelector('aiur-composer')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    const ask = await screen.findByRole('button', { name: 'Ask for a change' });
+    expect(ask).toBeDisabled();
+    expect(ask).toHaveAccessibleDescription(reason);
+    expect(fallbackAdmission.admitJob).not.toHaveBeenCalled();
     expect(editorApi.postTransaction).not.toHaveBeenCalled();
   });
 

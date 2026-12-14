@@ -5,6 +5,7 @@ import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
 import { loadApiEnv } from '../src/app/env.js';
+import { createBranch } from '../src/branches/service.js';
 import { createGameRow } from '../src/games/games.js';
 import { gameDrafts } from '../src/new-game/drafts.js';
 import { activeTargetFor } from '../src/voice/briefing-push.js';
@@ -186,6 +187,22 @@ describe('POST /api/v1/voice/token', () => {
     expect((await request(sibling, { ...target, creator_id: sibling.userId })).status).toBe(404);
     expect((await request(creator, { ...target, job_id: 'j-other' })).status).toBe(403);
     expect((await request(creator, { ...target, job_id: 'j-1' })).status).toBe(200);
+  });
+  it('refuses voice tokens for a version edit before the target can be mistaken for main', async () => {
+    const { request, deps, gameId } = await setup();
+    const branch = createBranch(deps.sqlite, { gameId, name: 'Version', userId: creator.userId });
+    const target = {
+      kind: 'edit',
+      game_id: gameId,
+      creator_id: creator.userId,
+      session_id: '29000000-0000-4000-8000-000000000001',
+    };
+
+    const converse = await request(creator, { ...target, branch_id: branch.id });
+    const dictation = await request(creator, { ...target, branch_id: branch.id }, '/api/v1/voice/dictation-token');
+    expect(converse.status).toBe(400);
+    expect(dictation.status).toBe(400);
+    expect((await request(creator, { ...target, branch_id: 'main' })).status).toBe(200);
   });
   it('mints a vct1 token for the game owner, signed with the shared secret and valid for at most 300 s', async () => {
     const { request, gameId } = await setup();

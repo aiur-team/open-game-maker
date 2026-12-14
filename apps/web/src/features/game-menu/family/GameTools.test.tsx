@@ -141,6 +141,16 @@ it('opens Activity and Versions in place, with Back and Escape returning', () =>
   expect(path()).toBe('/all');
 });
 
+it('explains the agent-edit limit on the version edit link', async () => {
+  branches_.push({ id: 'b2', name: 'Night sky', status: 'active' });
+  renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  fireEvent.click((await screen.findByText('Night sky')).closest('button')!);
+  const edit = screen.getByRole('link', { name: /^Edit Night sky/ });
+  expect(edit).toHaveTextContent('Agent edits are only available on the main version.');
+  expect(edit).toHaveAttribute('href', '/g/g1?v=b2&mode=edit');
+});
+
 // Core #2423: tiles, rows, folds, segmented choices, orbs and status pills come from the UI library.
 it('builds every tool from the UI library', async () => {
   variants_ = {
