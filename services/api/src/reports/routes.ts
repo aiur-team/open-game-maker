@@ -49,7 +49,6 @@ import {
   setReportRoute,
   type Intake,
 } from './store.js';
-import { hiddenReporters } from './qa-reporters.js';
 import { completeTriage, DIAGNOSTICS_MAX_BYTES, storeDiagnostics } from './triage.js';
 import { activeEnergyProbe, isEnergyProbe } from '../qa/energy-probe.js';
 import { cleanupEnergyProbeReport } from '../qa/energy-report.js';
@@ -250,7 +249,6 @@ const routes = new Hono<ApiBindings>()
         const intake = recordReport(deps, {
           body: { ...body, bundleKey: undefined },
           reporterId: actor.userId,
-          muted: hiddenReporters(deps.db, game.ownerId).has(actor.userId),
           ...(canEdit ? {} : { approval: { reporterType: actor.capability } }),
           now: new Date(),
           ...(!probe &&
@@ -305,12 +303,7 @@ const routes = new Hono<ApiBindings>()
     const { gameId } = parseQuery(c, listQuery);
     const actor = actorFromPrincipal(principal);
     requireViewer(actor, findGame(deps.db, gameId));
-    const game = findGame(deps.db, gameId);
-    const reports =
-      actor.platformRole === 'admin'
-        ? listReports(deps.db, gameId, undefined, hiddenReporters(deps.db, game.ownerId))
-        : listReports(deps.db, gameId, actor.userId);
-    return c.json({ reports });
+    return c.json({ reports: listReports(deps.db, gameId, actor.platformRole === 'admin' ? undefined : actor.userId) });
   })
   .get('/platform-queue', (c) => {
     const principal = requirePrincipal(c, ['user']);

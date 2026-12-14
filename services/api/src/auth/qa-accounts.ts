@@ -1,6 +1,7 @@
 import { eq, like, inArray, or, sql } from 'drizzle-orm';
 import { schema, type Db } from '@ogm/db';
 
+import { HttpError } from '../app/errors.js';
 import { normalizeEmail } from './access.js';
 
 // Three QA accounts exist, one per account type (#2953). No code path makes any other.
@@ -43,6 +44,11 @@ export function qaUserIds(db: Db): Set<string> {
 export function isQaUser(db: Db, userId: string): boolean {
   const user = db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, userId)).get();
   return user !== undefined && isQaEmail(db, user.email);
+}
+
+/** A QA account looks at people but never adds, changes or invites one (#2953). */
+export function refuseQaActor(db: Db, userId: string): void {
+  if (isQaUser(db, userId)) throw new HttpError(403, 'qa_read_only');
 }
 
 /** Invitations a people list may show: none sent by or to a QA account. */

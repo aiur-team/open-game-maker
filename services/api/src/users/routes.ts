@@ -12,7 +12,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { normalizeEmail } from '../auth/access.js';
-import { isQaUser, qaEmails } from '../auth/qa-accounts.js';
+import { qaEmails, refuseQaActor } from '../auth/qa-accounts.js';
 import {
   addAllowedUser,
   listAllowedUsers,
@@ -93,8 +93,7 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const body = await parseBody(c, AddUserBody);
     if (body.gameId) requireGame(deps, body.gameId);
-    // A QA admin looks at accounts but never makes one (#2953).
-    if (isQaUser(deps.db, actor.userId)) throw new HttpError(403, 'qa_read_only');
+    refuseQaActor(deps.db, actor.userId);
     const added = addAllowedUser(deps.db, { email: body.email, role: body.role, addedBy: actor.userId });
     if (!added) throw new HttpError(409, 'email_already_listed');
     try {
@@ -110,6 +109,7 @@ const routes = new Hono<ApiBindings>()
     const body = await parseBody(c, PatchUserBody);
     const address = normalizeEmail(c.req.param('email'));
     const deps = c.get('deps');
+    refuseQaActor(deps.db, actor.userId);
     if (address === callerEmail && body.role !== 'admin') throw new HttpError(409, 'self_demote');
     if (roleForEmail(deps.db, address) === 'qa') throw new HttpError(409, 'qa_role_managed');
     if (!setAllowedRole(deps.db, address, body.role, actor.userId)) throw new HttpError(404, 'user_not_found');
@@ -129,8 +129,9 @@ const routes = new Hono<ApiBindings>()
     return c.json({ weeklyBudget: budget });
   })
   .delete('/:email', (c) => {
-    const { email: callerEmail } = admin(c);
+    const { email: callerEmail, actor } = admin(c);
     const address = normalizeEmail(c.req.param('email'));
+    refuseQaActor(c.get('deps').db, actor.userId);
     if (address === callerEmail) throw new HttpError(409, 'self_remove');
     if (energyProbeOwnsEmail(c.get('deps').db, address)) throw new HttpError(409, 'qa_energy_probe_active');
     if (!removeAllowedUser(c.get('deps').db, address)) throw new HttpError(404, 'user_not_found');

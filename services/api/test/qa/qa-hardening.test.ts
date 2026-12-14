@@ -67,6 +67,18 @@ describe('QA account hardening', () => {
     expect(deps.db.select().from(schema.session).all()).toEqual([]);
   }, 60_000);
 
+  it('gives a QA session only get-session and sign-out on the auth routes, and nothing after 24 hours', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const start = Date.now();
+    const { app, cookieFor } = await hardenedApp();
+    const cookie = await cookieFor('admin');
+    const auth = (path: string) => app.request(path, { headers: { cookie } });
+    expect((await auth('/auth/list-sessions')).status).toBe(403);
+    expect(await (await auth('/auth/get-session')).json()).toMatchObject({ user: { email: fixed('admin') } });
+    vi.setSystemTime(start + 25 * 3_600_000);
+    expect(await (await auth('/auth/get-session')).json()).toBeNull();
+  }, 60_000);
+
   it('leaves a person signed in past 24 hours', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const start = Date.now();
@@ -76,7 +88,7 @@ describe('QA account hardening', () => {
     expect(await me(session)).toBe(200);
   }, 60_000);
 
-  it('gives a QA account no new account, passkey or paired device', async () => {
+  it('lets a QA account add or invite no one, and gives it no passkey or paired device', async () => {
     const { app, deps, cookieFor, post } = await hardenedApp();
     const admin = await cookieFor('admin');
     const added = await post('/api/v1/admin/users', admin, { email: 'new@example.com', role: 'player' });
@@ -84,6 +96,9 @@ describe('QA account hardening', () => {
     expect(
       deps.db.select().from(schema.allowedUsers).where(eq(schema.allowedUsers.email, 'new@example.com')).all(),
     ).toEqual([]);
+    const invited = await post('/api/v1/invites', admin, { kind: 'play', gameId: 'g_any', email: 'new@example.com' });
+    expect(invited.status).toBe(403);
+    expect(deps.db.select().from(schema.invitations).all()).toEqual([]);
     const passkey = await app.request('/auth/passkey/generate-register-options', { headers: { cookie: admin } });
     expect(passkey.status).toBe(403);
     const pair = await post('/api/v1/devices/pair-tokens', admin, { gameIds: ['g_any'] });

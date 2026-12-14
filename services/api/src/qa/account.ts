@@ -10,8 +10,8 @@ import { readQaState, writeQaState, type QaState } from './state.js';
 export function ensureQaAccount(db: Db, input: Omit<Parameters<typeof ensureFixedQaAccount>[1], 'role'>): QaState {
   const { userId, email } = ensureFixedQaAccount(db, { ...input, role: 'maker' });
   const existing = readQaState(db);
-  if (existing) {
-    if (existing.email !== email) throw new HttpError(409, 'qa_account_exists');
+  // State saved for a retired QA address is replaced: its account can no longer sign in.
+  if (existing?.email === email) {
     const game = db
       .select({ id: schema.games.id })
       .from(schema.games)

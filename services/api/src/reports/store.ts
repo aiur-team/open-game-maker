@@ -2,10 +2,12 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import type { CompleteTriage, CreateReport, ReportRoute, TriageResult } from '@ogm/contracts';
 import { schema, type Db, type Sqlite } from '@ogm/db';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, notInArray, notLike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, notLike, or, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { classify, type Classification } from './classify.js';
+import { countSignature } from './count-signature.js';
+import { isMutedReporter } from './qa-reporters.js';
 import { signature, textSignature, type SignatureScope } from './signature.js';
 import { qaIssue } from './qa-delivery.js';
 
@@ -29,13 +31,13 @@ export function recordReport(
     qaOrigin?: string;
     // Set when the reporter cannot edit the game: the report waits for its owner's approval before any agent sees it.
     approval?: { reporterType: 'player' | 'creator' };
-    // A QA report on a person's game is kept, already declined, so no person or agent ever sees it (#2953).
-    muted?: boolean;
   },
 ): Intake {
   const { db } = deps;
   let { body } = input;
   const at = input.now.toISOString();
+  // A QA report on a person's game is kept, already declined, so no person or agent ever sees it (#2953).
+  const muted = isMutedReporter(db, body.gameId, input.reporterId);
   return deps.sqlite
     .transaction(() => {
       if (body.requestKey) {
@@ -90,7 +92,7 @@ export function recordReport(
 
       const classified = classify({ report: body, existing: { seenInOtherGame, wrongBehaviourCount: textCount } });
       const classification =
-        input.muted || (body.skipRepair && classified.route === 'game_repair')
+        muted || (body.skipRepair && classified.route === 'game_repair')
           ? { ...classified, route: 'stored' as const }
           : classified;
       const scope: SignatureScope = classification.route === 'platform' ? 'platform' : 'game';
@@ -98,21 +100,7 @@ export function recordReport(
         textSig ??
         (scope === 'platform' ? platformSig! : signature({ error: body.error!, gameId: body.gameId, scope }));
 
-      db.insert(schema.reportSignatures)
-        .values({
-          signature: sig,
-          scope,
-          gameId: scope === 'game' ? body.gameId : null,
-          count: 1,
-          firstAt: at,
-          lastAt: at,
-          status: 'open',
-        })
-        .onConflictDoUpdate({
-          target: schema.reportSignatures.signature,
-          set: { count: sql`${schema.reportSignatures.count} + 1`, lastAt: at },
-        })
-        .run();
+      countSignature(db, { sig, scope, gameId: body.gameId, at, muted });
 
       const report: ReportRow = {
         id: `r_${randomUUID()}`,
@@ -125,7 +113,7 @@ export function recordReport(
         capturesJson: body.captures?.length ? JSON.stringify(body.captures) : null,
         requestKey: body.requestKey ?? null,
         signature: sig,
-        platformSignature: platformSig,
+        platformSignature: muted ? null : platformSig,
         route: classification.route,
         reproduction: classification.reproduction,
         jobId: null,
@@ -137,7 +125,7 @@ export function recordReport(
         diagnosticsKey: null,
         reporterId: input.reporterId,
         // A platform report goes to the platform queue, never to a game's repair agent, so it needs no approval.
-        approval: input.muted ? 'declined' : input.approval && classification.route !== 'platform' ? 'pending' : null,
+        approval: muted ? 'declined' : input.approval && classification.route !== 'platform' ? 'pending' : null,
         reporterType: input.approval && classification.route !== 'platform' ? input.approval.reporterType : null,
         createdAt: at,
       };
@@ -333,7 +321,7 @@ export function jobState(db: Db, jobId: string) {
   return db.select({ state: schema.jobs.state }).from(schema.jobs).where(eq(schema.jobs.id, jobId)).get()?.state;
 }
 
-export function listReports(db: Db, gameId: string, reporterId?: string, hidden?: ReadonlySet<string>) {
+export function listReports(db: Db, gameId: string, reporterId?: string) {
   return db
     .select({
       id: schema.reports.id,
@@ -348,13 +336,7 @@ export function listReports(db: Db, gameId: string, reporterId?: string, hidden?
       createdAt: schema.reports.createdAt,
     })
     .from(schema.reports)
-    .where(
-      and(
-        eq(schema.reports.gameId, gameId),
-        reporterId ? eq(schema.reports.reporterId, reporterId) : undefined,
-        hidden?.size ? notInArray(schema.reports.reporterId, [...hidden]) : undefined,
-      ),
-    )
+    .where(and(eq(schema.reports.gameId, gameId), reporterId ? eq(schema.reports.reporterId, reporterId) : undefined))
     .orderBy(desc(schema.reports.createdAt))
     .limit(200)
     .all()

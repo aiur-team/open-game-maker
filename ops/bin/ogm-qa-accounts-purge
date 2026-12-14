@@ -76,6 +76,8 @@ const isQa = (email) => {
 // A person's account is never a candidate, whatever its address looks like.
 const protectedEmails = new Set(users.filter((u) => u.id === env.OGM_INSTANCE_OWNER_ID).map((u) => u.email));
 for (const email of maintainers) protectedEmails.add(email);
+// An account the operator seeded is deleted only when QA code itself marked it.
+for (const [email, by] of added) if (by === 'env' && !marked.has(email)) protectedEmails.add(email);
 const qa = [...new Set([...users.map((u) => u.email), ...added.keys()])].filter(
   (email) => isQa(email) && !protectedEmails.has(email),
 );
@@ -110,14 +112,20 @@ db.transaction(() => {
     qaIds,
   );
   // Every QA session ends, the kept accounts' too: the next run mints short ones. Passkeys and devices go with them.
-  for (const table of ['session', 'passkey', 'account', 'devices'])
+  for (const table of ['session', 'passkey', 'account', 'devices', 'device_pairings'])
     run(`DELETE FROM ${table} WHERE user_id IN (${marks(qaIds)})`, qaIds);
   run(`DELETE FROM games WHERE owner_id IN (${marks(doomedIds)})`, doomedIds);
   for (const table of ['notifications', 'push_subscriptions', 'game_grants', 'game_early_access'])
     run(`DELETE FROM ${table} WHERE user_id IN (${marks(doomedIds)})`, doomedIds);
   run(`DELETE FROM game_access WHERE lower(email) IN (${marks(doomed)})`, doomed);
-  run(`DELETE FROM invitations WHERE lower(email) IN (${marks(doomed)})`, doomed);
-  run(`DELETE FROM invitations WHERE inviter_id IN (${marks(doomedIds)})`, doomedIds);
+  run(`DELETE FROM room_members WHERE user_id IN (${marks(doomedIds)})`, doomedIds);
+  const theirs = `SELECT id FROM invitations WHERE lower(email) IN (${marks(doomed)}) OR inviter_id IN (${marks(doomedIds)})`;
+  run(`UPDATE room_members SET invitation_id = NULL WHERE invitation_id IN (${theirs})`, [...doomed, ...doomedIds]);
+  // An invitation another account's access still rests on stays.
+  run(`DELETE FROM invitations WHERE id IN (${theirs}) AND id NOT IN (SELECT source_invite_id FROM game_grants)`, [
+    ...doomed,
+    ...doomedIds,
+  ]);
   for (const email of doomed) run('DELETE FROM app_meta WHERE key = ?', [`qa-health-account:${email}`]);
   const state = db.prepare("SELECT value FROM app_meta WHERE key = 'qa:review'").get();
   if (state && !fixed.has(JSON.parse(state.value).email)) run("DELETE FROM app_meta WHERE key = 'qa:review'", []);

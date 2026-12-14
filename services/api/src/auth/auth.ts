@@ -13,10 +13,11 @@ import { normalizeEmail } from './access.js';
 import type { AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
+import { magicLinkSender, MAGIC_LINK_TTL_SEC } from './magic-link.js';
 import { recordAgentProof } from './agent-proof.js';
-import { isQaEmail, QA_SESSION_TTL_MS } from './qa-accounts.js';
+import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
 
-export const MAGIC_LINK_TTL_SEC = 15 * 60;
+export { MAGIC_LINK_TTL_SEC };
 export const MAGIC_LINK_RESPONSE = {
   status: true,
   message: 'If this address can sign in, a link is on its way',
@@ -95,8 +96,6 @@ export function createAuth(deps: {
       ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
       : {};
 
-  const refuseQa = (reason: string) => log({ event: 'qa-sign-in-refused', level: 'warn', reason });
-
   const auth = betterAuth({
     appName: 'Open Game Maker',
     baseURL: appOrigin,
@@ -120,28 +119,7 @@ export function createAuth(deps: {
     session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
     socialProviders: google,
     plugins: [
-      magicLink({
-        expiresIn: MAGIC_LINK_TTL_SEC,
-        sendMagicLink: async ({ email, url, token }, ctx) => {
-          // A link asked for on a preview opens on that preview, so its session cookie lands where it was asked for.
-          const origin = ctx?.headers?.get('origin');
-          const { pathname, search } = new URL(url);
-          const link = origin && previewOrigins.includes(origin) ? new URL(`${pathname}${search}`, origin).href : url;
-          try {
-            await mail.send({
-              to: email,
-              subject: 'Your Open Game Maker sign-in link',
-              text: `Open this link to sign in (it works once, for 15 minutes):\n\n${link}\n`,
-            });
-          } catch {
-            db.delete(schema.verification)
-              .where(eq(schema.verification.identifier, `magic-link:${token}`))
-              .run();
-            log({ event: 'auth-magic-link-mail-failed', level: 'error' });
-            return;
-          }
-        },
-      }),
+      magicLink({ expiresIn: MAGIC_LINK_TTL_SEC, sendMagicLink: magicLinkSender({ db, mail, log, previewOrigins }) }),
       passkey({ rpID: new URL(appOrigin).hostname, rpName: 'Open Game Maker', origin: appOrigin }),
       bearer(),
     ],
@@ -153,8 +131,7 @@ export function createAuth(deps: {
             throw new APIError('TOO_MANY_REQUESTS', { message: 'too many sign-in links', code: 'RATE_LIMITED' });
           }
           // QA accounts sign in only through the host's internal endpoint.
-          if (isQaEmail(db, email)) {
-            refuseQa('magic_link');
+          if (refusedQaSignIn(db, log, email, 'magic_link')) {
             return ctx.json(MAGIC_LINK_RESPONSE);
           }
           if (!isAllowed(email)) return ctx.json(MAGIC_LINK_RESPONSE);
@@ -173,7 +150,7 @@ export function createAuth(deps: {
         // The session-create hook below still refuses a passkey sign-in for an address off the allow-list.
         if (ctx.path.startsWith('/passkey/') && !PASSKEY_SIGN_IN_PATHS.has(ctx.path)) {
           const session = await getSessionFromCtx(ctx, { disableCookieCache: true, disableRefresh: true });
-          if (!session || !isAllowed(session.user.email) || isQaEmail(db, session.user.email)) throw signInNotAllowed();
+          if (!session || !isAllowed(session.user.email)) throw signInNotAllowed();
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
@@ -201,10 +178,7 @@ export function createAuth(deps: {
               .get();
             if (!user || !isAllowed(user.email)) throw signInNotAllowed();
             // Every sign-in route has a request path; the internal mint has none.
-            if (context?.path && isQaEmail(db, user.email)) {
-              refuseQa(context.path);
-              throw signInNotAllowed();
-            }
+            if (context?.path && refusedQaSignIn(db, log, user.email, context.path)) throw signInNotAllowed();
           },
           after: async (session, ctx) => {
             if (ctx?.path === '/magic-link/verify' || ctx?.path === '/passkey/verify-authentication') {
@@ -222,18 +196,5 @@ export function createAuth(deps: {
     logger: createAuthLogger(log),
   });
 
-  return {
-    handler: auth.handler,
-    $context: auth.$context,
-    api: {
-      // Better Auth extends a session on use, so a QA session's age is checked from when it was minted.
-      async getSession(input) {
-        const found = await auth.api.getSession(input);
-        if (!found || Date.now() - found.session.createdAt.getTime() < QA_SESSION_TTL_MS) return found;
-        if (!isQaEmail(db, found.user.email)) return found;
-        db.delete(schema.session).where(eq(schema.session.id, found.session.id)).run();
-        return null;
-      },
-    },
-  };
+  return guardQaSessions(db, auth);
 }

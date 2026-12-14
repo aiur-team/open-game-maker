@@ -332,11 +332,11 @@ it('prevents changing or removing the QA user while its probe is active', async 
   expect(session.status).toBe(200);
   const begun = await made.app.request('/internal/qa/energy-budget/begin', { method: 'POST', headers: internal });
   const { id } = (await begun.json()) as { id: string };
-  const budget = await made.app.request('/api/v1/admin/users/qa%40example.test/weekly-budget', {
+  const budget = await made.app.request('/api/v1/admin/users/qa-health-maker%40app.example.test/weekly-budget', {
     ...body({ newGames: 1, edits: 1 }, { method: 'PUT' }),
     headers: { cookie: admin, 'content-type': 'application/json' },
   });
-  const remove = await made.app.request('/api/v1/admin/users/qa%40example.test', {
+  const remove = await made.app.request('/api/v1/admin/users/qa-health-maker%40app.example.test', {
     method: 'DELETE',
     headers: { cookie: admin },
   });

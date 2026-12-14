@@ -67,20 +67,16 @@ describe('QA accounts in people lists', () => {
     }
   });
 
-  it('never put a bug report in front of a real owner, admin or agent', async () => {
+  it('never put a bug report in front of a real owner or agent', async () => {
     const { deps, post, get } = await setup();
     const { reportId } = (await (await post(report, ids.player)).json()) as { reportId: string };
     const row = () => deps.db.select().from(schema.reports).where(eq(schema.reports.id, reportId)).get()!;
     expect(row()).toMatchObject({ approval: 'declined', route: 'stored' });
     const commands = () =>
       get<{ commands: unknown[] }>(`/api/v1/games/${ids.game}/commands`, ids.owner).then((body) => body.commands);
-    const listed = () =>
-      get<{ reports: unknown[] }>(`/api/v1/reports?gameId=${ids.game}`, ids.admin).then((body) => body.reports);
     expect(await commands()).toEqual([]);
-    expect(await listed()).toEqual([]);
     // A report filed before this change is still pending: it is not a card either.
     deps.db.update(schema.reports).set({ approval: 'pending' }).where(eq(schema.reports.id, reportId)).run();
     expect(await commands()).toEqual([]);
-    expect(await listed()).toEqual([]);
   });
 });
