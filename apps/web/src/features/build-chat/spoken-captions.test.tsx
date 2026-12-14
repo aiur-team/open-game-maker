@@ -1,0 +1,64 @@
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { VoiceLive } from './VoiceLive';
+import type { ReplyPlayback } from './spoken-captions';
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+const text = 'Sure, every torch now flickers.';
+const reply = { id: 'builder-turn-1', speaker: 'assistant' as const, text, interim: false };
+
+function view(turns: (typeof reply)[], playback: ReplyPlayback) {
+  const controls = { onMute: vi.fn(), onEnd: vi.fn(), onChat: vi.fn() };
+  return <VoiceLive {...controls} muted={false} status="speaking" turns={turns} playback={playback} />;
+}
+
+const unheard = () =>
+  [...screen.getByRole('log').querySelectorAll('.ogm-voice-interim')].map((word) => word.textContent).join('');
+const tick = (ms = 100) => act(() => void vi.advanceTimersByTime(ms));
+
+it('lights a complete reply word by word as its audio plays', () => {
+  let audio: ReturnType<ReplyPlayback> = { played: 0, received: 4 };
+  const playback = vi.fn<ReplyPlayback>(() => audio);
+  const { rerender } = render(view([], playback));
+  rerender(view([reply], playback));
+  expect(playback).toHaveBeenLastCalledWith('turn-1');
+  expect(unheard()).toBe(text);
+  const words = [...screen.getByRole('log').querySelectorAll('[data-speaker] span span')];
+
+  audio = { played: 2, received: 4 };
+  tick();
+  expect(unheard()).toBe('now flickers.');
+  // Speech only restyles the words, so screen readers don't hear the caption again.
+  expect([...screen.getByRole('log').querySelectorAll('[data-speaker] span span')]).toEqual(words);
+
+  audio = undefined;
+  tick();
+  expect(unheard()).toBe('');
+  expect(screen.getByRole('log').querySelector('.ogm-voice-caret')).toBeNull();
+
+  audio = { played: 0, received: 4 };
+  tick();
+  expect(unheard()).toBe('');
+});
+
+it('does not light a whole caption from the first fraction of its audio', () => {
+  const playback: ReplyPlayback = () => ({ played: 0.2, received: 0.2 });
+  render(view([reply], playback));
+  expect(unheard()).toBe('every torch now flickers.');
+});
+
+it('waits briefly for audio, then shows a reply that has none', () => {
+  const playback: ReplyPlayback = () => undefined;
+  const { rerender } = render(view([], playback));
+  rerender(view([reply], playback));
+  expect(unheard()).toBe(text);
+  tick(1600);
+  expect(unheard()).toBe('');
+});
+
+it('shows earlier replies in full when the view reopens', () => {
+  render(view([reply], () => undefined));
+  expect(unheard()).toBe('');
+});

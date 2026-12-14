@@ -17,6 +17,11 @@ export interface VoiceTurn {
   interimFrom?: number;
 }
 
+/** The wire turn id behind an agent caption, which also names its audio; anonymous turns send none. */
+export function replyTurnId(id: string): string {
+  return id.startsWith(ANONYMOUS_BUILDER_PREFIX) ? '' : id.slice('builder-'.length);
+}
+
 function cleanAgentText(text: string): string {
   return text
     .replace(VOICE_TAG, '')

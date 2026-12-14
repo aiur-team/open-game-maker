@@ -6,6 +6,7 @@ import {
   GlassVoiceOrb,
   GlassVoiceTimer,
 } from '../../components/glass';
+import { useSpokenCaptions, type ReplyPlayback } from './spoken-captions';
 import './voice-live.css';
 
 const VOICE_STATUS = {
@@ -28,12 +29,14 @@ type Props = {
   onMute(): void;
   onEnd(): void;
   onChat(): void;
+  playback?: ReplyPlayback;
 };
 
-export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onChat }: Props) {
+export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onChat, playback }: Props) {
   const [now, setNow] = useState(Date.now);
   const transcript = useRef<HTMLDivElement>(null);
   const followTranscript = useRef(true);
+  const spoken = useSpokenCaptions(turns, playback);
 
   useEffect(() => {
     if (startedAt === undefined) return;
@@ -83,15 +86,15 @@ export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onCh
           <div className="voice-live-messages">
             {turns.map((turn) => {
               const self = turn.speaker === 'user';
-              const interim = !self && turn.interim;
-              const interimFrom = interim ? (turn.interimFrom ?? 0) : turn.text.length;
+              const unspokenFrom = self
+                ? undefined
+                : (spoken.get(turn.id) ?? (turn.interim ? (turn.interimFrom ?? 0) : undefined));
               return (
                 <GlassChatMessage key={turn.id} tone={self ? 'self' : 'agent'} data-speaker={turn.speaker}>
                   <span className="voice-live-speaker">{self ? 'You: ' : 'Agent: '}</span>
                   <span>
-                    {turn.text.slice(0, interimFrom)}
-                    {interim && <span className="ogm-voice-interim">{turn.text.slice(interimFrom)}</span>}
-                    {interim && <i className="ogm-voice-caret" aria-hidden="true" />}
+                    {unspokenFrom === undefined ? turn.text : captionWords(turn.text, unspokenFrom)}
+                    {unspokenFrom !== undefined && <i className="ogm-voice-caret" aria-hidden="true" />}
                   </span>
                 </GlassChatMessage>
               );
@@ -101,6 +104,20 @@ export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onCh
       </div>
     </GlassDialog>
   );
+}
+
+// One span per word: speech only changes classes, so the live region doesn't announce the caption again.
+function captionWords(text: string, unspokenFrom: number) {
+  let start = 0;
+  return text.split(/(?<=\s)/).map((word) => {
+    const at = start;
+    start += word.length;
+    return (
+      <span key={at} className={at >= unspokenFrom ? 'ogm-voice-interim' : undefined}>
+        {word}
+      </span>
+    );
+  });
 }
 
 // The app maps D-pad and left stick input to arrows. Keep those events inside the modal.

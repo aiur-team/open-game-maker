@@ -3,6 +3,13 @@ import { isRecordingSession } from './session.js';
 export interface PcmFrame {
   format: string;
   data_b64: string;
+  turn_id?: string;
+}
+
+/** Seconds of one reply turn's audio that have played, out of the seconds received so far. */
+export interface TurnPlayback {
+  played: number;
+  received: number;
 }
 
 type ContextFactory = () => AudioContext;
@@ -36,6 +43,9 @@ export class PcmPlayer {
   private context: AudioContext | undefined;
   private current: AudioBufferSourceNode | undefined;
   private readonly queue: PcmFrame[] = [];
+  /** Turns with audio still to play; a turn is forgotten once nothing of it is left. */
+  private readonly turns = new Map<string, TurnPlayback>();
+  private playing: { turnId: string; startedAt: number } | undefined;
 
   constructor(
     private readonly contextFactory: ContextFactory = () => new AudioContext(),
@@ -55,13 +65,29 @@ export class PcmPlayer {
   }
 
   enqueue(frame: PcmFrame): void {
-    if (!PCM_RATES.has(frame.format)) return;
+    const rate = PCM_RATES.get(frame.format);
+    if (!rate) return;
+    const turnId = frame.turn_id ?? '';
+    const turn = this.turns.get(turnId) ?? { played: 0, received: 0 };
+    const padding = frame.data_b64.endsWith('==') ? 2 : frame.data_b64.endsWith('=') ? 1 : 0;
+    turn.received += ((frame.data_b64.length * 3) / 4 - padding) / 2 / rate;
+    this.turns.set(turnId, turn);
     this.queue.push(frame);
     if (!this.current) this.playNext();
   }
 
+  /** Undefined when none of the turn's audio is waiting to be heard, or the context cannot play it. */
+  playback(turnId: string): TurnPlayback | undefined {
+    const turn = this.turns.get(turnId);
+    if (!turn || this.context?.state !== 'running') return undefined;
+    const current = this.playing?.turnId === turnId ? this.context.currentTime - this.playing.startedAt : 0;
+    return { played: turn.played + current, received: turn.received };
+  }
+
   stop(): void {
     this.queue.length = 0;
+    this.turns.clear();
+    this.playing = undefined;
     if (this.current) {
       try {
         this.current.stop();
@@ -115,13 +141,24 @@ export class PcmPlayer {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(context.destination);
+    const turnId = frame.turn_id ?? '';
     source.onended = () => {
       if (this.current === source) {
         this.current = undefined;
+        this.finishFrame(turnId, buffer.duration);
         this.playNext();
       }
     };
     this.current = source;
+    this.playing = { turnId, startedAt: context.currentTime };
     source.start();
+  }
+
+  private finishFrame(turnId: string, seconds: number): void {
+    this.playing = undefined;
+    const turn = this.turns.get(turnId);
+    if (!turn) return;
+    turn.played += seconds;
+    if (!this.queue.some((frame) => (frame.turn_id ?? '') === turnId)) this.turns.delete(turnId);
   }
 }

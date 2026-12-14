@@ -1,5 +1,5 @@
 import { startCapture, type CaptureHandle } from './audio/capture.js';
-import { PcmPlayer } from './audio/playback.js';
+import { PcmPlayer, type TurnPlayback } from './audio/playback.js';
 import {
   decode,
   encode,
@@ -176,6 +176,11 @@ export class VoiceClient {
     listeners.add(listener as FrameListener);
     this.listeners.set(type, listeners);
     return () => listeners.delete(listener as FrameListener);
+  }
+
+  /** How much of a reply turn has been heard; see `PcmPlayer.playback`. */
+  playback(turnId: string): TurnPlayback | undefined {
+    return this.player.playback(turnId);
   }
 
   minutes(): number {
