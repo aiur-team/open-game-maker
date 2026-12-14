@@ -48,9 +48,13 @@ export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
 export { GlassScrollParallax } from './GlassScrollParallax';
 export {
   GlassAdjustTile,
+  GlassAdjustPackRow,
+  GlassAssetCount,
   GlassDrillTally,
   GlassFontPreview,
+  GlassFontStyles,
   GlassFontTile,
+  GlassPickCapacity,
   GlassStepDots,
   GlassSummaryRow,
   GlassWantButtons,

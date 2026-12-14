@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { withJobDispatchLock } from '@ogm/builder';
 import { z } from 'zod';
 
-import { ScopeChoices } from '@ogm/contracts';
+import { IsoTime, ScopeChoices } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
@@ -14,7 +14,9 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
+import { isCommandOwner } from '../commands/owner.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { DraftDispatchUnknown, DraftScopeNotDispatched } from '../new-game/draft-assistant.js';
 import { discardGameDraft } from './cleanup.js';
@@ -135,6 +137,7 @@ const routes = new Hono<ApiBindings>()
           draftId: draft.id,
           choices: body.choices,
           hardCapMicroUsd,
+          ...(isCommandOwner(deps, principal) ? { offerQuickReplies: true } : {}),
           beforeDispatch: () => markPendingDispatch(deps.db, draft.id, repo, undefined, true),
         });
         if (!gameDrafts.attachTicket(deps.db, draft.id, ticket.repo, Number(ticket.ticket))) {
@@ -192,24 +195,33 @@ const routes = new Hono<ApiBindings>()
           repo: draft.ticketRepo,
           ticket: String(draft.ticketNumber),
         });
-        for (const [index, event] of (transcript ?? []).entries()) {
-          const id = `m_${createHash('sha256')
-            .update(`${draft.id}\0${event.turn_id ?? index}\0${event.body}`)
+        const replies = (transcript ?? []).filter((event) => event.role === 'assistant');
+        const jobId = `draft:${draft.id}`;
+        let insertedTranscript = false;
+        // Aiur returns the newest reply first. Append chat rows in conversation order.
+        for (const event of [...replies].reverse()) {
+          const hex = createHash('sha256')
+            .update(`${draft.id}\0${event.turn_id ?? event.timestamp ?? ''}\0${event.body}`)
             .digest('hex')
-            .slice(0, 32)}`;
+            .slice(0, 32);
+          const id = `m_${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
           const displayText = event.body.replace(/```ogm-scope[\s\S]*?```/u, '').trim();
           if (displayText) {
-            insertChatRow(deps.sqlite, {
+            const at = IsoTime.safeParse(event.timestamp);
+            const { inserted } = insertChatRow(deps.sqlite, {
               id,
-              jobId: `draft:${draft.id}`,
+              jobId,
+              ...(at.success ? { at: at.data } : {}),
               actor: 'agent',
               kind: 'text',
               text: displayText,
               aiur: { ticket: String(draft.ticketNumber) },
             });
+            insertedTranscript ||= inserted;
           }
         }
-        for (const event of [...(transcript ?? [])].reverse()) {
+        if (insertedTranscript) getChatRuntime(deps).hub.publish(jobId);
+        for (const event of replies) {
           const match = /```ogm-scope\s*([\s\S]*?)```/u.exec(event.body);
           if (!match) continue;
           try {

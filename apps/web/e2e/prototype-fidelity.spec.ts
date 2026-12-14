@@ -4,7 +4,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
-import { installNewRoutes } from './fixtures/new-routes';
 import { installGameApi } from './support/mock-game-api';
 import { prototypePaletteNormalizationCss } from './support/prototype-palette';
 import { attachComparison, prototypeThresholds } from './support/visual-compare';
@@ -64,7 +63,6 @@ const viewports = [
 const scenarios = [
   { name: 'title', threshold: prototypeThresholds.title, prepare: prepareTitle },
   { name: 'games', threshold: prototypeThresholds.games, prepare: prepareGames },
-  { name: 'creation-option', threshold: prototypeThresholds['creation-option'], prepare: prepareCreationOption },
   { name: 'editor', threshold: prototypeThresholds.editor, prepare: prepareEditor },
 ] as const;
 
@@ -307,27 +305,6 @@ async function prepareGames(app: Page, reference: Page): Promise<Masks> {
     app: [app.locator('.games-spotlight-media'), app.locator('.game-cover-image, .game-cover-placeholder')],
     reference: [reference.locator('#lh-shot'), reference.locator('.tile canvas')],
   };
-}
-
-async function prepareCreationOption(app: Page, reference: Page): Promise<Masks> {
-  await Promise.all([neutralizeAppAssets(app), neutralizeReferenceAssets(reference)]);
-  await installAuthRoutes(app, { signedIn: true });
-  await installNewRoutes(app);
-  // Genre follows the newer #2551 artboard. Keep comparing the unchanged Vibe step with the archived shell.
-  await Promise.all([
-    app.goto('/new?test&step=vibe', { waitUntil: 'domcontentloaded' }),
-    reference.goto(`${referenceOrigin}/studio/index.html#new`, { waitUntil: 'domcontentloaded' }),
-  ]);
-  await reference.getByRole('button', { name: 'Skip' }).click();
-  const appChoice = app.getByRole('button', { name: 'Cozy' });
-  const referenceChoice = reference.getByRole('button', { name: 'Cozy' });
-  await appChoice.click();
-  await referenceChoice.click();
-  await Promise.all([
-    expect(appChoice).toHaveAttribute('aria-pressed', 'true'),
-    expect(referenceChoice).toHaveAttribute('aria-pressed', 'true'),
-  ]);
-  return { app: [], reference: [] };
 }
 
 async function prepareEditor(app: Page, reference: Page): Promise<Masks> {

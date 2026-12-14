@@ -361,6 +361,7 @@ export const EventPageSchema = z
 
 const DecisionAnswerSchema = z
   .object({
+    decision_version: z.number().int().positive().optional(),
     selected_option_id: z.string().nullable().optional(),
     option_id: z.string().nullable().optional(),
     option: z.string().nullable().optional(),

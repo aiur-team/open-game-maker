@@ -72,6 +72,10 @@ export function answeredOption(decision: Decision): string | undefined {
   return answer.selected_option_id ?? answer.option_id ?? answer.option ?? undefined;
 }
 
+export function answeredVersion(decision: Decision): number | undefined {
+  return (decision.active_answer ?? decision.answer)?.decision_version;
+}
+
 export function statusOf(decision: Decision): 'open' | 'answered' | 'moot' {
   if (decision.active_answer != null || decision.answer != null) return 'answered';
   if (mootStatuses.has(decision.decision_status)) return 'moot';
@@ -84,15 +88,56 @@ export function recommendationOf(decision: Decision): string | undefined {
   return decision.recommendation?.option_id ?? undefined;
 }
 
+export function nativeChoiceKind(decision: Decision): 'media' | undefined {
+  if (decision.options.some((option) => option.media?.length)) return 'media';
+  if (/<!-- gm-choice-kind:media -->/i.test(decision.context?.long_context_markdown ?? '')) return 'media';
+  return undefined;
+}
+
+export function nativeDraftChoicePatch(
+  decision: Decision,
+  row: ChatRow,
+  command: StoredCommand,
+): Partial<StoredCommand> | undefined {
+  if (!row.jobId.startsWith('draft:') || command.command_id !== decision.decision_id) return undefined;
+  // Keep the displayed answer and choices together when enrichment preserves the recorded answer.
+  if (statusOf(decision) === 'answered') {
+    const selected = answeredOption(decision);
+    if (command.status === 'answered' && selected === command.option_id) return {};
+    const acceptedVersion = answeredVersion(decision);
+    if (
+      acceptedVersion !== undefined &&
+      acceptedVersion === command.version &&
+      command.options.some(({ id }) => id === selected)
+    ) {
+      return { answer_version: acceptedVersion };
+    }
+  }
+  const options = isNativeChoice(decision) ? decision.options.map(({ id, label }) => ({ id, label })) : [];
+  const optionsChanged =
+    options.length !== command.options.length ||
+    options.some(({ id, label }, index) => {
+      const previous = command.options[index];
+      return previous?.id !== id || previous.label !== label;
+    });
+  return {
+    question: decision.question,
+    ...(optionsChanged ? { options } : {}),
+    recommend: options.length > 0 ? recommendationOf(decision) : undefined,
+    choice_kind: nativeChoiceKind(decision),
+  };
+}
+
 function isNativeChoice(decision: Decision): boolean {
-  const questionCount = decision.questions?.length;
+  // Aiur sends an empty questions array when the decision uses top-level options.
+  const questionCount = decision.questions?.length ?? 0;
   const multiSelect = decision.questions?.[0]?.multi_select === true;
   return (
     // `gm ask` raises a product question as a plain decision, with no checkpoint, so it is mirrored like a native one.
     (decision.kind === 'native_question' || isTextOnly(decision)) &&
     decision.options.length >= 2 &&
     decision.options.length <= 5 &&
-    (questionCount === undefined || questionCount === 1) &&
+    questionCount <= 1 &&
     !multiSelect
   );
 }
@@ -130,6 +175,7 @@ export function correlate(decisions: Decision[], rows: ChatRow[]): CorrelationPl
     seen.add(found.row.id);
     const status = statusOf(decision);
     const optionId = answeredOption(decision);
+    const native = found.command.command_id === decision.decision_id;
     update.push({
       row: found.row,
       decision,
@@ -145,7 +191,9 @@ export function correlate(decisions: Decision[], rows: ChatRow[]): CorrelationPl
         // Command keeps its job's title: `gm command request` sends the same placeholder topic for every question.
         audience: creatorAudience(decision),
         text_only: isTextOnly(decision) ? true : undefined,
-        summary: found.command.command_id === decision.decision_id ? summaryOf(decision) : undefined,
+        summary: native ? summaryOf(decision) : undefined,
+        ...(nativeDraftChoicePatch(decision, found.row, found.command) ??
+          (native ? { choice_kind: nativeChoiceKind(decision) } : {})),
       },
     });
   }
