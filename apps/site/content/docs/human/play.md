@@ -23,7 +23,7 @@ Invite people to play with a link. Each game gets its own short address.
 
 ## Versions
 
-Every approved change becomes a new version. Preview design changes on a copy. Map saves update a shared scene. Agent edits need the main version.
+Every approved change becomes a new version. Preview design changes on a copy. Map maker saves update a shared scene. Agent edits need the main version.
 
 ## Replay a run
 
