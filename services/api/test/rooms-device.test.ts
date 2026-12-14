@@ -123,6 +123,9 @@ describe('a paired device in online rooms', () => {
 
   it('stays out of editor rooms, play invitations and room administration', async () => {
     const { deps, send, asDevice, hostRoom, members } = await fixture();
+    const match = await hostRoom({ initialPhase: 'playing', protocol: 2 });
+    expect((await send(`/join/${match.token}`, asDevice)).status).toBe(200);
+    deps.db.delete(schema.roomMembers).where(eq(schema.roomMembers.userId, member.userId)).run();
     const editor = await hostRoom({ initialPhase: 'editing' });
 
     expect((await send(`/join/${editor.token}`, asDevice)).status).toBe(403);
@@ -144,6 +147,11 @@ describe('a paired device in online rooms', () => {
     expect((await send(`/rooms/${roomId}/grant`, asDevice)).status).toBe(403);
     deps.db.delete(schema.gameEarlyAccess).run();
     expect((await send(`/join/${token}`, asDevice)).status).toBeGreaterThanOrEqual(403);
+
+    deps.db.insert(schema.gameEarlyAccess).values({ gameId: 'g-1', userId: member.userId }).run();
+    expect((await send(`/join/${token}`, asDevice)).status).toBe(200);
+    deps.db.delete(schema.gameEarlyAccess).run();
+    expect((await send(`/rooms/${roomId}/grant`, asDevice)).status).toBe(403);
   });
 
   it('cuts off a removed device everywhere while the account’s browser keeps its membership', async () => {

@@ -63,17 +63,7 @@ describe('paired device grants', () => {
       headers: { authorization: `Bearer ${secret}` },
     });
 
-  it('seats the account once, shared with that account’s browser session', async () => {
-    const room = await newRoom(harness.testServer, match);
-    const device = await join(room, await deviceOptions(room, 'player', 'dev_seat'));
-    const welcome = await device.waitForMessage('welcome');
-    await connect(harness.testServer, room, 'player', 'player');
-
-    expect(welcome.you).toMatchObject({ userId: 'player', seat: 0 });
-    expect(seatUsers(room)).toEqual(['player']);
-  });
-
-  it('refuses expired, wrong-room and wrong-build grants before a seat is taken', async () => {
+  it('seats the account once, and only for an unexpired grant for this room and build', async () => {
     const room = await newRoom(harness.testServer, match);
     const expired = await deviceOptions(room, 'player', 'dev_bad', {
       nowMs: Date.now() - (LIMITS.grantTtlSec + 60) * 1_000,
@@ -86,6 +76,12 @@ describe('paired device grants', () => {
     expect(await rejectionCode(join(room, wrongRoom))).toBe('GRANT_INVALID');
     expect(await rejectionCode(join(room, wrongBuild))).toBe('BUILD_MISMATCH');
     expect(seatUsers(room)).toEqual([]);
+
+    /* A valid grant then takes the account's one seat, shared with its browser session. */
+    const device = await join(room, await deviceOptions(room, 'player', 'dev_seat'));
+    expect((await device.waitForMessage('welcome')).you).toMatchObject({ userId: 'player', seat: 0 });
+    await connect(harness.testServer, room, 'player', 'player');
+    expect(seatUsers(room)).toEqual(['player']);
   });
 
   it.each([
