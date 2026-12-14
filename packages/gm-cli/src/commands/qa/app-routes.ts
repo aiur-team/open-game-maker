@@ -1,11 +1,10 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { checkAppRoute, qaAppCookie, type AppRoute } from '../../qa-app-routes.js';
 import { withBrowser } from '../../qa.js';
 import { readEnvFile } from '../publish/index.js';
-import { qaAppOrigin } from '../../qa-origin.js';
 
 export const command: GmCommand = {
   name: 'qa app-routes',

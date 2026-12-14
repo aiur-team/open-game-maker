@@ -3,12 +3,11 @@ import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { withBrowser } from '../../qa.js';
 import { reviewE2e } from '../../qa-review-e2e.js';
 import { readEnvFile } from '../publish/index.js';
-import { qaAppOrigin } from '../../qa-origin.js';
 
 // Every run seeds and deletes fixtures on the host's one QA game, and starts by clearing what a dead run left, so two
 // runs at once (the deploy hook and a manual run) wipe each other's cards (#875). One run at a time per host.

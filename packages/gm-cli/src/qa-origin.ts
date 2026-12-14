@@ -41,6 +41,19 @@ export function qaAppOrigin(
   return origin;
 }
 
+/** qaAppOrigin for callers that report a refused or invalid origin as a host problem: '' after telling `report`. */
+export function qaAppOriginOrEmpty(
+  env: Record<string, string | undefined> | undefined,
+  report: (message: string) => void,
+) {
+  try {
+    return qaAppOrigin(env);
+  } catch (error) {
+    report((error as Error).message);
+    return '';
+  }
+}
+
 export function isPublicAppOrigin(origin: string, extra: readonly (string | undefined)[] = []): boolean {
   let host: string;
   try {

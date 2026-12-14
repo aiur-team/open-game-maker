@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import {
   cardFailures,
@@ -14,7 +14,6 @@ import {
 } from '../../qa-cards-check.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
 import { readEnvFile } from '../publish/index.js';
-import { qaAppOrigin } from '../../qa-origin.js';
 
 /*
  * 2026-11-23: on Kevin's iPhone the games list showed each card's logo, then blanked it (#1312). This opens the

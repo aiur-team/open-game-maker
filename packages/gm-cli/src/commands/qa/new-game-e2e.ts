@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { NewGameQaApi } from '../../qa-new-game-api.js';
 import { cleanupQaGame } from '../../qa-new-game-cleanup.js';
@@ -19,7 +19,6 @@ import { newGameViewport } from '../../qa-new-game-viewport.js';
 import { verifyNewGame } from '../../qa-new-game-verify.js';
 import { withBrowser } from '../../qa.js';
 import { readEnvFile } from '../publish/index.js';
-import { qaAppOrigin } from '../../qa-origin.js';
 
 const LEGACY_QA_GAMES = [
   'g_46f6bd39-1167-4e4b-8381-ba7d80f31af1',

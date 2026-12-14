@@ -7,7 +7,7 @@ import { SCENARIO_NAME, type ViewId } from '@ogm/contracts';
 import type { InputScript, VerifyReport } from '@ogm/gm-verify';
 import { isLoopbackUrl } from '@ogm/gm-verify/server';
 
-import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import {
   captureOutputPaths,
@@ -16,7 +16,6 @@ import {
   recordRunProvenance,
 } from '../../look/run-provenance.js';
 import { gameDir, rethrowAmbiguousGame } from '../../outbox.js';
-import { qaAppOrigin } from '../../qa-origin.js';
 
 const VIEWPORTS = [
   'touch',

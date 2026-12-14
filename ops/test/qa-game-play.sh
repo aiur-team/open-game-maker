@@ -226,7 +226,6 @@ GM
 chmod +x "$scratch/gm"
 export OGM_QA_GM=$scratch/gm OGM_TEST_CALLS=$scratch/calls OGM_ENV_DIR=$scratch/env OGM_TEST_SCRATCH=$scratch
 mkdir -p "$scratch/env"
-# QA opens the tailnet preview only (#2999); the public domain and its aliases are never checked.
 printf 'OGM_WEB_PREVIEW_ORIGIN=https://app.example\nOGM_PUBLIC_APP_ORIGIN=https://public.example\nOGM_APP_ALIAS_ORIGINS="https://bare.example https://old.example"\n' \
   > "$scratch/env/web.env"
 printf 'OGM_GAMES_ORIGIN=https://games.example/\n' > "$scratch/env/api.env"

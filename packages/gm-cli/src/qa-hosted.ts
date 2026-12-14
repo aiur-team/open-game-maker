@@ -1,8 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { UsageError, type GmContext } from './command.js';
+import { qaAppOrigin, UsageError, type GmContext } from './command.js';
 import { readEnvFile } from './commands/publish/index.js';
-import { qaAppOrigin } from './qa-origin.js';
 
 /** Resolve an OGM games-host build to its signed-in, opaque app-shell route. */
 type HostedRoomTarget = {

@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
@@ -15,7 +15,6 @@ import {
   type ResumeSample,
 } from '../../qa-resume-check.js';
 import { readEnvFile } from '../publish/index.js';
-import { qaAppOrigin } from '../../qa-origin.js';
 
 class FrameControlError extends Error {}
 

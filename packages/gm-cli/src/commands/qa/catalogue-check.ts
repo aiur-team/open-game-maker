@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { qaAppCookie } from '../../qa-app-routes.js';
 import { CatalogueBrowseHttpError, checkCatalogueBrowse } from '../../qa-catalogue-browse.js';
 import {
@@ -17,7 +17,6 @@ import {
 } from '../../qa-catalogue-check.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
 import { readEnvFile } from '../publish/index.js';
-import { qaAppOrigin } from '../../qa-origin.js';
 
 const kinds = [
   ['Sprites', 'sprite'],

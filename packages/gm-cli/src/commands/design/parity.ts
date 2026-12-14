@@ -17,7 +17,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { SCENARIO_NAME } from '@ogm/contracts';
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { workspaceRoot } from '../../outbox.js';
 import { inventoryFile, inventoryGameSlug, namedGameIsRoot } from '../../decision-inventory.js';
 import { DECISIONS, reviewScreens, SCREEN } from '../../look/screens.js';
@@ -31,7 +31,6 @@ import { exceptionRects, maskImage, parityExceptions } from '../../look/parity-e
 import { buildFingerprint, verifyLocalBuild } from '../../look/parity-build.js';
 import { rejectSymlinkDirectories } from '../capture/shell.js';
 import { appParity } from '../../look/parity-app.js';
-import { qaAppOrigin } from '../../qa-origin.js';
 
 export const command: GmCommand = {
   name: 'design parity',

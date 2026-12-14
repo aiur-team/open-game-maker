@@ -1025,11 +1025,7 @@ export const command: GmCommand = {
         if (usedIn && assetsRoot) await saveMain(assetsRoot, usedIn, revParse('refs/remotes/origin/main'), ctx.err);
         const buildId = String(answer.buildId ?? '');
         const coreRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
-        /* Play links go to the tailnet preview, the pre-prod staging app, when one is configured (#2999). */
-        const linkOrigin =
-          readEnvFile(join(ctx.env?.OGM_ENV_DIR || join(home, '.config', 'ogm', 'env'), 'web.env'))
-            .OGM_WEB_PREVIEW_ORIGIN || env.OGM_APP_ORIGIN;
-        const play = `${linkOrigin?.replace(/\/+$/, '') ?? ''}/g/${encodeURIComponent(facts.gameId)}?build=${encodeURIComponent(buildId)}`;
+        const play = `${env.OGM_APP_ORIGIN?.replace(/\/+$/, '') ?? ''}/g/${encodeURIComponent(facts.gameId)}?build=${encodeURIComponent(buildId)}`;
         if (answer.publishResult === 'pending') {
           const result = await new Promise<{ publishResult: string; skipReason?: 'private' }>((done) => {
             const child = spawn(

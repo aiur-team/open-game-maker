@@ -2,13 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { withBrowser, withWebkit } from '../../qa.js';
 import { costLine, elevenLabsUsage, voiceE2e, voiceE2eStepsPassed } from '../../qa-voice-e2e.js';
 import { executorVoiceE2e, executorVoiceStepsPassed } from '../../qa-executor-voice.js';
 import { readEnvFile } from '../publish/index.js';
-import { qaAppOrigin } from '../../qa-origin.js';
 
 // Each run replaces the QA game's voice build, so two runs at once (the deploy hook and a manual run) would delete each
 // other's build mid-call: one run at a time per host, as the review E2E does.
