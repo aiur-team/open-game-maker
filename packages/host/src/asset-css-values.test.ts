@@ -30,6 +30,10 @@ it('brokers build URLs that game code writes into styles, so the frame CSP never
   panel.style.setProperty('--title', `url("${media}")`);
   // Set before the element is attached or any observer runs: already rewritten.
   expect(panel.style.getPropertyValue('--title')).toBe('url("blob:0-0")');
+  const figure = document.createElement('span');
+  Object.assign(figure.style, { backgroundImage: `url("${media}")`, width: '2px' });
+  expect(figure.getAttribute('style')).toContain('url("blob:0-0")');
+  expect(figure.style.width).toBe('2px');
   document.body.append(panel);
   sheet.textContent = `.a{background-image:url(${media})}`;
   document.head.append(sheet);

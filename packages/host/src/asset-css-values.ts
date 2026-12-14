@@ -138,6 +138,38 @@ function patchSetProperty({ rewrite }: Store): () => void {
   };
 }
 
+/**
+ * `style.backgroundImage = …` has no prototype setter to patch in every engine, so rewrite it through the
+ * declaration that `element.style` hands out.
+ */
+function patchStyle({ rewrite }: Store): () => void {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style');
+  if (!descriptor?.get) return () => undefined;
+  const read = descriptor.get;
+  const proxies = new WeakMap<CSSStyleDeclaration, CSSStyleDeclaration>();
+  const handler: ProxyHandler<CSSStyleDeclaration> = {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+    },
+    set(target, key, value: unknown) {
+      const next = typeof value === 'string' && value.includes('url(') ? rewrite(value) : value;
+      return Reflect.set(target, key, next, target);
+    },
+  };
+  const get = function (this: HTMLElement) {
+    const style = read.call(this) as CSSStyleDeclaration;
+    let proxy = proxies.get(style);
+    if (!proxy) proxies.set(style, (proxy = new Proxy(style, handler)));
+    return proxy;
+  };
+  Object.defineProperty(HTMLElement.prototype, 'style', { ...descriptor, get });
+  return () => {
+    if (Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style')?.get === get)
+      Object.defineProperty(HTMLElement.prototype, 'style', descriptor);
+  };
+}
+
 /** FontFace takes its URL at construction, before the bytes arrive, so `load` returns a face built from them. */
 function patchFontFace({ pathFor, objectUrl, load }: Store): () => void {
   const NativeFontFace = globalThis.FontFace;
@@ -178,7 +210,7 @@ function patchFontFace({ pathFor, objectUrl, load }: Store): () => void {
  */
 export function installAssetCssValues(rootUrl: string, client: Reader): { dispose(): void } {
   const store = createStore(rootUrl, client);
-  const restores = [observeStyles(store), patchSetProperty(store), patchFontFace(store)];
+  const restores = [observeStyles(store), patchSetProperty(store), patchStyle(store), patchFontFace(store)];
   let disposed = false;
   return {
     dispose() {
