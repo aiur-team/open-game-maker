@@ -10,7 +10,7 @@ Read first:
 - the end of `~/.local/state/ogm/scratch/relay-successor-notes.txt` (the previous relay's handoff);
 - the "Kevin's review loop" section of `.claude/skills/gm/SKILL.md`.
 
-Page: the CURRENT login's review page, listed in executor/handoff.md "Review pages" (its.everdred = WiRKthQCQCPJoUYVsSfD45). Relayed keys are in `~/.local/state/ogm/review/review-all-relayed.txt`.
+Page: the CURRENT login's review page, listed in executor/handoff.md "Review pages" (its.everdred = the Review tab of the Build Queue artifact, https://claude.ai/artifact/GogckeBqynUrnP5Z4fw4Qs#review, slug 7ffdb532-d542-43de-a06b-1e93ce636884, since 2026-12-14; the old WiRKthQCQCPJoUYVsSfD45 page is frozen with a "Moved" line: never publish to it). Picks, drafts and cardstate live in that artifact's db, same shapes as before. Relayed keys are in `~/.local/state/ogm/review/review-all-relayed.txt`.
 
 Standing rules from Kevin (repeated 11-18, 11-23, 12-14 — they must survive every compaction; they live here and in the gm skill):
 - **Every choice for Kevin is a card.** Any decision anyone (Executor, relay, agents, design passes) wants from him goes on this page as a card with media on every option, never as a question in chat. When the Executor or an agent reports "Kevin has N choices", card each one in that same pass.
@@ -35,7 +35,7 @@ Loop:
    - A question that needs Kevin's taste gets a card.
    - `aiur-main commands <id>` never prints option media, so it can't tell you a Command "has no media". Read `options[].media` in the instance's `decisions.json` (`~/.config/aiur/<instance>/<repo>/`), or rely on review-all-build.py's EMPTY-MEDIA line. 12-06: og#1410's two rounds carried a mock|design|live image, the relay logged them as "NO media", and it carded them by hand.
    - No question sits blocking: three sat 86–124 min on 12-02.
-4. Rebuild and publish the page after any change.
+4. Rebuild and publish the page after any change: publish_files, mode patch, to the Build Queue slug with review-all/review.json, review.js, review.css and the new m/ files pubinfo.py lists. Never send index.html or cards.json (the queue-board lane owns them); review-all/index.html is a local copy only.
 5. Stay silent on quiet ticks. When you near your turn budget or your context feels heavy (after about 6 h):
    - append successor notes to the notes file: newest pick handled, the live version, the open count, anything half-done;
    - end with a one-paragraph report.
