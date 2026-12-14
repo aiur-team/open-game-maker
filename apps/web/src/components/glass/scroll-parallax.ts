@@ -14,13 +14,11 @@ function update() {
   const values = [...cards].map((card) => {
     const rect = card.getBoundingClientRect();
     const position = halfHeight ? Math.max(-1, Math.min(1, (rect.top + rect.height / 2 - center) / halfHeight)) : 0;
-    // A cell glide can scale the viewport rect. Art translates in the card's own pixels.
-    return { card, position: motion?.matches ? 0 : position, localHeight: card.offsetHeight };
+    return { card, position: motion?.matches ? 0 : position };
   });
-  for (const { card, position, localHeight } of values) {
-    card.style.setProperty('--scroll-tilt', `${(position * -3).toFixed(2)}deg`);
-    card.style.setProperty('--scroll-art-shift', `${(position * Math.min(4, localHeight * 0.02)).toFixed(2)}px`);
-    card.style.setProperty('--scroll-art-scale', `${(1 + Math.abs(position) * 0.04).toFixed(3)}`);
+  for (const { card, position } of values) {
+    // Kevin 12-14: tilt the other way, and never zoom or shift the cover art inside the card.
+    card.style.setProperty('--scroll-tilt', `${(position * 3).toFixed(2)}deg`);
   }
   if (activeGlides && !motion?.matches) refreshScrollParallax();
 }
@@ -75,8 +73,6 @@ export function useScrollParallax(ref: RefObject<HTMLElement | null>, enabled: b
       card.removeEventListener('animationend', finishResume);
       card.removeEventListener('animationcancel', finishResume);
       card.style.removeProperty('--scroll-tilt');
-      card.style.removeProperty('--scroll-art-shift');
-      card.style.removeProperty('--scroll-art-scale');
       if (!cards.size) {
         window.removeEventListener('scroll', refreshScrollParallax, true);
         window.removeEventListener('resize', refreshScrollParallax);

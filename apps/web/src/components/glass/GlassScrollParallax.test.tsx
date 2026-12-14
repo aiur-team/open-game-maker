@@ -44,13 +44,11 @@ it('batches cards, settles at the viewport centre, and disables motion when requ
   expect(requestFrame).toHaveBeenCalledTimes(1);
   runFrame();
   expect(first!.style.getPropertyValue('--scroll-tilt')).toBe('0.00deg');
-  expect(second!.style.getPropertyValue('--scroll-tilt')).toBe('-3.00deg');
-  expect(second!.style.getPropertyValue('--scroll-art-shift')).toBe('2.00px');
+  expect(second!.style.getPropertyValue('--scroll-tilt')).toBe('3.00deg');
   second!.getBoundingClientRect = () => ({ top: 0, height: window.innerHeight }) as DOMRect;
   window.dispatchEvent(new Event('scroll'));
   runFrame();
   expect(second!.style.getPropertyValue('--scroll-tilt')).toBe('0.00deg');
-  expect(second!.style.getPropertyValue('--scroll-art-scale')).toBe('1.000');
   second!.getBoundingClientRect = () => ({ top: window.innerHeight, height: 100 }) as DOMRect;
   media.matches = true;
   change!();
@@ -81,7 +79,7 @@ it('centres the tilt in the visible viewport as a zoomed page pans and resizes',
   viewport.offsetTop = height / 4;
   viewport.dispatchEvent(new Event('scroll'));
   runFrame();
-  expect(card.style.getPropertyValue('--scroll-tilt')).toBe('1.50deg');
+  expect(card.style.getPropertyValue('--scroll-tilt')).toBe('-1.50deg');
 
   viewport.height = height / 4;
   viewport.dispatchEvent(new Event('resize'));
@@ -106,7 +104,7 @@ it('updates tilt and keeps art inside the frame throughout a scaled layout glide
   let measuredHeight = 100;
   card.getBoundingClientRect = () => new DOMRect(0, center - measuredHeight / 2, 300, measuredHeight);
   runFrame();
-  expect(card.style.getPropertyValue('--scroll-tilt')).toBe('1.50deg');
+  expect(card.style.getPropertyValue('--scroll-tilt')).toBe('-1.50deg');
 
   let finish!: (value: Animation) => void;
   const animation = {} as Animation;
@@ -116,7 +114,6 @@ it('updates tilt and keeps art inside the frame throughout a scaled layout glide
   refreshScrollParallaxDuring([{ finished }]);
   measuredHeight = 200;
   runFrame();
-  expect(card.style.getPropertyValue('--scroll-art-shift')).toBe('-1.00px');
   center = halfHeight;
   runFrame();
   expect(card.style.getPropertyValue('--scroll-tilt')).toBe('0.00deg');
@@ -127,7 +124,7 @@ it('updates tilt and keeps art inside the frame throughout a scaled layout glide
   await finished;
   await Promise.resolve();
   runFrame();
-  expect(card.style.getPropertyValue('--scroll-tilt')).toBe('-1.50deg');
+  expect(card.style.getPropertyValue('--scroll-tilt')).toBe('1.50deg');
   expect(frames).toHaveLength(0);
 });
 
