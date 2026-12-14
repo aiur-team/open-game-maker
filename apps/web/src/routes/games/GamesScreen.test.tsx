@@ -581,7 +581,7 @@ describe('GamesScreen', () => {
     client.setQueryData(['games', 'g_2', 'branches'], branches);
     renderGames('/all?spotlight=g_2', client);
 
-    const play = await screen.findByRole('button', { name: 'Play Goblin Cellar' }, { timeout: 15_000 });
+    const play = await screen.findByRole('button', { name: 'Play' }, { timeout: 15_000 });
     fireEvent.click(play);
     expect(screen.getByTestId('location')).toHaveTextContent('/g/g_2?mode=play');
   }, 20_000);
