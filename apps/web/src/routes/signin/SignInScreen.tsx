@@ -87,8 +87,8 @@ export function SignInScreen() {
 
   // A signed-in visit ends the wait, however it happened: the link, the code or a passkey.
   useEffect(() => {
-    if (session && !reauth) storeSentEmail(null);
-  }, [reauth, session]);
+    if (session && (!reauth || magicCompleted)) storeSentEmail(null);
+  }, [magicCompleted, reauth, session]);
 
   if (sessionPending || (session && !reauth && (!magicCompleted || passkeyAvailable === null))) return null;
   /* Previews use the app's passkeys; enrolment stays on the app itself. */
@@ -126,9 +126,8 @@ export function SignInScreen() {
   }
 
   // A typed code finishes exactly like the link: same destination, same passkey offer.
+  // The code step stays up until the refreshed session arrives, so the email form does not flash back.
   function completeCode() {
-    storeSentEmail(null);
-    setSentTo(null);
     const search = new URLSearchParams({ next, magic: '1', ...(reauth ? { reauth: '1' } : {}) });
     void navigate(`/signin?${search}`, { replace: true });
   }

@@ -80,6 +80,13 @@ describe('emailed sign-in code', () => {
     for (let i = 0; i < 9; i++) expect((await requestMagicLink(app, 'kim@example.com')).status).toBe(200);
     expect((await requestMagicLink(app, 'kim@example.com')).status).toBe(429);
     expect(mails(deps)).toHaveLength(10);
+    expect(codeIn(mails(deps)[9].text)).toMatch(/^\d{6}$/);
+  });
+
+  it('lets one client try ten codes an hour', async () => {
+    const { app } = await setup();
+    for (let i = 0; i < 10; i++) expect((await enterCode(app, 'kim@example.com', 'nope')).status).not.toBe(429);
+    expect((await enterCode(app, 'kim@example.com', 'nope')).status).toBe(429);
   });
 
   it('keeps the plugin routes that would send or check a code past those limits closed', async () => {
@@ -121,6 +128,41 @@ describe('emailed sign-in code', () => {
       }),
     );
     expect(deps.sqlite.prepare('SELECT * FROM verification').all()).toEqual([]);
+  });
+});
+
+describe('a sign-in email that fails beside one that was delivered', () => {
+  it('leaves the delivered code usable', async () => {
+    const deps = makeDeps();
+    const sent: string[] = [];
+    let down = false;
+    const auth = createAuth({
+      db: deps.db,
+      env: loadAuthEnv(),
+      isAllowed: () => true,
+      log: deps.log,
+      mail: {
+        send: async ({ text }) => {
+          if (down) throw new Error('smtp down');
+          sent.push(text);
+          return { id: 'm' };
+        },
+      },
+    });
+    const post = (path: string, body: object) =>
+      auth.handler(
+        new Request(`http://127.0.0.1/auth${path}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin: APP_ORIGIN },
+          body: JSON.stringify(body),
+        }),
+      );
+    await post('/sign-in/magic-link', { email: 'kim@example.com' });
+    down = true;
+    await post('/sign-in/magic-link', { email: 'kim@example.com' });
+
+    const response = await post('/sign-in/email-otp', { email: 'kim@example.com', otp: codeIn(sent[0]) });
+    expect(response.status).toBe(200);
   });
 });
 

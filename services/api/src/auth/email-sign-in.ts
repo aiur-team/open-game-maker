@@ -1,10 +1,14 @@
+import { createHash } from 'node:crypto';
+
 import { schema, type Db } from '@ogm/db';
 import { emailOTP, magicLink } from 'better-auth/plugins';
-import { inArray } from 'drizzle-orm';
+import { and, eq, like, or } from 'drizzle-orm';
 
 import type { MailSender } from './mail.js';
 
 export const MAGIC_LINK_TTL_SEC = 15 * 60;
+
+const hashCode = (code: string) => createHash('sha256').update(code).digest('base64url');
 
 // The code is only ever created for the sign-in email, so the plugin's other routes (its own send, password reset,
 // email change) stay closed: each would be a way past the magic-link send limits.
@@ -32,7 +36,7 @@ export function emailSignInPlugins(deps: {
   const { db, mail, previewOrigins, log } = deps;
   const codes = emailOTP({
     expiresIn: MAGIC_LINK_TTL_SEC,
-    storeOTP: 'hashed',
+    storeOTP: { hash: async (code) => hashCode(code) },
     sendVerificationOTP: async () => {
       throw new Error('sign-in codes are only sent with the sign-in link');
     },
@@ -56,8 +60,12 @@ export function emailSignInPlugins(deps: {
           text: `Open this link to sign in (it works once, for 15 minutes):\n\n${link}\n\nOr enter this code on the sign-in screen: ${code}\n`,
         });
       } catch {
-        const identifiers = [`magic-link:${token}`, `sign-in-otp-${email.toLowerCase()}`];
-        db.delete(schema.verification).where(inArray(schema.verification.identifier, identifiers)).run();
+        // Only this request's link and code: another request for the same address may have been delivered.
+        const { identifier, value } = schema.verification;
+        const thisCode = and(eq(identifier, `sign-in-otp-${email.toLowerCase()}`), like(value, `${hashCode(code)}:%`));
+        db.delete(schema.verification)
+          .where(or(eq(identifier, `magic-link:${token}`), thisCode))
+          .run();
         log({ event: 'auth-magic-link-mail-failed', level: 'error' });
       }
     },

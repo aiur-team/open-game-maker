@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useSyncExternalStore } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,7 +30,22 @@ function renderSignIn(entry = '/signin?next=%2Fgames') {
   );
 }
 
-const signedIn = () => auth.useSession.mockReturnValue({ data: { user: { id: 'u1' } }, isPending: false });
+const listeners = new Set<() => void>();
+let session: { user: { id: string } } | null = null;
+function useLiveSession() {
+  const data = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    () => session,
+  );
+  return { data, isPending: false };
+}
+const signedIn = () => {
+  session = { user: { id: 'u1' } };
+  listeners.forEach((listener) => listener());
+};
 const enablePasskeys = () =>
   vi.stubGlobal('PublicKeyCredential', { isConditionalMediationAvailable: vi.fn(async () => false) });
 
@@ -52,7 +68,8 @@ beforeEach(() => {
   });
   auth.authClient.useListPasskeys.mockReturnValue({ data: [], isPending: false });
   auth.getAuthCapabilities.mockResolvedValue({ providers: ['magic-link', 'passkey'] });
-  auth.useSession.mockReturnValue({ data: null, isPending: false });
+  session = null;
+  auth.useSession.mockImplementation(useLiveSession);
 });
 
 afterEach(() => {
@@ -73,6 +90,43 @@ describe('emailed sign-in code', () => {
     expect(await screen.findByRole('heading', { name: 'Games destination' })).toBeVisible();
     expect(auth.authClient.signIn.emailOtp).toHaveBeenCalledWith({ email: 'kim@example.com', otp: '123456' });
     expect(localStorage.length).toBe(0);
+  });
+
+  it('stays on the code step until the session arrives', async () => {
+    auth.authClient.signIn.emailOtp.mockResolvedValue({ data: {}, error: null });
+    renderSignIn();
+    await sendLink();
+    enterCode('123456');
+
+    expect(await screen.findByRole('button', { name: 'Signing in…' })).toBeDisabled();
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+  });
+
+  it('forgets the address once a re-sign-in link completes', async () => {
+    renderSignIn('/signin?next=%2Fgames&reauth=1');
+    await sendLink();
+    cleanup();
+    signedIn();
+    renderSignIn('/signin?next=%2Fgames&reauth=1&magic=1');
+
+    expect(await screen.findByRole('heading', { name: 'Games destination' })).toBeVisible();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('keeps the passkey offer when the session arrives before the code request returns', async () => {
+    let resolve!: (value: { data: object; error: null }) => void;
+    auth.authClient.signIn.emailOtp.mockReturnValue(new Promise((done) => (resolve = done)));
+    enablePasskeys();
+    renderSignIn();
+    await sendLink();
+    enterCode('123456');
+    act(() => signedIn());
+    // The code step holds the screen: leaving now would mount the destination and drop the passkey offer.
+    expect(screen.queryByRole('heading', { name: 'Games destination' })).not.toBeInTheDocument();
+    await act(async () => resolve({ data: {}, error: null }));
+
+    expect(await screen.findByRole('button', { name: 'Add a passkey' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Games destination' })).not.toBeInTheDocument();
   });
 
   it('offers a passkey after a code sign-in, like after the link', async () => {
@@ -108,16 +162,17 @@ describe('emailed sign-in code', () => {
     expect(localStorage.length).toBe(0);
   });
 
-  it('says why a code failed and lets the player try again', async () => {
-    auth.authClient.signIn.emailOtp.mockResolvedValue({
-      data: null,
-      error: { code: 'INVALID_OTP', message: 'Invalid OTP' },
-    });
+  it.each([
+    ['INVALID_OTP', 'That code is not right.'],
+    ['OTP_EXPIRED', 'That code has expired. Send a new link.'],
+    ['TOO_MANY_ATTEMPTS', 'Too many tries. Send a new link.'],
+  ])('says why a code failed (%s) and lets the player try again', async (code, message) => {
+    auth.authClient.signIn.emailOtp.mockResolvedValue({ data: null, error: { code, message: code } });
     renderSignIn();
     await sendLink();
     enterCode('000000');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('That code is not right.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   });
 });

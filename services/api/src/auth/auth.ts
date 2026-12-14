@@ -93,6 +93,8 @@ export function createAuth(deps: {
   const previewOrigins = parsePreviewOrigins(env.OGM_PREVIEW_ORIGINS);
   const magicLinkPerIp = createRateLimiter(10);
   const magicLinkPerEmail = createRateLimiter(10);
+  // Three wrong guesses burn a code, so one client may not keep burning other people's.
+  const codeTriesPerIp = createRateLimiter(10);
   const google =
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
@@ -139,6 +141,9 @@ export function createAuth(deps: {
             throw new APIError('TOO_MANY_REQUESTS', { message: 'too many sign-in links', code: 'RATE_LIMITED' });
           }
           if (!isAllowed(email)) return ctx.json(MAGIC_LINK_RESPONSE);
+        }
+        if (ctx.path === '/sign-in/email-otp' && !codeTriesPerIp(clientIp(ctx.headers ?? new Headers()))) {
+          throw new APIError('TOO_MANY_REQUESTS', { message: 'too many sign-in codes', code: 'RATE_LIMITED' });
         }
         if (ctx.path === '/sign-out') {
           const expectedSessionId = ctx.headers?.get('x-ogm-expected-session-id');
