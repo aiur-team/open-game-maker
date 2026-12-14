@@ -11,3 +11,22 @@ it.each(['modulepreload', 'preload'])('drops a %s hint for a chunk, which would 
   expect(rewrite).not.toHaveBeenCalled();
   installed.dispose();
 });
+
+it('fires load for a hint, so a page can turn it into a brokered stylesheet', async () => {
+  const rewrite = vi.fn<Parameters<typeof installAssetStylesheets>[0]>(async () => ({
+    url: 'blob:css',
+    dispose: () => undefined,
+  }));
+  const installed = installAssetStylesheets(rewrite);
+  const link = document.createElement('link');
+  const address = 'https://games.example.test/assets/late.css';
+  link.onload = () => {
+    link.onload = null;
+    link.rel = 'stylesheet';
+  };
+  link.rel = 'preload';
+  link.href = address;
+  expect(link.href).toBe(address);
+  await vi.waitFor(() => expect(rewrite).toHaveBeenCalledWith(address, '', expect.anything()));
+  installed.dispose();
+});

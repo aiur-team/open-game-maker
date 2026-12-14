@@ -1,11 +1,19 @@
 import type { AssetRequestOptions, AssetResult } from './asset-client.js';
 
 type Reader = { request(path: string, options: AssetRequestOptions): Promise<AssetResult> };
-type Asset = { placeholder: string; url?: string; bytes: Promise<ArrayBuffer>; holders: Set<Element> };
+type Asset = {
+  placeholder: string;
+  url?: string;
+  failed?: boolean;
+  bytes: Promise<ArrayBuffer>;
+  holders: Set<Element>;
+};
 const MAX_ASSET_BYTES = 16 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 const MAX_ASSETS = 512;
 const CSS_URL = /url\(\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|([^\s"'()\\]+))\s*\)/giu;
+/** CSS function names ignore case. */
+const namesUrl = (value: string) => /url\(/iu.test(value);
 
 type Store = ReturnType<typeof createStore>;
 
@@ -63,7 +71,10 @@ function createStore(rootUrl: string, client: Reader) {
         asset.holders.clear();
       },
       // A missing file leaves the empty placeholder, so CSS falls back as it would for a 404.
-      () => asset.holders.clear(),
+      () => {
+        asset.failed = true;
+        asset.holders.clear();
+      },
     );
     return asset;
   };
@@ -79,19 +90,19 @@ function createStore(rootUrl: string, client: Reader) {
         return match;
       }
       if (!asset) return match;
-      if (!asset.url && holder) asset.holders.add(holder);
+      if (!asset.url && !asset.failed && holder) asset.holders.add(holder);
       return `url("${asset.url ?? asset.placeholder}${fragment ?? ''}")`;
     });
   const apply = (element: Element): void => {
     const style = element.getAttribute('style');
-    if (style?.includes('url(')) {
+    if (style && namesUrl(style)) {
       const next = rewrite(style, element);
       if (next !== style) element.setAttribute('style', next);
     }
     if (element.localName !== 'style') return;
     // Edit the text nodes in place: a game may hold one and keep updating it.
     for (const node of element.childNodes) {
-      if (!(node instanceof Text) || !node.data.includes('url(')) continue;
+      if (!(node instanceof Text) || !namesUrl(node.data)) continue;
       const next = rewrite(node.data, element);
       if (next !== node.data) node.data = next;
     }
@@ -113,7 +124,7 @@ function observeStyles({ apply }: Store): () => void {
       for (const node of record.addedNodes) {
         if (!(node instanceof Element)) continue;
         apply(node);
-        node.querySelectorAll('style, [style*="url("]').forEach(apply);
+        node.querySelectorAll('style, [style*="url(" i]').forEach(apply);
       }
     }
   });
@@ -132,7 +143,7 @@ function patchSetProperty({ rewrite }: Store): () => void {
   const proto = CSSStyleDeclaration.prototype;
   const setProperty = proto.setProperty;
   const patched = function (this: CSSStyleDeclaration, name: string, value: string | null, priority?: string) {
-    const next = typeof value === 'string' && value.includes('url(') ? rewrite(value) : value;
+    const next = typeof value === 'string' && namesUrl(value) ? rewrite(value) : value;
     return setProperty.call(this, name, next, priority);
   };
   proto.setProperty = patched;
@@ -156,7 +167,7 @@ function patchStyle({ rewrite }: Store): () => void {
       return typeof value === 'function' && key !== 'constructor' ? (value.bind(target) as unknown) : value;
     },
     set(target, key, value: unknown) {
-      const next = typeof value === 'string' && value.includes('url(') ? rewrite(value) : value;
+      const next = typeof value === 'string' && namesUrl(value) ? rewrite(value) : value;
       return Reflect.set(target, key, next, target);
     },
   };
@@ -189,16 +200,28 @@ function patchFontFace({ pathFor, objectUrl, load }: Store): () => void {
       if (!path) return;
       let pending: Promise<FontFace> | undefined;
       let settle: (face: FontFace) => void;
-      const ready = new Promise<FontFace>((resolve) => (settle = resolve));
+      let fail: (error: unknown) => void;
+      const ready = new Promise<FontFace>((resolve, reject) => {
+        settle = resolve;
+        fail = reject;
+      });
+      // A page that only calls `load` must not also get an unhandled rejection from `loaded`.
+      ready.catch(() => undefined);
       Object.defineProperty(this, 'loaded', { get: () => ready });
       this.load = () =>
-        (pending ??= load(path).bytes.then(async (bytes) => {
-          const face = await new NativeFontFace(family, bytes.slice(0), descriptors).load();
-          loaded.set(this, face);
-          if (fonts?.delete(this)) nativeAdd!.call(fonts, face);
-          settle(face);
-          return face;
-        }));
+        (pending ??= Promise.resolve()
+          .then(() => load(path).bytes)
+          .then(async (bytes) => {
+            const face = await new NativeFontFace(family, bytes.slice(0), descriptors).load();
+            loaded.set(this, face);
+            if (fonts?.delete(this)) nativeAdd!.call(fonts, face);
+            settle(face);
+            return face;
+          })
+          .catch((error: unknown) => {
+            fail(error);
+            throw error;
+          }));
       unloaded.add(this);
     }
   };

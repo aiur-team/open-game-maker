@@ -78,6 +78,33 @@ it('leaves references the transport does not own, and survives a missing file', 
   values.dispose();
 });
 
+it('rewrites an upper-case URL(), which CSS also accepts', async () => {
+  stubUrls();
+  const values = installAssetCssValues(root, { request: async () => reply() });
+  const panel = document.createElement('div');
+  document.body.append(panel);
+  panel.setAttribute('style', `background-image:URL("${media}")`);
+  await vi.waitFor(() => expect(panel.getAttribute('style')).toBe('background-image:url("blob:6-1")'));
+  values.dispose();
+});
+
+it('rejects load and loaded when a font file is missing, so no caller waits forever', async () => {
+  stubUrls();
+  class Face {
+    async load() {
+      return this;
+    }
+  }
+  vi.stubGlobal('FontFace', Face);
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { add: vi.fn(), delete: vi.fn() } });
+  const values = installAssetCssValues(root, { request: async () => ({ ...reply(), status: 404 }) });
+  const face = new FontFace('Fredoka', `url("${root}font/gone.ttf")`);
+  const loaded = face.loaded;
+  await expect(face.load()).rejects.toThrow('unavailable');
+  await expect(loaded).rejects.toThrow('unavailable');
+  values.dispose();
+});
+
 it('loads a FontFace from brokered bytes and adds that face to the document', async () => {
   stubUrls();
   const sources: unknown[] = [];

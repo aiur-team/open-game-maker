@@ -33,8 +33,11 @@ export function installAssetStylesheets(
     if (/(?:^|\s)(?:modulepreload|preload|prefetch)(?:\s|$)/iu.test(link.rel) && !/^(?:blob|data):/iu.test(value)) {
       removeAttribute.call(link, 'href');
       // Keep the address: a page may turn the hint into a stylesheet once it "loads".
-      sources.set(link, { value, request: new AbortController() });
-      queueMicrotask(() => link.dispatchEvent(new Event('load')));
+      const hint = { value, request: new AbortController() };
+      sources.set(link, hint);
+      queueMicrotask(() => {
+        if (!disposed && sources.get(link) === hint) link.dispatchEvent(new Event('load'));
+      });
       return;
     }
     if (!isStylesheet(link.rel) || !value || /^(?:blob|data):/iu.test(value)) {
