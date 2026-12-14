@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 import {
   coreVersion,
@@ -99,6 +100,10 @@ export async function assembleCorePin(input: {
       });
       const tarball = await packTarball({ dir: staged.dir, outDir: join(work, 'pack', staged.version), run });
       const bytes = await readFile(tarball);
+      // The tarball is committed to the game repository. A leftover `dist/` file can still name this checkout.
+      if (gunzipSync(bytes).includes(resolve(coreRoot))) {
+        throw new Error(`${pkg.name} names the core checkout; remove its dist/ and pin again`);
+      }
       const file = `${folder}/${basename(tarball)}`;
       files.push({ path: file, content: bytes });
       specifiers.set(pkg.name, `file:${file}`);
