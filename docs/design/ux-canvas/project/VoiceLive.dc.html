@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two-way voice</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}</style>
+</helmet>
+<div class="g phone rim chat">
+<img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+<div class="pane strong chat-sheet" style="top:250px">
+<div class="chat-grab" aria-hidden="true"></div>
+<div class="chat-head">
+<div class="tt"><div class="h3">Warmer torches</div><div class="meta"><span class="pill work">Working</span><span class="sub" style="font-size:13px">Dusk Helm</span></div></div>
+<a class="orb sm" href="Activity.dc.html" aria-label="All conversations"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#d795e4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg></a>
+<a class="orb sm" href="Editor.dc.html" aria-label="Minimise"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></a>
+</div>
+<div class="thread chat-thread">
+<div class="msg me">The torches look too cold. Make them warmer.</div>
+<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Rendered two looks</div>
+<div class="msg me" style="display:flex;flex-direction:column;gap:6px"><span class="wave" aria-hidden="true" style="height:18px"><i style="height:6px;background:#1d1b16"></i><i style="height:14px;background:#1d1b16"></i><i style="height:10px;background:#1d1b16"></i><i style="height:16px;background:#1d1b16"></i><i style="height:8px;background:#1d1b16"></i><i style="height:12px;background:#1d1b16"></i></span>B, but a little less orange.</div>
+<div class="msg a" style="display:flex;flex-direction:column;gap:6px"><span class="wave" aria-hidden="true" style="height:18px"><i style="height:6px;background:#74c8ed"></i><i style="height:14px;background:#74c8ed"></i><i style="height:10px;background:#74c8ed"></i><i style="height:16px;background:#74c8ed"></i><i style="height:8px;background:#74c8ed"></i><i style="height:12px;background:#74c8ed"></i></span>Got it. B with the orange pulled back. Rendering now.</div>
+<div class="step"><span class="pulse" style="width:8px;height:8px;background:#74c8ed;box-shadow:none"></span>Rendering B</div>
+</div>
+<div class="chat-foot">
+<dc-import name="ChatComposer" placeholder="Ask for a change" mode="live" hint-size="100%,52px"></dc-import>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

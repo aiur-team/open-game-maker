@@ -6,6 +6,7 @@ import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { withBrowser, withWebkit } from '../../qa.js';
 import { costLine, elevenLabsUsage, voiceE2e, voiceE2eStepsPassed } from '../../qa-voice-e2e.js';
+import { executorVoiceE2e, executorVoiceStepsPassed } from '../../qa-executor-voice.js';
 import { readEnvFile } from '../publish/index.js';
 
 // Each run replaces the QA game's voice build, so two runs at once (the deploy hook and a manual run) would delete each
@@ -23,17 +24,22 @@ function headSha(cwd: string): string {
 export const command: GmCommand = {
   name: 'qa voice-e2e',
   summary: 'dictate into a build chat and hold a short voice session as the QA creator, on the deployed app',
-  usage: '[--sha <deployed sha>] [--browser chromium|webkit] [--origin <app origin>] [--api <url>] [--out <dir>]',
+  usage:
+    '[--target build|executor] [--sha <deployed sha>] [--browser chromium|webkit] [--origin <app origin>] [--api <url>] [--out <dir>]',
   example: 'qa voice-e2e --sha 56d3dc1a2',
   flags: {
     sha: { type: 'string', help: 'the deployed commit, which names the stills folder (default: this checkout)' },
     browser: { type: 'string', help: 'chromium (default) or webkit, the engine of every iPhone browser' },
+    target: { type: 'string', help: 'build (default), or executor on an isolated QA-owned instance' },
     origin: { type: 'string', help: 'the app origin (default: OGM_APP_ORIGIN in api.env)' },
     api: { type: 'string', help: 'the API the host reaches (default: http://127.0.0.1:<OGM_API_PORT>)' },
     out: { type: 'string', help: 'stills and log folder (default: assets-local/review/app/voice-e2e/<sha>)' },
   },
   async run(ctx, args, flags) {
     if (args.length > 0) throw new UsageError(`unexpected argument ${args[0]}`, 'gm help qa voice-e2e');
+    const target = (flags.target as string | undefined) ?? 'build';
+    if (target !== 'build' && target !== 'executor')
+      throw new UsageError('--target must be build or executor', 'gm help qa voice-e2e');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
     const api = readEnvFile(join(envDir, 'api.env'));
     const qa = readEnvFile(join(envDir, 'qa.env'));
@@ -45,19 +51,20 @@ export const command: GmCommand = {
       ctx.out(`exit=${code} qa-voice-e2e`);
       return code;
     };
+    const sessionHint =
+      target === 'executor' ? 'sign in as the owner of the isolated QA instance' : 'run ops/bin/ogm-qa-session';
     const missing = [
       !origin && 'OGM_APP_ORIGIN (api.env)',
       !apiUrl && 'OGM_API_PORT (api.env)',
       !api.OGM_INTERNAL_TOKEN && 'OGM_INTERNAL_TOKEN (api.env)',
-      !(qa.OGM_QA_SESSION_COOKIE_NAME && qa.OGM_QA_SESSION_COOKIE) &&
-        'the QA session (qa.env: run ops/bin/ogm-qa-session)',
+      !(qa.OGM_QA_SESSION_COOKIE_NAME && qa.OGM_QA_SESSION_COOKIE) && `the QA session (qa.env: ${sessionHint})`,
     ].filter(Boolean);
     if (missing.length) {
       ctx.err(`qa voice-e2e: missing ${missing.join(', ')} in ${envDir}`);
       return done(EXIT.failed);
     }
     if (qa.OGM_QA_SESSION_EXPIRES && Date.parse(qa.OGM_QA_SESSION_EXPIRES) <= Date.now()) {
-      ctx.err('qa voice-e2e: the QA session expired; run ops/bin/ogm-qa-session');
+      ctx.err(`qa voice-e2e: the QA session expired; ${sessionHint}`);
       return done(EXIT.failed);
     }
     const engine = (flags.browser as string | undefined) ?? 'chromium';
@@ -80,7 +87,7 @@ export const command: GmCommand = {
         throw new Error(`another voice E2E still held the QA game after ${waitMs} ms`);
       });
       const run = (browser: Parameters<typeof voiceE2e>[0]) =>
-        voiceE2e(browser, {
+        (target === 'executor' ? executorVoiceE2e : voiceE2e)(browser, {
           browser: engine,
           origin,
           api: apiUrl.replace(/\/$/, ''),
@@ -100,7 +107,7 @@ export const command: GmCommand = {
     } finally {
       lock?.release();
     }
-    const ok = voiceE2eStepsPassed(result.steps);
+    const ok = target === 'executor' ? executorVoiceStepsPassed(result.steps) : voiceE2eStepsPassed(result.steps);
     if (ctx.json) printJson(ctx, { ok, out: relative(ctx.cwd, out) || '.', ...result });
     else {
       for (const step of result.steps)

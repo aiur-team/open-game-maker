@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -11,9 +11,10 @@ import { ROOT_GAME_PATH, type CommitOp } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
 import { releaseRuntimeFor, setReleaseRuntime } from '../../src/releases/routes.js';
+import { createApp as createGamesHost } from '../../../games-host/src/server.js';
 import { X, seededApp } from '../admin-fixture.js';
 import { signIn } from '../auth-helpers.js';
-import { builtFiles, gamesHost, manifest } from '../builds/fixtures.js';
+import { builtFiles, manifest } from '../builds/fixtures.js';
 import { asUser, INTERNAL_TOKEN } from '../helpers.js';
 
 const slug = 'colour-clock-fixture';
@@ -74,8 +75,20 @@ it('installs a pinned standalone build, keeps the last good release on failure, 
   const api = serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch });
   try {
     await once(api, 'listening');
-    const host = await gamesHost(deps.config.gamesRoot, `http://127.0.0.1:${(api.address() as AddressInfo).port}`);
+    const games = createGamesHost({
+      root: deps.config.gamesRoot,
+      appOrigin: deps.config.appOrigin,
+      version: 'test',
+      workerScript: '',
+      artifactProofSecret: deps.config.artifactProofSecret,
+      releaseGate: true,
+      requireGameGrants: true,
+    });
+    const host = serve({ hostname: '127.0.0.1', port: 0, fetch: games.fetch });
     try {
+      await once(host, 'listening');
+      const hostOrigin = `http://127.0.0.1:${(host.address() as AddressInfo).port}`;
+      deps.config.gamesOrigin = hostOrigin;
       const game = fixtureFork(root);
       const initialSha = game.revise('copper');
       const register = await app.request('/internal/operator/games', {
@@ -138,11 +151,31 @@ it('installs a pinned standalone build, keeps the last good release on failure, 
         const current = await app.request(`${gameUrl}/published`, player);
         const release = (await current.json()) as { releaseId: string; buildId: string; buildUrl: string };
         expect(current.status, JSON.stringify(release)).toBe(200);
-        const liveEntry = new URL(new URL(release.buildUrl).pathname, host.base);
-        const entry = await fetch(liveEntry);
+        /* The play link pins the release's build, so a later release never changes what this link opens. */
+        expect(release.buildUrl).toBe(
+          new URL(`/g/${gameId}?build=${release.buildId}&mode=play&slice=1`, deps.config.appOrigin).href,
+        );
+        const baseHeaders = { cookie: session, 'sec-fetch-site': 'same-origin', 'x-ogm-artifact-request': '1' };
+        const registration = await app.request('/api/v1/artifacts/frame-bindings', {
+          method: 'POST',
+          headers: baseHeaders,
+          body: JSON.stringify({
+            id: randomBytes(16).toString('hex'),
+            kind: 'build',
+            game: gameId,
+            build: release.buildId,
+          }),
+        });
+        expect(registration.status).toBe(200);
+        const { binding } = (await registration.json()) as { binding: string };
+        const headers = { ...baseHeaders, 'x-ogm-frame-binding': binding };
+        const byteRoot = `/api/v1/artifacts/bytes/${gameId}/${release.buildId}/`;
+        expect((await app.request(`${byteRoot}index.html`, { headers: baseHeaders })).status).toBe(404);
+        expect((await fetch(`${hostOrigin}/g/${gameId}/${release.buildId}/index.html`)).status).toBe(404);
+        const entry = await app.request(`${byteRoot}index.html`, { headers });
         expect(entry.status).toBe(200);
         expect(await entry.text()).toContain('<output id="clock">');
-        const asset = await fetch(new URL('assets/main.js', liveEntry));
+        const asset = await app.request(`${byteRoot}assets/main.js`, { headers });
         expect(asset.status).toBe(200);
         expect(await asset.text()).toBe(`document.querySelector('#clock').textContent = '${colour}';\n`);
         return { releaseId: release.releaseId, buildId: release.buildId };
@@ -207,7 +240,7 @@ it('installs a pinned standalone build, keeps the last good release on failure, 
         { kind: 'release', gameId, sha: restoredSha },
       ]);
     } finally {
-      await host.close();
+      await new Promise<void>((resolve, reject) => host.close((error) => (error ? reject(error) : resolve())));
     }
   } finally {
     await new Promise<void>((resolve, reject) => api.close((error) => (error ? reject(error) : resolve())));

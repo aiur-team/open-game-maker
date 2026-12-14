@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 
 import type { ControlDecl, DesignDoc, EditorCommand, Entity, PlacementResult } from '@ogm/contracts/browser';
 
@@ -20,12 +20,13 @@ type InspectorProps = {
   doc: DesignDoc;
   selectedIds: readonly string[];
   controls: readonly ControlDecl[];
+  editDisabledReason?: string;
   onCommand(command: EditorCommand): void;
   onDelete?(entityId: string): void;
   onDuplicate?(entityId: string): void;
   onInstanceCount?(change: InstanceCountChange): Promise<PlacementResult>;
   onSelect?(ids: string[]): void;
-  onPickAsset?(context: ControlContext): void;
+  onPickAsset?(context: ControlContext, opener: HTMLButtonElement): void;
 };
 
 export type ControlContext = {
@@ -40,6 +41,7 @@ export function Inspector({
   doc,
   selectedIds,
   controls,
+  editDisabledReason,
   onCommand,
   onDelete,
   onDuplicate,
@@ -77,23 +79,24 @@ export function Inspector({
       ) : null}
       {selected ? <h3>{selected.prefab}</h3> : null}
       {selected && (onDelete !== undefined || onDuplicate !== undefined) ? (
-        <div className="entity-actions" role="group" aria-label={`This ${selected.prefab}`}>
-          <GlassButton size="sm" onClick={() => onDuplicate?.(selected.id)}>
+        <div className="entity-actions" role="group" aria-label={`This ${selected.prefab}`} title={editDisabledReason}>
+          <GlassButton size="sm" disabled={Boolean(editDisabledReason)} onClick={() => onDuplicate?.(selected.id)}>
             Copy
           </GlassButton>
-          <GlassButton size="sm" onClick={() => onDelete?.(selected.id)}>
+          <GlassButton size="sm" disabled={Boolean(editDisabledReason)} onClick={() => onDelete?.(selected.id)}>
             Remove
           </GlassButton>
         </div>
       ) : null}
       {visible.map((context) => (
-        <div className="control-row" key={context.control.id}>
+        <div className="control-row" key={context.control.id} title={editDisabledReason}>
           <div className="control-heading">
             <span>{context.control.label}</span>
             <small>{context.scopeLabel}</small>
           </div>
           <ControlWidget
             context={context}
+            disabled={Boolean(editDisabledReason)}
             onCommand={onCommand}
             onInstanceCount={onInstanceCount}
             onPickAsset={onPickAsset}
@@ -121,11 +124,15 @@ export function ControlWidget({
   onCommand,
   onInstanceCount,
   onPickAsset,
+  sliderState,
+  disabled,
 }: {
   context: ControlContext;
   onCommand(command: EditorCommand): void;
   onInstanceCount?(change: InstanceCountChange): Promise<PlacementResult>;
-  onPickAsset?(context: ControlContext): void;
+  onPickAsset?(context: ControlContext, opener: HTMLButtonElement): void;
+  sliderState?: Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset'>;
+  disabled?: boolean;
 }) {
   const { control, targets } = context;
   const [instanceError, setInstanceError] = useState<string>();
@@ -134,14 +141,24 @@ export function ControlWidget({
   switch (control.widget.kind) {
     case 'asset':
       return (
-        <GlassButton size="sm" disabled={!onPickAsset} onClick={() => onPickAsset?.(context)}>
+        <GlassButton
+          size="sm"
+          disabled={disabled || !onPickAsset}
+          onClick={(event) => onPickAsset?.(context, event.currentTarget)}
+        >
           {control.label}
         </GlassButton>
       );
     case 'toggle': {
       const value = context.value === true;
       return (
-        <GlassSwitch className="toggle-control" aria-label={control.label} checked={value} onCheckedChange={set} />
+        <GlassSwitch
+          className="toggle-control"
+          aria-label={control.label}
+          checked={value}
+          disabled={disabled}
+          onCheckedChange={set}
+        />
       );
     }
     case 'slider': {
@@ -153,6 +170,13 @@ export function ControlWidget({
           max={control.widget.max}
           step={control.widget.step}
           value={value}
+          disabled={disabled}
+          displayValue={
+            sliderState && typeof context.value === 'number'
+              ? `${context.value}${control.widget.unit ?? ''}`
+              : undefined
+          }
+          {...sliderState}
           onChange={(event) => set(event.currentTarget.valueAsNumber)}
         />
       );
@@ -181,7 +205,7 @@ export function ControlWidget({
             <GlassOrb
               size="sm"
               aria-label={`Decrease ${control.label}`}
-              disabled={changingInstances || value <= control.widget.min}
+              disabled={disabled || changingInstances || value <= control.widget.min}
               onClick={() => change(-1)}
             >
               <Icon name="minus" />
@@ -190,7 +214,7 @@ export function ControlWidget({
             <GlassOrb
               size="sm"
               aria-label={`Increase ${control.label}`}
-              disabled={changingInstances || value >= control.widget.max}
+              disabled={disabled || changingInstances || value >= control.widget.max}
               onClick={() => change(1)}
             >
               <Icon name="plus" />
@@ -207,6 +231,7 @@ export function ControlWidget({
             label={control.label}
             value={typeof context.value === 'string' ? context.value : ''}
             options={control.widget.options}
+            disabled={disabled}
             onValueChange={set}
           />
         );
@@ -215,6 +240,7 @@ export function ControlWidget({
         <GlassSelect
           aria-label={control.label}
           value={String(context.value ?? control.default)}
+          disabled={disabled}
           onChange={(event) => set(event.currentTarget.value)}
         >
           {control.widget.options.map((option) => (
@@ -229,6 +255,7 @@ export function ControlWidget({
         <input
           aria-label={control.label}
           type="color"
+          disabled={disabled}
           value={typeof context.value === 'string' ? context.value : String(control.default)}
           onChange={(event) => set(event.currentTarget.value)}
         />
@@ -238,6 +265,7 @@ export function ControlWidget({
         <GlassInput
           aria-label={control.label}
           type="text"
+          disabled={disabled}
           maxLength={control.widget.maxLength}
           value={typeof context.value === 'string' ? context.value : String(control.default)}
           onChange={(event) => set(event.currentTarget.value)}

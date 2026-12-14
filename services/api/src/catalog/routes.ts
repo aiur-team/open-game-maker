@@ -10,7 +10,6 @@ import {
   isGamePack,
   loadFamilies,
   FAMILIES_PATH,
-  INDEX_PATH,
   licenseFor,
   packCameras,
   packOf,
@@ -20,6 +19,7 @@ import {
   type ResolvedCard,
   type StyleFamilyApi,
 } from '@ogm/asset-cards';
+import { publishedCardStamp } from '@ogm/asset-cards/id-lookup';
 import type { BlobHash, BlobStore } from '@ogm/blob-store';
 import { loadEnv } from '@ogm/config';
 import {
@@ -34,10 +34,11 @@ import type { ApiBindings } from '../app/types.js';
 import { requirePrincipal } from '../app/principal.js';
 import { audioStyleRoutes } from './audio-styles.js';
 import { catalogAssetRoutes } from './assets.js';
-import { catalogCache } from './cache.js';
+import { catalogCache, type CatalogSource } from './cache.js';
 import { productionCatalog } from './production.js';
 import { streamMedia } from './byte-range.js';
 import { catalogMediaRoutes } from './media.js';
+import { waveformCache } from './waveforms.js';
 
 export type { StyleFamilyApi } from '@ogm/asset-cards';
 
@@ -364,7 +365,7 @@ export function styleFamilyCache(assetsRoot: string | undefined, blobStore: Blob
       throw error;
     }
   };
-  const indexVersion = () => (assetsRoot ? fileVersion(join(assetsRoot, INDEX_PATH)) : Promise.resolve('none'));
+  const indexVersion = async () => (assetsRoot ? ((await publishedCardStamp(assetsRoot)) ?? 'missing') : 'none');
   return staleCache(
     async () => {
       const version = await indexVersion();
@@ -386,10 +387,12 @@ export function styleFamilyCache(assetsRoot: string | undefined, blobStore: Blob
 /** `GET /style-families`: cached public metadata with stable thumbnail IDs and an ETag. */
 export function catalogRoutes(opts: {
   assetsRoot?: string;
-  assets?: ReturnType<typeof catalogCache>;
+  supportsPrivateTiles?: () => Promise<boolean>;
+  assets?: () => Promise<CatalogSource | undefined>;
   styleCache?: () => ReturnType<typeof styleFamilyCache> | undefined;
 }): Hono<ApiBindings> {
   const assets = opts.assets ?? catalogCache(opts.assetsRoot);
+  const waveforms = opts.assetsRoot ? waveformCache(opts.assetsRoot) : undefined;
   type ShowcaseEntry = { at: number; entry: Promise<DiscoveredShowcase | undefined> };
   const showcaseCache = new Map<string, ShowcaseEntry>();
   let styleCache: ReturnType<typeof styleFamilyCache> | undefined;
@@ -430,8 +433,8 @@ export function catalogRoutes(opts: {
       })
       // The Sound step's tiles and their 60 s montages (#357); the montage builder writes the files this reads.
       .route('/', audioStyleRoutes({ assetsRoot: opts.assetsRoot, prefix }))
-      .route('/', catalogMediaRoutes(opts.assetsRoot, assets))
-      .route('/', catalogAssetRoutes(assets))
+      .route('/', catalogMediaRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))
+      .route('/', catalogAssetRoutes(assets, waveforms))
   );
 }
 

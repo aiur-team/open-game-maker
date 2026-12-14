@@ -61,7 +61,7 @@ for (const viewport of viewports) {
     });
 
     // The global menu replaces the old pause trigger; the game can still request the host pause panel.
-    const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/d/`));
+    const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
     if (!frame) throw new Error('Bridge fixture frame is missing');
     await frame.evaluate(() => (window as Window & { __fixture: FixtureHook }).__fixture.send('host.pause', {}));
     const pauseDialog = page.getByRole('dialog', { name: 'Paused' });
@@ -228,7 +228,7 @@ test('opening the menu while connecting to a room does not pause the game', asyn
   try {
     await page.goto('/g/game?room=room-1&test');
     await expect.poll(() => gameState(page).then((state) => state?.bridgeState), { timeout: 30_000 }).toBe('ready');
-    const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/d/`));
+    const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
     if (!frame) throw new Error('Bridge fixture frame is missing');
     await frame.evaluate(() => (window as Window & { __fixture: FixtureHook }).__fixture.send('load.frame', {}));
 
@@ -250,7 +250,7 @@ test('opening the menu while connecting to a room does not pause the game', asyn
 async function openReadyGame(page: Page): Promise<void> {
   await page.goto('/g/game?test');
   await expect.poll(() => gameState(page).then((state) => state?.bridgeState), { timeout: 30_000 }).toBe('ready');
-  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/d/`));
+  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame) throw new Error('Bridge fixture frame is missing');
   await frame.evaluate(() => (window as Window & { __fixture: FixtureHook }).__fixture.send('load.frame', {}));
 }
@@ -260,7 +260,7 @@ function gameState(page: Page): Promise<GameHook | undefined> {
 }
 
 async function fixtureMessages(page: Page): Promise<string[]> {
-  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/d/`));
+  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame || frame.isDetached()) return [];
   try {
     return await frame.evaluate(() =>

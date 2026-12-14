@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import type { Browser, BrowserContext } from 'playwright';
 
-import { VIEWPORTS } from '../browser.js';
+import { gameFrame, VIEWPORTS, type GameFrameSelection } from '../browser.js';
 import { FfmpegMissingError, hasFfmpeg } from '../capture.js';
 import { ConsoleCollector } from '../console.js';
 import type { ConsoleEntry, ViewportName } from '../report.js';
@@ -69,7 +69,14 @@ export async function qaRoom(
   browser: Browser,
   url: string,
   journey: RoomJourney,
-  options: { outDir: string; clients: number; ffmpegBinary?: string; storageStates?: readonly string[] },
+  options: {
+    outDir: string;
+    clients: number;
+    ffmpegBinary?: string;
+    storageStates?: readonly string[];
+    cookie?: { name: string; value: string; url: string };
+    frameSelection?: GameFrameSelection;
+  },
 ): Promise<QaRoomResult> {
   if (!Number.isInteger(options.clients) || options.clients < MIN_CLIENTS || options.clients > MAX_CLIENTS)
     throw new Error(`clients must be ${MIN_CLIENTS}-${MAX_CLIENTS}`);
@@ -89,7 +96,15 @@ export async function qaRoom(
   let error: string | null = null;
   /* A navigation that fails (or a non-2xx answer) fails the step it belongs to rather than ending the run. */
   const open = async (client: Client, target: string, step: string): Promise<StepResult[]> => {
-    const failed = await gotoBuild(client.player.page, target);
+    const page = client.player.page;
+    let failed = await gotoBuild(page, target);
+    if (!failed && options.frameSelection) {
+      try {
+        await gameFrame(page, new URL(url).origin, 30_000, options.frameSelection);
+      } catch (error) {
+        failed = errorText(error);
+      }
+    }
     return failed ? [{ index: 0, step: redactJoinTokens(step), ok: false, ms: 0, error: failed }] : [];
   };
 
@@ -122,6 +137,7 @@ export async function qaRoom(
         ...(options.storageStates ? { storageState: options.storageStates[seat] } : {}),
         recordVideo: { dir: join(videoDir, String(seat)), size },
       });
+      if (options.cookie && !options.storageStates) await context.addCookies([options.cookie]);
       const page = await context.newPage();
       const collector = new ConsoleCollector();
       watchConsole(page, collector);
@@ -131,6 +147,7 @@ export async function qaRoom(
         vars: { clients: String(options.clients), seat: String(seat) },
         startedAt,
         autoGameFrame: true,
+        ...(options.frameSelection ? { frameSelection: options.frameSelection } : {}),
       });
       clients.push({ seat, viewport, context, player, console: collector, recordingStartedAt });
     }

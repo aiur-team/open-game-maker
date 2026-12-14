@@ -3,6 +3,7 @@ import { create } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
 import { pollWithAccess } from '../../lib/api/poll-access';
+import { codedError } from '../build-chat/composer-errors';
 
 // The creator's conversation with the Executor, through the API's owner-only proxy of aiur's thread
 // (aiur-team/aiur#8034). The thread is one conversation for the whole instance, so it lives in one store that the
@@ -23,7 +24,10 @@ export type ThreadMessage = {
   confirmedAppSend?: boolean;
 };
 type Page = { messages: ThreadMessage[]; next_after: number; queued: ThreadMessage[] };
-export type ThreadContext = { game_id?: string; screen?: string };
+export type ThreadContext = { game_id?: string; screen?: string; element?: PointedContext };
+// An element the owner pointed at from the chat bar (#2490). The crop goes with the next send as a screenshot.
+export type PointedContext = { component: string; label?: string; viewport: string; build: string };
+export type Pointed = PointedContext & { route: string; crop?: Blob };
 export type ThreadAttachment = {
   upload_id: string;
   kind: 'image' | 'audio' | 'video' | 'screenshot';
@@ -43,6 +47,7 @@ type ThreadStore = {
   after: number;
   loaded: boolean;
   open: boolean;
+  pointed: Pointed | undefined;
   setOpen(open: boolean): void;
 };
 
@@ -54,6 +59,7 @@ export const useThreadStore = create<ThreadStore>()((set) => ({
   after: 0,
   loaded: false,
   open: false,
+  pointed: undefined,
   setOpen: (open) => set({ open }),
 }));
 
@@ -63,6 +69,15 @@ export function openThread(): void {
 
 export function closeThread(): void {
   useThreadStore.getState().setOpen(false);
+}
+
+// Opens the thread with what the owner pointed at waiting to go with the next message.
+export function openThreadPointing(pointed: Pointed): void {
+  useThreadStore.setState({ pointed, open: true });
+}
+
+export function clearPointed(): void {
+  useThreadStore.setState({ pointed: undefined });
 }
 
 // Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, and 503 when
@@ -97,7 +112,15 @@ export function useThreadAccess(creatorId: string | undefined, sessionId?: strin
 // The store holds one creator's thread; another account signed in on this device starts empty.
 function own(creatorId: string): void {
   if (useThreadStore.getState().owner !== creatorId)
-    useThreadStore.setState({ owner: creatorId, journal: [], queued: [], local: [], after: 0, loaded: false });
+    useThreadStore.setState({
+      owner: creatorId,
+      journal: [],
+      queued: [],
+      local: [],
+      after: 0,
+      loaded: false,
+      pointed: undefined,
+    });
 }
 
 // Reads every page after the last position seen. A page shorter than the limit is the end.
@@ -264,7 +287,7 @@ export async function sendThreadMessage(
   context: ThreadContext,
   attachments: ThreadAttachment[],
   clientRequestId: string = crypto.randomUUID(),
-): Promise<void> {
+): Promise<ThreadMessage> {
   const local: ThreadMessage = {
     id: `local-${clientRequestId}`,
     role: 'operator',
@@ -286,6 +309,10 @@ export async function sendThreadMessage(
         ...(attachments.length > 0 ? { attachments } : {}),
       },
     });
+    if (message.delivery === 'outcome_unknown') {
+      void pull(creatorId).catch(() => undefined);
+      throw codedError('executor_delivery_unknown', 'The Executor did not confirm delivery.');
+    }
     useThreadStore.setState((state) => ({
       local: state.local.map((item) =>
         item.id === local.id
@@ -293,11 +320,12 @@ export async function sendThreadMessage(
           : item,
       ),
     }));
+    void pull(creatorId).catch(() => undefined);
+    return message;
   } catch (error) {
     useThreadStore.setState((state) => ({ local: state.local.filter((item) => item.id !== local.id) }));
     throw error;
   }
-  void pull(creatorId).catch(() => undefined);
 }
 
 // The note a send carries about where the creator was is for the Executor; the thread shows only what they wrote.

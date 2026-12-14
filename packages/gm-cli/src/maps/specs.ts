@@ -2,7 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { CardIndex, ResolvedCard } from '@ogm/asset-cards';
-import { layoutMetrics, validateLayoutSpec, type MapLayoutSpec } from '@ogm/contracts';
+import { layoutMetrics, layoutSourceMatches, validateLayoutSpec, type MapLayoutSpec } from '@ogm/contracts';
 
 import { relKey, walk } from '../packs/hashwalk.js';
 
@@ -76,6 +76,15 @@ async function loadSpec(abs: string, path: string, cards: Map<string, ResolvedCa
     .filter((key) => metrics[key] !== computed[key])
     .map((key) => `tags.computed.${key} is ${computed[key]} but the graph gives ${metrics[key]}`);
   if (!metrics.endpoints_ok) errors.push('a connection names a room that does not exist');
+  if (!metrics.areas_ok) errors.push('a room area does not match its polygon');
+  if (metrics.total_area_cells !== computed.total_area_cells)
+    errors.push(
+      `tags.computed.total_area_cells is ${computed.total_area_cells} but the graph gives ${metrics.total_area_cells}`,
+    );
+  if (spec.extraction.status === 'image-only') errors.push('image-only extraction has no layout graph');
+  if (!layoutSourceMatches(spec, sourceCard))
+    errors.push('source content hash does not match the source card or its primary file');
+  if (sourceCard && sourceCard.map?.layout_spec.id !== spec.id) errors.push('source card does not link this layout');
   const allowed = sourceCard?.resolved.rights.uses.includes('derive-layout') === true;
   return { path, spec, sourceCard, allowed, errors };
 }

@@ -27,7 +27,7 @@ afterEach(() => vi.useRealTimers());
 describe('mGBA shim module', () => {
   it('needs only a manifest: an empty design document and no editor controls', async () => {
     const { module, mounted } = setup();
-    expect(module.manifest).toBe(manifest);
+    expect(module.manifest).toMatchObject({ ...manifest, wasmRuntime: { family: 'emscripten', webgl: true } });
     expect(module.controls).toEqual([]);
     expect(emptyDesignSchema.parse(undefined)).toEqual({ schemaVersion: 1, globals: {}, entities: {} });
     const game = await mounted;
@@ -70,6 +70,67 @@ describe('mGBA shim module', () => {
     game.pause();
     expect(emit).toHaveBeenCalledExactlyOnceWith('checkpoint', {});
     game.dispose();
+  });
+
+  it('checkpoints an observation consumed by the SDK rollback snapshot, once', async () => {
+    const { module, emit, sram, file, mounted, setDisk } = setup({ manifest, panels: () => [] });
+    const game = await mounted;
+    try {
+      sram.attach(file);
+      sram.started();
+      setDisk(new Uint8Array([7]));
+      expect(game.serialize().data).toBe(btoa('\x07'));
+      game.applyDesign!(module.designSchema.parse(undefined), []);
+      expect(emit).toHaveBeenCalledExactlyOnceWith('checkpoint', {});
+
+      emit.mockClear();
+      setDisk(new Uint8Array([8]));
+      const written = game.serialize();
+      expect(written.data).toBe(btoa('\x08'));
+      game.onSaveWritten?.(written);
+      game.pause();
+      expect(emit).not.toHaveBeenCalled();
+    } finally {
+      game.dispose();
+    }
+  });
+
+  it('checkpoints an unsent same-task snapshot when the game pauses', async () => {
+    const { emit, sram, file, mounted, setDisk } = setup();
+    const game = await mounted;
+    try {
+      sram.attach(file);
+      sram.started();
+      setDisk(new Uint8Array([7]));
+      expect(game.serialize().data).toBe(btoa('\x07'));
+      game.pause();
+      expect(emit).toHaveBeenCalledExactlyOnceWith('checkpoint', {});
+    } finally {
+      game.dispose();
+    }
+  });
+
+  it('reannounces editor panels while startup is held and on resume', async () => {
+    vi.useFakeTimers();
+    const panels = [{ id: 'tuning', visible: true }];
+    const { setPanels, mounted } = setup({ manifest, panels: () => panels });
+    const game = await mounted;
+    try {
+      game.pause();
+      setPanels.mockClear();
+      vi.advanceTimersByTime(SRAM_POLL_MS);
+      expect(setPanels).toHaveBeenCalledExactlyOnceWith(panels);
+
+      vi.advanceTimersByTime(29 * SRAM_POLL_MS);
+      setPanels.mockClear();
+      vi.advanceTimersByTime(SRAM_POLL_MS);
+      expect(setPanels).not.toHaveBeenCalled();
+
+      game.resume();
+      expect(setPanels).toHaveBeenCalledExactlyOnceWith(panels);
+    } finally {
+      game.dispose();
+    }
   });
 
   it('passes a restored save to the core and serializes none before the game has one', async () => {

@@ -1,0 +1,200 @@
+import { Fragment, useRef } from 'react';
+import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
+import { GlassPane, GlassStatus, GlassTag, GlassWorkCard } from '../../components/glass';
+import { Icon } from '../../components/Icon';
+import { BuildOrderConnections } from './BuildOrderConnections';
+import type { WorkerBuild } from './BuildTracker';
+
+export type ActivityBuildMedia = ReadonlyMap<
+  string,
+  { image?: string; worker?: Pick<WorkerBuild, 'state' | 'percent'> }
+>;
+
+type Props = {
+  order: BuildOrderDocument;
+  gameId: string;
+  media?: ActivityBuildMedia;
+  desktop: boolean;
+  onOpen(ticket: BuildOrderTicket): void;
+};
+
+const incompleteDependency = (state: string | null) => state === 'blocking' || state === 'terminal_unsatisfied';
+const estimate = (hours: number | null) => (hours == null ? undefined : `~${hours} h`);
+
+function TicketState({ status }: { status: string }) {
+  switch (status) {
+    case 'human-review':
+      return <GlassStatus tone="you">Waiting on you</GlassStatus>;
+    case 'ci-wait':
+      return <GlassStatus tone="wait">Waiting for checks</GlassStatus>;
+    case 'error':
+      return <GlassStatus tone="fail">Stopped</GlassStatus>;
+    case 'done':
+    case 'closed':
+      return <GlassStatus tone="done">Done</GlassStatus>;
+    case 'running':
+      return <GlassStatus tone="work">Working</GlassStatus>;
+    case 'failed':
+      return <GlassStatus tone="fail">Failed</GlassStatus>;
+    case 'not_planned':
+      return <GlassStatus tone="wait">Not planned</GlassStatus>;
+    case 'queued':
+      return <GlassStatus tone="wait">Queued</GlassStatus>;
+    case 'planned':
+    case 'open':
+      return <GlassStatus tone="wait">Planned</GlassStatus>;
+    default:
+      return <GlassStatus tone="wait">Status unknown</GlassStatus>;
+  }
+}
+
+export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Props) {
+  const graph = useRef<HTMLDivElement>(null);
+  const findTickets = (ids: string[]) =>
+    ids.flatMap((id) => {
+      const ticket = order.byId.get(id);
+      return ticket ? [ticket] : [];
+    });
+  const critical = findTickets(order.critical_path.tickets);
+  const scheduled = new Set<string>();
+  const waves = new Map<number | null, { label: string; tickets: BuildOrderTicket[] }>();
+  for (const wave of order.waves) {
+    const members = findTickets(wave.tickets).filter((ticket) => {
+      if (scheduled.has(ticket.id)) return false;
+      scheduled.add(ticket.id);
+      return true;
+    });
+    const existing = waves.get(wave.index);
+    if (existing) existing.tickets.push(...members);
+    else waves.set(wave.index, { label: wave.label, tickets: members });
+  }
+  for (const ticket of order.tickets) {
+    if (scheduled.has(ticket.id)) continue;
+    const wave = waves.get(ticket.wave);
+    if (wave) wave.tickets.push(ticket);
+    else
+      waves.set(ticket.wave, {
+        label: ticket.wave == null ? 'No published wave' : `Wave ${ticket.wave}`,
+        tickets: [ticket],
+      });
+  }
+  const waiting = new Set(
+    order.edges
+      .filter((edge) => edge.kind === 'depends_on' && edge.fromKind === 'ticket' && incompleteDependency(edge.state))
+      .map((edge) => edge.from),
+  );
+  const { progress } = order;
+  const metrics = [
+    ['Complete', progress.percent == null ? '—' : `${Math.round(progress.percent)}%`, 'work'],
+    ['Done', progress.done ?? '—', undefined],
+    ['Open', progress.open ?? '—', undefined],
+    ['Waiting', order.status === 'known' ? waiting.size : '—', 'fail'],
+    ['Total', progress.total ?? '—', undefined],
+    ['Critical path', estimate(order.critical_path.hours) ?? '—', 'you'],
+  ] as const;
+  const cover = (ticket: BuildOrderTicket) => ({
+    image: media?.get(`${gameId}:${ticket.number}`)?.image,
+    fallbackKey: ticket.number == null ? ticket.id : String(ticket.number),
+  });
+  const open = (ticket: BuildOrderTicket) => (ticket.number == null ? undefined : () => onOpen(ticket));
+  const wavesPane = (
+    <div key="waves" className="activity-build-graph" ref={graph} aria-label="Build order waves">
+      {[...waves]
+        .sort(([left], [right]) => (left ?? Number.MAX_SAFE_INTEGER) - (right ?? Number.MAX_SAFE_INTEGER))
+        .map(([index, wave]) => {
+          const estimates = wave.tickets.flatMap((ticket) =>
+            ticket.estimate_hours == null ? [] : [ticket.estimate_hours],
+          );
+          const hours =
+            estimates.length === wave.tickets.length && estimates.length > 0
+              ? estimate(estimates.reduce((total, value) => total + value, 0))
+              : undefined;
+          return (
+            <section key={index ?? 'unassigned'} aria-label={wave.label} className="activity-build-wave">
+              <h3 className="activity-caption">
+                {wave.label} <GlassTag size="sm">{wave.tickets.length}</GlassTag>
+                {hours && <small>{hours}</small>}
+              </h3>
+              <div className="activity-build-cards">
+                {wave.tickets.map((ticket) => {
+                  const running = media?.get(`${gameId}:${ticket.number}`)?.worker;
+                  const state = running?.state;
+                  const status =
+                    state === 'human-review' || state === 'ci-wait' || state === 'error' ? state : ticket.status;
+                  return (
+                    <div key={ticket.id} data-build-ticket={ticket.id}>
+                      <GlassWorkCard
+                        {...cover(ticket)}
+                        variant="build-order-wave"
+                        title={ticket.title}
+                        detail={estimate(ticket.estimate_hours)}
+                        critical={ticket.critical}
+                        blocked={waiting.has(ticket.id)}
+                        progress={
+                          status === 'human-review' || status === 'running'
+                            ? (running?.percent ?? ticket.progress_percent)
+                            : undefined
+                        }
+                        progressTone={status === 'human-review' ? 'you' : 'work'}
+                        status={<TicketState status={status} />}
+                        onSelect={open(ticket)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      <BuildOrderConnections mapRef={graph} order={order} direction="vertical" />
+    </div>
+  );
+  const pathPane = (
+    <GlassPane key="critical-path" className="activity-build-path" surface="card">
+      <h3 className="activity-caption">
+        <span className="activity-build-path-phone">Path</span>
+        <span className="activity-build-path-desktop">Critical path</span>
+      </h3>
+      {critical.length > 0 && (
+        <div className="activity-build-chain">
+          {critical.map((ticket, index) => (
+            <Fragment key={ticket.id}>
+              {index > 0 && <Icon name="caretRight" />}
+              <GlassWorkCard
+                {...cover(ticket)}
+                variant="build-order-path"
+                compact
+                title={ticket.title}
+                onSelect={open(ticket)}
+              />
+            </Fragment>
+          ))}
+        </div>
+      )}
+      <div className="activity-build-legend">
+        <span data-state="cleared">Cleared</span>
+        <span data-state="blocking">Blocking</span>
+      </div>
+    </GlassPane>
+  );
+  return (
+    <div className="activity-build-order">
+      {order.status !== 'known' && (
+        <p role="status">{order.statusReason ?? 'Build order information may be incomplete.'}</p>
+      )}
+      <GlassPane className="activity-build-metrics" surface="card">
+        <dl>
+          {metrics.map(([label, value, tone]) => (
+            <div key={label} data-desktop={label === 'Done' || label === 'Total' ? '' : undefined}>
+              <dt className="activity-caption">{label}</dt>
+              <dd className="activity-number" data-tone={tone}>
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </GlassPane>
+      {desktop ? [wavesPane, pathPane] : [pathPane, wavesPane]}
+    </div>
+  );
+}

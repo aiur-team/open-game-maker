@@ -39,6 +39,19 @@ describe('createAiurClient', () => {
     await expect(client.state()).resolves.toEqual(fixture('state'));
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('http://127.0.0.1:4000/api/v1/state');
   });
+  it('wakes the daemon poll without requesting a ticket transition', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ requested: true }, 202));
+    const signal = new AbortController().signal;
+
+    await createAiurClient(daemon, fetchImpl).refresh(signal);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe('http://127.0.0.1:4000/api/v1/refresh');
+    expect(init).toMatchObject({ method: 'POST', signal });
+    expect(init?.body).toBeUndefined();
+    expect(new Headers(init?.headers).get('x-aiur-request')).toBe('1');
+  });
   it('forwards cancellation signals for worker state and progress reads', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
@@ -166,6 +179,33 @@ describe('createAiurClient', () => {
     });
   });
 
+  it('sends rework to a cold daemon whose parser has not loaded Base', async () => {
+    let warmed = false;
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
+      const { command } = JSON.parse(String(init?.body)) as { command: string };
+      if (command === 'status') warmed = true;
+      return command === 'rework' && !warmed
+        ? jsonResponse({ error: { code: 'call_refused', reason: 'unknown_on_build', detail: 'Base' } }, 422)
+        : jsonResponse({ ...(fixture('control') as Record<string, unknown>), output: '__AIUR_CONTROL_EXIT__:0' });
+    });
+
+    await expect(
+      createAiurClient(daemon, fetchImpl).rework('42', 'QA note', 'review-round:qa'),
+    ).resolves.toBeUndefined();
+    const calls = fetchImpl.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(calls.map((call) => call.command)).toEqual(['rework', 'status', 'rework']);
+    expect(calls[0].expression).toBe(calls[2].expression);
+    expect(new Set(calls.map((call) => call.request_id)).size).toBe(3);
+    const refused = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ error: { code: 'call_refused', reason: 'not_allowlisted' } }, 422));
+    await expect(createAiurClient(daemon, refused).rework('42', 'QA note', 'key')).rejects.toMatchObject({
+      status: 422,
+      code: 'call_refused',
+    });
+    expect(refused).toHaveBeenCalledOnce();
+  });
+
   it('sends stable rework keys and encodes the reason as data', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () =>
       jsonResponse({
@@ -174,7 +214,7 @@ describe('createAiurClient', () => {
       }),
     );
     const client = createAiurClient(daemon, fetchImpl);
-    const reason = '<!-- gm-review-verdict:one -->\nNotes: "quoted"';
+    const reason = '<!-- gm-review-verdict:one -->\nNotes: "quoted" #{not_code()} \\';
     await client.rework('42', reason, 'review-round:one');
     await client.rework('42', reason, 'review-round:one');
     const first = JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body));

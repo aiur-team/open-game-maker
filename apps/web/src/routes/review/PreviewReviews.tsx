@@ -17,7 +17,6 @@ import type { Round } from './RoundReviews';
 export type Preview = {
   ticket: string;
   buildId: string;
-  accessId: string;
   createdAt: string;
   pendingMessage?: string;
   title?: string;
@@ -85,6 +84,7 @@ export function PreviewCard({
   const actualReReview = pending ? suffix?.[1] === 'required' : reReview;
   const swipeControls = swipe && !pending;
   const [frameError, setFrameError] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
   const path = `/games/${encodeURIComponent(gameId)}/previews/${encodeURIComponent(preview.ticket)}`;
   const checkParams = new URLSearchParams({ build: preview.buildId, preview: preview.ticket });
   const checkUrl = new URL(`/g/${encodeURIComponent(gameId)}/review-play-test?${checkParams}`, window.location.origin)
@@ -143,24 +143,42 @@ export function PreviewCard({
   });
   useEffect(() => {
     if (!container.current || !design.data || !gate.checked) return;
+    setFrameReady(false);
+    setFrameError(false);
     const frame = mountGameFrame({
       container: container.current,
       gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
       gameId,
-      buildId: preview.accessId,
+      buildId: preview.buildId,
+      authenticatedAssets: true,
       preview: true,
+      previewTicket: preview.ticket,
       mode: 'play',
       design: design.data,
-      onState: (state) => setFrameError(state.bridgeState === 'error'),
+      onState: (state) => {
+        setFrameError(state.bridgeState === 'error');
+        setFrameReady(state.bridgeState !== 'error' && state.firstFrame === true);
+      },
     });
     return () => frame.dispose();
-  }, [design.data, gameId, preview.accessId, swipeControls, gate.checked]);
+  }, [design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
   const content = (
     <>
       <RoundMedia
         media={media}
         playable={
-          <div className="review-deck-playable">
+          <div
+            className="review-deck-playable"
+            data-qa-preview-state={
+              design.isError || gate.failed || frameError
+                ? 'error'
+                : gate.pending || (gate.checked && !frameReady)
+                  ? 'loading'
+                  : gate.checked
+                    ? 'ready'
+                    : 'unchecked'
+            }
+          >
             <div className="review-deck-playable-frame" ref={container} />
             {!gate.checked && !design.isError ? <p role="status">Not checked on iPhone</p> : null}
             {frameError || design.isError ? <p role="status">The game did not load.</p> : null}

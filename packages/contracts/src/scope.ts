@@ -20,6 +20,7 @@ export const AudioDirection = z
 
 export const ScopeChoices = z
   .object({
+    title: z.string().trim().min(1).max(120).optional(),
     genre: shortText,
     vibe: shortText,
     family: shortText,
@@ -67,12 +68,6 @@ export const AgreedScope = z
   })
   .strict();
 
-export const ScopeRevisionRequest = z
-  .object({
-    expectedRevision: z.number().int().positive(),
-  })
-  .strict();
-
 export const ScopeSession = z
   .object({
     id: Id,
@@ -107,12 +102,10 @@ export function audioDirectionText(direction: AudioDirection): string {
 
 export type AgreedScope = z.infer<typeof AgreedScope>;
 export type AgreedScopeTicket = z.infer<typeof AgreedScopeTicket>;
-export type ScopeRevisionRequest = z.infer<typeof ScopeRevisionRequest>;
 export type ScopeSession = z.infer<typeof ScopeSession>;
 
 export const scopeSchemas = {
   'scope.choices.v1': ScopeChoices,
   'scope.agreed.v1': AgreedScope,
-  'scope.revision-request.v1': ScopeRevisionRequest,
   'scope.session.v1': ScopeSession,
 } satisfies Record<string, z.ZodType>;

@@ -6,14 +6,16 @@ import {
   SCENE_IMAGE_ANCHOR_Y,
   smallScaleIntSceneAdapter,
   SMALLSCALEINT_SCENE_ADAPTER,
-  type SceneDrawPiece,
+  type SceneDrawPiece as SpriteDrawPiece,
 } from '@gm/pack-smallscaleint/scene';
-import type { SceneDoc, ScenePackAdapter } from '@ogm/contracts/browser';
+import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type ScenePackAdapter } from '@ogm/contracts/browser';
+import { modelPack } from './model-pack';
 
 import type { Cell } from './edit';
 
 export type Point = { x: number; y: number };
-export type Sprites = Record<string, { facings: Record<string, string> }>;
+export type Sprites = Record<string, { facings: Record<string, string>; model?: string }>;
+export type SceneDrawPiece = SpriteDrawPiece & { rotation?: number };
 
 /**
  * What the map maker needs from a scene's pack (#1209): its placement rules and how to draw and pick its pieces. The
@@ -59,7 +61,8 @@ function smallScaleInt(sprites: Sprites): MapPack {
 }
 
 export function packFor(doc: SceneDoc, sprites: Sprites): MapPack | undefined {
-  return doc.packAdapter === SMALLSCALEINT_SCENE_ADAPTER ? smallScaleInt(sprites) : undefined;
+  if (doc.packAdapter === SMALLSCALEINT_SCENE_ADAPTER) return smallScaleInt(sprites);
+  return doc.packAdapter === SCENE_MODEL_PACK_ADAPTER ? modelPack(doc) : undefined;
 }
 
 /** `t1:pack/tiles/environment/chest-a1@2026-11-01` → `Chest a1`, for labels a screen reader reads. */
@@ -80,5 +83,3 @@ export function assetLabels(assets: readonly string[]): Map<string, string> {
     }),
   );
 }
-
-export type { SceneDrawPiece };

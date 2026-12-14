@@ -1,5 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 import { serve } from '@hono/node-server';
 
@@ -13,6 +14,12 @@ export async function startLocalGamesHost(root: string, appOrigin: string) {
       root,
       version: 'system-test',
       workerScript: fileURLToPath(new URL('../../../../packages/host/dist/game-cache.js', import.meta.url)),
+      frameRuntimeSource: readFileSync(
+        new URL('../../../../packages/host/dist/frame-runtime.bundle.js', import.meta.url),
+        'utf8',
+      ),
+      artifactProofSecret: 'test-artifact-proof-secret',
+      requireGameGrants: true,
       authorize: async () => true,
     }).fetch,
     hostname: '127.0.0.1',

@@ -90,11 +90,19 @@ if (loadMinutes > 0) {
     ).run(randomBytes(16).toString('hex'), now + 86400000, sessionToken, now, now, owner.id);
     loadTargets.games = db.prepare('SELECT id FROM games').all().map((row) => row.id);
     loadTargets.builds = db
-      .prepare("SELECT game_id AS gameId, id AS buildId FROM builds WHERE status = 'published' ORDER BY rowid DESC LIMIT 20")
-      .all();
+      .prepare("SELECT b.game_id AS gameId, b.id AS buildId FROM builds b JOIN games g ON g.id = b.game_id WHERE b.status = 'tested' AND b.artifact = 'present' AND g.owner_id = ? ORDER BY b.rowid DESC LIMIT 20")
+      .all(owner.id)
+      .filter(({ gameId, buildId }) => /^[A-Za-z0-9_-]+$/.test(gameId) && /^[A-Za-z0-9_-]+$/.test(buildId));
   } finally {
     db.close();
   }
+}
+// The isolated replay has no production game files. The access-only workload
+// needs complete-build markers to exercise authorization rather than 404s.
+for (const { gameId, buildId } of loadTargets.builds) {
+  const build = join(dirs.games, gameId, buildId);
+  await mkdir(build, { recursive: true, mode: 0o700 });
+  await writeFile(join(build, '.complete'), '');
 }
 const run = promisify(execFile);
 if (assetsMode === 'copy') {
@@ -309,7 +317,7 @@ async function load(minutes) {
     [1, () => ({ path: '/api/catalog/assets?limit=50', headers: auth })],
     [1, () => ({ path: '/healthz' })],
     ...(loadTargets.builds.length
-      ? [[1, () => ({ method: 'POST', path: '/api/v1/artifacts/grant', headers: json, body: JSON.stringify(pick(loadTargets.builds)) })]]
+      ? [[1, () => ({ method: 'POST', path: '/api/v1/artifacts/access', headers: json, body: JSON.stringify(pick(loadTargets.builds)) })]]
       : []),
   ];
   const total = mix.reduce((sum, [weight]) => sum + weight, 0);

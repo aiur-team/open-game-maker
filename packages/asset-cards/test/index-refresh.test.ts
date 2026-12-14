@@ -14,12 +14,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { INDEX_PATH, buildIndex, loadIdIndex, loadIndex, type CardIndex } from '../src/index.js';
-import { ID_INDEX_PATH } from '../src/id-index.js';
+import { ID_INDEX_PATH, readPublishedCards } from '../src/id-index.js';
 import { libraryCopy } from './helpers.js';
 
 const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
 const ORC_FILE = 'packs/kenney-mini-dungeon/cards/character-orc.card.json';
 const TILE_FILE = 'packs/kenney-tiny-dungeon/cards/tiles/tile-0097.card.json';
+const TILE = 't1:kenney-tiny-dungeon/tiles/tile-0097@1.0';
 const COLLECTION_FILE = 'packs/kenney-mini-dungeon/collection.card.json';
 
 /** The fixture plus a sound set in its own pack, every file dated well before any index is written. */
@@ -95,9 +96,8 @@ function damageUnnoticed(root: string, path: string): () => void {
   };
 }
 
-function content(index: CardIndex): Omit<CardIndex, 'built'> {
-  const { built: _built, ...rest } = index;
-  return rest;
+function content(index: CardIndex): CardIndex {
+  return { ...index, built: '' };
 }
 
 describe('per-pack index refresh', () => {
@@ -138,6 +138,24 @@ describe('per-pack index refresh', () => {
       'vision-input',
     ]);
     expect(content(refreshed)).toEqual(content(full));
+  });
+
+  it('checks a reused pack against its original samples when locking', async () => {
+    const root = library();
+    await loadIndex(root);
+    const restore = damageUnnoticed(root, TILE_FILE);
+    await edit(root, ORC_FILE, (card) => (card.title = 'Orc Chief'));
+    await loadIndex(root);
+
+    const tile = { ids: [TILE], requireCurrentSources: true };
+    try {
+      expect(await readPublishedCards(root, tile)).toBeUndefined();
+      const orc = await readPublishedCards(root, { ids: [ORC], requireCurrentSources: true });
+      expect(orc?.cards[0]?.title).toBe('Orc Chief');
+    } finally {
+      restore();
+    }
+    expect((await readPublishedCards(root, tile))?.cards[0]?.id).toBe(TILE);
   });
 
   it('drops a removed pack and adds a new one in library order', async () => {

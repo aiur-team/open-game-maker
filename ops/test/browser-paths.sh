@@ -15,6 +15,7 @@ expect packages/host/
 expect packages/gm-cli/
 expect packages/iframe-bridge/ # @gm/host depends on it
 expect services/api/ # the web system tests start the API from source
+expect scripts/test/ # shared setup for the API and gm-cli browser test suites
 expect pnpm-lock.yaml
 expect .github/workflows/
 refuse packages/core-release/ # no browser tests, and no browser suite depends on it

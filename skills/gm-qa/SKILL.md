@@ -17,7 +17,9 @@ into one run directory (`--out`, default `shots/qa`) so `gm qa look` sees the wh
 2. `gm qa drive --url <build> --journey games/<name>/qa/journeys/<j>.json`: plays one solo journey and records
    `journey.mp4` and `journey.gif`. A missing expect fails the journey and stops it there, with a `fail-<n>.png`; a
    console error while it plays fails it too.
-3. `gm qa room --url <build> --journey <room>.json --clients 2-4`: seat 0 (desktop) creates the room, the others
+3. `gm qa room --url <build> --journey <room>.json --clients 2 --storage-states <host-state>,<guest-state>`:
+   provide one Playwright storage state per client, each signed in as a distinct authorized user; keep these files outside
+   the repository. Seat 0 (desktop) creates the room, the others
    (phone, desktop, phone) join with what it read. Checks seats, the countdown within `countdownSpreadMs` on every
    client, seat 0's move seen by the others, and the last seat dropping and rejoining. Writes `room.png` (tiled) and
    `room.mp4` (stacked). `gm qa room --local` runs this game's local build through the seeded network simulator
@@ -32,7 +34,8 @@ into one run directory (`--out`, default `shots/qa`) so `gm qa look` sees the wh
    look was answered yes; an unanswered look, a look whose still changed since it was answered, or a missing clip
    reports `unchecked` (exit 1), not pass.
 
-The Executor runs all four against a game's newest build with `ops/bin/ogm-qa <slug>` on the host.
+The Executor runs all four against a game's newest build with
+`ops/bin/ogm-qa <slug> --storage-states <host-state>,<guest-state>` on the host.
 
 ## Every mode: `gm qa playtest`
 
@@ -83,6 +86,11 @@ the signed-in app with `gm run --frame app` (storage state from `ops/bin/ogm-qa-
 A journey is JSON in `games/<name>/qa/journeys/`. It follows a path of edges in the game's flow diagram
 (`design/flow/flow.md`), and the journeys together cover every edge. Points and regions are viewport fractions, so one journey fits both
 sizes. `{name}` is a value a `read` step saved; room journeys also have `{clients}` and `{seat}`.
+
+A handheld solo journey sets `"profile": "miyoo-mini-flip"` or another input profile ID from
+`packages/host/src/profiles/`. The profile sets the screen size and the available buttons and sticks. Use positional
+button names such as `"east"`, `"up"`, and `"menu"` so a journey works with the device's printed labels. Press a
+button in the first pad step after navigating to claim the fake controller on the host page.
 
 | Step | Does |
 | --- | --- |

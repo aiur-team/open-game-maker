@@ -2,12 +2,13 @@
 /*
  * UI library gate (core #2424). Fails when the app, site or game host overlay gains a style the UI library should own:
  * a raw colour, a box-shadow or backdrop-filter recipe, or a raw button/input/select/dialog/progress/tab/toast element
- * (the markup patterns of ui-audit.mjs). Only the library itself (apps/web/src/components/glass and the token files) is
+ * (the markup patterns of ui-audit.mjs). Only the shared Glass components and the token files are
  * exempt. Violations that predate the gate are counted per file in ui-lint-baseline.json; a file may not exceed its
  * count, and the baseline may only shrink.
  *
  *   node apps/web/tools/ui-lint.mjs                  check against the baseline (CI)
  *   node apps/web/tools/ui-lint.mjs --base <ref>     also refuse a baseline that grew since <ref>
+ *   --baseline-since <ref>                          also compare first-parent baselines from <ref> (empty: all)
  *   node apps/web/tools/ui-lint.mjs --update         lower the baseline to the current counts (never raises one)
  *   node apps/web/tools/ui-lint.mjs --card <ref>     JSON for a review card: library components and violations on
  *                                                    lines changed since the merge base with <ref>
@@ -20,7 +21,7 @@ import { dirname, join, relative } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { LIBRARY, OWN } from './ui-audit.mjs';
+import { LIBRARY, LIBRARY_DIRECTORIES, OWN } from './ui-audit.mjs';
 
 export const BASELINE = 'apps/web/tools/ui-lint-baseline.json';
 
@@ -31,7 +32,7 @@ export const SURFACES = [
 ];
 
 /* The library and the token files are the only places these styles may live. */
-export const ALLOWED = ['apps/web/src/components/glass/', 'apps/web/src/glass-tokens.css', 'apps/web/src/tokens.css'];
+export const ALLOWED = [...LIBRARY_DIRECTORIES, 'apps/web/src/glass-tokens.css', 'apps/web/src/tokens.css'];
 
 const RULES = [
   ['raw-colour', /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(\s*[\d.]/g],
@@ -235,8 +236,20 @@ function main(argv) {
   }
 
   let failed = false;
-  const base = option('--base');
-  if (base && !/^0+$/.test(base)) {
+  const bases = new Set([option('--base')]);
+  const since = option('--baseline-since');
+  if (since !== undefined) {
+    const range = since ? `${since}..HEAD` : 'HEAD';
+    const revisions = git(root, ['log', '--first-parent', '--format=%H', range, '--', BASELINE]);
+    if (revisions === undefined) {
+      console.error(`ui-lint: cannot read baseline history for ${range}`);
+      return 1;
+    }
+    bases.add(since);
+    for (const revision of revisions.trim().split('\n')) bases.add(revision);
+  }
+  for (const base of bases) {
+    if (!base || /^0+$/.test(base)) continue;
     const previous = readJson(git(root, ['show', `${base}:${BASELINE}`]) ?? '');
     if (previous) {
       for (const { file, rule, was, now } of growth(previous, baseline)) {

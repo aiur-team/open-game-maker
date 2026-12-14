@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ticket chat</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="workcard.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}</style>
+</helmet>
+<div class="g phone rim chat">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="height:auto">
+<a class="orb sm" href="Activity.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="row wk pic" style="flex:1;min-width:0;min-height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding-top:8px;padding-bottom:8px"><img class="wk-img" src="/_blob/872297a93885b712cae462724579bd64" alt="">
+<div class="wk-t" style="display:flex;align-items:baseline;gap:8px"><span class="h3 t" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Forest road</span><span class="num" style="color:#74c8ed;font-size:18px">55%</span></div>
+<div class="bar thin"><b style="width:55%"></b></div>
+</div>
+<a class="orb sm" href="https://github.com" aria-label="Open the issue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
+</div>
+<div class="thread" style="position:absolute;left:14px;right:14px;top:90px;bottom:96px;overflow:hidden;justify-content:flex-end">
+<div class="msg sys">Started from the plan · step 4 of 11</div>
+<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Searched 2,117 map layouts for forest roads</div>
+<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Laid the road from the approved forest set</div>
+<div class="msg a">Round 2 is up.<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Forest road round 2" style="height:170px"></div>
+<div class="msg me">Make the bend wider near the camp</div>
+<div class="step"><span class="pulse" style="width:8px;height:8px;background:#74c8ed;box-shadow:none"></span>Placing tree clusters</div>
+</div>
+<div style="position:absolute;left:12px;right:12px;bottom:18px">
+<dc-import name="ChatComposer" placeholder="Message the agent" hint-size="100%,52px"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

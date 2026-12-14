@@ -156,7 +156,7 @@
   gap: 6px;
   margin: 0 0 12px;
 }
-.ticket-detail-chips > a {
+.ticket-detail-chips > a[target='_blank'] {
   display: inline-grid;
   place-items: center;
   min-height: 30px;
@@ -168,7 +168,7 @@
   font: 700 13px var(--display);
   text-decoration: none;
 }
-.ticket-detail-chips > a .icon {
+.ticket-detail-chips > a[target='_blank'] .icon {
   width: 16px;
   height: 16px;
 }

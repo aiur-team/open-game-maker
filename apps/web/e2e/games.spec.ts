@@ -250,18 +250,18 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   test.skip(testInfo.project.name !== 'phone', 'phone layout assertion');
   await page.goto('/all?test&spotlight=g_2');
 
-  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
-  const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
   const create = page.getByRole('button', { name: 'New game' });
   const close = page.getByRole('button', { name: 'Close game' });
   await expect(play).toBeEnabled({ timeout: 30_000 });
   await expect(create).toHaveCount(0);
 
-  // The approved list (#1639, Kevin 2026-12-01) sizes Play and Edit at 50px and the X at 40px on a phone.
-  for (const target of [play, edit]) {
-    const box = (await target.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(50);
-  }
+  // The spotlight's Play orb and Edit have matching touch targets (#2821).
+  const playBox = (await play.boundingBox())!;
+  expect(playBox.height).toBeGreaterThanOrEqual(50);
+  expect(playBox.width).toBe(playBox.height);
+  expect(await edit.boundingBox()).toMatchObject({ width: playBox.width, height: playBox.height });
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(40);
 
   await close.click();
@@ -299,6 +299,43 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   expect(plusStyle).toEqual({ backgroundColor: 'rgba(0, 0, 0, 0)', color: buttonStyle.color });
 
   await expect(create.getByText('New game', { exact: true })).toHaveCount(0);
+});
+
+test('fits the spotlight actions at maximum text size with a landscape safe-area inset', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone landscape layout assertion');
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
+    games: Array<Record<string, unknown>>;
+  };
+  await page.route('**/api/v1/games', (route) =>
+    route.fulfill({ json: { games: fixture.games.map((game) => ({ ...game, canManageAccess: true })) } }),
+  );
+  await page.setViewportSize({ width: 780, height: 360 });
+  await page.addInitScript(() => localStorage.setItem('ogm.settings', JSON.stringify({ textScale: 2 })));
+  await page.goto('/all?test&spotlight=g_2');
+  await page.addStyleTag({ content: '.games-screen { --safe-l: 47px; }' });
+
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
+  const settings = page.getByRole('button', { name: 'Goblin Cellar settings' });
+  await expect(play).toBeEnabled();
+  await expect(edit).toBeVisible();
+  await expect(settings).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const playBox = (await play.boundingBox())!;
+  expect(playBox.width).toBe(playBox.height);
+  expect(await edit.boundingBox()).toMatchObject({ width: playBox.width, height: playBox.height, y: playBox.y });
+  const { button, text } = await edit.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return { button: element.getBoundingClientRect().toJSON(), text: range.getBoundingClientRect().toJSON() };
+  });
+  expect(text.left).toBeGreaterThan(button.left + 1);
+  expect(text.right).toBeLessThan(button.right - 1);
+
+  const actionsBox = (await page.locator('.games-spotlight-actions').boundingBox())!;
+  const settingsBox = (await settings.boundingBox())!;
+  expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(actionsBox.x + actionsBox.width);
 });
 
 test('orders the library after playing two games', async ({ page }) => {
@@ -423,6 +460,65 @@ test('opens the cog tools in place and keeps the game close', async ({ page }, t
   await expect(closeGame).toBeVisible();
   await closeGame.focus();
   await expect(closeGame).toBeFocused();
+});
+
+test('wraps landscape tags without replacing the game actions', async ({ page }) => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
+    games: Array<Record<string, unknown>>;
+  };
+  const game = fixture.games.find(({ id }) => id === 'g_2')!;
+  game.canManageAccess = true;
+  game.tags = [
+    'Solo',
+    'Puzzle',
+    'Versus',
+    'Online',
+    'Pixel art',
+    'Turn based',
+    'AnUninterruptedCreatorSuppliedTagThatMustRemainInsideTheGameDetailColumn',
+  ];
+  await page.route('**/api/v1/games', (route) => route.fulfill({ json: { games: fixture.games } }));
+  await page.route('**/api/v1/games/*/access', (route) =>
+    route.fulfill({
+      json: { users: [{ email: 'kim@example.com', name: 'Kim', userId: 'u1', role: 'maker', access: 'edit' }] },
+    }),
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/all?test&spotlight=g_2');
+  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
+  await expect(play.locator('svg')).toBeVisible();
+  await expect(edit.locator('svg')).toBeVisible();
+  await expect(play.getByText('Play', { exact: true })).toHaveCount(0);
+  await expect(edit.getByText('Edit', { exact: true })).toHaveCount(0);
+  await expect(play).toHaveCSS('box-shadow', /0px 12px 30px -10px/);
+  await expect(edit).toHaveCSS('box-shadow', /0px 10px 30px -10px/);
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  const tags = page.getByRole('list', { name: 'Tags' });
+  await expect
+    .poll(() =>
+      tags.evaluate((element) => ({
+        multipleRows:
+          new Set(Array.from(element.children, (tag) => Math.round(tag.getBoundingClientRect().top))).size > 1,
+        overflow: element.scrollWidth - element.clientWidth,
+      })),
+    )
+    .toEqual({ multipleRows: true, overflow: 0 });
+  await expect(play.locator('svg')).toBeVisible();
+  await expect(edit.locator('svg')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Goblin Cellar settings' }).click();
+  await page
+    .locator('.mf-tool')
+    .getByRole('button', { name: /^Access/ })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Access', exact: true })).toBeVisible();
+  await expect(page.getByText('Owner', { exact: true })).toBeVisible();
+  await page.locator('.mf-tool').getByRole('button', { name: 'Back' }).click();
+  await play.click();
+  await expect(page).toHaveURL(/\/g\/g_2\?(?:v=main&)?mode=play$/);
 });
 
 for (const viewport of [

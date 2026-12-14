@@ -73,6 +73,7 @@ export function rungOfLabels(labels: readonly string[]): FidelityPhase | undefin
 export const CommandAnswerBody = z
   .object({
     option_id: z.string().regex(/^[a-z0-9_-]{1,32}$/),
+    expected_version: z.number().int().positive().optional(),
     review: CommandReview.optional(),
     // Set when the creator approved the ticket's rung with this answer; it must be the ticket's next rung.
     advance: CommandAdvance.optional(),

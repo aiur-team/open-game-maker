@@ -4,6 +4,7 @@
 source "$(dirname "$0")/lib.sh"
 
 script="$(cd "$(dirname "$0")/../bin" && pwd)/ogm-index-freshness"
+asset_cards="$(cd "$(dirname "$script")/../../packages/asset-cards" && pwd)"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 OGM_INDEX_LOCK="$tmp/index.lock"
@@ -11,21 +12,30 @@ g() { git -c user.name=t -c user.email=t@example.invalid "$@"; }
 
 repo=$tmp/repo root=$tmp/assets
 g init -q -b main "$repo"
-mkdir -p "$repo/scripts/assets" "$repo/packages/asset-cards/src" "$root/index"
+mkdir -p "$repo/scripts/assets" "$repo/packages/asset-cards/src" "$root/index" "$root/packs"
+fixture_pack="$asset_cards/test/fixtures/library/packs/kenney-mini-dungeon"
+test_pack="$root/packs/kenney-mini-dungeon"
+mkdir -p "$test_pack/cards"
+cp "$fixture_pack/collection.card.json" "$test_pack/"
+cp "$fixture_pack/cards/character-orc.card.json" "$test_pack/cards/"
 echo v1 >"$repo/scripts/assets/build_catalog.py"
 echo v1 >"$repo/packages/asset-cards/src/build.ts"
 echo v1 >"$repo/packages/asset-cards/src/maps.ts"
 g -C "$repo" add -A
 GIT_COMMITTER_DATE='2026-11-20T00:00:00Z' g -C "$repo" commit -qm builders
-for f in catalog.json index/cards.index.json index/maps.index.json; do
-  echo '{}' >"$root/$f" && touch -d '2026-11-24T00:00:00Z' "$root/$f"
-done
+ln -s "$asset_cards/dist" "$repo/packages/asset-cards/dist"
+echo '{"packs":[]}' >"$root/catalog.json"
+echo '{}' >"$root/index/maps.index.json"
+touch -d '2026-11-24T00:00:00Z' "$root/catalog.json" "$root/index/maps.index.json"
+node "$asset_cards/scripts/build-index.mjs" "$root" >/dev/null
 
-# Fakes: the heavy runner records each rebuild and stamps the index it writes; gm returns one map unless told to fail.
+# The heavy runner records each rebuild and runs the card writer on the small fixture.
+# gm returns one map unless told to fail.
 cat >"$tmp/run" <<EOS
 #!/usr/bin/env bash
 echo "\$*" >>"$tmp/runs"
-case "\$*" in *maps\ index*) touch "$root/index/maps.index.json" ;; *index:build*) touch "$root/index/cards.index.json" ;;
+case "\$*" in *maps\ index*) touch "$root/index/maps.index.json" ;;
+  *index:build*) node "$asset_cards/scripts/build-index.mjs" "$root" ;;
   *build_catalog*) touch "$root/catalog.json" ;; esac
 EOS
 cat >"$tmp/gm" <<EOS
@@ -64,6 +74,71 @@ touch -d '2026-11-24T00:00:00Z' "$root/catalog.json"
 run rebuild >/dev/null
 assert_eq "python3 -I scripts/assets/build_catalog.py
 pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "catalog then card index"
+
+# An interrupted card publication must be repaired even when its JSON is newer than the builders.
+rm "$tmp/runs" "$root/index/cards.ids.sqlite"
+touch -d '2026-11-24T00:00:00Z' "$root/index/catalog-search.sqlite"
+rc=0; out=$(run check) || rc=$?
+[[ $rc == 1 && $out == *"index/cards.ids.sqlite is missing"* && $out == *"index/catalog-search.sqlite predates index/cards.index.json"* ]] ||
+  fail "incomplete SQLite publication: $rc $out"
+run rebuild >/dev/null
+assert_eq "pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "one build repairs both snapshots"
+
+# Older writers can install legacy SQLite files after the new JSON, defeating mtime checks.
+change_meta() {
+  node --input-type=module - "$root/index/$1" "$2" "$3" <<'NODE'
+import { DatabaseSync } from 'node:sqlite';
+const [path, key, value] = process.argv.slice(2);
+const db = new DatabaseSync(path);
+db.prepare('UPDATE meta SET value = ? WHERE key = ?').run(value, key);
+db.close();
+NODE
+}
+change_meta cards.ids.sqlite publishedFormat legacy
+change_meta catalog-search.sqlite version 7
+change_meta catalog-search.sqlite built 9999999999999
+rc=0; out=$(run check) || rc=$?
+[[ $rc == 1 && $out == *"index/cards.ids.sqlite has an unsupported format or does not match index/cards.index.json"* && $out == *"index/catalog-search.sqlite has an unsupported format"* ]] ||
+  fail "legacy SQLite publications with current mtimes: $rc $out"
+rm "$tmp/runs"
+run rebuild >/dev/null
+assert_eq "pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "one build upgrades both snapshots"
+rc=0; out=$(run check) || rc=$?
+assert_eq '0:' "$rc:$out" "the repaired formats are fresh"
+
+# A current-format sidecar may still belong to a previous JSON generation.
+cp -p "$root/index/cards.index.json" "$root/index/cards.next.json"
+mv "$root/index/cards.next.json" "$root/index/cards.index.json"
+rc=0; out=$(run check) || rc=$?
+assert_eq '1:index/cards.ids.sqlite has an unsupported format or does not match index/cards.index.json
+index/catalog-search.sqlite has an unsupported format or does not match index/cards.index.json' "$rc:$out" "sidecars for a different JSON generation are stale"
+run rebuild >/dev/null
+rc=0; out=$(run check) || rc=$?
+assert_eq '0:' "$rc:$out" "the repaired sidecars match the current JSON"
+
+# Intake atomically replaces cards. A matching SQLite publication still needs repairing if its sources changed.
+card="$test_pack/cards/character-orc.card.json"
+node --input-type=module - "$card" <<'NODE'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+const path = process.argv[2];
+const card = JSON.parse(readFileSync(path, 'utf8'));
+writeFileSync(`${path}.next`, JSON.stringify({ ...card, title: 'Updated Orc' }));
+renameSync(`${path}.next`, path);
+NODE
+rc=0; out=$(run check) || rc=$?
+assert_eq '1:index/cards.ids.sqlite predates changes to pack directories or collection cards' "$rc:$out" "an atomic card edit marks the publication stale"
+rm "$tmp/runs"
+run rebuild >/dev/null
+assert_eq "pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "one card build republishes the edited card"
+rc=0; out=$(run check) || rc=$?
+assert_eq '0:' "$rc:$out" "publications are fresh after the edited card is rebuilt"
+
+# A checkout may get this check before building the new helper.
+mv "$repo/packages/asset-cards/dist" "$tmp/dist"
+rc=0; out=$(run check 2>&1) || rc=$?
+assert_eq '1:index/cards.ids.sqlite publication check needs the @ogm/asset-cards build
+index/catalog-search.sqlite publication check needs the @ogm/asset-cards build' "$rc:$out" "a missing checker schedules the card build"
+mv "$tmp/dist" "$repo/packages/asset-cards/dist"
 
 # A missing index is stale; an empty map search fails the rebuild and the smoke check.
 rm "$root/index/maps.index.json"

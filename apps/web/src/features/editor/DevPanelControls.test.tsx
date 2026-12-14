@@ -37,12 +37,13 @@ it('groups declared controls and resets a changed value to the shipped default',
 
 it('offers declared colour swatches and sends the selected colour', () => {
   const command = vi.fn();
+  const nonColour = 'linear-gradient(red, blue)';
   const color: ControlDecl = {
     id: 'world.tint',
     label: 'Tint',
     scope: 'global',
     path: '/globals/world.tint',
-    widget: { kind: 'color', palette: ['#ffffff', '#000000'] },
+    widget: { kind: 'color', palette: ['#ffffff', '#000000', nonColour] },
     default: '#ffffff',
   };
   render(
@@ -55,4 +56,5 @@ it('offers declared colour swatches and sends the selected colour', () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Tint: #000000' }));
   expect(command).toHaveBeenCalledWith({ op: 'set', control: 'world.tint', targets: 'global', value: '#000000' });
+  expect(screen.getByRole('button', { name: `Tint: ${nonColour}` }).style.backgroundImage).toBe('');
 });

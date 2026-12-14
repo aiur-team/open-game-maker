@@ -22,7 +22,7 @@ import '../../features/commands-inbox/review-deck.css';
 import '../games/games.css';
 import '../slice/slice.css';
 
-type LiveAccess = { gameId: string; accessId: string; version: string; design: { rev: number; doc: DesignDoc } };
+type LiveAccess = { gameId: string; version: string; design: { rev: number; doc: DesignDoc } };
 
 function liveAwayKey(slug: string, ticket: string): string {
   return `ogm.live.away.${encodeURIComponent(slug)}.${encodeURIComponent(ticket)}`;
@@ -75,6 +75,7 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
     queryFn: () =>
       api<LiveAccess>(
         `/games/${encodeURIComponent(game.data!.id)}/live/${encodeURIComponent(ticket)}${generation === null ? '' : `?generation=${encodeURIComponent(generation)}`}`,
+        { headers: { 'x-ogm-live-transport': '1' } },
       ),
     enabled: !!game.data?.id && !!ticket && !!principal,
     retry: false,
@@ -119,9 +120,11 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
       container: container.current,
       gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
       gameId: live.gameId,
-      buildId: live.accessId,
+      buildId: live.version,
+      authenticatedAssets: true,
       live: true,
       liveVersion: live.version,
+      liveTicket: ticket,
       mode: 'play',
       design: live.design,
       params: scenario ? { scenario } : {},
@@ -143,12 +146,12 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
       setFrame(undefined);
       setPaused(awayHold.current);
     };
-  }, [live, scenario]);
+  }, [live, scenario, ticket]);
   useEffect(() => {
     if (state === 'ready' && awayHold.current) frame?.pause();
   }, [frame, state]);
   return (
-    <main className="slice-screen review-deck-playable">
+    <main className="slice-screen review-deck-playable is-game-playing">
       <div className="review-deck-playable-frame" ref={container} />
       {frame && live && !paused ? (
         <div className="studio-menu-control">
@@ -173,18 +176,21 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
           build="draft"
           frame={frame}
           gameId={live.gameId}
-          saveContext={{ branch: 'main', buildId: live.accessId }}
+          saveContext={{ branch: 'main', buildId: live.version }}
           saves={false}
           onLeave={() => void navigate('/all')}
           bugLog={() => `game ${live.gameId}\nbuild live-${ticket}\nmode play\nbridge ${frame.state().bridgeState}`}
           captureBugStills={game.data?.owner ? captureBugStills : undefined}
-          onFileBug={async (text, log, attempt, captures) => {
+          onFileBug={async (text, log, attempt, captures, _replay, play) => {
             setBugContext({ gameId: live.gameId, buildHash: `live-${ticket}` });
             if (game.data?.owner) {
               const result = await fileBug(
-                { admit: admitJob, report: (input) => sendReport({ ...input, omitError: true }) },
+                {
+                  admit: admitJob,
+                  report: (input) => sendReport({ ...input, omitError: true, requireDelivery: true }),
+                },
                 { gameId: live.gameId, branchId: 'main', owner: true },
-                { text, log, attempt, captures },
+                { text, log, attempt, captures, signal: play?.signal },
               );
               if (result.jobId) {
                 void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(live.gameId) });

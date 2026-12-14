@@ -1,0 +1,76 @@
+.has-executor-chat-bar {
+  --executor-chat-clearance: calc(80px + env(safe-area-inset-bottom));
+}
+
+.executor-chat-bar {
+  position: fixed;
+  z-index: calc(var(--ogm-component-overlay-z) + 2);
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  height: 56px;
+  border-radius: var(--ogm-radius-pill);
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+}
+.executor-chat-bar[hidden] {
+  display: none;
+}
+.executor-chat-bar > .ogm-glass-orb {
+  width: 44px;
+  height: 44px;
+}
+.executor-chat-bar > .executor-chat-bar-text {
+  min-width: 0;
+  min-height: 44px;
+  justify-content: flex-start;
+  padding-inline: 0;
+  font: 700 14px var(--ogm-font-body);
+}
+.executor-chat-bar-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.has-executor-chat-bar .app-chrome > main {
+  padding-bottom: var(--executor-chat-clearance);
+}
+.executor-point-overlay {
+  position: fixed;
+  z-index: calc(var(--ogm-component-overlay-z) + 2);
+  inset: 0;
+}
+.executor-point-outline {
+  position: fixed;
+  pointer-events: none;
+  outline: 3px solid var(--ogm-role-chat);
+  outline-offset: 3px;
+  border-radius: var(--ogm-radius-lg);
+}
+.executor-point-outline span {
+  position: fixed;
+  width: max-content;
+  overflow: hidden;
+  background: var(--ogm-role-chat);
+  color: var(--ogm-ink-dark);
+  font: 800 12px var(--ogm-font-body);
+  border-radius: var(--ogm-radius-pill);
+  padding: 4px 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.executor-point-name {
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+}
+.executor-point-name strong,
+.executor-point-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

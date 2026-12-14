@@ -73,7 +73,9 @@ it('sends the selected option and note together and opens its ticket conversatio
     ),
   );
   expect(await screen.findByText(/More contrast/)).toBeVisible();
-  expect(screen.getByText('Working')).toBeVisible();
+  const working = screen.getByRole('status');
+  expect(working).toHaveTextContent('Working');
+  expect(working).toHaveClass('ogm-glass-chat-step');
   expect(screen.getByText('I will adjust it.')).toBeVisible();
   expect(api).toHaveBeenCalledWith('/games/g/tickets/45/conversation');
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));

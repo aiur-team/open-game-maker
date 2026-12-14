@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 
-import { AiurHttpError, AiurUnavailableError, type AiurClient } from '@ogm/aiur-client';
+import { AiurHttpError, AiurUnavailableError, hasCompleteTicketUsage, type AiurClient } from '@ogm/aiur-client';
 import { readDaemonLabelPrefix } from '@ogm/builder';
-import type { ScopeChoices } from '@ogm/contracts';
+import { CREATOR_AUDIENCE_MARKER, type ScopeChoices } from '@ogm/contracts';
 import type { Db } from '@ogm/db';
 
 import type { DraftScopeAssistant } from '../app/registry.js';
@@ -65,6 +65,7 @@ export async function createDraftScopeTicket(input: {
   draftId: string;
   choices: ScopeChoices;
   hardCapMicroUsd: number;
+  offerQuickReplies?: boolean;
   beforeDispatch?: () => void;
   issues: Pick<IssuesClient, 'create' | 'ensureLabel' | 'findByMarkers' | 'close'>;
   aiur: Pick<AiurClient, 'enqueueTodo' | 'setSpendCap'>;
@@ -86,6 +87,14 @@ export async function createDraftScopeTicket(input: {
         body: [
           'This is a temporary, pre-Finish scope conversation. The creator has not created a game yet.',
           'Use the shared assistant to discuss and refine the game scope with the creator.',
+          ...(input.offerQuickReplies
+            ? [
+                'For a single scope question with two to five short choices, offer buttons with the `emit_event` tool. Use `name: "decision.requested"` and the question as `message`.',
+                'In `payload` include `question`, `kind: "native_question"`, `audience: "creator"`, `authority: "human_required"`, `reversibility: "reversible"`, and `blocking: false`. Give each item in `options` an `id` matching `[a-z0-9_-]{1,32}` and a short visible `label`.',
+                `Set \`context: { authority_basis: "product", long_context_markdown: "${CREATOR_AUDIENCE_MARKER}" }\`.`,
+                'Accept a button answer or an ordinary chat reply. Ask in chat if the tool is unavailable or rejects the request.',
+              ]
+            : []),
           'Do not create or modify files, branches, commits, or pull requests. Do not provision a game repository or daemon.',
           'When the creator agrees, reply with the complete agreed scope as JSON in a fenced `ogm-scope` block.',
           'The JSON must include `session_id`, `revision: 1`, `title`, `summary`, `scope`, `tickets`, `complexity`, `open_questions`, and `ideas`.',
@@ -153,7 +162,7 @@ export function createDraftScopeAssistant(input: {
     return daemon ? input.clientForSlug(daemon.slug) : null;
   };
   return {
-    async create({ draftId, choices, hardCapMicroUsd, beforeDispatch }) {
+    async create({ draftId, choices, hardCapMicroUsd, offerQuickReplies, beforeDispatch }) {
       const aiur = await clientForRepo(input.repo);
       if (!aiur) throw new DraftScopeNotDispatched('shared_aiur_unavailable');
       return createDraftScopeTicket({
@@ -161,6 +170,7 @@ export function createDraftScopeAssistant(input: {
         draftId,
         choices,
         hardCapMicroUsd,
+        ...(offerQuickReplies ? { offerQuickReplies } : {}),
         ...(beforeDispatch ? { beforeDispatch } : {}),
         issues: input.issues,
         aiur,
@@ -215,8 +225,7 @@ export function createDraftScopeAssistant(input: {
       try {
         const state = await aiur.state(AbortSignal.timeout(5_000));
         if (!state.running.some((entry) => entry.issue_identifier === ticket)) return true;
-        const usage = await aiur.usage(ticket);
-        return usage.state === 'available' && usage.totals.api_equivalent.coverage.status === 'complete';
+        return hasCompleteTicketUsage(await aiur.usage(ticket));
       } catch {
         return false;
       }

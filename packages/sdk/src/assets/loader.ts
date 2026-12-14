@@ -1,4 +1,5 @@
 import { assetManifestSchema, cachePlanSchema, type AssetManifest, type Tier } from '@ogm/contracts/assets';
+import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 import {
   Group,
   ImageBitmapLoader,
@@ -56,6 +57,7 @@ const TIER_CHAINS = {
   desktop: ['desktop', '*'],
   mobile: ['mobile', 'desktop', '*'],
   low: ['low', 'mobile', 'desktop', '*'],
+  mini: ['mini', '*'],
 } as const satisfies Record<Tier, readonly (Tier | '*')[]>;
 
 function absoluteUrl(url: string): string {
@@ -65,7 +67,8 @@ function absoluteUrl(url: string): string {
     if (!globalThis.location?.href) {
       throw new TypeError(`Asset manifest URL must be absolute outside a browser: ${url}`);
     }
-    return new URL(url, globalThis.location.href).toString();
+    const base = readOfflineFrameIdentity() ? document.baseURI : globalThis.location.href;
+    return new URL(url, base).toString();
   }
 }
 
@@ -253,13 +256,13 @@ export class AssetLoader {
         const results = await Promise.allSettled(
           [...files].map(async (file) => {
             const bytes = await this.#fetchFile(file);
-            const storage = isPrivatePreviewUrl(this.#manifestUrl)
-              ? undefined
-              : (this.#cacheStorage ?? globalThis.caches);
-            if (storage) {
+            if (!isPrivatePreviewUrl(this.#manifestUrl)) {
               try {
-                const cache = await storage.open(ASSET_CACHE_NAME);
-                await cache.put(new URL(file, this.#manifestUrl).toString(), new Response(bytes.slice(0)));
+                const storage = this.#cacheStorage ?? globalThis.caches;
+                if (storage) {
+                  const cache = await storage.open(ASSET_CACHE_NAME);
+                  await cache.put(new URL(file, this.#manifestUrl).toString(), new Response(bytes.slice(0)));
+                }
               } catch {
                 // Loading remains usable when browser storage is unavailable or full.
               }

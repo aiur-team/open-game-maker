@@ -11,6 +11,9 @@ export type LogLine = Record<string, unknown>;
 export interface AppDeps {
   db: Db;
   sqlite: Sqlite;
+  /** Present only while the operator's isolated review-daemon check is running. */
+  qaReviewDaemon?: import('../qa/daemon.js').QaReviewDaemon;
+  qaReviewDaemonLease?: string;
   /** Runs review Play checks asynchronously; missing means not checked. */
   reviewPlayGate?: (
     url: string,
@@ -24,6 +27,7 @@ export interface AppDeps {
     jobTokenSecret: string;
     blobSigningKey: string;
     appOrigin: string;
+    previewOrigins?: readonly string[];
     publicOrigin: string;
     roomsInternalUrl: string;
     roomsInternalSecret: string;
@@ -35,13 +39,18 @@ export interface AppDeps {
     // The main instance repository, parsed from OGM_INSTANCE_REPO.
     instanceRepo: { owner: string; name: string };
     qaInstanceRepo?: { owner: string; name: string };
+    qaAiurReleaseDir?: string;
     coreRepo?: { owner: string; name: string };
     pcCoreRepo?: { owner: string; name: string };
     instanceOwnerId?: string;
     gamesRoot: string;
+    newGameLogoWorkspace?: string;
+    assetsRoot?: string;
     // Off until #1505 ships private releases and their backfill: the game's tested main build is its playable build.
     artifactReleaseGate?: boolean;
+    gameReleaseCheck?: boolean;
     requireGameGrants?: boolean;
+    allowLegacyFrameAssets?: boolean;
     vapidKeyFile: string;
     assetWatchToken?: string;
     vapidSubject: string;
@@ -83,5 +92,11 @@ export interface AppDeps {
 }
 
 export type ApiBindings = {
-  Variables: { deps: AppDeps; principal: Principal; requestId: string; agentAuthenticated: boolean };
+  Variables: {
+    deps: AppDeps;
+    principal: Principal;
+    requestId: string;
+    agentAuthenticated: boolean;
+    sessionId?: string;
+  };
 };

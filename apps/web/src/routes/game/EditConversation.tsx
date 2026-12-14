@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MemberJob, VoiceTarget } from '@ogm/contracts';
+import { useAgentModelSettings } from '../../features/build-chat/AgentModelSettings';
 import { Chat } from '../../features/build-chat/Chat';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
+import { usePanelNavigation } from '../../features/editor/panel-navigation';
 import { useSession } from '../../lib/api/session';
 
 export function EditConversation({
@@ -13,6 +15,7 @@ export function EditConversation({
   completedJobId,
   onAdmitted,
   reading,
+  suspendEditorPortals = false,
   onMessages,
 }: {
   gameId: string;
@@ -23,9 +26,14 @@ export function EditConversation({
   completedJobId?: string;
   onAdmitted(id: string): void;
   reading: 'inline' | 'stacked';
+  suspendEditorPortals?: boolean;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
 }) {
   const { data: session } = useSession();
+  const { chatOpen } = usePanelNavigation();
+  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(
+    chatOpen && !suspendEditorPortals ? job : undefined,
+  );
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const lastCompleted = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -49,18 +57,26 @@ export function EditConversation({
     [session?.user?.id, gameId, sessionId, job?.id, admittedJobId],
   );
   return (
-    <Chat
-      key={`${gameId}:${branchId}`}
-      draft={{ gameId, branchId, title }}
-      job={job}
-      heading={false}
-      onBack={() => {}}
-      onAdmitted={onAdmitted}
-      onMessages={onMessages}
-      useAiurComposer
-      composerReading={reading}
-      dictationTarget={dictationTarget}
-      conversationVoiceTarget={dictationTarget}
-    />
+    <>
+      <div className="edit-conversation-settings-boundary" inert={settingsOpen}>
+        <Chat
+          key={`${gameId}:${branchId}`}
+          draft={{ gameId, branchId, title }}
+          job={job}
+          awaitingAdmittedJob={Boolean(admittedJobId && !job)}
+          heading={false}
+          headerActions={settingsButton}
+          suspendLimitSheet={settingsOpen || suspendEditorPortals}
+          onBack={() => {}}
+          onAdmitted={onAdmitted}
+          onMessages={onMessages}
+          showEditEstimate
+          composerReading={reading}
+          dictationTarget={dictationTarget}
+          conversationVoiceTarget={dictationTarget}
+        />
+      </div>
+      {settingsSheet}
+    </>
   );
 }

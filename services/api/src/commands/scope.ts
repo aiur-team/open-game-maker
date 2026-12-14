@@ -3,7 +3,7 @@ import { HttpError } from '../app/errors.js';
 import type { GameRow } from '../games/games.js';
 import { listJobs } from '../jobs/repo.js';
 import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
-import { isQaGame, QA_TICKET } from '../qa/state.js';
+import { isQaGame, isQaReviewTicket } from '../qa/state.js';
 import { qaWorkers } from '../qa/tickets.js';
 
 // A shared daemon can carry decisions from several games. Tracker state is the authority for unowned tickets.
@@ -15,7 +15,7 @@ export async function gameTicketFilter(
   // The QA game (#859) has no repository: its tickets are the QA ticket and the running tickets a QA check seeded.
   if (isQaGame(deps.db, game.id)) {
     const seeded = new Set(qaWorkers(deps).map((worker) => worker.ticket));
-    return (ticket) => ticket === QA_TICKET || seeded.has(ticket);
+    return (ticket) => isQaReviewTicket(ticket) || seeded.has(ticket);
   }
   const repoName = game.githubOwner && game.githubRepo ? `${game.githubOwner}/${game.githubRepo}`.toLowerCase() : null;
   const owned = new Set(

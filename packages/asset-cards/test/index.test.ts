@@ -362,7 +362,11 @@ describe('loadIndex', () => {
     const destination = await writeIndex(root, index);
 
     expect(JSON.parse(readFileSync(destination, 'utf8')).cards).toHaveLength(index.cards.length);
-    expect(readdirSync(join(root, 'index')).sort()).toEqual(['cards.ids.sqlite', 'cards.index.json']);
+    expect(
+      readdirSync(join(root, 'index'))
+        .filter((file) => file !== '.cards.index.lock')
+        .sort(),
+    ).toEqual(['cards.ids.sqlite', 'cards.index.json']);
   });
 
   it('keeps card trees marked indexignore out of the general index', async () => {

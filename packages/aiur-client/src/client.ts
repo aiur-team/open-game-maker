@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { AgentConversationSchema, type AgentConversation, type AgentConversationStart } from './agent-conversation.js';
+import { ConfiguredModelRoutesSchema, type ConfiguredModelRoutes } from './configured-models.js';
 import { AiurConfigError, AiurHttpError, AiurUnavailableError } from './errors.js';
 import {
   CancelResultSchema,
@@ -96,7 +97,9 @@ export type DecisionMediaFile = { mime: string; body: ReadableStream<Uint8Array>
 export interface AiurClient {
   readonly baseUrl: string;
   startAgentConversation(request: AgentConversationStart, signal?: AbortSignal): Promise<AgentConversation>;
+  configuredModelRoutes(signal?: AbortSignal): Promise<ConfiguredModelRoutes>;
   state(signal?: AbortSignal): Promise<AiurState>;
+  refresh(signal?: AbortSignal): Promise<void>;
   issue(id: string): Promise<IssueEntry>;
   usage(id: string): Promise<TicketUsage>;
   progress(id: string, limit?: number, signal?: AbortSignal): Promise<TicketProgress>;
@@ -172,6 +175,14 @@ type RequestOptions = {
 
 const ISSUE_ID = /^[1-9][0-9]{0,18}$/;
 const USD = /^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?$/;
+
+function controlRequestId(): string {
+  const bytes = randomBytes(16);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x70;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export function createAiurClient(
   daemon: AiurDaemon,
@@ -251,6 +262,9 @@ export function createAiurClient(
 
   return {
     baseUrl,
+    async refresh(signal = AbortSignal.timeout(15000)) {
+      await fetchResponse('POST', '/api/v1/refresh', { write: true, signal });
+    },
     async startAgentConversation(request, signal) {
       const { text, owner, client_request_id, path, skills, complexity, title } = request;
       const { body } = await fetchResponse('POST', '/api/v1/agent-conversations', {
@@ -259,6 +273,10 @@ export function createAiurClient(
         signal,
       });
       return parseContract(AgentConversationSchema, body);
+    },
+    async configuredModelRoutes(signal) {
+      const { body } = await fetchResponse('GET', '/api/v1/models', { signal: signal ?? AbortSignal.timeout(15_000) });
+      return parseContract(ConfiguredModelRoutesSchema, body);
     },
     async buildOrderFeatures(signal) {
       const { body } = await fetchResponse('POST', '/api/v1/control', {
@@ -355,28 +373,41 @@ export function createAiurClient(
     message: (id, text, messageId, signal, attachments) => sendMessage(id, text, messageId, signal, attachments),
     async rework(id, reason, key) {
       if (!ISSUE_ID.test(id) || !reason.trim() || !key.trim()) throw new TypeError('Invalid rework request');
-      const bytes = randomBytes(16);
-      bytes[6] = (bytes[6]! & 0x0f) | 0x70;
-      bytes[8] = (bytes[8]! & 0x3f) | 0x80;
-      const hex = bytes.toString('hex');
-      const requestId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
       const encoded = Buffer.from(reason).toString('base64');
       const encodedKey = Buffer.from(key).toString('base64');
-      const { body } = await fetchResponse('POST', '/api/v1/control', {
-        write: true,
-        signal: AbortSignal.timeout(45000),
-        body: {
-          contract: 'aiur.control.call',
-          contract_version: 2,
-          request_id: requestId,
-          expression: `Aiur.AgentControlCLI.rework(${JSON.stringify(id)}, Base.decode64!("${encoded}"), key: Base.decode64!("${encodedKey}"))`,
-          command: 'rework',
-          max_scope: 'write',
-          timeout_ms: 30000,
-        },
-      });
-      const result = parseContract(ControlResultSchema, body);
-      if (typeof result.output !== 'string' || !/__AIUR_CONTROL_EXIT__:0(?:\s|$)/u.test(result.output))
+      const expression = `Aiur.AgentControlCLI.rework(${JSON.stringify(id)}, Base.decode64!("${encoded}"), key: Base.decode64!("${encodedKey}"))`;
+      const call = (command: 'rework' | 'status', callExpression: string) =>
+        fetchResponse('POST', '/api/v1/control', {
+          write: true,
+          signal: AbortSignal.timeout(45000),
+          allowStatuses: command === 'rework' ? [422] : [],
+          body: {
+            contract: 'aiur.control.call',
+            contract_version: 2,
+            request_id: controlRequestId(),
+            expression: callExpression,
+            command,
+            max_scope: command === 'rework' ? 'write' : 'read',
+            timeout_ms: 30000,
+          },
+        });
+      let result = await call('rework', expression);
+      const refusal = result.body as { error?: { code?: unknown; reason?: unknown; detail?: unknown } } | null;
+      if (
+        result.response.status === 422 &&
+        refusal?.error?.code === 'call_refused' &&
+        refusal.error.reason === 'unknown_on_build' &&
+        refusal.error.detail === 'Base'
+      ) {
+        // A cold Aiur build can reject the Base atom before loading its literal parser. This refusal happens before
+        // execution, so a read-only control call can load the parser and the same keyed rework can be retried safely.
+        await call('status', 'Aiur.AgentControlCLI.status()');
+        result = await call('rework', expression);
+      }
+      if (!result.response.ok) throw httpError(result.response.status, result.body, baseUrl);
+      const { body } = result;
+      const parsed = parseContract(ControlResultSchema, body);
+      if (typeof parsed.output !== 'string' || !/__AIUR_CONTROL_EXIT__:0(?:\s|$)/u.test(parsed.output))
         throw new Error('aiur_rework_unconfirmed');
     },
     async ticketTranscript(id, cursor) {

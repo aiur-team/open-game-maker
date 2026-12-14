@@ -1,5 +1,5 @@
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { gameDir } from '../../outbox.js';
+import { gameDir, rethrowAmbiguousGame } from '../../outbox.js';
 import { composeSlots } from '../../image-compose.js';
 
 export const command: GmCommand = {
@@ -13,7 +13,8 @@ export const command: GmCommand = {
     let game = ctx.cwd;
     try {
       game = gameDir(ctx.cwd);
-    } catch {
+    } catch (error) {
+      rethrowAmbiguousGame(error);
       // Allow running directly from a game directory.
     }
     try {

@@ -17,6 +17,9 @@ The test checks that a mismatched SHA or digest cannot reuse a passing check, tw
 an update with missing credits reports its reason and keeps serving the previous build, and rollback appends a
 release that serves the first build's unchanged bytes.
 
+This fixture does not prove catalog reuse on another instance. For that acceptance, use the
+[second-host proof](external-game-second-host-proof.md) with a real supported entry.
+
 ## Executor host verification
 
 Use a disposable, authorized standalone fork and an isolated instance. Capture the fork URL, full source commits,

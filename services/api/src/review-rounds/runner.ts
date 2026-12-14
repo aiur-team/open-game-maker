@@ -22,7 +22,7 @@ import { settlePublishedChanges } from './published-changed.js';
 import { settlePreviewChanges } from './preview-changed.js';
 import { dispatchPublishedPrototypeVerdict } from './publish-verdict.js';
 import { grantedLiveWorkspace } from '../previews/live-workspace.js';
-import { isQaGame, QA_TICKET } from '../qa/state.js';
+import { isQaGame, isQaReviewTicket } from '../qa/state.js';
 import { markReviewAnswered } from './answer-guard.js';
 import { latestRoundForTicket, type ReviewRound } from './store.js';
 import { inboxDismissals, inboxMessageKey, settleInbox } from '../commands/dismissals.js';
@@ -80,7 +80,7 @@ export function createReviewSync(deps: {
     return {
       ...delivery,
       async rework(ticket: string, reason: string, round: ReviewRound) {
-        if (ticket === QA_TICKET && isQaGame(deps.db, gameId)) {
+        if (isQaReviewTicket(ticket) && isQaGame(deps.db, gameId)) {
           return delivery.rework(ticket, reason, round);
         }
         const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();

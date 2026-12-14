@@ -26,13 +26,19 @@ for (const viewport of viewports) {
     await page.getByRole('button', { name: 'Chat' }).click();
     const composer = page.locator('.edit-workspace-chat aiur-composer');
     await expect(composer).toBeVisible();
-    await revealAllButtons(composer);
+    await expect(composer.locator('[part="attach"]')).toBeVisible();
+    await expect(composer.locator('[part="mic"]')).toBeVisible();
+    const send = composer.locator('[part="send"]');
+    await expect(send).toBeHidden();
 
     const idle = await page.screenshot();
     await testInfo.attach(`edit-composer-${viewport.name}.png`, { body: idle, contentType: 'image/png' });
-    const report = await measure(composer, idle, ['attach', 'mic', 'voice', 'send']);
+    const report = await measure(composer, idle, ['attach', 'mic']);
     await composer.locator('textarea').fill('Make the goblins faster');
-    report.push(...(await measure(composer, await page.screenshot(), ['send'], ' (enabled)')));
+    await expect(send).toBeVisible();
+    await expect(send).toBeEnabled();
+    await expect(composer.locator('[part="mic"]')).toBeVisible();
+    report.push(...(await measure(composer, await page.screenshot(), ['mic', 'send'])));
 
     const failing = report.filter((line) => line.startsWith('FAIL'));
     expect(failing, report.join('\n')).toEqual([]);
@@ -65,16 +71,8 @@ async function openEditPage(page: Page): Promise<void> {
   });
 }
 
-/* Mic, two-way voice and attach show only when this browser's voice and upload probes pass; colour doesn't depend on that. */
-async function revealAllButtons(composer: Locator): Promise<void> {
-  await composer.evaluate((element) => {
-    for (const button of element.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[part]')) button.hidden = false;
-    element.setAttribute('data-recording', '');
-  });
-}
-
 /* One screenshot per state, cropped per button: a screenshot per button times out on a loaded runner. */
-async function measure(composer: Locator, shot: Buffer, parts: string[], state = ''): Promise<string[]> {
+async function measure(composer: Locator, shot: Buffer, parts: string[]): Promise<string[]> {
   const boxes = await composer.evaluate((element, names) => {
     const box = (node: Element) => {
       const rect = node.getBoundingClientRect();
@@ -84,8 +82,8 @@ async function measure(composer: Locator, shot: Buffer, parts: string[], state =
     return {
       card: box(root.querySelector('.card')!),
       buttons: names.map((name) => {
-        const button = root.querySelector<HTMLButtonElement>(`button[part="${name}"]`)!;
-        return { name, disabled: button.disabled, ...box(button) };
+        const button = root.querySelector(`button[part="${name}"]`)!;
+        return { name, ...box(button) };
       }),
     };
   }, parts);
@@ -93,10 +91,14 @@ async function measure(composer: Locator, shot: Buffer, parts: string[], state =
   const card = mode(pixelsIn(image, boxes.card, 1));
   return boxes.buttons.flatMap((button) => {
     const disc = pixelsIn(image, button, 0.9);
+    expect(disc.length, `${button.name} must be visible in the screenshot`).toBeGreaterThan(0);
     const face = mode(disc);
     const icon = disc.reduce((best, pixel) => (contrast(pixel, face) > contrast(best, face) ? pixel : best), face);
-    const label = `${button.name}${state || (button.disabled ? ' (disabled)' : '')}`;
-    return [line(`${label} icon on button`, icon, face), line(`${label} button on card`, face, card)];
+    const result = [line(`${button.name} icon on button`, icon, face)];
+    // Attach and Voice are identified by their icons. Send uses its filled face to mark the primary action.
+    if (button.name === 'send') result.push(line('send button on card', face, card));
+    else result.push(line(`${button.name} icon on card`, icon, card));
+    return result;
   });
 }
 

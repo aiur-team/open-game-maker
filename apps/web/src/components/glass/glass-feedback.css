@@ -1,0 +1,41 @@
+.ogm-glass-chat-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 4px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-message-system-font);
+  overflow-wrap: anywhere;
+}
+
+.ogm-glass-chat-step-check {
+  display: block;
+  flex: none;
+  color: var(--ogm-role-go);
+}
+
+.ogm-glass-chat-step-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ogm-role-chat);
+}
+
+.ogm-glass-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px;
+  color: var(--ogm-ink-muted);
+  font: 600 calc(18px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.ogm-glass-empty-icon svg {
+  display: block;
+  inline-size: 22px;
+  block-size: 22px;
+}

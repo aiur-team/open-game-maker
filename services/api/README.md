@@ -37,6 +37,22 @@ Optional `OGM_ASSETS_ROOT` (the `assets-local/` library) gives `GET /api/catalog
 thumbnails; without it packs are named by id. Each style set includes `requiresPrivateRepository`: creation must force
 private repository visibility when it is `true`. The field is `false` only when every referenced pack resolves to a
 recognized public SPDX license; `LicenseRef-*`, unknown, and missing licenses fail closed to `true`.
+All generated catalogue tiles carry a private preview marker. Before serving them, the API checks that the running
+commit service recognizes that marker; otherwise it serves the existing authorized preview. See
+`docs/reference/local-asset-library.md` for prewarming and deployment order.
+
+Catalogue audio peaks are generated once on first request and stored under the asset library's
+`index/waveform-peaks-v1/` directory; files over five minutes or 128 MiB and unreadable files use a flat line.
+The API needs `ffmpeg` and `ffprobe` on its PATH. To precompute existing audio on the library host, after building
+the API run:
+
+```sh
+OGM_ASSETS_ROOT=<asset-library> node services/api/dist/catalog/waveform-backfill.js
+```
+
+The library directory must be writable for peaks to survive API restarts. A read-only library uses an in-memory cache.
+The backfill reports unavailable or non-audio previews as skipped and exits nonzero when a playable file was deferred
+or its cache could not be persisted; fix the cause and rerun it.
 
 `OGM_VAPID_KEY_FILE` defaults to `~/.config/ogm/env/ogm-api.vapid.json`; the API creates the key pair with mode
 `0600` on first boot. Set `OGM_VAPID_SUBJECT` to the contact email used for the Web Push `mailto:` subject.
@@ -61,24 +77,6 @@ go to a context's `src/<context>/outbox.ts`, which exports `type` and `handle(li
 injectable for focused tests. Without an aiur client creator posts stay pending and nothing is polled. The trusted job
 launcher must call `registerWorkspace(sqlite, jobId, workspaceRoot)` before sandbox output is accepted; unregistered
 workspaces and lines naming another job are rejected.
-
-## Scope session image uploads
-
-`POST /api/v1/games/:gameId/scope/sessions/:sessionId/images` accepts one authenticated raw image body for the owner
-of an open scope session. Set `Content-Type` to an `image/*` media type; do not send multipart data. The compressed
-request body is limited to 10 MiB and uploads are limited to 10 per session and creator per minute. The API applies
-the source orientation, re-encodes the pixels as WebP without source metadata, appends a creator image message to the
-session's existing build-chat stream, mirrors the image as an authenticated attachment to the scope worker, and returns:
-
-```json
-{ "imageId": "m_…" }
-```
-
-`imageId` is the appended build-chat message id. The creation transport should upload each image before posting any
-accompanying text; no second attachment commit is required. The route returns `400 empty_image`, `413 image_too_large`,
-`415 unsupported_image_type`, `422 invalid_image`, or `429 rate_limited` for upload validation failures. Missing or
-mismatched sessions return `404 scope_session_not_found`, closed sessions return `409 scope_session_not_open`, and
-normal authentication and game-owner authorization errors remain `401` or `403`.
 
 ## Chat attachments
 

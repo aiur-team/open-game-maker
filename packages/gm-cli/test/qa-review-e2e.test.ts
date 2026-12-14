@@ -73,6 +73,48 @@ it('captures the shared ticket step failure and its URL at each size', async () 
   }
 });
 
+it('requires daemon fixtures for a daemon run and sends its lease only to review seeding', async () => {
+  ticketSteps.mockImplementation(async () => {});
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith('/review-fixtures') && init?.method === 'POST')
+      return Response.json({ gameId: 'g_qa', roundId: 'qa-round', decisionId: 'qa_test', mode: 'recorder' });
+    return Response.json({});
+  });
+  vi.stubGlobal('fetch', fetch);
+  const page = { url: () => 'https://app.example.test/all', close: async () => {}, screenshot: async () => {} };
+  const context = { addCookies: async () => {}, newPage: async () => page, close: async () => {} };
+  const browser = { newContext: async () => context } as unknown as Parameters<typeof reviewE2e>[0];
+  const results = await reviewE2e(browser, {
+    origin: 'https://app.example.test',
+    api: 'http://127.0.0.1:4300',
+    internalToken: 'test',
+    cookie: { name: 'session', value: 'test' },
+    out: tempDir(),
+    injectRegression: false,
+    breakMedia: false,
+    stamp: 'test',
+    daemonLease: 'a'.repeat(32),
+  });
+  expect(results.every((result) => result.failure?.includes('daemon'))).toBe(true);
+  const seed = fetch.mock.calls.find(
+    ([url, init]) => String(url).endsWith('/review-fixtures') && init?.method === 'POST',
+  );
+  expect(JSON.parse(String(seed?.[1]?.body))).toMatchObject({ daemonLease: 'a'.repeat(32) });
+  const deletes = fetch.mock.calls.filter(
+    ([url, init]) => String(url).includes('/review-fixtures') && init?.method === 'DELETE',
+  );
+  expect(deletes.length).toBeGreaterThan(0);
+  expect(deletes.every(([, init]) => new Headers(init?.headers).get('x-ogm-qa-daemon-lease') === 'a'.repeat(32))).toBe(
+    true,
+  );
+  const tickets = fetch.mock.calls.filter(
+    ([url, init]) => String(url).endsWith('/ticket-fixtures') && init?.method === 'POST',
+  );
+  expect(tickets.length).toBeGreaterThan(0);
+  expect(tickets.every(([, init]) => !('daemonLease' in JSON.parse(String(init?.body))))).toBe(true);
+  ticketSteps.mockReset();
+});
+
 it('captures the review page and named wait when opening the deck fails', async () => {
   openDeck.mockRejectedValueOnce(new Error('wait for review row QA review: timeout'));
   vi.stubGlobal(
@@ -581,6 +623,23 @@ describe('gm qa review-e2e', () => {
     expect(code).toBe(1);
     expect(out.at(-1)).toBe('exit=1 qa-review-e2e');
     expect(err.join('\n')).toContain('expired');
+  });
+
+  it('cleans up its own daemon lease if startup is refused', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('', { status: 409 }))
+      .mockResolvedValueOnce(new Response('', { status: 409 }));
+    vi.stubGlobal('fetch', fetcher);
+    const result = await gm(['qa', 'review-e2e', '--daemon'], {
+      home: host('OGM_QA_SESSION_COOKIE_NAME=s\nOGM_QA_SESSION_COOKIE=v\n'),
+    });
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('QA daemon start returned 409');
+    expect(fetcher.mock.calls.map(([, init]) => init?.method)).toEqual(['POST', 'DELETE']);
+    const [started, stopped] = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(started.lease).toMatch(/^[a-f0-9]{32}$/u);
+    expect(stopped).toEqual(started);
   });
 
   // Two runs at once share the host's one QA game: each clears and seeds its fixtures, so one wiped the other's cards

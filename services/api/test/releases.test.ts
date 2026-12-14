@@ -18,9 +18,37 @@ import {
   sha,
 } from './release-fixtures.js';
 import { insertBranch } from '../src/design/store.js';
+import { X } from './admin-fixture.js';
 import { asUser, installUsers, JOB_SECRET, makeApp } from './helpers.js';
 
 describe('release routes', () => {
+  it('includes the live release and version in admin oversight after publishing', async () => {
+    const { deps, source } = setup();
+    insertBuild(deps, source);
+    deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(ids.build, ids.main);
+    installUsers(deps, [X.admin]);
+    const { app } = await makeApp(deps);
+    const adminGames = async () => {
+      const response = await app.request('/api/v1/admin/games?includeDelisted=1', {
+        headers: asUser(X.admin.userId),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+
+    expect(await adminGames()).toMatchObject({
+      games: [{ id: ids.game, publishedReleaseId: null, publishedVersion: null }],
+    });
+
+    const response = await publish(app);
+    expect(response.status).toBe(201);
+    const release = (await response.json()) as { id: string; version: string };
+    expect(release).toMatchObject({ id: expect.any(String), version: expect.any(String) });
+    expect(await adminGames()).toMatchObject({
+      games: [{ id: ids.game, publishedReleaseId: release.id, publishedVersion: release.version }],
+    });
+  });
+
   it('lets another account retrieve the published build but not an unpublished design', async () => {
     const { deps, source } = setup();
     insertBuild(deps, source);
@@ -70,7 +98,11 @@ describe('release routes', () => {
       headers: asUser('u-player'),
     });
     expect(design.status).toBe(200);
-    expect(await design.json()).toMatchObject({ buildId: ids.build, doc: { globals: { 'world.gravity': 3 } } });
+    expect(await design.json()).toMatchObject({
+      buildId: ids.build,
+      branchId: ids.main,
+      doc: { globals: { 'world.gravity': 3 } },
+    });
     const legacy = await app.request(`/api/v1/games/${ids.game}/branches/main/design`, { headers: asUser('u-player') });
     expect(legacy.status).toBe(200);
     expect(await legacy.json()).toMatchObject({ rev: 1, buildId: ids.build, doc: { globals: { 'world.gravity': 3 } } });
@@ -512,7 +544,7 @@ describe('release routes', () => {
       releaseId: release.id,
       version: '1.0.0',
       buildId: ids.build,
-      buildUrl: `https://games.example.test/g/${ids.game}/${ids.build}/`,
+      buildUrl: new URL(`/g/${ids.game}?build=${ids.build}&mode=play&slice=1`, deps.config.appOrigin).href,
     });
     const unchanged = await app.request(`/api/v1/games/${ids.game}/published`, {
       headers: { ...asUser(ids.user), 'if-none-match': `"${release.id}"` },

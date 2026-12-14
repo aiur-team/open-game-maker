@@ -67,4 +67,23 @@ describe('gm assets scope (#2382)', () => {
     );
     expect((await gm(['assets', 'search', 'orc', '--game', 'sample-game'], { cwd: root, env })).code).toBe(2);
   });
+
+  it('selects a named game from an otherwise ambiguous workspace', async () => {
+    const { root, game, env } = workspace();
+    writeFileSync(join(root, 'gm.manifest.json'), '{}');
+    writeFileSync(join(root, 'package.json'), '{}');
+    const cwd = join(game, 'src');
+    mkdirSync(cwd);
+
+    const implicit = await gm(['assets', 'scope'], { cwd, env });
+    expect(implicit.err.join('\n')).toContain('ambiguous game location');
+    const scope = await gm(['assets', 'scope', 'include', 'pack', 'kenney-mini-dungeon', '--game', 'sample-game'], {
+      cwd,
+      env,
+    });
+    expect(scope.code, scope.err.join('\n')).toBe(0);
+    const results = await gm(['assets', 'search', 'orc', '--game', 'sample-game'], { cwd, env });
+    expect(results.code, results.err.join('\n')).toBe(0);
+    expect(results.out.join('\n')).toContain(ORC);
+  });
 });

@@ -1,0 +1,32 @@
+/* New Game music step (2026-11-30, awaiting review). Page-scoped like catalogue.css; uses the glass and catalogue tokens. */
+.cat .tabs.sm .gb{height:36px;padding:0 12px;font-size:13px}
+.cat .mlist{position:absolute;left:14px;right:0;bottom:0;overflow:hidden;display:flex;flex-direction:column;gap:14px;padding-right:14px;padding-bottom:120px}
+.cat .mgrp{display:flex;flex-direction:column;gap:2px}
+.cat .mgh{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 4px}
+.cat .mgh .h3{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .mgh .fb.ic{margin-left:auto;width:36px;height:36px;min-width:36px}
+.cat .mrow{min-height:52px;gap:8px}
+.cat .mrow .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .mrow .t .sub{font-variant-numeric:tabular-nums}
+.cat .mplay{background:rgba(242,234,214,.08);flex:none}
+.cat .mplay .i-pause{display:none}
+.cat .mplay[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
+.cat .mplay[aria-pressed="true"] .i-play{display:none}
+.cat .mplay[aria-pressed="true"] .i-pause{display:block}
+.cat .mrow>a.fb.ic{flex:none;color:var(--muted)}
+.cat .gb.mw{flex:none;width:44px;height:36px;min-width:44px;padding:0;color:var(--muted)}
+.cat .gb.mw[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
+.cat .gb.mart{width:100%;justify-content:space-between;height:48px;padding:0 10px 0 16px}
+.cat .gb.mart[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
+.cat .mart-h{display:flex;align-items:center;gap:8px;padding:6px 4px 0}
+.cat .mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cat .mgrid.two{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+.cat .qt.mg{height:66px;gap:4px;padding:0 6px}
+.cat .qt.mg .gn{font:700 14px/1.1 var(--body);text-align:center}
+.cat .mcover .tx{gap:12px}
+.cat .mslots{display:flex;flex-direction:column;gap:6px;text-shadow:none}
+.cat .mslot{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:20px;border:0;background:rgba(15,14,22,.62);color:var(--ink);text-align:left}
+.cat .mslot .sl{flex:none;width:58px;font:800 12px/1 var(--body);color:var(--muted)}
+.cat .mslot .st{flex:1;min-width:0;font:700 14px/1.1 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .mslot[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 30%,rgba(15,14,22,.7));box-shadow:inset 0 0 0 2px var(--acc)}
+.cat .mslot[aria-pressed="true"] .sl{color:#fff}

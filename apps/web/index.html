@@ -1,7 +1,9 @@
 <!doctype html>
-<html lang="en" style="background: #282828">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script src="/theme-init.js"></script>
+    <link rel="stylesheet" href="/src/glass-tokens.css" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex,nofollow" />
     <meta name="theme-color" content="#282828" />
@@ -53,6 +55,17 @@
 
       #initial-title-poster img {
         object-fit: cover;
+      }
+
+      html:is([data-ogm-theme='light'], [data-ogm-theme='prism'])[data-ogm-initial-surface='app']
+        #initial-title-poster {
+        background: var(--ogm-ground-night);
+      }
+
+      html:is([data-ogm-theme='light'], [data-ogm-theme='prism'])[data-ogm-initial-surface='app']
+        #initial-title-poster
+        img {
+        visibility: hidden;
       }
     </style>
   </head>

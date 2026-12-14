@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -20,6 +21,7 @@ import {
 
 import { Icon } from '../components/Icon';
 import {
+  CatalogueIcon,
   GlassActivityBanner,
   GlassButton,
   GlassMenuItem,
@@ -27,15 +29,20 @@ import {
   GlassProgress,
   GlassSheet,
   GlassSlider,
+  GlassTag,
 } from '../components/glass';
+import { activateGlassOnEnter } from '../components/glass/activation';
 import { MenuRing } from '../components/MenuCircle';
 import { BugButton, BugSheet, useBugDraft } from '../features/bug-report';
+import { editorAssetReturnUrl } from '../features/editor/asset-picker-navigation';
 import { EnergyButton, EnergyDetail } from '../features/energy/EnergyButton';
 import { ResourceChip } from '../features/energy/ResourceChip';
 import { JobConversationModal } from '../features/build-chat/JobConversationModal';
+import { resetChatAssetDrafts } from '../features/build-chat/asset-draft';
 import { openConversation } from '../features/build-chat/conversation';
 import { resetReviewDrafts } from '../features/commands-inbox/drafts';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
+import { budgetPauseLabel } from '../features/build-chat/job-status';
 import { DecisionDeck } from '../features/commands-inbox/DecisionDeck';
 import {
   useCoreReviewCommands,
@@ -44,6 +51,8 @@ import {
 } from '../features/commands-inbox/commands';
 import { QuestionSession } from '../features/commands-inbox/QuestionSession';
 import { ExecutorThread } from '../features/executor-thread/ExecutorThread';
+import { ChatBar } from '../features/chat-bar/ChatBar';
+import { useDock } from '../features/build-chat/dock';
 import {
   closeThread,
   openThread,
@@ -61,6 +70,7 @@ import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
 import { useGameMenu, type GameMenuAction } from './GameMenu';
+import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel, combinedPercent, missingReviewTargets } from '../features/worker-builds/BuildTracker';
 import { useWorkers } from '../features/worker-builds/useWorkers';
@@ -101,15 +111,23 @@ export function StudioMenu() {
   });
   const location = useLocation();
   const menu = useGameMenu();
+  const previousGameMenuOpen = useRef(menu.open);
   const { controls, setOpen: setGameMenuOpen, setGlobalOpen, moreHost, pausePanelVisible, hostsPlayMenu } = menu;
-  const [open, setOpen] = useState(false);
-  const lastPathname = useRef(location.pathname);
+  const pathname = location.pathname.replace(/\/+$/, '') || '/';
+  const [openPath, setOpenPath] = useState<string>();
+  const open = openPath === pathname;
+  const catalogueGame = matchPath('/g/:gameId/assets', pathname)?.params.gameId;
+  const search = new URLSearchParams(location.search);
+  const pickerReturn =
+    catalogueGame && search.get('add') === '1'
+      ? editorAssetReturnUrl(catalogueGame, search.get('returnTo'))
+      : undefined;
+  // Keep the inspector mounted on its current page while its picker visits the same game's catalogue.
+  const suspendEditorMenu = openPath !== undefined && pickerReturn?.startsWith(`${openPath}?`) === true;
+  const setOpen = useCallback((next: boolean) => setOpenPath(next ? pathname : undefined), [pathname]);
   useEffect(() => {
-    if (lastPathname.current !== location.pathname) {
-      lastPathname.current = location.pathname;
-      setOpen(false);
-    }
-  }, [location.pathname]);
+    if (!open && !suspendEditorMenu) setOpenPath(undefined);
+  }, [open, suspendEditorMenu]);
   // Before paint, so the tray never shows a frame in the place it just left.
   useLayoutEffect(() => {
     const destination = moreHost ?? traySlot.current;
@@ -155,9 +173,9 @@ export function StudioMenu() {
   // `/all?menu=reviews[&review=<card>]` (#2275) opens the Tasks list, and that card, for the creator signed in.
   const [tasksLink, setTasksLink] = useState<{ creatorId: string; card?: string }>();
   const navigate = useNavigate();
-  const isShowcase = Boolean(matchPath('/g/showcase/:id', location.pathname));
-  const game = isShowcase ? null : matchPath('/g/:gameId/*', location.pathname);
-  const isGameView = Boolean(game || isShowcase);
+  const game = matchPath('/g/:gameId/*', location.pathname);
+  const isGameView = Boolean(game);
+  const gamePlay = gameRootMode(location.pathname, location.search) === 'play';
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));
@@ -170,7 +188,7 @@ export function StudioMenu() {
     );
     return () => setGlobalOpen(false);
   }, [isGameView, controls, location.search, open, setGlobalOpen]);
-  const ownedGames = isShowcase || !actionPrincipal ? [] : builds.games.filter((item) => item.ownerId === creatorId);
+  const ownedGames = actionPrincipal ? builds.games.filter((item) => item.ownerId === creatorId) : [];
   // In a game, builds, reviews and Commands are that game's only; the core's and other games' stay on the library.
   const trackedGames = gameId === undefined ? ownedGames : ownedGames.filter((item) => item.id === gameId);
   const {
@@ -226,12 +244,11 @@ export function StudioMenu() {
   );
   const carded = oneCardPerRound(reviews, reviewCommands);
   const { finished, dismiss: dismissFinished } = useWorkerFinishes(workers, feeds, reviewPrincipal);
-  const visibleFinished =
-    isShowcase || !reviewPrincipal
-      ? []
-      : gameId
-        ? finished.filter(({ ticket }) => ticket.startsWith(gameId + ':'))
-        : finished;
+  const visibleFinished = !reviewPrincipal
+    ? []
+    : gameId
+      ? finished.filter(({ ticket }) => ticket.startsWith(gameId + ':'))
+      : finished;
   const gameTitles = useMemo(
     () => new Map([...builds.games, ...(adminReviewGames.data?.games ?? [])].map(({ id, title }) => [id, title])),
     [builds.games, adminReviewGames.data],
@@ -242,17 +259,13 @@ export function StudioMenu() {
     () => statusGroups(groupBuilds(visibleBuilds, gameTitles), ownedGames),
     [gameTitles, ownedGames, visibleBuilds],
   );
-  const scopedBuildGroups = isShowcase
-    ? []
-    : gameId === undefined
-      ? buildGroups
-      : buildGroups.filter((group) => group.gameId === gameId);
+  const scopedBuildGroups = gameId === undefined ? buildGroups : buildGroups.filter((group) => group.gameId === gameId);
   const buildingJobs = useMemo(() => visibleJobs.filter(isBuilding), [visibleJobs]);
   // Blocking still controls the menu state; its badge uses the approved orange for every open review.
   const blocked = canCreate && decisions.commands.some((command) => command.blocking);
-  // The instance owner's thread with the Executor. A reply only raises a count, never text over the screen; its text
-  // shows when the owner opens the thread.
-  const threadAccess = useThreadAccess(isShowcase ? undefined : actionPrincipal, session?.session?.id);
+  // The menu's unread count and chat previews share the instance owner's Executor thread.
+  const threadAccess = useThreadAccess(actionPrincipal, session?.session?.id);
+  const dockView = useDock((state) => state.view);
   useThreadPolling(actionPrincipal, threadAccess, session?.session?.id);
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
   const newestThreadText = useNewestThreadText(threadAccess ? actionPrincipal : undefined);
@@ -268,13 +281,19 @@ export function StudioMenu() {
   const menuSessions =
     gameId === undefined ? decisions.sessions : decisions.sessions.filter((session) => session.game_id === gameId);
   const menuBadge = pendingReviews + menuDecisions.length + menuSessions.length;
+  const editRequested = new URLSearchParams(location.search).get('mode') === 'edit';
   // In a game's editor the menu is the paused modal (#1326): its badge counts only what is ready for review.
   const isEdit =
     gameId !== undefined &&
-    new URLSearchParams(location.search).get('mode') === 'edit' &&
+    editRequested &&
     admin.attested !== false &&
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
+  const isPlayView = !editRequested && Boolean(matchPath('/g/:gameId', location.pathname));
+  useEffect(() => {
+    if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
+    previousGameMenuOpen.current = menu.open;
+  }, [isEdit, menu.open, setOpen]);
   useEffect(() => {
     if (isEdit) setGameMenuOpen(open);
   }, [isEdit, open, setGameMenuOpen]);
@@ -326,6 +345,8 @@ export function StudioMenu() {
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('[data-studio-menu-boundary="editor-asset-picker"]')) return;
+      event.preventDefault();
       setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
@@ -345,26 +366,27 @@ export function StudioMenu() {
       wasPaused.current = true;
       setOpen(false);
     } else if (wasPaused.current) {
-      trigger.current?.focus();
+      // An action can transfer focus into the game while closing the pause panel.
+      if (!(document.activeElement instanceof HTMLIFrameElement)) trigger.current?.focus();
       wasPaused.current = false;
     }
-  }, [pausePanelVisible]);
+  }, [pausePanelVisible, setOpen]);
 
   useEffect(() => {
-    if (wasOpen.current && !open) {
+    if (wasOpen.current && !open && !suspendEditorMenu) {
       setSheet(undefined);
       if (!pausePanelVisible) {
         const soundTrigger =
           hasStudioHeader && !openedFromButton.current
             ? root.current?.querySelector<HTMLButtonElement>('.studio-library-volume button')
             : null;
-        (soundTrigger ?? trigger.current)?.focus();
+        if (!(document.activeElement instanceof HTMLIFrameElement)) (soundTrigger ?? trigger.current)?.focus();
         wasOpen.current = false;
         openedFromButton.current = false;
       }
     }
     if (open) wasOpen.current = true;
-  }, [hasStudioHeader, open, sheet, pausePanelVisible]);
+  }, [hasStudioHeader, open, sheet, pausePanelVisible, suspendEditorMenu]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -376,7 +398,7 @@ export function StudioMenu() {
     params.delete('review');
     const search = params.toString();
     void navigate({ search: search ? `?${search}` : '', hash: location.hash }, { replace: true });
-  }, [canCreate, creatorId, libraryMenu, location.hash, location.search, navigate]);
+  }, [canCreate, creatorId, libraryMenu, location.hash, location.search, navigate, setOpen]);
 
   const linkMenuOpen = useRef(false);
   useEffect(() => {
@@ -420,6 +442,7 @@ export function StudioMenu() {
     setSigningOut(true);
     try {
       await signOut();
+      resetChatAssetDrafts();
       resetReviewDrafts();
     } catch {
       setAnnouncement('Sign out failed. Try again.');
@@ -598,7 +621,7 @@ export function StudioMenu() {
     );
   } else if (sheet === 'energy' && session) {
     sheetContent = <EnergyDetail close={close} />;
-  } else if (sheet === 'builds' && canCreate && !isShowcase) {
+  } else if (sheet === 'builds' && canCreate) {
     sheetContent = (
       <>
         <BuildPanel
@@ -622,6 +645,7 @@ export function StudioMenu() {
           ]}
           id="studio-menu-builds"
           onClose={() => setSheet(undefined)}
+          activityHref={gameId ? `/all/activity?game=${encodeURIComponent(gameId)}` : '/all/activity'}
         />
         {scopedBuildGroups.length > 0 ? (
           <ul id="studio-menu-jobs" className="studio-menu-builds" aria-label="Build progress">
@@ -664,6 +688,7 @@ export function StudioMenu() {
                     {group.jobs.map((job) => {
                       const state = menuJobState(job);
                       const percent = buildPercent(job);
+                      const paused = budgetPauseLabel(job);
                       return (
                         <li key={job.id} className="studio-menu-job-row">
                           <GlassMenuItem
@@ -677,8 +702,8 @@ export function StudioMenu() {
                             }}
                           >
                             <strong>{job.plan.title}</strong>
-                            <span className="studio-menu-job-state">{menuJobStateLabel(state)}</span>
-                            <span className="studio-menu-job-stage">{buildStage(job)}</span>
+                            <span className="studio-menu-job-state">{paused ?? menuJobStateLabel(state)}</span>
+                            <span className="studio-menu-job-stage">{paused ? '' : buildStage(job)}</span>
                             <span className="studio-menu-job-percent">{percent}%</span>
                             <GlassProgress
                               className="studio-menu-job-progress"
@@ -773,6 +798,7 @@ export function StudioMenu() {
           className={libraryMenu ? 'studio-menu-sheet studio-library-sheet' : 'studio-menu-sheet'}
           role={libraryMenu ? 'dialog' : undefined}
           aria-label={libraryMenu ? 'Menu' : undefined}
+          onKeyDown={libraryMenu ? activateGlassOnEnter : undefined}
         >
           {libraryMenu && (
             <header className="studio-library-sheet-head">
@@ -783,15 +809,16 @@ export function StudioMenu() {
             </header>
           )}
           {libraryMenu && !session && !sheetContent && (
-            <GlassMenuItem onClick={() => toggleSheet('bug')}>
+            <GlassMenuItem className="ogm-studio-menu-item" onClick={() => toggleSheet('bug')}>
               <Icon name="bug" /> Report a problem
             </GlassMenuItem>
           )}
-          {canCreate && !inPause && !isShowcase ? (
+          {canCreate && !inPause ? (
             <>
               {reviewEntry}
               <div className={libraryMenu ? 'studio-library-places' : undefined}>
                 <GlassMenuItem
+                  className={libraryMenu ? 'ogm-studio-menu-item' : undefined}
                   onClick={() => {
                     readUpdates(gameId);
                     if (visibleFinished.length)
@@ -806,7 +833,12 @@ export function StudioMenu() {
                     toggleSheet('builds');
                   }}
                 >
-                  <Icon name="activity" /> Activity
+                  <Icon name={libraryMenu ? 'menuActivity' : 'activity'} className="ogm-menu-activity-icon" /> Activity
+                  {libraryMenu && buildingJobs.length > 0 && (
+                    <GlassTag className="ogm-menu-count" aria-hidden="true">
+                      {buildingJobs.length}
+                    </GlassTag>
+                  )}
                 </GlassMenuItem>
                 {libraryMenu && session ? (
                   <>
@@ -815,6 +847,7 @@ export function StudioMenu() {
                     </Link>
                     {threadAccess ? (
                       <GlassMenuItem
+                        className="ogm-studio-menu-item"
                         onClick={() => {
                           close();
                           openThread();
@@ -823,19 +856,23 @@ export function StudioMenu() {
                         <Icon name="speak" /> Ask
                       </GlassMenuItem>
                     ) : null}
-                    <GlassMenuItem onClick={() => toggleSheet('bug')}>
+                    <GlassMenuItem className="ogm-studio-menu-item" onClick={() => toggleSheet('bug')}>
                       <Icon name="bug" /> Report a bug
                     </GlassMenuItem>
                     <Link className={MENU_ITEM_LINK} to="/settings" onClick={close}>
-                      <Icon name="settings" /> Settings
+                      <Icon name="menuSettings" /> Settings
                     </Link>
                     {requireAdmin(admin.data ?? null) === 'ok' ? (
                       <Link className={MENU_ITEM_LINK} to="/admin" onClick={close}>
-                        <Icon name="admin" /> Admin
+                        <Icon name="menuAdmin" /> Admin
                       </Link>
                     ) : null}
-                    <GlassMenuItem disabled={signingOut} onClick={() => void handleSignOut()}>
-                      <Icon name="signOut" /> Sign out
+                    <GlassMenuItem
+                      className="ogm-studio-menu-item ogm-menu-danger"
+                      disabled={signingOut}
+                      onClick={() => void handleSignOut()}
+                    >
+                      <Icon name="menuSignOut" /> Sign out
                     </GlassMenuItem>
                   </>
                 ) : null}
@@ -849,7 +886,7 @@ export function StudioMenu() {
   );
 
   return (
-    <div ref={root} className="studio-menu-control">
+    <div ref={root} className="studio-menu-control" data-play-view={isPlayView || undefined}>
       {hasStudioHeader && !libraryMenu && <div className="studio-library-volume">{volumeCircle}</div>}
       {hasStudioHeader && !libraryMenu && (
         <span id="studio-header-menu-hint" className="sr">
@@ -860,12 +897,13 @@ export function StudioMenu() {
         ref={trigger}
         type="button"
         className="studio-menu-button"
+        overArtwork={isPlayView}
         hidden={pausePanelVisible}
         aria-hidden={open || undefined}
         tabIndex={open ? -1 : undefined}
         data-game-play={Boolean(isGameView && controls)}
         data-library={libraryMenu || undefined}
-        data-building={canCreate && buildingJobs.length > 0}
+        data-building={!isPlayView && canCreate && buildingJobs.length > 0}
         data-blocking={blocked}
         aria-label="Menu"
         aria-describedby={badge > 0 || menuProgress !== undefined ? 'studio-menu-requests' : undefined}
@@ -875,12 +913,18 @@ export function StudioMenu() {
           // In play, every game opens the same play menu (ticket 2155).
           if (hostsPlayMenu) return setGameMenuOpen(true);
           openedFromButton.current = true;
-          setOpen((current) => !current);
+          setOpen(!open);
           setSheet(undefined);
         }}
       >
-        <MenuRing percent={menuProgress} />
-        <Icon name="menu" />
+        {isPlayView ? (
+          <CatalogueIcon name="menu" size={22} />
+        ) : (
+          <>
+            <MenuRing percent={menuProgress} />
+            <Icon name="menu" />
+          </>
+        )}
         {badge > 0 && !open ? (
           <span className="studio-menu-badge" aria-hidden="true">
             {badge}
@@ -927,7 +971,10 @@ export function StudioMenu() {
             aria-modal="true"
             aria-label="Menu"
             onKeyDown={(event) => {
-              if (event.key === 'Escape') close();
+              if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.preventDefault();
+                close();
+              }
               if (event.key !== 'Tab') return;
               const items = [
                 ...event.currentTarget.querySelectorAll<HTMLElement>(
@@ -984,12 +1031,13 @@ export function StudioMenu() {
       {!inPause && fullMenu && !libraryMenu ? (
         <EditMenu
           key={reviewPrincipal ? reviewViewKey : 'no-review'}
-          open={open}
+          open={open || suspendEditorMenu}
+          suspended={suspendEditorMenu}
           onClose={close}
-          reviewsEntry={open && canCreate && !isShowcase ? reviewEntry : undefined}
-          cards={isShowcase ? [] : editCards}
-          sessions={isShowcase ? [] : editSessions}
-          decisions={isShowcase ? [] : editDecisions}
+          reviewsEntry={open && canCreate ? reviewEntry : undefined}
+          cards={editCards}
+          sessions={editSessions}
+          decisions={editDecisions}
           inbox={{
             workers,
             reviews: carded.reviews,
@@ -1010,7 +1058,7 @@ export function StudioMenu() {
           title={(gameId && gameTitles.get(gameId)) || 'Menu'}
           onBug={() => toggleSheet('bug')}
           onActivity={
-            canCreate && !isShowcase
+            canCreate
               ? () => {
                   readUpdates(gameId);
                   if (visibleFinished.length)
@@ -1039,9 +1087,7 @@ export function StudioMenu() {
           sound={{ volume, muted: sound === 'off', onVolume: changeVolume, onMute: setMuted }}
           utility={<div ref={traySlot} style={{ display: 'contents' }} />}
           canCreate={
-            canCreate &&
-            !isShowcase &&
-            (!gameId || controls?.editorGameId === gameId || ownedGames.some((item) => item.id === gameId))
+            canCreate && (!gameId || controls?.editorGameId === gameId || ownedGames.some((item) => item.id === gameId))
           }
           admin={requireAdmin(admin.data ?? null) === 'ok'}
           signedIn={Boolean(session)}
@@ -1068,6 +1114,9 @@ export function StudioMenu() {
       ) : null}
       {createPortal(tray, trayHost)}
       {canCreate && reviewPrincipal ? <JobConversationModal /> : null}
+      {canCreate && threadAccess && creatorId && !gamePlay && dockView === 'collapsed' && !open && !deck && !questions
+        ? createPortal(<ChatBar key={location.pathname} creatorId={creatorId} />, document.body)
+        : null}
       {canCreate && threadAccess && creatorId ? (
         <ExecutorThread
           creatorId={creatorId}
@@ -1112,7 +1161,7 @@ function listedGame(games: readonly GameSummary[] | undefined, id: string | unde
 
 /* Links that look like library controls: a router Link cannot be the component, so it carries the component's classes. */
 const MENU_CIRCLE_LINK = 'ogm-glass-orb ogm-tone-glass ogm-size-md menu-circle';
-const MENU_ITEM_LINK = 'ogm-glass-row ogm-glass-menu-item';
+const MENU_ITEM_LINK = 'ogm-glass-row ogm-glass-menu-item ogm-studio-menu-item';
 const BIG_BUTTON_LINK = 'ogm-glass-button ogm-tone-glass ogm-size-lg ogm-block';
 
 function MenuLink({
@@ -1142,6 +1191,7 @@ function MenuAction({ action, close }: { action: GameMenuAction; close(): void }
       className="menu-circle"
       aria-label={action.label}
       disabled={action.disabled}
+      title={action.title}
       onClick={() => {
         close();
         action.onSelect();
@@ -1200,6 +1250,7 @@ function buildPath(job: MemberJob): string {
 
 function menuJobState(job: MemberJob): MenuJobState {
   if (isTerminal(job.state)) return 'finished';
+  if (job.state === 'paused_budget') return 'paused';
   if (job.stage === 'parked') return 'parked';
   if (job.stage === 'paused' || job.stage === 'out_of_budget') return 'paused';
   if (
@@ -1256,7 +1307,7 @@ function PauseControl({ job }: { job: MemberJob }): ReactElement | null {
 }
 
 function isBuilding(job: MemberJob): boolean {
-  if (isTerminal(job.state)) return false;
+  if (isTerminal(job.state) || job.state === 'paused_budget') return false;
   if (job.stage) return job.stage === 'building' || job.stage === 'final_tests' || job.stage === 'fixing';
   return job.state === 'running';
 }

@@ -18,7 +18,6 @@ import '../../src/routes/review/review-screen.css';
 import '../../src/routes/title/title.css';
 import '../../src/app/reviews.css';
 import '../../src/features/bug-report/bug.css';
-import '../../src/features/build-chat/chat.css';
 import '../../src/features/commands-inbox/commands-inbox.css';
 import '../../src/features/commands-inbox/review-deck.css';
 import '../../src/features/commands-inbox/review-glass.css';
@@ -26,10 +25,10 @@ import '../../src/features/worker-builds/review-inbox.css';
 import '../../src/routes/catalogue/catalogue-screen.css';
 import '../../src/features/game-menu/family/menu-family.css';
 import { Icon } from '../../src/components/Icon';
-import { GlassOrb } from '../../src/components/glass';
+import { GlassOrb, GlassPlayButton } from '../../src/components/glass';
 import { CatalogueIcon, catalogueIconNames } from '../../src/components/glass/CatalogueIcon';
+import { GlassEditorPickIcon } from '../../src/components/glass/GlassEditorPickIcon';
 import { PreviewIcon } from '../../src/components/glass/catalogue/PreviewIcon';
-import { DevPanelIcon } from '../../src/features/editor/DevPanelIcon';
 import { ICONS } from '../../src/icons';
 import { CogGlyph } from '../../src/routes/games/CogGlyph';
 import kit from '../../src/routes/glass-kit.module.css';
@@ -43,13 +42,14 @@ const preview: Record<Parameters<typeof PreviewIcon>[0]['name'], true> = {
   pause: true,
   swap: true,
 };
-const devPanel: Record<Parameters<typeof DevPanelIcon>[0]['id'], true> = {
+const devPanel: Record<Parameters<typeof GlassEditorPickIcon>[0]['id'], true> = {
   map: true,
   arena: true,
   visuals: true,
   characters: true,
   tuning: true,
   audio: true,
+  chat: true,
 };
 
 function Orb({ probe, children }: { probe: string; children: ReactNode }) {
@@ -78,10 +78,8 @@ const circles: [string, string][] = [
   ['review-screen-voice', 'review-screen'],
   ['review-deck-thumb', 'review-screen'],
   ['review-deck-undo', 'review-screen'],
-  ['review-deck-replay', ''],
   ['review-deck-thumb', 'build-review-dialog'],
   ['review-deck-undo', 'build-review-dialog'],
-  ['build-chat-attach', ''],
   ['commands-inbox-open', ''],
 ];
 
@@ -110,7 +108,7 @@ function Page() {
       ))}
       {(Object.keys(devPanel) as (keyof typeof devPanel)[]).map((id) => (
         <Orb key={id} probe={`dev panel ${id}`}>
-          <DevPanelIcon id={id} />
+          <GlassEditorPickIcon id={id} />
         </Orb>
       ))}
       {Object.entries(TOUCH_ICON_SVG).map(([name, svg]) => (
@@ -157,9 +155,7 @@ function Page() {
         </div>
       ))}
       <div className="cell">
-        <button type="button" className="review-deck-replay" aria-label="Play" data-probe="slice play">
-          <Icon name="play" className="review-deck-play-icon" />
-        </button>
+        <GlassPlayButton size="fab" data-probe="slice play" />
       </div>
       <div className="cell">
         <Icon name="volume" className="title-sound-orb" />

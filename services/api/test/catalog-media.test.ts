@@ -11,14 +11,16 @@ import {
   buildAtlasDatabase,
   buildIndex,
   catalogMedia,
-  writeIndex,
+  type CatalogIndex,
 } from '@ogm/asset-cards';
+import { PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import { afterEach, expect, it } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
-import { safeMediaFile } from '../src/catalog/media.js';
+import { resolveCatalogMediaFile, safeMediaFile } from '../src/catalog/media.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
+import { publishCatalog } from './publish-catalog.js';
 
 const fixture = fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url));
 const roots: string[] = [];
@@ -36,6 +38,55 @@ function npy(descr: string, shape: number[], bytes: Buffer): Buffer {
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
+
+it('does not expose an inspiration preview with reference-only rights', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'catalog-inspiration-rights-'));
+  roots.push(root);
+  const source = join(root, 'inspiration/sample/1/extracted/map.png');
+  const preview = join(root, 'private/previews/sample.png');
+  mkdirSync(dirname(source), { recursive: true });
+  mkdirSync(dirname(preview), { recursive: true });
+  writeFileSync(source, 'source');
+  writeFileSync(preview, 'preview');
+  const id = 't1:sample/map@1';
+  const audioId = 't1:sample/sound@1';
+  const audio = join(root, 'inspiration/sample/1/extracted/sound.wav');
+  writeFileSync(audio, 'sound');
+  const catalog = {
+    recovered: new Map([
+      [
+        id,
+        {
+          rights: { uses: ['derive-layout', 'vision-input'] },
+          sourcePath: 'inspiration/sample/1/extracted/map.png',
+          previews: { thumb: 'private/previews/sample.png' },
+        },
+      ],
+      [
+        audioId,
+        {
+          rights: { uses: ['in-game'] },
+          sourcePath: 'inspiration/sample/1/extracted/sound.wav',
+          previews: {},
+        },
+      ],
+    ]),
+  } as unknown as CatalogIndex;
+  expect(await resolveCatalogMediaFile(root, catalog, id, 'thumb')).toBeUndefined();
+  expect((await resolveCatalogMediaFile(root, catalog, audioId, 'source'))?.path).toBe(audio);
+  for (const [extension, mime] of [
+    ['aif', 'audio/aiff'],
+    ['aiff', 'audio/aiff'],
+    ['opus', 'audio/ogg'],
+  ]) {
+    const name = `sound.${extension}`;
+    writeFileSync(join(dirname(audio), name), 'sound');
+    catalog.recovered.get(audioId)!.sourcePath = `inspiration/sample/1/extracted/${name}`;
+    expect((await resolveCatalogMediaFile(root, catalog, audioId, 'source'))?.mime).toBe(mime);
+  }
+  catalog.recovered.get(audioId)!.rights.uses = ['vision-input'];
+  expect(await resolveCatalogMediaFile(root, catalog, audioId, 'source')).toBeUndefined();
+}, 60_000);
 
 it('serves only indexed media to signed-in users with byte ranges', async () => {
   const root = mkdtempSync(join(tmpdir(), 'catalog-media-'));
@@ -62,7 +113,7 @@ it('serves only indexed media to signed-in users with byte ranges', async () => 
   const path = join(root, card.previews!.thumb!);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, Buffer.from([1, 2, 3, 4]));
-  await writeIndex(root, index);
+  await publishCatalog(root, index);
   const deps = makeDeps();
   installUsers(deps, [
     {
@@ -141,6 +192,7 @@ it('serves a recovered card only when its original rights are valid', async () =
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const url = `/api/catalog/assets/${encodeURIComponent(card.id)}/media/source`;
   const response = await app.request(url, { headers: { ...asUser('u_media'), range: 'bytes=1-2' } });
@@ -181,6 +233,7 @@ it('lists and serves an owned recovered font only to a signed-in user', async ()
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const url = `/api/catalog/assets/${encodeURIComponent(card.id)}/media/source`;
   expect((await app.request(url)).status).toBe(401);
@@ -233,6 +286,7 @@ it('denies original image bytes for a reference-only uncarded asset', async () =
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const headers = asUser('u_media');
   const listing = await app.request('/api/catalog/assets?use=all', { headers });
@@ -284,6 +338,7 @@ it('does not serve a hard-linked source as a reference-only card preview', async
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const url = `/api/catalog/assets/${encodeURIComponent(card.id)}/media`;
   expect((await app.request(`${url}/thumb`, { headers: asUser('u_media') })).status).toBe(404);
@@ -310,7 +365,6 @@ it('serves a private thumbnail for an atlas result without materializing files',
   };
   index.collections[collection.id] = collection;
   index.cards.push(collection);
-  await writeIndex(root, index);
   buildAtlasDatabase(atlasDatabasePath(root), {
     captions: ['red potion'],
     subjects: ['potion'],
@@ -320,6 +374,7 @@ it('serves a private thumbnail for an atlas result without materializing files',
     join(root, 'catalog.json'),
     JSON.stringify({ packs: [{ id: 'angais-pixel-art-atlas', store_url: 'https://example.test/atlas' }] }),
   );
+  await publishCatalog(root, index);
   const deps = makeDeps();
   installUsers(deps, [
     {
@@ -332,7 +387,7 @@ it('serves a private thumbnail for an atlas result without materializing files',
     },
   ]);
   const app = createApp(deps);
-  app.route(prefix, catalogRoutes({ assetsRoot: root }));
+  app.route(prefix, catalogRoutes({ assetsRoot: root, supportsPrivateTiles: async () => true }));
   const id = 't1:angais-pixel-art-atlas/sprites/0@1.4m';
   const detail = await app.request(`/api/catalog/assets/${encodeURIComponent(id)}`, { headers: asUser('u_media') });
   expect(((await detail.json()) as { pack: { storeUrl: string } }).pack.storeUrl).toBe('https://example.test/atlas');
@@ -342,6 +397,15 @@ it('serves a private thumbnail for an atlas result without materializing files',
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toBe('image/png');
   expect([...new Uint8Array(await response.arrayBuffer()).slice(0, 4)]).toEqual([137, 80, 78, 71]);
+  const tile = url.replace('/thumb', '/tile?pixel=1');
+  const first = await app.request(tile, { headers: asUser('u_media') });
+  expect(Buffer.from(await first.arrayBuffer()).includes(PRIVATE_CATALOGUE_TILE_MARKER)).toBe(true);
+  const location = first.headers.get('content-location')!;
+  expect(location).toMatch(/\/tile-[a-f0-9]{64}\?pixel=1$/);
+  expect((await app.request(location, { headers: asUser('u_media') })).headers.get('content-type')).toBe('image/webp');
+  expect((await app.request(tile, { headers: asUser('u_media') })).headers.get('content-location')).toBe(location);
+  writeFileSync(join(extracted, 'palette.npy'), npy('|u1', [2, 3], Buffer.from([0, 0, 0, 0, 255, 0])));
+  expect((await app.request(tile, { headers: asUser('u_media') })).headers.get('content-location')).not.toBe(location);
 });
 
 it('serves only same-pack thumbnail references for recovered animation clips', async () => {
@@ -388,6 +452,7 @@ it('serves only same-pack thumbnail references for recovered animation clips', a
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const detail = await app.request(`/api/catalog/assets/${encodeURIComponent(card.id)}`, {
     headers: asUser('u_media'),
@@ -449,6 +514,7 @@ it('serves a separate reference-only clip preview only while its source can be c
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const base = `/api/catalog/assets/${encodeURIComponent(card.id)}`;
   const detail = await app.request(base, { headers: asUser('u_media') });
@@ -475,7 +541,7 @@ it('serves a clip thumbnail from a valid indexed card without exposing its libra
   writeFileSync(thumb, Buffer.from([7, 8, 9]));
   const index = await buildIndex(root);
   expect(index.errors.some((error) => error.path.endsWith('character-orc.card.json'))).toBe(false);
-  await writeIndex(root, index);
+  await publishCatalog(root, index);
   const deps = makeDeps();
   installUsers(deps, [
     {
@@ -512,7 +578,7 @@ it('serves a card portrait clip to signed-in users only', async () => {
   card.previews = { ...card.previews, phone: 'review/pack-renders/orc/orc-phone.mp4' };
   mkdirSync(join(root, 'review/pack-renders/orc'), { recursive: true });
   writeFileSync(join(root, 'review/pack-renders/orc/orc-phone.mp4'), Buffer.from([5, 6]));
-  await writeIndex(root, index);
+  await publishCatalog(root, index);
   const deps = makeDeps();
   installUsers(deps, [
     {

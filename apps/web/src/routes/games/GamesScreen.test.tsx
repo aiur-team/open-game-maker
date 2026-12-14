@@ -85,6 +85,7 @@ const games = [
     id: 'g_2',
     canEdit: true,
     title: 'Goblin Cellar',
+    tagline: 'Build a dungeon full of goblins.',
     ownerId: 'u_1',
     repo: { owner: 'its-everdred', name: 'goblin-cellar', url: 'https://example.test/goblin-cellar' },
     coverUrl: 'https://example.test/goblin.png',
@@ -122,6 +123,7 @@ const jobs: JobView[] = [
 
 let jobsResponse = jobs;
 let commandsResponse: unknown[] = [];
+let branchesStatus = 200;
 
 const branches = [
   {
@@ -224,6 +226,7 @@ beforeEach(() => {
   gamesResponse = games;
   jobsResponse = jobs;
   commandsResponse = [];
+  branchesStatus = 200;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -236,7 +239,7 @@ beforeEach(() => {
       if (url.endsWith('/api/v1/games')) return json({ games: gamesResponse });
       if (url.includes('/api/v1/jobs')) return json({ jobs: jobsResponse });
       if (url.endsWith('/commands')) return json({ commands: commandsResponse });
-      if (url.endsWith('/api/v1/games/g_2/branches')) return json({ branches });
+      if (url.endsWith('/api/v1/games/g_2/branches')) return json({ branches }, branchesStatus);
       if (url.includes('/branches')) return json({ error: 'not_found' }, 404);
       return json({ error: 'unexpected' }, 500);
     }),
@@ -260,10 +263,71 @@ it('hides creation and editing for a player while leaving play available', async
   session.capability = 'player';
   gamesResponse = games.map((game) => ({ ...game, canEdit: false }));
   renderGames('/all?spotlight=g_2');
-  expect(await screen.findByRole('button', { name: 'Play Goblin Cellar' }, { timeout: 20_000 })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Edit Goblin Cellar' })).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Play' }, { timeout: 20_000 })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
   expect(screen.queryByRole('button', { name: 'New game' })).toBeNull();
+});
+
+it('refreshes tile parallax when the open game changes grid height without scrolling', async () => {
+  let resizeGrid: (() => void) | undefined;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly update: () => void) {}
+      observe(target: Element) {
+        if (target.classList.contains('games-grid')) resizeGrid = this.update;
+      }
+      disconnect() {}
+    },
+  );
+  renderGames('/all?spotlight=g_2');
+  const tile = await screen.findByRole('button', { name: /^Midnight Crumbs/ });
+  const wrapper = tile.parentElement!;
+  const tileRect = vi
+    .spyOn(wrapper, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, 360, window.innerHeight));
+  fireEvent.scroll(window);
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('0.00deg'));
+
+  tileRect.mockReturnValue(new DOMRect(0, window.innerHeight, 360, 200));
+  act(() => resizeGrid!());
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('3.00deg'));
+});
+
+it('refreshes tile parallax when the retry line moves the grid without resizing it', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryKey = ['games', 'g_2', 'branches'];
+  renderGames('/all?spotlight=g_2', client);
+  const tile = await screen.findByRole('button', { name: /^Midnight Crumbs/ });
+  await waitFor(() => expect(client.getQueryState(queryKey)?.status).toBe('success'));
+  const wrapper = tile.parentElement!;
+  const height = window.innerHeight / 2;
+  const tileRect = vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, height / 2, 360, height));
+  fireEvent.scroll(window);
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('0.00deg'));
+
+  branchesStatus = 500;
+  tileRect.mockReturnValue(new DOMRect(0, height, 360, height));
+  await act(() => client.refetchQueries({ queryKey, exact: true }));
+  await screen.findByRole('button', { name: 'Try again' });
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('1.50deg'));
+
+  branchesStatus = 200;
+  tileRect.mockReturnValue(new DOMRect(0, height / 2, 360, height));
+  await act(() => client.refetchQueries({ queryKey, exact: true }));
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('0.00deg'));
+});
+
+it('opts cover images into parallax while leaving title-only placeholders with the card frame', async () => {
+  renderGames({ pathname: '/all', state: { spotlightDismissed: true } });
+  const withArt = await screen.findByRole('button', { name: /^Goblin Cellar/ });
+  expect(withArt.querySelector('img.game-cover-image')).toHaveAttribute('data-parallax-art');
+
+  const withoutArt = screen.getByRole('button', { name: /^Midnight Crumbs/ });
+  const placeholder = withoutArt.querySelector('.game-cover-placeholder');
+  expect(placeholder).toHaveTextContent('Midnight Crumbs');
+  expect(placeholder?.closest('[data-parallax-art]')).toBeNull();
 });
 
 afterEach(() => {
@@ -390,7 +454,7 @@ describe('GamesScreen', () => {
     renderGames('/all?test');
     const tile = await screen.findByRole('button', { name: /^Goblin Cellar:/ });
     fireEvent.click(tile);
-    expect(await screen.findByRole('button', { name: 'Play Goblin Cellar' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Play' })).toBeEnabled();
     fireEvent.keyDown(screen.getByRole('grid', { name: 'Your games' }), { key: 'Enter' });
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/g/g_2'));
   });
@@ -400,7 +464,7 @@ describe('GamesScreen', () => {
     renderGames('/all?test');
     fireEvent.click(await screen.findByRole('button', { name: 'Goblin Cellar: Coming soon' }, { timeout: 20_000 }));
     expect(await screen.findByRole('region', { name: 'Goblin Cellar spotlight' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Play Goblin Cellar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
     fireEvent.keyDown(screen.getByRole('grid', { name: 'Your games' }), { key: 'Enter' });
     expect(screen.getByTestId('location')).not.toHaveTextContent('/g/g_2');
   });
@@ -483,7 +547,7 @@ describe('GamesScreen', () => {
     expect(container.querySelector<HTMLElement>('[data-game-id]')?.dataset.gameId).toBe('g_1');
     expect(container.querySelector('[data-game-id="g_1"] .game-new-badge')).toHaveTextContent('New');
     fireEvent.click(screen.getByRole('button', { name: /^Midnight Crumbs/ }));
-    expect(await screen.findByRole('button', { name: 'Play Midnight Crumbs' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Play' })).toBeVisible();
     expect(screen.queryByText('Building 40%')).not.toBeInTheDocument();
   });
 
@@ -507,14 +571,24 @@ describe('GamesScreen', () => {
     expect(screen.queryByText(/Your library|My games|Selected game|Choose what happens next|Versions/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Close game' })).toContainHTML('<svg');
     expect(screen.queryByRole('listitem', { name: 'main' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit Midnight Crumbs' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Play Midnight Crumbs' }));
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/g/g_1?mode=play'));
   });
 
+  it('opens the published play entry even when the creator has a working branch with a build', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(['games', 'g_2', 'branches'], branches);
+    renderGames('/all?spotlight=g_2', client);
+
+    const play = await screen.findByRole('button', { name: 'Play' }, { timeout: 15_000 });
+    fireEvent.click(play);
+    expect(screen.getByTestId('location')).toHaveTextContent('/g/g_2?mode=play');
+  }, 20_000);
+
   it('carries the selected list location into an edit transition', async () => {
     renderGames('/all?spotlight=g_1');
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Midnight Crumbs' }, AUTO_SELECT));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }, AUTO_SELECT));
     expect(screen.getByTestId('location')).toHaveTextContent('/g/g_1?mode=edit');
     const state = JSON.parse(screen.getByTestId('location-state').textContent!);
     expect(state.editOrigin).toMatchObject({
@@ -551,15 +625,15 @@ describe('GamesScreen', () => {
         <App router={router} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Midnight Crumbs' }, AUTO_SELECT));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }, AUTO_SELECT));
     await waitFor(() => expect(router.state.location.pathname).toBe('/g/g_1'));
-    expect(await screen.findByRole('button', { name: 'Edit Midnight Crumbs' })).toHaveAttribute('aria-busy', 'true');
+    expect(await screen.findByRole('button', { name: 'Edit' })).toHaveAttribute('aria-busy', 'true');
     expect(container.querySelector('.game-screen')).not.toBeNull();
     expect(screen.queryByText('Title screen')).toBeNull();
     expect(music.set.mock.calls.some(([name]) => name === 'title' || name === 'loading')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/all'));
-    expect(await screen.findByRole('button', { name: 'Edit Midnight Crumbs' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeEnabled();
   }, 20_000);
 
   it('returns to the list without title music when edit access was revoked', async () => {
@@ -590,7 +664,7 @@ describe('GamesScreen', () => {
         <App router={router} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Midnight Crumbs' }, AUTO_SELECT));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }, AUTO_SELECT));
     await waitFor(() =>
       expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/api/v1/games/g_1'))).toBe(true),
     );
@@ -607,7 +681,7 @@ describe('GamesScreen', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Midnight Crumbs' })).toBeVisible();
     expect(container.querySelector<HTMLElement>('[data-game-id]')?.dataset.gameId).toBe('g_1');
-    expect(screen.getByRole('button', { name: 'Edit Midnight Crumbs' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
   });
 
   it('hides an editor-transition snapshot after account authorization is denied', () => {
@@ -648,7 +722,7 @@ describe('GamesScreen', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Midnight Crumbs' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Midnight Crumbs settings' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Play Midnight Crumbs' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   });
 
   it('offers a player-only account no editing or game creation', async () => {
@@ -656,8 +730,8 @@ describe('GamesScreen', () => {
     renderGames('/all?spotlight=g_1');
 
     expect(await screen.findByRole('heading', { name: 'Midnight Crumbs' }, AUTO_SELECT)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Play Midnight Crumbs' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Edit Midnight Crumbs' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Midnight Crumbs' })).toBeNull());
     expect(screen.queryByRole('button', { name: 'New game' })).toBeNull();
@@ -669,7 +743,7 @@ describe('GamesScreen', () => {
     renderGames('/all?spotlight=g_1');
 
     expect(await screen.findByRole('heading', { name: 'Midnight Crumbs' }, AUTO_SELECT)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Edit Midnight Crumbs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
   it('uses the prototype creation affordance without adding helper copy', async () => {
@@ -727,7 +801,7 @@ describe('GamesScreen', () => {
 
     fireEvent.click(tile);
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('spotlight=g_2'));
-    expect(await screen.findByRole('button', { name: 'Play Goblin Cellar' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Play' })).toBeEnabled();
 
     const close = screen.getByRole('button', { name: 'Close game' });
     await waitFor(() => expect(close).toHaveFocus());

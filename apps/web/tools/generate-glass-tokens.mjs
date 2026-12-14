@@ -10,7 +10,9 @@ const tokens = JSON.parse(await readFile(source, 'utf8'));
 const properties = [];
 const accentProperties = [];
 const sliderProperties = [];
+const baseValues = new Map();
 function emit(name, value) {
+  baseValues.set(name, String(value));
   const target = String(value).includes('var(--ogm-action-color)')
     ? accentProperties
     : String(value).includes('var(--ogm-slider-fill)')
@@ -29,7 +31,9 @@ for (const [group, entries] of Object.entries(tokens.color)) {
     else emit(`${group}-${name}`, token.$value);
   }
 }
-for (const name of ['fill', 'fill-strong', 'blur', 'edge', 'gloss']) emit(`glass-${name}`, tokens.glass[name].$value);
+for (const name of ['fill', 'fill-strong', 'blur', 'edge', 'gloss', 'card-fill', 'card-fill-hi', 'card-gloss']) {
+  emit(`glass-${name}`, tokens.glass[name].$value);
+}
 for (const [name, value] of Object.entries(tokens.component)) emit(`component-${name}`, value);
 for (const [name, value] of Object.entries(tokens.radius)) emit(`radius-${name}`, value);
 for (const [name, value] of Object.entries(tokens.size.orb)) emit(`orb-${name}`, value);
@@ -56,8 +60,29 @@ for (const name of ['ease', 'spring']) {
   emit(`motion-${name}`, tokens.motion[name].$value);
   emit(`motion-${name}-duration`, tokens.motion[name].duration);
 }
+/*
+ * Themes (core #2489): dark is the base; a theme overrides base tokens on [data-ogm-theme=<name>], set on <html> by the
+ * Settings toggle or on any subtree (the catalogue shows both modes side by side). A custom property resolves its var()
+ * where it is declared, so the theme block also redeclares every base token that reads another token.
+ */
+const themeBlocks = Object.entries(tokens.themes ?? {}).map(([theme, delta]) => {
+  // Prism uses the light glass materials with a different ground and accent glows.
+  const overrides = theme === 'prism' ? { ...tokens.themes.light, ...delta } : delta;
+  const lines = ['  color-scheme: light;'];
+  for (const [name, value] of Object.entries(overrides)) {
+    if (name.startsWith('$')) continue;
+    if (!baseValues.has(name)) throw new Error(`themes.${theme}.${name} overrides no base token`);
+    lines.push(`  --ogm-${name}: ${scaled(name, String(value))};`);
+  }
+  for (const line of properties) {
+    const name = /^ {2}--ogm-([\w-]+):/.exec(line)[1];
+    if (!(name in overrides) && line.includes('var(--ogm-')) lines.push(line);
+  }
+  return `[data-ogm-theme='${theme}'] {\n${lines.join('\n')}\n}\n`;
+});
 const output = await format(
-  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root {\n${properties.join('\n')}\n}\n` +
+  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
+    themeBlocks.join('') +
     `:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live, .ogm-tone-glassy, .ogm-accent-go, .ogm-accent-create, .ogm-accent-warn, .ogm-accent-info, .ogm-accent-danger, .ogm-accent-live) {\n${accentProperties.join('\n')}\n}\n` +
     `.ogm-glass-slider {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },

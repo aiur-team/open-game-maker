@@ -37,6 +37,11 @@ defmodule OgmVoice.Target do
     end
   end
 
+  # The instance owner's thread with the Executor (#2490): one per owner, so the key names only the owner.
+  def key(%{"kind" => "executor", "game_id" => "core", "creator_id" => creator})
+      when is_binary(creator) and creator != "",
+      do: {:ok, "executor:" <> creator}
+
   def key(_target), do: :error
 
   @spec creator(term()) :: String.t() | nil

@@ -216,6 +216,12 @@ export async function startBrowserSystem(appOrigin: string, editorBuildDirectory
           root: deps!.config.gamesRoot,
           version: 'test',
           workerScript: join(scratch, 'game-cache.js'),
+          frameRuntimeSource: readFileSync(
+            new URL('../../../packages/host/dist/frame-runtime.bundle.js', import.meta.url),
+            'utf8',
+          ),
+          artifactProofSecret: deps!.config.artifactProofSecret,
+          requireGameGrants: true,
           authorize: async (request) => {
             const response = await fetch(`${apiOrigin}/api/v1/artifacts/authorize`, {
               method: 'POST',
@@ -232,7 +238,9 @@ export async function startBrowserSystem(appOrigin: string, editorBuildDirectory
         });
         const address = gamesServer.address();
         if (!address || typeof address === 'string') throw new Error('games host did not bind a TCP port');
-        return { origin: `http://127.0.0.1:${address.port}`, gameId, buildId, branchId: branch.id };
+        const origin = `http://127.0.0.1:${address.port}`;
+        deps!.config.gamesOrigin = origin;
+        return { origin, gameId, buildId, branchId: branch.id };
       },
       editorTransactions: () =>
         (

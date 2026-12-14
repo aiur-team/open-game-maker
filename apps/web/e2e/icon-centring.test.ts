@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { launchArgs } from './support/gpu';
 
 /* Kevin, 2026-12-08 (#2190): "Make sure eye icons (and all icons) in circle buttons are always centered". */
 const TOLERANCE_PX = 1;
@@ -43,7 +44,7 @@ beforeAll(async () => {
   });
   script = bundle.outputFiles.find((file) => file.path.endsWith('.js'))!.text;
   styles = bundle.outputFiles.find((file) => file.path.endsWith('.css'))!.text;
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: launchArgs() });
 }, 60_000);
 
 afterAll(() => browser?.close());

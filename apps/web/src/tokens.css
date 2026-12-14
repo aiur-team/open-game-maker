@@ -318,6 +318,58 @@
   --map-glass: rgb(28 21 40 / 0.88);
 }
 
+/*
+ * Light mode (core #2489): Settings sets data-ogm-theme to 'light' (Sunrise) or 'prism' on <html>. The glass tokens switch in
+ * glass-tokens.css; these are the app-wide page tokens. Bright coloured ground, never white; plum ink.
+ */
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) {
+  color-scheme: light;
+  --surface-page: var(--ogm-ground-night);
+  --surface-deep: var(--ogm-ground-night-2);
+  --surface-card: rgb(255 255 255 / 0.6);
+  --surface-raised: rgb(255 255 255 / 0.75);
+  --text: var(--ogm-ink-ink);
+  --text-muted: var(--ogm-ink-muted);
+  --text-danger: var(--ogm-role-danger-ink);
+  --border: rgb(120 52 40 / 0.3);
+  --action-secondary: rgb(255 255 255 / 0.7);
+  --action-secondary-text: var(--ogm-ink-ink);
+  --focus-ring: var(--ogm-role-focus);
+  --paper: rgb(255 255 255 / 0.55);
+  --paper-2: rgb(255 255 255 / 0.45);
+  --paper-3: rgb(255 255 255 / 0.6);
+  --ink: var(--ogm-ink-ink);
+  --ink-2: var(--ogm-ink-ink-2);
+  --muted: var(--ogm-ink-muted);
+  --rule: var(--ogm-ink-rule);
+  --night: var(--ogm-ground-night);
+  --night-2: var(--ogm-ground-night-3);
+  --night-3: var(--ogm-ground-night-2);
+  --shadow-color: rgb(120 52 40 / 0.2);
+  --glass-fill: var(--ogm-glass-fill);
+  --glass-fill-strong: var(--ogm-glass-fill-strong);
+  --glass-edge: rgb(255 255 255 / 0.8);
+  --orb-fill: var(--ogm-component-orb-fill);
+  --review-header: var(--ogm-glass-fill-strong);
+  --glow-night: var(--ogm-ground-night);
+  --glow-sheen: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.22),
+    transparent 38%,
+    rgb(255 255 255 / 0.1) 62%,
+    transparent 80%
+  );
+  --games-row-fill: var(--ogm-component-row-fill);
+  --games-row-edge: var(--ogm-component-row-edge);
+  --games-tag-fill: var(--ogm-component-tag-fill);
+  --games-scrim: var(--ogm-component-scrim-fill);
+  --games-card-shadow: 0 10px 24px -6px rgb(120 52 40 / 0.25);
+  --games-unit-shadow: 0 18px 44px rgb(120 52 40 / 0.2);
+  --games-bar-fade: linear-gradient(to bottom, var(--ogm-ground-night) 88%, transparent);
+  --menu-sheet-shadow: 0 20px 60px rgb(120 52 40 / 0.25);
+  --menu-sheet-backdrop: var(--ogm-component-scrim-fill);
+}
+
 /* Resolve the slider fill on the input where its current value is defined. */
 .ogm-animation-controls .ogm-glass-slider,
 .ogm-animation-preview.compact .ogm-glass-slider,
@@ -384,8 +436,7 @@ select {
   min-height: var(--tap-secondary);
 }
 
-button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set),
-button.editor-play-button {
+button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set) {
   background-image: var(--button-sheen);
 }
 

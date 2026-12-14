@@ -22,6 +22,18 @@ it('resolves declared glTF buffers while blocking other network resources', () =
   expect(resolve('https://example.com/private.bin')).toBe('/api/catalog/unavailable-resource');
 });
 
+it('resolves clip and rig resources relative to their own sources', () => {
+  const resolve = resourceResolver(
+    '/api/catalog/assets/clip/media/source',
+    '/api/catalog/assets/hero/media/source',
+    [{ path: 'clip.bin', url: '/api/catalog/assets/clip/media/source-file-0' }],
+    [{ path: 'hero.bin', url: '/api/catalog/assets/hero/media/source-file-0' }],
+  );
+  expect(resolve('/api/catalog/assets/clip/media/clip.bin')).toBe('/api/catalog/assets/clip/media/source-file-0');
+  expect(resolve('/api/catalog/assets/hero/media/hero.bin')).toBe('/api/catalog/assets/hero/media/source-file-0');
+  expect(resolve('/api/catalog/assets/hero/media/not-declared.bin')).toBe('/api/catalog/unavailable-resource');
+});
+
 it('rejects a clip when the hero rig lacks a named animation node', () => {
   const hero = new THREE.Group();
   const bone = new THREE.Bone();

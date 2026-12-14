@@ -36,6 +36,13 @@ import {
   type CaptureInterval,
 } from '../../qa-health-check.js';
 import { readEnvFile } from '../publish/index.js';
+import {
+  observeGameFrameFaults,
+  OPTIONAL_BUILD_CACHE_PLAN,
+  scopedPlayAssetRequestFile,
+  scopedPlayDocument,
+  scopedPlayTarget,
+} from '../../qa-play-route.js';
 import { tapGameStep } from '../../qa-tap-path.js';
 import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
@@ -98,7 +105,14 @@ export const command: GmCommand = {
     const consoleLog: string[] = [];
     const network: string[] = [];
     const httpErrors: string[] = [];
-    const httpResponses: { url: string; method: string; status: number; errorCode?: string }[] = [];
+    const httpResponses: {
+      url: string;
+      method: string;
+      status: number;
+      errorCode?: string;
+      optional?: boolean;
+      authenticatedMissing?: boolean;
+    }[] = [];
     const responseReadings: Promise<void>[] = [];
     const markResponseOverflow = () => {
       if (!failures.includes('health response collection exceeded limit'))
@@ -111,6 +125,11 @@ export const command: GmCommand = {
     let trace: PlayTraceEntry[] = [];
     let observedBuild: string | undefined;
     let observedBuildMatches: boolean | undefined;
+    const observedReleaseIds = new Set<string>();
+    const missingBuildFiles = new Set<string>();
+    const gameFrameFaults = new Set<string>();
+    let buildDocumentLoaded = false;
+    let releaseTransportFailed = false;
     let actualRole: string | undefined;
     let sessionUserHash: string | undefined;
     let missingQaInvite = false;
@@ -154,6 +173,7 @@ export const command: GmCommand = {
       httpRecorded = true;
       for (const response of httpResponses) {
         if (
+          !response.optional &&
           !expectedHealthHttpError(
             role,
             response.method,
@@ -167,8 +187,11 @@ export const command: GmCommand = {
           )
         ) {
           const failure =
-            healthAssetFailure(response.url, games ?? '', response.status) ??
-            `HTTP ${response.status} ${healthResource(response.url)}`;
+            healthAssetFailure(
+              response.url,
+              response.authenticatedMissing ? (app ?? '') : (games ?? ''),
+              response.status,
+            ) ?? `HTTP ${response.status} ${healthResource(response.url)}`;
           if (failures.length < 100) failures.push(failure);
         }
       }
@@ -191,7 +214,7 @@ export const command: GmCommand = {
       const safeTrace = trace.map((entry) => ({ ...entry, t: safeText(entry.t) }));
       writeFileSync(
         join(out, 'health-check.json'),
-        `${JSON.stringify({ gameId, buildId, observedBuild, observedBuildMatches, role, actualRole, sessionUserHash, missingQaInvite, device, emulatedDeviceScaleFactor, gamesHostMapping, frameControl, gameFrames, gameFrameSample, frameReadiness, concurrentFrames, captureIntervals, failures: safeFailures, console: safeConsole, network: safeNetwork, httpErrors: safeHttpErrors, trace: safeTrace }, null, 2)}\n`,
+        `${JSON.stringify({ gameId, buildId, observedBuild, observedBuildMatches, observedReleaseIds: [...observedReleaseIds], missingBuildFiles: [...missingBuildFiles], gameFrameFaults: [...gameFrameFaults], buildDocumentLoaded, releaseTransportFailed, role, actualRole, sessionUserHash, missingQaInvite, device, emulatedDeviceScaleFactor, gamesHostMapping, frameControl, gameFrames, gameFrameSample, frameReadiness, concurrentFrames, captureIntervals, failures: safeFailures, console: safeConsole, network: safeNetwork, httpErrors: safeHttpErrors, trace: safeTrace }, null, 2)}\n`,
       );
       if (ctx.json)
         printJson(ctx, {
@@ -300,6 +323,31 @@ export const command: GmCommand = {
           'session setup',
         );
         await bounded(context.addInitScript(installPlayTrace, 0), 30_000, 'trace setup');
+        if (role === 'player' && flags['expect-build']) {
+          await bounded(
+            context.exposeBinding('__ogmQaGameFrameFault', ({ frame, page }, message: unknown) => {
+              if (
+                typeof message !== 'string' ||
+                !message ||
+                gameFrameFaults.size >= 16 ||
+                frame.parentFrame() !== page.mainFrame() ||
+                healthFrameBuildMatches(frame.url(), games, gameId, buildId) !== true
+              )
+                return;
+              observedBuildMatches = true;
+              observedBuild = buildId;
+              if (!gameFrameFaults.size) failures.push('the game frame reported an uncaught JavaScript error');
+              gameFrameFaults.add(
+                createHash('sha256')
+                  .update(safeText(message.slice(0, 500)))
+                  .digest('hex'),
+              );
+            }),
+            30_000,
+            'game fault binding setup',
+          );
+          await bounded(context.addInitScript(observeGameFrameFaults), 30_000, 'game fault observer setup');
+        }
         // Real reads and launch authorization reach production; never overwrite a person's save or play lease.
         const isSaveUrl = (url: URL) => {
           if (url.origin !== new URL(app).origin) return false;
@@ -352,8 +400,70 @@ export const command: GmCommand = {
             if (failures.length < 100) failures.push(line);
           }
         });
+        const launchOrigins = new Set([new URL(app).origin, new URL(games).origin]);
+        const target = scopedPlayTarget(app, games, gameId, buildId, false);
         page.on('response', (response) => {
           const status = response.status();
+          const url = new URL(response.url());
+          const request = response.request();
+          const method = request.method();
+          const appFile = scopedPlayAssetRequestFile(target, request, page.mainFrame());
+          const legacyFile =
+            healthFrameBuildMatches(url.href, games, gameId, buildId) === true &&
+            (url.pathname.startsWith('/g/') || url.pathname.startsWith('/d/'))
+              ? url.pathname
+                  .split('/')
+                  .slice(url.pathname.startsWith('/d/') ? 5 : 4)
+                  .join('/')
+              : undefined;
+          const assetFile = appFile ?? legacyFile;
+          const attestedMissing = status === 404 && response.headers()['x-ogm-artifact-status'] === 'missing';
+          let optional = false;
+          if (launchOrigins.has(url.origin) && status >= 500) releaseTransportFailed = true;
+          if (
+            !response.ok() &&
+            method === 'POST' &&
+            scopedPlayDocument(target, url) === 'bootstrap' &&
+            request.isNavigationRequest()
+          )
+            releaseTransportFailed = true;
+          if (assetFile !== undefined && [401, 403, 404].includes(status)) {
+            if (attestedMissing) {
+              optional = assetFile === OPTIONAL_BUILD_CACHE_PLAN;
+              if (!optional) missingBuildFiles.add(assetFile.replace(/(^|\/)$/u, '$1index.html'));
+            } else releaseTransportFailed = true;
+          }
+          if (
+            role === 'player' &&
+            flags['expect-build'] &&
+            response.ok() &&
+            url.origin === app &&
+            url.pathname === `/api/v1/games/${gameId}/published` &&
+            method === 'GET'
+          ) {
+            if (responseReadings.length >= 2000) markResponseOverflow();
+            else
+              responseReadings.push(
+                bounded(response.json(), 2_000, 'release identity')
+                  .then((body: unknown) => {
+                    const publish = body as { releaseId?: unknown; buildId?: unknown } | null;
+                    if (
+                      publish?.buildId === buildId &&
+                      typeof publish.releaseId === 'string' &&
+                      /^[A-Za-z0-9_-]{1,200}$/u.test(publish.releaseId)
+                    )
+                      observedReleaseIds.add(publish.releaseId);
+                  })
+                  .catch(() => undefined),
+              );
+          }
+          if (
+            response.ok() &&
+            method === 'GET' &&
+            ((appFile === 'index.html' && status === 200) ||
+              (legacyFile !== undefined && request.isNavigationRequest() && /\/(?:index\.html)?$/u.test(url.pathname)))
+          )
+            buildDocumentLoaded = true;
           if (status >= 400) {
             if (httpResponses.length >= 2000) {
               markResponseOverflow();
@@ -363,8 +473,10 @@ export const command: GmCommand = {
             httpErrors.push(detail);
             const recorded: (typeof httpResponses)[number] = {
               url: response.url(),
-              method: response.request().method(),
+              method,
               status,
+              optional,
+              authenticatedMissing: appFile !== undefined && attestedMissing,
             };
             httpResponses.push(recorded);
             const deniedUrl = new URL(recorded.url);
@@ -394,11 +506,30 @@ export const command: GmCommand = {
           if (network.length < 2000) network.push(`HTTP ${response.status()} ${healthResource(response.url())}`);
         });
         page.on('requestfailed', (request) => {
-          if (network.length < 2000)
-            network.push(
-              `request failed (${healthRequestFailure(request.failure()?.errorText)}) ${healthResource(request.url())}`,
-            );
+          const reason = healthRequestFailure(request.failure()?.errorText);
+          const url = new URL(request.url());
+          if (
+            launchOrigins.has(url.origin) &&
+            !isSaveUrl(url) &&
+            !['cancelled', 'net::ERR_ABORTED', 'net::ERR_BLOCKED_BY_CLIENT'].includes(reason)
+          )
+            releaseTransportFailed = true;
+          if (network.length < 2000) network.push(`request failed (${reason}) ${healthResource(request.url())}`);
         });
+        const tryAgainVisible = () =>
+          page
+            .getByRole('button', { name: 'Try again' })
+            .isVisible()
+            .catch(() => false);
+        const sampleBridge = async () => {
+          const state = await page.evaluate(() => ({
+            bridge: (window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } }).__ogmHost?.game
+              ?.bridgeState,
+            trace: (window as unknown as { __playTrace?: PlayTraceEntry[] }).__playTrace ?? [],
+          }));
+          trace = state.trace.slice(-300).map((entry) => ({ ...entry, t: String(entry.t).slice(0, 120) }));
+          return state.bridge;
+        };
         try {
           await page.goto(`${app}/all`, { timeout: 60_000 });
           const identity = await page.evaluate(async (id) => {
@@ -441,20 +572,8 @@ export const command: GmCommand = {
           const deadline = Date.now() + 150_000;
           let ready = false;
           while (Date.now() < deadline) {
-            if (
-              await page
-                .getByRole('button', { name: 'Try again' })
-                .isVisible()
-                .catch(() => false)
-            )
-              throw new Error('the shell shows Try again');
-            const state = await page.evaluate(() => ({
-              bridge: (window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } }).__ogmHost?.game
-                ?.bridgeState,
-              trace: (window as unknown as { __playTrace?: PlayTraceEntry[] }).__playTrace ?? [],
-            }));
-            trace = state.trace.slice(-300).map((entry) => ({ ...entry, t: String(entry.t).slice(0, 120) }));
-            if (state.bridge === 'error') throw new Error('bridge error');
+            if (await tryAgainVisible()) throw new Error('the shell shows Try again');
+            if ((await sampleBridge()) === 'error') throw new Error('bridge error');
             if (trace.some((entry) => entry.dir === 'in' && (entry.t === 'load.done' || entry.t === 'load.frame'))) {
               const iframe = page.locator('.game-frame iframe');
               const iframeVisible = await iframe.isVisible().catch(() => null);
@@ -545,13 +664,7 @@ export const command: GmCommand = {
               throw error;
             });
             await page.waitForTimeout(1200);
-            if (
-              await page
-                .getByRole('button', { name: 'Try again' })
-                .isVisible()
-                .catch(() => false)
-            )
-              throw new Error('the shell shows Try again');
+            if (await tryAgainVisible()) throw new Error('the shell shows Try again');
           }
           const stick = page.locator('[data-stick="move"]').first();
           const requiresStick = expectsHostStick(manifest);
@@ -587,20 +700,23 @@ export const command: GmCommand = {
           await page
             .getByRole('dialog', { name: /^(Paused|Game menu|Menu)$/u })
             .waitFor({ state: 'visible', timeout: 15_000 });
-          const finalBridge = await page.evaluate(
-            () =>
-              (window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } }).__ogmHost?.game?.bridgeState,
-          );
+          const retryVisible = await tryAgainVisible();
+          const finalBridge = await sampleBridge();
           if (finalBridge === 'error') failures.push('bridge error');
-          if (
-            await page
-              .getByRole('button', { name: 'Try again' })
-              .isVisible()
-              .catch(() => false)
-          )
-            failures.push('the shell shows Try again');
+          if (retryVisible) failures.push('the shell shows Try again');
         } catch (error) {
           failures.push(clean(error instanceof Error ? error.message.split('\n')[0]! : String(error)));
+          // A game can report its error immediately before the shell displays Try again.
+          if (actualRole) await bounded(sampleBridge(), 2_000, 'bridge evidence').catch(() => undefined);
+          // A broken game may error before the bridge's first frame. Observe the failing frame if it navigated.
+          if (
+            !observedBuild &&
+            actualRole &&
+            page.frames().some((frame) => healthFrameBuildMatches(frame.url(), games, gameId, buildId) === true)
+          ) {
+            observedBuildMatches = true;
+            observedBuild = buildId;
+          }
         } finally {
           clearTimeout(deadline);
           if (concurrentProbe) concurrentFrames = await concurrentProbe;
@@ -612,18 +728,20 @@ export const command: GmCommand = {
             failures.every((failure) =>
               /^(?:game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?)$/u.test(failure),
             ) &&
-            httpResponses.every((response) =>
-              expectedHealthHttpError(
-                role,
-                response.method,
-                response.url,
-                app,
-                response.status,
-                gameId,
-                api.OGM_ARTIFACT_RELEASE_GATE === 'true' || api.OGM_ARTIFACT_RELEASE_GATE === '1',
-                actualRole,
-                response.errorCode,
-              ),
+            httpResponses.every(
+              (response) =>
+                response.optional ||
+                expectedHealthHttpError(
+                  role,
+                  response.method,
+                  response.url,
+                  app,
+                  response.status,
+                  gameId,
+                  api.OGM_ARTIFACT_RELEASE_GATE === 'true' || api.OGM_ARTIFACT_RELEASE_GATE === '1',
+                  actualRole,
+                  response.errorCode,
+                ),
             )
           ) {
             try {

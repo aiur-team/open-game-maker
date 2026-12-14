@@ -1,3 +1,6 @@
+import { realpath } from 'node:fs/promises';
+
+import { atlasDatabasePath, warmAtlasCounts } from '@ogm/asset-cards';
 import { loadEnv } from '@ogm/config';
 
 import { catalogCache } from './cache.js';
@@ -5,8 +8,7 @@ import { catalogCache } from './cache.js';
 const env = loadEnv('api', { OGM_ASSETS_ROOT: { kind: 'path', required: false } });
 const cachedCatalog = catalogCache(env.OGM_ASSETS_ROOT);
 
-// A cold projection can take longer than the gateway deadline. Return an unavailable
-// response promptly while its shared load continues; the next request can retry.
+// Bound the request wait if the publication is on slow storage.
 export async function productionCatalog() {
   let cancelTimer: (() => void) | undefined;
   try {
@@ -22,5 +24,13 @@ export async function productionCatalog() {
   }
 }
 
-// Build the shared projection while the API starts, before the first catalogue visitor needs it.
+// Open the published catalogue and warm Atlas counts during startup. The API leaves both files untouched.
 void cachedCatalog();
+if (env.OGM_ASSETS_ROOT) {
+  void realpath(env.OGM_ASSETS_ROOT)
+    .then(async (root) => {
+      const atlas = atlasDatabasePath(root);
+      if ((await realpath(atlas)) === atlas) warmAtlasCounts(atlas, false);
+    })
+    .catch(() => undefined);
+}

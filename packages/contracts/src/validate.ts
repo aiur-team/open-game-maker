@@ -1,6 +1,6 @@
 import type { AssetCard, MapLayoutSpec } from './card.js';
 import { validateCard, validateLayoutSpec } from './card.js';
-import { layoutMetrics } from './layout.js';
+import { layoutMetrics, layoutSourceMatches } from './layout.js';
 import { effectiveRights, processingAllowed, rightsAgree, type EffectiveRights } from './rights.js';
 
 export type CheckResult = { file: string; check: string; ok: boolean; message?: string };
@@ -113,6 +113,12 @@ export function checkDocuments(docs: Document[]): { ok: boolean; results: CheckR
         'source lacks derive-layout',
       );
       push(file, 'spec-linked-from-card', sourceCard?.map?.layout_spec?.id === doc.id, 'card does not link this spec');
+      push(
+        file,
+        'spec-source-hash',
+        layoutSourceMatches(doc, sourceCard),
+        'source content hash does not match the source card or its primary file',
+      );
 
       const metrics = layoutMetrics(doc);
       const expected = doc.tags.computed;

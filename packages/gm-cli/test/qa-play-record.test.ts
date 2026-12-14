@@ -82,10 +82,15 @@ describe('play-check verdict records (#2150)', () => {
     expect(record(stalled, [], 30).verdict).toBe('fail');
   });
 
-  /* A capture slot or browser launch the host could not give is not the game's failure. */
+  /* A capture slot, browser launch or browser setup the host could not provide is not the game's failure. */
   it('calls a check the host could not run inconclusive-host', () => {
     const blocked = played({ stopped: 'check/host problem: capture slot: no free capture slot after 90000 ms' });
     expect(record(blocked).verdict).toBe('inconclusive-host');
+    const setup = played({ stopped: 'check/host problem: browser setup: cannot create context' });
+    expect(record(setup)).toMatchObject({
+      verdict: 'inconclusive-host',
+      host: { reason: 'check/host problem: browser setup: cannot create context' },
+    });
   });
 
   /* #2118: a tap stop and a missing mode are the game's or the publish's, so they still fail the build. */
@@ -132,6 +137,41 @@ describe('play-check verdict records (#2150)', () => {
       device: phone,
       path: ['open the game', 'tap Play', 'tap Endless', 'stick right'],
     });
+  });
+
+  it('requires state evidence for a release pass when the idle frame never settled', () => {
+    const moving = played({ idleChange: 0.3, inputChange: 0.6, unsettled: true });
+    const release = { requireInputEvidence: true };
+    expect(classifyPlay(moving, [], undefined, release)).toMatchObject({
+      verdict: 'inconclusive-host',
+      failures: [expect.stringContaining('the frame never settled before the input')],
+    });
+    expect(
+      classifyPlay(
+        { ...moving, stateChange: { novel: ['player.x'], idleTicks: 120, inputTicks: 20 } },
+        [],
+        undefined,
+        release,
+      ).verdict,
+    ).toBe('pass');
+  });
+
+  it('checks release input against the largest change seen during idle', () => {
+    const periodicMotion = played({ idleChange: 0, idlePeak: 0.05, inputChange: 0.05, unsettled: false });
+    const release = { requireInputEvidence: true };
+    expect(classifyPlay(periodicMotion, [], undefined, release)).toMatchObject({
+      verdict: 'inconclusive-host',
+      failures: [expect.stringContaining('the frame moved about as much while idle')],
+    });
+    expect(
+      classifyPlay(
+        { ...periodicMotion, stateChange: { novel: [], idleTicks: 120, inputTicks: 20 } },
+        [],
+        undefined,
+        release,
+      ),
+    ).toMatchObject({ verdict: 'fail', failures: [expect.stringContaining('but not the game state')] });
+    expect(classifyPlay({ ...periodicMotion, inputChange: 0.1 }, [], undefined, release).verdict).toBe('pass');
   });
 
   it('never lets an inconclusive viewport pass the build, and a failure outranks it', () => {

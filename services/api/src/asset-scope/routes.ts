@@ -1,4 +1,4 @@
-import { loadFamilies, type CatalogIndex } from '@ogm/asset-cards';
+import { catalogScopeDetails, loadFamilies, type CatalogIndex } from '@ogm/asset-cards';
 import { AssetScope, resolveAssetScope } from '@ogm/contracts';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import type { CatalogSource } from '../catalog/cache.js';
 import { productionCatalog } from '../catalog/production.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import { CommitUnavailable, HttpCommitClient, type CommitClient } from '../releases/commit-client.js';
@@ -28,30 +29,36 @@ type Options = { artists: Option[]; styles: Option[]; packs: PackOption[] };
 
 const cached = new WeakMap<CatalogIndex['assets'], Options>();
 
+const artistNames = new Map([
+  ['kaykit', 'KayKit'],
+  ['smallscaleint', 'SmallScaleInt'],
+]);
+
+function labelFromId(id: string): string {
+  return id
+    .replaceAll('-', ' ')
+    .replace(/\blowpoly\b/gu, 'low-poly')
+    .replace(/\b[23]d\b/gu, (dimension) => dimension.toUpperCase())
+    .replace(/^[a-z]/u, (initial) => initial.toUpperCase());
+}
+
+function artistLabel(id: string, vendor: string): string {
+  const name = vendor.trim();
+  const vendorId = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, '-')
+    .replace(/^-+|-+$/gu, '');
+  return artistNames.get(id) ?? (vendorId === id && name !== id ? name : labelFromId(id));
+}
+
 /** Artists, styles, packs and sub-packs a scope can name, with counts and one preview per pack (#2382). */
-export function scopeOptions(index: CatalogIndex): Options {
+export function scopeOptions(index: CatalogSource): Options {
   const hit = cached.get(index.assets);
   if (hit) return hit;
-  const previews = new Map<string, { media: NonNullable<PackOption['previews']>; collection: boolean }>();
-  const subpackAssets = new Map<string, number>();
-  const subpackIds = new Set(index.packs.flatMap((pack) => pack.subpacks ?? []));
-  for (const asset of index.assets) {
-    // The pack's collection card speaks for it; otherwise its first asset with a picture.
-    const collection = asset.cardType === 'collection';
-    const current = previews.get(asset.pack.id);
-    if ((asset.previews.thumb || asset.previews.specimen) && (!current || (collection && !current.collection)))
-      previews.set(asset.pack.id, { media: asset.previews, collection });
-    if (!subpackIds.size || asset.cardType === 'collection') continue;
-    // Each prefix ending at a '/' or '@' is looked up once: a loop over every sub-pack per asset ran for minutes on
-    // the full library and blocked the API's event loop (#2382).
-    const path = asset.id.replace(/^t\d:/u, '');
-    for (let end = 0; end < path.length; end++) {
-      if (path[end] !== '/' && path[end] !== '@') continue;
-      const id = path.slice(0, end);
-      if (subpackIds.has(id)) subpackAssets.set(id, (subpackAssets.get(id) ?? 0) + 1);
-    }
-  }
-  const setLabels = new Map(loadFamilies().flatMap((family) => family.sets.map((set) => [set.id, set.label])));
+  const { previews, subpackAssets } = index.snapshot?.scope ?? catalogScopeDetails(index.assets, index.packs);
+  const styleLabels = new Map(
+    loadFamilies().flatMap((family) => [family, ...family.sets].map(({ id, label }) => [id, label] as const)),
+  );
   const artists = new Map<string, Option>();
   const styles = new Map<string, Option>();
   const packs: PackOption[] = [];
@@ -59,13 +66,18 @@ export function scopeOptions(index: CatalogIndex): Options {
     const assets = Object.values(pack.counts).reduce((sum: number, n) => sum + (n ?? 0), 0);
     const artist = pack.artist ?? null;
     if (artist) {
-      const entry = artists.get(artist) ?? { id: artist, label: pack.vendor || artist, packs: 0, assets: 0 };
+      const entry = artists.get(artist) ?? { id: artist, label: artistLabel(artist, pack.vendor), packs: 0, assets: 0 };
       entry.packs += 1;
       entry.assets += assets;
       artists.set(artist, entry);
     }
     for (const style of pack.styles ?? []) {
-      const entry = styles.get(style) ?? { id: style, label: setLabels.get(style) ?? style, packs: 0, assets: 0 };
+      const entry = styles.get(style) ?? {
+        id: style,
+        label: styleLabels.get(style) ?? labelFromId(style),
+        packs: 0,
+        assets: 0,
+      };
       entry.packs += 1;
       entry.assets += assets;
       styles.set(style, entry);
@@ -81,7 +93,7 @@ export function scopeOptions(index: CatalogIndex): Options {
         assets: subpackAssets.get(id) ?? 0,
       })),
       assets,
-      previews: previews.get(pack.id)?.media ?? null,
+      previews: previews.get(pack.id) ?? null,
     });
   }
   const byLabel = (a: { label?: string; title?: string; id: string }, b: typeof a) =>
@@ -113,7 +125,7 @@ function unknownIds(next: AssetScope, saved: AssetScope, options: Options): stri
 }
 
 export function assetScopeRoutes(
-  index: () => Promise<CatalogIndex | undefined>,
+  index: () => Promise<CatalogSource | undefined>,
   commitFor?: (c: ApiBindings['Variables']['deps']) => CommitClient,
 ): Hono<ApiBindings> {
   const client = (deps: ApiBindings['Variables']['deps']) =>

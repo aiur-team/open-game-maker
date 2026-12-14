@@ -36,6 +36,7 @@ export async function storeDisplayImageBlobs(
   const plan = await readPlan(path, false);
   if (!plan) throw new BuildCacheError('cache_plan_missing');
   const known = new Set(plan.entries.map(({ sha256 }) => sha256));
+  const tiers = new Set(plan.tiers);
   for (const image of Object.values(images)) {
     for (const format of ['avif', 'webp', 'png'] as const) {
       for (const entry of image.sources[format]) {
@@ -53,9 +54,11 @@ export async function storeDisplayImageBlobs(
           phase: 'boot',
           tiers: ['*'],
         });
-        for (const tier of plan.tiers) {
-          plan.totals[tier].boot.bytes += bytes.length;
-          plan.totals[tier].boot.files += 1;
+        for (const tier of tiers) {
+          const boot = plan.totals[tier]?.boot;
+          if (!boot) throw new BuildCacheError('cache_plan_invalid');
+          boot.bytes += bytes.length;
+          boot.files += 1;
         }
         known.add(sha256);
       }
@@ -72,6 +75,7 @@ export async function completeBuildCache(input: {
   previousBuildId: string | null;
   sdkVersion: string;
   privateAssets?: boolean;
+  uiLibrary?: string;
 }): Promise<void> {
   const assetDirectory = join(input.files, 'a');
   const assetFiles = await fileNames(assetDirectory);
@@ -91,6 +95,7 @@ export async function completeBuildCache(input: {
     input.privateAssets === true,
     input.gameId,
     input.buildId,
+    input.uiLibrary !== undefined,
   );
   const entries = [
     ...plan.entries.filter(({ kind, sourcePath }) => kind !== 'code' && sourcePath === undefined),
@@ -229,8 +234,9 @@ async function codeFiles(
   privateAssets: boolean,
   gameId: string,
   buildId: string,
+  hasUiLibrary: boolean,
 ): Promise<CachePlanEntry[]> {
-  const paths = (await walk(root)).filter((path) => {
+  const paths = (await walk(root, hasUiLibrary)).filter((path) => {
     const name = relative(root, path).split(sep).join('/');
     return name !== 'assets/cache-plan.json' && !name.startsWith('a/');
   });
@@ -356,10 +362,12 @@ function fileKind(extension: string): CachePlanEntry['kind'] {
   return 'data';
 }
 
-async function walk(directory: string): Promise<string[]> {
+async function walk(directory: string, skipGallery = false): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const paths: string[] = [];
   for (const entry of entries) {
+    // A declared editor gallery is served on demand and is not part of the game startup cache.
+    if (skipGallery && entry.name === 'ui-library') continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) paths.push(...(await walk(path)));
     else if (entry.isFile()) paths.push(path);
@@ -378,11 +386,12 @@ function totalsFor(tiers: CachePlan['tiers'], entries: CachePlanEntry[]): CacheP
     mobile: phaseTotals(),
     low: phaseTotals(),
   };
-  for (const entry of entries) {
-    for (const tier of tiers) {
+  for (const tier of new Set(tiers)) {
+    const tierTotals = (totals[tier] ??= phaseTotals());
+    for (const entry of entries) {
       if (!entry.tiers.includes('*') && !entry.tiers.includes(tier)) continue;
-      totals[tier][entry.phase].bytes += entry.bytes;
-      totals[tier][entry.phase].files += 1;
+      tierTotals[entry.phase].bytes += entry.bytes;
+      tierTotals[entry.phase].files += 1;
     }
   }
   return totals;
@@ -393,17 +402,15 @@ function lineageFor(previousBuildId: string, previous: CachePlan | null, current
   const currentHashes = new Set(current.entries.map(({ sha256 }) => sha256));
   const added = [...currentHashes].filter((sha256) => !previousHashes.has(sha256)).sort();
   const removed = [...previousHashes].filter((sha256) => !currentHashes.has(sha256)).sort();
-  const addedBytes = { desktop: 0, mobile: 0, low: 0 } satisfies Record<Tier, number>;
+  const tiers = new Set(current.tiers);
+  const addedBytes = { desktop: 0, mobile: 0, low: 0, ...(tiers.has('mini') ? { mini: 0 } : {}) };
   for (const sha256 of added) {
     const matching = current.entries.filter((entry) => entry.sha256 === sha256);
     const bytes = matching[0]?.bytes ?? 0;
     if (matching.some((entry) => entry.bytes !== bytes)) throw new BuildCacheError('cache_plan_hash_size_mismatch');
-    for (const tier of TIERS) {
-      if (
-        current.tiers.includes(tier) &&
-        matching.some((entry) => entry.tiers.includes('*') || entry.tiers.includes(tier))
-      ) {
-        addedBytes[tier] += bytes;
+    for (const tier of tiers) {
+      if (matching.some((entry) => entry.tiers.includes('*') || entry.tiers.includes(tier))) {
+        addedBytes[tier] = (addedBytes[tier] ?? 0) + bytes;
       }
     }
   }

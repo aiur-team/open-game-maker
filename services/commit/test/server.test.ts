@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 
 import type { AuditWriter } from '../src/audit.js';
 import { createCommitApp } from '../src/server.js';
@@ -46,6 +47,16 @@ function releaseRequest(authorization?: string): RequestInit {
 }
 
 describe('commit HTTP service', () => {
+  it('advertises private thumbnail protection only to an authenticated loopback caller', async () => {
+    const path = '/internal/catalogue/capabilities';
+    const headers = { authorization: `Bearer ${serviceToken}` };
+    expect((await setup().app.request(path)).status).toBe(401);
+    expect((await setup({ remote: '192.168.1.5' }).app.request(path, { headers })).status).toBe(403);
+    const response = await setup().app.request(path, { headers });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ privateTileMarker: PRIVATE_CATALOGUE_TILE_MARKER });
+  });
+
   it('refuses startup with a short service token', () => {
     const { request } = fakeRequest(() => ({}));
     const complete = contextWith(request);

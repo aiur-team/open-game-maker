@@ -1,6 +1,6 @@
 .versioning-screen {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--executor-chat-clearance, 0px);
   z-index: 30;
   overflow: auto;
   background: var(--paper);
@@ -133,7 +133,7 @@
     width: 100%;
   }
 
-  .version-row-actions > button {
+  .version-row-actions > .ogm-glass-button {
     width: 100%;
   }
 }

@@ -22,6 +22,9 @@ export function Bar({ jobs, expanded, onToggle }: { jobs: MemberJob[]; expanded:
 function combinedProgress(jobs: MemberJob[]): number {
   const active = jobs.filter((job) => !['done', 'failed', 'cancelled'].includes(job.state));
   const total = active.reduce((sum, job) => sum + job.reservationUnits, 0);
-  if (total === 0) return active.length === 0 && jobs.length > 0 ? 1 : 0;
+  if (total === 0) {
+    if (active.length === 0) return jobs.length > 0 ? 1 : 0;
+    return active.reduce((sum, job) => sum + (job.progressPercent ?? 0), 0) / active.length / 100;
+  }
   return active.reduce((sum, job) => sum + job.reservationUnits * ((job.progressPercent ?? 0) / 100), 0) / total;
 }
