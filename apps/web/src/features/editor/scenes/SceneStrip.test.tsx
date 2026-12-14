@@ -200,6 +200,40 @@ describe('SceneStrip', () => {
     expect(new URLSearchParams(search).get('scene')).toBe('scene-2');
     expect(screen.getByRole('button', { name: 'Scene 2, changed by you, revision 1' })).toBeInTheDocument();
   });
+  it('keeps + off for a 3D game until the editor can load a saved scene', async () => {
+    getEditorScenes.mockResolvedValue({ scenes: [] });
+    render(
+      <MemoryRouter initialEntries={['/g/game?mode=edit']}>
+        <SceneStrip gameId="game" dimension="3d" panelOpen canCreate={false} />
+      </MemoryRouter>,
+    );
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'New scene' })).toBeDisabled();
+  });
+  it('reloads the open saved scene when its chip is tapped again, and drops a pinned revision for another scene', async () => {
+    getEditorScenes.mockResolvedValue({
+      scenes: [
+        { id: 'graveyard', rev: 2, author: 'kevin', updatedAt: '2026-11-20T00:00:00.000Z', agents: {} },
+        { id: 'cellar', rev: 1, author: 'kevin', updatedAt: '2026-11-21T00:00:00.000Z', agents: {} },
+      ],
+    });
+    const onReselect = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/g/game?mode=edit&scene=graveyard&rev=2']}>
+        <SceneStrip gameId="game" dimension="3d" panelOpen onReselect={onReselect} />
+        <Probe />
+      </MemoryRouter>,
+    );
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Graveyard, changed by you, revision 2' }));
+    expect(onReselect).toHaveBeenCalledOnce();
+    expect(new URLSearchParams(search).get('rev')).toBe('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Cellar, changed by you, revision 1' }));
+    expect(onReselect).toHaveBeenCalledOnce();
+    const params = new URLSearchParams(search);
+    expect(params.get('scene')).toBe('cellar');
+    expect(params.get('rev')).toBeNull();
+  });
   it('stays out of the edit page when the game has no scenes to list', async () => {
     await renderStrip('/g/dusk-helm?mode=edit');
     expect(screen.queryByRole('group', { name: 'Scenes' })).not.toBeInTheDocument();

@@ -180,6 +180,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
 
   const bridge = openGameBridge({
     hostOrigin,
+    allowLargeScene: true,
     ...(offline ? { offlineNonce: offline.nonce } : {}),
     validate: (raw) => {
       const parsed = hostToGameSchema.safeParse(raw);
@@ -464,6 +465,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       firstFrameSignal: true,
       ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
       manualAutoSave: true,
+      ...(instance.loadScene ? { sceneLoading: true } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -705,6 +707,20 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           if (active.instance.setSelection) active.instance.setSelection(envelope.payload.ids);
           else send('error', { code: 'unsupported', message: 'selection is not supported' }, envelope.id);
           return;
+        case 'editor.scene.load': {
+          if (active.mode !== 'edit' || !active.instance.loadScene) {
+            send('editor.scene.loaded', { ok: false, reason: 'Scene loading is unavailable' }, envelope.id);
+            return;
+          }
+          try {
+            active.instance.loadScene(envelope.payload);
+          } catch (error) {
+            send('editor.scene.loaded', { ok: false, reason: String(error).slice(0, 200) }, envelope.id);
+            return;
+          }
+          send('editor.scene.loaded', { ok: true }, envelope.id);
+          return;
+        }
         case 'editor.camera':
           if (active.instance.setCamera) active.instance.setCamera(envelope.payload.mode, envelope.payload.target);
           else send('error', { code: 'unsupported', message: 'camera modes are not supported' }, envelope.id);

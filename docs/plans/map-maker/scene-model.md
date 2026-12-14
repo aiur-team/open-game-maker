@@ -124,6 +124,20 @@ folder's files. Inside a daemon, `gm scene pull`/`push` read and commit there ov
 game folder's files to match, so the build and git keep carrying the scene. Without the API (a local run) they work on
 the files as before. The rules do not change.
 
+## Opening a scene in the game
+
+2026-12-12 (#2607). In a solo 3D editor whose game can load scenes, New scene writes revision 1 through
+`POST /games/:gameId/editor/scenes/:scene` (#2535). The Scenes strip reads the shared store, and still lists shared
+scenes while the game's checkout is offline.
+
+Selecting a saved scene in the editor sends its current head to the existing game frame.
+Games opt in through `GameInstance.loadScene` and decide how to render and play that scene. Scenario chips still
+start the scenario declared by the build. The scene pool from #2486 serves generation, where the game chooses which
+saved scenes to read. Opening an explicit scene is an editor action.
+Play waits for any pending map save and for the game's acknowledgement of the selected head. That play session
+keeps its scene out of player saves and snapshots. If the read or load fails, Play opens the ordinary game.
+Reloading Play also returns to ordinary play with its usual save behavior.
+
 ## Why not extend design-log transactions
 
 Design-log transactions patch 3D entity props against a build, under a lease, and `reapply` carries them onto the next

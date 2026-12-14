@@ -1,5 +1,6 @@
 import type { Tier } from '@ogm/contracts/assets';
 import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
+import type { SceneHead } from '@ogm/contracts/browser';
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
@@ -67,6 +68,7 @@ export type GameFrameOptions = GameFrameSource & {
     marks: [string, number][],
     startupHold?: boolean,
     manualAutoSave?: boolean,
+    sceneLoading?: boolean,
   ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
   onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
@@ -109,6 +111,7 @@ export interface GameFrame {
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
   pick(x: number, y: number): ReturnType<HostBridge['pick']>;
+  loadScene(head: SceneHead): Promise<void>;
   on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void;
   setMode(mode: 'play' | 'edit'): void;
   setSettings(settings: Settings): void;
@@ -456,7 +459,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
-  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave }) => {
+  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave, sceneLoading }) => {
     if (!textEntryUsed) {
       if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
       void recordKeyframe();
@@ -481,7 +484,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     updateOverlayEnabled();
     viewport.sendNow();
     settings.resend();
-    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true);
+    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true, sceneLoading);
   });
   bridge.on('haptics.pulse', ({ pattern }) => haptics.pulse(pattern));
   bridge.on('save.write', (payload) => options.onSaveWrite?.(payload));
@@ -545,6 +548,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
+    loadScene: (head) => {
+      // The scene can change outside the recorded inputs even if the reply never arrives.
+      recorder?.markNonReplayable();
+      return bridge.loadScene(head);
+    },
     on: bridge.on.bind(bridge) as GameFrame['on'],
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;

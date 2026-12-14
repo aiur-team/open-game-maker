@@ -20,6 +20,8 @@ export function SceneStrip({
   panelOpen,
   hideToggle = false,
   dimension,
+  canCreate = true,
+  onReselect,
 }: {
   gameId: string;
   /** The running build; its scenarios are only offered while it runs. */
@@ -28,6 +30,10 @@ export function SceneStrip({
   panelOpen?: boolean;
   hideToggle?: boolean;
   dimension?: '2d' | '3d';
+  /** Whether this session may create a scene, beyond the game's dimension. */
+  canCreate?: boolean;
+  /** Pressing the open scene's chip again reloads it. */
+  onReselect?(): void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const latest = useRef({ gameId, search: searchParams.toString() });
@@ -45,7 +51,12 @@ export function SceneStrip({
   const scene = searchParams.get('scene');
   const scenario = searchParams.get('scenario');
   const onOpen = (card: SceneCard) => {
+    if (onReselect && card.id === scene && card.scenario === undefined && scenario === null) {
+      onReselect();
+      return;
+    }
     const next = new URLSearchParams(searchParams);
+    if (next.get('scene') !== card.id) next.delete('rev');
     next.set('scene', card.id);
     if (card.scenario === undefined) next.delete('scenario');
     else next.set('scenario', card.scenario);
@@ -115,7 +126,8 @@ export function SceneStrip({
       ?.querySelector('.scene-chip[aria-pressed="true"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [open?.id]);
-  if (scenes.length === 0 && !panelOpen && !canCreateScene(dimension)) return null;
+  const creationEnabled = canCreate && canCreateScene(dimension);
+  if (scenes.length === 0 && !panelOpen && !creationEnabled) return null;
   return (
     <div className="scene-strip-layer" ref={layer}>
       {!hideToggle && (
@@ -138,7 +150,7 @@ export function SceneStrip({
         <GlassOrb
           className="scene-strip-add"
           aria-label="New scene"
-          disabled={!canCreateScene(dimension) || source === 'fixture' || creating || loading || unavailable}
+          disabled={!creationEnabled || source === 'fixture' || creating || loading || unavailable}
           onClick={() => {
             const started = { ...latest.current };
             setCreating(true);

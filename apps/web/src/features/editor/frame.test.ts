@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ReplayRecorder, type GameFrameOptions } from '@gm/host';
-import type { DesignDoc, GameManifest } from '@ogm/contracts/browser';
+import type { DesignDoc, GameManifest, SceneHead } from '@ogm/contracts/browser';
 
 import { mountGameFrame } from './frame';
 import { setMuted, setVolume } from '../../lib/sound/context';
@@ -145,6 +145,53 @@ describe('game frame adapter', () => {
     release(true);
     expect(frame.send.mock.calls.map(([type]) => type)).toEqual(['lifecycle.pause', 'lifecycle.resume']);
     controller.dispose();
+  });
+
+  it('loads a saved scene in editor mode and restores the playable editor mode', async () => {
+    const calls: string[] = [];
+    const head: SceneHead = {
+      rev: 2,
+      doc: {
+        schemaVersion: 1,
+        game: 'game',
+        scene: 'room',
+        packAdapter: 'models-3d',
+        layers: {},
+        objects: {},
+        hd2d: {},
+      },
+    };
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn((mode) => calls.push(mode)),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      loadScene: vi.fn(async () => void calls.push('scene')),
+      dispose: vi.fn(),
+    };
+    let frameOptions: GameFrameOptions | undefined;
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (options) => {
+        frameOptions = options;
+        return frame;
+      },
+    });
+    try {
+      await expect(controller.loadScene!(head)).rejects.toThrow('Scene loading unavailable');
+      frameOptions!.onReady!(manifest, [], false, false, true);
+      await controller.loadScene!(head);
+      expect(frame.loadScene).toHaveBeenCalledExactlyOnceWith(head);
+      expect(calls).toEqual(['edit', 'scene', 'play']);
+    } finally {
+      controller.dispose();
+    }
   });
 
   it('seeks a replay from the nearest prior keyframe using absolute ticks', async () => {

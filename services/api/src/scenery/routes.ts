@@ -206,18 +206,18 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       return c.json(palette);
     })
     .get('/games/:gameId/editor/scenes', async (c) => {
-      const target = checkout(c);
+      const game = authorizedGame(c, 'game.edit');
+      const target = sceneCheckout(c.get('deps').db, game);
       c.header('Cache-Control', 'private, no-store');
-      let files;
-      try {
-        files = await listSceneDocs(target.checkout, target.path, sceneGameSlugs(c.get('deps').db, target.game));
-      } catch {
-        throw new HttpError(404, 'scenery_source_unavailable');
-      }
-      /* Once a scene is opened, the shared store (#1209) holds its history; the repository copy only lists the rest. */
-      const shared = listScenes(c.get('deps').db, target.game.id);
+      const db = c.get('deps').db;
+      const files = target
+        ? await listSceneDocs(target.checkout, target.path, sceneGameSlugs(db, game)).catch(() => undefined)
+        : undefined;
+      /* The shared scene history remains available while the repository checkout is offline. */
+      const shared = listScenes(db, game.id);
+      if (!files && shared.length === 0) throw new HttpError(404, 'scenery_source_unavailable');
       const ids = new Set(shared.map((scene) => scene.id));
-      const scenes = [...shared, ...files.filter((scene) => !ids.has(scene.id))].sort((a, b) =>
+      const scenes = [...shared, ...(files ?? []).filter((scene) => !ids.has(scene.id))].sort((a, b) =>
         a.id.localeCompare(b.id),
       );
       return c.json({ scenes });

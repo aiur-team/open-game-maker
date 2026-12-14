@@ -22,6 +22,7 @@ import type {
   PlayerSettings,
   Pose,
   SaveData,
+  SceneHead,
   TargetRef,
 } from '@ogm/contracts/browser';
 import { BRIDGE_MAX_BYTES, hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
@@ -35,7 +36,7 @@ import {
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { breadcrumb } from '../telemetry/telemetry';
 import { api } from '../../lib/api/client';
-import type { SceneHead, SceneRef } from '@ogm/contracts/browser';
+import type { SceneRef } from '@ogm/contracts/browser';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings' | 'restoreSave'> & {
   iframe?: HTMLIFrameElement;
@@ -49,6 +50,7 @@ type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSet
   captureReplay?: GameFrame['captureReplay'];
   project?: GameFrame['project'];
   pick?: GameFrame['pick'];
+  loadScene?: GameFrame['loadScene'];
   releaseAudio?: GameFrame['releaseAudio'];
 };
 
@@ -65,6 +67,7 @@ export type GameFrameState = {
   manifest?: GameManifest;
   /** The SDK can update its fallback checkpoint when capturing a manual Auto save. */
   manualAutoSave?: boolean;
+  sceneLoading?: boolean;
   error?: string;
   errorCode?: string;
   /** Do not write over an existing save after startup restore failed. */
@@ -102,6 +105,8 @@ export type GameFrameController = {
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
   applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
   editorAction?(id: string): void;
+  /** Loads a saved scene in a game that implements the scene-loading hook. */
+  loadScene?(head: SceneHead): Promise<void>;
   editorArena?(update: ArenaUpdate): string | undefined;
   onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
   onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
@@ -496,7 +501,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           frame.send('navigation.back', {});
         }
       },
-      onReady: (manifest, marks, startupHold, manualAutoSave) => {
+      onReady: (manifest, marks, startupHold, manualAutoSave, sceneLoading) => {
         if (current.bridgeState === 'error') return;
         /* A game built on a newer core than this app: it plays with today's controls; the note rides with any crash. */
         const ignored = unknownControlKeys(manifest.inputs.controls);
@@ -516,6 +521,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             bridgeState: 'ready',
             manifest,
             manualAutoSave,
+            sceneLoading,
             load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
           };
           armFirstFrameTimer(loadObserved && current.load?.done ? 60_000 : 20_000);
@@ -957,6 +963,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     },
     editorAction: (id) => {
       frame.send('editor.action', { id });
+    },
+    loadScene: async (head) => {
+      if (disposed || current.bridgeState !== 'ready' || !current.sceneLoading || !frame.loadScene) {
+        throw new Error('Scene loading unavailable');
+      }
+      // The editor can be playing the game. Bracket the request with mode messages, in bridge order.
+      if (currentMode === 'edit') return frame.loadScene(head);
+      frame.setMode('edit');
+      try {
+        return frame.loadScene(head);
+      } finally {
+        frame.setMode(currentMode);
+      }
     },
     editorArena: (update) => {
       const operationId = `arena-${++arenaOperation}`;

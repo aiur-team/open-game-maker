@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Envelope, HostToGame } from '@ogm/contracts/bridge';
+import type { SceneHead } from '@ogm/contracts/browser';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import type { Bridge, BridgeStats, HostBridgeOptions as TransportOptions } from '@ogm/iframe-bridge';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -110,6 +111,14 @@ function harness(
           replyTo: message.id,
           t: 'report.captured',
           payload: { screenshot: 'data:image/webp;base64,UklGRg==' },
+        } as R;
+      if (message.t === 'editor.scene.load')
+        return {
+          v: 1,
+          id: 'scene-loaded',
+          t: 'editor.scene.loaded',
+          payload: { ok: true },
+          replyTo: message.id,
         } as R;
       return (
         message.t === 'capture.still'
@@ -723,6 +732,41 @@ describe('HostBridge', () => {
     await bridge.whenReady;
     await expect(bridge.pick(0.25, 0.75)).resolves.toEqual([{ kind: 'entity', id: 'tree' }]);
     bridge.close();
+  });
+
+  it('loads the saved head only when an editor and a capable build are ready', async () => {
+    const head: SceneHead = {
+      rev: 3,
+      doc: {
+        schemaVersion: 1,
+        game: 'host-test',
+        scene: 'hall',
+        packAdapter: 'test',
+        layers: {},
+        objects: {},
+        hd2d: {},
+      },
+    };
+    let role: 'editor' | 'player' = 'editor';
+    const { bridge, inbound, requests } = harness(() => role);
+    const legacy = harness(() => 'editor');
+    try {
+      await expect(bridge.loadScene(head)).rejects.toThrow('not_ready');
+      legacy.inbound(ready());
+      await expect(legacy.bridge.loadScene(head)).rejects.toThrow('This build cannot load saved scenes');
+      expect(legacy.requests).toEqual([]);
+
+      const message = ready();
+      inbound({ ...message, payload: { ...(message.payload as object), sceneLoading: true } });
+      await expect(bridge.loadScene(head)).resolves.toBeUndefined();
+      role = 'player';
+      await expect(bridge.loadScene(head)).rejects.toThrow('not allowed');
+      expect(bridge.send('editor.scene.load', head)).toBe(false);
+      expect(requests).toEqual([expect.objectContaining({ t: 'editor.scene.load', payload: head })]);
+    } finally {
+      bridge.close();
+      legacy.bridge.close();
+    }
   });
 
   it('dispatches ready only once', async () => {

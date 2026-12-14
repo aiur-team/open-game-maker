@@ -200,6 +200,50 @@ describe('createGameFrame', () => {
     frame.dispose();
   });
 
+  it('marks the replay non-replayable even if an attempted scene load is not acknowledged', async () => {
+    const on = vi.spyOn(HostBridge.prototype, 'on');
+    const request = vi.spyOn(HostBridge.prototype, 'request').mockResolvedValue({ tick: 60, state: {} } as never);
+    const load = vi.spyOn(HostBridge.prototype, 'loadScene').mockRejectedValue(new Error('scene load timed out'));
+    const frame = createGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'https://games.test',
+      gameId: 'g1',
+      buildId: 'b1',
+      build: 'draft',
+      mode: 'edit',
+      playerIndex: 0,
+      capabilities: [],
+      role: () => 'owner',
+      replay: { seed: 42 },
+    });
+    try {
+      const ready = on.mock.calls.find(([type]) => type === 'ready')?.[1] as (payload: unknown) => void;
+      ready({ manifest: { deterministic: true, inputs: { actions: {} } }, marks: [] });
+      expect((await frame.captureReplay())?.meta.replayable).toBe(true);
+
+      await expect(
+        frame.loadScene({
+          rev: 1,
+          doc: {
+            schemaVersion: 1,
+            game: 'g1',
+            scene: 'room',
+            packAdapter: 'models-3d',
+            layers: {},
+            objects: {},
+            hd2d: {},
+          },
+        }),
+      ).rejects.toThrow('scene load timed out');
+      expect((await frame.captureReplay())?.meta.replayable).toBe(false);
+    } finally {
+      frame.dispose();
+      load.mockRestore();
+      request.mockRestore();
+      on.mockRestore();
+    }
+  });
+
   it.each([true, false])('stops recording keyframes after text entry (during mount: %s)', async (duringMount) => {
     const on = vi.spyOn(HostBridge.prototype, 'on');
     const request = vi.spyOn(HostBridge.prototype, 'request').mockResolvedValue({ tick: 0, state: {} } as never);

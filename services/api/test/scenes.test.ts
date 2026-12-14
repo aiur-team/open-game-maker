@@ -955,6 +955,36 @@ describe('shared scene store', () => {
     expect(((await ok.json()) as { head: { rev: number } }).head.rev).toBe(1);
   });
 
+  it('lists a created scene on reload and while the game checkout is offline', async () => {
+    const { root, game } = checkout();
+    const { app } = await makeApp(setup(root));
+    const listUrl = `/api/v1/games/${ids.game}/editor/scenes`;
+    const created = await app.request(`${listUrl}/scene-1`, { method: 'POST', headers: asUser(ids.creator) });
+    expect(created.status).toBe(201);
+
+    const list = await app.request(listUrl, { headers: asUser(ids.creator) });
+    expect(await list.json()).toMatchObject({
+      scenes: expect.arrayContaining([expect.objectContaining({ id: 'scene-1', rev: 1, author: 'kevin' })]),
+    });
+
+    // The shared history keeps the scene list usable while the repository checkout is offline.
+    renameSync(game, `${game}-offline`);
+    const offlineList = await app.request(listUrl, { headers: asUser(ids.creator) });
+    expect(offlineList.status).toBe(200);
+    expect(await offlineList.json()).toMatchObject({ scenes: [{ id: 'scene-1', rev: 1, author: 'kevin' }] });
+    expect((await app.request(listUrl, { headers: asUser(ids.other) })).status).toBe(404);
+  });
+
+  it('reports the scene source unavailable when the checkout is offline and nothing is shared', async () => {
+    const { root, game } = checkout();
+    const { app } = await makeApp(setup(root));
+    const listUrl = `/api/v1/games/${ids.game}/editor/scenes`;
+    renameSync(game, `${game}-offline`);
+    const list = await app.request(listUrl, { headers: asUser(ids.creator) });
+    expect(list.status).toBe(404);
+    expect(await list.json()).toMatchObject({ error: 'scenery_source_unavailable' });
+  });
+
   it('names the creator by a slug of their display name', () => {
     expect(creatorAuthor('Kevin')).toBe('kevin');
     expect(creatorAuthor('Ana María Ruiz')).toBe('ana-maria-ruiz');
