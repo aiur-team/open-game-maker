@@ -263,7 +263,7 @@ describe('PlatformHud pause panel', () => {
       within(panel)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toEqual(['Resume', 'Restart', 'Leave game', 'Sound', 'Report a bug', 'More']);
+    ).toEqual(['Resume', 'Leave game', 'Restart', 'Sound', 'Report a bug', 'More']);
     fireEvent.click(within(panel).getByRole('button', { name: 'Leave game' }));
     expect(onLeave).toHaveBeenCalledOnce();
   });
@@ -308,7 +308,7 @@ describe('PlatformHud pause panel', () => {
     const names = within(panel)
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label') ?? button.textContent);
-    expect(names).toEqual(['Resume', 'Restart', 'Leave game', 'Sound', 'Edit', 'Report a bug', 'More']);
+    expect(names).toEqual(['Resume', 'Leave game', 'Restart', 'Sound', 'Edit', 'Report a bug', 'More']);
     expect(within(panel).queryByRole('slider')).not.toBeInTheDocument();
     expect(within(panel).queryByRole('group', { name: 'Save slots' })).not.toBeInTheDocument();
   });
@@ -329,12 +329,12 @@ describe('PlatformHud pause panel', () => {
     expect(onResume).toHaveBeenCalledOnce();
   });
 
-  // Leave sat in the same green as Resume, so a tap meant to keep playing could end the game.
-  it('styles Leave as a secondary action, never like Resume', () => {
+  it('pairs the green Resume and red exit-door Leave controls', () => {
     renderPaused();
-
-    expect(screen.getByRole('button', { name: 'Resume' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
-    expect(screen.getByRole('button', { name: 'Leave game' })).toHaveClass('ogm-glass-button', 'ogm-tone-glass');
+    const resume = screen.getByRole('button', { name: 'Resume' });
+    const leave = screen.getByRole('button', { name: 'Leave game' });
+    expect(leave).toHaveClass('ogm-tone-danger', 'ogm-size-lg');
+    expect([...resume.parentElement!.children]).toEqual([resume, leave]);
   });
 
   // Kevin, 2026-11-30 (#1700): the OGM pause takes a glass look, so it is the approved OGM Glass sheet, not a solid card.

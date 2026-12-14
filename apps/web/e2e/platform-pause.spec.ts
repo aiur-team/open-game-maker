@@ -60,7 +60,6 @@ for (const viewport of viewports) {
       timeout: 120_000,
     });
 
-    // The global menu replaces the old pause trigger; the game can still request the host pause panel.
     const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
     if (!frame) throw new Error('Bridge fixture frame is missing');
     await frame.evaluate(() => (window as Window & { __fixture: FixtureHook }).__fixture.send('host.pause', {}));
@@ -71,14 +70,15 @@ for (const viewport of viewports) {
     await expect(resumeFocus).toHaveCSS('outline-style', 'none');
     await page.keyboard.press('Shift');
     await expect(resumeFocus).toHaveCSS('outline-style', 'solid');
-    // Measure the settled sheet: separate bounding-box reads during its entrance can see different animation frames.
+    await page.keyboard.press('ArrowDown');
+    await expect(pauseDialog.getByRole('button', { name: 'Restart' })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(resumeFocus).toBeFocused();
     await pauseDialog.evaluate(async (element) => {
       await Promise.all(element.getAnimations().map((animation) => animation.finished));
     });
     await expect.poll(() => fixtureMessages(page)).toContain('lifecycle.pause');
-    // Kevin, 2026-11-18: the studio circles sprayed over the pause panel. Pause shows one panel and nothing on top.
     await expect(page.getByRole('group', { name: 'Menu' })).toBeHidden();
-    // Ticket 2155: Resume, Restart and Leave; Sound, Edit, the bug report and More stay quiet circles.
     for (const name of ['Resume', 'Restart', 'Leave game', 'Sound', 'Edit', 'Report a bug', 'More']) {
       await expect(pauseDialog.getByRole('button', { name, exact: true })).toBeVisible();
     }
@@ -88,7 +88,6 @@ for (const viewport of viewports) {
       expect(box?.width).toBeCloseTo(48, 2);
       expect(box?.height).toBeCloseTo(48, 2);
     }
-    // Kevin, 2026-11-29 (#1618): the bug report is just an icon between the pencil and More, and Restart and Leave go 50/50.
     const edit = await pauseDialog.getByRole('button', { name: 'Edit', exact: true }).boundingBox();
     const bug = await pauseDialog.getByRole('button', { name: 'Report a bug', exact: true }).boundingBox();
     const moreButton = await pauseDialog.getByRole('button', { name: 'More', exact: true }).boundingBox();
@@ -99,10 +98,13 @@ for (const viewport of viewports) {
     const restart = await pauseDialog.getByRole('button', { name: 'Restart', exact: true }).boundingBox();
     const leave = await pauseDialog.getByRole('button', { name: 'Leave game', exact: true }).boundingBox();
     const resume = await pauseDialog.getByRole('button', { name: 'Resume', exact: true }).boundingBox();
-    expect(leave?.y).toBe(restart?.y);
-    expect(Math.abs(leave!.width - restart!.width)).toBeLessThanOrEqual(1);
-    expect(restart!.width + leave!.width).toBeGreaterThan(resume!.width * 0.9);
-    // Kevin, 2026-11-29 (#1618): the card is only as big as its rows, and the rows stack in one column in landscape too.
+    expect(leave?.y).toBe(resume?.y);
+    expect(Math.abs(leave!.width - resume!.width)).toBeLessThanOrEqual(1);
+    expect(restart!.width).toBeGreaterThan(resume!.width + leave!.width);
+    await expect(pauseDialog.getByRole('button', { name: 'Leave game' })).toHaveCSS(
+      'background-color',
+      'rgb(247, 109, 103)',
+    );
     const card = await pauseDialog.boundingBox();
     expect(restart!.y).toBeGreaterThan(resume!.y + resume!.height);
     expect(edit!.y).toBeGreaterThan(restart!.y + restart!.height);
@@ -128,10 +130,8 @@ for (const viewport of viewports) {
 
     await pauseDialog.getByRole('button', { name: 'More' }).click();
     const more = page.getByRole('dialog', { name: 'More' });
-    // Ticket 2155: More replaces the contents of the same-sized panel.
     await expect.poll(async () => Math.abs((await more.boundingBox())!.height - card!.height)).toBeLessThanOrEqual(1);
     const menuRow = more.getByRole('group', { name: 'Menu' });
-    // Play mode carries no tickets or agent context (#1326): More holds only the game's own extras.
     await expect(menuRow.getByRole('button', { name: 'Invite', exact: true })).toBeVisible();
     for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem']) {
       await expect(menuRow.getByRole('button', { name, exact: true })).toHaveCount(0);
@@ -145,7 +145,6 @@ for (const viewport of viewports) {
     await expect(pauseDialog).toBeVisible();
     await expect(page.getByRole('group', { name: 'Menu' })).toBeHidden();
 
-    // The short-landscape case covers the play menu; the other sizes exercise the editor round trip.
     if (viewport.width === 844) return;
 
     await pauseDialog.getByRole('button', { name: 'Edit', exact: true }).click();
