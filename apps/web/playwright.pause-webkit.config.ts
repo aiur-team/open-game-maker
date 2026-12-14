@@ -15,5 +15,10 @@ export default defineConfig(config, {
       grep: /phone players can tap Menu in a live review build/,
       use: { ...devices['iPhone 13'], browserName: 'webkit', launchOptions: { args: [] } },
     },
+    {
+      name: 'phone-chat',
+      testMatch: '**/app-switch-chat.spec.ts',
+      use: { ...devices['iPhone 13'], browserName: 'webkit', launchOptions: { args: [] } },
+    },
   ],
 });

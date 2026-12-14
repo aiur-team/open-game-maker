@@ -44,6 +44,7 @@ import {
   type ExecutorThreadSend,
   type ExecutorThreadUpload,
 } from './executor-thread.js';
+import { buildViews, type AiurBuildActivityClient, type AiurBuildOrderClient } from './build-views.js';
 
 export type AiurDaemon = {
   baseUrl: string;
@@ -147,14 +148,6 @@ export interface AiurClient {
   healthz(): Promise<boolean>;
 }
 
-export type BuildOrderScope = { kind: 'feature' | 'epic'; key: string };
-
-// Kept separately until a host route can resolve a game's authoritative Aiur scope.
-export interface AiurBuildOrderClient {
-  buildOrderFeatures(signal?: AbortSignal): Promise<string[]>;
-  scopedBuildOrder(principal: string, scope: BuildOrderScope, signal?: AbortSignal): Promise<unknown>;
-}
-
 export type AiurClientOptions = {
   messageRetryDelayMs?: number;
 };
@@ -188,7 +181,7 @@ export function createAiurClient(
   daemon: AiurDaemon,
   fetchImpl: typeof fetch = globalThis.fetch,
   options: AiurClientOptions = {},
-): AiurClient & AiurBuildOrderClient {
+): AiurClient & AiurBuildOrderClient & AiurBuildActivityClient {
   const baseUrl = daemon.baseUrl.replace(/\/$/, '');
   const retryDelay = options.messageRetryDelayMs ?? 1000;
 
@@ -278,57 +271,7 @@ export function createAiurClient(
       const { body } = await fetchResponse('GET', '/api/v1/models', { signal: signal ?? AbortSignal.timeout(15_000) });
       return parseContract(ConfiguredModelRoutesSchema, body);
     },
-    async buildOrderFeatures(signal) {
-      const { body } = await fetchResponse('POST', '/api/v1/control', {
-        body: {
-          contract: 'aiur.control.call',
-          contract_version: 1,
-          expression: 'Aiur.AgentControlCLI.feature(op: :show, json: true)',
-          max_scope: 'read',
-        },
-        write: true,
-        signal,
-      });
-      const result = parseContract(ControlResultSchema, body);
-      if (typeof result.output !== 'string') throw new Error('aiur_feature_registry_invalid');
-      const line = result.output.split('\n').find((value) => value.trimStart().startsWith('{'));
-      const listing: unknown = JSON.parse(line ?? 'null');
-      if (!listing || typeof listing !== 'object' || !('features' in listing) || !Array.isArray(listing.features))
-        throw new Error('aiur_feature_registry_invalid');
-      const keys: string[] = [];
-      for (const feature of listing.features) {
-        if (
-          !feature ||
-          typeof feature !== 'object' ||
-          !('key' in feature) ||
-          typeof feature.key !== 'string' ||
-          !/^[a-z0-9][a-z0-9_-]{0,63}$/u.test(feature.key)
-        )
-          throw new Error('aiur_feature_registry_invalid');
-        keys.push(feature.key);
-      }
-      return keys;
-    },
-    async scopedBuildOrder(principal, scope, signal) {
-      const { body: grant } = await fetchResponse('POST', '/api/v1/build-order/scope', {
-        body: { principal, build_order: scope, expires_in: 60 },
-        supervisor: true,
-        write: true,
-        signal,
-      });
-      const { token } = CommandScopeSchema.parse(grant);
-      const { body } = await fetchResponse('GET', '/api/v1/build-order/embed', { bearer: token, signal });
-      if (
-        !body ||
-        typeof body !== 'object' ||
-        !('contract' in body) ||
-        body.contract !== 'aiur.build_order' ||
-        !('contract_version' in body) ||
-        body.contract_version !== 1
-      )
-        throw new Error('aiur_build_order_invalid');
-      return body;
-    },
+    ...buildViews(fetchResponse),
     async state(signal) {
       const { body } = await fetchResponse('GET', '/api/v1/state', { signal });
       return parseContract(StateSchema, body);
