@@ -1,6 +1,10 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
-export function useGridCapacity(containerRef: RefObject<HTMLElement | null>, active: boolean): number | null {
+export function useGridCapacity(
+  containerRef: RefObject<HTMLElement | null>,
+  active: boolean,
+  onResize?: () => void,
+): number | null {
   const [capacity, setCapacity] = useState<number | null>(null);
 
   useLayoutEffect(() => {
@@ -10,7 +14,10 @@ export function useGridCapacity(containerRef: RefObject<HTMLElement | null>, act
       return;
     }
 
-    const update = () => setCapacity(measureGridCapacity(container));
+    const update = () => {
+      setCapacity(measureGridCapacity(container));
+      onResize?.();
+    };
     update();
 
     if (typeof ResizeObserver === 'undefined') {
@@ -21,7 +28,7 @@ export function useGridCapacity(containerRef: RefObject<HTMLElement | null>, act
     const observer = new ResizeObserver(update);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [active, containerRef]);
+  }, [active, containerRef, onResize]);
 
   return capacity;
 }

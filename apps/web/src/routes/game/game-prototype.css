@@ -238,7 +238,7 @@
 .game-screen .build-state {
   border-color: var(--green-b);
   background: var(--green-b);
-  color: var(--ogm-ink-dark);
+  color: var(--surface-deep);
 }
 
 .game-stage {
@@ -417,7 +417,7 @@
 .editor-tools button[aria-pressed='true'],
 .choice-segment button[aria-pressed='true'] {
   background: var(--aqua-b);
-  color: var(--ogm-ink-dark);
+  color: var(--surface-deep);
 }
 
 .editor-inspector {
@@ -645,12 +645,6 @@
   right: max(76px, calc(var(--safe-r) + 60px));
 }
 
-.editor-play-button svg {
-  width: 24px;
-  height: 24px;
-  fill: currentColor;
-}
-
 .game-screen.is-editing,
 .game-screen.is-editing.is-scenery {
   grid-template-columns: 200px minmax(0, 1fr);
@@ -772,6 +766,19 @@
   flex: 1;
   width: 100%;
   min-height: 0;
+}
+
+.game-stage > .agent-edit-hint {
+  position: absolute;
+  z-index: 8;
+  inset: auto 0 calc(var(--safe-b) + 48px);
+  display: grid;
+  justify-items: center;
+}
+
+.game-stage > .agent-edit-hint,
+.game-stage > .agent-edit-hint > .editor-hint {
+  pointer-events: none;
 }
 
 .game-screen.is-playing .game-stage-area .game-stage {

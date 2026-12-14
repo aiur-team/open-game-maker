@@ -33,21 +33,6 @@ function json(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 }
 
-function stubDeviceRequests(devices: (url: string, init: RequestInit) => Promise<Response>) {
-  const fetch = vi.fn(async (url: string, init: RequestInit) => {
-    if (url === '/api/v1/me') {
-      return json({
-        user: { id: 'test-owner', email: 'device-owner@example.test' },
-        capability: 'creator',
-        platformRole: 'none',
-      });
-    }
-    return devices(url, init);
-  });
-  vi.stubGlobal('fetch', fetch);
-  return fetch;
-}
-
 function Routes() {
   return useRoutes([route]);
 }
@@ -69,7 +54,8 @@ afterEach(() => {
 });
 
 it('links through the normal Settings route and renders both active devices with last-seen information', async () => {
-  const fetch = stubDeviceRequests(async () => json({ devices: [handheld, deck] }));
+  const fetch = vi.fn(async () => json({ devices: [handheld, deck] }));
+  vi.stubGlobal('fetch', fetch);
   open('/settings');
 
   const link = await screen.findByRole('link', { name: 'Devices' });
@@ -86,9 +72,10 @@ it('links through the normal Settings route and renders both active devices with
 });
 
 it('renames a device inline through its owner endpoint', async () => {
-  const fetch = stubDeviceRequests(async (_url, init) =>
+  const fetch = vi.fn(async (_url: string, init: RequestInit) =>
     init.method === 'PATCH' ? json({ ...handheld, name: 'Travel Miyoo' }) : json({ devices: [handheld, deck] }),
   );
+  vi.stubGlobal('fetch', fetch);
   open();
   const input = await screen.findByRole('textbox', { name: `Device name for ${handheld.name}` });
   fireEvent.change(input, {
@@ -107,11 +94,12 @@ it('renames a device inline through its owner endpoint', async () => {
 
 it('confirms removal, permits cancellation, and lets a failed revocation be retried', async () => {
   let removals = 0;
-  const fetch = stubDeviceRequests(async (_url, init) => {
+  const fetch = vi.fn(async (_url: string, init: RequestInit) => {
     if (init.method !== 'DELETE') return json({ devices: [handheld, deck] });
     removals += 1;
     return removals === 1 ? json({ error: 'unavailable' }, 503) : new Response(null, { status: 204 });
   });
+  vi.stubGlobal('fetch', fetch);
   open();
 
   const remove = await screen.findByRole('button', { name: `Remove ${handheld.name}` });

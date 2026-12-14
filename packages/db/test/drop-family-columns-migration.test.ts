@@ -65,13 +65,19 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
       '20261210221222_variant_offers.sql',
       '20261211004418_play_snapshots.sql',
       '20261212122110_devices.sql',
+      '20261213020817_snapshot_playable_build.sql',
+      '20261213035613_room_share_codes.sql',
+      '20261213152114_new_game_logos.sql',
     ]);
 
     for (const table of TABLES) {
       const columns = (sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
       expect(columns, table).not.toContain('family_id');
     }
-    expect(rows()).toEqual(before);
+    expect(rows()).toEqual({
+      ...before,
+      games: before.games!.map((row) => ({ ...row, new_game_logo: null })),
+    });
     // Rebuilding games drops its triggers; fork provenance must stay immutable, and child rows must not cascade away.
     expect(triggers()).toEqual(triggersBefore);
     expect(() => sqlite.prepare("UPDATE games SET forked_from_game_id = 'g2' WHERE id = 'g1'").run()).toThrow(

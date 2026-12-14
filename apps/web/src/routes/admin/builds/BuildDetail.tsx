@@ -34,7 +34,7 @@ export function BuildDetail() {
         <RaiseBuildCap key={jobId} build={build} settings={settings.data} />
       )}
       <div className="admin-stat-grid">
-        <article className="admin-stat ogm-glass-pane ogm-pane-card">
+        <article className="admin-stat">
           <span>Cost</span>
           <strong>
             {timeline.data.aiur.usageMicroUsd === null
@@ -42,11 +42,11 @@ export function BuildDetail() {
               : formatUnits(timeline.data.aiur.usageMicroUsd, settings.data.unitLabel, settings.data.microUsdPerUnit)}
           </strong>
         </article>
-        <article className="admin-stat ogm-glass-pane ogm-pane-card">
+        <article className="admin-stat">
           <span>Retries</span>
           <strong>{timeline.data.aiur.retries ?? 'Unknown'}</strong>
         </article>
-        <article className="admin-stat ogm-glass-pane ogm-pane-card">
+        <article className="admin-stat">
           <span>Repair attempts</span>
           <strong>{timeline.data.aiur.phases.filter(({ transition }) => transition === 'rework').length}</strong>
         </article>

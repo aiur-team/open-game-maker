@@ -377,7 +377,7 @@
   border: 1px solid color-mix(in srgb, var(--aqua-b) 55%, transparent);
   border-radius: 50%;
   background: var(--surface-deep);
-  color: var(--aqua-ink);
+  color: var(--aqua-b);
 }
 
 .games-new {

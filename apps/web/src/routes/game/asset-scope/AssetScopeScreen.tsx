@@ -1,7 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
-import { normalizeAssetScope, resolveAssetScope, type AssetScope } from '@ogm/contracts/browser/assets';
+import { normalizeAssetScope, resolveAssetScope, type AssetScope } from '@ogm/contracts/browser';
 
 import {
   CatalogueChip,
@@ -357,7 +357,7 @@ export function AssetScopeScreen() {
                   const image = pack.previews && previewUrl({ previews: pack.previews });
                   return (
                     <li key={pack.id}>
-                      <GlassPane card className={`scope-card scope-pack${included ? ' is-in' : ''}`}>
+                      <GlassPane className={`scope-card scope-pack${included ? ' is-in' : ''}`}>
                         <ScopeCardRow
                           label={pack.title}
                           count={pack.assets}

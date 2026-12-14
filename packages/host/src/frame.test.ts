@@ -6,8 +6,74 @@ import { createGameFrame, HostError } from './frame.js';
 afterEach(() => document.body.replaceChildren());
 
 describe('createGameFrame', () => {
+  it.each([true, false])('scopes the iframe isolation opt-in to threaded launches (%s)', (wasmThreads) => {
+    const frame = createGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g1',
+      buildId: 'b1',
+      draftGrant: 'secret',
+      build: 'draft',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      params: { wasmThreads: '1' },
+      wasmThreads,
+      role: () => 'owner',
+    });
+    try {
+      expect(frame.iframe.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
+      expect(frame.iframe.getAttribute('allow')?.includes('cross-origin-isolated *')).toBe(wasmThreads);
+      expect(new URL(frame.iframe.src).searchParams.get('wasmThreads')).toBe(wasmThreads ? '1' : null);
+    } finally {
+      frame.dispose();
+    }
+  });
+
   it('removes the game frame on an unsupported runtime failure', () => {
     const container = document.createElement('div');
+    const onError = vi.fn();
+    const onFatal = vi.fn();
+    const frame = createGameFrame({
+      container,
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g1',
+      buildId: 'b1',
+      build: 'published',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      role: () => 'player',
+      onError,
+      onFatal,
+    });
+    expect(container.querySelector('iframe')).not.toBeNull();
+    (frame.bridge as unknown as { receive(message: unknown): void }).receive({
+      v: 1,
+      id: 'optional-command',
+      t: 'error',
+      payload: { code: 'unsupported', message: 'camera mode' },
+    });
+    expect(onError).toHaveBeenCalledWith({ code: 'unsupported', message: 'camera mode' });
+    expect(onFatal).not.toHaveBeenCalled();
+    expect(container.querySelector('iframe')).not.toBeNull();
+    (frame.bridge as unknown as { receive(message: unknown): void }).receive({
+      v: 1,
+      id: 'unsupported-runtime',
+      t: 'error',
+      payload: { code: 'runtime-unsupported', message: 'threads' },
+    });
+    expect(onError).toHaveBeenCalledWith({ code: 'runtime-unsupported', message: 'threads' });
+    expect(onFatal).toHaveBeenCalledOnce();
+    expect(onFatal).toHaveBeenCalledWith({ code: 'runtime-unsupported', message: 'threads' });
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('dismisses a startup text prompt when the game fails to boot', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
     const onError = vi.fn();
     const frame = createGameFrame({
       container,
@@ -22,15 +88,22 @@ describe('createGameFrame', () => {
       role: () => 'player',
       onError,
     });
-    expect(container.querySelector('iframe')).not.toBeNull();
-    (frame.bridge as unknown as { receive(message: unknown): void }).receive({
-      v: 1,
-      id: 'unsupported-runtime',
-      t: 'error',
-      payload: { code: 'runtime-unsupported', message: 'threads' },
-    });
-    expect(onError).toHaveBeenCalledWith({ code: 'runtime-unsupported', message: 'threads' });
-    expect(container.querySelector('iframe')).toBeNull();
+    const bridge = frame.bridge as unknown as {
+      receive(message: unknown): void;
+      transport: { send(message: unknown): void };
+    };
+    vi.spyOn(bridge.transport, 'send').mockImplementation(() => undefined);
+    try {
+      bridge.receive({ v: 1, id: 'name', t: 'host.textEntry.open', payload: { kind: 'name', maxLength: 16 } });
+      expect(container.querySelector('dialog[open]')).not.toBeNull();
+      const failure = { code: 'boot_failed', message: 'could not mount' };
+      bridge.receive({ v: 1, id: 'boot-error', t: 'error', payload: failure });
+      expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+      expect(container.querySelector('dialog')).toBeNull();
+      expect(container.querySelector('iframe')).toBeNull();
+    } finally {
+      frame.dispose();
+    }
   });
 
   it('records the SDK applied tick instead of host elapsed time', async () => {
@@ -127,6 +200,51 @@ describe('createGameFrame', () => {
     frame.dispose();
   });
 
+  it.each([true, false])('stops recording keyframes after text entry (during mount: %s)', async (duringMount) => {
+    const on = vi.spyOn(HostBridge.prototype, 'on');
+    const request = vi.spyOn(HostBridge.prototype, 'request').mockResolvedValue({ tick: 0, state: {} } as never);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const frame = createGameFrame({
+      container,
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g1',
+      buildId: 'b1',
+      build: 'published',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      role: () => 'player',
+      replay: { seed: 7 },
+    });
+    const bridge = frame.bridge as unknown as {
+      receive(message: unknown): void;
+      transport: { send(message: unknown): void };
+    };
+    vi.spyOn(bridge.transport, 'send').mockImplementation(() => undefined);
+    try {
+      const ready = on.mock.calls.find(([type]) => type === 'ready')?.[1] as (payload: unknown) => void;
+      const announceReady = () => ready({ manifest: { deterministic: true, inputs: { actions: {} } }, marks: [] });
+      if (!duringMount) {
+        announceReady();
+        expect((await frame.captureReplay())?.meta.replayable).toBe(true);
+      }
+      request.mockClear();
+      request.mockResolvedValue({ tick: 1, state: { name: 'PRIVATE NAME' } } as never);
+      bridge.receive({ v: 1, id: 'name', t: 'host.textEntry.open', payload: { kind: 'name', maxLength: 16 } });
+      container.querySelector<HTMLButtonElement>('button[aria-label="Done"]')!.click();
+      if (duringMount) announceReady();
+      const replay = await frame.captureReplay();
+      expect(replay?.meta.replayable).toBe(false);
+      expect(replay?.keyframes).toHaveLength(duringMount ? 0 : 2);
+      expect(request).not.toHaveBeenCalled();
+      expect(JSON.stringify(replay)).not.toContain('PRIVATE NAME');
+    } finally {
+      frame.dispose();
+    }
+  });
+
   it.each(['before', 'after'])(
     'marks a recording non-replayable when an arena changes game state %s ready',
     async (when) => {
@@ -149,8 +267,10 @@ describe('createGameFrame', () => {
       const bridge = frame.bridge as unknown as { receive(message: unknown): void; transport: { send: () => void } };
       const send = vi.spyOn(bridge.transport, 'send').mockImplementation(() => undefined);
       try {
+        let trackedId: string | undefined;
         if (when === 'before') {
-          frame.send('editor.arena', { phase: 'edit', layout: [] });
+          trackedId = frame.sendTracked('editor.arena', { phase: 'edit', layout: [] });
+          expect(trackedId).toEqual(expect.any(String));
           expect(send).not.toHaveBeenCalled();
         }
         bridge.receive({
@@ -182,7 +302,9 @@ describe('createGameFrame', () => {
           expect((await frame.captureReplay())?.meta.replayable).toBe(true);
           frame.send('editor.arena', { phase: 'edit', layout: [] });
         }
-        expect(send).toHaveBeenCalledWith(expect.objectContaining({ t: 'editor.arena' }));
+        expect(send).toHaveBeenCalledWith(
+          expect.objectContaining({ t: 'editor.arena', ...(trackedId ? { id: trackedId } : {}) }),
+        );
         expect((await frame.captureReplay())?.meta.replayable).toBe(false);
       } finally {
         frame.dispose();

@@ -28,7 +28,7 @@ import {
   listGames,
   provisionGame,
 } from './games.js';
-import { gameMedia } from './media.js';
+import { gameMedia, withWizardLogo } from './media.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { authorizedGameById } from './authorize.js';
 import { gameStats } from './stats.js';
@@ -47,8 +47,22 @@ import {
   viewerTrailerUrl,
 } from './public-card.js';
 import { gameAccesses, playGrants } from './access-batch.js';
+import {
+  chooseGameLogo,
+  gameLogoBytes,
+  gameLogoMedia,
+  gameLogoRequests,
+  logoChoice,
+  logoImageResponse,
+} from '../new-game/logos.js';
 
 export const prefix = '/api/v1';
+
+function editorGallery(media: { uiLibrary?: string; uiLibraryBuildId?: string } | undefined) {
+  return media?.uiLibrary && media.uiLibraryBuildId
+    ? { uiLibrary: media.uiLibrary, uiLibraryBuildId: media.uiLibraryBuildId }
+    : {};
+}
 
 async function commitAuditIds(deps: AppDeps): Promise<string[]> {
   try {
@@ -131,11 +145,13 @@ const createBody = z
   .object({
     title: z.string().trim().min(1).max(120),
     repoVisibility: z.enum(['public', 'private']),
+    logo: logoChoice.optional(),
   })
   .strict();
 const patchBody = z
   .object({
     title: z.string().trim().min(1).max(120).optional(),
+    logo: logoChoice.optional(),
     preserveSlug: z.boolean().optional(),
     preserveVisibility: z.boolean().optional(),
     visibility: z.enum(['listed', 'private']).optional(),
@@ -147,6 +163,7 @@ const patchBody = z
   .refine(
     (body) =>
       body.title !== undefined ||
+      body.logo !== undefined ||
       body.visibility !== undefined ||
       body.releaseState !== undefined ||
       body.demo !== undefined ||
@@ -162,6 +179,12 @@ const routes = new Hono<ApiBindings>()
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Cache-Control', 'no-store');
     return c.body(new Uint8Array(image.bytes));
+  })
+  .get('/games/:id/new-game-logo/:file', async (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const game = findVisibleGame(deps.db, c.req.param('id'), actorFromPrincipal(principal));
+    return logoImageResponse(await gameLogoBytes(deps, game, c.req.param('file')));
   })
   .post('/games', async (c) => {
     const principal = requirePrincipal(c, ['user']);
@@ -194,6 +217,9 @@ const routes = new Hono<ApiBindings>()
           game: createGameRow(deps.db, {
             ownerId: principal.userId,
             title: body.title,
+            ...(body.logo
+              ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
+              : {}),
             repoVisibility: body.repoVisibility,
             repository,
           }),
@@ -293,39 +319,42 @@ const routes = new Hono<ApiBindings>()
       else missing.push(game.id);
     }
     for (const [gameId, trailer] of await mainTrailers(c.get('deps'), missing)) trailers.set(gameId, trailer.url);
-    const responseGames = games.map((game) => {
-      const canPlay = canPlayByGame.get(game.id) === true;
-      const viewerMedia = media.get(game.id);
-      const card = cardMedia.get(game.id);
-      const trailerUrl = trailers.get(game.id);
-      return {
-        ...gameResponse(game),
-        creatorName: creatorNames.get(game.id),
-        ...(canPlay ? {} : { repo: null, ownerId: '' }),
-        canManageAccess: principal.capability === 'creator' && game.ownerId === principal.userId,
-        canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
-          ownerId: game.ownerId,
-          gameAccess: access.get(game.id),
-        }).ok,
-        canManageRelease:
-          principal.capability === 'creator' &&
-          ((game.releaseState === 'coming_soon' &&
-            (principal.platformRole === 'admin' || principal.platformRole === 'maintainer')) ||
-            authorize(actorFromPrincipal(principal), 'game.delist', {
-              ownerId: game.ownerId,
-            }).ok),
-        canPlay,
-        ...(game.releaseState === 'coming_soon'
-          ? {
-              ...publicCardMedia(game.id, card),
-              ...(trailerUrl ? { trailerUrl } : {}),
-            }
-          : viewerMedia),
-        stats: stats.get(game.id),
-        lastPlayedAt: playedAt.get(game.id) ?? null,
-        live: live.has(game.id),
-      };
-    });
+    const logoRequests = gameLogoRequests(c.get('deps'), games);
+    const responseGames = await Promise.all(
+      games.map(async (game) => {
+        const canPlay = canPlayByGame.get(game.id) === true;
+        const viewerMedia = media.get(game.id);
+        const card = cardMedia.get(game.id);
+        const trailerUrl = trailers.get(game.id);
+        const artwork =
+          game.releaseState === 'coming_soon'
+            ? { ...publicCardMedia(game.id, card), ...editorGallery(viewerMedia) }
+            : viewerMedia;
+        return {
+          ...gameResponse(game),
+          creatorName: creatorNames.get(game.id),
+          ...(canPlay ? {} : { repo: null, ownerId: '' }),
+          canManageAccess: principal.capability === 'creator' && game.ownerId === principal.userId,
+          canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
+            ownerId: game.ownerId,
+            gameAccess: access.get(game.id),
+          }).ok,
+          canManageRelease:
+            principal.capability === 'creator' &&
+            ((game.releaseState === 'coming_soon' &&
+              (principal.platformRole === 'admin' || principal.platformRole === 'maintainer')) ||
+              authorize(actorFromPrincipal(principal), 'game.delist', {
+                ownerId: game.ownerId,
+              }).ok),
+          canPlay,
+          ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game, logoRequests)),
+          ...(trailerUrl ? { trailerUrl } : {}),
+          stats: stats.get(game.id),
+          lastPlayedAt: playedAt.get(game.id) ?? null,
+          live: live.has(game.id),
+        };
+      }),
+    );
     return c.json({ games: responseGames });
   })
   .get('/games/:id', async (c) => {
@@ -354,12 +383,9 @@ const routes = new Hono<ApiBindings>()
           viewerTrailerUrl(c.get('deps'), game.id, viewerMedia) ??
           (await mainTrailer(c.get('deps'), game.id))?.url)
         : undefined;
-    const media =
+    const artwork =
       game.releaseState === 'coming_soon'
-        ? {
-            ...publicCardMedia(game.id, card),
-            ...(trailerUrl ? { trailerUrl } : {}),
-          }
+        ? { ...publicCardMedia(game.id, card), ...editorGallery(viewerMedia) }
         : viewerMedia;
     const stats = gameStats(c.get('deps').db, [game]);
     return c.json({
@@ -374,7 +400,8 @@ const routes = new Hono<ApiBindings>()
         (principal.platformRole === 'admin' ||
           principal.platformRole === 'maintainer' ||
           game.ownerId === principal.userId),
-      ...media,
+      ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game)),
+      ...(trailerUrl ? { trailerUrl } : {}),
       stats: stats.get(game.id),
     });
   })
@@ -457,6 +484,7 @@ const routes = new Hono<ApiBindings>()
     const stateOnly =
       body.releaseState !== undefined &&
       body.title === undefined &&
+      body.logo === undefined &&
       body.visibility === undefined &&
       body.demo === undefined &&
       body.creatorName === undefined &&
@@ -475,7 +503,7 @@ const routes = new Hono<ApiBindings>()
         }),
       );
     const db = c.get('deps').db;
-    const { preserveSlug, preserveVisibility, ...requestedChanges } = body;
+    const { preserveSlug, preserveVisibility, logo, ...requestedChanges } = body;
     const changes =
       body.releaseState === 'released' && game.releaseState === 'coming_soon' && !preserveVisibility
         ? { ...requestedChanges, visibility: 'listed' as const }
@@ -487,8 +515,12 @@ const routes = new Hono<ApiBindings>()
         ? assignSlug(db, title, { gameId: game.id, slug: game.slug })
         : game.slug;
     db.transaction((tx) => {
+      const logoChange =
+        logo === undefined
+          ? {}
+          : { newGameLogo: chooseGameLogo(c.get('deps'), game.ownerId, title ?? game.title, logo) };
       tx.update(schema.games)
-        .set({ ...changes, slug })
+        .set({ ...changes, slug, ...logoChange })
         .where(eq(schema.games.id, game.id))
         .run();
       if (

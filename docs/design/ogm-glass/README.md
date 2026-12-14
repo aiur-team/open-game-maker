@@ -10,12 +10,9 @@ The app-wide design system for the Monday 2026-11-30 redesign (core #1428, desig
 
 ## Look
 
-`GlowBackdrop` drifts and crossfades three glow palettes per theme. The 64-second drift and the 41- and 53-second
-crossfades follow the [Themes artboard](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-Themes). Reduced motion
-and the individual catalogue specimens show the first palette still.
-Glossy glass orbs and pills have a hard top-half highlight, and panes are translucent. Each context uses one accent for its interactive elements, with blue for chat. Fredoka display over Nunito body follows the Oct 31 prototype palette. The library extends `apps/web/src/tokens.css`.
+Night ground with four slow drifting glows (the shipped `GlowBackdrop`). Glossy glass orbs and pills with a hard top-half highlight and translucent panes. Each context uses one accent for its interactive elements; chat uses blue. Fredoka display over Nunito body, the Oct 31 prototype palette (Gruvbox stays retired). It extends `apps/web/src/tokens.css`; nothing there is renamed.
 
-**Themes (core #2489):** dark is the default, with subtle glows. Sunrise puts milk glass and plum ink over an apricot ground, and Prism uses lavender with more translucent panes. In `tokens.json`, `themes.light` overrides the base tokens on `[data-ogm-theme='light']` for Sunrise. Prism inherits those overrides and adds its palette on `[data-ogm-theme='prism']`. Settings and `/admin/ui` set the theme on `<html>`, and catalogue specimens scope it to their own subtree. Coloured text and icons use `role-*-ink`, which darkens in light mode. Shared keylines and shadows separate similarly tinted surfaces.
+**Themes (core #2489):** dark is the default, with subtle glows. Sunrise puts milk glass and plum ink over an apricot ground, and Prism uses lavender with more translucent panes. In `tokens.json`, `themes.light` overrides base tokens on `[data-ogm-theme='light']`; Prism inherits those overrides and adds its palette on `[data-ogm-theme='prism']`. A theme may only override tokens the base defines (the generator refuses others); card surfaces (`GlassPane surface`, `ogm-surface-card`) switch through `glass-card-fill`. The light block in `apps/web/src/tokens.css` maps the older page tokens. Settings sets the theme on `<html>`, and `public/theme-init.js` applies the saved one before first paint.
 
 This is OGM's chrome only. Dusk Helm's pixel UI and any game's own art are separate scopes.
 

@@ -4,7 +4,7 @@ import './text-size.css';
 /** The one text-size control: app Settings and in-game Accessibility both use it. */
 export function TextSizeSlider({ value, onChange }: { value: number; onChange(value: number): void }) {
   return (
-    <label className="ogm-glass-row text-size">
+    <label className="text-size">
       <span aria-hidden="true">A</span>
       <GlassSlider
         aria-label="Text size"

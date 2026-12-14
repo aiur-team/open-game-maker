@@ -75,7 +75,7 @@ describe('shared design tokens', () => {
       /\.versioning-dialog-error\s*{[^}]*color: var\(--text-danger\)/,
     );
     expect(readFileSync(resolve(sourceRoot, 'routes/title/TitleScreen.tsx'), 'utf8')).toMatch(
-      /<GlassButton ref=\{ref\} tone="go" size="lg" block className=\{className\}/,
+      /<GlassButton\b[^>]*\btone="go"[^>]*\bcompactLandscape\b/,
     );
     expect(readFileSync(resolve(process.cwd(), 'title-town/index.html'), 'utf8')).toContain('background:#1d2021');
     expect(JSON.parse(readFileSync(resolve(process.cwd(), 'public/site.webmanifest'), 'utf8'))).toMatchObject({

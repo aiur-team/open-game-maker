@@ -36,7 +36,7 @@ export function Rollups({
     members.map(({ userId, email }) => ({ id: userId, label: email })),
   );
   return (
-    <section className="admin-rollups ogm-glass-pane ogm-pane-card">
+    <section className="admin-rollups">
       <div className="admin-title-row">
         <h3>Activity roll-ups</h3>
         <label>

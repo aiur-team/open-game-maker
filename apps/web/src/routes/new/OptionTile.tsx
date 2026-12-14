@@ -24,16 +24,20 @@ const ICON_ALIASES: Record<string, string> = {
 export function OptionTile({
   id,
   label,
+  atLimit = false,
+  tall = false,
   disabled = false,
-  image,
+  glossy = false,
   pressed,
   limitFeedback = 0,
   onToggle,
 }: {
   id: string;
   label: string;
+  atLimit?: boolean;
+  tall?: boolean;
   disabled?: boolean;
-  image?: string | null;
+  glossy?: boolean;
   pressed: boolean;
   limitFeedback?: number;
   onToggle(): void;
@@ -41,12 +45,15 @@ export function OptionTile({
   const icon = ICON_ALIASES[id] ?? id;
   return (
     <GlassOption
-      className={`new-glass-option${image !== undefined ? ' new-media-option' : ''}${pressed && limitFeedback ? ' new-limit-shake' : ''}`}
+      className={`new-glass-option${pressed && limitFeedback ? ' new-limit-shake' : ''}`}
       label={label}
-      icon={image ? <img src={image} alt="" /> : <Icon name={Object.hasOwn(ICONS, `ng-${id}`) ? `ng-${id}` : icon} />}
+      icon={<Icon name={Object.hasOwn(ICONS, `ng-${id}`) ? `ng-${id}` : icon} />}
       selected={pressed}
       accent="info"
       material="catalogue"
+      catalogueSize={tall ? 'tall' : undefined}
+      aria-disabled={atLimit || undefined}
+      glossy={glossy}
       disabled={disabled}
       data-limit-feedback={pressed && limitFeedback ? limitFeedback % 2 : undefined}
       onClick={onToggle}

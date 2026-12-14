@@ -67,19 +67,20 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
   await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
   const tile = page.locator('[data-game-id="g_2"] .game-tile');
   await expect(tile).toBeVisible();
-  const cover = page.locator('[data-game-id="g_2"] .game-cover-host');
-  const rect = () =>
-    cover.evaluate((element) => {
+  const cover = page.locator('[data-game-id="g_2"] .game-cover-host [data-parallax-art]');
+  const rect = (open = false) =>
+    cover.evaluate((element, open) => {
       const r = element.getBoundingClientRect();
       // A landscape panel is fixed (#1639), so its cover keeps its place on screen while the page scrolls.
       const panel = element.closest('.game-cell-spotlight');
       const fixed = panel !== null && getComputedStyle(panel).position === 'fixed';
       const [sx, sy] = fixed ? [0, 0] : [window.scrollX, window.scrollY];
-      return { x: r.x + sx, y: r.y + sy, width: r.width, height: r.height };
-    });
-  const before = await rect();
-  // Keep hover scaling from adding a second transform to the measured selection glide.
-  await tile.evaluate((element: HTMLElement) => element.click());
+      const geometry = { x: r.x + sx, y: r.y + sy, width: r.width, height: r.height };
+      if (open) element.closest('button')!.click();
+      return geometry;
+    }, open);
+  // Sample and open in the same frame so a pending scroll transform can't change the starting geometry.
+  const before = await rect(true);
   await expect(page).toHaveURL(/spotlight=g_2/);
   await expect(page.getByRole('button', { name: 'Close game' })).toBeVisible();
   // A portrait cover keeps its size and place in its cell (#1639), so only a landscape opening needs a glide.

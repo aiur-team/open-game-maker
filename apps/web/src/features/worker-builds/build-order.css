@@ -66,6 +66,34 @@
 .build-order-connections {
   display: none;
 }
+.build-order-connections[data-direction='vertical'] {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--ogm-ink-muted);
+  stroke-width: 2px;
+}
+.build-order-connections[data-direction='vertical'] [data-state='cleared'] {
+  color: var(--ogm-role-go);
+  stroke: currentColor;
+  stroke-dasharray: none;
+}
+.build-order-connections[data-direction='vertical'] :is([data-state='blocking'], [data-state='terminal_unsatisfied']) {
+  color: var(--ogm-role-danger);
+  stroke: currentColor;
+  stroke-dasharray: none;
+}
+.build-order-connections[data-direction='vertical'] [data-state='unknown'] {
+  stroke-dasharray: 6 6;
+}
+.build-order-connections[data-direction='vertical'] marker path {
+  fill: currentColor;
+  stroke: none;
+}
 @media (min-width: 900px) {
   .build-order-title-phone {
     display: none;
@@ -185,8 +213,7 @@
   padding: var(--ogm-space-3);
   border: 1px solid var(--ogm-ink-rule);
   border-radius: var(--ogm-radius-md);
-  background: var(--ogm-component-card-gloss), var(--ogm-component-card-veil), var(--ogm-component-card-fill);
-  color: var(--ogm-component-card-ink);
+  background: var(--ogm-glass-fill);
 }
 .build-order .aiur-bo-table tr[data-selected='true'] {
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-agents);
@@ -220,6 +247,9 @@
 }
 .build-order .aiur-bo-table td:nth-child(2) {
   font: var(--ogm-component-row-title-font);
+}
+.build-order .aiur-bo-ticket-link {
+  color: var(--ogm-ink-ink);
 }
 .build-order .aiur-bo-table td:nth-child(3)::before {
   content: 'Epic: ';

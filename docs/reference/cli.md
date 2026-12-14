@@ -127,7 +127,10 @@ gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
-games are automatically released after a passing build; private games remain private.
+games are eligible for automatic release, and private games keep their existing access. On a host with the release
+gate enabled, the command stages the build and runs the production shell check before it advances the live pointer.
+A confirmed game failure returns 1 and keeps the previous release live. An incomplete check returns 75 with the
+candidate held for the host's retry timer. A staged candidate has no public Play link until it passes.
 For `gm test`, the publisher retains the production artifact while building a separate test-mode smoke build; the test
 script must use the default `dist` directory. Release numbers can skip after a failed or interrupted publication so an orphaned
 tag cannot block the next release.
@@ -200,6 +203,18 @@ For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
 waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
 
+## Export a game for a handheld
+
+```sh
+gm export handheld --fw spruce --player ./player --pak ./game.ogmpak --stamp ./game.json --out ./sd --zip ./sd.zip
+gm export handheld validate --fw spruce ./sd.zip
+```
+
+Choose `spruce`, `onion`, `minui`, or `allium`. Supply either `--out` or `--zip`, or both. The Player directory
+and matching game stamp are required for OGM games. Repeat `--pak` for each game and `--stamp` in the same order
+for OGM games. A ROM-only export takes the ROM pak and writes the cartridge and SRAM to the firmware's native folders.
+Copy the contents of the exported directory or ZIP to the SD-card root. The validator accepts either format.
+
 ## Verify a game
 
 Measure the second games-list load in a phone-sized browser with the QA account. The command reports the named game's
@@ -220,6 +235,8 @@ gm check [--body <file>] [--base <ref>] [--work-bundle <file>] [--pr <number>] [
 gm check static [--json]
 gm check hooks [--json]
 gm check controls [--json]
+gm check portable [--profile <profile>] [--json]
+gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
 gm check images [--json]
 gm check manifests [--json]
 gm check audio --file <audio-file> [--json]
@@ -301,6 +318,23 @@ inventory continue with a reported gate line.
 `gm check controls` validates the host control sets in `gm.manifest.json` and flags recognizable game-owned controller
 markup and lettered prompts. `gm check` runs it for games with a manifest. Source scanning cannot prove that arbitrary
 canvas drawing contains no controller; inspect the game as part of visual review.
+
+`gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
+`handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
+source, saves, scores, and any available `gm build assets` budget reports. Errors exit 1. Use `--json` for the
+`ok`, `profiles`, and `findings` fields, including diagnostic codes and source locations.
+
+`gm verify profile deck --game blobs` runs `qa/journeys/profile-deck.json` from the local game checkout against its built
+`dist/`. Author a solo QA journey with gamepad input and assertions about what happens after the input. The profile
+sets the viewports, pad mapping, CPU rate, and network state. Deck runs in both Chromium network states, with access
+limited to the installed build and its capture shell. Use `--dist <dir>` to verify a profile-specific build and
+`--standalone` for a self-contained build. Mini disables WebGL and loads `gm-mini-prelude.js` from the build when
+present. Use `--mini-shim <file>` to supply the browser prelude explicitly.
+
+The command writes screenshots and `profile-report.json` under `shots/profile/<profile>/`, or in `--out`. The report
+records each step, the smallest observed glyph, the sampled peak working set, and the bundle size. Provisional profile
+budgets warn at their nominal limit and fail at 1.25 times that limit. A stricter budget declared by the game is a hard
+cap. Use `--json` to return the report on stdout.
 
 `gm check` also rejects game descriptions longer than 30 characters or containing a line break. The CLI and internal
 operator registration check the local game manifest when present. Creator registration validates a supplied
@@ -589,6 +623,12 @@ of work it read as, with its labels and the words that matched. A filer adds tho
 without anyone remembering them. It matches whole words only, and exits 1 when no kind matches; then pick roles from
 `roles.md` by hand. `--json` prints `{ labels, routes }`.
 
+The game builder uses the same table when it files a creator feature. It uses explicitly selected game roles when
+supplied and otherwise reads the title and the individual ticket's acceptance text. It includes the plan summary
+when the feature has one ticket. The builder applies the roles before dispatch. If the combined skills exceed the
+preload limit, it gives UI and approved-source roles priority and leaves out roles whose skills would push it over the
+limit.
+
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.
 
@@ -737,6 +777,25 @@ that both match the `@ogm/contracts` schemas the publisher and API read. It also
 that carries one still builds. Exits 1 naming each missing or invalid file. Warns, without failing, for each host-drawn
 touch button with no icon in the manifest's `inputs.icons` (stderr `warning ...` lines; `warnings` in `--json`).
 
+## Export a browser game
+
+```text
+gm export html [--dist <directory>] [--mode personal|shareable] [--out <file>] [--single-file]
+```
+
+Packages a built game for offline Chromium play. Use the unpacked build directory with its `assets.lock.json` and
+`credits.json`. Build it with an SDK version that supports offline exports. The default input is `dist` and the default
+rights mode is `shareable`. Choose `personal` for your devices only when the asset export gate permits it. Missing rights,
+missing assets and mismatched asset digests stop the export before a file is created. Reference media through the build's
+asset inventory and place CSS resource URLs in the bundled stylesheets, so their inputs can be checked before export.
+
+Extract the ZIP and open `index.html` directly or serve the extracted directory over HTTP. The page includes the game,
+browser host controls and approved resources. `--single-file` writes an HTML file with embedded credits up to 24 MiB.
+The ZIP includes `credits.json` and `offline-export.json` and prints the output size.
+
+Custom game entrypoints signal the first rendered frame through `runtime.hooks.ready`. The offline host uses that signal
+to dismiss loading and show touch controls.
+
 ## Pause, resume and inspect build tickets
 
 ```text
@@ -831,12 +890,19 @@ fails or writes an empty file is retried once, with its stderr in the build log,
 ## Find a map or a tileset
 
 ```text
+gm maps import <layout.json> [--json]
 gm maps index [--json]
 gm maps search [<words...>] [--rooms 3-5] [--loops N] [--secret] [--levels N] [--size <class>]
                [--type <map type|set>] [--biome <env>] [--feature <name>] [--scale <class>]
                [--grid <type>] [--flow <flow>] [--tilesets|--maps]
 gm maps info <map-card-id> [--json]
 ```
+
+`gm maps import` adds one reviewed C3 layout graph to the private library. The JSON must identify the source map
+card and its content hash. The command verifies the current primary file and the card's effective `derive-layout`
+right, computes room areas and graph counts, then writes the graph and links its card. Repeating the same import
+is safe. A different graph for an already linked card requires an operator to review the existing link.
+Run `gm maps index` after importing to make the graph searchable.
 
 `gm maps index` writes `assets-local/index/maps.index.json`: one row per inspiration map and tileset card an agent may
 use, with the layout as columns (biome, features, scale, grid, rooms, loops, secrets, levels, size, flow). A map
@@ -933,6 +999,8 @@ Matching collection cards remain searchable; the catalogue API marks them with `
 `--rights` filters effective rights as `cc0`, `credit`, `in-game`, or `no-ai` (neither style-reference nor vision-input use). `--pack`, `--style`, `--license`, and `--ai-generated` filter the shared catalogue index, inside or outside a game repo.
 `--tag use:tabletop` keeps assets from packs curation tagged for that use (`packages/asset-cards/data/pack-tags.json`),
 across every style; `gm assets facets` counts them under `tag`.
+Catalogue-only flags (`--pack`, `--style`, `--license`, `--tag`, `--rights`, `--ai-generated`) cannot be combined
+with specialist card filters such as `--kind tool/library`; the command reports an error instead of ignoring them.
 
 `--set` restricts results to one exact curated compatibility set, such as `smallscaleint`. Inside a game repository,
 the lockfile's family and compatible sets still apply unless the existing `--any-family --reason` escape is used.
@@ -999,6 +1067,15 @@ included every pack is. Excludes always win. A pack's artist, styles and sub-pac
 (`artist`, falling back to the vendor; `styles` plus its style-family set; `subpacks` as `<pack>/<folder>`).
 `gm assets search` inside a game, or with `--game <slug>` from anywhere in the workspace, returns only in-scope assets;
 `--any-scope --reason "<why>"` searches outside it and logs the exception. `--allowed` searches the allowlist instead.
+Tool cards can also be discovered when the game selects art packs without selecting the `ogm-tools` collection.
+The game's style family and tool exclusions still apply; a selected art-pack set does not exclude tools that work on
+that set. Selecting tool sub-packs keeps their usual scope rules, and `--allowed` still requires an allowlisted tool.
+Explicit style and family filters match a tool's declared styles and its scalar catalogue family. An unspecified or
+`any` style is compatible with every game's family; a multi-style tool whose scalar family is `any` also remains under
+`any` for existing filters. Full catalogue API rows expose declared families in `toolStyles` when available.
+Readable catalogue snapshots with an older tool projection refresh in the background. Until refreshed, recovered
+tool capabilities may be missing and cards with unknown compatibility stay out of game-family matches.
+`gm packs index` can rebuild the snapshot immediately.
 
 ## Reference and vendor game assets
 

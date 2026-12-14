@@ -127,7 +127,7 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
       <p className="admin-kicker">Instance</p>
       <h2>Budgets</h2>
       <UserBudgetSettings />
-      <GlassPane card className="admin-card admin-settings-grid">
+      <GlassPane className="admin-card admin-settings-grid">
         <label>
           Reset zone
           <GlassSelect value={resetZone} onChange={(event) => setResetZone(event.target.value)}>

@@ -15,18 +15,6 @@
   font-weight: 700;
 }
 
-.review-deck-play {
-  display: grid;
-  place-items: center;
-  min-height: var(--tap-secondary);
-  padding: 0 18px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--paper-2);
-  color: var(--ink);
-  text-decoration: none;
-}
-
 .review-deck-side {
   display: grid;
   gap: 8px;
@@ -134,36 +122,10 @@
   transform: rotate(14deg);
 }
 
-.review-deck-replay {
-  display: grid;
-  place-items: center;
-  width: var(--tap-primary);
-  height: var(--tap-primary);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--green-b);
-  color: black;
-}
-
-.review-deck-replay .icon svg {
-  width: 26px;
-  height: 26px;
-}
-
-.review-deck-play-icon svg {
-  display: block;
-}
-
-.review-deck-play-icon svg path {
-  fill: currentColor;
-  stroke: none;
-}
-
 .review-deck-label {
   margin: 0;
   padding: 12px 14px;
-  color: inherit;
+  color: var(--ink);
   font: 700 15px/1.2 var(--display);
 }
 
@@ -409,9 +371,7 @@
   height: 26px;
 }
 
-/* The deck's own controls and sheets on the UI library (core 2423): GlassOrb votes and replay, GlassDialog sheets. This
-   file only places them; the old .review-deck-thumb/-undo/-replay and reason/fullscreen rules above stay for the worker
-   review screens that still use them. */
+/* The deck uses GlassOrb votes, GlassPlayButton replay, and GlassDialog sheets. */
 .review-deck-vote .icon svg {
   width: 30px;
   height: 30px;

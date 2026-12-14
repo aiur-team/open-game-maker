@@ -11,7 +11,7 @@
 .ogm-glass-chat-step-check {
   display: block;
   flex: none;
-  color: var(--ogm-role-go-ink);
+  color: var(--ogm-role-go);
 }
 
 .ogm-glass-chat-step-dot {
@@ -19,7 +19,7 @@
   block-size: 8px;
   flex: none;
   border-radius: 50%;
-  background: var(--ogm-role-working-ink);
+  background: var(--ogm-role-chat);
 }
 
 .ogm-glass-empty-state {

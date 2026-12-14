@@ -60,6 +60,7 @@ const mail = (to, text, at = new Date().toISOString()) =>
   db.prepare('INSERT INTO mail_outbox VALUES (?, ?, ?, ?, NULL, ?, NULL)').run(`m_${Math.random()}`, to, 's', text, at);
 let dropMail = false;
 let dropResponse = false;
+let legacySpotlight = false;
 const log = [];
 const server = createServer((req, res) => {
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -70,6 +71,8 @@ const server = createServer((req, res) => {
     dropResponse = true; res.writeHead(204).end();
   } else if (req.url === '/fail-mail-once') {
     dropMail = true; res.writeHead(204).end();
+  } else if (req.url === '/legacy-spotlight') {
+    legacySpotlight = true; res.writeHead(204).end();
   } else if (req.url.startsWith('/api/v1/families') || req.url.startsWith('/api/v1/invites') || req.url.startsWith('/api/v1/admin/members')) {
     res.writeHead(410).end();
   } else if (req.method === 'DELETE' && req.url === '/api/v1/admin/users/qa%40example.com') {
@@ -91,7 +94,8 @@ const server = createServer((req, res) => {
   } else if (req.url === '/games') {
     res.writeHead(302, { location: '/all' }).end();
   } else if (req.url === '/all') {
-    res.writeHead(200, { 'content-type': 'text/html' }).end(`<button id="blobs">Blobs</button><button id="play" hidden>Play Blobs</button><script>document.querySelector('#blobs').onclick=()=>document.querySelector('#play').hidden=false;document.querySelector('#play').onclick=()=>location.href='/play/blobs';</script>`);
+    const playLabel = legacySpotlight ? 'Play Blobs' : 'Play';
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<button id="blobs">Blobs</button><div class="games-spotlight"><button id="play" aria-label="${playLabel}" hidden></button></div><script>document.querySelector('#blobs').onclick=()=>document.querySelector('#play').hidden=false;document.querySelector('#play').onclick=()=>location.href='/play/blobs';</script>`);
   } else if (req.url === '/play/blobs') {
     res.writeHead(302, { location: '/g/blobs' }).end();
   } else if (req.url === '/g/blobs') {
@@ -138,7 +142,9 @@ printf '{"cookies":[{"name":"admin","value":"1","domain":"127.0.0.1","path":"/",
 assert_grep 'invite-to-play started Blobs Endless' "$scratch/out"
 assert_grep 'POST /api/v1/admin/users' "$scratch/requests"
 assert_grep 'QA allow-list entry removed' "$scratch/out"
-"$signin" --admin-state "$scratch/admin-state.json" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; fail 'second invite-to-play run failed'; }
+curl -fsS "$origin/legacy-spotlight" > /dev/null
+"$signin" --admin-state "$scratch/admin-state.json" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; fail 'invite-to-play run against the older spotlight failed'; }
+assert_grep 'invite-to-play started Blobs Endless' "$scratch/out"
 assert_eq 2 "$(grep -c 'DELETE /api/v1/admin/users/qa%40example.com' "$scratch/requests")" 'both runs clean up the allow-list entry'
 curl -fsS "$origin/fail-mail-once" > /dev/null
 if "$signin" --admin-state "$scratch/admin-state.json" > "$scratch/out" 2>&1; then fail 'missing invitation unexpectedly passed'; fi

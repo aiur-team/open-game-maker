@@ -49,6 +49,11 @@
   display: none;
 }
 
+/* The voice dialog blurs the game while the conversation stays mounted behind it. */
+body:has(> .ogm-voice-scrim) .edit-workspace-chat {
+  visibility: hidden;
+}
+
 .edit-workspace-chat-handle {
   flex: none;
   height: 22px;
@@ -153,7 +158,7 @@
 .edit-workspace-chat aiur-composer::part(send):disabled {
   opacity: 0.75;
   background: var(--blue-b);
-  color: var(--ogm-ink-dark);
+  color: var(--surface-deep);
 }
 
 .edit-workspace-chat .build-chat-messages {

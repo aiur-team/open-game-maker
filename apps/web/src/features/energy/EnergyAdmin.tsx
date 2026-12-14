@@ -182,7 +182,7 @@ function Limits({ view }: { view: EnergyAdminView }) {
   const limits = parseLimits(text);
   return (
     <form
-      className="ogm-glass-pane ogm-pane-card admin-card"
+      className="ogm-glass-pane admin-card"
       aria-label="Resource limits"
       onSubmit={(event) => {
         event.preventDefault();
@@ -232,7 +232,7 @@ function Caps({ caps }: { caps: EnergyCap[] }) {
   ) as EnergyCapsUpdate;
   return (
     <form
-      className="ogm-glass-pane ogm-pane-card admin-card"
+      className="ogm-glass-pane admin-card"
       aria-label="Resource caps"
       onSubmit={(event) => {
         event.preventDefault();

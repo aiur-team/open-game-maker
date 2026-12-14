@@ -24,7 +24,7 @@ export function UserBudgetSettings() {
       <h3>Weekly user budgets</h3>
       {users.isError && <p role="alert">Couldn’t load users.</p>}
       {users.data?.users.map((user) => (
-        <GlassPane card className="admin-card" key={user.email}>
+        <GlassPane className="admin-card" key={user.email}>
           <p>{user.name || user.email}</p>
           <WeeklyBudget
             key={`${user.email}:${user.role}:${JSON.stringify(user.weeklyBudget)}`}

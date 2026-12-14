@@ -63,8 +63,9 @@ await stageMgbaRuntime({
   the supplied core's resize behavior is unchanged.
 - **Hosting:** the staged EmulatorJS needs no `blob:` scripts or `eval` (host CSP), polls no keyboard, gamepad or
   update server, and hides its own menu bar, pad and start button.
-- **Runtime:** the shim declares a single-thread Emscripten runtime requiring WebGL, and checks those features in the
-  game frame before fetching the emulator. Closing the frame releases its workers and audio with the document.
+- **Runtime:** the shim declares Emscripten and WebGL, checks those requirements in the game frame before fetching the
+  emulator, and reports bounded startup progress until the first frame. A recognized allocation failure reports a
+  terminal memory error. Closing the frame releases its workers and audio with the document.
 
 ## WebAssembly requirements
 
@@ -74,16 +75,33 @@ Other SDK games can declare `wasmRuntime` in their manifest, for example:
 { "wasmRuntime": { "family": "emscripten", "features": ["simd", "bulk-memory"], "threads": false, "webgl2": true } }
 ```
 
-`family` is `wasm`, `emscripten` or `teavm`. The SDK checks the declared features before mounting the game, in the
-frame where it will run. A threaded build also needs `crossOriginIsolated`, `SharedArrayBuffer` and WebAssembly
-atomics in that frame; current OGM hosting does not promise them. `webgl` accepts a WebGL 1 or 2 context; `webgl2`
-requires WebGL 2. An unsupported runtime reports a player-facing refusal. This check runs after the entry module
-loads; static imports or fetches in that module run before the check.
+`family` is `wasm`, `emscripten` or `teavm`. Play checks known requirements from available snapshot metadata before
+mounting the frame. The SDK checks again inside the frame before mounting the game. A threaded build needs
+`crossOriginIsolated`, `SharedArrayBuffer` and WebAssembly atomics in that frame. `webgl` accepts a WebGL 1 or 2
+context. `webgl2` requires WebGL 2. When the app has no snapshot metadata, the SDK checks the runtime after the entry
+module loads. Keep engine imports and downloads behind that check.
 
-Draft and preview frames have opaque origins, where ordinary same-origin worker URLs may fail. Emscripten offers a
-cross-origin worker build option (`-sCROSS_ORIGIN`); its behavior under the real OGM CSP needs verification for each
-port. This declaration is checked in the frame, not before the frame document itself loads. Additional WASM features
-must be added to the contract and probe before a build can declare them.
+See the [Emscripten artifact recipe](external-game-import.md#emscripten-browser-artifacts) for the worker and isolation
+requirements of other ports. Additional WASM features must be added to the contract and probe before a build can
+declare them.
+
+## Reproduce the mGBA proof artifacts
+
+House of Loki uses the single-thread legacy build in `@emulatorjs/core-mgba@4.2.3`. On the game host, acquire that
+package with the registry client. Its tarball integrity is
+`sha512-daiHzZQKEr+P9fra7j5YoEAXiyYUEtBhFQ8EAV/SeCtrkvqtayU7GQ9LYgoSgzkKSwsbNSskApqGuA9EGARYPA==`.
+Extract `package/mgba-legacy-wasm.data` from the tarball and unpack the JS, WASM and licence with `bsdtar` or 7-Zip.
+The SHA-256 values for the unmodified files are pinned in House of Loki's asset lock.
+
+| File | SHA-256 |
+| --- | --- |
+| `mgba-legacy-wasm.data` | `e300d2f368c82bf61d77c972c36e367cf16408ec3d50beede080337519a3d696` |
+| `mgba_libretro.js` | `49b04979ccd22b373dfbe6f5d4bbfdba823aa7253367d712c13b18b12fe0bc27` |
+| `mgba_libretro.wasm` | `b2e6b29c75f3e2936d01c94d6b2e50726f662ba38873ce17f80d9398eba8bca9` |
+
+Keep the port's report and licence beside the files and use `stageMgbaRuntime` from a game fork to apply the checked
+host patches. The upstream report pins the published binary by release and digest. It records neither the exact
+compiler nor the source revisions used for that release. The ROM stays in its authorized game asset store.
 
 ## Version policy
 

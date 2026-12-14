@@ -1,10 +1,20 @@
 :root {
+  /* UI library catalogue backdrops (/admin/ui, core #2422): Kevin's iOS references show glass over a colourful wallpaper,
+     a flat dark and a flat light grey. */
+  --ui-specimen-colour:
+    radial-gradient(circle at 18% 22%, #e0447a 0, transparent 34%),
+    radial-gradient(circle at 78% 30%, #2f8f5b 0, transparent 38%),
+    radial-gradient(circle at 55% 85%, #3a6fd8 0, transparent 40%),
+    radial-gradient(circle at 90% 90%, #e2a43b 0, transparent 30%), #1d1a24;
+  --ui-specimen-dark: #1c1c1e;
+  --ui-specimen-light: #d9d9de;
   /* Reviews list artboard colours. */
   --reviews-art-1: rgba(255, 255, 255, 0.38);
   --reviews-art-2: rgba(55, 51, 64, 0.5);
   --reviews-art-3: rgba(255, 255, 255, 0.5);
   --reviews-art-4: rgba(57, 54, 67, 0.8);
   --reviews-art-5: rgba(242, 234, 214, 0.08);
+  --reviews-art-6: rgba(57, 54, 67, 0.5);
   --reviews-art-7: rgba(15, 14, 22, 0.7);
   --reviews-art-8: rgba(57, 54, 67, 0.96);
   --reviews-art-9: rgba(15, 14, 22, 0.6);
@@ -15,6 +25,7 @@
   /* Catalogue detail artwork and player controls. */
   --catalogue-mannequin: #82796c;
   --catalogue-animation-background: #707780;
+  --catalogue-control-fill: rgba(242, 234, 214, 0.08);
   --catalogue-dark-overlay: rgba(15, 14, 22, 0.78);
   --catalogue-overlay-fade: linear-gradient(rgba(15, 14, 22, 0.78), transparent);
   --catalogue-model-background: radial-gradient(90% 70% at 50% 45%, #3b3747, #1b1922);
@@ -90,6 +101,7 @@
   --catalogue-on-blue: #0f1a22;
   --catalogue-white: #fff;
   --catalogue-border-light: rgba(255, 255, 255, 0.3);
+  --catalogue-control-fill: rgba(40, 36, 52, 0.62);
   --catalogue-panel-fill: rgba(28, 25, 38, 0.72);
   --catalogue-marker-fill: rgba(15, 14, 22, 0.78);
   --catalogue-marker-border: rgba(242, 234, 214, 0.7);
@@ -146,17 +158,11 @@
   --purple-b: #d795e4;
   --aqua: #3caf9d;
   --aqua-b: #6fd6b4;
-  --aqua-ink: var(--aqua-b);
   --settings-row-border: #69517d;
   --settings-row: #49365e;
   --settings-slider-outline: #19b7b0;
   --orange: #e87522;
   --orange-b: #ff9133;
-  --red-ink: var(--red-b);
-  --green-ink: var(--green-b);
-  --yellow-ink: var(--yellow-b);
-  --blue-ink: var(--blue-b);
-  --orange-ink: var(--orange-b);
   --option-shooter: hsl(0 72% 66%);
   --option-adventure: hsl(24 72% 66%);
   --option-rpg: hsl(47 72% 66%);
@@ -254,6 +260,11 @@
   --review-button-text: var(--dark);
   --review-button-alternate: var(--red-b);
   --glow-night: #0f0e16;
+  --glow-1: radial-gradient(closest-side, rgb(214 93 14 / 0.32), rgb(214 93 14 / 0.14) 55%, transparent);
+  --glow-2: radial-gradient(closest-side, rgb(177 98 134 / 0.3), rgb(177 98 134 / 0.14) 55%, transparent);
+  --glow-3: radial-gradient(closest-side, rgb(69 133 136 / 0.34), rgb(69 133 136 / 0.15) 55%, transparent);
+  --glow-4: radial-gradient(closest-side, rgb(215 153 33 / 0.2), rgb(215 153 33 / 0.09) 55%, transparent);
+  --glow-5: radial-gradient(closest-side, rgb(104 157 106 / 0.16), rgb(104 157 106 / 0.07) 55%, transparent);
   --glow-sheen: linear-gradient(
     135deg,
     rgb(255 255 255 / 0.07),
@@ -324,12 +335,6 @@
   --action-secondary: rgb(255 255 255 / 0.7);
   --action-secondary-text: var(--ogm-ink-ink);
   --focus-ring: var(--ogm-role-focus);
-  --aqua-ink: var(--ogm-role-focus);
-  --red-ink: color-mix(in oklab, var(--red-b) 18%, var(--ogm-ink-ink));
-  --green-ink: color-mix(in oklab, var(--green-b) 18%, var(--ogm-ink-ink));
-  --yellow-ink: color-mix(in oklab, var(--yellow-b) 18%, var(--ogm-ink-ink));
-  --blue-ink: color-mix(in oklab, var(--blue-b) 18%, var(--ogm-ink-ink));
-  --orange-ink: color-mix(in oklab, var(--orange-b) 18%, var(--ogm-ink-ink));
   --paper: rgb(255 255 255 / 0.55);
   --paper-2: rgb(255 255 255 / 0.45);
   --paper-3: rgb(255 255 255 / 0.6);
@@ -431,8 +436,7 @@ select {
   min-height: var(--tap-secondary);
 }
 
-button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set),
-button.editor-play-button {
+button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set) {
   background-image: var(--button-sheen);
 }
 

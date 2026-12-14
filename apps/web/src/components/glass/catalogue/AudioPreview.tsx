@@ -19,20 +19,21 @@ export function AudioPreview({
   kind?: 'music' | 'sfx' | 'voice';
   onKindChange?(kind: 'music' | 'sfx' | 'voice'): void;
   candidates?: readonly Track[];
-  onChoose?(track: Track): void;
-  autoPlay?: boolean;
+  onChoose?(track: Track, trigger: HTMLButtonElement): void;
+  /** `true` starts the comparison track. Use `'first'` to start the primary track. */
+  autoPlay?: boolean | 'first';
   /** The editor picker's layout (CatEditorMusic.html): A/B rows without panes, times or licences. */
   compact?: boolean;
 }) {
   const engine = useRef<AudioPreviewEngine | null>(null);
-  const [buffers, setBuffers] = useState<readonly AudioBuffer[]>([]);
+  const [buffers, setBuffers] = useState<readonly (AudioBuffer | undefined)[]>([]);
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState(0);
   const [loop, setLoop] = useState(true);
   const [time, setTime] = useState(0);
   const [error, setError] = useState(false);
   const urls = tracks.map((track) => track.url).join('\n');
-  const peaks = useMemo(() => buffers.map((buffer) => waveform(buffer)), [buffers]);
+  const peaks = useMemo(() => buffers.map((buffer) => buffer && waveform(buffer)), [buffers]);
 
   useEffect(() => {
     if (!urls) {
@@ -57,33 +58,51 @@ export function AudioPreview({
     setSelected(0);
     setLoop(true);
     setTime(0);
-    Promise.allSettled(
-      urls.split('\n').map(async (url) => {
+    const reportError = () => {
+      if (live) setError(true);
+    };
+    const loads = urls.split('\n').map(async (url) => {
+      try {
         const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) throw new Error('Audio unavailable');
-        return context.decodeAudioData(await response.arrayBuffer());
-      }),
-    )
-      .then(async (results) => {
-        if (!live) return;
-        const first = results[0];
-        if (!first || first.status === 'rejected') throw new Error('Audio unavailable');
-        const second = results[1];
-        const decoded = [first.value, ...(second?.status === 'fulfilled' ? [second.value] : [])];
-        if (second?.status === 'rejected') setError(true);
-        engine.current = new AudioPreviewEngine(context, decoded);
-        setBuffers(decoded);
-        if (autoPlay && decoded.length > 1) {
-          const current = engine.current;
-          current.select(1);
-          setSelected(1);
-          await current.play();
-          if (live && engine.current === current) setPlaying(true);
-        }
-      })
-      .catch(() => {
-        if (live) setError(true);
-      });
+        return await context.decodeAudioData(await response.arrayBuffer());
+      } catch {
+        reportError();
+        return undefined;
+      }
+    });
+    const startPreview = async () => {
+      const preferred = autoPlay === true ? 1 : 0;
+      const other = preferred === 0 ? 1 : 0;
+      const preferredBuffer = await loads[preferred];
+      const firstBuffer = preferredBuffer ?? (await loads[other]);
+      if (!live || !firstBuffer) return;
+
+      const selectedIndex = preferredBuffer ? preferred : other;
+      const decoded = selectedIndex === 0 ? [firstBuffer, undefined] : [undefined, firstBuffer];
+      const current = new AudioPreviewEngine(context, decoded);
+      current.select(selectedIndex);
+      engine.current = current;
+      setSelected(selectedIndex);
+      setBuffers([...decoded]);
+
+      if (preferredBuffer) {
+        // The other track can join the same clock once its download and decode finish.
+        void loads[other]
+          ?.then((buffer) => {
+            if (!live || !buffer) return;
+            current.addTrack(other, buffer);
+            decoded[other] = buffer;
+            setBuffers([...decoded]);
+          })
+          .catch(reportError);
+      }
+      if (autoPlay && preferredBuffer) {
+        await current.play();
+        if (live) setPlaying(true);
+      }
+    };
+    void startPreview().catch(reportError);
     return () => {
       live = false;
       controller.abort();
@@ -151,10 +170,7 @@ export function AudioPreview({
         const position = duration ? (loop ? time % duration : Math.min(time, duration)) : 0;
         const TrackBox = compact ? 'div' : GlassPane;
         return (
-          <TrackBox
-            key={track.url}
-            className={`ogm-audio-track${compact ? '' : ' ogm-pane-card'}${index === selected ? ' selected' : ''}`}
-          >
+          <TrackBox key={track.url} className={`ogm-audio-track${index === selected ? ' selected' : ''}`}>
             <div className="ogm-audio-heading">
               <span className="ogm-audio-label">{index === 0 ? 'A' : 'B'}</span>
               {compact ? (
@@ -240,7 +256,7 @@ export function AudioPreview({
           <GlassButton
             embedded={compact}
             aria-label="Switch A and B at the same time"
-            disabled={buffers.length < 2}
+            disabled={!buffers[0] || !buffers[1]}
             onClick={() => {
               const next = selected === 0 ? 1 : 0;
               engine.current?.select(next);
@@ -260,7 +276,7 @@ export function AudioPreview({
                 <GlassButton
                   embedded={compact}
                   aria-label={`Play ${candidate.title}`}
-                  onClick={() => onChoose(candidate)}
+                  onClick={(event) => onChoose(candidate, event.currentTarget)}
                 >
                   <PreviewIcon name="play" />
                 </GlassButton>

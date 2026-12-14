@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { CatalogueWaveform } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane, GlassRow } from '../Glass';
@@ -97,6 +97,7 @@ export function AssetBrowserTracks({
   loadWaveform?: AssetBrowserWaveformLoader;
 }) {
   const player = useRef<HTMLAudioElement>(null);
+  const durationPrefix = useId();
   const [playback, setPlayback] = useState<Playback>();
   const playingSource = tracks.find((item) => item.id === playback?.id)?.audio?.src;
 
@@ -142,6 +143,8 @@ export function AssetBrowserTracks({
 
   const renderTrack = (item: AssetBrowserItem) => {
     const active = playback?.id === item.id ? playback : undefined;
+    const duration = trackTime(item.audio?.duration, !!albums && item.kind === 'sfx');
+    const durationId = `${durationPrefix}-${encodeURIComponent(item.id)}`;
     const isSelected = selected.has(item.id);
     const isDisliked = item.state === 'disliked';
     const stateLabel = item.state && browserStateLabels[item.state];
@@ -150,6 +153,7 @@ export function AssetBrowserTracks({
       : [`Select ${item.name}`, stateLabel].filter(Boolean).join(', ');
     const selectable = {
       'aria-label': label,
+      'aria-describedby': duration ? durationId : undefined,
       'aria-pressed': isDisliked ? undefined : isSelected,
       'aria-haspopup': isDisliked ? ('dialog' as const) : undefined,
       onClick: () => onToggle(item),
@@ -204,7 +208,7 @@ export function AssetBrowserTracks({
           )}
           <span className="asset-browser-track-sub">
             {!albums && item.pack && <span>{item.pack}</span>}
-            <span>{trackTime(item.audio?.duration, !!albums && item.kind === 'sfx')}</span>
+            {duration && <span id={durationId}>{duration}</span>}
           </span>
           {active?.failed && (
             <span className="asset-browser-track-sub" role="status">
@@ -274,7 +278,7 @@ function Album({
     </>
   );
   return (
-    <GlassPane card className="asset-browser-album" role="group" aria-label={album.title}>
+    <GlassPane className="asset-browser-album" role="group" aria-label={album.title}>
       <header className="asset-browser-album-head">
         {album.onOpen ? (
           <GlassButton tone="ghost" embedded className="asset-browser-album-identity" onClick={album.onOpen}>

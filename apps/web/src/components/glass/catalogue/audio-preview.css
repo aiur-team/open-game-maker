@@ -28,13 +28,6 @@
   gap: 8px;
   padding: 12px;
 }
-.ogm-audio-track.ogm-glass-pane.ogm-pane-card {
-  background: var(--ogm-component-card-veil), var(--ogm-component-card-fill);
-}
-.ogm-audio-track.ogm-glass-pane.ogm-pane-card.selected {
-  background:
-    var(--ogm-component-card-veil), color-mix(in srgb, var(--ogm-role-working) 14%, var(--ogm-component-card-fill-hi));
-}
 .ogm-audio-track.selected {
   box-shadow:
     0 0 0 2px var(--ogm-role-working),
@@ -62,7 +55,7 @@
 }
 .selected .ogm-audio-label {
   background: var(--ogm-role-working);
-  color: var(--ogm-ink-dark);
+  color: var(--ogm-ground-night);
 }
 .ogm-audio-license {
   display: inline-flex;
@@ -71,16 +64,12 @@
   padding: 0 7px;
   border-radius: 11px;
   background: var(--catalogue-dark-overlay);
-  color: var(--ogm-component-cover-ink);
   font: 800 11px/1 var(--ogm-font-body);
 }
 .ogm-audio-heading small {
   display: block;
   color: var(--ogm-ink-muted);
   font-size: 12px;
-}
-.ogm-pane-card .ogm-audio-heading small {
-  color: var(--ogm-component-card-muted);
 }
 .ogm-audio-waveform {
   display: flex;
@@ -139,7 +128,7 @@
   width: 56px;
   height: 56px;
   background: var(--ogm-role-working);
-  color: var(--ogm-ink-dark);
+  color: var(--ogm-ground-night);
 }
 .ogm-audio-list {
   display: flex;
@@ -210,7 +199,7 @@
   width: 52px;
   height: 52px;
   background: var(--ogm-role-working);
-  color: var(--ogm-ink-dark);
+  color: var(--ogm-ground-night);
 }
 .compact .ogm-audio-list {
   flex: 1;
@@ -222,5 +211,5 @@
   padding: 6px 8px 6px 4px;
 }
 .compact .ogm-audio-list-row .ogm-glass-button {
-  background: var(--ogm-component-catalogue-control-fill);
+  background: var(--catalogue-control-fill);
 }

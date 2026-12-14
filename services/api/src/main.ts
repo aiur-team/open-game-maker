@@ -131,7 +131,10 @@ const deps: AppDeps = {
     pcCoreRepo: env.OGM_CORE_PC_REPO ? parseRepositoryName(env.OGM_CORE_PC_REPO) : undefined,
     instanceOwnerId: env.OGM_INSTANCE_OWNER_ID,
     gamesRoot: env.OGM_GAMES_ROOT ?? join(env.OGM_DATA_DIR, '..', 'games'),
+    newGameLogoWorkspace: env.OGM_NEW_GAME_LOGO_WORKSPACE,
+    assetsRoot: env.OGM_ASSETS_ROOT,
     artifactReleaseGate: env.OGM_ARTIFACT_RELEASE_GATE === true,
+    gameReleaseCheck: env.OGM_GAME_RELEASE_CHECK === true,
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,
     vapidKeyFile: env.OGM_VAPID_KEY_FILE,
     assetWatchToken: env.OGM_ASSET_WATCH_TOKEN,
@@ -253,7 +256,7 @@ const intake = createIntake({
     if (!running) throw new Error(`Aiur daemon ${daemonSlug} is unavailable`);
     return running.client;
   },
-  shippedSkills: skillPack().discovery.map(({ name }) => name),
+  skillPack: skillPack(),
   plannerTicketLimit: env.OGM_NEW_GAME_PLAN_TICKET_LIMIT,
   coreRepo: env.OGM_CORE_BUMP_CORE_REPO || undefined,
   failJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'failed'),

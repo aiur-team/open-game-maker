@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gt } from 'drizzle-orm';
 
 import {
   SceneDocSchema,
@@ -10,7 +10,7 @@ import {
   type SceneSource,
 } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { commitScene, isAgent, type CommitSceneResult } from '@ogm/design-log';
+import { commitScene, isAgent, sha256Canonical, type CommitSceneResult } from '@ogm/design-log';
 
 import { sceneSummary, type SceneSummary } from '../scenery/source.js';
 
@@ -22,12 +22,18 @@ export type SceneStore = { head: SceneHead; log: SceneRevision[] };
 /** The database or a transaction on it. */
 type Conn = Pick<Db, 'select' | 'insert'>;
 
-export function readScene(db: Conn, gameId: string, scene: string): SceneStore | undefined {
+export function readSceneHead(db: Conn, gameId: string, scene: string): SceneHead | undefined {
   const head = db
     .select()
     .from(schema.sceneHeads)
     .where(and(eq(schema.sceneHeads.gameId, gameId), eq(schema.sceneHeads.scene, scene)))
     .get();
+  if (!head) return undefined;
+  return { rev: head.rev, doc: SceneDocSchema.parse(JSON.parse(head.doc)) };
+}
+
+export function readScene(db: Conn, gameId: string, scene: string): SceneStore | undefined {
+  const head = readSceneHead(db, gameId, scene);
   if (!head) return undefined;
   const log = db
     .select({ revision: schema.sceneRevisions.revision })
@@ -36,7 +42,7 @@ export function readScene(db: Conn, gameId: string, scene: string): SceneStore |
     .orderBy(asc(schema.sceneRevisions.rev))
     .all()
     .map((row) => SceneRevisionSchema.parse(JSON.parse(row.revision)));
-  return { head: { rev: head.rev, doc: SceneDocSchema.parse(JSON.parse(head.doc)) }, log };
+  return { head, log };
 }
 
 export function listScenes(db: Db, gameId: string): SceneSummary[] {
@@ -50,6 +56,17 @@ export function listScenes(db: Db, gameId: string): SceneSummary[] {
     const log = readScene(db, gameId, scene)?.log ?? [];
     return log.length > 0 ? [sceneSummary(scene, log)] : [];
   });
+}
+
+/** List only saved scene heads and their current revisions. */
+export function listSceneHeads(db: Db, gameId: string): { scene: string; rev: number; hash: string }[] {
+  return db
+    .select({ scene: schema.sceneHeads.scene, rev: schema.sceneHeads.rev, doc: schema.sceneHeads.doc })
+    .from(schema.sceneHeads)
+    .where(and(eq(schema.sceneHeads.gameId, gameId), gt(schema.sceneHeads.rev, 0)))
+    .orderBy(asc(schema.sceneHeads.scene))
+    .all()
+    .map(({ scene, rev, doc }) => ({ scene, rev, hash: sha256Canonical(SceneDocSchema.parse(JSON.parse(doc))) }));
 }
 
 /**
@@ -73,13 +90,25 @@ export function seedRefusal(
 }
 
 /**
- * Start the shared store from a scene the repository already holds (its committed head and log), keeping its history
- * so agents' bases still resolve. A store that already exists wins: it is never overwritten by a file copy.
+ * Seed the shared store with committed history so agents' bases still resolve. A repository seed may replace a
+ * revision-zero placeholder. A saved shared head always wins.
  */
-export function seedScene(db: Db, gameId: string, files: SceneStore, now: Date): SceneStore {
+export function seedScene(
+  db: Db,
+  gameId: string,
+  files: SceneStore,
+  now: Date,
+  options: { replaceUnsaved?: boolean } = {},
+): SceneStore {
   return db.transaction((tx) => {
-    const existing = readScene(tx, gameId, files.head.doc.scene);
-    if (existing) return existing;
+    const scene = files.head.doc.scene;
+    const existing = readScene(tx, gameId, scene);
+    if (existing) {
+      if (!options.replaceUnsaved || existing.head.rev > 0 || files.head.rev === 0) return existing;
+      tx.delete(schema.sceneHeads)
+        .where(and(eq(schema.sceneHeads.gameId, gameId), eq(schema.sceneHeads.scene, scene)))
+        .run();
+    }
     insertStore(tx, gameId, files, now);
     return files;
   });
@@ -104,7 +133,10 @@ export type SceneWrite = {
   source: SceneSource;
   label: string;
   now: Date;
+  createOnly?: boolean;
 };
+
+export class SceneAlreadyExistsError extends Error {}
 
 /**
  * Commit one writer's document on the current head. A scene nobody has saved yet starts empty at revision 0, as
@@ -113,6 +145,7 @@ export type SceneWrite = {
 export function writeScene(db: Db, gameId: string, write: SceneWrite): CommitSceneResult {
   return db.transaction((tx) => {
     const store = readScene(tx, gameId, write.doc.scene);
+    if (write.createOnly && store) throw new SceneAlreadyExistsError();
     const head: SceneHead = store?.head ?? {
       rev: 0,
       doc: { ...write.doc, layers: {}, objects: {}, hd2d: {} },

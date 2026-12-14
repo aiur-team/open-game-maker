@@ -12,7 +12,7 @@ import { useArenaButtonFocus } from '../../features/editor/arena';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPlayButton } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
@@ -23,6 +23,7 @@ type EditWorkspaceProps = {
   editor?: ReactNode;
   editing?: boolean;
   panelChat?: boolean;
+  chatDisabledReason?: string;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
   /** When the agent last replied (epoch ms); a newer reply while the chat is closed marks the bubble unread. */
@@ -87,26 +88,34 @@ export function EditWorkspace({
   editor,
   editing = true,
   panelChat = false,
+  chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
   lastReply = 0,
 }: EditWorkspaceProps) {
   const [open, setOpen] = useState(false);
+  const chatOpen = open && !chatDisabledReason;
+  const toggleChat = () => {
+    if (!chatDisabledReason) setOpen((was) => !was);
+  };
   const [seen, setSeen] = useState(lastReply);
   const { gameRef, bubbleRef, rise } = useTouchControlsRise(editing);
   const swipeFrom = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (open) setSeen(lastReply);
-  }, [open, lastReply]);
-  const unread = !open && lastReply > seen;
+    if (chatOpen) setSeen(lastReply);
+  }, [chatOpen, lastReply]);
+  const unread = !chatDisabledReason && !chatOpen && lastReply > seen;
   return (
     <PanelNavigationContext.Provider
       value={{
-        chat: () => setOpen((was) => !was),
-        openChat: () => setOpen(true),
+        chat: toggleChat,
+        openChat: () => {
+          if (!chatDisabledReason) setOpen(true);
+        },
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
+        chatOpen: open && editing,
       }}
     >
       <div
@@ -117,7 +126,7 @@ export function EditWorkspace({
           {game}
         </div>
         {editing && (
-          <div className="edit-workspace-chat" id="edit-chat" hidden={!open}>
+          <div className="edit-workspace-chat" id="edit-chat" hidden={!chatOpen}>
             <div
               className="edit-workspace-chat-handle"
               aria-hidden="true"
@@ -143,12 +152,14 @@ export function EditWorkspace({
             tone="go"
             className="edit-workspace-chat-bubble"
             aria-label={unread ? 'Chat, new reply' : 'Chat'}
-            aria-expanded={open}
+            aria-expanded={chatOpen}
             aria-controls="edit-chat"
+            disabled={Boolean(chatDisabledReason)}
+            title={chatDisabledReason}
             badge={unread ? '' : undefined}
-            onClick={() => setOpen((was) => !was)}
+            onClick={toggleChat}
           >
-            <Icon name={open ? 'close' : 'chat'} />
+            <Icon name={chatOpen ? 'close' : 'chat'} />
           </GlassOrb>
         )}
         {editing && editor != null && (
@@ -169,17 +180,21 @@ export function GameEditWorkspace({
   editor,
   conversation,
   editing,
+  suspendEditorPortals,
   panelChat,
+  chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
 }: {
   game: ReactNode;
   editor?: ReactNode;
   panelChat?: boolean;
+  chatDisabledReason?: string;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
   conversation: ComponentProps<typeof EditConversation>;
   editing: boolean;
+  suspendEditorPortals?: boolean;
 }) {
   /*
    * Only replies after the page opened count: the stream replays the job's earlier messages. The time only moves
@@ -203,10 +218,15 @@ export function GameEditWorkspace({
       editor={editor}
       editing={editing}
       panelChat={panelChat}
+      chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
-      chat={<EditConversation {...conversation} onMessages={noteReplies} />}
+      chat={
+        chatDisabledReason ? null : (
+          <EditConversation {...conversation} onMessages={noteReplies} suspendEditorPortals={suspendEditorPortals} />
+        )
+      }
     />
   );
 }
@@ -228,11 +248,7 @@ export function EditPlayBar({
         {onRetryArenaClose ? (
           <ArenaCloseRetry disabled={disabled} onRetry={onRetryArenaClose} />
         ) : (
-          <GlassOrb tone="go" className="editor-play-button" aria-label="Play" disabled={disabled} onClick={onPlay}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 3v18l14-9z" />
-            </svg>
-          </GlassOrb>
+          <GlassPlayButton className="editor-play-button" disabled={disabled} onClick={onPlay} />
         )}
       </FocusZone>
       <output className="sr" aria-live="polite">

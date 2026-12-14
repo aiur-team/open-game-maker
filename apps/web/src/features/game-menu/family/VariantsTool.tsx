@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { GlassMenuItem, GlassOrb, GlassRow } from '../../../components/glass';
+import { GlassMenuItem, GlassOrb, GlassPlayButton, GlassRow } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api, ApiError } from '../../../lib/api/client';
 
@@ -25,6 +25,7 @@ const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item mf-act';
  * version's changes back; the original's owner reviews an offer in a new version (the merge screen) or declines it.
  */
 export function VariantsTool({ gameId, onNavigate }: { gameId: string; onNavigate?(): void }) {
+  const variantTitleId = useId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const variants = useQuery({
@@ -95,15 +96,19 @@ export function VariantsTool({ gameId, onNavigate }: { gameId: string; onNavigat
             </Link>
           ) : null}
           {data.variants.map((variant) => (
-            <Link key={variant.id} className={ROW_LINK} to={`${gamePath(variant.id)}?mode=play`} onClick={onNavigate}>
-              <Icon name="play" />
-              <span className="mf-grow">
+            <GlassRow key={variant.id} className="mf-act">
+              <GlassPlayButton
+                to={`${gamePath(variant.id)}?mode=play`}
+                aria-describedby={`${variantTitleId}-${variant.id}`}
+                onClick={onNavigate}
+              />
+              <span className="mf-grow" id={`${variantTitleId}-${variant.id}`}>
                 {variant.title}
                 <small className="mf-sub">
                   {variant.published ? variant.creatorName : `${variant.creatorName} · Not published`}
                 </small>
               </span>
-            </Link>
+            </GlassRow>
           ))}
         </div>
       ) : null}

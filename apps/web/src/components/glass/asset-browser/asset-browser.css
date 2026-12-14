@@ -60,15 +60,11 @@
 }
 .asset-browser-context .ogm-glass-segmented > button[aria-pressed='true'] {
   background: var(--asset-browser-accent);
-  color: var(--ogm-ink-dark);
 }
 .ogm-glass-segmented[data-variant='catalogue'] {
   border: 0;
   background: var(--catalogue-panel-fill);
   box-shadow: inset 0 0 0 1px var(--ogm-ink-rule);
-}
-.ogm-glass-segmented[data-variant='catalogue'] > button:not([aria-pressed='true']) {
-  color: var(--ogm-component-cover-ink);
 }
 .ogm-glass-segmented[data-variant='catalogue'] > button[aria-pressed='true'] {
   background: var(--blue-b);
@@ -142,7 +138,7 @@
 }
 .asset-browser-tools .ogm-glass-orb[aria-pressed='true'],
 .asset-browser-tools .asset-browser-sort-order {
-  color: var(--ogm-component-catalogue-chip-selected-ink);
+  color: var(--ogm-component-white);
   background:
     var(--ogm-glass-gloss), color-mix(in srgb, var(--asset-browser-accent) 26%, var(--ogm-component-button-fill));
   box-shadow:
@@ -178,7 +174,7 @@
   white-space: nowrap;
 }
 .asset-browser-facets .ogm-glass-button[aria-pressed='true'] {
-  color: var(--ogm-component-catalogue-chip-selected-ink);
+  color: var(--ogm-component-white);
   background:
     var(--ogm-glass-gloss), color-mix(in srgb, var(--asset-browser-accent) 26%, var(--ogm-component-button-fill));
   box-shadow:
@@ -281,7 +277,7 @@
   grid-row: span 2;
 }
 :is(.glass-asset-browser, .catalogue-scope-tile) .asset-browser-mosaic img {
-  background: var(--ogm-component-card-fill);
+  background: var(--card-fill, var(--ogm-component-card-fill-fallback));
   border-radius: var(--ogm-radius-xs);
   min-width: 0;
   min-height: 0;
@@ -414,6 +410,9 @@
   min-width: 0;
   padding: 8px 6px 6px;
   overflow: hidden;
+  background:
+    var(--card-gloss, var(--ogm-component-card-gloss-fallback)),
+    var(--card-fill, var(--ogm-component-card-fill-fallback));
 }
 .glass-asset-browser .asset-browser-album::before {
   background: var(--ogm-component-rim);
@@ -432,7 +431,6 @@
   justify-content: start;
   gap: 12px;
   padding: 0;
-  color: inherit;
   text-align: start;
 }
 .asset-browser-album-art {
@@ -465,7 +463,7 @@
 }
 .asset-browser-album-name > span,
 .asset-browser-album-count {
-  color: var(--ogm-component-card-muted);
+  color: var(--ogm-ink-muted);
   font: 700 13px/1.2 var(--ogm-font-body);
 }
 .asset-browser-album-count {
@@ -601,13 +599,14 @@
 .asset-browser-tracks .asset-browser-track {
   min-height: 72px;
   padding: 6px;
-  background: var(--ogm-component-card-veil), var(--ogm-component-card-fill);
-  color: var(--ogm-component-card-ink);
+  background: var(--card-fill, var(--ogm-component-card-fill-fallback));
 }
 .asset-browser-track[aria-current='true'] {
-  background:
-    var(--ogm-component-card-veil),
-    color-mix(in srgb, var(--asset-browser-accent) 14%, var(--ogm-component-card-fill-hi));
+  background: color-mix(
+    in srgb,
+    var(--asset-browser-accent) 14%,
+    var(--card-fill-hi, var(--ogm-component-card-fill-hi-fallback))
+  );
 }
 .asset-browser-track[data-selected='true'] {
   box-shadow: inset 0 0 0 2px var(--asset-browser-accent);
@@ -642,7 +641,7 @@
   display: grid;
   place-items: center;
   background: var(--ogm-component-field-fill);
-  color: var(--ogm-component-catalogue-chip-selected-ink);
+  color: var(--ogm-component-white);
 }
 .asset-browser-track-content {
   flex: 1;
@@ -671,13 +670,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--ogm-component-card-muted);
+  color: var(--ogm-ink-muted);
   font: 700 12px/1 var(--ogm-font-body);
   font-variant-numeric: tabular-nums;
 }
 .glass-asset-browser .asset-browser-track-wave {
   height: 24px;
-  stroke: var(--ogm-role-working-ink);
 }
 .asset-browser-track .asset-browser-track-select {
   width: 44px;
@@ -1030,8 +1028,7 @@
   gap: 8px;
   padding: 12px;
   border-radius: var(--ogm-radius-md);
-  background: var(--ogm-component-card-veil), var(--ogm-component-card-fill);
-  color: var(--ogm-component-card-ink);
+  background: var(--card-fill, var(--ogm-component-card-fill-fallback));
 }
 .asset-browser-dislike-facts > div {
   display: flex;
@@ -1041,7 +1038,7 @@
 }
 .asset-browser-dislike-facts svg {
   flex: none;
-  color: var(--ogm-component-card-muted);
+  color: var(--ogm-ink-muted);
 }
 .asset-browser-dislike-facts q {
   font-style: italic;

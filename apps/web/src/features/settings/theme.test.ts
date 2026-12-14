@@ -72,3 +72,31 @@ it('reconciles a theme change that occurs before the hook subscribes', () => {
   expect(result.current[0]).toBe('light');
   listen.mockRestore();
 });
+
+it.each(['light', 'prism'])('keeps %s ink readable on its grounds and glass', (theme) => {
+  const tokens = JSON.parse(readFileSync(join(process.cwd(), '../../docs/design/ogm-glass/tokens.json'), 'utf8'));
+  // Prism inherits the Sunrise materials (generate-glass-tokens.mjs).
+  const values: Record<string, string> = { ...tokens.themes.light, ...tokens.themes[theme] };
+  const rgba = (value: string) => {
+    if (value.startsWith('#')) return [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)).concat(1);
+    const [r, g, b, a = 1] = value.match(/[\d.]+/g)!.map(Number);
+    return [r!, g!, b!, a];
+  };
+  const over = (fg: number[], bg: number[]) => [0, 1, 2].map((i) => fg[i]! * fg[3]! + bg[i]! * (1 - fg[3]!));
+  const luminance = (c: number[]) =>
+    c
+      .slice(0, 3)
+      .map((v) => v / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+  const contrast = (a: number[], b: number[]) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi! + 0.05) / (lo! + 0.05);
+  };
+  const ink = rgba(values['ink-ink']!);
+  for (const ground of ['ground-night', 'ground-night-2', 'ground-night-3'].map((name) => rgba(values[name]!))) {
+    expect(contrast(ink, ground)).toBeGreaterThanOrEqual(4.5);
+    for (const fill of ['glass-fill', 'glass-card-fill', 'glass-card-fill-hi'])
+      expect(contrast(ink, over(rgba(values[fill]!), ground)), fill).toBeGreaterThanOrEqual(4.5);
+  }
+});

@@ -18,8 +18,6 @@ vi.mock('../../lib/api/capability', () => ({
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
 vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
 vi.mock('./SettingsDevices', () => ({ SettingsDevicesRow: () => null }));
-const admin = vi.hoisted(() => ({ data: null as null | { platformRole: string }, attested: false }));
-vi.mock('../admin/api', () => ({ useAdminMe: () => admin }));
 
 const fetcher = vi.fn();
 beforeEach(() => {
@@ -33,30 +31,34 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   delete document.documentElement.dataset.ogmTheme;
-  admin.data = null;
-  admin.attested = false;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-const open = () => {
-  const client = new QueryClient();
-  return render(<SettingsScreen />, {
-    wrapper: ({ children }) => (
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/settings']}>{children}</MemoryRouter>
-      </QueryClientProvider>
-    ),
-  });
-};
+const open = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/settings']}>
+        <SettingsScreen />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 const textSize = () => screen.getByRole('slider', { name: 'Text size' });
 
-it('persists text size and button side for the game host', () => {
+it('shows mirrored button-side icons and persists the selected side for the game host', () => {
   const changed = vi.fn();
   window.addEventListener('ogm:player-settings', changed);
   open();
+  const left = screen.getByRole('button', { name: 'Left' });
+  const right = screen.getByRole('button', { name: 'Right' });
+  expect(left.querySelector('circle')).toHaveAttribute('cx', '7.5');
+  expect(right.querySelector('circle')).toHaveAttribute('cx', '16.5');
+  expect(left.textContent).toBe('');
+  expect(right.textContent).toBe('');
   fireEvent.change(textSize(), { target: { value: '1.4' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Left' }));
+  fireEvent.click(left);
+  expect(left).toHaveAttribute('aria-pressed', 'true');
+  expect(right).toHaveAttribute('aria-pressed', 'false');
   expect(loadSettings()).toMatchObject({ textScale: 1.4, touchSide: 'left' });
   expect(changed).toHaveBeenCalled();
   window.removeEventListener('ogm:player-settings', changed);
@@ -80,17 +82,8 @@ it('refreshes displayed controls when another tab changes settings', () => {
 it('carries no sound, voice or credits settings', () => {
   open();
   expect(screen.getAllByRole('slider')).toHaveLength(1);
-  expect(screen.getByRole('switch', { name: 'Light mode' })).toBeInTheDocument();
+  expect(screen.getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-label'))).toEqual(['Light mode']);
   expect(screen.queryByText(/music|effects|talk live|read replies|credits/i)).toBeNull();
-});
-
-it('shows the UI library only for an attested admin', () => {
-  admin.data = { platformRole: 'admin' };
-  const view = open();
-  expect(screen.queryByRole('link', { name: 'UI library' })).toBeNull();
-  admin.attested = true;
-  view.rerender(<SettingsScreen />);
-  expect(screen.getByRole('link', { name: 'UI library' })).toHaveAttribute('href', '/admin/ui');
 });
 
 it('switches and persists the app theme from settings', () => {
@@ -104,6 +97,7 @@ it('switches and persists the app theme from settings', () => {
   const toggle = screen.getByRole('switch', { name: 'Light mode' });
   fireEvent.click(toggle);
   expect(document.documentElement.dataset.ogmTheme).toBe('dark');
+  // Turning light mode back on restores the last light palette.
   fireEvent.click(toggle);
   expect(document.documentElement.dataset.ogmTheme).toBe('prism');
 });

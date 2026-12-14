@@ -346,7 +346,7 @@ export function CommandReviewCard({
             {[...command.options]
               .sort((left, right) => Number(right.id === selected?.id) - Number(left.id === selected?.id))
               .map((option) => (
-                <GlassPane card className="worker-review-option" key={option.id} hidden={option.id !== selected?.id}>
+                <GlassPane className="worker-review-option" key={option.id} hidden={option.id !== selected?.id}>
                   {option.playable ? (
                     <PlayableCard gameId={commandSource(command)} card={option} options={command.options} />
                   ) : option.media && mediaKindOf(option.media) === 'audio' ? (

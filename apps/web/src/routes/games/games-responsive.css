@@ -5,6 +5,12 @@
     outline: none;
   }
 
+  /* Perspective puts each parallax wrapper in its own stacking context. */
+  .game-cell-tile[data-scroll-parallax]:has(> .game-tile:is(:hover, :focus-visible)) {
+    position: relative;
+    z-index: 5;
+  }
+
   .games-grid [role='gridcell']:has(> .game-cell-exiting) .game-tile {
     transform: none;
     transition: none;

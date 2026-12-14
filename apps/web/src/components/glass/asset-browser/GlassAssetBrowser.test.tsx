@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { GlassButton } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
 import { GlassAssetBrowser } from './GlassAssetBrowser';
 import type { AssetBrowserItem } from './types';
@@ -233,6 +234,7 @@ describe('shared Glass asset browser', () => {
     );
     expect(screen.getByRole('button', { name: 'Play Rain' }).querySelector('img')).toHaveAttribute('src', '/album.png');
     expect(screen.getByText('1:05')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Select Rain' })).toHaveAccessibleDescription('1:05');
     expect(container.querySelector('.catalogue-waveform-base')).toHaveAttribute('d', 'M0 25H100');
     await waitFor(() =>
       expect(container.querySelector('.catalogue-waveform-base')).not.toHaveAttribute('d', 'M0 25H100'),
@@ -240,7 +242,22 @@ describe('shared Glass asset browser', () => {
     expect(load).toHaveBeenCalledWith('/rain-peaks.json', expect.anything());
   });
 
-  it('preserves the album review theme and keyboard access during an asynchronous selection', async () => {
+  it('handles Enter on the shared browser pagination button', () => {
+    const load = vi.fn();
+    render(
+      <GlassAssetBrowser
+        breadcrumbs={assets}
+        selected={[]}
+        onToggle={vi.fn()}
+        onClear={vi.fn()}
+        footer={<GlassButton onClick={load}>Load more</GlassButton>}
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Load more' }), { key: 'Enter' });
+    expect(load).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the album review keyboard-active during an asynchronous selection', async () => {
     let finish!: (selected: boolean) => void;
     const pending = new Promise<boolean>((resolve) => {
       finish = resolve;
@@ -260,23 +277,20 @@ describe('shared Glass asset browser', () => {
       },
     };
     render(
-      <div data-ogm-theme="prism">
-        <GlassAssetBrowser
-          breadcrumbs={assets}
-          tracks={[track]}
-          albums={[album]}
-          trackReview={() => ({ ...album.review, title: track.name })}
-          selected={[]}
-          onToggle={vi.fn()}
-          onClear={vi.fn()}
-        />
-      </div>,
+      <GlassAssetBrowser
+        breadcrumbs={assets}
+        tracks={[track]}
+        albums={[album]}
+        trackReview={() => ({ ...album.review, title: track.name })}
+        selected={[]}
+        onToggle={vi.fn()}
+        onClear={vi.fn()}
+      />,
     );
     const review = screen.getByRole('button', { name: 'Review Nature' });
     review.focus();
     fireEvent.click(review);
     const dialog = screen.getByRole('dialog', { name: 'Nature' });
-    expect(dialog.parentElement).toHaveAttribute('data-ogm-theme', 'prism');
     const select = within(dialog).getByRole('button', { name: 'Select all of Nature' });
     select.focus();
     fireEvent.click(select);

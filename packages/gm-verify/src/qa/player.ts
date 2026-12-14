@@ -2,11 +2,11 @@ import { join } from 'node:path';
 
 import type { Frame, Page } from 'playwright';
 
+import { fakePadSpec, installFakePad, resolvePadStep, type FakePadSpec } from '../handheld/pad.js';
 import { describeStep, fill, type ExpectStep, type Step } from './journey.js';
 import { frame, isBlank, isChanged, pixelStats } from './pixels.js';
 import { redactJoinTokens } from './open.js';
 import { hostControl } from './host-control.js';
-import { exposeStandardPad } from './standard-pad.js';
 
 const POLL_MS = 100;
 const INPUT = new Set<Step['do']>(['goto', 'click', 'tap', 'press', 'pad', 'swipe']);
@@ -36,8 +36,9 @@ export class Player {
   readonly label: string;
   private readonly touch: boolean;
   private readonly startedAt: number;
-  private readonly target: Page | Frame;
+  private target: Page | Frame;
   private readonly autoGameFrame: boolean;
+  private readonly padSpec: FakePadSpec;
 
   constructor(
     readonly page: Page,
@@ -49,6 +50,7 @@ export class Player {
       startedAt?: number;
       target?: Frame;
       autoGameFrame?: boolean;
+      padSpec?: FakePadSpec;
     },
   ) {
     this.label = options.label;
@@ -57,6 +59,12 @@ export class Player {
     this.startedAt = options.startedAt ?? Date.now();
     this.target = options.target ?? page;
     this.autoGameFrame = options.autoGameFrame ?? false;
+    this.padSpec = options.padSpec ?? fakePadSpec();
+  }
+
+  /** Keep the same journey and still sequence when a local shell remounts its frame. */
+  retarget(frame: Frame): void {
+    this.target = frame;
   }
 
   private point([fx, fy]: readonly [number, number]): { x: number; y: number } {
@@ -136,7 +144,7 @@ export class Player {
 
   async shot(name: string): Promise<string> {
     this.shots += 1;
-    const file = `${this.label}-${String(this.shots).padStart(2, '0')}-${name}.png`;
+    const file = `${this.label.replaceAll(':', '-')}-${String(this.shots).padStart(2, '0')}-${name}.png`;
     await this.page.screenshot({ path: join(this.outDir, file) });
     return file;
   }
@@ -158,7 +166,10 @@ export class Player {
         const game = await this.hostedGameFrame(Math.max(1, deadline - Date.now()));
         const bodies = await Promise.all(
           (game ? [game] : this.target === this.page ? this.page.frames() : [this.target]).map((target) =>
-            target.evaluate(() => document.body?.innerText ?? '').catch(() => ''),
+            target
+              .locator('body')
+              .innerText({ timeout: Math.max(1, deadline - Date.now()) })
+              .catch(() => ''),
           ),
         );
         if (!bodies.some((body) => body.includes(text))) missing = `text "${text}"`;
@@ -250,28 +261,28 @@ export class Player {
             await this.page.keyboard.up(step.key);
           }
           break;
-        case 'pad':
-          if (
-            step.buttons.length === 0 &&
-            !(await this.page.evaluate(() => navigator.getGamepads()[0]?.id === 'QA standard gamepad'))
-          ) {
-            throw new Error('pad needs a button on its first step to claim the controller');
+        case 'pad': {
+          const { buttons, axes } = resolvePadStep(step, this.padSpec);
+          const installed = await this.page.evaluate(
+            (id) => window.__ogmPad?.spec.id === id && navigator.getGamepads()[0]?.id === id,
+            this.padSpec.id,
+          );
+          if (!installed) {
+            if (buttons.length === 0) {
+              throw new Error('pad needs a button on its first step to claim the controller');
+            }
+            await this.page.evaluate(installFakePad, this.padSpec);
           }
-          await this.page.evaluate(exposeStandardPad, step);
+          await this.page.evaluate(({ buttons, axes }) => window.__ogmPad!.set(buttons, axes), { buttons, axes });
           try {
             await this.page.waitForTimeout(step.holdMs);
           } finally {
-            await this.page.evaluate(() => {
-              const pad = navigator.getGamepads()[0];
-              if (pad) {
-                (pad.axes as number[]).fill(0);
-                for (const button of pad.buttons) Object.assign(button, { pressed: false, touched: false, value: 0 });
-              }
-            });
+            await this.page.evaluate(() => window.__ogmPad?.release());
           }
           // Let the host observe neutral before the next step can press the same button again.
           await this.page.waitForTimeout(50);
           break;
+        }
         case 'swipe':
           await this.swipe(step.from, step.to, step.ms);
           break;

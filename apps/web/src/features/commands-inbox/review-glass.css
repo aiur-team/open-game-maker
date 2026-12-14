@@ -2,6 +2,96 @@
    prototype (prototypes/studio-v0/index.html, "glass-pane edges" and "CTAs"). A pane is a tinted, blurred fill with an
    edge in its colour (--k) and a highlight along its top.
    Colours and glows are tokens (tokens.css). */
+.glow-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--glow-night);
+}
+
+.glow-backdrop::after {
+  position: absolute;
+  inset: 0;
+  background: var(--glow-sheen);
+  content: '';
+}
+
+/* Each glow is a soft disc about the screen's width, parked where the prototype parks it and drifting on its own
+   period (41, 53, 47, 61 and 37 seconds). */
+.glow-backdrop span {
+  position: absolute;
+  width: 84vw;
+  height: 84vw;
+  translate: -50% -50%;
+  will-change: transform;
+  animation: glow-drift var(--period) ease-in-out infinite alternate;
+}
+
+.glow-backdrop span:nth-child(1) {
+  --period: 41s;
+  top: 10%;
+  left: 10%;
+  background: var(--glow-1);
+}
+
+.glow-backdrop span:nth-child(2) {
+  --period: 53s;
+  top: 15%;
+  left: 90%;
+  background: var(--glow-2);
+  animation-direction: alternate-reverse;
+}
+
+.glow-backdrop span:nth-child(3) {
+  --period: 47s;
+  top: 95%;
+  left: 35%;
+  background: var(--glow-3);
+}
+
+.glow-backdrop span:nth-child(4) {
+  --period: 61s;
+  top: 90%;
+  left: 85%;
+  background: var(--glow-4);
+  animation-direction: alternate-reverse;
+}
+
+.glow-backdrop span:nth-child(5) {
+  --period: 37s;
+  top: 45%;
+  left: 55%;
+  background: var(--glow-5);
+}
+
+/* Held still (reduced motion), the glows needn't sit on their own layers; promoted, a software renderer composites all
+   five screen-sized discs on every frame something else on the screen draws. */
+@media (prefers-reduced-motion: reduce) {
+  .glow-backdrop span {
+    will-change: auto;
+  }
+}
+
+@keyframes glow-drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+
+  33% {
+    transform: translate(16vw, 9vh) scale(1.15);
+  }
+
+  66% {
+    transform: translate(-10vw, 14vh) scale(0.9);
+  }
+
+  100% {
+    transform: translate(6vw, -12vh) scale(1.08);
+  }
+}
+
 /* A glass pane: a tinted, blurred fill, an edge in the pane's colour (--k) and a highlight along its top. */
 .review-screen .review-deck-card,
 .review-screen .review-deck-thumb,
@@ -14,12 +104,6 @@
   box-shadow:
     inset 0 1px 0 var(--glass-shine),
     0 16px 40px -18px var(--shadow-color-strong);
-}
-
-.review-screen .review-deck-card,
-.review-row-link {
-  background: var(--ogm-component-card-veil), color-mix(in srgb, var(--k) 14%, var(--ogm-component-card-fill));
-  color: var(--ogm-component-card-ink);
 }
 
 .review-screen .review-deck-card {
@@ -61,7 +145,6 @@
   padding: 0 10px;
   border-radius: 999px;
   background: var(--glass-fill);
-  color: var(--ink);
   font: 700 20px/1 var(--display);
   pointer-events: none;
 }
@@ -118,7 +201,7 @@
   overflow: hidden;
   border-radius: 14px;
   background: color-mix(in srgb, var(--glow-night) 55%, transparent);
-  color: var(--aqua-ink);
+  color: var(--aqua-b);
 }
 
 .review-row-thumb img,
@@ -157,12 +240,12 @@
 }
 
 .review-row-progress circle + circle {
-  stroke: var(--yellow-ink);
+  stroke: var(--yellow-b);
   stroke-linecap: round;
 }
 
 .review-row-mark {
-  color: var(--green-ink);
+  color: var(--green-b);
 }
 
 .review-row-mark .icon svg {

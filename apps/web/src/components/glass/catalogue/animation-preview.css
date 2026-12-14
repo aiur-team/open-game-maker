@@ -43,7 +43,7 @@
   border-radius: 999px;
   padding: 4px 8px;
   background: var(--ogm-role-working);
-  color: var(--ogm-ink-dark);
+  color: var(--ogm-ground-night);
   font: 800 12px/1 var(--ogm-font-body);
 }
 .ogm-animation-rig {
@@ -135,14 +135,14 @@
   padding: 3px 6px;
   border-radius: 999px;
   background: var(--ogm-role-working);
-  color: var(--ogm-ink-dark);
+  color: var(--ogm-ground-night);
   font: 800 12px/1 var(--ogm-font-body);
 }
 .ogm-animation-controls .ogm-glass-button.ogm-embedded {
   min-height: 40px;
   min-width: 40px;
   padding: 0 12px;
-  background: var(--ogm-component-catalogue-control-fill);
+  background: var(--catalogue-control-fill);
   color: var(--ogm-ink-ink);
   font: 700 14px/1 var(--ogm-font-body);
 }
@@ -154,7 +154,7 @@
   height: 44px;
   padding: 0;
   background: var(--ogm-role-working);
-  color: var(--ogm-ink-dark);
+  color: var(--ogm-ground-night);
 }
 .ogm-animation-controls .ogm-glass-slider {
   height: 44px;
@@ -209,7 +209,7 @@
   width: 44px;
   height: 44px;
   background: var(--ogm-role-working);
-  color: var(--ogm-ink-dark);
+  color: var(--ogm-ground-night);
 }
 .compact .ogm-animation-transport .ogm-glass-button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--ogm-role-working) 24%, transparent);

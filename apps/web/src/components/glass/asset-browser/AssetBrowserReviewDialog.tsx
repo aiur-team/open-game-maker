@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-import { isLightTheme } from '../../../features/settings/theme';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
@@ -16,7 +15,6 @@ export function AssetBrowserReviewDialog({
   anchor: HTMLElement;
   onClose(): void;
 }) {
-  const scopedTheme = anchor.closest<HTMLElement>('[data-ogm-theme]:not(:root)')?.dataset.ogmTheme;
   const form = useRef<HTMLFormElement>(null);
   const [vote, setVote] = useState(review.vote);
   const [note, setNote] = useState(review.note ?? '');
@@ -56,7 +54,7 @@ export function AssetBrowserReviewDialog({
     };
   }, [anchor]);
   const toggle = (next: AssetBrowserVote) => setVote((current) => (current === next ? undefined : next));
-  const complete = async (apply: () => void | Promise<boolean>, onSuccess = onClose) => {
+  const complete = async (apply: () => void | boolean | Promise<boolean>, onSuccess = onClose) => {
     if (busy) return;
     const dialog = form.current?.closest<HTMLElement>('.asset-browser-review-dialog');
     const control = document.activeElement;
@@ -81,7 +79,6 @@ export function AssetBrowserReviewDialog({
       title={review.title}
       className="asset-browser-review-dialog"
       backdropClassName="asset-browser-review-scrim"
-      theme={scopedTheme === 'dark' || isLightTheme(scopedTheme) ? scopedTheme : undefined}
       onClose={() => {
         if (!busy) onClose();
       }}

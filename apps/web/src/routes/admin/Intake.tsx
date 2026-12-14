@@ -33,7 +33,7 @@ export function IntakeSummary({ data, now = Date.now() }: { data: IntakeStatus; 
       )}
       <div className="admin-stat-grid">
         {Object.entries(counts).map(([label, value]) => (
-          <article className="admin-stat ogm-glass-pane ogm-pane-card" key={label}>
+          <article className="admin-stat" key={label}>
             <span>{label}</span>
             <strong>{value}</strong>
           </article>

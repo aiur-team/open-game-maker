@@ -107,11 +107,11 @@
   flex-direction: column;
   gap: 8px;
 }
-.scope-pack:not(.is-in) .scope-pack-row > img {
+.scope-pack {
   opacity: 0.62;
 }
-.scope-pack-row .scope-count {
-  color: var(--ogm-component-card-muted);
+.scope-pack.is-in {
+  opacity: 1;
 }
 .scope-pack-row img,
 .scope-pack-row > svg:first-child {
@@ -122,7 +122,7 @@
   object-fit: cover;
 }
 .scope-pack-row[aria-pressed='true'] > svg:last-child {
-  color: var(--blue-ink);
+  color: var(--blue-b);
 }
 .scope-pack-title {
   flex: 1;

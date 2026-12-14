@@ -7,7 +7,7 @@ body:has(.platform-pause-dialog) .studio-menu-control .studio-menu-tray {
   border: 0;
   border-radius: 50%;
   background: var(--night-3);
-  color: var(--ogm-ink-ink);
+  color: var(--cream);
 }
 
 .platform-pause-dialog .pause-more-host .studio-menu-tray {

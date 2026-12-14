@@ -636,6 +636,15 @@ change stops cleanup for inspection. `--out` selects another
 evidence directory, and `--origin` and `--api` select the app and loopback API origins. The internal QA routes accept
 only the internal token.
 
+## Register an existing game and read mail
+
+Use **Admin → Import a game** to register a game folder in an existing GitHub repository. Enter the folder as
+`games/<slug>` and give the port and absolute checkout path on the server for its daemon. Game listing and repository visibility
+are separate settings. The result shows the game link and the saved daemon details.
+
+Use **Admin → Mail** to read outbox messages visible to your account. **Unopened** filters the list. Open a message
+to read its recipient, sent and opened times, and body. **Mark opened** updates its status.
+
 ## Check interim weekly limits on prod
 
 Admin > Users sets each account’s weekly new-game and edit limits; a blank limit is unlimited. Defaults are two new
@@ -701,6 +710,17 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    `/settings/energy` and the QA game's review inbox, requires their reads and loaded screen states, and fails the hook for
    an error or incomplete screen. Its log is `~/.local/state/ogm/qa/app-routes-e2e/<sha>.log`.
 
+   Changes to room entry, the shared room shell or the rooms service run `ops/bin/ogm-qa-rooms.ts`.
+   Two signed-in iPhone WebKit contexts use the QA creator and `qa-health-player.env` sessions. Both
+   accounts need play access to Blobs. They verify that the invite URL and four-digit code reach the same
+   live room, both players can ready up and the host can start, and either account can host after leaving
+   or following an invalid invitation.
+   For the creator check, set `OGM_QA_ROOMS_OWNER_GAME=<game-id>` in `qa-hook.env` to a playable test
+   game owned by the QA creator. The check uses the account's default QA game if it has a build on main.
+   It fails and names the missing check if either account is unavailable or the creator has no playable
+   test game. The journey creates and ends rooms under the QA accounts. Its log is
+   `~/.local/state/ogm/qa/rooms-e2e/<sha>.log`.
+
    Every app deploy also measures phone performance after signing in the QA creator. The check uses a fresh Chromium
    context for each surface, an Android-sized viewport, 4x CPU slowdown and a 4G network profile (150 ms latency,
    1.6 Mbps down); it is an emulation, not a physical-phone benchmark. Service workers are blocked to prevent writes
@@ -754,17 +774,18 @@ only that abandoned directory. Do not weaken the namespace isolation if the host
 
 ## Check voice on prod
 
-`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, edit-chat dictation and two-way voice in the deployed
+`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, build-chat dictation and two-way voice in the deployed
 app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a build named `QA voice` (filed and released,
 so the build takes no job slot and no daemon runs it), opens New Game chat and the build chat from the menu's builds
 sheet, and replaces the microphone with recorded speech (`packages/gm-cli/qa/voice-e2e/`, 4.84 s in all):
 
 1. New Game: dictates "Make the sky blue." and passes when the composer shows the clip's words. The words are cleared,
    never sent; the runner uses a QA draft fixture instead of filing a real request.
-2. Edit chat: repeats the same dictation check in the seeded build chat. The words are cleared, never sent.
-3. Two-way: taps "Start voice chat", plays "Hello, can you hear me?" once the session is listening, and passes when the
-   agent's audio streams back over the socket, the app plays it, and the creator's spoken turn is stored in the build's
-   chat. It hangs up as soon as the reply arrives.
+2. Build chat: opens the seeded build's Conversation from Ticket Builds and repeats the same dictation check.
+   The words are cleared without sending.
+3. Two-way: opens "Switch to voice conversation", plays "Hello, can you hear me?" and checks both captions and
+   spoken reply in Live voice. It mutes and unmutes, returns to chat, reopens Live voice and ends the call. Both
+   captions remain in chat, and the build stores the agent's reply after the creator's turn.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, saves a still per step and `voice-e2e.json` (steps, socket tally, cost) in
@@ -817,6 +838,58 @@ and the check fails. With the setting on it sends nothing and passes.
 Nothing else on the host can reach a paid provider from a game: the games origin's CSP allows `connect-src 'self'`
 only, the voice host opens a provider session only for a token from the two gated routes above, and its narration
 endpoint listens on its internal port, which no ingress exposes, behind the internal secret.
+
+## Gate game releases on a production play check
+
+`OGM_GAME_RELEASE_CHECK=true` in `api.env` holds main builds on the existing release pointer until the host
+passes the exact build and its folded design revision. This requires `OGM_ARTIFACT_RELEASE_GATE=true` in both `api.env` and `games.env`.
+The candidate check uses an operator grant in the deployed game shell. It plays the candidate's stored artifact
+and resolved design through first frame, the manifest's play path and input. The separate signed-in Player matrix
+checks the live tile, its real launch permissions and release overrides. The checker logs inconclusive host results
+for retry. They neither advance the release pointer nor file a repair ticket.
+
+A confirmed candidate failure or a promotion policy refusal leaves the prior release live. A confirmed live failure on the same Player device
+and exact release restores the previous usable release without changing source. If no playable predecessor is
+available, the failed build is withdrawn. The host opens or updates the game's one repair issue in its registered
+repository and stores undelivered failures under the QA state directory for retry. Give the existing commit app
+Issues write access and configure `OGM_COMMIT_INTERNAL_URL` and `OGM_COMMIT_SERVICE_TOKEN` in `api.env`.
+The existing `ogm-qa-release-health.timer` retries pending candidates and repair deliveries. Use the timer's journal
+and the QA evidence folders to investigate a particular build.
+
+### Backfill and rehearse before enabling
+
+On the deployment host, pause game publishers and the deploy reconciler until the cutover checks finish.
+Deploy the code with both switches unset. Take a database backup and preserve the prior service configuration.
+
+1. From the deployed checkout, run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --backfill` and save the JSON.
+   It inventories each non-delisted game, including private and Coming Soon games, and identifies the build its
+   main branch serves. `no_playable_build` records a game with neither an eligible build nor a release. Inspect
+   any such row against expected access before continuing.
+2. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --backfill --apply`. This creates missing or mismatched
+   releases for existing playable artifacts through the normal rights and Git checks. It retains the game's
+   visibility and release state. Resolve any missing artifact, unexpected release or publish refusal before
+   continuing. Rerun the read-only command and confirm `ready: true` and that every playable row names the same
+   build ID on both sides of the switch.
+3. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --rehearse`. This rechecks the inventory and plays each
+   exact backfilled build with the production candidate checker without changing a pointer or filing an issue.
+   Require exit 0. In a separate rehearsal deployment, enable the artifact flag in both services and verify the
+   signed-in Player goes from Games to play and pause on each previously playable release, including a permitted
+   tester's Coming Soon game. Compare the build IDs to the saved inventory.
+4. With production publishers still paused, repeat the read-only comparison. Set
+   `OGM_ARTIFACT_RELEASE_GATE=true` in both production service env files and `OGM_GAME_RELEASE_CHECK=true` in
+   `api.env`. Restart the API and games host via the host's normal service deployment. Run the signed-in smoke
+   check against the backfilled releases before resuming publishing. Enable the existing release-health timer if
+   it is stopped.
+5. Use a disposable registered, listed QA game with a known-good release. Record its live build ID from
+   `GET /api/v1/games/<id>/published`. Run `gm publish <qa-slug> --sha <broken-sha>` for a commit whose bundle
+   builds and passes the game's local tests but throws during startup. Require the release check to fail and
+   verify the signed-in route still serves the recorded good build. Check the registered GitHub repo for one
+   repair issue. Repeat with the same broken commit and check that the issue number stays the same. Repeat with a
+   fixed commit and confirm its build ID becomes live only after the play check passes.
+
+To suspend the new checks during an incident, keep the artifact release flags enabled so players continue to use
+the last release pointer. Pause publishers before altering `OGM_GAME_RELEASE_CHECK`. Rehearse serving changes
+before considering a return to main-branch serving, since the branch can point to an unverified build.
 
 ## Check every game plays on prod
 

@@ -27,6 +27,8 @@ suggestions.
 
 ## Library upkeep
 
+For core UI, the [source size gate](https://github.com/its-everdred/open-game-maker/blob/main/scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
+
 Find components in the catalogue at `/admin/ui` and the rules in `docs/design/ui-library.md` (core #2422): never write
 your own button, card, modal, form-control or progress CSS on a screen; add a missing variant to the library and its
 catalogue entry (`apps/web/src/routes/admin/ui/catalogue.tsx`). CI's UI library gate (`node apps/web/tools/ui-lint.mjs`)
@@ -57,9 +59,7 @@ carries it to the canvas and the export. Building from an exported design is [gm
 - Never stretch an image: the rule and its gate are in gm-ui-hud's image-distortion reference.
 - The edit page always shows the live playable game with the game-agent chat prominent and the one- and two-way voice
   buttons; game-specific editors appear only when the game has them (Kevin, 2026-11-19).
-- Dark is the default. Sunrise and Prism are the light palettes. Use the shared coloured gradients in every theme and
-  keep them still when reduced motion is enabled (preferences `ui-theme-backgrounds`, `ui-theme-background-motion`).
-  Keep neighbouring light surfaces distinct with the library's keylines and shadows (`ui-theme-surface-separation`).
+- Dark mode only, over the glassy colourful glow background, never flat black (Kevin, 2026-11-27).
 - Every chat input imports the one aiur composer (upload, text, tap-to-dictate mic, two-way voice, send); never a local
   copy (Kevin, 2026-11-19). Voice is offered wherever text is typed but is never the only route (spec v0.4), and
   every spoken agent reply shows matching on-screen text (spec v0.4).

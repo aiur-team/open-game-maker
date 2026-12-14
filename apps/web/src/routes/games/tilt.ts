@@ -5,7 +5,7 @@ import type { MouseEvent, PointerEvent } from 'react';
 // floats up to 8px toward the pointer over the still cover. A vertical drag stays a scroll (the tile is touch-action
 // pan-y, so the browser cancels the pointer and the card settles), and a sideways slide never selects the game.
 const TOUCH_TILT = 10;
-const MOUSE_TILT = 4;
+const MOUSE_TILT = 1.5; // Kevin 12-14: "do less game select card tilting from mouse on desktop" (was 4)
 const LOGO_FLOAT = 8;
 const SLIDE = 10;
 

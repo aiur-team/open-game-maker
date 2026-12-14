@@ -1,0 +1,24 @@
+.mf-access-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--ogm-ink-muted);
+  font: 800 11px / 1 var(--body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.mf-access-section > .ogm-glass-tag {
+  height: 20px;
+  padding-inline: 6px;
+  letter-spacing: 0;
+}
+.mf-seg {
+  flex: none;
+  width: clamp(106px, 46%, 140px);
+}
+.mf-seg .ogm-glass-segmented > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

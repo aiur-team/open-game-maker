@@ -27,12 +27,12 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--ogm-role-create-ink);
+  background: var(--ogm-role-create);
   content: '';
   translate: 0 -50%;
 }
 .ogm-slider-field[data-changed='true'] > output {
-  color: var(--ogm-role-create-ink);
+  color: var(--ogm-role-create);
 }
 .ogm-glass-slider[data-changed='true'] {
   --ogm-slider-accent: var(--ogm-role-create);
@@ -41,7 +41,7 @@
   width: 28px;
   height: 28px;
   border: 0;
-  color: var(--ogm-role-create-ink);
+  color: var(--ogm-role-create);
   background: transparent;
   box-shadow: none;
   -webkit-backdrop-filter: none;

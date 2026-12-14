@@ -95,7 +95,7 @@ function Balance({ resource, view }: { resource: Resource; view: EnergyView }) {
     .filter(Boolean)
     .join(' · ');
   return (
-    <GlassPane card role="region" className="resource-tile" aria-label={name}>
+    <GlassPane role="region" className="resource-tile" aria-label={name}>
       <span className="resource-tile-name">
         <img src={`/resources/${resource}.svg`} width="28" height="28" alt="" />
         {name}

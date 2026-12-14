@@ -30,7 +30,7 @@
   background: var(--catalogue-panel-fill);
   box-shadow: 0 6px 18px var(--catalogue-flag-shadow);
   backdrop-filter: blur(22px) saturate(1.4);
-  color: var(--ogm-component-cover-ink);
+  color: var(--ink);
   font-family: Nunito, sans-serif;
 }
 .ogm-asset-flag-handle {
@@ -93,7 +93,7 @@
   border-radius: 20px;
   overflow: hidden;
   background: var(--catalogue-flag-tile);
-  color: var(--ogm-component-cover-ink);
+  color: var(--ink);
   opacity: 0.75;
 }
 .ogm-asset-flag-game[aria-pressed='true'] {

@@ -28,5 +28,5 @@
 .question-session .review-screen-voice.is-live {
   border-color: var(--ink);
   background: var(--orange);
-  color: var(--ogm-ink-dark);
+  color: var(--night-2);
 }

@@ -42,6 +42,7 @@ let dropUploads = 0;
 let breakUploads = 0;
 // Release-gate refusals the recovery read returns for a failed publish.
 let failedReasons: string[] = [];
+let releaseOutcome: { publishResult: string; skipReason?: string } = { publishResult: 'published' };
 let root: string;
 let origin: string;
 let checkout: string;
@@ -95,10 +96,11 @@ function writeGame(repo: string, marker: string): void {
       'mkdir -p "$GM_ASSET_CACHE_DIR/entry" && printf built > "$GM_ASSET_CACHE_DIR/entry/result.json"',
       'ln -sf /etc/hostname "$GM_ASSET_CACHE_DIR/link"',
       'printf "token=%s github=%s mode=%s assets=%s\\n" "${OGM_INTERNAL_TOKEN:-}" "${GITHUB_TOKEN:-}" "$NODE_ENV" "${OGM_ASSETS_ROOT:-}" > "$BUILD_ENV_LOG"',
-      'mkdir -p dist/design dist/assets',
+      'mkdir -p dist/design dist/assets dist/ui-library',
       `printf '<!doctype html><script type="module" src="./assets/main.js"></script><!-- ${marker} -->\\n' > dist/index.html`,
       'printf "console.log(1)\\n" > dist/assets/main.js',
-      `printf '{"id":"blobs","sdk":"1.0.0"}\\n' > dist/manifest.json`,
+      `printf '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/index.html"}\\n' > dist/manifest.json`,
+      `printf '<!doctype html><title>Game UI gallery</title>\\n' > dist/ui-library/index.html`,
       `printf '{"schemaVersion":1,"globals":{},"entities":{}}\\n' > dist/design/design.json`,
       `printf '{"version":1,"packs":[]}\\n' > dist/credits.json`,
       '',
@@ -109,7 +111,7 @@ function writeGame(repo: string, marker: string): void {
     '{"name":"blobs","private":true,"scripts":{"build":"sh build.sh","test":"test -f dist/index.html"}}\n',
   );
   writeFileSync(join(game, 'gm.manifest.json'), '{"id":"blobs","capabilities":[]}\n');
-  writeFileSync(join(game, 'manifest.json'), '{"id":"blobs","sdk":"1.0.0"}\n');
+  writeFileSync(join(game, 'manifest.json'), '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/stale.html"}\n');
   writeFileSync(join(game, 'design', 'design.json'), '{"schemaVersion":1,"globals":{},"entities":{}}\n');
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\ndist/\n');
 }
@@ -380,6 +382,22 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
         response.end(body);
       };
       if (request.headers['x-ogm-internal'] !== TOKEN) return json(401, '{"error":{"code":"unauthenticated"}}');
+      if (request.method === 'GET' && request.url === '/internal/operator/release-checks?rejectedBuildId=build_held')
+        return json(
+          200,
+          JSON.stringify({
+            enabled: true,
+            artifactReleaseGate: true,
+            rejected: [],
+            live: [],
+            candidates: [{ gameId: 'g_blobs', slug: 'blobs', buildId: 'build_held', gitSha: remoteSha, designRev: 8 }],
+          }),
+        );
+      if (
+        request.method === 'POST' &&
+        request.url === '/internal/operator/games/g_blobs/builds/build_held/release-check'
+      )
+        return json(200, JSON.stringify({ ...releaseOutcome, buildId: 'build_held' }));
       if (request.method === 'GET' && request.url?.startsWith('/internal/operator/games/blobs/review-change/'))
         return json(
           200,
@@ -397,9 +415,9 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
               id: 'g_blobs',
               slug: 'blobs',
               title: 'Blobs',
-              visibility: gameVisibility,
               repo: { owner: 'O', name: 'Games', path: gameRepoPath },
             },
+            visibility: gameVisibility,
             daemon: { port: 4011, checkoutPath: checkout, unit: 'ogm-aiur@blobs.service', status: 'running' },
             branch: { id: 'b_main', name: 'main', latestBuildId: null },
             build: null,
@@ -580,7 +598,11 @@ describe('gm publish', () => {
       expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './manifest.json'], { encoding: 'utf8' }))).toEqual({
         id: 'blobs',
         sdk: '1.0.0',
+        uiLibrary: 'ui-library/index.html',
       });
+      expect(execFileSync('tar', ['-xzOf', archive, './ui-library/index.html'], { encoding: 'utf8' })).toContain(
+        '<title>Game UI gallery</title>',
+      );
       expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './design/design.json'], { encoding: 'utf8' }))).toEqual(
         {
           schemaVersion: 1,
@@ -863,6 +885,9 @@ describe('gm publish', () => {
       expect(listing).toContain(entry);
     }
     expect(execFileSync('tar', ['-xzOf', archive, './index.html'], { encoding: 'utf8' })).toContain('<!-- new -->');
+    expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './manifest.json'], { encoding: 'utf8' }))).toMatchObject({
+      uiLibrary: 'ui-library/index.html',
+    });
     expect(run.out.join('\n')).not.toContain(TOKEN);
     // The scratch worktree and the archive are gone.
     expect(readdirSync(join(run.home, '.local', 'state', 'ogm', 'publish'))).toEqual([]);
@@ -1777,4 +1802,66 @@ it('confirms a newly landed build after the upload times out', async () => {
   } finally {
     mock.mockRestore();
   }
+});
+
+describe('gm publish release check', () => {
+  it('does not report a staged build live until the scoped production check passes', async () => {
+    git(origin, 'switch', '-q', 'main');
+    git(checkout, 'fetch', '-q', 'origin', 'main:refs/remotes/origin/main');
+    gameCommit('new game change (#1001)');
+    uploadAnswer = {
+      status: 201,
+      body: '{"state":"done","jobId":"j_hold","buildId":"build_held","publishResult":"pending"}',
+    };
+    const probe = join(bin, 'release-probe');
+    writeFileSync(probe, '#!/bin/sh\nexit 75\n', { mode: 0o755 });
+    const pending = await publish(['blobs', '--api', api], { env: { OGM_QA_GAME_PLAY: probe } });
+    expect(pending.code).toBe(75);
+    expect(pending.out.join(' ')).not.toContain('published');
+    expect(requests.some((r) => r.url.endsWith('/release-check'))).toBe(false);
+    expect(requests.some((r) => r.url.endsWith('/prototype-review-check'))).toBe(false);
+    expect(requests.some((r) => r.url.endsWith('/prototype-reviews'))).toBe(true);
+
+    const passing = await publish(['blobs', '--api', api]);
+    expect(passing.code).toBe(0);
+    expect(passing.out.join(' ')).toContain('published games/blobs');
+    const verdict = requests.find((r) => r.url.endsWith('/release-check'))!;
+    expect(JSON.parse(verdict.body.toString())).toEqual({ result: 'passed', designRev: 8 });
+  });
+
+  it('reports a failed release even if the upload finishes after background QA rejects it', async () => {
+    uploadAnswer = {
+      status: 201,
+      body: '{"state":"done","jobId":"j_hold","buildId":"build_held","publishResult":"failed"}',
+    };
+    const run = await publish(['blobs', '--api', api]);
+    expect(run.code).toBe(1);
+    expect(run.err.join(' ')).toContain('release check failed for blobs build build_held');
+    expect(requests.some((r) => r.url.endsWith('/release-check'))).toBe(false);
+  });
+
+  it('uses the release verdict to distinguish private skips from superseded builds', async () => {
+    git(origin, 'switch', '-q', 'main');
+    git(checkout, 'fetch', '-q', 'origin', 'main:refs/remotes/origin/main');
+    gameCommit('another game change (#1002)');
+    uploadAnswer = {
+      status: 201,
+      body: '{"state":"done","jobId":"j_hold","buildId":"build_held","publishResult":"pending"}',
+    };
+    releaseOutcome = { publishResult: 'skipped' };
+    try {
+      const run = await publish(['blobs', '--api', api]);
+      expect(run.code).toBe(0);
+      expect(run.out.join(' ')).toContain('automatic release skipped');
+      expect(requests.some((r) => r.url.endsWith('/prototype-reviews'))).toBe(false);
+
+      gameCommit('a private game change (#1003)');
+      releaseOutcome = { publishResult: 'skipped', skipReason: 'private' };
+      const privateSkip = await publish(['blobs', '--api', api]);
+      expect(privateSkip.code).toBe(0);
+      expect(requests.some((r) => r.url.endsWith('/prototype-reviews'))).toBe(true);
+    } finally {
+      releaseOutcome = { publishResult: 'published' };
+    }
+  });
 });
