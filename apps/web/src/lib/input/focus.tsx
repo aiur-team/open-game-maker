@@ -1,5 +1,5 @@
 import { FocusContext, init, setFocus, setKeyMap, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type KeyboardEvent, type ReactNode } from 'react';
 
 import { ZONE_EVENT } from './gamepad';
 
@@ -20,6 +20,11 @@ export function initFocus(): void {
 
 function setFocusInput(input: 'keyboard' | 'pointer'): void {
   document.documentElement.dataset.focusInput = input;
+}
+
+// Standalone buttons use native Enter activation instead of the spatial navigation handler.
+export function preserveButtonEnter(event: KeyboardEvent): void {
+  if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) event.stopPropagation();
 }
 
 export function FocusZone({

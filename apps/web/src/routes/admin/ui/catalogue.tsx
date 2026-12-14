@@ -844,7 +844,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-composer',
         name: 'GlassComposerChrome',
         status: 'preferred',
-        rule: 'Wraps the one aiur composer; never build another composer.',
+        rule: 'App conversations use AiurComposer. Tap the mic to dictate, then select Talk live for two-way voice. Send appears when a draft or file is ready.',
         importLine: lib('GlassComposerChrome'),
         exports: ['GlassComposerChrome'],
         material: 'glass',

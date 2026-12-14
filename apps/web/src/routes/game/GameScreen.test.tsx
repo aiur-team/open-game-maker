@@ -10,6 +10,7 @@ import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { App } from '../../app/App';
 import { queryClient } from '../../app/query';
 import { bugContext } from '../../features/bug-report';
+import { enterComposerText } from '../../features/build-chat/composer.testing';
 import type { GameFrameController } from '../../features/editor/frame';
 import { BugComposer } from '../../features/game-menu/BugComposer';
 import { ApiError } from '../../lib/api/client';
@@ -1386,9 +1387,7 @@ describe('GameScreen', () => {
       await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: 'build' }));
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
       await screen.findByRole('img', { name: 'Game screenshot Now' });
-      fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
-        target: { value: 'The door is stuck' },
-      });
+      const send = enterComposerText('The door is stuck');
 
       host.mountGameFrame.mockReturnValueOnce(replacement);
       editorApi.getBuildDesign.mockResolvedValue(newDesign);
@@ -1401,7 +1400,7 @@ describe('GameScreen', () => {
         await client.invalidateQueries({ queryKey: ['design', 'game'] });
       });
       await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: 'new-build' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      fireEvent.click(send);
       await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/v1/reports', expect.anything()));
 
       const report = fetchSpy.mock.calls.find(([url]) => url === '/api/v1/reports')?.[1];
@@ -1431,14 +1430,12 @@ describe('GameScreen', () => {
       await readyPlayFrame();
       await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: `${original}-build` }));
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
-      fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
-        target: { value: 'The door is stuck' },
-      });
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+      const send = enterComposerText('The door is stuck');
+      await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
 
       fireEvent.click(screen.getByRole('button', { name: `Open ${next} version` }));
       await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: `${next}-build` }));
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      fireEvent.click(send);
       await screen.findByRole('button', { name: 'Close' });
 
       const report = fetchSpy.mock.calls.find(([url]) => url === '/api/v1/reports')?.[1];
@@ -1467,11 +1464,9 @@ describe('GameScreen', () => {
       renderGame('/g/game', undefined, { showBugComposer: true });
       await readyPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
-      fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
-        target: { value: 'The door is stuck' },
-      });
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      const send = enterComposerText('The door is stuck');
+      await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
+      fireEvent.click(send);
       await screen.findByRole('button', { name: 'Retry' });
       fireEvent.click(screen.getByRole('button', { name: 'Open side version' }));
       await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('v=side'));
@@ -1508,11 +1503,9 @@ describe('GameScreen', () => {
       renderGame('/g/game?room=room-1', undefined, { showBugComposer: true });
       await readyPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
-      fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
-        target: { value: 'The room door is stuck' },
-      });
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      const send = enterComposerText('The room door is stuck');
+      await waitFor(() => expect(send).not.toHaveAttribute('aria-disabled', 'true'));
+      fireEvent.click(send);
 
       await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/v1/reports', expect.anything()));
       const report = fetchSpy.mock.calls.find(([url]) => url === '/api/v1/reports')?.[1];

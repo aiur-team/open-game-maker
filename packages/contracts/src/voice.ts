@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { Id, IsoTime } from './api.js';
+import { ExecutorThreadElement } from './executor-thread.js';
 
 // The conversation a browser opens: sent as {"v":1,"type":"start","target":VoiceTarget} on the voice socket.
 export const VoiceTarget = z.discriminatedUnion('kind', [
@@ -42,9 +43,43 @@ export const VoiceTarget = z.discriminatedUnion('kind', [
     daemon: z.literal('pc').optional(),
     creator_id: z.string().min(1),
   }),
+  // An actual call adds a session ID to bind its first turn to the selected element and survive a reconnect.
+  z.object({
+    kind: z.literal('executor'),
+    game_id: z.literal('core'),
+    creator_id: z.string().min(1),
+    session_id: z.string().uuid().optional(),
+  }),
 ]);
+export const VoiceExecutorPoint = z
+  .object({
+    context: z
+      .object({
+        screen: z
+          .string()
+          .regex(/^\/[^[\]\r\n]*$/u)
+          .max(300),
+        element: ExecutorThreadElement,
+      })
+      .strict(),
+    attachment: z
+      .object({
+        upload_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u),
+        kind: z.literal('screenshot'),
+        mime_type: z.enum(['image/webp', 'image/png']),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
 // POST /api/v1/voice/token { target } → a 300 s `vct1.<payload>.<mac>` token the voice host verifies.
-export const VoiceTokenRequest = z.object({ target: VoiceTarget }).strict();
+export const VoiceTokenRequest = z
+  .object({
+    target: VoiceTarget,
+    executor_point: VoiceExecutorPoint.optional(),
+    executor_resume: z.literal(true).optional(),
+  })
+  .strict();
 export const VoiceTokenResponse = z.object({
   token: z.string().regex(/^vct1\./),
   expires_at: IsoTime,
@@ -52,7 +87,7 @@ export const VoiceTokenResponse = z.object({
 });
 // API → voice host: POST /internal/briefing, keyed "scope:<session_id>" or "build:<job_id>".
 export const BriefingPush = z.object({
-  target_key: z.string().regex(/^(scope|build|questions|edit|ticket):.+$/),
+  target_key: z.string().regex(/^(scope|build|questions|edit|ticket|executor):.+$/),
   observed_at: IsoTime,
   summary: z.string().optional(),
   current_task: z.string().optional(),
@@ -98,6 +133,16 @@ export const VoiceTranscriptRequest = z
 export const VoiceTranscriptResponse = z.object({
   message_id: Id,
   inserted: z.boolean(),
+  executor_delivery: z
+    .object({
+      status: z.enum(['queued', 'delivered']),
+      message_id: z.string().min(1),
+      message_pos: z.number().int().nonnegative().optional(),
+      request_id: z.number().int().nonnegative().optional(),
+      turn_marker: z.string().regex(/^[a-f0-9]{16}$/u),
+      pointed: z.boolean(),
+    })
+    .optional(),
 });
 
 // Voice host → API: one spoken answer to an open Aiur Command.
@@ -114,6 +159,7 @@ export const VoiceCommandAnswerResponse = z.object({
 });
 
 export type VoiceTarget = z.infer<typeof VoiceTarget>;
+export type VoiceExecutorPoint = z.infer<typeof VoiceExecutorPoint>;
 export type VoiceTokenRequest = z.infer<typeof VoiceTokenRequest>;
 export type VoiceTokenResponse = z.infer<typeof VoiceTokenResponse>;
 export type BriefingPush = z.infer<typeof BriefingPush>;

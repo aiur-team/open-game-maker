@@ -84,7 +84,7 @@ export function BuildChatDock() {
       onMessages={recordMessages}
       headerActions={settingsButton}
       suspendLimitSheet={settingsOpen}
-      useAiurComposer
+      showEditEstimate
     />
   );
   const conversation = (

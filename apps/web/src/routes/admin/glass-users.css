@@ -1,3 +1,6 @@
+.game-access.glass-users {
+  bottom: var(--executor-chat-clearance, 0px);
+}
 .glass-users {
   display: flex;
   flex-direction: column;

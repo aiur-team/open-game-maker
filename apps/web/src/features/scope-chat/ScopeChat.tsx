@@ -4,11 +4,11 @@ import { useNavigate } from 'react-router';
 
 import type { MemberBudgetStatus, ScopeChoices } from '@ogm/contracts';
 
-import { GlassButton, GlassChatMessage, GlassComposerChrome, GlassPane } from '../../components/glass';
+import { GlassButton, GlassChatMessage, GlassPane } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { answerJobCommand } from '../build-chat/commands';
-import { AiurComposer } from '../build-chat/AiurComposer';
+import { Conversation } from '../build-chat/Conversation';
 import { newGameAssetDraftKey } from '../build-chat/asset-draft';
 import { formatUnitCount } from '../build-chat/units';
 import { AiurConversation, draftJobScope, jobScope, type AiurCommandAnswer } from '../aiur/embed';
@@ -47,7 +47,6 @@ export function ScopeChat({
   const [attempt, setAttempt] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const log = useRef<HTMLDivElement>(null);
   const [admissionError, setAdmissionError] = useState('');
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
   const budget = useQuery({
@@ -83,14 +82,6 @@ export function ScopeChat({
         : undefined,
     [gameId, session?.user?.id],
   );
-
-  // Like any chat, the newest line stays in view.
-  const lastTurn = scopeSession.turns.at(-1);
-  const lastTurnId = lastTurn?.id;
-  const lastCommand = lastTurn?.quickReply?.command;
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [lastTurnId, lastCommand, canAnswerCommands, scopeSession.status]);
 
   useEffect(() => {
     if (scopeSession.sessionId) onSession?.(scopeSession.sessionId);
@@ -148,59 +139,57 @@ export function ScopeChat({
   // One chat: the transcript, then the input bar. The bar is there from the first moment; what is typed before the
   // builder joins waits and goes out once it has (2026-12-10, Kevin: "i never even see an input").
   const conversation = (
-    <>
-      <div className="talk-log" ref={log} role="log" aria-live="polite">
-        {scopeSession.turns.map(({ id, text, who, quickReply }) =>
-          quickReply ? (
-            <ScopeQuickReply
-              key={id}
-              id={id}
-              canAnswer={canAnswerCommands}
-              onAnswer={scopeSession.confirmQuickReply}
-              {...quickReply}
-            />
+    <Conversation
+      logClassName="talk-log"
+      composer={{
+        jobId: scopeSession.jobId ?? 'draft:pending',
+        voiceTarget: scopeSession.jobId ? voiceTarget : undefined,
+        voicePending: !failed && !scopeSession.jobId,
+        dictationTarget,
+        publishedChat: scopeSession.messages,
+        placeholder: 'Type or talk',
+        attachmentsEnabled: Boolean(scopeSession.jobId),
+        assetDraftKey: newGameAssetDraftKey,
+        assetGame: gameId === 'new-draft' ? undefined : { id: gameId, name: gameId },
+        postText: (_jobId, text, attachments) => scopeSession.send(text, attachments),
+        onOptimistic: scopeSession.jobId ? scopeSession.addMessage : undefined,
+      }}
+    >
+      {scopeSession.turns.map(({ id, text, who, quickReply }) =>
+        quickReply ? (
+          <ScopeQuickReply
+            key={id}
+            id={id}
+            canAnswer={canAnswerCommands}
+            onAnswer={scopeSession.confirmQuickReply}
+            {...quickReply}
+          />
+        ) : (
+          <GlassChatMessage className="talk-message" key={id} tone={who === 'you' ? 'self' : 'agent'}>
+            {text}
+          </GlassChatMessage>
+        ),
+      )}
+      {scopeSession.status === 'connecting' ? <GlassChatMessage tone="system">Connecting…</GlassChatMessage> : null}
+      {failed ? (
+        <p className="scope-error" role="alert">
+          {scopeSession.status === 'reauthenticate' ? (
+            <a
+              href={`/signin?${new URLSearchParams({ next: `${window.location.pathname}${window.location.search}${window.location.hash}`, reauth: '1' })}`}
+            >
+              Sign in again
+            </a>
           ) : (
-            <GlassChatMessage className="talk-message" key={id} tone={who === 'you' ? 'self' : 'agent'}>
-              {text}
-            </GlassChatMessage>
-          ),
-        )}
-        {scopeSession.status === 'connecting' ? <GlassChatMessage tone="system">Connecting…</GlassChatMessage> : null}
-        {failed ? (
-          <p className="scope-error" role="alert">
-            {scopeSession.status === 'reauthenticate' ? (
-              <a
-                href={`/signin?${new URLSearchParams({ next: `${window.location.pathname}${window.location.search}${window.location.hash}`, reauth: '1' })}`}
-              >
-                Sign in again
-              </a>
-            ) : (
-              <>
-                {scopeSession.error}{' '}
-                <GlassButton size="sm" onClick={scopeSession.tryAgain}>
-                  Try again
-                </GlassButton>
-              </>
-            )}
-          </p>
-        ) : null}
-      </div>
-      <GlassComposerChrome className="talk-composer">
-        <AiurComposer
-          jobId={scopeSession.jobId ?? 'draft:pending'}
-          voiceTarget={scopeSession.jobId ? voiceTarget : undefined}
-          voicePending={!failed && !scopeSession.jobId}
-          dictationTarget={dictationTarget}
-          publishedChat={scopeSession.messages}
-          placeholder="Type or talk"
-          attachmentsEnabled={Boolean(scopeSession.jobId)}
-          assetDraftKey={newGameAssetDraftKey}
-          assetGame={gameId === 'new-draft' ? undefined : { id: gameId, name: gameId }}
-          postText={(_jobId, text, attachments) => scopeSession.send(text, attachments)}
-          onOptimistic={scopeSession.jobId ? scopeSession.addMessage : undefined}
-        />
-      </GlassComposerChrome>
-    </>
+            <>
+              {scopeSession.error}{' '}
+              <GlassButton size="sm" onClick={scopeSession.tryAgain}>
+                Try again
+              </GlassButton>
+            </>
+          )}
+        </p>
+      ) : null}
+    </Conversation>
   );
 
   return (

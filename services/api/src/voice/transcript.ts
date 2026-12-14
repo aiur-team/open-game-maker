@@ -13,6 +13,7 @@ import { targetKey } from './briefing-push.js';
 import { jobFor } from './briefing-push.js';
 import { deliverInstruction } from './instruct.js';
 import { voiceActor } from './access.js';
+import { deliverExecutorTurn } from './executor.js';
 
 function stableUuid(value: string): string {
   const digest = createHash('sha256').update(value).digest('hex');
@@ -52,7 +53,7 @@ function questionsJob(deps: AppDeps, target: Extract<VoiceTarget, { kind: 'quest
   return job?.id ?? null;
 }
 
-function targetJob(deps: AppDeps, target: Exclude<VoiceTarget, { kind: 'ticket' }>): string | null {
+function targetJob(deps: AppDeps, target: Exclude<VoiceTarget, { kind: 'ticket' | 'executor' }>): string | null {
   if (target.kind === 'questions') return questionsJob(deps, target);
   if (target.kind === 'edit') return jobFor(deps.db, target)?.id ?? null;
   return target.kind === 'build' ? buildJob(deps, target) : scopeJob(deps, target);
@@ -65,8 +66,13 @@ export async function appendVoiceTranscript(
   if (!voiceActor(deps.db, request.target, deps.config.instanceOwnerId)) return null;
   const identity = JSON.stringify([targetKey(request.target), request.conversation_id, request.actor, request.turn_id]);
   const id = `m_${stableUuid(identity)}`;
-  // A ticket's Conversation keeps only what reaches its worker (a confirmed instruction); the call itself is not kept.
+  // Ticket calls deliver confirmed instructions only. Executor calls route each finalized creator utterance directly.
   if (request.target.kind === 'ticket') return { message_id: id, inserted: false };
+  if (request.target.kind === 'executor') {
+    if (request.actor !== 'creator') return { message_id: id, inserted: false };
+    const { receipt, inserted } = await deliverExecutorTurn(deps, request.target, request);
+    return { message_id: id, inserted, executor_delivery: receipt };
+  }
   if (request.target.kind === 'edit' && request.actor === 'creator' && !jobFor(deps.db, request.target)) {
     const result = await deliverInstruction(deps, {
       target: request.target,

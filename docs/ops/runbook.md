@@ -774,18 +774,18 @@ only that abandoned directory. Do not weaken the namespace isolation if the host
 
 ## Check voice on prod
 
-`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, build-chat dictation and two-way voice in the deployed
-app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a build named `QA voice` (filed and released,
-so the build takes no job slot and no daemon runs it), opens New Game chat and the build chat from the menu's builds
-sheet, and replaces the microphone with recorded speech (`packages/gm-cli/qa/voice-e2e/`, 4.84 s in all):
+`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, ticket-chat dictation and two-way voice in the deployed
+app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a ticket named `QA voice`. Open the ticket's
+conversation from Activity. The check replaces the microphone with recorded speech from
+`packages/gm-cli/qa/voice-e2e/` (4.84 s in all).
 
-1. New Game: dictates "Make the sky blue." and passes when the composer shows the clip's words. The words are cleared,
-   never sent; the runner uses a QA draft fixture instead of filing a real request.
-2. Build chat: opens the seeded build's Conversation from Ticket Builds and repeats the same dictation check.
-   The words are cleared without sending.
-3. Two-way: opens "Switch to voice conversation", plays "Hello, can you hear me?" and checks both captions and
-   spoken reply in Live voice. It mutes and unmutes, returns to chat, reopens Live voice and ends the call. Both
-   captions remain in chat, and the build stores the agent's reply after the creator's turn.
+1. In New Game, tap Voice, dictate "Make the sky blue.", and tap Send. The complete phrase must reach the seeded QA
+   draft and the dictation socket must close cleanly.
+2. In the QA ticket conversation, repeat those steps. Both messages go to QA fixtures.
+3. Tap Voice, then Talk live, which opens Live voice. Play "Hello, can you hear me?" once the call is listening. The
+   check looks for the final transcript and the reply's audio on the live socket and matches it to the audio the app
+   played. It checks both captions in Live voice, mutes and unmutes, returns to chat, reopens Live voice and ends the
+   call. Both captions remain in chat.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, saves a still per step and `voice-e2e.json` (steps, socket tally, cost) in
@@ -797,6 +797,21 @@ a deploy that touches a path in `ops/voice-paths` (the list CI's voice host job 
 `~/.local/state/ogm/qa/voice-e2e/<sha>.log`, cuts off a run that takes longer than `OGM_QA_TIMEOUT_SEC` (3600), and
 appends a `qa-voice-e2e failed` line to the attention file when it
 fails. Run `ops/bin/ogm-voice-host build` and `restart` before it when the voice host changed.
+
+`gm qa voice-e2e --target executor --browser webkit --sha <deployed sha>` checks the pinned Executor chat. It sends
+text and waits for a reply, then uses Voice and Send to send dictated speech and see its reply in the journal. It
+starts a call with Voice and Talk live, delivers a spoken turn to the Executor thread, and verifies that browser
+speech synthesis completes the matching journal reply. It ends the call with Close voice.
+Run it only on an isolated QA instance because it writes real messages and uses voice credits. Sign in as that
+instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` in its separate `qa.env`. The
+standard QA-role session is limited to build fixtures. The result and screenshots are saved as
+`executor-voice-e2e.json` and `executor-*.png`.
+
+On the physical iPhone, sign in to production in Safari, open the pinned chat, and send text. Tap Voice, dictate, and
+tap Send. Tap Voice again, then Talk live. Speak twice and confirm each reply appears once in the journal and plays
+aloud. Tap Talk live again to return to dictation, then tap Close voice. On the UI library page, use Point at something
+to select and comment on a component. Confirm the posted comment has the component, crop, route, viewport, and build
+SHA, and check that the bar clears the bottom safe area.
 
 ## Check the ticket chat round trip
 

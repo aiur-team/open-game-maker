@@ -45,13 +45,6 @@
   "apps/web/src/features/bug-report/BugButton.tsx": {
     "own-progress-bar": 1
   },
-  "apps/web/src/features/build-chat/AiurComposer.tsx": {
-    "backdrop-filter": 2,
-    "box-shadow": 1
-  },
-  "apps/web/src/features/build-chat/Composer.tsx": {
-    "own-input": 1
-  },
   "apps/web/src/features/build-chat/conversation-modal.css": {
     "box-shadow": 1
   },

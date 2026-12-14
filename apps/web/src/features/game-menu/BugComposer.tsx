@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type Ref } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 
-import { GlassButton, GlassChatMessage, GlassInput, GlassOrb, GlassTag } from '../../components/glass';
+import { GlassButton, GlassChatMessage, GlassOrb, GlassTag } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import type { ReplayRecord } from '@gm/host';
+import { Conversation } from '../build-chat/Conversation';
 import { openConversation } from '../build-chat/conversation';
+import { REPORT_TEXT_MAX } from './file-bug';
 import './game-menu.css';
 
 export type BugCapture = { label: string; image: string; fallback?: boolean };
@@ -39,7 +41,6 @@ export function BugComposer({
   captureReplay?(): Promise<BugReplay | undefined>;
   onBack(): void;
 }) {
-  const [draft, setDraft] = useState('');
   const [state, setState] = useState<'compose' | 'sending' | 'failed' | 'sent'>('compose');
   const [sent, setSent] = useState<Sent>();
   const attempt = useRef<string>('');
@@ -79,15 +80,9 @@ export function BugComposer({
       if (attempt.current !== text) return;
       setSent({ text, jobId: result.jobId });
       setState('sent');
-      setDraft('');
     } catch {
       if (attempt.current === text) setState('failed');
     }
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const text = draft.trim();
-    if (text && state === 'compose') void send(text);
   };
   const kb = Math.max(1, Math.round(new Blob([log]).size / 1024));
 
@@ -99,7 +94,48 @@ export function BugComposer({
         </GlassOrb>
         <h2>File a bug</h2>
       </div>
-      <div className="game-menu-thread" aria-live="polite">
+      <Conversation
+        logClassName="game-menu-thread"
+        beforeComposer={
+          state === 'compose' && (
+            <>
+              {captures.length > 0 ? (
+                <div className="game-menu-captures" aria-label="Recent game screenshots">
+                  {captures.map(({ label, image }) => (
+                    <figure key={label}>
+                      <img src={image} alt={`Game screenshot ${label}`} />
+                      <figcaption>{label}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              ) : null}
+              {captureIncomplete ? <p role="status">Some recent screenshots could not be captured.</p> : null}
+              {capturePending ? <p role="status">Preparing recent screenshots…</p> : null}
+              <div className="game-menu-chips">
+                <GlassTag>
+                  <Icon name="paperclip" />
+                  <span>
+                    game.log <small>{kb} KB</small>
+                  </span>
+                </GlassTag>
+              </div>
+            </>
+          )
+        }
+        composer={
+          state === 'compose'
+            ? {
+                jobId: bugId,
+                placeholder: 'Describe the issue',
+                attachmentsEnabled: false,
+                maxLength: REPORT_TEXT_MAX,
+                sendDisabled: capturePending,
+                autoFocus: true,
+                postText: (_bugId, text) => send(text),
+              }
+            : undefined
+        }
+      >
         {sent ? (
           <GlassChatMessage tone="self" failed={state === 'failed'}>
             {sent.text}
@@ -124,7 +160,7 @@ export function BugComposer({
             <i />
           </div>
         ) : null}
-      </div>
+      </Conversation>
       {state === 'sent' ? (
         <div className="game-menu-choice">
           {sent?.jobId ? (
@@ -142,44 +178,6 @@ export function BugComposer({
             Close
           </GlassButton>
         </div>
-      ) : null}
-      {state === 'compose' ? (
-        <>
-          {captures.length > 0 ? (
-            <div className="game-menu-captures" aria-label="Recent game screenshots">
-              {captures.map(({ label, image }) => (
-                <figure key={label}>
-                  <img src={image} alt={`Game screenshot ${label}`} />
-                  <figcaption>{label}</figcaption>
-                </figure>
-              ))}
-            </div>
-          ) : null}
-          {captureIncomplete ? <p role="status">Some recent screenshots could not be captured.</p> : null}
-          {capturePending ? <p role="status">Preparing recent screenshots…</p> : null}
-          <div className="game-menu-chips">
-            <GlassTag>
-              <Icon name="paperclip" />
-              <span>
-                game.log <small>{kb} KB</small>
-              </span>
-            </GlassTag>
-          </div>
-          <form className="game-menu-comp" onSubmit={submit}>
-            <GlassInput
-              type="text"
-              placeholder="Describe the issue"
-              aria-label="Describe the issue"
-              value={draft}
-              maxLength={2000}
-              autoFocus
-              onChange={(event) => setDraft(event.target.value)}
-            />
-            <GlassOrb type="submit" tone="go" aria-label="Send" disabled={!draft.trim() || capturePending}>
-              <Icon name="send" />
-            </GlassOrb>
-          </form>
-        </>
       ) : null}
     </>
   );

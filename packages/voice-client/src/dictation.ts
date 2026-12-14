@@ -1,9 +1,7 @@
 import { startCapture, type CaptureHandle } from './audio/capture.js';
 
-export interface DictationTranscript {
-  kind: 'partial' | 'final';
-  text: string;
-}
+export type DictationTranscript =
+  { kind: 'partial'; text: string; settled?: string; interim?: string } | { kind: 'final'; text: string };
 
 export interface DictationError {
   code: string;
@@ -236,7 +234,12 @@ export class Dictation {
       } else {
         this.partial = frame.text.trim();
       }
-      this.emit('transcript', { kind: 'partial', text: this.transcript() });
+      this.emit('transcript', {
+        kind: 'partial',
+        text: this.transcript(),
+        settled: this.settled.join(' '),
+        interim: this.partial,
+      });
       return;
     }
     if (isError(frame)) {
@@ -287,7 +290,9 @@ export class Dictation {
   }
 
   private readonly handleVisibility = () => {
-    if (document.visibilityState === 'hidden') this.cancel();
+    if (document.visibilityState !== 'hidden' || !this.started) return;
+    this.cancel();
+    this.emit('error', { code: 'dictation_interrupted', message: 'Dictation stopped when the page was hidden.' });
   };
 
   private watchVisibility(): void {

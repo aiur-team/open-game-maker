@@ -4,16 +4,22 @@ import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { VoiceTarget } from '@ogm/contracts';
 import { api, ApiError } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
-import { AiurComposer } from '../build-chat/AiurComposer';
+import { Conversation } from '../build-chat/Conversation';
 import { inlineTextAttachment } from '../build-chat/attachments';
 import { buildChatTitle } from '../build-chat/edit';
 import { createReplyReader } from '../voice-preferences/reply-reader';
 import { ConversationReviews } from './ConversationReviews';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
 import '../build-chat/conversation-modal.css';
-import '../build-chat/chat.css';
 import './review-sheet.css';
-import { GlassChatStep, GlassButton, GlassDialog, GlassOrb, GlassSegmented } from '../../components/glass';
+import {
+  GlassButton,
+  GlassChatMessage,
+  GlassChatStep,
+  GlassDialog,
+  GlassOrb,
+  GlassSegmented,
+} from '../../components/glass';
 import { Icon } from '../../components/Icon';
 
 export type ConversationTarget =
@@ -41,8 +47,6 @@ export function TicketConversation({
   // Pasted text never uploads; the composer hands back its id and the words go into the message.
   const pasted = useRef(new Map<string, string>());
   const retry = useRef<{ key: string; id: string }>(undefined);
-  const messagesRef = useRef<HTMLDivElement>(null);
-  const pinned = useRef(true);
   const replyReader = useRef<ReturnType<typeof createReplyReader> | undefined>(undefined);
   const knownReplies = useRef<Set<string> | undefined>(undefined);
   const source = 'source' in ticket ? `core:${ticket.daemon ?? 'core'}` : ticket.gameId;
@@ -142,9 +146,6 @@ export function TicketConversation({
       });
     }
   }, [conversation.data, conversation.isError, conversation.isFetchedAfterMount, source, ticket.ticket]);
-  useEffect(() => {
-    if (messagesRef.current && pinned.current) messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
-  }, [conversation.data, tab]);
   async function deliver(message: { text: string; id: string; attachments?: string[] }) {
     await queryClient.cancelQueries({ queryKey: ['ticket-conversation', creatorId, source, ticket.ticket] });
     try {
@@ -213,20 +214,30 @@ export function TicketConversation({
           Working
         </GlassChatStep>
       )}
-      <div
-        className="build-chat-messages"
-        ref={messagesRef}
-        onScroll={(event) => {
-          const el = event.currentTarget;
-          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 32;
-        }}
+      <Conversation
+        composer={
+          tab === 'chat' && !conversation.isError
+            ? {
+                dictationTarget,
+                readAloud: true,
+                jobId: ticket.ticket,
+                voiceTarget,
+                assetGame: 'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId },
+                taggedMessageLimit: 10_000,
+                inlineTextAttachments: true,
+                postText: post,
+                uploadAttachment: upload,
+                attachmentsEnabled: !('source' in ticket),
+              }
+            : undefined
+        }
       >
         {tab === 'chat' &&
           chat?.messages.map((message, index) => (
-            <p
-              key={index}
-              className={message.actor === 'creator' ? 'build-chat-row text creator' : undefined}
-              style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+            <GlassChatMessage
+              key={message.id ?? index}
+              tone={message.actor === 'creator' ? 'self' : 'agent'}
+              className="build-chat-row text"
             >
               {message.text}
               {message.images?.map((image) => (
@@ -247,7 +258,7 @@ export function TicketConversation({
                   )}
                 </>
               )}
-            </p>
+            </GlassChatMessage>
           ))}
         {!conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
         {showConversationError && <p role="alert">Could not load this conversation.</p>}
@@ -271,23 +282,9 @@ export function TicketConversation({
           canReadReviews &&
           artifacts.isFetchedAfterMount &&
           artifacts.isSuccess && <TicketMedia media={artifacts.data.media} />}
-      </div>
-      {tab === 'chat' && !conversation.isError && (
-        <>
-          <AiurComposer
-            dictationTarget={dictationTarget}
-            readAloud
-            jobId={ticket.ticket}
-            voiceTarget={voiceTarget}
-            assetGame={'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId }}
-            taggedMessageLimit={10_000}
-            inlineTextAttachments
-            postText={post}
-            uploadAttachment={upload}
-            attachmentsEnabled={!('source' in ticket)}
-          />
-          {sendError && <p role="alert">Message delivery could not be confirmed. Try again.</p>}
-        </>
+      </Conversation>
+      {tab === 'chat' && !conversation.isError && sendError && (
+        <p role="alert">Message delivery could not be confirmed. Try again.</p>
       )}
     </GlassDialog>
   );

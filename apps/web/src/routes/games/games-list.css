@@ -438,7 +438,7 @@
     z-index: 4;
     top: var(--bar);
     right: max(var(--pad), var(--safe-r));
-    bottom: var(--pad);
+    bottom: max(var(--pad), var(--executor-chat-clearance, 0px));
     left: calc(max(var(--pad), var(--safe-l)) + var(--rail));
   }
 
@@ -548,8 +548,9 @@
     flex: none;
     justify-content: safe center;
     width: var(--column);
-    /* A margin, not padding: scrolled content must stop below the GM logo instead of sliding under it. */
+    /* Keep scrolled content between the GM logo and the pinned chat. */
     margin-top: var(--bar);
+    margin-bottom: var(--executor-chat-clearance, 0px);
     padding: 0 16px calc(14px + var(--safe-b)) calc(16px + var(--safe-l));
   }
 

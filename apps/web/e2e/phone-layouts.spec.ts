@@ -133,6 +133,26 @@ for (const [device, viewport] of Object.entries(landscapes)) {
   });
 }
 
+test('keeps the landscape game Play button clear of the pinned Executor chat', async ({ page }) => {
+  await mockGamesRoutes(page);
+  await page.route('**/api/v1/me/executor/thread', (route) =>
+    route.fulfill({ json: { conversation_id: 'conv', can_send: true } }),
+  );
+  await page.route('**/api/v1/me/executor/thread/messages?**', (route) =>
+    route.fulfill({ json: { messages: [], next_after: 0, queued: [] } }),
+  );
+  await page.setViewportSize(landscapes.iPad);
+  await page.goto('/all?spotlight=g_2', { waitUntil: 'domcontentloaded' });
+  const bar = page.locator('.executor-chat-bar');
+  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  await expect(bar).toBeVisible();
+  for (const viewport of [landscapes.iPad, { width: 1280, height: 800 }, landscapes['844 phone']]) {
+    await page.setViewportSize(viewport);
+    await play.click({ trial: true });
+    await expectApart(play, bar);
+  }
+});
+
 async function expectApart(a: Locator, b: Locator) {
   const [x, y] = [(await a.boundingBox())!, (await b.boundingBox())!];
   const overlaps = x.x < y.x + y.width && y.x < x.x + x.width && x.y < y.y + y.height && y.y < x.y + x.height;

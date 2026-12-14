@@ -83,7 +83,7 @@ section.new-game-screen[data-frame='canvas'][data-step='talk'] {
   min-height: 0;
 }
 
-.talk-composer,
+.talk-chat .build-chat-composer-stack,
 .scope-controls {
   flex: none;
 }
