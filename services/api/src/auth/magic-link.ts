@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
+import type { BetterAuthPlugin } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { emailOTP, magicLink } from 'better-auth/plugins';
 import { and, eq, like, or } from 'drizzle-orm';
 
 import type { MailSender } from './mail.js';
+import { clientIp, createRateLimiter } from './rate-limit.js';
 
 export const MAGIC_LINK_TTL_SEC = 15 * 60;
 
@@ -22,6 +25,26 @@ export const DISABLED_EMAIL_OTP_PATHS = [
   '/email-otp/request-email-change',
   '/email-otp/change-email',
 ];
+
+// Three wrong guesses burn a code, so one client may not keep burning other people's.
+function codeTryLimit() {
+  const allow = createRateLimiter(10);
+  return {
+    id: 'ogm-code-try-limit',
+    hooks: {
+      before: [
+        {
+          matcher: (ctx) => ctx.path === '/sign-in/email-otp',
+          handler: createAuthMiddleware(async (ctx) => {
+            if (!allow(clientIp(ctx.headers ?? new Headers()))) {
+              throw new APIError('TOO_MANY_REQUESTS', { message: 'too many sign-in codes', code: 'RATE_LIMITED' });
+            }
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin;
+}
 
 /**
  * One email holds both ways in: the link, and a code to type where the link cannot open (an iPhone home-screen app
@@ -70,5 +93,5 @@ export function emailSignInPlugins(deps: {
       }
     },
   });
-  return [links, codes] as const;
+  return [links, codes, codeTryLimit()] as const;
 }

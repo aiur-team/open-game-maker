@@ -11,6 +11,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
+import { qaEmails } from '../auth/qa-accounts.js';
 import { findVisibleGame } from '../games/games.js';
 import { invalidateGameRoomAccess } from '../rooms/rooms.js';
 
@@ -48,28 +49,31 @@ const routes = new Hono<ApiBindings>()
         and(eq(schema.gameEarlyAccess.userId, schema.user.id), eq(schema.gameEarlyAccess.gameId, game.id)),
       )
       .all();
+    const qa = qaEmails(db);
     return c.json({
-      users: users.map(({ inviteGrant, earlyGrant, ...user }) => ({
-        ...user,
-        access:
-          user.access ??
-          (authorize(
-            {
-              userId: user.userId ?? '',
-              platformRole: user.role === 'admin' ? 'admin' : 'none',
-              capability: user.role === 'player' ? 'player' : 'creator',
-            },
-            'game.play',
-            {
-              ownerId: game.ownerId,
-              visibility: game.visibility,
-              releaseState: game.releaseState,
-              granted: inviteGrant !== null || earlyGrant !== null,
-            },
-          ).ok
-            ? 'play'
-            : 'hide'),
-      })),
+      users: users
+        .filter((user) => !qa.has(user.email))
+        .map(({ inviteGrant, earlyGrant, ...user }) => ({
+          ...user,
+          access:
+            user.access ??
+            (authorize(
+              {
+                userId: user.userId ?? '',
+                platformRole: user.role === 'admin' ? 'admin' : 'none',
+                capability: user.role === 'player' ? 'player' : 'creator',
+              },
+              'game.play',
+              {
+                ownerId: game.ownerId,
+                visibility: game.visibility,
+                releaseState: game.releaseState,
+                granted: inviteGrant !== null || earlyGrant !== null,
+              },
+            ).ok
+              ? 'play'
+              : 'hide'),
+        })),
     });
   })
   .put('/:gameId/access/:email', async (c) => {

@@ -214,8 +214,8 @@ async function main(): Promise<number> {
       };
       const identities = new Map<string, string>();
       let missingInviteReported = false;
-      let passedNonOwnerLegs = 0;
-      let ranNonOwnerLegs = 0;
+      let passedLegs = 0;
+      let ranLegs = 0;
       const markerDir = join(process.env.OGM_QA_ROOT || join(homedir(), '.local/state/ogm/qa'), 'missing-invites');
       const slug = row.slug || row.id,
         build = args['--build'] || row.build;
@@ -224,7 +224,7 @@ async function main(): Promise<number> {
         failed = true;
         continue;
       }
-      for (const role of ['owner', 'player', 'maker', 'admin'])
+      for (const role of ['player', 'maker', 'admin'])
         for (const device of ['iphone', 'android']) {
           const parent = join(repo, 'assets-local/review/app/game-health', build!, role, device);
           mkdirSync(parent, { recursive: true });
@@ -290,20 +290,17 @@ async function main(): Promise<number> {
                 identities.set(role, report.sessionUserHash);
               }
             }
-            if (
-              typeof report.actualRole === 'string' &&
-              ['qa', 'owner', 'player', 'maker', 'admin'].includes(report.actualRole)
-            )
+            if (typeof report.actualRole === 'string' && ['player', 'maker', 'admin'].includes(report.actualRole))
               actualRole = report.actualRole;
           } catch {
             failures = ['check did not produce a valid report'];
           }
-          // Owner, maker and admin sessions exist only once an operator provisions them; the player leg is always on.
+          // Maker and admin sessions exist only once an operator provisions them; the player leg is always on.
           if (role !== 'player' && failures.length === 1 && failures[0] === `missing ${role} session`) {
             process.stdout.write(`${slug} ${role}/${device}: skipped (${role} QA session is not provisioned)\n`);
             continue;
           }
-          if (role !== 'owner') ranNonOwnerLegs++;
+          ranLegs++;
           const deniedGameResponse = (item: unknown): boolean => {
             if (typeof item !== 'string' || !item.startsWith('HTTP 403 ')) return false;
             try {
@@ -318,7 +315,6 @@ async function main(): Promise<number> {
             missingQaInvite &&
             result.status === 1 &&
             !result.error &&
-            role !== 'owner' &&
             failures.filter((item) => item === `session is not the requested ${role} for this game`).length === 1 &&
             failures.some(deniedGameResponse) &&
             failures.every(
@@ -429,14 +425,13 @@ async function main(): Promise<number> {
               }
             }
           } else {
-            if (role !== 'owner') passedNonOwnerLegs++;
+            passedLegs++;
             process.stdout.write(
               `${slug} ${role}/${device}: ok (emulated DPR: ${emulatedDeviceScaleFactor ?? 'unknown'}; session role: ${actualRole ?? 'unknown'})\n`,
             );
           }
         }
-      if (ranNonOwnerLegs > 0 && passedNonOwnerLegs === ranNonOwnerLegs)
-        rmSync(join(markerDir, row.id), { force: true });
+      if (ranLegs > 0 && passedLegs === ranLegs) rmSync(join(markerDir, row.id), { force: true });
     }
     const exit = releaseUnsettled ? 75 : failed ? 1 : incomplete ? 2 : hostInconclusive ? 75 : noAccess ? 3 : 0;
     process.stdout.write(`exit=${exit} qa-game-health\n`);

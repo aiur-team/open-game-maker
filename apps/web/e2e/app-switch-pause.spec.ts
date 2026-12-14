@@ -8,6 +8,8 @@ import { buildId, installGameApi } from './support/mock-game-api';
 import { bridgeState, gameFrame, setHidden } from './support/visibility';
 
 type SdkState = { tick: number; paused: boolean; counter: number };
+// Away saves are kept per signed-in player (installAuthRoutes signs in u1).
+const awayKey = `ogm.away.player.${JSON.stringify(['u1', 'game'])}`;
 
 test.use({ serviceWorkers: 'block' });
 // Each test loads the shell and an SDK game, and two of them reload both.
@@ -176,13 +178,13 @@ test('a tab reloaded in the background comes back paused where the player left i
   await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' }).click();
   await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThan(left.counter);
   // The mock save service is unavailable, so retain the snapshot until a later save is durable.
-  expect(await page.evaluate(() => sessionStorage.getItem('ogm.away.game'))).toContain('"counter"');
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), awayKey)).toContain('"counter"');
 });
 
 async function expectAwaySnapshot(page: Page, counter: number, timeout = 15_000): Promise<void> {
   // An older save or empty pause marker can be present before the SDK's current save reaches the shell.
   await expect
-    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('ogm.away.game') ?? 'null')), { timeout })
+    .poll(() => page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? 'null'), awayKey), { timeout })
     .toMatchObject({ buildId, save: { saveSchemaVersion: 1, data: { counter } } });
 }
 

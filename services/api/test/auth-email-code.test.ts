@@ -176,9 +176,21 @@ describe('passkeys on a preview', () => {
       isAllowed: () => true,
       log: deps.log,
       mail: { send: async () => ({ id: 'm' }) },
-    }) as unknown as { options: { plugins: { id: string; options?: { rpID: string; origin: string[] } }[] } };
-    const options = auth.options.plugins.find(({ id }) => id === 'passkey')!.options!;
+    });
+    const context = (await auth.$context) as unknown as {
+      options: { plugins: { id: string; options?: { rpID: string; origin: string[] } }[] };
+    };
+    const options = context.options.plugins.find(({ id }) => id === 'passkey')!.options!;
     expect(options.rpID).toBe(new URL(APP_ORIGIN).hostname);
     expect(options.origin).toEqual([APP_ORIGIN, PREVIEW]);
+  });
+});
+
+describe('emailed sign-in code and QA accounts', () => {
+  it('never signs a QA account in with a code, which only the host may mint', async () => {
+    const { app, deps } = await setup();
+    const code = codeIn(mails(deps)[0].text);
+    deps.sqlite.prepare('INSERT INTO qa_users (email) VALUES (?)').run('kim@example.com');
+    expect((await enterCode(app, 'kim@example.com', code)).status).toBe(403);
   });
 });
