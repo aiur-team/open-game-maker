@@ -13,11 +13,16 @@ export async function answerJobCommand(
   commandId: string,
   optionId: string,
   review?: CommandReview,
+  expectedVersion?: number,
 ): Promise<void> {
   await api(`/jobs/${encodeURIComponent(jobId)}/commands/${encodeURIComponent(commandId)}/answer`, {
     method: 'POST',
     reauthenticate: true,
-    json: { option_id: optionId, ...(review === undefined ? {} : { review }) },
+    json: {
+      option_id: optionId,
+      ...(review === undefined ? {} : { review }),
+      ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
+    },
   });
   await queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
 }

@@ -52,8 +52,9 @@ Both `musicVolume` and `gameOptions` are optional for compatibility with older h
 The emitted JSON Schema checks option structure; cross-field checks for unique IDs, valid defaults, and number steps
 are enforced by the Zod manifest validator used by the SDK and host.
 
-Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in the game manifest to also offer
-player-selected slots in Settings. While a manual slot is selected, save events update that slot and the automatic save.
+Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in the game manifest to offer slots 1–3
+under **Menu → More → Saves**. **Save here** writes the running game's state to the chosen slot. Routine saves continue
+to update Auto save.
 For games declaring manual slots, the SDK captures a small image of the largest game canvas when the browser permits
 it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Older game builds
 with an existing automatic save must be rebuilt with the current SDK before that save can be restored or updated safely.

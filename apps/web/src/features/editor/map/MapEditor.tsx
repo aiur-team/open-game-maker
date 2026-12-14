@@ -1,17 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { SceneDoc, SceneHead } from '@ogm/contracts/browser';
+import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneHead } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
 import { GlassMenuItem, GlassOrb, GlassPane } from '../../../components/glass';
 import { pushToast } from '../../../lib/notify/slice';
-import { getEditorScene, saveEditorScene } from '../api';
+import { getEditorScene, saveEditorScene, type EditorScene } from '../api';
 import { editorSfx } from '../sfx';
+import { SceneryThumbnail } from '../SceneryThumbnail';
 import {
   cellKey,
   duplicate,
   erase,
   historyOf,
   move,
+  parseCell,
   paint,
   record,
   redo,
@@ -23,7 +25,7 @@ import {
   type TileRef,
 } from './edit';
 import { MapCanvas, type MapPointer, type PressResult } from './MapCanvas';
-import { assetLabels, packFor, type MapPack, type Sprites } from './pack';
+import { assetLabels, packFor, type MapPack, type Point, type Sprites } from './pack';
 import './map-editor.css';
 
 type Tool = 'select' | 'paint' | 'erase';
@@ -36,22 +38,20 @@ type Draft = { rev: number; saved: SceneDoc; history: History; sprites: Sprites 
 const drafts = new Map<string, Draft>();
 const pendingSaves = new Map<string, Promise<unknown>>();
 
+function sceneSprites(opened: EditorScene, packAdapter = opened.doc.packAdapter): Sprites {
+  const sprites: Sprites = { ...opened.sprites };
+  for (const [id, model] of Object.entries(opened.models ?? {})) {
+    if (packAdapter === SCENE_MODEL_PACK_ADAPTER || !sprites[id]) sprites[id] = { facings: {}, model };
+  }
+  return sprites;
+}
+
 const layerName = (id: string) => {
   const words = id.replace(/-(\d+)$/, ' $1');
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-/**
- * The map maker (#1209, Kevin's direction A): the scene drawn as the game draws it, undo/redo and save on top, the
- * selected piece's actions above it, and a bottom tray with the tools over the pieces to paint.
- */
-export function MapEditor({
-  gameId,
-  scene,
-  onOpen,
-  onSceneHead,
-  onSaving,
-}: {
+type MapEditorProps = {
   gameId: string;
   scene: string;
   /** Whether a scene document opened, so the page can keep the game's own overlays out of the way. */
@@ -59,7 +59,17 @@ export function MapEditor({
   /** The persisted head when this scene opens or saves, or null if the scene could not be read. */
   onSceneHead?(head: SceneHead | null): void;
   onSaving?(saving: boolean): void;
-}) {
+};
+
+/**
+ * The map maker (#1209, Kevin's direction A): the scene drawn as the game draws it, undo/redo and save on top, the
+ * selected piece's actions above it, and a bottom tray with the tools over the pieces to paint.
+ */
+export function MapEditor(props: MapEditorProps) {
+  return <MapEditorScene key={`${props.gameId}/${props.scene}`} {...props} />;
+}
+
+function MapEditorScene({ gameId, scene, onOpen, onSceneHead, onSaving }: MapEditorProps) {
   const key = `${gameId}/${scene}`;
   const [draft, setDraftState] = useState<Draft | undefined>(() =>
     pendingSaves.has(key) ? undefined : drafts.get(key),
@@ -93,10 +103,10 @@ export function MapEditor({
       const held = drafts.get(key);
       /* Unsaved edits stay; otherwise the head (perhaps an agent's newer revision) is what opens. */
       if (held && held.history.present !== held.saved) {
-        setDraft({ ...held, sprites: opened.sprites });
+        setDraft({ ...held, sprites: sceneSprites(opened, held.history.present.packAdapter) });
         return;
       }
-      setDraft({ rev: opened.rev, saved: opened.doc, history: historyOf(opened.doc), sprites: opened.sprites });
+      setDraft({ rev: opened.rev, saved: opened.doc, history: historyOf(opened.doc), sprites: sceneSprites(opened) });
     }
     void openScene()
       .catch(() => {
@@ -113,11 +123,11 @@ export function MapEditor({
     /* reopen only when the scene changes */
   }, [key]);
 
-  const packAdapter = draft?.history.present.packAdapter;
+  const present = draft?.history.present;
   const sprites = draft?.sprites;
   const pack = useMemo(
-    () => (packAdapter && sprites ? packFor({ packAdapter }, sprites) : undefined),
-    [packAdapter, sprites],
+    () => (present && sprites ? packFor(present, sprites) : undefined),
+    [present?.packAdapter, present?.layers, sprites],
   );
   const open = pack !== undefined && !failed;
   useEffect(() => {
@@ -129,7 +139,6 @@ export function MapEditor({
   if (!draft || !pack || failed) return null;
   return (
     <MapEditorReady
-      key={key}
       gameId={gameId}
       scene={scene}
       draft={draft}
@@ -165,7 +174,7 @@ function MapEditorReady({
   const [tool, setTool] = useState<Tool>('select');
   const [group, setGroup] = useState<string>(pack.groups[0] ?? '');
   const [armed, setArmed] = useState<string>();
-  const [selected, setSelected] = useState<TileRef>();
+  const [selection, setSelection] = useState<TileRef>();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [layersOpen, setLayersOpen] = useState(false);
   const [hover, setHover] = useState<Cell>();
@@ -178,7 +187,15 @@ function MapEditorReady({
     };
   }, []);
   /** A stroke or drag in progress: the document it started from, and where a dragged piece would land. */
-  const stroke = useRef<{ start: SceneDoc; doc: SceneDoc; last?: string; dragging?: TileRef; to?: Cell }>(undefined);
+  const stroke = useRef<{
+    start: SceneDoc;
+    doc: SceneDoc;
+    last?: string;
+    dragging?: TileRef;
+    dragStart?: Point;
+    dragAnchor?: Point;
+    to?: Cell;
+  }>(undefined);
   const [dragTo, setDragTo] = useState<Cell>();
   const [strokeDoc, setStrokeDoc] = useState<SceneDoc>();
   const tray = useRef<HTMLDivElement>(null);
@@ -194,12 +211,18 @@ function MapEditorReady({
 
   const items = useMemo(() => {
     const byGroup: Record<string, string[]> = {};
-    for (const asset of Object.keys(draft.sprites).sort()) (byGroup[pack.layerFor(asset)] ??= []).push(asset);
+    for (const asset of Object.keys(draft.sprites).sort()) {
+      const sprite = draft.sprites[asset]!;
+      if (pack.adapter.id === SCENE_MODEL_PACK_ADAPTER ? !sprite.model : Object.keys(sprite.facings).length === 0)
+        continue;
+      (byGroup[pack.layerFor(asset)] ??= []).push(asset);
+    }
     return byGroup;
   }, [pack, draft.sprites]);
 
   const labels = useMemo(() => assetLabels(Object.keys(draft.sprites)), [draft.sprites]);
 
+  const activePack = pack;
   const adapter = pack.adapter;
   const shown = strokeDoc ?? doc;
   const view: SceneDoc = {
@@ -212,45 +235,70 @@ function MapEditorReady({
   const commit = (next: SceneDoc) => setDraft({ ...draft, history: record(draft.history, next) });
   const paintLayer = (asset: string) => {
     const base = pack.layerFor(asset);
-    return doc.layers[base]?.kind === 'tiles' ? base : undefined;
+    return adapter.id === SCENE_MODEL_PACK_ADAPTER || doc.layers[base]?.kind === 'tiles' ? base : undefined;
   };
+  let selected = selection;
+  if (selection?.objectId) {
+    const object = doc.objects[selection.objectId];
+    selected = object ? { layer: object.layer, cell: cellKey(object.pose), objectId: selection.objectId } : undefined;
+  }
   const selectedTile = selected ? tileAt(doc, selected) : undefined;
 
   function onPress(at: MapPointer): PressResult {
     if (tool === 'select') {
       if (!at.pick) {
-        setSelected(undefined);
+        setSelection(undefined);
         return 'pan';
       }
-      setSelected(at.pick);
+      setSelection(at.pick);
       editorSfx('pickup');
-      stroke.current = { start: doc, doc, dragging: at.pick };
+      stroke.current = {
+        start: doc,
+        doc,
+        dragging: at.pick,
+        dragStart: at.point,
+        dragAnchor: activePack.cellCenter(doc, parseCell(at.pick.cell)),
+      };
       return 'drag';
     }
-    if (!at.cell) return 'pan';
+    if (!at.cell && !(tool === 'erase' && at.pick)) return 'pan';
     stroke.current = { start: doc, doc };
     applyStroke(at);
     return 'drag';
   }
 
+  function dragCell(current: NonNullable<typeof stroke.current>, at: MapPointer): Cell | undefined {
+    if (!current.dragStart || !current.dragAnchor) return undefined;
+    const dx = at.point.x - current.dragStart.x;
+    const dy = at.point.y - current.dragStart.y;
+    if (Math.hypot(dx, dy) < 3) return undefined;
+    return activePack.cellAt(doc, { x: current.dragAnchor.x + dx, y: current.dragAnchor.y + dy });
+  }
+
   function applyStroke(at: MapPointer) {
     const current = stroke.current;
-    if (!current || !at.cell) return;
+    if (!current) return;
     if (current.dragging) {
-      current.to = at.cell;
-      setDragTo(cellKey(at.cell) === current.dragging.cell ? undefined : at.cell);
+      current.to = dragCell(current, at);
+      setDragTo(current.to && cellKey(current.to) !== current.dragging.cell ? current.to : undefined);
       return;
     }
-    const cellId = cellKey(at.cell);
-    if (current.last === cellId) return;
-    current.last = cellId;
-    if (tool === 'paint' && armed) {
-      const layer = paintLayer(armed);
-      if (layer) current.doc = paint(current.doc, adapter, layer, at.cell, armed);
-    } else if (tool === 'erase' && at.pick) {
+    const previous = current.doc;
+    if (tool === 'erase' && at.pick) {
       current.doc = erase(current.doc, adapter, at.pick);
+    } else if (tool === 'paint' && armed && at.cell) {
+      const cellId = cellKey(at.cell);
+      if (current.last === cellId) return;
+      current.last = cellId;
+      const layer = paintLayer(armed);
+      if (layer) {
+        if (!current.doc.layers[layer] && adapter.id === SCENE_MODEL_PACK_ADAPTER) {
+          current.doc = { ...current.doc, layers: { ...current.doc.layers, [layer]: { kind: 'objects', order: 0 } } };
+        }
+        current.doc = paint(current.doc, adapter, layer, at.cell, armed);
+      }
     }
-    setStrokeDoc(current.doc);
+    if (current.doc !== previous) setStrokeDoc(current.doc);
   }
 
   function onRelease(at: MapPointer) {
@@ -260,13 +308,13 @@ function MapEditorReady({
     setDragTo(undefined);
     if (!current) return;
     if (current.dragging) {
-      const to = at.cell ?? current.to;
+      const to = dragCell(current, at);
       if (!to || cellKey(to) === current.dragging.cell) return;
       const next = move(doc, adapter, current.dragging, to);
       if (next !== doc) {
         commit(next);
         editorSfx('drop');
-        setSelected({ layer: current.dragging.layer, cell: cellKey(to) });
+        setSelection({ ...current.dragging, cell: cellKey(to) });
       }
       return;
     }
@@ -314,9 +362,23 @@ function MapEditorReady({
     { id: 'erase', label: 'Erase', icon: 'eraser' },
     { id: 'layers', label: 'Layers', icon: 'layers' },
   ];
+  const draggedModel =
+    tool === 'select' && dragTo && selected?.objectId
+      ? pack.draw(doc).find((item) => item.unit === `object:${selected.objectId}`)
+      : undefined;
   const ghost =
     tool === 'select' && dragTo && selectedTile
-      ? { asset: selectedTile.asset, facing: selectedTile.facing ?? 'E', cell: dragTo }
+      ? {
+          asset: selectedTile.asset,
+          facing: draggedModel?.facing ?? selectedTile.facing ?? 'E',
+          cell: dragTo,
+          ...(draggedModel
+            ? {
+                rotation: draggedModel.rotation ?? 0,
+                offsetY: draggedModel.center.y - pack.cellCenter(doc, draggedModel).y,
+              }
+            : {}),
+        }
       : tool === 'paint' && armed && hover && !stroke.current
         ? { asset: armed, facing: adapter.facings(armed)[0] ?? 'E', cell: hover }
         : undefined;
@@ -346,7 +408,7 @@ function MapEditorReady({
           <GlassPane strong className="map-selection" role="toolbar" aria-label="Selected piece">
             <GlassOrb
               aria-label="Turn"
-              disabled={adapter.facings(selectedTile.asset).length < 2}
+              disabled={!selected.objectId && adapter.facings(selectedTile.asset).length < 2}
               onClick={() => {
                 commit(rotate(doc, adapter, selected));
                 editorSfx('setting');
@@ -361,7 +423,7 @@ function MapEditorReady({
                 if (copied.ref) {
                   commit(copied.doc);
                   editorSfx('drop');
-                  setSelected(copied.ref);
+                  setSelection(copied.ref);
                 }
               }}
             >
@@ -372,7 +434,7 @@ function MapEditorReady({
               onClick={() => {
                 commit(erase(doc, adapter, selected));
                 editorSfx('delete');
-                setSelected(undefined);
+                setSelection(undefined);
               }}
             >
               <Icon name="trash" />
@@ -429,7 +491,7 @@ function MapEditorReady({
                 if (entry.id === 'layers') setLayersOpen((open) => !open);
                 else {
                   setTool(entry.id);
-                  if (entry.id !== 'select') setSelected(undefined);
+                  if (entry.id !== 'select') setSelection(undefined);
                 }
               }}
             >
@@ -440,7 +502,7 @@ function MapEditorReady({
         {layersOpen ? (
           <ul className="map-layers" aria-label="Layers">
             {Object.entries(doc.layers)
-              .filter(([, layer]) => layer.kind === 'tiles')
+              .filter(([, layer]) => layer.kind === 'tiles' || layer.kind === 'objects')
               .sort(([, a], [, b]) => b.order - a.order)
               .map(([id]) => (
                 <li key={id}>
@@ -491,7 +553,7 @@ function MapEditorReady({
                   onClick={() => {
                     setArmed(asset);
                     setTool('paint');
-                    setSelected(undefined);
+                    setSelection(undefined);
                   }}
                 >
                   <Thumb sprites={draft.sprites} asset={asset} />
@@ -506,6 +568,8 @@ function MapEditorReady({
 }
 
 function Thumb({ sprites, asset }: { sprites: Sprites; asset: string }) {
+  const model = sprites[asset]?.model;
+  if (model) return <SceneryThumbnail url={model} />;
   const facings = sprites[asset]?.facings;
   const url = facings?.E ?? (facings ? Object.values(facings)[0] : undefined);
   return url ? <img src={url} alt="" loading="lazy" draggable={false} /> : null;

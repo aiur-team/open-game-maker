@@ -44,12 +44,20 @@ const open = () =>
   );
 const textSize = () => screen.getByRole('slider', { name: 'Text size' });
 
-it('persists text size and button side for the game host', () => {
+it('shows mirrored button-side icons and persists the selected side for the game host', () => {
   const changed = vi.fn();
   window.addEventListener('ogm:player-settings', changed);
   open();
+  const left = screen.getByRole('button', { name: 'Left' });
+  const right = screen.getByRole('button', { name: 'Right' });
+  expect(left.querySelector('circle')).toHaveAttribute('cx', '7.5');
+  expect(right.querySelector('circle')).toHaveAttribute('cx', '16.5');
+  expect(left.textContent).toBe('');
+  expect(right.textContent).toBe('');
   fireEvent.change(textSize(), { target: { value: '1.4' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Left' }));
+  fireEvent.click(left);
+  expect(left).toHaveAttribute('aria-pressed', 'true');
+  expect(right).toHaveAttribute('aria-pressed', 'false');
   expect(loadSettings()).toMatchObject({ textScale: 1.4, touchSide: 'left' });
   expect(changed).toHaveBeenCalled();
   window.removeEventListener('ogm:player-settings', changed);

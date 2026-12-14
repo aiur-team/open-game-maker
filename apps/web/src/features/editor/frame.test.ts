@@ -185,7 +185,7 @@ describe('game frame adapter', () => {
     });
     try {
       await expect(controller.loadScene!(head)).rejects.toThrow('Scene loading unavailable');
-      frameOptions!.onReady!(manifest, [], false, true);
+      frameOptions!.onReady!(manifest, [], false, false, true);
       await controller.loadScene!(head);
       expect(frame.loadScene).toHaveBeenCalledExactlyOnceWith(head);
       expect(calls).toEqual(['edit', 'scene', 'play']);
@@ -1204,7 +1204,7 @@ describe('game frame adapter', () => {
     );
   });
 
-  it('advertises achievement events and forwards them before the game is ready', () => {
+  it('advertises scenes and achievements and forwards awards before the game is ready', () => {
     let frameOptions: GameFrameOptions | undefined;
     const onEvent = vi.fn();
     const controller = mountGameFrame({
@@ -1230,7 +1230,7 @@ describe('game frame adapter', () => {
 
     const award = { op: 'award', key: 'open-crypt' };
     expect(controller.state().bridgeState).toBe('connecting');
-    expect(frameOptions?.capabilities).toEqual(['events.achievement']);
+    expect(frameOptions?.capabilities).toEqual(expect.arrayContaining(['scenes', 'events.achievement']));
     frameOptions?.onEvent?.('achievement', award);
     expect(onEvent).toHaveBeenCalledWith('achievement', award);
     controller.dispose();

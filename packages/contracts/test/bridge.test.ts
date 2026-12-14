@@ -74,6 +74,18 @@ describe('bridge contract', () => {
     expect(SDK_PROTOCOL).toBe(1);
   });
 
+  it('accepts snapshot captures and validates the optional Auto save flag', () => {
+    const request = { v: 1, id: 'save-1', t: 'save.capture', payload: {} };
+    for (const payload of [{}, { forAutoSave: true }]) {
+      const capture = { ...request, payload };
+      expect(hostToGameSchema.parse(capture)).toEqual(capture);
+      expect(bridgeJson(capture)).toBe(true);
+    }
+    const invalid = { ...request, payload: { forAutoSave: 'true' } };
+    expect(hostToGameSchema.safeParse(invalid).success).toBe(false);
+    expect(bridgeJson(invalid)).toBe(false);
+  });
+
   it.each([
     ['bridge.v1.json', hostToGameSchema],
     ['bridge-design-apply.v1.json', hostToGameSchema],

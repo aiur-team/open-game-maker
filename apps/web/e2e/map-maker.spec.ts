@@ -3,8 +3,9 @@ import { join } from 'node:path';
 
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
+import type { GameToHost, HostToGame } from '@ogm/contracts/bridge';
 import type { SceneDoc, SceneHead, SceneRevision } from '@ogm/contracts/browser';
-import { commitScene, emptyScene } from '@ogm/design-log';
+import { commitScene, emptyScene, sha256Canonical } from '@ogm/design-log';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
@@ -226,6 +227,114 @@ async function drag(page: Page, cells: readonly (readonly [number, number])[]) {
   }
   await page.mouse.up();
 }
+
+test('places and saves a 3D model scene for the running game to read', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'the test uses the desktop viewport');
+  await openEditor(page);
+  const store = agentScene();
+  store.head = {
+    rev: 1,
+    doc: {
+      ...emptyScene('dusk-helm', 'goblin-cave', 'models-3d'),
+      bounds: { width: 8, height: 8 },
+      layers: { objects: { kind: 'objects', order: 0 } },
+    },
+  };
+  const saves = await installScene(page, store);
+  const asset = 't3:fixture/models/wall';
+  const modelUrl = '/api/v1/games/game/scenery/assets/0/hash/wall.glb';
+  await page.route('**/api/v1/games/game/editor/scenes/goblin-cave', (route) =>
+    route.fulfill({
+      json: {
+        rev: store.head.rev,
+        doc: store.head.doc,
+        author: 'agent:1208',
+        sprites: {},
+        models: { [asset]: modelUrl },
+      },
+    }),
+  );
+  await page.route(`**${modelUrl}`, (route) =>
+    route.fulfill({
+      contentType: 'model/gltf-binary',
+      body: readFileSync(new URL('../../../packages/sdk/test/fixtures/cube.meshopt.glb', import.meta.url)),
+    }),
+  );
+  await page.goto('/g/game?mode=edit&scene=goblin-cave&test', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
+  const model = page.getByRole('option', { name: 'Wall' });
+  await expect(model.locator('img')).toBeVisible({ timeout: 30_000 });
+  await model.click();
+  await tap(page, 2, 4);
+  await page.getByRole('button', { name: 'Select and move' }).click();
+  await tap(page, 2, 4);
+  await page.getByRole('button', { name: 'Turn' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
+  expect(saves).toHaveLength(1);
+  expect(Object.values(store.head.doc.objects)).toEqual([
+    expect.objectContaining({ asset, layer: 'objects', pose: { x: 2, y: 4 }, rotation: 90, lockedBy: 'creator' }),
+  ]);
+
+  const pool = '/api/v1/games/game/scenes';
+  const ref = { scene: store.head.doc.scene, rev: store.head.rev, hash: sha256Canonical(store.head.doc) };
+  await page.route(
+    (url) => url.pathname === pool,
+    (route) => route.fulfill({ json: { scenes: [ref] } }),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith(`${pool}/`),
+    (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== `${pool}/${ref.scene}`) return route.fulfill({ status: 404 });
+      if (url.searchParams.get('rev') !== String(ref.rev) || url.searchParams.get('hash') !== ref.hash)
+        return route.fulfill({ status: 409 });
+      return route.fulfill({ json: { head: store.head } });
+    },
+  );
+  type Request = Extract<GameToHost, { t: 'scenes.request' }>['payload'];
+  type Result = Extract<HostToGame, { t: 'scenes.result' }>['payload'];
+  type FixtureBridge = {
+    messages: HostToGame[];
+    send(type: 'scenes.request', payload: Request): void;
+  };
+  const game = page.frameLocator('iframe[title="Game"]').locator('body');
+  await expect
+    .poll(() =>
+      game.evaluate(() =>
+        (window as Window & { __fixture?: FixtureBridge }).__fixture?.messages.some(
+          (message) => message.t === 'hello' && message.payload.capabilities.includes('scenes'),
+        ),
+      ),
+    )
+    .toBe(true);
+  const requestScene = async (request: Request, expected: Result) => {
+    await game.evaluate((_, payload) => {
+      (window as Window & { __fixture: FixtureBridge }).__fixture.send('scenes.request', payload);
+    }, request);
+    await expect
+      .poll(() =>
+        game.evaluate((_, requestId) => {
+          const fixture = (window as Window & { __fixture: FixtureBridge }).__fixture;
+          const result = fixture.messages.find(
+            (message): message is Extract<HostToGame, { t: 'scenes.result' }> =>
+              message.t === 'scenes.result' && message.payload.requestId === requestId,
+          );
+          return result?.payload;
+        }, request.requestId),
+      )
+      .toEqual(expected);
+  };
+  await requestScene({ requestId: 'list', kind: 'list' }, { requestId: 'list', ok: true, kind: 'list', scenes: [ref] });
+  await requestScene(
+    { requestId: 'read', kind: 'read', ref },
+    { requestId: 'read', ok: true, kind: 'read', head: store.head },
+  );
+  await requestScene(
+    { requestId: 'missing', kind: 'read', ref: { ...ref, scene: 'missing-room' } },
+    { requestId: 'missing', ok: false },
+  );
+});
 
 async function still(
   page: Page,

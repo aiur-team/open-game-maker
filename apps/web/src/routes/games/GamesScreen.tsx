@@ -1,9 +1,11 @@
+import { refreshScrollParallax, refreshScrollParallaxDuring } from '../../components/glass/scroll-parallax';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { registerTestApi } from '../../app/testHook';
 import { GlassButton, GlassOrb } from '../../components/glass';
 import { useAdminMe } from '../admin/api';
+import { requireAdmin } from '../admin/guard';
 import { useSession } from '../../lib/api/session';
 import { ApiError } from '../../lib/api/client';
 import { set as setMusic } from '../../lib/sound';
@@ -20,10 +22,10 @@ import {
 } from './flip';
 import { GameDetail, gameAccent } from './GameDetail';
 import { startTrailer, stopOtherTrailers, stopTrailers } from './trailerVideo';
-import { mergeShowcase } from './showcase';
+import { useModerationDirectory } from './useModerationDirectory';
 import { Tile } from './Tile';
 import { TransitionGrid } from './TransitionGrid';
-import { type GameSummary, type JobView } from './types';
+import { isGameSetupIncomplete, type GameSummary, type JobView } from './types';
 import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
 import { useBranches } from './useBranches';
 import { useGames } from './useGames';
@@ -128,14 +130,10 @@ export function GamesScreen({
       me.attested !== false &&
       me.data?.user?.id === session?.user?.id &&
       me.data?.capability === 'creator');
-  const canManage = Boolean(
-    me.attested &&
-    userId &&
-    me.data?.user?.id === userId &&
-    me.data.capability === 'creator' &&
-    !libraryDenied &&
-    !creatorRevoked,
-  );
+  const attestedAccount =
+    me.attested && me.data?.user?.id === userId && !libraryDenied && !creatorRevoked ? me.data : undefined;
+  const canManage = attestedAccount?.capability === 'creator';
+  const moderation = userId && requireAdmin(attestedAccount ?? null) === 'ok' ? { userId, sessionId } : undefined;
   const jobsQuery = useActiveJobs();
   const editorDowngraded = editLoading && (creatorRevoked || (me.attested && me.data?.capability !== 'creator'));
   const realGames =
@@ -147,12 +145,24 @@ export function GamesScreen({
             ? NO_GAMES
             : (displayedPlayerGames.current?.games ?? NO_GAMES)
           : (gamesQuery.data ?? NO_GAMES)));
-  const games = useMemo(() => mergeShowcase(realGames), [realGames]);
-  const jobs = editSnapshot?.jobs ?? (canCreate ? (jobsQuery.data ?? []) : []);
   const selectedId = searchParams.get('spotlight');
+  const {
+    library: games,
+    publishedVersion,
+    directoryFailed,
+    retryDirectory,
+  } = useModerationDirectory(
+    realGames,
+    moderation,
+    selectedId,
+    gamesQuery.isRefetchError ? gamesQuery.dataUpdatedAt : undefined,
+  );
+  const jobs = editSnapshot?.jobs ?? (canCreate ? (jobsQuery.data ?? []) : []);
   const selected = games.find((game) => game.id === selectedId) ?? null;
-  const branchesQuery = useBranches(selected?.id ?? null);
+  const setupBlocked = selected && isGameSetupIncomplete(selected);
+  const branchesQuery = useBranches(selected?.delistedAt || setupBlocked ? null : (selected?.id ?? null));
   const branches = branchesQuery.data ?? [];
+  const showRetry = gamesQuery.isError || branchesQuery.isError;
   const gridRef = useRef<HTMLDivElement>(null);
   const pendingRects = useRef<TileRects | null>(null);
   const pendingFocusId = useRef<string | null>(null);
@@ -164,7 +174,11 @@ export function GamesScreen({
   const activeJobs = useMemo(() => indexActiveJobs(jobs), [jobs]);
   const sortedGames = useMemo(() => sortGames(games, activeJobs), [games, activeJobs]);
   const selectedIndex = selected ? sortedGames.findIndex((game) => game.id === selected.id) : null;
-  const gridCapacity = useGridCapacity(gridRef, sortedGames.length > 0);
+  const gridCapacity = useGridCapacity(
+    gridRef,
+    sortedGames.length > 0 && (!gamesQuery.isPending || Boolean(editSnapshot)),
+    refreshScrollParallax,
+  );
   const initialViewChosen = useRef(false);
   const fitsThumbnailRow = gridCapacity !== null && sortedGames.length <= gridCapacity;
 
@@ -225,7 +239,14 @@ export function GamesScreen({
   const open = (index: number, mode: 'play' | 'edit' = 'play') => {
     if (editLoading) return;
     const game = sortedGames[index];
-    if (!game || game.id !== selected?.id || game.canPlay === false || (mode === 'edit' && game.canEdit === false))
+    if (
+      !game ||
+      game.id !== selected?.id ||
+      game.delistedAt ||
+      setupBlocked ||
+      game.canPlay === false ||
+      (mode === 'edit' && game.canEdit === false)
+    )
       return;
     // The ordinary Play entry follows the release. Edit opens the selected working branch.
     const version = mode === 'edit' && branch?.latestBuildId ? `v=${encodeURIComponent(branch.id)}&` : '';
@@ -258,13 +279,13 @@ export function GamesScreen({
 
   useEffect(() => {
     if (initialViewChosen.current || gamesQuery.isPending || gamesQuery.isFetching || jobsQuery.isPending) return;
-    if (sortedGames.length === 0) return;
+    const first = sortedGames.find((game) => !game.delistedAt);
     if (gridCapacity === null) return;
 
     initialViewChosen.current = true;
-    if (selectedId || spotlightDismissed || !fitsThumbnailRow) return;
+    if (!first || selectedId || spotlightDismissed || !fitsThumbnailRow) return;
     const next = new URLSearchParams(searchParams);
-    next.set('spotlight', sortedGames[0]!.id);
+    next.set('spotlight', first.id);
     setSearchParams(next, { replace: true });
   }, [
     fitsThumbnailRow,
@@ -323,6 +344,8 @@ export function GamesScreen({
         glideCover(grid, before, cover);
       }
       glideTiles(grid, before);
+      const animations = [...grid.querySelectorAll('[data-game-id]')].flatMap((cell) => cell.getAnimations?.() ?? []);
+      refreshScrollParallaxDuring(animations);
       pendingCovers.current = null;
       pendingRects.current = null;
       previousRects.current = nextRects;
@@ -332,6 +355,9 @@ export function GamesScreen({
       previousCovers.current = measureCovers(grid);
     };
   }, [sortedGames, selectedId, gamesQuery.isPending, location.state]);
+
+  // A retry line above the grid can shift every card without resizing the grid.
+  useLayoutEffect(refreshScrollParallax, [showRetry]);
 
   useLayoutEffect(() => {
     gamesTestSnapshot.selected = selected?.id ?? null;
@@ -364,11 +390,14 @@ export function GamesScreen({
     <div
       className={`games-screen glass-controls${fitsThumbnailRow ? ' games-single-row' : ''}${selected ? ' is-open' : ''}`}
     >
+      {directoryFailed && (
+        <RetryLine message="Couldn’t refresh delisted games." onRetry={() => void retryDirectory()} />
+      )}
       {gamesQuery.isError && games.length === 0 ? (
         <RetryLine onRetry={() => void gamesQuery.refetch()} />
       ) : (
         <>
-          {(gamesQuery.isError || branchesQuery.isError) && (
+          {showRetry && (
             <RetryLine
               onRetry={() => void Promise.all([gamesQuery.refetch(), jobsQuery.refetch(), branchesQuery.refetch()])}
             />
@@ -405,6 +434,7 @@ export function GamesScreen({
                           game={game}
                           sharedCover={!(landscape && game.id === selected?.id)}
                           eager={index < FIRST_SCREEN}
+                          canModerate={Boolean(moderation) && !game.id.startsWith('showcase:')}
                           selected={false}
                           tabIndex={nav.tabIndexFor(index)}
                           onFocus={() => nav.focusAt(index)}
@@ -427,10 +457,16 @@ export function GamesScreen({
                             }
                           }}
                           sharedCover
-                          onPlay={() => open(selectedIndex ?? -1, 'play')}
-                          onEdit={canCreate && selected.canEdit ? () => open(selectedIndex ?? -1, 'edit') : undefined}
+                          onPlay={setupBlocked ? undefined : () => open(selectedIndex ?? -1, 'play')}
+                          onEdit={
+                            canCreate && selected.canEdit && !setupBlocked
+                              ? () => open(selectedIndex ?? -1, 'edit')
+                              : undefined
+                          }
                           editLoading={editLoading}
                           canManage={canManage}
+                          moderation={moderation}
+                          publishedVersion={publishedVersion}
                           onClose={close}
                         />
                       ) : null
@@ -523,10 +559,10 @@ function sortGames(games: GameSummary[], jobs: ReadonlyMap<string, JobView>): Ga
   });
 }
 
-function RetryLine({ onRetry }: { onRetry(): void }) {
+function RetryLine({ message = 'Couldn’t refresh the library.', onRetry }: { message?: string; onRetry(): void }) {
   return (
     <p className="games-retry" role="alert">
-      Couldn’t refresh the library.{' '}
+      {message}{' '}
       <GlassButton size="sm" onClick={onRetry}>
         Try again
       </GlassButton>

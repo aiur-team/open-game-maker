@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -26,7 +26,7 @@ function browserResponse(assets: readonly unknown[], editorFilterApplied = true)
   return Response.json({ trail: [], categories: [], packs: {}, assets, editorFilterApplied, nextCursor: null });
 }
 
-function visit(path = '/g/game/assets', readOnly = false) {
+function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -54,7 +54,7 @@ function visit(path = '/g/game/assets', readOnly = false) {
       <GameMenuProvider>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
-            <Route path="/g/:gameId" element={<Outlet context={{ readOnly }} />}>
+            <Route path="/g/:gameId" element={<Outlet context={{ readOnly, jobBranch }} />}>
               <Route index element={<p>Editor</p>} />
               <Route path="assets" element={<AllowlistScreen />} />
             </Route>
@@ -77,22 +77,22 @@ it('opens the shared browser in Allowed scope and keeps the usage detail scoped 
   expect(screen.queryByText('src/other.ts')).toBeNull();
 });
 
-it('opens Add links in All assets and stages IDs on the game branch before opening chat', async () => {
-  visit('/g/game/assets?add=1&v=preview');
+it('opens Add links in All assets and stages IDs on the canonical main branch before opening chat', async () => {
+  visit('/g/game/assets?add=1&v=b_main', false, 'main');
   const tile = await screen.findByRole('button', { name: 'Knight, Allowed' });
   expect(screen.getByRole('button', { name: 'All assets', pressed: true })).toBeVisible();
   fireEvent.click(tile);
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-  expect(calls.stage).toHaveBeenCalledWith('edit:game:preview', [
+  expect(calls.stage).toHaveBeenCalledWith('edit:game:main', [
     expect.objectContaining({ id: 'knight', name: 'Knight' }),
   ]);
-  expect(calls.openChat).toHaveBeenCalledWith({ gameId: 'game', branchId: 'preview', title: 'Sample' });
+  expect(calls.openChat).toHaveBeenCalledWith({ gameId: 'game', branchId: 'main', title: 'Sample' });
   expect(screen.getByText('Editor')).toBeVisible();
 });
 
 it('queues a selection vote until Send updates the game and attaches it to chat', async () => {
-  visit('/g/game/assets?v=preview');
+  visit();
   fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
   fireEvent.click(screen.getByRole('button', { name: 'Dislike the selection' }));
   const persisted = [
@@ -108,9 +108,25 @@ it('queues a selection vote until Send updates the game and attaches it to chat'
   fireEvent.click(screen.getByRole('button', { name: 'Send 1 review to the agent' }));
   expect(await screen.findByText('Editor')).toBeVisible();
   expect(fetch).toHaveBeenCalledWith(...persisted);
-  expect(calls.stage).toHaveBeenCalledWith('edit:game:preview', [
+  expect(calls.stage).toHaveBeenCalledWith('edit:game:main', [
     expect.objectContaining({ id: 'knight', review: 'avoid' }),
   ]);
+});
+
+it('keeps manual asset ratings available on a copy without opening chat', async () => {
+  visit('/g/game/assets?v=preview');
+  fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
+  expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Dislike the selection' }));
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/v1/games/game/assets/allowlist/dislikes',
+      expect.objectContaining({ method: 'POST' }),
+    ),
+  );
+  expect(calls.stage).not.toHaveBeenCalled();
+  expect(calls.openChat).not.toHaveBeenCalled();
 });
 
 it('does not open an edit draft when the route is read-only', async () => {

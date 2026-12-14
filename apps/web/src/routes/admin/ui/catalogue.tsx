@@ -1,5 +1,5 @@
 import { mountTextEntry } from '@gm/host';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { Icon } from '../../../components/Icon';
 import { Pill } from '../../../components/Pill';
@@ -8,6 +8,7 @@ import {
   AudioAssetTile,
   CatalogueChip,
   CatalogueScopeTile,
+  CatalogueSearch,
   GlassActivityBanner,
   GlassActivityRow,
   GlassAssetBrowser,
@@ -16,18 +17,16 @@ import {
   GlassChatMessage,
   GlassComposerCost,
   GlassCheckbox,
-  GlassChoice,
   GlassCover,
+  GlassScrollParallax,
   GlassDialog,
   GlassField,
   GlassInput,
   GlassMenu,
   GlassMenuItem,
   GlassNoteField,
-  GlassOption,
   GlassOrb,
   GlassPane,
-  GlassPictureChoice,
   GlassProgress,
   GlassResourceChip,
   GlassResourceMeter,
@@ -45,14 +44,21 @@ import {
   UsedInBadge,
   type AssetBrowserItem,
 } from '../../../components/glass';
+import { BUTTONS_COLLECTION } from './buttons-catalogue';
 import {
+  BoardPageDemo,
   CHAT_STEP_ENTRY,
   EDITOR_COLLECTION,
   EMPTY_STATE_ENTRY,
   NEW_GAME_COLLECTION,
   SLIDER_ENTRY,
+  USER_LIST_ENTRY,
+  TIMELINE_SPAN_ENTRY,
+  WORK_CARD_ENTRY,
 } from './canvas-catalogue';
 import { EditorPickerDemo } from './EditorPickerDemo';
+import { VOICE_LIVE_ENTRY } from './voice-catalogue';
+import { SaveSheetDemo } from './SaveSheetDemo';
 
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
@@ -81,6 +87,11 @@ const gas = <img src="/resources/gas.svg" alt="" width={16} height={16} />;
 
 function Row({ children }: { children: ReactNode }) {
   return <div className="ui-demo-row">{children}</div>;
+}
+
+function CatalogueSearchDemo() {
+  const [query, setQuery] = useState('Serif');
+  return <CatalogueSearch value={query} onChange={setQuery} clearLabel="Clear font search" />;
 }
 
 function AssetBrowserDemo() {
@@ -193,11 +204,20 @@ function ScopeTileDemo() {
   );
 }
 
-function SegmentedDemo({ label, rim }: { label: string; rim?: 'line' | 'glass' }) {
+function SegmentedDemo({
+  label,
+  tone,
+  block,
+  variant,
+  rim,
+}: Pick<ComponentProps<typeof GlassSegmented>, 'label' | 'tone' | 'block' | 'variant' | 'rim'>) {
   const [value, setValue] = useState('a');
   return (
     <GlassSegmented
       label={label}
+      tone={tone}
+      block={block}
+      variant={variant}
       rim={rim}
       value={value}
       onValueChange={setValue}
@@ -227,40 +247,6 @@ function ActivityViewsDemo() {
   );
 }
 
-function ActivityColumnsDemo() {
-  const [value, setValue] = useState('active');
-  return (
-    <GlassSegmented
-      label="Columns"
-      appearance="dots"
-      value={value}
-      onValueChange={setValue}
-      options={[
-        { value: 'active', label: null, ariaLabel: 'Needs you and Working' },
-        { value: 'later', label: null, ariaLabel: 'Next and Completed' },
-      ]}
-    />
-  );
-}
-
-function OptionDemo() {
-  const [picked, setPicked] = useState('rpg');
-  return (
-    <Row>
-      {(['rpg', 'puzzle', 'racing'] as const).map((name) => (
-        <GlassOption
-          key={name}
-          label={name === 'rpg' ? 'RPG' : name[0]!.toUpperCase() + name.slice(1)}
-          icon={<Icon name={name === 'rpg' ? 'edit' : `ng-${name}`} />}
-          selected={picked === name}
-          accent="create"
-          onClick={() => setPicked(name)}
-        />
-      ))}
-    </Row>
-  );
-}
-
 function TextEntryDemo() {
   const container = useRef<HTMLDivElement>(null);
   const session = useRef<ReturnType<typeof mountTextEntry>>(null);
@@ -282,48 +268,18 @@ function TextEntryDemo() {
   );
 }
 
-function ChoiceDemo() {
-  const [picked, setPicked] = useState('A');
-  return (
-    <div className="ui-demo-stack">
-      {['A', 'B', 'C'].map((letter) => (
-        <GlassChoice
-          key={letter}
-          aria-label={`Option ${letter}`}
-          letter={letter}
-          selected={picked === letter}
-          onClick={() => setPicked(letter)}
-        >
-          <img src="/proto/art/goblin-fight.webp" alt="" />
-        </GlassChoice>
-      ))}
-    </div>
-  );
-}
-
-function PictureChoiceDemo() {
-  const [picked, setPicked] = useState('dusk');
-  return (
-    <div className="ui-demo-row">
-      {['dusk', 'dawn'].map((id) => (
-        <GlassPictureChoice
-          key={id}
-          label={id === 'dusk' ? 'Cooler dusk' : 'Warm dawn'}
-          media={<img src="/proto/art/goblin-fight.webp" alt="" />}
-          detail={id === 'dawn' ? "Builder's pick" : undefined}
-          selected={picked === id}
-          onClick={() => setPicked(id)}
-        />
-      ))}
-    </div>
-  );
-}
-
 function NoteFieldDemo() {
   const [note, setNote] = useState('');
   const [again, setAgain] = useState(false);
   return (
-    <GlassNoteField label="Note (optional)" labelVisible value={note} onChange={(event) => setNote(event.target.value)}>
+    <GlassNoteField
+      label="Note (optional)"
+      presentation="review"
+      placeholder="Add a note"
+      rows={1}
+      value={note}
+      onChange={(event) => setNote(event.target.value)}
+    >
       <GlassCheckbox label="Re-review" checked={again} onChange={(event) => setAgain(event.target.checked)} />
     </GlassNoteField>
   );
@@ -351,175 +307,7 @@ function DialogDemo() {
 }
 
 export const COLLECTIONS: Collection[] = [
-  {
-    id: 'buttons',
-    title: 'Buttons',
-    rule: 'Use GlassButton for pills and GlassOrb for circles. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
-    entries: [
-      {
-        id: 'glass-button',
-        name: 'GlassButton',
-        status: 'preferred',
-        rule: 'A pill can show words or an icon with an accessible label. Use role colour on the main action, light for the passkey option, and glass otherwise. Use rim="tone" for the tone’s border and elevation, or labelStyle="body" for a body-text label. The compact-orb shape turns an icon pill round in short landscape. A toggle takes pressed (on is solid).',
-        importLine: lib('GlassButton'),
-        exports: ['GlassButton'],
-        material: 'glass',
-        demo: () => (
-          <>
-            <Row>
-              <GlassButton>Edit</GlassButton>
-              <GlassButton labelStyle="body">Mark opened</GlassButton>
-              <GlassButton tone="go" rim="tone">
-                Play
-              </GlassButton>
-              <GlassButton tone="create">Create</GlassButton>
-              <GlassButton tone="danger">Delete</GlassButton>
-            </Row>
-            <Row>
-              <GlassButton size="sm">Small</GlassButton>
-              <GlassButton size="lg">Large</GlassButton>
-              <GlassButton size="sheet">Sheet</GlassButton>
-              <GlassButton disabled>Disabled</GlassButton>
-            </Row>
-            <Row>
-              <GlassButton tone="glassy" accent="info">
-                Glassy
-              </GlassButton>
-              <GlassButton tone="ghost" rim="tone">
-                Ghost
-              </GlassButton>
-              <GlassButton tone="light">Use a passkey</GlassButton>
-              <GlassButton shape="card">Card</GlassButton>
-              <GlassButton tone="info" shape="compact-orb" aria-label="Next">
-                <Icon name="arrowRight" />
-              </GlassButton>
-            </Row>
-            <Row>
-              <GlassButton size="sm" pressed>
-                On
-              </GlassButton>
-              <GlassButton size="sm" pressed={false}>
-                Off
-              </GlassButton>
-            </Row>
-          </>
-        ),
-      },
-      {
-        id: 'glass-orb',
-        name: 'GlassOrb',
-        status: 'preferred',
-        rule: 'Every icon-only circle (back, close, menu, mic). Needs aria-label; the icon is centred by construction. A toggle takes pressed (on is solid).',
-        importLine: lib('GlassOrb'),
-        exports: ['GlassOrb'],
-        material: 'glass',
-        demo: () => (
-          <Row>
-            <GlassOrb aria-label="Back" size="sm">
-              <Icon name="arrowLeft" />
-            </GlassOrb>
-            <GlassOrb aria-label="Menu">
-              <Icon name="menu" />
-            </GlassOrb>
-            <GlassOrb aria-label="Talk" size="lg" tone="live">
-              <Icon name="mic" />
-            </GlassOrb>
-            <GlassOrb aria-label="Add" size="fab" tone="create">
-              <Icon name="plus" />
-            </GlassOrb>
-            <GlassOrb aria-label="Reviews" badge={3}>
-              <Icon name="reviews" />
-            </GlassOrb>
-            <GlassOrb aria-label="Filters open" tone="info">
-              <Icon name="search" />
-            </GlassOrb>
-            <GlassOrb aria-label="Lighting" pressed>
-              <Icon name="sun" />
-            </GlassOrb>
-          </Row>
-        ),
-      },
-      {
-        id: 'edit-icon',
-        name: 'Edit pencil',
-        status: 'preferred',
-        rule: 'Use <Icon name="edit" /> for the pencil. Label icon-only Edit actions with aria-label="Edit".',
-        importLine: "import { Icon } from '../components/Icon';",
-        exports: [],
-        material: 'glass',
-        demo: () => (
-          <Row>
-            <GlassOrb aria-label="Edit">
-              <Icon name="edit" />
-            </GlassOrb>
-          </Row>
-        ),
-      },
-      {
-        id: 'glass-option',
-        name: 'GlassOption',
-        status: 'use',
-        rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices.',
-        importLine: lib('GlassOption'),
-        exports: ['GlassOption'],
-        material: 'glass',
-        demo: () => (
-          <div className="ui-demo-stack">
-            <OptionDemo />
-            <Row>
-              <GlassOption label="Steam Deck" icon={<Icon name="versus" />} accent="go" material="device" />
-              <GlassOption
-                label="Other handhelds"
-                icon={<Icon name="versus" />}
-                accent="go"
-                material="device"
-                aria-disabled="true"
-                badge={<GlassStatus tone="wait">Soon</GlassStatus>}
-              />
-            </Row>
-          </div>
-        ),
-      },
-      {
-        id: 'glass-choice',
-        name: 'GlassChoice',
-        status: 'use',
-        rule: 'A pick among pictures, lettered A/B/C (review and mock picks).',
-        importLine: lib('GlassChoice'),
-        exports: ['GlassChoice'],
-        material: 'glass',
-        demo: () => <ChoiceDemo />,
-      },
-      {
-        id: 'glass-picture-choice',
-        name: 'GlassPictureChoice',
-        status: 'use',
-        rule: 'A pick among options shown as a picture over its label (Command options); pressed when answered.',
-        importLine: lib('GlassPictureChoice'),
-        exports: ['GlassPictureChoice'],
-        material: 'glass',
-        demo: () => <PictureChoiceDemo />,
-      },
-      {
-        id: 'legacy-glass-control',
-        name: '.glass-control (components/glass-controls.css)',
-        status: 'deprecated',
-        rule: 'Older circle and capsule controls of the studio menu. New work uses GlassOrb; both read the same rim token.',
-        importLine: "import '../components/glass-controls.css';",
-        exports: [],
-        material: 'glass',
-      },
-      {
-        id: 'raw-button',
-        name: '<button> with screen CSS',
-        status: 'deprecated',
-        rule: 'Never style a raw button in a screen stylesheet; use GlassButton, GlassOrb or GlassMenuItem.',
-        importLine: '–',
-        exports: [],
-        material: 'glass',
-      },
-    ],
-  },
+  BUTTONS_COLLECTION,
   {
     id: 'cards',
     title: 'Cards and panels',
@@ -554,6 +342,7 @@ export const COLLECTIONS: Collection[] = [
           </Row>
         ),
       },
+      WORK_CARD_ENTRY,
       {
         id: 'glass-menu-card',
         name: 'GlassMenuItem as card',
@@ -584,6 +373,20 @@ export const COLLECTIONS: Collection[] = [
         ),
       },
       EMPTY_STATE_ENTRY,
+      {
+        id: 'glass-scroll-parallax',
+        name: 'GlassScrollParallax',
+        status: 'use',
+        rule: 'Opt-in viewport motion for a card and its art; respects reduced motion.',
+        importLine: lib('GlassScrollParallax'),
+        exports: ['GlassScrollParallax'],
+        material: 'flat',
+        demo: () => (
+          <GlassScrollParallax className="ui-demo-cover">
+            <GlassCover data-parallax-card title="Goblin Cellar" image="/proto/art/goblin-play.webp" />
+          </GlassScrollParallax>
+        ),
+      },
       {
         id: 'glass-activity-banner',
         name: 'GlassActivityBanner',
@@ -628,6 +431,16 @@ export const COLLECTIONS: Collection[] = [
             </GlassSheet>
           </div>
         ),
+      },
+      {
+        id: 'glass-save-slots',
+        name: 'GlassSaveSheet + GlassSaveSlot + GlassSaveHistory',
+        status: 'use',
+        rule: 'Show the current save slots over a playing game. A slot opens its current save and earlier revisions.',
+        importLine: lib('GlassSaveSheet', 'GlassSaveSlot', 'GlassSaveHistory'),
+        exports: ['GlassSaveSheet', 'GlassSaveSlot', 'GlassSaveHistory'],
+        material: 'glass',
+        demo: () => <SaveSheetDemo />,
       },
       {
         id: 'glass-menu',
@@ -685,6 +498,22 @@ export const COLLECTIONS: Collection[] = [
         ),
       },
       {
+        id: 'glass-input-flat',
+        name: 'GlassInput (flat)',
+        status: 'use',
+        rule: 'A borderless field with a dark fill for use inside a glass card.',
+        importLine: lib('GlassField', 'GlassInput'),
+        exports: ['GlassField', 'GlassInput'],
+        material: 'flat',
+        demo: () => (
+          <GlassPane>
+            <GlassField id="ui-demo-email" label="Email">
+              <GlassInput id="ui-demo-email" type="email" variant="flat" placeholder="name@example.com" />
+            </GlassField>
+          </GlassPane>
+        ),
+      },
+      {
         id: 'glass-textarea',
         name: 'GlassTextarea',
         status: 'use',
@@ -718,39 +547,48 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-select',
         name: 'GlassSelect',
         status: 'preferred',
-        rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error.',
+        rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error. Use appearance="scope" for game scope with an optional cover.',
         importLine: lib('GlassSelect'),
         exports: ['GlassSelect'],
         material: 'glass',
         demo: () => (
-          <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">
-            <GlassSelect
-              id="ui-demo-owner"
-              defaultValue="player"
-              avatar={{ initial: 'P', tone: 'go' }}
-              aria-invalid="true"
-              aria-describedby="ui-demo-owner-error"
-            >
-              <option value="player">Player</option>
-              <option value="maker">Maker</option>
-              <option value="admin">Admin</option>
+          <div className="ui-demo-stack">
+            <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">
+              <GlassSelect
+                id="ui-demo-owner"
+                defaultValue="player"
+                avatar={{ initial: 'P', tone: 'go' }}
+                aria-invalid="true"
+                aria-describedby="ui-demo-owner-error"
+              >
+                <option value="player">Player</option>
+                <option value="maker">Maker</option>
+                <option value="admin">Admin</option>
+              </GlassSelect>
+            </GlassField>
+            <GlassSelect appearance="scope" image="/proto/art/goblin-play.webp" aria-label="Game" defaultValue="goblin">
+              <option value="all">All my games</option>
+              <option value="goblin">Goblin Cellar</option>
             </GlassSelect>
-          </GlassField>
+          </div>
         ),
       },
       {
         id: 'glass-segmented',
         name: 'GlassSegmented',
         status: 'preferred',
-        rule: 'Two to four visible choices. rim="glass" uses the shared glass edge. The catalogue variant uses the blue track selection.',
+        rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns.',
         importLine: lib('GlassSegmented'),
         exports: ['GlassSegmented'],
         material: 'glass',
         demo: () => (
           <div className="ui-demo-stack">
-            <SegmentedDemo label="Sections" rim="glass" />
+            <SegmentedDemo label="Sections" />
+            <SegmentedDemo label="Glass-rim sections" rim="glass" />
+            <SegmentedDemo label="Flat blue selection" tone="info" variant="flat" block />
+            <SegmentedDemo label="Catalogue selection" variant="catalogue" />
             <ActivityViewsDemo />
-            <ActivityColumnsDemo />
+            <BoardPageDemo />
           </div>
         ),
       },
@@ -798,11 +636,13 @@ export const COLLECTIONS: Collection[] = [
         demo: () => (
           <div className="ui-demo-stack">
             <GlassProgress label="Building" value={62} />
+            <GlassProgress label="Table progress" value={62} size="lg" />
             <GlassProgress label="Done" value={100} tone="done" />
             <GlassProgress label="Needs you" value={35} tone="you" />
           </div>
         ),
       },
+      TIMELINE_SPAN_ENTRY,
       {
         id: 'glass-selection-dots',
         name: 'GlassSelectionDots',
@@ -846,6 +686,8 @@ export const COLLECTIONS: Collection[] = [
           <Row>
             <GlassTag>Roguelike</GlassTag>
             <GlassTag>Co-op</GlassTag>
+            <GlassTag tone="danger">2 errors</GlassTag>
+            <GlassTag size="sm">3</GlassTag>
           </Row>
         ),
       },
@@ -920,7 +762,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-row',
         name: 'GlassRow',
         status: 'preferred',
-        rule: 'A row in a list (settings, users, versions). Use the card material for a rimmed guide or file row.',
+        rule: 'A row in a list (settings, users, versions). Use the card surface for dark, glossy rows, or the card material for a rimmed guide or file row.',
         importLine: lib('GlassRow'),
         exports: ['GlassRow'],
         material: 'glass',
@@ -930,7 +772,7 @@ export const COLLECTIONS: Collection[] = [
               <span>Music</span>
               <GlassTag>On</GlassTag>
             </GlassRow>
-            <GlassRow>
+            <GlassRow className="ogm-surface-card">
               <span>Effects</span>
               <GlassTag>Off</GlassTag>
             </GlassRow>
@@ -941,6 +783,7 @@ export const COLLECTIONS: Collection[] = [
           </div>
         ),
       },
+      USER_LIST_ENTRY,
       {
         id: 'glass-tabs',
         name: 'GlassSegmented as tabs',
@@ -1006,6 +849,7 @@ export const COLLECTIONS: Collection[] = [
         exports: ['GlassComposerChrome'],
         material: 'glass',
       },
+      VOICE_LIVE_ENTRY,
       {
         id: 'glass-composer-cost',
         name: 'GlassComposerCost',
@@ -1059,6 +903,9 @@ export const COLLECTIONS: Collection[] = [
         demo: () => (
           <Row>
             <CatalogueChip>Dungeon</CatalogueChip>
+            <CatalogueChip selected outlined>
+              Serif
+            </CatalogueChip>
             <LicenceBadge kind="CC0" />
             <UsedInBadge count={2} />
             <div className="ui-demo-tile">
@@ -1102,10 +949,11 @@ export const COLLECTIONS: Collection[] = [
         id: 'catalogue-tools',
         name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail',
         status: 'use',
-        rule: 'Search, icons and the asset detail page.',
+        rule: 'Search, icons and the asset detail page. Pass clearLabel to offer a Clear action when the search contains text.',
         importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'),
         exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'],
         material: 'glass',
+        demo: () => <CatalogueSearchDemo />,
       },
       {
         id: 'editor-picker-animation',

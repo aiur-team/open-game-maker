@@ -50,3 +50,25 @@ results and job failures are advisory. Pull requests with an empty selection ski
 The plain selection format is `app <screen>`; with `--json` it is an array of `{ "app": true, "screen": "..." }`.
 Without `--app`, selection and parity retain the existing game interface and behavior.
 Use a fresh `--out` directory for each run: malformed CLI arguments are rejected before any existing report is replaced.
+
+## VoiceLive
+
+The VoiceLive canvas export has separate phone, short landscape and desktop artboards. The capture script extracts the
+approved r10 artboards from commit `796b3e5db` and compares them to a signed-in Edit tab with an active VoiceLive call.
+Run it on a render host. If the approved commit is missing from your checkout, fetch `origin main` first.
+
+1. Build the parity scorer with `pnpm --filter @ogm/gm-cli exec tsc -b`.
+2. Start Chromium with an unused loopback remote debugging port and a separate user data directory. Sign in to the
+   app build under review, open Edit for a real game, and start a two-way voice call. Speak and wait for the reply
+   so both sides have captions.
+3. While the call is open, run the capture with a fresh output directory and the browser's loopback endpoint.
+
+```sh
+node apps/web/design-parity/capture-voice-live.mjs "$review_dir" http://127.0.0.1:19261
+```
+
+The script captures 390×844, 844×390 and 1440×900 from the same call. It restores the browser viewport when it
+finishes. The comparison sheets show the artboard on the left and the app on the right. The report checks part
+bounds within 2 CSS pixels. Image scores are advisory because a real game and call have a different backdrop,
+transcript and timer. Inspect the sheets alongside the scores. Keep captures from private games in the internal
+review directory. Supplying only the output directory renders the artboards and records their bounds.

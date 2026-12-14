@@ -43,7 +43,7 @@ export async function loadScenes(
     const { scenes } = await getEditorScenes(gameId, signal);
     return scenes.map(({ id, rev, author, ticket }) => ({ id, title: sceneTitle(id), rev, author, ticket }));
   } catch {
-    /* Until the list is available, the editor cannot choose a new scene id. */
+    /* The editor cannot safely choose a new id until the existing scenes are known. */
     return undefined;
   }
 }
@@ -59,12 +59,19 @@ export function scenarioCards(scenarios: readonly string[], scenes: readonly Sce
     .map((name) => ({ id: name, title: sceneTitle(name.replace('/', ' ')), rev: 0, author: 'agent:', scenario: name }));
 }
 
-/** An unused slug among the saved scenes and the build's declared scenarios. */
-export function newSceneId(existing: readonly string[]): string {
-  const ids = new Set(existing);
+/**
+ * The model editor creates a persisted blank scene; sprite packs still need their own creation rules.
+ */
+export function canCreateScene(dimension?: string): boolean {
+  return dimension === '3d';
+}
+
+/** A new, empty scene owned by the creator. */
+export function newScene(existing: readonly SceneCard[]): SceneCard {
+  const ids = new Set(existing.map((scene) => scene.id));
   let n = existing.length + 1;
   while (ids.has(`scene-${n}`)) n += 1;
-  return `scene-${n}`;
+  return { id: `scene-${n}`, title: `Scene ${n}`, rev: 0, author: 'kevin' };
 }
 
 export function isAgent(author: string): boolean {

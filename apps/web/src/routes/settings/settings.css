@@ -8,7 +8,7 @@
   box-shadow: var(--pop);
 }
 
-.settings-screen > header {
+.settings-screen > .settings-glass-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -49,7 +49,7 @@
 }
 
 @media (max-width: 600px) {
-  .settings-screen > header {
+  .settings-screen > .settings-glass-header {
     flex-wrap: wrap;
     padding-right: 52px;
   }
@@ -251,6 +251,14 @@
 .settings-glass {
   padding: calc(var(--safe-t) + 80px) max(14px, var(--safe-r)) max(18px, var(--safe-b)) max(14px, var(--safe-l));
 }
+.settings-glass:has(> .studio-page-header) {
+  padding-top: 0;
+  padding-inline: 0;
+}
+.studio-page-header + .settings-glass-content {
+  width: calc(100% - max(14px, var(--safe-l)) - max(14px, var(--safe-r)));
+  margin-top: var(--ogm-space-5);
+}
 /* Rows that are links keep the row's ink, not the kit's link colour. */
 .settings-glass .settings-row {
   color: var(--ogm-ink-ink);
@@ -259,6 +267,11 @@
   display: block;
   width: 18px;
   height: 18px;
+}
+.settings-glass .settings-touch-side-icon {
+  width: 20px;
+  height: 20px;
+  margin-inline: 6px;
 }
 .settings-glass .icon svg {
   display: block;

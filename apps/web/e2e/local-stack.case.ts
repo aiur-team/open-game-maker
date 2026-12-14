@@ -1,10 +1,11 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { env, execPath } from 'node:process';
 
 import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
 
 import { startLocalApi } from '../../../services/api/test/system/local-api';
 import { localProvisioner } from '../../../services/api/test/system/local-provisioner';
@@ -13,6 +14,28 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { createLocalInstance } from './support/local-instance';
 
 const webOrigin = 'http://127.0.0.1:43179';
+
+async function completeLogoRequest(workspace: string, requestId: string) {
+  // The app and API exercise the normal queue, sheet validation, storage and serving paths.
+  const colors = await Promise.all(
+    ['red', 'blue'].map((background) =>
+      sharp({ create: { width: 102, height: 102, channels: 4, background } })
+        .png()
+        .toBuffer(),
+    ),
+  );
+  const sheet = await sharp({ create: { width: 256, height: 128, channels: 4, background: '#00000000' } })
+    .composite(colors.map((input, index) => ({ input, left: 13 + index * 128, top: 13 })))
+    .png()
+    .toBuffer();
+  const output = join(workspace, '.gm-mock', 'new-game-logos');
+  mkdirSync(output, { recursive: true });
+  writeFileSync(join(output, `${requestId}.png`), sheet);
+  writeFileSync(
+    join(workspace, '.gm-mock', 'done', `${requestId}.json`),
+    JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }),
+  );
+}
 
 async function startWeb(apiOrigin: string): Promise<ChildProcess> {
   const child = spawn(
@@ -80,6 +103,7 @@ for (const viewport of [
     try {
       instance = createLocalInstance();
       let draftId = '';
+      let suggestedTitle: string | undefined;
       const delivered: string[] = [];
       const scopeMessage = 'A small forest game with a helpful owl.';
       const agreed = JSON.parse(
@@ -109,6 +133,7 @@ for (const viewport of [
         draftScopeAssistant: {
           async create(input) {
             draftId = input.draftId;
+            suggestedTitle = input.choices.title;
             return { repo: 'instance/games', ticket: '42' };
           },
           async close() {},
@@ -117,14 +142,16 @@ for (const viewport of [
             return [
               {
                 body: hasMessage
-                  ? `Agreed.\n\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: draftId })}\n\`\`\``
+                  ? `Agreed.\n\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: draftId, title: suggestedTitle ?? agreed.title })}\n\`\`\``
                   : 'Tell me about the game.',
                 turn_id: hasMessage ? 'agreed' : 'initial',
+                role: 'assistant',
               },
             ];
           },
         },
       });
+      const logoWorkspace = (api.deps.config.newGameLogoWorkspace = join(root, 'logo-queue'));
       web = await startWeb(api.origin);
       const context = await browser.newContext({
         viewport,
@@ -134,6 +161,7 @@ for (const viewport of [
         extraHTTPHeaders: { 'x-test-user': api.userId },
       });
       let releaseDraft = () => {};
+      let releaseFrame = () => {};
       try {
         const page = await context.newPage();
         await installAuthRoutes(page, { signedIn: true });
@@ -158,18 +186,53 @@ for (const viewport of [
         await tap('Next');
         await expect(page.getByRole('heading', { name: 'Camera' })).toHaveCount(0);
         await expect(page.getByRole('heading', { name: 'World' })).toBeVisible();
-        await tap('Fantasy');
+        await tap('Sky islands');
         await tap('Next');
         await tap('Solo');
         await tap('Next');
         await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
         await tap('Skip');
         await expect(page.getByRole('heading', { name: 'Start with' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeEnabled({ timeout: 90_000 });
-        await tap('Skip');
+        await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeEnabled({ timeout: 90_000 });
+        await tap('Next');
         await expect(page.getByRole('heading', { name: 'Fonts' })).toBeVisible();
-        await tap('Skip');
+        await tap('Next');
         await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
+        const nextLogoRequest = () =>
+          page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === '/api/v1/new-game/logos' && response.request().method() === 'POST',
+          );
+        const defaultLogo = nextLogoRequest();
+        await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
+        await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
+        let logoRequest = await defaultLogo;
+        expect(logoRequest.status()).toBe(202);
+        const chooseLogo = viewport.width === 390;
+        if (chooseLogo) {
+          const directed = nextLogoRequest();
+          const direction = 'Frame the title with leafy branches and an owl.';
+          await page.getByPlaceholder('Describe your logo').fill(direction);
+          await tap('Send');
+          logoRequest = await directed;
+          expect(logoRequest.status()).toBe(202);
+          await expect(page.getByRole('log', { name: 'Logo chat' }).getByText(direction)).toBeVisible();
+        }
+        const { title } = logoRequest.request().postDataJSON() as { title: string };
+        const { id: logoRequestId } = (await logoRequest.json()) as { id: string };
+        await completeLogoRequest(logoWorkspace, logoRequestId);
+        const optionLabel = chooseLogo ? 'Logo option 2' : 'Logo option 1';
+        const option = page.getByRole('button', { name: optionLabel, exact: true });
+        await expect(option).toBeVisible();
+        if (chooseLogo) await tap(optionLabel);
+        await expect(option).toHaveAttribute('aria-pressed', 'true');
+        const optionImage = option.locator('img.ogm-logo-artwork');
+        await expect(optionImage).toHaveAttribute('src', /\S+/);
+        const optionUrl = new URL((await optionImage.getAttribute('src'))!, webOrigin).href;
+        const preview = await context.request.get(optionUrl);
+        expect(preview.ok()).toBe(true);
+        const optionBytes = await preview.body();
+
         const draftCanOpen = new Promise<void>((resolve) => {
           releaseDraft = resolve;
         });
@@ -177,13 +240,14 @@ for (const viewport of [
           if (route.request().method() === 'POST') await draftCanOpen;
           await route.continue();
         });
-        await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
-        const message = page.getByRole('textbox', { name: 'Message the builder' });
+        await tap('Next');
+        const message = page.getByRole('textbox', { name: 'Type or talk' });
         await expect(message).toBeVisible({ timeout: 90_000 });
         await message.fill(scopeMessage);
         await expect(page.getByText('Connecting…', { exact: true })).toBeVisible();
         releaseDraft();
         await expect(page.getByText('Connecting…', { exact: true })).toHaveCount(0, { timeout: 90_000 });
+        await expect(page.getByText('Tell me about the game.', { exact: true })).toBeVisible();
         await expect(message).toHaveValue(scopeMessage);
         const [sent] = await Promise.all([
           page.waitForResponse(
@@ -195,11 +259,12 @@ for (const viewport of [
         expect(sent.status()).toBe(201);
         await expect(page.getByText(scopeMessage)).toBeVisible();
         await expect.poll(() => delivered).toContain(scopeMessage);
-        await expect(page.getByRole('button', { name: 'Finish', exact: true })).toBeEnabled({ timeout: 90_000 });
+        await expect(page.getByText('Agreed.', { exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Make the plan', exact: true })).toBeEnabled({ timeout: 90_000 });
         const admission = page.waitForResponse(
           (response) => new URL(response.url()).pathname === '/api/v1/jobs' && response.request().method() === 'POST',
         );
-        await tap('Finish');
+        await tap('Make the plan');
         const admitted = await admission;
         expect(admitted.status()).toBe(202);
         const { jobId } = (await admitted.json()) as { jobId: string };
@@ -208,6 +273,32 @@ for (const viewport of [
           kind: string;
         };
         expect(job.kind).toBe('new_game');
+        const details = await context.request.get(`${webOrigin}/api/v1/games/${job.game_id}`);
+        expect(details.ok()).toBe(true);
+        const {
+          title: savedTitle,
+          logoUrl,
+          logoMeta,
+        } = (await details.json()) as {
+          title: string;
+          logoUrl: string;
+          logoMeta: { aiGenerated: boolean; source: string };
+        };
+        expect(savedTitle).toBe(title);
+        expect(logoMeta).toMatchObject({ aiGenerated: true, source: 'mock-broker/codex-cli' });
+        expect(logoUrl).toBeTruthy();
+        const logo = await context.request.get(new URL(logoUrl, webOrigin).href);
+        expect(logo.ok()).toBe(true);
+        const savedLogo = await logo.body();
+        expect(savedLogo.equals(optionBytes)).toBe(true);
+        expect((await sharp(savedLogo).stats()).channels[3]?.min).toBe(0);
+        const spotlight = page.locator('.games-spotlight-media');
+        await expect(spotlight.locator('img.game-logo')).toHaveAttribute('src', logoUrl);
+        await tap('Close game');
+        const cover = page.locator(`[data-game-id="${job.game_id}"] .game-tile`);
+        await expect(cover.locator('img.game-logo')).toHaveAttribute('src', logoUrl);
+        await expect(cover.getByText(title, { exact: true })).toHaveCount(0);
+
         const game = api.deps.sqlite.prepare('SELECT slug FROM games WHERE id = ?').get(job.game_id) as {
           slug: string;
         };
@@ -226,10 +317,14 @@ for (const viewport of [
         expect(starter).toBeDefined();
         const host = await startLocalGamesHost(api.deps.config.gamesRoot, webOrigin);
         try {
+          const frameCanOpen = new Promise<void>((resolve) => {
+            releaseFrame = resolve;
+          });
           // The built app frames its configured games origin; serve that origin from the local games host.
           await context.route(
             (url) => url.origin !== webOrigin && url.origin !== api!.origin && url.hostname === '127.0.0.1',
             async (route) => {
+              if (route.request().resourceType() === 'document') await frameCanOpen;
               const url = new URL(route.request().url());
               const response = await route.fetch({ url: `${host.origin}${url.pathname}${url.search}` });
               await route.fulfill({ response });
@@ -241,6 +336,13 @@ for (const viewport of [
           const errors: string[] = [];
           page.on('pageerror', (error) => errors.push(error.message));
           await page.goto(`${webOrigin}/g/${job.game_id}`, { waitUntil: 'domcontentloaded' });
+          const loadingLogo = page.locator('img.game-loading-logo');
+          await expect(loadingLogo).toHaveAttribute('src', logoUrl);
+          await expect(page.locator('.game-loading-layer')).not.toHaveClass(/\bis-neutral\b/);
+          await expect
+            .poll(() => loadingLogo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+            .toBeGreaterThan(0);
+          releaseFrame();
           await expect(page.frameLocator('iframe').first().locator('canvas')).toBeVisible({ timeout: 90_000 });
           await page.screenshot({ path: test.info().outputPath(`starter-${viewport.width}x${viewport.height}.png`) });
           expect(errors).toEqual([]);
@@ -249,6 +351,7 @@ for (const viewport of [
         }
       } finally {
         releaseDraft();
+        releaseFrame();
         await context.close();
       }
     } finally {

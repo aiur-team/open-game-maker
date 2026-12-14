@@ -1,10 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { GlassScrollParallax } from '../../components/glass';
 import { preloadDisplayImage } from './DisplayImage';
 import { Cover } from './Cover';
 import { holdCoverStill } from './coverStill';
 import { GameTrailer } from './GameTrailer';
 import type { GameSummary } from './types';
+
+export const GameSpotlightActive = createContext(true);
 
 // The cover stays mounted while its slot moves between the tile and the spotlight.
 export function GameCell({
@@ -33,6 +36,7 @@ export function GameCell({
   const cell = useRef<HTMLDivElement>(null);
   const lastSpotlight = useRef<ReactNode>(null);
   const [exiting, setExiting] = useState(false);
+  const [coverReturning, setCoverReturning] = useState(false);
   const [showTrailer, setShowTrailer] = useState(selected);
   const wasSelected = useRef(selected);
   const previousSize = useRef<{ width: number; height: number } | null>(null);
@@ -74,6 +78,23 @@ export function GameCell({
     if (wasSelected.current && !selected) setExiting(true);
     wasSelected.current = selected;
   });
+  useEffect(() => {
+    if (selected) {
+      setCoverReturning(false);
+      return;
+    }
+    // The parent starts the cover glide in a layout effect. The outgoing panel can disappear before it finishes.
+    const animations = host.getAnimations?.() ?? [];
+    if (animations.length === 0) return;
+    setCoverReturning(true);
+    let cancelled = false;
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (!cancelled) setCoverReturning(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [host, selected]);
   useEffect(() => {
     if (selected || !exiting) return;
     const layer = cell.current?.querySelector<HTMLElement>('.game-cell-exiting');
@@ -127,16 +148,22 @@ export function GameCell({
       className={selected ? 'is-selected' : undefined}
       style={accent ? ({ '--k': accent } as CSSProperties) : undefined}
     >
-      <div className="game-cell-tile" aria-hidden={selected || undefined} inert={selected}>
+      <GlassScrollParallax
+        // The shared cover must keep the geometry measured for its return glide.
+        enabled={!selected && !closing && !coverReturning}
+        className="game-cell-tile"
+        aria-hidden={selected || undefined}
+        inert={selected}
+      >
         {tile}
-      </div>
+      </GlassScrollParallax>
       {(selected || closing) && (
         <div
           className={selected ? 'game-cell-spotlight' : 'game-cell-spotlight game-cell-exiting'}
           aria-hidden={!selected || undefined}
           inert={!selected}
         >
-          {selected ? spotlight : lastSpotlight.current}
+          <GameSpotlightActive value={selected}>{selected ? spotlight : lastSpotlight.current}</GameSpotlightActive>
         </div>
       )}
       {createPortal(

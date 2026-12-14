@@ -1,10 +1,13 @@
 import { AdminError } from './AdminError';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
 
-import { adminKeys, adminRequest, invalidateAdmin, useAllowedUsers, useAdminMe } from './api';
+import { StudioPageHeader, useApprovedDesktopLayout } from '../../app/StudioChrome';
+import { AdminTools } from './AdminTools';
+import { adminKeys, adminRequest, invalidateAdmin, useAllowedUsers, useAdminBudget, useAdminMe } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
-import { GlassUsers } from './GlassUsers';
+import { AdminDirectorySections, GlassUsers, userRoleLabel } from './GlassUsers';
 import { WeeklyBudget } from './WeeklyBudget';
 import type { AdminAllowedUser, AllowListRole } from './types';
 import { GlassButton } from '../../components/glass/Glass';
@@ -12,12 +15,7 @@ import { GlassSelect } from '../../components/glass/GlassForms';
 
 const ROLES: AllowListRole[] = ['player', 'maker', 'admin'];
 
-type Pending = { kind: 'remove'; user: AdminAllowedUser };
-
-function roleLabel(role: AllowListRole): string {
-  if (role === 'maker') return 'Editor';
-  return role.charAt(0).toUpperCase() + role.slice(1);
-}
+type Pending = { kind: 'remove'; user: AdminAllowedUser; returnFocus?: () => void };
 
 // Built once: the first default-locale formatter construction is the expensive one.
 const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'short' });
@@ -26,9 +24,15 @@ function lastSignIn(user: AdminAllowedUser): string {
   return user.lastSignInAt ? dateOnly.format(new Date(user.lastSignInAt)) : 'Never';
 }
 
-export function Users() {
+export function Users({ people = false }: { people?: boolean }) {
+  const navigate = useNavigate();
+  const desktop = useApprovedDesktopLayout();
+  const embedded = people && desktop;
   const me = useAdminMe();
   const users = useAllowedUsers();
+  const budget = useAdminBudget(people);
+  const inUse = budget.data?.inUse;
+  const tools = people && <AdminTools activeAgents={inUse && inUse.new_game + inUse.edit} />;
   const [pending, setPending] = useState<Pending | null>(null);
   const add = useMutation({
     mutationFn: (value: { email: string; role: AllowListRole }) =>
@@ -52,27 +56,43 @@ export function Users() {
     mutationFn: (user: AdminAllowedUser) =>
       adminRequest(`/admin/users/${encodeURIComponent(user.email)}/invite`, { method: 'POST', json: {} }),
   });
-  if (users.isPending || me.isPending) return <p className="admin-state">Loading users…</p>;
-  if (users.isError || me.isError) return <AdminError errors={[users.error, me.error]} />;
+  if (users.isPending || me.isPending || users.isError || me.isError) {
+    return (
+      <>
+        {!embedded && <StudioPageHeader title="Admin" onBack={() => navigate(people ? '/all' : '/admin')} />}
+        {people && (
+          <div className="glass-users-layout">
+            {!embedded && <AdminDirectorySections people />}
+            {tools}
+          </div>
+        )}
+        {users.isPending || me.isPending ? (
+          <p className="admin-state">Loading users…</p>
+        ) : (
+          <AdminError errors={[users.error, me.error]} />
+        )}
+      </>
+    );
+  }
   return (
     <>
       <GlassUsers
+        people={people}
+        embedded={embedded}
+        budget={people ? budget.data : undefined}
+        tools={tools}
         users={users.data.users}
         currentEmail={me.data.user.email.toLowerCase()}
         busy={add.isPending || changeRole.isPending || remove.isPending || invite.isPending}
-        error={
-          add.isError
-            ? addError(add.error)
-            : changeRole.isError || invite.isError
-              ? 'Change could not be saved. Try again.'
-              : undefined
-        }
+        inviteError={add.isError ? addError(add.error) : undefined}
+        roleErrorEmail={changeRole.isError ? changeRole.variables?.user.email : undefined}
+        resendErrorEmail={invite.isError ? invite.variables?.email : undefined}
         onInvite={(email, role) => add.mutateAsync({ email, role })}
         onChange={(user, role) => (user.role === role ? Promise.resolve() : changeRole.mutateAsync({ user, role }))}
         onResend={(user) => invite.mutate(user)}
-        onRemove={(user) => {
+        onRemove={(user, returnFocus) => {
           remove.reset();
-          setPending({ kind: 'remove', user });
+          setPending({ kind: 'remove', user, returnFocus });
         }}
       />
       {pending && (
@@ -80,6 +100,7 @@ export function Users() {
           busy={remove.isPending}
           error={remove.isError ? 'Change could not be saved. Try again.' : undefined}
           title="Remove user?"
+          returnFocus={pending.returnFocus}
           onCancel={() => setPending(null)}
           onConfirm={() => remove.mutate(pending.user)}
         >
@@ -142,7 +163,7 @@ export function UsersTable({
                       {user.role === 'qa' && <option value="qa">QA</option>}
                       {ROLES.map((value) => (
                         <option key={value} value={value}>
-                          {roleLabel(value)}
+                          {userRoleLabel[value]}
                         </option>
                       ))}
                     </GlassSelect>

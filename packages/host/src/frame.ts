@@ -63,12 +63,19 @@ export type GameFrameOptions = GameFrameSource & {
   inputProfile?: InputProfile;
   onSystemButton?: (button: GamepadSystemButton, input: GamepadSystemInput) => void;
   role: () => Role;
-  onReady?: (manifest: GameManifest, marks: [string, number][], startupHold?: boolean, sceneLoading?: boolean) => void;
+  onReady?: (
+    manifest: GameManifest,
+    marks: [string, number][],
+    startupHold?: boolean,
+    manualAutoSave?: boolean,
+    sceneLoading?: boolean,
+  ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
   onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
+  onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
   onAudioRelay?: (payload: AudioRelayPayload) => void;
@@ -79,6 +86,8 @@ export type GameFrameOptions = GameFrameSource & {
   gateEntryAudio?: boolean;
   onRawKey?: (code: string, down: boolean) => void;
   onError?: (failure: HostFailure) => void;
+  /** The bridge closed the frame after an unrecoverable failure. */
+  onFatal?: (failure: HostFailure) => void;
   /** A non-fatal failure inside the game frame (uncaught error, CSP block, failed asset, lost WebGL context). */
   onFault?: (fault: GamePayload<'fault'>) => void;
   readyTimeoutMs?: number;
@@ -97,7 +106,7 @@ export interface GameFrame {
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
   restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
   captureReport(): Promise<string | undefined>;
-  captureSave(): Promise<HostPayload<'save.restore'>>;
+  captureSave(payload?: HostPayload<'save.capture'>): Promise<HostPayload<'save.restore'>>;
   captureReplay(): Promise<ReplayRecord | undefined>;
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
@@ -271,7 +280,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     ...(ownedData ? { ownedData: true } : {}),
     role: options.role,
     readyTimeoutMs: options.readyTimeoutMs,
-    onFatal: dispose,
+    onSceneStartupProgress: options.onSceneStartupProgress,
+    onFatal: (failure) => {
+      dispose();
+      options.onFatal?.(failure);
+    },
     onTextEntry: (request, reply) => {
       // Text entry is external to action-frame replay. The name or code may enter subsequent game state.
       textEntryUsed = true;
@@ -446,7 +459,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
-  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, sceneLoading }) => {
+  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave, sceneLoading }) => {
     if (!textEntryUsed) {
       if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
       void recordKeyframe();
@@ -471,7 +484,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     updateOverlayEnabled();
     viewport.sendNow();
     settings.resend();
-    options.onReady?.(normalizedManifest, marks, startupHold === true, sceneLoading);
+    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true, sceneLoading);
   });
   bridge.on('haptics.pulse', ({ pattern }) => haptics.pulse(pattern));
   bridge.on('save.write', (payload) => options.onSaveWrite?.(payload));

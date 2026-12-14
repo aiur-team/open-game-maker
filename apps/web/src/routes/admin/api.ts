@@ -141,11 +141,13 @@ export function useAdminSettings() {
   });
 }
 
-export function useAdminBudget(refetchOnMount?: 'always') {
+export function useAdminBudget(enabledOrRefetch: boolean | 'always' = true) {
+  const refetchOnMount = enabledOrRefetch === 'always' ? enabledOrRefetch : undefined;
   return useQuery({
     queryKey: adminKeys.budget(),
     queryFn: ({ signal }) =>
       withDeadline(signal, (requestSignal) => adminRequest<AdminBudget>('/admin/budget', { signal: requestSignal })),
+    enabled: enabledOrRefetch !== false,
     retry: false,
     ...(refetchOnMount && { refetchOnMount }),
   });

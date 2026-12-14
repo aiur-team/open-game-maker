@@ -16,7 +16,7 @@ import {
   type SceneRevision,
   type Scenery,
 } from '@ogm/contracts';
-import { migrateScene } from '@ogm/design-log';
+import { migrateScene, sha256Canonical } from '@ogm/design-log';
 
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const runFile = promisify(execFile);
@@ -153,6 +153,8 @@ export type SceneSummary = {
   ticket?: string;
   /** Each agent ticket that wrote a revision, with the latest revision it wrote: what its review card opens. */
   agents: Record<string, number>;
+  /** Content identity for a repository head, used by runtime enumeration. */
+  hash?: string;
 };
 
 /** A scene's list entry from its committed log (revisions 1..rev in order). */
@@ -175,7 +177,12 @@ export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSu
 export type SceneFiles = { head: SceneHead; log: SceneRevision[] };
 
 /** One scene's committed head and log, read the way `gm scene pull` reads them; undefined when pull would refuse it. */
-async function readSceneIn(dir: string, id: string, game?: string): Promise<SceneFiles | undefined> {
+async function readSceneIn(
+  dir: string,
+  id: string,
+  game?: string | ReadonlySet<string>,
+  strict = false,
+): Promise<SceneFiles | undefined> {
   if (!SceneIdSchema.safeParse(id).success) return undefined;
   try {
     const head = JSON.parse(await readFile(await contained(dir, `${id}.scene.json`), 'utf8')) as {
@@ -183,17 +190,21 @@ async function readSceneIn(dir: string, id: string, game?: string): Promise<Scen
       doc?: unknown;
     };
     const rev = head.rev;
-    if (typeof rev !== 'number' || !Number.isInteger(rev) || rev < 1) return undefined;
+    if (rev === 0) return undefined;
+    if (typeof rev !== 'number' || !Number.isSafeInteger(rev) || rev < 1) throw new Error('invalid scene revision');
     const doc = migrateScene(head.doc).doc;
-    if (doc.scene !== id || (game !== undefined && doc.game !== game)) return undefined;
+    if (typeof game === 'string' ? doc.game !== game : game !== undefined && !game.has(doc.game)) return undefined;
+    if (doc.scene !== id) throw new Error('scene document does not match its filename');
     const lines = (await readFile(await contained(dir, `${id}.revs.jsonl`), 'utf8'))
       .split('\n')
       .filter((line) => line.trim())
       .slice(0, rev);
     const log = lines.map((line) => SceneRevisionSchema.parse(JSON.parse(line)));
-    if (log.length !== rev || log.some((revision, index) => revision.rev !== index + 1)) return undefined;
+    if (log.length !== rev || log.some((revision, index) => revision.rev !== index + 1))
+      throw new Error('incomplete scene revision history');
     return { head: { rev, doc }, log };
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return undefined;
   }
 }
@@ -201,11 +212,25 @@ async function readSceneIn(dir: string, id: string, game?: string): Promise<Scen
 async function scenesDir(checkout: string, gamePath: string): Promise<string | undefined> {
   const root = await contained(checkout, gamePath);
   try {
-    return await contained(root, 'scenes');
+    await lstat(join(root, 'scenes'));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
+  // Resolve separately so a dangling or escaping symlink is unavailable, not an absent directory.
+  return contained(root, 'scenes');
+}
+
+/** A scene document committed in the game's checkout (`scenes/<scene>.scene.json` and its log), if `gm scene pull` would accept it. */
+export async function readSceneFiles(
+  checkout: string,
+  gamePath: string,
+  id: string,
+  options: { gameSlugs?: ReadonlySet<string>; strict?: boolean } = {},
+): Promise<SceneFiles | undefined> {
+  const dir = await scenesDir(checkout, gamePath);
+  if (!dir || (options.strict && !(await sceneFilesExist(checkout, gamePath, id)))) return undefined;
+  return readSceneIn(dir, id, options.gameSlugs, options.strict);
 }
 
 /** Reserve even invalid or incomplete repository scenes; creating over one would hide its history. */
@@ -231,27 +256,30 @@ export async function sceneFilesExist(checkout: string, gamePath: string, id: st
   return false;
 }
 
-/** A scene document committed in the game's checkout (`scenes/<scene>.scene.json` and its log), if `gm scene pull` would accept it. */
-export async function readSceneFiles(checkout: string, gamePath: string, id: string): Promise<SceneFiles | undefined> {
-  const dir = await scenesDir(checkout, gamePath);
-  return dir ? readSceneIn(dir, id) : undefined;
-}
-
 /**
  * The game's scene documents (`scenes/<scene>.scene.json` heads, #1207), each with who wrote its head revision. Each is
  * read the way `gm scene pull` reads it: the head holds a valid document for that scene, and its log holds revisions
- * 1..rev in order (lines after `rev` never committed). A scene that `gm scene pull` would refuse is left out.
+ * 1..rev in order (lines after `rev` never committed). Invalid scenes are left out unless strict validation is enabled.
  */
-export async function listSceneDocs(checkout: string, gamePath: string, game?: string): Promise<SceneSummary[]> {
+export async function listSceneDocs(
+  checkout: string,
+  gamePath: string,
+  game?: string | ReadonlySet<string>,
+  exclude: ReadonlySet<string> = new Set(),
+  withHash = false,
+  strict = false,
+): Promise<SceneSummary[]> {
   const dir = await scenesDir(checkout, gamePath);
   if (!dir) return [];
   const scenes: SceneSummary[] = [];
   for (const name of (await readdir(dir)).sort()) {
     if (!name.endsWith('.scene.json')) continue;
     const id = name.slice(0, -'.scene.json'.length);
-    const files = await readSceneIn(dir, id, game);
+    if (exclude.has(id)) continue;
+    const files = await readSceneIn(dir, id, game, strict);
     if (!files) continue;
-    scenes.push(sceneSummary(id, files.log));
+    const summary = sceneSummary(id, files.log);
+    scenes.push(withHash ? { ...summary, hash: sha256Canonical(files.head.doc) } : summary);
   }
   return scenes;
 }

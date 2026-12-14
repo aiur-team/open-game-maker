@@ -48,7 +48,7 @@ manifest with `gm build assets` before running the template's Vite build.
 
 ## Releases
 
-Every publish is a release. Versions are Git branches with their own builds, so a creator can try an idea without touching what players see.
+Every publish is a release. Creators can preview design changes on an editable copy. Map maker saves update a scene shared by the whole game. Agent jobs build from the main version.
 
 ## Handheld export
 

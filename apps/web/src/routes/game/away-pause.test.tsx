@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveData } from '@ogm/contracts/browser';
 
 import type { GameFrameController } from '../../features/editor/frame';
-import { FOCUS_POLL_MS, useAwayPause, useEarlyAwayHold } from './away-pause';
+import { FOCUS_POLL_MS, readAway, useAwayPause, useEarlyAwayHold } from './away-pause';
 
 function fakeFrame() {
   const saveListeners = new Set<(save: SaveData<unknown>) => void>();
@@ -80,6 +80,19 @@ describe('useAwayPause (#874)', () => {
     rerender({ ...initial, captureSaves: true });
     expect(frame.observeSaveWrite).toHaveBeenCalledOnce();
     expect(frame.onSaveWrite).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unconfirmed cloud save available only to the player who loaded it', () => {
+    const { controller } = fakeFrame();
+    const save = { saveSchemaVersion: 1, data: { checkpoint: 'loaded' } };
+    const owner = mount({ frame: controller, playerId: 'owner' });
+    act(() => owner.result.current.onSaveSnapshot(save));
+    owner.unmount();
+
+    expect(readAway('game', 'b1', 'owner')?.save).toEqual(save);
+    expect(readAway('game', 'b1', 'other')).toBeUndefined();
+    const other = mount({ frame: controller, playerId: 'other' });
+    expect(other.openMenu).not.toHaveBeenCalled();
   });
 
   it('opens the menu if the document is already hidden when tracking starts', () => {
