@@ -50,6 +50,9 @@ def pack(slug, card_uses=None, pack_json=None):
 
 def setUpModule():
     (ROOT / 'state').mkdir(parents=True, exist_ok=True)
+    # The broker reads the image model from a host file; CI has none.
+    write(ROOT / 'image-model.json', {'model': 'test-model', 'effort': 'max', 'api_usd_per_mtok': {}})
+    mb.IMAGE_MODEL = str(ROOT / 'image-model.json')
     (WS / '.gm-mock' / 'requests').mkdir(parents=True, exist_ok=True)
     (WS / '.gm-mock' / 'done').mkdir(parents=True, exist_ok=True)
     LIB.mkdir(parents=True, exist_ok=True)
