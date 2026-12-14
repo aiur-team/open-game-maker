@@ -1,7 +1,7 @@
 # Canvas sign-off
 
-Kevin's verdict on each page and artboard of the canvas export (version 1797138793-33e7), as of 2026-12-12. Sources:
-his review of the r12 Editor v2 cards (#2871, 2026-12-12, applied as r13), the Editor v2 design pass (#2871, 2026-12-12, r12), his wave 11 Needs-changes note on the cost estimate (#2622, 2026-12-12, applied as r11), his wave 10 Needs-changes note on two-way voice (#2617, 2026-12-12, applied as r10), his wave 8 Needs-changes notes (2026-12-12, applied as r9), his wave 7 Needs-changes notes (2026-12-12, applied as r8), his review notes on the handheld and held screens (2026-12-12, relayed by the Executor; applied as r7), his Settings wave 4 approval (#2583, 2026-12-12), the Executor's held-screens and handheld passes (2026-12-12), his wave review of 2026-12-12 (relayed by the coordinator),
+Kevin's verdict on each page and artboard of the canvas export (version 1797138793-33e7), as of 2026-12-13. Sources:
+his review of the r13 Editor v2 cards (#2871, 2026-12-13), his review of the r12 Editor v2 cards (#2871, 2026-12-12, applied as r13), the Editor v2 design pass (#2871, 2026-12-12, r12), his wave 11 Needs-changes note on the cost estimate (#2622, 2026-12-12, applied as r11), his wave 10 Needs-changes note on two-way voice (#2617, 2026-12-12, applied as r10), his wave 8 Needs-changes notes (2026-12-12, applied as r9), his wave 7 Needs-changes notes (2026-12-12, applied as r8), his review notes on the handheld and held screens (2026-12-12, relayed by the Executor; applied as r7), his Settings wave 4 approval (#2583, 2026-12-12), the Executor's held-screens and handheld passes (2026-12-12), his wave review of 2026-12-12 (relayed by the coordinator),
 his picks on the review page (relayed on #2502), his approvals of the menu rows (flat, like prod), Toast, orbs and
 pills, the New Game sound phone views and the effects view (relayed by the coordinator, 2026-12-11), the asset browser review (#2538), the Resources review (#2539),
 themes (#2489), the chat bar (#2490) and the UI library cards (#2422, #2423). The canvas had no comments.
@@ -142,15 +142,18 @@ The sound browser also follows the one asset browser (ABSound, below).
 | V2CellarArenaDesktop | signed off (r12 review) | approved | none | r12 |
 | V2CellarArena, V2CellarArenaLandscape | no verdict yet (left unpicked in the r12 review) | — | unchanged since r12 | r12 |
 | V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop | signed off (r12 review) | approved | none | r12 |
-| V2BlobsStage, V2BlobsStageLandscape, V2BlobsStageDesktop | changes requested; applied (r13): removed | "map now makes no sense with new redesign and background, remove that tab" | the Stage tab and its three artboards are gone from the canvas | r13 |
-| V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop | signed off (r12 review); Stage tile removed in r13, awaiting his look | approved | the category nav is Rules and Sound (no Stage tile) | r13 |
+| V2BlobsStage, V2BlobsStageLandscape, V2BlobsStageDesktop | superseded: removed in r13, removal approved (r13 card, 2026-12-13) | "map now makes no sense with new redesign and background, remove that tab" | the Stage tab and its three artboards are gone from the canvas | r13 |
+| V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop | signed off (r13 card, 2026-12-13) | approved | the category nav is Rules and Sound (no Stage tile) | r13 |
 | V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop | signed off (r12 review) | approved | none | r12 |
-| V2LokiTuning, V2LokiTuningLandscape, V2LokiTuningDesktop | changes requested; applied (r13), awaiting his look | "add top level arena to choose between all enemies and stats to test" | an Arena tile before Tuning in the category nav | r13 |
-| V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop | new (r13); awaiting his look | (as above) | new: Arena › Enemies or Bosses, the picked one's health, damage, speed and count, Test | r13 |
+| V2LokiTuning, V2LokiTuningLandscape | signed off (r13 card, 2026-12-13) | "add top level arena to choose between all enemies and stats to test", then approved | an Arena tile before Tuning in the category nav | r13 |
+| V2LokiTuningDesktop | changes requested; applied (r13); not listed in the r13 card verdict | "add top level arena to choose between all enemies and stats to test" | an Arena tile before Tuning in the category nav | r13 |
+| V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop | signed off (r13 card, 2026-12-13) | approved | Arena › Enemies or Bosses, the picked one's health, damage, speed and count, Test | r13 |
 | V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop | signed off (r12 review) | approved | none | r12 |
-| V2PlaceDrag, V2PlaceDrop, V2PlaceEdit, V2PlacePlay | changes requested; applied (r13), awaiting his look | "no background once you drag off the card, make item start to animate if it has an idle animation. some of the chosen settings aren't needed like "placement" and some should be sliders not buttons" | the dragged brute has no card behind it and plays an idle loop (Place 1–3); Place 4 unchanged | r13 |
-| V2SceneNew, V2SceneFloors, V2SceneCrypt, V2SceneSettings, V2ScenePool, V2SceneTry | changes requested; applied (r13), awaiting his look | (as above) | the dragged gravestone has no card behind it (no idle: it has none); How often is a slider | r13 |
-| V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape | changes requested; applied (r13), awaiting his look | (as above) | no Placement; Quick spawn, Floor shown and Scenes are sliders | r13 |
+| V2PlaceDrag | signed off (r13 card, 2026-12-13) | "no background once you drag off the card, make item start to animate if it has an idle animation. some of the chosen settings aren't needed like "placement" and some should be sliders not buttons", then approved | the dragged brute has no card behind it and plays an idle loop | r13 |
+| V2PlaceDrop, V2PlaceEdit, V2PlacePlay | signed off with notes (r12 review: all 13 flow artboards approved); notes applied (r13) | (as above) | Place 2 and 3 play the idle loop; Place 4 unchanged | r13 |
+| V2SceneCrypt | signed off (r13 card, 2026-12-13) | (as above), then approved | the dragged gravestone has no card behind it (no idle: it has none) | r13 |
+| V2SceneNew, V2SceneFloors, V2SceneSettings, V2ScenePool, V2SceneTry | signed off with notes (r12 review); notes applied (r13) | (as above) | How often is a slider | r13 |
+| V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape | signed off with notes (r12 review); notes applied (r13) | (as above) | no Placement; Quick spawn, Floor shown and Scenes are sliders | r13 |
 | V2NavCollapsed, V2NavCollapsedLandscape | signed off (r12 review) | approved | none | r12 |
 
 ## Play / Edit test
