@@ -8,10 +8,11 @@ import {
   dictationFailure,
   dictationAttemptHealth,
   dictationSocketHealth,
-  endVoiceConversation,
   elevenLabsUsage,
+  installFakeMic,
   LABELS,
   openNewGameChat,
+  playedReplySeconds,
   startVoiceFromDictation,
   tallyFrames,
   twoWayFailure,
@@ -24,6 +25,43 @@ import { gm, tempDir } from './helpers.js';
 afterEach(() => vi.unstubAllGlobals());
 
 const frame = (value: Record<string, unknown>) => JSON.stringify(value);
+
+it('records the PCM contents only when the started buffer is connected to the speakers', () => {
+  const samples = new Float32Array(320);
+  samples.set([1 / 32768, -2 / 32768]);
+  const pcm = Buffer.alloc(640);
+  pcm.writeInt16LE(1, 0);
+  pcm.writeInt16LE(-2, 2);
+  class Source {
+    context = { state: 'running', destination: {} };
+    buffer = { duration: 0.02, sampleRate: 16_000, numberOfChannels: 1, getChannelData: () => samples };
+    connect(destination: object) {
+      return destination;
+    }
+    disconnect() {}
+    start() {}
+  }
+  const window = {};
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('navigator', { audioSession: { type: 'auto' } });
+  vi.stubGlobal('AudioBufferSourceNode', Source);
+  installFakeMic({});
+
+  const disconnected = new Source();
+  disconnected.connect({});
+  disconnected.start();
+  const detached = new Source();
+  detached.connect(detached.context.destination);
+  detached.disconnect();
+  detached.start();
+  expect(window).toHaveProperty('__ogmFakeMic.playedAudio', {});
+
+  const speaker = new Source();
+  expect(speaker.connect(speaker.context.destination)).toBe(speaker.context.destination);
+  speaker.start();
+
+  expect(window).toHaveProperty('__ogmFakeMic.playedAudio', { [`pcm_16000:${pcm.toString('base64')}`]: 0.02 });
+});
 
 it('requires a final transcript and clean end on the dictation socket', () => {
   const final = frame({ type: 'transcript', kind: 'final', text: 'hello' });
@@ -153,19 +191,6 @@ it('cancels a failed dictation before releasing the mouse', async () => {
   expect(actions).toEqual(['cancel', 'release']);
 });
 
-it('fails the two-way check when the end voice control is unavailable', async () => {
-  const dialog = {
-    getByRole: () => ({
-      click: async () => {
-        throw new Error('missing end control');
-      },
-    }),
-  };
-  await expect(endVoiceConversation(dialog as unknown as Parameters<typeof endVoiceConversation>[0])).rejects.toThrow(
-    'missing end control',
-  );
-});
-
 it.each([false, true])('records each voice failure even when screenshot capture fails: %s', async (captureFails) => {
   const out = tempDir();
   const locator = {
@@ -248,6 +273,7 @@ describe('voice socket tally (#879)', () => {
       agentText: ['Yes, I can.'],
       agentAudioFrames: 2,
       agentAudioBytes: 9,
+      replyAudioFrames: 2,
       errors: [],
     });
   });
@@ -273,12 +299,20 @@ describe('verdicts', () => {
     expect(dictationFailure('Hello there')).toMatch(/not the clip's words/);
   });
 
-  const heard = tallyFrames([frame({ type: 'agent_audio', turn_id: 't', format: 'pcm', data_b64: 'AAAA' })]);
+  const creatorTurn = frame({ type: 'transcript', kind: 'final', text: 'Hello, can you hear me?' });
+  const audio = frame({ type: 'agent_audio', turn_id: 't', format: 'pcm_16000', data_b64: 'AAAA' });
+  const heard = tallyFrames([creatorTurn, audio]);
 
-  it('passes two-way only when audio came back, played, and the creator turn is stored in the chat', () => {
-    expect(twoWayFailure(heard, 1.2, [{ actor: 'creator', text: 'Hello, can you hear me?' }])).toBeNull();
-    expect(twoWayFailure(tallyFrames([]), 0, [{ actor: 'creator', text: 'Hello' }])).toBe(
-      'no agent audio streamed back',
+  it('passes two-way only when audio played and both sides of the exchange are stored in the chat', () => {
+    const creator = { actor: 'creator', text: 'Hello, can you hear me?' };
+    const greeting = { actor: 'agent', text: 'Hi there' };
+    const reply = { actor: 'agent', text: 'Yes, I can hear you.' };
+    expect(twoWayFailure(heard, 1.2, [greeting, creator, reply])).toBeNull();
+    expect(twoWayFailure(heard, 1.2, [greeting, creator])).toBe(
+      "no transcript of the agent's reply was stored in the chat",
+    );
+    expect(twoWayFailure(tallyFrames([]), 0, [creator, reply])).toBe(
+      'no agent audio streamed back after the creator spoke',
     );
     expect(twoWayFailure(heard, 1.2, [])).toBe("no transcript of the creator's turn was stored in the chat");
     expect(twoWayFailure(heard, 1.2, [{ actor: 'creator', text: ' ' }])).toBe(
@@ -290,21 +324,56 @@ describe('verdicts', () => {
     );
   });
 
+  it('rejects greeting audio even when the actual reply has a caption', () => {
+    const reply = frame({ type: 'agent_text', turn_id: 'reply', text: 'Yes, I can.', final: true });
+    const tally = tallyFrames([audio, creatorTurn, reply]);
+    expect(tally.agentAudioFrames).toBe(1);
+    expect(
+      twoWayFailure(tally, 1.2, [
+        { actor: 'creator', text: 'Hello' },
+        { actor: 'agent', text: 'Yes, I can.' },
+      ]),
+    ).toBe('no agent audio streamed back after the creator spoke');
+  });
+
+  it('requires actual reply playback and a final caption before hanging up', () => {
+    const greeting = frame({ type: 'agent_text', turn_id: 'greeting', text: 'Hi', final: false });
+    const greetingAudio = frame({
+      type: 'agent_audio',
+      turn_id: 'greeting',
+      format: 'pcm_16000',
+      data_b64: 'AQABAA==',
+    });
+    const greetingFinal = frame({ type: 'agent_text', turn_id: 'greeting', text: 'Hi there.', final: true });
+    const partialReply = frame({ type: 'agent_text', turn_id: 'reply-text', text: 'Yes', final: false });
+    const finalReply = frame({ type: 'agent_text', turn_id: 'reply-text', text: 'Yes, I can.', final: true });
+    const frames = [greeting, greetingAudio, creatorTurn, greetingFinal, audio, partialReply];
+    const greetingPlayback = { 'pcm_16000:AQABAA==': 1 };
+    const bothPlayed = { ...greetingPlayback, 'pcm_16000:AAAA': 0.8 };
+
+    expect(playedReplySeconds(frames, bothPlayed)).toBe(0);
+    expect(playedReplySeconds([...frames, finalReply], greetingPlayback)).toBe(0);
+    expect(playedReplySeconds([...frames, finalReply], bothPlayed)).toBe(0.8);
+  });
+
   // Frames the app cannot decode never reach the speaker; Kevin would hear nothing, so the check must fail.
   it('fails two-way when audio frames arrived but the app played none of them', () => {
-    expect(twoWayFailure(heard, 0, [{ actor: 'creator', text: 'Hello' }])).toBe(
-      'the agent audio arrived but the app played none of it',
-    );
+    expect(
+      twoWayFailure(heard, 0, [
+        { actor: 'creator', text: 'Hello' },
+        { actor: 'agent', text: 'Yes, I can.' },
+      ]),
+    ).toBe('agent audio arrived but the app played none after the prompt');
   });
 
   it('fails two-way when the host reported an error, even with audio', () => {
-    const tally = tallyFrames([
-      frame({ type: 'agent_audio', turn_id: 't', format: 'pcm', data_b64: 'AAAA' }),
-      frame({ type: 'error', code: 'transcript_store_failed' }),
-    ]);
-    expect(twoWayFailure(tally, 1, [{ actor: 'creator', text: 'Hello' }])).toBe(
-      'the voice socket sent errors: transcript_store_failed',
-    );
+    const tally = tallyFrames([creatorTurn, audio, frame({ type: 'error', code: 'transcript_store_failed' })]);
+    expect(
+      twoWayFailure(tally, 1, [
+        { actor: 'creator', text: 'Hello' },
+        { actor: 'agent', text: 'Yes, I can.' },
+      ]),
+    ).toBe('the voice socket sent errors: transcript_store_failed');
   });
 });
 

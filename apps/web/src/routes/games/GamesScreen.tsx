@@ -1,3 +1,4 @@
+import { refreshScrollParallax, refreshScrollParallaxDuring } from '../../components/glass/scroll-parallax';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
@@ -161,6 +162,7 @@ export function GamesScreen({
   const setupBlocked = selected && isGameSetupIncomplete(selected);
   const branchesQuery = useBranches(selected?.delistedAt || setupBlocked ? null : (selected?.id ?? null));
   const branches = branchesQuery.data ?? [];
+  const showRetry = gamesQuery.isError || branchesQuery.isError;
   const gridRef = useRef<HTMLDivElement>(null);
   const pendingRects = useRef<TileRects | null>(null);
   const pendingFocusId = useRef<string | null>(null);
@@ -172,7 +174,11 @@ export function GamesScreen({
   const activeJobs = useMemo(() => indexActiveJobs(jobs), [jobs]);
   const sortedGames = useMemo(() => sortGames(games, activeJobs), [games, activeJobs]);
   const selectedIndex = selected ? sortedGames.findIndex((game) => game.id === selected.id) : null;
-  const gridCapacity = useGridCapacity(gridRef, sortedGames.length > 0);
+  const gridCapacity = useGridCapacity(
+    gridRef,
+    sortedGames.length > 0 && (!gamesQuery.isPending || Boolean(editSnapshot)),
+    refreshScrollParallax,
+  );
   const initialViewChosen = useRef(false);
   const fitsThumbnailRow = gridCapacity !== null && sortedGames.length <= gridCapacity;
 
@@ -338,6 +344,8 @@ export function GamesScreen({
         glideCover(grid, before, cover);
       }
       glideTiles(grid, before);
+      const animations = [...grid.querySelectorAll('[data-game-id]')].flatMap((cell) => cell.getAnimations?.() ?? []);
+      refreshScrollParallaxDuring(animations);
       pendingCovers.current = null;
       pendingRects.current = null;
       previousRects.current = nextRects;
@@ -347,6 +355,9 @@ export function GamesScreen({
       previousCovers.current = measureCovers(grid);
     };
   }, [sortedGames, selectedId, gamesQuery.isPending, location.state]);
+
+  // A retry line above the grid can shift every card without resizing the grid.
+  useLayoutEffect(refreshScrollParallax, [showRetry]);
 
   useLayoutEffect(() => {
     gamesTestSnapshot.selected = selected?.id ?? null;
@@ -386,7 +397,7 @@ export function GamesScreen({
         <RetryLine onRetry={() => void gamesQuery.refetch()} />
       ) : (
         <>
-          {(gamesQuery.isError || branchesQuery.isError) && (
+          {showRetry && (
             <RetryLine
               onRetry={() => void Promise.all([gamesQuery.refetch(), jobsQuery.refetch(), branchesQuery.refetch()])}
             />

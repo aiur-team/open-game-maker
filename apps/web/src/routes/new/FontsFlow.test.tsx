@@ -52,10 +52,13 @@ it('retains both font choices when moving back and sends them into the scope dra
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(JSON.parse(screen.getByTestId('scope').textContent!).fonts).toEqual({
     title: { assetId: 'a', bold: false, italic: false },
     gameText: { assetId: 'b', bold: false, italic: false },
   });
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(

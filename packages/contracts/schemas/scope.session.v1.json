@@ -39,6 +39,11 @@
     "choices": {
       "type": "object",
       "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
         "genre": {
           "type": "string",
           "minLength": 1,

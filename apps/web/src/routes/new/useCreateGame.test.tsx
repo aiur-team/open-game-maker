@@ -129,4 +129,44 @@ describe('useCreateGame', () => {
     });
     expect(JSON.parse(fetch.mock.calls[3]![1]!.body as string)).toEqual({ title: 'Epic Puzzle', preserveSlug: true });
   });
+
+  it('updates the logo on the retained game if the creator changes their pick before retrying Finish', async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json({ id: 'g_1' }));
+    vi.stubGlobal('fetch', fetch);
+    const { result } = renderHook(() => useCreateGame());
+
+    await act(async () => {
+      await result.current({}, { title: 'Cozy Adventure', logo: { requestId: 'logos', index: 0 } });
+      await result.current({}, { title: 'Cozy Adventure', logo: { requestId: 'logos', index: 0 } });
+      await result.current({}, { title: 'Lantern Hollow', logo: { requestId: 'edited', index: 1 } });
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenLastCalledWith('/api/v1/games/g_1', expect.objectContaining({ method: 'PATCH' }));
+    expect(JSON.parse(fetch.mock.calls[1]![1]!.body as string)).toEqual({
+      title: 'Lantern Hollow',
+      preserveSlug: true,
+      logo: { requestId: 'edited', index: 1 },
+    });
+  });
+
+  it('resends the logo selection with a new title', async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json({ id: 'g_1' }));
+    vi.stubGlobal('fetch', fetch);
+    const { result } = renderHook(() => useCreateGame());
+    const logo = { requestKey: 'd63cf3fb-d692-459c-b171-639fdc407cf8' };
+
+    await act(async () => {
+      await result.current({}, { title: 'Cozy Adventure', logo });
+      await result.current({}, { title: 'Lantern Hollow', logo });
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenLastCalledWith('/api/v1/games/g_1', expect.objectContaining({ method: 'PATCH' }));
+    expect(JSON.parse(fetch.mock.calls[1]![1]!.body as string)).toEqual({
+      title: 'Lantern Hollow',
+      preserveSlug: true,
+      logo,
+    });
+  });
 });

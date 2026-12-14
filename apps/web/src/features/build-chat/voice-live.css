@@ -1,0 +1,127 @@
+.voice-live {
+  --voice-live-controls-bottom: max(env(safe-area-inset-bottom), min(56px, 6.65dvh));
+}
+
+.voice-live-orb {
+  position: absolute;
+  left: 50%;
+  top: min(150px, 17.78%);
+  width: min(220px, 31dvh, 60vw);
+  transform: translateX(-50%);
+}
+
+.voice-live-time {
+  position: absolute;
+  inset-inline: 0;
+  top: max(22px, env(safe-area-inset-top));
+  display: flex;
+  justify-content: center;
+}
+
+.voice-live-transcript {
+  position: absolute;
+  top: min(392px, 46.45%);
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(var(--voice-live-controls-bottom) + 100px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ogm-ink-rule) transparent;
+}
+
+.voice-live-messages {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 100%;
+  overflow-wrap: anywhere;
+}
+
+.voice-live-transcript:focus-visible {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
+}
+
+.voice-live-speaker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.voice-live-controls {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--voice-live-controls-bottom);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(28px, 7.2vw);
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .voice-live-orb {
+    left: max(8.3%, env(safe-area-inset-left));
+    top: 50%;
+    width: min(240px, 28.44vw, 61.54dvh);
+    transform: translateY(-50%);
+  }
+
+  .voice-live-copy {
+    position: absolute;
+    left: 42.65%;
+    right: max(15.4%, calc(env(safe-area-inset-right) + 84px));
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: min(22px, 5.65dvh);
+  }
+
+  .voice-live-time,
+  .voice-live-transcript {
+    position: static;
+  }
+
+  .voice-live-transcript {
+    height: min(286px, 73.34dvh);
+  }
+
+  .voice-live-controls {
+    --ogm-orb-fab: clamp(44px, 16.41dvh, 64px);
+    --ogm-voice-end-size: clamp(50px, 19.49dvh, 76px);
+    left: auto;
+    right: max(30px, env(safe-area-inset-right));
+    top: 0;
+    bottom: 0;
+    flex-direction: column;
+    gap: min(14px, 3.6dvh);
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 541px) {
+  .voice-live {
+    --voice-live-controls-bottom: min(72px, 8%);
+  }
+
+  .voice-live-time {
+    top: max(36px, env(safe-area-inset-top));
+  }
+
+  .voice-live-orb {
+    width: min(300px, 34dvh);
+  }
+
+  .voice-live-transcript {
+    top: min(478px, 53.11%);
+    left: max(16px, env(safe-area-inset-left), calc((100% - 640px) / 2));
+    right: max(16px, env(safe-area-inset-right), calc((100% - 640px) / 2));
+    bottom: calc(var(--voice-live-controls-bottom) + 104px);
+    --ogm-component-message-font: 600 calc(17px * var(--ogm-text-scale, 1)) / 1.38 var(--ogm-font-body);
+    --ogm-voice-caret-height: 19px;
+  }
+}

@@ -59,11 +59,13 @@ export function useInitialFocus(id: string): void {
 }
 
 function cycleZone(dir: 'prev' | 'next'): void {
-  const zones = [...document.querySelectorAll<HTMLElement>('[data-focus-zone]')].filter(
+  const active = document.activeElement;
+  const scope = active?.closest('[aria-modal="true"]') ?? document;
+  const zones = [...scope.querySelectorAll<HTMLElement>('[data-focus-zone]')].filter(
     (zone) => !zone.closest('[hidden], [inert]'),
   );
   if (zones.length === 0) return;
-  const current = zones.findIndex((z) => z.contains(document.activeElement));
+  const current = zones.findIndex((z) => z.contains(active));
   const step = dir === 'next' ? 1 : -1;
   const next = zones[(current + step + zones.length) % zones.length]!;
   setFocus(next.dataset.focusZone!);
