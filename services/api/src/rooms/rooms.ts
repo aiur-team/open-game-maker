@@ -1,8 +1,7 @@
-import type { Principal, RoomPin } from '@ogm/contracts';
+import type { Principal } from '@ogm/contracts';
 import { LIMITS } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
-import { signGrant } from '@ogm/room-protocol';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
@@ -12,6 +11,8 @@ import { currentPublishedBuild } from '../artifacts/published.js';
 import { createInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
 import { getGameAccess, hasGameGrant, requireGameVisibility } from '../games/games.js';
+import { requireDeviceMatch, type RoomPrincipal } from './device.js';
+import { grantResponse, type RoomGrantResponse } from './grant.js';
 import { createRelayRoom, invalidateRelayRoomUser, relayRoomOptions, revokeRelayRoom } from './client.js';
 import { openRoomShare } from './share.js';
 
@@ -19,14 +20,6 @@ const ROOM_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 type RoomRow = typeof schema.rooms.$inferSelect;
-type RoomGrantResponse = {
-  roomId: string;
-  grant: string;
-  pin: RoomPin;
-  roomsUrl: string;
-  initialPhase: RoomRow['initialPhase'];
-};
-
 type RelayOptions = NonNullable<Awaited<ReturnType<typeof relayRoomOptions>>>;
 type RoomChoice = { room: RoomRow; options?: RelayOptions };
 const pendingCreations = new WeakMap<AppDeps, Map<string, Promise<RoomChoice>>>();
@@ -48,7 +41,7 @@ type GameRow = typeof schema.games.$inferSelect;
 
 /** The right to play a game, shared by hosting and joining its rooms. */
 // A room is open to anyone who may play its game: no family or friends gate (core#2270).
-function requirePlayAccess(deps: AppDeps, principal: UserPrincipal, game: GameRow): void {
+function requirePlayAccess(deps: AppDeps, principal: RoomPrincipal, game: GameRow): void {
   const actor = actorFromPrincipal(principal);
   requireGameVisibility(game, actor);
   requireAuthorization(
@@ -62,41 +55,9 @@ function requirePlayAccess(deps: AppDeps, principal: UserPrincipal, game: GameRo
   );
 }
 
-function requireName(name: string): string {
-  const normalized = name.trim();
-  if (!normalized || normalized.length > 40) throw new HttpError(503, 'display_name_unavailable');
-  return normalized;
-}
-
-function roomsUrl(deps: AppDeps): string {
-  return `${deps.config.publicOrigin.replace(/\/$/, '')}/ws/rooms`;
-}
-
-async function grantResponse(
-  deps: AppDeps,
-  room: RoomRow,
-  userId: string,
-  role: 'owner' | 'player',
-  displayName: string,
-  nowMs: number,
-): Promise<RoomGrantResponse> {
-  if (room.endedAt) throw new HttpError(410, 'room_ended');
-  return {
-    roomId: room.id,
-    grant: await signGrant(
-      { sub: userId, roomId: room.id, gameId: room.gameId, role, name: requireName(displayName) },
-      deps.config.roomGrantSecret,
-      nowMs,
-    ),
-    pin: { gameId: room.gameId, branchId: room.branchId, buildId: room.buildId },
-    roomsUrl: roomsUrl(deps),
-    initialPhase: room.initialPhase,
-  };
-}
-
 export async function createRoom(
   deps: AppDeps,
-  principal: UserPrincipal,
+  principal: RoomPrincipal,
   input: {
     gameId: string;
     branchId: string;
@@ -222,7 +183,7 @@ export async function createRoom(
       throw new HttpError(409, 'room_options_mismatch');
     }
   }
-  return grantResponse(deps, room, principal.userId, 'owner', principal.displayName, nowMs);
+  return grantResponse(deps, room, principal, 'owner', nowMs);
 
   function matches(room: RoomRow, options: RelayOptions): boolean {
     return (
@@ -270,7 +231,7 @@ export async function createRoomInvitation(
 
 export async function joinRoom(
   deps: AppDeps,
-  principal: UserPrincipal,
+  principal: RoomPrincipal,
   token: string,
   nowMs = Date.now(),
   expectedPin?: { gameId: string; branchId: string; buildId: string },
@@ -291,6 +252,7 @@ export async function joinRoom(
 
   const room = deps.db.select().from(schema.rooms).where(eq(schema.rooms.id, invitation.roomId)).get();
   if (!room || room.gameId !== invitation.gameId) throw new HttpError(410, 'invite_gone');
+  requireDeviceMatch(principal, room.initialPhase);
   if (room.endedAt) throw new HttpError(410, 'room_ended');
   if (
     expectedPin &&
@@ -344,18 +306,19 @@ export async function joinRoom(
   });
 
   const role = room.ownerId === principal.userId ? 'owner' : 'player';
-  return grantResponse(deps, room, principal.userId, role, principal.displayName, nowMs);
+  return grantResponse(deps, room, principal, role, nowMs);
 }
 
 export async function freshRoomGrant(
   deps: AppDeps,
-  principal: UserPrincipal,
+  principal: RoomPrincipal,
   roomId: string,
   nowMs = Date.now(),
 ): Promise<RoomGrantResponse> {
   const room = deps.db.select().from(schema.rooms).where(eq(schema.rooms.id, roomId)).get();
   if (!room) throw new HttpError(404, 'room_not_found');
-  if (principal.capability === 'player') {
+  requireDeviceMatch(principal, room.initialPhase);
+  if (principal.capability === 'player' || principal.deviceId) {
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, room.gameId)).get();
     if (!game) throw new HttpError(404, 'game_not_found');
     requireAuthorization(
@@ -370,7 +333,7 @@ export async function freshRoomGrant(
   }
   if (room.ownerId === principal.userId) {
     requireRoomOwner(room, principal);
-    return grantResponse(deps, room, principal.userId, 'owner', principal.displayName, nowMs);
+    return grantResponse(deps, room, principal, 'owner', nowMs);
   }
   if (getGameAccess(deps.db, room.gameId, principal.userId) === 'hide') throw new HttpError(403, 'game_hidden');
   const member = deps.db
@@ -379,7 +342,7 @@ export async function freshRoomGrant(
     .where(and(eq(schema.roomMembers.roomId, roomId), eq(schema.roomMembers.userId, principal.userId)))
     .get();
   if (!member || member.revokedAt) throw new HttpError(403, 'not_room_member');
-  return grantResponse(deps, room, principal.userId, 'player', principal.displayName, nowMs);
+  return grantResponse(deps, room, principal, 'player', nowMs);
 }
 
 export async function invalidateGameRoomAccess(

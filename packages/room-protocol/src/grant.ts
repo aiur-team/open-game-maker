@@ -7,7 +7,16 @@ import { errors, jwtVerify, SignJWT } from 'jose';
 export const GRANT_LEEWAY_SEC = 30;
 const MIN_SECRET_BYTES = 32;
 
-export type GrantClaims = { sub: string; roomId: string; gameId: string; role: Role; name: string; ttlSec?: number };
+export type GrantClaims = {
+  sub: string;
+  roomId: string;
+  gameId: string;
+  role: Role;
+  name: string;
+  ttlSec?: number;
+  buildId?: string;
+  deviceId?: string;
+};
 export type GrantResult = { ok: true; grant: RoomGrant } | { ok: false; code: 'GRANT_INVALID' | 'GRANT_EXPIRED' };
 
 /** Accepts the env string as read through @ogm/config, or raw bytes. */
