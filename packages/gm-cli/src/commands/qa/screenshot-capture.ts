@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { withBrowser } from '../../qa.js';
 import { hostEnv, request } from '../publish/index.js';
+import { hostedBuild } from '../../qa-hosted.js';
 import { captureScreenshots, validateIdentity, withoutUrls } from '../../screenshot-freshness.js';
 
 export const command: GmCommand = {
@@ -28,27 +29,21 @@ export const command: GmCommand = {
     const facts = JSON.parse(factsResponse.body) as { build?: { id?: string; gitSha?: string } };
     if (facts.build?.id !== buildId || facts.build.gitSha !== sha)
       throw new Error('requested build and SHA do not match the latest registered build');
-    const access = await request(
-      `${api}/internal/operator/games/${encodeURIComponent(slug)}/builds/${encodeURIComponent(buildId)}/access`,
-      {
-        method: 'POST',
-        headers,
-        signal: AbortSignal.timeout(20_000),
-      },
-    );
-    const grant = access.status === 200 ? (JSON.parse(access.body) as { url?: unknown }).url : undefined;
-    if (typeof grant !== 'string') throw new Error('build access unavailable for screenshot capture');
+    /* The games host sandboxes a build opened on its own, so it never boots: go through the signed-in app shell. */
+    const url = `${(ctx.env?.OGM_GAMES_ORIGIN ?? env.OGM_GAMES_ORIGIN ?? '').replace(/\/$/, '')}/g/${slug}/${buildId}/`;
+    const app = URL.canParse(url) ? hostedBuild(ctx, url) : undefined;
+    if (!app) throw new UsageError('capture needs the games origin', 'set OGM_GAMES_ORIGIN in api.env');
     await captureScreenshots(resolve(ctx.cwd, flags.out), slug, buildId, sha, async (dir, views) => {
       const { qaOpen } = await import('@ogm/gm-verify');
       try {
         return await withBrowser(ctx, (browser) =>
-          qaOpen(browser, grant, { outDir: dir, viewports: views, timeoutMs: 180_000 }),
+          qaOpen(browser, url, { outDir: dir, viewports: views, timeoutMs: 180_000, app }),
         );
       } catch (error) {
-        // eslint-disable-next-line preserve-caught-error -- a cause would print the access URL
+        // eslint-disable-next-line preserve-caught-error -- a cause would print granted frame URLs
         throw new Error(`hosted screenshot capture failed: ${withoutUrls(String(error))}`);
       } finally {
-        // The access URL is a capability; never retain the QA report alongside the images.
+        // The report can name granted frame URLs; never retain it alongside the images.
         rmSync(join(dir, 'qa-open.json'), { force: true });
       }
     });

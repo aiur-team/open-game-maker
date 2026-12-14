@@ -14,7 +14,7 @@ export function validateIdentity(slug: string, buildId: string, sha: string): vo
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('build sha must be a full lowercase commit SHA');
 }
 
-/** A hosted build's access URL is a capability, so failure text never carries a URL. */
+/** Hosted frame URLs carry access grants, so failure text never carries a URL. */
 export const withoutUrls = (text: string) => text.replace(/\b(?:https?|wss?):\/\/\S+/g, '<url>');
 
 /** Write only a complete, passing capture. Existing evidence remains usable on capture failure. */
