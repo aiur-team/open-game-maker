@@ -140,7 +140,9 @@ describe('build activity routes', () => {
     expect(members.length).toBeGreaterThan(300);
     expect(members).not.toContain('1');
   });
+});
 
+describe('build activity reads', () => {
   it('passes history and Build Order reads through with their query', async () => {
     const { get, buildActivity } = await setup();
     const page = { version: 'v', rows: [row('10')], history: { total: 1, next_cursor: null } };
