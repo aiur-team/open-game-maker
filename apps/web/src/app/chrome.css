@@ -164,6 +164,17 @@ body:has(> .studio-activity-banner) .games-screen {
   height: var(--studio-orb-size, 50px);
 }
 
+.studio-menu-control[data-play-view],
+.studio-back-button[data-play-view] {
+  top: calc(var(--safe-t) + 14px);
+}
+
+.studio-menu-control[data-play-view] {
+  right: calc(var(--safe-r) + 14px);
+  width: var(--ogm-orb-md);
+  height: var(--ogm-orb-md);
+}
+
 .studio-library-volume {
   position: absolute;
   right: 0;
@@ -178,13 +189,17 @@ body:has(> .studio-activity-banner) .games-screen {
   --ring-color: var(--ogm-role-agents);
   position: absolute;
   inset: 0;
+}
+
+.studio-menu-control:not([data-play-view]) > .studio-menu-button,
+.studio-back-button:not([data-play-view]) {
   /* The games list matches its 50px sound orb. Page headers use the compact size. */
   width: var(--studio-orb-size, 50px);
   height: var(--studio-orb-size, 50px);
 }
 
-/* Keep the floating control legible over bright game artwork. */
-.studio-menu-button[data-game-play='true'] {
+.studio-menu-control:not([data-play-view]) > .studio-menu-button[data-game-play='true'],
+.studio-back-button:not([data-play-view])[data-game-play='true'] {
   background: var(--glow-sheen), color-mix(in srgb, var(--night-3) 85%, transparent);
   color: var(--cream);
 }

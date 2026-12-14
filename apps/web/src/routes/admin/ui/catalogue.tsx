@@ -7,6 +7,7 @@ import {
   AssetTile,
   AudioAssetTile,
   CatalogueChip,
+  CatalogueIcon,
   CatalogueScopeTile,
   CatalogueSearch,
   GlassActivityBanner,
@@ -686,6 +687,7 @@ export const COLLECTIONS: Collection[] = [
           <Row>
             <GlassTag>Roguelike</GlassTag>
             <GlassTag>Co-op</GlassTag>
+            <GlassTag tone="danger">2 errors</GlassTag>
             <GlassTag size="sm">3</GlassTag>
           </Row>
         ),

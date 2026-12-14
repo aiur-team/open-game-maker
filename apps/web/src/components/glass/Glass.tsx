@@ -30,8 +30,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   /** Use the selected tone's border and elevation instead of the default glass rim. */
   rim?: 'glass' | 'tone';
   labelStyle?: 'display' | 'body';
-  /** A pressable card, or an icon pill that becomes round in short landscape viewports. */
-  shape?: 'pill' | 'card' | 'compact-orb';
+  /** Use a pressable card, a labelled portrait still, or an icon pill that rounds in short landscape viewports. */
+  shape?: 'pill' | 'card' | 'screenshot' | 'compact-orb';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -85,6 +85,8 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   badge?: ReactNode;
   /** Set false to keep the fill without the coloured action shadow. */
   glow?: boolean;
+  /** A deeper translucent fill keeps glass orbs readable over game artwork. */
+  overArtwork?: boolean;
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -97,6 +99,7 @@ export function GlassOrb({
   size = 'md',
   badge,
   glow,
+  overArtwork,
   pressed,
   className,
   type = 'button',
@@ -114,7 +117,12 @@ export function GlassOrb({
       className={orbClasses(
         tone,
         size,
-        classes(glow === false && 'ogm-no-action-glow', pressed !== undefined && 'ogm-toggle', className),
+        classes(
+          glow === false && 'ogm-no-action-glow',
+          overArtwork && 'ogm-orb-over-artwork',
+          pressed !== undefined && 'ogm-toggle',
+          className,
+        ),
       )}
     >
       {children}

@@ -200,7 +200,7 @@ it.each(['admin', 'maintainer'] as const)(
       '/api/v1/admin/games/game/delist',
       expect.objectContaining({ method: 'POST' }),
     );
-    expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Delist' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Flag abuse' })).toHaveFocus());
     fireEvent.click(screen.getByRole('button', { name: 'Flag abuse' }));
@@ -262,10 +262,10 @@ it('keeps Settings open after relisting when the library refresh fails', async (
   expect(await screen.findByText('Couldn’t refresh the library.')).toBeVisible();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Delist' })).toBeEnabled());
   expect(screen.getByRole('region', { name: 'Moon Garden spotlight' })).toBe(spotlight);
-  expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
 
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
   expect(screen.getByRole('button', { name: 'Delist' })).toBeEnabled();
 });
 
@@ -278,10 +278,10 @@ it('shows the confirmed release state when the library keeps its stale game afte
   expect(await screen.findByText('Couldn’t refresh the library.')).toBeVisible();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Coming Soon' })).toBeEnabled());
   expect(screen.queryByRole('button', { name: 'Grant access' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
 
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
   expect(screen.getByRole('button', { name: 'Coming Soon' })).toBeEnabled();
 });
 
@@ -494,7 +494,7 @@ it('automatically opens the active game and keeps a newer delisted game selectab
     expect(await screen.findByRole('region', { name: 'Moon Garden spotlight' })).toBeVisible();
     fireEvent.click(delisted);
     expect(await screen.findByRole('region', { name: 'Newer game spotlight' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Play Newer game' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Newer game settings' })).toBeEnabled();
   } finally {
     finishJobs();
@@ -536,7 +536,7 @@ it.each([
 
   expect(screen.getByRole('button', { name: 'Flag abuse' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Delist' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Coming Soon' }));
@@ -544,7 +544,7 @@ it.each([
     within(screen.getByRole('alertdialog', { name: 'Mark Coming Soon?' })).getByRole('button', { name: 'Confirm' }),
   );
   expect(await screen.findByRole('button', { name: 'Grant access' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole('grid', { name: 'Your games' }), { key: 'Enter' });
   expect(screen.getByRole('region', { name: 'Moon Garden spotlight' })).toBeVisible();

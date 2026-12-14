@@ -1,0 +1,121 @@
+.ogm-glass-scrim.play-bug-scrim {
+  pointer-events: auto;
+}
+
+.ogm-dialog.play-bug-sheet {
+  inset: max(40px, var(--safe-t)) max(10px, var(--safe-r)) max(10px, var(--safe-b)) max(10px, var(--safe-l));
+  width: auto;
+  height: auto;
+  max-width: 560px;
+  margin-inline: auto;
+  translate: none;
+}
+
+.play-bug-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px 8px 18px;
+}
+
+.play-bug-heading h2 {
+  flex: 1;
+  margin: 0;
+  font: 600 calc(24px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+}
+
+.play-bug-mark {
+  color: var(--ogm-role-danger-ink);
+  cursor: inherit;
+}
+
+.play-bug-evidence {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 14px;
+}
+
+.play-bug-stills,
+.play-bug-tags {
+  display: flex;
+  gap: 8px;
+}
+
+.play-bug-stills > * {
+  flex: 1;
+  max-width: 140px;
+}
+
+.play-bug-tags {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.play-bug-thread {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px 14px;
+}
+
+.play-bug-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-left: 4px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-message-system-font);
+}
+
+.play-bug-status[role='status']::before {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-role-working);
+  content: '';
+}
+
+.play-bug-entry {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px 18px;
+}
+
+.play-bug-entry > .ogm-glass-input,
+.play-bug-wave {
+  flex: 1;
+  min-width: 0;
+}
+
+.play-bug-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 36px;
+}
+
+.play-bug-wave > i {
+  width: 4px;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-role-danger);
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .ogm-dialog.play-bug-sheet {
+    top: max(10px, var(--safe-t));
+  }
+
+  .play-bug-stills > * {
+    max-width: 66px;
+  }
+}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Icon } from '../../../components/Icon';
 import {
+  CatalogueIcon,
   GlassButton,
   GlassChoice,
   GlassOption,
@@ -12,6 +13,22 @@ import {
 } from '../../../components/glass';
 import type { Collection } from './catalogue';
 import { EDIT_PENCIL_ENTRY } from './edit-pencil-entry';
+
+function ScreenshotButtonDemo() {
+  const [included, setIncluded] = useState(true);
+  return (
+    <GlassButton
+      shape="screenshot"
+      aria-label="Screenshot now"
+      aria-pressed={included}
+      onClick={() => setIncluded((value) => !value)}
+      style={{ width: 100 }}
+    >
+      <img src="/proto/art/goblin-play.webp" alt="" />
+      <b>now</b>
+    </GlassButton>
+  );
+}
 
 function OptionDemo() {
   const [picked, setPicked] = useState('rpg');
@@ -130,6 +147,7 @@ export const BUTTONS_COLLECTION: Collection = {
             <GlassButton tone="info" shape="compact-orb" aria-label="Next">
               <Icon name="arrowRight" />
             </GlassButton>
+            <ScreenshotButtonDemo />
           </div>
           <div className="ui-demo-row">
             <GlassButton tone="info">Send invite</GlassButton>
@@ -166,7 +184,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-orb',
       name: 'GlassOrb',
       status: 'preferred',
-      rule: 'Every icon-only circle (back, close, menu, mic). Give the centred icon an aria-label. Filled tones glow unless glow is false. A toggle takes pressed.',
+      rule: 'Every icon-only circle (back, close, menu, mic). Give the centred icon an aria-label. Filled tones glow unless glow is false. Use overArtwork for glass game controls. A toggle takes pressed.',
       importLine: "import { GlassOrb } from '../components/glass';",
       exports: ['GlassOrb'],
       material: 'glass',
@@ -175,8 +193,8 @@ export const BUTTONS_COLLECTION: Collection = {
           <GlassOrb aria-label="Back" size="sm">
             <Icon name="arrowLeft" />
           </GlassOrb>
-          <GlassOrb aria-label="Menu">
-            <Icon name="menu" />
+          <GlassOrb aria-label="Play menu" overArtwork>
+            <CatalogueIcon name="menu" size={22} />
           </GlassOrb>
           <GlassOrb aria-label="Talk" size="lg" tone="live">
             <Icon name="mic" />

@@ -11,6 +11,7 @@ type Admit = (
 type Report = (input: {
   text: string;
   skipRepair?: boolean;
+  omitScreenshot?: boolean;
   requestKey?: string;
   captures?: BugCapture[];
 }) => Promise<unknown>;
@@ -33,9 +34,12 @@ export async function fileBug(
     attempt: string;
     captures?: BugCapture[];
     replay?: BugReplay;
+    omitScreenshot?: boolean;
+    signal?: AbortSignal;
     snapshotLink?: string;
   },
 ): Promise<{ jobId?: string }> {
+  bug.signal?.throwIfAborted();
   const snapshot = bug.snapshotLink ? `Snapshot: ${bug.snapshotLink}` : '';
   if (snapshot.length > REPORT_TEXT_MAX - 2) throw new Error('snapshot_link_too_long');
   const description = snapshot ? bug.text.slice(0, REPORT_TEXT_MAX - snapshot.length - 2) : bug.text;
@@ -43,10 +47,13 @@ export async function fileBug(
   const report = await deps.report({
     text: `${description}\n\n${log}`.slice(0, REPORT_TEXT_MAX),
     skipRepair: true,
+    ...(bug.omitScreenshot ? { omitScreenshot: true } : {}),
     requestKey: `bug-${bug.attempt}`,
     ...(bug.captures?.length ? { captures: bug.captures.slice(0, 3) } : {}),
   });
+  bug.signal?.throwIfAborted();
   await attachReportReplay(report, bug.replay);
+  bug.signal?.throwIfAborted();
   if (target.owner) {
     const request = editJobRequest(target, `Bug: ${bug.text}\n\nLog:\n${log}`, 'now', `edit:bug-${bug.attempt}`);
     const line = `Bug: ${bug.text.replace(/\s+/g, ' ').trim()}`;
@@ -55,9 +62,9 @@ export async function fileBug(
       plan: { ...request.plan, title: line.length > 120 ? `${line.slice(0, 119)}…` : line },
     });
     if (result.kind !== 'accepted' || !('jobId' in result)) throw new Error('bug_not_admitted');
-    if (bug.replay) {
+    if (bug.replay && !bug.signal?.aborted) {
       try {
-        await attachReplay(result.jobId, bug.replay);
+        await attachReplay(result.jobId, bug.replay, bug.signal);
       } catch {
         // Keep the admitted bug conversation available when attachment storage is temporarily unavailable.
       }
@@ -90,29 +97,21 @@ async function attachReportReplay(report: unknown, replay: BugReplay | undefined
   }
 }
 
-async function attachReplay(jobId: string, replay: BugReplay): Promise<void> {
-  const requestDeadline = AbortSignal.timeout(10_000);
-  const uploadDeadline = AbortSignal.any([requestDeadline, AbortSignal.timeout(7_000)]);
-  const uploads: ReturnType<typeof uploadChatAttachment>[] = [];
-  let replayIncluded = false;
-  if (replay) {
-    const file = new File([JSON.stringify(replay)], 'game-session.replay.json', { type: 'application/json' });
-    if (replay.meta.replayable && file.size <= 64 * 1024) {
-      replayIncluded = true;
-      uploads.push(uploadChatAttachment(jobId, file, 'application/json', uploadDeadline));
-    } else
-      console.warn('Game replay was not attached because it is not replayable or exceeds the report attachment limit.');
+async function attachReplay(jobId: string, replay: BugReplay, signal?: AbortSignal): Promise<void> {
+  const file = new File([JSON.stringify(replay)], 'game-session.replay.json', { type: 'application/json' });
+  if (!replay.meta.replayable || file.size > 64 * 1024) {
+    console.warn('Game replay was not attached because it is not replayable or exceeds the report attachment limit.');
+    return;
   }
-  const results = await Promise.allSettled(uploads);
-  const replayUploaded = replayIncluded && results.at(-1)?.status === 'fulfilled';
-  const attachments = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
-  if (attachments.length === 0) throw new Error('bug_capture_upload_failed');
+
+  const timeout = AbortSignal.timeout(10_000);
+  const requestDeadline = signal ? AbortSignal.any([timeout, signal]) : timeout;
+  const uploadDeadline = AbortSignal.any([requestDeadline, AbortSignal.timeout(7_000)]);
+  const attachment = await uploadChatAttachment(jobId, file, file.type, uploadDeadline);
+  requestDeadline.throwIfAborted();
   await api(`/jobs/${encodeURIComponent(jobId)}/chat`, {
     method: 'POST',
-    json: {
-      text: replayUploaded ? 'Recent game screenshots and replay' : 'Recent game screenshots',
-      attachments: attachments.map(({ id }) => id),
-    },
+    json: { text: 'Game session replay', attachments: [attachment.id] },
     signal: requestDeadline,
   });
 }
