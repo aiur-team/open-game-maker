@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-control';
 
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
@@ -114,6 +115,7 @@ describe('executor thread', () => {
     expect(screen.getByText('GlassButton')).toBeTruthy();
     const composer = document.querySelector('aiur-composer') as ComposerElement;
     await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+    expectNoStandingSoundControl();
     await composer.onSend!('Make this bigger', []);
     const sent = calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST');
     expect(sent?.body).toMatchObject({

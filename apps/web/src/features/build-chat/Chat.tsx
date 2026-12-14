@@ -7,11 +7,11 @@ import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts'
 import { queryClient } from '../../app/query';
 import { GlassButton, GlassComposerCost, GlassSegmented } from '../../components/glass';
 import { api } from '../../lib/api/client';
+import { useSession } from '../../lib/api/session';
 import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
 import { energyRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
 import { clearSavedRequest, readSavedRequest, saveRefusedRequest, type SavedRequest } from '../energy/saved-request';
-import { createReplyReader } from '../voice-preferences/reply-reader';
 import { Offers } from '../scope-chat/Offers';
 import { AllowanceStatus } from '../scope-chat/ScopeChat';
 import { Conversation } from './Conversation';
@@ -116,16 +116,10 @@ export function Chat({
   useEffect(() => {
     if (streamId === undefined) return;
     since.current = 0;
-    const reader = createReplyReader(0);
-    const unsubscribe = subscribeChat(streamId, since.current, (message, sequence, live) => {
+    return subscribeChat(streamId, since.current, (message, sequence) => {
       since.current = Math.max(since.current, sequence);
-      if (live) reader.push(message);
       setMessages((current) => reduceMessages(current, message));
     });
-    return () => {
-      unsubscribe();
-      reader.dispose();
-    };
   }, [streamId]);
 
   useEffect(() => {
@@ -134,7 +128,18 @@ export function Chat({
 
   const addMessage = (message: StreamedChatMessage) => setMessages((current) => reduceMessages(current, message));
   const removeMessage = (messageId: string) => setMessages((current) => current.filter(({ id }) => id !== messageId));
-  const [voiceSession] = useState(() => crypto.randomUUID());
+  const creatorId = useSession().data?.user?.id;
+  // A new session per build, so a later spoken request never dedupes into a finished one.
+  const voiceSession = useMemo(() => crypto.randomUUID(), [job?.id]);
+  // The dock passes no target: a chat with no live build talks about the game itself, so the mic is always there.
+  const gameTarget = useMemo<Extract<VoiceTarget, { kind: 'edit' }> | undefined>(
+    () =>
+      creatorId && target.gameId && !(job && canPost)
+        ? { kind: 'edit', game_id: target.gameId, creator_id: creatorId, session_id: voiceSession }
+        : undefined,
+    [creatorId, target.gameId, job, canPost, voiceSession],
+  );
+  const editTarget = conversationVoiceTarget ?? gameTarget;
   // A queued job has no ticket yet; its conversation still takes voice as an edit target bound to the job (#2096).
   const voiceTarget = useMemo<VoiceTarget | undefined>(
     () =>
@@ -155,8 +160,8 @@ export function Chat({
               ticket: String(job.aiurIssueNumber),
               creator_id: job.creatorId,
             }
-        : undefined),
-    [canPost, job, conversationVoiceTarget, voiceSession],
+        : gameTarget),
+    [canPost, job, conversationVoiceTarget, gameTarget, voiceSession],
   );
 
   const admit = async (
@@ -173,8 +178,8 @@ export function Chat({
       admissionKeyRef.current = {
         text,
         key:
-          conversationVoiceTarget?.kind === 'edit'
-            ? `voice-edit:${conversationVoiceTarget.game_id}:${conversationVoiceTarget.session_id}`
+          editTarget?.kind === 'edit'
+            ? `voice-edit:${editTarget.game_id}:${editTarget.session_id}`
             : `edit:${crypto.randomUUID()}`,
       };
     try {
@@ -309,7 +314,6 @@ export function Chat({
         <Conversation
           beforeComposer={admissionStatus}
           composer={{
-            readAloud: true,
             reading: composerReading,
             publishedChat: messages,
             placeholder: draft ? 'Ask for a change' : undefined,

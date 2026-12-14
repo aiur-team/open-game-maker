@@ -115,7 +115,6 @@ them; the file list below is where to look for them.
 | `features/scope-chat/ScopeQuickReply.tsx` | GlassChatMessage, GlassButton | – |
 | `features/settings/TextSizeSlider.tsx` | GlassSlider | – |
 | `features/settings/ThemeControls.tsx` | GlassSwitch, GlassSegmented | – |
-| `features/voice-preferences/ReadAloudToggle.tsx` | GlassOrb | – |
 | `features/worker-builds/ActivityBuildOrder.tsx` | GlassStatus, GlassTag, GlassPane | – |
 | `features/worker-builds/AnsweredReviewCard.tsx` | GlassMenuItem, GlassRow | – |
 | `features/worker-builds/BuildOrder.tsx` | GlassOrb, GlassSelect, GlassPane, GlassProgress, GlassButton | – |
