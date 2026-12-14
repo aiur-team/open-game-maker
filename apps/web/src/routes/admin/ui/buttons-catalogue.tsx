@@ -103,9 +103,6 @@ export const BUTTONS_COLLECTION: Collection = {
           <div className="ui-demo-row">
             <GlassButton>Edit</GlassButton>
             <GlassButton labelStyle="body">Mark opened</GlassButton>
-            <GlassButton tone="go" rim="tone">
-              Play
-            </GlassButton>
             <GlassButton tone="create">Create</GlassButton>
             <GlassButton tone="danger">Delete</GlassButton>
           </div>
