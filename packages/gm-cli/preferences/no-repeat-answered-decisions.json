@@ -1,0 +1,15 @@
+{
+  "id": "no-repeat-answered-decisions",
+  "date": "2026-12-06",
+  "quote": "again i already code our goblin cellar songs. i liked generally but we have a big duplicate work problem",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1772#issuecomment-7461936463",
+  "scope": "all",
+  "topic": "review-round-dedup",
+  "value": "never-re-ask-answered",
+  "owner_ticket": 1772,
+  "check": {
+    "kind": "review-only",
+    "reason": "Matching a new round's question to an answered inventory entry for the same game slot is a judgment call until #2136 makes gm review post and gm decide refuse answered decisions."
+  },
+  "status": "active"
+}

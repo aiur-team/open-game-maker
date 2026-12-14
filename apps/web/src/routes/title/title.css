@@ -5,8 +5,17 @@
   justify-items: center;
   min-height: 100svh;
   overflow: hidden;
-  padding: max(24px, var(--safe-t)) max(16px, var(--safe-r)) max(32px, var(--safe-b)) max(16px, var(--safe-l));
+  padding: max(64px, var(--safe-t)) max(24px, var(--safe-r)) max(40px, var(--safe-b)) max(24px, var(--safe-l));
   background: var(--surface-page);
+}
+
+.title-screen::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--ogm-component-title-backdrop);
+  content: '';
+  pointer-events: none;
 }
 
 .title-town {
@@ -64,13 +73,14 @@
 
 .title-logo img {
   display: block;
-  width: min(80vw, 34rem);
+  width: min(300px, 100%);
   height: auto;
-  filter: drop-shadow(0 8px 24px var(--shadow-color));
+  margin-inline: auto;
+  filter: drop-shadow(0 10px 24px var(--shadow-color));
 }
 
 .title-logo img[data-instance-logo='custom'] {
-  aspect-ratio: 1400 / 788;
+  aspect-ratio: 1388 / 554;
   object-fit: contain;
 }
 
@@ -81,18 +91,106 @@
   width: min(100%, 22rem);
 }
 
-.title-start {
-  min-height: var(--tap-primary);
-  border: 0;
-  border-radius: var(--r);
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-  font: 700 28px var(--display);
-  box-shadow: var(--pop);
-  cursor: pointer;
+/* Tap for sound (prototypes/ogm-glass/TitleSound.html): a glass pill until the first tap starts the audio. The blue
+   speaker orb sends out a ring and the pill breathes, every 2.4 s. */
+.title-sound {
+  position: absolute;
+  /* centred, or just under the logo when a short window would put the centre on it */
+  top: max(50%, calc(max(64px, var(--safe-t)) + min(300px, 100vw - 48px) * 554 / 1388 + 46px));
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 26px 0 8px;
+  border: 1px solid var(--orb-edge);
+  border-radius: 999px;
+  background: var(--gloss), var(--glass-fill);
+  color: var(--ink);
+  font: 700 22px/1 var(--display);
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px var(--shadow-color);
+  box-shadow:
+    inset 0 1px 0 var(--orb-highlight),
+    0 12px 30px var(--shadow-color);
+  -webkit-backdrop-filter: blur(14px) saturate(1.35);
+  backdrop-filter: blur(14px) saturate(1.35);
+  translate: -50% -50%;
+  margin: 0;
+  pointer-events: none;
+  animation: title-sound-breathe 2.4s ease-in-out infinite;
 }
 
-.title-start:focus-visible {
-  outline: 3px solid var(--yellow-b);
-  outline-offset: 3px;
+.title-sound-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--orb-edge-bright);
+  border-radius: 50%;
+  background: var(--gloss), var(--blue-b);
+  color: var(--dark);
+  box-shadow:
+    inset 0 1px 0 var(--orb-highlight),
+    0 6px 16px -6px var(--blue-b);
+}
+
+.title-sound-orb svg {
+  width: 24px;
+  height: 24px;
+}
+
+.title-sound-orb::after {
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--blue-b);
+  border-radius: 50%;
+  content: '';
+  pointer-events: none;
+  animation: title-sound-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes title-sound-breathe {
+  50% {
+    scale: 1.035;
+  }
+}
+
+@keyframes title-sound-ring {
+  0% {
+    opacity: 0.85;
+    scale: 1;
+  }
+  75%,
+  100% {
+    opacity: 0;
+    scale: 1.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-sound {
+    animation: none;
+  }
+  .title-sound-orb::after {
+    display: none;
+  }
+}
+
+/* Phone landscape: the logo leaves room for the pill between it and Start. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .title-screen {
+    padding-top: max(20px, var(--safe-t));
+    padding-bottom: max(24px, var(--safe-b));
+  }
+  .title-logo img {
+    width: auto;
+    height: calc(100svh - 210px);
+  }
+  .title-sound {
+    top: calc(100svh - 148px);
+  }
 }

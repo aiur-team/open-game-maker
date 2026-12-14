@@ -1,0 +1,15 @@
+{
+  "id": "product-branding",
+  "date": "2026-12-02",
+  "quote": "remove 2000 from OGM logo and anywhere in code or docs, replace MAKER green with the new UI chosen red in full and small logo and fav icons.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1788#issuecomment-7352289614",
+  "scope": "all",
+  "topic": "product-branding",
+  "value": "open-game-maker-red-maker",
+  "owner_ticket": 1788,
+  "check": {
+    "kind": "review-only",
+    "reason": "Visual review verifies that each OGM logo and icon uses the chosen red and omits the old number."
+  },
+  "status": "active"
+}

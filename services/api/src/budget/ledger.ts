@@ -20,7 +20,6 @@ function reservationAmount(raw: string): number {
 function insert(
   db: Db,
   input: {
-    familyId: string;
     userId: string;
     jobId: string;
     kind: 'reservation' | 'release' | 'usage' | 'adjustment';
@@ -34,7 +33,6 @@ function insert(
   db.insert(schema.budgetLedger)
     .values({
       id: `l_${randomUUID()}`,
-      familyId: input.familyId,
       userId: input.userId,
       jobId: input.jobId,
       kind: input.kind,
@@ -65,7 +63,6 @@ export function reserve(input: {
   if (existing) return existing.amountMicroUsd;
   const amount = input.amountMicroUsd ?? reservationAmount(row.reservation);
   insert(input.db, {
-    familyId: row.familyId,
     userId: row.creatorId,
     jobId: row.id,
     kind: 'reservation',
@@ -83,6 +80,8 @@ export function recordUsage(input: {
   runId: string;
   at: Date;
   zone: string;
+  // What the amount is (core#1414): an estimate must read as one wherever the ledger is shown.
+  note: string;
 }): number {
   const row = job(input.db, input.jobId);
   return input.db.transaction((tx) => {
@@ -104,7 +103,6 @@ export function recordUsage(input: {
     tx.insert(schema.budgetLedger)
       .values({
         id: `l_${randomUUID()}`,
-        familyId: row.familyId,
         userId: row.creatorId,
         jobId: row.id,
         kind: 'usage',
@@ -112,6 +110,7 @@ export function recordUsage(input: {
         at: input.at.toISOString(),
         dayKey: dayKey(input.at, input.zone),
         aiurRunId: input.runId,
+        note: input.note,
       })
       .run();
     const usageMicroUsd = tx
@@ -121,7 +120,7 @@ export function recordUsage(input: {
       .all()
       .reduce((total, entry) => total + entry.amountMicroUsd, 0);
     tx.update(schema.jobs)
-      .set({ usageMicroUsd, updatedAt: input.at.toISOString() })
+      .set({ usageMicroUsd: Math.max(row.usageMicroUsd, usageMicroUsd), updatedAt: input.at.toISOString() })
       .where(eq(schema.jobs.id, input.jobId))
       .run();
     return delta;
@@ -137,11 +136,16 @@ export function releaseReservation(input: { db: Db; jobId: string; at: Date; zon
   const released = ledger
     .filter((entry) => entry.kind === 'release')
     .reduce((sum, entry) => sum + entry.amountMicroUsd, 0);
-  const unused = Math.max(0, reserved - Math.min(row.usageMicroUsd, reserved) - released);
-  if (unused === 0) return 0;
   const reservationDay = ledger.find((entry) => entry.kind === 'reservation')?.dayKey ?? dayKey(input.at, input.zone);
+  const usageEntries = ledger.filter((entry) => entry.kind === 'usage');
+  const usageOnReservationDay = usageEntries.length
+    ? usageEntries
+        .filter((entry) => entry.dayKey === reservationDay)
+        .reduce((sum, entry) => sum + entry.amountMicroUsd, 0)
+    : row.usageMicroUsd;
+  const unused = Math.max(0, reserved - Math.min(usageOnReservationDay, reserved) - released);
+  if (unused === 0) return 0;
   insert(input.db, {
-    familyId: row.familyId,
     userId: row.creatorId,
     jobId: row.id,
     kind: 'release',
@@ -163,7 +167,6 @@ export function recordAdjustment(input: {
   if (input.amountMicroUsd === 0) return;
   const row = job(input.db, input.jobId);
   insert(input.db, {
-    familyId: row.familyId,
     userId: row.creatorId,
     jobId: row.id,
     kind: 'adjustment',

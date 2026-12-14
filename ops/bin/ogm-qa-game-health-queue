@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# A timer tick is a durable request, even if the previous matrix is still running.
+set -euo pipefail
+[[ ( $# == 2 || $# == 6 ) && $1 == --repo && -n $2 ]] || exit 64
+repo=$2
+game= build=
+if (($# == 6)); then
+  [[ $3 == --game && $5 == --build && $4 =~ ^[A-Za-z0-9_-]+$ && $6 =~ ^[A-Za-z0-9_-]+$ ]] || exit 64
+  game=$4 build=$6
+fi
+root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+queue=$root/game-health-requests
+umask 077
+mkdir -p "$queue"
+request=$(mktemp "$queue/pending.XXXXXXXXXX")
+printf '%s\n%s\n' "$game" "$build" > "$request"
+mv -- "$request" "$queue/tick.${request##*.}"
+# If activation fails, retain the request and alert; the next tick will retry it.
+if ! "${OGM_SYSTEMCTL:-systemctl}" --user start --no-block ogm-qa-game-health.service; then
+  attention=${OGM_QA_ATTENTION:-}
+  if [[ -z $attention && -f $root/attention-path ]]; then IFS= read -r attention < "$root/attention-path" || :; fi
+  if [[ -n $attention ]]; then
+    printf '%s Game health incomplete: worker could not start; request retained\n' "$(date -u +%FT%TZ)" >> "$attention" || exit 1
+  else
+    printf 'Game health incomplete: Executor attention unavailable; request retained\n' >&2
+  fi
+  exit 1
+fi

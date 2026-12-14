@@ -3,8 +3,8 @@
     {
       "id": "g_1",
       "title": "Midnight Crumbs",
-      "ownerId": "u_1",
-      "familyId": "f_1",
+      "ownerId": "u1",
+      "canEdit": true,
       "repo": null,
       "coverUrl": null,
       "publishedReleaseId": null,
@@ -16,8 +16,9 @@
     {
       "id": "g_2",
       "title": "Goblin Cellar",
-      "ownerId": "u_1",
-      "familyId": "f_1",
+      "tagline": "Build a dungeon full of goblins.",
+      "ownerId": "u1",
+      "canEdit": true,
       "repo": { "owner": "its-everdred", "name": "goblin-cellar", "url": "https://example.test/goblin-cellar" },
       "coverUrl": "https://example.test/cover.png",
       "publishedReleaseId": "r_7",
@@ -28,8 +29,8 @@
     {
       "id": "g_3",
       "title": "Sky Delivery",
-      "ownerId": "u_1",
-      "familyId": "f_1",
+      "ownerId": "u1",
+      "canEdit": true,
       "repo": null,
       "coverUrl": null,
       "publishedReleaseId": null,

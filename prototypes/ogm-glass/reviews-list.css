@@ -1,0 +1,59 @@
+/* Reviews list (core #1914): one card per round, grouped per game, wait-time pill, dismiss with undo.
+   Built on glass.css only; orange is the one accent of the review context (the menu orb's count). */
+html,body{margin:0;background:var(--night)}
+.rl-head{display:flex;align-items:center;justify-content:center;gap:8px;padding-top:4px}
+.cnt.you{background:var(--orange);color:var(--dark);min-width:26px;height:24px;border-radius:12px;font-size:13px}
+.rl{position:absolute;left:14px;right:14px;top:76px;bottom:0;display:flex;flex-direction:column;gap:20px;overflow:hidden;padding-top:4px}
+.rl .sec{gap:8px}
+.rl .sec>.cap{padding:0 4px}
+
+/* card: one tap target opens the review sheet; the dismiss button sits beside it */
+.rc{position:relative;display:flex;align-items:stretch;border-radius:18px;background:rgba(57,54,67,.5);border:1px solid rgba(242,234,214,.08);box-shadow:0 10px 26px -14px rgba(0,0,0,.6)}
+.rc-open{flex:1;min-width:0;display:flex;align-items:flex-start;gap:12px;padding:10px 0 10px 10px;border:0;background:transparent;text-align:left;border-radius:inherit;color:var(--ink)}
+.rc .th{position:relative;width:72px;height:72px;border-radius:14px;overflow:hidden;flex:none;background:rgba(15,14,22,.6)}
+.rc .th img{display:block;width:100%;height:100%;object-fit:cover}
+.rc .th .k{position:absolute;right:4px;bottom:4px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:rgba(15,14,22,.7);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+/* no media: the game's cover, blurred and dimmed, with the round's kind as a glass orb */
+.rc .th.fb img{filter:blur(5px) brightness(.62) saturate(.85);transform:scale(1.15)}
+.rc .th.fb .ic{position:absolute;inset:0;display:grid;place-items:center}
+.rc .th.fb .ic span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--ink);border:1px solid rgba(255,255,255,.32);background:var(--gloss),rgba(55,51,64,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.rc .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;padding-top:1px}
+.rc .q{font:600 16px/1.25 var(--display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;text-wrap:pretty}
+.rc .meta{display:flex;align-items:center;gap:8px;min-width:0}
+.rc .meta .s{font:700 13px/1 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.age{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px 0 7px;border-radius:12px;flex:none;
+  font:800 12px/1 var(--body);font-variant-numeric:tabular-nums;color:var(--ink);background:rgba(15,14,22,.55);box-shadow:inset 0 0 0 1px var(--rule)}
+.age svg{color:var(--muted)}
+.rx{flex:none;width:44px;height:44px;margin:4px 4px 0 0;border:0;border-radius:50%;padding:0;display:grid;place-items:center;background:transparent;color:var(--faint)}
+.rc.sel{box-shadow:0 0 0 2px var(--orange),0 14px 34px -14px var(--orange);border-color:transparent}
+
+/* a ticket's rounds join into one stack */
+.stk{display:flex;flex-direction:column;gap:2px}
+.stk .rc{box-shadow:none}
+.stk .rc:first-child{border-radius:18px 18px 6px 6px}
+.stk .rc:last-child{border-radius:6px 6px 18px 18px}
+.stk .rc+.rc .th{width:56px;height:56px;border-radius:12px}
+
+/* swipe left to dismiss: the card slides over a dark well showing the dismiss icon */
+.sw{position:relative;border-radius:18px;overflow:hidden}
+.sw .well-x{position:absolute;inset:0;border-radius:18px;display:flex;align-items:center;justify-content:flex-end;padding-right:18px;background:rgba(15,14,22,.7);box-shadow:inset 0 0 0 1px var(--rule)}
+.sw .well-x span{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:var(--ink);border:1px solid rgba(255,255,255,.38);background:var(--gloss),rgba(55,51,64,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.sw .rc{transform:translateX(-84px);box-shadow:8px 0 22px -10px rgba(0,0,0,.7)}
+.sw .rx{visibility:hidden}
+
+/* undo toast: strong pane pill, one line, one action, a bar running down the undo window */
+.toast.pane{background:var(--night-2);box-shadow:0 -10px 30px rgba(0,0,0,.45),0 18px 44px rgba(0,0,0,.5);position:absolute;left:14px;right:14px;bottom:28px;height:60px;display:flex;align-items:center;gap:12px;padding:0 8px 0 10px;border-radius:30px;overflow:hidden;z-index:6}
+.toast .th{width:42px;height:42px;border-radius:50%;overflow:hidden;flex:none}
+.toast .th img{width:100%;height:100%;object-fit:cover;display:block}
+.toast .t{flex:1;min-width:0;font:700 15px/1.2 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast .undo{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;border:0;border-radius:22px;background:transparent;color:var(--orange);font:600 17px/1 var(--display)}
+.toast .left{position:absolute;left:24px;right:24px;bottom:0;height:3px;border-radius:2px;background:rgba(15,14,22,.6)}
+.toast .left b{display:block;height:100%;width:62%;border-radius:2px;background:var(--orange)}
+
+/* desktop: the list on the left, the opened review on the right */
+.wide .rl{left:32px;right:auto;width:520px;top:96px}
+.choice{position:relative;display:block;width:100%;height:100%;border-radius:20px;overflow:hidden;padding:0;border:0;background:var(--night)}
+.choice img{width:100%;height:100%;object-fit:cover;display:block}
+.choice .k{position:absolute;left:12px;top:12px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 18px var(--display);color:var(--dark);background:var(--gloss),var(--ink)}
+.choice[aria-pressed="true"]{box-shadow:0 0 0 3px var(--orange),0 16px 40px -12px var(--orange)}
+.choice[aria-pressed="true"] .k{background:var(--gloss),var(--orange)}

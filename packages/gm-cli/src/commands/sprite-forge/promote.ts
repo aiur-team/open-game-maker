@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, link, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 
+import { creditForCard, rightsForCard } from '@ogm/asset-cards/lock-entry';
 import { validateCard } from '@ogm/contracts';
 import { buildIndex, resolve as resolveCard } from '@ogm/asset-cards';
 import { z } from 'zod';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
-import { creditForCard } from '../../license-metadata.js';
-import { intersectLockRights, rightsForCard } from '../../rules.js';
+import { intersectLockRights } from '../../rules.js';
 import { containedFile, pixelSha256, readRecipe, sha256 } from '../../sprite-forge.js';
 
 // Captured Blender recipes are preserved as evidence, never executed by gm.
@@ -64,6 +64,8 @@ export const command: GmCommand = {
     if (args.length !== 1) throw new UsageError('provide one round directory', 'gm help sprite-forge promote');
     const round = resolve(ctx.cwd, args[0]!);
     const recipe = await readRecipe(join(round, 'recipe.json'));
+    if (recipe.archive && recipe.sheet)
+      throw new UsageError('historical sheets can be replayed but not promoted', 'promote archived views only');
     if (!recipe.approved_by_creator || !recipe.verdict_quote)
       throw new UsageError('round has no creator approval', 'record the creator verdict in recipe.json');
     const [collection, template] = await Promise.all([
@@ -298,7 +300,7 @@ export const command: GmCommand = {
     const generated = {
       made_by: 'ogm' as const,
       method: '3d-render' as const,
-      derived_from: recipe.derived_from,
+      derived_from: sourceIds,
       agent: recipe.agent,
       skills: recipe.skills,
       tools: recipe.tools,

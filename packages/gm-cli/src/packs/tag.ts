@@ -1,7 +1,19 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { createReadStream, type Dirent } from 'node:fs';
-import { lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { constants, createReadStream, type Dirent } from 'node:fs';
+import {
+  lstat,
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+  type FileHandle,
+} from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -123,10 +135,10 @@ export async function discoverTagTargets(assetsRoot: string, kind: TagKind, only
       }
       throw error;
     }
-    if (
-      !collection.rights?.uses.includes('vision-input') ||
-      !['any', 'local-only'].includes(collection.rights.processing ?? 'local-only')
-    ) {
+    const collectionAllowsVision =
+      collection.rights?.uses.includes('vision-input') &&
+      ['any', 'local-only'].includes(collection.rights.processing ?? 'local-only');
+    if (kind !== 'model' && kind !== 'sprite' && !collectionAllowsVision) {
       refusals.push(`${entry.name}: effective rights do not allow local vision-input`);
       continue;
     }
@@ -179,6 +191,36 @@ export async function discoverTagTargets(assetsRoot: string, kind: TagKind, only
         references.push(card);
         bySource.set(file.path, references);
       }
+    }
+    if (kind === 'model' || kind === 'sprite') {
+      const isPublic = (card: AssetCard): boolean => {
+        const rights = card.rights ?? collection.rights;
+        return rights?.audience === 'public' && ['free', 'in-build'].includes(rights.redistribution);
+      };
+      for (const { path, card } of candidates) {
+        const source = card.source?.files.find((file) => file.role === 'primary') ?? card.source?.files[0];
+        const grants = source ? (bySource.get(source.path) ?? [card]) : [card];
+        if (
+          (!isPublic(collection) || !grants.every(isPublic)) &&
+          Object.values(card.previews ?? {}).some((key) => typeof key === 'string' && key.startsWith('previews/'))
+        ) {
+          failures.push(
+            `${path}: public preview reference conflicts with effective rights; audit the reference and stored file`,
+          );
+        }
+      }
+      if (
+        (!isPublic(collection) || !candidates.every(({ card }) => isPublic(card))) &&
+        Object.values(collection.previews ?? {}).some((key) => typeof key === 'string' && key.startsWith('previews/'))
+      ) {
+        failures.push(
+          `${collectionPath}: public preview reference conflicts with effective rights; audit the reference and stored file`,
+        );
+      }
+    }
+    if (!collectionAllowsVision) {
+      refusals.push(`${entry.name}: effective rights do not allow local vision-input`);
+      continue;
     }
     const cards: TagTarget['cards'] = [];
     for (const candidate of candidates) {
@@ -245,39 +287,42 @@ export async function restoreSnapshot(snapshot: Snapshot): Promise<void> {
   }
 }
 
-/** Kernel locks are released if the holder exits, including after a crash. */
-export async function lockTargets(targets: readonly TagTarget[]): Promise<() => Promise<void>> {
-  const acquired: Array<{ close: () => void; done: Promise<void> }> = [];
+type TargetLocks = (() => Promise<void>) & { descriptor(root: string): number };
+
+/** Kernel locks last until the CLI and any inheriting worker close the shared descriptor. */
+export async function lockTargets(targets: readonly Pick<TagTarget, 'root' | 'slug'>[]): Promise<TargetLocks> {
+  const acquired = new Map<string, FileHandle>();
   const release = async (): Promise<void> => {
-    for (const lock of acquired.reverse()) {
-      lock.close();
-      await lock.done;
-    }
-    acquired.length = 0;
+    const handles = [...acquired.values()];
+    acquired.clear();
+    await Promise.all(handles.map((handle) => handle.close()));
   };
   try {
     for (const target of [...targets].sort((a, b) => a.root.localeCompare(b.root))) {
+      if (acquired.has(target.root)) continue;
       const path = join(target.root, '.gm-tag.lock');
-      const child = spawn('flock', ['-n', path, 'sh', '-c', 'printf locked; cat >/dev/null'], {
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-      const done = new Promise<void>((resolve) => {
-        child.once('close', () => resolve());
-        child.once('error', () => resolve());
-      });
+      const handle = await open(path, constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW, 0o600);
+      acquired.set(target.root, handle);
+      if (!(await handle.stat()).isFile()) throw new Error(`${target.slug}: collection lock must be a regular file`);
+      // flock acts on the open file description that both processes reference.
+      const child = spawn('flock', ['-n', '3'], { stdio: ['ignore', 'ignore', 'ignore', handle.fd] });
       const ready = await new Promise<boolean>((resolve) => {
-        child.stdout.once('data', () => resolve(true));
-        child.once('close', () => resolve(false));
+        child.once('close', (code) => resolve(code === 0));
         child.once('error', () => resolve(false));
       });
       if (!ready) throw new Error(`${target.slug} is already being tagged or its lock could not be acquired`);
-      acquired.push({ close: () => child.stdin.end(), done });
     }
   } catch (error) {
     await release();
     throw error;
   }
-  return release;
+  return Object.assign(release, {
+    descriptor(root: string): number {
+      const handle = acquired.get(root);
+      if (!handle) throw new Error('no collection lock is held for the worker');
+      return handle.fd;
+    },
+  });
 }
 
 export function assertWorkerRecord(record: WorkerRecord): void {
@@ -498,10 +543,20 @@ export async function prepareVisualPreviews(options: {
     );
     const source = primary(card);
     const hash = source.sha256.replace(/^sha256:/, '');
-    const key = previewKey(hash, `${options.kind}-sheet`, redistribution, {
-      version: 1,
-      ...(options.kind === 'sprite' ? { pixelArt: card.image?.pixel_art === true } : {}),
-    });
+    const audience = [target.collection, ...(restrictions ?? [card])].every(
+      (item) => (item.rights ?? target.collection.rights)?.audience === 'public',
+    )
+      ? 'public'
+      : 'private';
+    const key = previewKey(
+      hash,
+      `${options.kind}-sheet`,
+      { audience, redistribution },
+      {
+        version: 1,
+        ...(options.kind === 'sprite' ? { pixelArt: card.image?.pixel_art === true } : {}),
+      },
+    );
     const existing = card.previews?.sheet;
     if (card.provenance['*']?.locked || card.provenance['previews.sheet']?.locked || card.provenance.previews?.locked)
       continue;
@@ -569,10 +624,21 @@ export async function prepareVisualPreviews(options: {
           ),
         ),
       );
-      const key = previewKey(combined, `${options.kind}-collection-sheet`, redistribution, {
-        items: cards.length,
-        version: 1,
-      });
+      const audience = [
+        target.collection,
+        ...target.cards.flatMap(({ card, restrictions }) => restrictions ?? [card]),
+      ].every((item) => (item.rights ?? target.collection.rights)?.audience === 'public')
+        ? 'public'
+        : 'private';
+      const key = previewKey(
+        combined,
+        `${options.kind}-collection-sheet`,
+        { audience, redistribution },
+        {
+          items: cards.length,
+          version: 1,
+        },
+      );
       const result = await renderCollectionSheet(thumbs, join(options.assetsRoot, key), {
         assetsRoot: options.assetsRoot,
       });

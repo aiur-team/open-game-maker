@@ -1,5 +1,12 @@
 # GPU bake-off
 
+## Routing and multi-tool bake-offs
+
+For a requested multi-tool bake-off, do not treat the default image-gen-versus-3D comparison as sufficient. Label each requested tool as its own arm, use the same references, cell size, camera, light, colour pass and shadow treatment, record tool and version, setup, active time, peak GPU memory and unavailable capabilities in a `recipe.json` beside the local outputs, and score every arm with `score.py`. Keep missing or failed arms explicit, and mark each AI-assisted arm `"ai_generated": true` in its `recipe.json` entry. A local score is diagnostic only: record a capability-matrix winner as provisional, with its review Command ID, until the creator's visual verdict arrives, then update the matrix row and the routing below. Keep pack files and renders outside the repository.
+
+When GPU rendering is requested, use `scripts/gpu_bake_rig.py` and `scripts/gpu_bake_finish.py`. The rig refuses to fall back to CPU; `blender_iso_rig.py` is CPU-only and does not count as a GPU arm. The [GPU bake-off guide](references/gpu-bakeoff.md) covers setup, the arm builders in `scripts/bakeoff/` (procedural, CC0, Hunyuan3D-2, TripoSR), the #1094 results and the fal image-to-3D candidate arms (NUC host only, through the `scripts/fal3d.py` ledger; fal receives Codex-generated references, never pack files). On the PC, run every GPU job through `~/.local/bin/gpu-run` (see the guide). Route the mesh source by the creator's verdicts (2026-11-21, in the guide): characters use fal TRELLIS v1 multi-view (about 0.02 USD; Tripo H3.1 looked best but 0.30 USD is too much, and the bake-off is closed), trees use TRELLIS 2 (0.25 USD), and foliage and props use Rodin 2.5 fast (0.10 USD). Send fal a Codex turnaround made with the original attached, never the pack file: the creator allowed pack uploads for the #1094 comparison only. The meshes are good enough; the finish pass is not. For the current C4 finish, render the kept model through `pixel_preview.py` or the [rig and motion cells](references/rig-motion.md#cellsjson), which supply the required albedo pass. The older GPU bake finish does not provide that pass. `pixel_preview.py` is a CPU re-render, so do not label its output as a GPU-rendered arm. The next rung is static sprites from the kept TRELLIS meshes through C4 ([#1195](references/gpu-bakeoff.md#next-rung-static-trellis-sprites-1195)), not new mesh sources. Without fal, try Hunyuan3D-2 locally from the original view for trees (check its licence region first) and CC0 models for foliage (both liked on #1120; the foliage colour was still off), then the procedural builders; for characters build the procedural body as a static sprite first and add its scripted walk only after approval. The vegetation renderer above stays the CPU blockout path. Single-view image-to-3D invents the unseen sides, so check every direction. No arm has passed the gates; every result is a review option, not a production sprite.
+
+
 How to run a multi-tool 3D→2D comparison on a GPU host. Issue #1094 ran it for Tree E3, Flora B1 and Goblin 01 walk
 on an RTX 4080.
 
@@ -38,22 +45,23 @@ SKILL.md for the finish and score steps. `REF` is a local folder of originals ou
 ```sh
 S=skills/gm-sprite-forge/scripts
 # A procedural tree, four views
-blender -b --factory-startup --python $S/gpu_bake_rig.py -- raw/ $S/bakeoff/a_tree.py height_px=147 samples=64 sun_elev=70 shadow=0
+blender -b --factory-startup --python $S/gpu_bake_rig.py -- raw/ $S/bakeoff/a_tree.py fit=1 height_px=147 samples=64 sun_elev=70 shadow=0
 python $S/gpu_bake_finish.py raw/ out/ --colour-ref "$REF/Tree E3_N.png" "$REF/Tree E3_E.png" "$REF/Tree E3_S.png" "$REF/Tree E3_W.png"
 python $S/score.py "$REF/Tree E3_S.png" out/S.png --gates prop
 # C image-to-3D: mesh from the original's S view (local GPU), then the same rig; builder options are environment variables
 ~/opt/ogm-i23d/venv/bin/python $S/bakeoff/hy_run.py "$REF/Tree E3_S.png" mesh.glb
-MODEL=mesh.glb VCOL=1 ROTZ=225 blender -b --factory-startup --python $S/gpu_bake_rig.py -- raw/ $S/bakeoff/b_model.py height_px=147 samples=64 shadow=0
+MODEL=mesh.glb VCOL=1 ROTZ=225 blender -b --factory-startup --python $S/gpu_bake_rig.py -- raw/ $S/bakeoff/b_model.py fit=1 height_px=147 samples=64 shadow=0
 # A procedural goblin walk sheet, 8 x 15 at 128 px (only after the static sprite is approved)
-blender -b --factory-startup --python $S/gpu_bake_rig.py -- raw/ $S/bakeoff/a_goblin.py mode=sheet cell=128 origin_row=90 height_px=34 samples=32 shadow=0
+blender -b --factory-startup --python $S/gpu_bake_rig.py -- raw/ $S/bakeoff/a_goblin.py mode=sheet cell=128 origin_row=90 fit=1 height_px=34 samples=32 shadow=0
 python $S/gpu_bake_finish.py raw/ out/ --cell 128 --colour-ref "$REF/Walk.png"
 python $S/score.py "$REF/Walk.png" out/sheet.png --cell 128 --gates character-128
 ```
 
 `tsr_run.py in.png out.glb` runs TripoSR the same way as `hy_run.py`.
 
-`height_px` is the original's object height in its S view: the rig scales the model uniformly to it and fits nothing
-else. Props write `N/E/S/W.png`. Sheets write `sheet.png` (rows E, SE, S, SW, W, NW, N, NE; 15 frames from
+`height_px` is the original's object height in its S view; matching an original is the one place a bake-off fits
+the model to it on purpose (`fit=1`, recorded in `render.json`). A pack model takes the pack scale instead:
+`ref_height=<the pack's>` and the game's hero_px (`pipeline-commands.md`, "Pixel-scale contract"). Nothing else is fitted. Props write `N/E/S/W.png`. Sheets write `sheet.png` (rows E, SE, S, SW, W, NW, N, NE; 15 frames from
 `frame_start` to just before `frame_end`, so set `frame_end` to the first frame of the next loop). `render.json` records the
 Blender version, backend, samples, scale, minutes and device memory. For an image-to-3D mesh, try a few `ROTX`/`ROTZ`
 values and keep the one whose S view best matches the input. Hunyuan3D-2 needs none; TripoSR comes back on its side

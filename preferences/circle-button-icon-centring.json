@@ -1,0 +1,15 @@
+{
+  "id": "circle-button-icon-centring",
+  "date": "2026-12-08",
+  "quote": "Make sure eye icons (and all icons) in circle buttons are always centered, enforced at a UI library level.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2190",
+  "scope": "all",
+  "topic": "circle-button-icon-centring",
+  "value": "centred-by-library",
+  "owner_ticket": 2190,
+  "check": {
+    "kind": "review-only",
+    "reason": "A preference rule runs on game output; the app and host controls are covered by apps/web/e2e/icon-centring.test.ts in CI."
+  },
+  "status": "active"
+}

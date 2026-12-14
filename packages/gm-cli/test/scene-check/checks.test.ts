@@ -79,6 +79,14 @@ describe('no-overlap', () => {
     expect(ids(scene(stacked))).toContain('no-overlap/shared-cell');
   });
 
+  it('fails a gravestone placed in a fence cell', () => {
+    const crowded = yard();
+    crowded.pieces.push({ layer: 'decor', x: 2, y: 1, asset: 'pack:gravestone', solid: true });
+    const report = checkScene('yard', scene(crowded), options);
+    expect(report.findings.find((finding) => finding.id === 'no-overlap/fence-gravestone')?.severity).toBe('high');
+    expect(report.pass).toBe(false);
+  });
+
   it('fails sprites that interpenetrate on screen in one depth band', () => {
     const crowded = without(yard(), (p) => p.x === 7 && p.y === 2 && p.layer === 'decor');
     crowded.pieces.push({ layer: 'decor', x: 7, y: 2, asset: 'pack:bush', solid: false });
@@ -150,6 +158,29 @@ describe('natural-placement', () => {
     expect(ids(scene(planted))).toContain('natural-placement/grid');
     planted.pieces = planted.pieces.map((p) => (p.asset === 'pack:tree' ? { ...p, tags: 'formal' } : p));
     expect(ids(scene(planted))).not.toContain('natural-placement/grid');
+  });
+
+  it('fails a straight line of trees: Kevin asked for dense random woods, never a perfect line (#1580)', () => {
+    const lined = yard();
+    for (let x = 1; x <= 8; x++) lined.pieces.push({ layer: 'trees', x, y: 11, asset: 'pack:oak-tree' });
+    const report = checkScene('yard', scene(lined), options);
+    expect(report.findings.filter((f) => f.id === 'natural-placement/tree-line')).toHaveLength(1);
+    expect(report.findings.map((f) => f.id)).toContain('natural-placement/repeated-species');
+    expect(report.pass).toBe(false);
+    lined.pieces = lined.pieces.map((p) => (p.asset === 'pack:oak-tree' ? { ...p, tags: 'formal' } : p));
+    expect(ids(scene(lined))).not.toContain('natural-placement/tree-line');
+  });
+
+  it('accepts a dense, mixed wood even though its rows are straight', () => {
+    const wood = yard();
+    for (let x = 0; x <= 9; x++)
+      for (const y of [10, 11]) {
+        if ((x + y) % 4 === 0) continue;
+        wood.pieces.push({ layer: 'trees', x, y, asset: ['pack:oak-tree', 'pack:pine', 'pack:birch'][(x * y) % 3]! });
+      }
+    const found = ids(scene(wood));
+    expect(found).not.toContain('natural-placement/tree-line');
+    expect(found).not.toContain('natural-placement/repeated-species');
   });
 
   it('fails a prop over the void and the map edge inside the frame: #40 ended in a void', () => {
@@ -251,7 +282,7 @@ describe('review follow-ups', () => {
   });
 
   it('keeps a garden wall that runs on from a closed house out of the shell check', () => {
-    const fixture = yard();
+    const fixture = without(yard(), (piece) => piece.asset === 'pack:flower' && piece.x === 6 && piece.y === 3);
     fixture.pieces.push(
       { layer: 'wall', x: 5, y: 3, asset: 'pack:wall', facing: 'N', solid: true },
       { layer: 'wall', x: 6, y: 3, asset: 'pack:wall', facing: 'N', solid: true },
@@ -300,5 +331,105 @@ describe('review follow-ups', () => {
       {},
     );
     expect(merged.actors.map((a) => a.name)).toEqual(['player', 'guard']);
+  });
+});
+
+describe('landmarks and lighting', () => {
+  // A camera on the gate. With 128x64 tiles, cell (x, y) centres at ((x - y) * 64, (x + y) * 32 + 32) in world
+  // pixels, so the gate's exit cell (5,10) lands at camera pixel (86, 182) and the landmark bush at (4,8) draws its
+  // 111 px tall sprite over x 42-259, y -34-77 (it stands above its cell).
+  const gate: CheckOptions = { ...options, camera: { width: 300, height: 300, zoom: 1, center: { x: 5, y: 9 } } };
+  const marked = (): Fixture => {
+    const fixture = yard();
+    const exit = fixture.pieces.find((p) => p.layer === 'floor' && p.x === 5 && p.y === 10)!;
+    exit.tags = 'exit';
+    fixture.pieces.push({ layer: 'decor', x: 4, y: 8, asset: 'pack:bush', solid: false, tags: 'landmark' });
+    return fixture;
+  };
+  /** A dark 300x300 render with one bright rectangle. */
+  const frame = (l: number, t: number, r: number, b: number) => {
+    const luma = new Uint8Array(300 * 300).fill(40);
+    for (let y = t; y < b; y++) for (let x = l; x < r; x++) luma[y * 300 + x] = 220;
+    return { width: 300, height: 300, luma };
+  };
+  const found = (extra: Partial<CheckOptions>) =>
+    checkScene('yard', scene(marked()), { ...gate, ...extra }).findings.map((f) => f.id);
+
+  it('passes a frame lit on the way out and on the landmark: players walk toward light', () => {
+    const lit = frame(0, 0, 300, 300);
+    lit.luma.fill(40);
+    for (let y = 0; y < 300; y++) {
+      for (let x = 0; x < 300; x++) {
+        if (y < 80 || (Math.abs(x - 86) < 40 && Math.abs(y - 182) < 40)) lit.luma[y * 300 + x] = 220;
+      }
+    }
+    const ids = found({ frame: lit, characterHeight: 40 });
+    expect(ids.filter((id) => /^(landmarks|lighting)\//.test(id))).toEqual([]);
+  });
+
+  it('flags an exit left in the dark, so the way forward is not lost in a uniformly lit or wrongly lit map', () => {
+    expect(found({ frame: frame(0, 0, 300, 120), characterHeight: 40 })).toContain('lighting/exit-dark');
+    // Lighting the exit clears it, so the finding comes from the exit's light and nothing else.
+    expect(found({ frame: frame(46, 142, 126, 222), characterHeight: 40 })).not.toContain('lighting/exit-dark');
+  });
+
+  it('flags a dark landmark and one under twice the hero height', () => {
+    const ids = found({ frame: frame(0, 150, 300, 300), characterHeight: 64 });
+    expect(ids).toContain('landmarks/dark');
+    expect(ids).toContain('landmarks/small');
+    expect(found({ frame: frame(0, 0, 300, 80), characterHeight: 55 })).not.toContain('landmarks/small');
+  });
+
+  it('flags a landmark the camera never shows', () => {
+    const away = { ...gate, camera: { ...gate.camera, center: { x: 10, y: 1 } } };
+    expect(checkScene('yard', scene(marked()), away).findings.map((f) => f.id)).toContain('landmarks/off-screen');
+  });
+
+  it('says what went unmeasured without a frame or hero height, as info that never fails the scene', () => {
+    const report = checkScene('yard', scene(marked()), gate);
+    const ids = report.findings.map((f) => f.id);
+    expect(ids).toContain('lighting/unmeasured');
+    expect(ids).toContain('landmarks/unmeasured');
+    // The gate camera also shows void past the map edge (high); only these two are about landmarks and light.
+    const ours = report.findings.filter((f) => f.check === 'landmarks' || f.check === 'lighting');
+    expect(ours.map((f) => f.severity)).toEqual(['info', 'info']);
+  });
+});
+
+describe('variety', () => {
+  const EXTRA = [
+    [6, 6],
+    [7, 6],
+    [8, 6],
+    [6, 8],
+    [7, 8],
+    [8, 8],
+    [11, 8],
+    [11, 2],
+  ] as const;
+
+  it('flags one asset making up most of the dressing: one tree was 155 of a surround (#1665)', () => {
+    const dressed = yard();
+    for (const [x, y] of EXTRA) dressed.pieces.push({ layer: 'decor', x, y, asset: 'pack:flower', solid: false });
+    const report = checkScene('yard', scene(dressed), options);
+    const variety = report.findings.filter((finding) => finding.check === 'variety');
+    expect(variety.map((finding) => finding.id)).toEqual(['variety/one-asset-dominates', 'variety/few-kinds']);
+    expect(variety[0]!.message).toContain("pack:flower is 100% of the scene's 24 dressing placements");
+    // Advisory: it never fails a scene on its own.
+    expect(variety.every((finding) => finding.severity === 'medium')).toBe(true);
+  });
+
+  it('passes the same scene dressed from many kinds', () => {
+    const dressed = yard();
+    for (const [x, y] of EXTRA) dressed.pieces.push({ layer: 'decor', x, y, asset: 'pack:flower', solid: false });
+    let n = 0;
+    dressed.pieces = dressed.pieces.map((piece) =>
+      piece.asset === 'pack:flower' ? { ...piece, asset: `pack:plant-${n++ % 12}` } : piece,
+    );
+    expect(ids(scene(dressed)).filter((id) => id.startsWith('variety/'))).toEqual([]);
+  });
+
+  it('leaves small scenes alone: the clean yard has 16 flowers', () => {
+    expect(ids(scene(yard())).filter((id) => id.startsWith('variety/'))).toEqual([]);
   });
 });

@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { MergeConflict } from '@ogm/contracts/browser';
 
+import { rawControls } from '../../../test/library-controls';
+
 import { ConflictCard } from './ConflictCard';
 
 vi.mock('./SideBySide', () => ({
@@ -57,4 +59,28 @@ describe('ConflictCard', () => {
     expect(screen.getByRole('button', { name: 'Both' })).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'Custom value' })).toHaveValue('7');
   });
+});
+
+// Core #2423: the resolution choices are one library segmented control, the custom value a library field.
+it('offers the resolution as a library segmented control and field', () => {
+  const resolved = vi.fn();
+  const { container } = render(
+    <ConflictCard
+      conflict={conflict('delete_vs_edit', 1, 2)}
+      gameId="game"
+      mine={{ buildId: 'mine', rev: 1, doc: { schemaVersion: 1, globals: {}, entities: {} } }}
+      theirs={{ buildId: 'theirs', rev: 1, doc: { schemaVersion: 1, globals: {}, entities: {} } }}
+      resolution="theirs"
+      onResolve={resolved}
+    />,
+  );
+
+  expect(screen.getByRole('article', { name: 'Conflict /entities/door/props/locked' })).toHaveClass('ogm-glass-pane');
+  expect(screen.getByRole('group', { name: 'Resolution' })).toHaveClass('ogm-glass-segmented');
+  expect(screen.getByRole('button', { name: 'Theirs' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(screen.getByRole('button', { name: 'Both' }));
+  expect(resolved).toHaveBeenCalledWith('both');
+  expect(screen.getByRole('textbox', { name: 'Custom value' })).toHaveClass('ogm-glass-input');
+  expect(rawControls(container)).toEqual([]);
 });

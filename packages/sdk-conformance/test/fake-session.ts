@@ -5,7 +5,15 @@ import { join } from 'node:path';
 import type { Patch } from '@ogm/contracts/bridge';
 import type { ControlDecl, GameManifest, SaveData } from '@ogm/contracts/game';
 
-import type { CheckContext, GameSource, GameText, OpenOptions, Session, TargetHit } from '../src/types.js';
+import type {
+  CheckContext,
+  GameSource,
+  GameText,
+  OpenOptions,
+  Session,
+  SuspendObservation,
+  TargetHit,
+} from '../src/types.js';
 
 type Design = { globals: { 'player.speed': number }; entities: Record<string, { id: string; prefab: string }> };
 type State = { x: number; score: number; entities: string[] };
@@ -47,6 +55,12 @@ export type FakeScript = {
   placementUnsupported?: boolean;
   /** C11: a placed entity survives the revert. */
   placementSticks?: boolean;
+  /** C12: the tap step after which the game asks for no Back. */
+  noBackAfter?: string;
+  suspendElapsedMs?: number;
+  suspendWithoutAck?: boolean;
+  suspendWithoutSave?: boolean;
+  missingStep?: string;
 };
 
 export const SPEED: ControlDecl = {
@@ -106,6 +120,17 @@ export class FakeSession implements Session {
     if (script.bootSave) this.written.push({ saveSchemaVersion: 1, data: structuredClone(this.state) });
   }
 
+  private lastTap = '';
+
+  async tap(step: string): Promise<void> {
+    if (step === this.script.missingStep) throw new Error(`no "${step}" to tap`);
+    this.lastTap = step;
+  }
+
+  async backShown(): Promise<boolean> {
+    return this.lastTap !== this.script.noBackAfter;
+  }
+
   async advanceTime(ms: number): Promise<void> {
     if (this.paused && !this.script.ignoresPause) return;
     const steps = Math.floor(ms / (1000 / 60) + 1e-9);
@@ -150,6 +175,14 @@ export class FakeSession implements Session {
   async pause(): Promise<void> {
     this.paused = true;
     this.written.push({ saveSchemaVersion: 1, data: structuredClone(this.state) });
+  }
+
+  async suspend(): Promise<SuspendObservation> {
+    if (this.script.suspendWithoutAck) throw new Error('no acknowledgement');
+    const elapsedMs = this.script.suspendElapsedMs ?? 10;
+    if (this.script.suspendWithoutSave) return { elapsedMs };
+    await this.pause();
+    return { elapsedMs, save: this.written.at(-1) };
   }
 
   async resume(): Promise<void> {

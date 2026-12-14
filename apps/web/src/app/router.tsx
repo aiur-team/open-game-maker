@@ -2,11 +2,14 @@ import type { ReactNode } from 'react';
 import { createBrowserRouter, matchPath, Navigate, useLocation, type RouteObject } from 'react-router';
 
 import { BuildChatDock } from '../features/build-chat/BuildChatDock';
+import { NameForm } from '../features/account/NameForm';
+import { GlassButton, GlassPane } from '../components/glass/Glass';
 import { useSession } from '../lib/api/session';
+import { useCapability } from '../lib/api/capability';
 import { Toasts, useNotificationFeed } from '../lib/notify';
 import { ScreenErrorBoundary } from './ScreenErrorBoundary';
 import { GameMenuProvider } from './GameMenu';
-import type { ScreenRoute } from './screen';
+import { gameRootMode, type ScreenRoute } from './screen';
 import { StudioBackdrop, StudioLogo } from './StudioChrome';
 import { StudioMenu } from './StudioMenu';
 
@@ -45,6 +48,8 @@ export function collectScreenRoutes(routeModules: Record<string, ScreenModule>):
       }
       if (screen.auth === 'required') {
         element = <RequireSession>{element}</RequireSession>;
+      } else if (screen.path === '/' || screen.path === '/play/:ref') {
+        element = <RequireNameIfSignedIn>{element}</RequireNameIfSignedIn>;
       }
       element = <GameMenuProvider>{element}</GameMenuProvider>;
 
@@ -69,32 +74,83 @@ function RequireSession({ children }: { children: ReactNode }) {
     return <Navigate replace to={`/signin?next=${next}`} />;
   }
 
+  return <RequireName>{children}</RequireName>;
+}
+
+function RequireNameIfSignedIn({ children }: { children: ReactNode }) {
+  const { data: session, isPending } = useSession();
+  if (isPending) return null;
+  return session ? <RequireName>{children}</RequireName> : children;
+}
+
+function RequireName({ children }: { children: ReactNode }) {
+  const account = useCapability();
+  if (account.isPending) return null;
+  if (!account.data && account.isError)
+    return (
+      <div role="alert">
+        Could not load your account.{' '}
+        <GlassButton size="sm" onClick={() => void account.refetch()}>
+          Try again
+        </GlassButton>
+      </div>
+    );
+  if (account.data?.nameSetupRequired)
+    return (
+      <main className="auth-screen signin-screen">
+        <GlassPane strong className="auth-card">
+          <h1>Your name</h1>
+          <NameForm />
+        </GlassPane>
+      </main>
+    );
   return children;
 }
 
 function sessionReturnPath(pathname: string, search: string): string {
   const params = new URLSearchParams(search);
-  params.delete('test');
+  if (!pathname.startsWith('/join/')) params.delete('test');
   const query = params.toString();
   return `${pathname}${query ? `?${query}` : ''}`;
 }
 
 function AppChrome({ children }: { children: ReactNode }) {
+  const capability = useCapability();
+  const canCreate = capability.data?.capability === 'creator';
   const { data: session } = useSession();
   useNotificationFeed(session?.user.id);
   const location = useLocation();
-  const gamePlay =
-    matchPath('/g/:gameId', location.pathname) !== null && new URLSearchParams(location.search).get('mode') !== 'edit';
+  let path = location.pathname;
+  try {
+    path = decodeURI(path);
+  } catch {
+    // An invalid URL cannot name a valid route.
+  }
+  const editingGame = new URLSearchParams(location.search).get('mode') === 'edit';
+  const creatorPage =
+    matchPath('/new', path) !== null ||
+    matchPath('/all/activity', path) !== null ||
+    (matchPath('/g/:gameId', path) !== null && editingGame) ||
+    Boolean(
+      matchPath('/game/:gameId/review/:commandId', path) ||
+      matchPath('/:slug/review/*', path) ||
+      matchPath('/:slug/review', path) ||
+      matchPath('/:slug/edit', path) ||
+      matchPath('/g/:gameId/versions', path) ||
+      matchPath('/g/:gameId/releases', path) ||
+      matchPath('/g/:gameId/merge/*', path),
+    );
+  if (creatorPage && capability.isPending) return null;
+  if (creatorPage && !canCreate) return <Navigate replace to="/all" />;
+  const gamePlay = gameRootMode(location.pathname, location.search) === 'play';
   return (
     <div className={`app-chrome${gamePlay ? ' is-game-playing' : ''}`}>
       <StudioBackdrop />
-      <StudioLogo />
+      {!matchPath('/all/activity', path) && <StudioLogo />}
       <StudioMenu />
+      <Toasts playActions={!gamePlay && !matchPath('/play/:ref', path)} />
       <main>{children}</main>
-      <Toasts />
-      <div id="chat-dock-slot">
-        <BuildChatDock />
-      </div>
+      <div id="chat-dock-slot">{canCreate && <BuildChatDock />}</div>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import fnmatch
 import json
 import re
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 def collection_rights(pack: Path) -> dict:
@@ -54,13 +54,26 @@ def allows_vision(rights: dict) -> bool:
     return "vision-input" in rights.get("uses", []) and rights.get("processing", "local-only") in ("any", "local-only")
 
 
+def public_preview(rights: dict | None) -> bool:
+    return bool(rights and rights.get("audience") == "public" and rights.get("redistribution") in ("free", "in-build"))
+
+
+def preview_allowed(path: object, prefix: str) -> bool:
+    if not isinstance(path, str) or "\\" in path or any(part in ("", ".", "..") for part in path.split("/")):
+        return False
+    parts = PurePosixPath(path).parts
+    return (len(parts) > 2 and parts[:2] == ("private", "previews")) or (
+        prefix == "previews" and len(parts) > 1 and parts[0] == "previews"
+    )
+
+
 def source_policy(collection: dict, cards: list[dict]) -> tuple[bool, str]:
     grants = [collection] + [card["rights"] for card in cards if card.get("rights") is not None]
     allowed = all(allows_vision(grant) for grant in grants) and not any(
         card.get("status") == "reviewed" or card.get("provenance", {}).get("*", {}).get("locked")
         for card in cards
     )
-    public = all(grant.get("redistribution") in ("free", "in-build") for grant in grants)
+    public = all(public_preview(grant) for grant in grants)
     return allowed, "previews" if public else "private/previews"
 
 

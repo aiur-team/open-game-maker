@@ -12,7 +12,7 @@ const mapping: RigInputMapping = {
     Escape: 'host.pause',
   },
   touch: 'stick',
-  gamepad: { leftStick: 'move' },
+  gamepad: { move: 'leftStick' },
   pointerLock: false,
 };
 
@@ -34,10 +34,105 @@ function setup() {
 }
 
 describe('InputMerger', () => {
+  it('clears a held key when local input is reset even if its keyup was missed', () => {
+    const { canvas, merger } = setup();
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    expect(merger.sample(1)[0]!.actions).toEqual({ move: { x: 0, y: -1 } });
+    merger.resetLocalInput();
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
+    expect(merger.sample(2)[0]!.actions).toEqual({ move: { x: 1, y: 0 } });
+  });
+
+  it('gates local input without clearing another player', () => {
+    const { canvas, host, merger } = setup();
+    host({ playerIndex: 1, tick: 0, source: 'gamepad', actions: { jump: true } });
+    merger.setLocalInputHeld(true);
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    host({ playerIndex: 0, tick: 0, source: 'touch', actions: { move: { x: 1, y: 0 } } });
+    expect(merger.sample(1)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ playerIndex: 0, actions: {} }),
+        expect.objectContaining({ playerIndex: 1, actions: { jump: true } }),
+      ]),
+    );
+    merger.setLocalInputHeld(false);
+    expect(merger.sample(2)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ playerIndex: 0, actions: {} }),
+        expect.objectContaining({ playerIndex: 1, actions: { jump: true } }),
+      ]),
+    );
+  });
+
+  it('clears and holds secondary controllers without clearing their network input', () => {
+    const { host, merger } = setup();
+    host({ playerIndex: 1, tick: 0, source: 'gamepad', actions: { jump: true } });
+    host({ playerIndex: 1, tick: 0, source: 'network', actions: { aim: true } });
+    merger.setLocalInputHeld(true, true);
+    host({ playerIndex: 1, tick: 0, source: 'gamepad', actions: { sprint: true } });
+    expect(merger.sample(1)[1]!.actions).toEqual({ aim: true });
+    merger.setLocalInputHeld(false);
+    host({ playerIndex: 1, tick: 2, source: 'gamepad', actions: { jump: true } });
+    expect(merger.sample(2)[1]!.actions).toEqual({ aim: true, jump: true });
+  });
+
+  it('drops directional taps during a local input hold and accepts fresh taps afterward', () => {
+    const { canvas, merger } = setup();
+    merger.setLocalInputHeld(true);
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
+    expect(merger.sample(1)[0]!.actions).toEqual({});
+    merger.setLocalInputHeld(false);
+    expect(merger.sample(2)[0]!.actions).toEqual({});
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }));
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA' }));
+    expect(merger.sample(3)[0]!.actions).toEqual({ move: { x: -1, y: 0 } });
+  });
+
+  it('requires a new key press after a local input hold', () => {
+    const { canvas, merger } = setup();
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    expect(merger.sample(1)[0]!.actions).toEqual({ move: { x: 0, y: -1 } });
+
+    merger.setLocalInputHeld(true);
+    merger.setLocalInputHeld(false);
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', repeat: true }));
+    expect(merger.sample(2)[0]!.actions).toEqual({});
+
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    expect(merger.sample(3)[0]!.actions).toEqual({ move: { x: 0, y: -1 } });
+  });
+
+  it('waits for a fresh key press after the editor hands input back to gameplay', () => {
+    const { canvas, merger } = setup();
+    merger.setKeyboardMapping({ Enter: 'use' });
+    merger.setLocalInputHeld(true, true);
+    merger.setLocalInputHeld(false);
+
+    // The editor button received the original keydown, so the canvas only sees its repeats.
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', repeat: true }));
+    expect(merger.sample(1)[0]!.actions).toEqual({});
+
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter' }));
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
+    expect(merger.sample(2)[0]!.actions).toEqual({ use: true });
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', repeat: true }));
+    expect(merger.sample(3)[0]!.actions).toEqual({ use: true });
+  });
+
+  it('preserves network input at the local index during the hold', () => {
+    const { host, merger } = setup();
+    host({ playerIndex: 0, tick: 0, source: 'network', actions: { jump: true } });
+    merger.setLocalInputHeld(true);
+    expect(merger.sample(1)[0]!.actions).toEqual({ jump: true });
+    merger.setLocalInputHeld(false);
+    expect(merger.sample(2)[0]!.actions).toEqual({ jump: true });
+  });
   it('replaces keyboard bindings and clears keys held under the previous mapping', () => {
     const { canvas, merger } = setup();
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
-    expect(merger.sample(1)[0]!.actions).toEqual({ move: { x: 0, y: 1 } });
+    expect(merger.sample(1)[0]!.actions).toEqual({ move: { x: 0, y: -1 } });
     merger.setKeyboardMapping({ KeyJ: 'jump' });
     expect(merger.sample(2)[0]!.actions).toEqual({});
     const key = new KeyboardEvent('keydown', { code: 'KeyJ', cancelable: true });
@@ -69,6 +164,15 @@ describe('InputMerger', () => {
         actions: { jump: true, move: { x: 0.5, y: 0 } },
       },
     ]);
+  });
+
+  it('does not let a connected idle gamepad mask active touch controls', () => {
+    const { host, merger } = setup();
+    host({ playerIndex: 0, tick: 1, source: 'touch', actions: { move: { x: 1, y: 0 }, jump: true } });
+    host({ playerIndex: 0, tick: 1, source: 'gamepad', actions: { move: { x: 0, y: 0 }, jump: false } });
+    expect(merger.sample(1)[0]).toMatchObject({ source: 'touch', actions: { move: { x: 1, y: 0 }, jump: true } });
+    host({ playerIndex: 0, tick: 2, source: 'touch', actions: { move: { x: 0, y: 0 }, jump: false } });
+    expect(merger.sample(2)[0]!.actions).toEqual({ move: { x: 0, y: 0 }, jump: false });
   });
 
   it('keeps host players separate and drops indexes outside the configured local count', () => {
@@ -125,7 +229,7 @@ describe('InputMerger', () => {
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }));
     canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
-    expect(merger.sample(1)[0]!.actions.move).toEqual({ x: 0, y: -1 });
+    expect(merger.sample(1)[0]!.actions.move).toEqual({ x: 0, y: 1 });
     merger.setKeyboardMapping({ KeyW: 'move.up', KeyJ: 'jump' });
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     merger.sample(2);
@@ -148,14 +252,26 @@ describe('InputMerger', () => {
     const { canvas, merger } = setup();
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
-    expect(merger.sample(1)[0]!.actions.move).toEqual({ x: 0, y: 1 });
+    expect(merger.sample(1)[0]!.actions.move).toEqual({ x: 0, y: -1 });
     expect(merger.sample(2)[0]!.actions.move).toBeUndefined();
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     merger.sample(3);
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }));
     canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA' }));
-    expect(merger.sample(4)[0]!.actions.move).toEqual({ x: -1, y: 1 });
-    expect(merger.sample(5)[0]!.actions.move).toEqual({ x: 0, y: 1 });
+    expect(merger.sample(4)[0]!.actions.move).toEqual({ x: -1, y: -1 });
+    expect(merger.sample(5)[0]!.actions.move).toEqual({ x: 0, y: -1 });
+  });
+
+  it('keeps a quick host D-pad tap for one sample and drops it on cancellation', () => {
+    const { host, merger } = setup();
+    const frame: ActionFrame = { playerIndex: 0, tick: 1, source: 'touch', actions: { move: { x: 1, y: 0 } } };
+    host(frame);
+    host({ ...frame, actions: { move: { x: 0, y: 0 } } });
+    expect(merger.sample(1)[0]!.actions.move).toEqual({ x: 1, y: 0 });
+    expect(merger.sample(2)[0]!.actions.move).toEqual({ x: 0, y: 0 });
+    host(frame);
+    host({ ...frame, actions: { move: { x: 0, y: 0 } }, cancelPending: true });
+    expect(merger.sample(3)[0]!.actions.move).toEqual({ x: 0, y: 0 });
   });
 
   it('latches short keyboard and host presses once while preserving held keys', () => {

@@ -1,6 +1,6 @@
 # `@ogm/voice-client`
 
-Browser-only voice utilities for Open Game Maker 2000. The package provides the
+Browser-only voice utilities for Open Game Maker. The package provides the
 vendored `voice_converse` v1 wire contract, two-way PCM voice transport,
 framework-free captions, push-to-talk browser dictation, and sentence-level
 read-aloud.

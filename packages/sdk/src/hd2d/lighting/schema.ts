@@ -92,11 +92,26 @@ export const LightingPresetSchema = z.object({
 
 export type LightingPreset = z.infer<typeof LightingPresetSchema>;
 
+/**
+ * Daylight forest edge, after the creator's HD-2D rounds 3-4 (#1149, #1211): a few short beams in the top half that
+ * come and go and light a patch of ground, with cloud shadows and sunny spots between them. Values are Dusk Helm's
+ * tuned field scene with the reach lowered to his top-half rule (gm-hd2d lighting-design, starting recipes).
+ */
 export const DEFAULT_FOREST_LIGHTING: LightingPreset = {
-  ambient: { color: '#a6b98b', intensity: 0.42 },
-  grade: { temperature: 0.12, saturation: 0.9, contrast: 1.04 },
-  shafts: { direction: 1.32, color: '#ffe7a1', intensity: 0.34 },
-  dapple: { mask: 'canopy', scale: 0.25, speed: 0.08, intensity: 0.53 },
+  ambient: { color: '#e8f0ff', intensity: 0.85 },
+  grade: { temperature: -0.1, saturation: 1, contrast: 1.1 },
+  shafts: {
+    direction: 1.2,
+    color: '#fff0c2',
+    intensity: 0.15,
+    count: 3,
+    reach: 0.5,
+    width: 0.05,
+    pool: 0.5,
+    cycle: 6,
+    chance: 0.5,
+  },
+  clouds: { coverage: 0.42, scale: 0.55, speed: 0.06, direction: 0.4, shadow: 0.38, sun: 0.4 },
   lights: [],
 };
 

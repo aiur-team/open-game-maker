@@ -27,7 +27,10 @@ export function usePastTickets(games: readonly { id: string }[], creatorId?: str
     tickets: creatorId
       ? queries
           .flatMap((query, index) =>
-            (query.data?.tickets ?? []).map((ticket) => ({ ...ticket, gameId: games[index]!.id })),
+            (query.isError ? [] : (query.data?.tickets ?? [])).map((ticket) => ({
+              ...ticket,
+              gameId: games[index]!.id,
+            })),
           )
           .sort((a, b) => b.closedAt.localeCompare(a.closedAt))
       : [],

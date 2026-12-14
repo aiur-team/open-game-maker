@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# OGM QA session: create the QA creator account on this host if it is missing (a maker in a family of its own that owns
-# one private game, never a person's account) and mint a fresh session for it, so the Executor and workers can drive the
-# signed-in app (`gm qa review-e2e`) without anyone's sign-in.
+# Provision the dedicated QA creator, then sign in through the normal magic-link flow.
+# Internal sessions cannot authorize agent routes; never use the provisioning cookie for QA runs.
 #
 # usage: ogm-qa-session [--email <address>] [--out <env file>]
 #
@@ -9,7 +8,7 @@
 #   --out    where the session is kept (default: ~/.config/ogm/env/qa.env, mode 600)
 #
 # The env file holds OGM_QA_EMAIL, OGM_QA_GAME_ID, OGM_QA_SESSION_COOKIE_NAME, OGM_QA_SESSION_COOKIE and
-# OGM_QA_SESSION_EXPIRES. Sessions last 7 days; run this again before then. Prints the account, its game and the key
+# OGM_QA_SESSION_EXPIRES. Sign in again for each run. Prints the account, its game and the key
 # names it wrote, never the cookie.
 #
 # exit 0 saved; 1 the API refused or failed; 64 bad usage; 65 no internal token or API port.
@@ -23,11 +22,13 @@ usage() {
 
 email=
 out=
+explicit_out=0
 while (($#)); do
   case $1 in
     --email | --out)
       [[ $# -ge 2 ]] || usage
       declare "${1#--}=$2"
+      [[ $1 != --out ]] || explicit_out=1
       shift 2
       ;;
     *) usage ;;
@@ -41,6 +42,10 @@ fail() {
 
 env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
 out=${out:-$env_dir/qa.env}
+# The normal host session also supplies the Playwright state used by signed-in captures.
+# An explicit output is isolated and must not overwrite the host's shared capture account.
+storage_out=
+((explicit_out)) || storage_out=$HOME/.config/ogm/qa/storage.json
 # Read one name out of an env file without sourcing it: the files also hold secrets.
 env_value() {
   grep -E "^$2=" "$1" 2> /dev/null | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true
@@ -62,15 +67,22 @@ fi
 
 umask 077
 mkdir -p "$(dirname -- "$out")" || fail "cannot create $(dirname -- "$out")" 65
+# Serialize link consumption and env-file replacement across concurrent host checks.
+exec 9> "${out}.lock" || fail "cannot open session lock" 65
+flock -x 9 || fail "cannot acquire session lock" 65
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 QA_EMAIL=$email QA_TOKEN=$token QA_URL="http://127.0.0.1:$port/internal/qa/session" QA_OUT=$out \
-  node --input-type=module - << 'NODE' || exit 1
-import { chmodSync, renameSync, writeFileSync } from 'node:fs';
+  QA_STORAGE_OUT=$storage_out QA_SIGNIN=${OGM_QA_SIGNIN_CMD:-$repo/ops/bin/ogm-qa-signin} QA_ORIGIN=$origin node --input-type=module - << 'NODE' || exit 1
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
-const { QA_EMAIL: email, QA_TOKEN: token, QA_URL: url, QA_OUT: out } = process.env;
+const { QA_EMAIL: email, QA_TOKEN: token, QA_URL: url, QA_OUT: out, QA_STORAGE_OUT: storageOut, QA_SIGNIN: signin, QA_ORIGIN: origin } = process.env;
 const response = await fetch(url, {
   method: 'POST',
   headers: { 'content-type': 'application/json', 'x-ogm-internal': token },
-  body: JSON.stringify({ email }),
+  body: JSON.stringify({ email, provisionOnly: true }),
+  signal: AbortSignal.timeout(30_000),
 }).catch((error) => {
   console.error(`ogm-qa-session: the API did not answer (${error.cause?.code ?? error.name})`);
   process.exit(1);
@@ -80,17 +92,73 @@ if (!response.ok) {
   console.error(`ogm-qa-session: the API refused (${response.status} ${body.error?.code ?? ''})`);
   process.exit(1);
 }
+// Keep the storage state private and publish the new env file only after successful sign-in.
+const scratch = mkdtempSync(join(dirname(out), '.qa-signin-'));
+let cookie, storageBytes;
+try {
+  const state = join(scratch, 'storage.json');
+  const args = ['--email', email, '--out', state];
+  if (origin) args.push('--origin', origin);
+  const signinEnv = { ...process.env };
+  delete signinEnv.QA_TOKEN;
+  delete signinEnv.OGM_INTERNAL_TOKEN;
+  // A user scope also contains Playwright's detached Chromium process group.
+  const result = spawnSync('timeout', [
+    '--kill-after=5s', '130s', 'systemd-run', '--user', '--scope', '--collect', '--quiet',
+    '--property=RuntimeMaxSec=120s', '--property=KillMode=control-group', '--property=KillSignal=SIGKILL', '--', signin, ...args,
+  ], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', env: signinEnv });
+  if (result.status !== 0) throw new Error('magic-link sign-in or user-scope supervision failed');
+  storageBytes = readFileSync(state);
+  const storage = JSON.parse(storageBytes.toString('utf8'));
+  const cookies = storage.cookies.filter((entry) => entry.name === body.cookieName && entry.value);
+  if (cookies.length !== 1) throw new Error('sign-in did not return exactly one session cookie');
+  cookie = cookies[0];
+} catch (error) {
+  console.error(`ogm-qa-session: ${error.message}`);
+  process.exitCode = 1;
+} finally {
+  rmSync(scratch, { recursive: true, force: true });
+}
+if (!cookie) process.exit(1);
 const lines = [
   `OGM_QA_EMAIL=${body.email}`,
   `OGM_QA_GAME_ID=${body.gameId}`,
-  `OGM_QA_SESSION_COOKIE_NAME=${body.cookie.name}`,
-  `OGM_QA_SESSION_COOKIE=${body.cookie.value}`,
-  `OGM_QA_SESSION_EXPIRES=${body.expiresAt}`,
+  `OGM_QA_SESSION_COOKIE_NAME=${cookie.name}`,
+  `OGM_QA_SESSION_COOKIE=${cookie.value}`,
+  `OGM_QA_SESSION_EXPIRES=${new Date(cookie.expires * 1000).toISOString()}`,
 ];
 const temp = `${out}.tmp-${process.pid}`;
-writeFileSync(temp, `${lines.join('\n')}\n`, { mode: 0o600 });
-chmodSync(temp, 0o600);
-renameSync(temp, out);
-console.log(`${body.email} signed in; game ${body.gameId}; session until ${body.expiresAt}`);
+const rollbackTemp = `${out}.rollback-${process.pid}`;
+let storageTemp, previousEnv, envPublished = false;
+try {
+  if (storageOut && existsSync(out)) previousEnv = readFileSync(out);
+  writeFileSync(temp, `${lines.join('\n')}\n`, { mode: 0o600 });
+  chmodSync(temp, 0o600);
+  if (storageOut) {
+    mkdirSync(dirname(storageOut), { recursive: true, mode: 0o700 });
+    chmodSync(dirname(storageOut), 0o700);
+    storageTemp = `${storageOut}.tmp-${process.pid}`;
+    writeFileSync(storageTemp, storageBytes, { mode: 0o600 });
+    chmodSync(storageTemp, 0o600);
+  }
+  renameSync(temp, out);
+  envPublished = true;
+  if (storageTemp) renameSync(storageTemp, storageOut);
+} catch (error) {
+  if (envPublished && storageOut) {
+    if (previousEnv === undefined) rmSync(out, { force: true });
+    else {
+      writeFileSync(rollbackTemp, previousEnv, { mode: 0o600 });
+      chmodSync(rollbackTemp, 0o600);
+      renameSync(rollbackTemp, out);
+    }
+  }
+  throw error;
+} finally {
+  rmSync(temp, { force: true });
+  rmSync(rollbackTemp, { force: true });
+  if (storageTemp) rmSync(storageTemp, { force: true });
+}
+console.log(`${body.email} signed in; game ${body.gameId}; session until ${new Date(cookie.expires * 1000).toISOString()}`);
 console.log(`wrote ${out}: ${lines.map((line) => line.split('=')[0]).join(' ')}`);
 NODE

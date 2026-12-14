@@ -1,0 +1,15 @@
+{
+  "id": "floating-touch-stick",
+  "date": "2026-11-28",
+  "quote": "Instead of having a static position for the control stick, it keeps the control stick extremely transparent, barely visible, and then no matter where the user presses their thumb on the left half or bottom left corner of the game, it repositions the center of the control stick to that location. That way the user doesn't have to worry about perfectly placing it in the center, and the control stick just moves to wherever their thumb is and becomes more translucent.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1542",
+  "scope": "all",
+  "topic": "touch-stick",
+  "value": "floating",
+  "owner_ticket": 1542,
+  "check": {
+    "kind": "review-only",
+    "reason": "The host overlay owns the behaviour; packages/host/src/overlay.test.ts and src/browser/controls.spec.ts fail if the stick stops floating, but no preference rule is registered for it."
+  },
+  "status": "active"
+}

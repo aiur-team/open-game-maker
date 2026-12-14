@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatUnits, formatUsage } from './units';
+import { formatUnitCount, formatUnits, formatUsage } from './units';
 
 describe('formatUnits', () => {
-  it('uses the family unit with friendly precision', () => {
+  it('uses the instance unit with friendly precision', () => {
     expect(formatUnits(1_500_000, 'coin')).toBe('1.5 coins');
     expect(formatUnits(1_000_000, 'coin')).toBe('1 coin');
     expect(formatUnits(2_345, 'coin')).toBe('0.0023 coins');
@@ -18,7 +18,12 @@ describe('formatUnits', () => {
     expect(formatUnits(1, 'dollar')).toBe('0 dollars');
   });
 
-  it('places the family unit once after the reservation total', () => {
-    expect(formatUsage(1_500_000, 4_000_000, 'coins')).toBe('1.5 of 4 coins');
+  it('places the instance unit once after the reservation total', () => {
+    expect(formatUsage(1.5, 4, 'coins')).toBe('1.5 of 4 coins');
+  });
+
+  it('formats unit counts the API already converted', () => {
+    expect(formatUnitCount(1, 'coins')).toBe('1 coin');
+    expect(formatUnitCount(42, 'stars')).toBe('42 stars');
   });
 });

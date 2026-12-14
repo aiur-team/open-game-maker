@@ -26,7 +26,8 @@ function fakeGitHub(
       if (init.failOn === repo) throw new Error(`cannot read ${repo}`);
       return init.base ?? 'main';
     },
-    async readFile() {
+    async readFile(_repo, path) {
+      if (path !== 'vendor/core.json') return null;
       return init.pin === undefined ? JSON.stringify({ core: { sha: OLD } }) : init.pin;
     },
     async openPullWithPrefix() {
@@ -88,6 +89,7 @@ describe('runPass', () => {
     expect(created[0]?.title).toBe(`Bump Game Maker core to ${NEW.slice(0, 12)}`);
     expect(created[0]?.body).toContain('vendor/core.json');
     expect(created[0]?.body).toContain(CORE);
+    expect(created[0]?.body).toContain('## Prototype review\nnone: core bump');
   });
 
   it('does not stack a second pull request on an open core bump', async () => {

@@ -1,0 +1,97 @@
+.app-chrome:has(.allowlist-screen) > :is(.studio-logo, .studio-menu-control) {
+  display: none;
+}
+
+.allowlist-screen {
+  position: fixed;
+  inset: 0 0 var(--executor-chat-clearance, 0px);
+  z-index: 20;
+  overflow: hidden;
+  background: var(--surface-page);
+  color: var(--text);
+  --ink: var(--text);
+  --muted: var(--text-muted);
+  --body: 'Nunito', system-ui, sans-serif;
+  --display: 'Fredoka', sans-serif;
+  --allowlist-offset: var(--safe-t, 0px);
+}
+.allowlist-screen * {
+  box-sizing: border-box;
+}
+.allowlist-screen .glows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.allowlist-screen .glows i {
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  filter: blur(8px);
+}
+.allowlist-screen .glows i:nth-child(1) {
+  top: 10%;
+  left: 10%;
+  background: var(--access-art-43);
+}
+.allowlist-screen .glows i:nth-child(2) {
+  top: 16%;
+  left: 92%;
+  background: var(--access-art-44);
+}
+.allowlist-screen .glows i:nth-child(3) {
+  top: 92%;
+  left: 30%;
+  background: var(--access-art-45);
+}
+.allowlist-screen .glows i:nth-child(4) {
+  top: 86%;
+  left: 88%;
+  background: var(--access-art-46);
+}
+.allowlist-head {
+  position: absolute;
+  top: var(--allowlist-offset);
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  height: 72px;
+  padding: 14px 14px 0;
+}
+.allowlist-head h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 24px/1.1 var(--display);
+  margin: 0;
+}
+.allowlist-head .ogm-glass-orb {
+  width: 44px;
+  height: 44px;
+}
+.allowlist-browser {
+  position: absolute;
+  inset: calc(var(--allowlist-offset) + 80px) 0 0;
+}
+.allowlist-filters {
+  position: absolute;
+  top: calc(var(--allowlist-offset) + 80px);
+  inset-inline: 14px;
+  display: grid;
+  gap: 8px;
+}
+.allowlist-chips {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+}
+.allowlist-filters + .allowlist-browser {
+  top: calc(var(--allowlist-offset) + 184px);
+}

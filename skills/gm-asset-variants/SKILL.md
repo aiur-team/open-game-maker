@@ -1,6 +1,6 @@
 ---
 name: gm-asset-variants
-description: Load when a scene needs an asset the library has nearly but not exactly (a recolour, a character holding a prop, a taller or shorter piece, a combined prop), or when the creator asks to make a variation, remix or update an existing model, sprite, sound or texture. Makes the variant from a clone, never from or over the original, records its sources, and checks it by eye.
+description: Load when a scene needs an asset the library has nearly but not exactly (a recolour, a character holding a prop, a taller or shorter piece, a combined prop, an enemy palette), or when the creator asks to make a variation, remix or update an existing model, sprite, sound or texture. Makes the variant from a clone, never from or over the original, records its sources, and checks it by eye. Also holds the generation rules every Sprite Forge tool follows.
 ---
 
 # Asset variants
@@ -14,8 +14,11 @@ order: try installed packs and mirrors first, then vary a selected source before
 - A variant is a new file made from a clone. It never sits in place of its source, and a variant name is never reused.
 - Every variant records what it was made from (`derived_from` in `assets.lock.json`), so it can be traced and rebuilt.
 - A variant keeps its sources' rights. `gm assets register` refuses sources whose rights forbid redistribution; check
-  `gm assets why <id>` before you start.
-- Variant work runs locally. Never send a source asset to a cloud service.
+  `gm assets why <id>` before you start. If it
+  refuses, use the original as it is ([owned assets](https://github.com/its-everdred/open-game-maker/blob/main/preferences/owned-assets-private-use.json)) rather than raising a licence question.
+- Variant work runs locally. A source asset reaches a cloud service only as an image-generation reference (Generation).
+- An added part must look like the pack made it: find an existing part first, and build one only by
+  [matching-parts.md](references/matching-parts.md).
 
 ## The loop
 
@@ -31,50 +34,36 @@ order: try installed packs and mirrors first, then vary a selected source before
    | recolour | `gm assets variant <id> --name <slug> --recolour <material>=#rrggbb` | a palette shift that ships as its own model |
    | prop on a joint | `gm assets variant <id> --name <slug> --prop <prop-id>@<joint>` | a character holding a sword, a hat on a head |
    | stack, combine, mirror | a local script on a clone, then `gm assets register <path> --made-by-agent --from <id>` | new heights, merged parts, cheap asymmetry |
-   | audio, sprite | trim, loop or palette-swap a copy, then register it with `--from` | SFX families, enemy palettes |
-   | 2D sprite palette | `generate2dsprite`'s `palette_tool.py variants` on a copy (Sprite Forge, below), then register it with `--from` | enemy families, team colours |
+   | audio | trim, loop or pitch a copy, then register it with `--from` | SFX families |
+   | 2D sprite palette | `generate2dsprite`'s `palette_tool.py variants` on a copy, then register it with `--from` | enemy families, team colours |
 
 4. **Make one variant per command.** `gm assets variant` clones the locked glb, multiplies each named material's base
-   colour by the sRGB hex (`*` means every material), parents each prop at a rig joint (KayKit hands are
-   `handslot.r` and `handslot.l`) or at an attach slot the card lists, and registers the result as
-   `t3:<game>/model/variants/<slug>`. Repeat `--recolour` and `--prop` as needed. An unknown material, slot or joint
-   is refused with the list of names the model has, so a first try with a guessed name shows them.
+   colour by the sRGB hex (`*` means every material), parents each prop at a rig joint (the pack doc names
+   its hand joints) or at an attach slot the card lists, and registers the result as
+   `t3:<game>/model/variants/<slug>`. An unknown material, slot or joint is refused with the list of names the model has.
 5. **Keep the set one world.** Write the set's style once (era, palette, materials, wear, level of detail) and judge
    every variant against those words, not against the model it started from. When two candidates could serve, put
    them in one `gm assets sheet` lineup under the same light, pick by looking, and record one line saying why.
 6. **Check by eye.** Place the variant beside its source in the game, capture with `gm run --frames 0,2,5` and make
-   the sheet with `gm shot --sheet shots/`. Look for floating or misplaced props, a prop at the wrong scale for the
-   hand, seams, and colours that left the palette. Fix the worst problem and make a new variant under a new name.
-   Never ship one you have not looked at (gm-verify).
-7. **Report.** One line per batch: how many variants, from which sources, by which operations, and anything that did
-   not come out clean.
+   the sheet with `gm shot --sheet shots/`. Look for floating props, a prop at the wrong scale for the hand, seams,
+   colours that left the palette, and (sprites) a palette swap that broke the shade ramp. Fix the worst problem and
+   make a new variant under a new name. Never ship one you have not looked at (gm-verify).
+7. **Report.** One line per batch: how many variants, from which sources, by which operations, and what did not come out clean.
 
-## 2D art: Sprite Forge
+## Generation (every Sprite Forge tool follows this)
 
-2D games use the Sprite Forge skills in `.claude/skills/vendor/sprite-forge/`: open the named skill's `SKILL.md` and
-run its tools from the repo root with `gm py --` where it says `python`
-(`<skill-dir>` is that skill's folder). They need numpy, Pillow and scipy; if those are missing, tell the Executor and
-never install them. When no pack sprite or map fits (tier 4), `generate2dsprite` makes characters, props and FX and
-`generate2dmap` tilemaps, prop packs and parallax. When a game needs a pack asset at angles or rotations the pack doesn't ship (free rotation, smooth turning, vehicles or props seen from any direction) and the pack has four orthographic views (top, side, front, back), use `vendor/sprite-stacking` to build a spinnable stacked sprite, and keep the pack's pixel style. It makes stacked-slice fake 3D (a strip of flat layers drawn with a lift per layer), not a real mesh, so it does not replace the 3D→2D pipeline in `gm-sprite-forge`. Isometric N/E/S/W pack views are not orthographic and have no top view: a stack built from them is an approximation, and thin parts (branches, posts) carve into solid masses. Render the stack at every angle and compare it with the pack original before using it. These rules win over the vendored text, including its "a configured
-key is the owner's consent":
+The generation rules (authorised, broker only, `style-reference` pack refs, AI metadata, no keys, fal or spend) are
+owned by `gm-image-mock` (Generation); they win over the vendored Sprite Forge text, including its "a configured key is
+the owner's consent". For Sprite Forge specifically: write the prompt with `master_still.py prompt`, send it through the
+broker, then hand the image to the processing tools (`master_still.py pad|approve`, `assemble_frames.py`,
+`scale_frames.py`, `sheet_qc.py`, `palette_tool.py`, `export_engine.py`); never `route_media.py`, `master_still.py
+generate|edit` or `sprite_set.py run`. Video is never generated: on a clip the creator supplies, `video2dsprite` runs
+its one-clip pipeline without step 3 (Generate).
 
-- No fal and no provider key: never add, set or ask for one, and never spend. Every command that generates an image
-  passes `--route codex-cli` (the signed-in Codex CLI): `generate2dmedia`'s `route_media.py image`, `master_still.py
-  generate` and `master_still.py edit`. Never use `--route auto`, `api`, `local` or a Grok route, never leave
-  `--route` out, and skip any other command that would generate.
-- Video is never generated: never run `route_media.py video` or `sprite_set.py run`. On a clip the creator supplies,
-  `video2dsprite` runs its one-clip pipeline without step 3 (Generate).
-- Ask the Executor before any generation; it is the operator's call. Processing what exists needs no ask.
-- Never send a paid-pack asset to a cloud model as a reference; only free-licence files may go.
+Sprite Forge tools (`generate2dsprite`, `generate2dmap`, `generate2dmedia`, `video2dsprite`) live under
+`.claude/skills/vendor/sprite-forge/<skill>/`; run them with `gm py --` where they say
+`python`. Which one to use for a 2D sprite or animation is in `gm-sprite-animation`; stacking and 3D-to-2D in
+`gm-sprite-forge`. Model-kit pitfalls (shared colour maps, joints, merged materials): [gotchas.md](references/gotchas.md).
 
-## Gotchas
-
-- Many low-poly kits use one shared colour-map texture per model. `--recolour` multiplies that whole material, so on a
-  single-material character it tints everything; use a lighter colour than you think, or tint at runtime instead.
-- KayKit rigs share joints across a character set. A prop on `handslot.r` follows that joint's animation, so check the
-  prop in a moving clip, not only the rest pose.
-- `gm assets variant` does not scale or offset a prop. If a prop is the wrong size for the hand, pick another prop or
-  script a scaled copy and register that with `--from`.
-- Variants are made from library models only; to change a variant, make a new one from the same library source.
-- Merged parts from two kits keep their own materials and textures; they stay separate meshes in one file.
-- Variants are ordinary models: the game instances them like any other, with no extra cost per copy.
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets info`, `gm assets register`, `gm assets search`, `gm assets sheet`, `gm assets use`, `gm assets variant`, `gm assets why`, `gm context`, `gm py`, `gm run`, `gm shot`.

@@ -14,6 +14,12 @@ Reference skills for Phaser 4.2 and three.js r186, and three art and design tool
   a spinnable fake-3D slice strip, with its slicer, viewer and self-check.
 - `impeccable/`: Impeccable frontend design skill (`pbakaus/impeccable` 4.9.2, Apache-2.0).
 - `frontend-design/`: Anthropic's frontend-design skill (`anthropics/claude-plugins-official` 1.1.1, Apache-2.0).
+- `everdred/`: Kevin's general planning skills `research-spike` and `build-order` (`its-everdred/skills`, MIT), unmodified; `gm-research` layers OGM's research rules on top.
+- `ce-design-iterator/`: compound-engineering's design-iterator agent (`EveryInc/compound-engineering-plugin` 2.68.1, MIT),
+  made a skill whose capture and compare steps are `gm look shell` and `gm design parity`.
+
+`skills/frontend-design` and `skills/ce-design-iterator` are links to these copies, so worker skill roots, which list
+only top-level `skills/<name>/` directories, load both by name. The vendored copy is the only source.
 
 The engine sets hold text only. `sprite-forge/`, `video-to-game/`, `sprite-stacking/`, `impeccable/`, `anymachine/` and `anykit/` ship scripts; the gm skill that names a tool
 holds the rules for running it (no provider keys; fal only on the NUC host through the gm-sprite-forge ledger), and

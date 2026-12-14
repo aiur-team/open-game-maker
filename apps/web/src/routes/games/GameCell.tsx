@@ -1,21 +1,31 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { GlassScrollParallax } from '../../components/glass';
 import { preloadDisplayImage } from './DisplayImage';
 import { Cover } from './Cover';
+import { holdCoverStill } from './coverStill';
 import { GameTrailer } from './GameTrailer';
 import type { GameSummary } from './types';
+
+export const GameSpotlightActive = createContext(true);
 
 // The cover stays mounted while its slot moves between the tile and the spotlight.
 export function GameCell({
   game,
   selected,
+  openId = null,
   eager = false,
+  accent,
   tile,
   spotlight,
 }: {
   game: GameSummary;
   selected: boolean;
+  /** The game that is open now, if any: a panel fading out waits for that game's art. */
+  openId?: string | null;
   eager?: boolean;
+  /** The opened game's ring colour, shared by its rail tab and its panel. */
+  accent?: string;
   tile: ReactNode;
   spotlight: ReactNode;
 }) {
@@ -26,6 +36,7 @@ export function GameCell({
   const cell = useRef<HTMLDivElement>(null);
   const lastSpotlight = useRef<ReactNode>(null);
   const [exiting, setExiting] = useState(false);
+  const [coverReturning, setCoverReturning] = useState(false);
   const [showTrailer, setShowTrailer] = useState(selected);
   const wasSelected = useRef(selected);
   const previousSize = useRef<{ width: number; height: number } | null>(null);
@@ -37,16 +48,25 @@ export function GameCell({
     if (selected) lastSpotlight.current = spotlight;
     const current = cell.current;
     // A closing spotlight stays mounted for its exit animation and may reopen before unmounting.
-    if (selected && !wasSelected.current) current?.querySelector<HTMLButtonElement>('.games-close')?.focus();
+    if (selected && !wasSelected.current)
+      current?.querySelector<HTMLButtonElement>('.games-close')?.focus({ preventScroll: true });
     const slot = current?.querySelector(
       selected ? '.game-cell-spotlight [data-cover-slot]' : '.game-cell-tile [data-cover-slot]',
     );
+    const leaving = wasSelected.current && !selected;
+    const layer = leaving ? current?.querySelector<HTMLElement>('.game-cell-exiting') : null;
+    // A panel still fixed in place is being replaced by the next game's panel, directly underneath it.
+    const replaced = layer ? getComputedStyle(layer).position === 'fixed' : false;
+    if (selected) current?.querySelector('[data-cover-still]')?.remove();
     slot?.appendChild(host);
-    if (current && wasSelected.current && !selected && previousSize.current) {
-      const layer = current.querySelector<HTMLElement>('.game-cell-exiting');
+    // A cover that never loaded has nothing to hold: the panel before it stays instead.
+    const art = host.querySelector('img');
+    const shown = !art || art.complete || art.naturalWidth > 0;
+    if (layer && replaced && shown) holdCoverStill(layer, host, showTrailer ? game.trailerUrl : null);
+    if (current && layer && !replaced && previousSize.current) {
       const next = current.getBoundingClientRect();
       const old = previousSize.current;
-      if (layer && old.width && old.height) {
+      if (old.width && old.height) {
         layer.style.width = `${old.width}px`;
         layer.style.height = `${old.height}px`;
         layer.style.transform = `scale(${next.width / old.width}, ${next.height / old.height})`;
@@ -59,14 +79,61 @@ export function GameCell({
     wasSelected.current = selected;
   });
   useEffect(() => {
+    if (selected) {
+      setCoverReturning(false);
+      return;
+    }
+    // The parent starts the cover glide in a layout effect. The outgoing panel can disappear before it finishes.
+    const animations = host.getAnimations?.() ?? [];
+    if (animations.length === 0) return;
+    setCoverReturning(true);
+    let cancelled = false;
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (!cancelled) setCoverReturning(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [host, selected]);
+  useEffect(() => {
     if (selected || !exiting) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const layer = cell.current?.querySelector<HTMLElement>('.game-cell-exiting');
+    // Only a panel holding its art may sit over another open game, and only while a game is open.
+    const held = Boolean(layer?.querySelector('[data-cover-still]'));
+    if (held !== Boolean(openId) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setExiting(false);
       return;
     }
-    const timer = window.setTimeout(() => setExiting(false), 300);
-    return () => window.clearTimeout(timer);
-  }, [selected, exiting]);
+    // The outgoing panel stays opaque until the open game's art has loaded, then fades.
+    const incoming = held
+      ? cell.current?.parentElement?.querySelector<HTMLImageElement>(
+          '.is-selected .game-cell-spotlight [data-cover-slot] img.game-cover-image:not(.is-held)',
+        )
+      : null;
+    let timer: number | undefined;
+    let limit: number | undefined;
+    const fade = () => {
+      window.clearTimeout(limit);
+      window.clearTimeout(timer);
+      delete layer?.dataset.waiting;
+      timer = window.setTimeout(() => setExiting(false), 300);
+    };
+    if (!incoming || incoming.complete) fade();
+    else {
+      if (layer) layer.dataset.waiting = '';
+      incoming.addEventListener('load', fade, { once: true });
+      incoming.addEventListener('error', fade, { once: true });
+      // The old buttons are inert, so a stalled image must not leave them covering the new game's.
+      limit = window.setTimeout(fade, 3000);
+    }
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(limit);
+      incoming?.removeEventListener('load', fade);
+      incoming?.removeEventListener('error', fade);
+      delete layer?.dataset.waiting;
+    };
+  }, [selected, exiting, openId]);
   useEffect(() => {
     if (!game.trailerUrl) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -74,17 +141,29 @@ export function GameCell({
     return () => window.clearTimeout(timer);
   }, [game.trailerUrl, selected]);
   return (
-    <div ref={cell} role="gridcell" data-game-id={game.id} className={selected ? 'is-selected' : undefined}>
-      <div className="game-cell-tile" aria-hidden={selected || undefined} inert={selected}>
+    <div
+      ref={cell}
+      role="gridcell"
+      data-game-id={game.id}
+      className={selected ? 'is-selected' : undefined}
+      style={accent ? ({ '--k': accent } as CSSProperties) : undefined}
+    >
+      <GlassScrollParallax
+        // The shared cover must keep the geometry measured for its return glide.
+        enabled={!selected && !closing && !coverReturning}
+        className="game-cell-tile"
+        aria-hidden={selected || undefined}
+        inert={selected}
+      >
         {tile}
-      </div>
+      </GlassScrollParallax>
       {(selected || closing) && (
         <div
           className={selected ? 'game-cell-spotlight' : 'game-cell-spotlight game-cell-exiting'}
           aria-hidden={!selected || undefined}
           inert={!selected}
         >
-          {selected ? spotlight : lastSpotlight.current}
+          <GameSpotlightActive value={selected}>{selected ? spotlight : lastSpotlight.current}</GameSpotlightActive>
         </div>
       )}
       {createPortal(

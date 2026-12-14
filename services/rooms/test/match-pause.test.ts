@@ -46,6 +46,165 @@ describe('match pause', () => {
     await waitFor(() => room.state.matchPausedBy === '', 'resume countdown', 4000);
   });
 
+  it('keeps a two-player match paused until the away player resumes', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, maxPlayers: 2 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const peer = await connect(harness.testServer, room, 'p1', 'player');
+    owner.send('phase', { to: 'playing' });
+    await waitFor(() => room.state.phase === 'playing', 'playing');
+    peer.send('match.pause.request', { away: true });
+    await waitFor(() => room.state.matchPausedBy === 'p1', 'away pause');
+    owner.send('match.resume.request', {});
+    await sleep(60);
+    expect(room.state.matchResumeAt).toBe(0);
+    peer.send('match.resume.request', {});
+    await waitFor(() => room.state.matchResumeAt > Date.now(), 'away player resumed');
+  });
+
+  it('cancels a resume countdown when a player goes away during a pause', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, maxPlayers: 2 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const peer = await connect(harness.testServer, room, 'p1', 'player');
+    owner.send('phase', { to: 'playing' });
+    await waitFor(() => room.state.phase === 'playing', 'playing');
+    owner.send('match.pause.request', {});
+    await waitFor(() => room.state.matchPausedBy === 'owner', 'manual pause');
+    owner.send('match.resume.request', {});
+    await waitFor(() => room.state.matchResumeAt > 0, 'resume countdown');
+    peer.send('match.pause.request', { away: true });
+    await waitFor(() => room.state.matchResumeAt === 0, 'away hold cancelled countdown');
+    owner.send('match.resume.request', {});
+    await sleep(60);
+    expect(room.state.matchResumeAt).toBe(0);
+    peer.send('match.resume.request', {});
+    await waitFor(() => room.state.matchResumeAt > Date.now(), 'away player resumed');
+  });
+
+  it('waits for all away holds even when the pauser already requested resume', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, maxPlayers: 3 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const first = await connect(harness.testServer, room, 'p1', 'player');
+    const second = await connect(harness.testServer, room, 'p2', 'player');
+    owner.send('phase', { to: 'playing' });
+    await waitFor(() => room.state.phase === 'playing', 'playing');
+    owner.send('match.pause.request', {});
+    await waitFor(() => room.state.matchPausedBy === 'owner', 'manual pause');
+    first.send('match.pause.request', { away: true });
+    second.send('match.pause.request', { away: true });
+    await sleep(60);
+    owner.send('match.resume.request', {});
+    first.send('match.resume.request', {});
+    await sleep(60);
+    expect(room.state.matchResumeAt).toBe(0);
+    second.send('match.resume.request', {});
+    await waitFor(() => room.state.matchResumeAt > Date.now(), 'last away hold released');
+  });
+
+  it('releases an away hold before a delayed game start', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, maxPlayers: 2, startLeadMs: 500 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const peer = await connect(harness.testServer, room, 'p1', 'player');
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'epoch');
+    peer.send('match.pause.request', { away: true });
+    peer.send('match.resume.request', {});
+    await sleep(700);
+    expect(room.state.matchPausedBy).toBe('');
+  });
+
+  it('honours an away hold registered before the room enters play', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, maxPlayers: 2 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const peer = await connect(harness.testServer, room, 'p1', 'player');
+    peer.send('match.pause.request', { away: true });
+    await sleep(60);
+    owner.send('phase', { to: 'playing' });
+    await waitFor(() => room.state.matchPausedBy === 'p1', 'pre-play away hold');
+    owner.send('match.resume.request', {});
+    await sleep(60);
+    expect(room.state.matchResumeAt).toBe(0);
+    peer.send('match.resume.request', {});
+    await waitFor(() => room.state.matchResumeAt > Date.now(), 'away player resumed');
+  });
+
+  it('applies a pre-epoch away hold to the new network clock', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, maxPlayers: 2, startLeadMs: 500 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const peer = await connect(harness.testServer, room, 'p1', 'player');
+    peer.send('match.pause.request', { away: true });
+    await sleep(60);
+    owner.send('phase', { to: 'playing' });
+    await waitFor(() => room.state.matchPausedBy === 'p1', 'pre-epoch pause');
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'epoch');
+    await waitFor(() => room.state.pausedAt !== 0, 'new epoch paused', 2_000);
+    expect(room.state.matchPausedBy).toBe('p1');
+  });
+
+  it('preserves a manual pause when another player releases an away hold during startup', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, maxPlayers: 3, startLeadMs: 500 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const peer = await connect(harness.testServer, room, 'p1', 'player');
+    await connect(harness.testServer, room, 'p2', 'player');
+    owner.send('phase', { to: 'playing' });
+    await waitFor(() => room.state.phase === 'playing', 'playing');
+    owner.send('match.pause.request', {});
+    await waitFor(() => room.state.matchPausedBy === 'owner', 'manual pause');
+    peer.send('match.pause.request', { away: true });
+    await sleep(60);
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'epoch');
+    peer.send('match.resume.request', {});
+    await waitFor(() => room.state.pausedAt !== 0, 'network pause', 2_000);
+    expect(room.state.matchPausedBy).toBe('owner');
+    expect(room.state.matchResumeAt).toBe(0);
+    owner.send('match.resume.request', {});
+    await waitFor(() => room.state.matchResumeAt > Date.now(), 'owner resumed');
+  });
+
+  it('keeps the epoch paused for an away player if the original pauser forfeits during startup', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, maxPlayers: 3, startLeadMs: 500 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const peer = await connect(harness.testServer, room, 'p1', 'player');
+    await connect(harness.testServer, room, 'p2', 'player');
+    owner.send('phase', { to: 'playing' });
+    await waitFor(() => room.state.phase === 'playing', 'playing');
+    owner.send('match.pause.request', {});
+    await waitFor(() => room.state.matchPausedBy === 'owner', 'manual pause');
+    peer.send('match.pause.request', { away: true });
+    await sleep(60);
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'epoch');
+    await owner.leave(true);
+    await waitFor(() => room.state.seats[0].forfeited, 'pauser forfeited');
+    await waitFor(() => room.state.pausedAt !== 0, 'network pause', 2_000);
+    expect(room.state.matchPausedBy).toBe('p1');
+    expect(room.state.matchResumeAt).toBe(0);
+  });
+
+  it('keeps an away hold across a cancelled start without pausing the editing room', async () => {
+    const room = await newRoom(harness.testServer, {
+      protocol: 2,
+      maxPlayers: 2,
+      startLeadMs: 500,
+      timings: { seatReconnectSec: 3 },
+    });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const peer = await connect(harness.testServer, room, 'p1', 'player');
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'epoch');
+    peer.send('match.pause.request', { away: true });
+    await peer.leave(false);
+    await waitFor(() => room.state.epoch === '', 'cancelled start');
+    await sleep(700);
+    expect(room.state.phase).toBe('editing');
+    expect(room.state.matchPausedBy).toBe('');
+    await connect(harness.testServer, room, 'p1', 'player');
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'restarted epoch');
+    await waitFor(() => room.state.matchPausedBy === 'p1', 'away hold applied after restart', 2_000);
+  });
+
   it('ignores spectators and keeps a manual pause through a disconnect', async () => {
     const room = await newRoom(harness.testServer, {
       protocol: 2,
@@ -172,6 +331,26 @@ describe('match pause', () => {
     expect(room.state.matchResumeAt).toBe(0);
     peer.send('net.pause.ack', b);
     await waitFor(() => room.state.matchResumeAt > Date.now(), 'resume after acknowledgements');
+  });
+
+  it('holds the shared per-seat pause boundary until the away player returns', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, mode: 'per-seat', maxPlayers: 2, startLeadMs: 500 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const peer = await connect(harness.testServer, room, 'p1', 'player');
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'epoch');
+    await sleep(600);
+    const target = owner.waitForMessage('net.pause.prepare');
+    reportPositions(room, owner, peer);
+    peer.send('match.pause.request', { away: true });
+    const boundary = await target;
+    owner.send('net.pause.ack', boundary);
+    peer.send('net.pause.ack', boundary);
+    owner.send('match.resume.request', {});
+    await sleep(80);
+    expect(room.state.matchResumeAt).toBe(0);
+    peer.send('match.resume.request', {});
+    await waitFor(() => room.state.matchResumeAt > Date.now(), 'away player resumed');
   });
 
   it('chooses a pause boundary from the players’ simulation positions', async () => {
@@ -326,19 +505,36 @@ describe('match pause', () => {
     const boundary = await prepare;
     owner.send('net.pause.ack', boundary);
     peer.send('net.pause.ack', boundary);
-    owner.send('match.resume.request', {});
-    await waitFor(() => room.state.matchResumeAt > Date.now(), 'countdown');
+    const wallClock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
     const originalTimeout = room.clock.setTimeout.bind(room.clock);
-    const delayJoinMessages = vi
-      .spyOn(room.clock, 'setTimeout')
-      .mockImplementation((callback, delay, ...args) => originalTimeout(callback, delay === 0 ? 50 : delay, ...args));
-    const late = await connect(harness.testServer, room, 'p2', 'player');
-    const starts = vi.fn();
-    late.onMessage('net.start', starts);
-    await waitFor(() => starts.mock.calls.length > 0, 'late seat start');
-    delayJoinMessages.mockRestore();
-    const startAt = starts.mock.calls[0]?.[0].startAt as number;
-    expect(Math.floor(((room.state.matchResumeAt - startAt) * 60) / 1000)).toBe(boundary.tick);
+    const pendingJoinCallbacks: Array<() => void> = [];
+    const heldTimers: Array<{ clear(): void }> = [];
+    const delayJoinMessages = vi.spyOn(room.clock, 'setTimeout').mockImplementation((callback, delay, ...args) => {
+      if (delay !== 0 && delay !== 3_000) return originalTimeout(callback, delay, ...args);
+      const timer = originalTimeout(() => undefined, 30_000);
+      heldTimers.push(timer);
+      if (delay === 0)
+        pendingJoinCallbacks.push(() => {
+          timer.clear();
+          callback(...args);
+        });
+      return timer;
+    });
+    try {
+      owner.send('match.resume.request', {});
+      await waitFor(() => room.state.matchResumeAt > Date.now(), 'countdown');
+      const late = await connect(harness.testServer, room, 'p2', 'player');
+      const starts = vi.fn();
+      late.onMessage('net.start', starts);
+      pendingJoinCallbacks.forEach((callback) => callback());
+      await waitFor(() => starts.mock.calls.length > 0, 'late seat start');
+      const startAt = starts.mock.calls[0]?.[0].startAt as number;
+      expect(Math.floor(((room.state.matchResumeAt - startAt) * 60) / 1000)).toBe(boundary.tick);
+    } finally {
+      heldTimers.forEach((timer) => timer.clear());
+      delayJoinMessages.mockRestore();
+      wallClock.mockRestore();
+    }
   });
 
   it('starts the countdown once the forfeited pauser leaves every other seat connected', async () => {
@@ -425,7 +621,13 @@ describe('match pause', () => {
   });
 
   it('cancels a prepared pause when the room leaves play mode', async () => {
-    const room = await newRoom(harness.testServer, { protocol: 2, mode: 'per-seat', maxPlayers: 2, startLeadMs: 500 });
+    const room = await newRoom(harness.testServer, {
+      protocol: 2,
+      mode: 'per-seat',
+      maxPlayers: 2,
+      startLeadMs: 500,
+      timings: { seatReconnectSec: 30 },
+    });
     const owner = await connect(harness.testServer, room, 'owner', 'owner');
     const peer = await connect(harness.testServer, room, 'p1', 'player');
     owner.send('net.start.request', { force: true });

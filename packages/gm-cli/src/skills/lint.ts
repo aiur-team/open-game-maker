@@ -29,6 +29,12 @@ const NAMESPACED_COMMANDS = new Set([
   'qa',
   'look',
   'decisions',
+  'design',
+  'images',
+  'scene',
+  'scenery',
+  'sprite',
+  'prefs',
 ]);
 
 function inlineSpans(markdown: string): InlineSpan[] {

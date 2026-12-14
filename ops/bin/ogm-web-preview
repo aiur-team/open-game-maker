@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Internal app preview (#1660): a built apps/web on a tailnet-only URL, against this host's API and games host.
+#   ogm-web-preview build [<checkout>]  stage <checkout> (default $OGM_REPO) and point `current` at it
+#   ogm-web-preview ensure <checkout> <sha>  publish a configured preview if its build SHA differs
+#   ogm-web-preview queue <checkout> <sha>   enqueue ensure without holding up the host updater
+#   ogm-web-preview serve               serve `current` on 127.0.0.1:$OGM_WEB_PREVIEW_PORT (the ogm-web-preview unit)
+# web.env: OGM_WEB_PREVIEW_PORT and OGM_WEB_PREVIEW_ORIGIN (the tailnet URL ogm-ingress.sh serves it on). That origin
+# must also be in api.env OGM_PREVIEW_ORIGINS (sign-in) and games.env OGM_APP_ORIGIN (frame-ancestors).
+set -euo pipefail
+
+usage() {
+  printf 'usage: ogm-web-preview build [<checkout>] | ensure <checkout> <sha> | queue <checkout> <sha> | serve\n' >&2
+  exit 64
+}
+
+env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
+state=${OGM_WEB_PREVIEW_DIR:-$HOME/.local/share/ogm/web-preview}
+
+# Read one value by name; the env files also hold secrets, so never source them or print other lines.
+value() {
+  grep -E "^$2=" "$env_dir/$1.env" 2> /dev/null | tail -n 1 | cut -d= -f2- | tr -d "\"'" | xargs || true
+}
+
+has_build() {
+  [[ -s $state/current/index.html ]] &&
+    grep -Fxq -- "{\"sha\":\"$1\"}" "$state/current/ogm-build.json" 2> /dev/null
+}
+
+prepare_checkout() {
+  local live=$1 target=$2 sha=$3 input copy original
+  if [[ -f $target/.git ]]; then
+    git -C "$target" checkout --quiet --detach "$sha"
+  else
+    git -C "$live" worktree add --quiet --detach "$target" "$sha"
+  fi
+  # Share read-only inputs and copy any generated trees that a build could rewrite.
+  for input in assets-local scripts/audio/.venv prototypes/ui-v0/site/assets; do
+    if [[ ! -e $target/$input && ! -L $target/$input && -d $live/$input ]]; then
+      mkdir -p -- "$(dirname -- "$target/$input")"
+      ln -s -- "$live/$input" "$target/$input"
+    fi
+  done
+  # Bakes and vendor inputs can be refreshed on the host between main merges.
+  for input in apps/web/title-town/{models,vendor}; do
+    if [[ ! -d $live/$input ]]; then
+      rm -rf -- "$target/$input"
+      continue
+    fi
+    mkdir -p -- "$target/$input"
+    # Drop removed or rolled-back inputs before copying the changed files.
+    find "$target/$input" -mindepth 1 -depth -print0 |
+      while IFS= read -r -d '' copy; do
+        original=$live/$input/${copy#"$target/$input/"}
+        if [[ -d $copy && ! -L $copy && -d $original && ! -L $original ]]; then continue; fi
+        if [[ -d $copy || -L $copy || -d $original || -L $original || $copy -nt $original ]]; then
+          rm -rf -- "$copy"
+        fi
+      done
+    cp -au --reflink=auto -- "$live/$input/." "$target/$input/"
+  done
+  for input in prototypes/studio-v0/{art,demo,town}; do
+    if [[ ! -e $target/$input && -d $live/$input ]]; then
+      mkdir -p -- "$(dirname -- "$target/$input")"
+      rm -rf -- "$target/$input.seed"
+      mkdir -- "$target/$input.seed"
+      cp -a --reflink=auto -- "$live/$input/." "$target/$input.seed/"
+      mv -T -- "$target/$input.seed" "$target/$input"
+    fi
+  done
+  (cd "$target" && pnpm install --frozen-lockfile --offline)
+}
+
+[[ $# -ge 1 ]] || usage
+case "$1" in
+  build | ensure | queue)
+    if [[ $1 == build ]]; then
+      [[ $# -le 2 ]] || usage
+    else
+      [[ $# -eq 3 && $3 =~ ^[0-9a-f]{40}$ ]] || usage
+      port=$(value web OGM_WEB_PREVIEW_PORT)
+      origin=$(value web OGM_WEB_PREVIEW_ORIGIN)
+      [[ -n $port || -n $origin ]] || exit 0
+      if [[ ! $port =~ ^[0-9]{1,5}$ || ! $origin =~ ^https://[a-zA-Z0-9.-]+:8444$ ]] ||
+        ((10#$port < 1 || 10#$port > 65535)); then
+        printf 'ogm-web-preview: set OGM_WEB_PREVIEW_PORT and the tailnet HTTPS origin on port 8444 in web.env\n' >&2
+        exit 1
+      fi
+    fi
+
+    checkout=$(realpath "${2:-${OGM_REPO:?OGM_REPO or a checkout must be given}}")
+    sha=$(git -C "$checkout" rev-parse --verify HEAD)
+    if [[ $sha != "${3:-$sha}" ]]; then
+      printf 'ogm-web-preview: checkout is not at the requested SHA\n' >&2
+      exit 1
+    fi
+    if [[ $1 != build ]] && has_build "$sha"; then exit 0; fi
+
+    if [[ $1 == queue ]]; then
+      unit=ogm-web-preview-build
+      if systemctl --user is-active --quiet "$unit.service"; then exit 0; fi
+      # A transient unit leaves the updater's lock and service rollout free while the host's build gate waits.
+      exec systemd-run --user --quiet --collect --unit="$unit" \
+        --setenv="PATH=$PATH" --setenv="OGM_ENV_DIR=$env_dir" \
+        --setenv="OGM_WEB_PREVIEW_DIR=$state" \
+        "$HOME/.local/state/ogm/scratch/heavy-run.sh" "$(realpath "${BASH_SOURCE[0]}")" ensure "$checkout" "$sha"
+    fi
+
+    mkdir -p "$state"
+    state=$(realpath "$state")
+    exec {build_lock}> "$state/.publish.lock"
+    flock -w 3600 "$build_lock"
+    if [[ $1 == ensure ]] && has_build "$sha"; then exit 0; fi
+    find "$state" -mindepth 1 -maxdepth 1 -type d -name '.pending.*' -exec rm -rf -- {} +
+    if [[ $1 == ensure ]]; then
+      # Pin the build and all its generated outputs independently of the next service rollout.
+      prepare_checkout "$checkout" "$state/checkout" "$sha"
+      checkout=$state/checkout
+    fi
+
+    # Stage into a new tree even for a manual rebuild of the current SHA.
+    stage=$(mktemp -d "$state/.pending.${sha:0:12}.XXXXXX")
+    staged_name=build.${stage##*.pending.}
+    cleanup() {
+      if [[ $(readlink "$state/current" || true) != "$staged_name" ]]; then rm -rf -- "$stage"; fi
+    }
+    trap cleanup EXIT
+    OGM_ENV_DIR="$env_dir" VITE_WEB_PREVIEW=1 "$checkout/apps/web/tools/deploy.sh" --stage "$stage"
+    if [[ $(git -C "$checkout" rev-parse --verify HEAD) != "$sha" || ! -s $stage/index.html ]] ||
+      ! grep -Fxq -- "{\"sha\":\"$sha\"}" "$stage/ogm-build.json"; then
+      printf 'ogm-web-preview: staging did not produce the requested build\n' >&2
+      exit 1
+    fi
+    ln -s "$staged_name" "$stage/current.new"
+    mv -T "$stage" "$state/$staged_name"
+    stage=$state/$staged_name
+    mv -Tf "$stage/current.new" "$state/current"
+    # Keep the live tree and two previous stages, including any from the old manual layout.
+    find "$state" -regextype posix-extended -mindepth 1 -maxdepth 1 -type d ! -name "$staged_name" \
+      \( -name 'build.*' -o -regex '.*/[0-9a-f]{12}' \) -printf '%T@ %f\n' |
+      sort -rn | tail -n +3 | cut -d' ' -f2- |
+      while IFS= read -r old; do rm -rf -- "$state/$old"; done
+    printf 'preview: current is %s\n' "$sha"
+    ;;
+  serve)
+    port=$(value web OGM_WEB_PREVIEW_PORT)
+    origin=$(value web OGM_WEB_PREVIEW_ORIGIN)
+    api_port=$(value api OGM_PUBLIC_API_PORT)
+    [[ $port =~ ^[0-9]+$ && $api_port =~ ^[0-9]+$ && $origin == https://* ]] || {
+      printf 'ogm-web-preview: set OGM_WEB_PREVIEW_PORT and OGM_WEB_PREVIEW_ORIGIN in web.env\n' >&2
+      exit 1
+    }
+    [[ -d $state/current ]] || {
+      printf 'ogm-web-preview: nothing staged yet; run ogm-web-preview build\n' >&2
+      exit 1
+    }
+    repo=${OGM_REPO:-$(realpath "$(dirname -- "${BASH_SOURCE[0]}")/../..")}
+    exec node "$repo/apps/web/tools/preview-server.mjs" --dir "$state/current/" --port "$port" \
+      --api "http://127.0.0.1:$api_port" --origin "$origin"
+    ;;
+  *) usage ;;
+esac

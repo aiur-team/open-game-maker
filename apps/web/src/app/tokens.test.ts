@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { extname, resolve } from 'node:path';
 
 import {
@@ -13,6 +14,10 @@ import { describe, expect, it } from 'vitest';
 describe('shared design tokens', () => {
   const sourceRoot = resolve(process.cwd(), 'src');
   const tokenPath = resolve(sourceRoot, 'tokens.css');
+
+  it('keeps the generated Glass tokens in sync with their source', () => {
+    expect(() => execFileSync(process.execPath, ['tools/generate-glass-tokens.mjs', '--check'])).not.toThrow();
+  });
 
   it('keeps the phone, motion, and safe-area rules', () => {
     const css = readFileSync(tokenPath, 'utf8');
@@ -45,7 +50,9 @@ describe('shared design tokens', () => {
         return [file, extname(file) === '.css' ? source : stripTypeScriptComments(file, source)] as const;
       }),
     );
-    const chromeFiles = sourceFiles.filter((file) => file !== tokenPath);
+    const chromeFiles = sourceFiles.filter(
+      (file) => file !== tokenPath && file !== resolve(sourceRoot, 'glass-tokens.css'),
+    );
     expect(chromeFiles.filter((file) => sourceByFile.get(file)!.includes('--gruvbox-'))).toEqual([]);
     const offenders = chromeFiles.flatMap((file) => {
       const source = sourceByFile.get(file)!;
@@ -67,8 +74,8 @@ describe('shared design tokens', () => {
     expect(readFileSync(resolve(sourceRoot, 'routes/game/versions/versioning.css'), 'utf8')).toMatch(
       /\.versioning-dialog-error\s*{[^}]*color: var\(--text-danger\)/,
     );
-    expect(readFileSync(resolve(sourceRoot, 'routes/title/title.css'), 'utf8')).toMatch(
-      /\.title-start\s*{[^}]*border: 0;[^}]*background: var\(--action-primary\);/,
+    expect(readFileSync(resolve(sourceRoot, 'routes/title/TitleScreen.tsx'), 'utf8')).toMatch(
+      /<GlassButton\b[^>]*\btone="go"[^>]*\bcompactLandscape\b/,
     );
     expect(readFileSync(resolve(process.cwd(), 'title-town/index.html'), 'utf8')).toContain('background:#1d2021');
     expect(JSON.parse(readFileSync(resolve(process.cwd(), 'public/site.webmanifest'), 'utf8'))).toMatchObject({
@@ -81,8 +88,10 @@ describe('shared design tokens', () => {
     expect(stripTypeScriptComments('fixture.tsx', source)).not.toContain('#000');
   }, 60_000);
 
-  it('meets WCAG AA for the shared text and primary-action pairs', () => {
-    const tokens = parseColors(readFileSync(tokenPath, 'utf8'));
+  it('meets WCAG AA for the base theme’s shared text and primary-action pairs', () => {
+    const base = readFileSync(tokenPath, 'utf8').match(/^:root\s*\{([^}]+)\}/)?.[1];
+    expect(base).toBeDefined();
+    const tokens = parseColors(base!);
 
     expect(tokens.get('--action-primary')).toBe('#94d742');
     expectContrast(tokens, '--text', '--surface-page');

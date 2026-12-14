@@ -39,6 +39,11 @@
     "choices": {
       "type": "object",
       "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
         "genre": {
           "type": "string",
           "minLength": 1,
@@ -88,6 +93,56 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 200
+            }
+          },
+          "additionalProperties": false
+        },
+        "fonts": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "object",
+              "properties": {
+                "assetId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "bold": {
+                  "type": "boolean"
+                },
+                "italic": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "assetId",
+                "bold",
+                "italic"
+              ],
+              "additionalProperties": false
+            },
+            "gameText": {
+              "type": "object",
+              "properties": {
+                "assetId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "bold": {
+                  "type": "boolean"
+                },
+                "italic": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "assetId",
+                "bold",
+                "italic"
+              ],
+              "additionalProperties": false
             }
           },
           "additionalProperties": false

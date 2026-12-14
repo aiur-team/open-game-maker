@@ -83,7 +83,7 @@ describe('Three camera rigs', () => {
 
   it('maps movement into camera-relative world axes', () => {
     const rig = createRig('iso', '3d', { three: { scene: new Scene() } });
-    const mapped = rig.mapInput({ ...emptyFrame, actions: { move: { x: 0, y: 1 } } });
+    const mapped = rig.mapInput({ ...emptyFrame, actions: { move: { x: 0, y: -1 } } });
 
     expect(mapped.actions.move).toMatchObject({
       x: expect.closeTo(-Math.SQRT1_2),
@@ -96,7 +96,7 @@ describe('Three camera rigs', () => {
         fixedPose: { position: [0, 10, 10], target: [0, 0, 0] },
       },
     });
-    expect(fixed.mapInput({ ...emptyFrame, actions: { move: { x: 0, y: 1 } } }).actions.move).toEqual({
+    expect(fixed.mapInput({ ...emptyFrame, actions: { move: { x: 0, y: -1 } } }).actions.move).toEqual({
       x: 0,
       y: -1,
     });

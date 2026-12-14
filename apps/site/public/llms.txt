@@ -1,0 +1,10 @@
+# Open Game Maker
+
+> An invite-only game maker where people bring art and guide creative decisions
+> while agents build and revise games through continuous review.
+
+## Pages
+
+- [Homepage](/): The game-making process, editor, review and device support.
+- [Agent overview](/AGENTS.md): A concise introduction for agents.
+- [Setup guide](/setup): Instructions for running an instance.

@@ -11,6 +11,7 @@ const hooks = (overrides: Partial<GmTestHooks> = {}): GmTestHooks => ({
   renderGameToText: vi.fn(() => ({ coords: 'grid', tick: 0, mode: 'play' as const, state: {}, players: [] })),
   renderInfo: vi.fn(() => ({ calls: 0, triangles: 0, frameMs: 0, textureBytes: 0, backend: 'test' })),
   hitTest: vi.fn(() => false),
+  restore: vi.fn(),
   setSeed: vi.fn(),
   inject: vi.fn(),
   probes: vi.fn(() => ({})),
@@ -28,6 +29,12 @@ describe('dispatchTest', () => {
     ['test.renderGameToText', {}, 'renderGameToText', []],
     ['test.renderInfo', {}, 'renderInfo', []],
     ['test.hitTest', { nx: 0.5, ny: 0.5 }, 'hitTest', [0.5, 0.5]],
+    [
+      'test.restore',
+      { save: { saveSchemaVersion: 1, data: { score: 2 } }, tick: 40 },
+      'restore',
+      [{ saveSchemaVersion: 1, data: { score: 2 } }, 40],
+    ],
     ['test.setSeed', { seed: 7 }, 'setSeed', [7]],
     ['test.seed', {}, 'seed', []],
     [

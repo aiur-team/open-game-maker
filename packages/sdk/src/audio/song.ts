@@ -7,6 +7,11 @@ export interface SongHandle {
   stop(): void;
 }
 
+export interface SongOptions {
+  /** Called at the start of each bar, using 1-based bar numbers that wrap at the loop boundary. */
+  onBar?: (bar: number) => void;
+}
+
 interface Instrument {
   connect(destination: AudioNode): unknown;
   triggerAttackRelease(note: string, duration: string, time: number, velocity?: number): unknown;
@@ -26,12 +31,15 @@ interface TransportHandle {
   start(): void;
   stop(): void;
   cancel(): void;
+  scheduleRepeat(callback: (time: number) => void, interval: string): number;
+  clear(eventId: number): void;
 }
 
 interface ActiveSong {
   parts: PartHandle[];
   instruments: Instrument[];
   transport: TransportHandle;
+  barEventId?: number;
 }
 
 export class SongPlayer {
@@ -45,7 +53,7 @@ export class SongPlayer {
     private readonly resolveUrl: (id: string) => string,
   ) {}
 
-  async play(input: unknown): Promise<SongHandle> {
+  async play(input: unknown, options: SongOptions = {}): Promise<SongHandle> {
     const song = songSchema.parse(input);
     const generation = ++this.generation;
     const Tone = await this.loadTone();
@@ -56,6 +64,7 @@ export class SongPlayer {
     const instruments: Instrument[] = [];
     const parts: PartHandle[] = [];
     const transport = Tone.getTransport() as unknown as TransportHandle;
+    let barEventId: number | undefined;
     try {
       for (const track of song.tracks) {
         const instrument = createInstrument(Tone, track, this.resolveUrl);
@@ -77,11 +86,20 @@ export class SongPlayer {
       transport.bpm.value = song.bpm;
       transport.loop = true;
       transport.loopEnd = `${song.loopBars}m`;
+      /* Tone fires a repeat at its start time (0) and again at every loopStart, so the callback reports bar 1 itself. */
+      let bar = 0;
+      barEventId = options.onBar
+        ? transport.scheduleRepeat(() => {
+            bar = (bar % song.loopBars) + 1;
+            options.onBar?.(bar);
+          }, '1m')
+        : undefined;
       transport.start();
-      const active = { parts, instruments, transport };
+      const active = { parts, instruments, transport, ...(barEventId === undefined ? {} : { barEventId }) };
       this.active = active;
       return { stop: () => this.stopActive(active) };
     } catch (error) {
+      if (barEventId !== undefined) transport.clear(barEventId);
       for (const part of parts) part.dispose();
       for (const instrument of instruments) instrument.dispose();
       throw error;
@@ -95,6 +113,7 @@ export class SongPlayer {
 
   private stopActive(active: ActiveSong | null): void {
     if (!active || this.active !== active) return;
+    if (active.barEventId !== undefined) active.transport.clear(active.barEventId);
     active.transport.stop();
     active.transport.cancel();
     for (const part of active.parts) part.dispose();

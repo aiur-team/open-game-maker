@@ -1,22 +1,24 @@
 import type { ReactNode } from 'react';
 import { MediaMeta } from '../../features/worker-builds/MediaMeta';
 import type { Round } from './RoundReviews';
+import { blobUrl } from '../../lib/blob-url';
 import './round-media.css';
 
 type Item = Round['media'][number];
 
 function MediaItem({ item }: { item: Item }) {
+  const url = item.id ? blobUrl(item.id) : item.url;
   const media = (
     <div className="review-deck-playable worker-review-media">
       {item.kind === 'still' ? (
-        <img className="review-deck-media" src={item.url} alt={item.role === 'target' ? 'Concept target' : 'Review'} />
+        <img className="review-deck-media" src={url} alt={item.role === 'target' ? 'Concept target' : 'Review'} />
       ) : item.kind === 'audio' ? (
-        <audio src={item.url} controls aria-label="Review audio" />
+        <audio src={url} controls aria-label="Review audio" />
       ) : (
         <video
           className="review-deck-media"
           style={{ pointerEvents: 'auto' }}
-          src={item.url}
+          src={url}
           controls
           playsInline
           autoPlay
@@ -51,7 +53,7 @@ export function RoundMedia({ media, playable }: { media: readonly Item[]; playab
       {media
         .filter((item) => !compared || (item !== target && item !== primary))
         .map((item, index) => (
-          <MediaItem key={`${item.url}:${index}`} item={item} />
+          <MediaItem key={`${item.id ?? item.url}:${index}`} item={item} />
         ))}
       {!comparePlayable && playable}
     </>

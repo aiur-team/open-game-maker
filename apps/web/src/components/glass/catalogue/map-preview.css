@@ -1,0 +1,84 @@
+/* Adapted from CatMap.html. */
+.ogm-map-preview {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 600px;
+  touch-action: none;
+  background: var(--ogm-ground-night-2);
+}
+.ogm-map-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ogm-map-controls {
+  position: absolute;
+  right: 14px;
+  top: 36%;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ogm-map-summary {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 24px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 700 14px/1.2 var(--ogm-font-body);
+}
+.ogm-map-summary img {
+  width: 96px;
+  height: 110px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.ogm-map-summary .ogm-map-mini {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 96px;
+  height: 110px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.ogm-map-mini span {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--ogm-role-working);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.ogm-map-summary .catalogue-licence {
+  position: static;
+  align-self: flex-start;
+}
+.ogm-map-summary div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ogm-map-summary small {
+  color: var(--ogm-ink-muted);
+}
+.ogm-map-summary > span:last-child {
+  align-self: flex-start;
+  color: var(--ogm-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ogm-map-controls .ogm-glass-button {
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+}

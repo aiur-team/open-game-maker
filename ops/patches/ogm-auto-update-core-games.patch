@@ -1,0 +1,11 @@
+--- auto-update.sh
++++ auto-update.sh
+@@ -106,0 +107,3 @@
++  local -a games=()
++  # A request may name its games; without them every affected game moves except the held ones.
++  if [[ "$reason" =~ ^games=([a-z0-9][a-z0-9,-]*)[[:space:]] ]]; then IFS=, read -ra games <<< "${BASH_REMATCH[1]}"; fi
+@@ -163 +166,3 @@
+-  mkdir -p "$HOME/.cache/ogm-bump-tmp"; (cd "$OG" && TMPDIR="$HOME/.cache/ogm-bump-tmp" ./scripts/bump-core.sh "$core" >> "$LOG" 2>&1) || { log "open-games: bump script failed (/tmp $(df --output=avail -h /tmp | tail -1 | tr -d " ") free)"; return; }   # on disk, not the 16 GB /tmp tmpfs: stale agent checkouts filled it and five bumps failed at random steps, 19:33-22:01Z 2026-11-23
++  [ -x "$E/og-core-bump.sh" ] || { log "open-games: no og-core-bump.sh beside auto-update.sh"; return; }
++  log "open-games: bump to ${core:0:9} moves ${games[*]:-every affected game except held ones}"
++  mkdir -p "$HOME/.cache/ogm-bump-tmp"; (cd "$OG" && TMPDIR="$HOME/.cache/ogm-bump-tmp" STACK="$STACK" "$E/og-core-bump.sh" "$core" "${games[@]}" >> "$LOG" 2>&1) || { log "open-games: bump script failed (/tmp $(df --output=avail -h /tmp | tail -1 | tr -d " ") free)"; return; }   # on disk, not the 16 GB /tmp tmpfs: stale agent checkouts filled it and five bumps failed at random steps, 19:33-22:01Z 2026-11-23

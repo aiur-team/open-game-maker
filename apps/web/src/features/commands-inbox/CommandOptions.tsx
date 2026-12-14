@@ -1,6 +1,8 @@
-import type { GameCommand } from '@ogm/contracts';
-import { useEffect, useRef } from 'react';
+import type { CommandReview, GameCommand } from '@ogm/contracts';
+import { useEffect, useRef, useState } from 'react';
 
+import { GlassNoteField, GlassPictureChoice } from '../../components/glass';
+import { ReReviewCheckbox } from '../worker-builds/ReReviewCheckbox';
 import { mediaKindOf, withoutLinks } from './review';
 
 // A Command's options as tap targets: the game's inbox and the menu's decision deck answer a Command without media
@@ -12,8 +14,10 @@ export function CommandOptions({
 }: {
   command: GameCommand;
   disabled: boolean;
-  onAnswer(optionId: string): void;
+  onAnswer(optionId: string, review?: CommandReview): void;
 }) {
+  const [note, setNote] = useState('');
+  const [reReview, setReReview] = useState(false);
   const optionsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = optionsRef.current;
@@ -38,18 +42,40 @@ export function CommandOptions({
   }, [command]);
   return (
     <div className="build-chat-options" ref={optionsRef}>
-      {command.options.map((option) => (
-        <button
-          aria-label={withoutLinks(option.label)}
-          className="build-chat-option"
+      {command.options.some((option) => option.id === 'needs_work') && (
+        <GlassNoteField
+          label="Note (optional)"
+          labelVisible
+          value={note}
           disabled={disabled}
-          key={option.id}
-          onClick={() => onAnswer(option.id)}
-          type="button"
+          onChange={(event) => setNote(event.target.value)}
+          maxLength={2000}
         >
-          {option.media && (
-            <span className="command-option-media" aria-hidden="true">
-              {mediaKindOf(option.media) === 'image' ? (
+          <ReReviewCheckbox checked={reReview} disabled={disabled} onChange={setReReview} />
+        </GlassNoteField>
+      )}
+      {command.options.map((option) => (
+        <div className="command-option-group" key={option.id}>
+          <GlassPictureChoice
+            label={withoutLinks(option.label)}
+            disabled={disabled}
+            onClick={() => {
+              if (
+                option.id === 'needs_work' ||
+                ((note.trim() || reReview) && command.options.some((item) => item.id === 'needs_work'))
+              )
+                onAnswer(option.id, {
+                  likes: [option.id],
+                  dislikes: [],
+                  ...(note.trim() ? { notes: note.trim() } : {}),
+                  reReview,
+                });
+              else onAnswer(option.id);
+            }}
+            media={
+              option.media &&
+              mediaKindOf(option.media) !== 'audio' &&
+              (mediaKindOf(option.media) === 'image' ? (
                 <img alt="" src={option.media.url} />
               ) : (
                 <video
@@ -61,12 +87,31 @@ export function CommandOptions({
                   preload="metadata"
                   src={option.media.url}
                 />
-              )}
-            </span>
+              ))
+            }
+            detail={option.id === command.recommend ? <>Builder&apos;s pick</> : undefined}
+          />
+          {option.media && mediaKindOf(option.media) === 'audio' && (
+            <audio controls preload="metadata" src={option.media.url} aria-label={withoutLinks(option.label)} />
           )}
-          <span className="command-option-label">{withoutLinks(option.label)}</span>
-          {option.id === command.recommend && <span className="command-recommended">Builder&apos;s pick</span>}
-        </button>
+          {option.audio && (
+            <audio
+              controls
+              preload="metadata"
+              src={option.audio.url}
+              aria-label={`${withoutLinks(option.label)} audio`}
+            />
+          )}
+          {option.audioClips?.map((clip, index) => (
+            <audio
+              key={clip.url}
+              controls
+              preload="metadata"
+              src={clip.url}
+              aria-label={`${withoutLinks(option.label)} audio ${index + 1}`}
+            />
+          ))}
+        </div>
       ))}
     </div>
   );

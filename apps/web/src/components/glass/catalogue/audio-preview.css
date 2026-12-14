@@ -1,0 +1,215 @@
+/* Waveform and spacing adapted from CatAudio.html and catalogue.css. */
+.ogm-audio-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ogm-audio-tabs {
+  display: flex;
+  gap: 8px;
+}
+.ogm-audio-tabs .ogm-glass-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  font: 700 14px/1 var(--ogm-font-body);
+  border-radius: 999px;
+}
+.ogm-audio-tabs .ogm-glass-button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--ogm-role-working);
+  background: color-mix(in srgb, var(--ogm-role-working) 20%, transparent);
+}
+.ogm-audio-track {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.ogm-audio-track.selected {
+  box-shadow:
+    0 0 0 2px var(--ogm-role-working),
+    var(--ogm-component-button-shadow);
+}
+.ogm-audio-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 15px var(--ogm-font-body);
+}
+.ogm-audio-heading div {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-audio-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--ogm-ink-rule);
+  font: 800 11px/1 var(--ogm-font-body);
+}
+.selected .ogm-audio-label {
+  background: var(--ogm-role-working);
+  color: var(--ogm-ground-night);
+}
+.ogm-audio-license {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--catalogue-dark-overlay);
+  font: 800 11px/1 var(--ogm-font-body);
+}
+.ogm-audio-heading small {
+  display: block;
+  color: var(--ogm-ink-muted);
+  font-size: 12px;
+}
+.ogm-audio-waveform {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 56px;
+}
+.ogm-audio-track:not(.selected) .ogm-audio-waveform {
+  height: 40px;
+}
+.ogm-audio-scrub {
+  position: relative;
+}
+.ogm-audio-scrub input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ogm-audio-scrub:focus-within {
+  outline: 2px solid var(--ogm-role-working);
+}
+.ogm-audio-waveform i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--ogm-role-working);
+}
+.ogm-audio-waveform i.off {
+  background: var(--ogm-ink-rule);
+}
+.ogm-audio-times {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ogm-ink-muted);
+  font: 700 13px/1 var(--ogm-font-body);
+  font-variant-numeric: tabular-nums;
+}
+.ogm-audio-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.ogm-audio-controls .ogm-glass-button {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.ogm-audio-controls .ogm-glass-button:nth-child(2) {
+  width: 56px;
+  height: 56px;
+  background: var(--ogm-role-working);
+  color: var(--ogm-ground-night);
+}
+.ogm-audio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ogm-audio-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  font: 700 15px/1.2 var(--ogm-font-body);
+}
+.ogm-audio-list-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-audio-list-row small {
+  display: block;
+  color: var(--ogm-ink-muted);
+  font-size: 12px;
+}
+.ogm-audio-list-row .ogm-glass-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+/* Compact layout from CatEditorMusic.html. */
+.ogm-audio-preview.compact {
+  gap: 10px;
+}
+.compact .ogm-audio-track {
+  gap: 8px;
+  padding: 0;
+}
+.compact .ogm-audio-track.selected {
+  box-shadow: none;
+}
+.compact .ogm-audio-heading {
+  font: 700 14px var(--ogm-font-body);
+}
+.compact .ogm-audio-heading small {
+  display: inline;
+}
+.compact .ogm-audio-waveform {
+  height: 44px;
+}
+.compact .ogm-audio-track:not(.selected) .ogm-audio-waveform {
+  height: 30px;
+}
+.compact .ogm-audio-controls {
+  gap: 12px;
+}
+.compact .ogm-audio-controls .ogm-glass-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  background: transparent;
+}
+.compact .ogm-audio-controls .ogm-glass-button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ogm-role-working) 24%, transparent);
+}
+.compact .ogm-audio-controls .ogm-glass-button:nth-child(2) {
+  width: 52px;
+  height: 52px;
+  background: var(--ogm-role-working);
+  color: var(--ogm-ground-night);
+}
+.compact .ogm-audio-list {
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+  overflow-y: auto;
+}
+.compact .ogm-audio-list-row {
+  padding: 6px 8px 6px 4px;
+}
+.compact .ogm-audio-list-row .ogm-glass-button {
+  background: var(--catalogue-control-fill);
+}

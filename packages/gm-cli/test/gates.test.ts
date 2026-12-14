@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GateResult } from '@ogm/gm-verify';
 
 import { gm, tempDir } from './helpers.js';
+import * as preferences from '../src/preferences.js';
+import * as playAreaCheck from '../src/play-area-check.js';
 
 const state = vi.hoisted(() => ({
   l0: {
@@ -40,6 +42,7 @@ const state = vi.hoisted(() => ({
   bootStalls: false,
   bootAborted: false,
   bootDeadline: undefined as number | undefined,
+  l0Root: undefined as string | undefined,
   l0Options: undefined as unknown,
   l1Options: undefined as unknown,
 }));
@@ -75,7 +78,8 @@ vi.mock('../src/play-area-check.js', async (original) => ({
 
 vi.mock('@ogm/gm-verify', async (original) => ({
   ...(await original()),
-  runL0: (_root: string, options: unknown) => {
+  runL0: (root: string, options: unknown) => {
+    state.l0Root = root;
     state.l0Options = options;
     return state.l0;
   },
@@ -91,6 +95,7 @@ beforeEach(() => {
   state.bootStalls = false;
   state.bootAborted = false;
   state.bootDeadline = undefined;
+  state.l0Root = undefined;
   state.l0Options = undefined;
   state.l1Options = undefined;
   state.l0 = {
@@ -123,12 +128,140 @@ beforeEach(() => {
 });
 
 describe('gm check', () => {
+  it.each([
+    { mode: 'static', args: ['static'] },
+    { mode: 'aggregate', args: [] },
+  ])('runs the $mode checks against the standalone fork from a nested example', async ({ args }) => {
+    state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
+    const root = tempDir();
+    const example = join(root, 'examples', 'demo');
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    mkdirSync(example, { recursive: true });
+    writeFileSync(join(root, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+    writeFileSync(join(root, 'package.json'), '{"dependencies":{"@gm/sdk":"*"}}');
+    writeFileSync(join(root, 'index.html'), '');
+    writeFileSync(join(example, 'gm.manifest.json'), '{}');
+    if (args.length) {
+      const result = await gm(['check', ...args], { cwd: example });
+      expect(result.code).toBe(0);
+      expect(state.l0Root).toBe(root);
+      return;
+    }
+
+    mkdirSync(join(root, 'assets'));
+    writeFileSync(join(root, 'assets', 'unchecked.png'), 'fixture asset');
+    const capture = vi.spyOn(playAreaCheck, 'checkPlayArea');
+    try {
+      const result = await gm(['check'], { cwd: example });
+      expect(state.l0Root).toBe(root);
+      expect(capture).toHaveBeenCalledWith(expect.anything(), root, true);
+      expect(result.code).toBe(1);
+      expect(result.err.join('\n')).toContain('assets/unchecked.png');
+    } finally {
+      capture.mockRestore();
+    }
+  });
+
+  it('reports the root controls failure when a standalone fork contains an example with valid controls', async () => {
+    const root = tempDir();
+    const example = join(root, 'examples', 'demo');
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    mkdirSync(example, { recursive: true });
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+    writeFileSync(join(root, 'gm.manifest.json'), JSON.stringify({ inputs: { actions: {} } }));
+    writeFileSync(
+      join(example, 'gm.manifest.json'),
+      JSON.stringify({ inputs: { actions: {}, controls: { gameplay: { layout: 'tap', buttons: [] } } } }),
+    );
+
+    const result = await gm(['check', 'controls'], { cwd: example });
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('gm.manifest.json: inputs.controls must declare a gameplay set');
+  });
+
+  it('reports an unchecked control profile for an approved target', async () => {
+    state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
+    const root = tempDir();
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: root });
+    git('init', '-q');
+    writeFileSync(join(root, 'gm.manifest.json'), '{}');
+    mkdirSync(join(root, 'review'));
+    writeFileSync(
+      join(root, 'review/decisions.json'),
+      JSON.stringify({ screens: { play: { target: 'design/target.png' } } }),
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'base');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const result = await gm(['check'], { cwd: root });
+    expect(result.err).toContain('unchecked: no control profiles declared in design/look-profiles.json');
+  }, 60_000);
+  it('fails when the preference registry has conflicts', async () => {
+    state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
+    const spy = vi
+      .spyOn(preferences, 'validatePreferences')
+      .mockReturnValue({ active: [], errors: ['preference conflict'] });
+    try {
+      const result = await gm(['check', '--json']);
+      expect(result.code).toBe(1);
+      expect(JSON.parse(result.out[0]!).preferenceProblems).toContain('preference conflict');
+    } finally {
+      spy.mockRestore();
+    }
+  }, 180_000);
+
+  it('reports a stale worker skill without failing a game check', async () => {
+    state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
+    const spy = vi.spyOn(preferences, 'checkInstalledPreferenceSections').mockReturnValue(['stale worker skill']);
+    try {
+      const result = await gm(['check', '--json']);
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.out[0]!).preferenceWarnings).toContain('stale worker skill');
+    } finally {
+      spy.mockRestore();
+    }
+  }, 180_000);
+
+  it('reports a failed capture gate for an SDK game with a nonstandard layout', async () => {
+    state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
+    const root = tempDir();
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: { '@gm/sdk': '*' } }));
+    writeFileSync(join(root, 'index.html'), '');
+    const spy = vi
+      .spyOn(playAreaCheck, 'checkPlayArea')
+      .mockResolvedValue({ ok: false, output: ['capture unavailable'] });
+    try {
+      const result = await gm(['check', '--json'], { cwd: root });
+      expect(result.code).toBe(1);
+      expect(JSON.parse(result.out[0]!).playArea.output).toContain('capture unavailable');
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  }, 180_000);
+
   it('runs the complete L0 gate and composes the registered asset check', async () => {
     state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [{ id: 'hook-present', ok: true }] };
 
-    expect(await gm(['check'])).toEqual({ code: 0, out: [], err: [] });
+    const root = tempDir();
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    expect(await gm(['check'], { cwd: root })).toEqual({ code: 0, out: [], err: [] });
     expect(state.l0Options).toBeUndefined();
   }, 60_000);
+
+  it('runs static checks under an empty Git metadata placeholder', async () => {
+    state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
+    const root = tempDir();
+    mkdirSync(join(root, '.git'));
+    const source = join(root, 'source');
+    mkdirSync(source);
+
+    expect(await gm(['check', 'static'], { cwd: source })).toEqual({ code: 0, out: [], err: [] });
+    expect(state.l0Root).toBe(source);
+  });
 
   it('includes changed look failures and inherited gaps in game reports', async () => {
     state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
@@ -136,7 +269,10 @@ describe('gm check', () => {
     const git = (...args: string[]) =>
       execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: root });
     git('init', '-q');
-    writeFileSync(join(root, 'gm.manifest.json'), '{}');
+    writeFileSync(
+      join(root, 'gm.manifest.json'),
+      JSON.stringify({ inputs: { actions: {}, controls: { gameplay: { layout: 'tap', buttons: [] } } } }),
+    );
     mkdirSync(join(root, 'shots/a'), { recursive: true });
     mkdirSync(join(root, 'shots/b'), { recursive: true });
     writeFileSync(join(root, 'shots/a/t2.png'), 'a');
@@ -167,7 +303,10 @@ describe('gm check', () => {
       execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: root });
     git('init', '-q');
     mkdirSync(join(game, 'review'), { recursive: true });
-    writeFileSync(join(game, 'gm.manifest.json'), '{}');
+    writeFileSync(
+      join(game, 'gm.manifest.json'),
+      JSON.stringify({ inputs: { actions: {}, controls: { gameplay: { layout: 'tap', buttons: [] } } } }),
+    );
     writeFileSync(
       join(game, 'review/decisions.json'),
       JSON.stringify({ screens: { play: { provisional: { owner: 'Kevin', until: 'build' } } } }),
@@ -247,7 +386,10 @@ describe('gm check', () => {
     const git = (...args: string[]) =>
       execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: root });
     git('init', '-q');
-    writeFileSync(join(root, 'gm.manifest.json'), '{}');
+    writeFileSync(
+      join(root, 'gm.manifest.json'),
+      JSON.stringify({ inputs: { actions: {}, controls: { gameplay: { layout: 'tap', buttons: [] } } } }),
+    );
     git('add', '-A');
     git('commit', '-qm', 'fixture');
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');

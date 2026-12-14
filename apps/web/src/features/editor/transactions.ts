@@ -6,7 +6,14 @@ import {
   type Patch,
   type Pose,
 } from '@ogm/contracts/browser';
-import { apply, makeTransaction, toPointer, validatePatches } from '@ogm/design-log/browser';
+import {
+  apply,
+  canonical,
+  makeTransaction,
+  toPointer,
+  validatePatches,
+  type TransactionMeta,
+} from '@ogm/design-log/browser';
 
 import type { TransactionBody } from './api';
 
@@ -14,6 +21,11 @@ const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 export type EditorIntent = {
   label: string;
+  beforeDoc?: DesignDoc;
+  baseValues?: TransactionMeta['baseValues'];
+  inverseCommands?: EditorCommand[];
+  strictBefore?: DesignDoc;
+  strictBuildId?: string;
   commands: EditorCommand[];
   patches: Patch[];
   inverse: Patch[];
@@ -34,14 +46,39 @@ export class InvalidEditorIntentError extends Error {
   }
 }
 
-export function createIntent(doc: DesignDoc, commands: readonly EditorCommand[], label: string): EditorIntent {
+export function createIntent(
+  doc: DesignDoc,
+  commands: readonly EditorCommand[],
+  label: string,
+  meta: TransactionMeta = {},
+): EditorIntent {
   if (commands.some((command) => command.op === 'invoke')) {
     throw new InvalidEditorIntentError('invoke commands require an explicit entity intent');
   }
-  const draft = makeTransaction(doc, commands);
+  const draft = makeTransaction(doc, commands, meta);
+  // This local inverse also supports ephemeral previews. Persistent sessions replace it with the server's
+  // authoritative inverse, which knows whether an effective value came from an override or the build.
+  let before = doc;
+  const inverseCommands: EditorCommand[] = [];
+  for (const command of commands) {
+    if (command.op === 'invoke') continue;
+    const targets = command.targets === 'global' ? ['global' as const] : command.targets;
+    const inverses = targets.map((target): EditorCommand => {
+      const value =
+        target === 'global' ? before.globals[command.control] : before.entities[target]?.props[command.control];
+      return value === undefined
+        ? { op: 'reset', control: command.control, targets: target === 'global' ? 'global' : [target] }
+        : { op: 'set', control: command.control, targets: target === 'global' ? 'global' : [target], value };
+    });
+    inverseCommands.unshift(...inverses);
+    before = makeTransaction(before, [command], meta).doc;
+  }
   validateIntentPatches(draft.patches, draft.inverse);
   return {
     label,
+    beforeDoc: doc,
+    baseValues: meta.baseValues,
+    inverseCommands,
     commands: [...commands],
     patches: draft.patches,
     inverse: draft.inverse,
@@ -66,7 +103,7 @@ export function createEntityIntent(doc: DesignDoc, entity: Entity, label: string
   const patches: Patch[] = [{ op: 'add', path: ['entities', entity.id], value: entity }];
   const inverse: Patch[] = [{ op: 'remove', path: ['entities', entity.id] }];
   validateIntentPatches(patches, inverse);
-  return { label, commands: [command], patches, inverse, doc: apply(doc, patches) };
+  return { label, beforeDoc: doc, commands: [command], patches, inverse, doc: apply(doc, patches) };
 }
 
 /** A copied scenery entity needs a new scene item ID, derived from its new entity ID. */
@@ -116,7 +153,7 @@ export function updateEntityPoseIntent(doc: DesignDoc, entityId: string, pose: P
   const inverse: Patch[] =
     previous === undefined ? [{ op: 'remove', path }] : [{ op: 'replace', path, value: previous }];
   validateIntentPatches(patches, inverse);
-  return { label, commands: [command], patches, inverse, doc: apply(doc, patches) };
+  return { label, beforeDoc: doc, commands: [command], patches, inverse, doc: apply(doc, patches) };
 }
 
 export function updateSceneryTransformIntent(
@@ -141,7 +178,7 @@ export function updateSceneryTransformIntent(
   const patches = [...intent.patches, patch];
   const inverses = [inverse, ...intent.inverse];
   validateIntentPatches(patches, inverses);
-  return { label, commands, patches, inverse: inverses, doc: apply(doc, patches) };
+  return { label, beforeDoc: doc, commands, patches, inverse: inverses, doc: apply(doc, patches) };
 }
 
 export function coalesceIntents(intents: readonly EditorIntent[], label: string): EditorIntent {
@@ -167,6 +204,11 @@ export function coalesceIntents(intents: readonly EditorIntent[], label: string)
   validateIntentPatches(patches, inverse);
   return {
     label,
+    beforeDoc: intents[0]?.beforeDoc,
+    baseValues: intents.some((intent) => intent.baseValues !== undefined)
+      ? Object.assign({}, ...intents.map((intent) => intent.baseValues ?? {}))
+      : undefined,
+    inverseCommands: intents.flatMap((intent) => intent.inverseCommands ?? []).reverse(),
     commands: intents.flatMap((intent) => intent.commands),
     patches,
     inverse,
@@ -175,10 +217,15 @@ export function coalesceIntents(intents: readonly EditorIntent[], label: string)
 }
 
 export function replayIntent(intent: EditorIntent, doc: DesignDoc): EditorIntent {
+  if (intent.strictBefore) {
+    if (canonical(intent.strictBefore) !== canonical(doc))
+      throw new InvalidEditorIntentError('The design changed. Review the reset and try again.');
+    return { ...intent, doc: apply(doc, intent.patches) };
+  }
   const replayed: EditorIntent[] = [];
   let current = doc;
   for (const command of intent.commands) {
-    const next = replayCommand(current, command, intent.label);
+    const next = replayCommand(current, command, intent.label, { baseValues: intent.baseValues }, intent.patches);
     replayed.push(next);
     current = next.doc;
   }
@@ -225,8 +272,14 @@ export function createStableId(prefix = '', now = Date.now(), random?: Uint8Arra
   return `${prefix}${timeChars.join('')}${randomChars.join('')}`;
 }
 
-function replayCommand(doc: DesignDoc, command: EditorCommand, label: string): EditorIntent {
-  if (command.op !== 'invoke') return createIntent(doc, [command], label);
+function replayCommand(
+  doc: DesignDoc,
+  command: EditorCommand,
+  label: string,
+  meta: TransactionMeta,
+  originalPatches: readonly Patch[],
+): EditorIntent {
+  if (command.op !== 'invoke') return createIntent(doc, [command], label, meta);
   const args = asRecord(command.args);
   if (command.command === 'entity.create') {
     const entityId = stringArg(args, 'entityId');
@@ -234,7 +287,15 @@ function replayCommand(doc: DesignDoc, command: EditorCommand, label: string): E
     const level = stringArg(args, 'parent');
     const props = asRecord(args?.props);
     if (props === undefined) throw new InvalidEditorIntentError('entity.create props are invalid');
-    return createEntityIntent(doc, { id: entityId, prefab, level, origin: 'creator', props }, label);
+    const original = originalPatches.find(
+      (patch) =>
+        patch.op === 'add' && patch.path.length === 2 && patch.path[0] === 'entities' && patch.path[1] === entityId,
+    );
+    return createEntityIntent(
+      doc,
+      { ...asRecord(original?.value), id: entityId, prefab, level, origin: 'creator', props },
+      label,
+    );
   }
   if (command.command === 'entity.delete') {
     return deleteEntityIntent(doc, stringArg(args, 'entityId'), label);

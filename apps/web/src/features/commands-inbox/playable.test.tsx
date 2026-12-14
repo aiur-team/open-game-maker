@@ -8,6 +8,9 @@ import type { GameFrameState, MountGameFrameOptions } from '../editor/frame';
 import { resetReviewDrafts } from './drafts';
 import { ReviewDeck } from './ReviewDeck';
 
+const gate = vi.hoisted(() => ({ checked: true }));
+vi.mock('./review-play-gate', () => ({ useReviewPlayGate: () => gate, CheckedPlayLink: () => null }));
+
 // A gameplay-feel question (#608) is answered by playing each option, so the deck runs a slice of the game in the card
 // instead of showing a link. The frame itself is the host's; these tests stand in for it and check what the deck asks
 // of it: which build and scenario, when it pauses, and what plays next.
@@ -48,6 +51,7 @@ function fallSpeedCommand(): GameCommand {
 const designUrls: string[] = [];
 
 beforeEach(() => {
+  gate.checked = true;
   mounts.length = 0;
   designUrls.length = 0;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -96,6 +100,12 @@ async function renderDeck() {
 }
 
 describe('playable review cards', () => {
+  it('does not mount a playable option before its iPhone check passes', async () => {
+    gate.checked = false;
+    await renderDeck();
+    expect(screen.getByText('Not checked on iPhone')).toBeVisible();
+    expect(mounts).toHaveLength(0);
+  });
   it('plays the first option’s scenario on the game’s build, pauses after its seconds, then starts the next', async () => {
     await renderDeck();
 
@@ -116,7 +126,7 @@ describe('playable review cards', () => {
     expect(mounts[0]!.pause).not.toHaveBeenCalled();
     await advance(100);
     expect(mounts[0]!.pause).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Play Slow again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Play' })).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
 
     // Judging moves on, and the next option's slice starts on its own with its lead-in move.
     fireEvent.click(screen.getByRole('button', { name: 'Like' }));
@@ -124,7 +134,7 @@ describe('playable review cards', () => {
     expect(mounts[0]!.disposed).toBe(true);
     expect(mounts.at(-1)!.options.params).toEqual({ scenario: 'sandbox', speed: 'medium', lead_in: 'one-chain' });
     // The new card plays: the last card's pause and "play again" do not carry over to it.
-    expect(screen.queryByRole('button', { name: 'Play Medium again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Compare every option' })).toBeNull();
   });
 
@@ -163,13 +173,13 @@ describe('playable review cards', () => {
     ready(0);
     await advance(8_000);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play Slow again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     await advance(0);
 
     expect(mounts[0]!.disposed).toBe(true);
     expect(mounts).toHaveLength(2);
     expect(mounts[1]!.options.params).toEqual({ scenario: 'sandbox', speed: 'slow' });
-    expect(screen.queryByRole('button', { name: 'Play Slow again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
   });
 
   it('compares every option in turn, each for its own seconds, naming the one on screen', async () => {
@@ -177,6 +187,7 @@ describe('playable review cards', () => {
     ready(0);
     await advance(8_000);
 
+    expect(screen.getByRole('button', { name: 'Compare every option' })).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
     fireEvent.click(screen.getByRole('button', { name: 'Compare every option' }));
     await advance(0);
     expect(mounts.at(-1)!.options.params).toMatchObject({ speed: 'slow' });
@@ -197,8 +208,12 @@ describe('playable review cards', () => {
     ready(mounts.length - 1);
     await advance(4_000);
     expect(mounts.at(-1)!.pause).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Play Slow again' })).toBeTruthy();
     // Comparing is a look, not a verdict: the deck is still on its first card.
     expect(screen.getByText('1 of 3')).toBeTruthy();
+    const replay = screen.getByRole('button', { name: 'Play' });
+    expect(replay).toHaveAccessibleDescription('Slow');
+    fireEvent.click(replay);
+    await advance(0);
+    expect(mounts.at(-1)!.options.params).toMatchObject({ speed: 'slow' });
   });
 });

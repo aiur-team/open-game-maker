@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { GameCommand } from '@ogm/contracts';
 import { reviewPath } from '@ogm/contracts/browser';
 
 import { Icon } from '../../components/Icon';
+import { GlassOrb, GlassPane } from '../../components/glass';
 import { AiurCommands, gameScope, type AiurCommandAnswer } from '../aiur/embed';
 import { CommandOptions } from './CommandOptions';
 import { answerCommand, useGameCommands } from './commands';
@@ -21,20 +22,35 @@ export function CommandsInbox({
   gameId,
   slug,
   onOpenJob,
+  onInitialSettled,
+  initialSelectionKey,
 }: {
   gameId: string;
   slug?: string | null;
   onOpenJob(jobId: string): void;
+  onInitialSettled?(): void;
+  initialSelectionKey?: string;
 }) {
-  const { commands } = useGameCommands(gameId);
+  const { commands, isPending, isFetching } = useGameCommands(gameId);
+  const notified = useRef<{ gameId: string; key: string | undefined } | null>(null);
+  useEffect(() => {
+    if (
+      isPending ||
+      isFetching ||
+      (notified.current?.gameId === gameId && notified.current.key === initialSelectionKey)
+    )
+      return;
+    notified.current = { gameId, key: initialSelectionKey };
+    onInitialSettled?.();
+  }, [gameId, initialSelectionKey, isPending, isFetching, onInitialSettled]);
   const [answering, setAnswering] = useState<string>();
 
   if (commands.length === 0) return null;
 
-  const answer = async (command: GameCommand, optionId: string) => {
+  const answer = async (command: GameCommand, optionId: string, review?: import('@ogm/contracts').CommandReview) => {
     setAnswering(command.command_id);
     try {
-      await answerCommand(gameId, command, optionId);
+      await answerCommand(gameId, command, optionId, review);
     } catch {
       // The Command stays in the inbox; the route's status (409 for a Command another writer answered) is final.
     } finally {
@@ -44,7 +60,7 @@ export function CommandsInbox({
   const fromComponent = (detail: AiurCommandAnswer) => {
     // The Command id is unique across the inbox; a Command with no job carries aiur's decision id as its Command id.
     const command = commands.find((candidate) => candidate.command_id === detail.command_id);
-    if (command) void answer(command, detail.option_id);
+    if (command) void answer(command, detail.option_id, detail.review);
   };
 
   return (
@@ -60,31 +76,34 @@ export function CommandsInbox({
         {commands.map((command) => {
           const jobId = command.job_id;
           return (
-            <li className="commands-inbox-item" key={command.command_id}>
-              {isReviewDeck(command) ? (
-                <ReviewRowLink command={command} href={deckHref(gameId, slug, command)} />
-              ) : (
-                <>
-                  <p className="commands-inbox-question">{withoutLinks(command.question)}</p>
-                  <CommandOptions
-                    command={command}
-                    disabled={answering !== undefined}
-                    onAnswer={(optionId) => void answer(command, optionId)}
-                  />
-                </>
-              )}
-              {/* A Command read from the game's own aiur instance belongs to no job, so there is no conversation here
+            <li className="commands-inbox-entry" key={command.command_id}>
+              <GlassPane className="commands-inbox-item">
+                {isReviewDeck(command) ? (
+                  <ReviewRowLink command={command} href={deckHref(gameId, slug, command)} />
+                ) : (
+                  <>
+                    <p className="commands-inbox-question">{withoutLinks(command.question)}</p>
+                    <CommandOptions
+                      key={`${command.decision_id}:${command.version}`}
+                      command={command}
+                      disabled={answering !== undefined}
+                      onAnswer={(optionId, review) => void answer(command, optionId, review)}
+                    />
+                  </>
+                )}
+                {/* A Command read from the game's own aiur instance belongs to no job, so there is no conversation here
                 to open; the job's Commands keep the button. */}
-              {jobId !== null && (
-                <button
-                  aria-label={`Open ${command.title}`}
-                  className="commands-inbox-open tap-secondary"
-                  onClick={() => onOpenJob(jobId)}
-                  type="button"
-                >
-                  <Icon name="speak" />
-                </button>
-              )}
+                {jobId !== null && (
+                  <GlassOrb
+                    aria-label={`Open ${command.title}`}
+                    className="commands-inbox-open"
+                    size="sm"
+                    onClick={() => onOpenJob(jobId)}
+                  >
+                    <Icon name="speak" />
+                  </GlassOrb>
+                )}
+              </GlassPane>
             </li>
           );
         })}

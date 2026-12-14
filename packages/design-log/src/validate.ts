@@ -1,4 +1,5 @@
 import type { ControlDecl, DesignDoc, EditorCommand, Patch } from '@ogm/contracts';
+import { lockAssetIdSchema } from '@ogm/contracts/assets';
 
 import { canonical } from './canonical.js';
 
@@ -49,6 +50,16 @@ export function validateValue(control: ControlDecl, value: unknown): ValueValida
     case 'text':
       if (typeof value !== 'string') return { ok: false, reason: 'type' };
       return value.length <= widget.maxLength ? { ok: true } : { ok: false, reason: 'range' };
+    case 'asset': {
+      if (!isRecord(value) || !lockAssetIdSchema.safeParse(value.id).success) return { ok: false, reason: 'type' };
+      const keys = Object.keys(value);
+      if (keys.some((key) => key !== 'id' && key !== 'clip')) return { ok: false, reason: 'type' };
+      if (widget.assetKind === 'animation')
+        return typeof value.clip === 'string' && value.clip.length > 0 && value.clip.length <= 200
+          ? { ok: true }
+          : { ok: false, reason: 'type' };
+      return value.clip === undefined ? { ok: true } : { ok: false, reason: 'type' };
+    }
     default:
       return { ok: true };
   }

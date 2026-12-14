@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { EnergyView, Job } from '@ogm/contracts/browser';
+import type { EnergyView, MemberJob } from '@ogm/contracts/browser';
 
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { ReviewCommand } from '../worker-builds/review-command';
@@ -13,7 +13,7 @@ function worker(ticket: string, extra: Partial<WorkerBuild> = {}): WorkerBuild {
   return { ticket: `g1:${ticket}`, title: `Ticket ${ticket}`, percent: null, etaSeconds: null, ...extra };
 }
 
-function job(id: string, extra: Partial<Job> = {}): Job {
+function job(id: string, extra: Partial<MemberJob> = {}): MemberJob {
   return {
     id,
     gameId: 'g1',
@@ -22,7 +22,7 @@ function job(id: string, extra: Partial<Job> = {}): Job {
     updatedAt: '2026-11-24T11:59:00Z',
     plan: { title: `Job ${id}` },
     ...extra,
-  } as Job;
+  } as MemberJob;
 }
 
 describe('edit menu work rows (#1326)', () => {
@@ -63,7 +63,7 @@ describe('edit menu work rows (#1326)', () => {
     expect(rows).toEqual([]);
   });
 
-  it("opens the owning job's chat and shows its stage when aiur has no line", () => {
+  it("opens the owning job's chat and waits while the job asks something", () => {
     const rows = workRows(
       'g1',
       [worker('41', { percent: 55 })],
@@ -71,26 +71,7 @@ describe('edit menu work rows (#1326)', () => {
       new Set(),
       NOW,
     );
-    expect(rows).toEqual([
-      expect.objectContaining({ ticket: '41', jobId: 'j41', last: 'Placing trees', state: 'wait', percent: 55 }),
-    ]);
-  });
-
-  it("prefers aiur's own line over the job stage", () => {
-    const [row] = workRows(
-      'g1',
-      [worker('41', { last: 'Rendering stills' })],
-      [job('j41', { aiurIssueNumber: 41, stageText: 'Building' })],
-      new Set(),
-      NOW,
-    );
-    expect(row!.last).toBe('Rendering stills');
-  });
-
-  it('names a fresh job by its stage before the worker writes a line', () => {
-    // A just-admitted edit job has a stage but no stageText; the row must not go blank while it queues.
-    const [row] = workRows('g1', [], [job('j9', { stage: 'queued_ogm', stageText: undefined })], new Set(), NOW);
-    expect(row!.last).toBe('Waiting for a free slot');
+    expect(rows).toEqual([expect.objectContaining({ ticket: '41', jobId: 'j41', state: 'wait', percent: 55 })]);
   });
 
   it('shows a job no worker lists yet, and a finished one only for a few minutes', () => {
@@ -117,7 +98,7 @@ describe('edit menu work rows (#1326)', () => {
 });
 
 describe('edit menu review cards (#1326)', () => {
-  it('names each review by its ticket, with a still when it has one and a play marker for slices', () => {
+  it('uses the round question instead of the ticket title, with a still and a play marker', () => {
     const reviews: WorkerReview[] = [
       {
         kind: 'round',
@@ -135,11 +116,38 @@ describe('edit menu review cards (#1326)', () => {
         round: { id: 'r2', ticket: '22', question: null, sliceUrl: 'https://x/slice', media: [] },
       },
     ];
-    const cards = reviewCards(reviews, [], [], [worker('16', { title: 'UI kit' })]);
+    const cards = reviewCards(reviews, [], []);
     expect(cards.map(({ title, sub, image }) => ({ title, sub, image }))).toEqual([
-      { title: 'UI kit', sub: '#16', image: 'https://x/still.png' },
-      { title: 'Build #22', sub: '#22 · play', image: undefined },
+      { title: 'Orbs?', sub: 'Review', image: 'https://x/still.png' },
+      { title: 'Review this round', sub: 'Play', image: undefined },
     ]);
+  });
+
+  it('uses the first review image or clip instead of a target or later still', () => {
+    const review: WorkerReview = {
+      kind: 'round',
+      gameId: 'g1',
+      round: {
+        id: 'r',
+        ticket: '12',
+        question: 'Ready?',
+        media: [
+          { kind: 'still', role: 'target', url: '/target.png' },
+          { kind: 'clip', url: '/clip.mp4' },
+          { kind: 'still', url: '/later.png' },
+        ],
+      },
+    };
+    expect(reviewCards([review], [], [])[0]?.image).toBe('/clip.mp4');
+  });
+
+  it('shows just the first question when a round asks several', () => {
+    const review: WorkerReview = {
+      kind: 'round',
+      gameId: 'g',
+      round: { id: 'r', ticket: '1', question: 'Is this ready? Should it be blue?', media: [] },
+    };
+    expect(reviewCards([review], [], [])[0]?.title).toBe('Is this ready?');
   });
 
   it("shows a decision's first picture and option count", () => {
@@ -149,14 +157,32 @@ describe('edit menu review cards (#1326)', () => {
       ticket: '969',
       title: 'Lighting',
       summary: 'Dusk and torch',
+      question: 'Dusk and torch',
       options: [
         { id: 'a', label: 'Warm', media: { url: 'https://x/a.png', width: 1, height: 1 } },
         { id: 'b', label: 'Cool' },
       ],
     } as unknown as ReviewCommand;
-    expect(reviewCards([], [command], [], [])).toEqual([
-      expect.objectContaining({ title: 'Dusk and torch', sub: '#969 · 2 options', image: 'https://x/a.png' }),
+    expect(reviewCards([], [command], [])).toEqual([
+      expect.objectContaining({ title: 'Dusk and torch', sub: '2 options', image: 'https://x/a.png' }),
     ]);
+  });
+
+  it('shows a linked round and command only once', () => {
+    const review: WorkerReview = {
+      kind: 'round',
+      gameId: 'g1',
+      round: { id: 'r', ticket: '42', question: 'Ready?', decisionIds: ['d1'], media: [] },
+    };
+    const command = {
+      game_id: 'g1',
+      decision_id: 'd1',
+      review_round_id: 'r',
+      ticket: '42',
+      title: 'Internal title',
+      options: [],
+    } as unknown as ReviewCommand;
+    expect(reviewCards([review], [command], [])).toHaveLength(1);
   });
 });
 

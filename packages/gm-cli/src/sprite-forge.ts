@@ -1,12 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { constants, copyFile, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { z } from 'zod';
 import sharp from 'sharp';
 
-import { UsageError } from './command.js';
+import { CommandError, UsageError } from './command.js';
 import { sha256File } from './lock.js';
 
 const nonempty = z.string().min(1);
@@ -30,6 +31,7 @@ const parameterNames = [
   'shadow_az',
   'shadow_elev',
 ] as const;
+const hashedFile = z.strictObject({ path: relativePath, sha256: z.string().regex(/^[a-f0-9]{64}$/) });
 const parameters = z.partialRecord(z.enum(parameterNames), z.number().finite());
 
 /** A recipe names a built-in rig, never an executable supplied by an asset. */
@@ -63,7 +65,16 @@ export const recipeSchema = z
             sha256: z.string().regex(/^[a-f0-9]{64}$/),
           }),
         ),
-        gm_rerun_supported: z.literal(false),
+        // A captured historical rig checked into skills/gm-sprite-forge/historical/<id>/ (#1044): `files` pins the
+        // replay script, its rig and the finishing scripts it imports; `inputs` pins the round's local inputs.
+        replay: z
+          .strictObject({
+            id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+            files: z.array(hashedFile).min(1),
+            inputs: z.array(hashedFile).min(1),
+          })
+          .optional(),
+        gm_rerun_supported: z.boolean(),
         created_at_basis: z.literal('archive_capture'),
       })
       .optional(),
@@ -98,6 +109,21 @@ export const recipeSchema = z
       });
     if ((recipe.scene === 'historical') !== (recipe.archive !== undefined))
       ctx.addIssue({ code: 'custom', path: ['archive'], message: 'historical recipes require an archival record' });
+    if (recipe.archive && recipe.archive.gm_rerun_supported !== (recipe.archive.replay !== undefined))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['archive', 'gm_rerun_supported'],
+        message: 'only a historical recipe with a captured replay can be rerun',
+      });
+    if (
+      recipe.archive?.replay &&
+      !recipe.archive.replay.files.some((file) => file.path === `historical/${recipe.archive!.replay!.id}/replay.py`)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['archive', 'replay', 'files'],
+        message: 'replay files must pin the replay script',
+      });
     if (
       recipe.scene !== 'historical' &&
       (recipe.parameters.shadow_az !== undefined || recipe.parameters.shadow_elev !== undefined)
@@ -129,7 +155,7 @@ export const recipeSchema = z
       (new Set(recipe.archive.files.map((file) => file.path)).size !== recipe.archive.files.length ||
         recipe.archive.files.some((file) => file.path === recipe.output) ||
         new Set(recipe.views).size !== recipe.views.length ||
-        [...recipe.views].some(
+        [...(recipe.sheet ? '' : recipe.views)].some(
           (view) => ![recipe.output, ...recipe.archive!.files.map((file) => file.path)].includes(`rebuild_${view}.png`),
         ) ||
         recipe.archive.files.some((file) => !recipe.views.includes(file.path.at(-5)!)))
@@ -152,7 +178,8 @@ export const recipeSchema = z
       ctx.addIssue({ code: 'custom', path: ['output'], message: 'output must name a rendered view of this scene' });
     if (
       recipe.scene === 'historical' &&
-      (recipe.sheet || !recipe.output.startsWith('rebuild_') || !recipe.views.includes(recipe.output.at(-5)!))
+      !recipe.sheet &&
+      (!recipe.output.startsWith('rebuild_') || !recipe.views.includes(recipe.output.at(-5)!))
     )
       ctx.addIssue({ code: 'custom', path: ['output'], message: 'historical output must name an archived view' });
     if (recipe.approved_by_creator && !recipe.verdict_quote)
@@ -350,4 +377,87 @@ export function variation(value: unknown, recipe: Recipe): Recipe[] {
     gate_results: {},
     parameters: { ...recipe.parameters, [key]: min + ((max - min) * index) / (count - 1) },
   }));
+}
+
+/**
+ * Replay a captured historical round (#1044) and install its outputs only when every archived image matches the
+ * approved pixels. The replay script and rig are checked-in skill files pinned by hash, never files from the round.
+ */
+export async function replayHistorical(
+  recipe: Recipe,
+  recipeDir: string,
+  forgeDir: string,
+  destination: string,
+  inheritedEnv: Record<string, string | undefined>,
+  home: string = homedir(),
+): Promise<void> {
+  const replay = recipe.archive?.replay;
+  if (!replay) throw new CommandError('historical recipe is archival and cannot be rerun');
+  for (const file of replay.files)
+    if ((await sha256(await containedFile(forgeDir, file.path))) !== file.sha256)
+      throw new CommandError(`installed historical replay file differs from the recipe: ${file.path}`);
+  const version = (await exec('blender', ['--version'], { timeout: 15_000, env: inheritedEnv })).stdout
+    .split('\n')[0]
+    ?.trim();
+  if (version !== recipe.blender_version) throw new CommandError(`Blender version differs from recipe: ${version}`);
+  const expected: { path: string; pixels: string }[] = [];
+  for (const file of [{ path: recipe.output, sha256: recipe.output_sha256 }, ...recipe.archive!.files]) {
+    const original = await containedFile(recipeDir, file.path);
+    if ((await sha256(original)) !== file.sha256)
+      throw new CommandError(`archived output hash does not match: ${file.path}`);
+    expected.push({ path: file.path, pixels: await pixelSha256(original) });
+  }
+  if (expected[0]!.pixels !== recipe.pixel_sha256)
+    throw new CommandError('archived output pixels do not match the recipe');
+  const parent = dirname(destination);
+  await mkdir(parent, { recursive: true });
+  const stage = join(parent, `.sprite-forge-${randomUUID()}`);
+  await mkdir(join(stage, 'inputs'), { recursive: true });
+  await mkdir(join(stage, 'out'));
+  try {
+    for (const input of replay.inputs) {
+      const target = join(stage, 'inputs', input.path);
+      await mkdir(dirname(target), { recursive: true });
+      await copyFile(await containedFile(recipeDir, input.path), target);
+      if ((await sha256(target)) !== input.sha256)
+        throw new CommandError(`recipe input hash does not match: ${input.path}`);
+    }
+    const python = inheritedEnv.GM_FORGE_PYTHON ?? join(home, '.local/share/ogm/forge-venv/bin/python');
+    await exec(
+      python,
+      ['-I', join(forgeDir, 'historical', replay.id, 'replay.py'), join(stage, 'inputs'), join(stage, 'out')],
+      { env: inheritedEnv, maxBuffer: 4 * 1024 * 1024, timeout: 900_000 },
+    );
+    for (const file of expected) {
+      const replayed = await pixelSha256(join(stage, 'out', file.path)).catch(() => undefined);
+      if (replayed !== file.pixels)
+        throw new CommandError(`replayed pixels differ from the approved output: ${file.path}`);
+    }
+    // mkdir is exclusive: do not overwrite a previous run, even on concurrent requests.
+    await mkdir(destination);
+    try {
+      for (const file of expected)
+        await copyFile(join(stage, 'out', file.path), join(destination, file.path), constants.COPYFILE_EXCL);
+      await writeFile(
+        join(destination, 'replay.json'),
+        `${JSON.stringify(
+          {
+            recipe: `${recipe.set}/${recipe.slug}@${recipe.version}`,
+            round: recipe.archive!.round,
+            replay: replay.id,
+            pixels_match: true,
+            files: expected.map((file) => ({ path: file.path, pixel_sha256: file.pixels })),
+            replayed_at: new Date().toISOString(),
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    } catch (error) {
+      await rm(destination, { recursive: true, force: true });
+      throw error;
+    }
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
 }

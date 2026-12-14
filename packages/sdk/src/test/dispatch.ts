@@ -26,8 +26,12 @@ export function dispatchTest(envelope: Envelope<string, unknown>, hooks: GmTestH
       case 'test.hitTest':
         value = hooks.hitTest(payload.nx as number, payload.ny as number);
         break;
+      case 'test.restore':
+        hooks.restore(payload.save as Parameters<GmTestHooks['restore']>[0], payload.tick as number | undefined);
+        break;
       case 'test.setSeed':
-        hooks.setSeed(payload.seed as number);
+        if (payload.state === undefined) hooks.setSeed(payload.seed as number);
+        else hooks.setSeed(payload.seed as number, payload.state as Parameters<GmTestHooks['setSeed']>[1]);
         break;
       case 'test.seed':
         value = hooks.seed();

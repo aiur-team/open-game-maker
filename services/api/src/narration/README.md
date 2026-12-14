@@ -12,5 +12,6 @@ type NarrationManifestEntry = {
 };
 ```
 
-`audio` and `alignment` are the content-hashed asset paths emitted by the build pipeline. The SDK turns their signed
-URLs into a playable line with `SpokenText.load({ key, audioUrl, alignmentUrl })`.
+`audio` and `alignment` are the content-hashed asset paths emitted by the build pipeline. The renderer returns blob IDs;
+the builder can fetch them through the authenticated game narration route. The SDK loads the resulting game asset paths
+with `SpokenText.load({ key, audioUrl, alignmentUrl })`.

@@ -1,130 +1,23 @@
-.worker-tracker {
-  position: fixed;
-  top: calc(var(--safe-t) + 12px);
-  right: max(16px, var(--safe-r));
-  z-index: 51;
-  display: grid;
-  justify-items: end;
-  gap: 10px;
-}
-.worker-tracker-button {
-  --ring-color: var(--green-b);
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  border: 1px solid var(--rule);
-  border-radius: 50%;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--pop-sm);
-}
-.worker-tracker-button .menu-circle-ring {
-  position: absolute;
-  inset: 3px;
-  width: calc(100% - 6px);
-  height: calc(100% - 6px);
-}
-.worker-tracker-button .menu-circle-ring circle:first-child {
-  stroke: var(--rule);
-}
-.worker-tracker-button .menu-circle-ring circle:nth-child(2) {
-  stroke: var(--green-b);
-}
-.worker-tracker-button .icon {
-  width: 26px;
-  height: 26px;
-}
-.worker-tracker-count {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  min-width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  background: var(--build-badge);
-  color: var(--dark);
-  font: 700 13px/24px var(--display);
-}
-.worker-tracker-toast {
-  position: fixed;
-  z-index: 52;
-  top: calc(var(--safe-t) + 16px);
-  left: 50%;
-  max-width: calc(100vw - 140px);
-  padding: 10px 16px;
-  border-radius: 999px;
-  background: var(--green-b);
-  color: var(--dark);
-  box-shadow: var(--pop-sm);
-  font: 700 15px var(--display);
-  text-align: center;
-  transform: translateX(-50%);
-}
-.worker-tracker-game-toast {
-  top: calc(var(--safe-t) + 72px);
-  right: max(16px, var(--safe-r));
-  left: auto;
-  transform: none;
-}
+/* The panel sits in the menu sheet, which scrolls; a scrolling panel of its own would shrink in a short landscape sheet
+   and let the build list after it cover its rows. */
 .worker-tracker-panel {
-  position: relative;
   width: min(380px, calc(100vw - 32px));
-  max-height: calc(100dvh - var(--safe-t) - 84px);
-  overflow-y: auto;
   padding: 12px;
-  border: 1px solid var(--rule);
-  border-radius: 18px;
-  background: var(--glass-fill);
-  box-shadow: var(--pop);
-  backdrop-filter: var(--glass);
 }
 .worker-tracker-heading {
-  position: sticky;
-  top: -12px;
-  z-index: 1;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin: -12px -12px 0;
   padding: 4px 4px 4px 12px;
-  background: var(--glass-fill);
 }
-.worker-tracker-close {
-  width: 40px;
-  height: 40px;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 24px;
-  cursor: pointer;
+.worker-tracker-row {
+  scroll-margin-top: 56px;
 }
 .worker-tracker-panel h2 {
   margin: 0;
   font: 700 17px var(--display);
-}
-.worker-tracker-summary {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 6px 10px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: var(--paper-2);
-  color: var(--ink);
-  text-align: left;
-  font: 700 15px var(--display);
-}
-.worker-tracker-summary small,
-.worker-tracker-summary .worker-tracker-bar {
-  grid-column: 1 / -1;
-}
-.worker-tracker-summary small {
-  color: var(--muted);
-  font: 800 12px var(--body);
 }
 .worker-tracker-bar {
   display: block;
@@ -168,7 +61,6 @@
   margin-bottom: 5px;
   font: 600 14px var(--display);
 }
-.worker-tracker-list li > button,
 .worker-tracker-list li > a {
   display: block;
   width: 100%;
@@ -197,31 +89,14 @@
   padding: 8px 0;
   background: var(--paper);
 }
-.worker-review-item {
-  display: block;
-  width: 100%;
-  margin: 10px 0;
-  padding: 14px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--paper-2);
-  color: var(--ink);
-  font: 700 14px var(--display);
-  text-align: left;
-}
-.build-review-dialog {
+/* The embedded review panel on the Tasks page; the modal review is a GlassDialog and takes the library's look. */
+.studio-review-detail.build-review-dialog {
   border: 1.5px solid color-mix(in srgb, var(--glass-edge) 70%, transparent);
   background: color-mix(in srgb, var(--glass-edge) 14%, var(--glass-fill));
   backdrop-filter: blur(24px);
   box-shadow:
     inset 0 1px 0 var(--glass-shine),
     0 16px 40px -18px var(--shadow-color-strong);
-}
-.worker-review-item,
-.worker-review-option {
-  border: 1.5px solid color-mix(in srgb, var(--glass-edge) 70%, transparent);
-  background: color-mix(in srgb, var(--glass-edge) 14%, var(--glass-fill));
-  box-shadow: inset 0 1px 0 var(--glass-shine);
 }
 .worker-review-options {
   display: flex;
@@ -242,13 +117,6 @@
     transition: none;
   }
 }
-.review-deck-reason-backdrop.worker-review-sheet-backdrop,
-.review-deck-fullscreen-backdrop.worker-review-sheet-backdrop {
-  z-index: 90;
-}
-.review-deck-fullscreen-media {
-  touch-action: pinch-zoom;
-}
 .worker-review-options .worker-review-option {
   flex: 0 0 100%;
   min-width: 0;
@@ -258,7 +126,6 @@
   display: grid;
   gap: 10px;
   padding: 12px;
-  border-radius: var(--r);
 }
 .worker-review-option .review-deck-media {
   position: static;
@@ -275,17 +142,7 @@
   width: 100%;
 }
 .worker-tracker-list li > .worker-tracker-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
   margin-bottom: 5px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: 600 14px var(--display);
-  text-align: left;
 }
 .ticket-detail-body {
   min-height: 0;
@@ -299,7 +156,7 @@
   gap: 6px;
   margin: 0 0 12px;
 }
-.ticket-detail-chips > * {
+.ticket-detail-chips > a[target='_blank'] {
   display: inline-grid;
   place-items: center;
   min-height: 30px;
@@ -311,7 +168,7 @@
   font: 700 13px var(--display);
   text-decoration: none;
 }
-.ticket-detail-chips .icon {
+.ticket-detail-chips > a[target='_blank'] .icon {
   width: 16px;
   height: 16px;
 }
@@ -403,4 +260,13 @@
   .worker-tracker-bar > .worker-tracker-indeterminate {
     animation: none;
   }
+}
+
+.worker-tracker-panel li img {
+  max-width: 100%;
+  height: auto;
+}
+
+.worker-tracker-panel li p {
+  overflow-wrap: anywhere;
 }

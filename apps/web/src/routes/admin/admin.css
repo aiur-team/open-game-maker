@@ -1,11 +1,24 @@
 .admin-shell {
   display: grid;
+  width: min(calc(100% - var(--studio-orb-left) - var(--studio-orb-right)), 80rem);
   min-width: 0;
   gap: 24px;
-  padding-block: 32px 96px;
+  margin-inline: auto;
+  padding-block: var(--ogm-space-5) 96px;
 }
 
-.admin-head,
+.admin-shell-desktop {
+  width: 100%;
+  padding-top: 32px;
+}
+
+.admin-head h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(2.75rem, 9vw, 6rem);
+  line-height: 0.9;
+}
+
 .admin-title-row {
   display: flex;
   align-items: end;
@@ -13,17 +26,11 @@
   gap: 20px;
 }
 
-.admin-head h1,
 .admin-content h2,
 .admin-content h3,
 .admin-content h4 {
   margin: 0;
   font-family: var(--display);
-}
-
-.admin-head h1 {
-  font-size: clamp(2.75rem, 9vw, 6rem);
-  line-height: 0.9;
 }
 
 .admin-content h2 {
@@ -70,6 +77,28 @@
   color: var(--dark);
 }
 
+.admin-tool-links {
+  display: grid;
+  gap: 16px;
+}
+
+.admin-tool-links .ogm-glass-row > span:nth-child(2) {
+  flex: 1;
+}
+
+.admin-tool-links a:not(.glass-users-agents) .icon {
+  display: block;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.admin-tool-links a:not(.glass-users-agents) .icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .admin-content,
 .admin-content > section {
   min-width: 0;
@@ -84,7 +113,7 @@
   font-size: 1.4rem;
 }
 
-.admin-card,
+/* .admin-card is a GlassPane (forms carry its class); the stat and roll-up cards below are not migrated yet. */
 .admin-stat,
 .admin-rollups,
 .admin-timeline-section {
@@ -126,79 +155,6 @@
   font-weight: 800;
 }
 
-.admin-content .admin-switch input {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-}
-
-.admin-content input,
-.admin-content select,
-.admin-dialog select {
-  width: 100%;
-  min-height: var(--tap-secondary);
-  padding: 10px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: var(--night-2);
-  color: var(--ink);
-}
-
-.admin-primary,
-.admin-secondary,
-.admin-danger,
-.admin-toggle {
-  border: 0;
-  border-radius: 14px;
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.admin-primary {
-  padding: 12px 20px;
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-  box-shadow: var(--pop-sm);
-}
-
-.admin-secondary {
-  padding: 9px 14px;
-  border: 1px solid var(--rule);
-  background: var(--paper-2);
-  color: var(--ink);
-}
-
-.admin-danger {
-  padding: 12px 20px;
-  background: var(--action-danger);
-  color: var(--action-danger-text);
-}
-
-.admin-primary:disabled,
-.admin-secondary:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.admin-toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
-  padding: 12px 18px;
-  background: var(--paper-2);
-  color: var(--ink);
-}
-
-.admin-toggle span:last-child {
-  color: var(--yellow-b);
-}
-
 .admin-table-wrap {
   overflow-x: auto;
   margin-top: 20px;
@@ -238,7 +194,7 @@
   font-weight: 900;
 }
 
-.admin-table input {
+.admin-table .ogm-glass-input {
   min-width: 8rem;
 }
 
@@ -283,28 +239,23 @@
   font-size: 2rem;
 }
 
+/* ConfirmDialog is a GlassDialog; this centres it as a card instead of a full sheet. */
 .admin-dialog-backdrop {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
   display: grid;
   place-items: center;
   padding: 20px;
-  background: var(--surface-deep);
-  backdrop-filter: blur(8px);
 }
 
-.admin-dialog {
+.ogm-glass-sheet.admin-dialog {
+  position: relative;
+  inset: auto;
   width: min(100%, 32rem);
   padding: 26px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--night-2);
-  box-shadow: var(--pop);
 }
 
-.admin-dialog h2 {
+.ogm-dialog.admin-dialog > h2 {
   margin: 0;
+  padding: 0;
   font-family: var(--display);
   font-size: 2rem;
 }

@@ -1,0 +1,65 @@
+# The mock broker contract
+
+`scripts/request-mock.py` writes `<workspace>/.gm-mock/requests/<id>.json`; the host's broker
+(`services/mock-broker/mock_broker.py`, the `ogm-mock-broker` user unit, outside the sandbox) generates and writes `<out>/<id>.png` plus
+`<workspace>/.gm-mock/done/<id>.json`. The script waits (default `--wait 600` s; one Codex image can take minutes),
+prints the image path and writes the record `<out>/<id>.json` (prompt, refs, model, cost, seconds). Exit non-zero means
+the broker said no or never answered: read the message, it names the fix.
+
+## Kinds
+
+| `--kind` | Needs | Writes |
+|---|---|---|
+| `image` (default) | `--prompt-file`, `--out`, 2+ pack/set `--ref` or the game logo, `--aspect` | `<out>/<name>.png`, `<out>/<name>.json` |
+| `look` | `--prompt-file` (questions), `--ref` the images to judge | `<out>/<name>-<id>.look.md` ending `VERDICT: pass\|fail`, a line in `.gm-mock/looks.jsonl` for `gm look check` |
+| `voices` | `--out` | the voice list |
+| `voice` | `--voice-id`, `--prompt-file` (one line, under 300 chars), `--voice-model`, `--stability` | one sample |
+
+## Aspect and size
+
+The Codex route renders three sizes. Pass one of these `--aspect` values; the script refuses anything else, because
+the broker would silently fall back to portrait:
+
+| `--aspect` | Rendered | Use for |
+|---|---|---|
+| `9:16` or `2:3` | 1024x1536 | phone portrait (390x844 is 9:19.5: compose taller content in a safe band), tablet portrait |
+| `16:9` or `3:2` | 1536x1024 | phone landscape, tablet landscape, desktop |
+| `1:1` | 1024x1024 | logo, store icon, a single character or prop card |
+
+Exact viewport ratios come from cropping a larger plate or recomposing layers, never from stretching
+(`aspect-sets.md`).
+
+## References
+
+- Paths are workspace-relative and must resolve into the workspace, `assets-local/packs/`, `assets-local/sets/` or
+  `assets-local/review/`. Everything else in the library (inspiration maps, raw drops) is refused.
+- Images only (`.png`, `.jpg`, `.jpeg`, `.webp`). The broker sends the first 8; the script refuses more.
+- **Rights:** a pack ref passes only when the pack's `collection.card.json` `rights.uses` (else `pack.json`
+  `usage_rights.uses`) lists `style-reference`. A pack with no recorded rights is refused. Find usable refs up front with
+  `gm assets search <words> --use style-reference`; `gm assets info <id>` shows a card's rights.
+- **Asset scope:** a request for a game (`--game <slug>`, default the `games/<slug>` folder you run from) may attach
+  only packs that game's `docs/<slug>/assets.scope.json` takes in; `gm assets search <words> --game <slug>` lists them.
+  Sets, review files and workspace files are not scoped. To leave the scope on purpose, pass `--any-scope "<reason>"`
+  (the broker logs it). A game without a scope file, or a scope that matches no catalogued pack, keeps the rules above.
+- **Kit rule:** 2+ refs under packs or sets, or a file under `assets-local/review/<slug>/` with `logo` in its name.
+- **Logo screens and `gm check`:** `gm check` on a `lane:creative phase:mock` PR accepts a record with 2+ pack/set refs,
+  or exactly one ref that is the logo when the prompt names a title, loading, end or thumbnail screen. A logo plus one
+  pack ref passes the broker but fails `gm check`: send the logo alone, or the logo plus 2+ pack refs.
+- Set showcase renders (`assets-local/sets/<set>/`) are the strongest refs for a whole scene: they already show the
+  pack's camera, light and scale together.
+
+## Records `gm check` reads
+
+On a `lane:creative phase:mock` PR, every changed PNG/JPEG/WebP needs a changed `kind: "image"` record whose `out` +
+`file` names it, and the PR may not touch game source (`games/<slug>/src`, `src/`). Commit the record the script
+wrote; do not hand-write one. Composites you make from broker images (an aspect-set crop, a contact sheet) need their
+own record: copy the source image's record, set `file` to the composite and add `derived_from` and the tool you used.
+
+## Limits and failures
+
+- Daily cap: 400 images across the fleet. A cap refusal is a blocker for the Executor, not a reason to switch tools.
+- `no answer from the mock broker` means the broker is down: write `Executor: mock broker not answering` in the workpad
+  and continue independent work.
+- A Codex failure (`codex image failed`) is retried once; a second failure is reported with the message.
+- Paid packs go to image generation only as mock references, and only when their rights allow `style-reference`; no
+  other cloud processing of pack files.

@@ -1,0 +1,12 @@
+[Unit]
+Description=Queue an hourly published-game health check
+After=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm.slice
+EnvironmentFile=-%h/.config/ogm/env/qa-hook.env
+ExecStart=@REPO@/ops/bin/ogm-qa-game-health-queue --repo @REPO@
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=infinity

@@ -1,0 +1,24 @@
+# OGM image-mock broker for sandboxed workers (gm-image-mock). Installed by ops/bin/ogm-host-setup.sh (replaces @REPO@).
+# Host paths in ~/.config/ogm/env/mock-broker.env (MOCK_LIBRARY, MOCK_EXTRA_WORKSPACES, MOCK_CODEX_BIN, and a PATH with the
+# claude CLI for look requests; see services/mock-broker/mock_broker.py).
+[Unit]
+Description=OGM image-mock broker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Slice=ogm.slice
+Environment=OGM_REPO=@REPO@
+EnvironmentFile=-%h/.config/ogm/env/mock-broker.env
+ExecStart=@REPO@/ops/bin/ogm-run mock-broker
+Restart=on-failure
+RestartSec=5
+# 0022, not 0077: workers, the review relay and git read the images and records it writes into workspaces and assets-local.
+UMask=0022
+NoNewPrivileges=yes
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

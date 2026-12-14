@@ -1,10 +1,19 @@
-import { Dialog } from '../../components/Dialog';
+import { useQuery } from '@tanstack/react-query';
+import type { MemberJob } from '@ogm/contracts';
+import { api } from '../../lib/api/client';
+import { useSession } from '../../lib/api/session';
+import { useAdminMe } from '../../routes/admin/api';
+import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
+import { GlassDialog, GlassOrb } from '../../components/glass';
 import { AiurConversation, jobScope, type AiurCommandAnswer } from '../aiur/embed';
+import { useAgentModelSettings } from './AgentModelSettings';
 import { Chat } from './Chat';
 import { answerJobCommand } from './commands';
-import { useConversation } from './conversation';
+import { conversationJobQueryKey, useConversation } from './conversation';
+import { buildChatTitle } from './edit';
 import { useMyJobs } from './jobs';
 import './conversation-modal.css';
+import { Icon } from '../../components/Icon';
 
 // A job's conversation over the current screen (M2, A2b). When aiur ships the embeddable conversation the element
 // replaces the markup below it; until then the build chat's own stream and composer render inside the same dialog.
@@ -12,31 +21,74 @@ export function JobConversationModal() {
   const jobId = useConversation((state) => state.jobId);
   const close = useConversation((state) => state.close);
   const { jobs } = useMyJobs();
-  const job = jobId === undefined ? undefined : jobs.find(({ id }) => id === jobId);
+  const { data: session } = useSession();
+  const principal = useAdminMe(Boolean(session?.user?.id));
+  const adminRole =
+    principal.attested &&
+    principal.data?.capability === 'creator' &&
+    (principal.data.platformRole === 'admin' || principal.data.platformRole === 'maintainer');
+  const reviewGames = useAdminReviewGames(session?.user?.id, Boolean(adminRole));
+  const mayReadOther = Boolean(adminRole && reviewGames.data);
+  const own = jobId === undefined ? undefined : jobs.find(({ id }) => id === jobId);
+  const other = useQuery({
+    queryKey: [...conversationJobQueryKey(jobId ?? ''), session?.user?.id, session?.session?.id],
+    enabled: Boolean(session?.user?.id && jobId && !own && mayReadOther),
+    queryFn: () => api<MemberJob>(`/jobs/${encodeURIComponent(jobId!)}`),
+    retry: false,
+  });
+  const job =
+    own ??
+    (mayReadOther &&
+    other.isFetchedAfterMount &&
+    !other.isError &&
+    other.data &&
+    reviewGames.data?.games.some((game) => game.id === other.data?.gameId)
+      ? other.data
+      : undefined);
   if (!job) return null;
 
+  return <JobConversation key={job.id} job={job} close={close} />;
+}
+
+function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
+  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(job);
+  const title = buildChatTitle(job.branchId, job.plan.title);
   const answer = (detail: AiurCommandAnswer) => {
     if (detail.job_id !== job.id) return;
-    void answerJobCommand(detail.job_id, detail.command_id, detail.option_id);
+    void answerJobCommand(detail.job_id, detail.command_id, detail.option_id, detail.review);
   };
 
   return (
-    <Dialog
-      title={job.plan.title}
-      className="job-conversation-dialog"
-      backdropClassName="job-conversation-backdrop"
-      onClose={close}
-    >
-      <button type="button" className="job-conversation-close" aria-label="Close" onClick={close}>
-        <span aria-hidden="true">×</span>
-      </button>
-      <AiurConversation
-        scope={jobScope(job.gameId, job.id, job.aiurIssueNumber === null ? null : String(job.aiurIssueNumber))}
-        title={job.plan.title}
-        onAnswer={answer}
+    <>
+      <GlassDialog
+        backdropClassName="job-conversation-backdrop"
+        title={title}
+        className="conversation-dialog job-conversation-models"
+        onClose={close}
+        inert={settingsOpen}
       >
-        <Chat key={job.id} jobId={job.id} job={job} onBack={close} heading={false} useAiurComposer />
-      </AiurConversation>
-    </Dialog>
+        <div className="job-conversation-actions">
+          {settingsButton}
+          <GlassOrb size="sm" aria-label="Close" onClick={close}>
+            <Icon name="close" />
+          </GlassOrb>
+        </div>
+        <AiurConversation
+          scope={jobScope(job.gameId, job.id, job.aiurIssueNumber === null ? null : String(job.aiurIssueNumber))}
+          title={title}
+          onAnswer={answer}
+        >
+          <Chat
+            jobId={job.id}
+            job={job}
+            onBack={close}
+            heading={false}
+            conversationTitle={title}
+            suspendLimitSheet={settingsOpen}
+          />
+        </AiurConversation>
+      </GlassDialog>
+      {settingsSheet}
+    </>
   );
 }

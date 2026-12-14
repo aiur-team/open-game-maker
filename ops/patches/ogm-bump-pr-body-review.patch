@@ -1,0 +1,10 @@
+--- bump-pr-body.sh
++++ bump-pr-body.sh
+@@ -15,3 +15,7 @@
+ else
+   echo "- Root gm CLI: moved to ${root_pin:-${core:0:12}} (it builds every game, so every game is tested and published)."
+ fi
++
++echo
++echo "## Prototype review"
++echo "none: core bump"

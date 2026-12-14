@@ -32,26 +32,9 @@ function seed(deps: ReturnType<typeof makeDeps>): void {
     ])
     .run();
   deps.db
-    .insert(schema.families)
-    .values({
-      id: 'family-1',
-      name: 'Family',
-      ownerUserId: 'u-owner',
-      createdAt: now.toISOString(),
-    })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values([
-      { familyId: 'family-1', userId: 'u-owner', role: 'owner', capability: 'creator', joinedAt: now.toISOString() },
-      { familyId: 'family-1', userId: 'u-member', role: 'member', capability: 'player', joinedAt: now.toISOString() },
-    ])
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: 'game-1',
-      familyId: 'family-1',
       ownerId: 'u-owner',
       title: 'Castle Game',
       slug: 'castle-game',
@@ -102,7 +85,6 @@ describe('commit boundary internal routes', () => {
       .insert(schema.games)
       .values({
         id: 'game-legacy',
-        familyId: 'family-1',
         ownerId: 'u-owner',
         title: 'Legacy',
         slug: 'legacy-game',

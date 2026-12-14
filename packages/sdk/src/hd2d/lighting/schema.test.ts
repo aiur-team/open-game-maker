@@ -6,6 +6,19 @@ describe('lighting preset', () => {
     expect(LightingPresetSchema.safeParse(DEFAULT_FOREST_LIGHTING).success).toBe(true);
   });
 
+  // The creator's HD-2D rounds 3-4 (#1149, #1211): several short beams that come and go in the top half and light a
+  // patch of ground, plus cloud shadows; never one wide wash. New scenes start from this default (#1805).
+  it("starts from the creator's short, rare, top-half beams with cloud shadows, not one wide wash", () => {
+    const { shafts, clouds, dapple } = DEFAULT_FOREST_LIGHTING;
+    expect(shafts?.count).toBeGreaterThan(1);
+    expect(shafts?.reach).toBeLessThanOrEqual(0.5);
+    expect(shafts?.cycle).toBeGreaterThan(0);
+    expect(shafts?.chance).toBeLessThan(1);
+    expect(shafts?.pool).toBeGreaterThan(0);
+    expect(clouds?.coverage).toBeGreaterThan(0);
+    expect(dapple).toBeUndefined();
+  });
+
   it('rejects negative light radius and unknown quality', () => {
     const invalidPreset = {
       ...DEFAULT_FOREST_LIGHTING,

@@ -72,6 +72,18 @@ assert_eq "124" "$status" "Drive sync should wait when setup is incomplete"
 assert_grep 'PLACEHOLDER drive-sync: waiting for Drive setup' "$scratch/drive.err"
 
 set +e
+HOME=$home OGM_REPO=$empty_repo timeout 2 "$repo/ops/bin/ogm-run" mock-broker > /dev/null 2> "$scratch/broker.err"
+status=$?
+set -e
+assert_eq "124" "$status" "the mock broker should wait while its library is not configured"
+assert_grep 'PLACEHOLDER mock-broker: waiting for MOCK_LIBRARY' "$scratch/broker.err"
+
+mkdir -p "$scratch/library/packs" "$built_repo/services/mock-broker"
+printf "print('broker-up')\n" > "$built_repo/services/mock-broker/mock_broker.py"
+broker_output=$(HOME=$home OGM_REPO=$built_repo MOCK_LIBRARY=$scratch/library timeout 5 "$repo/ops/bin/ogm-run" mock-broker)
+assert_eq "broker-up" "$broker_output" "a configured mock broker should run the service's broker"
+
+set +e
 HOME=$home OGM_REPO=$empty_repo timeout 2 "$repo/ops/bin/ogm-run" aiur example-game \
   > "$scratch/aiur.out" 2> "$scratch/aiur.err"
 status=$?

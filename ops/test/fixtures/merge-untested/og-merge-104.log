@@ -1,0 +1,6 @@
+
+== 2026-12-10T11:00:01Z og-batch 20261210T110000Z: PR #104 at 0123456789, batch [104]
+-- CI set 0 [104]: exit 0
+exit=0 og-ci 20261210T110000Z-0
+merge refused: head moved to ddddddddd
+exit=5 og-merge 104

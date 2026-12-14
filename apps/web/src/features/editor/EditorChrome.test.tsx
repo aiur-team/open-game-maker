@@ -5,7 +5,30 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameManifest } from '@ogm/contracts/browser';
 
 import { EditorChrome } from './EditorChrome';
+import { PanelNavigationContext } from './panel-navigation';
 import type { EditorSessionState } from './session';
+
+vi.mock('./EditorAssetPicker', () => ({
+  EditorAssetPicker: ({ onAdd }: { onAdd(): void }) => <button onClick={onAdd}>Add from the catalogue</button>,
+}));
+vi.mock('../../components/asset-browser/AssetBrowser', () => ({
+  AssetBrowser: ({
+    game,
+    surface,
+    onAttach,
+  }: {
+    game: { id: string; name: string };
+    surface: string;
+    onAttach?(items: { id: string; name: string }[]): void;
+  }) => (
+    <>
+      <p>
+        {surface}: {game.name}
+      </p>
+      {onAttach && <button onClick={() => onAttach([{ id: 'knight', name: 'Knight' }])}>Add to chat</button>}
+    </>
+  ),
+}));
 
 const manifest = {
   palette: {
@@ -48,6 +71,61 @@ function Screen() {
 afterEach(cleanup);
 
 describe('EditorChrome', () => {
+  it('opens the shared picks sheet and attaches assets to chat only on main', () => {
+    const onAttachAssets = vi.fn();
+    const openChat = vi.fn();
+    const withAssetSlot = {
+      ...manifest,
+      controls: [
+        {
+          id: 'world.music',
+          label: 'Music',
+          scope: 'global',
+          path: '/globals/world.music',
+          widget: { kind: 'asset', assetKind: 'music' },
+          default: { id: 'original' },
+        },
+      ],
+    };
+    const editor = (agentEditDisabledReason?: string) => (
+      <PanelNavigationContext.Provider
+        value={{ chat: vi.fn(), closeChat: vi.fn(), map: vi.fn(), closeMap: vi.fn(), openChat, chatOpen: false }}
+      >
+        <EditorChrome
+          gameId="game"
+          gameName="Sample"
+          manifest={withAssetSlot}
+          session={session}
+          agentEditDisabledReason={agentEditDisabledReason}
+          onCommand={vi.fn()}
+          onTool={vi.fn()}
+          onUndo={vi.fn()}
+          onRedo={vi.fn()}
+          onDelete={vi.fn()}
+          onDuplicate={vi.fn()}
+          onInstanceCount={vi.fn()}
+          onAttachAssets={onAttachAssets}
+        />
+      </PanelNavigationContext.Provider>
+    );
+    const { rerender } = render(editor());
+    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
+    expect(screen.getByRole('region', { name: 'Add assets' })).toHaveClass('ogm-glass-sheet');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the editor' }));
+    expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to chat' }));
+    expect(onAttachAssets).toHaveBeenCalledWith([{ id: 'knight', name: 'Knight' }]);
+    expect(openChat).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
+
+    rerender(editor('Agent edits are only available on the main version.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
+    expect(screen.getByText('picks: Sample')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add to chat' })).toBeNull();
+  });
   it('opens the first category with a placeable starter item', () => {
     const starter = {
       ...manifest,
@@ -84,6 +162,10 @@ describe('EditorChrome', () => {
       </>,
     );
     expect(container.querySelector('#studio-editor-tools .editor-tools')).toBeVisible();
+    const tools = container.querySelector('#studio-editor-tools .editor-tools')!;
+    for (const button of tools.querySelectorAll('button')) expect(button).toHaveClass('ogm-glass-button');
+    expect(tools.querySelector('input[type="checkbox"]')!.parentElement).toHaveClass('ogm-glass-checkbox');
+    expect(tools.querySelector('input[type="number"]')).toHaveClass('ogm-glass-input');
     expect(container.querySelector('#studio-editor-tools .editor-inspector')).toBeVisible();
     expect(container.querySelector('.editor-inspector-stack .editor-tools')).toBeNull();
     expect(container.querySelector('.editor-inspector-stack .editor-inspector')).toBeNull();
@@ -178,6 +260,7 @@ describe('EditorChrome', () => {
         onInstanceCount={vi.fn()}
       />,
     );
+    expect(screen.getByRole('button', { name: 'Cave' })).toHaveClass('ogm-glass-button');
     fireEvent.click(screen.getByRole('button', { name: 'Cave' }));
     expect(submit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -285,4 +368,50 @@ describe('EditorChrome', () => {
 
     expect(seen).toEqual(['skeleton']);
   });
+});
+
+it('lets an ephemeral preview revert locally while disabling persistent save', () => {
+  const revert = vi.fn();
+  const tuning = {
+    ...manifest,
+    controls: [
+      {
+        id: 'hero.speed',
+        label: 'Speed',
+        scope: 'global',
+        path: '/globals/hero.speed',
+        widget: { kind: 'slider', min: 0, max: 10 },
+        default: 1,
+      },
+    ],
+    editorPanels: [{ id: 'tuning', controls: ['hero.speed'] }],
+  } as GameManifest;
+  render(
+    <EditorChrome
+      gameId="game"
+      manifest={tuning}
+      session={{
+        ...session,
+        ephemeral: true,
+        saved: 'not-saved',
+        doc: { schemaVersion: 1, globals: { 'hero.speed': 4 }, entities: {} },
+      }}
+      defaults={{ schemaVersion: 1, globals: { 'hero.speed': 1 }, entities: {} }}
+      onPanelAction={vi.fn()}
+      onPanelRevert={revert}
+      onPanelSave={vi.fn()}
+      onCommand={vi.fn()}
+      onTool={vi.fn()}
+      onUndo={vi.fn()}
+      onRedo={vi.fn()}
+      onDelete={vi.fn()}
+      onDuplicate={vi.fn()}
+      onInstanceCount={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Tuning' }));
+  expect(screen.getByRole('button', { name: 'Save as default' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Revert' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
+  expect(revert).toHaveBeenCalledOnce();
 });

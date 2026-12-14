@@ -13,7 +13,6 @@ import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 // without an aiur credential.
 
 const ids = {
-  family: 'f_87300000-0000-4000-8000-000000000001',
   user: 'u_87300000-0000-4000-8000-000000000001',
   outsider: 'u_87300000-0000-4000-8000-000000000002',
   game: 'g_87300000-0000-4000-8000-000000000001',
@@ -46,6 +45,7 @@ const detail = (identifier: string): TicketDetail => ({
       kind: 'video',
       mime: 'video/mp4',
       caption: '23 s cut',
+      created_at: AT,
       url: `/api/v1/tickets/${identifier}/media/m_clip?sig=1`,
     },
     { id: 'm_log', kind: 'text', url: `/api/v1/tickets/${identifier}/media/m_log?sig=1` },
@@ -58,16 +58,10 @@ const detail = (identifier: string): TicketDetail => ({
 
 async function setup(read: (id: string) => Promise<TicketDetail>) {
   const deps = makeDeps();
-  deps.db.insert(schema.families).values({ id: ids.family, name: 'F', ownerUserId: ids.user, createdAt: AT }).run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values({ familyId: ids.family, userId: ids.user, role: 'owner', capability: 'creator', joinedAt: AT })
-    .run();
   deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.user,
       title: 'Blobs',
       slug: 'blobs',
@@ -82,7 +76,6 @@ async function setup(read: (id: string) => Promise<TicketDetail>) {
     {
       kind: 'user',
       userId: ids.user,
-      familyId: ids.family,
       platformRole: 'none',
       capability: 'creator',
       email: 'a@example.test',
@@ -90,7 +83,6 @@ async function setup(read: (id: string) => Promise<TicketDetail>) {
     {
       kind: 'user',
       userId: ids.outsider,
-      familyId: 'f_87300000-0000-4000-8000-000000000002',
       platformRole: 'none',
       capability: 'creator',
       email: 'b@example.test',
@@ -110,17 +102,30 @@ async function setup(read: (id: string) => Promise<TicketDetail>) {
     ({ baseUrl: 'http://127.0.0.1:4100', ticketDetail, ticketDetailMedia }) as unknown as AiurClient;
   const { app } = await makeApp(deps);
   const get = (ticket: string, user = ids.user) =>
-    app.request(`/api/v1/games/${ids.game}/tickets/${ticket}/detail`, { headers: asUser(user) });
+    app.request(`/api/v1/games/${ids.game}/tickets/${ticket}/detail`, {
+      headers: { ...asUser(user), cookie: 'session=test' },
+    });
   return { app, deps, get, ticketDetail, ticketDetailMedia };
 }
 
 describe('ticket detail route', () => {
+  it('omits dashboard links supplied as ticket or pull request URLs', async () => {
+    const { get } = await setup(async (id) => ({
+      ...detail(id),
+      url: 'https://dashboard.example.test/tickets/11',
+      pr: { number: 666, url: 'https://dashboard.example.test/pulls/666', state: 'open' },
+      media: [],
+    }));
+    const response = await get('11');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ issueUrl: null, pr: null });
+  }, 60_000);
   it('shows a closed ticket’s summary, PR, verdict quote and media the browser can load', async () => {
     const { app, deps, get, ticketDetailMedia } = await setup(async (id) => detail(id));
     const response = await get('11');
     expect(response.status, await response.clone().text()).toBe(200);
     const body = (await response.json()) as Record<string, unknown> & {
-      media: { url: string; kind: string; caption: string }[];
+      media: { blobId: `sha256:${string}`; url: string; kind: string; caption: string }[];
       timeline: { kind: string; quote: string | null }[];
     };
     expect(body).toMatchObject({
@@ -131,19 +136,19 @@ describe('ticket detail route', () => {
       pr: { number: 666, state: 'merged', ci: 'passed' },
     });
     expect(body.timeline.find((entry) => entry.kind === 'creator_verdict')?.quote).toBe('trailers should loop');
-    // Only showable kinds are listed, and each is a signed blob URL, never the daemon's own address.
+    // Only showable kinds are listed, and each uses the app origin rather than the daemon's address.
     expect(body.media.map((item) => [item.kind, item.caption])).toEqual([['video', '23 s cut']]);
-    expect(body.media[0]!.url).toContain('/blobs/');
-    expect(body.media[0]!.url).not.toContain('127.0.0.1:4100');
-    // On the app's own origin, through the API's blob proxy: prod signed the blob host's tailnet address, which the
-    // browser refused from the public app, so no detail picture, clip or sound loaded (#875).
-    const signed = new URL(body.media[0]!.url);
-    expect(signed.origin).toBe(deps.config.appOrigin);
-    const served = await app.request(`${signed.pathname}${signed.search}`);
+    expect(body.media[0]).toMatchObject({ capturedAt: AT });
+    const path = `/blobs/sha256/${body.media[0]!.blobId.slice(7)}`;
+    expect(body.media[0]!.url).toBe(`https://app.example.test${path}`);
+    expect((await app.request(path)).status).toBe(401);
+    const served = await app.request(path, {
+      headers: { ...asUser(ids.user), cookie: 'session=test' },
+    });
     expect(served.status).toBe(200);
     expect(served.headers.get('content-type')).toBe('video/mp4');
     expect(ticketDetailMedia).toHaveBeenCalledWith('11', '/api/v1/tickets/11/media/m_clip?sig=1', expect.anything());
-    const hash = `sha256:${body.media[0]!.url.split('/blobs/sha256/')[1]!.split('?')[0]}` as const;
+    const hash = body.media[0]!.blobId;
     expect((await deps.blobStore.open(hash))?.ref.mime).toBe('video/mp4');
   });
 

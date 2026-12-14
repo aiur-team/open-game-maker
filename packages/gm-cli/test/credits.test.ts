@@ -2,9 +2,25 @@ import { describe, expect, it } from 'vitest';
 
 import type { AssetsLock } from '@ogm/contracts';
 
-import { renderCredits } from '../src/credits.js';
+import { renderCredits, renderGameCredits } from '../src/credits.js';
 
 describe('credits rendering', () => {
+  it('retains code declarations when updating game credits', () => {
+    const root = mkdtempSync(join(tmpdir(), 'credits-code-'));
+    writeFileSync(
+      join(root, 'code-credits.json'),
+      JSON.stringify([
+        {
+          name: 'Example',
+          author: 'Author',
+          url: 'https://example.test/code',
+          license: 'MIT',
+          licenseFile: 'LICENSE',
+        },
+      ]),
+    );
+    expect(renderGameCredits(root, { assets: [] })).toContain('Example — Author');
+  });
   it('groups by licence and deduplicates attribution deterministically', () => {
     const lock: AssetsLock = {
       version: 1,
@@ -79,3 +95,6 @@ describe('credits rendering', () => {
     );
   });
 });
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';

@@ -16,6 +16,8 @@ export type EditorLibraryItem = {
   tag: string;
   /** Footprint bucket, only when the card measured one (models). */
   size?: 'small' | 'medium' | 'large';
+  /** Tags that cut across kinds and packs: the card's environments and settings (`forest`, `medieval`). */
+  tags?: string[];
 };
 
 export type EditorLibraryGroup = { id: string; label: string };

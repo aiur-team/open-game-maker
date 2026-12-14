@@ -1,0 +1,7 @@
+selection: games=[blobs] shared_files=0
+exit=0 og-ci 110
+exit=0 og-merge 110
+selection: games=[blobs] shared_files=0
+== blobs test FAILED
+exit=1 og-ci 110
+exit=1 og-merge 110

@@ -1,3 +1,6 @@
+vi.mock('../routes/games/useGames', () => ({ useGames: () => ({ data: [] }) }));
+vi.mock('../routes/signin/SignInScreen', () => ({ SignInScreen: () => <h1>Sign in</h1> }));
+
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, matchRoutes, RouterProvider, useLocation } from 'react-router';
@@ -11,6 +14,25 @@ import { collectScreenRoutes, screenRouteObjects } from './router';
 import type { ScreenRoute } from './screen';
 
 const captureError = vi.hoisted(() => vi.fn());
+const renderToasts = vi.hoisted(() => vi.fn<(props: { playActions: boolean }) => null>(() => null));
+const capability = vi.hoisted(() => ({
+  current: 'creator' as 'creator' | 'player',
+  needsName: false,
+  error: false,
+  noData: false,
+  refetch: vi.fn(),
+}));
+const session = vi.hoisted(() => ({ signedIn: false }));
+vi.mock('../lib/api/capability', () => ({
+  useCapability: () => ({
+    data: capability.noData ? undefined : { capability: capability.current, nameSetupRequired: capability.needsName },
+    isPending: false,
+    isFetching: false,
+    isError: capability.error,
+    refetch: capability.refetch,
+  }),
+  useCreatorCapability: () => capability.current === 'creator',
+}));
 const soundApi = vi.hoisted(() => ({
   getVolume: vi.fn(() => 1),
   onChange: vi.fn(() => () => undefined),
@@ -37,6 +59,9 @@ vi.mock('../features/build-chat/jobs', () => ({
 }));
 
 vi.mock('../features/worker-builds/useWorkers', () => ({ useWorkers: () => ({ workers: [], feeds: [] }) }));
+vi.mock('../features/worker-builds/useAdminReviewGames', () => ({
+  useAdminReviewGames: () => ({ data: undefined, isError: false, isLoading: false }),
+}));
 vi.mock('../features/worker-builds/useWorkerReviews', () => ({
   useWorkerReviews: () => ({ reviews: [], error: false, loading: false }),
 }));
@@ -56,13 +81,16 @@ vi.mock('../routes/admin/api', () => ({
 }));
 
 vi.mock('../lib/notify', () => ({
-  Toasts: () => null,
+  Toasts: renderToasts,
   useNotificationFeed: () => undefined,
 }));
 
 vi.mock('../lib/sound', () => soundApi);
 
-vi.mock('../lib/api/session', () => ({ useSession: () => ({ data: null, isPending: false }) }));
+vi.mock('../lib/api/session', () => ({
+  useSession: () => ({ data: session.signedIn ? { user: { id: 'u1' } } : null, isPending: false }),
+}));
+vi.mock('../features/account/NameForm', () => ({ NameForm: () => <p>Required name form</p> }));
 
 const routeTable = [
   '/',
@@ -79,12 +107,14 @@ const routeTable = [
   '/g/game-1/merge/plan-1',
   '/join/invite-1',
   '/admin',
-  '/admin/members',
   '/admin/invites',
   '/admin/budgets',
   '/admin/builds',
   '/admin/builds/job-1',
   '/admin/intake',
+  '/admin/import',
+  '/admin/mail',
+  '/admin/mail/mail-1',
   '/settings',
   '/blobs',
   '/blobs/play',
@@ -93,12 +123,93 @@ const routeTable = [
 
 describe('screen route collection', () => {
   afterEach(() => {
+    capability.current = 'creator';
+    capability.needsName = false;
+    capability.error = false;
+    capability.noData = false;
+    capability.refetch.mockReset();
+    session.signedIn = false;
     cleanup();
     captureError.mockReset();
     soundApi.setMuted.mockReset();
     soundApi.setVolume.mockReset();
     soundApi.unlock.mockReset();
     vi.restoreAllMocks();
+  });
+
+  it('asks new accounts for a name before showing protected screens', () => {
+    session.signedIn = true;
+    capability.needsName = true;
+    const routes = collectScreenRoutes({
+      '../routes/games/route.tsx': {
+        route: { path: '/all', element: <h1>Games</h1>, chrome: 'bare', auth: 'required' },
+      },
+    });
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/all'] })} />);
+    expect(screen.getByText('Required name form')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Games' })).toBeNull();
+  });
+
+  it('asks a newly signed-in account for a name on the title screen', () => {
+    session.signedIn = true;
+    capability.needsName = true;
+    const routes = collectScreenRoutes({
+      '../routes/title/route.tsx': { route: { path: '/', element: <h1>Title</h1>, chrome: 'bare', auth: 'none' } },
+    });
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/'] })} />);
+    expect(screen.getByText('Required name form')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Title' })).toBeNull();
+  });
+
+  it('asks a newly signed-in account for a name before a shared play link', () => {
+    session.signedIn = true;
+    capability.needsName = true;
+    const routes = collectScreenRoutes({
+      '../routes/play/route.tsx': {
+        route: { path: '/play/:ref', element: <h1>Shared game</h1>, chrome: 'bare', auth: 'none' },
+      },
+    });
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/play/missing'] })} />);
+    expect(screen.getByText('Required name form')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Shared game' })).toBeNull();
+  });
+
+  it('keeps an established screen mounted on a background account error', () => {
+    session.signedIn = true;
+    capability.error = true;
+    const routes = collectScreenRoutes({
+      '../routes/games/route.tsx': {
+        route: { path: '/all', element: <h1>Games</h1>, chrome: 'bare', auth: 'required' },
+      },
+    });
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/all'] })} />);
+    expect(screen.getByRole('heading', { name: 'Games' })).toBeVisible();
+  });
+
+  it('offers retry when the first account request fails', () => {
+    session.signedIn = true;
+    capability.error = true;
+    capability.noData = true;
+    const routes = collectScreenRoutes({
+      '../routes/games/route.tsx': {
+        route: { path: '/all', element: <h1>Games</h1>, chrome: 'bare', auth: 'required' },
+      },
+    });
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/all'] })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(capability.refetch).toHaveBeenCalledOnce();
+  });
+
+  it.each(['/new/', '/NEW', '/n%65w'])('redirects a Player from %s on client navigation', async (path) => {
+    capability.current = 'player';
+    const routes = collectScreenRoutes({
+      '../routes/new/route.tsx': { route: { path: '/new', element: <h1>New game</h1>, chrome: 'app', auth: 'none' } },
+      '../routes/games/route.tsx': { route: { path: '/all', element: <h1>Games</h1>, chrome: 'app', auth: 'none' } },
+    });
+    const router = createMemoryRouter(routes, { initialEntries: [path] });
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'New game' })).toBeNull();
   });
 
   // A mounted better-auth session store unmounts on a 1 s timer that touches `window`; if it outlives the file, it
@@ -109,6 +220,29 @@ describe('screen route collection', () => {
 
   it.each(routeTable)('resolves %s through a screen module', (path) => {
     expect(matchRoutes(screenRouteObjects, path)).not.toBeNull();
+  });
+
+  it('redirects retired showcase bookmarks through sign-in and preserves game subroutes', async () => {
+    for (const [path, expected] of [
+      ['assets', 'assets'],
+      ['merge', 'merge/:planId?'],
+      ['play', '/g/:gameId/play'],
+      ['releases', 'releases'],
+      ['review-play-test', '/g/:gameId/review-play-test'],
+      ['versions', 'versions'],
+    ]) {
+      expect(matchRoutes(screenRouteObjects, `/g/showcase/${path}`)?.at(-1)?.route.path).toBe(expected);
+    }
+    const router = createMemoryRouter(screenRouteObjects, {
+      initialEntries: ['/G/%73howcase/blobs//?mode=edit'],
+    });
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/signin');
+      expect(router.state.location.search).toBe('?next=%2Fall');
+      expect(router.state.historyAction).toBe('REPLACE');
+    });
   });
 
   // A game's short link sits at the top of the path (#591). Every screen's first segment must be a slug the API never
@@ -231,7 +365,7 @@ describe('screen route collection', () => {
 
     render(<RouterProvider router={router} />);
 
-    expect(await screen.findByRole('link', { name: 'Open Game Maker 2000' })).toHaveAttribute('href', '/');
+    expect(await screen.findByRole('link', { name: 'Open Game Maker' })).toHaveAttribute('href', '/');
     expect(document.querySelector('.studio-backdrop')).toBeInTheDocument();
     expect(document.querySelector('.studio-backdrop canvas')).not.toBeInTheDocument();
     const menu = screen.getByRole('button', { name: 'Menu' });
@@ -240,7 +374,7 @@ describe('screen route collection', () => {
     fireEvent.click(menu);
 
     expect(menu).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Unmute' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
   });
 
   it('marks only the game root in play mode as full-screen chrome', async () => {
@@ -265,6 +399,26 @@ describe('screen route collection', () => {
     await router.navigate('/g/game/versions');
     await waitFor(() => expect(document.querySelector('.app-chrome')).not.toHaveClass('is-game-playing'));
   });
+
+  it.each(['/g/game', '/g/game?mode=play', '/play/game'])(
+    'suppresses Play toast actions during gameplay at %s',
+    async (path) => {
+      const routes = collectScreenRoutes({
+        '../routes/game/route.tsx': {
+          route: { path: '/g/:gameId', element: <h1>Game</h1>, chrome: 'app', auth: 'none' },
+        },
+        '../routes/play/route.tsx': {
+          route: { path: '/play/:ref', element: <h1>Play</h1>, chrome: 'app', auth: 'none' },
+        },
+      });
+      const router = createMemoryRouter(routes, { initialEntries: ['/g/game?mode=edit'] });
+      render(<RouterProvider router={router} />);
+      expect(renderToasts.mock.lastCall?.[0].playActions).toBe(true);
+
+      await router.navigate(path);
+      await waitFor(() => expect(renderToasts.mock.lastCall?.[0].playActions).toBe(false));
+    },
+  );
 
   it('retries a crashed screen', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

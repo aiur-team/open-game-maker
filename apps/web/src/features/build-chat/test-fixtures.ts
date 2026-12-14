@@ -1,11 +1,10 @@
-import type { Job } from '@ogm/contracts';
+import type { MemberJob } from '@ogm/contracts';
 
-export function buildChatJob(overrides: Partial<Job> = {}): Job {
+export function buildChatJob(overrides: Partial<MemberJob> = {}): MemberJob {
   return {
     id: 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
     gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
     branchId: 'main',
-    familyId: 'f_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
     creatorId: 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
     kind: 'feature',
     complexity: 3,
@@ -27,12 +26,12 @@ export function buildChatJob(overrides: Partial<Job> = {}): Job {
         },
       ],
     },
-    reservation: { amountMicroUsd: 4_000_000, sizeClass: 'medium', confidence: 'low' },
-    hardCapMicroUsd: 4_000_000,
-    usageMicroUsd: 1_500_000,
+    reservation: { sizeClass: 'medium', confidence: 'low' },
+    reservationUnits: 4,
+    usageUnits: 1.5,
+    reservationUsedPercent: 38,
     aiurRepo: null,
     aiurIssueNumber: 57,
-    aiurSpendCapMicroUsd: null,
     idempotencyKey: null,
     createdAt: '2026-11-01T09:00:00Z',
     updatedAt: '2026-11-01T09:01:00Z',

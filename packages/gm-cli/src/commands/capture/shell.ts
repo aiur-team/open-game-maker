@@ -1,5 +1,14 @@
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
@@ -112,7 +121,7 @@ export const command: GmCommand = {
     const stop = () => abort.abort();
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
-    const { acquireSlot } = await import('@ogm/gm-verify');
+    const { acquireSlot, scopedBrowserCommand } = await import('@ogm/gm-verify');
     let slot: Awaited<ReturnType<typeof acquireSlot>> | undefined;
     try {
       for (const commandArgs of [
@@ -133,13 +142,21 @@ export const command: GmCommand = {
       });
       const captureTime = deadline - Date.now();
       if (captureTime <= 0) return EXIT.timeout;
+      const marker = resolve(temp, 'browser-oom');
+      const wrapper = resolve(temp, 'scoped-capture');
+      writeFileSync(wrapper, scopedBrowserCommand('pnpm', marker), { mode: 0o700 });
       const result = await runChild(
         web,
         ['exec', 'playwright', 'test', '--config', 'e2e/shell-capture.config.ts', '--max-failures=1'],
         env,
         captureTime,
         abort.signal,
+        wrapper,
       );
+      if (existsSync(marker)) {
+        ctx.err('page exceeded 4 GB');
+        return EXIT.failed;
+      }
       if (result !== 0) return result;
       const sizes = ['390x844', '844x390', '820x1180', '1180x820'];
       for (const size of sizes)

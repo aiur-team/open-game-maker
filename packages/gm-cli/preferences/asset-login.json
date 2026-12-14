@@ -1,0 +1,16 @@
+{
+  "id": "asset-login",
+  "date": "2026-12-03",
+  "quote": "all assets should require login to be safe",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1879#issuecomment-7369118517",
+  "scope": "all",
+  "topic": "asset-access",
+  "value": "every asset requires login",
+  "owner_ticket": 1879,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review each route that serves asset bytes for a signed-in session requirement."
+  },
+  "compatible_with": ["stable-asset-urls"],
+  "status": "active"
+}

@@ -60,7 +60,7 @@ function authorizedHistoryGame(c: Context<ApiBindings>): string {
 }
 
 // The decision history, oldest first. The Executor and the game's design agent read the whole record — the question,
-// every option, the answer that stands and what it superseded — to re-plan with gm-new-game-plan. The route is private:
+// every option, the answer that stands and what it superseded — to re-plan with gm-new-game. The route is private:
 // the shared internal secret or a scoped request token for this game, never a player's session.
 export default new Hono<ApiBindings>()
   .get('/internal/games/:gameId/design-decisions', async (c) => {

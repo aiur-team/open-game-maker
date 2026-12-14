@@ -1,6 +1,6 @@
 """Card every 3D pack in the local asset library, converting FBX/OBJ/DAE/BLEND sources first.
 
-Run: python3 -I scripts/assets/preprocess_3d.py [options]
+Run: gm py -- -I scripts/assets/preprocess_3d.py [options]
 
     --root PATH        asset library (default assets-local/)
     --only GLOB        pack id glob, repeatable (default: every 3D-family pack)
@@ -24,7 +24,12 @@ polycount these cards record (D-TIERS: import never makes variants).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
+import sysconfig
+import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import shutil
 import subprocess
 import sys
@@ -39,6 +44,7 @@ if str(HERE) not in sys.path:
 
 import preprocess_kaykit as kaykit  # noqa: E402
 import three_d  # noqa: E402
+import unity_materials  # noqa: E402
 
 REPO = kaykit.REPO
 TOOL = "preprocess-3d@0.1"
@@ -86,42 +92,105 @@ def plan_all(chosen: list[tuple[Path, dict]]) -> tuple[list[three_d.SourcePlan],
     return plans, roots
 
 
+def blender_purelib() -> str:
+    """Use the managed image Python even when invoked by the system Python."""
+    if sys.prefix != sys.base_prefix:
+        return sysconfig.get_paths()["purelib"]
+    managed = Path.home() / ".local/share/ogm/image-python-v1/bin/python"
+    if managed.is_file():
+        return subprocess.check_output(
+            [str(managed), "-I", "-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"],
+            text=True).strip()
+    raise RuntimeError("managed image Python is unavailable; run gm py setup, then gm py -- -I scripts/assets/preprocess_3d.py")
+
+
+def conversion_report_path(directory: Path, uid: str) -> Path:
+    """Allocate bounded, distinct report names for parallel model conversions."""
+    return directory / (hashlib.sha256(uid.encode("utf-8")).hexdigest() + ".json")
+
+
 def convert(plans: list[three_d.SourcePlan], roots: dict[str, Path], blender: str, scale: float,
             normalize: bool) -> list[dict]:
     """Run the pending conversions, returning one row per failure so QA can name them."""
     failures = []
+    pending = []
     for plan in plans:
         if not plan.needs_conversion:
             continue
         extracted = roots[plan.pack_id]
         target = extracted / plan.target
-        if target.exists() and target.stat().st_mtime >= (extracted / plan.source).stat().st_mtime:
+        unity_package = any((extracted.parent / "originals").glob("*.unitypackage"))
+        if target.exists() and target.stat().st_mtime >= (extracted / plan.source).stat().st_mtime and not unity_package:
             continue
+        pending.append((plan, extracted, target))
+
+    purelib = blender_purelib() if pending else ""
+
+    def run(item):
+        plan, extracted, target = item
         argv = three_d.conversion_argv(BLENDER_SCRIPT, extracted / plan.source, target,
                                        scale=scale, normalize=normalize, blender=blender)
-        completed = subprocess.run(argv, capture_output=True, text=True)
+        report = conversion_report_path(Path(temporary), plan.uid)
+        if plan.pack_id in maps:
+            argv.extend(["--material-map", str(maps[plan.pack_id]), "--report", str(report)])
+        env = os.environ | {"PYTHONPATH": purelib}
+        completed = subprocess.run(argv, capture_output=True, text=True, env=env)
         if completed.returncode != 0 or not target.is_file():
             detail = (completed.stderr or completed.stdout).strip().splitlines()
-            failures.append({"uid": plan.uid, "source": plan.source.as_posix(),
-                             "error": detail[-1] if detail else f"blender exited {completed.returncode}"})
-    return failures
+            return {"uid": plan.uid, "source": plan.source.as_posix(),
+                    "error": detail[-1] if detail else f"blender exited {completed.returncode}"}
+        if report.is_file() and json.loads(report.read_text(encoding="utf-8")).get("bound_materials", 0) > 0:
+            target.with_suffix(".glb.bound").write_text(fingerprints[plan.pack_id], encoding="utf-8")
+        return None
+
+    with tempfile.TemporaryDirectory(prefix="ogm-unity-materials-") as temporary:
+        maps = {}
+        fingerprints = {}
+        for pack_id in {item[0].pack_id for item in pending}:
+            fingerprints[pack_id] = three_d.unity_fingerprint(roots[pack_id])
+            bindings = unity_materials.build_map(roots[pack_id])
+            if bindings:
+                path = Path(temporary) / f"{pack_id}.json"
+                path.write_text(json.dumps(bindings), encoding="utf-8")
+                maps[pack_id] = path
+        with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+            futures = [pool.submit(run, item) for item in pending]
+            for future in as_completed(futures):
+                failure = future.result()
+                if failure:
+                    failures.append(failure)
+                    print(f"conversion failed: {failure['uid']}: {failure['error']}", file=sys.stderr, flush=True)
+    return sorted(failures, key=lambda row: row["uid"])
 
 
-def models_for(chosen: list[tuple[Path, dict]], roots: dict[str, Path]) -> list[kaykit.Model]:
-    """One Model per canonical key, using the file `three_d.plan_pack` picked as primary."""
+def models_for(chosen: list[tuple[Path, dict]], roots: dict[str, Path],
+               failures: list[dict] | None = None) -> list[kaykit.Model]:
+    """One Model per canonical key, using the file `three_d.plan_pack` picked as primary.
+
+    A glTF naming a resource the pack lacks (a vendor export bug) is skipped and listed in `failures`, so one broken
+    model never stops the rest of the run.
+    """
     models = []
     for manifest_path, manifest in chosen:
         extracted = roots[manifest["id"]]
         for plan in three_d.plan_pack(manifest, extracted):
             if plan.error or plan.source is None:
                 continue
-            primary = extracted / plan.source
-            files = [kaykit.SourceFile(plan.source, "primary")]
-            if plan.source.suffix.lower() == ".gltf":
-                files.extend(kaykit.external_resources(primary, extracted))
+            source = plan.target if plan.needs_conversion and (extracted / plan.target).is_file() else plan.source
+            primary = extracted / source
+            files = [kaykit.SourceFile(source, "primary")]
+            if source.suffix.lower() == ".gltf":
+                try:
+                    files.extend(kaykit.external_resources(primary, extracted))
+                except ValueError as error:
+                    if failures is None or "is missing" not in str(error):
+                        raise
+                    failures.append({"uid": f"{manifest['id']}/{plan.key}", "source": source.as_posix(),
+                                     "error": str(error)})
+                    continue
             files.extend(kaykit.SourceFile(path, "companion") for path in plan.alternates)
             models.append(kaykit.Model(manifest["id"], manifest["current"], manifest["title"], extracted,
-                                       plan.source, plan.key,
+                                       source, plan.key,
                                        tuple(sorted(set(files), key=lambda item: item.path.as_posix()))))
     return models
 
@@ -303,7 +372,7 @@ def main() -> int:
             failures = convert(plans, roots, blender, args.scale, not args.no_normalize)
 
     packs: dict[str, list[kaykit.Model]] = defaultdict(list)
-    for model in models_for(chosen, roots):
+    for model in models_for(chosen, roots, failures):
         packs[model.pack_id].append(model)
     if not packs:
         parser.error(f"no 3D models found in {len(chosen)} pack(s)")

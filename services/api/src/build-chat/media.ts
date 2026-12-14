@@ -169,7 +169,3 @@ export async function putMedia(
     ...(probed.durationMs === undefined ? {} : { durationMs: probed.durationMs }),
   };
 }
-
-export function mediaSigner(blobStore: BlobStore, ttlMs = 24 * 60 * 60 * 1000) {
-  return async (hash: BlobHash) => (await blobStore.signedGet(hash, new Date(Date.now() + ttlMs))).url;
-}

@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { rawControls } from '../../../test/library-controls';
+
 import { PublishDialog } from './PublishDialog';
 
 afterEach(() => {
@@ -31,6 +33,9 @@ describe('PublishDialog', () => {
     const changelog = await screen.findByRole('textbox', { name: 'What changed' }, { timeout: 5_000 });
     await waitFor(() => expect(changelog).toHaveValue('A better dungeon\n\nAdded a boss room'));
     expect(screen.getByText('These words will be public.')).toBeVisible();
+    expect(changelog).toHaveClass('ogm-glass-input');
+    expect(screen.getByRole('button', { name: 'Publish 3.0.0' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+    expect(rawControls()).toEqual([]);
     fireEvent.change(screen.getByRole('textbox', { name: 'What changed' }), { target: { value: 'Boss room ready' } });
     fireEvent.click(screen.getByRole('button', { name: 'Publish 3.0.0' }));
 

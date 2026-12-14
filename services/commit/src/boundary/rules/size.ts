@@ -18,6 +18,8 @@ const BINARY_EXTENSIONS = new Set([
   'json',
   'ico',
   'woff2',
+  /* Effekseer effects, which the SDK's VFX runtime loads (packages/sdk/src/vfx). */
+  'efk',
 ]);
 
 function reason(path: string | undefined, detail: string): BoundaryReason {

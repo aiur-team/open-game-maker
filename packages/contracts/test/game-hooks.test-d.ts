@@ -14,6 +14,7 @@ describe('GmTestHooks', () => {
       | 'renderInfo'
       | 'hitTest'
       | 'setSeed'
+      | 'restore'
       | 'inject'
       | 'probes'
       | 'events'

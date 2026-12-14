@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useRollups } from '../api';
 import { adminActivities } from '../types';
 import { activityLabel } from './layout';
+import { GlassSelect } from '../../../components/glass/GlassForms';
 
 const colors = [
   'var(--orange-b)',
@@ -40,11 +41,15 @@ export function Rollups({
         <h3>Activity roll-ups</h3>
         <label>
           Window
-          <select aria-label="Roll-up window" value={days} onChange={(event) => setDays(Number(event.target.value))}>
+          <GlassSelect
+            aria-label="Roll-up window"
+            value={days}
+            onChange={(event) => setDays(Number(event.target.value))}
+          >
             <option value="7">7 days</option>
             <option value="30">30 days</option>
             <option value="90">90 days</option>
-          </select>
+          </GlassSelect>
         </label>
       </div>
       <div className="admin-rollup-legend">

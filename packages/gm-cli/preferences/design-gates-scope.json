@@ -1,0 +1,15 @@
+{
+  "id": "design-gates-scope",
+  "date": "2026-12-05",
+  "quote": "make sure these new gates don't slow down or block unrelated tickets, only prototypes that have mocks already",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2064#issuecomment-7441097416",
+  "scope": "all",
+  "topic": "design-gate-scope",
+  "value": "gate-only-work-with-an-approved-mock-or-design-source",
+  "owner_ticket": 2064,
+  "check": {
+    "kind": "review-only",
+    "reason": "Covered by tests rather than a registered rule: packages/gm-cli/test/design-gate.test.ts and ops/test/design-parity.sh assert that a UI ticket or PR with no mock runs nothing extra."
+  },
+  "status": "active"
+}

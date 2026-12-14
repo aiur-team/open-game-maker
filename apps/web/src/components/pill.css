@@ -1,0 +1,11 @@
+.glass-pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--aqua-b) 60%, transparent);
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: color-mix(in srgb, var(--aqua-b) 25%, color-mix(in srgb, var(--surface-page) 80%, transparent));
+  color: var(--aqua-b);
+  font: 700 12px var(--body);
+  white-space: nowrap;
+}

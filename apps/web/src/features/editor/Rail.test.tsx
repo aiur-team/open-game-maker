@@ -23,6 +23,7 @@ it('renders a terrain brush preview and never a placeholder letter', () => {
     />,
   );
   expect(screen.getByRole('button', { name: 'Arena' })).toHaveTextContent(/^Arena$/);
+  expect(screen.getByRole('button', { name: 'Arena' })).toHaveClass('ogm-glass-button', 'ogm-toggle');
   expect(screen.getByRole('button', { name: 'Ground' }).querySelector('svg')).toBeInTheDocument();
 });
 

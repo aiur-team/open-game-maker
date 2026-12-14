@@ -63,7 +63,7 @@ try {
     writeFile(join(fixture, 'demo', 'index.html'), '<!doctype html><title>Prototype demo fixture</title>'),
     writeFile(join(fixture, 'town', 'index.html'), '<!doctype html><title>Prototype town fixture</title>'),
   ]);
-  await stagePrototype(fixture, join(root, 'prototypes', 'ui-v0', 'site'), destination);
+  await stagePrototype(fixture, join(root, 'apps', 'web', 'public'), destination);
   await rm(join(destination, 'art'), { recursive: true, force: true });
   await cp(builtArt, join(destination, 'art'), { recursive: true });
   await writeFile(join(destination, 'art', 'logo-big.webp'), '');

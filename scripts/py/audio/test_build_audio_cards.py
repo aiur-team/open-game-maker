@@ -1,6 +1,7 @@
 """Tests for the card step's rules: each encodes a promise the cards make to agents searching them."""
 import sys
 import json
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -259,7 +260,8 @@ def test_limit_still_builds_pack_derivatives_from_every_analysed_track(tmp_path,
             "bytes": 10,
             "music": False,
             "measure": {"audio": {"duration_s": 1.0, "peak_dbfs": -1.0}},
-            "preview": {"waveform": f"private/previews/{index}.png"},
+            "preview": {"waveform": f"previews/{index}.png"},
+            "_preview_prefix": "private/previews" if index == 0 else "previews",
             "vendor": {},
             "_p": {"sfx_event": probabilities, "sfx_material": materials},
         }
@@ -272,11 +274,17 @@ def test_limit_still_builds_pack_derivatives_from_every_analysed_track(tmp_path,
         lambda _pid, items, _collection, _packs: derivative_sizes.append(len(items)) or False,
     )
     means = {(False, "sfx_event"): probabilities, (False, "sfx_material"): materials}
+    (pack / "cards").mkdir()
+    (pack / "cards" / "sound-0.card.json").write_text(json.dumps({
+        "previews": {"waveform": "previews/locked.png"},
+        "provenance": {"previews.waveform": {"locked": True}},
+    }))
 
     written, _, records, _ = b.build(rows, b.prompts(), means, packs, update_counts=False, limit=1)
 
     assert written == 1
     assert len(records) == 1
+    assert records[0][2]["previews"] == {}
     assert derivative_sizes == [2]
 
 
@@ -355,6 +363,25 @@ def test_load_ignores_old_pack_versions(tmp_path):
     rows = b.load(tmp_path)
     assert len(rows) == 1
     assert rows[0]["_ver"] == "v2"
+
+
+def test_load_drops_public_sidecar_previews_for_private_audience(tmp_path):
+    pack = tmp_path / "pack"
+    analysis = pack / "v1" / "analysis"
+    analysis.mkdir(parents=True)
+    (pack / "cards").mkdir()
+    (pack / "pack.json").write_text(json.dumps({"current": "v1"}))
+    (pack / "collection.card.json").write_text(json.dumps({"rights": {"uses": ["vision-input"], "audience": "private", "redistribution": "in-build"}}))
+    (analysis / "track.analysis.json").write_text(json.dumps({"file": "track.wav", "preview": {"clip": "previews/aa/clip.ogg", "waveform": "private/previews/aa/wave.png", "escape": "private/previews/../../previews/x"}}))
+    [row] = b.load(tmp_path)
+    assert row["preview"] == {"waveform": "private/previews/aa/wave.png"}
+
+
+def test_private_collection_drops_stale_public_previews_without_tiles(tmp_path):
+    collection = {"rights": {"audience": "private", "redistribution": "in-build"},
+                  "previews": {"clip": "previews/aa/clip.ogg", "sheet": "private/previews/aa/sheet.webp"}}
+    assert b.build_pack_derivatives("pack", [{"file": "song.wav", "music": True}], collection, tmp_path)
+    assert collection["previews"] == {"sheet": "private/previews/aa/sheet.webp"}
 
 
 def test_load_rejects_sidecar_source_and_tile_escaping_collection(tmp_path):

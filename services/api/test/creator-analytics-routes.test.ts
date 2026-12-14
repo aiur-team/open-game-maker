@@ -5,7 +5,6 @@ import { rollup } from '../src/creator-analytics/rollup.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const now = '2026-11-01T12:00:00.000Z';
-const familyId = 'f-analytics-routes';
 const branchId = 'branch_01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const releaseId = 'release_01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const creator: TestUser = {
@@ -13,7 +12,6 @@ const creator: TestUser = {
   userId: 'u-creator',
   displayName: 'Creator',
   email: 'creator@example.test',
-  familyId,
   platformRole: 'none',
   capability: 'creator',
 };
@@ -22,7 +20,6 @@ const player: TestUser = {
   userId: 'u-player',
   displayName: 'Player',
   email: 'player@example.test',
-  familyId,
   platformRole: 'none',
   capability: 'player',
 };
@@ -31,7 +28,6 @@ const admin: TestUser = {
   userId: 'u-admin',
   displayName: 'Admin',
   email: 'admin@example.test',
-  familyId,
   platformRole: 'admin',
   capability: 'player',
 };
@@ -39,22 +35,9 @@ const admin: TestUser = {
 function seed(deps: ReturnType<typeof makeDeps>) {
   installUsers(deps, [creator, player, admin]);
   deps.db
-    .insert(schema.families)
-    .values({ id: familyId, name: 'Family', ownerUserId: creator.userId, createdAt: now })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values([
-      { familyId, userId: creator.userId, role: 'owner', capability: 'creator', joinedAt: now },
-      { familyId, userId: player.userId, role: 'member', capability: 'player', joinedAt: now },
-      { familyId, userId: admin.userId, role: 'admin', capability: 'player', joinedAt: now },
-    ])
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: 'g-analytics',
-      familyId,
       ownerId: creator.userId,
       title: 'Analytics',
       visibility: 'listed',

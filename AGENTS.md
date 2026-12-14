@@ -1,10 +1,12 @@
-# Open Game Maker 2000: operating notes for coding agents
+# Open Game Maker: operating notes for coding agents
 
 ## Commands
 
+- For a playable prototype round, run `gm live-build` in the game folder after each change and attach `https://<app-host>/live/<slug>/<ticket>?scenario=<name>` to the round.
 - Install exactly from the lockfile: `pnpm install --frozen-lockfile`.
 - Before committing, run `pnpm exec prettier --write <changed files>`; the installed pre-commit hook also formats and re-stages staged files.
 - Run the repository gates: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`.
+- The [core source size gate](scripts/source-size.mjs) caps JS, TS, CSS, C and headers, Python, `.sh`, and Elixir source files at 500 lines, JS and TS functions at 100, and React components at 250.
 - Test one package with `pnpm --filter @ogm/<pkg> test`; Python workers use `make test` after OGM-009.
 - Browser tests use Playwright on Chromium with `--use-angle=gl-egl --enable-gpu --ignore-gpu-blocklist`; set
   `GM_VERIFY_SOFTWARE_GL=1` for SwiftShader (CI does).
@@ -15,6 +17,12 @@ Product code lives in `apps/*`, `packages/*`, `services/*`, `skills/*`, `templat
 (see `docs/plans/ogm-v1-build/architecture.md` §2 on the `research` branch). Package names are `@ogm/<dir>`;
 the engine-side exceptions are `@gm/sdk` and `@gm/host`.
 Setting up a host: `SETUP.md` (generated from `apps/site/content/setup.yaml`; edit the YAML).
+Approved OGM UI: `prototypes/ogm-glass/` (open `index.html`); match it exactly (`skills/gm-glass`).
+UI elements come only from the UI library: read `docs/design/ui-library.md` (catalogue at `/admin/ui`); never write your
+own button, card, modal, form-control or progress CSS. CI's UI library gate (`node apps/web/tools/ui-lint.mjs`) fails
+a PR that adds a raw colour, a box-shadow or backdrop-filter recipe, or a raw control outside the library.
+Game-dev direction (how games, reviews, assets and the in-app agents work) lives only in `skills/` and `preferences/`:
+start from `skills/gm-core/SKILL.md`; the in-app agents' entry skills are `gm-new-game` and `gm-editor`.
 
 ## New package
 
@@ -48,14 +56,26 @@ turns `ci / required` red.
 
 ## Pull requests
 
-Start the body with `Closes #<issue>`. Include `## Local tests` with Policy, a 40-character Tested head SHA, Base as
+Start a final PR body with `Closes #<issue>`. A review-round PR starts with `Refs #<issue>` so merging a round does not
+close its ticket; the final PR uses `Closes` after the review and verification are complete. Include `## Local tests` with Policy, a 40-character Tested head SHA, Base as
 `<ref> @ <sha>`, Selection, and one bullet per command with its result. Update the evidence after every push.
 
 Before opening a PR, run the `ce-code-review` skill on the branch's full diff against `main`, fix every finding it rates blocking, and add a `## Review` section to the body: the personas that ran, each blocking finding with the commit that fixed it, and the non-blocking findings left with a one-line reason each. The Executor only checks that the PR does what its ticket says; a PR without `## Review` is sent back unread.
+Every PR body also needs `## Related work` (`Reused:`, `Overlap:`, `Verdict:`) that names each open PR it shares files
+with and the target of the ticket's overlap-review note, and links the ticket with `Closes` or `Refs`. CI checks it
+first, so run the same check before opening or marking ready (it calls `gh api`, so `gh` must be signed in):
+`git fetch origin main`, `pnpm --filter @ogm/gm-cli exec tsc -b`, then
+`node packages/gm-cli/dist/index.js work pr-check --body <file> --base origin/main --pr <number>`. Before the PR
+exists, pass the ticket number as `--pr`; it only excludes that PR from the overlap scan. After editing the body,
+re-run the `PR body check` job.
 Adapter PRs add `## Promote`, naming any proposed L3→L2 or L2→L1 move with its rule-of-two evidence, or `None`.
 For `packages/pack-adapters/*`, check: themeless exports, required tunables, no gameplay/UI/content, synthetic fixtures, verified conventions, binds/leaves README, and both scaffolds green.
 
 ## Never commit
 
 Never commit `assets-local/`, keys, download links, licence serials, or `prototypes/ui-v0/tools/_pf.mjs`. Prototypes are
-frozen. Deploys are manual because Netlify credits are limited.
+frozen. Agents leave Netlify publishing to the release host. See the [nightly public app runbook](docs/ops/web-deploy.md).
+
+Creator preferences are recorded in `preferences/`; use `gm prefs list` for applicable active entries and `gm prefs check` to find conflicts.
+
+When Kevin states a new preference, record his exact words and date in the registry with an automated check or a reason it requires review. Resolve a clear replacement with reciprocal supersession links; raise a creator decision for ambiguous conflicts with both quotes and dates, recommending the newest.

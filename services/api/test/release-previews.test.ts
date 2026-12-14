@@ -84,16 +84,11 @@ describe('release previews', () => {
     'requires publisher authorization for %s',
     async (path) => {
       const { deps } = setup();
-      deps.db
-        .insert(schema.familyMembers)
-        .values({ familyId: ids.family, userId: playerId, role: 'member', capability: 'player', joinedAt: now })
-        .run();
       installUsers(deps, [
         {
           kind: 'user',
           userId: playerId,
           displayName: 'Player',
-          familyId: ids.family,
           platformRole: 'none',
           capability: 'player',
           email: 'player@example.test',
@@ -107,8 +102,9 @@ describe('release previews', () => {
 
       expect(unauthenticated.status).toBe(401);
       expect(await unauthenticated.json()).toEqual({ error: 'unauthenticated' });
-      expect(forbidden.status).toBe(403);
-      expect(await forbidden.json()).toEqual({ error: 'not_owner' });
+      /* A player without access never learns the private game exists. */
+      expect(forbidden.status).toBe(404);
+      expect(await forbidden.json()).toEqual({ error: 'game_not_found' });
     },
   );
 });

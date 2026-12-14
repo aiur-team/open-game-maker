@@ -1,9 +1,18 @@
-import { DEFAULT_FOREST_LIGHTING, type LightingPreset } from '../lighting/index.js';
+import type { LightingPreset } from '../lighting/index.js';
 
-/** The forest preset with short beams and cloud shadows instead of the wide wash and dapple (`sky=1`). */
+/** One wide shaft wash over a canopy dapple: the fixture's default look, which the lighting browser spec measures. */
+export const FIXTURE_WASH: LightingPreset = {
+  ambient: { color: '#a6b98b', intensity: 0.42 },
+  grade: { temperature: 0.12, saturation: 0.9, contrast: 1.04 },
+  shafts: { direction: 1.32, color: '#ffe7a1', intensity: 0.34 },
+  dapple: { mask: 'canopy', scale: 0.25, speed: 0.08, intensity: 0.53 },
+  lights: [],
+};
+
+/** The wash's light and grade with short beams and cloud shadows instead of the wash and dapple (`sky=1`). */
 export const FIXTURE_SKY: LightingPreset = {
-  ambient: DEFAULT_FOREST_LIGHTING.ambient,
-  grade: DEFAULT_FOREST_LIGHTING.grade,
+  ambient: FIXTURE_WASH.ambient,
+  grade: FIXTURE_WASH.grade,
   shafts: {
     direction: 1.2,
     color: '#ffe7a1',

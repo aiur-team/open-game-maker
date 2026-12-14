@@ -10,10 +10,11 @@
     }
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && pnpm run build:starters",
     "pretypecheck": "tsc -b",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pretest": "tsc -b",
+    "pretest": "tsc -b && pnpm run build:starters",
+    "build:starters": "pnpm --filter @gm/sdk build && pnpm --filter '@gm/template-game-*' exec vite build --mode draft --base ./ --outDir starter/dist",
     "test": "vitest run",
     "lint": "eslint src test vitest.config.ts",
     "rollup": "node dist/creator-analytics/rollup.js",
@@ -33,6 +34,7 @@
     "@ogm/design-log": "workspace:*",
     "@ogm/game-repo-template": "workspace:*",
     "@ogm/games-host": "workspace:*",
+    "@ogm/gm-verify": "workspace:*",
     "@ogm/health": "workspace:*",
     "@ogm/policy": "workspace:*",
     "@ogm/room-protocol": "workspace:*",

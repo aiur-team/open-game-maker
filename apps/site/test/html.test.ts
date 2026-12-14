@@ -26,6 +26,24 @@ describe('/setup HTML renderer', () => {
     expect(doc.querySelectorAll('h1')).toHaveLength(1);
   });
 
+  it('builds its controls from the UI library markup and loads the library stylesheet', () => {
+    const doc = parse(renderSetupHtml(fixture));
+
+    expect(doc.querySelector('link[href="/glass.css"]')).not.toBeNull();
+    const fields = [...doc.querySelectorAll('.placeholders .ogm-glass-field')];
+    expect(fields).toHaveLength(4);
+    for (const field of fields) {
+      const input = field.querySelector('input.ogm-glass-input');
+      expect(input?.id).toBeTruthy();
+      expect(field.querySelector('label')?.htmlFor).toBe(input?.id);
+    }
+    const copies = doc.querySelectorAll('button.copy');
+    expect(copies.length).toBeGreaterThan(0);
+    expect(doc.querySelectorAll('button.copy.ogm-glass-orb')).toHaveLength(copies.length);
+    expect(doc.querySelectorAll('.ogm-glass-checkbox > input.done')).toHaveLength(3);
+    expect(doc.querySelectorAll('input.done')).toHaveLength(3);
+  });
+
   it('gives every sub-step a copy button, a labelled checkbox, a Check line and its kind marks', () => {
     const doc = parse(renderSetupHtml(fixture));
     const substeps = [...doc.querySelectorAll<HTMLElement>('li.substep')];

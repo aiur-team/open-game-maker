@@ -6,13 +6,13 @@
 #
 #   --email   the QA account (default: the first OGM_QA_EMAILS address in api.env)
 #   --origin  the app origin to sign in to (default: OGM_APP_ORIGIN in api.env)
-#   --admin-state  admin Playwright storage state; exercise Admin invite and phone first-run to Blobs
+#   --admin-state  admin Playwright storage state; exercise Admin › Users add (as a player) and phone first-run to Blobs
 #   --out     the storage state (default: ~/.config/ogm/qa/storage.json; the directory is 700, the file 600)
 #
 # Asks the app for a magic link, reads it from the admin inbox (the API keeps OGM_QA_EMAILS mail there even with SMTP
-# on), opens it in Chromium and saves the signed-in state. A pending member invitation to the address is accepted on the
-# way, which is how the QA account joins the family: invite it once from Admin › Invites, then run this. Sessions last
-# 7 days; run it again when capture lands on Sign in. Prints the account and its family, never the cookie.
+# on), opens it in Chromium and saves the signed-in state. The allow list is the account (core#2272: player, maker or
+# admin; no families or member invitations). Sessions last 7 days; run it again when capture lands on Sign in. Prints the
+# account and its type, never the cookie.
 #
 # exit 0 saved; 1 sign-in failed; 64 bad usage; 65 no address, origin or database.
 
@@ -100,7 +100,7 @@ const newest = (pattern, since, exclude = new Set()) => {
 
 const browser = await chromium.launch();
 const runId = randomUUID();
-let admin, expectedFamily, adminId, attempted = false, created = false, priorInvites = new Set(), asked;
+let admin, adminId, attempted = false, created = false, asked;
 try {
   const context = await browser.newContext(adminState ? { viewport: { width: 390, height: 844 }, isMobile: true } : {});
   const headers = { origin, 'content-type': 'application/json' };
@@ -111,13 +111,8 @@ try {
     const adminMe = await admin.request.get(`${origin}/api/v1/me`, { failOnStatusCode: false });
     if (!adminMe.ok()) fail('admin state is not signed in');
     const identity = await adminMe.json();
-    expectedFamily = identity.family?.id;
     adminId = identity.user?.id;
-    if (!expectedFamily || !adminId) fail('admin account has no family');
-    priorInvites = new Set(db.prepare("SELECT id FROM invitations WHERE email = ? AND family_id = ? AND inviter_id = ? AND kind = 'member'").all(email, expectedFamily, adminId).map((row) => row.id));
-    const members = await admin.request.get(`${origin}/api/v1/families/${encodeURIComponent(expectedFamily)}/members`);
-    if (!members.ok()) fail('could not inspect the admin family');
-    if ((await members.json()).members.some((m) => m.email?.toLowerCase() === email)) fail('QA address already belongs to the admin family');
+    if (!adminId || identity.platformRole === 'none') fail('admin state is not an admin account');
     const adminPage = await admin.newPage();
     await adminPage.setExtraHTTPHeaders({ 'x-ogm-qa-run': runId });
     await adminPage.goto(`${origin}/admin/users`, { waitUntil: 'load' });
@@ -128,7 +123,7 @@ try {
     await adminPage.locator('form select').selectOption('player');
     attempted = true;
     const [response] = await Promise.all([adminPage.waitForResponse((r) => r.url().endsWith('/api/v1/admin/users') && r.request().method() === 'POST', { timeout: 10_000 }), adminPage.getByRole('button', { name: 'Add user' }).click()]);
-    if (!response.ok()) fail(`admin invitation failed (${response.status()})`);
+    if (!response.ok()) fail(`admin add failed (${response.status()})`);
     created = true;
   } else {
     const sent = await context.request.post(`${origin}/auth/sign-in/magic-link`, {
@@ -149,7 +144,7 @@ try {
 
   if (adminState) {
     const callback = new URL(new URL(url).searchParams.get('callbackURL'));
-    if (callback.pathname !== '/welcome' || !callback.searchParams.get('invite')) fail('invitation has no first-run membership token');
+    if (callback.pathname !== '/games') fail('the added account\'s sign-in link does not open the games list');
   }
   const page = await context.newPage();
   await page.goto(url, { waitUntil: 'load', timeout: 60_000 });
@@ -160,10 +155,10 @@ try {
     return me.json();
   };
   if (adminState) {
-    await page.getByRole('button', { name: 'Start', exact: true }).click({ timeout: 60_000 });
     await page.waitForURL(/\/all/, { timeout: 60_000 });
     await page.getByRole('button', { name: /^Blobs/ }).first().click({ timeout: 60_000 });
-    await page.getByRole('button', { name: /^Play Blobs/ }).click({ timeout: 60_000 });
+    // The web app deploys separately, so the spotlight may still include the title in its Play label.
+    await page.locator('.games-spotlight').getByRole('button', { name: /^Play(?: Blobs.*)?$/ }).click({ timeout: 60_000 });
     await page.waitForURL(/\/g\//, { timeout: 60_000 });
     await page.locator('.game-frame iframe').waitFor({ state: 'attached', timeout: 60_000 });
     const game = page.frameLocator('.game-frame iframe');
@@ -173,22 +168,12 @@ try {
     await game.locator('[data-gm-play-area]').waitFor({ state: 'attached', timeout: 60_000 });
     console.log('invite-to-play started Blobs Endless');
   }
-  let { user, family } = await whoami();
-  if (adminState && family?.id !== expectedFamily) fail('the invited account did not join the admin family');
-  const invite = family || adminState ? null : newest(/\/join\/([A-Za-z0-9_-]+)/, '');
-  if (invite !== null) {
-    const token = invite.split('/').pop();
-    const accepted = await context.request.post(`${origin}/api/v1/invites/${encodeURIComponent(token)}/accept`, {
-      headers,
-      failOnStatusCode: false,
-    });
-    console.log(`invitation ${accepted.ok() ? 'accepted' : `not accepted (${accepted.status()})`}`);
-    ({ user, family } = await whoami());
-  }
+  const { user, capability } = await whoami();
+  if (adminState && capability !== 'player') fail('the added account did not sign in as a player');
   if (!adminState) {
     writeFileSync(out, `${JSON.stringify(await context.storageState(), null, 1)}\n`, { mode: 0o600 });
     chmodSync(out, 0o600);
-    console.log(`${user.email} signed in to ${origin}; family: ${family ? family.name : 'none (invite it from Admin › Invites, then run this again)'}`);
+    console.log(`${user.email} signed in to ${origin}; account: ${capability}`);
     console.log(`storage state ${out}`);
   }
 } catch (error) {
@@ -197,18 +182,17 @@ try {
 } finally {
   if (attempted && !created && admin) {
     try {
-      let added, candidates;
+      let added;
       for (let i = 0; i < 40; i++) {
         added = db.prepare('SELECT added_by, added_at FROM allowed_users WHERE email = ?').get(email);
-        candidates = db.prepare("SELECT id FROM invitations WHERE email = ? AND family_id = ? AND inviter_id = ? AND kind = 'member'").all(email, expectedFamily, adminId).filter((row) => !priorInvites.has(row.id));
-        if (added || candidates.length) break;
+        if (added) break;
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
-      if (added?.added_by === `${adminId}:qa:${runId}` && added.added_at >= asked && candidates.length === 1) {
+      if (added?.added_by === `${adminId}:qa:${runId}` && added.added_at >= asked) {
         created = true;
         console.error('ogm-qa-signin: reconciled an indeterminate add response');
       } else {
-        console.error('ogm-qa-signin: add response was indeterminate; inspect the QA account and invitations before retrying');
+        console.error('ogm-qa-signin: add response was indeterminate; inspect the QA account before retrying');
         process.exitCode = 1;
       }
     } catch (error) {
@@ -219,38 +203,14 @@ try {
   if (created && admin) {
     let cleanupFailed = false;
     try {
-      const response = await admin.request.get(`${origin}/api/v1/families/${encodeURIComponent(expectedFamily)}/members`);
-      if (!response.ok()) throw new Error('could not inspect family for cleanup');
-      const member = (await response.json()).members.find((m) => m.email?.toLowerCase() === email);
-      if (member) {
-        const removed = await admin.request.delete(`${origin}/api/v1/admin/members/${encodeURIComponent(member.userId)}`, { headers: { origin } });
-        if (!removed.ok()) throw new Error('could not remove QA family membership');
-      }
-    } catch (error) {
-      console.error(`ogm-qa-signin: cleanup failed: ${error instanceof Error ? error.message : String(error)}`);
-      cleanupFailed = true;
-    }
-    try {
       const removed = await admin.request.delete(`${origin}/api/v1/admin/users/${encodeURIComponent(email)}`, { headers: { origin } });
       if (!removed.ok()) throw new Error('could not remove QA allow-list entry');
     } catch (error) {
       console.error(`ogm-qa-signin: cleanup failed: ${error instanceof Error ? error.message : String(error)}`);
       cleanupFailed = true;
     }
-    try {
-      const candidates = db.prepare("SELECT id FROM invitations WHERE email = ? AND family_id = ? AND inviter_id = ? AND kind = 'member'").all(email, expectedFamily, adminId).filter((row) => !priorInvites.has(row.id));
-      if (candidates.length !== 1) throw new Error('cannot identify the one QA invitation for cleanup');
-      const writer = new Database(dbPath, { fileMustExist: true });
-      try {
-        const removed = writer.prepare("DELETE FROM invitations WHERE id = ? AND email = ? AND family_id = ? AND inviter_id = ? AND kind = 'member'").run(candidates[0].id, email, expectedFamily, adminId);
-        if (removed.changes !== 1) throw new Error('could not remove QA invitation');
-      } finally { writer.close(); }
-    } catch (error) {
-      console.error(`ogm-qa-signin: cleanup failed: ${error instanceof Error ? error.message : String(error)}`);
-      cleanupFailed = true;
-    }
     if (cleanupFailed) process.exitCode = 1;
-    else console.log('QA membership, allow-list entry and invitation removed');
+    else console.log('QA allow-list entry removed');
   }
   await browser.close();
   db.close();

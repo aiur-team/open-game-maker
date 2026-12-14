@@ -1,0 +1,8 @@
+selection: games=[] shared_files=3
+== blobs typecheck
+== blobs test
+== blobs build
+exit=0 og-ci 105
+2026-12-10T12:00:00Z og-merge 105: merged; merge lock released before publishing
+exit=0 og-publish blobs
+exit=0 og-merge 105

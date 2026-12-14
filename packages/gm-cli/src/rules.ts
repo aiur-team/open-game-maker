@@ -2,7 +2,6 @@ import type { AssetsLock, LockEntry, Use } from '@ogm/contracts';
 import type { ResolvedCard } from '@ogm/asset-cards';
 
 export type RefusalRule =
-  | 'ai-generated-disabled'
   | 'needs-in-game'
   | 'placeholder-only'
   | 'no-redistribution'
@@ -16,7 +15,8 @@ export type RefusalRule =
   | 'sha-mismatch'
   | 'name-collision'
   | 'unknown-id'
-  | 'unlisted';
+  | 'unlisted'
+  | 'export';
 
 export type Refusal = { code: 'rights'; rule: RefusalRule; id: string; detail: string; path?: string };
 export type LockRights = LockEntry['rights'];
@@ -37,16 +37,6 @@ function refusal(id: string, rule: RefusalRule, detail: string): Refusal {
   return { code: 'rights', rule, id, detail };
 }
 
-export function rightsForCard(card: ResolvedCard, collections: Record<string, ResolvedCard>): LockRights {
-  const declared = card.rights ?? (card.collection === undefined ? undefined : collections[card.collection]?.rights);
-  return {
-    uses: [...card.resolved.rights.uses],
-    audience: card.resolved.rights.audience,
-    redistribution: card.resolved.rights.redistribution,
-    attribution: declared?.attribution ?? null,
-  };
-}
-
 function sameRights(left: LockRights, right: LockRights): boolean {
   return (
     [...left.uses].sort().join('\0') === [...right.uses].sort().join('\0') &&
@@ -56,6 +46,15 @@ function sameRights(left: LockRights, right: LockRights): boolean {
   );
 }
 
+/**
+ * The instance is family-only, so a game is private unless its lock says `audience: public` or its repository is
+ * public. A private game may build owned assets whose pack forbids redistribution (preference
+ * owned-assets-private-use): nothing is handed out. The pack's own rights record stays as it is.
+ */
+export function privateGame(audience: 'private' | 'public' | undefined, visibility: 'public' | 'private' | undefined) {
+  return audience !== 'public' && visibility !== 'public';
+}
+
 export function refusalsForUse(
   card: ResolvedCard,
   lock: AssetsLock | null,
@@ -63,7 +62,7 @@ export function refusalsForUse(
 ): Refusal[] {
   const result: Refusal[] = [];
   const rights = card.resolved.rights;
-  if (rights.redistribution === 'none') {
+  if (rights.redistribution === 'none' && !privateGame(lock?.audience, options.visibility)) {
     result.push(refusal(card.id, 'no-redistribution', 'effective rights prohibit redistribution'));
   }
   if (card.status === 'quarantined') result.push(refusal(card.id, 'quarantined', 'card status is quarantined'));
@@ -90,6 +89,8 @@ export function refusalsForCheck(
   options: {
     publish: boolean;
     visibility: 'public' | 'private';
+    /** The lock's top-level audience: who may play the game. */
+    audience?: 'private' | 'public';
     currentRights?: LockRights;
   },
 ): Refusal[] {
@@ -135,8 +136,8 @@ export function refusalsForCheck(
       ),
     );
   }
-  if (entry.rights.redistribution === 'none') {
-    result.push(refusal(entry.id, 'no-redistribution', 'lock rights prohibit redistribution'));
+  if (entry.rights.redistribution === 'none' && !privateGame(options.audience, options.visibility)) {
+    result.push(refusal(entry.id, 'no-redistribution', 'lock rights prohibit redistribution outside a private game'));
   }
   if (options.publish && options.visibility === 'public' && entry.rights.audience === 'private') {
     result.push(refusal(entry.id, 'private-in-public', 'private-audience asset cannot enter a public repository'));

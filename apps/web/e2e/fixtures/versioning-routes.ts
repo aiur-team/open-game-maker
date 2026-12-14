@@ -39,6 +39,7 @@ const branches: VersionBranch[] = [
 const builds: Build[] = [build('build_main', 'main'), build('build_ae3', 'ae3'), build('build_quiet', 'quiet')];
 
 const releases: Release[] = [
+  release('release_190', 0, '1.9.0', 'build_older', 'Cellar demo', '2026-10-20T12:00:00.000Z'),
   release('release_200', 1, '2.0.0', 'build_old', 'First public build', '2026-10-29T12:00:00.000Z'),
   release('release_210', 2, '2.1.0', 'build_main', 'Door puzzles', '2026-11-01T12:00:00.000Z'),
 ];
@@ -64,8 +65,8 @@ export async function installVersioningRoutes(page: Page): Promise<VersioningApi
     if (path === '/games/game' && method === 'GET') {
       return json(route, {
         id: 'game',
-        familyId: 'family',
-        ownerId: 'user',
+        ownerId: 'u1',
+        canEdit: true,
         title: 'Goblin Cellar',
         visibility: 'private',
         repoVisibility: 'private',

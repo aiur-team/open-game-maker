@@ -6,15 +6,78 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
 import { schema } from '@ogm/db';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { scanPreviewRelay } from '../../src/previews/relay.js';
 import { postRound } from '../../src/review-rounds/store.js';
+import { answerRound } from '../../src/review-rounds/store.js';
+import { dispatchPublishedPrototypeVerdict } from '../../src/review-rounds/publish-verdict.js';
 import roundRoutes from '../../src/review-rounds/routes.js';
-import { asUser } from '../helpers.js';
+import { blobProxyRoutes } from '../../src/blob-proxy/routes.js';
+import { reviewMediaUrl } from '../../src/blobs/review-url.js';
+import blobRoutes from '../../src/blobs/routes.js';
+import { asUser, installUsers } from '../helpers.js';
 import { ids, REPO, world } from '../builds/fixtures.js';
+
+it('serves review media only to a user with current review rights', async () => {
+  const { deps, app } = world();
+  const ref = await deps.blobStore.put(new TextEncoder().encode('review image'), 'image/png');
+  installUsers(deps, [
+    {
+      kind: 'user',
+      userId: 'other-reviewer',
+      displayName: 'Other',
+      email: 'other@example.test',
+      platformRole: 'none',
+      capability: 'creator',
+    },
+  ]);
+  app.route('/api/v1', roundRoutes);
+  app.route(
+    '/api/v1/blobs',
+    blobProxyRoutes(async () => false),
+  );
+  app.route('/blobs', blobRoutes);
+  postRound(deps.db, {
+    id: 'review-media',
+    gameId: ids.game,
+    track: 'art',
+    phase: 'mock',
+    category: 'art',
+    round: 1,
+    ticket: '12',
+    sha: 'e'.repeat(40),
+    media: JSON.stringify([{ kind: 'still', ref: ref.hash }]),
+    postedAt: '2026-11-20T00:00:00.000Z',
+  });
+  const path = `/blobs/sha256/${ref.hash.slice(7)}`;
+  expect((await app.request(path)).status).toBe(401);
+  expect(
+    (await app.request(path, { headers: { ...asUser('other-reviewer'), cookie: 'session=test' } })).status,
+  ).not.toBe(200);
+  const response = await app.request(path, { headers: { ...asUser(ids.user), cookie: 'session=test' } });
+  expect(response.status).toBe(200);
+  expect(await response.text()).toBe('review image');
+  const rounds = await app.request(`/api/v1/games/${ids.game}/review-rounds`, {
+    headers: { ...asUser(ids.user), cookie: 'session=test' },
+  });
+  expect(await rounds.json()).toMatchObject({
+    rounds: [{ media: [{ id: ref.hash, url: `https://app.example.test${path}` }] }],
+  });
+  const copied = await deps.blobStore.put(new TextEncoder().encode('copied worker media'), 'image/png');
+  const copiedUrl = new URL(await reviewMediaUrl(deps, `game:${ids.game}`, copied.hash));
+  expect(copiedUrl.search).toBe('');
+  expect(
+    (await app.request(copiedUrl.pathname, { headers: { ...asUser(ids.user), cookie: 'session=test' } })).status,
+  ).toBe(200);
+  expect(
+    (await app.request(copiedUrl.pathname, { headers: { ...asUser('other-reviewer'), cookie: 'session=test' } }))
+      .status,
+  ).not.toBe(200);
+});
 
 it('shows a published prototype round in the default review list', async () => {
   const { deps, app } = world();
+  deps.reviewPlayGate = () => ({ state: 'pass' });
   app.route('/api/v1', roundRoutes);
   postRound(deps.db, {
     id: 'published-prototype-round',
@@ -30,7 +93,7 @@ it('shows a published prototype round in the default review list', async () => {
   });
 
   const response = await app.request(`http://example.test/api/v1/games/${ids.game}/review-rounds`, {
-    headers: asUser(ids.user),
+    headers: { ...asUser(ids.user), cookie: 'session=test' },
   });
 
   expect(response.status).toBe(200);
@@ -47,6 +110,7 @@ it('shows a published prototype round in the default review list', async () => {
 
 it('accepts only the granted ticket for a worker review submission', async () => {
   const { deps, app } = world();
+  deps.registry.reviewHold = async () => false;
   app.route('/api/v1', roundRoutes);
   const home = mkdtempSync(join(tmpdir(), 'review-relay-'));
   try {
@@ -116,7 +180,13 @@ it('accepts only the granted ticket for a worker review submission', async () =>
       sha,
       media: [{ kind: 'still', ref: `sha256:${createHash('sha256').update(image).digest('hex')}` }],
     };
-    const send = async (ticket: string, submitted = submission, media = image, extra?: Buffer) => {
+    const send = async (
+      ticket: string,
+      submitted: unknown = submission,
+      media = image,
+      extra?: Buffer,
+      slug = 'castle-game',
+    ) => {
       const id = randomUUID();
       writeFileSync(join(dir, `${id}.0.media`), media);
       if (extra) writeFileSync(join(dir, `${id}.1.media`), extra);
@@ -127,7 +197,7 @@ it('accepts only the granted ticket for a worker review submission', async () =>
           kind: 'review',
           token,
           ticket,
-          slug: 'castle-game',
+          slug,
           sha,
           branch: 'main',
           submission: submitted,
@@ -137,12 +207,43 @@ it('accepts only the granted ticket for a worker review submission', async () =>
       await scanPreviewRelay(deps, home, async () => true);
       return JSON.parse(readFileSync(join(dir, `${id}.response`), 'utf8')) as { state: string; id?: string };
     };
+    expect(await send('12', submission, image, undefined, 'other')).toMatchObject({
+      state: 'failed',
+      error: 'game_mismatch',
+      tokenGame: 'castle-game',
+      requestedGame: 'other',
+    });
+    expect(await send('12', submission, image, undefined, 'Other_Game')).toMatchObject({
+      state: 'failed',
+      error: 'game_mismatch',
+      tokenGame: 'castle-game',
+      requestedGame: 'Other_Game',
+    });
+    expect(await send('12', submission, image, undefined, 'bad\nslug')).toMatchObject({
+      state: 'failed',
+      error: 'invalid_request',
+    });
+    expect(deps.lines).toContainEqual({
+      event: 'preview_relay_failed',
+      reason: 'invalid_request',
+      ticket: '12',
+      game: 'invalid',
+    });
     expect(await send('13')).toMatchObject({ state: 'failed' });
+    deps.registry.reviewHold = async () => true;
+    expect(await send('12')).toMatchObject({ state: 'failed', error: 'review_ticket_held' });
+    deps.registry.reviewHold = async () => false;
     expect(await send('12', { ...submission, ticket: '13' })).toMatchObject({ state: 'failed' });
     expect(await send('12', submission, Buffer.from('tampered'))).toMatchObject({ state: 'failed' });
     const limit = deps.config.blobPutMaxBytes;
     deps.config.blobPutMaxBytes = image.length - 1;
-    expect(await send('12')).toMatchObject({ state: 'failed' });
+    expect(await send('12')).toMatchObject({ state: 'failed', error: 'review_media_size_invalid' });
+    expect(deps.lines).toContainEqual({
+      event: 'preview_relay_failed',
+      reason: 'review_media_size_invalid',
+      ticket: '12',
+      game: 'castle-game',
+    });
     expect(await deps.blobStore.head(submission.media[0]!.ref as `sha256:${string}`)).toBeNull();
     deps.config.blobPutMaxBytes = limit;
     const collision = Buffer.concat([image, Buffer.from('collision')]);
@@ -162,16 +263,75 @@ it('accepts only the granted ticket for a worker review submission', async () =>
         collision,
         fresh,
       ),
-    ).toMatchObject({ state: 'failed' });
+    ).toMatchObject({ state: 'failed', error: 'review_media_invalid' });
     expect(await deps.blobStore.head(freshRef)).toBeNull();
     expect(await send('12')).toMatchObject({ state: 'done', id: submission.id });
     expect(await deps.blobStore.head(submission.media[0]!.ref as `sha256:${string}`)).not.toBeNull();
     expect(deps.db.select().from(schema.reviewRounds).all()).toHaveLength(1);
+    deps.db
+      .insert(schema.builds)
+      .values({
+        id: ids.build,
+        gameId: ids.game,
+        branchId: ids.main,
+        gitSha: sha,
+        sdkVersion: '1',
+        saveSchemaVersion: 1,
+        achievementCatalogHash: 'a'.repeat(64),
+        status: 'tested',
+        artifact: 'present',
+        artifactPath: '/fixture',
+        createdAt: '2026-01-01T00:00:00Z',
+      })
+      .run();
+    const published = {
+      ...submission,
+      id: randomUUID(),
+      track: 'prototype-publish',
+      phase: 'build',
+      category: 'gameplay',
+      question: 'Are both starts clear?',
+      media: [
+        submission.media[0],
+        { kind: 'build', ref: ids.build, scenario: 'one' },
+        { kind: 'build', ref: ids.build, scenario: 'two' },
+      ],
+    };
+    expect(await send('12', { ...published, sourceTickets: ['12', '13'] })).toMatchObject({
+      state: 'failed',
+      error: 'invalid_prototype_review',
+    });
+    expect(await send('12', published)).toMatchObject({ state: 'done', id: published.id });
+    deps.registry.reviewHold = async () => true;
+    expect(await send('12', published)).toMatchObject({ state: 'done', id: published.id });
+    deps.registry.reviewHold = async () => false;
+    expect(deps.db.select().from(schema.reviewRounds).all()).toHaveLength(2);
+    expect(
+      deps.db.select().from(schema.reviewRounds).where(eq(schema.reviewRounds.id, published.id)).get()?.sourceTickets,
+    ).toBe('["12"]');
+    answerRound(deps.db, ids.game, published.id, {
+      verdict: 'needs_work',
+      notes: 'Fix this',
+      source: 'command',
+      at: '2026-01-02',
+    });
+    const delivery = { findMarker: async () => null, rework: vi.fn(async () => {}) };
+    const publishedRound = deps.db
+      .select()
+      .from(schema.reviewRounds)
+      .where(eq(schema.reviewRounds.id, published.id))
+      .get()!;
+    await dispatchPublishedPrototypeVerdict(deps.db, publishedRound, delivery, () => '2026-01-03');
+    expect(delivery.rework).toHaveBeenCalledWith(
+      '12',
+      expect.stringContaining('Fix this'),
+      expect.objectContaining({ id: published.id, gameId: ids.game }),
+    );
     const bad = Buffer.from('invalid image');
     const badRef = `sha256:${createHash('sha256').update(bad).digest('hex')}` as const;
     expect(
       await send('12', { ...submission, id: randomUUID(), media: [{ kind: 'still', ref: badRef }] }, bad),
-    ).toMatchObject({ state: 'failed' });
+    ).toMatchObject({ state: 'failed', error: 'review_media_invalid' });
     expect(await deps.blobStore.head(badRef)).toBeNull();
     const altered = Buffer.concat([image, Buffer.from('different')]);
     const alteredRef = `sha256:${createHash('sha256').update(altered).digest('hex')}` as const;
@@ -232,13 +392,19 @@ it('accepts only the granted ticket for a worker review submission', async () =>
         ]),
       );
       const response = await app.request(`http://example.test/api/v1/games/${ids.game}/review-rounds`, {
-        headers: asUser(ids.user),
+        headers: { ...asUser(ids.user), cookie: 'session=test' },
       });
       expect(await response.json()).toMatchObject({
         rounds: expect.arrayContaining([
           expect.objectContaining({
             category: 'sound',
-            media: [expect.objectContaining({ kind: 'audio', url: expect.any(String) })],
+            media: [
+              expect.objectContaining({
+                kind: 'audio',
+                id: expect.any(String),
+                url: expect.stringMatching(/^https:\/\/app\.example\.test\/blobs\/sha256\//u),
+              }),
+            ],
           }),
         ]),
       });
@@ -246,4 +412,4 @@ it('accepts only the granted ticket for a worker review submission', async () =>
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
-});
+}, 60_000);

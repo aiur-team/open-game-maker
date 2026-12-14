@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 
 import type { ReapplyReport } from '@ogm/contracts/browser';
+import { GlassButton, GlassPane } from '../../components/glass';
+import { editorSfx } from './sfx';
 
 type ReapplyCardProps = {
   report: ReapplyReport;
@@ -17,7 +19,7 @@ export function ReapplyCard({ report, onConfirm }: ReapplyCardProps) {
   const complete = required.every((key) => Object.hasOwn(choices, key));
 
   return (
-    <section className="reapply-card" aria-label="Apply the new build">
+    <GlassPane strong role="region" className="reapply-card" aria-label="Apply the new build">
       <h2>Review your changes</h2>
       <ReportGroup title="Carried" count={report.carried.length}>
         {report.carried.map((key) => (
@@ -33,12 +35,12 @@ export function ReapplyCard({ report, onConfirm }: ReapplyCardProps) {
         {report.needsChoice.map(({ key, mine, allowed }) => (
           <li key={key}>
             <span>{key}</span>
-            <button className="tap-secondary" type="button" onClick={() => choose(key, mine)}>
+            <GlassButton size="sm" onClick={() => choose(key, mine)}>
               {`Keep my ${key}`}
-            </button>
-            <button className="tap-secondary" type="button" onClick={() => choose(key, allowed)}>
+            </GlassButton>
+            <GlassButton size="sm" onClick={() => choose(key, allowed)}>
               {`Use allowed ${key}`}
-            </button>
+            </GlassButton>
           </li>
         ))}
       </ReportGroup>
@@ -46,12 +48,12 @@ export function ReapplyCard({ report, onConfirm }: ReapplyCardProps) {
         {report.conflicts.map(({ key, mine, builder }) => (
           <li key={key}>
             <span>{key}</span>
-            <button className="tap-secondary" type="button" onClick={() => choose(key, mine)}>
+            <GlassButton size="sm" onClick={() => choose(key, mine)}>
               {`Keep my ${key}`}
-            </button>
-            <button className="tap-secondary" type="button" onClick={() => choose(key, builder)}>
+            </GlassButton>
+            <GlassButton size="sm" onClick={() => choose(key, builder)}>
               {`Use builder ${key}`}
-            </button>
+            </GlassButton>
           </li>
         ))}
       </ReportGroup>
@@ -60,10 +62,17 @@ export function ReapplyCard({ report, onConfirm }: ReapplyCardProps) {
           <li key={key}>{`${key} — ${reason}`}</li>
         ))}
       </ReportGroup>
-      <button className="tap-primary" type="button" disabled={!complete} onClick={() => onConfirm(choices)}>
+      <GlassButton
+        tone="go"
+        disabled={!complete}
+        onClick={() => {
+          editorSfx('confirm');
+          onConfirm(choices);
+        }}
+      >
         Apply update
-      </button>
-    </section>
+      </GlassButton>
+    </GlassPane>
   );
 }
 

@@ -19,7 +19,6 @@ export const activityEvents = sqliteTable(
     id: text('id').primaryKey(),
     ts: text('ts').notNull(),
     receivedAt: text('received_at').notNull(),
-    familyId: text('family_id').notNull(),
     gameId: text('game_id').notNull(),
     jobId: text('job_id'),
     aiurRunId: text('aiur_run_id'),
@@ -35,7 +34,7 @@ export const activityEvents = sqliteTable(
   (table) => [
     index('activity_events_job_ts_idx').on(table.jobId, table.ts),
     index('activity_events_game_ts_idx').on(table.gameId, table.ts),
-    index('activity_events_family_ts_idx').on(table.familyId, table.ts),
+    index('activity_events_ts_idx').on(table.ts),
     check('activity_events_actor_check', sql`${table.actor} IN ('agent', 'human')`),
     check(
       'activity_events_activity_check',

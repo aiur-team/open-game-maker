@@ -1,9 +1,22 @@
 # Credits
 
-Each game build regenerates `CREDITS.md` and publishes `credits.json` from `assets.lock.json`. The pause menu’s
-**Credits** screen groups used packs by licence and shows their attribution and source. This is the same host HUD for
-2D and 3D games.
+Each game build generates `CREDITS.md` and publishes `credits.json` from `assets.lock.json` and optional
+`code-credits.json`. The latter is an array of objects with `name`, `author`, `url`, `license` and `licenseFile`
+(the licence's path in the game). For example:
 
-Game Maker **Settings → Credits** lists packs used by every current game build in the signed-in family, followed by
-the fonts and third-party libraries the app ships. Private licensed packs are identified as private and linked to
-their public vendor source; raw files and download actions are never exposed.
+```json
+[{ "name": "Example", "author": "Example author", "url": "https://example.com/project", "license": "MIT", "licenseFile": "src/vendor/LICENSE" }]
+```
+
+If `CREDITS.md` differs from the generated result, the build stops without overwriting it. Move any hand-written
+credits into `code-credits.json`, remove `CREDITS.md`, and build again to regenerate it. Commit the resulting file.
+Each `credits.json` row also lists what the pack gave the game (`contributes`: "3D models", "music", "sound
+effects", "voices", "sprites", "art", "effects", "font", "characters", "animations", or "code"), derived from the file
+types and paths of the lock entries it covers.
+
+A game's credits are reached from its pause menu: creators open **Settings → Credits**, and players, who have no
+Settings there, open the quiet **Credits** circle. Either rolls one entry per pack, like a film's
+credits: what it contributed, the pack linked to its source, its author when attribution is required, and its licence.
+A pack derived for the game is named after the packs it came from. This is the same host HUD for 2D and 3D games.
+Game Maker itself has no app-level Credits page; credits belong to each game. Raw files and download actions are
+never exposed.

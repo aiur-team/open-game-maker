@@ -8,5 +8,5 @@ test('loads the staged studio prototype under /proto/', async ({ page }) => {
   await page.goto('/proto/', { waitUntil: 'domcontentloaded' });
 
   await expect(page.locator('#s-title')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Open Game Maker 2000' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Open Game Maker' })).toBeVisible();
 });

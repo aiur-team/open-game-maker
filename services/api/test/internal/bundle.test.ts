@@ -11,6 +11,7 @@ import { createApp } from '../../src/app/app.js';
 import { claimAttachments, storeAttachment } from '../../src/build-chat/attachments.js';
 import type { TicketJob } from '../../src/app/registry.js';
 import { writeLimits, writePreference } from '../../src/energy/store.js';
+import { providerReadings } from '../../src/energy/providers.js';
 import { bundleRoutes, hookIdentityFiles, hookSecretFiles } from '../../src/internal/bundle.js';
 import { tarGz } from '../../src/internal/tarball.js';
 import { setPaidApisDuringGameplay } from '../../src/gameplay/policy.js';
@@ -21,6 +22,40 @@ const SECRET_A = 'hook-secret-of-daemon-a';
 const SECRET_B = 'hook-secret-of-daemon-b';
 const REPO_A = 'everdred-games/gm-g1';
 const REPO_B = 'everdred-games/gm-g2';
+
+function currentCapacity(now: Date, level: number) {
+  return {
+    contract: 'aiur.capacity' as const,
+    contract_version: 1 as const,
+    observed_at: now.toISOString(),
+    energy: {
+      state: 'available' as const,
+      level,
+      binding_source: null,
+      unknown_sources: [],
+      observed_at: now.toISOString(),
+      age_ms: 0,
+      freshness: 'fresh' as const,
+    },
+    sources: [],
+    limits: [],
+  };
+}
+
+function seedFreshJob(deps: ReturnType<typeof makeDeps>) {
+  deps.db
+    .insert(schema.games)
+    .values({
+      id: ids.game,
+      ownerId: ids.creator,
+      title: 'Castle Run',
+      visibility: 'private',
+      repoVisibility: 'private',
+      createdAt: new Date().toISOString(),
+    })
+    .run();
+  insertJob(deps, { id: 'j1' });
+}
 
 function job(overrides: Partial<TicketJob> = {}): TicketJob {
   return {
@@ -111,7 +146,7 @@ describe('GET /internal/jobs/by-ticket/:identifier/bundle', () => {
         pov: 'iso',
         genre: 'platformer',
         multiplayer: false,
-        allowAiGeneratedAssets: true,
+
         paidApisDuringGameplay: false,
         branch: 'main',
         lockfilePath: 'assets.lock.json',
@@ -160,48 +195,135 @@ describe('GET /internal/jobs/by-ticket/:identifier/bundle', () => {
     expect(energy?.level).toBe('unknown');
   });
 
-  it("carries the game's AI-generated asset setting for gm searches", async () => {
+  it('hands the agent the ring reason and service badges in its actual job bundle', async () => {
+    const { deps, get } = await setup();
+    deps.registry.energyReadings = {
+      read: async () => [
+        {
+          id: 'codex:primary',
+          label: 'Codex',
+          provider: 'codex',
+          kind: 'subscription_window',
+          usedPercent: 90,
+          resetsAt: '2026-11-25T16:28:48.000Z',
+          observedAt: '2026-11-22T05:07:24.000Z',
+          stale: false,
+          basis: 'reported',
+          spentMicroUsd: null,
+          capMicroUsd: null,
+        },
+      ],
+    };
+    const { energy } = JobBundle.parse(await (await get('/internal/jobs/by-ticket/12/bundle', SECRET_A)).json());
+    expect(energy).not.toHaveProperty('binding');
+    expect(energy?.services.every((service) => !('level' in service))).toBe(true);
+    expect(energy).toMatchObject({ level: 'limited' });
+    expect(energy?.sources).toContainEqual({
+      id: 'ogm:energy-binding:codex/primary',
+      label: 'Energy binding',
+      usedPercent: null,
+      resetsAt: '2026-11-25T16:28:48.000Z',
+      basis: 'unknown',
+      observedAt: null,
+      stale: false,
+    });
+  });
+
+  it('refreshes the paid-generation reading even inside the normal cache window', async () => {
+    const { deps, get } = await setup();
+    seedFreshJob(deps);
+    const ledger = join(mkdtempSync(join(tmpdir(), 'ogm-energy-ledger-')), 'fal.json');
+    writeFileSync(ledger, JSON.stringify({ stop_usd: 10, calls: [{ usd: 1 }] }));
+    let codingLevel = 0.8;
+    deps.registry.energyReadings = providerReadings({
+      aiur: null,
+      capacityFetcher: async (now) => currentCapacity(now, codingLevel),
+      elevenLabsKey: () => null,
+      falLedger: ledger,
+      falCapUsd: 10,
+    });
+    const energy = async (path: string) => JobBundle.parse(await (await get(path, SECRET_A)).json()).energy!;
+    expect((await energy('/internal/jobs/by-ticket/12/bundle')).level).toBe('healthy');
+    writeFileSync(ledger, JSON.stringify({ stop_usd: 10, calls: [{ usd: 9 }] }));
+    codingLevel = 0.1;
+    expect((await energy('/internal/jobs/by-ticket/12/bundle')).level).toBe('healthy');
+    const fresh = await energy('/internal/jobs/by-ticket/12/bundle?fresh=1');
+    expect(fresh.level).toBe('limited');
+    expect(fresh.services.find(({ service }) => service === 'images')?.usedPercent).toBe(90);
+    expect((await get('/internal/jobs/by-ticket/12/bundle?fresh=1')).status).toBe(401);
+  });
+
+  it('refuses a fresh paid-step check when capacity is unavailable despite healthy raw usage', async () => {
+    const { deps, get } = await setup();
+    seedFreshJob(deps);
+    deps.registry.energyReadings = providerReadings({
+      aiur: { baseUrl: 'http://127.0.0.1:4999', token: 'fixture' },
+      capacityFetcher: async () => null,
+      elevenLabsKey: () => null,
+      falLedger: join(mkdtempSync(join(tmpdir(), 'ogm-energy-ledger-')), 'fal.json'),
+      falCapUsd: 10,
+      fetcher: async () =>
+        new Response(
+          JSON.stringify({
+            contract: 'aiur.usage',
+            provider: {
+              freshness: 'fresh',
+              observed_at: new Date().toISOString(),
+              fields: {
+                windows: {
+                  primary: { kind: 'rate_limit', used_percent: 10 },
+                },
+              },
+            },
+          }),
+          { status: 200 },
+        ),
+    });
+    const response = await get('/internal/jobs/by-ticket/12/bundle?fresh=1', SECRET_A);
+    expect(response.status).toBe(503);
+  });
+
+  it('does not treat a missing job creator as a known Balanced preference for a fresh paid-step check', async () => {
+    const { deps, get } = await setup();
+    deps.registry.energyReadings = providerReadings({
+      aiur: null,
+      capacityFetcher: async (now) => currentCapacity(now, 0.8),
+      elevenLabsKey: () => null,
+      falLedger: join(mkdtempSync(join(tmpdir(), 'ogm-energy-ledger-')), 'fal.json'),
+      falCapUsd: 10,
+    });
+    expect((await get('/internal/jobs/by-ticket/12/bundle?fresh=1', SECRET_A)).status).toBe(503);
+  });
+
+  it('allows generated assets in job bundles despite legacy settings', async () => {
     const { deps, get } = await setup();
     const at = new Date().toISOString();
-    deps.db.insert(schema.families).values({ id: 'f1', name: 'F', ownerUserId: 'u1', createdAt: at }).run();
     deps.db
       .insert(schema.games)
       .values({
         id: 'g1',
-        familyId: 'f1',
         ownerId: 'u1',
         title: 'Castle Run',
         visibility: 'private',
         repoVisibility: 'private',
         githubOwner: 'everdred-games',
         githubRepo: 'gm-g1',
-        allowAiGeneratedAssets: false,
+
         createdAt: at,
       })
       .run();
 
     const context = (await (await get('/internal/jobs/by-ticket/12/bundle', SECRET_A)).json()).gameContext;
-    expect(context.allowAiGeneratedAssets).toBe(false);
-    const path = '/internal/games/g1/ai-assets';
-    expect((await get(path)).status).toBe(401);
-    expect((await get(path, SECRET_B)).status).toBe(404);
-    expect(await (await get(path, SECRET_A)).json()).toEqual({ allowAiGeneratedAssets: false });
-    deps.db.update(schema.games).set({ allowAiGeneratedAssets: true }).run();
-    expect(await (await get(path, SECRET_A)).json()).toEqual({ allowAiGeneratedAssets: true });
+    expect(context).not.toHaveProperty('allowAiGeneratedAssets');
   });
 
   it("carries the job creator's own preference, so the agent builds the way they asked", async () => {
     const { deps, get } = await setup();
     const at = new Date().toISOString();
     deps.db
-      .insert(schema.families)
-      .values({ id: ids.family, name: 'F', ownerUserId: ids.creator, createdAt: at })
-      .run();
-    deps.db
       .insert(schema.games)
       .values({
         id: ids.game,
-        familyId: ids.family,
         ownerId: ids.creator,
         title: 'Castle Run',
         visibility: 'private',
@@ -226,18 +348,12 @@ describe('GET /internal/jobs/by-ticket/:identifier/bundle', () => {
     const scopeSessionId = 's_88000000-0000-4000-8000-000000000001';
     const jobId = 'j_88000000-0000-4000-8000-000000000001';
     const gameId = 'g_88000000-0000-4000-8000-000000000001';
-    const familyId = 'f_88000000-0000-4000-8000-000000000001';
     const creatorId = 'u_88000000-0000-4000-8000-000000000001';
     const { deps, get } = await setup([job({ jobId, gameId, kind: 'scope' })]);
-    deps.db
-      .insert(schema.families)
-      .values({ id: familyId, name: 'Family', ownerUserId: creatorId, createdAt: '2026-11-01T00:00:00.000Z' })
-      .run();
     deps.db
       .insert(schema.games)
       .values({
         id: gameId,
-        familyId,
         ownerId: creatorId,
         title: 'Game',
         visibility: 'private',
@@ -251,7 +367,6 @@ describe('GET /internal/jobs/by-ticket/:identifier/bundle', () => {
         id: jobId,
         gameId,
         branchId: 'main',
-        familyId,
         creatorId,
         kind: 'scope',
         complexity: 1,

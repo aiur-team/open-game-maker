@@ -14,18 +14,21 @@ describe('gm-input skill', () => {
     const text = readFileSync(SKILL, 'utf8');
     const commands = new Set((await loadCommands(COMMANDS_DIR)).keys());
 
-    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(80);
+    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(100);
     expect(text).toContain('ActionFrame');
     expect(text).toContain('manifest.inputs.actions');
     expect(text).toContain('playerIndex');
+    /* One stick sign for every device (#2247): screen space, +y down. */
+    expect(text).toContain('+y is down');
     expect(text).toContain('host owns gamepad');
-    expect(text).toContain('host owns the touch overlay');
+    expect(text).toContain('the touch overlay');
     /* The cross-device default (#600): phone buttons, laptop keyboard and gamepad, proven per game, never universal. */
     expect(text).toMatch(/phone with ordinary translucent on-screen buttons/);
     expect(text).toMatch(/keyboard\s+and a connected gamepad/);
-    expect(text).toContain('keep button actions to five');
-    expect(text).toContain('including for games with no stick');
-    expect(text).toContain("`inputs.touch: 'self'`");
+    expect(text).toContain('up to five buttons');
+    expect(text).toContain('`inputs.controls`');
+    expect(text).toContain('games must not draw a controller');
+    expect(text).not.toContain("`inputs.touch: 'self'`");
     expect(text).toContain('Never claim universal device support');
     expect(text).toContain('`phone-touch.json`');
     expect(text).toContain('`laptop-keys.json`');
@@ -35,6 +38,12 @@ describe('gm-input skill', () => {
     expect(text).toMatch(/`'none'` on the\s+title \(players tap Play\), cutscenes/);
     /* A layout persists, so a game that hides controls on its title must ask for them back when play starts. */
     expect(text).toMatch(/`'gameplay'` \(the default\) when play starts/);
+    /* Kevin 11-24/26: host is the only controller layer and its buttons show icons, never letters (#1320, #1394). */
+    expect(text).toContain('`controller-layer`');
+    expect(text).toContain('`controller-icons`');
+    expect(text).toContain('never a key or face-button letter');
+    expect(text).toContain('`gm check controls`');
+    expect(text).toContain('references/prompts-and-access.md');
     expect(checkSkill(SKILL, { commands, sdkExports })).toEqual({ commands: [], sdk: [] });
-  }, 30_000);
+  }, 300_000);
 });

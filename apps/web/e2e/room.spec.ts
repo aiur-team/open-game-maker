@@ -17,9 +17,14 @@ type FakeRoomHook = {
 test.use({ serviceWorkers: 'block' });
 
 test('scripts watcher catch-up, phases, and host-left through the fake session', async ({ page }, testInfo) => {
-  test.fixme(testInfo.project.name === 'desktop', 'Quarantined: intermittent 500ms phase transition timeout (#350)');
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
+  /* The watcher has no edit access of its own; it still follows the host into the read-only edit view. */
+  await page.route('**/api/v1/games/game', (route) =>
+    route.request().method() === 'GET'
+      ? json(route, { id: 'game', ownerId: 'owner', title: 'Goblin Cellar', canEdit: false })
+      : route.fallback(),
+  );
   await page.route('**/api/v1/games/game/branches/main', (route) =>
     json(route, { name: 'Main room', version: '0.0.4' }),
   );
@@ -120,7 +125,11 @@ test('scripts watcher catch-up, phases, and host-left through the fake session',
 
   await free.click();
   await roomFake(page, 'setState', { phase: 'playing', phaseAt: Date.now() });
-  await expect.poll(() => gameState(page).then((state) => state?.mode), { timeout: 500 }).toBe('play');
+  // Wait in the browser for the React transition; cross-process polling with a
+  // 500 ms deadline can miss a completed transition when the runner is busy.
+  await page.waitForFunction(
+    () => (window as Window & { __ogmHost?: { game?: GameHook } }).__ogmHost?.game?.mode === 'play',
+  );
   await expect(free).toBeHidden();
   /* The game keeps Free through a play round, so the toggle must still show Free when editing resumes. */
   await roomFake(page, 'setState', { phase: 'editing', phaseAt: Date.now() });
@@ -159,7 +168,7 @@ test('copies a fresh owner invite when the share sheet is unavailable', async ({
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
 
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Invite' }).click();
   await expect(page.getByText('Copied')).toBeVisible();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('/join/');
@@ -191,7 +200,7 @@ function roomFake(page: Page, method: keyof FakeRoomHook, value: unknown): Promi
 function gameFrame(page: Page): Frame {
   const frame = page.frames().find((candidate) => {
     if (candidate === page.mainFrame()) return false;
-    return new URL(candidate.url()).pathname.startsWith('/g/');
+    return new URL(candidate.url()).pathname.startsWith('/frame-bootstrap/');
   });
   if (!frame) throw new Error('cross-origin game frame was not mounted');
   return frame;

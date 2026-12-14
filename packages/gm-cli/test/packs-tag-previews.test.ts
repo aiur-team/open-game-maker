@@ -217,6 +217,46 @@ describe('prepareVisualPreviews', () => {
     expect(worker).toHaveBeenCalledTimes(1);
     expect(await readFile(extraPath)).toEqual(before);
   });
+  it('reports stale public references even on reviewed cards', async () => {
+    const { assetsRoot } = await modelLibrary();
+    const path = join(assetsRoot, PACK, 'cards/wall.card.json');
+    const card = JSON.parse(await readFile(path, 'utf8'));
+    card.status = 'reviewed';
+    card.rights = structuredClone(PRIVATE_RIGHTS);
+    card.rights.redistribution = 'in-build';
+    card.rights.basis[0].redistribution = 'in-build';
+    await writeFile(path, JSON.stringify(card));
+    const { failures } = await discoverTagTargets(assetsRoot, 'model', 'kenney-mini-dungeon');
+    expect(failures).toEqual(expect.arrayContaining([expect.stringContaining('public preview reference conflicts')]));
+  });
+
+  it('audits public references when collection vision use has been revoked', async () => {
+    const { assetsRoot } = await modelLibrary();
+    const path = join(assetsRoot, PACK, 'collection.card.json');
+    const collection = JSON.parse(await readFile(path, 'utf8'));
+    collection.rights = structuredClone(PRIVATE_RIGHTS);
+    collection.rights.uses = [];
+    collection.rights.basis[0].uses = [];
+    await writeFile(path, JSON.stringify(collection));
+    const { failures, refusals } = await discoverTagTargets(assetsRoot, 'model', 'kenney-mini-dungeon');
+    expect(failures).toEqual(expect.arrayContaining([expect.stringContaining('public preview reference conflicts')]));
+    expect(refusals).toEqual(expect.arrayContaining([expect.stringContaining('vision-input')]));
+  });
+
+  it('keeps private audience sheets private even when redistribution permits in-build use', async () => {
+    const { assetsRoot } = await modelLibrary();
+    const path = join(assetsRoot, PACK, 'cards/wall.card.json');
+    const card = JSON.parse(await readFile(path, 'utf8'));
+    card.rights = structuredClone(PRIVATE_RIGHTS);
+    card.rights.redistribution = 'in-build';
+    card.rights.basis[0].redistribution = 'in-build';
+    await writeFile(path, JSON.stringify(card));
+    const { targets } = await discoverTagTargets(assetsRoot, 'model', 'kenney-mini-dungeon');
+    await prepareVisualPreviews({ assetsRoot, targets, kind: 'model', limit: 0, software: true });
+    expect(await sheetOf(assetsRoot, `${PACK}/cards/wall.card.json`)).toMatch(/^private\/previews\//);
+    expect(await sheetOf(assetsRoot, `${PACK}/collection.card.json`)).toMatch(/^private\/previews\//);
+  });
+
   it('keeps a card that narrows redistribution, and its collection sheet, out of public previews', async () => {
     const { assetsRoot } = await modelLibrary();
     await narrowCard(assetsRoot, 'character-orc.card.json');
@@ -237,9 +277,14 @@ describe('prepareVisualPreviews', () => {
       source: { files: Array<{ sha256: string }> };
       previews: { sheet: string };
     };
-    const existing = previewKey(wall.source.files[0]!.sha256.replace(/^sha256:/, ''), 'model-sheet', 'free', {
-      version: 1,
-    });
+    const existing = previewKey(
+      wall.source.files[0]!.sha256.replace(/^sha256:/, ''),
+      'model-sheet',
+      { audience: 'public', redistribution: 'free' },
+      {
+        version: 1,
+      },
+    );
     wall.previews.sheet = existing;
     await writeFile(wallPath, JSON.stringify(wall));
     const { targets } = await discoverTagTargets(assetsRoot, 'model', 'kenney-mini-dungeon');
@@ -302,7 +347,12 @@ describe('prepareVisualPreviews', () => {
       source: { files: Array<{ sha256: string }> };
       previews: { sheet: string };
     };
-    const key = previewKey(card.source.files[0]!.sha256.replace(/^sha256:/, ''), 'model-sheet', 'free', { version: 1 });
+    const key = previewKey(
+      card.source.files[0]!.sha256.replace(/^sha256:/, ''),
+      'model-sheet',
+      { audience: 'public', redistribution: 'free' },
+      { version: 1 },
+    );
     card.previews.sheet = key;
     await writeFile(path, JSON.stringify(card));
     const output = join(assetsRoot, key);

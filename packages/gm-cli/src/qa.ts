@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { UsageError, type FlagSpec, type GmContext } from './command.js';
 import { readLedger } from './ledger/index.js';
-import { gameDir, workspaceRoot } from './outbox.js';
+import { gameDir, rethrowAmbiguousGame, workspaceRoot } from './outbox.js';
 import { niceCapture } from './commands/run/index.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
@@ -17,7 +17,7 @@ export const outFlag: FlagSpec = {
   out: { type: 'string', default: QA_OUT, help: 'run directory (shared by every gm qa command)' },
 };
 export const urlFlag: FlagSpec = {
-  url: { type: 'string', help: 'the build to test, e.g. https://<games-host>:10000/g/<game>/<build>/' },
+  url: { type: 'string', help: 'the build to test; configured games-host URLs use the signed-in QA app shell' },
 };
 
 /** The build URL: http or https, nothing else (a `file:` or `javascript:` URL is not a hosted build). */
@@ -67,18 +67,50 @@ export async function readJourneyFlag(
 }
 
 /** One capture slot and one browser for the command, both released however it ends. */
-export async function withBrowser<T>(ctx: GmContext, run: (browser: Browser) => Promise<T>): Promise<T> {
+export async function withBrowser<T>(
+  ctx: GmContext,
+  run: (browser: Browser) => Promise<T>,
+  extraArgs: readonly string[] = [],
+): Promise<T> {
   const verify = await import('@ogm/gm-verify');
   niceCapture();
   const slot = await verify.acquireSlot({ runtimeDir: ctx.config.runtimeDir });
   let browser: Browser | undefined;
   try {
-    browser = await verify.launch(ctx.config.verifySoftwareGl);
-    return await run(browser);
+    browser = await verify.launch(ctx.config.verifySoftwareGl, false, true, extraArgs);
+    const result = await run(browser);
+    if (await verify.pageExceededMemory(browser)) throw new Error('page exceeded 4 GB');
+    return result;
+  } catch (error) {
+    if (browser && (await verify.pageExceededMemory(browser))) throw new Error('page exceeded 4 GB', { cause: error });
+    throw error;
   } finally {
     await browser?.close();
     slot.release();
   }
+}
+
+/** As withBrowser, in headless WebKit (the iPhone engine), under the same capture slot and 4 GB page scope. */
+export async function withWebkit<T>(ctx: GmContext, run: (browser: Browser) => Promise<T>): Promise<T> {
+  const verify = await import('@ogm/gm-verify');
+  niceCapture();
+  const slot = await verify.acquireSlot({ runtimeDir: ctx.config.runtimeDir });
+  let browser: Browser | undefined;
+  try {
+    browser = await verify.launchWebkit();
+    return await run(browser);
+  } catch (error) {
+    if (browser && (await verify.pageExceededMemory(browser))) throw new Error('page exceeded 4 GB', { cause: error });
+    throw error;
+  } finally {
+    await browser?.close();
+    slot.release();
+  }
+}
+
+/** Chromium needs this for the app's tailnet-hosted art, as in qa play-check. */
+export function withGamesCacheBrowser<T>(ctx: GmContext, run: (browser: Browser) => Promise<T>): Promise<T> {
+  return withBrowser(ctx, run, ['--disable-features=LocalNetworkAccessChecks']);
 }
 
 /** The creator's rules from the game's feedback ledger; none when the command runs outside a game workspace. */
@@ -86,7 +118,8 @@ export function ledgerRules(ctx: GmContext): string[] {
   let dir: string;
   try {
     dir = gameDir(ctx.cwd, workspaceRoot(ctx.cwd));
-  } catch {
+  } catch (error) {
+    rethrowAmbiguousGame(error);
     return [];
   }
   return readLedger(dir).entries.map((entry) => entry.rule);

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { addOnce, botKeys, botMoves, judgeSample, type PlaytestSample } from '../src/qa/playtest.js';
+import {
+  addOnce,
+  botKeys,
+  botMoves,
+  comparePlaytestBaseline,
+  judgeSample,
+  type PlaytestSample,
+} from '../src/qa/playtest.js';
 
 const BLOBS_BINDINGS = {
   KeyA: 'move.left',
@@ -56,6 +63,31 @@ describe('playtest bot', () => {
 });
 
 describe('playtest verdict', () => {
+  it('compares each candidate outcome with the fixed seed-1 baseline', () => {
+    expect(comparePlaytestBaseline({ failures: ['new invariant'] }, { failures: [] })).toEqual({
+      seed: 1,
+      verdict: 'regressed',
+      differences: ['new: new invariant'],
+    });
+    expect(comparePlaytestBaseline({ failures: [] }, { failures: ['old invariant'] })).toEqual({
+      seed: 1,
+      verdict: 'improved',
+      differences: ['cleared: old invariant'],
+    });
+    expect(comparePlaytestBaseline({ failures: ['same'] }, { failures: ['same'] })).toEqual({
+      seed: 1,
+      verdict: 'same',
+      differences: [],
+    });
+    expect(
+      comparePlaytestBaseline({ failures: [], metrics: { score: 2 } }, { failures: [], metrics: { score: 8 } }),
+    ).toEqual({
+      seed: 1,
+      verdict: 'regressed',
+      differences: ['lower score: 2 vs baseline 8'],
+    });
+  });
+
   it('passes a clean sample', () => {
     expect(judgeSample(clean)).toEqual({ failures: [], unchecked: [] });
   });

@@ -1,0 +1,15 @@
+{
+  "id": "ui-library-only",
+  "date": "2026-12-11",
+  "quote": "The purpose of the design library is to ensure and enforce that all new elements, buttons, cards, and UI form work goes through the standard set of classes and visual designs for both consistency sake and to establish a single high level standard that is automatically used and applied everywhere.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2422",
+  "scope": "all",
+  "topic": "ui-library-only",
+  "value": "library-enforced",
+  "owner_ticket": 2424,
+  "check": {
+    "kind": "review-only",
+    "reason": "Enforced in CI rather than by a registered rule: apps/web/tools/ui-lint.mjs (the UI library gate in ci.yml, tested by apps/web/e2e/ui-lint.test.ts) fails new raw colours, glass recipes and raw controls outside apps/web/src/components/glass."
+  },
+  "status": "active"
+}

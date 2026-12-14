@@ -2,8 +2,16 @@ import type { LockEntry } from '@ogm/contracts';
 
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
 
-function isAsset(file: BoundaryFile): boolean {
-  return file.status !== 'removed' && file.path.replaceAll('\\', '/').startsWith('assets/');
+/* Lock paths are relative to the game folder; in a games monorepo the tree's paths carry the game folder prefix. */
+function gameRelative(path: string, gamePath: string | undefined): string {
+  const normalized = path.replaceAll('\\', '/');
+  if (gamePath === undefined) return normalized;
+  const prefix = gamePath.replaceAll('\\', '/').replace(/\/+$/, '') + '/';
+  return normalized.startsWith(prefix) ? normalized.slice(prefix.length) : normalized;
+}
+
+function isAsset(file: BoundaryFile, gamePath: string | undefined): boolean {
+  return file.status !== 'removed' && gameRelative(file.path, gamePath).startsWith('assets/');
 }
 
 function inRepo(entry: LockEntry): boolean {
@@ -26,8 +34,10 @@ function entryReasons(entry: LockEntry, input: Parameters<BoundaryRule>[0]): Bou
       ),
     );
   }
-  if (entry.rights.redistribution === 'none') {
-    reasons.push(detail(entry, 'rights prohibit redistribution'));
+  /* A private game's builds are served only behind login; vendored.ts still keeps its bytes out of the repo. */
+  const privateGame = input.lockfile?.audience !== 'public' && input.visibility === 'private';
+  if (entry.rights.redistribution === 'none' && !privateGame) {
+    reasons.push(detail(entry, 'rights prohibit redistribution outside a private game'));
   }
   if (input.visibility === 'public' && entry.rights.audience === 'private') {
     reasons.push(detail(entry, 'private-audience asset cannot enter a public repository'));
@@ -50,13 +60,15 @@ export const rightsRule: BoundaryRule = (input) => {
     }
   }
   const files = new Map(
-    input.files.filter((file) => file.status !== 'removed').map((file) => [file.path.replaceAll('\\', '/'), file]),
+    input.files
+      .filter((file) => file.status !== 'removed')
+      .map((file) => [gameRelative(file.path, input.gamePath), file]),
   );
   const reasons: BoundaryReason[] = [];
   const checked = new Set<string>();
 
-  for (const file of input.files.filter(isAsset)) {
-    const locked = repoFiles.get(file.path.replaceAll('\\', '/'));
+  for (const file of input.files.filter((candidate) => isAsset(candidate, input.gamePath))) {
+    const locked = repoFiles.get(gameRelative(file.path, input.gamePath));
     if (locked === undefined) continue;
     if (file.sha256 !== locked.sha256) {
       reasons.push({ ...detail(locked.entry, 'sha256 does not match assets.lock.json'), path: file.path });

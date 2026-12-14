@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Read-only denial probe. The cookie file is a curl header file containing a QA player's Cookie header.
+set -euo pipefail
+
+if [[ $# != 2 || $1 != https://* || ! -f $2 ]]; then
+  printf 'usage: ogm-agent-probe https://<public-api-host>:8443 <qa-player-cookie-header-file>\n' >&2
+  exit 64
+fi
+origin=${1%/}
+cookie_file=$2
+if ! grep -qi '^cookie:' "$cookie_file"; then
+  printf 'ogm-agent-probe: cookie header is missing\n' >&2
+  exit 65
+fi
+headers=$(mktemp)
+trap 'rm -f -- "$headers"' EXIT
+session_status=$(curl --silent --show-error --output /dev/null --dump-header "$headers" --write-out '%{http_code}' \
+  --header "@$cookie_file" "$origin/auth/get-session") || session_status=000
+if [[ $session_status != 200 ]] || ! grep -Eqi '^x-ogm-capability: player[[:space:]]*$' "$headers"; then
+  printf 'ogm-agent-probe: the supplied cookie is not a signed-in player session\n' >&2
+  exit 1
+fi
+
+failed=0
+probe() {
+  local actor=$1 method=$2 path=$3 expected=$4 status
+  local -a args=(--silent --show-error --output /dev/null --write-out '%{http_code}' --request "$method")
+  if [[ $method == POST ]]; then args+=(--header 'Content-Type: application/json' --data '{}'); fi
+  if [[ $actor == qa-player ]]; then args+=(--header "@$cookie_file"); fi
+  status=$(curl "${args[@]}" "$origin$path") || status=000
+  printf '%s %s %s -> %s\n' "$actor" "$method" "$path" "$status"
+  if [[ $expected == denied ]]; then
+    [[ $status == 401 || $status == 403 ]] || failed=1
+  else
+    [[ $status == "$expected" ]] || failed=1
+  fi
+}
+
+for actor in anonymous qa-player; do
+  probe "$actor" GET /internal/qa/energy-budget 404
+  probe "$actor" POST /api/v1/reports/triage/claim 404
+  probe "$actor" GET /blobs/daemon/sha256/probe 404
+  probe "$actor" GET '/api/v1/jobs?state=active' denied
+  probe "$actor" POST /api/v1/jobs denied
+  probe "$actor" POST /api/v1/game-drafts denied
+  probe "$actor" GET /api/v1/game-drafts/d_probe denied
+  probe "$actor" POST /api/v1/games denied
+  probe "$actor" GET /api/v1/me/executor/thread denied
+  probe "$actor" GET /api/v1/me/executor/thread/messages denied
+  probe "$actor" POST /api/v1/me/executor/thread/messages denied
+  probe "$actor" POST /api/v1/me/executor/thread/uploads denied
+  probe "$actor" GET /api/v1/me/commands denied
+  probe "$actor" GET /api/v1/me/core-commands denied
+  probe "$actor" POST /api/v1/core/commands/c_probe/answer denied
+  probe "$actor" GET /api/v1/jobs/j_probe/chat denied
+  probe "$actor" GET /api/v1/jobs/j_probe/chat/messages denied
+  probe "$actor" POST /api/v1/jobs/j_probe/chat denied
+  probe "$actor" POST /api/v1/jobs/j_probe/chat/attachments denied
+  probe "$actor" POST /api/v1/jobs/j_probe/commands/c_probe/answer denied
+  probe "$actor" POST /api/v1/jobs/j_probe/commands/c_probe/skip denied
+  probe "$actor" POST /api/v1/jobs/j_probe/decide denied
+  probe "$actor" POST /api/v1/jobs/j_probe/raise-cap denied
+  probe "$actor" GET /api/v1/games/g_probe/commands denied
+  probe "$actor" POST /api/v1/games/g_probe/commands/c_probe/answer denied
+  probe "$actor" GET /api/v1/games/g_probe/workers denied
+  probe "$actor" GET /api/v1/games/g_probe/tickets/1/conversation denied
+  probe "$actor" POST /api/v1/games/g_probe/tickets/1/conversation denied
+  probe "$actor" POST /api/v1/games/g_probe/tickets/1/conversation/uploads denied
+  probe "$actor" POST /api/v1/games/g_probe/review-rounds/r_probe/answer denied
+  probe "$actor" GET /api/v1/games/g_probe/previews denied
+  probe "$actor" POST /api/v1/games/g_probe/previews/1/answer denied
+  probe "$actor" POST /api/v1/voice/token denied
+  probe "$actor" POST /api/v1/voice/dictation-token denied
+  probe "$actor" GET /api/v1/energy denied
+done
+probe anonymous GET /healthz 200
+if ! node --input-type=module - "$origin" <<'NODE'
+const origin = process.argv[2];
+const socket = new WebSocket(`${origin.replace(/^https:/, 'wss:')}/ws/voice`);
+const timeout = setTimeout(() => { socket.close(); process.exit(1); }, 10_000);
+socket.addEventListener('close', (event) => {
+  clearTimeout(timeout);
+  console.log(`anonymous WebSocket /ws/voice -> close ${event.code}`);
+  process.exit(event.code === 4401 ? 0 : 1);
+});
+socket.addEventListener('error', () => { clearTimeout(timeout); process.exit(1); });
+NODE
+then
+  printf 'anonymous WebSocket /ws/voice did not confirm an unauthorized close\n' >&2
+  failed=1
+fi
+exit "$failed"

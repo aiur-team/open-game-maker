@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { publishedPlayLink } from './published-play-link.js';
 
 import { Id, IsoTime } from './api.js';
 import { CommandReview } from './review.js';
@@ -13,6 +14,21 @@ export const ChatKind = z.enum(['text', 'image', 'clip', 'command', 'progress'])
 export const ChatMedia = z.object({
   url: z.string().url(),
   poster: z.string().url().optional(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  duration_ms: z.number().int().nonnegative().optional(),
+});
+
+/** Chat media is content-addressed; clients construct the authenticated blob path. */
+export const BlobChatMedia = z.object({
+  // Retained for web builds deployed before media IDs replaced URL fields.
+  url: z.string().url().optional(),
+  poster: z.string().url().optional(),
+  id: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+  poster_id: z
+    .string()
+    .regex(/^sha256:[0-9a-f]{64}$/)
+    .optional(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   duration_ms: z.number().int().nonnegative().optional(),
@@ -137,6 +153,7 @@ export const ChatCommandOption = z.object({
 // takes the likes and dislikes as the answer. Absent means 'one', which is what every older Command is.
 export const ChatCommand = z.object({
   decision_id: z.string(),
+  version: z.number().int().positive().optional(),
   question: z.string(),
   options: z
     .array(ChatCommandOption)
@@ -148,6 +165,11 @@ export const ChatCommand = z.object({
   pick: z.enum(['one', 'many']).optional(),
   // The Command's 2-5 word topic (`gm decide --topic`), its title in the inbox and modal. Older Commands have none.
   topic: z.string().optional(),
+  choice_kind: z.enum(['media', 'gameplay', 'rules', 'feel', 'controls', 'confirmation', 'verdict']).optional(),
+  play_url: z
+    .url()
+    .refine((url) => publishedPlayLink(url) !== undefined)
+    .optional(),
   status: z.enum(['open', 'answered', 'moot']),
   option_id: z.string().optional(),
   // A review deck's answer: the likes and dislikes the creator chose, with their words on a dislike (A3).
@@ -174,12 +196,12 @@ export const ChatAttachment = z
 
 export const BuildChatMessage = z.object({
   id: ChatMessageId,
-  job_id: Id,
+  job_id: z.union([Id, z.string().regex(/^draft:d_[0-9a-f-]{36}$/)]),
   at: IsoTime,
   actor: ChatActor,
   kind: ChatKind,
   text: z.string().optional(),
-  media: ChatMedia.optional(),
+  media: BlobChatMedia.optional(),
   command: ChatCommand.optional(),
   attachments: z.array(ChatAttachment).max(MAX_CHAT_ATTACHMENTS).optional(),
   aiur: z
@@ -226,9 +248,20 @@ export const CommandRequestPayload = z
     pick: z.enum(['one', 'many']).optional(),
     // The 2-5 word topic `gm decide` requires; the inbox titles the Command with it.
     topic: z.string().trim().min(1).max(80).optional(),
+    choice_kind: z.enum(['media', 'gameplay', 'rules', 'feel', 'controls', 'confirmation', 'verdict']).optional(),
+    play_url: z
+      .url()
+      .refine((url) => publishedPlayLink(url) !== undefined)
+      .optional(),
   })
   .strict()
   .superRefine((payload, ctx) => {
+    if (
+      payload.choice_kind &&
+      ['gameplay', 'rules', 'feel', 'controls'].includes(payload.choice_kind) &&
+      !payload.play_url
+    )
+      ctx.addIssue({ code: 'custom', path: ['play_url'], message: 'gameplay decisions need a published play link' });
     const ids = payload.options.map(({ id }) => id);
     if (new Set(ids).size !== ids.length) ctx.addIssue({ code: 'custom', message: 'option ids must be unique' });
     if (payload.recommend !== undefined && !ids.includes(payload.recommend)) {

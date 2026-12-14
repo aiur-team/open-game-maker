@@ -58,6 +58,16 @@ export function resolve(card: AssetCard, collections: Record<string, AssetCard>)
   const describe = card.describe ?? {};
   const parentDescribe = parent?.describe ?? {};
   const pick = <K extends 'style_family' | 'set' | 'pov_fit' | 'settings' | 'environments'>(key: K) => {
+    const source = card.provenance[`describe.${key}`];
+    if (
+      parentDescribe[key] !== undefined &&
+      source?.tool === 'limezu-source-cards@0.1' &&
+      source.input === 'style set fallback' &&
+      !source.locked
+    ) {
+      provenance[`describe.${key}`] = { by: 'collection' };
+      return parentDescribe[key];
+    }
     if (describe[key] !== undefined) return describe[key];
     if (parentDescribe[key] === undefined) return undefined;
     provenance[`describe.${key}`] = { by: 'collection' };

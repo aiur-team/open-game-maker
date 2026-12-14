@@ -1,0 +1,15 @@
+{
+  "id": "single-text-field",
+  "date": "2026-12-04",
+  "quote": "for games with onscreen keyboards don't duplicate the board",
+  "source": "https://github.com/its-everdred/open-games/issues/1404",
+  "scope": "all",
+  "topic": "text-entry",
+  "value": "one visible text field while typing; any HTML input used only to summon the phone keyboard is visually hidden (never display:none) and has no second OK button",
+  "owner_ticket": 1404,
+  "check": {
+    "kind": "review-only",
+    "reason": "A visual check: phone-size stills of every text-entry screen show exactly one field."
+  },
+  "status": "active"
+}

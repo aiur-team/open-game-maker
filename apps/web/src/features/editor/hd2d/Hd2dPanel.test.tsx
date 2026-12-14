@@ -92,8 +92,9 @@ describe('Hd2dPanel', () => {
     const apply = vi.fn();
     render(<Hd2dPanel report={{ doc: scene(), weather: 'clear' }} apply={apply} />);
     fireEvent.click(screen.getByRole('button', { name: 'Lighting' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Weather' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weather' }));
     const preview = screen.getByRole('group', { name: 'Preview' });
+    for (const chip of preview.querySelectorAll('button')) expect(chip).toHaveClass('ogm-glass-button');
     fireEvent.click(preview.querySelector('button:nth-of-type(4)')!);
     nextFrame();
     expect(apply.mock.lastCall![1]).toBe('rain');
@@ -110,7 +111,16 @@ describe('Hd2dPanel', () => {
     const apply = vi.fn();
     render(<Hd2dPanel report={{ doc: scene() }} apply={apply} />);
     fireEvent.click(screen.getByRole('button', { name: 'Lighting' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Clouds' }));
+    expect(screen.getByRole('button', { name: 'Lighting' })).toHaveClass('ogm-glass-orb', 'ogm-toggle');
+    expect(screen.getByRole('region', { name: 'Lighting' })).toHaveClass('ogm-glass-pane');
+    expect(screen.getByRole('group', { name: 'Lighting controls' })).toHaveClass('ogm-glass-segmented');
+    expect(screen.getByRole('button', { name: 'Reset lighting' })).toHaveClass('ogm-glass-orb');
+    fireEvent.click(screen.getByRole('button', { name: 'Clouds' }));
+    expect(screen.getByRole('button', { name: 'Clouds' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('switch', { name: 'Cloud shadows' })).toHaveClass('ogm-glass-switch');
+    fireEvent.click(screen.getByText('Cloud shadows'));
+    expect(screen.getByRole('switch', { name: 'Cloud shadows' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('switch', { name: 'Cloud shadows' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Cloud shadows' }));
     nextFrame();
     expect(apply.mock.lastCall![0].lighting.clouds).toMatchObject({ coverage: 0.45 });
@@ -147,6 +157,23 @@ describe('Hd2dPanel', () => {
     fireEvent.change(slider('Beams'), { target: { value: '9' } });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save lighting' })));
     expect(screen.getByRole('button', { name: 'Save lighting' })).toHaveProperty('disabled', false);
+  });
+
+  it('keeps the live lighting preview available when an agent cannot save it', () => {
+    const apply = vi.fn();
+    const onSave = vi.fn(async () => true);
+    const reason = 'Agent edits are only available on the main version.';
+    render(<Hd2dPanel report={{ doc: scene() }} apply={apply} onSave={onSave} saveDisabledReason={reason} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Lighting' }));
+    fireEvent.change(slider('Beams'), { target: { value: '9' } });
+    nextFrame();
+    expect(apply.mock.lastCall?.[0].lighting.shafts.count).toBe(9);
+    const save = screen.getByRole('button', { name: 'Save lighting' });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription(reason);
+    fireEvent.click(save);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Reset lighting' })).toBeEnabled();
   });
 
   // After a save the agent rebuilds and the frame remounts: the new game reports the saved look, which the panel sent.

@@ -70,7 +70,7 @@ test('the lighting panel edits the running scene through the game frame', async 
     .poll(() => lastApply(game))
     .toMatchObject({ doc: { lighting: { shafts: { intensity: 0.3, count: 2 } } } });
 
-  await page.getByRole('tab', { name: 'Weather' }).click();
+  await page.getByRole('button', { name: 'Weather', exact: true }).click();
   await page.getByRole('group', { name: 'Preview' }).getByRole('button', { name: 'Rain' }).click();
   await expect.poll(() => lastApply(game)).toMatchObject({ weather: 'rain' });
   await page.getByRole('group', { name: 'Shafts in' }).getByRole('button', { name: 'Rain' }).click();
@@ -78,7 +78,7 @@ test('the lighting panel edits the running scene through the game frame', async 
     .poll(async () => (await lastApply(game))?.doc.lighting.shafts?.when?.weather)
     .toEqual(['clear', 'partly-cloudy', 'rain']);
   /* The game's echo of each edit never pulls the controls back. */
-  await page.getByRole('tab', { name: 'Sun shafts' }).click();
+  await page.getByRole('button', { name: 'Sun shafts', exact: true }).click();
   await expect(page.getByRole('slider', { name: 'Brightness' })).toHaveValue('0.3');
 });
 
@@ -133,7 +133,7 @@ for (const viewport of [
       }
     }
     for (const tab of ['Sun shafts', 'Light']) {
-      await page.getByRole('tab', { name: tab }).click();
+      await page.getByRole('button', { name: tab, exact: true }).click();
       await testInfo.attach(`lighting-${tab.replace(' ', '-').toLowerCase()}-${viewport.width}x${viewport.height}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -151,7 +151,9 @@ async function openEditor(page: Page, query = '', routes?: () => Promise<void>):
   await installGameApi(page);
   await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
   await page.route('**/api/v1/me/core-commands', (route) => route.fulfill({ json: { commands: [], targets: [] } }));
-  await page.route('**/api/v1/me', (route) => route.fulfill({ json: { platformRole: 'none' } }));
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({ json: { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' } }),
+  );
   await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ status: 403, json: {} }));
   await page.route('**/api/v1/notifications?*', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/v1/games/game/branches', (route) => route.fulfill({ json: { branches: [] } }));
@@ -169,7 +171,7 @@ async function openEditor(page: Page, query = '', routes?: () => Promise<void>):
       { timeout: 30_000 },
     )
     .toBe('ready');
-  const game = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/g/`))!;
+  const game = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`))!;
   await game.evaluate(() => {
     Object.assign(window, { fixture: () => (window as unknown as { __fixture: Fixture }).__fixture });
   });

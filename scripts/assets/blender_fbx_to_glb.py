@@ -26,6 +26,9 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from model_filter import is_helper  # noqa: E402
+
 
 def parse_args(argv):
     parser = argparse.ArgumentParser()
@@ -34,6 +37,7 @@ def parse_args(argv):
     parser.add_argument("--scale", type=float, default=1.0)
     parser.add_argument("--normalize", action="store_true")
     parser.add_argument("--report")
+    parser.add_argument("--material-map")
     return parser.parse_args(argv)
 
 
@@ -104,6 +108,41 @@ def count_facts():
     }
 
 
+def bind_materials(mapping):
+    """Bind scaled image copies, leaving vendor textures untouched."""
+    import re
+
+    images = {}
+    bound = 0
+    for material in bpy.data.materials:
+        key = re.sub(r"^(?:mi|m)_", "", material.name, flags=re.I).lower()
+        path = mapping.get(key)
+        if not path:
+            continue
+        if path not in images:
+            image = bpy.data.images.load(path, check_existing=True).copy()
+            width, height = image.size
+            factor = min(1.0, 512 / max(width, height))
+            if factor < 1:
+                image.scale(max(1, round(width * factor)), max(1, round(height * factor)))
+            image.pack()
+            images[path] = image
+        material.use_nodes = True
+        nodes = material.node_tree.nodes
+        principled = next((node for node in nodes if node.type == "BSDF_PRINCIPLED"), None)
+        if principled is None:
+            principled = nodes.new("ShaderNodeBsdfPrincipled")
+            output = next((node for node in nodes if node.type == "OUTPUT_MATERIAL"), None)
+            if output is None:
+                output = nodes.new("ShaderNodeOutputMaterial")
+            material.node_tree.links.new(principled.outputs["BSDF"], output.inputs["Surface"])
+        texture = nodes.new("ShaderNodeTexImage")
+        texture.image = images[path]
+        material.node_tree.links.new(texture.outputs["Color"], principled.inputs["Base Color"])
+        bound += 1
+    return bound
+
+
 def export_glb(output):
     output.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
@@ -132,9 +171,14 @@ def main():
         raise SystemExit(f"missing source: {source}")
     reset_scene()
     import_source(source, args.scale)
+    for obj in list(bpy.data.objects):
+        if obj.type == "MESH" and is_helper(pathlib.Path(obj.name)):
+            bpy.data.objects.remove(obj, do_unlink=True)
     if not bpy.data.objects:
         raise SystemExit(f"no objects imported: {source}")
+    bound = bind_materials(json.loads(pathlib.Path(args.material_map).read_text(encoding="utf-8"))) if args.material_map else 0
     facts = count_facts()
+    facts["bound_materials"] = bound
     if not facts["meshes"] and not facts["armatures"]:
         raise SystemExit(f"no meshes or armatures imported: {source}")
     facts["normalized"] = normalize_origin() if args.normalize else False

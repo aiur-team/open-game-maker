@@ -13,7 +13,17 @@ export * from './notifications.js';
 export * from './room.js';
 export * from './net.js';
 export * from './net-events.js';
-export { BoundaryVerdict, CommitOp, CommitResult, GAMES_ROOT, PACKAGES_ROOT, gameFolder } from './commit.js';
+export {
+  BoundaryVerdict,
+  CommitOp,
+  CommitResult,
+  GAMES_ROOT,
+  PACKAGES_ROOT,
+  ROOT_GAME_PATH,
+  gameFolder,
+  gameSourcePath,
+  gameSourcePrefix,
+} from './commit.js';
 export * from './bridge.js';
 export * from './game.js';
 export * from './input.js';
@@ -52,3 +62,22 @@ export * from './image-slots.js';
 export * from './scene.js';
 export * from './game-headers.js';
 export * from './editor-library.js';
+export * from './assets-allowlist.js';
+export * from './published-play-link.js';
+export * from './asset-scope.js';
+export * from './private-catalogue-tile.js';
+export * from './supported-games.js';
+export * from './owned-data.js';
+export * from './repository-binding.js';
+export { AssetDecision, AssetDecisions, serializeAssetDecisions, updateAssetDecisions } from './asset-decisions.js';
+export { changedSelectionDecisions } from './asset-decisions.js';
+export { assetDecisionResolver, assetDislikesForDecisions } from './asset-decisions.js';
+export * from './portable.js';
+export * from './handheld.js';
+export * from './input-profile.js';
+export * from './devices.js';
+export * from './portable-bundle.js';
+export * from './executor-thread.js';
+export * from './wasm-runtime.js';
+export * from './ui-library.js';
+export * from './game-csp.js';

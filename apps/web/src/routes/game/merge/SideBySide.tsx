@@ -46,21 +46,28 @@ export function FramePreview({
     const container = containerRef.current;
     if (container === null) return;
     const live: { controller?: GameFrameController } = {};
-    const controller = mountGameFrame({
-      container,
-      gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
-      gameId,
-      buildId: snapshot.buildId,
-      mode: 'play',
-      build: 'test',
-      design: snapshot,
-      onState: (next) => {
-        setState(next);
-        if (next.bridgeState === 'ready' && entityId !== undefined) live.controller?.select([entityId]);
-      },
-    });
-    live.controller = controller;
-    return () => controller.dispose();
+    try {
+      const controller = mountGameFrame({
+        container,
+        gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
+        gameId,
+        buildId: snapshot.buildId,
+        authenticatedAssets: true,
+        mode: 'play',
+        build: 'test',
+        design: snapshot,
+        onState: (next) => {
+          setState(next);
+          if (next.bridgeState === 'ready' && entityId !== undefined) live.controller?.select([entityId]);
+        },
+      });
+      live.controller = controller;
+    } catch {
+      setState({ bridgeState: 'error', dropped: 0 });
+    }
+    return () => {
+      live.controller?.dispose();
+    };
   }, [entityId, gameId, snapshot]);
 
   return (

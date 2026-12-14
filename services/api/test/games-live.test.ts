@@ -5,7 +5,6 @@ import { ensureMainBranch } from '../src/design/store.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
 const now = '2026-11-18T05:00:00.000Z';
-const family = 'f_85400000-0000-4000-8000-000000000001';
 const user = 'u_85400000-0000-4000-8000-000000000001';
 const live = 'g_85400000-0000-4000-8000-000000000001';
 const draft = 'g_85400000-0000-4000-8000-000000000002';
@@ -13,13 +12,11 @@ const draft = 'g_85400000-0000-4000-8000-000000000002';
 // Status (#854): "is everything in prod?" is answered per game in the menu, from whether it has a published release.
 it('marks the games that have a published release as live', async () => {
   const deps = makeDeps();
-  deps.db.insert(schema.families).values({ id: family, name: 'F', ownerUserId: user, createdAt: now }).run();
   for (const id of [live, draft])
     deps.db
       .insert(schema.games)
       .values({
         id,
-        familyId: family,
         ownerId: user,
         title: id,
         visibility: 'private',
@@ -79,7 +76,6 @@ it('marks the games that have a published release as live', async () => {
     {
       kind: 'user',
       userId: user,
-      familyId: family,
       platformRole: 'none',
       capability: 'creator',
       email: 'u@example.test',

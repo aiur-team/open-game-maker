@@ -26,7 +26,7 @@ describe('weekly admission', () => {
         .values({ email: 'tester@example.test', role: 'maker', addedBy: 'env', addedAt: date.toISOString() })
         .run();
       deps.db.insert(schema.weeklyJobBudgets).values({ email: 'tester@example.test', newGames: 0, edits: 0 }).run();
-      const actor = { userId: ids.creator, familyId: ids.family, platformRole: 'none', capability: 'creator' } as const;
+      const actor = { userId: ids.creator, platformRole: 'none', capability: 'creator' } as const;
       const request = { gameId: ids.game, branchId: 'main', kind, complexity: 1, plan, start: 'now' } as const;
       try {
         await admit(
@@ -53,7 +53,7 @@ describe('weekly admission', () => {
   );
   it.each(['new_game', 'feature'] as const)('admits a fresh %s without an implicit daily cost cap', async (kind) => {
     const deps = worked();
-    const actor = { userId: ids.creator, familyId: ids.family, platformRole: 'none', capability: 'creator' } as const;
+    const actor = { userId: ids.creator, platformRole: 'none', capability: 'creator' } as const;
     const request = { gameId: ids.game, branchId: 'main', kind, complexity: 5, plan, start: 'now' } as const;
     const admission = {
       db: deps.db,
@@ -67,7 +67,7 @@ describe('weekly admission', () => {
 
   it('retains an operator-configured default daily allowance without a user row', async () => {
     const deps = worked();
-    const actor = { userId: ids.creator, familyId: ids.family, platformRole: 'none', capability: 'creator' } as const;
+    const actor = { userId: ids.creator, platformRole: 'none', capability: 'creator' } as const;
     const request = {
       gameId: ids.game,
       branchId: 'main',
@@ -89,9 +89,9 @@ describe('weekly admission', () => {
   it('retains an explicitly configured family cost cap', async () => {
     const deps = worked();
     deps.db
-      .insert(schema.familyBudgetSettings)
+      .insert(schema.budgetSettings)
       .values({
-        familyId: ids.family,
+        id: 'instance',
         resetZone: ZONE,
         unitLabel: 'Energy',
         microUsdPerUnit: 100_000,
@@ -101,7 +101,7 @@ describe('weekly admission', () => {
         hardCapMultiplier: 1,
       })
       .run();
-    const actor = { userId: ids.creator, familyId: ids.family, platformRole: 'none', capability: 'creator' } as const;
+    const actor = { userId: ids.creator, platformRole: 'none', capability: 'creator' } as const;
     const request = {
       gameId: ids.game,
       branchId: 'main',
@@ -139,7 +139,7 @@ describe('weekly admission', () => {
       .values({ email: 'tester@example.test', role: 'maker', addedBy: 'env', addedAt: date.toISOString() })
       .run();
     deps.db.insert(schema.weeklyJobBudgets).values({ email: 'tester@example.test', newGames: 1, edits: 20 }).run();
-    const actor = { userId: ids.creator, familyId: ids.family, platformRole: 'none', capability: 'creator' } as const;
+    const actor = { userId: ids.creator, platformRole: 'none', capability: 'creator' } as const;
     const request = {
       gameId: ids.game,
       branchId: 'main',

@@ -1,80 +1,106 @@
 ---
 name: gm-vfx
-description: Load when a game needs an authored effect (fire, torch, spell cast, item aura, hit) or tunes the effects budget. Effects are Effekseer files written by script and exported headless, drawn by @gm/sdk/vfx.
+description: Load when a game needs a visual effect - a hit spark, slash, explosion, spell, pickup burst, status aura, fire or torch, ambient motes, a damage or low-health screen effect, post-processing - or when a creator note says effects look weak, muddy, noisy or wrong. Picks the effect source (pixelfx library, Effekseer, HD-2D particles, Fx3d), sets the look, caps and verification. Frame-rate rules are gm-performance.
 ---
 
-# Effects with Effekseer
+# Visual effects
 
-`@gm/sdk/vfx` plays [Effekseer](https://github.com/effekseer/Effekseer) effects (MIT) over a Phaser or three.js game.
-Use it for authored, one-place effects: campfires, torches, casts, hits, item auras. Ambient wind, leaves and motes stay
-in `@gm/sdk/hd2d` particles, and glow stays in the game's lights. Never write a particle system in a game.
+Effects come from the SDK's four effect systems, never from a particle system written in the game. Pick the source
+first, take the game's palette and pixel size, cap it, warm it, and prove it frame by frame. Hit-feedback timing (how
+many frames of hit-stop, flash and shake per tier) is gm-game-feel; frame budgets, quality tiers, pooling and warm-up
+are gm-performance; this skill is what the effect is and how it looks.
 
-## Play effects
+## Pick the source
 
-The runtime (about 410 KB gzipped) loads when a scene first calls `createVfx`, so create it only in scenes that use
-effects, and `destroy()` it when the scene ends.
+| Need | Source | How |
+|---|---|---|
+| Pixel-art one-shots and loops: hits, slashes, explosions, pickups, status, spells, weather, UI pops | pixelfx library in `@gm/sdk/fx` (232 effects, 21 families) | find it with `fx-sheet.mjs --list`, bake frames with `renderEffect`, play as a sprite sheet |
+| An authored effect at one place, in either engine: campfire, torch, cast, aura on a weapon | Effekseer via `@gm/sdk/vfx` | [references/effekseer.md](references/effekseer.md) |
+| Ambient air: leaves, motes, embers, wind | `@gm/sdk/hd2d` particles (presets `forest-leaves`, `forest-motes`, `soft-motes`, `campfire-embers`) | gm-hd2d |
+| three.js world puffs, sparks, flashes, dirt, rings, cracks, scorch decals | `Fx3d` in `@gm/sdk/fx` (one InstancedMesh per kind) | plan particles and `reserve(n)` impact sets before `build()` |
+| A burst Phaser's own emitter does well (bullet casings, coins) | Phaser 4 `ParticleEmitter`, one per effect, reused | cap with `maxAliveParticles`, never `maxParticles` ([below](#caps)) |
 
-```ts
-import { createVfx, phaserCamera } from '@gm/sdk/vfx';
-import wasmUrl from '@gm/sdk/vfx/effekseer.wasm?url';
+Search tools too: `gm assets search <effect words> --kind tool --use all` finds catalogued libraries and techniques
+(weather, dissolve, palette-preserving light) to use or port before you write one.
 
-const palette = ['#3a1408', '#a8320c', '#f07818', '#ffc040', '#fff0c0']; // from the game's art
-const vfx = await createVfx({ canvas: game.canvas, wasmUrl, pixelSize: 3, palette });
-await vfx.load('campfire', 'vfx/campfire.efk', 24); // 24 world pixels per authored unit
-const fire = vfx.play('campfire', camp.x, camp.y); // world pixels; null when off or at the cap
-// every frame, after the camera moves:
-vfx.setCamera(phaserCamera(scene.cameras.main));
-vfx.frame(deltaMs);
-// on shutdown:
-vfx.destroy();
+Nothing fits? Clone the closest pixelfx effect or Effekseer starter into a variant (gm-asset-variants: clone, never
+edit originals) before you author from scratch. A new 2D effect sheet from Sprite Forge follows gm-asset-variants'
+generation rules. Never build an effect from a paid pack's textures.
+
+## pixelfx in a game
+
+From the game directory (it imports the game's own `@gm/sdk`):
+
+```sh
+node .claude/skills/gm-vfx/scripts/fx-sheet.mjs --list hit spark          # names, size, length, description
+node .claude/skills/gm-vfx/scripts/fx-sheet.mjs impacts/hit-spark impacts/crit-hit melee/sword-slash \
+  --palette '#3a1408,#a8320c,#f07818,#ffc040,#fff0c0' --frames 8 --out shots/fx/options.png
 ```
 
-- **Files:** copy each `.efk` and the `Texture/` folder it uses into the game's public files, side by side. For a
-  starter: `cp -r .claude/skills/gm-vfx/effects/{campfire.efk,Texture} public/vfx/`.
-- **Positions:** Phaser worlds use world pixels (y down); `handle.moveTo(x, y)` follows a moving thing, such as a
-  weapon. In three.js pass `threeCamera(camera)` and world units.
-- **Pixel games:** set `pixelSize` to the art's scale, so effects render that coarse and upscale with hard pixels. Add a
-  `palette` (5–6 colours from the game's art, at most 16) to clamp every kept pixel to it, opaque. Faint pixels under
-  `alphaCutoff` (0.25 with a palette) are dropped. A soft glow becomes a hard disc under a palette, so leave glow nodes
-  out of pixel effects and let the game's light do it.
-- **Layering:** effects draw on their own canvas over the game, above every sprite. Put an effect where nothing should
-  cover it (flames, sparks, motes, a cast at the hand), not behind scenery.
+Open the sheet and pick by looking (one row per effect, frames left to right). In the game, bake each effect once
+during loading and play it as a sprite animation:
 
-## Budget
+```ts
+import { loadEffect, renderEffect, toPhaserTexture } from '@gm/sdk/fx';
+const spark = renderEffect(await loadEffect('impacts/hit-spark'), { seed: 7, palette: GAME_PALETTE });
+const key = toPhaserTexture(scene, 'fx-hit-spark', spark); // one sheet, frames left to right
+scene.anims.create({ key, frames: scene.anims.generateFrameNumbers(key), frameRate: spark.fps, repeat: spark.loop ? -1 : 0 });
+```
 
-- **Caps:** `maxEffects` (24) effects play at once; `play` refuses past it. `maxInstances` (800) and `maxSprites` (1600)
-  cap Effekseer's particles for the scene.
-- **Governor:** slow frames step quality from high to low (half the effects; the oldest stop) to off (canvas hidden).
-  It uses the same 30 fps budget as HD-2D. Start phones at `pickQuality(...)` from `@gm/sdk/hd2d`.
-- **Cost:** `vfx.stats()` gives effects, instances and the last frame's `updateMs` and `drawMs`. Campfire, cast and
-  legendary together simulate in about 0.4 ms per frame under a 4x CPU slowdown.
-- **WebKit:** WebKit is Kevin's phone. Before shipping a scene with effects, run its scenario in WebKit (gm-qa) for
-  at least 30 s and check it does not freeze.
+Bake two or three seeds of the busiest effects and pick one per play, so repeats differ. In three.js, put the baked
+frames on a camera-facing sprite with `NearestFilter`. `meta.origin` is the effect's anchor: line it up with the
+contact point, not the sprite centre.
 
-## Author an effect
+## Look
 
-Effects are written as `.efkproj` XML by Python and exported to `.efk` by the editor's command line, with no GUI and
-no display. Never use a paid pack's textures. The starters need none of this and work offline; a new effect needs the
-editor, which `fetch` downloads, so author on a host with network (or one where `GM_EFFEKSEER_HOME` already holds it).
-Paths below are from a game repo; in the Game Maker repo drop `.claude/`.
+Read [references/effect-craft.md](references/effect-craft.md) before tuning: three beats (anticipation, a 1–3 frame
+impact, a long ease-out dissipation), starting lengths per effect type, value contrast at phone size, telegraph
+colour, never covering the player or the board, damage-direction and low-health screen effects, the flash limit and
+reduce-motion. The rules that carry creator preferences: palette from the game's art and crisp bands with no fuzz on
+pixel art (`pixel-finish`), never stretched (`image-distortion`), one accent per context for telegraphs
+(`context-accent-colour`), effects never draw or hide controls (`controller-layer`, `preserve-functional-controls`).
 
-1. Once per host, fetch the pinned editor (Effekseer 1.80.8 Linux, checksum verified):
-   `.claude/skills/gm-vfx/scripts/effekseer.sh fetch`.
-2. Write the effect with `Generator` from `scripts/efkgen.py`: each `node()` is one sprite emitter (lifetime, spawn
-   rate, spawn shape, velocity, size, colour ramp, fades, blend). Start from `scripts/effects.py`, which builds the
-   starters, and keep each effect a function there.
-3. Write the projects and export them:
-   `python3 -I .claude/skills/gm-vfx/scripts/effects.py <dir>`, then
-   `.claude/skills/gm-vfx/scripts/effekseer.sh export <dir>/*.efkproj`. `effects.py` copies the textures into
-   `<dir>/Texture`. Keep the `.efkproj` out of the game; ship the `.efk` and `Texture/` side by side.
-4. Look at it in the game at phone size (gm-verify) and tune. Times are frames at 60 fps; one unit is what `scale`
-   makes it at load.
+For the directional hit-spark and debris starter, run `python3 skills/gm-vfx/scripts/effects.py <outdir>` and export
+`<outdir>/hit-spark.efkproj` with `skills/gm-vfx/scripts/effekseer.sh export <outdir>/hit-spark.efkproj`. Copy the
+resulting `hit-spark.efk` and `Texture/` beside each other. The generator accepts a horizontal direction and
+`small`, `medium` or `large` feel tier; the effect is one-shot.
 
-Starters in `effects/`, already exported:
-- `campfire`: flickering flames, a core glow and rising sparks.
-- `torch`: a smaller campfire with fewer sparks.
-- `cast`: a one-second spell cast, with motes gathering, a flash, a star flare and a spark burst.
-- `legendary`: gold motes, glints and a breathing glow along a two-unit blade, to sit on a legendary weapon's outline
-  and tint.
+## Caps
 
-The textures are Effekseer's CC0 samples. Credit "Effekseer" in the game's credits.
+Every effect source runs under a hard cap and drops the oldest when full; an uncapped burst is a defect even if the
+test scene looks fine.
+
+- Effekseer: `maxEffects` 24 (12 at `low`), `maxInstances` 800, `maxSprites` 1600 per scene.
+- HD-2D particles: the preset caps; `low` keeps about 40 % of `high` (gm-hd2d).
+- Phaser emitters: `maxAliveParticles` is the live cap; `maxParticles` is a lifetime total, so an emitter that reaches
+  it never fires again. Call `emitter.reserve(n)` during loading to pre-fill the pool.
+- Fx3d: particles are planned before `build()`; `reserve(n)` makes n reusable impact sets.
+- Game-side pools (bullets, debris, damage numbers) and their caps: gm-performance.
+
+Starting ceiling per scene on a phone: about 300 visible particles and 8 active emitters, soft (blended, overlapping)
+particles under 80. Measure before raising it (gm-performance).
+
+## Verify
+
+1. **Look at the options before building:** the `fx-sheet.mjs` sheet, or for Effekseer a `gm run` still of each
+   candidate. Creator-facing choices go through gm-design-review with media on every option.
+2. **Frames, not adjectives:** drive the moment with `gm run --inputs inputs.json --record 3s --record-fps 60` and tile
+   it with `--timeline <t>:<t+0.6>:0.0167`. Check: the impact frame is the brightest; the effect is gone by its
+   planned length; nothing covers the player or the board; repeats differ.
+3. **Phone sizes:** gm-verify (stills at the four touch sizes, a clip for the phone); `gm look shell` must still pass
+   board fill with effects playing.
+4. **Cost:** `vfx.stats()` (`updateMs`, `drawMs`, effects, instances) during the busiest moment, and the frame-time
+   probe in gm-performance on a stress scenario (every effect at its cap). Report the numbers.
+5. **Tests:** `python3 -I -m unittest discover -s .claude/skills/gm-vfx/tests` after changing `efkgen.py` or
+   `effects.py`; `node --test .claude/skills/gm-vfx/tests/fx-sheet.test.mjs` after changing the sheet script.
+6. Report each unchecked item as unchecked (real iPhone, sound), never as passed.
+
+## References
+
+- [references/effekseer.md](references/effekseer.md): play, budget and script authoring of Effekseer effects.
+- [references/effect-craft.md](references/effect-craft.md): timing, readability, screen effects, sources.
+- On demand: `vendor/phaser/particles`, `vendor/phaser/filters-and-postfx`, `vendor/threejs/threejs-postprocessing`,
+  `vendor/threejs/threejs-materials` (additive and transparent materials), `vendor/threejs/threejs-textures`.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm look shell`, `gm run`; scripts: `scripts/effects.py`, `scripts/effekseer.sh`, `scripts/efkgen.py`, `scripts/fx-sheet.mjs`.

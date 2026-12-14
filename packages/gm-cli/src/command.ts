@@ -21,7 +21,7 @@ export type GmContext = {
   skillsDir: string | null;
   config: GmConfig;
   /** Executable-only backstop for a wedged browser transport. */
-  onTestTimeout?: () => void;
+  onTestTimeout?: (exitCode?: number) => void;
   json: boolean;
   limit: number;
   fields: string[] | null;
@@ -52,8 +52,8 @@ export type GmCommand = {
   run(ctx: GmContext, args: string[], flags: Record<string, unknown>): Promise<number>;
 };
 
-/** Exit codes: 0 ok, 1 a check failed, 2 refused, 3 timed out, 4 became moot. */
-export const EXIT = { ok: 0, failed: 1, usage: 2, timeout: 3, moot: 4 } as const;
+/** Exit codes: 0 ok, 1 a check failed, 2 refused, 3 timed out, 4 became moot, 75 host problem (retry later). */
+export const EXIT = { ok: 0, failed: 1, usage: 2, timeout: 3, moot: 4, host: 75 } as const;
 
 /** Refusal or bad usage: printed as one line `<cause>. Try: <suggestion>` and exit 2. */
 export class UsageError extends Error {

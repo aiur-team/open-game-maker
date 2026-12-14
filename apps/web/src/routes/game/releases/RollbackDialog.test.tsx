@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Release } from '@ogm/contracts/browser';
 
+import { rawControls } from '../../../test/library-controls';
+
 import { RollbackDialog } from './RollbackDialog';
 
 const release: Release = {
@@ -44,6 +46,8 @@ describe('RollbackDialog', () => {
 
     const confirm = screen.getByRole('button', { name: 'Roll back to 1.0.0' });
     expect(confirm).toBeDisabled();
+    expect(confirm).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+    expect(rawControls()).toEqual([]);
     await act(async () => resolvePreview(json({ affectedSaves: 3 })));
 
     expect(await screen.findByText('3 saves will stop loading until you publish again.')).toBeVisible();

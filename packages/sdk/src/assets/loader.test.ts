@@ -131,6 +131,19 @@ function fetchFor(value: unknown = manifest) {
 }
 
 describe('AssetLoader', () => {
+  it('recovers a manifest after a temporary host failure', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json(manifest));
+    const loader = new AssetLoader({
+      manifestUrl: 'https://game.test/assets/manifest.json',
+      tier: 'desktop',
+      fetch: fetcher,
+    });
+    await expect(loader.load()).resolves.toEqual(manifest);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
   it('calls the default browser fetch with its global receiver', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(function (this: unknown) {
       expect(this).toBe(globalThis);
@@ -143,7 +156,10 @@ describe('AssetLoader', () => {
       fetchSpy.mockRestore();
     }
   });
-  it('loads a private preview lazy group without persisting its files', async () => {
+  it.each([
+    'https://game.test/p/game/pv-secret/assets/manifest.json',
+    'https://game.test/d/game/build/secret/assets/manifest.json',
+  ])('loads private assets without persisting files: %s', async (manifestUrl) => {
     const grouped = structuredClone(manifest);
     grouped.assets['castle/tower-base']!.phase = 'lazy:backdrop-nim';
     const cacheStorage = { open: vi.fn(async () => ({ put: vi.fn() }) as unknown as Cache) };
@@ -153,13 +169,42 @@ describe('AssetLoader', () => {
       return new Response(fileBytes);
     });
     const loader = new AssetLoader({
-      manifestUrl: 'https://game.test/p/game/pv-secret/assets/manifest.json',
+      manifestUrl,
       tier: 'desktop',
       fetch: fetcher,
       cacheStorage,
     });
     await loader.loadGroup('backdrop-nim');
     expect(cacheStorage.open).not.toHaveBeenCalled();
+  });
+  it('loads lazy assets when the browser denies access to CacheStorage', async () => {
+    const grouped = structuredClone(manifest);
+    grouped.assets['castle/tower-base']!.phase = 'lazy:backdrop-nim';
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('manifest.json')) return Response.json(grouped);
+      if (String(input).endsWith('cache-plan.json')) return new Response(null, { status: 404 });
+      return new Response(fileBytes);
+    });
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      get() {
+        throw new DOMException('CacheStorage is unavailable in a sandboxed frame', 'SecurityError');
+      },
+    });
+    try {
+      const loader = new AssetLoader({
+        manifestUrl: 'https://game.test/assets/manifest.json',
+        tier: 'desktop',
+        fetch: fetcher,
+      });
+      const progress = vi.fn();
+      await expect(loader.loadGroup('backdrop-nim', progress)).resolves.toBeUndefined();
+      expect(progress).toHaveBeenLastCalledWith({ loaded: 1, total: 1 });
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'caches', original);
+      else Reflect.deleteProperty(globalThis, 'caches');
+    }
   });
   it('treats a case-insensitive HTML plan fallback as absent', async () => {
     const grouped = structuredClone(manifest);
@@ -382,7 +427,7 @@ describe('AssetLoader', () => {
     });
     await loader.load();
 
-    expect(ASSETS_SCHEMA_MINOR).toBe(7);
+    expect(ASSETS_SCHEMA_MINOR).toBe(8);
     expect(loader.resolve('content-addressed/model')).toMatchObject({
       file,
       url: `https://game.test/a/${digest}.glb`,
@@ -448,6 +493,26 @@ describe('AssetLoader', () => {
     expect(() => loader.resolve('castle/tower-alt')).toThrow('low → mobile → desktop → *');
   });
 
+  it('uses Mini or shared files on the Mini tier', async () => {
+    const miniManifest = structuredClone(manifest);
+    miniManifest.tiers.push('mini');
+    miniManifest.files['sound-mini.mp3'] = { bytes: 4, decoders: [] };
+    miniManifest.assets['audio/mini-theme'] = {
+      file: { mini: 'sound-mini.mp3', '*': 'sound.ogg' },
+      license: { id: 'CC0-1.0', use: 'any' },
+    };
+    const loader = new AssetLoader({
+      manifestUrl: 'https://game.test/assets/manifest.json',
+      tier: 'mini',
+      fetch: fetchFor(miniManifest),
+    });
+    await loader.load();
+
+    expect(loader.resolve('audio/mini-theme').file).toBe('sound-mini.mp3');
+    expect(loader.resolve('audio/theme').file).toBe('sound.ogg');
+    expect(() => loader.resolve('monsters/yeti')).toThrow(AssetUnavailable);
+  });
+
   it('returns independent hierarchies for named and whole-model assets', async () => {
     const root = new Group();
     const child = new Mesh();
@@ -470,6 +535,27 @@ describe('AssetLoader', () => {
     expect(named.children[0]?.position.x).toBe(3);
     expect(whole.children[0]?.children).toHaveLength(2);
     expect(whole).not.toBe(root);
+  });
+
+  it('builds a THREE.LOD from the tier file and its coarser levels, and preloads every level', async () => {
+    const levels = structuredClone(manifest);
+    levels.files['monster-yeti.desktop.lod1.glb'] = { bytes: 4, decoders: ['meshopt'] };
+    levels.assets['monsters/yeti']!.lod = { desktop: ['monster-yeti.desktop.lod1.glb'] };
+    const fetch = fetchFor(levels);
+    gltfSpies.parse.mockImplementation(async () => ({ scene: new Group().add(new Mesh()) }));
+    const desktop = new AssetLoader({ manifestUrl: 'https://game.test/assets/manifest.json', tier: 'desktop', fetch });
+    await desktop.load();
+
+    expect(desktop.resolve('monsters/yeti').lod).toEqual(['monster-yeti.desktop.lod1.glb']);
+    await desktop.preload(['monsters/yeti']);
+    expect(fetch).toHaveBeenCalledWith('https://game.test/assets/monster-yeti.desktop.lod1.glb', undefined);
+    const lod = await desktop.lod('monsters/yeti', [12]);
+    expect(lod.levels.map((level) => level.distance)).toEqual([0, 12]);
+    expect((await desktop.lod('monsters/yeti', [])).levels).toHaveLength(1);
+
+    const mobile = new AssetLoader({ manifestUrl: 'https://game.test/assets/manifest.json', tier: 'mobile', fetch });
+    await mobile.load();
+    expect(mobile.resolve('monsters/yeti').lod).toBeUndefined();
   });
 
   it('configures meshopt without importing KTX2 for an ordinary GLB', async () => {

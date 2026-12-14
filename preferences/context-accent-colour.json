@@ -1,0 +1,15 @@
+{
+  "id": "context-accent-colour",
+  "date": "2026-11-27",
+  "quote": "let's choose single blue for all chat elements. and generally let's try to limit UI elements to a single color within a given context.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1395#issuecomment-7230460916",
+  "scope": "all",
+  "topic": "ui-context-accent-colour",
+  "value": "one-accent-per-context-chat-blue",
+  "owner_ticket": 1449,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review the chat blue and the single accent per context; automated token and parity checks are owned by ticket 1449."
+  },
+  "status": "active"
+}

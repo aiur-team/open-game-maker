@@ -1,0 +1,202 @@
+/* Ported from CatFlag.html and catalogue.css. */
+.ogm-asset-flag-scrim {
+  position: fixed;
+  /* The artboard keeps the detail header (Back, title) clear above the scrim. */
+  inset: 72px 0 0;
+  z-index: 40;
+  background: var(--catalogue-flag-scrim);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+.ogm-asset-flag,
+.ogm-asset-flag-error {
+  /* Keep the 444px sheet above the pinned chat and below the header. */
+  --ogm-asset-flag-top: max(72px, calc(100dvh - 444px - var(--executor-chat-clearance, 0px)));
+}
+.ogm-asset-flag {
+  z-index: 41;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--executor-chat-clearance, 0px);
+  top: var(--ogm-asset-flag-top);
+  max-width: 560px;
+  margin-inline: auto;
+  box-sizing: border-box;
+  border: 1px solid;
+  border-color: var(--catalogue-border-light) var(--catalogue-flag-border-dark);
+  border-radius: 28px 28px 0 0;
+  padding: 12px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  background: var(--catalogue-panel-fill);
+  box-shadow: 0 6px 18px var(--catalogue-flag-shadow);
+  backdrop-filter: blur(22px) saturate(1.4);
+  color: var(--ink);
+  font-family: Nunito, sans-serif;
+}
+.ogm-asset-flag-handle {
+  align-self: center;
+  width: 44px;
+  height: 5px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--catalogue-flag-handle);
+}
+.ogm-asset-flag-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ogm-asset-flag-header > img {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.ogm-asset-flag-heading {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-asset-flag-title {
+  font:
+    600 18px/1.2 Fredoka,
+    sans-serif;
+}
+.ogm-asset-flag-pack {
+  font:
+    600 13px/1.35 Nunito,
+    sans-serif;
+  color: var(--catalogue-flag-pack);
+}
+.ogm-asset-flag-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+}
+.ogm-asset-flag-games {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ogm-asset-flag-game {
+  position: relative;
+  aspect-ratio: 4/3;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--catalogue-flag-tile);
+  color: var(--ink);
+  opacity: 0.75;
+}
+.ogm-asset-flag-game[aria-pressed='true'] {
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--blue-b);
+}
+.ogm-asset-flag-game > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ogm-asset-flag-shade {
+  position: absolute;
+  inset: 0;
+  background: var(--catalogue-flag-shade);
+}
+.ogm-asset-flag-name {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  font:
+    700 14px/1.05 Fredoka,
+    sans-serif;
+  text-align: left;
+  text-shadow: 0 2px 8px var(--catalogue-flag-name-shadow);
+}
+.ogm-asset-flag-check {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--blue-b);
+  color: var(--catalogue-on-blue);
+}
+.ogm-asset-flag-check svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.ogm-asset-flag-composer {
+  padding: 12px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid;
+  border-color: var(--catalogue-border-light) var(--catalogue-flag-border-dark);
+  border-radius: 24px;
+  background: var(--catalogue-flag-composer);
+}
+.ogm-asset-flag-composer textarea {
+  min-height: 96px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font:
+    600 16px/1.4 Nunito,
+    sans-serif;
+}
+.ogm-asset-flag-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ogm-asset-flag-actions > span {
+  flex: 1;
+}
+.ogm-asset-flag-attach {
+  background: var(--catalogue-flag-attach);
+}
+.ogm-asset-flag-button[aria-pressed='true'] {
+  background: var(--blue-b);
+  color: var(--catalogue-on-blue);
+}
+.ogm-asset-flag-send {
+  background: var(--blue-b);
+  color: var(--catalogue-on-blue);
+}
+.ogm-asset-flag-send:disabled {
+  opacity: 0.5;
+}
+.ogm-asset-flag-error {
+  position: fixed;
+  z-index: 42;
+  left: 14px;
+  right: 14px;
+  top: calc(var(--ogm-asset-flag-top) - 40px);
+  margin: 0;
+  color: var(--ink);
+  font:
+    700 14px/1.3 Nunito,
+    sans-serif;
+  text-align: center;
+}

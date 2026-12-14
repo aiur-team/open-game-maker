@@ -35,23 +35,17 @@
   transform: translate(-50%, -100%);
 }
 
-.map-editor button {
+.map-groups button,
+.map-items button {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
   background: var(--scene-chip-fill);
   color: var(--ink);
 }
 
-.map-editor button:disabled {
-  opacity: 0.4;
-}
-
-.map-editor button .icon {
+.map-layers .icon {
   display: grid;
   width: 24px;
   height: 24px;
@@ -62,9 +56,7 @@
   display: flex;
   gap: 6px;
   padding: 6px;
-  border: 1px solid var(--scene-chip-rule);
   border-radius: 999px;
-  background: var(--map-glass);
 }
 
 .map-topbar {
@@ -77,18 +69,7 @@
   transform: translateX(-50%);
 }
 
-.map-save:not(:disabled) {
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-}
-
-.map-editor [aria-pressed='true'],
-.map-editor .map-tools [aria-pressed='true'] {
-  background: var(--yellow-b);
-  color: var(--dark);
-}
-
-.map-tray {
+.map-editor > .map-tray {
   position: absolute;
   z-index: 1;
   right: 12px;
@@ -100,9 +81,7 @@
   max-width: 880px;
   margin: 0 auto;
   padding: 12px;
-  border: 1px solid var(--scene-chip-rule);
   border-radius: 24px;
-  background: var(--map-glass);
 }
 
 .map-groups,
@@ -159,28 +138,9 @@
   list-style: none;
 }
 
-.map-layers button {
-  display: flex;
-  justify-content: flex-start;
-  gap: 12px;
-  width: 100%;
-  padding: 0 14px;
-  border-radius: 12px;
-  font: inherit;
-}
-
-.map-layers button[aria-pressed='true'] {
-  background: var(--scene-chip-fill);
-  color: var(--ink);
-}
-
-.map-layers button[aria-pressed='false'] {
-  color: var(--muted);
-}
-
 /* Where the centred tray would reach the chat bubble in the bottom-right corner, it stops short of it. */
 @media (max-width: 1040px) {
-  .map-tray {
+  .map-editor > .map-tray {
     right: 76px;
   }
 }

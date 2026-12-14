@@ -12,8 +12,8 @@ scratch=$(mktemp -d)
 server_pid=
 trap '[[ -n $server_pid ]] && kill $server_pid 2> /dev/null; rm -rf -- "$scratch"' EXIT
 
-export HOME=$scratch/home
-export OGM_ENV_DIR=$HOME/.config/ogm/env
+export OGM_ENV_DIR=$scratch/env
+export OGM_QA_ROOT=$scratch/qa
 mkdir -p "$OGM_ENV_DIR"
 printf 'OGM_API_PORT=1\nOGM_INTERNAL_TOKEN=internal-token-for-qa-tests\n' > "$OGM_ENV_DIR/api.env"
 printf 'OGM_GAMES_ORIGIN=https://games.example:10000\n' > "$OGM_ENV_DIR/games.env"
@@ -69,13 +69,13 @@ chmod +x "$scratch/gm"
 export OGM_GM=$scratch/gm
 export GM_LOG=$scratch/gm.log
 
-"$qa" blobs --api "$api" --clients 3 > "$scratch/out.txt" 2> "$scratch/err.txt" ||
+"$qa" blobs --api "$api" --clients 3 --storage-states "$scratch/host.json,$scratch/guest1.json,$scratch/guest2.json" > "$scratch/out.txt" 2> "$scratch/err.txt" ||
   fail "ogm-qa failed: $(cat "$scratch/err.txt")"
 url=https://games.example:10000/g/g_blobs/build_new/
-run=$HOME/.local/state/ogm/qa/blobs/build_new
+run=$OGM_QA_ROOT/blobs/build_new
 game=$checkout/games/blobs
 expected="$game | qa open --url $url --out $run
-$game | qa room --url $url --journey $journeys/online-2p.json --clients 3 --out $run
+$game | qa room --url $url --journey $journeys/online-2p.json --clients 3 --out $run --storage-states $scratch/host.json,$scratch/guest1.json,$scratch/guest2.json
 $game | qa drive --url $url --journey $journeys/solo-cpu.json --out $run
 $game | qa playtest . --all-modes --url $url --out $run/playtest
 $game | qa look --out $run
@@ -83,6 +83,7 @@ $game | qa look --report --out $run"
 assert_eq "$expected" "$(cat "$GM_LOG")" 'open, one command per journey by kind, every mode played, look, then the report, from the game folder'
 assert_grep "report $run/qa-report.md" "$scratch/out.txt"
 assert_not_grep 'internal-token-for-qa-tests' "$scratch/out.txt"
+assert_not_grep '/grant/' "$scratch/out.txt"
 
 # A failed step still runs the rest, so the report covers everything, and the run exits 1.
 : > "$GM_LOG"

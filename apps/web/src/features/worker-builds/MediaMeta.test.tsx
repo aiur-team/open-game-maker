@@ -18,7 +18,7 @@ describe('MediaMeta', () => {
       />,
     );
     expect(
-      screen.getByText('image generation · gpt-image-1 · $0.04 · gm-image-mock · route_media · 10:02 · AI'),
+      screen.getByText('image generation · gpt-image-1 · $0.04 · gm-image-mock · route_media · 10:02'),
     ).toBeTruthy();
     rerender(<MediaMeta meta={{ kind: 'pack original', cost_usd: null }} />);
     expect(screen.getByText('pack original · free')).toBeTruthy();

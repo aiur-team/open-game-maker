@@ -9,7 +9,7 @@ export type Pull = { number: number; title: string; body: string; files: string[
 export type History = { verdicts: Verdict[]; pulls: Pull[] };
 export type Verdict = { text: string; at: string; positive: boolean };
 /** A ticket comment; `association` is GitHub's `author_association` (OWNER, MEMBER, COLLABORATOR, NONE, …). */
-export type Comment = { body: string; createdAt: string; association: string };
+export type Comment = { body: string; createdAt: string; association: string; url?: string };
 export type Reuse = { paths?: string[]; generator?: string; notes?: string };
 /** A `docs/<slug>/decisions.json` entry, read leniently: instance files carry fields the strict contract rejects. */
 export type Decision = {
@@ -131,6 +131,26 @@ export function verdicts(comments: Comment[]): Verdict[] {
   return out.sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/** A creator answer the relay recorded on a ticket as an `## Answered decision` comment (aiur Command answers). */
+export type RelayedAnswer = { id: string; question: string; answer: string; at: string; url: string };
+
+/** Every `## Answered decision` comment from a trusted author that names its question and answer, oldest first. */
+export function answeredDecisions(comments: Comment[]): RelayedAnswer[] {
+  const field = (body: string, name: string) =>
+    new RegExp(`\\*\\*${name}:\\*\\*[ \\t]*(.+)`).exec(body)?.[1]?.trim() ?? '';
+  return comments
+    .filter((comment) => TRUSTED.has(comment.association) && /^## Answered decision/m.test(comment.body))
+    .map((comment) => ({
+      id: /<!-- aiur-decision-answer:([^ ]+) -->/.exec(comment.body)?.[1] ?? '',
+      question: field(comment.body, 'Question'),
+      answer: field(comment.body, 'Answer'),
+      at: field(comment.body, 'Answered at') || comment.createdAt,
+      url: comment.url ?? '',
+    }))
+    .filter((answer) => answer.question && answer.answer)
+    .sort((a, b) => a.at.localeCompare(b.at));
+}
+
 export type Candidate = { issue: Issue; score: number };
 
 /**
@@ -198,6 +218,15 @@ export function rank(input: RankInput): Related[] {
     ...[...target.body.matchAll(/(?:^|[\s`(])((?:games|packages|src|docs|review)\/[\w./-]+)/g)].map((m) => m[1]!),
   ]);
   const visual = target.labels.includes('role:visual');
+  /* Shared words between a decision or screen and the target, not counting the game's own name. One shared word is
+     noise (core #2224 trial: "match", "action", "combat" pulled music picks into control and shield tickets). */
+  const gameWords = terms(
+    target.labels.flatMap((label) => (label.startsWith('game:') ? [label.slice(5)] : [])).join(' '),
+  );
+  const wordScore = (text: string) => {
+    const shared = [...terms(text)].filter((term) => targetTerms.has(term) && !gameWords.has(term)).length;
+    return shared >= 2 ? shared : 0;
+  };
   /* A defaulted decision keeps a null answer: its recommendation is what stands. */
   const answered = decisions
     .map((d) => ({ ...d, answer: d.answer ?? (d.status === 'defaulted' ? (d.recommendation ?? null) : null) }))
@@ -235,8 +264,7 @@ export function rank(input: RankInput): Related[] {
   const related: RelatedDecision[] = [];
   for (const decision of answered) {
     /* The question names the thing decided; a long answer shares words with almost any ticket. */
-    const words = terms(`${decision.id} ${decision.area ?? ''} ${decision.question ?? ''}`);
-    let score = [...words].filter((term) => targetTerms.has(term)).length;
+    let score = wordScore(`${decision.id} ${decision.area ?? ''} ${decision.question ?? ''}`);
     if (decision.ticket != null && keptNumbers.has(decision.ticket)) score += 3;
     if (decision.ticket === target.number) score += 3;
     /* A kit, skin, style or palette pick holds for every screen of the game, named or not (#31 rebuilt #16's kit). */
@@ -259,7 +287,7 @@ export function rank(input: RankInput): Related[] {
 
   const approvedScreens: RelatedScreen[] = screens
     .map((screen) => {
-      let score = [...terms(`${screen.name} ${screen.note ?? ''}`)].filter((term) => targetTerms.has(term)).length;
+      let score = wordScore(`${screen.name} ${screen.note ?? ''}`);
       const ticket = /(?:^|\/)review\/(\d+)/.exec(screen.target)?.[1];
       if (ticket && keptNumbers.has(Number(ticket))) score += 3;
       return { screen, score };

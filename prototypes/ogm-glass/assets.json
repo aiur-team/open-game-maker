@@ -1,0 +1,2833 @@
+{
+ "note_local_root": "paths are relative to the repo root; assets-local/ is gitignored and lives on the host",
+ "images": [
+  {
+   "artboard": "Components.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "Components.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "Components.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "Components.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "Title.html",
+   "path": "assets-local/review/design-ogm-glass/img/town-phone.jpg",
+   "source": "Title town render (pack art; provenance unconfirmed)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "SignIn.html",
+   "path": "assets-local/review/design-ogm-glass/img/town-phone.jpg",
+   "source": "Title town render (pack art; provenance unconfirmed)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "Join.html",
+   "path": "assets-local/review/design-ogm-glass/img/town-phone.jpg",
+   "source": "Title town render (pack art; provenance unconfirmed)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "Home.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "Home.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "Home.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "PauseMenu.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "PauseMenu.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "Editor.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "Editor.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "Editor.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "Editor.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "Editor.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "EditMenu.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "EditMenu.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "AgentChat.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "VoiceLive.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "BugReport.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "Review.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "TicketChat.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "LimitReached.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "Publish.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "AdminInvite.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "Saves.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "Saves.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "Saves.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "Forks.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "MapBrowse.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "MapBrowse.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "MapBrowse.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "MapBrowse.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "MapBrowse.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "MapBrowse.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "ModelSettings.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "HomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "HomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "HomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "EditorDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "EditorDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "EditorDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "EditorDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "EditorDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "BuildOrderDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "EditorLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "PauseLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "PauseLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "HomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "HomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "HomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "BannerA.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "BannerA.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "BannerA.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "BannerB.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "BannerB.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "BannerB.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "BannerC.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "BannerC.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "BannerC.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "ChatA.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "ChatB.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "StartA.html",
+   "path": "assets-local/review/design-ogm-glass/img/town-phone.jpg",
+   "source": "Title town render (pack art; provenance unconfirmed)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "StartB.html",
+   "path": "assets-local/review/design-ogm-glass/img/town-phone.jpg",
+   "source": "Title town render (pack art; provenance unconfirmed)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "Arena.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "Arena.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-archer.png",
+   "source": "Archer sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "Arena.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "Arena.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-cave-goblin.png",
+   "source": "Cave goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "Arena.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "Arena.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "Arena.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "Arena.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-wizard.png",
+   "source": "Wizard sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "ArenaLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "ArenaLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "ArenaLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-cave-goblin.png",
+   "source": "Cave goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "ArenaLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "ArenaLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "Visuals.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "EditorPicks.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "EditorPicks.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "EditorPicks.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "EditorPicks.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "EditorPicks.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "PicksTabs.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "PicksTabs.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-archer.png",
+   "source": "Archer sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PicksTabs.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PicksTabs.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-cave-goblin.png",
+   "source": "Cave goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PicksTabs.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PicksTabs.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PicksTabs.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PicksTabs.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-wizard.png",
+   "source": "Wizard sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PanelDrawer.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "PanelDrawer.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-archer.png",
+   "source": "Archer sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PanelDrawer.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PanelDrawer.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-cave-goblin.png",
+   "source": "Cave goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PanelDrawer.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PanelDrawer.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PanelDrawer.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "PanelDrawer.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-wizard.png",
+   "source": "Wizard sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-death.png",
+   "source": "Quaternius UAL Death01 clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-punch.png",
+   "source": "Quaternius UAL Punch_Jab clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-roll.png",
+   "source": "Quaternius UAL Roll clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-spell.png",
+   "source": "Quaternius UAL Spell_Simple_Shoot clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-swidle.png",
+   "source": "Quaternius UAL Sword_Idle clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAnimCompare.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-death.png",
+   "source": "Quaternius UAL Death01 clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnimCompare.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-punch.png",
+   "source": "Quaternius UAL Punch_Jab clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnimCompare.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-roll.png",
+   "source": "Quaternius UAL Roll clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnimCompare.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-spell.png",
+   "source": "Quaternius UAL Spell_Simple_Shoot clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnimCompare.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-swidle.png",
+   "source": "Quaternius UAL Sword_Idle clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatAnimCompare.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatModel.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-barbarian.png",
+   "source": "KayKit Adventurers barbarian thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "CatModel.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-knight.png",
+   "source": "KayKit Adventurers knight thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "CatModel.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-mage.png",
+   "source": "KayKit Adventurers mage thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "CatModel.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-rogue.png",
+   "source": "KayKit Adventurers rogue thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "CatMap.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-map-hall.jpg",
+   "source": "CC3+ Rothenburg town hall crop (ProFantasy, reference only)",
+   "width": 520,
+   "height": 600
+  },
+  {
+   "artboard": "CatFlag.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "CatFlag.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatFlag.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "CatFlag.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-archer.png",
+   "source": "Archer sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-cave-goblin.png",
+   "source": "Cave goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-wizard.png",
+   "source": "Wizard sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "CatAllowlist.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "CatEditorAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-punch.png",
+   "source": "Quaternius UAL Punch_Jab clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatEditorAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-spell.png",
+   "source": "Quaternius UAL Spell_Simple_Shoot clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatEditorAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatEditorAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "CatEditorAnim.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatEditorMusic.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-fx-fire.jpg",
+   "source": "Hivemind fire VFX store preview, torches crop (NoAI)",
+   "width": 300,
+   "height": 300
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-chest.png",
+   "source": "KayKit Dungeon gold chest thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-knight.png",
+   "source": "KayKit Adventurers knight thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-village.jpg",
+   "source": "Leartes Medieval Russian Village store preview (NoAI)",
+   "width": 480,
+   "height": 270
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-map-hall.jpg",
+   "source": "CC3+ Rothenburg town hall crop (ProFantasy, reference only)",
+   "width": 520,
+   "height": 600
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-roll.png",
+   "source": "Quaternius UAL Roll clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-wizard.png",
+   "source": "Wizard sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatHome.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-archer.png",
+   "source": "Archer sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-cave-goblin.png",
+   "source": "Cave goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-wizard.png",
+   "source": "Wizard sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "CatAllowAdd.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-fx-fire.jpg",
+   "source": "Hivemind fire VFX store preview, torches crop (NoAI)",
+   "width": 300,
+   "height": 300
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-chest.png",
+   "source": "KayKit Dungeon gold chest thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-knight.png",
+   "source": "KayKit Adventurers knight thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-village.jpg",
+   "source": "Leartes Medieval Russian Village store preview (NoAI)",
+   "width": 480,
+   "height": 270
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-map-hall.jpg",
+   "source": "CC3+ Rothenburg town hall crop (ProFantasy, reference only)",
+   "width": 520,
+   "height": 600
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-roll.png",
+   "source": "Quaternius UAL Roll clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-spell.png",
+   "source": "Quaternius UAL Spell_Simple_Shoot clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-archer.png",
+   "source": "Archer sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-wizard.png",
+   "source": "Wizard sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatHomeLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-fx-fire.jpg",
+   "source": "Hivemind fire VFX store preview, torches crop (NoAI)",
+   "width": 300,
+   "height": 300
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-death.png",
+   "source": "Quaternius UAL Death01 clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-idle.png",
+   "source": "Quaternius UAL Idle_Loop clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-jog.png",
+   "source": "Quaternius UAL Jog_Fwd_Loop clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-jump.png",
+   "source": "Quaternius UAL Jump_Loop clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-punch.png",
+   "source": "Quaternius UAL Punch_Jab clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-roll.png",
+   "source": "Quaternius UAL Roll clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-spell.png",
+   "source": "Quaternius UAL Spell_Simple_Shoot clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-swidle.png",
+   "source": "Quaternius UAL Sword_Idle clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-walk.png",
+   "source": "Quaternius UAL Walk_Loop clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-archer.png",
+   "source": "Archer sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatHomeDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatKit.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-fx-fire.jpg",
+   "source": "Hivemind fire VFX store preview, torches crop (NoAI)",
+   "width": 300,
+   "height": 300
+  },
+  {
+   "artboard": "CatKit.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-knight.png",
+   "source": "KayKit Adventurers knight thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "CatKit.html",
+   "path": "assets-local/review/design-ogm-glass/img/font-bg-kingdom.jpg",
+   "source": "Hivemind Medieval Kingdom castle render, PC Unity HDRP (store pack, NoAI)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "CatKit.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "CatKit.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "CatKit.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "CatKit.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgLook.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "NgLook.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-knight.png",
+   "source": "KayKit Adventurers knight thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "NgLook.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-map-hall.jpg",
+   "source": "CC3+ Rothenburg town hall crop (ProFantasy, reference only)",
+   "width": 520,
+   "height": 600
+  },
+  {
+   "artboard": "NgLook.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "NgLook.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgAdjust.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-fx-fire.jpg",
+   "source": "Hivemind fire VFX store preview, torches crop (NoAI)",
+   "width": 300,
+   "height": 300
+  },
+  {
+   "artboard": "NgAdjust.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-knight.png",
+   "source": "KayKit Adventurers knight thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "NgAdjust.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-village.jpg",
+   "source": "Leartes Medieval Russian Village store preview (NoAI)",
+   "width": 480,
+   "height": 270
+  },
+  {
+   "artboard": "NgAdjust.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-map-hall.jpg",
+   "source": "CC3+ Rothenburg town hall crop (ProFantasy, reference only)",
+   "width": 520,
+   "height": 600
+  },
+  {
+   "artboard": "NgAdjust.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjust.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "NgAdjust.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgAdjust.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjust.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustPacks.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgAdjustPacks.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustPacks.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-cave-goblin.png",
+   "source": "Cave goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustPacks.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustPacks.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustPacks.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustPacks.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-wizard.png",
+   "source": "Wizard sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustPacks.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "NgAdjustAssets.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "NgAdjustAssets.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgAdjustAssets.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "NgAdjustAssets.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "NgSummary.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-fx-fire.jpg",
+   "source": "Hivemind fire VFX store preview, torches crop (NoAI)",
+   "width": 300,
+   "height": 300
+  },
+  {
+   "artboard": "NgSummary.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-knight.png",
+   "source": "KayKit Adventurers knight thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "NgSummary.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-village.jpg",
+   "source": "Leartes Medieval Russian Village store preview (NoAI)",
+   "width": 480,
+   "height": 270
+  },
+  {
+   "artboard": "NgSummary.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "NgSummary.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgSummary.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgSummary.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-fx-fire.jpg",
+   "source": "Hivemind fire VFX store preview, torches crop (NoAI)",
+   "width": 300,
+   "height": 300
+  },
+  {
+   "artboard": "NgAdjustLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-knight.png",
+   "source": "KayKit Adventurers knight thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "NgAdjustLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-village.jpg",
+   "source": "Leartes Medieval Russian Village store preview (NoAI)",
+   "width": 480,
+   "height": 270
+  },
+  {
+   "artboard": "NgAdjustLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-map-hall.jpg",
+   "source": "CC3+ Rothenburg town hall crop (ProFantasy, reference only)",
+   "width": 520,
+   "height": 600
+  },
+  {
+   "artboard": "NgAdjustLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "NgAdjustLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgAdjustLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-fx-fire.jpg",
+   "source": "Hivemind fire VFX store preview, torches crop (NoAI)",
+   "width": 300,
+   "height": 300
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-knight.png",
+   "source": "KayKit Adventurers knight thumbnail, background keyed out (CC0)",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-m-village.jpg",
+   "source": "Leartes Medieval Russian Village store preview (NoAI)",
+   "width": 480,
+   "height": 270
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-map-hall.jpg",
+   "source": "CC3+ Rothenburg town hall crop (ProFantasy, reference only)",
+   "width": 520,
+   "height": 600
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-minotaur.png",
+   "source": "chierit Minotaur idle frame (CC-BY-4.0)",
+   "width": 288,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/cat-q-sword.png",
+   "source": "Quaternius UAL Sword_Attack clip thumbnail (CC0)",
+   "width": 256,
+   "height": 256
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-boss.png",
+   "source": "Boss sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-cave-goblin.png",
+   "source": "Cave goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-goblin.png",
+   "source": "Goblin sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-hero.png",
+   "source": "Knight hero sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-skeleton.png",
+   "source": "Skeleton sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgAdjustDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/spr-wizard.png",
+   "source": "Wizard sprite (SmallScaleInt)",
+   "width": 160,
+   "height": 160
+  },
+  {
+   "artboard": "NgFonts.html",
+   "path": "assets-local/review/design-ogm-glass/img/font-bg-kingdom.jpg",
+   "source": "Hivemind Medieval Kingdom castle render, PC Unity HDRP (store pack, NoAI)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgFontsSearch.html",
+   "path": "assets-local/review/design-ogm-glass/img/font-bg-kingdom.jpg",
+   "source": "Hivemind Medieval Kingdom castle render, PC Unity HDRP (store pack, NoAI)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgFontsPicked.html",
+   "path": "assets-local/review/design-ogm-glass/img/font-bg-kingdom.jpg",
+   "source": "Hivemind Medieval Kingdom castle render, PC Unity HDRP (store pack, NoAI)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgFontsLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/font-bg-kingdom.jpg",
+   "source": "Hivemind Medieval Kingdom castle render, PC Unity HDRP (store pack, NoAI)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "NgFontsDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/font-bg-kingdom.jpg",
+   "source": "Hivemind Medieval Kingdom castle render, PC Unity HDRP (store pack, NoAI)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "GamesList.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "Goblin Cellar thumbnail, logo baked in (open-games games/goblin-cellar .gm/public/media/thumbnail.png)",
+   "width": 1672,
+   "height": 941
+  },
+  {
+   "artboard": "GamesList.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-blobs-logo.png",
+   "source": "Blobs VS Blocks logo (open-games games/blobs/src/assets/logo.png)",
+   "width": 1200,
+   "height": 600
+  },
+  {
+   "artboard": "GamesList.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-dusk-logo.png",
+   "source": "Dusk Helm title logo (open-games games/dusk-helm/src/media/title-logo-landscape.png)",
+   "width": 679,
+   "height": 788
+  },
+  {
+   "artboard": "GamesList.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-restore-thumb.png",
+   "source": "Restorebound card (open-games games/restorebound/assets/restorebound/card.png)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "GamesList.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-restore-logo.png",
+   "source": "Restorebound logo (open-games games/restorebound/assets/restorebound/logo.png)",
+   "width": 1191,
+   "height": 145
+  },
+  {
+   "artboard": "GamesList.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "GamesList.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "GamesList.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt), stand-in cover for a fifth-row review game",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "GamesList.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon), stand-in cover for a review game",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "PlayView.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "DsMenufamily01.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-mf-01.png",
+   "source": "menu family prototype still (core #2155)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsMenufamily02.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-mf-02.png",
+   "source": "menu family prototype still (core #2155)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "DsMenufamily03.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-mf-03.png",
+   "source": "menu family prototype still (core #2155)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsMenufamily04.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-mf-04.png",
+   "source": "menu family prototype still (core #2155)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsMenufamily05.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-mf-05.png",
+   "source": "menu family prototype still (core #2155)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "DsMenufamily06.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-mf-06.png",
+   "source": "menu family prototype still (core #2155)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsSettings01.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-01.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsSettings02.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-02.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "DsSettings03.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-03.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsSettings04.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-04.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "DsSettings05.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-05.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsSettings06.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-06.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsSettings07.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-07.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsSettings08.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-08.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsSettings09.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-09.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "DsSettings10.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-st-10.png",
+   "source": "settings prototype still (core #2041)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsCatalogue01.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-ct-01.png",
+   "source": "catalogue prototype still (core #2157)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsCatalogue02.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-ct-02.png",
+   "source": "catalogue prototype still (core #2157)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsCatalogue03.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-ct-03.png",
+   "source": "catalogue prototype still (core #2157)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsCatalogue04.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-ct-04.png",
+   "source": "catalogue prototype still (core #2157)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsCatalogue05.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-ct-05.png",
+   "source": "catalogue prototype still (core #2157)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "DsCatalogue06.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-ct-06.png",
+   "source": "catalogue prototype still (core #2157)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsCatalogue07.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-ct-07.png",
+   "source": "catalogue prototype still (core #2157)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "DsCatalogue08.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-ct-08.png",
+   "source": "catalogue prototype still (core #2157)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsUsage01.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-us-01.png",
+   "source": "usage prototype still (core #2158)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsUsage02.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-us-02.png",
+   "source": "usage prototype still (core #2158)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsUsage03.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-us-03.png",
+   "source": "usage prototype still (core #2158)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsUsage04.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-us-04.png",
+   "source": "usage prototype still (core #2158)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "DsUsage05.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-us-05.png",
+   "source": "usage prototype still (core #2158)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsUsage06.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-us-06.png",
+   "source": "usage prototype still (core #2158)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsUsage07.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-us-07.png",
+   "source": "usage prototype still (core #2158)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "DsWorkflowinchat01.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-wf-01.png",
+   "source": "workflow-in-chat prototype still (core #2159)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsWorkflowinchat02.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-wf-02.png",
+   "source": "workflow-in-chat prototype still (core #2159)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsWorkflowinchat03.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-wf-03.png",
+   "source": "workflow-in-chat prototype still (core #2159)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsWorkflowinchat04.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-wf-04.png",
+   "source": "workflow-in-chat prototype still (core #2159)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "DsWorkflowinchat05.html",
+   "path": "assets-local/review/design-ogm-glass/img/ds-wf-05.png",
+   "source": "workflow-in-chat prototype still (core #2159)",
+   "width": 1688,
+   "height": 780
+  },
+  {
+   "artboard": "HomeTilt.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "HomeTilt.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "HomeTilt.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "PlayStick.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "PauseCredits.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "ComponentsShipped.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "ComponentsShipped.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "GameSheet.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "Versions.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "Versions.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "Versions.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "AccessEntry.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "TitleSound.html",
+   "path": "assets-local/review/design-ogm-glass/img/town-phone.jpg",
+   "source": "Title town render (pack art; provenance unconfirmed)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "TitleSoundLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/town-phone.jpg",
+   "source": "Title town render (pack art; provenance unconfirmed)",
+   "width": 780,
+   "height": 1688
+  },
+  {
+   "artboard": "NgFontsFilter.html",
+   "path": "assets-local/review/design-ogm-glass/img/font-bg-kingdom.jpg",
+   "source": "Hivemind Medieval Kingdom castle render, PC Unity HDRP (store pack, NoAI)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "GamesListOpen.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "GamesListOpen.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "GamesListOpen.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-blobs-logo.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListOpen.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-dusk-logo.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListOpen.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListClosed.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "GamesListClosed.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "GamesListClosed.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-blobs-logo.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListClosed.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-dusk-logo.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListClosed.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "GamesListLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "GamesListLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-blobs-logo.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-dusk-logo.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListTablet.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "GamesListTablet.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "GamesListTablet.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-blobs-logo.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListTablet.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-dusk-logo.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "GamesListTablet.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "VisualUpdates.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "VisualUpdates.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "VisualUpdates.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "VisualUpdates.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "ChatReviews.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "ChatReviews.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "TasksGames.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "TasksGames.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "TasksGames.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "TasksGames.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "TasksMenu.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "TasksMenu.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "TasksMenu.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "TasksMenu.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "Tasks.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "Tasks.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "Tasks.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "Tasks.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "Tasks.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "TasksPlayer.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "TasksPlayer.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "TasksPlayer.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "TasksPlayer.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "TasksPlayer.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "TasksScopeChat.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "TasksScopeChat.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "TasksScopeChat.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "TasksScopeGame.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "TasksScopeGame.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "TasksScopeGame.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "TasksScopeGame.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-41.jpg",
+   "source": "Dusk Helm field thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "TasksScopeAll.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "TasksScopeAll.html",
+   "path": "assets-local/review/design-ogm-glass/img/goblin.jpg",
+   "source": "Goblin Cellar screenshot (KayKit dungeon)",
+   "width": 960,
+   "height": 463
+  },
+  {
+   "artboard": "TasksScopeAll.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "TasksScopeAll.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "ReviewsList.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "ReviewsList.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "ReviewsList.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "ReviewsList.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "ReviewsList.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "ReviewsListSwipe.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "ReviewsListSwipe.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "ReviewsListSwipe.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "ReviewsListSwipe.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "ReviewsListSwipe.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "ReviewsListUndo.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "ReviewsListUndo.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "ReviewsListUndo.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "ReviewsListUndo.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "ReviewsListUndo.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "TasksLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "TasksLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "TasksLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "TasksLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "TasksLandscape.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  },
+  {
+   "artboard": "ReviewsListDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/blobs.jpg",
+   "source": "Blobs VS Blocks cover (game art; provenance unconfirmed, treated as pack art)",
+   "width": 800,
+   "height": 450
+  },
+  {
+   "artboard": "ReviewsListDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/dusk.jpg",
+   "source": "Dusk Helm cover (SmallScaleInt)",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "artboard": "ReviewsListDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/land-bg.jpg",
+   "source": "Dusk Helm arena still (SmallScaleInt)",
+   "width": 1280,
+   "height": 720
+  },
+  {
+   "artboard": "ReviewsListDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/list-goblin-thumb.png",
+   "source": "game art carried from an export (local/ project file)",
+   "width": null,
+   "height": null
+  },
+  {
+   "artboard": "ReviewsListDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/play-bg.jpg",
+   "source": "Dusk Helm play still (SmallScaleInt)",
+   "width": 390,
+   "height": 780
+  },
+  {
+   "artboard": "ReviewsListDesktop.html",
+   "path": "assets-local/review/design-ogm-glass/img/thumb-16.jpg",
+   "source": "Dusk Helm village thumbnail (SmallScaleInt)",
+   "width": 240,
+   "height": 240
+  }
+ ]
+}

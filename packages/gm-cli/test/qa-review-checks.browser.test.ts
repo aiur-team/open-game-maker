@@ -8,6 +8,7 @@ import {
   settleMedia,
   swipeDeckFailures,
   openReviewItem,
+  openTicketBuilds,
 } from '../src/qa-review-checks.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
@@ -83,7 +84,8 @@ let browser: Browser;
 
 beforeAll(async () => {
   const { launch } = await import('@ogm/gm-verify');
-  browser = await launch();
+  // eslint-disable-next-line no-restricted-properties
+  browser = await launch(process.env.GM_VERIFY_SOFTWARE_GL === '1');
 }, 60_000);
 
 afterAll(async () => {
@@ -188,36 +190,46 @@ describe('the review E2E checks what the creator sees', () => {
   });
 });
 
-describe('opening the inline review group', () => {
+describe('opening the reviews list', () => {
   it('selects punctuated titles and counts only review items', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();
     try {
-      await page.setContent(`<button class="worker-tracker-button">Builds</button>
-        <section role="region" aria-label="Builds">
-          <button>2 need review</button>
-          <div class="worker-tracker-list">
-            <div class="worker-review-group-item"><button aria-label="Castle [A]+, Needs review, 50%">Castle [A]+</button></div>
-            <div class="worker-review-group-item"><button aria-label="Other, Needs review, progress unavailable">Other</button></div>
-            <button>Castle [A]+</button><button>Completed</button>
-          </div>
-        </section><div role="dialog" aria-label="Needs Review" hidden>Review content</div>
-        <script>document.querySelector('[aria-label^="Castle"]').addEventListener('click', () => {
-          document.querySelector('[role="dialog"]').hidden = false;
-        });</script>`);
+      await page.setContent(`<button aria-label="Menu" aria-expanded="false">Menu</button>
+        <button aria-label="Tasks, 2 open" hidden>Tasks</button>
+        <button aria-label="Activity" hidden>Activity</button>
+        <div role="region" aria-label="Activity" hidden>Progress</div>
+        <div role="dialog" aria-label="Tasks" hidden>
+          <button class="game-menu-rev"><span>Castle [A]+</span> Review</button>
+          <button class="game-menu-rev"><span>Castle [A]+ sequel</span> Review</button>
+        </div><div role="dialog" aria-label="Needs Review" hidden>Review content</div>
+        <script>
+          const menu = document.querySelector('[aria-label="Menu"]');
+          const entry = document.querySelector('[aria-label^="Tasks,"]');
+          const list = document.querySelector('[aria-label="Tasks"]');
+          const detail = document.querySelector('[aria-label="Needs Review"]');
+          const activity = document.querySelector('button[aria-label="Activity"]');
+          const panel = document.querySelector('[role="region"][aria-label="Activity"]');
+          menu.addEventListener('click', () => { menu.setAttribute('aria-expanded', 'true'); menu.setAttribute('aria-hidden', 'true'); entry.hidden = false; activity.hidden = false; });
+          activity.addEventListener('click', () => { panel.hidden = false; });
+          entry.addEventListener('click', () => { list.hidden = false; });
+          list.querySelectorAll('button').forEach(button => button.addEventListener('click', () => { detail.hidden = false; }));
+        </script>`);
+      await openTicketBuilds(page, 60000);
+      await page.getByRole('region', { name: 'Activity' }).evaluate((panel) => {
+        (panel as HTMLElement).hidden = true;
+      });
+      await openTicketBuilds(page, 60000);
       await expect(openReviewDeck(page, 60000, 'Castle [A]+', ['Castle [A]+'])).rejects.toThrow(
         'filtered review list has an unexpected item count',
       );
-      await expect(openReviewDeck(page, 60000, 'Castle [A]+', ['Castle [A]+', 'Other'])).resolves.toBeTruthy();
-      await page.locator('[role="dialog"]').evaluate((dialog) => {
+      await expect(
+        openReviewDeck(page, 60000, 'Castle [A]+', ['Castle [A]+', 'Castle [A]+ sequel']),
+      ).resolves.toBeTruthy();
+      await page.getByRole('dialog', { name: 'Needs Review' }).evaluate((dialog) => {
         (dialog as HTMLElement).hidden = true;
       });
-      await page.locator('[aria-label^="Other"]').evaluate((button) => {
-        button.addEventListener('click', () => {
-          document.querySelector<HTMLElement>('[role="dialog"]')!.hidden = false;
-        });
-      });
-      await expect(openReviewItem(page, 'Other', 5000)).resolves.toBeTruthy();
+      await expect(openReviewItem(page, 'Castle [A]+ sequel', 5000)).resolves.toBeTruthy();
     } finally {
       await context.close();
     }

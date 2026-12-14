@@ -12,9 +12,22 @@ import {
 
 export interface VoiceClientOptions {
   url: string;
-  token: string;
+  token: string | (() => Promise<string>);
   target: Record<string, unknown>;
+  onLevel?: (level: number) => void;
+  captureContext?: AudioContext;
+  playbackContext?: AudioContext;
+  /** The host may play replies from a separate, authenticated conversation. */
+  playAgentAudio?: boolean;
+  /** An external reply player can temporarily hold outgoing audio to prevent feedback. */
+  shouldSendAudio?: () => boolean;
+  /** A fresh token for the one reconnect after a dropped call; without it the first token is reused. */
+  reconnectToken?: () => Promise<string>;
 }
+
+/** A dropped call (a voice host restart) gets one reconnect, tried until the host is back or this window ends. */
+const RECONNECT_WINDOW_MS = 20_000;
+const RECONNECT_RETRY_MS = 2_000;
 
 export class VoiceClientError extends Error {
   constructor(
@@ -31,17 +44,24 @@ type FrameListener = (frame: ServerFrame) => void;
 
 export class VoiceClient {
   private readonly listeners = new Map<ServerFrameType, Set<FrameListener>>();
-  private readonly player = new PcmPlayer();
+  private readonly player: PcmPlayer;
   private socket: WebSocket | undefined;
   private startPromise: Promise<void> | undefined;
   private capture: CaptureHandle | undefined;
+  private muted = false;
   private textEnabled = false;
   private startedAt: number | undefined;
   private stoppedAt: number | undefined;
   private ended = false;
   private endRequested = false;
+  private reconnected = false;
+  private startFailure: VoiceClientError | undefined;
+  private preparedCapture: AudioContext | undefined;
 
-  constructor(private readonly options: VoiceClientOptions) {}
+  constructor(private readonly options: VoiceClientOptions) {
+    this.preparedCapture = options.captureContext;
+    this.player = new PcmPlayer(undefined, options.playbackContext);
+  }
 
   startFromGesture(): Promise<void> {
     if (this.socket?.readyState === WebSocket.OPEN) return Promise.resolve();
@@ -56,27 +76,57 @@ export class VoiceClient {
   private async start(): Promise<void> {
     this.ended = false;
     this.endRequested = false;
-    const playbackReady = this.player.unlock();
-    const captureReady = startCapture((chunk) => this.sendAudio(chunk));
+    this.reconnected = false;
+    this.startFailure = undefined;
+    this.muted = false;
+    this.watchVisibility();
+    const playbackReady = this.options.playAgentAudio === false ? Promise.resolve() : this.player.unlock();
+    const preparedCapture = this.preparedCapture;
+    this.preparedCapture = undefined;
+    const captureReady = startCapture(
+      (chunk) => this.sendAudio(chunk),
+      this.options.onLevel,
+      preparedCapture,
+      () => {
+        if (this.endRequested) return;
+        this.startFailure = new VoiceClientError('mic_lost', 'Microphone disconnected. Try again.');
+        this.emit({ v: 1, type: 'error', code: 'mic_lost', message: 'Microphone disconnected. Try again.' });
+        this.end();
+      },
+    );
 
     try {
       const capture = await captureReady;
       if (this.endRequested) {
         capture.stop();
         await playbackReady.catch(() => undefined);
+        if (this.startFailure) throw this.startFailure;
         return;
       }
       this.capture = capture;
+      if (this.muted) capture.setMuted(true);
       await playbackReady;
-      if (this.endRequested) return;
-      await this.connect();
-      if (this.endRequested) return;
+      if (this.endRequested) {
+        if (this.startFailure) throw this.startFailure;
+        return;
+      }
+      const token = await this.token();
+      if (this.endRequested) {
+        if (this.startFailure) throw this.startFailure;
+        return;
+      }
+      await this.connect(token);
+      if (this.endRequested) {
+        if (this.startFailure) throw this.startFailure;
+        return;
+      }
       this.startedAt = Date.now();
       this.stoppedAt = undefined;
       this.send({ type: 'start', target: this.options.target });
-      this.watchVisibility();
     } catch (error) {
       this.stopCapture();
+      this.unwatchVisibility();
+      if (this.startFailure) throw this.startFailure;
       if (this.endRequested) return;
       this.player.close();
       const mapped = this.startError(error);
@@ -88,10 +138,21 @@ export class VoiceClient {
   end(): void {
     if (this.ended && !this.socket) return;
     this.endRequested = true;
+    if (this.preparedCapture) void this.preparedCapture.close();
+    this.preparedCapture = undefined;
     if (this.socket?.readyState === WebSocket.OPEN) this.send({ type: 'end' });
     this.ended = true;
     this.finishSession(true);
     this.emit({ v: 1, type: 'ended', reason: 'user_end' });
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.capture?.setMuted(muted);
+  }
+
+  recoverMicrophone(): void {
+    void this.capture?.recoverSource();
   }
 
   sendText(text: string): void {
@@ -122,10 +183,10 @@ export class VoiceClient {
     return ((this.stoppedAt ?? Date.now()) - this.startedAt) / 60_000;
   }
 
-  private connect(): Promise<void> {
+  private connect(token: string): Promise<void> {
     return new Promise((resolve, reject) => {
       const url = new URL(this.options.url);
-      url.searchParams.set('token', this.options.token);
+      url.searchParams.set('token', token);
       const socket = new WebSocket(url);
       this.socket = socket;
       let opened = false;
@@ -183,7 +244,7 @@ export class VoiceClient {
   }
 
   private handleFrame(frame: ServerFrame): void {
-    if (frame.type === 'agent_audio') this.player.enqueue(frame);
+    if (frame.type === 'agent_audio' && this.options.playAgentAudio !== false) this.player.enqueue(frame);
     if (frame.type === 'interrupted') this.player.stop();
     if (frame.type === 'state') {
       const capabilities = (frame as Record<string, unknown>).capabilities;
@@ -203,6 +264,13 @@ export class VoiceClient {
     if (this.socket !== socket) return;
 
     this.socket = undefined;
+    if (code !== 4401 && !this.ended && !this.endRequested && !this.reconnected) {
+      // The microphone keeps running and the caller keeps its transcript: only the socket and the agent are new.
+      this.reconnected = true;
+      this.player.stop();
+      void this.reconnect();
+      return;
+    }
     this.finishSession(false);
 
     if (code === 4401) {
@@ -224,10 +292,46 @@ export class VoiceClient {
     }
   }
 
+  private async reconnect(): Promise<void> {
+    const deadline = Date.now() + RECONNECT_WINDOW_MS;
+    for (;;) {
+      try {
+        const token = await (this.options.reconnectToken?.() ?? this.token());
+        if (this.endRequested) return;
+        await this.connect(token);
+        if (this.endRequested) {
+          this.finishSession(true);
+          return;
+        }
+        this.send({ type: 'start', target: this.options.target });
+        return;
+      } catch (error) {
+        if (this.endRequested) return;
+        if (error instanceof VoiceClientError && error.code === 'session_expired') {
+          this.emit({ v: 1, type: 'error', code: error.code, message: error.message });
+          break;
+        }
+        if (Date.now() + RECONNECT_RETRY_MS > deadline) break;
+        await new Promise((resolve) => setTimeout(resolve, RECONNECT_RETRY_MS));
+        if (this.endRequested) return;
+      }
+    }
+    this.finishSession(false);
+    if (!this.ended) {
+      this.ended = true;
+      this.emit({ v: 1, type: 'ended', reason: 'transport_lost' });
+    }
+  }
+
   private sendAudio(dataBase64: string): void {
+    if (this.muted || this.options.shouldSendAudio?.() === false) return;
     if (this.socket?.readyState === WebSocket.OPEN) {
       this.send({ type: 'audio', data_b64: dataBase64 });
     }
+  }
+
+  private token(): string | Promise<string> {
+    return typeof this.options.token === 'string' ? this.options.token : this.options.token();
   }
 
   private send(frame: ClientFrameInput): void {

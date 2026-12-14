@@ -29,6 +29,10 @@
   font-size: 24px;
 }
 
+.ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
 .job-conversation-close {
   position: absolute;
   top: 14px;
@@ -45,7 +49,47 @@
   cursor: pointer;
 }
 
+.job-conversation-close .icon {
+  width: 18px;
+  height: 18px;
+}
+
 .job-conversation-dialog .build-chat-chat {
+  min-height: 0;
+  overflow: auto;
+}
+
+.ticket-conversation-image {
+  display: block;
+  max-width: min(100%, 320px);
+  margin-top: 6px;
+  border-radius: 8px;
+}
+
+/* A conversation in a GlassDialog (core 2423): the sheet is centred and sized for a conversation; the library draws it. */
+.ogm-glass-sheet.conversation-dialog {
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(860px, calc(100% - 2 * max(16px, var(--safe-l), var(--safe-r))));
+  height: fit-content;
+  max-height: calc(100% - max(16px, var(--safe-t)) - max(16px, var(--safe-b)));
+  margin: auto;
+  padding: clamp(16px, 4vw, 24px);
+  overflow: hidden;
+}
+
+.conversation-dialog > h2 {
+  padding: 0 48px 12px 0;
+}
+
+.conversation-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.conversation-dialog .build-chat-chat {
   min-height: 0;
   overflow: auto;
 }

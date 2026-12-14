@@ -94,7 +94,7 @@ describe('gm run against the stub game', () => {
       expect(report.renderer.length).toBeGreaterThan(0);
       expect(report.software).toBe(SOFTWARE);
       expect(report.viewport).toBe('both');
-      expect(report.unchecked).toEqual(expect.arrayContaining(['iPhone Safari', 'sound', 'download size']));
+      expect(report.unchecked).toEqual(expect.arrayContaining(['iPhone Safari', 'sound']));
       expect(report.budgets.triangles).toEqual([2, 300_000, 'ok']);
       expect(report.verdict).toBe('pass');
       const events = readFileSync(join(eventsDir, 'events.jsonl'), 'utf8')

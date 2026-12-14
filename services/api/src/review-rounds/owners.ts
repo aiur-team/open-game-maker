@@ -28,7 +28,14 @@ export function otherPhaseInProgress(db: Db, round: ReviewRound): boolean {
           candidate.track === item.track && candidate.phase === item.phase && candidate.ticket === item.ticket,
       )
       .every((candidate) => candidate.round <= item.round);
-    return latest && intents.some((intent) => intent.roundId === item.id);
+    const settled =
+      item.changedPerNotesSha &&
+      db
+        .select()
+        .from(schema.appMeta)
+        .where(eq(schema.appMeta.key, `review:changed-advance:${item.id}`))
+        .get()?.value === item.changedPerNotesSha;
+    return latest && !settled && intents.some((intent) => intent.roundId === item.id);
   });
   if (activeRework) return true;
   return owners.some((owner) => {
@@ -42,7 +49,14 @@ export function otherPhaseInProgress(db: Db, round: ReviewRound): boolean {
     const latest = rounds
       .filter((item) => item.ticket === owner.ticket && item.track === owner.track && item.phase === owner.phase)
       .sort((a, b) => b.round - a.round)[0];
-    return latest?.verdict !== 'approved';
+    const settled =
+      latest?.changedPerNotesSha &&
+      db
+        .select()
+        .from(schema.appMeta)
+        .where(eq(schema.appMeta.key, `review:changed-advance:${latest.id}`))
+        .get()?.value === latest.changedPerNotesSha;
+    return latest?.verdict !== 'approved' && !settled;
   });
 }
 

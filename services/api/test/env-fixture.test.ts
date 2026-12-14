@@ -9,6 +9,23 @@ describe('makeApiEnv', () => {
   });
 });
 
+it('requires a public API listener distinct from the private listener', () => {
+  expect(() => loadApiEnv(makeApiEnv({ OGM_API_PORT: '4100', OGM_PUBLIC_API_PORT: '4100' }))).toThrow(
+    /OGM_PUBLIC_API_PORT/,
+  );
+  expect(() => loadApiEnv(makeApiEnv({ OGM_PUBLIC_API_PORT: undefined }))).toThrow(/OGM_PUBLIC_API_PORT/);
+});
+
+it('requires the artifact proof secret when the legacy frame transport is disabled', () => {
+  expect(() =>
+    loadApiEnv(makeApiEnv({ OGM_ENFORCE_FRAME_ASSET_AUTH: 'true', OGM_ARTIFACT_PROOF_SECRET: undefined })),
+  ).toThrow(/OGM_ARTIFACT_PROOF_SECRET/);
+  expect(
+    loadApiEnv(makeApiEnv({ OGM_ENFORCE_FRAME_ASSET_AUTH: 'true', OGM_ARTIFACT_PROOF_SECRET: 'test-proof-secret' }))
+      .OGM_ENFORCE_FRAME_ASSET_AUTH,
+  ).toBe(true);
+});
+
 it('accepts only a loopback core daemon URL and leaves missing core settings unset', () => {
   expect(loadApiEnv(makeApiEnv()).AIUR_API_URL).toBeUndefined();
   expect(
@@ -27,5 +44,23 @@ it('distinguishes an explicitly configured daily allowance from the built-in def
   );
   expect(
     loadApiEnv(makeApiEnv({ OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD: '5000000' })).defaultDailyAllowanceConfigured,
+  ).toBe(true);
+});
+
+it('accepts a positive configurable daily New Game limit', () => {
+  expect(loadApiEnv(makeApiEnv()).OGM_TESTER_NEW_GAMES_PER_DAY).toBe(1);
+  expect(loadApiEnv(makeApiEnv({ OGM_TESTER_NEW_GAMES_PER_DAY: '4' })).OGM_TESTER_NEW_GAMES_PER_DAY).toBe(4);
+  expect(() => loadApiEnv(makeApiEnv({ OGM_TESTER_NEW_GAMES_PER_DAY: '0' }))).toThrow(/OGM_TESTER_NEW_GAMES_PER_DAY/);
+});
+
+it('requires release-based serving when game release checks are enabled', () => {
+  expect(() => loadApiEnv(makeApiEnv({ OGM_GAME_RELEASE_CHECK: 'true' }))).toThrow(/OGM_ARTIFACT_RELEASE_GATE/);
+  expect(
+    loadApiEnv(
+      makeApiEnv({
+        OGM_GAME_RELEASE_CHECK: 'true',
+        OGM_ARTIFACT_RELEASE_GATE: 'true',
+      }),
+    ).OGM_GAME_RELEASE_CHECK,
   ).toBe(true);
 });

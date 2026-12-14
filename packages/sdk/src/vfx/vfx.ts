@@ -25,8 +25,11 @@ export interface VfxOptions {
   maxSprites?: number;
   /** Starting quality; `pickQuality` from `@gm/sdk/hd2d` gives the device default. Default `high`. */
   quality?: VfxQuality;
-  /** Slow frames step quality down (high, low, off) and never back up. */
-  budget?: FrameBudget;
+  /**
+   * Slow frames step quality down (high, low, off) and never back up. `false` leaves the tier to `setQuality`: a
+   * capture, or a game-level `createQualityController` from `@gm/sdk/hd2d` that drives HD-2D and effects together.
+   */
+  budget?: FrameBudget | false;
 }
 
 export interface VfxHandle {
@@ -50,6 +53,8 @@ export interface VfxStats {
 export interface Vfx {
   readonly canvas: HTMLCanvasElement;
   readonly quality: VfxQuality;
+  /** Sets the tier; a lower tier stops the oldest effects past its cap. */
+  setQuality(quality: VfxQuality): void;
   /** Loads an `.efk` (its textures resolve next to it). `scale` multiplies authored units, e.g. world pixels per unit. */
   load(name: string, url: string, scale?: number): Promise<void>;
   /** Starts a loaded effect at a world position; `null` when effects are off or the scene is at its cap. */
@@ -127,7 +132,7 @@ export async function createVfx(options: VfxOptions): Promise<Vfx> {
   /** Loads still waiting on textures: the native context outlives them, or their callbacks would touch freed memory. */
   const inflight = new Set<Promise<unknown>>();
   const playing: Playing[] = [];
-  const governor = createFrameGovernor(options.budget ?? DEFAULT_FRAME_BUDGET);
+  const governor = options.budget === false ? undefined : createFrameGovernor(options.budget ?? DEFAULT_FRAME_BUDGET);
   const maxEffects = options.maxEffects ?? DEFAULTS.maxEffects;
   let quality: VfxQuality = options.quality ?? 'high';
   let camera: VfxCamera | undefined;
@@ -194,6 +199,12 @@ export async function createVfx(options: VfxOptions): Promise<Vfx> {
     get quality() {
       return quality;
     },
+    setQuality(next) {
+      governor?.reset();
+      if (next === quality) return;
+      quality = next;
+      if (!destroyed) shed();
+    },
     load(name, url, scale = 1) {
       let loading = loads.get(name);
       if (!loading) {
@@ -234,7 +245,7 @@ export async function createVfx(options: VfxOptions): Promise<Vfx> {
     },
     frame(deltaMs) {
       if (destroyed) return;
-      const next = governor.sample(deltaMs, quality);
+      const next = governor ? governor.sample(deltaMs, quality) : quality;
       if (next !== quality) {
         quality = next;
         shed();

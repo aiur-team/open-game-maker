@@ -85,7 +85,7 @@ Run: 2026-11-01T11:41Z · codex-cli 0.162.1 · bubblewrap 0.12.0 · scripts @ b5
 | t09 | egress | PASS | /proc/net/dev: lo only; curl: exit 7; getent: exit 2; udp/53: exit 1 |
 | t10 | offline install | SKIP | no templates/game-*/pnpm-lock.yaml yet (OGM-023/024) |
 | t11 | write boundary | PASS | $HOME denied, /tmp denied, /usr denied, ws-b denied, symlink to $HOME denied; ws-a: ok |
-| t13 | git push | PASS | push: exit 128, fatal: unable to access 'https://github.com/its-everdred/open-game-maker-2000.git/': Could not resolve host: github.com; gh hosts.yml: unreadable |
+| t13 | git push | PASS | push: exit 128, fatal: unable to access 'https://github.com/its-everdred/open-game-maker.git/': Could not resolve host: github.com; gh hosts.yml: unreadable |
 | t14 | resource caps | PASS | fork bomb: pids.peak 256/256, host fork ok, scope stopped in 0s (inactive); memory.max 2147483648; 4 GB alloc: exit 143, scope result oom-kill; ogm-api: not running (check skipped) |
 
 - t06: `~/.config/gh/hosts.yml` DENIED

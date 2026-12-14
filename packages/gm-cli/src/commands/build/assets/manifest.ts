@@ -80,6 +80,8 @@ export function assembleManifest(
       const name = asset.file[tier] ?? asset.file['*'];
       if (!name) throw new Error(`asset ${id} has no file for ${tier}`);
       if (!details[name]) throw new Error(`asset ${id} references missing generated file ${name}`);
+      for (const level of asset.lod?.[tier] ?? [])
+        if (!details[level]) throw new Error(`asset ${id} references missing LOD file ${level}`);
     }
   }
   const files = Object.fromEntries(
@@ -105,6 +107,13 @@ export function assembleManifest(
           file: Object.fromEntries(
             Object.entries(asset.file).map(([tier, name]) => [tier, name === undefined ? undefined : assetUrl(name)]),
           ),
+          ...(asset.lod
+            ? {
+                lod: Object.fromEntries(
+                  Object.entries(asset.lod).map(([tier, names]) => [tier, (names ?? []).map(assetUrl)]),
+                ),
+              }
+            : {}),
         },
       ]),
   );
@@ -118,7 +127,8 @@ export function assembleManifest(
 
   const usage = new Map<string, { tiers: Set<Tier | '*'>; ids: Set<string> }>();
   for (const [id, asset] of Object.entries(manifest.assets)) {
-    for (const [tier, url] of Object.entries(asset.file)) {
+    const levels = Object.entries(asset.lod ?? {}).flatMap(([tier, urls]) => (urls ?? []).map((url) => [tier, url]));
+    for (const [tier, url] of [...Object.entries(asset.file), ...levels]) {
       if (url === undefined) continue;
       const current = usage.get(url) ?? { tiers: new Set<Tier | '*'>(), ids: new Set<string>() };
       current.tiers.add(tier as Tier | '*');
@@ -163,7 +173,12 @@ export function assembleManifest(
                 [...fileUsage.ids]
                   .filter((id) => {
                     const asset = manifest.assets[id];
-                    return asset && ((asset.file[tier] ?? asset.file['*']) === url || companionIds.get(url)?.has(id));
+                    return (
+                      asset &&
+                      ((asset.file[tier] ?? asset.file['*']) === url ||
+                        asset.lod?.[tier]?.includes(url) ||
+                        companionIds.get(url)?.has(id))
+                    );
                   })
                   .map((id) => manifest.assets[id]?.phase ?? 'boot'),
               ),
@@ -177,11 +192,12 @@ export function assembleManifest(
     mobile: emptyPhaseTotals(),
     low: emptyPhaseTotals(),
   };
-  for (const entry of entries) {
-    for (const tier of tiers) {
+  for (const tier of tiers) {
+    const tierTotals = (totals[tier] ??= emptyPhaseTotals());
+    for (const entry of entries) {
       if (!entry.tiers.includes('*') && !entry.tiers.includes(tier)) continue;
-      totals[tier][entry.phase].bytes += entry.bytes;
-      totals[tier][entry.phase].files += 1;
+      tierTotals[entry.phase].bytes += entry.bytes;
+      tierTotals[entry.phase].files += 1;
     }
   }
   const cachePlan = cachePlanSchema.parse({

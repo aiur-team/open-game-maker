@@ -37,6 +37,13 @@
         "fixed"
       ]
     },
+    "audience": {
+      "type": "string",
+      "enum": [
+        "private",
+        "public"
+      ]
+    },
     "assets": {
       "type": "array",
       "items": {
@@ -1150,6 +1157,11 @@
                         },
                         "root_motion": {
                           "type": "boolean"
+                        },
+                        "thumb": {
+                          "type": "string",
+                          "pattern": "^(?!\\/)(?!\\.\\.(?:\\/|$))(?!.*\\/\\.\\.(?:\\/|$))[^\\\\]+$",
+                          "description": "Private asset-library thumbnail for this clip."
                         }
                       },
                       "required": [

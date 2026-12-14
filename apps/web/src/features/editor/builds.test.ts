@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Job, ReapplyReport } from '@ogm/contracts/browser';
+import type { MemberJob, ReapplyReport } from '@ogm/contracts/browser';
 
 import { inspectBuildChange, readyBuildSignal } from './builds';
 import type { DesignSnapshot, OptionalCapability } from './api';
@@ -14,7 +14,7 @@ describe('editor build lifecycle', () => {
       { id: 'old', branchId: 'main', state: 'done', stage: 'done', updatedAt: '2026-11-01T01:00:00Z' },
       { id: 'new', branchId: 'main', state: 'done', stage: 'ready', updatedAt: '2026-11-01T02:00:00Z' },
       { id: 'other', branchId: 'feature', state: 'done', stage: 'ready', updatedAt: '2026-11-01T03:00:00Z' },
-    ] as Job[];
+    ] as MemberJob[];
 
     expect(readyBuildSignal(jobs, 'main')).toBe('new:2026-11-01T02:00:00Z:ready');
   });

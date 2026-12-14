@@ -9,8 +9,13 @@ import { TRAILER_SIZE } from './trailer-check.js';
 import type { TrailerMenus } from './trailer-menus.js';
 
 /** Encode canvas frames at delivery dimensions without distorting gameplay. */
-export function trailerVideoArgs(dir: string, fps: number, output: string): string[] {
-  const { width, height } = TRAILER_SIZE;
+export function trailerVideoArgs(
+  dir: string,
+  fps: number,
+  output: string,
+  size: { width: number; height: number } = TRAILER_SIZE,
+): string[] {
+  const { width, height } = size;
   return [
     '-framerate',
     String(fps),
@@ -39,6 +44,7 @@ export async function recordTrailerVideo(
     fps: number;
     surface?: 'canvas' | 'page';
     menus?: TrailerMenus;
+    size?: { width: number; height: number };
   },
   output: string,
   binary = 'ffmpeg',
@@ -49,7 +55,7 @@ export async function recordTrailerVideo(
   try {
     const capture = options.surface === 'page' ? scriptedPageFrames : scriptedCanvasFrames;
     await capture(hooks, options.script, options.seconds, options.fps, frames, options.menus);
-    ffmpeg(binary, trailerVideoArgs(frames, options.fps, output));
+    ffmpeg(binary, trailerVideoArgs(frames, options.fps, output, options.size));
   } finally {
     rmSync(frames, { recursive: true, force: true });
   }

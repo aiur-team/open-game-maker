@@ -1,5 +1,7 @@
 import type { Membership } from '@ogm/contracts';
 
+import { GlassButton, GlassSheet } from '../../components/glass';
+
 type MembersPopoverProps = {
   members: Record<string, Membership>;
   onEnd(): void;
@@ -10,7 +12,7 @@ type MembersPopoverProps = {
 export function MembersPopover({ members, onEnd, onKick, owner }: MembersPopoverProps) {
   const ordered = Object.values(members).sort((left, right) => left.playerIndex - right.playerIndex);
   return (
-    <div className="members-popover" role="dialog" aria-label="Room members">
+    <GlassSheet className="members-popover" role="dialog" aria-label="Room members">
       <ul>
         {ordered.map((member) => (
           <li key={member.userId}>
@@ -19,23 +21,18 @@ export function MembersPopover({ members, onEnd, onKick, owner }: MembersPopover
               Player {member.playerIndex + 1} · {member.connected ? 'Connected' : 'Disconnected'}
             </small>
             {owner && member.role !== 'owner' ? (
-              <button
-                className="tap-secondary"
-                type="button"
-                aria-label={`Kick ${member.name}`}
-                onClick={() => onKick(member.userId)}
-              >
+              <GlassButton size="sm" aria-label={`Kick ${member.name}`} onClick={() => onKick(member.userId)}>
                 Kick
-              </button>
+              </GlassButton>
             ) : null}
           </li>
         ))}
       </ul>
       {owner ? (
-        <button className="end-room" type="button" onClick={onEnd}>
+        <GlassButton block className="end-room" onClick={onEnd}>
           End room
-        </button>
+        </GlassButton>
       ) : null}
-    </div>
+    </GlassSheet>
   );
 }

@@ -39,13 +39,28 @@ describe('music playback', () => {
   });
 
   it('starts after the intro on a repeated loop-point track', async () => {
-    const { audio, context } = setup();
-    audio.music('theme', { loop: [55.9, 133.9] });
+    const { context } = setup();
+    const sourceBuffer = new FakeAudioBuffer(441_000);
+    sourceBuffer.channels[0]!.fill(1);
+    const loader = { audio: vi.fn(async () => asAudioBuffer(sourceBuffer)) };
+    const alternate = createAudio({
+      rng: () => 0.5,
+      loader,
+      win: asWindow(new FakeWindow()),
+      AudioContextCtor: contextConstructor(context),
+    });
+    alternate.music('theme', { loop: [2, 8] });
     await vi.waitFor(() => expect(context.sources).toHaveLength(1));
-    audio.music(null);
-    audio.music('theme', { loop: [55.9, 133.9] });
+    alternate.music(null);
+    alternate.music('theme', { loop: [2, 8] });
     await vi.waitFor(() => expect(context.sources).toHaveLength(2));
-    expect(context.sources[1]!.starts).toEqual([[0, 55.9]]);
+    expect(context.sources[1]!.starts).toEqual([[0, 2]]);
+    const looped = context.sources[0]!.buffer!;
+    const data = looped.getChannelData(0);
+    expect(looped).not.toBe(sourceBuffer);
+    expect(data[2 * 44_100]).toBe(0);
+    expect(data[8 * 44_100 - 1]).toBe(0);
+    expect(data[2 * 44_100 + 220]).toBeGreaterThan(0.9);
   });
 
   it('starts wanted music when the context becomes running', async () => {
@@ -60,5 +75,29 @@ describe('music playback', () => {
     context.state = 'suspended';
     await context.resume();
     expect(context.sources).toHaveLength(1);
+  });
+
+  it('plays looping stems with individual gains and stereo placement', async () => {
+    const { audio, context } = setup();
+    audio.musicStems(
+      [
+        { id: 'lead', gain: 0.2, pan: -0.5 },
+        { id: 'bass', gain: 0.6 },
+      ],
+      { vol: 0.5, fade: 0.4, loop: [2, 8] },
+    );
+    await vi.waitFor(() => expect(context.sources).toHaveLength(2));
+
+    expect(context.sources.map((source) => source.starts)).toEqual([[[0, 0]], [[0, 0]]]);
+    expect(context.sources.map((source) => [source.loopStart, source.loopEnd])).toEqual([
+      [2, 8],
+      [2, 8],
+    ]);
+    expect(context.gains.slice(-2).map((gain) => gain.gain.targets.at(-1)?.[0])).toEqual([0.1, 0.3]);
+    expect(context.panners).toHaveLength(1);
+    expect(context.panners[0]!.pan.value).toBe(-0.5);
+
+    audio.musicStems([]);
+    expect(context.sources.map((source) => source.stops)).toEqual([[6.4], [6.4]]);
   });
 });

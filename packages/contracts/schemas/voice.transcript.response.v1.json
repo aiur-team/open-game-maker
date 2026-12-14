@@ -8,6 +8,46 @@
     },
     "inserted": {
       "type": "boolean"
+    },
+    "executor_delivery": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "delivered"
+          ]
+        },
+        "message_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message_pos": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "turn_marker": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16}$"
+        },
+        "pointed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "status",
+        "message_id",
+        "turn_marker",
+        "pointed"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

@@ -1,0 +1,23 @@
+import { expect, it, vi } from 'vitest';
+import { ApiError } from './client';
+import { pollWithAccess } from './poll-access';
+
+it('suppresses refused endpoints for one session but lets a new session retry', async () => {
+  const request = vi.fn().mockRejectedValueOnce(new ApiError(403, null)).mockResolvedValue('ok');
+  await expect(pollWithAccess('session-a', '/jobs', request)).rejects.toMatchObject({ status: 403 });
+  await expect(pollWithAccess('session-a', '/jobs', request)).rejects.toMatchObject({ status: 403 });
+  expect(request).toHaveBeenCalledTimes(1);
+  await expect(pollWithAccess('session-b', '/jobs', request)).resolves.toBe('ok');
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('retries transient errors and does not suppress another endpoint', async () => {
+  const failed = vi.fn().mockRejectedValueOnce(new ApiError(503, null)).mockResolvedValue('ok');
+  await expect(pollWithAccess('session-c', '/jobs', failed)).rejects.toMatchObject({ status: 503 });
+  await expect(pollWithAccess('session-c', '/jobs', failed)).resolves.toBe('ok');
+  await expect(
+    pollWithAccess('session-d', '/jobs', () => Promise.reject(new ApiError(401, null))),
+  ).rejects.toMatchObject({ status: 401 });
+  const other = vi.fn().mockResolvedValue('other');
+  await expect(pollWithAccess('session-d', '/me/commands', other)).resolves.toBe('other');
+});

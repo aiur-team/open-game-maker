@@ -10,6 +10,7 @@ const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url));
 
 const allowedHosts = new Set([
   'github.com',
+  'aiur.team',
   'tailscale.com',
   'netlify.com',
   'console.cloud.google.com',
@@ -24,7 +25,7 @@ const redirectedPaths = new Set(
     .map((line) => line.split(/\s+/)[0]!)
     .filter((path) => path && !path.includes('*')),
 );
-const repoBlob = /^\/its-everdred\/open-game-maker-2000\/blob\/[^/]+\/(.+)$/;
+const repoBlob = /^\/its-everdred\/open-game-maker\/blob\/[^/]+\/(.+)$/;
 
 function htmlFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -86,7 +87,7 @@ describe('link check', () => {
 
   it('reports a missing internal file, a missing repo file and a host off the allow-list', () => {
     const page = 'setup/index.html';
-    const blob = 'https://github.com/its-everdred/open-game-maker-2000/blob/main';
+    const blob = 'https://github.com/its-everdred/open-game-maker/blob/main';
     expect(brokenLink('/missing.css', page, distDir, repositoryRoot)).toBe('no file in dist/');
     expect(brokenLink('../nope.js', page, distDir, repositoryRoot)).toBe('no file in dist/');
     expect(brokenLink(`${blob}/no/such/file.md`, page, distDir, repositoryRoot)).toBe('no such file in the checkout');

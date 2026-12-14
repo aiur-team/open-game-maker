@@ -1,11 +1,16 @@
 import { execFile } from 'node:child_process';
+import { access } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 import { BoundaryVerdict, type BoundaryVerdict as BoundaryVerdictType } from '@ogm/contracts';
 
 export type RightsReason = BoundaryVerdictType['reasons'][number];
 
 export class RightsCheckUnavailable extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly cliPath?: string,
+  ) {
     super(message);
     this.name = 'RightsCheckUnavailable';
   }
@@ -16,14 +21,34 @@ export type RightsRunner = (input: {
   args: string[];
 }) => Promise<{ code: number; stdout: string; stderr: string }>;
 
-const runGm: RightsRunner = ({ cwd, args }) =>
-  new Promise((resolve, reject) => {
-    execFile('gm', args, { cwd, timeout: 30_000, maxBuffer: 1_048_576 }, (error, stdout, stderr) => {
-      if (!error) resolve({ code: 0, stdout, stderr });
-      else if (typeof error.code === 'number') resolve({ code: error.code, stdout, stderr });
-      else reject(new RightsCheckUnavailable(stderr.trim() || error.message));
+// A large game's check loads the whole asset card index: Blobs took 63 s on the NUC under load (2026-11-29).
+const RIGHTS_TIMEOUT_MS = 300_000;
+
+export const gmBin = fileURLToPath(new URL('../../../../packages/gm-cli/dist/index.js', import.meta.url));
+
+export const createGmRunner =
+  (bin: string): RightsRunner =>
+  async ({ cwd, args }) => {
+    try {
+      await access(bin);
+    } catch {
+      throw new RightsCheckUnavailable(`gm CLI is unavailable at ${bin}`, bin);
+    }
+    return new Promise((resolve, reject) => {
+      execFile(
+        process.execPath,
+        [bin, ...args],
+        { cwd, timeout: RIGHTS_TIMEOUT_MS, maxBuffer: 8_388_608 },
+        (error, stdout, stderr) => {
+          if (!error) resolve({ code: 0, stdout, stderr });
+          else if (typeof error.code === 'number') resolve({ code: error.code, stdout, stderr });
+          else reject(new RightsCheckUnavailable(stderr.trim() || error.message));
+        },
+      );
     });
-  });
+  };
+
+const runGm = createGmRunner(gmBin);
 
 export async function checkPublishRights(
   artifactPath: string,
@@ -32,7 +57,7 @@ export async function checkPublishRights(
 ): Promise<RightsReason[]> {
   const result = await run({
     cwd: artifactPath,
-    args: ['check', 'assets', '--publish', '--repo-visibility', visibility, '--json'],
+    args: ['check', 'assets', '--publish', '--artifact', '--repo-visibility', visibility, '--json'],
   });
   if (result.code === 0) return [];
   if (result.code === 1) {

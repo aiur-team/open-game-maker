@@ -19,6 +19,7 @@ defmodule OgmVoice.Application do
     [
       OgmVoice.Cache,
       OgmVoice.DictationLeases,
+      OgmVoice.Sessions,
       {OgmVoice.Delivery, api_url: config.api_internal_url, secret: config.internal_secret},
       {OgmVoice.TranscriptDelivery, api_url: config.api_internal_url, secret: config.internal_secret},
       VoiceConverse.child_spec(OgmVoice.Config.voice_converse(config)),
@@ -28,6 +29,7 @@ defmodule OgmVoice.Application do
            {OgmVoice.Transport,
             instance: OgmVoice.Config.instance(),
             token_issuer: OgmVoice.TokenIssuer,
+            sessions: OgmVoice.Sessions,
             dictation: OgmVoice.Config.dictation(config)},
          scheme: :http,
          ip: {127, 0, 0, 1},
@@ -39,7 +41,10 @@ defmodule OgmVoice.Application do
         {Bandit,
          plug:
            {OgmVoice.HTTP.Router,
-            secret: config.internal_secret, provider: config.provider, narration: narration(config)},
+            secret: config.internal_secret,
+            provider: config.provider,
+            sessions: OgmVoice.Sessions,
+            narration: narration(config)},
          scheme: :http,
          ip: {127, 0, 0, 1},
          port: config.internal_port,

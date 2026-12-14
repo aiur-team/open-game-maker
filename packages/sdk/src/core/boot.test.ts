@@ -1,10 +1,17 @@
 import type { Envelope, HostToGame } from '@ogm/contracts';
+import { BRIDGE_MAX_BYTES } from '@ogm/contracts/bridge';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
+import { BridgeError } from '@ogm/iframe-bridge';
 import { z } from 'zod';
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { boot } from './boot.js';
 import { RuntimeImpl } from './runtime.js';
+import { createShimHostV1 } from '../shim-core/host.js';
+import { beginWasmStartup } from '../shim-core/startup.js';
 import { createCounterGame } from '../test/fixtures/counter-game.js';
+import * as thumbnail from '../saves/thumbnail.js';
+import * as reportEncoding from '../saves/report-frame-encoding.js';
 
 const bridge = vi.hoisted(() => ({
   close: vi.fn(),
@@ -13,7 +20,8 @@ const bridge = vi.hoisted(() => ({
   send: vi.fn(),
 }));
 
-vi.mock('@ogm/iframe-bridge', () => ({
+vi.mock('@ogm/iframe-bridge', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@ogm/iframe-bridge')>()),
   openGameBridge: vi.fn((options: { hostOrigin: string; onMessage: (message: Envelope<string, unknown>) => void }) => {
     bridge.hostOrigin = options.hostOrigin;
     bridge.onMessage = options.onMessage;
@@ -40,8 +48,11 @@ const hello = (build: 'draft' | 'test' | 'published' = 'draft') =>
     playerIndex: 0,
   });
 
-async function start(options: { helloBuild?: 'draft' | 'test' | 'published'; migrate?: boolean } = {}) {
+async function start(
+  options: { helloBuild?: 'draft' | 'test' | 'published'; migrate?: boolean; manualSaveSlots?: boolean } = {},
+) {
   const fixture = createCounterGame(options);
+  if (options.manualSaveSlots) fixture.module.manifest = { ...fixture.module.manifest, manualSaveSlots: true };
   const pending = boot(fixture.module, { hostOrigin: 'https://app.test', headless: true });
   await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
   bridge.onMessage!(hello(options.helloBuild));
@@ -49,7 +60,17 @@ async function start(options: { helloBuild?: 'draft' | 'test' | 'published'; mig
 }
 
 describe('boot', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.history.replaceState({}, '', '/');
+    document.body.replaceChildren();
+  });
+
   beforeEach(() => {
+    const nativeStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      pseudo ? ({ content: 'none' } as CSSStyleDeclaration) : nativeStyle(element),
+    );
     id = 0;
     bridge.close.mockReset();
     bridge.send.mockReset();
@@ -57,11 +78,632 @@ describe('boot', () => {
     bridge.onMessage = undefined;
   });
 
-  it('holds simulation until the host resumes after startup', async () => {
+  it('refuses a threaded runtime before mounting the game when the frame is not isolated', async () => {
+    const fixture = createCounterGame();
+    const mount = vi.spyOn(fixture.module, 'mount');
+    fixture.module.manifest = { ...fixture.module.manifest, wasmRuntime: { family: 'emscripten', threads: true } };
+    const pending = boot(fixture.module, { hostOrigin: 'https://app.test', headless: true });
+    const rejection = expect(pending).rejects.toThrow();
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(hello());
+    await rejection;
+    expect(mount).not.toHaveBeenCalled();
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'error',
+        payload: expect.objectContaining({ code: 'runtime-unsupported' }),
+      }),
+    );
+    expect(bridge.close).toHaveBeenCalledOnce();
+  });
+
+  it('reports that Mini does not support WebAssembly and closes the bridge before mounting', async () => {
+    const { module } = createCounterGame();
+    module.manifest = { ...module.manifest, wasmRuntime: { family: 'wasm' } };
+    const mount = vi.spyOn(module, 'mount');
+    const webAssembly = Object.getOwnPropertyDescriptor(globalThis, 'WebAssembly')!;
+    Object.defineProperty(globalThis, 'WebAssembly', {
+      configurable: true,
+      get() {
+        throw new TypeError('mini subset: WebAssembly is not available');
+      },
+    });
+    try {
+      const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+      const rejection = expect(pending).rejects.toThrow('Required browser feature is unavailable: WebAssembly');
+      const greeting = hello();
+      bridge.onMessage!({ ...greeting, payload: { ...greeting.payload, tier: 'mini' } });
+      await rejection;
+      expect(mount).not.toHaveBeenCalled();
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'error', payload: expect.objectContaining({ code: 'runtime-unsupported' }) }),
+      );
+      expect(bridge.close).toHaveBeenCalledOnce();
+    } finally {
+      Object.defineProperty(globalThis, 'WebAssembly', webAssembly);
+    }
+  });
+
+  it('closes the bridge even if reporting an unsupported runtime fails', async () => {
+    const fixture = createCounterGame();
+    fixture.module.manifest = { ...fixture.module.manifest, wasmRuntime: { family: 'wasm', threads: true } };
+    bridge.send.mockImplementation(() => {
+      throw new Error('transport closed');
+    });
+    const pending = boot(fixture.module, { hostOrigin: 'https://app.test', headless: true });
+    const rejection = expect(pending).rejects.toThrow('transport closed');
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(hello());
+    await rejection;
+    expect(bridge.close).toHaveBeenCalledOnce();
+  });
+
+  it('keeps report bitmaps pinned across lifecycle resume until encoding completes', async () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const bitmap = { close: vi.fn() } as unknown as ImageBitmap;
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(bitmap);
+    let finish!: (result: { image: string; fallback: boolean }) => void;
+    vi.spyOn(reportEncoding, 'encodeReportFrame').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { runtime } = await start();
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    bridge.onMessage!(message('capture.still', { offsetMs: 0 }));
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    bridge.onMessage!(message('lifecycle.pause', {}));
+    bridge.onMessage!(message('lifecycle.resume', {}));
+    now = 6_000;
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    await Promise.resolve();
+    expect(snapshot).toHaveBeenCalledOnce();
+    expect(bitmap.close).not.toHaveBeenCalled();
+    finish({ image: 'data:image/webp;base64,YWJj', fallback: false });
+    await vi.waitFor(() => expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'capture.frame' })));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    now = 11_000;
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    await vi.waitFor(() => expect(snapshot).toHaveBeenCalledTimes(2));
+    runtime.dispose();
+  });
+
+  it('gates local touch and gamepad during fallback without stopping simulation', async () => {
+    window.history.replaceState({}, '', '/?replay=1');
+    const bitmap = { close: vi.fn() } as unknown as ImageBitmap;
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(bitmap);
+    vi.spyOn(reportEncoding, 'createReportViewHold').mockImplementation((_image, onStart, onEnd) => () => {
+      onStart?.();
+      return () => onEnd?.();
+    });
+    let finish!: () => void;
+    vi.spyOn(reportEncoding, 'encodeReportFrame').mockImplementation((_image, hold) => {
+      const release = hold();
+      return new Promise((resolve) => {
+        finish = () => {
+          release();
+          resolve({ image: 'data:image/webp;base64,YWJj', fallback: true });
+        };
+      });
+    });
+    const { runtime } = await start();
+    const impl = runtime as RuntimeImpl<unknown, unknown>;
+    const accepts = vi.spyOn(impl, 'acceptHostFrame');
+    impl.render();
+    await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    bridge.onMessage!(message('capture.still', { offsetMs: 0 }));
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    for (const source of ['touch', 'gamepad'] as const)
+      bridge.onMessage!(message('input.frame', { playerIndex: 0, tick: 0, source, actions: { go: true } }));
+    expect(accepts).not.toHaveBeenCalled();
+    expect(
+      bridge.send.mock.calls.filter(
+        ([envelope]) => envelope.t === 'replay.input' && envelope.payload.applied === false,
+      ),
+    ).toHaveLength(2);
+    const tick = runtime.clock.tick;
+    impl.advance(100);
+    expect(runtime.clock.tick).toBeGreaterThan(tick);
+    finish();
+    await vi.waitFor(() => expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'capture.frame' })));
+    bridge.onMessage!(message('input.frame', { playerIndex: 0, tick: 0, source: 'gamepad', actions: { go: true } }));
+    expect(accepts).toHaveBeenCalledOnce();
+    runtime.dispose();
+  });
+
+  it('delivers a menu resume only after lifecycle resume, not after an ordinary pause', async () => {
+    const onMenuResume = vi.fn();
+    window.addEventListener('gm-menu-resume', onMenuResume);
+    const { runtime } = await start();
+    bridge.onMessage!(message('lifecycle.pause', {}));
+    bridge.onMessage!(message('lifecycle.resume', {}));
+    expect(onMenuResume).not.toHaveBeenCalled();
+    bridge.onMessage!(message('lifecycle.pause', {}));
+    bridge.onMessage!(message('navigation.menuResume', {}));
+    expect(onMenuResume).not.toHaveBeenCalled();
+    bridge.onMessage!(message('lifecycle.resume', {}));
+    expect(onMenuResume).toHaveBeenCalledOnce();
+    // The UI can send the menu-close notification after the lifecycle resume.
+    bridge.onMessage!(message('navigation.menuResume', {}));
+    expect(onMenuResume).toHaveBeenCalledTimes(2);
+    bridge.onMessage!(message('lifecycle.resume', {}));
+    expect(onMenuResume).toHaveBeenCalledTimes(2);
+    window.removeEventListener('gm-menu-resume', onMenuResume);
+    runtime.dispose();
+  });
+
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])('samples a save thumbnail during play only for manual save slots (%s)', async (manualSaveSlots, caches) => {
+    const create = vi.spyOn(thumbnail, 'createSaveThumbnailCache');
+    const { module } = createCounterGame();
+    module.manifest = { ...module.manifest, saves: true, manualSaveSlots };
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(hello());
+    const runtime = await pending;
+    expect(create).toHaveBeenCalledTimes(caches);
+    runtime.dispose();
+  });
+
+  it.each([true, false])(
+    'keeps the first checkpoint loadable before a frame is cached (manual slots %s)',
+    async (manualSaveSlots) => {
+      const preview = 'data:image/webp;base64,YWJj';
+      const capture = vi.spyOn(thumbnail, 'captureSaveThumbnail').mockReturnValue(preview);
+      const { runtime } = await start({ manualSaveSlots });
+      const save = runtime.instance.serialize();
+      try {
+        runtime.host.events.emit('checkpoint', {});
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'save.write',
+            payload: { ...save, reason: 'checkpoint', ...(manualSaveSlots ? { thumbnail: preview } : {}) },
+          }),
+        );
+        expect(capture).toHaveBeenCalledTimes(manualSaveSlots ? 1 : 0);
+
+        const request = message('save.capture', {});
+        bridge.onMessage!(request);
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'save.captured',
+            replyTo: request.id,
+            payload: { save: { ...save, thumbnail: preview } },
+          }),
+        );
+
+        if (manualSaveSlots) {
+          capture.mockImplementationOnce(() => {
+            throw new Error('preview unavailable');
+          });
+          runtime.host.events.emit('checkpoint', {});
+          expect(bridge.send.mock.calls.at(-1)?.[0]).toMatchObject({
+            t: 'save.write',
+            payload: { ...save, reason: 'checkpoint' },
+          });
+          expect(bridge.send.mock.calls.at(-1)?.[0].payload).not.toHaveProperty('thumbnail');
+        }
+      } finally {
+        runtime.dispose();
+      }
+    },
+  );
+
+  it.each([false, true])('leaves Mini capture to the host with manual slots %s', async (manualSaveSlots) => {
+    const create = vi.spyOn(thumbnail, 'createSaveThumbnailCache');
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(undefined);
+    const capture = vi.spyOn(thumbnail, 'captureSaveThumbnail').mockImplementation(() => {
+      throw new TypeError('mini subset: document.body is not available');
+    });
+    const { module } = createCounterGame();
+    module.manifest = { ...module.manifest, saves: true, manualSaveSlots };
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    const greeting = hello();
+    bridge.onMessage!({ ...greeting, payload: { ...greeting.payload, tier: 'mini' } });
+    const runtime = await pending;
+    try {
+      const request = message('save.capture', {});
+      bridge.onMessage!(request);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.captured',
+          replyTo: request.id,
+          payload: { save: runtime.instance.serialize() },
+        }),
+      );
+      (runtime as RuntimeImpl<unknown, unknown>).render();
+      await Promise.resolve();
+      expect(create).not.toHaveBeenCalled();
+      expect(capture).not.toHaveBeenCalled();
+      expect(snapshot).not.toHaveBeenCalled();
+      const ready = bridge.send.mock.calls.find(([envelope]) => envelope.t === 'ready')?.[0];
+      expect(ready?.payload.reportCaptureAsync).toBeUndefined();
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('serializes the running game for a named snapshot', async () => {
+    const { runtime } = await start();
+    const request = message('save.capture', {});
+    bridge.onMessage!(request);
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'save.captured',
+        replyTo: request.id,
+        payload: { save: runtime.instance.serialize() },
+      }),
+    );
+    runtime.dispose();
+  });
+
+  it('drops an optional thumbnail when it would exceed the save capture reply limit', async () => {
+    const { runtime } = await start();
+    const current = runtime.instance.serialize();
+    const save = { ...current, data: { ...current.data, journal: 'x'.repeat(BRIDGE_MAX_BYTES - 400) } };
+    runtime.instance.serialize = () => ({ ...save, thumbnail: `data:image/webp;base64,${'A'.repeat(1000)}` });
+    const delivered: Envelope<string, unknown>[] = [];
+    bridge.send.mockImplementation((envelope: Envelope<string, unknown>) => {
+      if (JSON.stringify(envelope).length > BRIDGE_MAX_BYTES) throw new BridgeError('too_large');
+      delivered.push(envelope);
+    });
+
+    const request = message('save.capture', {});
+    bridge.onMessage!(request);
+
+    try {
+      expect(delivered).toEqual([
+        expect.objectContaining({ t: 'save.captured', replyTo: request.id, payload: { save } }),
+      ]);
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it.each([false, true])('sends only native private saves before the bridge size check (%s)', async (gameThumbnail) => {
+    const image = `data:image/webp;base64,${'Y'.repeat(4096)}`;
+    const fallback = vi.spyOn(thumbnail, 'captureSaveThumbnail').mockReturnValue(image);
+    const saveCache = vi.spyOn(thumbnail, 'createSaveThumbnailCache');
+    const reportSnapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(undefined);
+    const { module } = createCounterGame();
+    module.manifest = { ...module.manifest, saves: true, manualSaveSlots: gameThumbnail };
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(
+      message('hello', { ...hello('published').payload, mode: 'play', capabilities: [OWNED_DATA_PLAY] }),
+    );
+    const runtime = await pending;
+    try {
+      (runtime as RuntimeImpl<unknown, unknown>).render();
+      await Promise.resolve();
+      expect(reportSnapshot).not.toHaveBeenCalled();
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ reportCaptureAsync: false }) }),
+      );
+      const original = runtime.instance.serialize();
+      const save = { ...original, data: { ...original.data, description: 'x'.repeat(BRIDGE_MAX_BYTES - 1024) } };
+      runtime.instance.serialize = () => (gameThumbnail ? { ...save, thumbnail: image } : save);
+      bridge.send.mockImplementation((envelope) => {
+        if (JSON.stringify(envelope).length > BRIDGE_MAX_BYTES) throw new Error('Bridge message too large');
+      });
+      const request = message('save.capture', gameThumbnail ? { forAutoSave: true } : {});
+      bridge.onMessage!(request);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.captured',
+          replyTo: request.id,
+          payload: gameThumbnail ? { save, autoSaveReady: true } : { save },
+        }),
+      );
+      expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'error', replyTo: request.id }));
+      expect(fallback).not.toHaveBeenCalled();
+      expect(saveCache).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('refuses a snapshot while the game says it cannot save', async () => {
+    const { runtime } = await start();
+    runtime.instance.canSaveNow = () => false;
+    const request = message('save.capture', {});
+    bridge.onMessage!(request);
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'error',
+        replyTo: request.id,
+        payload: expect.objectContaining({ code: 'save_unavailable' }),
+      }),
+    );
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'save.captured' }));
+    runtime.dispose();
+  });
+
+  it.each(['auto save', 'named snapshot'] as const)('uses the correct fallback after a %s capture', async (kind) => {
+    const { runtime } = await start({ manualSaveSlots: true });
+    const previous = runtime.instance.serialize();
+    const captured = { ...previous, data: { ...previous.data, counter: 42 } };
+    const forAutoSave = kind === 'auto save';
+    try {
+      bridge.onMessage!(message('mode.set', { mode: 'play' }));
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      runtime.instance.serialize = () => captured;
+      bridge.send.mockClear();
+
+      bridge.onMessage!(message('save.capture', forAutoSave ? { forAutoSave: true } : {}));
+
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.captured',
+          payload: forAutoSave ? { save: captured, autoSaveReady: true } : { save: captured },
+        }),
+      );
+      expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' }));
+      bridge.onMessage!(message('lifecycle.resume', {}));
+      runtime.instance.canSaveNow = () => false;
+      runtime.hooks.advanceTime(17);
+      bridge.onMessage!(message('lifecycle.pause', {}));
+
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.write',
+          payload: { ...(forAutoSave ? captured : previous), reason: 'pause' },
+        }),
+      );
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it.each([false, true])(
+    'keeps arena images out of saves after close (manual save slots: %s)',
+    async (manualSaveSlots) => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+      const bitmap = { width: 320, height: 180, close: vi.fn() } as unknown as ImageBitmap;
+      const screenshot = 'data:image/webp;base64,YWJj';
+      const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(bitmap);
+      vi.spyOn(thumbnail, 'thumbnailFromFrame').mockReturnValue(screenshot);
+      const captureFallback = vi.spyOn(thumbnail, 'captureSaveThumbnail').mockReturnValue(screenshot);
+      const capture = vi.fn(() => screenshot);
+      const createCache = thumbnail.createSaveThumbnailCache;
+      vi.spyOn(thumbnail, 'createSaveThumbnailCache').mockImplementation((options) =>
+        createCache({ ...options, capture }),
+      );
+      const { module } = createCounterGame();
+      const mount = module.mount;
+      module.manifest = {
+        ...module.manifest,
+        saves: true,
+        manualSaveSlots,
+        editorPanels: [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }],
+      };
+      module.mount = async (...args) => ({ ...(await mount(...args)), editorArena: vi.fn() });
+      const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+      await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+      bridge.onMessage!(hello());
+      const runtime = (await pending) as RuntimeImpl<unknown, unknown>;
+      const sampled = manualSaveSlots ? capture : snapshot;
+
+      bridge.onMessage!(message('editor.arena', { phase: 'play', layout: [] }));
+      runtime.render();
+      await vi.waitFor(() => expect(sampled).toHaveBeenCalledOnce());
+      now.mockReturnValue(1_100);
+      bridge.onMessage!(message('editor.arena', { phase: 'close', layout: [] }));
+
+      const saved = message('save.capture', {});
+      bridge.onMessage!(saved);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.captured',
+          replyTo: saved.id,
+          payload: { save: runtime.instance.serialize() },
+        }),
+      );
+      runtime.advance(17, false);
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.write', payload: { ...runtime.instance.serialize(), reason: 'pause' } }),
+      );
+      expect(captureFallback).not.toHaveBeenCalled();
+      bridge.onMessage!(message('lifecycle.resume', {}));
+
+      const currentScreenshot = 'data:image/webp;base64,ZGVm';
+      captureFallback.mockReturnValue(currentScreenshot);
+      now.mockReturnValue(1_200);
+      runtime.render();
+      const currentSave = message('save.capture', {});
+      bridge.onMessage!(currentSave);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.captured',
+          replyTo: currentSave.id,
+          payload: { save: { ...runtime.instance.serialize(), thumbnail: currentScreenshot } },
+        }),
+      );
+
+      now.mockReturnValue(7_000);
+      runtime.render();
+      await vi.waitFor(() => expect(sampled).toHaveBeenCalledTimes(2));
+      const nextSave = message('save.capture', {});
+      bridge.onMessage!(nextSave);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.captured',
+          replyTo: nextSave.id,
+          payload: { save: { ...runtime.instance.serialize(), thumbnail: screenshot } },
+        }),
+      );
+      runtime.dispose();
+    },
+  );
+
+  it('keeps pre-restore images out of saves until the restored game renders', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    const previousImage = 'data:image/webp;base64,YWJj';
+    const restoredImage = 'data:image/webp;base64,ZGVm';
+    const fallback = vi.spyOn(thumbnail, 'captureSaveThumbnail').mockReturnValue(previousImage);
+    const sample = vi.fn(() => previousImage);
+    const createCache = thumbnail.createSaveThumbnailCache;
+    vi.spyOn(thumbnail, 'createSaveThumbnailCache').mockImplementation((options) =>
+      createCache({ ...options, capture: sample }),
+    );
+    vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue({ close: vi.fn() } as unknown as ImageBitmap);
+    vi.spyOn(thumbnail, 'thumbnailFromFrame').mockReturnValue(previousImage);
+    const { runtime } = await start({ manualSaveSlots: true });
+    const render = () => (runtime as RuntimeImpl<unknown, unknown>).render();
+    const captureSave = () => {
+      const request = message('save.capture', {});
+      bridge.onMessage!(request);
+      return bridge.send.mock.calls.find(([reply]) => reply.replyTo === request.id)?.[0];
+    };
+
+    try {
+      bridge.onMessage!(message('mode.set', { mode: 'play' }));
+      render();
+      await vi.waitFor(() => expect(sample).toHaveBeenCalledOnce());
+      const previous = runtime.instance.serialize();
+      expect(captureSave()).toMatchObject({ payload: { save: { ...previous, thumbnail: previousImage } } });
+
+      now.mockReturnValue(1_100);
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      const restored = { ...previous, data: { ...previous.data, counter: 42 } };
+      bridge.onMessage!(message('save.restore', restored));
+      expect(captureSave()?.payload).toEqual({ save: restored });
+      render();
+      expect(captureSave()?.payload).toEqual({ save: restored });
+      expect(fallback).not.toHaveBeenCalled();
+
+      bridge.onMessage!(message('report.capture', {}));
+      expect(bridge.send).toHaveBeenLastCalledWith(
+        expect.objectContaining({ t: 'report.captured', payload: { screenshot: previousImage } }),
+      );
+
+      now.mockReturnValue(7_000);
+      bridge.onMessage!(message('lifecycle.resume', {}));
+      render();
+      expect(captureSave()?.payload).toEqual({ save: restored });
+      expect(sample).toHaveBeenCalledOnce();
+
+      fallback.mockReturnValue(restoredImage);
+      runtime.hooks.advanceTime(17);
+      expect(captureSave()?.payload).toEqual({ save: { ...restored, thumbnail: restoredImage } });
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('answers a screenshot request even when no canvas is available', async () => {
+    const { runtime } = await start({ helloBuild: 'published' });
+    const request = message('report.capture', {});
+    bridge.onMessage!(request);
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'report.captured',
+        replyTo: request.id,
+        payload: { screenshot: undefined },
+      }),
+    );
+    runtime.dispose();
+  });
+
+  it('answers a report from the stored report frame when the game has no save thumbnails', async () => {
+    const bitmap = { width: 320, height: 180, close: vi.fn() } as unknown as ImageBitmap;
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(bitmap);
+    const fromFrame = vi.spyOn(thumbnail, 'thumbnailFromFrame').mockReturnValue('data:image/webp;base64,YWJj');
+    const { runtime } = await start({ helloBuild: 'published' });
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    bridge.onMessage!(message('report.capture', {}));
+    expect(fromFrame).toHaveBeenCalledWith(bitmap);
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'report.captured', payload: { screenshot: 'data:image/webp;base64,YWJj' } }),
+    );
+    runtime.dispose();
+  });
+
+  it('returns the sampled game canvas in a published build', async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 450;
+    document.body.append(canvas);
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 100,
+      width: 200,
+      height: 100,
+    } as DOMRect);
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, 255, 1, 0, 0, 255]) }),
+    } as unknown as CanvasRenderingContext2D);
+    const image = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,YWJj');
+    const { runtime } = await start({ helloBuild: 'published' });
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    await Promise.resolve();
+    const request = message('report.capture', {});
+    bridge.onMessage!(request);
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'report.captured',
+        replyTo: request.id,
+        payload: { screenshot: 'data:image/webp;base64,YWJj' },
+      }),
+    );
+    runtime.dispose();
+    context.mockRestore();
+    image.mockRestore();
+    canvas.remove();
+  });
+
+  it('acknowledges suspend while mounting without writing after mount finishes', async () => {
+    const { module } = createCounterGame();
+    const mount = module.mount;
+    let releaseMount!: () => void;
+    const readyToMount = new Promise<void>((resolve) => (releaseMount = resolve));
+    const mounting = vi.spyOn(module, 'mount').mockImplementation(async (...args) => {
+      await readyToMount;
+      return mount(...args);
+    });
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    bridge.onMessage!(hello());
+    await vi.waitFor(() => expect(mounting).toHaveBeenCalledOnce());
+
+    const suspend = message('lifecycle.suspend', {});
+    try {
+      bridge.onMessage!(suspend);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'lifecycle.suspend.ack', replyTo: suspend.id }),
+      );
+    } finally {
+      releaseMount();
+      (await pending).dispose();
+    }
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' }));
+  });
+
+  it('holds simulation and checkpoint writes until the host resumes after startup', async () => {
     const pauses: boolean[] = [];
     const onPause = (event: Event) => pauses.push((event as CustomEvent<{ paused: boolean }>).detail.paused);
     window.addEventListener('gm-pause', onPause);
     const { module } = createCounterGame();
+    const mount = module.mount;
+    vi.spyOn(module, 'mount').mockImplementation(async (host, ...args) => {
+      const instance = await mount(host, ...args);
+      instance.pause = () => host.events.emit('checkpoint', {});
+      return instance;
+    });
     const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
     await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
     bridge.onMessage!(
@@ -79,6 +721,12 @@ describe('boot', () => {
     expect(pauses).toEqual([true]);
     bridge.onMessage!(message('lifecycle.pause', {}));
     expect(pauses).toEqual([true]);
+    const suspend = message('lifecycle.suspend', {});
+    bridge.onMessage!(suspend);
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'lifecycle.suspend.ack', replyTo: suspend.id }),
+    );
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' }));
     expect(bridge.send).toHaveBeenCalledWith(
       expect.objectContaining({
         t: 'ready',
@@ -88,7 +736,67 @@ describe('boot', () => {
     bridge.onMessage!(message('lifecycle.resume', {}));
     expect(runtime.clock.paused).toBe(false);
     expect(pauses).toEqual([true, false]);
+    runtime.host.events.emit('checkpoint', {});
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'save.write', payload: expect.objectContaining({ reason: 'checkpoint' }) }),
+    );
+    bridge.onMessage!(message('lifecycle.suspend', {}));
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'save.write', payload: expect.objectContaining({ reason: 'hidden' }) }),
+    );
     window.removeEventListener('gm-pause', onPause);
+    runtime.dispose();
+  });
+
+  it('delivers startup restore between bridge ready and the shim first frame', async () => {
+    const { module, metrics } = createCounterGame();
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    const start = hello();
+    bridge.onMessage!({ ...start, payload: { ...start.payload, startupHold: true } });
+    const runtime = await pending;
+    type Save = ReturnType<typeof runtime.instance.serialize>;
+    const save: Save = { saveSchemaVersion: 1, data: { counter: 42, entities: {}, players: [] } };
+    let complete!: (snapshot: Save) => void;
+    const restored = new Promise<Save>((resolve) => {
+      complete = resolve;
+    });
+    const restore = runtime.instance.restore;
+    vi.spyOn(runtime.instance, 'restore').mockImplementation((snapshot) => {
+      restore(snapshot);
+      complete(snapshot);
+    });
+    const report = { ms: 10, fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0, persisted: null };
+    const shim = createShimHostV1(runtime, {
+      loadReport: () => report,
+      startupRestore: { pending: restored, timeoutMs: 1000 },
+    });
+    expect(runtime.clock.paused).toBe(true);
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ startupHold: true }) }),
+    );
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
+    if (shim.startupRestore?.kind !== 'pending') throw new Error('expected pending startup restore');
+    bridge.onMessage!(message('save.restore', save));
+    await expect(shim.startupRestore.wait()).resolves.toEqual(save);
+    expect(metrics.restoreCalls).toEqual([save]);
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
+
+    bridge.onMessage!(message('lifecycle.resume', {}));
+    const frame = document.createElement('div');
+    document.body.append(frame);
+    runtime.onFrame(() => {
+      frame.textContent = String(runtime.instance.serialize().data.counter);
+      shim.ready();
+    });
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    expect(frame.textContent).toBe('42');
+    expect(
+      bridge.send.mock.calls
+        .filter(([envelope]) => ['ready', 'save.restored', 'load.frame', 'load.done'].includes(envelope.t))
+        .map(([envelope]) => envelope.t),
+    ).toEqual(['ready', 'save.restored', 'load.frame', 'load.done']);
+    shim.dispose();
     runtime.dispose();
   });
 
@@ -124,6 +832,112 @@ describe('boot', () => {
     runtime.dispose();
   });
 
+  it('answers a still request from a cached game frame even when saves are disabled', async () => {
+    const snapshot = vi
+      .spyOn(thumbnail, 'snapshotReportFrame')
+      .mockResolvedValue({ close: vi.fn() } as unknown as ImageBitmap);
+    vi.spyOn(reportEncoding, 'encodeReportFrame').mockResolvedValue({
+      image: 'data:image/webp;base64,YWJj',
+      fallback: false,
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 200;
+    canvas.height = 100;
+    document.body.append(canvas);
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 100,
+      width: 200,
+      height: 100,
+    } as DOMRect);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, 255, 1, 0, 0, 255]) }),
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,YWJj');
+    const fixture = createCounterGame();
+    const module = { ...fixture.module, manifest: { ...fixture.module.manifest, saves: false } };
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(hello());
+    const runtime = await pending;
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    await vi.waitFor(() => expect(snapshot).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    bridge.onMessage!(message('capture.still', { offsetMs: 0 }));
+
+    await vi.waitFor(() =>
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'capture.frame',
+          payload: { image: 'data:image/webp;base64,YWJj', fallback: false, capturedAt: expect.any(Number) },
+          replyTo: expect.any(String),
+        }),
+      ),
+    );
+    expect(module.manifest.saves).toBe(false);
+    runtime.dispose();
+    canvas.remove();
+  });
+
+  it('answers still requests for a declared scenario without enabling saves', async () => {
+    const snapshot = vi
+      .spyOn(thumbnail, 'snapshotReportFrame')
+      .mockResolvedValue({ close: vi.fn() } as unknown as ImageBitmap);
+    vi.spyOn(reportEncoding, 'encodeReportFrame').mockResolvedValue({
+      image: 'data:image/webp;base64,YWJj',
+      fallback: false,
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 200;
+    canvas.height = 100;
+    document.body.append(canvas);
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 100,
+      width: 200,
+      height: 100,
+    } as DOMRect);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, 255, 1, 0, 0, 255]) }),
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,YWJj');
+    const fixture = createCounterGame();
+    fixture.module.scenarios = {
+      debug: () => ({ saveSchemaVersion: 1, data: { counter: 0, entities: {}, players: [] } }),
+    };
+    window.history.replaceState({}, '', '/?scenario=debug');
+    const pending = boot(fixture.module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(hello());
+    const runtime = await pending;
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    await vi.waitFor(() => expect(snapshot).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    bridge.onMessage!(message('capture.still', { offsetMs: 0 }));
+
+    const ready = bridge.send.mock.calls.find(([envelope]) => envelope.t === 'ready')?.[0];
+    expect(ready?.payload.manifest).toMatchObject({ saves: false, manualSaveSlots: false });
+    await vi.waitFor(() =>
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'capture.frame',
+          payload: { image: 'data:image/webp;base64,YWJj', fallback: false, capturedAt: expect.any(Number) },
+        }),
+      ),
+    );
+    runtime.dispose();
+  });
+
   it('preserves the exported RuntimeImpl constructor positions', () => {
     type RuntimeParameters = ConstructorParameters<typeof RuntimeImpl>;
 
@@ -141,6 +955,8 @@ describe('boot', () => {
           manifest: expect.objectContaining({ ...module.manifest, saveSchema: 1, migratesFrom: 0 }),
           marks: expect.any(Array),
           firstFrameSignal: true,
+          reportCaptureAsync: true,
+          manualAutoSave: true,
         }),
       }),
     );
@@ -283,6 +1099,20 @@ describe('boot', () => {
     );
   });
 
+  it('reports a WASM allocation failure over the already attached game bridge', async () => {
+    const { runtime } = await start();
+    beginWasmStartup(runtime).fail(new RangeError('WebAssembly.Memory(): could not allocate memory'));
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'error',
+        payload: {
+          code: 'runtime-out-of-memory',
+          message: 'The browser could not allocate enough memory to start the game.',
+        },
+      }),
+    );
+  });
+
   it('applies valid designs once and returns the same revision', async () => {
     const { metrics } = await start();
     bridge.onMessage!(
@@ -406,6 +1236,95 @@ describe('boot', () => {
     expect(metrics.restoreCalls).toHaveLength(0);
   });
 
+  it('dispatches a migration write when the game upgrades the save in place', async () => {
+    const { runtime } = await start();
+    try {
+      const data = { ...runtime.instance.serialize().data, counter: 4 };
+      runtime.instance.migrate = (save) => Object.assign(save, { saveSchemaVersion: 1, data });
+      const request = message('save.restore', { saveSchemaVersion: 0, data: { counter: 4 } });
+
+      bridge.onMessage!(request);
+
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.write', payload: { saveSchemaVersion: 1, data, reason: 'migration' } }),
+      );
+      expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.restored', replyTo: request.id }));
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('restores a private startup save without its thumbnail and allows suspend before resume', async () => {
+    const { module } = createCounterGame();
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(
+      message('hello', {
+        ...hello('published').payload,
+        mode: 'play',
+        capabilities: [OWNED_DATA_PLAY],
+        startupHold: true,
+      }),
+    );
+    const runtime = await pending;
+    try {
+      const earlySuspend = message('lifecycle.suspend', {});
+      bridge.onMessage!(earlySuspend);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'lifecycle.suspend.ack', replyTo: earlySuspend.id }),
+      );
+      expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' }));
+
+      const request = message('save.restore', {
+        saveSchemaVersion: 0,
+        data: { counter: 42 },
+        thumbnail: 'data:image/webp;base64,YWJj',
+      });
+      bridge.onMessage!(request);
+      const save = { saveSchemaVersion: 1, data: { counter: 42, entities: {}, players: [] } };
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.restored', replyTo: request.id, payload: { save } }),
+      );
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.write', payload: { ...save, reason: 'migration' } }),
+      );
+
+      expect(runtime.clock.paused).toBe(true);
+      bridge.onMessage!(message('lifecycle.suspend', {}));
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.write', payload: { ...save, reason: 'hidden' } }),
+      );
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('rejects a migration that did not return the active save schema', async () => {
+    const { metrics, runtime } = await start();
+    try {
+      const current = runtime.instance.serialize();
+      runtime.instance.migrate = () => ({ saveSchemaVersion: 0, data: { ...current.data, counter: 8 } });
+      const request = message('save.restore', { saveSchemaVersion: 0, data: { counter: 4 } });
+
+      bridge.onMessage!(request);
+
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'error',
+          replyTo: request.id,
+          payload: expect.objectContaining({
+            code: 'save_unsupported',
+            message: expect.stringContaining('expected 1'),
+          }),
+        }),
+      );
+      expect(metrics.restoreCalls).toHaveLength(0);
+      expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' }));
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it('fans input, viewport, settings, lifecycle, and checkpoint saves through the runtime', async () => {
     const { metrics, runtime } = await start();
     const frame = { playerIndex: 0, tick: 0, source: 'keyboard' as const, actions: { go: true } };
@@ -452,6 +1371,26 @@ describe('boot', () => {
     runtime.dispose();
   });
 
+  it('releases a network pause when the room detaches', async () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(undefined);
+    const { runtime } = await start();
+    const resume = vi.spyOn(runtime.instance, 'resume');
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    bridge.onMessage!(message('net.pause', {}));
+    expect(runtime.clock.paused).toBe(true);
+    bridge.onMessage!(message('net.room.detached', {}));
+    expect(runtime.clock.paused).toBe(false);
+    expect(resume).toHaveBeenCalledOnce();
+    now = 6_000;
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    await vi.waitFor(() => expect(snapshot).toHaveBeenCalledTimes(2));
+    runtime.dispose();
+  });
+
   it('keeps the game paused until both lifecycle and network pauses end', async () => {
     const { runtime } = await start();
     const pause = vi.spyOn(runtime.instance, 'pause');
@@ -465,6 +1404,40 @@ describe('boot', () => {
     expect(runtime.clock.paused).toBe(false);
     expect(pause).toHaveBeenCalledOnce();
     expect(resume).toHaveBeenCalledOnce();
+    runtime.dispose();
+  });
+
+  it.each(['lifecycle-first', 'network-first'] as const)(
+    'delivers the menu return after both holds clear (%s)',
+    async (order) => {
+      const listener = vi.fn();
+      window.addEventListener('gm-menu-resume', listener);
+      const { runtime } = await start();
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      bridge.onMessage!(message('net.pause', {}));
+      bridge.onMessage!(message('navigation.menuResume', {}));
+      bridge.onMessage!(message(order === 'lifecycle-first' ? 'lifecycle.resume' : 'net.resume', {}));
+      expect(listener).not.toHaveBeenCalled();
+      bridge.onMessage!(message(order === 'lifecycle-first' ? 'net.resume' : 'lifecycle.resume', {}));
+      expect(listener).toHaveBeenCalledOnce();
+      window.removeEventListener('gm-menu-resume', listener);
+      runtime.dispose();
+    },
+  );
+
+  it('defers menu return while a future network pause is preparing', async () => {
+    const listener = vi.fn();
+    window.addEventListener('gm-menu-resume', listener);
+    const { runtime } = await start();
+    bridge.onMessage!(message('net.pause.prepare', { epoch: 'epoch', tick: 2 }));
+    bridge.onMessage!(message('lifecycle.pause', {}));
+    bridge.onMessage!(message('navigation.menuResume', {}));
+    bridge.onMessage!(message('lifecycle.resume', {}));
+    expect(listener).not.toHaveBeenCalled();
+    runtime.hooks.advanceTime(40);
+    bridge.onMessage!(message('net.resume', {}));
+    expect(listener).toHaveBeenCalledOnce();
+    window.removeEventListener('gm-menu-resume', listener);
     runtime.dispose();
   });
 
@@ -829,6 +1802,28 @@ describe('boot', () => {
     expect(bridge.send).toHaveBeenCalledWith(
       expect.objectContaining({ t: 'error', payload: expect.objectContaining({ code: 'boot_failed' }) }),
     );
+  });
+
+  it('rejects pending scene requests when mounting fails', async () => {
+    vi.useFakeTimers();
+    try {
+      const { module } = createCounterGame();
+      const sceneRejected = vi.fn();
+      module.mount = async (host) => {
+        void host.scenes!.list().catch(sceneRejected);
+        throw new Error('mount failed');
+      };
+      const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+      bridge.onMessage!(message('hello', { ...hello().payload, capabilities: ['scenes'] }));
+
+      await expect(pending).rejects.toThrow('mount failed');
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(sceneRejected).toHaveBeenCalledWith(new Error('Scene service closed'));
+      expect(bridge.close).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('disposes a mounted game when later boot initialization fails', async () => {

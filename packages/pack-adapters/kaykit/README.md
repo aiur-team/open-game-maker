@@ -19,6 +19,9 @@ Adapter for the KayKit 3D set (three + Rapier). It reads rig, kit and geometry f
 - `parseKitMap` / `writeKitMap`: the Tiled JSON subset kits are authored in (orthogonal, a `grid_m` map property,
   `asset` tile property, rotate flags or object `rotation` as turns, `z` property as height); `kitPalette(manifest)`
   lists what may be placed.
+- `scatterKit(region, palette, density, rules)`: natural dressing as `KitPlacement`s (seeded clusters, denser next to
+  `rules.boundaries`, never on `rules.avoid` cells, turned footprints never overlapping; facings vary over each
+  piece's allowed `turns`).
 - `conventions`: the pack facts, each with how it was verified; `vocabulary`: the shared roles to KayKit clip names.
 
 ## Leaves to the game

@@ -3,6 +3,8 @@ import type { SceneDoc } from '@ogm/contracts/browser';
 
 import { parseCell, tileLayersFrontToBack, type Cell, type TileRef } from './edit';
 import type { MapPack, Point, SceneDrawPiece, Sprites } from './pack';
+import { spriteBounds, spritePixelAt } from './sprite-geometry';
+import { createModelPreviewCache } from './model-preview-cache';
 
 /** Map pixel → screen pixel: `screen = map * scale + offset`. */
 type View = { scale: number; x: number; y: number };
@@ -10,24 +12,26 @@ export type MapPointer = { point: Point; cell?: Cell; pick?: TileRef };
 /** What a press starts: a drag the editor follows, or a pan of the map. */
 export type PressResult = 'drag' | 'pan';
 
-const images = new Map<string, HTMLImageElement>();
-const alphas = new Map<string, { width: number; height: number; data: Uint8ClampedArray } | null>();
+type ImageCache = {
+  images: Map<string, HTMLImageElement>;
+  alphas: Map<string, { width: number; height: number; data: Uint8ClampedArray } | null>;
+};
 
-function image(url: string, onLoad: () => void): HTMLImageElement | undefined {
-  let found = images.get(url);
+function image(cache: ImageCache, url: string, onLoad: () => void): HTMLImageElement | undefined {
+  let found = cache.images.get(url);
   if (!found) {
     found = new Image();
     found.decoding = 'async';
     found.src = url;
-    images.set(url, found);
+    cache.images.set(url, found);
   }
   if (found.complete && found.naturalWidth > 0) return found;
   found.addEventListener('load', onLoad, { once: true });
   return undefined;
 }
 
-function alphaOf(url: string, img: HTMLImageElement) {
-  let alpha = alphas.get(url);
+function alphaOf(cache: ImageCache, url: string, img: HTMLImageElement) {
+  let alpha = cache.alphas.get(url);
   if (alpha === undefined) {
     try {
       const canvas = document.createElement('canvas');
@@ -40,23 +44,23 @@ function alphaOf(url: string, img: HTMLImageElement) {
     } catch {
       alpha = null;
     }
-    alphas.set(url, alpha);
+    cache.alphas.set(url, alpha);
   }
   return alpha;
 }
 
 /** Whether a piece's image is solid at a pixel, so a tap picks the tree you see, not the cell behind it. */
-function solidAt(url: string, img: HTMLImageElement, x: number, y: number): boolean {
+function solidAt(cache: ImageCache, url: string, img: HTMLImageElement, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x >= img.naturalWidth || y >= img.naturalHeight) return false;
-  const alpha = alphaOf(url, img);
+  const alpha = alphaOf(cache, url, img);
   /* Without pixels (a test canvas), the image's box stands in. */
   if (!alpha) return true;
   return alpha.data[(Math.floor(y) * alpha.width + Math.floor(x)) * 4 + 3]! > 40;
 }
 
 /** The first row of an image with any solid pixel: the top of what the player sees. */
-function solidTop(url: string, img: HTMLImageElement): number {
-  const alpha = alphaOf(url, img);
+function solidTop(cache: ImageCache, url: string, img: HTMLImageElement): number {
+  const alpha = alphaOf(cache, url, img);
   if (!alpha) return 0;
   for (let y = 0; y < alpha.height; y++) {
     for (let x = 0; x < alpha.width; x++) if (alpha.data[(y * alpha.width + x) * 4 + 3]! > 40) return y;
@@ -64,9 +68,46 @@ function solidTop(url: string, img: HTMLImageElement): number {
   return alpha.height;
 }
 
-function urlOf(sprites: Sprites, piece: Pick<SceneDrawPiece, 'asset' | 'facing'>): string | undefined {
-  const facings = sprites[piece.asset]?.facings;
-  return facings?.[piece.facing] ?? (facings ? Object.values(facings)[0] : undefined);
+function previewOf(
+  sprites: Sprites,
+  piece: Pick<SceneDrawPiece, 'asset' | 'facing' | 'rotation'>,
+  cache: ReturnType<typeof createModelPreviewCache> | undefined,
+  load = false,
+): { image: string; anchorX?: number; anchorY?: number; scale?: number } | undefined {
+  const asset = sprites[piece.asset];
+  const facings = asset?.facings;
+  const drawn = facings?.[piece.facing] ?? (facings ? Object.values(facings)[0] : undefined);
+  if (drawn) return { image: drawn };
+  if (!asset?.model) return undefined;
+  const rotation = piece.rotation ?? ({ E: 0, N: 90, W: 180, S: 270 } as Record<string, number>)[piece.facing] ?? 0;
+  const key = `${asset.model}#${rotation}`;
+  return cache?.get(
+    key,
+    load
+      ? (isActive, signal) =>
+          import('../scenery-thumbnail-renderer').then(({ renderSceneModel }) =>
+            renderSceneModel(asset.model!, rotation, isActive, signal),
+          )
+      : undefined,
+  );
+}
+
+function imageBounds(
+  piece: Pick<SceneDrawPiece, 'center' | 'anchorY' | 'scale'>,
+  img: HTMLImageElement,
+  preview: { anchorX?: number; anchorY?: number; scale?: number },
+) {
+  const scale = (piece.scale ?? 1) * (preview.scale ?? 1);
+  const x = piece.center.x + (img.naturalWidth / 2 - (preview.anchorX ?? img.naturalWidth / 2)) * scale;
+  return {
+    scale,
+    bounds: spriteBounds(
+      { x, y: piece.center.y },
+      preview.anchorY ?? piece.anchorY,
+      { width: img.naturalWidth, height: img.naturalHeight },
+      scale,
+    ),
+  };
 }
 
 /** A cell's outline, from the pack's own cell centres at its corners (a diamond on an iso grid). */
@@ -105,7 +146,7 @@ export function MapCanvas({
   sprites: Sprites;
   selected?: TileRef;
   /** A piece drawn half-clear where it would land (painting, or a drag in progress). */
-  ghost?: { asset: string; facing: string; cell: Cell };
+  ghost?: { asset: string; facing: string; rotation?: number; cell: Cell; offsetY?: number };
   hover?: Cell;
   /** Screen space the editor's own bars cover, kept clear when the map is fitted. */
   inset: { top: number; bottom: number };
@@ -123,11 +164,31 @@ export function MapCanvas({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState<View>();
   const [, setLoaded] = useState(0);
+  const imageCache = useRef<ImageCache>({ images: new Map(), alphas: new Map() }).current;
+  const modelCache = useRef<ReturnType<typeof createModelPreviewCache>>(undefined);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<
     { kind: 'drag' | 'pan'; last: Point } | { kind: 'pinch'; distance: number; mid: Point } | undefined
   >(undefined);
   const pieces = pack.draw(doc);
+
+  useEffect(() => {
+    const cache = createModelPreviewCache(
+      () => setLoaded((count) => count + 1),
+      ({ image }) => {
+        imageCache.images.delete(image);
+        imageCache.alphas.delete(image);
+      },
+    );
+    modelCache.current = cache;
+    setLoaded((count) => count + 1);
+    return () => {
+      cache.dispose();
+      if (modelCache.current === cache) modelCache.current = undefined;
+      imageCache.images.clear();
+      imageCache.alphas.clear();
+    };
+  }, [imageCache]);
 
   useLayoutEffect(() => {
     const element = wrap.current;
@@ -158,6 +219,15 @@ export function MapCanvas({
     const element = canvas.current;
     const context = element?.getContext('2d');
     if (!element || !context || !view) return;
+    const activeModels = new Set<string>();
+    for (const piece of [...pieces, ...(ghost ? [ghost] : [])]) {
+      const asset = sprites[piece.asset];
+      const drawn = asset?.facings[piece.facing] ?? (asset ? Object.values(asset.facings)[0] : undefined);
+      if (!asset?.model || drawn) continue;
+      const rotation = piece.rotation ?? ({ E: 0, N: 90, W: 180, S: 270 } as Record<string, number>)[piece.facing] ?? 0;
+      activeModels.add(`${asset.model}#${rotation}`);
+    }
+    modelCache.current?.retain(activeModels);
     const ratio = window.devicePixelRatio || 1;
     element.width = Math.round(size.width * ratio);
     element.height = Math.round(size.height * ratio);
@@ -167,11 +237,16 @@ export function MapCanvas({
     const reload = () => setLoaded((count) => count + 1);
     const style = getComputedStyle(element);
     const color = (name: string) => style.getPropertyValue(name).trim();
-    const drawPiece = (piece: Pick<SceneDrawPiece, 'asset' | 'facing' | 'center' | 'anchorY' | 'x' | 'y'>) => {
-      const url = urlOf(sprites, piece);
-      const img = url ? image(url, reload) : undefined;
-      if (img) {
-        context.drawImage(img, piece.center.x - img.naturalWidth / 2, piece.center.y - piece.anchorY);
+    const drawPiece = (
+      piece: Pick<SceneDrawPiece, 'asset' | 'facing' | 'rotation' | 'center' | 'anchorY' | 'x' | 'y'> & {
+        scale?: number;
+      },
+    ) => {
+      const preview = previewOf(sprites, piece, modelCache.current, true);
+      const img = preview ? image(imageCache, preview.image, reload) : undefined;
+      if (img && preview) {
+        const { bounds } = imageBounds(piece, img, preview);
+        context.drawImage(img, bounds.x, bounds.y, bounds.width, bounds.height);
       } else {
         cellShape(context, pack, doc, piece);
         context.fillStyle = color('--map-empty');
@@ -217,7 +292,13 @@ export function MapCanvas({
     if (selected) outline(parseCell(selected.cell), color('--map-select'));
     if (ghost) {
       context.globalAlpha = 0.6;
-      drawPiece({ ...ghost, ...ghost.cell, center: pack.cellCenter(doc, ghost.cell), anchorY: pack.anchorY });
+      const center = pack.cellCenter(doc, ghost.cell);
+      drawPiece({
+        ...ghost,
+        ...ghost.cell,
+        center: { ...center, y: center.y + (ghost.offsetY ?? 0) },
+        anchorY: pack.anchorY,
+      });
       context.globalAlpha = 1;
     }
   });
@@ -235,14 +316,20 @@ export function MapCanvas({
 
   /** The piece drawn on top under a point: tall pieces by their pixels, then the top tile in the cell. */
   function pick(point: Point, cell: Cell | undefined): { pick?: TileRef } {
-    for (const piece of [...pieces].reverse()) {
+    for (let index = pieces.length - 1; index >= 0; index--) {
+      const piece = pieces[index]!;
       if (piece.floor) continue;
-      const url = urlOf(sprites, piece);
-      const img = url ? images.get(url) : undefined;
-      if (!url || !img?.naturalWidth) continue;
-      const x = point.x - (piece.center.x - img.naturalWidth / 2);
-      const y = point.y - (piece.center.y - piece.anchorY);
-      if (solidAt(url, img, x, y)) return { pick: { layer: piece.layer, cell: piece.cell } };
+      const objectId = piece.unit.startsWith('object:') ? piece.unit.slice(7) : undefined;
+      const preview = previewOf(sprites, piece, modelCache.current);
+      const img = preview ? imageCache.images.get(preview.image) : undefined;
+      if (preview && img?.complete && img.naturalWidth) {
+        const { scale, bounds } = imageBounds(piece, img, preview);
+        const { x, y } = spritePixelAt(point, bounds, scale);
+        if (!solidAt(imageCache, preview.image, img, x, y)) continue;
+      } else if (!objectId || !cell || Math.round(piece.x) !== cell.x || Math.round(piece.y) !== cell.y) {
+        continue;
+      }
+      return { pick: { layer: piece.layer, cell: piece.cell, ...(objectId ? { objectId } : {}) } };
     }
     if (!cell) return {};
     const key = `${cell.x},${cell.y}`;
@@ -269,13 +356,21 @@ export function MapCanvas({
   const selectedCenter =
     selected && view
       ? (() => {
-          const center = pack.cellCenter(doc, parseCell(selected.cell));
-          const piece = pieces.find((candidate) => candidate.unit === `tile:${selected.layer}:${selected.cell}`);
-          const url = piece ? urlOf(sprites, piece) : undefined;
-          const img = url ? images.get(url) : undefined;
+          const piece = pieces.find(
+            (candidate) =>
+              candidate.unit ===
+              (selected.objectId ? `object:${selected.objectId}` : `tile:${selected.layer}:${selected.cell}`),
+          );
+          const center = piece?.center ?? pack.cellCenter(doc, parseCell(selected.cell));
+          const preview = piece ? previewOf(sprites, piece, modelCache.current) : undefined;
+          const img = preview ? imageCache.images.get(preview.image) : undefined;
           /* Just above the piece's visible top, or the cell's diamond when its picture has not loaded. */
           const top =
-            url && img?.naturalWidth ? center.y - (piece?.anchorY ?? 0) + solidTop(url, img) - 8 : center.y - 40;
+            preview && img?.naturalWidth && piece
+              ? imageBounds(piece, img, preview).bounds.y +
+                solidTop(imageCache, preview.image, img) * imageBounds(piece, img, preview).scale -
+                8
+              : center.y - 40;
           return { x: center.x * view.scale + view.x, y: top * view.scale + view.y };
         })()
       : undefined;

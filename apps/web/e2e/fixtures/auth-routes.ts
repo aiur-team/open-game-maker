@@ -63,13 +63,15 @@ export async function installAuthRoutes(page: Page, fixture: AuthFixture = {}) {
   await page.route('**/api/v1/github/connection', (route) =>
     json(route, fixture.github ? { connected: true, login: fixture.github } : { connected: false }),
   );
-  await page.route('**/api/v1/me', (route) => json(route, { platformRole: 'none' }));
+  await page.route('**/api/v1/me', (route) =>
+    json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' }),
+  );
 }
 
 function registrationOptions(rpId: string) {
   return {
     challenge: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
-    rp: { id: rpId, name: 'Open Game Maker 2000' },
+    rp: { id: rpId, name: 'Open Game Maker' },
     user: { id: 'dTE', name: 'kim@example.com', displayName: 'Kim' },
     pubKeyCredParams: [
       { type: 'public-key', alg: -7 },

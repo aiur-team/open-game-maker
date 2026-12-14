@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizeBranchName, normalizeCommitPath } from '../src/paths.js';
+import { normalizeBranchName, normalizeCommitPath, normalizeGamePath } from '../src/paths.js';
 
 describe('normalizeCommitPath', () => {
   it('normalizes a safe relative path', () => {
@@ -13,6 +13,17 @@ describe('normalizeCommitPath', () => {
       expect(() => normalizeCommitPath(path)).toThrow();
     },
   );
+});
+
+describe('normalizeGamePath', () => {
+  it('keeps a game folder and the standalone root', () => {
+    expect(normalizeGamePath('games/blobs/')).toBe('games/blobs');
+    expect(normalizeGamePath('')).toBe('');
+  });
+
+  it.each(['games', 'games/blobs/lib', 'src', '.', '../games/blobs'])('refuses %s', (path) => {
+    expect(() => normalizeGamePath(path)).toThrow();
+  });
 });
 
 describe('normalizeBranchName', () => {

@@ -1,14 +1,14 @@
 # `@ogm/api`
 
-The platform API: Hono on `127.0.0.1:$OGM_API_PORT`, the only process that opens the SQLite database
+The platform API: Hono on private `127.0.0.1:$OGM_API_PORT` and public-ingress `127.0.0.1:$OGM_PUBLIC_API_PORT`, the only process that opens the SQLite database
 (`$OGM_DATA_DIR/ogm.sqlite3`). Boot runs the `@ogm/db` migrations, then mounts every context.
 
-Env (through `@ogm/config`): `OGM_API_PORT`, `OGM_ANALYTICS_RETENTION_DAYS` (default `90`), `OGM_DATA_DIR`,
+Env (through `@ogm/config`): `OGM_API_PORT`, `OGM_PUBLIC_API_PORT`, `OGM_ANALYTICS_RETENTION_DAYS` (default `90`), `OGM_DATA_DIR`,
 `OGM_GAMES_ROOT` (optional; defaults to the `games` directory beside `OGM_DATA_DIR`),
 `OGM_GAMES_ORIGIN`, `OGM_INTERNAL_TOKEN`, `OGM_JOB_TOKEN_SECRET`, `OGM_BLOB_ROOT`, `OGM_BLOB_SIGNING_KEY`,
 `OGM_PUBLIC_ORIGIN`; the auth
 context adds `OGM_APP_ORIGIN`, `OGM_SESSION_SECRET`, `OGM_WS_TOKEN_SECRET` and the optional
-`OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SMTP_URL`, `SMTP_FROM`, `OGM_QA_EMAILS` (see
+`OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SMTP_URL`, `SMTP_FROM`, `OGM_QA_EMAILS`, `OGM_PREVIEW_ORIGINS` (see
 `docs/ops/netlify-proxy.md`). Room lifecycle calls add `OGM_ROOMS_INTERNAL_URL` and `OGM_ROOMS_INTERNAL_SECRET`.
 The sign-in allow list lives in the `allowed_users` table (lowercase email, `player` / `maker` / `admin` role,
 who added it, when) and admins manage it at `/admin/users`. `OGM_ALLOWED_EMAILS` and `OGM_MAINTAINER_EMAILS` are
@@ -18,24 +18,54 @@ nothing and an empty table admits nobody (one `auth-allow-list-empty` warning at
 `OGM_MAINTAINER_EMAILS` also stays a break-glass platform role read from the environment on every boot.
 Roles reach the API as `capability` (a `player` cannot create or edit) and `platformRole` (`admin` manages users),
 never as hidden buttons.
+Agent-facing routes require a creator session authenticated by passkey or magic link within the past 24 hours.
+Commands and the Executor thread also require the configured instance owner. Players can still play and submit reports.
+The public listener rejects internal paths; only the private listener serves them. See `docs/ops/ingress.md` for rollout order.
+Temporary game-scope tickets reserve their full hard cap against the creator and the platform cap before dispatch. The reservation
+stays charged for each day the worker may run, including its confirmed stop day; cleanup retains it if cancellation
+cannot be confirmed. This is conservative when exact draft usage is unavailable.
+The API schedules checks of active draft usage every 10 seconds (up to 16 at once) and requests cancellation if coverage is incomplete or unavailable.
+Aiur can continue a running worker while usage is unavailable, so spending can exceed the reservation during detection,
+cancellation, or an API outage; daemon-side fail-closed enforcement is needed to close that gap.
 The API also reads `OGM_COMMIT_INTERNAL_URL`, `OGM_COMMIT_SERVICE_TOKEN`, `OGM_GAME_TEMPLATE_REF` (defaults to
 `game-2d@1`), `OGM_INSTANCE_REPO` (`owner/repository` of the one repository every game's folder lives in),
 `OGM_VAPID_KEY_FILE`, `OGM_VAPID_SUBJECT`, `OGM_BUILDER_WORKSPACES_ROOT` (optional), and
 `OGM_CHAT_POLL_MS` (default `10000`), and `OGM_COMMAND_POLL_MS` (default `5000`).
+Game creation installs the configured template's prebuilt draft before it returns. The API's `build` script builds
+those starters; a missing or invalid starter is logged and the game waits for its first agent build.
 Optional `OGM_ASSETS_ROOT` (the `assets-local/` library) gives `GET /api/catalog/style-families` its pack titles and
 thumbnails; without it packs are named by id. Each style set includes `requiresPrivateRepository`: creation must force
 private repository visibility when it is `true`. The field is `false` only when every referenced pack resolves to a
 recognized public SPDX license; `LicenseRef-*`, unknown, and missing licenses fail closed to `true`.
+All generated catalogue tiles carry a private preview marker. Before serving them, the API checks that the running
+commit service recognizes that marker; otherwise it serves the existing authorized preview. See
+`docs/reference/local-asset-library.md` for prewarming and deployment order.
+
+Catalogue audio peaks are generated once on first request and stored under the asset library's
+`index/waveform-peaks-v1/` directory; files over five minutes or 128 MiB and unreadable files use a flat line.
+The API needs `ffmpeg` and `ffprobe` on its PATH. To precompute existing audio on the library host, after building
+the API run:
+
+```sh
+OGM_ASSETS_ROOT=<asset-library> node services/api/dist/catalog/waveform-backfill.js
+```
+
+The library directory must be writable for peaks to survive API restarts. A read-only library uses an in-memory cache.
+The backfill reports unavailable or non-audio previews as skipped and exits nonzero when a playable file was deferred
+or its cache could not be persisted; fix the cause and rerun it.
 
 `OGM_VAPID_KEY_FILE` defaults to `~/.config/ogm/env/ogm-api.vapid.json`; the API creates the key pair with mode
 `0600` on first boot. Set `OGM_VAPID_SUBJECT` to the contact email used for the Web Push `mailto:` subject.
 Push requests use a 10-second socket timeout. Expired subscriptions are removed immediately; other failures are
 removed after five consecutive attempts without failing the notification emitter.
 
-Build publishing (`src/builds`): a game repo's `before_remove` hook runs `pnpm run build` and posts the fresh `dist/` (plus `manifest.json`,
+Build publishing (`src/builds`): a game repo's `before_remove` hook resolves its game path and repository visibility from
+`GET /internal/jobs/by-ticket/:id/publish-context`, stages lock-listed assets, runs the game's `pnpm run build` and
+`pnpm run test` in a network-off sandbox, records their results, and posts the fresh `dist/` (plus `manifest.json`,
 `design/design.json`, `achievements.json`) as a gzipped ustar archive to `POST /internal/jobs/by-ticket/:id/build` with
 its daemon hook secret and `x-gm-sha`. Once Aiur reports the run completed, the API registers the build, moves it to
-`$OGM_GAMES_ROOT/<gameId>/<buildId>/`, writes `.complete`, switches the job's branch to it and finishes the job. New-game,
+`$OGM_GAMES_ROOT/<gameId>/<buildId>/`, writes `.complete`, switches the job's branch to it and finishes the job. A
+passing main-branch build of a listed game is also released; the release transaction rechecks visibility. New-game,
 feature and repair jobs stay running until then; a run with no build 30 minutes after completion fails
 (`build_not_received`). A refused archive is logged as `build_upload_refused` with its reason and leaves the job
 waiting; a staged build that fails to publish fails the job with the reason in the `build_publish_failed` log line.
@@ -47,24 +77,6 @@ go to a context's `src/<context>/outbox.ts`, which exports `type` and `handle(li
 injectable for focused tests. Without an aiur client creator posts stay pending and nothing is polled. The trusted job
 launcher must call `registerWorkspace(sqlite, jobId, workspaceRoot)` before sandbox output is accepted; unregistered
 workspaces and lines naming another job are rejected.
-
-## Scope session image uploads
-
-`POST /api/v1/games/:gameId/scope/sessions/:sessionId/images` accepts one authenticated raw image body for the owner
-of an open scope session. Set `Content-Type` to an `image/*` media type; do not send multipart data. The compressed
-request body is limited to 10 MiB and uploads are limited to 10 per session and creator per minute. The API applies
-the source orientation, re-encodes the pixels as WebP without source metadata, appends a creator image message to the
-session's existing build-chat stream, mirrors a time-limited signed image reference to the scope worker, and returns:
-
-```json
-{ "imageId": "m_…" }
-```
-
-`imageId` is the appended build-chat message id. The creation transport should upload each image before posting any
-accompanying text; no second attachment commit is required. The route returns `400 empty_image`, `413 image_too_large`,
-`415 unsupported_image_type`, `422 invalid_image`, or `429 rate_limited` for upload validation failures. Missing or
-mismatched sessions return `404 scope_session_not_found`, closed sessions return `409 scope_session_not_open`, and
-normal authentication and game-owner authorization errors remain `401` or `403`.
 
 ## Chat attachments
 
@@ -80,7 +92,7 @@ returns `422 attachment_not_found` and stores nothing.
 The worker gets each file three ways: the job bundle lists it (`attachments[]`) and the after_create hook downloads it
 from `/internal/jobs/by-ticket/:ticket/attachments/:id` into `.gm/inbox/attachments/`; a message posted after the
 workspace is pinned copies its files there directly; and the aiur message inlines text files that fit within its
-8,000 characters and names every file by that path (images also carry a signed URL).
+8,000 characters and sends images as authenticated message attachments. It names workspace paths when available.
 
 Tier-3 game assets (agent-made or edited) live in the blob store, not the game repo. A game daemon puts and gets them
 by sha256 at `PUT|GET /blobs/daemon/sha256/:hex` with its hook secret as the bearer (`gm assets register`
@@ -96,6 +108,10 @@ Creator Commands use the same workspace pin. The API polls each active job's aiu
 pnpm --filter @ogm/api build && pnpm --filter @ogm/api start   # or: pnpm --filter @ogm/api dev
 curl -s http://127.0.0.1:$OGM_API_PORT/healthz
 ```
+
+After the draft-budget migration, agent routes return `503 legacy_draft_cleanup_pending` while the API stops
+ticket-backed drafts created before reservations existed. Cleanup retries until cancellation is confirmed; ordinary
+play remains available. Check `draft-scope-cleanup-failed` logs and restore access to the affected daemon if it persists.
 
 ## Adding a context
 

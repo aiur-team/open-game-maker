@@ -1,0 +1,62 @@
+[
+  {
+    "id": "combat-fire-duration",
+    "area": "combat",
+    "question": "How long should the fire last?",
+    "why": "Changes how long both player and enemies must avoid the patch.",
+    "options": [
+      {
+        "label": "Three seconds",
+        "media_needed": "playable clip of a three-second fire patch"
+      },
+      {
+        "label": "Two seconds",
+        "media_needed": "playable clip of a two-second fire patch with the same total damage cap"
+      }
+    ],
+    "recommendation": "Three seconds: gives the area effect time to shape movement.",
+    "sources": ["ticket #1131: temporary fire and damage ceiling"],
+    "ticket": 1131,
+    "status": "open",
+    "answer": null,
+    "answered_at": null
+  },
+  {
+    "id": "audio-darker-dungeon-review",
+    "area": "audio",
+    "question": "Which darker dungeon tracks do you like?",
+    "why": "Responds to the request for darker dungeon music.",
+    "options": [
+      {
+        "label": "Double",
+        "media": "assets-local/review/goblin-cellar/1205/darker-round/double.mp4"
+      },
+      {
+        "label": "Cluster B",
+        "media": "assets-local/review/goblin-cellar/1205/darker-round/cluster-b.mp4"
+      },
+      {
+        "label": "Seance",
+        "media": "assets-local/review/goblin-cellar/1205/darker-round/seance.mp4"
+      },
+      {
+        "label": "Silencia",
+        "media": "assets-local/review/goblin-cellar/1205/darker-round/silencia.mp4"
+      },
+      {
+        "label": "Inertial",
+        "media": "assets-local/review/goblin-cellar/1205/darker-round/inertial.mp4"
+      },
+      {
+        "label": "Kismet",
+        "media": "assets-local/review/goblin-cellar/1205/darker-round/kismet.mp4"
+      }
+    ],
+    "recommendation": "Cluster B: dark dungeon-tagged ambient; pending listening.",
+    "sources": ["ticket #1205: darker dungeon music feedback"],
+    "ticket": 1205,
+    "status": "answered",
+    "answer": "Cluster B for earlier floors; Silencia for the final floor. Double, Seance, Inertial and Kismet disliked.",
+    "answered_at": "2026-12-02"
+  }
+]

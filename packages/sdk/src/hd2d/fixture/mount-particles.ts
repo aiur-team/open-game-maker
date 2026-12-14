@@ -1,7 +1,7 @@
 import { Group } from 'three';
 
 import { DEFAULT_FOCUS } from '../focus/index.js';
-import { DEFAULT_FOREST_LIGHTING } from '../lighting/index.js';
+import { FIXTURE_WASH } from './sky-preset.js';
 import { createParticles, type ParticlesTarget } from '../particles/index.js';
 import type { Mount } from './mount.js';
 
@@ -33,7 +33,7 @@ const mountParticles: Mount = (ctx) => {
     wind: { direction: [1, -0.1, 0.2], strength: 0.4, seed: ctx.seed },
     quality: ctx.quality,
     seed: ctx.seed,
-    lighting: DEFAULT_FOREST_LIGHTING,
+    lighting: FIXTURE_WASH,
     focus: { config: { ...DEFAULT_FOCUS, quality: ctx.quality }, depth: FOCUS_DEPTH },
   });
   // Screen pixels (y down) to pool units (y up); Phaser flips y back, the three.js group does not need to.

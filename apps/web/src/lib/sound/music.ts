@@ -8,18 +8,29 @@ export const MUSIC: Record<'title' | 'menu', { file: string; loop: [number, numb
   menu: { file: 'camelot', loop: [42.983, 119.329], fallback: 'mishief-stroll' },
 };
 
+export const EDITOR_MUSIC = [
+  { file: 'editor-distance', loop: [173.023, 365.013], fallback: 'space-cadet' },
+  { file: 'editor-quasar', loop: [114.95, 216.99], fallback: 'space-cadet' },
+  { file: 'editor-weightlessness', loop: [69, 133.0105], fallback: 'space-cadet', gain: 1.778 },
+  { file: 'editor-cosmic-space', loop: [25, 61], fallback: 'space-cadet' },
+  { file: 'editor-painful', loop: [1.34, 97.339], fallback: 'space-cadet' },
+  { file: 'editor-avalanche', loop: [15.928, 111.916], fallback: 'space-cadet' },
+] satisfies MusicDef[];
+
 type Track = { name: string; g: GainNode; stop?: () => void };
 
 const files = new Map<string, Promise<AudioBuffer | null>>();
 class MissingAssetError extends Error {}
-const licensedMusic = new Set([MUSIC.title.file, MUSIC.menu.file]);
+const licensedMusic = new Set([MUSIC.title.file, MUSIC.menu.file, ...EDITOR_MUSIC.map((track) => track.file)]);
 let missingLicensedMusicLogged = false;
 
+/** A name is a file in public/art/<dir>; a game's loading track URL is fetched as it is. */
 export function load(dir: 'music' | 'sfx', name: string): Promise<AudioBuffer | null> {
-  const key = `${dir}/${name}`;
+  const url = /^https?:\/\//u.test(name) || name.startsWith('/api/v1/artifacts/media/');
+  const key = url ? name : `${dir}/${name}`;
   let file = files.get(key);
   if (!file) {
-    file = fetch(`/art/${key}.mp3`)
+    file = fetch(url ? name : `/art/${key}.mp3`)
       .then((r) => {
         if (!r.ok || !r.headers.get('content-type')?.toLowerCase().startsWith('audio/')) {
           throw new MissingAssetError();
@@ -66,7 +77,9 @@ let track: Track | null = null;
 const introDone = new Set<string>(); // tracks whose intro has played: coming back to them starts at the loop
 
 let generation = 0;
-async function playMusic(def: (typeof MUSIC)['title'] | null, fade: number, request: number): Promise<void> {
+type MusicDef = { file: string; loop: [number, number] | null; fallback: string; gain?: number };
+
+async function playMusic(def: MusicDef | null, fade: number, request: number): Promise<void> {
   const name = def?.file;
   if (track?.name === name) return;
   if (!def || !name) {
@@ -76,6 +89,7 @@ async function playMusic(def: (typeof MUSIC)['title'] | null, fade: number, requ
   }
   let buf = await load('music', name);
   let loop: [number, number] | null = def.loop;
+  const usingFallback = !buf;
   if (!buf) {
     buf = await load('music', def.fallback);
     loop = null;
@@ -91,13 +105,50 @@ async function playMusic(def: (typeof MUSIC)['title'] | null, fade: number, requ
   src.start(0, loop && introDone.has(name) ? loop[0] : 0);
   introDone.add(name);
   me.stop = () => src.stop();
-  ramp(me.g, 1, fade);
+  ramp(me.g, usingFallback ? 1 : (def.gain ?? 1), fade);
   if (previous) end(previous, fade);
 }
 
-let want: 'title' | 'menu' | 'off' = 'off';
-export function set(next: 'title' | 'menu' | 'off', fade = 1.6): void {
+type MusicMode = 'title' | 'menu' | 'editor' | 'loading' | 'off';
+let want: MusicMode = 'off';
+let editorTrack: MusicDef = EDITOR_MUSIC[0];
+let lastEditorIndex = -1;
+
+function chooseEditorTrack(): MusicDef {
+  // Persist only the last choice, so a new editor session cannot repeat it.
+  try {
+    const stored = localStorage.getItem('ogm.editorMusic');
+    if (stored !== null && /^[0-5]$/u.test(stored)) lastEditorIndex = Number(stored);
+  } catch {
+    /* Storage can be unavailable in private browsing. */
+  }
+  const offset = 1 + Math.floor(Math.random() * (EDITOR_MUSIC.length - 1));
+  lastEditorIndex =
+    lastEditorIndex < 0
+      ? Math.floor(Math.random() * EDITOR_MUSIC.length)
+      : (lastEditorIndex + offset) % EDITOR_MUSIC.length;
+  try {
+    localStorage.setItem('ogm.editorMusic', String(lastEditorIndex));
+  } catch {
+    /* Keep the in-memory selection. */
+  }
+  return EDITOR_MUSIC[lastEditorIndex]!;
+}
+let loadingTrack: string | null = null;
+/** `loading` plays a game's own loading track (a URL), or the title music when it has none. */
+export function set(next: MusicMode, fade = 1.6, track: string | null = null): void {
+  if (want === 'editor' && next !== 'editor') {
+    for (const candidate of EDITOR_MUSIC) files.delete(`music/${candidate.file}`);
+  }
+  if (next === 'editor' && want !== 'editor') {
+    editorTrack = chooseEditorTrack();
+    // Keep only the selected editor buffer; the fading source retains its buffer until it stops.
+    for (const candidate of EDITOR_MUSIC) {
+      if (candidate.file !== editorTrack.file) files.delete(`music/${candidate.file}`);
+    }
+  }
   want = next;
+  loadingTrack = next === 'loading' ? track : null;
   const request = ++generation;
   if (ctx.state !== 'running' && next !== 'off') return;
   // Route cleanup and the next screen's effect run together; don't fade between them.
@@ -106,7 +157,15 @@ export function set(next: 'title' | 'menu' | 'off', fade = 1.6): void {
       if (generation === request) void playMusic(null, fade, request);
     });
   } else {
-    void playMusic(MUSIC[next], fade, request);
+    void playMusic(
+      next === 'loading' && loadingTrack
+        ? { file: loadingTrack, loop: null, fallback: MUSIC.title.file }
+        : next === 'editor'
+          ? editorTrack
+          : MUSIC[next === 'loading' ? 'title' : next],
+      fade,
+      request,
+    );
   }
 }
 
@@ -123,6 +182,6 @@ export function cue(name: string, vol = 0.6): void {
 
 // what should be playing is applied again whenever the browser lets audio run
 ctx.addEventListener('statechange', () => {
-  if (ctx.state === 'running') set(want, 0.8);
+  if (ctx.state === 'running') set(want, 0.8, loadingTrack);
   notify();
 });

@@ -153,6 +153,227 @@ class CheckModelTest(unittest.TestCase):
         self.assertTrue(any("not a GLB" in f for f in check_glb.check_model(plain)["failures"]))
 
 
+def pack(document: dict, binary: bytes, path: Path) -> Path:
+    body = json.dumps(document).encode("utf-8")
+    body += b" " * (-len(body) % 4)
+    chunk = binary + b"\x00" * (-len(binary) % 4)
+    total = 12 + 8 + len(body) + 8 + len(chunk)
+    data = struct.pack("<4sII", b"glTF", 2, total) + struct.pack("<II", len(body), 0x4E4F534A) + body
+    path.write_bytes(data + struct.pack("<II", len(chunk), 0x004E4942) + chunk)
+    return path
+
+
+class Builder:
+    """Accumulates accessors over one binary chunk."""
+
+    def __init__(self) -> None:
+        self.binary = b""
+        self.views: list[dict] = []
+        self.accessors: list[dict] = []
+
+    def add(self, rows: list[tuple], kind: str, fmt: str = "f", component: int = 5126, **extra) -> int:
+        start = len(self.binary)
+        for row in rows:
+            self.binary += struct.pack("<" + fmt * len(row), *row)
+        self.binary += b"\x00" * (-len(self.binary) % 4)
+        self.views.append({"buffer": 0, "byteOffset": start, "byteLength": len(self.binary) - start})
+        self.accessors.append(
+            {"bufferView": len(self.views) - 1, "componentType": component, "count": len(rows), "type": kind, **extra}
+        )
+        return len(self.accessors) - 1
+
+
+def skinned(
+    path: Path,
+    *,
+    weights: list[tuple[float, float, float, float]] | None = None,
+    second_set: bool = False,
+    two_roots: bool = False,
+    armature: dict | None = None,
+    clips: dict[str, float] | None = None,
+) -> Path:
+    """A three-vertex triangle bound to a two-bone skin (hips -> spine) under an armature node, plus clips."""
+    b = Builder()
+    positions = [(-0.5, 0.0, 0.0), (0.5, 0.0, 0.0), (0.0, 1.8, 0.0)]
+    pos = b.add(positions, "VEC3", min=[-0.5, 0.0, 0.0], max=[0.5, 1.8, 0.0])
+    joints = b.add([(0, 1, 0, 0)] * 3, "VEC4", "B", 5121)
+    rows = weights or [(1.0, 0.0, 0.0, 0.0), (0.5, 0.5, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0)]
+    attributes = {"POSITION": pos, "JOINTS_0": joints, "WEIGHTS_0": b.add(rows, "VEC4")}
+    if second_set:
+        attributes["JOINTS_1"] = joints
+        attributes["WEIGHTS_1"] = attributes["WEIGHTS_0"]
+    animations = []
+    for name, seconds in (clips if clips is not None else {"Idle": 1.0}).items():
+        times = b.add([(0.0,), (seconds,)], "SCALAR", min=[0.0], max=[seconds])
+        values = b.add([(0.0, 0.0, 0.0, 1.0)] * 2, "VEC4")
+        animations.append(
+            {
+                "name": name,
+                "samplers": [{"input": times, "output": values}],
+                "channels": [{"sampler": 0, "target": {"node": 2, "path": "rotation"}}],
+            }
+        )
+    nodes = [
+        {"name": "Armature", "children": [1, 2], **(armature or {})},
+        {"name": "body", "mesh": 0, "skin": 0},
+        {"name": "hips", "children": [] if two_roots else [3]},
+        {"name": "spine"},
+    ]
+    document = {
+        "asset": {"version": "2.0"},
+        "scene": 0,
+        "scenes": [{"nodes": [0] + ([3] if two_roots else [])}],
+        "nodes": nodes,
+        "skins": [{"joints": [2, 3]}],
+        "meshes": [{"primitives": [{"attributes": attributes}]}],
+        "accessors": b.accessors,
+        "bufferViews": b.views,
+        "buffers": [{"byteLength": len(b.binary)}],
+        "animations": animations,
+    }
+    return pack(document, b.binary, path)
+
+
+def textured_quad(path: Path, *, metres: float, uv_share: float, texture: int = 1024) -> Path:
+    """A flat square of side ``metres`` whose UVs cover ``uv_share`` of the 0-1 square, with a square texture."""
+    b = Builder()
+    side = uv_share**0.5
+    half = metres / 2
+    pos = b.add(
+        [(-half, 0.0, -half), (half, 0.0, -half), (half, 0.0, half), (-half, 0.0, half)],
+        "VEC3",
+        min=[-half, 0.0, -half],
+        max=[half, 0.0, half],
+    )
+    uv = b.add([(0.0, 0.0), (side, 0.0), (side, side), (0.0, side)], "VEC2")
+    indices = b.add([(0,), (1,), (2,), (0,), (2,), (3,)], "SCALAR", "H", 5123)
+    image_start = len(b.binary)
+    b.binary += png_header(texture, texture) + b"\x00\x00\x00\x00"
+    b.views.append({"buffer": 0, "byteOffset": image_start, "byteLength": len(b.binary) - image_start})
+    document = {
+        "asset": {"version": "2.0"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "floor", "mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": pos, "TEXCOORD_0": uv}, "indices": indices, "material": 0}]}],
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        "textures": [{"source": 0}],
+        "images": [{"name": "checker", "bufferView": len(b.views) - 1, "mimeType": "image/png"}],
+        "accessors": b.accessors,
+        "bufferViews": b.views,
+        "buffers": [{"byteLength": len(b.binary)}],
+    }
+    return pack(document, b.binary, path)
+
+
+class RigTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def rig_failures(self, path: Path, **options) -> list[str]:
+        return [f for f in check_glb.check_model(path, rig=True, **options)["failures"] if "centred" not in f]
+
+    def test_a_clean_rig_passes_and_lists_bones_and_clips(self) -> None:
+        report = check_glb.check_model(skinned(self.dir / "hero.glb", clips={"Idle": 1.0, "Walk": 0.8}), rig=True)
+        self.assertEqual(report["failures"], [])
+        self.assertEqual(report["rig"]["skins"][0]["bones"], ["hips", "spine"])
+        self.assertEqual(report["rig"]["skins"][0]["roots"], ["hips"])
+        self.assertEqual(report["rig"]["max_influences"], 2)
+        self.assertEqual([(c["name"], c["seconds"]) for c in report["rig"]["clips"]], [("Idle", 1.0), ("Walk", 0.8)])
+
+    def test_unweighted_and_unnormalised_vertices_fail(self) -> None:
+        weights = [(0.0, 0.0, 0.0, 0.0), (0.5, 0.2, 0.0, 0.0), (1.0, 0.0, 0.0, 0.0)]
+        failures = self.rig_failures(skinned(self.dir / "bad.glb", weights=weights))
+        self.assertTrue(any("1 of 3 skinned vertices have no weight" in f for f in failures), failures)
+        self.assertTrue(any("do not sum to 1.0" in f for f in failures), failures)
+
+    def test_more_than_four_influences_fails(self) -> None:
+        failures = self.rig_failures(skinned(self.dir / "eight.glb", second_set=True))
+        self.assertTrue(any("more than 4 influences" in f for f in failures), failures)
+
+    def test_two_skeleton_roots_fail(self) -> None:
+        failures = self.rig_failures(skinned(self.dir / "roots.glb", two_roots=True))
+        self.assertTrue(any("2 root bones" in f for f in failures), failures)
+
+    def test_a_scaled_armature_fails(self) -> None:
+        failures = self.rig_failures(skinned(self.dir / "cm.glb", armature={"scale": [0.01, 0.01, 0.01]}))
+        self.assertTrue(any("scaled or rotated" in f for f in failures), failures)
+
+    def test_an_unrigged_model_fails_the_rig_gate(self) -> None:
+        failures = self.rig_failures(glb(self.dir / "mug.glb"))
+        self.assertIn("no skin: nothing is rigged", failures)
+
+    def test_unnamed_and_repeated_clips_fail(self) -> None:
+        path = skinned(self.dir / "clips.glb", clips={"": 1.0})
+        self.assertTrue(any("has no name" in f for f in self.rig_failures(path)))
+
+    def test_clip_metadata_frames_are_checked_against_the_clips(self) -> None:
+        path = skinned(self.dir / "fighter.glb", clips={"Idle": 1.0, "Attack_Slash": 0.6})
+        missing = self.rig_failures(path)
+        self.assertEqual(missing, ["Attack_Slash: an attack clip needs <name>.clips.json with a measured contact frame"])
+        self.assertEqual(self.rig_failures(skinned(self.dir / "walker.glb", clips={"Idle": 1.0})), [])
+        (self.dir / "fighter.clips.json").write_text(
+            json.dumps({"fps": 30, "clips": {"Attack_Slash": {"contact": [9], "cancel": 14}}})
+        )
+        self.assertEqual(self.rig_failures(path), [])
+        (self.dir / "fighter.clips.json").write_text(
+            json.dumps({"fps": 30, "clips": {"Attack_Slash": {"contact": [40], "cancel": 5}, "Jump": {}}})
+        )
+        failures = self.rig_failures(path)
+        self.assertTrue(any("contact frame 40 is outside 0-18" in f for f in failures), failures)
+        self.assertTrue(any("'Jump', which is not a clip" in f for f in failures), failures)
+        (self.dir / "fighter.clips.json").write_text(json.dumps({"fps": 30, "clips": {"Idle": 3}}))
+        self.assertTrue(any("'Idle' must be an object" in f for f in self.rig_failures(path)))
+        (self.dir / "fighter.clips.json").write_text(json.dumps({"fps": 30, "clips": {}}))
+        failures = self.rig_failures(path)
+        self.assertTrue(any("needs a measured contact frame" in f for f in failures), failures)
+
+    def test_a_named_clip_file_must_exist(self) -> None:
+        path = skinned(self.dir / "hero.glb")
+        failures = self.rig_failures(path, clips=self.dir / "nope.json")
+        self.assertTrue(any("missing clip metadata" in f for f in failures), failures)
+
+
+class TexelDensityTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_density_is_texture_pixels_over_surface_metres(self) -> None:
+        full = check_glb.check_model(textured_quad(self.dir / "a.glb", metres=2.0, uv_share=1.0), texel=True)
+        self.assertEqual(full["texel"][0]["px_per_m"], 512.0)
+        quarter = check_glb.check_model(textured_quad(self.dir / "b.glb", metres=2.0, uv_share=0.25), texel=True)
+        self.assertEqual(quarter["texel"][0]["px_per_m"], 256.0)
+
+    def test_a_primitive_under_the_minimum_fails(self) -> None:
+        path = textured_quad(self.dir / "c.glb", metres=4.0, uv_share=1.0)
+        failures = check_glb.check_model(path, texel_min=512)["failures"]
+        self.assertTrue(any("256.0 px/m, under 512" in f for f in failures), failures)
+        self.assertFalse(any("px/m" in f for f in check_glb.check_model(path, texel_min=128)["failures"]))
+
+
+    def test_an_unmeasured_texture_fails_the_floor(self) -> None:
+        path = textured_quad(self.dir / "d.glb", metres=1.0, uv_share=1.0)
+        data = bytearray(path.read_bytes())
+        data[data.index(b"\x89PNG") : data.index(b"\x89PNG") + 4] = b"RIFF"
+        path.write_bytes(bytes(data))
+        failures = check_glb.check_model(path, texel_min=128)["failures"]
+        self.assertTrue(any("cannot pass it" in f for f in failures), failures)
+
+    def test_draco_geometry_is_reported_not_misread(self) -> None:
+        path = skinned(self.dir / "draco.glb")
+        doc, binary = check_glb.read_glb(path)
+        doc["extensionsUsed"] = ["KHR_draco_mesh_compression"]
+        failures = check_glb.check_model(pack(doc, binary, self.dir / "draco2.glb"), rig=True)["failures"]
+        self.assertTrue(any("Draco-compressed" in f for f in failures), failures)
+
 class BatchStatusTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

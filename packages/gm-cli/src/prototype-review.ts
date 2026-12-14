@@ -41,6 +41,8 @@ export function parsePrototypeReview(body: string): ParsedReview {
   const heading = /^##\s+Prototype review\s*\n([\s\S]*?)(?=^##\s|$(?![\s\S]))/imu.exec(body);
   if (!heading) return { disposition: 'missing', works: [], limitations: [], decisionIds: [] };
   const section = heading[1]!;
+  if (/^\s*none\s*(?::[^\n]*)?\s*$/iu.test(section))
+    return { disposition: 'none', works: [], limitations: [], decisionIds: [] };
   const field = (name: string) => {
     const expression = new RegExp(`^\\*\\*${name}:\\*\\*\\s*(.*(?:\\n(?!\\*\\*|Play:|Clip:)[^\\n]*)*)`, 'imu');
     return expression.exec(section)?.[1]?.trim() ?? '';

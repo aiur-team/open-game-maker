@@ -10,8 +10,11 @@ import { c08Published } from './c08-published.js';
 import { c09Hints } from './c09-hints.js';
 import { c10EntityIds } from './c10-entity-ids.js';
 import { c11Palette } from './c11-palette.js';
+import { c12Back } from './c12-back.js';
+import { c13Offline } from './c13-offline.js';
+import { c14Suspend } from './c14-suspend.js';
 
-/** A4 §10.3's nine checks then B7 §2's two, in report order. */
+/** SDK and portable profile checks in report order. */
 export const CHECKS: Check[] = [
   c01Manifest,
   c02Controls,
@@ -24,4 +27,7 @@ export const CHECKS: Check[] = [
   c09Hints,
   c10EntityIds,
   c11Palette,
+  c12Back,
+  c13Offline,
+  c14Suspend,
 ];

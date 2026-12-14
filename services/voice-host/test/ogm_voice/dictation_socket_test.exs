@@ -78,6 +78,23 @@ defmodule OgmVoice.DictationSocketTest do
     assert Jason.decode!(error)["code"] == "provider_unconfigured"
   end
 
+  test "reports an unexpected transcriber exit instead of leaving dictation waiting", %{leases: leases} do
+    assert {:ok, state} =
+             DictationSocket.init(%{
+               nonce: "nonce-exit",
+               leases: leases,
+               transcriber: FakeTranscriber,
+               transcriber_opts: [test: self()],
+               deadline_scheduler: fn _delay -> :ok end
+             })
+
+    assert {:push, {:text, frame}, next} =
+             DictationSocket.handle_info({:DOWN, state.monitor, :process, state.session, :crashed}, state)
+
+    assert Jason.decode!(frame)["code"] == "provider_unavailable"
+    assert next.closed?
+  end
+
   test "the server deadline stops the paid transcriber", %{leases: leases} do
     assert {:ok, state} =
              DictationSocket.init(%{

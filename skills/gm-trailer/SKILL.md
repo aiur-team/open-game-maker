@@ -7,10 +7,10 @@ description: Load for any game trailer ticket or refresh. Turns a game's own con
 
 The format is fixed elsewhere: one `public/media/trailer-landscape.mp4`, 16:9 at 1280×720, 15–30 s, gameplay only
 (no menus, title or end cards), H.264 Main 4.1, AAC, faststart, with its frame record
-([gm-new-game-plan/references/game-media.md](../gm-new-game-plan/references/game-media.md); `gm trailer --check`
+([gm-new-game/references/game-media.md](../gm-new-game/references/game-media.md); `gm trailer --check`
 enforces it). This skill is what makes it worth watching. A trailer that passes the format gate can still be flat:
-four long snippets, no hook, menus-length pauses, cuts that ignore the music and half the game missing (Blobs round
-3: four shots averaging 3.5 s, "left out" list longer than the shot list). Craft and examples:
+four long snippets, no hook, menus-length pauses, cuts that ignore the music and half the game missing (one rejected
+round: four shots averaging 3.5 s, "left out" list longer than the shot list). Craft and examples:
 [`references/direction.md`](references/direction.md); the cut list format: [`references/cut-list.md`](references/cut-list.md).
 
 ## Steps
@@ -29,7 +29,8 @@ four long snippets, no hook, menus-length pauses, cuts that ignore the music and
    points (scenarios, saves, debug scene entry); never mock a frame. `scripts/capture.mjs` loads the game once and
    advances it one frame per step (smooth footage on a loaded host), reads the canvas each frame and logs sound cues
    by frame; you write the shots module that plays each take. Record more than you need and pick the liveliest
-   window of each take.
+   window of each take. Pin the quality tier and turn the frame governors off (HD-2D `budget: false`; Effekseer:
+   gm-vfx `references/effekseer.md`): a stepped capture reads as slow frames and they switch effects off mid-shot.
 5. **Frame like a camera.** Every crop is 16:9 and scaled uniformly (nearest-neighbour for pixel art), never
    stretched. Use the game's own camera moves (scrolling, follow, shake) and add pans across the frame and punch-ins
    on impacts; a HUD or menu panel may be cropped out when the action reads without it.
@@ -44,4 +45,8 @@ four long snippets, no hook, menus-length pauses, cuts that ignore the music and
    a cut that changes nothing, frozen or black frames).
 7. **Look and listen before posting.** Read the contact sheet the self-check writes (one still per shot) and
    sampled frames across the whole video; confirm each location and battle appears, nothing is stretched or
-   covered, the hits land on the beat and the mix is clean. Then `gm trailer --check` and post it phone-first.
+   covered, the hits land on the beat and the mix is clean. Then `gm trailer --check` and post it phone-first
+   (`--portrait` captures a 9:16 phone review cut to a review directory, never `public/media/`).
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm trailer`; scripts: `scripts/assemble.py`, `scripts/capture.mjs`, `scripts/selfcheck.py`.

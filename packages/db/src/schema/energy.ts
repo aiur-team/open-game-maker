@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 // Energy (#598): the hosted instance's admin-entered ceilings, one row. A null column is "no limit set".
 export const energyLimits = sqliteTable(
@@ -58,4 +58,19 @@ export const energySamples = sqliteTable(
     basis: text('basis', { enum: ['reported', 'estimate', 'unknown'] }).notNull(),
   },
   (table) => [index('energy_samples_at').on(table.at)],
+);
+
+// "Remind me" on the Limit reached sheet (#2255): one reminder per user per reset time, sent once at `due_at` with the
+// request the creator was refused, so it can be resent after the reset.
+export const energyReminders = sqliteTable(
+  'energy_reminders',
+  {
+    userId: text('user_id').notNull(),
+    dueAt: text('due_at').notNull(),
+    request: text('request'),
+    url: text('url'),
+    createdAt: text('created_at').notNull(),
+    sentAt: text('sent_at'),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.dueAt] }), index('energy_reminders_due').on(table.dueAt)],
 );

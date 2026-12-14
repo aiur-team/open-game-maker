@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync } f
 import { homedir, setPriority } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-import type { Tier, ViewId } from '@ogm/contracts';
+import { SCENARIO_NAME, type ViewId } from '@ogm/contracts';
 import type { InputScript, VerifyReport } from '@ogm/gm-verify';
 import { isLoopbackUrl } from '@ogm/gm-verify/server';
 
@@ -15,7 +15,7 @@ import {
   prepareVerifiedSource,
   recordRunProvenance,
 } from '../../look/run-provenance.js';
-import { gameDir } from '../../outbox.js';
+import { gameDir, rethrowAmbiguousGame } from '../../outbox.js';
 import { readEnvFile } from '../publish/index.js';
 
 const VIEWPORTS = [
@@ -93,6 +93,32 @@ export function parseRecord(
   return { seconds, ...(fpsValue === undefined ? {} : { fps: fpsValue }), ...(native ? { native: true } : {}) };
 }
 
+/** `--scenario` and `--seed`, checked; shared with gm sim. */
+export function parseScenario(
+  flags: Record<string, unknown>,
+  command: 'run' | 'sim',
+): { scenario?: string; seed?: number } {
+  const scenario = flags.scenario;
+  if (scenario !== undefined && (typeof scenario !== 'string' || !SCENARIO_NAME.test(scenario)))
+    throw new UsageError(
+      '--scenario must be a declared scenario name (a-z0-9_-, one optional /)',
+      `gm ${command} --scenario arena`,
+    );
+  const seed = flags.seed;
+  if (seed !== undefined && (typeof seed !== 'number' || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff))
+    throw new UsageError('--seed must be an integer from 0 to 4294967295', `gm ${command} --seed 1`);
+  return { ...(scenario === undefined ? {} : { scenario }), ...(seed === undefined ? {} : { seed }) };
+}
+
+export function parseProbeTrace(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  const match = typeof value === 'string' ? /^(\d+(?:\.\d+)?)s?$/.exec(value) : null;
+  const seconds = match ? Number(match[1]) : Number.NaN;
+  if (!(seconds > 0 && seconds <= 600))
+    throw new UsageError('--probe-trace needs a duration from 0 to 600 seconds', 'gm run --probe-trace 5s');
+  return seconds;
+}
+
 function loadInputs(
   ctx: GmContext,
   value: unknown,
@@ -114,7 +140,8 @@ function manifestField(ctx: GmContext, field: 'id' | 'title'): string | undefine
       JSON.parse(readFileSync(join(gameDir(ctx.cwd), 'gm.manifest.json'), 'utf8')) as Record<string, unknown>
     )[field];
     return typeof value === 'string' && value !== '' ? value : undefined;
-  } catch {
+  } catch (error) {
+    rethrowAmbiguousGame(error);
     return undefined;
   }
 }
@@ -205,7 +232,8 @@ export function finish(ctx: GmContext, report: VerifyReport, reportPath: string,
 export const command: GmCommand = {
   name: 'run',
   summary: 'capture deterministic stills, a timeline, a clip and report.json',
-  usage: '[--frame app|bare] [--app play-url] [--url loopback] [--viewport touch|all|<one>] [capture flags]',
+  usage:
+    '[--frame app|bare] [--app play-url] [--url loopback] [--viewport touch|all|<one>] [--scenario <name>] [--probe-trace 5s] [capture flags]',
   example: 'run --frames 0,2,5 --record 10s --out shots/',
   flags: {
     headless: { type: 'boolean', default: true, help: 'run Chromium without a display server' },
@@ -235,19 +263,29 @@ export const command: GmCommand = {
       help: 'record the game canvas at its pixel size (default 960 px page clip)',
     },
     rig: { type: 'string', help: 'camera rig id' },
+    scenario: { type: 'string', help: "start in one of the game's declared scenarios (?scenario=)" },
+    seed: { type: 'number', help: 'scenario seed (?seed=); default derived from the scenario name' },
+    'probe-trace': {
+      type: 'string',
+      help: 'step this long tick by tick (with --inputs) and write probes() per tick to probe-trace.csv, e.g. 5s',
+    },
     out: { type: 'string', default: 'shots', help: 'direct-run output directory' },
     budgets: { type: 'string', help: 'calibration budget overrides JSON' },
   },
   async run(ctx, args, flags) {
     if (args.length > 0) throw new UsageError(`unexpected argument ${args[0]}`, 'gm help run');
     const viewport = oneOf('viewport', flags.viewport, VIEWPORTS);
-    const tier = oneOf('tier', flags.tier, TIERS) as Tier;
+    const tier = oneOf('tier', flags.tier, TIERS);
     const rig = flags.rig === undefined ? undefined : (oneOf('rig', flags.rig, RIGS) as ViewId);
     const frames = parseFrames(flags.frames);
     const timeline = parseTimeline(flags.timeline);
     const record = parseRecord(flags.record, flags['record-fps'], flags['record-native'] === true);
     const url = typeof flags.url === 'string' ? flags.url : undefined;
     const frame = oneOf('frame', flags.frame, FRAMES);
+    const scenario = parseScenario(flags, 'run');
+    const probeTrace = parseProbeTrace(flags['probe-trace']);
+    if (frame === 'app' && Object.keys(scenario).length)
+      throw new UsageError('--scenario and --seed need the host or bare frame', 'gm run --frame host --scenario arena');
 
     if (url && !isLoopbackUrl(url))
       throw new UsageError('--url is loopback only', 'gm run --url http://127.0.0.1:8000/');
@@ -327,6 +365,8 @@ export const command: GmCommand = {
             ...(timeline ? { timeline } : {}),
             ...(record ? { record } : {}),
             ...(inputs ? { inputs } : {}),
+            ...scenario,
+            ...(probeTrace ? { probeTrace } : {}),
             ...(budgets ? { budgets } : {}),
           },
         });
@@ -340,7 +380,7 @@ export const command: GmCommand = {
             reportPath,
             report.frames,
             source,
-            [report.timeline, report.clip].filter((path): path is string => path !== undefined),
+            [report.timeline, report.clip, report.probeTrace].filter((path): path is string => path !== undefined),
           );
           return finish(ctx, report, reportPath);
         } catch (error) {
@@ -375,6 +415,8 @@ export const command: GmCommand = {
           ...(timeline ? { timeline } : {}),
           ...(record ? { record } : {}),
           ...(inputs ? { inputs } : {}),
+          ...scenario,
+          ...(probeTrace ? { probeTrace } : {}),
           ...(budgets ? { budgets } : {}),
           software: ctx.config.verifySoftwareGl,
           eventsFile: ctx.config.eventsFile,
@@ -390,7 +432,9 @@ export const command: GmCommand = {
           result.reportPath,
           result.report.frames,
           source,
-          [result.report.timeline, result.report.clip].filter((path): path is string => path !== undefined),
+          [result.report.timeline, result.report.clip, result.report.probeTrace].filter(
+            (path): path is string => path !== undefined,
+          ),
         );
         return finish(ctx, result.report, result.reportPath, result.ffmpegMissing);
       } finally {

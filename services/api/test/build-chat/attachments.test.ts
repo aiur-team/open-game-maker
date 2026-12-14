@@ -123,14 +123,12 @@ describe('build chat attachments', () => {
     const aiur = recordingAiur();
     const { app } = await makeChatApp(jobTable(chatJob()), aiur.client);
     const long = await uploaded(app, 'x'.repeat(MIRROR_MESSAGE_CAP), 'text/plain', 'long.txt');
-    const image = await uploaded(app, new Uint8Array(await png()), 'image/png', 'door.png');
-    expect((await post(app, { text: 'see the files', attachments: [long.id, image.id] })).status).toBe(201);
+    expect((await post(app, { text: 'see the files', attachments: [long.id] })).status).toBe(201);
     await vi.waitFor(() => expect(aiur.texts).toHaveLength(1));
     const text = aiur.texts[0]!;
     expect(text.length).toBeLessThanOrEqual(MIRROR_MESSAGE_CAP);
     expect(text).not.toContain('.gm/inbox');
     expect(text).toMatch(/Creator attached the file "long.txt":\n```\nx{1000,}\n\(truncated\)\n```/);
-    expect(text).toContain('Creator attached the image "door.png"');
   });
 
   // aiur caps a message at 8,000 characters; a full-length post must not push its files out of the message.
@@ -195,7 +193,8 @@ describe('build chat attachments', () => {
         headers: { 'content-type': 'text/plain', ...as(user) },
         body: 'hi',
       });
-      expect(response.status).toBe(403);
+      /* Another maker never sees this private game; the player and maintainer are refused as non-creators. */
+      expect(response.status).toBe(user === 'sibling' ? 404 : 403);
     }
   });
 

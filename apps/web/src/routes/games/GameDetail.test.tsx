@@ -1,14 +1,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { detailOf, GameDetail } from './GameDetail';
+import { ICONS } from '../../icons';
+import { detailOf, gameAccent, GameDetail } from './GameDetail';
 import { GameTrailer } from './GameTrailer';
 import { mergeShowcase } from './showcase';
-import { splatMask } from './splatMask';
+import records from './showcase-data.json';
 import type { GameSummary } from './types';
 
 vi.mock('../../features/commands-inbox/CommandsInbox', () => ({ CommandsInbox: () => null }));
-vi.mock('./splatMask', () => ({ splatMask: vi.fn(async (seed: string) => `data:image/png;base64,${seed}`) }));
 
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
@@ -20,10 +20,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const curatedFixtures = () =>
+  mergeShowcase(
+    records.map((record) => ({
+      id: `showcase:${record.id}`,
+      slug: record.id,
+      title: record.title,
+      ownerId: 'o',
+      repo: null,
+      createdAt: '',
+    })),
+  );
+
 const blobs: GameSummary = {
   id: 'g-blobs',
   slug: 'blobs',
-  familyId: 'f',
   ownerId: 'o',
   repo: null,
   title: 'Blobs',
@@ -35,7 +46,6 @@ const blobs: GameSummary = {
   choices: { genre: ['puzzle'] },
   stats: { plays: 31_400, version: '2.1.0' },
 };
-// Goblin Cellar is a real stored game whose detail data comes from the curated record.
 const goblin: GameSummary = {
   ...mergeShowcase([
     {
@@ -43,9 +53,10 @@ const goblin: GameSummary = {
       id: 'g-goblin',
       slug: 'goblin-cellar',
       title: 'Goblin Cellar',
-      tags: undefined,
-      tagline: undefined,
-      stats: { plays: 31_400, version: '1.12.5' },
+      tags: ['Dungeon'],
+      choices: { genre: ['rpg'] },
+      tagline: 'Build a dungeon full of goblins.',
+      stats: { plays: 2_400, version: '2.0.0' },
     },
   ])[0]!,
   logoUrl: '/goblin-logo.png',
@@ -64,6 +75,45 @@ function shape(element: Element): string {
 }
 
 describe('game detail', () => {
+  it('shows the creator in the selected game detail', () => {
+    detail({ ...blobs, creatorName: 'Uncle Kevin' });
+    expect(screen.getByText('Uncle Kevin')).toBeVisible();
+  });
+  it('focuses the close control without scrolling the page', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      detail(blobs);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    } finally {
+      focus.mockRestore();
+    }
+  });
+  // Kevin, 2026-11-29: Publish, Versions, Activity and Access leave the opened game for one settings cog.
+  it('gives the owner one settings cog and a player only Play', () => {
+    const view = detail({ ...blobs, canManageAccess: true, canEdit: true }, { canManage: true });
+    for (const name of ['Publish', 'Versions', 'Activity', 'Access', 'Release', 'Coming Soon'])
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    // Core #2423: the detail's controls are the UI library's, one filled (tone) button per view.
+    expect(screen.getByRole('button', { name: /^Play$/ })).toHaveClass(
+      'ogm-glass-orb',
+      'ogm-glass-play',
+      'ogm-tone-go',
+    );
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveClass('ogm-glass-button', 'ogm-tone-glassy');
+    expect(screen.getByRole('button', { name: 'Blobs settings' })).toHaveClass('ogm-glass-orb');
+    expect(screen.getByRole('button', { name: 'Close game' })).toHaveClass('ogm-glass-orb');
+    for (const button of view.container.querySelectorAll('button'))
+      expect(button.matches('.ogm-glass-button, .ogm-glass-orb, .ogm-glass-menu-item')).toBe(true);
+    cleanup();
+    detail({ ...blobs, canManageAccess: false, canEdit: false }, { canManage: true });
+    expect(screen.queryByRole('button', { name: 'Blobs settings' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+  it('does not offer play or edit to a restricted viewer', () => {
+    detail({ ...blobs, releaseState: 'coming_soon', canPlay: false, canEdit: false });
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
   it('can dismiss with Escape as soon as the detail is committed', () => {
     const onClose = vi.fn();
     function PressEscape() {
@@ -80,29 +130,19 @@ describe('game detail', () => {
     );
     expect(onClose).toHaveBeenCalledOnce();
   });
-  it('renders the same layout and splatter border for every game, varying only the data', async () => {
+  it('renders the same layout for every game, varying only the data', () => {
     const views = [];
     for (const game of [blobs, goblin]) {
       const { container, unmount } = detail(game);
-      const media = container.querySelector<HTMLElement>('.games-spotlight-media')!;
-      await vi.waitFor(() => expect(media).toHaveAttribute('data-splat', 'true'));
-      views.push({
-        shape: shape(container.firstElementChild!),
-        mask: media.style.maskImage,
-        html: container.innerHTML,
-      });
+      views.push({ shape: shape(container.firstElementChild!), html: container.innerHTML });
       unmount();
     }
     expect(views[0]!.shape).toBe(views[1]!.shape);
-    // Kevin: "including the trailer border we use with goblins": one frame, not a per-game shape.
-    expect(views[0]!.mask).toBe(views[1]!.mask);
-    expect(views[0]!.mask).toContain('goblin-cellar');
-    expect(vi.mocked(splatMask).mock.calls.every(([seed]) => seed === 'goblin-cellar')).toBe(true);
     expect(views[0]!.html).toContain('Match colour blobs');
     expect(views[1]!.html).toContain('Build a dungeon');
   });
 
-  it('prefers published details over stale showcase data for matched games', () => {
+  it('shows published details for a game with a matching showcase slug', () => {
     detail({
       ...goblin,
       tagline: 'Fresh description',
@@ -113,15 +153,13 @@ describe('game detail', () => {
     expect(screen.getByText('Fresh description')).toBeVisible();
     expect(screen.getByText('Puzzle')).toBeVisible();
     expect(screen.queryByText('Dungeon')).toBeNull();
-    expect(screen.getByText('42')).toBeVisible();
     expect(screen.getByText('v9.0')).toBeVisible();
+    expect(screen.getByText('42 plays')).toBeVisible();
   });
 
   it('does not present showcase placeholder stats as a real game’s measured data', () => {
-    detail({ ...goblin, stats: undefined });
-    expect(screen.queryByText('Plays')).toBeNull();
-    expect(screen.queryByText('Rating')).toBeNull();
-    expect(screen.queryByText('Time played')).toBeNull();
+    const { container } = detail({ ...goblin, stats: undefined });
+    expect(container.querySelector('.games-detail-meta')).toBeNull();
   });
 
   it('shows the name as text under an unobstructed trailer, never the logo', () => {
@@ -129,6 +167,17 @@ describe('game detail', () => {
     expect(screen.getByRole('heading', { name: 'Blobs' })).toBeInTheDocument();
     expect(container.querySelector('img[src="/blobs-logo.png"]')).toBeNull();
     expect(container.querySelector('.game-logo')).toBeNull();
+  });
+
+  it('keeps the chosen New Game logo in the heading once the game has a trailer', () => {
+    const { container } = detail({
+      ...blobs,
+      logoMeta: { aiGenerated: true, source: 'mock-broker/codex-cli' },
+    });
+    const heading = screen.getByRole('heading', { name: 'Blobs' });
+    expect(heading.querySelector('img')).toHaveAttribute('src', '/blobs-logo.png');
+    expect(container.querySelector('.games-spotlight-media video')).not.toBeNull();
+    expect(container.querySelector('.games-spotlight-media img.game-logo')).toBeNull();
   });
 
   // Kevin, 2026-11-21: with no trailer yet, the expanded view shows the thumbnail with the logo on it, as the tile does.
@@ -149,16 +198,56 @@ describe('game detail', () => {
     expect(container.querySelector('.game-logo')).toBeNull();
   });
 
-  it('shows a published game its description, tag chips, stats and icon-only buttons', () => {
+  it('shows the wizard logo in the heading when the thumbnail contains a title', () => {
+    const { container } = detail({
+      ...blobs,
+      trailerUrl: undefined,
+      coverUrl: '/cover.png',
+      logoInArt: true,
+      logoMeta: { aiGenerated: true, source: 'mock-broker/codex-cli' },
+    });
+    expect(container.querySelector('.games-spotlight-media .game-logo')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Blobs' }).querySelector('img')).toHaveAttribute(
+      'src',
+      '/blobs-logo.png',
+    );
+  });
+
+  it('uses the painted-in logo without overlaying the separate logo in the spotlight', () => {
+    const { container } = detail({ ...blobs, trailerUrl: undefined, coverUrl: '/painted-cover.png', logoInArt: true });
+    expect(container.querySelector('.games-spotlight-media img[src="/painted-cover.png"]')).toBeInTheDocument();
+    expect(container.querySelector('.games-spotlight-media .game-logo')).toBeNull();
+  });
+
+  it('shows a published game’s description, tags, stats and named icon actions with the shared Edit pencil', () => {
     detail(blobs);
     expect(screen.getByText('Match colour blobs and drop blocks in a forest duel.')).toBeVisible();
     const tags = screen.getByRole('list', { name: 'Tags' });
     expect([...tags.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['Puzzle', 'Versus', 'Cozy']);
     expect(tags.querySelectorAll('svg')).toHaveLength(3);
     expect(screen.getByText('v2.1.0')).toBeVisible();
-    expect(screen.getByText('31.4k')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Play Blobs' })).toHaveTextContent('▶');
-    expect(screen.getByRole('button', { name: 'Edit Blobs' }).querySelector('svg')).not.toBeNull();
+    const plays = screen.getByText('31.4k plays');
+    expect(plays).toBeVisible();
+    expect(plays.closest('.games-title-row')).toContainElement(screen.getByRole('heading', { name: 'Blobs' }));
+    expect(plays.querySelector('svg')).not.toBeNull();
+    expect(plays).toHaveClass('ogm-glass-tag');
+    const play = screen.getByRole('button', { name: 'Play' });
+    const edit = screen.getByRole('button', { name: /^Edit$/ });
+    for (const action of [play, edit]) {
+      expect(action).toHaveTextContent(/^$/);
+      expect(action.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    }
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
+    expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
+  });
+
+  it('keeps distinct published tag labels when they share the pencil drawing', () => {
+    detail({ ...blobs, tags: ['sketch', 'pencil'], choices: undefined });
+    const tags = screen.getByRole('list', { name: 'Tags' });
+    expect(tags).toHaveTextContent('Sketch');
+    expect(tags).toHaveTextContent('Pencil');
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
+    expect([...tags.querySelectorAll('svg')].filter((icon) => icon.outerHTML === pencil?.outerHTML)).toHaveLength(2);
   });
 
   it('orders player tags first and uses the group icon for multiplayer', () => {
@@ -205,10 +294,10 @@ describe('game detail', () => {
 
   it('keeps genre ahead of other play modes and style on curated cards', () => {
     // Little Fronts has nine curated tags; a phone row shows five, so its genre must not fall behind Versus/Online.
-    const fronts = mergeShowcase([]).find(({ title }) => title === 'Little Fronts')!;
+    const fronts = curatedFixtures().find(({ title }) => title === 'Little Fronts')!;
     const keys = detailOf(fronts).tags.map(({ key }) => key);
     expect(keys.slice(0, 5)).toEqual(['solo', 'strategy', 'battle', 'versus', 'online']);
-    for (const card of mergeShowcase([])) {
+    for (const card of curatedFixtures()) {
       const cardKeys = detailOf(card).tags.map(({ key }) => key);
       expect(new Set(cardKeys).size, `${card.title}: ${cardKeys.join(', ')}`).toBe(cardKeys.length);
     }
@@ -226,16 +315,15 @@ describe('game detail', () => {
     const { container } = detail({ ...blobs, tagline: undefined, tags: [], choices: undefined, slug: 'other' });
     expect(container.querySelector('.games-tagline')).toBeNull();
     expect(screen.queryByRole('list', { name: 'Tags' })).toBeNull();
-    expect(screen.queryByText('Rating')).toBeNull();
-    expect(screen.queryByText('Time played')).toBeNull();
-    expect(screen.getByText('Plays')).toBeVisible();
+    expect(screen.getByText('v2.1.0')).toBeVisible();
+    expect(screen.getByText('31.4k plays')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Blobs' })).toBeInTheDocument();
 
     cleanup();
     const bare = detail({ ...blobs, tagline: undefined, tags: [], choices: undefined, slug: 'other', stats: {} });
-    expect(bare.container.querySelector('.games-detail-stats')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Play Blobs' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Edit Blobs' })).toBeEnabled();
+    expect(bare.container.querySelector('.games-detail-meta')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
   });
 
   it('shows the puzzle tag for Blobs builds that predate genre metadata', () => {
@@ -243,20 +331,21 @@ describe('game detail', () => {
     expect(screen.getByText('Puzzle')).toBeVisible();
   });
 
-  it('shows the curated tags and stats and opens the selected action', () => {
+  it('shows published tags and stats and opens the selected action', () => {
     const play = vi.fn();
-    detail(mergeShowcase([])[0]!, { onPlay: play });
+    detail(goblin, { onPlay: play });
     expect(screen.getByText('Dungeon')).toBeVisible();
-    expect(screen.getByText('5h 25m')).toBeVisible();
-    expect(screen.getByText('31.4k')).toBeVisible();
-    expect(screen.getByLabelText('4.8 out of 5')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Play Goblin Cellar' }));
+    expect(screen.queryByText('5h 25m')).toBeNull();
+    expect(screen.getByText('v2.0.0')).toBeVisible();
+    expect(screen.getByText('2.4k plays')).toBeVisible();
+    expect(screen.queryByLabelText('4.8 out of 5')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     expect(play).toHaveBeenCalledOnce();
   });
 
-  it('shows published media for a real showcase game', () => {
+  it('shows published media for a game with a matching showcase slug', () => {
     const { container } = detail({
-      ...mergeShowcase([])[0]!,
+      ...goblin,
       coverUrl: '/thumbnail.png',
       trailerUrl: '/landscape.mp4',
     });
@@ -277,7 +366,7 @@ describe('game detail', () => {
       ]),
     );
     const game = {
-      ...mergeShowcase([])[0]!,
+      ...curatedFixtures()[0]!,
       coverUrl: '/original.png',
       trailerUrl: '/trailer.mp4',
       coverImage: { width: 640, height: 360, sources },
@@ -289,7 +378,7 @@ describe('game detail', () => {
   });
 
   it('loops the trailer with a transparent poster when no cover image exists', () => {
-    const game = { ...mergeShowcase([])[0]!, coverUrl: null, trailerUrl: '/landscape.mp4' };
+    const game = { ...curatedFixtures()[0]!, coverUrl: null, trailerUrl: '/landscape.mp4' };
     render(<GameTrailer game={game} transparentPoster />);
     const video = screen.getByLabelText(`${game.title} trailer`);
     expect(video).toHaveAttribute('loop');
@@ -297,4 +386,11 @@ describe('game detail', () => {
     expect(video.getAttribute('poster')).toMatch(/^data:image\/svg\+xml,/);
     expect(video).toHaveAttribute('preload', 'auto');
   });
+});
+
+// The ring colour is shared by the opened game's rail tab and panel, so it must be a palette token, never a literal.
+it('rings the opened game in its leading tag colour', () => {
+  const lead = detailOf(blobs).tags[0]!.color;
+  expect(gameAccent(blobs)).toBe(lead);
+  expect(gameAccent({ ...blobs, slug: 'other', tags: [], choices: undefined })).toBe('var(--green-b)');
 });

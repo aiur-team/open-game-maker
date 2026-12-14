@@ -1,17 +1,20 @@
 """Analyse every audio file in assets-local/packs once (plan U2/U5): name tags, code facts, vendor tags, a CLAP embedding,
 a waveform preview and a two-second clip.
 
-usage: .venv/bin/python -I analyze.py [--workers N] [--packs DIR] [--only PACK_GLOB] [--limit N] [--refresh]
+usage: .venv/bin/python -I analyze.py [--workers N] [--packs DIR] [--only PACK_GLOB] [--limit N] [--refresh] [--timeout SECS]
 writes, per file, packs/<id>/<ver>/analysis/<path without ext>.analysis.json:
   {"file", "sha256", "bytes", "music", "names": {ucs, group, subkind, terms}, "measure": {audio, sidecar, timing_s},
    "vendor": {...}, "clap": {"model", "windows": [...], "excerpts": [{"name", "start_s", "end_s", "embedding": [512 floats]}]},
    "preview": {"waveform": key, "clip": key}}
 Labels are not scored here: the card step scores any label set against the stored embeddings, so labels can change without
-re-listening. Re-runs skip files whose sidecar already has the same sha256; `--refresh` re-does them, which is how a run
-adds a newly recorded field to files carded earlier.
-Run with `--limit 20` first: the summary prints what the rest of the run will cost."""
-import argparse, fnmatch, hashlib, json, os, re, struct, subprocess, sys, time
-from multiprocessing import Pool
+re-listening. Re-runs skip files whose sidecar already has the same sha256; when only its previews or hints are stale, the stored measures
+are kept and only the previews are cut again (`backfill`); `--refresh` re-does them, which is how a run adds a newly recorded
+field to files carded earlier.
+Run with `--limit 20` first: the summary prints what the rest of the run will cost.
+A file whose worker crashes or runs past `--timeout` seconds is reported as `fail` and the run goes on with a fresh pool."""
+import argparse, collections, fnmatch, hashlib, json, multiprocessing, os, re, signal, struct, subprocess, sys, time
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -73,7 +76,7 @@ def audio_files(packs: Path, only="*"):
         pid = pj.parent.name
         if pj.parent.is_symlink():
             raise ValueError("collection directory symlinks are not allowed")
-        if not matches_any(pid, only):
+        if not matches_any(pid, only) or name_tags.is_metadata_only(pid):
             continue
         manifest = json.loads(pj.read_text())
         cur = manifest["current"]
@@ -260,6 +263,63 @@ def waveform_png(y, out: Path):
     img.save(out, optimize=True)
 
 
+def make_previews(job, f: Path, h: str, y, meas: dict, sc: Path):
+    """Waveform for every file; for music a section clip and a tile, else a two-second clip. Returns (preview, tile)."""
+    prefix = job["preview_prefix"]
+    key = f"{prefix}/{h[:2]}/{h[:16]}-waveform.png"
+    waveform_png(y, safe_preview(ROOT, key, create=True))
+    preview = {"waveform": key}
+    tile = None
+    if job["music"]:
+        start, length = P.preview_bounds(meas["sidecar"], meas["audio"]["duration_s"])
+        clip_key = P.derivative_key(prefix, h, "clip", "ogg", start_s=start, duration_s=length)
+        P.make_clip(f, ROOT / clip_key, start, length)
+        preview["clip"] = clip_key
+        tile = sc.with_name(sc.name.removesuffix(".analysis.json") + ".preview.png")
+        P.render_tile(y, f.stem, tile)
+    elif previews.have_ffmpeg():
+        clip_key = previews.clip_key(prefix, h)
+        try:
+            previews.clip(f, safe_preview(ROOT, clip_key, create=True))
+            preview["clip"] = clip_key
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(json.dumps({"file": str(f), "preview": "fail", "error": str(exc)[:300]}), file=sys.stderr, flush=True)
+    return preview, tile
+
+
+def measures_reusable(data: dict, source_hash: str, expected_music: bool) -> bool:
+    """The stored measures and CLAP embeddings still describe this file: only previews or hints are stale. Re-measuring
+    costs ~145 s a track (Sidetrax, 1,472 tracks), cutting previews from the stored sections a few seconds."""
+    measure = data.get("measure")
+    return (
+        data.get("sha256") == source_hash
+        and data.get("music") is expected_music
+        and isinstance(measure, dict)
+        and isinstance(measure.get("audio", {}).get("duration_s"), (int, float))
+        and isinstance(measure.get("sidecar"), dict)
+        and data.get("clap", {}).get("model") == CLAP_ID
+        and bool(data.get("clap", {}).get("excerpts"))
+    )
+
+
+def backfill_previews(job, data: dict, f: Path, h: str, sc: Path) -> dict:
+    """Redo only the previews (and record the pack's current hints) on a sidecar whose measures are reusable."""
+    vdir = job["version_dir"]
+    t0 = time.time()
+    try:
+        import librosa
+        y, _ = librosa.load(str(f), sr=CLAP_SR, mono=True)
+        preview, tile = make_previews(job, f, h, y, data["measure"], sc)
+    except Exception as e:  # one bad file must not stop the batch; reported, retried on the next run
+        return {"file": str(f), "status": "fail", "error": f"{type(e).__name__}: {e}"[:300]}
+    data = {k: v for k, v in data.items() if k != "preview_tile"}
+    data.update({"preview": preview, "hints": job["hints"], **({"preview_tile": tile.relative_to(vdir).as_posix()} if tile else {})})
+    tmp = sc.with_name(sc.name + ".part")
+    tmp.write_text(json.dumps(data))
+    tmp.rename(sc)
+    return {"file": str(f), "status": "backfill", "secs": round(time.time() - t0, 1)}
+
+
 def analyse(job):
     pid, vdir, f = job["pack"], job["version_dir"], job["file"]
     sc = sidecar_path(vdir, f)
@@ -269,15 +329,19 @@ def analyse(job):
     h = sha256(f)
     if sc.exists() and not job["refresh"]:
         try:
+            data = json.loads(sc.read_text())
             if analysis_current(
-                json.loads(sc.read_text()),
+                data,
                 h,
                 vdir,
                 job["music"],
                 job["preview_prefix"],
                 job["hints"],
+                ROOT,
             ):
                 return {"file": str(f), "status": "skip"}
+            if measures_reusable(data, h, job["music"]):
+                return backfill_previews(job, data, f, h, sc)
         except json.JSONDecodeError:
             pass
     t0 = time.time()
@@ -291,25 +355,7 @@ def analyse(job):
         dur = meas["audio"]["duration_s"]
         y, _ = librosa.load(str(f), sr=CLAP_SR, mono=True)
         spans = excerpts(meas["sidecar"].get("loudness_short_term_1hz", []), dur, music)
-        prefix = job["preview_prefix"]
-        key = f"{prefix}/{h[:2]}/{h[:16]}-waveform.png"
-        waveform_png(y, safe_preview(ROOT, key, create=True))
-        preview = {"waveform": key}
-        tile = None
-        if music:
-            start, length = P.preview_bounds(meas["sidecar"], dur)
-            clip_key = P.derivative_key(prefix, h, "clip", "ogg", start_s=start, duration_s=length)
-            P.make_clip(f, ROOT / clip_key, start, length)
-            preview["clip"] = clip_key
-            tile = sc.with_name(sc.name.removesuffix(".analysis.json") + ".preview.png")
-            P.render_tile(y, f.stem, tile)
-        elif previews.have_ffmpeg():
-            clip_key = previews.clip_key(prefix, h)
-            try:
-                previews.clip(f, safe_preview(ROOT, clip_key, create=True))
-                preview["clip"] = clip_key
-            except (OSError, RuntimeError, ValueError) as exc:
-                print(json.dumps({"file": str(f), "preview": "fail", "error": str(exc)[:300]}), file=sys.stderr, flush=True)
+        preview, tile = make_previews(job, f, h, y, meas, sc)
         res = {"file": f.relative_to(vdir / "extracted").as_posix(), "pack": pid, "sha256": h, "bytes": f.stat().st_size, "music": music,
                "measure": meas, "vendor": vendor_tags(f), "names": names, "clap": {"model": CLAP_ID, "excerpts": embed(y, spans)},
                "preview": preview, "hints": job["hints"],
@@ -324,6 +370,121 @@ def analyse(job):
     return {"file": str(f), "status": "ok", "secs": res["secs"]}
 
 
+def _failed(job, reason: str) -> dict:
+    return {"file": str(job["file"]), "status": "fail", "error": reason}
+
+
+def _died(exitcode) -> str:
+    if exitcode is not None and exitcode < 0:
+        try:
+            return f"worker killed by {signal.Signals(-exitcode).name}"
+        except ValueError:
+            return f"worker killed by signal {-exitcode}"
+    return f"worker exited with code {exitcode}"
+
+
+def _kill_tree(*pids):
+    """Kill workers and every process under them (the ffmpeg/ffprobe they started), from one /proc snapshot (Linux) so
+    the pool cannot reap a worker and orphan its children midway. Workers stay in the caller's process group, so
+    whoever stops the run by group still reaches them."""
+    children = collections.defaultdict(list)
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            fields = stat.read_text().rsplit(")", 1)[1].split()
+        except (OSError, IndexError):
+            continue
+        children[int(fields[1])].append(int(stat.parent.name))
+    tree, i = list(pids), 0
+    while i < len(tree):
+        tree += children.get(tree[i], [])
+        i += 1
+    for p in tree:
+        try:
+            os.kill(p, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
+def _isolated_child(worker, job, conn):
+    try:
+        conn.send(worker(job))
+    except Exception as e:
+        conn.send(_failed(job, f"{type(e).__name__}: {e}"[:300]))
+    conn.close()
+
+
+def _isolated(worker, job, timeout: float) -> dict:
+    """Run one job in its own process, so a crash is pinned on this file and its signal can be read."""
+    ctx = multiprocessing.get_context("spawn")
+    recv, send = ctx.Pipe(duplex=False)
+    proc = ctx.Process(target=_isolated_child, args=(worker, job, send))
+    proc.start()
+    send.close()
+    try:
+        if not recv.poll(timeout):
+            return _failed(job, f"timed out after {timeout:g} s")
+        try:
+            return recv.recv()
+        except EOFError:
+            proc.join(10)
+            return _failed(job, _died(proc.exitcode))
+    finally:
+        proc.join(10)  # a child that answered exits at once; one that did not is stuck
+        if proc.exitcode is None:  # not yet reaped, so the pid is still this child's
+            _kill_tree(proc.pid)
+        proc.join()
+        recv.close()
+
+
+def run_jobs(jobs, worker, workers: int, timeout: float):
+    """Yield one result per job, in completion order. Multiprocessing.Pool loses the task of a worker that dies, so its
+    caller waits forever; here a dead worker breaks the pool, every job it had in flight is re-run alone to find the one
+    that crashes, and a job past `timeout` seconds is failed. Either way the rest go on in a fresh pool."""
+    queue = collections.deque(jobs)
+    while queue:
+        pool = ProcessPoolExecutor(workers, max_tasks_per_child=200)
+        running = {}  # future -> (job, submitted at); never more than `workers`, so submitted is close to started
+        suspects, clean = [], False
+        try:
+            while queue or running:
+                try:
+                    while queue and len(running) < workers:
+                        job = queue.popleft()
+                        running[pool.submit(worker, job)] = (job, time.monotonic())
+                except BrokenProcessPool:  # a worker died since the last wait: the running jobs are the suspects
+                    queue.appendleft(job)
+                    suspects += [job for job, _ in running.values()]
+                    break
+                first_deadline = min(t for _, t in running.values()) + timeout
+                done, _ = wait(running, timeout=max(0.0, first_deadline - time.monotonic()), return_when=FIRST_COMPLETED)
+                for fut in done:
+                    job, _ = running.pop(fut)
+                    try:
+                        yield fut.result()
+                    except BrokenProcessPool:
+                        suspects.append(job)
+                    except Exception as e:
+                        yield _failed(job, f"{type(e).__name__}: {e}"[:300])
+                if suspects:  # the pool is dead: every job still in it is a suspect too
+                    suspects += [job for job, _ in running.values()]
+                    break
+                now = time.monotonic()
+                late = [fut for fut, (_, t) in running.items() if now - t >= timeout]
+                if late:
+                    for fut in late:
+                        yield _failed(running.pop(fut)[0], f"timed out after {timeout:g} s")
+                    queue.extendleft(reversed([job for job, _ in running.values()]))  # innocent; run them again
+                    break
+            else:  # no break: every job came back from this pool
+                clean = True
+        finally:
+            if not clean:  # a worker may be stuck or dead, and shutdown would wait on it, so kill them all
+                _kill_tree(*[proc.pid for proc in list((pool._processes or {}).values()) if proc.exitcode is None])
+            pool.shutdown(wait=True, cancel_futures=True)
+        for job in suspects:
+            yield _isolated(worker, job, timeout)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=4)
@@ -332,19 +493,19 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--timeout", type=float, default=1800, help="seconds one file may take before it is failed")
     a = ap.parse_args()
     audio_rights.validate_inputs(a.packs, a.only)
     jobs = job_list(a.packs, a.only, a.limit, a.refresh)
     emit({"files": len(jobs), "workers": a.workers}, a.json, summary=True)
     counts = {}
     secs, timed = 0.0, 0
-    with Pool(a.workers, maxtasksperchild=200) as pool:
-        for i, r in enumerate(pool.imap_unordered(analyse, jobs, chunksize=1), 1):
-            counts[r["status"]] = counts.get(r["status"], 0) + 1
-            if r["status"] == "ok":
-                secs, timed = secs + (r.get("secs") or 0.0), timed + 1
-            if r["status"] != "skip":
-                emit({"n": i, **r}, a.json)
+    for i, r in enumerate(run_jobs(jobs, analyse, a.workers, a.timeout), 1):
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+        if r["status"] == "ok":
+            secs, timed = secs + (r.get("secs") or 0.0), timed + 1
+        if r["status"] != "skip":
+            emit({"n": i, **r}, a.json)
     per_file = secs / timed if timed else None
     emit({"done": counts, "calibration": {"files": timed, "secs_per_file": round(per_file, 1) if per_file else None, "projected_hours": project_run_hours(per_file, len(jobs) - timed)}}, a.json, summary=True)
     if counts.get("fail"):

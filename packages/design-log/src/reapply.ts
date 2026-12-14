@@ -78,6 +78,22 @@ function cleanEntry(entry: OverrideEntry, changes: Partial<OverrideEntry>): Over
   return result;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/* True when every value in `part` is already in `whole`: the build fills defaults (layer, scale, rotationY) in. */
+function contains(whole: unknown, part: unknown): boolean {
+  if (!isRecord(part) || !isRecord(whole)) return isDeepStrictEqual(whole, part);
+  return Object.entries(part).every(([key, value]) => Object.hasOwn(whole, key) && contains(whole[key], value));
+}
+
+function merged(base: unknown, change: unknown): unknown {
+  if (!isRecord(base) || !isRecord(change)) return structuredClone(change);
+  const result: Record<string, unknown> = structuredClone(base);
+  for (const [key, value] of Object.entries(change)) result[key] = merged(base[key], value);
+  return result;
+}
+
 export function reapply(input: ReapplyInput): ReapplyResult {
   const controls = controlsFrom(input.to.manifest);
   const aliases = input.to.manifest.overrides.aliases;
@@ -86,12 +102,33 @@ export function reapply(input: ReapplyInput): ReapplyResult {
   const targetControls = new Set(input.targetControls);
   const levels = new Set(Object.values(input.to.baseDoc.entities).map((entity) => entity.level));
   const rebasedEntityOps: Record<string, EntityOverride> = {};
+  /* Builder scenery entities by the scenery item they came from: a folded creator placement keeps its entity id there. */
+  const foldedScenery = new Map(
+    Object.values(input.to.baseDoc.entities)
+      .filter((entity) => typeof entity.props.sceneryItemId === 'string')
+      .map((entity) => [entity.props.sceneryItemId as string, entity]),
+  );
 
   for (const [entityId, operation] of Object.entries(input.workingSet.entityOps).sort(([left], [right]) =>
     left.localeCompare(right),
   )) {
     if (operation.kind === 'create') {
-      if (levels.has(operation.parent)) rebasedEntityOps[entityId] = structuredClone(operation);
+      if (!levels.has(operation.parent)) continue;
+      const folded = foldedScenery.get(entityId);
+      if (folded === undefined) rebasedEntityOps[entityId] = structuredClone(operation);
+      else {
+        /*
+         * A design fold wrote this placement into the game's scenery file, and the new build carries it as its own
+         * entity: carrying the create too made two items with one id, and every later fold failed (og#1641). Keep only
+         * what still differs from the folded copy, as an edit of that entity.
+         */
+        if (folded.prefab !== operation.prefab || !contains(folded.props, operation.props))
+          rebasedEntityOps[folded.id] = {
+            ...structuredClone(operation),
+            entityId: folded.id,
+            props: merged(folded.props, operation.props) as typeof operation.props,
+          };
+      }
     } else if (input.to.baseDoc.entities[entityId] !== undefined) {
       rebasedEntityOps[entityId] = structuredClone(operation);
     }

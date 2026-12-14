@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { SLOT_IDS, VIEWPORT_IDS } from './image-slots.js';
 import { scenarioNameSchema } from './game.js';
-import { MediaMeta } from './media-meta.js';
+import { ImageProvenance, MediaMeta } from './media-meta.js';
 
 const Key = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/u);
 const Ticket = z.string().regex(/^[1-9]\d{0,15}$/u);
 const ReviewTicket = z.union([Ticket, z.literal('publish')]);
+export const PlaytestNotes = z.array(z.string().trim().min(1).max(240)).min(1).max(32);
 
 export const FidelityPhase = z.enum(['mock', 'prototype', 'build', 'polish']);
 export type FidelityPhase = z.infer<typeof FidelityPhase>;
@@ -61,6 +62,7 @@ export const ReviewMedia = z.discriminatedUnion('kind', [
       viewport: z.enum(VIEWPORT_IDS).optional(),
       slot: z.enum(SLOT_IDS).optional(),
       meta: MediaMeta.optional(),
+      provenance: ImageProvenance.optional(),
     })
     .strict(),
   z
@@ -77,6 +79,8 @@ export const ReviewMedia = z.discriminatedUnion('kind', [
       ref: z.string().min(1).max(512),
       /** The scenario the review plays (`GameModule.scenarios`): the card embeds the build started there (#1281). */
       scenario: scenarioNameSchema.optional(),
+      /** Concise observations from the playtest, carried with the exact build reviewed. */
+      notes: PlaytestNotes.optional(),
       meta: MediaMeta.optional(),
     })
     .strict(),
@@ -137,14 +141,12 @@ export const ReviewSubmission = z
         path: ['media'],
       });
     if (round.category === 'gameplay') {
-      if (
-        !round.media.some(
-          (media) =>
-            media.kind === 'build' ||
-            (round.phase === 'mock' && ((media.kind === 'still' && media.role !== 'target') || media.kind === 'clip')),
-        )
-      )
-        ctx.addIssue({ code: 'custom', message: 'gameplay requires a preview build', path: ['media'] });
+      if (!round.media.some((media) => media.kind === 'build'))
+        ctx.addIssue({
+          code: 'custom',
+          message: 'gameplay requires a preview build; ship the recommendation and raise the review once playable',
+          path: ['media'],
+        });
       if (!round.question)
         ctx.addIssue({ code: 'custom', message: 'gameplay requires a design question', path: ['question'] });
     }

@@ -1,0 +1,78 @@
+{
+  "about": "Kevin's music verdicts as taste data: relevance labels for music_search_metrics.py. Not decisions; a game's picks live in its decisions.json.",
+  "labels": [
+    {
+      "brief": "dungeon",
+      "verdict": "like",
+      "card": "t1:sidetrax-64-ambient-music-02/cluster-b@v1",
+      "title": "Cluster B",
+      "date": "2026-12-02",
+      "source": "open-games#1205 dec_8e74f68cb5e38588 (picked for Goblin Cellar earlier floors)"
+    },
+    {
+      "brief": "dungeon",
+      "verdict": "like",
+      "card": "t1:sidetrax-79-drama-02/silencia@v1",
+      "title": "Silencia",
+      "date": "2026-12-02",
+      "source": "open-games#1205 dec_8e74f68cb5e38588 (picked for Goblin Cellar final floor)"
+    },
+    {
+      "brief": "dungeon",
+      "verdict": "dislike",
+      "card": "t1:sidetrax-61-mood-music-02/double@v1",
+      "title": "Double",
+      "date": "2026-12-02",
+      "source": "open-games#1205 dec_8e74f68cb5e38588"
+    },
+    {
+      "brief": "dungeon",
+      "verdict": "dislike",
+      "card": "t1:sidetrax-79-drama-02/seance@v1",
+      "title": "Seance",
+      "date": "2026-12-02",
+      "source": "open-games#1205 dec_8e74f68cb5e38588"
+    },
+    {
+      "brief": "dungeon",
+      "verdict": "dislike",
+      "card": "t1:sidetrax-80-drama-03/inertial@v1",
+      "title": "Inertial",
+      "date": "2026-12-02",
+      "source": "open-games#1205 dec_8e74f68cb5e38588"
+    },
+    {
+      "brief": "dungeon",
+      "verdict": "dislike",
+      "card": "t1:sidetrax-80-drama-03/kismet@v1",
+      "title": "Kismet",
+      "date": "2026-12-02",
+      "source": "open-games#1205 dec_8e74f68cb5e38588"
+    },
+    {
+      "brief": "dungeon",
+      "verdict": "like",
+      "card": "t1:humble-audio-nocturnal-vibes-electronic-uptempo-and-dark-ambient-music/wave-48khz-24bit-theme08-nocturnal-vibes-dark-ambient-loop-wav-b798078d1e@v1",
+      "title": "Nocturnal Vibes Theme 08 (Humble Dark Ambient)",
+      "date": "2026-12-06",
+      "source": "open-game-maker#1772 dec_8de7e36d60fd3f73"
+    },
+    {
+      "brief": "dungeon",
+      "verdict": "like",
+      "card": "t1:pixabay-music-curated/halloween-18699821/theojt-dark-ambient-121126@2026-11-03",
+      "file": "packs/pixabay-music-curated/2026-11-03/extracted/halloween-18699821/theojt-dark-ambient-121126.mp3",
+      "title": "Dark ambient atmospheric music (Pixabay, theojt)",
+      "date": "2026-12-06",
+      "source": "open-game-maker#1772 dec_8de7e36d60fd3f73"
+    },
+    {
+      "brief": "dungeon",
+      "verdict": "dislike",
+      "card": "t1:drive-barbarian-chiptune/12-the-great-morass-of-the-swamp-orcs@2026-11-01",
+      "title": "Great Morass of the Swamp Orcs (Barbarian Chiptune, Drive)",
+      "date": "2026-12-06",
+      "source": "open-game-maker#1772 dec_8de7e36d60fd3f73"
+    }
+  ]
+}

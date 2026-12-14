@@ -1,0 +1,282 @@
+#!/usr/bin/env bash
+# OGM launch go/no-go (#1423): run every launch check (scope items S1-S9 of the 2026-11-30 QA launch plan) and write one
+# pass table. Also reachable as `ogm-qa launch`.
+#
+# usage: ogm-qa-launch [--repo <checkout>] [--out <dir>] [--blobs-dist <dir>] [--attention <file>] [--post <issue>]
+#
+#   --repo        the checkout the system suite runs from (default: this script's repository)
+#   --out         the run directory (default: $OGM_QA_ROOT/launch/<UTC stamp>, OGM_QA_ROOT ~/.local/state/ogm/qa)
+#   --blobs-dist  a built Blobs dist for the hosted Blobs system tests (default: $OGM_BLOBS_DIST, else
+#                 ~/games/open-games/games/blobs/dist); without one those tests skip, and a skip is not a pass
+#   --attention   on NO-GO, append one line to this file (default: $OGM_QA_ATTENTION)
+#   --post        post the table as a comment on this GitHub issue of the checkout's repository
+#
+# Two parts, and nothing creates or deletes a game on prod (Kevin, 2026-11-26):
+# - system: the headless suite against a local API, web and games host in temporary folders (the web and API builds,
+#   apps/web/e2e/auth-system.spec.ts, the New Game local-stack journey, the play and edit menu specs);
+# - prod: the post-deploy checks. Each one that writes to prod names the write and why in the table's Prod writes list;
+#   a new check that writes needs the same line. Every write stays on the QA account.
+# App-wide checks and game checks are separate tables; each row records where it ran and on which surface. The table
+# lands in <out>/launch.md, each check's log in <out>/logs/.
+#
+# exit 0 GO (every row passed); 1 NO-GO (a row failed or skipped); 64 bad usage.
+
+set -uo pipefail
+
+usage() {
+  printf 'usage: ogm-qa-launch [--repo <checkout>] [--out <dir>] [--blobs-dist <dir>] [--attention <file>] [--post <issue>]\n' >&2
+  exit 64
+}
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+out=
+blobs_dist=${OGM_BLOBS_DIST:-$HOME/games/open-games/games/blobs/dist}
+attention=${OGM_QA_ATTENTION:-}
+post=
+while (($#)); do
+  case $1 in
+    --repo | --out | --attention | --post)
+      [[ $# -ge 2 ]] || usage
+      declare "${1#--}=$2"
+      shift 2
+      ;;
+    --blobs-dist)
+      [[ $# -ge 2 ]] || usage
+      blobs_dist=$2
+      shift 2
+      ;;
+    *) usage ;;
+  esac
+done
+[[ -z $post || $post =~ ^[0-9]+$ ]] || usage
+repo=$(cd -- "$repo" 2> /dev/null && pwd) || usage
+
+sha=$(git -C "$repo" rev-parse HEAD 2> /dev/null) || {
+  printf 'ogm-qa-launch: %s is not a checkout\n' "$repo" >&2
+  exit 64
+}
+short=${sha:0:12}
+checkout=$short
+started=$(date -u +%FT%TZ)
+[[ -z $(git -C "$repo" status --porcelain 2> /dev/null) ]] || checkout+=' (uncommitted changes)'
+if [[ -z $out ]]; then
+  # Its own folder even when two runs start in the same second: rows from one run must never land in the other's table.
+  mkdir -p "${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}/launch" || exit 64
+  out=$(mktemp -d "${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}/launch/$(date -u +%Y%m%dT%H%M%SZ).XXXX") || exit 64
+fi
+logs=$out/logs
+mkdir -p "$logs" || exit 64
+out=$(cd -- "$out" && pwd)
+logs=$out/logs
+rows=$out/rows.tsv
+: > "$rows"
+bin=${OGM_QA_LAUNCH_BIN:-$repo/ops/bin}
+gm=${OGM_QA_GM:-node $repo/packages/gm-cli/dist/index.js}
+pnpm=${OGM_QA_PNPM:-pnpm}
+limit=${OGM_QA_TIMEOUT_SEC:-3600}
+
+# table scope surface check where result detail [writes]; tabs and pipes would break the TSV or the markdown.
+record() {
+  local fields=() field
+  for field in "$@"; do fields+=("$(printf '%s' "$field" | tr '\t\n|' '  /')"); done
+  (IFS=$'\t' && printf '%s\n' "${fields[*]}") >> "$rows"
+}
+
+# A log's lines minus the exit line, joined, so the table shows each game's line and each step's outcome.
+summary() {
+  grep -vE '^(exit=[0-9]+ |$)' "$1" 2> /dev/null | tail -n 12 | paste -sd ';' | sed 's/;/; /g' | cut -c1-300
+}
+
+# --- system: local, headless, temporary folders -------------------------------------------------------------------
+system_tmp=$(mktemp -d "${TMPDIR:-/tmp}/ogm-qa-launch.XXXXXX")
+trap 'rm -rf -- "$system_tmp"' EXIT
+
+# Each system row: table, scope, surface, check, and the regex its Playwright titles match ("<viewport> <test>").
+auth_rows=(
+  "app|S9|sign-in|email sign-in and permissions|email sign-in enforces permissions"
+  "app|S2|edit chat|chat message stored|build chat stores the message"
+  "app|S2|edit chat|dictation reaches the composer|dictation reaches the chat composer"
+  "app|S3|review|verdict and note recorded|review records a verdict and note"
+  "app|S6|Minerals/Gas|limits shown, consuming job refused|resource limits are visible"
+  "app|S1|editor|manual edit persists through the game host|manual edit persists"
+  "app|S9|play menu|bug report from a hosted game|player files a bug"
+  "app|S7|rooms|room invite admits a second player|room invites admit"
+  "game|S7|blobs|hosted CPU match|hosted Blobs starts a CPU match"
+  "game|S7|blobs|hosted two-player online match|hosted Blobs starts an online match"
+)
+new_game_rows=("app|S1|New Game|New Game admission, both sizes|admit New Game")
+menu_rows=("app|S5|play and edit menus|menu specs (fixtures), desktop and phone|.")
+
+# Turn a Playwright JSON report into rows. A test passes when it passed in some project and failed in none (the specs
+# skip themselves on purpose in the projects they don't target); a row passes when every test it matches passed. Tests
+# no row matches, or a failing exit with every row green, add a failing row: nothing in a run is left unread.
+playwright_rows() {
+  local report=$1 rc=$2 name=$3
+  shift 3
+  node - "$report" "$rc" "$name" "$@" << 'NODE' >> "$rows"
+const fs = require('node:fs');
+const [report, rc, name, ...specs] = process.argv.slice(2);
+let outcomes = null;
+try {
+  const runs = new Map();
+  const walk = (suite, titles) => {
+    const here = suite.title ? [...titles, suite.title] : titles;
+    for (const spec of suite.specs ?? []) {
+      const title = [...here, spec.title].join(' ');
+      runs.set(title, [...(runs.get(title) ?? []), ...(spec.tests ?? []).map((test) => test.status)]);
+    }
+    for (const child of suite.suites ?? []) walk(child, here);
+  };
+  for (const suite of JSON.parse(fs.readFileSync(report, 'utf8')).suites ?? []) walk(suite, []);
+  outcomes = [...runs].map(([title, statuses]) => ({
+    title,
+    outcome: statuses.includes('unexpected')
+      ? 'fail'
+      : statuses.some((status) => status === 'expected' || status === 'flaky')
+        ? 'pass'
+        : 'skip',
+  }));
+} catch {
+  outcomes = null;
+}
+const clean = (text) => String(text).replace(/[\t\n|]/g, ' ').slice(0, 300);
+const row = (table, scope, surface, check, result, detail) =>
+  console.log([table, scope, surface, check, 'local (temp)', result, clean(detail), ''].join('\t'));
+const judge = (matched) => {
+  const count = (outcome) => matched.filter((test) => test.outcome === outcome).length;
+  const [passed, failed, skipped] = [count('pass'), count('fail'), count('skip')];
+  const result = failed ? 'fail' : passed && !skipped ? 'pass' : 'skip';
+  let detail = matched.length ? `${passed} passed, ${failed} failed, ${skipped} skipped` : 'no matching test';
+  const others = matched.filter((test) => test.outcome !== 'pass').map((test) => test.title);
+  if (others.length) detail += `: ${others.join('; ')}`;
+  return [result, detail];
+};
+const seen = new Set();
+let green = true;
+for (const spec of specs) {
+  const [table, scope, surface, check, pattern] = spec.split('|');
+  if (!outcomes) {
+    row(table, scope, surface, check, 'fail', `no Playwright report (exit ${rc})`);
+    continue;
+  }
+  const matched = outcomes.filter((test) => new RegExp(pattern).test(test.title));
+  matched.forEach((test) => seen.add(test.title));
+  const [result, detail] = judge(matched);
+  green &&= result === 'pass';
+  row(table, scope, surface, check, result, detail);
+}
+if (outcomes) {
+  const unmatched = outcomes.filter((test) => !seen.has(test.title));
+  if (unmatched.length) row('app', '-', 'system', `${name}: tests no row covers`, ...judge(unmatched));
+  if (green && rc !== '0') row('app', '-', 'system', `${name}: Playwright run`, 'fail', `exit ${rc}`);
+}
+NODE
+}
+
+# One Playwright run in apps/web; its JSON report decides its rows.
+playwright() {
+  local name=$1 rows_var=$2
+  shift 2
+  local -n specs=$rows_var
+  if ((build_rc != 0)); then
+    playwright_rows /nonexistent "build failed" "$name" "${specs[@]}"
+    return
+  fi
+  local report=$out/$name.json
+  rm -f -- "$report"
+  (cd "$repo/apps/web" && TMPDIR=$system_tmp OGM_BLOBS_DIST=$blobs_dist PLAYWRIGHT_JSON_OUTPUT_NAME=$report \
+    timeout --kill-after=30 "$limit" $pnpm exec playwright test "$@" --reporter=json) > "$logs/$name.log" 2>&1
+  playwright_rows "$report" "$?" "$name" "${specs[@]}"
+}
+
+printf 'ogm-qa launch: checkout %s\n' "$short"
+# The gm CLI too: the prod checks below run it, and a stale dist would credit this checkout with an old CLI's results.
+(cd "$repo" && TMPDIR=$system_tmp timeout --kill-after=30 "$limit" $pnpm --filter @ogm/gm-cli build &&
+  TMPDIR=$system_tmp timeout --kill-after=30 "$limit" $pnpm --filter @ogm/web build &&
+  TMPDIR=$system_tmp timeout --kill-after=30 "$limit" $pnpm --filter @ogm/api exec tsc -b) > "$logs/system-build.log" 2>&1
+build_rc=$?
+if ((build_rc != 0)); then
+  record app - system "gm CLI, web and API build" "local (temp)" fail "$(summary "$logs/system-build.log")"
+fi
+playwright auth-system auth_rows e2e/auth-system.spec.ts --project=desktop
+playwright new-game new_game_rows --config system.playwright.config.ts
+playwright menus menu_rows e2e/game-menu.spec.ts e2e/studio-menu.spec.ts
+
+# --- prod: the post-deploy checks ---------------------------------------------------------------------------------
+# name table scope surface check writes(empty = read-only) command...
+prod() {
+  local name=$1 table=$2 scope=$3 surface=$4 check=$5 writes=$6
+  shift 6
+  local log=$logs/$name.log result=fail detail rc
+  local check_limit=$limit
+  [[ $name != game-health ]] || check_limit=0
+  [[ $name != catalogue ]] || check_limit=${OGM_QA_CATALOGUE_TIMEOUT_SEC:-0}
+  if [[ $name != session && $session_rc != 0 ]]; then
+    record "$table" "$scope" "$surface" "$check" prod fail "no QA session (see logs/session.log)" "$writes"
+    return
+  fi
+  (cd "$repo" && timeout --kill-after=30 "$check_limit" "$@") > "$log" 2>&1
+  rc=$?
+  ((rc == 0)) && result=pass
+  [[ $name != game-health || ( $rc != 3 && $rc != 75 ) ]] || result=skip
+  detail=$(summary "$log")
+  record "$table" "$scope" "$surface" "$check" prod "$result" "${detail:-exit $rc}" "$writes"
+}
+
+session_rc=0
+prod session app - "QA account" "QA session" \
+  "signs the dedicated QA creator in through a magic link (on a new host, first creates its account and private game)" \
+  ${OGM_QA_SESSION_CMD:-$bin/ogm-qa-session}
+[[ $(tail -n 1 "$rows" | cut -f6) == pass ]] || session_rc=1
+
+prod signin app S9 sign-in "magic-link sign-in" \
+  "sends a magic link to the QA address and mints its browser sign-in" \
+  "$bin/ogm-qa-signin"
+prod voice app S2 "New Game, edit chat" "dictation and two-way voice" \
+  "seeds and then removes a QA-only New Game draft; stores the QA account's voice turns in its own game" \
+  $gm qa voice-e2e --sha "$short" --out "$repo/assets-local/review/app/voice-e2e/$short"
+prod review app S3 review "review round end to end" \
+  "answers a review round on the QA account's own game" \
+  $gm qa review-e2e --sha "$short" --out "$repo/assets-local/review/app/qa-e2e/$short"
+prod ticket-chat app S4 "ticket chat" "text, image and verdict to a running ticket" \
+  "sends one text and image message and a verdict to the running QA ticket" \
+  $gm qa ticket-chat
+prod energy app S6 Minerals/Gas "consuming job refused at the limit" \
+  "sets a weekly limit on the fenced QA account and restores it at the end" \
+  "$bin/qa-energy-budget"
+prod paid-apis app S9 "games API" "paid APIs refused to games" "" "$bin/ogm-qa-paid-apis"
+prod game-boot game S7 "every published game" "entry files served" "" "$bin/ogm-qa-game-boot"
+prod game-play game S7 "every published game" "plays in the prod shell (Blobs Endless and CPU journeys)" \
+  "opens each published game as the QA account, which records its play sessions" \
+  "$bin/ogm-qa-game-play" --repo "$repo"
+prod game-health game S7 "every published game" "real mobile role matrix through pause" \
+  "opens games using the provisioned role accounts and records play sessions" \
+  "$bin/ogm-qa-game-health" --repo "$repo"
+prod coming-soon game S8 dusk-helm "Coming Soon refuses the QA account and unsigned fetches" "" \
+  "$bin/ogm-qa-coming-soon"
+prod catalogue app S9 catalogue "phone browse, listings and audio playback" "" $gm qa catalogue-check
+
+# --- the table ----------------------------------------------------------------------------------------------------
+if awk -F'\t' '$6 != "pass" { bad = 1 } END { exit !bad }' "$rows"; then verdict=NO-GO; else verdict=GO; fi
+report=$out/launch.md
+{
+  printf '# ogm-qa launch: %s\n\n' "$verdict"
+  printf 'Checkout `%s`, started %s, finished %s. Logs: `%s`.\n\n' "$checkout" "$started" "$(date -u +%FT%TZ)" "$logs"
+  for table in app game; do
+    [[ $table == app ]] && printf '## App checks\n\n' || printf '\n## Game checks\n\n'
+    printf '| Scope | Surface | Check | Where | Result |  |\n|---|---|---|---|---|---|\n'
+    awk -F'\t' -v t="$table" '$1 == t { printf "| %s | %s | %s | %s | %s | %s |\n", $2, $3, $4, $5, $6, $7 }' "$rows"
+  done
+  printf '\n## Prod writes\n\n'
+  awk -F'\t' '$8 != "" { printf "- %s: %s\n", $4, $8 }' "$rows"
+} | sed "s#$HOME#~#g" > "$report"
+cat "$report"
+
+if [[ $verdict == NO-GO && -n $attention ]]; then
+  printf '%s ogm-qa launch NO-GO on %s: %s\n' "$(date -u +%FT%TZ)" "$short" "$report" >> "$attention"
+fi
+if [[ -n $post ]]; then
+  (cd "$repo" && ${OGM_QA_GH:-gh} issue comment "$post" --body-file "$report") > "$logs/post.log" 2>&1 ||
+    printf 'ogm-qa-launch: could not post to issue %s (see %s)\n' "$post" "$logs/post.log" >&2
+fi
+[[ $verdict == GO ]]

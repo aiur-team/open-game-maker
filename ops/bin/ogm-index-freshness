@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Host asset indexes (catalog, card index, map index) are built from the library by code in this repository. A merge that
+# changes a builder never rebuilt them: maps.index.json stayed at its 11-24 build after #1364 and every `gm maps search`
+# came back empty (#1433). This compares each index with the last main commit that touched its builder and rebuilds the
+# stale ones.
+#
+# usage: ogm-index-freshness <check|rebuild|smoke> [--repo <checkout>] [--root <assets-local>]
+#
+#   check    one line per outdated, missing, or incompatible index; exit 1 when any
+#   rebuild  rebuilds the stale indexes in ogm-heavy.slice (one run at a time), then runs smoke; log ends
+#            `exit=<n> index-freshness`
+#   smoke    `gm maps search --maps camp` must return at least one map; exit 1 otherwise
+#
+# --repo defaults to this script's checkout (the host runs it from ~/ogm-stack, kept at core main); --root to
+# <repo>/assets-local. OGM_INDEX_RUN replaces the heavy-slice runner and OGM_GM the gm command (tests).
+# exit 0 ok; 1 stale, failed rebuild or empty search; 64 bad usage.
+
+set -uo pipefail
+
+usage() {
+  printf 'usage: ogm-index-freshness <check|rebuild|smoke> [--repo <checkout>] [--root <assets-local>]\n' >&2
+  exit 64
+}
+
+action=
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+root=
+while (($#)); do
+  case $1 in
+    --repo | --root)
+      [[ $# -ge 2 ]] || usage
+      [[ $1 == --repo ]] && repo=$2 || root=$2
+      shift 2
+      ;;
+    check | rebuild | smoke)
+      [[ -z $action ]] || usage
+      action=$1
+      shift
+      ;;
+    *) usage ;;
+  esac
+done
+[[ -n $action ]] || usage
+root=${root:-$repo/assets-local}
+lock=${OGM_INDEX_LOCK:-$HOME/.local/state/ogm/index-rebuild.lock}
+publication_checker=$repo/packages/asset-cards/dist/check-index-publication.js
+
+# index | rebuild step | builder paths. Rebuild order follows the table: the card index's search snapshot reads catalog.json.
+card_builders='packages/asset-cards/src/build.ts packages/asset-cards/src/id-index.ts packages/asset-cards/src/library.ts packages/asset-cards/src/catalog.ts packages/asset-cards/src/catalog-load.ts packages/asset-cards/src/catalog-scope.ts packages/asset-cards/src/catalog-snapshot.ts packages/asset-cards/scripts/build-index.mjs packages/gm-cli/src/commands/packs/index.ts'
+specs=(
+  'catalog.json|catalog|scripts/assets/build_catalog.py'
+  "index/cards.index.json|cards|$card_builders"
+  "index/cards.ids.sqlite|cards|$card_builders"
+  "index/catalog-search.sqlite|cards|$card_builders"
+  'index/maps.index.json|maps|packages/asset-cards/src/maps.ts packages/gm-cli/src/commands/maps packages/gm-cli/src/maps scripts/py/maps'
+)
+
+utc() { date -u -d "@$1" +%FT%H:%MZ; }
+
+publication_current() {
+  node "$publication_checker" "$root" "$1"
+}
+
+# Prints "<step> <message>" for each stale index. --first-parent dates a builder change by its merge into main, not
+# by its authoring commit, so a branch written before the last build but merged after it still counts.
+stale() {
+  local spec rel step paths built changed sha problem
+  for spec in "${specs[@]}"; do
+    IFS='|' read -r rel step paths <<<"$spec"
+    # shellcheck disable=SC2086
+    read -r changed sha < <(git -C "$repo" log --first-parent -1 --format='%ct %h' HEAD -- $paths 2>/dev/null) || true
+    [[ -n ${changed:-} ]] || continue
+    if [[ ! -e $root/$rel ]]; then
+      printf '%s %s is missing (builder changed in %s %s)\n' "$step" "$rel" "$sha" "$(utc "$changed")"
+      continue
+    fi
+    built=$(stat -c %Y "$root/$rel")
+    if ((built < changed)); then
+      printf '%s %s built %s is older than its builder change %s %s\n' "$step" "$rel" "$(utc "$built")" "$sha" "$(utc "$changed")"
+    elif [[ $rel == index/*.sqlite && $root/$rel -ot $root/index/cards.index.json ]]; then
+      printf '%s %s predates index/cards.index.json\n' "$step" "$rel"
+    elif [[ $rel == index/catalog-search.sqlite && $root/$rel -ot $root/catalog.json ]]; then
+      printf '%s %s predates catalog.json\n' "$step" "$rel"
+    elif [[ $rel == index/*.sqlite && ! -r $publication_checker ]]; then
+      printf '%s %s publication check needs the @ogm/asset-cards build\n' "$step" "$rel"
+    elif [[ $rel == index/*.sqlite ]] && ! problem=$(publication_current "$rel"); then
+      printf '%s %s %s\n' "$step" "$rel" "${problem:-publication check failed}"
+    fi
+  done
+}
+
+gm() {
+  if [[ -n ${OGM_GM:-} ]]; then $OGM_GM "$@"; else node "$repo/packages/gm-cli/dist/index.js" "$@"; fi
+}
+
+smoke() {
+  local hits
+  hits=$(OGM_ASSETS_ROOT=$root gm maps search --maps camp --json 2>/dev/null | grep -c '^{"id":')
+  if ((hits >= 1)); then return 0; fi
+  printf 'smoke: gm maps search --maps camp returned no maps\n'
+  return 1
+}
+
+# Publishes and workers come first: the slice is capped and this unit gets a CPU quota on top.
+run_heavy() {
+  if [[ -n ${OGM_INDEX_RUN:-} ]]; then
+    $OGM_INDEX_RUN "$@"
+  else
+    systemd-run --user --wait --collect --quiet --slice=ogm-heavy.slice -p CPUQuota=300% -p OOMScoreAdjust=800 \
+      -p WorkingDirectory="$repo" --setenv=PATH="$PATH" --setenv=OGM_ASSETS_ROOT="$root" "$@"
+  fi
+}
+
+rebuild_step() {
+  case $1 in
+    catalog) run_heavy python3 -I scripts/assets/build_catalog.py ;;
+    cards) run_heavy pnpm --filter @ogm/asset-cards index:build -- "$root" ;;
+    maps) run_heavy node packages/gm-cli/dist/index.js maps index ;;
+  esac
+}
+
+case $action in
+  check)
+    # A rebuild in flight is the fix already under way.
+    if [[ -e $lock ]] && ! flock -n "$lock" true; then exit 0; fi
+    out=$(stale | cut -d' ' -f2-)
+    [[ -z $out ]] && exit 0
+    printf '%s\n' "$out"
+    exit 1
+    ;;
+  smoke)
+    smoke
+    exit $?
+    ;;
+  rebuild)
+    mkdir -p "$(dirname "$lock")"
+    exec 9>"$lock"
+    if ! flock -n 9; then
+      printf 'index rebuild already running\nexit=0 index-freshness\n'
+      exit 0
+    fi
+    rc=0
+    mapfile -t lines < <(stale)
+    declare -A due=()
+    for line in "${lines[@]}"; do
+      printf 'stale: %s\n' "${line#* }"
+      due[${line%% *}]=1
+    done
+    # The card index's search snapshot is built from catalog.json, so a new catalog rebuilds it too.
+    [[ -n ${due[catalog]:-} ]] && due[cards]=1
+    for step in catalog cards maps; do
+      [[ -n ${due[$step]:-} ]] || continue
+      printf '%s rebuild %s\n' "$(date -u +%FT%TZ)" "$step"
+      rebuild_step "$step" || { printf 'rebuild %s FAILED\n' "$step"; rc=1; }
+    done
+    smoke || rc=1
+    printf 'exit=%s index-freshness\n' "$rc"
+    exit "$rc"
+    ;;
+esac

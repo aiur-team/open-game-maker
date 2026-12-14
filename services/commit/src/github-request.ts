@@ -127,6 +127,9 @@ function isRateLimited(error: unknown): boolean {
   );
 }
 
+const SERVER_ERRORS = new Set([500, 502, 503, 504]);
+const SERVER_RETRY_MS = [500, 1_500];
+
 const defaultDelay: Delay = async (milliseconds) => {
   await new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 };
@@ -139,6 +142,7 @@ export function withSafeGitHubRequests(
   cooldown: RateLimitCooldown = { until: 0 },
 ): GitHubRequest {
   return async <T>(route: string, parameters: Record<string, unknown> = {}): Promise<GitHubResponse<T>> => {
+    let serverRetries = 0;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (now() < cooldown.until) throw new GitHubRateLimitError();
       try {
@@ -154,6 +158,20 @@ export function withSafeGitHubRequests(
             ? { rateLimit: safeRateHeaders(headersOf(error)) }
             : {}),
         });
+        /*
+         * og#1641: a release gate reads every blob of the game (3,142 for Blobs), and one GitHub 500 among them failed
+         * the publish. A read is safe to repeat; a write is not retried here.
+         */
+        if (
+          route.startsWith('GET ') &&
+          SERVER_ERRORS.has(statusOf(error) ?? 0) &&
+          serverRetries < SERVER_RETRY_MS.length
+        ) {
+          await delay(SERVER_RETRY_MS[serverRetries]!);
+          serverRetries += 1;
+          attempt -= 1;
+          continue;
+        }
         if (!isRateLimited(error)) {
           throw new GitHubRequestError(messageOf(error), statusOf(error));
         }

@@ -28,6 +28,26 @@ export type EnvName = {
 
 export const OGM_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port of the API' },
+  { name: 'OGM_PUBLIC_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port for public API ingress' },
+  { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
+  {
+    name: 'OGM_TESTER_NEW_GAMES_PER_DAY',
+    unit: 'api',
+    kind: 'int',
+    doc: 'maximum new games per tester per local day (default 1)',
+  },
+  {
+    name: 'OGM_NEW_GAME_PLAN_TICKET_LIMIT',
+    unit: 'api',
+    kind: 'int',
+    doc: 'maximum child tickets in an automated New Game plan (default 1)',
+  },
+  {
+    name: 'OGM_NEW_GAME_LOGO_WORKSPACE',
+    unit: 'shared',
+    kind: 'path',
+    doc: 'private workspace shared by the API and mock broker for New Game logo requests',
+  },
   {
     name: 'OGM_ANALYTICS_RETENTION_DAYS',
     unit: 'api',
@@ -44,7 +64,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_RESET_ZONE_DEFAULT',
     unit: 'api',
     kind: 'string',
-    doc: 'default IANA time zone for family budget resets',
+    doc: 'default IANA time zone for account budget resets',
   },
   {
     name: 'OGM_INTAKE_DIR',
@@ -73,6 +93,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_ROOMS_PORT', unit: 'rooms', kind: 'port', doc: 'loopback port of the Colyseus relay' },
   { name: 'OGM_GAMES_PORT', unit: 'games', kind: 'port', doc: 'loopback port of the games origin host' },
   { name: 'OGM_GAMES_SW', unit: 'games', kind: 'path', doc: 'compiled game cache worker script' },
+  {
+    name: 'OGM_GAMES_AUDIO_OUTPUT',
+    unit: 'games',
+    kind: 'bool',
+    doc: 'inject the iPhone game audio hand-off script (default true; false switches it off without a deploy, #1636)',
+  },
   { name: 'OGM_COMMIT_PORT', unit: 'commit', kind: 'port', doc: 'loopback port of the commit service' },
   { name: 'OGM_VOICE_PORT', unit: 'voice-host', kind: 'port', doc: 'loopback port of the voice host' },
   { name: 'OGM_PUBLIC_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://<tailnet-host>:8443' },
@@ -89,6 +115,18 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     unit: 'web',
     kind: 'string',
     doc: 'other app domains (space-separated); deploy.sh 301s each to OGM_PUBLIC_APP_ORIGIN',
+  },
+  {
+    name: 'OGM_WEB_PREVIEW_PORT',
+    unit: 'web',
+    kind: 'int',
+    doc: 'local port of the internal app preview (optional; ops/bin/ogm-web-preview, mounted on 8444)',
+  },
+  {
+    name: 'OGM_WEB_PREVIEW_ORIGIN',
+    unit: 'web',
+    kind: 'url',
+    doc: 'https://<tailnet-host>:8444, the internal app preview (optional)',
   },
   {
     name: 'OGM_INSTANCE_ALL_ASSETS',
@@ -199,6 +237,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'separate owner/repository for games created by the QA account',
   },
   {
+    name: 'OGM_QA_AIUR_RELEASE_DIR',
+    unit: 'api',
+    kind: 'path',
+    doc: 'development Aiur release used only by the isolated review-daemon check',
+  },
+  {
     name: 'OGM_BUILDER_BOT_TOKEN',
     unit: 'api',
     kind: 'secret',
@@ -242,6 +286,13 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'secret',
     doc: 'service -> API bearer (X-Ogm-Service names the caller)',
   },
+  {
+    name: 'OGM_ARTIFACT_PROOF_SECRET',
+    unit: 'api',
+    kind: 'secret',
+    doc: 'shared API and games-host key for authenticated asset requests',
+  },
+  { name: 'OGM_ASSET_WATCH_TOKEN', unit: 'api', kind: 'secret', doc: 'scoped asset watcher credential' },
   { name: 'OGM_JOB_TOKEN_SECRET', unit: 'api', kind: 'secret', doc: 'HMAC key for gmj1 job tokens' },
   {
     name: 'OGM_ALLOWED_EMAILS',
@@ -275,7 +326,19 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'string',
     doc: 'QA accounts whose mail stays in the admin inbox, for ops/bin/ogm-qa-signin (optional)',
   },
+  {
+    name: 'OGM_PREVIEW_ORIGINS',
+    unit: 'api',
+    kind: 'string',
+    doc: 'internal app preview origins (space-separated) that may sign in (optional)',
+  },
   { name: 'OGM_ASSETS_ROOT', unit: 'shared', kind: 'path', doc: 'assets-local library root for gm and intake' },
+  {
+    name: 'OGM_FORK_ASSET_HISTORY_DIR',
+    unit: 'gm',
+    kind: 'path',
+    doc: 'private persistent backup directory for fork builds',
+  },
   { name: 'OGM_STATE_DIR', unit: 'intake', kind: 'path', doc: '~/.local/state/ogm (intake status root)' },
   { name: 'GM_SKILLS_DIR', unit: 'gm', kind: 'path', doc: 'platform skill-pack root used by gm skills sync' },
   { name: 'GM_EVENTS_FILE', unit: 'gm', kind: 'path', doc: 'JSONL file gm appends activity events to' },
@@ -292,10 +355,46 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'maximum gm publish build duration in milliseconds (default 1800000)',
   },
   {
+    name: 'OGM_PUBLISH_SATURATED_LOAD_PCT',
+    unit: 'gm',
+    kind: 'int',
+    doc: 'gm publish: 1-min load as % of cores at which game test timeouts are the host (default 200)',
+  },
+  {
+    name: 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS',
+    unit: 'gm',
+    kind: 'int',
+    doc: 'gm publish: test and hook timeout of the rerun after host-load timeouts, in ms (default 300000)',
+  },
+  {
     name: 'OGM_API_INTERNAL_URL',
     unit: 'shared',
     kind: 'url',
-    doc: 'loopback URL of the internal API (commit, voice-host, repair)',
+    doc: 'loopback URL of the internal API (commit, games-host, voice-host, repair)',
+  },
+  {
+    name: 'OGM_ARTIFACT_RELEASE_GATE',
+    unit: 'shared',
+    kind: 'bool',
+    doc: 'api + games-host serve game artifacts only for released builds (default false until #1505)',
+  },
+  {
+    name: 'OGM_GAME_RELEASE_CHECK',
+    unit: 'api',
+    kind: 'bool',
+    doc: 'hold game releases for the real-path check (default false, requires the artifact release gate)',
+  },
+  {
+    name: 'OGM_REQUIRE_GAME_GRANTS',
+    unit: 'shared',
+    kind: 'bool',
+    doc: 'deny public game and blob URLs; require scoped game grants (default true)',
+  },
+  {
+    name: 'OGM_ENFORCE_FRAME_ASSET_AUTH',
+    unit: 'shared',
+    kind: 'bool',
+    doc: 'disable legacy frame URLs in API and games-host after the authenticated web shell deploys',
   },
   {
     name: 'OGM_BUILDER_WORKSPACES_ROOT',

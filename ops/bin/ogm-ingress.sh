@@ -33,10 +33,21 @@ port() {
   printf '%s' "$value"
 }
 
-# Port 443 and :80 serve other apps on this node; OGM owns only 8443 and 10000.
+# The internal app preview (#1660) is optional: mounted only when web.env names its port, and always tailnet-only.
+preview_port() {
+  grep -qE '^OGM_WEB_PREVIEW_PORT=' "$env_dir/web.env" 2> /dev/null && port web OGM_WEB_PREVIEW_PORT
+  return 0
+}
+
+# Port 443 and :80 serve other apps on this node; OGM owns only 8443, 8444 (internal preview) and 10000.
 commands=()
 if [[ $mode == on ]]; then
-  api=$(port api OGM_API_PORT)
+  api=$(port api OGM_PUBLIC_API_PORT)
+  private_api=$(port api OGM_API_PORT)
+  if [[ $api == "$private_api" ]]; then
+    printf 'ogm-ingress: public and private API ports must differ\n' >&2
+    exit 1
+  fi
   rooms=$(port rooms OGM_ROOMS_PORT)
   voice=$(port voice-host OGM_VOICE_PORT)
   games=$(port games OGM_GAMES_PORT)
@@ -46,7 +57,10 @@ if [[ $mode == on ]]; then
     "$via --bg --yes --https=8443 --set-path=/ws/voice http://127.0.0.1:$voice"
     "$via --bg --yes --https=10000 http://127.0.0.1:$games"
   )
+  preview=$(preview_port)
+  [[ -z $preview ]] || commands+=("serve --bg --yes --https=8444 http://127.0.0.1:$preview")
 else
+  [[ -z $(preview_port) ]] || commands+=("serve --yes --https=8444 off")
   commands+=(
     "serve --yes --https=10000 off"
     "serve --yes --https=8443 --set-path=/ws/voice off"

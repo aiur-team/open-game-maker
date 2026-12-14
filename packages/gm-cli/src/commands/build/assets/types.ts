@@ -13,6 +13,8 @@ export type ManifestAssetEntry = {
   file: Partial<Record<Tier | '*', string>>;
   mesh?: string;
   bounds?: [number, number, number];
+  /** Coarser levels after the tier's file, finest first, for a runtime `THREE.LOD`. */
+  lod?: Partial<Record<Tier, string[]>>;
   license: LicenseEntry;
   meta?: AssetMetadata;
 };
@@ -68,6 +70,8 @@ export type BuildJob = {
   recipe: Record<string, unknown>;
   /** Image jobs in a `pixel-art` family game encode losslessly so sheet frames stay exact. */
   pixelArt?: boolean;
+  /** Model jobs also write a coarser LOD1 per tier (`gm build assets --lod`). */
+  lod?: boolean;
 };
 
 export type CompletedJob = { job: BuildJob; result: JobResult };
@@ -97,7 +101,7 @@ export function licenseFor(entry: LockEntry): LicenseEntry {
 export function manifestAsset(
   item: BuildItem,
   file: ManifestAssetEntry['file'],
-  extra: Pick<ManifestAssetEntry, 'mesh' | 'bounds'> = {},
+  extra: Pick<ManifestAssetEntry, 'mesh' | 'bounds' | 'lod'> = {},
 ): ManifestAssetEntry {
   return {
     file,

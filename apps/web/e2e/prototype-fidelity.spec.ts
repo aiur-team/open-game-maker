@@ -4,7 +4,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
-import { installNewRoutes } from './fixtures/new-routes';
 import { installGameApi } from './support/mock-game-api';
 import { prototypePaletteNormalizationCss } from './support/prototype-palette';
 import { attachComparison, prototypeThresholds } from './support/visual-compare';
@@ -23,7 +22,6 @@ const prototypeGames = [
     id: 'goblin-cellar',
     title: 'Goblin Cellar',
     ownerId: 'u_1',
-    familyId: 'f_1',
     repo: null,
     coverUrl: null,
     publishedReleaseId: 'r_1',
@@ -36,7 +34,6 @@ const prototypeGames = [
     id: 'skyward-squadron',
     title: 'Skyward Squadron',
     ownerId: 'u_1',
-    familyId: 'f_1',
     repo: null,
     coverUrl: null,
     publishedReleaseId: 'r_2',
@@ -49,7 +46,6 @@ const prototypeGames = [
     id: 'mossy-leap',
     title: 'Mossy Leap',
     ownerId: 'u_1',
-    familyId: 'f_1',
     repo: null,
     coverUrl: null,
     publishedReleaseId: 'r_3',
@@ -67,8 +63,6 @@ const viewports = [
 const scenarios = [
   { name: 'title', threshold: prototypeThresholds.title, prepare: prepareTitle },
   { name: 'games', threshold: prototypeThresholds.games, prepare: prepareGames },
-  { name: 'creation-option', threshold: prototypeThresholds['creation-option'], prepare: prepareCreationOption },
-  { name: 'creation-talk', threshold: prototypeThresholds['creation-talk'], prepare: prepareCreationTalk },
   { name: 'editor', threshold: prototypeThresholds.editor, prepare: prepareEditor },
 ] as const;
 
@@ -313,53 +307,15 @@ async function prepareGames(app: Page, reference: Page): Promise<Masks> {
   };
 }
 
-async function prepareCreationOption(app: Page, reference: Page): Promise<Masks> {
-  await Promise.all([neutralizeAppAssets(app), neutralizeReferenceAssets(reference)]);
-  await installAuthRoutes(app, { signedIn: true });
-  await installNewRoutes(app);
-  await Promise.all([
-    app.goto('/new?test&step=genre', { waitUntil: 'domcontentloaded' }),
-    reference.goto(`${referenceOrigin}/studio/index.html#new`, { waitUntil: 'domcontentloaded' }),
-  ]);
-  const appChoice = app.getByRole('button', { name: 'Adventure' });
-  const referenceChoice = reference.getByRole('button', { name: 'Adventure' });
-  await appChoice.click();
-  await referenceChoice.click();
-  await Promise.all([
-    expect(appChoice).toHaveAttribute('aria-pressed', 'true'),
-    expect(referenceChoice).toHaveAttribute('aria-pressed', 'true'),
-  ]);
-  return { app: [], reference: [] };
-}
-
-async function prepareCreationTalk(app: Page, reference: Page): Promise<Masks> {
-  await Promise.all([neutralizeAppAssets(app), neutralizeReferenceAssets(reference)]);
-  await installAuthRoutes(app, { signedIn: true });
-  await installNewRoutes(app);
-  await Promise.all([
-    app.goto('/new?test&step=talk', { waitUntil: 'domcontentloaded' }),
-    reference.goto(`${referenceOrigin}/studio/index.html#new`, { waitUntil: 'domcontentloaded' }),
-  ]);
-  for (let step = 0; step < 5; step += 1) await reference.locator('#wz-next').click();
-  await Promise.all([
-    expect(app.getByRole('heading', { name: 'Talk it through' })).toBeVisible(),
-    expect(reference.locator('#wz-title')).toHaveText('Talk it through'),
-    expect(app.locator('.talk-host .vs')).toBeVisible(),
-    expect(reference.locator('.talk-host .vs')).toBeVisible(),
-  ]);
-  return {
-    app: [app.locator('.scope-seis, .scope-orb')],
-    reference: [reference.locator('.seis, .orb')],
-  };
-}
-
 async function prepareEditor(app: Page, reference: Page): Promise<Masks> {
   await Promise.all([neutralizeAppAssets(app), neutralizeReferenceAssets(reference)]);
   await installAuthRoutes(app, { signedIn: true });
   await installGameApi(app);
   await app.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
   await app.route('**/api/v1/me/core-commands', (route) => route.fulfill({ json: { commands: [], targets: [] } }));
-  await app.route('**/api/v1/me', (route) => route.fulfill({ json: { platformRole: 'none' } }));
+  await app.route('**/api/v1/me', (route) =>
+    route.fulfill({ json: { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' } }),
+  );
   await app.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ status: 403, json: {} }));
   await app.route('**/api/v1/energy', (route) =>
     route.fulfill({

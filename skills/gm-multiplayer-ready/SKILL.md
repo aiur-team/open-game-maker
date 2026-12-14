@@ -37,7 +37,7 @@ The room relays; it never simulates. Which client simulates is the manifest's ch
 A per-seat manifest must implement three more hooks (`capture`, `restore`, `digest`); declaring the mode without them
 refuses to boot with a mode-mismatch error rather than silently dropping back to host authority. Never describe the
 room or any service as the authority, and never put game rules in a service: if the primary seat leaves, the room
-pauses for it and then ends.
+pauses for it and then ends. Platform rules (server sandbox, netcode layer, seat views, edit mode): [platform-rules.md](references/platform-rules.md).
 
 ## What a seat may receive
 
@@ -148,3 +148,6 @@ only `teams`: `"none"` (all 0) or `"alternate"` (team n % 2); other seat teams f
 Done means `gm check`, `gm test` and the checker are green, `gm run` shows two avatars when two seats are spawned,
 and the matching verify passed for any networking change (`multi-client` for a v2 game, `two-client` for a v1 one).
 After `gm run`, post a still with `gm chat post`.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm chat post`, `gm check`, `gm new`, `gm run`, `gm test`; scripts: `scripts/check.ts`.

@@ -1,5 +1,7 @@
+import { publishedPlayLink } from '@ogm/contracts';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import {
   AgentOutboxLine,
@@ -10,25 +12,53 @@ import {
   playableMarker,
   MediaMeta,
   MediaLayout,
+  MAX_COMMAND_OPTIONS,
   reviewMetaMarker,
   type OptionProvenance,
   validateCard,
 } from '@ogm/contracts';
 import { buildPackIndex, packOf } from '@ogm/asset-cards';
 import { ulid } from 'ulid';
+import sharp from 'sharp';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
-import { allowsAiGeneratedAssets } from '../../game-settings.js';
 import { checkOptions, readLedger } from '../../ledger/index.js';
 import { provenancePairs, strings } from '../../ledger/provenance.js';
 import { readLock } from '../../lock.js';
-import { appendOutboxLine, gameDir, knownChatMessageIds, optionalJobContext } from '../../outbox.js';
+import {
+  appendOutboxLine,
+  gameDir,
+  knownChatMessageIds,
+  optionalJobContext,
+  rethrowAmbiguousGame,
+} from '../../outbox.js';
+import { reviewAudioType, validateReviewAudio } from '../../review-audio.js';
+import { stageCommandMedia, validateCommandMedia } from '../../command-media.js';
 
 const OPTION_ID = /^[a-z0-9_-]{1,32}$/;
 // The deck shows the question as one short line and never shows a link (#608): a gameplay question carries a playable
 // slice instead of a URL to go and try.
 export const MAX_QUESTION = 120;
 export const URL_TEXT = /[a-z][a-z0-9+.-]*:\/\/|\bwww\./i;
+/** Mockup rounds (`--phase mock` image picks) offer at most three options: preference mockup-options-max-3 (#2258). */
+export const MAX_MOCKUP_OPTIONS = 3;
+export const PHASES = ['mock', 'prototype', 'build', 'polish'] as const;
+
+/** The `--phase` flag: the design-loop step this Command belongs to, or undefined when not given. */
+export function phaseFlag(flags: Record<string, unknown>): (typeof PHASES)[number] | undefined {
+  if (flags.phase === undefined || flags.phase === '') return undefined;
+  const phase = String(flags.phase);
+  if (!(PHASES as readonly string[]).includes(phase))
+    throw new UsageError(`invalid --phase ${phase}`, `use one of ${PHASES.join(', ')}`);
+  return phase as (typeof PHASES)[number];
+}
+
+export const PHASE_FLAG = {
+  phase: {
+    type: 'string',
+    help: 'design-loop step of this pick (mock, prototype, build, polish); a mock image pick offers at most three options',
+  },
+} as const;
 
 export type CommandRequestPayload = {
   command_id: `cp_${string}`;
@@ -46,6 +76,15 @@ export type CommandRequestPayload = {
   recommend?: string;
   blocking: boolean;
   topic?: string;
+  choiceKind?: 'media' | 'audio' | 'gameplay' | 'rules' | 'feel' | 'controls' | 'confirmation' | 'verdict';
+  playLink?: string;
+  parity?: string;
+  play_url?: string;
+  choice_kind?: 'media' | 'gameplay' | 'rules' | 'feel' | 'controls' | 'confirmation' | 'verdict';
+  eventMedia?: Record<
+    string,
+    { kind: 'image' | 'video' | 'audio'; mime_type: string; locator: string; alt_text: string }[]
+  >;
 };
 
 async function generatedProvenance(
@@ -76,7 +115,8 @@ async function generatedProvenance(
       unresolvedAssets.delete(entry.id);
       if (entry.meta.generation.method === 'ai') generatedAssets.add(entry.id);
     }
-  } catch {
+  } catch (error) {
+    rethrowAmbiguousGame(error);
     // A lineup may be raised before its game has a valid asset lock; catalog metadata remains authoritative below.
   }
 
@@ -176,9 +216,9 @@ export function buildEmitEvent(payload: CommandRequestPayload, decide?: DecideCo
       urgency: 'normal',
       context: {
         short_summary: decide?.topic ?? 'Direction command for the creator',
-        long_context_markdown: `<!-- gm-command:${payload.command_id} -->\n${CREATOR_AUDIENCE_MARKER}\n${
+        long_context_markdown: `<!-- gm-command:${payload.command_id} -->\n${CREATOR_AUDIENCE_MARKER}\n<!-- gm-choice-kind:${payload.choiceKind ?? 'media'} -->\n${
           key === undefined ? '' : `${decisionKeyMarker(key)}\n`
-        }${metadata.size > 0 ? `${reviewMetaMarker(metadata)}\n` : ''}${
+        }${metadata.size > 0 ? `${reviewMetaMarker(metadata)}\n` : ''}${payload.playLink ? `<!-- gm-play-link:${payload.playLink} -->\n` : ''}${payload.parity ? `<!-- gm-parity:${payload.parity} -->\n` : ''}${
           playables.size > 0
             ? `Options are slices of the game the creator plays in the review deck.\n${playableMarker(playables)}`
             : 'Options are previews already posted in the build chat.'
@@ -188,6 +228,7 @@ export function buildEmitEvent(payload: CommandRequestPayload, decide?: DecideCo
         id,
         label,
         description: playable ? `Play ${label} for ${playable.seconds}s` : `Preview ${label}`,
+        ...(payload.eventMedia?.[id] ? { media: payload.eventMedia[id] } : {}),
       })),
       ...(payload.recommend
         ? {
@@ -202,7 +243,7 @@ export function buildEmitEvent(payload: CommandRequestPayload, decide?: DecideCo
   };
 }
 
-/** How strictly one Command checks the options: `command request` keeps its 2-5, `decide` asks for what it needs. */
+/** How strictly one Command checks the options. */
 export type CommandRules = {
   name: string;
   maxOptions: number;
@@ -228,6 +269,21 @@ export async function requestCommand(
       `repeat --option <id>=<label> 2-${rules.maxOptions} times`,
     );
   const ids = optionPairs.map(([id]) => id);
+  const phase = phaseFlag(flags);
+  const choiceKind = flags['choice-kind'] ?? 'media';
+  if (!['media', 'gameplay', 'rules', 'feel', 'controls', 'confirmation', 'verdict'].includes(String(choiceKind)))
+    throw new UsageError('invalid --choice-kind', 'gm help command request');
+  const needsPlay = ['gameplay', 'rules', 'feel', 'controls'].includes(String(choiceKind));
+  const rawPlayLink = typeof flags['play-link'] === 'string' ? flags['play-link'].trim() : '';
+  const playLink = publishedPlayLink(rawPlayLink);
+  if ((needsPlay || rawPlayLink) && !playLink)
+    throw new UsageError(
+      'gameplay, rules, feel and controls decisions need a published play link',
+      'ship your recommendation and raise the review once a playable build exists; use /play/<slug>, /live/<slug>/<ticket>, or /g/<game>?build=<id>',
+    );
+  const parity = typeof flags.parity === 'string' ? resolve(ctx.cwd, flags.parity) : undefined;
+  if (parity && (!parity.endsWith('.json') || /\s/.test(parity) || !existsSync(parity)))
+    throw new UsageError('--parity needs the parity.json written by gm design parity', 'gm help design parity');
   if (URL_TEXT.test(question) || optionPairs.some(([, label]) => URL_TEXT.test(label)))
     throw new UsageError('the question and labels must not contain links', 'use --playable to let the creator try it');
   if (new Set(ids).size !== ids.length)
@@ -245,7 +301,7 @@ export async function requestCommand(
     environmentJob: ctx.config.jobId,
   });
   if (jobId === null && strings(flags, 'media').length > 0)
-    throw new UsageError('--media needs a build job', 'pass --job <id>, or use --playable without a job');
+    throw new UsageError('--media needs a build job', 'pass --job <id>, or use --preview or --audio without a job');
   const knownMedia: ReturnType<typeof knownChatMessageIds> =
     jobId === null ? new Map() : knownChatMessageIds(root, jobId);
   const media = new Map<string, string>();
@@ -253,11 +309,11 @@ export async function requestCommand(
     const [optionId, messageId] = pair(raw, 'media');
     if (!ids.includes(optionId))
       throw new UsageError(`media option "${optionId}" does not exist`, 'use an id from --option');
-    const kind = knownMedia.get(messageId);
-    if (kind === undefined)
+    const post = knownMedia.get(messageId);
+    if (post === undefined)
       throw new UsageError(`unknown chat message id "${messageId}"`, `run gm chat post before gm ${rules.name}`);
     // Show, don't tell: a text-only post is words, not the thing itself.
-    if (kind === 'text')
+    if (post.kind === 'text')
       throw new UsageError(
         `media for option "${optionId}" is a text post`,
         'gm chat post --image <png> or --clip <mp4> --poster <png>, then pass its id',
@@ -267,14 +323,62 @@ export async function requestCommand(
     media.set(optionId, messageId);
   }
 
+  const audio = new Map<string, { locator: string; mime: string; format: string }>();
+  for (const raw of strings(flags, 'audio')) {
+    const [id, file] = pair(raw, 'audio');
+    if (!ids.includes(id) || media.has(id) || audio.has(id))
+      throw new UsageError('audio must name an option once without --media', 'pass --audio <id>=<workspace-file>');
+    const type = reviewAudioType(file);
+    if (!type) throw new UsageError('unsupported audio file', 'use MP3, WAV, OGG or M4A');
+    let locator: string;
+    try {
+      locator = realpathSync(resolve(ctx.cwd, file));
+      const rel = relative(realpathSync(root), locator);
+      if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error('outside workspace');
+    } catch {
+      throw new UsageError('audio is missing or outside the workspace', 'pass a workspace audio file');
+    }
+    validateCommandMedia(locator);
+    validateReviewAudio(locator, type.format);
+    audio.set(id, { locator, mime: type.mime, format: type.format });
+  }
+
+  const previews = new Map<string, string>();
+  for (const raw of strings(flags, 'preview')) {
+    const [id, file] = pair(raw, 'preview');
+    if (!ids.includes(id) || media.has(id) || audio.has(id) || previews.has(id))
+      throw new UsageError(
+        'preview must name an option once without other media',
+        'pass --preview <id>=<workspace-png>',
+      );
+    if (extname(file).toLowerCase() !== '.png')
+      throw new UsageError('preview must be a PNG file', 'pass a workspace PNG');
+    let source: string;
+    try {
+      source = realpathSync(resolve(ctx.cwd, file));
+      const rel = relative(realpathSync(root), source);
+      if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error('outside workspace');
+    } catch {
+      throw new UsageError('preview is missing or outside the workspace', 'pass a workspace PNG');
+    }
+    validateCommandMedia(source);
+    try {
+      const metadata = await sharp(source).metadata();
+      if (metadata.format !== 'png' || !metadata.width || !metadata.height) throw new Error('invalid PNG');
+    } catch {
+      throw new UsageError('preview is not a valid PNG', 'pass a captured workspace PNG');
+    }
+    previews.set(id, source);
+  }
+
   const playables = playablePairs(flags, ids);
   // Show, don't tell: a question for the creator puts the thing itself (a still, clip, sound or playable slice) on
   // every option.
-  const bare = ids.filter((id) => !media.has(id) && !playables.has(id));
+  const bare = ids.filter((id) => !media.has(id) && !audio.has(id) && !previews.has(id) && !playables.has(id));
   if (bare.length > 0)
     throw new UsageError(
       `option ${bare.map((id) => `"${id}"`).join(', ')} has no media`,
-      'gm chat post the still, clip or sound for each option and pass --media <id>=<chat-message-id>, or --playable',
+      'pass --media, --preview, or --audio for each option',
     );
 
   const provenance = provenancePairs(flags, root);
@@ -327,12 +431,6 @@ export async function requestCommand(
     ...(optionIsGenerated(provenance.get(id)) ? { aiGenerated: true } : {}),
     ...(playables.has(id) ? { playable: playables.get(id)! } : {}),
   }));
-  if (!(await allowsAiGeneratedAssets(ctx)) && options.some((option) => option.aiGenerated === true)) {
-    throw new UsageError(
-      'AI-generated assets are turned off for this game',
-      'remove generated packs and assets from every option, then ask again',
-    );
-  }
   // The ledger gate: an option the game's rejections already invalidated never reaches the creator.
   const verdict = checkOptions(
     options.map((option) => ({ ...option, command: commandId })),
@@ -347,6 +445,112 @@ export async function requestCommand(
     );
   }
 
+  // Mockups cost the most tokens per option (#2258): a mock image pick offers at most three; cheap picks (voices,
+  // music, sound effects) and later steps keep about ten (preference review-option-count).
+  const mockup = phase === 'mock' && choiceKind === 'media' && audio.size < ids.length;
+  if (mockup && ids.length > MAX_MOCKUP_OPTIONS)
+    throw new UsageError(
+      `mockup rounds offer at most ${MAX_MOCKUP_OPTIONS} options`,
+      'keep the three strongest options (preference mockup-options-max-3)',
+    );
+  if (choiceKind === 'media' && !mockup && ids.length < 8)
+    throw new UsageError('media picks need at least eight options', 'offer about ten options, each with its own media');
+  if (choiceKind === 'gameplay' && ids.some((id) => !playables.has(id)))
+    throw new UsageError('gameplay choices need a playable slice for every option', 'pass --playable for each option');
+  if (ids.some((id) => !media.has(id) && !audio.has(id) && !previews.has(id)))
+    throw new UsageError(
+      'media picks need an attachment for every option',
+      'pass --media, --preview, or --audio for every option',
+    );
+  if (choiceKind === 'confirmation' || choiceKind === 'verdict') {
+    const comparisonPreviews = ids.map((id) => {
+      const post = media.has(id) ? knownMedia.get(media.get(id)!) : undefined;
+      return JSON.stringify([
+        post && post.kind !== 'text' ? post.file : null,
+        audio.get(id)?.locator ?? null,
+        previews.get(id) ?? null,
+        playables.get(id) ?? null,
+      ]);
+    });
+    const requiredCount = choiceKind === 'confirmation' ? 2 : 3;
+    if (
+      ids.length !== requiredCount ||
+      new Set(comparisonPreviews).size !== 1 ||
+      (choiceKind === 'verdict' && !['approved', 'needs_work', 'kill'].every((id) => ids.includes(id)))
+    )
+      throw new UsageError(
+        `${choiceKind} needs ${requiredCount} options sharing one preview`,
+        'for a verdict use approved, needs_work, and kill; use --choice-kind media for alternatives',
+      );
+  }
+
+  const chatMedia = new Map<string, { locator: string; kind: 'image' | 'clip' }>();
+  for (const [id, messageId] of media) {
+    const post = knownMedia.get(messageId);
+    if (!post || post.kind === 'text') continue;
+    const expectedPath =
+      post.kind === 'image' ? /^\.gm\/outbox\/media\/[0-9a-f]{64}\.png$/ : /^\.gm\/outbox\/media\/[0-9a-f]{64}\.mp4$/;
+    if (!expectedPath.test(post.file))
+      throw new UsageError('chat media has an invalid workspace path', 'post the media again');
+    let locator: string;
+    try {
+      locator = realpathSync(join(root, post.file));
+      const rel = relative(realpathSync(root), locator);
+      if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error('outside workspace');
+    } catch {
+      throw new UsageError('chat media is missing or outside the workspace', 'post the media again');
+    }
+    chatMedia.set(id, { locator, kind: post.kind });
+  }
+  for (const source of [
+    ...previews.values(),
+    ...[...audio.values()].map((item) => item.locator),
+    ...[...chatMedia.values()].map((item) => item.locator),
+  ])
+    validateCommandMedia(source);
+
+  // The printed Aiur event needs the media itself, not just the job-local chat id.
+  const eventMedia: NonNullable<CommandRequestPayload['eventMedia']> = {};
+  for (const [id, locator] of previews) {
+    const staged = await stageCommandMedia(ctx, root, locator);
+    try {
+      const metadata = await sharp(staged).metadata();
+      if (metadata.format !== 'png' || !metadata.width || !metadata.height) throw new Error('invalid PNG');
+    } catch {
+      throw new UsageError('staged preview is not a valid PNG', 'capture the preview again');
+    }
+    eventMedia[id] = [
+      {
+        kind: 'image',
+        mime_type: 'image/png',
+        locator: staged,
+        alt_text: `Preview ${optionPairs.find(([optionId]) => optionId === id)![1]}`,
+      },
+    ];
+  }
+  for (const [id, item] of audio) {
+    const staged = await stageCommandMedia(ctx, root, item.locator);
+    validateReviewAudio(staged, item.format);
+    eventMedia[id] = [
+      {
+        kind: 'audio',
+        mime_type: item.mime,
+        locator: staged,
+        alt_text: `Audio ${optionPairs.find(([optionId]) => optionId === id)![1]}`,
+      },
+    ];
+  }
+  for (const [id, { locator, kind }] of chatMedia) {
+    eventMedia[id] = [
+      {
+        kind: kind === 'image' ? 'image' : 'video',
+        mime_type: kind === 'image' ? 'image/png' : 'video/mp4',
+        locator: await stageCommandMedia(ctx, root, locator),
+        alt_text: `Preview ${optionPairs.find(([optionId]) => optionId === id)![1]}`,
+      },
+    ];
+  }
+
   const payload: CommandRequestPayload = {
     command_id: commandId,
     question,
@@ -354,6 +558,8 @@ export async function requestCommand(
     ...(recommend ? { recommend } : {}),
     blocking: rules.blocking ?? true,
     ...(rules.topic === undefined ? {} : { topic: rules.topic }),
+    choice_kind: choiceKind as CommandRequestPayload['choice_kind'],
+    ...(playLink ? { play_url: playLink } : {}),
   };
   if (jobId !== null) {
     const line = AgentOutboxLine.parse({
@@ -367,7 +573,16 @@ export async function requestCommand(
     appendOutboxLine(root, 'command.jsonl', line);
   }
   ctx.emit('command.request', { kind: 'direction_checkpoint' }, jobId ?? undefined);
-  return payload;
+  return {
+    ...payload,
+    choiceKind:
+      choiceKind === 'media' && audio.size === ids.length
+        ? 'audio'
+        : (choiceKind as CommandRequestPayload['choiceKind']),
+    ...(playLink ? { playLink } : {}),
+    ...(parity ? { parity } : {}),
+    eventMedia,
+  };
 }
 
 export function printEmitEvent(
@@ -389,19 +604,28 @@ export const command: GmCommand = {
   name: 'command request',
   summary: 'write preview choices and print the decision.requested tool call',
   usage: '--question <q> --option <id>=<label> --option <id>=<label> [options]',
-  example: 'command request --question "Which look?" --option a=Chunky --option b=Flat --recommend a',
+  example:
+    'command request --question "Keep this look?" --choice-kind confirmation --option yes=Keep --option no=Revise --preview yes=look.png --preview no=look.png --recommend yes',
   flags: {
     job: {
       type: 'string',
       help: 'build job id (defaults to GM_JOB, then .gm/context/job.json); without one nothing is written to the outbox',
     },
     question: { type: 'string', help: 'bounded direction question for the creator' },
-    option: { type: 'string', multiple: true, help: 'candidate id and label; repeat 2-5 times' },
+    option: { type: 'string', multiple: true, help: `candidate id and label; repeat 2-${MAX_COMMAND_OPTIONS} times` },
+    'choice-kind': {
+      type: 'string',
+      help: 'media (default), gameplay, rules, feel, controls, confirmation, or verdict',
+    },
+    'play-link': { type: 'string', help: 'HTTPS published build URL for gameplay reviews' },
+    parity: { type: 'string', help: 'parity.json from gm design parity for a game UI round' },
     media: {
       type: 'string',
       multiple: true,
       help: 'option id and prior image/audio/video chat message id; repeat per option',
     },
+    audio: { type: 'string', multiple: true, help: 'option id and workspace audio file; repeat per option' },
+    preview: { type: 'string', multiple: true, help: 'option id and workspace PNG preview; repeat per option' },
     provenance: {
       type: 'string',
       multiple: true,
@@ -419,11 +643,17 @@ export const command: GmCommand = {
     branch: { type: 'string', help: 'game branch whose build the playable slices run (defaults to main)' },
     recommend: { type: 'string', help: 'option id recommended by the builder' },
     blocking: { type: 'boolean', default: false, help: 'always on until aiur #7872 is deployed' },
+    ...PHASE_FLAG,
     ...KEY_FLAG,
   },
   async run(ctx, _args, flags) {
     const key = decisionKeyFlag(flags);
-    printEmitEvent(ctx, await requestCommand(ctx, flags, { name: 'command request', maxOptions: 5 }), undefined, key);
+    printEmitEvent(
+      ctx,
+      await requestCommand(ctx, flags, { name: 'command request', maxOptions: MAX_COMMAND_OPTIONS }),
+      undefined,
+      key,
+    );
     return EXIT.ok;
   },
 };

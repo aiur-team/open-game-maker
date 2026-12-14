@@ -12,6 +12,7 @@ import {
   type LoadSender,
   type PrepareDependencies,
 } from './cache.js';
+import { AssetLoader } from './loader.js';
 
 const databases: string[] = [];
 
@@ -141,16 +142,49 @@ function setup(cachePlan: CachePlan, cacheStorage = new MemoryCacheStorage()): T
 }
 
 describe('prepare asset cache', () => {
-  it('fetches private preview assets without writing the shared cache or ledger', async () => {
+  it('finishes preparing when a ready asset temporarily returns 503', async () => {
+    const ready = entry('a', 4);
+    const context = setup(plan([ready]));
+    const original = context.fetcher.getMockImplementation()!;
+    let failed = false;
+    context.fetcher.mockImplementation(async (input, init) => {
+      if (String(input).endsWith(ready.url) && !failed) {
+        failed = true;
+        return new Response(null, { status: 503 });
+      }
+      return original(input, init);
+    });
+    const result = await prepare(
+      { plan: 'https://game.test/assets/cache-plan.json', tier: 'desktop', send: context.send },
+      context,
+    );
+    expect(failed).toBe(true);
+    expect(result?.fetchedFiles).toBe(1);
+    expect(context.messages.some((message) => message.t === 'load.done')).toBe(true);
+    expect(context.messages.filter((message) => message.t === 'load.progress').length).toBeGreaterThan(1);
+  });
+  it('boots and streams in an opaque origin outside private preview URLs', async () => {
+    const ready = entry('a', 4);
+    const stream = entry('b', 3, 'stream');
+    const context = setup(plan([ready, stream]));
+    vi.spyOn(context.locks, 'request').mockRejectedValue(new DOMException('denied', 'SecurityError'));
+    const result = await prepare(
+      { plan: 'https://game.test/live/game/assets/cache-plan.json', tier: 'desktop', send: context.send },
+      context,
+    );
+    expect(result?.fetchedFiles).toBe(1);
+    await vi.waitFor(() => expect(context.requestOrder.some((url) => url.includes(stream.url))).toBe(true));
+    expect(context.messages.some((message) => message.t === 'load.done')).toBe(true);
+  });
+
+  it('fetches legacy private preview assets without writing the shared cache or ledger', async () => {
+    const planUrl = 'https://game.test/p/game/pv-secret/assets/cache-plan.json';
     const ready = { ...entry('a', 4), url: '../a/a.webp' };
     const stream = { ...entry('b', 3, 'stream'), url: '../a/b.mp3' };
     const context = setup(plan([ready, stream]));
     const lockRequest = vi.spyOn(context.locks, 'request');
     const databaseOpen = vi.spyOn(indexedDB, 'open');
-    const result = await prepare(
-      { plan: 'https://game.test/p/game/pv-secret/assets/cache-plan.json', tier: 'desktop', send: context.send },
-      context,
-    );
+    const result = await prepare({ plan: planUrl, tier: 'desktop', send: context.send }, context);
     await vi.waitFor(() => expect(context.requestOrder.some((url) => url.includes('/a/b.mp3'))).toBe(true));
     expect(result?.fetchedFiles).toBe(1);
     expect(context.cacheStorage.opened).toEqual([]);
@@ -159,6 +193,40 @@ describe('prepare asset cache', () => {
     expect(context.evictionScheduler).not.toHaveBeenCalled();
     expect(lockRequest).not.toHaveBeenCalled();
     databaseOpen.mockRestore();
+  });
+  it('fetches authenticated frame assets only when the loader uses them', async () => {
+    const ready = { ...entry('a', 4), url: '../a/a.webp' };
+    const stream = { ...entry('b', 3, 'stream'), url: '../a/b.mp3' };
+    const context = setup(plan([ready, stream]));
+    const manifest = {
+      version: 1,
+      tiers: ['desktop', 'mobile', 'low'],
+      files: { '../a/a.webp': { bytes: 4, decoders: [] } },
+      assets: { image: { file: { '*': '../a/a.webp' }, license: { id: 'CC0-1.0', use: 'any' } } },
+    };
+    const original = context.fetcher.getMockImplementation()!;
+    context.fetcher.mockImplementation(async (input, init) =>
+      String(input).endsWith('manifest.json') ? Response.json(manifest) : original(input, init),
+    );
+    const loader = new AssetLoader({
+      manifestUrl: 'https://game.test/frame-bootstrap/game/build/assets/manifest.json',
+      tier: 'desktop',
+      fetch: context.fetcher,
+      cacheStorage: context.cacheStorage,
+      send: context.send,
+    });
+    const result = await loader.prepare();
+    expect(result).toMatchObject({ fetchedFiles: 0, fetchedBytes: 0, cachedFiles: 0, cachedBytes: 0 });
+    expect(context.messages.find((message) => message.t === 'load.done')?.payload).toMatchObject({
+      fetchedFiles: 0,
+      fetchedBytes: 0,
+    });
+    expect(context.requestOrder.some((url) => url.includes('/a/'))).toBe(false);
+    await loader.load();
+    await loader.preload(['image']);
+    expect(context.requestOrder.filter((url) => url.includes('/a/a.webp'))).toHaveLength(1);
+    expect(context.requestOrder.some((url) => url.includes('/a/b.mp3'))).toBe(false);
+    expect(context.cacheStorage.opened).toEqual([]);
   });
   it('does not fetch lazy-only entries during ready or stream preparation', async () => {
     const ready = { ...entry('a', 4), assetPhasesByTier: { desktop: ['boot'] } };

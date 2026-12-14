@@ -49,6 +49,30 @@ describe('sample playback', () => {
     expect(loader.audio).toHaveBeenCalledWith('b');
   });
 
+  it('does not choose the same sample twice in a row', async () => {
+    const { audio, loader } = setup([0, 0, 0, 0]);
+    audio.playOneOf(['a', 'b'], { pitch: 0 });
+    audio.playOneOf(['a', 'b'], { pitch: 0 });
+    await vi.waitFor(() => expect(loader.audio).toHaveBeenCalledTimes(2));
+    expect(loader.audio).toHaveBeenNthCalledWith(1, 'a');
+    expect(loader.audio).toHaveBeenNthCalledWith(2, 'b');
+  });
+
+  it('preloads each unique asset once', async () => {
+    const { audio, loader } = setup([]);
+    await audio.preload(['theme', 'hit', 'theme']);
+    expect(loader.audio).toHaveBeenCalledWith('hit');
+    expect(loader.audio).toHaveBeenCalledWith('theme');
+  });
+
+  it('pans samples across the stereo field and clamps pan values', async () => {
+    const { audio, context } = setup([0.5]);
+    audio.play('left', { pan: -2, pitch: 0 });
+    await vi.waitFor(() => expect(context.panners).toHaveLength(1));
+    expect(context.panners[0]!.pan.value).toBe(-1);
+    expect(context.gains.at(-1)!.connections).toContain(context.panners[0]);
+  });
+
   it('refuses playback before unlock', () => {
     const { audio, context, loader } = setup([]);
     context.state = 'suspended';

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+exec node --disable-warning=ExperimentalWarning "$(dirname -- "${BASH_SOURCE[0]}")/ogm-milestone-unblock.ts" "$@"

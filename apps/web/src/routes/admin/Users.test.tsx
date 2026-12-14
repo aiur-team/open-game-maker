@@ -58,6 +58,28 @@ describe('allow-list user management', () => {
     FIRST_RENDER_MS,
   );
 
+  it('builds role, budget and row actions from the UI library (core #2423)', () => {
+    render(
+      <UsersTable
+        currentEmail="kevin@example.com"
+        users={users}
+        onChangeRole={vi.fn()}
+        onInvite={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Role for tester@example.com' }).parentElement).toHaveClass(
+      'ogm-glass-select',
+    );
+    expect(screen.getByRole('spinbutton', { name: 'Weekly edits for tester@example.com' })).toHaveClass(
+      'ogm-glass-input',
+    );
+    expect(screen.getByRole('button', { name: 'Remove tester@example.com' })).toHaveClass(
+      'ogm-glass-button',
+      'ogm-size-sm',
+    );
+  });
+
   it('saves weekly limits for a user, including unlimited', () => {
     const save = vi.fn();
     render(

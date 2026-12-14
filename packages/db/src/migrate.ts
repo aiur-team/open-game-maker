@@ -25,13 +25,33 @@ export function migrate(input: { sqlite: Sqlite; dir?: string }): { applied: str
     if (isApplied.get(key)) continue;
 
     const sql = readFileSync(`${dir}/${file}`, 'utf8');
+    // A table rebuild drops the old table, and with foreign keys on that DROP cascades into every child table (a
+    // `PRAGMA foreign_keys` inside the transaction is ignored). So keys go off around the transaction and the result
+    // is checked before it commits, the SQLite procedure for schema changes.
+    // Rows that were already orphaned before the migration (old ledger rows of deleted jobs) don't fail it.
+    const keys = sqlite.pragma('foreign_keys', { simple: true }) === 1;
+    // Counted per (table, parent): a rebuild renumbers rowids, so the same old orphans come back with new ones.
+    const brokenKeys = () => {
+      const counts = new Map<string, number>();
+      for (const row of sqlite.pragma('foreign_key_check') as { table: string; parent: string }[]) {
+        const key = `${row.table} -> ${row.parent}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      return counts;
+    };
+    const orphansBefore = brokenKeys();
+    if (keys) sqlite.pragma('foreign_keys = OFF');
     try {
       sqlite.transaction(() => {
         sqlite.exec(sql);
+        const broken = [...brokenKeys()].filter(([key, count]) => count > (orphansBefore.get(key) ?? 0));
+        if (broken.length > 0) throw new Error(`foreign key check failed: ${broken.map(([key]) => key).join(', ')}`);
         record.run(key, new Date().toISOString());
       })();
     } catch (error) {
       throw new Error(`migration ${file} failed: ${(error as Error).message}`, { cause: error });
+    } finally {
+      if (keys) sqlite.pragma('foreign_keys = ON');
     }
     applied.push(file);
   }

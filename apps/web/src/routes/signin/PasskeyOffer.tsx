@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { GlassButton, GlassPane } from '../../components/glass/Glass';
 import { authClient, authErrorMessage } from '../../lib/api/auth';
 
 export function PasskeyOffer({ onDone }: { onDone: () => void }) {
@@ -43,20 +44,27 @@ export function PasskeyOffer({ onDone }: { onDone: () => void }) {
   if (passkeys.isPending || (passkeys.data?.length ?? 0) > 0) return null;
   return (
     <main className="auth-screen signin-screen">
-      <section className="auth-card passkey-offer">
+      <GlassPane strong className="auth-card passkey-offer">
         <h1>Make next time easier</h1>
         {error && (
           <p className="auth-error" role="alert">
             {error}
           </p>
         )}
-        <button className="auth-primary" disabled={saving} type="button" onClick={() => void addPasskey()}>
+        <GlassButton
+          tone="go"
+          size="lg"
+          block
+
+          disabled={saving}
+          onClick={() => void addPasskey()}
+        >
           {saving ? 'Adding…' : 'Add a passkey'}
-        </button>
-        <button className="auth-skip" disabled={saving} type="button" onClick={onDone}>
+        </GlassButton>
+        <GlassButton tone="ghost" size="sm" block disabled={saving} onClick={onDone}>
           Not now
-        </button>
-      </section>
+        </GlassButton>
+      </GlassPane>
     </main>
   );
 }

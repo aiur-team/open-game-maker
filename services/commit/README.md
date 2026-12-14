@@ -9,10 +9,14 @@ from an earlier commit, or file a bug report (`src/ops/registry.ts`). Every oper
 
 Every game in an instance lives in ONE implementation repository (`OGM_INSTANCE_REPO`), under `games/<slug>/`; components
 the instance's games share live under `packages/`. The service never creates a repository. A change for one game may touch
-only that game's folder, and `packages/` only through a promotion the executor approved — the `gameFolderRule` in
-`src/boundary/rules/game-folder.ts` refuses anything else. A promotion never arrives as a pull request: the API folds it
+its own folder and a verified root lockfile update, and `packages/` only through a promotion the executor approved — the
+`gameFolderRule` in `src/boundary/rules/game-folder.ts` enforces that boundary. A promotion never arrives as a pull request: the API folds it
 onto `main` directly, so the PR check attributes each pull request to the one game whose folder it changes and refuses one
 that spans folders or `packages/`.
+When a game changes its package manifest, the PR may also update the root `pnpm-lock.yaml`: the check compares it with
+the base, verifies that the importer matches the manifest, and rejects unrelated dependency or shared metadata changes.
+New integrity values are checked against the public npm registry; if the registry is unavailable or a value cannot be
+verified, the boundary refuses the lockfile. Existing games' resolved peer contexts must remain unchanged.
 
 A game's folder stays fixed for the life of the game, so renaming a game never moves its history; release tags are
 namespaced by the game's slug (`<slug>/v<version>`) so two games can each have v1.0.0. No production instance has per-game

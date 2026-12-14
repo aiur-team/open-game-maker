@@ -11,3 +11,6 @@ runtime.onStep(() => {
   runtime.instance.restore(save);
 });
 Object.assign(window, { __pauseFixture: runtime });
+// The games host's frame observer reports a real game's first drawn frame; this fixture draws nothing, so it reports
+// its own. Without it the shell keeps the loading layer over the game and, 20 s after ready, reloads the frame as stalled.
+window.dispatchEvent(new Event('gm-frame-ready'));

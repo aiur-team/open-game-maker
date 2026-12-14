@@ -6,56 +6,15 @@
   background: var(--surface-page);
 }
 
+/* The card is a GlassPane; this only sizes it. */
 .auth-card {
   width: min(100%, 32rem);
   padding: clamp(24px, 6vw, 48px);
-  border: 1px solid var(--rule);
-  border-radius: calc(var(--r) + 8px);
-  background: var(--paper);
-  box-shadow: var(--pop);
-  backdrop-filter: var(--glass);
 }
 
 .auth-card h1 {
   margin: 0 0 28px;
   font: 700 clamp(32px, 8vw, 48px) / 1.05 var(--display);
-}
-
-.auth-field {
-  width: 100%;
-  min-height: var(--tap-primary);
-  padding: 0 18px;
-  border: 1px solid var(--rule);
-  border-radius: 16px;
-  background: var(--surface-deep);
-  color: var(--ink);
-}
-
-.auth-primary,
-.auth-method {
-  min-height: var(--tap-primary);
-  border: 1px solid transparent;
-  border-radius: 16px;
-  color: var(--ink);
-  cursor: pointer;
-  font-weight: 800;
-}
-
-.auth-primary {
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-  box-shadow: var(--pop-sm);
-}
-
-.auth-method {
-  background: var(--action-secondary);
-  color: var(--action-secondary-text);
-}
-
-.auth-primary:disabled,
-.auth-method:disabled {
-  cursor: wait;
-  opacity: 0.62;
 }
 
 .auth-error {

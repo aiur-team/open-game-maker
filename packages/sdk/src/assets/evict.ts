@@ -1,3 +1,4 @@
+import { withOptionalLock } from './locks.js';
 import type { LedgerBuild } from './cache.js';
 
 export const CACHE_EVICTION_POLICY = {
@@ -178,21 +179,26 @@ async function deleteUnretainedEntries(
 }
 
 export async function evictAssetCaches(dependencies: CacheEvictionDependencies): Promise<void> {
-  await dependencies.locks.request(CACHE_LOCK_NAME, { mode: 'exclusive', ifAvailable: true }, async (lock) => {
-    if (!lock) return;
+  await withOptionalLock(
+    dependencies.locks,
+    CACHE_LOCK_NAME,
+    { mode: 'exclusive', ifAvailable: true },
+    async (lock) => {
+      if (!lock) return;
 
-    const [builds, estimate] = await Promise.all([dependencies.ledger.list(), dependencies.storage.estimate()]);
-    const blobs = await dependencies.caches.open(ASSET_CACHE_NAME);
-    const cachedHashes = new Set(
-      (await blobs.keys()).map(blobHash).filter((hash): hash is string => hash !== undefined),
-    );
-    const retained = retainedBuilds(builds, (dependencies.now ?? Date.now)());
-    enforceBudget(builds, retained, estimate.quota, cachedHashes);
-    await deleteUnretainedEntries(dependencies, builds, retained);
+      const [builds, estimate] = await Promise.all([dependencies.ledger.list(), dependencies.storage.estimate()]);
+      const blobs = await dependencies.caches.open(ASSET_CACHE_NAME);
+      const cachedHashes = new Set(
+        (await blobs.keys()).map(blobHash).filter((hash): hash is string => hash !== undefined),
+      );
+      const retained = retainedBuilds(builds, (dependencies.now ?? Date.now)());
+      enforceBudget(builds, retained, estimate.quota, cachedHashes);
+      await deleteUnretainedEntries(dependencies, builds, retained);
 
-    const dropped = builds.filter((build) => !retained.has(build.key)).map((build) => build.key);
-    if (dropped.length > 0) await dependencies.ledger.delete(dropped);
-  });
+      const dropped = builds.filter((build) => !retained.has(build.key)).map((build) => build.key);
+      if (dropped.length > 0) await dependencies.ledger.delete(dropped);
+    },
+  );
 }
 
 export function scheduleAssetCacheEviction(

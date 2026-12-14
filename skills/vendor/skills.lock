@@ -63,6 +63,19 @@
       "license": "MIT",
       "path": "sprite-stacking",
       "partial": true
+    },
+    "EveryInc/compound-engineering-plugin": {
+      "sha": "13f95ba6392f86aa8dd9b4430b84f0b7523c6c89",
+      "version": "2.68.1",
+      "license": "MIT",
+      "path": "ce-design-iterator",
+      "modified": true,
+      "partial": true
+    },
+    "its-everdred/skills": {
+      "sha": "03373dd465b7729483ff54cac8ddfde0b6ec28ba",
+      "license": "MIT",
+      "path": "everdred"
     }
   }
 }

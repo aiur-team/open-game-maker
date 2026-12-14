@@ -22,7 +22,9 @@ user config file, see media_config.py):
   3. none: prints {"status":"no-route","fallback":"codeart2d"} and exits 3. Use codeart2d only
      then, or when the user asks for code-drawn art.
 
---route api or local keeps one group; openai, gemini, xai, byteplus, fal, codex-cli, grok-cli or
+--route broker explicitly sends an image request to the host mock broker (never used by auto); it
+accepts at most 8 references and the broker's native aspect ratios. --route api or local keeps one group;
+openai, gemini, xai, byteplus, fal, codex-cli, grok-cli or
 grok-acp names one route; fal:<endpoint-id> names one fal.ai model. --model picks a model (auto then
 keeps the providers that list it), --tier draft|standard|hero picks each provider's model tier,
 --provider-option KEY=VALUE passes a request field (PROVIDER:KEY=VALUE for one provider only).
@@ -52,6 +54,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
+import hashlib
 import json
 import math
 import os
@@ -77,7 +80,8 @@ FALLBACK = "codeart2d"
 API_ORDER = {kind: tuple(f"api:{name}" for name in media_providers.providers_for(kind)) for kind in media_providers.KINDS}
 ORDER = {"image": (*API_ORDER["image"], "local:codex-cli", "local:grok-cli"),
          "video": (*API_ORDER["video"], "local:grok-acp")}
-ROUTE_CHOICES = {kind: ("auto", "api", "local", *(name.split(":", 1)[1] for name in ORDER[kind]))
+ROUTE_CHOICES = {kind: ("auto", "api", "local", *(name.split(":", 1)[1] for name in ORDER[kind]),
+                        *(('broker',) if kind == 'image' else ()))
                  for kind in media_providers.KINDS}
 LOCAL_REFERENCES = {"local:codex-cli": cli_media.MAX_IMAGE_REFERENCES, "local:grok-cli": 1}
 MAX_IMAGE_REFERENCES = max(16, *LOCAL_REFERENCES.values())
@@ -85,6 +89,9 @@ LOCAL_CLI = {"codex-cli": "codex", "grok-cli": "grok", "grok-acp": "grok"}
 VIDEO_RESOLUTIONS = ("480p", "720p", "1080p")
 TIERS = media_providers.TIERS
 XAI_RATIOS = {"1:1": 1.0, "16:9": 16 / 9, "9:16": 9 / 16, "4:3": 4 / 3, "3:4": 3 / 4, "3:2": 3 / 2, "2:3": 2 / 3}
+BROKER_MAX_REFERENCES = 8
+BROKER_ASPECTS = {"1:1": 1.0, "4:3": 4 / 3, "3:2": 3 / 2, "16:9": 16 / 9, "9:16": 9 / 16,
+                  "9:19.5": 9 / 19.5}
 SIZE = re.compile(r"auto|[1-9]\d{1,4}x[1-9]\d{1,4}")
 FAL_ROUTE = re.compile(r"fal:(?P<model>.+)")
 # Failures about the route or the account, never about the request: the next route may serve it. An API
@@ -130,6 +137,8 @@ class Candidate:
     def label(self) -> str:
         if self.family == "api":
             return f"{media_providers.adapter(self.target).label} ({self.model})"
+        if self.family == "broker":
+            return "Host mock broker"
         return forge_doctor.ROUTE_LABEL[self.target]
 
 
@@ -231,6 +240,8 @@ def requested_routes(kind: str, route: str, preferred: list | None = None) -> li
         return [name for name in order if name.startswith(route + ":")]
     if FAL_ROUTE.fullmatch(route):
         return ["api:fal"] if "api:fal" in ORDER[kind] else []
+    if route == "broker":
+        return ["broker:image"] if kind == "image" else []
     return [name for name in order if name.split(":", 1)[1] == route]
 
 
@@ -339,7 +350,10 @@ def resolve(kind: str, route: str = "auto", *, references: int | None = None, re
     fal_model = FAL_ROUTE.fullmatch(route)
     for name in order:
         family, target = name.split(":", 1)
-        if family == "api":
+        if family == "broker":
+            candidate = Candidate(name, model="mock-broker-image")
+            reason = unsupported_broker(kind, candidate, wanted)
+        elif family == "api":
             if not media_config.api_key(target, settings):
                 skipped.append(f"{name}: no {media_config.PROVIDERS[target]} in the environment or the user config file")
                 continue
@@ -384,6 +398,23 @@ def resolve(kind: str, route: str = "auto", *, references: int | None = None, re
     return Resolution(kind, route, list(order), candidates, skipped)
 
 
+def unsupported_broker(kind: str, candidate: Candidate, wanted: Wanted) -> str | None:
+    if kind != "image":
+        return "the mock broker supports images only"
+    if wanted.model or wanted.transparent:
+        return "the mock broker does not accept a model or transparent-background option"
+    if len(wanted.references) > BROKER_MAX_REFERENCES:
+        return "the mock broker accepts at most 8 reference images"
+    size = wanted.size or "9:16"
+    if size == "auto":
+        return None
+    width, height = (int(part) for part in size.split("x"))
+    ratio = width / height
+    if min(abs(math.log(ratio / allowed)) for allowed in BROKER_ASPECTS.values()) > 0.005:
+        return "the mock broker supports native aspects: " + ", ".join(BROKER_ASPECTS)
+    return None
+
+
 def no_route(resolution: Resolution) -> dict:
     return {"status": "no-route", "fallback": FALLBACK, "kind": resolution.kind, "requested": resolution.requested,
             "skipped": resolution.skipped}
@@ -413,8 +444,15 @@ def check_inputs(args: argparse.Namespace) -> list:
     if args.command == "image":
         if args.size is not None and not SIZE.fullmatch(args.size):
             raise RouteError("--size must be auto or WIDTHxHEIGHT, for example 1024x1024")
-        if len(args.reference) > MAX_IMAGE_REFERENCES:
-            raise RouteError(f"at most {MAX_IMAGE_REFERENCES} reference images")
+        if args.route == "broker" and args.budget_usd is not None:
+            raise RouteError("the mock broker cannot enforce --budget-usd")
+        if args.route == "broker" and args.max_calls is not None:
+            raise RouteError("the mock broker cannot enforce --max-calls")
+        if args.route == "broker" and media_ledger.max_paid_requests() is not None:
+            raise RouteError("the mock broker cannot enforce FORGE_MAX_PAID_REQUESTS")
+        max_references = BROKER_MAX_REFERENCES if args.route == "broker" else MAX_IMAGE_REFERENCES
+        if len(args.reference) > max_references:
+            raise RouteError(f"at most {max_references} reference images")
     else:
         if not 1 <= args.duration <= 15:
             raise RouteError("--duration must be 1..15 seconds")
@@ -540,10 +578,67 @@ def run_local(candidate: Candidate, args: argparse.Namespace) -> dict:
             "verifiedBefore": result["verifiedBefore"], "notes": result.get("notes", [])}
 
 
+def run_broker(candidate: Candidate, args: argparse.Namespace) -> dict:
+    """Request one image from the host broker through gm-image-mock's workspace interface."""
+    root = Path.cwd().resolve()
+    while root != root.parent and not (root / ".git").exists():
+        root = root.parent
+    if not (root / ".git").exists():
+        raise RouteError("run the broker route inside the Git workspace")
+    script = next((root / relative for relative in (
+        "skills/gm-image-mock/scripts/request-mock.py",
+        ".agents/skills/gm-image-mock/scripts/request-mock.py",
+        ".claude/skills/gm-image-mock/scripts/request-mock.py",
+        ".codex/skills/gm-image-mock/scripts/request-mock.py",
+    ) if (root / relative).is_file()), None)
+    if script is None:
+        raise RouteError("gm-image-mock request-mock.py is not installed in this workspace")
+    out_dir = Path(args.out_dir).resolve()
+    if args.dry_run:
+        return {"estimateUsd": None, "estimate": "host mock broker; price is not reported before completion",
+                "command": ["python", str(script.relative_to(root)), "--kind", "image"]}
+    out_dir.mkdir(parents=True, exist_ok=False)
+    argv = [sys.executable, str(script), "--kind", "image", "--prompt-file", str(Path(args.prompt_file).resolve()),
+            "--out", str(out_dir), "--aspect", broker_aspect(args.size), "--wait",
+            str(min(3600, max(1, int(args.timeout or 600))))]
+    for reference in args.reference:
+        argv += ["--ref", str(Path(reference).resolve())]
+    try:
+        done = subprocess.run(argv, cwd=root, capture_output=True, text=True, check=False)
+    except OSError as exc:
+        raise RouteError(f"mock broker request could not start ({type(exc).__name__})") from None
+    if done.returncode:
+        raise RouteError(done.stderr.strip() or f"mock broker request exited {done.returncode}")
+    artifact = Path(done.stdout.strip())
+    if not artifact.is_absolute():
+        artifact = root / artifact
+    artifact = artifact.resolve()
+    try:
+        artifact.relative_to(out_dir)
+        digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    except (ValueError, OSError, AttributeError):
+        raise RouteError("mock broker did not return an image inside the output folder") from None
+    records = list(out_dir.glob("*.json"))
+    record = records[0] if len(records) == 1 else out_dir / f"{artifact.stem}.json"
+    return {"artifact": str(artifact), "sha256": digest, "estimateUsd": None,
+            "record": str(record), "job": str(record),
+            "notes": ["broker cost was not reported"]}
+
+
+def broker_aspect(size: str | None) -> str:
+    if not size or size == "auto":
+        return "9:16"
+    width, height = (int(part) for part in size.split("x"))
+    ratio = width / height
+    return min(BROKER_ASPECTS, key=lambda name: abs(math.log(ratio / BROKER_ASPECTS[name])))
+
+
 def model_of(candidate: Candidate, args: argparse.Namespace) -> str:
     """The requested model: the API model, or <cli>-<tool> for a local route (as job.json records it)."""
     if candidate.family == "api":
         return candidate.model
+    if candidate.family == "broker":
+        return candidate.model or "mock-broker-image"
     tool = "image_to_video" if args.command == "video" else (
         "image_edit" if candidate.target == "grok-cli" and args.reference else "image_gen")
     return f"{LOCAL_CLI[candidate.target]}-{tool}"
@@ -587,7 +682,12 @@ def generate(args: argparse.Namespace, resolution: Resolution, transport=None) -
     for index, candidate in enumerate(resolution.candidates):
         last = index == len(resolution.candidates) - 1
         try:
-            outcome = run_api(candidate, args, transport) if candidate.family == "api" else run_local(candidate, args)
+            if candidate.family == "api":
+                outcome = run_api(candidate, args, transport)
+            elif candidate.family == "broker":
+                outcome = run_broker(candidate, args)
+            else:
+                outcome = run_local(candidate, args)
         except generate_media.MediaError as exc:
             code, message = exc.code, str(exc)
             passes = code in API_NEXT and refused_cleanly(out_dir)
@@ -599,7 +699,7 @@ def generate(args: argparse.Namespace, resolution: Resolution, transport=None) -
             result.update({k: outcome[k] for k in ("artifact", "sha256") if k in outcome})
             result["estimateUsd"] = outcome["estimateUsd"]
             result.update(kind=args.command, label=candidate.label, model=model_of(candidate, args))
-            result.update({k: outcome[k] for k in ("job", "verifiedBefore", "estimate", "command", "crop")
+            result.update({k: outcome[k] for k in ("job", "verifiedBefore", "estimate", "command", "crop", "record")
                            if k in outcome})
             if args.command == "video":
                 result["lastFrameUsed"] = candidate.pin  # false for Grok (local CLI): it takes the first frame only

@@ -149,6 +149,7 @@ const hooks: GmTestHooks & { tick(seconds: number): void } = {
     };
   },
   hitTest,
+  restore() {},
   setSeed() {},
   inject(frame) {
     pending.push(structuredClone(frame));

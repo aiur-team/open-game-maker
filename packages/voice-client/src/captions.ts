@@ -31,6 +31,10 @@ export function captionsReducer(state: Captions, frame: ServerFrame): Captions {
   if (frame.type === 'transcript') {
     const you = [...state.you];
     const openIndex = lastIndexMatching(you, (line) => !line.final);
+    if (['', '…', '...'].includes(frame.text.trim())) {
+      if (openIndex >= 0) you.splice(openIndex, 1);
+      return { ...state, you };
+    }
     const line: CaptionLine = {
       id: openIndex >= 0 ? you[openIndex]!.id : `you-${you.length}`,
       text: frame.text,

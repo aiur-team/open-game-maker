@@ -1,5 +1,7 @@
 import type { JoinRejection } from '@ogm/contracts';
 
+import { GlassButton, GlassPane } from '../../components/glass';
+
 import type { RoomStatus } from '../../net/room-store';
 
 type RejectionAction = { message: string; label: string; reload: boolean };
@@ -16,6 +18,8 @@ export function rejectionAction(rejection: JoinRejection): RejectionAction {
       return { message: 'The game was updated', label: 'Reload', reload: true };
     case 'SEAT_TAKEN':
       return { message: 'That seat is taken', label: 'Back to games', reload: false };
+    case 'ROOM_ENDED':
+      return { message: 'Room ended', label: 'Back to games', reload: false };
     case 'GRANT_INVALID':
     case 'GRANT_EXPIRED':
     case 'GRANT_REVOKED':
@@ -44,12 +48,12 @@ export function RoomEntry({
     const action = rejectionAction(rejection);
     return (
       <div className="room-entry" role="status" aria-live="polite">
-        <div className="room-phase-card">
+        <GlassPane strong className="room-phase-card">
           <p>{action.message}</p>
-          <button className="tap-primary" type="button" onClick={action.reload ? onReload : onLeave}>
+          <GlassButton tone="go" size="lg" onClick={action.reload ? onReload : onLeave}>
             {action.label}
-          </button>
-        </div>
+          </GlassButton>
+        </GlassPane>
       </div>
     );
   }

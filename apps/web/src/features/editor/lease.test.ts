@@ -12,6 +12,68 @@ function ok(): LeaseResult {
 }
 
 describe('lease controller', () => {
+  it('retries a transient initial acquire failure and starts the lease', async () => {
+    vi.useFakeTimers();
+    const api = {
+      acquire: vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false as const, kind: 'retryable' as const, message: 'offline' })
+        .mockResolvedValueOnce(ok()),
+      heartbeat: vi.fn(async () => ok()),
+      release: vi.fn(async () => ok()),
+    };
+    const onError = vi.fn();
+    const controller = new LeaseController({ api, heartbeatMs: 15_000, onLost: vi.fn(), onError });
+
+    const started = controller.start();
+    await vi.advanceTimersByTimeAsync(250);
+    await started;
+    await controller.stop();
+
+    expect(api.acquire).toHaveBeenCalledTimes(2);
+    expect(onError).toHaveBeenCalledWith('offline');
+    expect(api.release).toHaveBeenCalledOnce();
+  });
+
+  it('does not retry an initial acquire after cleanup during backoff', async () => {
+    vi.useFakeTimers();
+    const api = {
+      acquire: vi.fn(async () => ({ ok: false as const, kind: 'retryable' as const, message: 'offline' })),
+      heartbeat: vi.fn(async () => ok()),
+      release: vi.fn(async () => ok()),
+    };
+    const controller = new LeaseController({ api, heartbeatMs: 15_000, onLost: vi.fn() });
+
+    const started = controller.start();
+    await vi.advanceTimersByTimeAsync(0);
+    await controller.stop();
+    await vi.advanceTimersByTimeAsync(250);
+    await started;
+
+    expect(api.acquire).toHaveBeenCalledOnce();
+    expect(api.heartbeat).not.toHaveBeenCalled();
+  });
+
+  it('stops retrying after the configured initial acquire limit', async () => {
+    vi.useFakeTimers();
+    const failure = { ok: false as const, kind: 'retryable' as const, message: 'offline' };
+    const api = {
+      acquire: vi.fn(async () => failure),
+      heartbeat: vi.fn(async () => ok()),
+      release: vi.fn(async () => ok()),
+    };
+    const onError = vi.fn();
+    const controller = new LeaseController({ api, heartbeatMs: 15_000, onLost: vi.fn(), onError });
+
+    const started = controller.start();
+    await vi.advanceTimersByTimeAsync(750);
+    await expect(started).resolves.toEqual(failure);
+
+    expect(api.acquire).toHaveBeenCalledTimes(3);
+    expect(onError).toHaveBeenCalledTimes(3);
+    expect(api.heartbeat).not.toHaveBeenCalled();
+  });
+
   it('heartbeats every 15 seconds and releases exactly once', async () => {
     vi.useFakeTimers();
     const api = {

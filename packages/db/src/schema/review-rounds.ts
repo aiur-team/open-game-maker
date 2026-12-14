@@ -30,6 +30,8 @@ export const reviewRounds = sqliteTable(
     postedAt: text('posted_at').notNull(),
     verdict: text('verdict', { enum: ['approved', 'needs_work', 'kill'] }),
     notes: text('notes'),
+    reReview: integer('re_review', { mode: 'boolean' }),
+    changedPerNotesSha: text('changed_per_notes_sha'),
     verdictAt: text('verdict_at'),
     verdictSource: text('verdict_source', { enum: ['preview', 'command', 'comment'] }),
     consumedByRun: text('consumed_by_run'),

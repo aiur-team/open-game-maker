@@ -13,7 +13,6 @@ function game(deps: AppDeps, id: string, visibility: 'listed' | 'private', delis
     .insert(schema.games)
     .values({
       id,
-      familyId: X.family,
       ownerId: X.creator.userId,
       title: id,
       visibility,
@@ -24,14 +23,13 @@ function game(deps: AppDeps, id: string, visibility: 'listed' | 'private', delis
     .run();
 }
 
-function job(deps: AppDeps, id: string, gameId: string, familyId: string, creatorId: string, createdAt: string) {
+function job(deps: AppDeps, id: string, gameId: string, creatorId: string, createdAt: string) {
   deps.db
     .insert(schema.jobs)
     .values({
       id,
       gameId,
       branchId: 'main',
-      familyId,
       creatorId,
       kind: 'feature',
       complexity: 2,
@@ -61,10 +59,10 @@ async function seeded() {
   const { deps } = seed;
   game(deps, PRIVATE_GAME, 'private');
   game(deps, DELISTED_GAME, 'listed', '2026-11-01T06:00:00.000Z');
-  job(deps, 'j-old', X.game, X.family, X.creator.userId, '2026-11-01T01:00:00.000Z');
-  job(deps, 'j-private', PRIVATE_GAME, X.family, X.creator.userId, '2026-11-01T03:00:00.000Z');
-  job(deps, 'j-delisted', DELISTED_GAME, X.family, X.creator.userId, '2026-11-01T02:00:00.000Z');
-  job(deps, 'j-y', Y.game, Y.family, Y.admin.userId, '2026-11-01T04:00:00.000Z');
+  job(deps, 'j-old', X.game, X.creator.userId, '2026-11-01T01:00:00.000Z');
+  job(deps, 'j-private', PRIVATE_GAME, X.creator.userId, '2026-11-01T03:00:00.000Z');
+  job(deps, 'j-delisted', DELISTED_GAME, X.creator.userId, '2026-11-01T02:00:00.000Z');
+  job(deps, 'j-y', Y.game, Y.admin.userId, '2026-11-01T04:00:00.000Z');
   rework(deps, 'j-private', '2026-11-01T03:10:00.000Z');
   rework(deps, 'j-private', '2026-11-01T03:20:00.000Z');
   deps.db
@@ -90,10 +88,8 @@ async function seeded() {
     })
     .run();
   // Same creation time: the later insert is the newer build.
-  job(deps, 'j-tie-first', X.game, X.family, X.creator.userId, '2026-11-01T00:30:00.000Z');
-  job(deps, 'j-tie-second', X.game, X.family, X.creator.userId, '2026-11-01T00:30:00.000Z');
-  // A job row claiming family X on family Y's game must not surface to either family.
-  job(deps, 'j-mismatch', Y.game, X.family, X.creator.userId, '2026-11-01T05:00:00.000Z');
+  job(deps, 'j-tie-first', X.game, X.creator.userId, '2026-11-01T00:30:00.000Z');
+  job(deps, 'j-tie-second', X.game, X.creator.userId, '2026-11-01T00:30:00.000Z');
   return seed;
 }
 
@@ -129,13 +125,14 @@ describe('GET /api/v1/admin/builds', () => {
     });
   });
 
-  it('returns the whole family newest first, delisted games included, with per-build retries and no stage before a projection', async () => {
+  it('returns every build newest first, delisted games included, with per-build retries', async () => {
     const { call } = await seeded();
     const { builds } = (await (await call(X.owner, 'GET', '/builds')).json()) as {
       builds: { job: { id: string; stage: string | null }; retries: number }[];
     };
     expect(builds.find((build) => build.job.id === 'j-old')?.job.stage).toBeNull();
     expect(builds.map((build) => [build.job.id, build.retries])).toEqual([
+      ['j-y', 1],
       ['j-private', 2],
       ['j-delisted', 0],
       ['j-old', 0],
@@ -144,19 +141,19 @@ describe('GET /api/v1/admin/builds', () => {
     ]);
   });
 
-  it('never shows another family the builds, and the other family sees only its own', async () => {
+  it('shows another admin every build', async () => {
     const { call } = await seeded();
     const { builds } = (await (await call(Y.admin, 'GET', '/builds')).json()) as {
       builds: { job: { id: string }; retries: number }[];
     };
-    expect(builds.map((build) => [build.job.id, build.retries])).toEqual([['j-y', 1]]);
-  });
-
-  it('ignores a caller-supplied family id', async () => {
-    const { call } = await seeded();
-    const res = await call(Y.admin, 'GET', `/builds?familyId=${X.family}`);
-    const { builds } = (await res.json()) as { builds: { job: { id: string } }[] };
-    expect(builds.map((build) => build.job.id)).toEqual(['j-y']);
+    expect(builds.map((build) => [build.job.id, build.retries])).toEqual([
+      ['j-y', 1],
+      ['j-private', 2],
+      ['j-delisted', 0],
+      ['j-old', 0],
+      ['j-tie-second', 0],
+      ['j-tie-first', 0],
+    ]);
   });
 
   it('keeps prompt text and the plan out of the response', async () => {

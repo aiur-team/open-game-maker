@@ -4,7 +4,6 @@ import { reserve } from '../../src/budget/ledger.js';
 import { installUsers, makeDeps } from '../helpers.js';
 
 export const ids = {
-  family: 'f_18000000-0000-4000-8000-000000000001',
   creator: 'u_18000000-0000-4000-8000-000000000001',
   other: 'u_18000000-0000-4000-8000-000000000002',
   admin: 'u_18000000-0000-4000-8000-000000000003',
@@ -33,7 +32,6 @@ export function insertJob(
     .values({
       gameId: ids.game,
       branchId: 'main',
-      familyId: ids.family,
       creatorId: ids.creator,
       kind: 'feature',
       complexity: 2,
@@ -54,22 +52,10 @@ export function insertJob(
 export function worked() {
   const deps = makeDeps();
   const at = NOW.toISOString();
-  deps.db.insert(schema.families).values({ id: ids.family, name: 'F', ownerUserId: ids.creator, createdAt: at }).run();
-  for (const [userId, role] of [
-    [ids.creator, 'owner'],
-    [ids.other, 'member'],
-    [ids.admin, 'admin'],
-  ] as const) {
-    deps.db
-      .insert(schema.familyMembers)
-      .values({ familyId: ids.family, userId, role, capability: 'creator', joinedAt: at })
-      .run();
-  }
   deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.creator,
       title: 'Cave Run',
       visibility: 'private',
@@ -83,7 +69,6 @@ export function worked() {
     {
       kind: 'user',
       userId: ids.creator,
-      familyId: ids.family,
       platformRole: 'none',
       capability: 'creator',
       email: 'c@example.test',
@@ -91,7 +76,6 @@ export function worked() {
     {
       kind: 'user',
       userId: ids.other,
-      familyId: ids.family,
       platformRole: 'none',
       capability: 'creator',
       email: 'o@example.test',
@@ -99,7 +83,6 @@ export function worked() {
     {
       kind: 'user',
       userId: ids.admin,
-      familyId: ids.family,
       platformRole: 'admin',
       capability: 'creator',
       email: 'a@example.test',

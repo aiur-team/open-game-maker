@@ -6,5 +6,5 @@
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
   "include": ["skill.test.ts"],
-  "references": [{ "path": "../../packages/gm-cli" }]
+  "references": [{ "path": "../../packages/gm-cli" }, { "path": "../../packages/pack-adapters/smallscaleint" }]
 }

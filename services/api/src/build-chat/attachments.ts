@@ -207,11 +207,11 @@ export async function inWorkspace(sqlite: Sqlite, jobId: string, rows: Attachmen
 
 // What the worker reads in its aiur message: the creator's words, then one line per file. Every file's line is
 // reserved first so none is lost to aiur's cap. Files already in the workspace are named by path; otherwise text is
-// inlined (cut to fit) and images carry a signed URL. Spare room inlines text and adds image URLs in file order.
+// inlined (cut to fit); images are named by their private workspace path.
 export async function mirrorText(
   text: string | null,
   rows: AttachmentRow[],
-  deps: { blobStore: BlobStore; sign: (hash: BlobHash) => Promise<string> },
+  deps: { blobStore: BlobStore },
   placed: boolean,
 ): Promise<string> {
   const lines = rows.map((row) => {
@@ -227,7 +227,7 @@ export async function mirrorText(
     const short = line.slice(0, -1);
     let full: string;
     if (row.kind === 'image') {
-      full = `${short} (${await deps.sign(row.blobHash)}).`;
+      full = line;
     } else {
       const content = (await readBlob(deps.blobStore, row.blobHash))?.toString('utf8') ?? '';
       const fence = content.includes('```') ? '````' : '```';
@@ -267,7 +267,7 @@ export async function writeAttachmentInbox(
     const bytes = await readBlob(deps.blobStore, row.blobHash);
     if (bytes === null) {
       deps.log({ event: 'attachment-blob-missing', jobId, attachmentId: row.id });
-      continue;
+      return false;
     }
     const target = join(directory, workspaceFile(row));
     const temporary = join(directory, `.${row.id}.${randomUUID()}.tmp`);

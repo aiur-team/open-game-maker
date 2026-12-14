@@ -1,27 +1,38 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { COMMANDS_DIR, checkSkill, loadCommands } from '@ogm/gm-cli';
 import { describe, expect, it } from 'vitest';
 
-const SKILL = fileURLToPath(new URL('./SKILL.md', import.meta.url));
+const read = (name: string) =>
+  readFileSync(fileURLToPath(new URL(`../${name}/SKILL.md`, import.meta.url)), 'utf8').replace(/[ \n]+/g, ' ');
 
-describe('gm-scope-options skill', () => {
-  it('stays short and teaches only live scope commands', async () => {
-    const text = readFileSync(SKILL, 'utf8');
-    const commands = new Set((await loadCommands(COMMANDS_DIR)).keys());
+/* 2026-12-08 consolidation (Kevin: "the new game agent has the new game skill, the editor agent has the editor skill"):
+   gm-scope-options was split. The scope job still maps this name, so it must stay a short redirect
+   that sends each kind of agent to the skill now owning its rules, and those rules must exist there. */
+describe('gm-scope-options redirect', () => {
+  it('points each job at its owner and holds no rules of its own', () => {
+    const text = read('gm-scope-options');
+    const raw = readFileSync(fileURLToPath(new URL('./SKILL.md', import.meta.url)), 'utf8');
+    expect(raw.trimEnd().split('\n').length).toBeLessThanOrEqual(20);
+    for (const owner of ['../gm-new-game/SKILL.md', '../gm-editor/SKILL.md', '../gm-new-game/references/planning.md'])
+      expect(text).toContain(owner);
+    expect(text).not.toContain('--blocking');
+  });
 
-    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(80);
-    expect(text).toContain('`gm.lock.json`');
-    expect(text).toContain('genre, vibe, world, and players');
-    expect(text).toContain('fewer than three concrete game nouns');
-    expect(text).toContain('three clearly different takes');
-    expect(text).toContain('at most three Commands');
-    expect(text).toContain('## Acceptance');
-    expect(text).toContain('observable keep and kill criteria');
-    expect(text).toContain("defaults I'd reach for");
-    expect(text).toContain('`lane:creative phase:mock`');
-    expect(text).toContain('`lane:clone`');
-    expect(checkSkill(SKILL, { commands, sdkExports: {} })).toEqual({ commands: [], sdk: [] });
-  }, 30_000);
+  it('keeps the split rules in their new owners', () => {
+    const newGame = read('gm-new-game');
+    expect(newGame).toContain('about ten clearly different takes');
+    expect(newGame).toContain('fewer than three concrete game nouns');
+    expect(newGame).toContain('gm scope done --file .gm/scope/<session-id>.json');
+    expect(newGame).not.toContain('--blocking');
+    const editor = read('gm-editor');
+    expect(editor).toContain('`gm.lock.json`');
+    expect(editor).toContain('at most three Commands');
+    expect(editor).toContain('## Acceptance');
+    expect(editor).toContain('observable keep and kill criteria');
+    const plan = readFileSync(fileURLToPath(new URL('../gm-new-game/references/planning.md', import.meta.url)), 'utf8');
+    expect(plan).toContain('`lane:creative phase:mock`');
+    expect(plan).toContain('`lane:clone`');
+    expect(read('gm-core')).toContain("defaults I'd reach for");
+  });
 });

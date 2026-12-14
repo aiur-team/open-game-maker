@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Report observed lag without affecting service updates. State records the first observed lag.
+set -u
+repo=$1 origin=${2%/} services=$3 state=$4
+[[ $origin == https://* && $services =~ ^[0-9a-f]{40}$ ]] || { echo 'web lag: invalid origin or services sha' >&2; exit 1; }
+marker=$(curl --fail --silent --show-error --location --max-time 15 -H 'Cache-Control: no-cache' "$origin/ogm-build.json") || { echo 'web lag: marker unavailable' >&2; exit 1; }
+web=$(printf '%s' "$marker" | node -e 'let s=""; process.stdin.on("data", c => s += c); process.stdin.on("end", () => { try { const v = JSON.parse(s).sha; if (typeof v === "string" && /^[0-9a-f]{40}$/.test(v)) { console.log(v); return; } } catch {} process.exit(1); });') || { echo 'web lag: invalid marker' >&2; exit 1; }
+if [[ $web == "$services" ]] || git -C "$repo" merge-base --is-ancestor "$services" "$web" 2>/dev/null; then
+  rm -f "$state"
+  exit 0
+fi
+if ! git -C "$repo" merge-base --is-ancestor "$web" "$services" 2>/dev/null; then
+  echo "web lag: unable to compare services=$services web=$web" >&2
+  exit 1
+fi
+now=$(date +%s)
+previous= since=
+if [[ -r $state ]]; then read -r previous since < "$state" || :; fi
+if [[ ! ${since:-} =~ ^[0-9]+$ || $since -gt $now ]]; then
+  since=$now
+  printf '%s %s\n' "$web" "$since" > "$state" || exit 1
+fi
+printf 'web lag: services=%s web=%s observed_lag=%ss\n' "$services" "$web" "$((now - since))"

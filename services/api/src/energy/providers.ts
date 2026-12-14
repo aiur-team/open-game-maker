@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import type { EnergyBasis, EnergyResource } from '@ogm/contracts';
+import { CapacityViewSchema, type CapacityView } from '@ogm/aiur-client';
 
 import { safeMicro, usdToMicro } from '../budget/micro.js';
 
@@ -22,14 +23,29 @@ export type ProviderReading = {
   service?: 'voice';
   // A quota's raw count, for admins (ElevenLabs characters).
   amount?: { unit: 'characters'; used: number; limit: number };
+  account?: string | null;
+  reason?: string | null;
+  detail?: string | null;
+  capacityState?: EnergyResource['state'];
+  openHolds?: number;
+  reservePercent?: number | null;
+  projectedPercent?: number | null;
+  capacityFreshness?: string;
+  capacityAgeMs?: number | null;
 };
 
 export interface ProviderReadings {
-  read(now: Date): Promise<ProviderReading[]>;
+  read(now: Date, options?: { fresh?: boolean }): Promise<ProviderReading[]>;
+  capacity?(now: Date): Promise<CapacityView | null>;
+  snapshot?(
+    now: Date,
+    options?: { fresh?: boolean },
+  ): Promise<{ readings: ProviderReading[]; capacity: CapacityView | null }>;
 }
 
 export type ProviderReadingsDeps = {
   aiur: { baseUrl: string; token: string } | null;
+  capacityFetcher?: (now: Date) => Promise<CapacityView | null>;
   // Read when a refresh runs, so a rotated key is picked up; null when there is none.
   elevenLabsKey: () => string | null;
   falLedger: string;
@@ -54,17 +70,53 @@ const TIMEOUT_MS = 1_500;
 // Reads every source at most once per TTL; concurrent callers share one refresh.
 export function providerReadings(deps: ProviderReadingsDeps): ProviderReadings {
   const ttl = deps.ttlMs ?? TTL_MS;
-  let cached: { at: number; readings: Promise<ProviderReading[]> } | null = null;
+  let cached: { at: number; snapshot: Promise<{ readings: ProviderReading[]; capacity: CapacityView | null }> } | null =
+    null;
+  let capacityCached: { at: number; view: Promise<CapacityView | null> } | null = null;
+  const getCapacity = (now: Date, fresh = false) => {
+    if (!fresh && capacityCached && now.getTime() - capacityCached.at < ttl) return capacityCached.view;
+    capacityCached = { at: now.getTime(), view: readCapacity(deps, now) };
+    return capacityCached.view;
+  };
+  const snapshot = (now: Date, options?: { fresh?: boolean }) => {
+    if (!options?.fresh && cached && now.getTime() - cached.at < ttl) return cached.snapshot;
+    const capacity = getCapacity(now, options?.fresh);
+    const result = Promise.all([readAll(deps, now, capacity), capacity]).then(([readings, view]) => ({
+      readings,
+      capacity: view,
+    }));
+    cached = { at: now.getTime(), snapshot: result };
+    return result;
+  };
   return {
-    read(now) {
-      if (cached && now.getTime() - cached.at < ttl) return cached.readings;
-      cached = { at: now.getTime(), readings: readAll(deps, now) };
-      return cached.readings;
-    },
+    read: async (now, options) => (await snapshot(now, options)).readings,
+    capacity: getCapacity,
+    snapshot,
   };
 }
 
-async function readAll(deps: ProviderReadingsDeps, now: Date): Promise<ProviderReading[]> {
+async function readCapacity(deps: ProviderReadingsDeps, now: Date): Promise<CapacityView | null> {
+  if (deps.capacityFetcher) return deps.capacityFetcher(now).catch(() => null);
+  if (deps.aiur === null) return null;
+  const fetcher = deps.fetcher ?? fetch;
+  try {
+    const response = await fetcher(`${deps.aiur.baseUrl.replace(/\/$/, '')}/api/v1/capacity`, {
+      headers: { authorization: `Bearer ${deps.aiur.token}` },
+      signal: AbortSignal.timeout(deps.timeoutMs ?? TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+    const body: unknown = await response.json();
+    return capacityView(body);
+  } catch {
+    return null;
+  }
+}
+
+async function readAll(
+  deps: ProviderReadingsDeps,
+  now: Date,
+  capacityResult: Promise<CapacityView | null>,
+): Promise<ProviderReading[]> {
   const fetcher = deps.fetcher ?? fetch;
   const timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
   const getJson = async (url: string, headers: Record<string, string>): Promise<unknown> => {
@@ -72,22 +124,29 @@ async function readAll(deps: ProviderReadingsDeps, now: Date): Promise<ProviderR
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   };
-  const [aiur, elevenLabs] = await Promise.all([
-    Promise.all(
-      AIUR_PROVIDERS.map(({ provider, label }) =>
-        deps.aiur === null
-          ? Promise.resolve(unknownAiur(provider, label))
-          : getJson(`${deps.aiur.baseUrl.replace(/\/$/, '')}/api/v1/usage/${provider}`, {
-              authorization: `Bearer ${deps.aiur.token}`,
-            }).then(
-              (body) => aiurReadings(provider, label, body),
-              () => [unknownAiur(provider, label)],
-            ),
-      ),
-    ),
-    readElevenLabs(deps.elevenLabsKey(), getJson),
-  ]);
-  return [...aiur.flat(), falReading(deps.falLedger, deps.falCapUsd, now), elevenLabs];
+  const [capacity, elevenLabs] = await Promise.all([capacityResult, readElevenLabs(deps.elevenLabsKey(), getJson)]);
+  // Once capacity is available, it is authoritative for the coding sources. Preserve the old raw-meter path only
+  // while the aiur deployment has not yet rolled out the capacity endpoint.
+  let aiur: ProviderReading[];
+  if (capacity) {
+    aiur = aiurCapacityReadings(capacity);
+  } else {
+    aiur = (
+      await Promise.all(
+        AIUR_PROVIDERS.map(({ provider, label }) =>
+          deps.aiur === null
+            ? Promise.resolve([unknownAiur(provider, label)])
+            : getJson(`${deps.aiur.baseUrl.replace(/\/$/, '')}/api/v1/usage/${provider}`, {
+                authorization: `Bearer ${deps.aiur.token}`,
+              }).then(
+                (body) => aiurReadings(provider, label, body),
+                () => [unknownAiur(provider, label)],
+              ),
+        ),
+      )
+    ).flat();
+  }
+  return [...aiur, falReading(deps.falLedger, deps.falCapUsd, now), elevenLabs];
 }
 
 const unknownReading = (fields: Pick<ProviderReading, 'id' | 'label' | 'provider' | 'kind'>): ProviderReading => ({
@@ -146,6 +205,187 @@ export function aiurReadings(provider: string, label: string, body: unknown): Pr
       capMicroUsd: null,
     };
   });
+}
+
+const CAPACITY_STATES: Record<string, EnergyResource['state']> = {
+  available: 'available',
+  last_resort: 'last_resort',
+  reserved: 'reserved',
+  limited: 'limited',
+  held: 'held',
+  exhausted: 'exhausted',
+  unknown: 'unknown',
+};
+
+function capacityView(body: unknown): CapacityView | null {
+  const result = CapacityViewSchema.safeParse(body);
+  return result.success ? result.data : null;
+}
+
+const dollarsToMicro = (value: number | null): number | null => {
+  if (value === null || !Number.isFinite(value) || value < 0 || value >= MAX_USD) return null;
+  return safeMicro(usdToMicro(value.toFixed(6)));
+};
+
+function capacityReading(
+  fields: Omit<
+    ProviderReading,
+    'usedPercent' | 'resetsAt' | 'observedAt' | 'stale' | 'basis' | 'spentMicroUsd' | 'capMicroUsd'
+  > & {
+    usedPercent: number | null;
+    resetsAt?: string | null;
+    observedAt?: string | null;
+    freshness?: string;
+    ageMs?: number | null;
+    spentMicroUsd?: number | null;
+    capMicroUsd?: number | null;
+  },
+): ProviderReading {
+  const {
+    freshness,
+    ageMs,
+    resetsAt = null,
+    observedAt = null,
+    spentMicroUsd = null,
+    capMicroUsd = null,
+    ...rest
+  } = fields;
+  const known = freshness === 'fresh' || freshness === 'partial';
+  return {
+    ...rest,
+    resetsAt,
+    observedAt,
+    stale: freshness === 'stale' || (ageMs !== null && ageMs !== undefined && ageMs > 120_000),
+    basis: known || (fields.kind === 'cap' && capMicroUsd !== null) ? 'reported' : 'unknown',
+    spentMicroUsd,
+    capMicroUsd,
+    capacityFreshness: freshness,
+    capacityAgeMs: ageMs ?? null,
+  };
+}
+
+// One reading per account plus one prepaid balance and each configured USD limit. Unknown amounts stay null.
+export function aiurCapacityReadings(view: CapacityView): ProviderReading[] {
+  const readings: ProviderReading[] = [];
+  for (const source of view.sources) {
+    const provider = source.backend;
+    const service = source.serves.includes('voice') ? 'voice' : undefined;
+    const fallbackFreshness =
+      source.accounts[0]?.freshness ?? source.balance?.freshness ?? source.limits[0]?.freshness ?? 'unknown';
+    const fallbackObservedAt =
+      source.accounts[0]?.observed_at ?? source.balance?.observed_at ?? source.limits[0]?.observed_at ?? null;
+    const sourceReading = capacityReading({
+      id: `${provider}:state`,
+      label: provider,
+      provider,
+      kind: 'subscription_window',
+      usedPercent: null,
+      observedAt: iso(fallbackObservedAt),
+      freshness: fallbackFreshness,
+      reason: source.reason,
+      detail: source.detail,
+      capacityState: CAPACITY_STATES[source.state] ?? 'unknown',
+      capacityFreshness: fallbackFreshness,
+    });
+    if (source.accounts.length === 0 && !source.balance) readings.push(sourceReading);
+    for (const account of source.accounts) {
+      const remaining = account.projected_percent ?? account.remaining_percent;
+      readings.push(
+        capacityReading({
+          id: `${provider}:${account.account}`,
+          label: source.accounts.length > 1 ? `${provider} ${account.account}` : provider,
+          provider,
+          kind: source.billing === 'subscription' ? 'subscription_window' : 'metered_spend',
+          usedPercent: remaining === null ? null : 100 - remaining,
+          resetsAt: iso(account.resets_at),
+          observedAt: iso(account.observed_at),
+          freshness: account.freshness,
+          ageMs: account.age_ms,
+          reason: source.reason,
+          detail: source.detail,
+          capacityState: CAPACITY_STATES[source.state] ?? 'unknown',
+          openHolds: account.open_holds,
+          reservePercent: account.reserve_percent,
+          projectedPercent: account.projected_percent,
+          account: account.account,
+          capacityFreshness: account.freshness,
+          ...(service ? { service } : {}),
+        }),
+      );
+    }
+    if (source.balance) {
+      const remaining = source.balance.remaining_usd;
+      readings.push(
+        capacityReading({
+          id: `${provider}:balance`,
+          label: `${provider} balance`,
+          provider,
+          kind: 'prepaid_balance',
+          usedPercent: null,
+          observedAt: iso(source.balance.observed_at),
+          freshness: source.balance.freshness,
+          ageMs: source.balance.age_ms,
+          spentMicroUsd: null,
+          capMicroUsd: dollarsToMicro(remaining),
+          reason: source.reason,
+          detail: source.detail,
+          capacityState: CAPACITY_STATES[source.state] ?? 'unknown',
+          capacityFreshness: source.balance.freshness,
+        }),
+      );
+    }
+    for (const limit of source.limits) {
+      readings.push(
+        capacityReading({
+          id: `${provider}/limit/${limit.period}`,
+          label: `${provider} ${limit.period} limit`,
+          provider,
+          kind: 'cap',
+          usedPercent: limitPercent(limit.limit_usd, limit.spent_usd),
+          observedAt: iso(limit.observed_at),
+          freshness: limit.freshness,
+          ageMs: limit.age_ms,
+          spentMicroUsd: dollarsToMicro(limit.spent_usd),
+          capMicroUsd: dollarsToMicro(limit.limit_usd),
+          reason: limit.reached === true ? 'exhausted' : source.reason,
+          detail: source.detail,
+          capacityState: limit.reached === true ? 'exhausted' : (CAPACITY_STATES[source.state] ?? 'unknown'),
+          capacityFreshness: limit.freshness,
+          ...(source.serves.includes('voice') ? { service: 'voice' as const } : {}),
+        }),
+      );
+    }
+  }
+  for (const limit of view.limits) {
+    readings.push(
+      capacityReading({
+        id: `aiur/limit/${limit.period}`,
+        label: `aiur ${limit.period} limit`,
+        provider: 'aiur',
+        kind: 'cap',
+        usedPercent: limitPercent(limit.limit_usd, limit.spent_usd),
+        observedAt: iso(limit.observed_at),
+        freshness: limit.freshness,
+        ageMs: limit.age_ms,
+        spentMicroUsd: dollarsToMicro(limit.spent_usd),
+        capMicroUsd: dollarsToMicro(limit.limit_usd),
+        reason: limit.reached === true ? 'exhausted' : null,
+        capacityState: limit.reached === true ? 'exhausted' : 'available',
+        capacityFreshness: limit.freshness,
+      }),
+    );
+  }
+  return readings;
+}
+
+function limitPercent(limit: number | null, spent: number | null): number | null {
+  if (limit === null || spent === null) return null;
+  if (limit === 0) return spent === 0 ? 0 : 100;
+  return Math.min(100, (spent / limit) * 100);
+}
+
+export async function readAiurCapacity(readings: ProviderReadings | null, now: Date): Promise<CapacityView | null> {
+  return readings?.capacity ? ((await readings.capacity(now)) ?? null) : null;
 }
 
 // Anything this large is not a fal price; it reads as unknown rather than overflowing the micro-dollar range.

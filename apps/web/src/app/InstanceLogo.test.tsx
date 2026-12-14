@@ -9,9 +9,9 @@ describe('InstanceLogo', () => {
   it('keeps the surface-specific default when instance branding is unset', () => {
     vi.stubEnv('VITE_INSTANCE_LOGO_URL', '');
 
-    render(<InstanceLogo defaultSource="/art/logo.webp" alt="Open Game Maker 2000" />);
+    render(<InstanceLogo defaultSource="/art/logo.webp" alt="Open Game Maker" />);
 
-    expect(screen.getByRole('img', { name: 'Open Game Maker 2000' })).toHaveAttribute('src', '/art/logo.webp');
+    expect(screen.getByRole('img', { name: 'Open Game Maker' })).toHaveAttribute('src', '/art/logo.webp');
   });
 
   it('uses one configured logo on every surface', () => {

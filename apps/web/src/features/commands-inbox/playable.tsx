@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameCommand } from '@ogm/contracts/browser';
 
 import { Icon } from '../../components/Icon';
+import { GlassOrb, GlassPlayButton } from '../../components/glass';
 import { getDesignSnapshot } from '../editor/api';
 import { mountGameFrame, type GameFrameState } from '../editor/frame';
 import { nextCompare, playableParams, withoutLinks } from './review';
+import { useReviewPlayGate } from './review-play-gate';
 
 type Option = GameCommand['options'][number];
 
@@ -47,23 +49,22 @@ export function PlayableCard({ gameId, card, options }: { gameId: string; card: 
       {comparing === null ? null : <p className="review-deck-playable-tag">{withoutLinks(shown.label)}</p>}
       {ended ? (
         <div className="review-deck-playable-ended">
-          <button
-            aria-label={`Play ${withoutLinks(card.label)} again`}
-            className="review-deck-replay tap-secondary"
+          <GlassPlayButton
+            className="review-deck-slice-replay"
+            size="fab"
+            aria-description={withoutLinks(card.label)}
             onClick={() => restart(null)}
-            type="button"
-          >
-            <Icon name="replay" />
-          </button>
+          />
           {playableCount > 1 ? (
-            <button
+            <GlassOrb
               aria-label="Compare every option"
-              className="review-deck-replay tap-secondary"
+              className="review-deck-slice-replay"
+              tone="go"
+              size="fab"
               onClick={() => restart(nextCompare(options, -1))}
-              type="button"
             >
               <Icon name="compare" />
-            </button>
+            </GlassOrb>
           ) : null}
         </div>
       ) : null}
@@ -81,45 +82,70 @@ function PlayableSlice({ gameId, option, onEnded }: { gameId: string; option: Op
   const [state, setState] = useState<GameFrameState['bridgeState']>('connecting');
   const design = useQuery({ queryKey: ['design', gameId, branch], queryFn: () => getDesignSnapshot(gameId, branch) });
   const snapshot = design.data;
+  const checkParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(
+    playableParams({ scenario, seconds, ...(leadIn === undefined ? {} : { lead_in: leadIn }) }),
+  ))
+    checkParams.set(`p.${key}`, value);
+  if (snapshot) checkParams.set('build', snapshot.buildId);
+  if (snapshot) {
+    checkParams.set('branch', branch);
+    checkParams.set('rev', String(snapshot.rev));
+  }
+  const checkUrl = snapshot
+    ? new URL(`/g/${encodeURIComponent(gameId)}/review-play-test?${checkParams}`, window.location.origin).href
+    : undefined;
+  const gate = useReviewPlayGate(gameId, checkUrl);
 
   useEffect(() => {
     const element = container.current;
-    if (element === null || snapshot === undefined) return;
+    if (element === null || snapshot === undefined || !gate.checked) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const controller = mountGameFrame({
-      container: element,
-      gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
-      gameId,
-      buildId: snapshot.buildId,
-      mode: 'play',
-      design: snapshot,
-      params: playableParams({ scenario, seconds, ...(leadIn === undefined ? {} : { lead_in: leadIn }) }),
-      onState: (next) => {
-        setState(next.bridgeState);
-        if (next.bridgeState !== 'ready' || timer !== undefined) return;
-        // The keys go to the game while it plays, then back to the deck's arrows once it pauses. Focus moves only when
-        // the creator is in this deck (or nowhere), and never scrolls: an inbox with several decks keeps its place.
-        const deck = element.closest<HTMLElement>('.review-deck');
-        const ours = () =>
-          document.activeElement === null ||
-          document.activeElement === document.body ||
-          deck?.contains(document.activeElement) === true;
-        if (ours()) element.querySelector('iframe')?.focus({ preventScroll: true });
-        timer = setTimeout(() => {
-          controller.pause();
-          if (ours()) deck?.focus({ preventScroll: true });
-          ended.current();
-        }, seconds * 1000);
-      },
-    });
+    let controller: ReturnType<typeof mountGameFrame> | undefined;
+    try {
+      controller = mountGameFrame({
+        container: element,
+        gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
+        gameId,
+        buildId: snapshot.buildId,
+        authenticatedAssets: true,
+        mode: 'play',
+        design: snapshot,
+        params: playableParams({ scenario, seconds, ...(leadIn === undefined ? {} : { lead_in: leadIn }) }),
+        onState: (next) => {
+          setState(next.bridgeState);
+          if (next.bridgeState !== 'ready' || timer !== undefined) return;
+          // The keys go to the game while it plays, then back to the deck's arrows once it pauses. Focus moves only when
+          // the creator is in this deck (or nowhere), and never scrolls: an inbox with several decks keeps its place.
+          const deck = element.closest<HTMLElement>('.review-deck');
+          const ours = () =>
+            document.activeElement === null ||
+            document.activeElement === document.body ||
+            deck?.contains(document.activeElement) === true;
+          if (ours()) element.querySelector('iframe')?.focus({ preventScroll: true });
+          timer = setTimeout(() => {
+            controller?.pause();
+            if (ours()) deck?.focus({ preventScroll: true });
+            ended.current();
+          }, seconds * 1000);
+        },
+      });
+    } catch {
+      setState('error');
+    }
     return () => {
       if (timer !== undefined) clearTimeout(timer);
-      controller.dispose();
+      controller?.dispose();
     };
-  }, [gameId, leadIn, scenario, seconds, snapshot]);
+  }, [gameId, leadIn, scenario, seconds, snapshot, gate.checked]);
 
   return (
     <div className="review-deck-playable-frame" ref={container}>
+      {!gate.checked && !design.isError ? (
+        <p className="review-deck-playable-state" role="status">
+          Not checked on iPhone
+        </p>
+      ) : null}
       {design.isError || state === 'error' ? (
         <p className="review-deck-playable-state" role="status">
           The game did not load.

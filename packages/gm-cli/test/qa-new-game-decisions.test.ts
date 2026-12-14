@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { decisionInventoryFailure, readNewGameDecisionInventory } from '../src/qa-new-game-decisions.js';
+import { QaGitHubError } from '../src/qa-new-game-gh-request.js';
 
 function inventory(size = 15, asked = 5, areas = 5) {
   return Array.from({ length: size }, (_, index) => ({
@@ -38,11 +39,32 @@ describe('New Game decision inventory QA', () => {
   it('reads and validates the inventory from the created game branch', async () => {
     const value = inventory();
     const request = vi.fn(async (_method: string, path: string) => {
-      expect(path).toBe('/repos/example/games/contents/docs/qa/decisions.json?ref=game%2Fqa');
+      expect(path).toBe('/repos/example/games/contents/games/qa/docs/decisions.json?ref=game%2Fqa');
       return { encoding: 'base64', content: Buffer.from(JSON.stringify(value)).toString('base64') };
     });
 
     await expect(readNewGameDecisionInventory('example/games', 'qa', request)).resolves.toBeUndefined();
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it('falls back to the root inventory only when the local file is missing', async () => {
+    const request = vi.fn(async (_method: string, path: string) => {
+      if (path.includes('/contents/games/')) throw new QaGitHubError(404);
+      expect(path).toContain('/contents/docs/qa/decisions.json');
+      return { encoding: 'base64', content: Buffer.from(JSON.stringify(inventory())).toString('base64') };
+    });
+    await expect(readNewGameDecisionInventory('example/games', 'qa', request)).resolves.toBeUndefined();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not mask errors reading the local inventory', async () => {
+    const request = vi.fn(async (_method: string, path: string) => {
+      expect(path).toBe('/repos/example/games/contents/games/qa/docs/decisions.json?ref=game%2Fqa');
+      throw new QaGitHubError(403);
+    });
+    await expect(readNewGameDecisionInventory('example/games', 'qa', request)).rejects.toThrow(
+      'GitHub request returned 403',
+    );
     expect(request).toHaveBeenCalledOnce();
   });
 

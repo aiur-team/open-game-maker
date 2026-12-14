@@ -12,6 +12,9 @@ import type { TrailerMenus } from './trailer-menus.js';
 export const TRAILER_FILE = 'trailer-landscape.mp4';
 export const TRAILER_SIZE = { width: 1280, height: 720 } as const;
 export const TRAILER_RECORD = 'trailer-landscape.frames.json';
+/** The 9:16 phone review cut; it is never published beside the trailer. */
+export const PORTRAIT_FILE = 'trailer-portrait.mp4';
+export const PORTRAIT_SIZE = { width: 720, height: 1280 } as const;
 const SECONDS = { min: 15, max: 30 };
 // Concatenated clips can differ from the script's length by a few frames of audio.
 const SECONDS_SLACK = 0.1;

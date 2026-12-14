@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { ReviewMatrix } from './ReviewMatrix';
+import { rawControls } from '../../test/library-controls';
 
 const rows = [
   {
@@ -39,4 +40,20 @@ it('renders two rows, votes inline and in the enlarged view, and records a note'
   fireEvent.click(screen.getAllByRole('button', { name: 'Like Walk variation 2' })[1]!);
   expect(onVote).toHaveBeenCalledWith('walk-v2', { note: 'keep the cape' });
   expect(onVote).toHaveBeenLastCalledWith('walk-v2', { verdict: 'like', note: 'keep the cape' });
+});
+
+it('builds the votes, the note and the enlarged view from the UI library', () => {
+  render(<ReviewMatrix rows={rows} votes={{ 'walk-v1': { verdict: 'like' } }} onVote={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'Like Walk variation 1' })).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
+  expect(screen.getByRole('button', { name: 'Dislike Walk variation 1' })).toHaveClass(
+    'ogm-glass-orb',
+    'ogm-tone-glass',
+  );
+  expect(screen.getByRole('button', { name: 'Add note for Walk variation 1' })).toHaveClass('ogm-glass-orb');
+  fireEvent.click(screen.getByRole('button', { name: 'Enlarge Walk variation 2' }));
+  expect(screen.getByRole('dialog', { name: 'Walk variation 2' })).toHaveClass('ogm-glass-sheet');
+  expect(screen.getByRole('textbox', { name: 'Note for Walk variation 2' })).toHaveClass('ogm-glass-input');
+  expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-button');
+  /* The picture itself is the enlarge control (left in place: no library media button). */
+  expect(rawControls(document.body, ['.review-matrix-media'])).toEqual([]);
 });

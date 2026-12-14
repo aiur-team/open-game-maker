@@ -1,0 +1,10 @@
+# Multiplayer platform rules
+
+- No agent-written game code runs on the server; rooms relay and the seats simulate (Kevin, 2026-11-05).
+- Netcode is platform work in the SDK and rooms, never inside one game. Authority modes are pluggable: today
+  per-seat and host; host prediction with reconciliation and deterministic rollback belong in the same layer when a
+  game needs them (Kevin, 2026-11-05).
+- Each seat gets its own view: its own board large, a partner's small, its own camera and HUD; hidden data never
+  reaches a seat that should not see it (`view(recipient)` in the skill) (Kevin, 2026-11-05).
+- When the owner enters edit mode in a shared session, play pauses for that session; watchers see the changes as
+  they happen but cannot edit (spec v0.4, v0.5 decisions).

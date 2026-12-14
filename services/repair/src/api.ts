@@ -24,6 +24,9 @@ export function createRepairApi(options: RepairApiOptions): RepairApi {
     return response.json();
   }
   return {
+    async fetchBundle(reportId, signal) {
+      return request(url(`/api/v1/reports/triage/${encodeURIComponent(reportId)}/bundle`), { headers, signal });
+    },
     async claim() {
       const now = (options.now ?? (() => new Date()))();
       const response = (await json('/api/v1/reports/triage/claim', {

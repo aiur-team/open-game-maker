@@ -1,0 +1,15 @@
+{
+  "id": "blobs-redesign-visuals",
+  "date": "2026-12-02",
+  "quote": "were doing a full UI redesign and all new characters. no more UI changes using the old visuals",
+  "source": "https://github.com/its-everdred/open-games/issues/1287",
+  "scope": "game:blobs",
+  "topic": "ui-redesign-visuals",
+  "value": "no-ui-changes-with-old-visuals",
+  "owner_ticket": 1844,
+  "check": {
+    "kind": "review-only",
+    "reason": "A reviewer must determine whether the full redesign is under way and whether UI changes use the old visuals."
+  },
+  "status": "active"
+}

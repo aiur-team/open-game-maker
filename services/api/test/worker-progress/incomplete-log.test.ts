@@ -3,7 +3,6 @@ import { expect, it, vi } from 'vitest';
 import { HttpError } from '../../src/app/errors.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 
-const family = 'f_61000000-0000-4000-8000-000000000001';
 const user = 'u_61000000-0000-4000-8000-000000000001';
 const game = 'g_61000000-0000-4000-8000-000000000001';
 const at = '2026-11-01T00:00:00.000Z';
@@ -12,16 +11,10 @@ const at = '2026-11-01T00:00:00.000Z';
 // creator no longer sees that line, so the log must name the game and the failing source instead.
 it("logs which source left a game's build list incomplete", async () => {
   const deps = makeDeps();
-  deps.db.insert(schema.families).values({ id: family, name: 'Family', ownerUserId: user, createdAt: at }).run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values({ familyId: family, userId: user, role: 'owner', capability: 'creator', joinedAt: at })
-    .run();
   deps.db
     .insert(schema.games)
     .values({
       id: game,
-      familyId: family,
       ownerId: user,
       title: 'Helm',
       slug: 'helm',
@@ -36,7 +29,6 @@ it("logs which source left a game's build list incomplete", async () => {
     {
       kind: 'user',
       userId: user,
-      familyId: family,
       platformRole: 'none',
       capability: 'creator',
       email: 'owner@example.test',

@@ -1,0 +1,15 @@
+{
+  "id": "ai-asset-markers",
+  "date": "2026-12-01",
+  "quote": "those gone too",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1717#issuecomment-7304588931",
+  "scope": "role:ui",
+  "topic": "ai-asset-markers",
+  "value": "remove-markers",
+  "owner_ticket": 1717,
+  "check": {
+    "kind": "review-only",
+    "reason": "The quoted clarification refers to AI-generated badges and accessible labels; review app screens and accessibility names."
+  },
+  "status": "active"
+}

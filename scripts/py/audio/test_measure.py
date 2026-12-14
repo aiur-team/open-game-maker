@@ -86,6 +86,16 @@ def test_short_stinger_has_no_integrated_loudness(tmp_path):
     y = (np.sin(2 * np.pi * 440 * np.arange(int(0.3 * SR)) / SR) * 0.5).astype(np.float32)
     a = m.measure(write(tmp_path, "s.wav", np.stack([y, y], 1)))["audio"]
     assert a["loudness_lufs"] is None and a["peak_dbfs"] == pytest.approx(-6.0, abs=0.2)
+    assert "energy" not in a
+
+
+def test_short_music_with_loudness_has_energy(tmp_path):
+    """Short loops can be ranked by energy even though their tempo and key are not measured."""
+    y = click_track(120, 4, 1.4)
+    audio = m.measure(write(tmp_path, "short-loop.wav", y))["audio"]
+    assert audio["loudness_lufs"] is not None
+    assert 0 <= audio["energy"] <= 1
+    assert audio["tempo_bpm"] is None
 
 
 def test_seam_check_detects_click():
@@ -111,3 +121,4 @@ def test_sound_effect_mode_skips_music_fields(tmp_path):
     """Sound effects must not get a key or tempo: a 2 s door creak has neither, and a guessed one would mislead search."""
     a = m.measure(write(tmp_path, "fx.wav", click_track(120, 4, 3)), music=False)["audio"]
     assert a["tempo_bpm"] is None and "key" not in a and a["loudness_lufs"] is not None
+    assert "energy" not in a

@@ -11,11 +11,23 @@ export type LogLine = Record<string, unknown>;
 export interface AppDeps {
   db: Db;
   sqlite: Sqlite;
+  /** Present only while the operator's isolated review-daemon check is running. */
+  qaReviewDaemon?: import('../qa/daemon.js').QaReviewDaemon;
+  qaReviewDaemonLease?: string;
+  /** Runs review Play checks asynchronously; missing means not checked. */
+  reviewPlayGate?: (
+    url: string,
+    cookie: string | undefined,
+    userId: string,
+  ) => import('../review-rounds/play-gate.js').ReviewPlayStatus;
+  reviewLiveVersion?: (game: import('../games/games.js').GameRow, ticket: string) => Promise<string>;
   config: {
     internalToken: string;
+    artifactProofSecret?: string;
     jobTokenSecret: string;
     blobSigningKey: string;
     appOrigin: string;
+    previewOrigins?: readonly string[];
     publicOrigin: string;
     roomsInternalUrl: string;
     roomsInternalSecret: string;
@@ -27,11 +39,20 @@ export interface AppDeps {
     // The main instance repository, parsed from OGM_INSTANCE_REPO.
     instanceRepo: { owner: string; name: string };
     qaInstanceRepo?: { owner: string; name: string };
+    qaAiurReleaseDir?: string;
     coreRepo?: { owner: string; name: string };
     pcCoreRepo?: { owner: string; name: string };
     instanceOwnerId?: string;
     gamesRoot: string;
+    newGameLogoWorkspace?: string;
+    assetsRoot?: string;
+    // Off until #1505 ships private releases and their backfill: the game's tested main build is its playable build.
+    artifactReleaseGate?: boolean;
+    gameReleaseCheck?: boolean;
+    requireGameGrants?: boolean;
+    allowLegacyFrameAssets?: boolean;
     vapidKeyFile: string;
+    assetWatchToken?: string;
     vapidSubject: string;
     // Build chat: the relay starts only with a workspaces root; the progress poller only with a period.
     builderWorkspacesRoot?: string;
@@ -49,12 +70,17 @@ export interface AppDeps {
     voiceInternalSecret?: string;
     narrationConcurrency: number;
     defaultDailyAllowanceMicroUsd: number;
+    creatorJobLimit: number;
     defaultDailyAllowanceConfigured?: boolean;
     resetZoneDefault: string;
+    testerNewGamesPerDay?: number;
+    plannerTicketLimit?: number;
     intakeDir?: string;
     reportBundleMaxBytes: number;
     blobPutMaxBytes: number;
   };
+  /** Override the review feed log destination for an isolated host. */
+  reviewLogPath?: string;
   blobStore: BlobStore;
   events: AppEvents;
   registry: Registry;
@@ -66,5 +92,11 @@ export interface AppDeps {
 }
 
 export type ApiBindings = {
-  Variables: { deps: AppDeps; principal: Principal; requestId: string };
+  Variables: {
+    deps: AppDeps;
+    principal: Principal;
+    requestId: string;
+    agentAuthenticated: boolean;
+    sessionId?: string;
+  };
 };

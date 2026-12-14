@@ -15,7 +15,7 @@ log=$scratch/tailscale.log
 mkdir -p "$env_dir" "$fake_bin"
 
 # A secret sits next to each port so the test can prove the script never echoes it.
-printf 'OGM_API_PORT=3100\nOGM_SESSION_SECRET=do-not-print\n' > "$env_dir/api.env"
+printf 'OGM_API_PORT=3101\nOGM_PUBLIC_API_PORT=3100\nOGM_SESSION_SECRET=do-not-print\n' > "$env_dir/api.env"
 printf 'OGM_ROOMS_PORT="3200"\n' > "$env_dir/rooms.env"
 printf 'OGM_VOICE_PORT=3300\n' > "$env_dir/voice-host.env"
 printf 'OGM_GAMES_PORT=3400\n' > "$env_dir/games.env"
@@ -63,6 +63,14 @@ run_ingress --dry-run > "$scratch/dry.out"
 assert_grep 'tailscale funnel --bg --yes --https=8443 --set-path=/ws/voice http://127.0.0.1:3300' "$scratch/dry.out"
 assert_grep 'tailscale funnel --bg --yes --https=10000 http://127.0.0.1:3400' "$scratch/dry.out"
 assert_not_grep 'do-not-print' "$scratch/dry.out"
+
+# Refuse a configuration that exposes the private API listener through Funnel.
+printf 'OGM_API_PORT=3100\nOGM_PUBLIC_API_PORT=3100\n' > "$env_dir/api.env"
+if run_ingress --dry-run > /dev/null 2> "$scratch/same-port.err"; then
+  fail "matching public and private API ports should fail"
+fi
+assert_grep 'public and private API ports must differ' "$scratch/same-port.err"
+printf 'OGM_API_PORT=3101\nOGM_PUBLIC_API_PORT=3100\nOGM_SESSION_SECRET=do-not-print\n' > "$env_dir/api.env"
 
 # Dry run names the app/games origin pair; a missing web.env shows as unset instead of failing.
 assert_grep 'web.env VITE_GAMES_ORIGIN=<unset>' "$scratch/dry.out"
@@ -136,4 +144,20 @@ assert_grep '/auth/*  https://<tailnet-host>:8443/auth/:splat  200' "$doc"
 assert_grep 'frame-src https://<tailnet-host>:10000' "$doc"
 assert_grep 'wss://<tailnet-host>:8443' "$doc"
 
+# The internal app preview (#1660) mounts on 8444 only when web.env names its port, and never through Funnel.
+printf 'OGM_WEB_PREVIEW_PORT=3500\n' >> "$env_dir/web.env"
+: > "$log"
+run_ingress > /dev/null
+assert_grep 'serve --bg --yes --https=8444 http://127.0.0.1:3500' "$log"
+assert_not_grep 'funnel --bg --yes --https=8444' "$log"
+: > "$log"
+run_ingress --off > /dev/null
+assert_grep 'serve --yes --https=8444 off' "$log"
+printf 'OGM_WEB_PREVIEW_PORT=nope\n' >> "$env_dir/web.env"
+if run_ingress --dry-run > /dev/null 2> "$scratch/preview.err"; then
+  fail "an invalid preview port should fail"
+fi
+assert_grep 'OGM_WEB_PREVIEW_PORT' "$scratch/preview.err"
+
 printf 'ingress: ok\n'
+

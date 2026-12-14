@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import type { GameCommand, ReviewDraftDeck, ReviewDraftsPage } from '@ogm/contracts';
 
 import { api } from '../../lib/api/client';
+import { withDeadline } from '../../lib/api/deadline';
 import { deckReducer, initialDeck, type DeckAction, type DeckState } from './review';
 
 // Every review's votes are a draft until the deck answers the Command. Moving to the next question, back to the rows
@@ -12,7 +13,7 @@ import { deckReducer, initialDeck, type DeckAction, type DeckState } from './rev
 // vote is saved on the server as it is cast (#631) so a reload or another device keeps them too.
 // A Command reopened at a new version is a new question: its key carries the version, so an old draft never answers
 // it.
-export type ReviewDraft = { deck: DeckState; sent: boolean };
+export type ReviewDraft = { deck: DeckState; sent: boolean; picture?: string };
 
 type DraftStore = { drafts: Record<string, ReviewDraft> };
 
@@ -43,6 +44,21 @@ export function useDeckDraft(command: GameCommand): [DeckState, (action: DeckAct
   return [deck, dispatch];
 }
 
+// The picture screen keeps its tentative choice when the creator skips and returns. Its choice stays separate from
+// the deck's votes so visiting the same Command from another entry point cannot count an unsent choice as a vote.
+export function usePictureChoiceDraft(command: GameCommand): [string | undefined, (optionId: string) => void] {
+  const key = draftKey(command);
+  const { picture } = useReviewDraft(command);
+  const select = useCallback(
+    (optionId: string) =>
+      useDraftStore.setState((store) => ({
+        drafts: { ...store.drafts, [key]: { ...(store.drafts[key] ?? EMPTY), picture: optionId } },
+      })),
+    [key],
+  );
+  return [picture, select];
+}
+
 // Whether this question's answer already went out: the screen then shows it as sent instead of a deck to answer again.
 export function useIsSent(command: GameCommand | undefined): boolean {
   return useDraftStore((store) => (command === undefined ? false : (store.drafts[draftKey(command)]?.sent ?? false)));
@@ -60,20 +76,23 @@ export function markSent(command: GameCommand): void {
 export function reopenDraft(command: GameCommand): void {
   const key = draftKey(command);
   useDraftStore.setState((store) => ({
-    drafts: { ...store.drafts, [key]: { ...(store.drafts[key] ?? EMPTY), deck: initialDeck() } },
+    drafts: { ...store.drafts, [key]: { ...(store.drafts[key] ?? EMPTY), deck: initialDeck(), picture: undefined } },
   }));
 }
 
 // A row's state in the inbox: untouched, started (some cards judged) or sent.
 export function draftState(draft: ReviewDraft): 'open' | 'draft' | 'sent' {
   if (draft.sent) return 'sent';
-  return draft.deck.cards.length > 0 ? 'draft' : 'open';
+  return draft.deck.cards.length > 0 || draft.picture !== undefined ? 'draft' : 'open';
 }
 
 // The part of a deck the server keeps: the votes and their reasons. An open reason sheet's words are saved once it
 // closes onto the card.
-function serverDeck(deck: DeckState): ReviewDraftDeck {
+function serverDeck(deck: DeckState, picture?: string): ReviewDraftDeck {
   return {
+    reReview: deck.reReview,
+    ...(deck.note.trim() ? { note: deck.note.trim() } : {}),
+    ...(picture === undefined ? {} : { picture }),
     cards: deck.cards.map(({ optionId, verdict, reason }) => ({
       option_id: optionId,
       verdict,
@@ -89,9 +108,10 @@ const queues = new Map<string, Promise<unknown>>();
 
 const draftsPath = (gameId: string) => `/games/${encodeURIComponent(gameId)}/review-drafts`;
 
-export function saveDraft(gameId: string, command: GameCommand, deck: DeckState): void {
+export function saveDraft(gameId: string, command: GameCommand): void {
   const key = draftKey(command);
-  const body = serverDeck(deck);
+  const { deck, picture } = useDraftStore.getState().drafts[key] ?? EMPTY;
+  const body = serverDeck(deck, picture);
   const signature = JSON.stringify(body);
   if ((saved.get(key) ?? JSON.stringify(serverDeck(initialDeck()))) === signature) return;
   saved.set(key, signature);
@@ -112,11 +132,22 @@ export function hydrateDrafts(drafts: ReviewDraftsPage['drafts']): void {
     const next = { ...store.drafts };
     for (const { key, deck } of drafts) {
       if (next[key] !== undefined) continue;
-      saved.set(key, JSON.stringify(deck));
+      saved.set(
+        key,
+        JSON.stringify({
+          reReview: deck.reReview ?? false,
+          ...(deck.note ? { note: deck.note } : {}),
+          ...(deck.picture === undefined ? {} : { picture: deck.picture }),
+          cards: deck.cards,
+        }),
+      );
       next[key] = {
         sent: false,
+        picture: deck.picture,
         deck: {
           ...initialDeck(),
+          reReview: deck.reReview ?? false,
+          note: deck.note ?? '',
           cards: deck.cards.map(({ option_id, verdict, reason }) => ({
             optionId: option_id,
             verdict,
@@ -130,16 +161,18 @@ export function hydrateDrafts(drafts: ReviewDraftsPage['drafts']): void {
 }
 
 // Loads the signed-in creator's drafts for the game once per screen.
-export function useServerDrafts(gameId: string): void {
-  const { data } = useQuery({
+export function useServerDrafts(gameId: string) {
+  const { data, isPending } = useQuery({
     queryKey: ['review-drafts', gameId],
-    queryFn: () => api<ReviewDraftsPage>(draftsPath(gameId)),
+    queryFn: ({ signal }) =>
+      withDeadline(signal, (requestSignal) => api<ReviewDraftsPage>(draftsPath(gameId), { signal: requestSignal })),
     retry: false,
     staleTime: Infinity,
   });
   useEffect(() => {
     if (data !== undefined) hydrateDrafts(data.drafts);
   }, [data]);
+  return isPending;
 }
 
 // Drafts are the signed-in creator's own: signing out clears them so the next person on the device starts clean.

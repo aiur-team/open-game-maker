@@ -3,8 +3,11 @@ import { keepReviewCard } from './retention.ts';
 
 /** Creator-facing cards need review media or a playable/review link. */
 export function isReviewable(card: Card): boolean {
+  if (card.requiresPlay && !card.play && !card.playUnchecked) return false;
   return !!(
     card.play ||
+    card.playUnchecked ||
+    card.appPreview ||
     card.link ||
     card.shared.length ||
     card.options.some((option) => option.media.length) ||
@@ -20,10 +23,16 @@ export function selectCards(
   picks: Record<string, number>,
   now: number,
   baselines: Record<string, { at: number; card: Card }> = {},
+  blockedKeys: ReadonlySet<string> = new Set(),
 ): Card[] {
-  const byKey = new Map(open.map((card) => [card.key, card]));
+  const byKey = new Map(open.filter((card) => !blockedKeys.has(card.key)).map((card) => [card.key, card]));
   for (const card of previous) {
-    if (!byKey.has(card.key) && picks[card.key] !== undefined && keepReviewCard(picks[card.key], now)) {
+    if (
+      !blockedKeys.has(card.key) &&
+      !byKey.has(card.key) &&
+      picks[card.key] !== undefined &&
+      keepReviewCard(picks[card.key], now)
+    ) {
       byKey.set(card.key, card);
     }
   }
@@ -38,7 +47,8 @@ export function selectCards(
         value.groups,
         value.rows,
         value.shared,
-        value.link,
+        value.appPreview ?? value.link,
+        value.appPreview && value.link !== value.appPreview ? value.link : undefined,
         value.play,
         value.take,
       ]);
@@ -57,5 +67,5 @@ export function selectCards(
 /** JSON is inert inside the script element even when a title contains HTML. */
 export function renderPage(template: string, cards: Card[]): string {
   if (!template.includes('__DATA__')) throw new Error('Review page template is missing its data placeholder');
-  return template.replace('__DATA__', JSON.stringify(cards).replaceAll('</', '<\\/'));
+  return template.replace('__DATA__', () => JSON.stringify(cards).replaceAll('</', '<\\/'));
 }

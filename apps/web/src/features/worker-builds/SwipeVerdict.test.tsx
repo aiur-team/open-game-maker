@@ -1,10 +1,22 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SwipeVerdict } from './SwipeVerdict';
+import { rawControls } from '../../test/library-controls';
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+it('prevents native image dragging from cancelling a swipe', () => {
+  render(
+    <SwipeVerdict disabled={false} onSend={vi.fn()}>
+      <img src="/art.png" alt="Artwork" />
+    </SwipeVerdict>,
+  );
+  const drag = new Event('dragstart', { bubbles: true, cancelable: true });
+  fireEvent(screen.getByAltText('Artwork'), drag);
+  expect(drag.defaultPrevented).toBe(true);
 });
 
 it('lets a right swipe be undone before the verdict is sent', async () => {
@@ -36,7 +48,7 @@ it('opens notes on a left swipe and sends them after the undo window', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Send changes' }));
   expect(send).not.toHaveBeenCalled();
   await act(async () => vi.advanceTimersByTimeAsync(5000));
-  expect(send).toHaveBeenCalledWith('needs_work', 'Try blue');
+  expect(send).toHaveBeenCalledWith('needs_work', 'Try blue', false);
 });
 
 it('opens an image on tap without sending a verdict', () => {
@@ -123,4 +135,46 @@ it('allows an audio card to be swiped outside its native controls', () => {
   fireEvent.pointerDown(card, { pointerId: 1, clientX: 10, clientY: 100, isPrimary: true });
   fireEvent.pointerUp(card, { pointerId: 1, clientX: 120, clientY: 100 });
   expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+});
+
+it('sends an explicitly requested re-review after the undo window', async () => {
+  vi.useFakeTimers();
+  const send = vi.fn().mockResolvedValue(undefined);
+  render(
+    <SwipeVerdict disabled={false} onSend={send}>
+      <div>Media</div>
+    </SwipeVerdict>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
+  const checkbox = screen.getByRole('checkbox', { name: 'Re-review' });
+  expect(checkbox).not.toBeChecked();
+  fireEvent.click(checkbox);
+  fireEvent.click(screen.getByRole('button', { name: 'Send changes' }));
+  await act(async () => vi.advanceTimersByTimeAsync(5000));
+  expect(send).toHaveBeenCalledWith('needs_work', '', true);
+});
+
+it('builds the verdict orbs, the notes sheet and the zoom sheet from the UI library', () => {
+  render(
+    <SwipeVerdict disabled={false} onSend={vi.fn()}>
+      <div className="review-deck-playable">
+        <img src="/art.png" alt="Artwork" />
+      </div>
+    </SwipeVerdict>,
+  );
+  for (const name of ['Undo', 'Needs changes', 'Looks good'])
+    expect(screen.getByRole('button', { name })).toHaveClass('ogm-glass-orb');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
+  const notes = screen.getByRole('dialog', { name: 'Needs changes' });
+  expect(notes).toHaveClass('ogm-glass-sheet');
+  expect(screen.getByLabelText('Note (optional)')).toHaveClass('ogm-glass-input');
+  expect(screen.getByRole('button', { name: 'Send changes' })).toHaveClass('ogm-glass-button');
+  expect(rawControls()).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  fireEvent.keyDown(screen.getByLabelText('Review media; press Enter to zoom an image'), { key: 'Enter' });
+  expect(screen.getByRole('dialog', { name: 'Review image' })).toHaveClass('ogm-glass-sheet');
+  expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-button');
+  expect(rawControls()).toEqual([]);
 });

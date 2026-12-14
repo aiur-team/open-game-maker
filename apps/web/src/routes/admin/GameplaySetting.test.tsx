@@ -30,4 +30,11 @@ describe('paid APIs during gameplay', () => {
     expect(box).toBeChecked();
     expect(box).toBeDisabled();
   });
+
+  it('is the library checkbox on a library card (core #2423)', () => {
+    render(<GameplayToggle allowed={false} busy={false} onChange={vi.fn()} />);
+    const box = screen.getByRole('checkbox', { name: 'Allow paid APIs during gameplay' });
+    expect(box.closest('label')).toHaveClass('ogm-glass-checkbox');
+    expect(box.closest('.admin-switch')).toHaveClass('ogm-glass-pane');
+  });
 });

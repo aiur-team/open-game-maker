@@ -6,28 +6,26 @@ import type { AppDeps } from '../src/app/types.js';
 import { makeApp } from './helpers.js';
 
 const ids = {
-  family: 'f_30000000-0000-4000-8000-000000000001',
-  otherFamily: 'f_40000000-0000-4000-8000-000000000001',
+  otherGame: 'g_40000000-0000-4000-8000-000000000001',
   user: 'u_30000000-0000-4000-8000-000000000001',
   game: 'g_30000000-0000-4000-8000-000000000001',
   job: 'j_30000000-0000-4000-8000-000000000001',
 };
 
 function registerAdmin(deps: AppDeps, role: 'admin' | 'none' = 'admin') {
-  deps.registry.principalResolvers.push(async (c) =>
-    c.req.header('x-test-user')
-      ? {
-          kind: 'user',
-          userId: ids.user,
-          displayName: 'Test User',
-          familyId: ids.family,
-          platformRole: role,
-          capability: 'creator',
-        }
-      : null,
-  );
+  deps.registry.principalResolvers.push(async (c) => {
+    if (!c.req.header('x-test-user')) return null;
+    c.set('agentAuthenticated', true);
+    return {
+      kind: 'user',
+      userId: ids.user,
+      displayName: 'Test User',
+      platformRole: role,
+      capability: 'creator',
+    };
+  });
   deps.registry.gameResolver = async (gameId) =>
-    gameId === ids.game ? { familyId: ids.family, ownerId: ids.user, visibility: 'private' } : null;
+    gameId === ids.game ? { ownerId: ids.user, visibility: 'private' } : null;
 }
 
 function insert(
@@ -37,7 +35,7 @@ function insert(
     ts: string;
     boundary: 'start' | 'end' | 'point';
     activity?: string;
-    family?: string;
+    game?: string;
     job?: string | null;
     principalKind?: 'job' | 'user';
     principalId?: string;
@@ -48,16 +46,15 @@ function insert(
   deps.sqlite
     .prepare(
       `INSERT INTO activity_events
-       (id, ts, received_at, family_id, game_id, job_id, actor, activity, boundary, source, meta_json,
+       (id, ts, received_at, game_id, job_id, actor, activity, boundary, source, meta_json,
         principal_kind, principal_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)`,
     )
     .run(
       input.id,
       input.ts,
       input.ts,
-      input.family ?? ids.family,
-      ids.game,
+      input.game ?? ids.game,
       input.job === undefined ? ids.job : input.job,
       principalKind === 'job' ? 'agent' : 'human',
       input.activity ?? 'playtesting',
@@ -70,14 +67,9 @@ function insert(
 
 function insertJob(deps: AppDeps, usageMicroUsd: number): void {
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.user, createdAt: '2026-11-01T00:00:00.000Z' })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.user,
       title: 'Game',
       visibility: 'private',
@@ -91,7 +83,6 @@ function insertJob(deps: AppDeps, usageMicroUsd: number): void {
       id: ids.job,
       gameId: ids.game,
       branchId: 'main',
-      familyId: ids.family,
       creatorId: ids.user,
       kind: 'feature',
       complexity: 1,
@@ -109,7 +100,7 @@ function insertJob(deps: AppDeps, usageMicroUsd: number): void {
 }
 
 describe('GET /api/v1/analytics/rollups', () => {
-  it('aggregates paired and point events with zero defaults inside one family', async () => {
+  it('aggregates paired and point events with zero defaults inside one game', async () => {
     const { app, deps } = await makeApp();
     registerAdmin(deps);
     insert(deps, { id: 'i_30000000-0000-4000-8000-000000000001', ts: '2026-11-01T01:00:00Z', boundary: 'start' });
@@ -125,7 +116,7 @@ describe('GET /api/v1/analytics/rollups', () => {
       id: 'i_40000000-0000-4000-8000-000000000001',
       ts: '2026-11-01T01:00:01Z',
       boundary: 'point',
-      family: ids.otherFamily,
+      game: ids.otherGame,
     });
 
     const params = new URLSearchParams({
@@ -174,7 +165,7 @@ describe('GET /api/v1/analytics/rollups', () => {
     deps.sqlite.close();
   });
 
-  it('uses optional job creator ownership and usage without crossing families', async () => {
+  it('uses optional job creator ownership and usage', async () => {
     const { app, deps } = await makeApp();
     registerAdmin(deps);
     insertJob(deps, 3456);
@@ -212,14 +203,11 @@ describe('GET /api/v1/analytics/rollups', () => {
       (await app.request(`/api/v1/analytics/rollups?${invalidRange}`, { headers: { 'x-test-user': '1' } })).status,
     ).toBe(400);
 
-    deps.registry.gameResolver = async () => ({
-      familyId: ids.otherFamily,
-      ownerId: ids.user,
-      visibility: 'private',
-    });
-    expect(
-      (await app.request(`/api/v1/analytics/rollups?${gameParams}`, { headers: { 'x-test-user': '1' } })).status,
-    ).toBe(403);
+    // An unknown game is refused, not answered with an empty rollup.
+    deps.registry.gameResolver = async () => null;
+    const unknown = await app.request(`/api/v1/analytics/rollups?${gameParams}`, { headers: { 'x-test-user': '1' } });
+    expect(unknown.status).toBe(403);
+    expect(await unknown.json()).toEqual({ error: 'game_unresolved' });
     deps.sqlite.close();
   });
 });

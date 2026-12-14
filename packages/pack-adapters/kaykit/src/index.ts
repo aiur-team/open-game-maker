@@ -16,4 +16,5 @@ export {
 } from './kit-placer.js';
 export { kitPiece } from './kit-piece.js';
 export { parseKitMap, writeKitMap, type KitMap, type KitPlacement } from './map.js';
+export { scatterKit, type KitDressing } from './scatter.js';
 export { kitPalette, type PaletteEntry } from './palette.js';

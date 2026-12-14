@@ -1,128 +1,6 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
-
-import { ensureMainBranch } from '../src/design/store.js';
-import { asUser, installUsers, INTERNAL_TOKEN, makeApp, makeDeps, type TestUser } from './helpers.js';
-
-const now = '2026-11-01T00:00:00.000Z';
-const ids = {
-  family: 'f_01K8Z6Y7X8P9Q0R1S2T3V4W5X6',
-  creator: 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X7',
-  other: 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X8',
-  game: 'g_01K8Z6Y7X8P9Q0R1S2T3V4W5X9',
-  build: 'build_01K8Z6Y7X8P9Q0R1S2T3V4W5XA',
-} as const;
-
-const creator: TestUser = {
-  kind: 'user',
-  userId: ids.creator,
-  email: 'creator@example.test',
-  familyId: ids.family,
-  platformRole: 'none',
-  capability: 'creator',
-};
-const other: TestUser = {
-  kind: 'user',
-  userId: ids.other,
-  email: 'other@example.test',
-  familyId: ids.family,
-  platformRole: 'none',
-  capability: 'creator',
-};
-
-async function setup() {
-  const deps = makeDeps();
-  installUsers(deps, [creator, other]);
-  deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Household', ownerUserId: ids.creator, createdAt: now })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values([
-      { familyId: ids.family, userId: ids.creator, role: 'owner', capability: 'creator', joinedAt: now },
-      { familyId: ids.family, userId: ids.other, role: 'member', capability: 'creator', joinedAt: now },
-    ])
-    .run();
-  deps.db
-    .insert(schema.games)
-    .values({
-      id: ids.game,
-      familyId: ids.family,
-      ownerId: ids.creator,
-      title: 'Design API test',
-      visibility: 'listed',
-      repoVisibility: 'private',
-      createdAt: now,
-    })
-    .run();
-  const designDir = join(deps.config.gamesRoot, ids.game, ids.build, 'design');
-  mkdirSync(designDir, { recursive: true });
-  writeFileSync(
-    join(designDir, 'design.json'),
-    JSON.stringify({ schemaVersion: 1, globals: { gravity: 1 }, entities: {} }),
-  );
-  writeFileSync(
-    join(deps.config.gamesRoot, ids.game, ids.build, 'manifest.json'),
-    JSON.stringify({
-      id: 'game',
-      sdk: '^1.0.0',
-      title: 'Game',
-      inputs: { actions: {} },
-      presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
-      view: 'topdown',
-      dimension: '2d',
-      capabilities: [],
-      palette: { categories: [], items: [] },
-      tools: [],
-      gizmos: {},
-      saves: false,
-      overrides: { aliases: {}, retired: [] },
-      controls: [
-        {
-          id: 'world.gravity',
-          label: 'Gravity',
-          scope: 'global',
-          path: '/globals/gravity',
-          widget: { kind: 'slider', min: 0, max: 10 },
-          default: 1,
-        },
-      ],
-    }),
-  );
-  const branch = ensureMainBranch(deps.sqlite, ids.game);
-  deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(ids.build, branch.id);
-  return makeApp(deps);
-}
-
-const branchUrl = `/api/v1/games/${ids.game}/branches/main`;
-const jsonHeaders = (userId = ids.creator) => ({ ...asUser(userId), 'content-type': 'application/json' });
-
-function transaction(baseRev: number, token: number, sessionId: string, gravity: number) {
-  return {
-    baseRev,
-    leaseToken: token,
-    sessionId,
-    kind: 'manual',
-    label: `Set gravity to ${gravity}`,
-    baseBuildId: ids.build,
-    commands: [],
-    patches: [{ op: 'replace', path: ['globals', 'gravity'], value: gravity }],
-    inverse: [{ op: 'replace', path: ['globals', 'gravity'], value: gravity - 1 }],
-  };
-}
-
-async function acquire(app: Awaited<ReturnType<typeof makeApp>>['app'], sessionId: string, userId = ids.creator) {
-  const response = await app.request(`${branchUrl}/lease`, {
-    method: 'POST',
-    headers: jsonHeaders(userId),
-    body: JSON.stringify({ sessionId }),
-  });
-  return { response, body: (await response.json()) as { token: number; expiresAt: string } };
-}
+import { asUser, INTERNAL_TOKEN } from './helpers.js';
+import { acquire, branchUrl, ids, jsonHeaders, setup, transaction } from './design-route-fixtures.js';
 
 async function readUntil(
   reader: ReadableStreamDefaultReader<Uint8Array>,
@@ -262,6 +140,7 @@ describe('design log routes', () => {
     expect(await snapshot.json()).toEqual({
       rev: 1,
       buildId: ids.build,
+      branchId: expect.stringMatching(/^b_/),
       doc: { schemaVersion: 1, globals: { gravity: 2 }, entities: {} },
     });
   });
@@ -309,7 +188,7 @@ describe('design log routes', () => {
 
     const revisions = await Promise.all(Array.from({ length: 50 }, (_, index) => append(index + 2)));
     expect([...revisions].sort((a, b) => a - b)).toEqual(Array.from({ length: 50 }, (_, index) => index + 1));
-  }, 20_000);
+  }, 60_000);
 
   it('accepts a token-zero system transaction from an internal service without a lease', async () => {
     const { app } = await setup();

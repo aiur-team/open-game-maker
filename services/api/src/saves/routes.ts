@@ -4,20 +4,20 @@ import { z } from 'zod';
 import { SAVES_ROUTE, StableIdSchema, type Principal } from '@ogm/contracts';
 import { authorize } from '@ogm/policy';
 
-import { actorFromPrincipal, requireAuthorization } from '../accounts/families.js';
+import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { resolveBranch } from '../design/store.js';
-import { findGameForFamily, hasGameGrant } from '../games/games.js';
+import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
 import { LeaseHeld, LeaseMismatch, acquirePlayLease, heartbeatPlayLease } from './lease.js';
 import { deriveSaveStatus } from './status.js';
 import {
   SaveNotFound,
   StaleRevision,
   getSaveRevision,
-  listCompatibleRevisions,
+  listSaveRevisionSummaries,
   listSaveSlots,
   putSaveRevision,
   type SaveSlotId,
@@ -32,6 +32,7 @@ const reasonSchema = z.enum(['pause', 'checkpoint', 'interval', 'hidden', 'manua
 const listQuery = z.object({
   schema: z.coerce.number().int().nonnegative().optional(),
   migratesFrom: z.coerce.number().int().nonnegative().optional(),
+  historyFor: slotSchema.optional(),
 });
 const revisionQuery = z.object({ revision: z.coerce.number().int().positive().optional() });
 const leaseBody = z
@@ -55,14 +56,19 @@ function playableGame(c: Parameters<typeof requirePrincipal>[0]): {
   principal: Extract<Principal, { kind: 'user' }>;
   gameId: string;
 } {
+  c.header('Cache-Control', 'private, no-store');
   const principal = requirePrincipal(c, ['user']);
-  const game = findGameForFamily(c.get('deps').db, routeParam(c, 'gameId'), principal.familyId);
+  const expectedUserId = c.req.header('x-ogm-expected-user-id');
+  if (expectedUserId !== undefined && expectedUserId !== principal.userId)
+    throw new HttpError(409, 'save_account_changed');
+  const game = findVisibleGame(c.get('deps').db, routeParam(c, 'gameId'), actorFromPrincipal(principal));
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {
-      familyId: game.familyId,
       ownerId: game.ownerId,
       visibility: game.visibility,
+      releaseState: game.releaseState,
       granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),
+      gameAccess: getGameAccess(c.get('deps').db, game.id, principal.userId),
     }),
   );
   return { principal, gameId: game.id };
@@ -124,12 +130,30 @@ const saves = new Hono<ApiBindings>();
 saves.get('/', (c) => {
   const { principal, gameId } = playableGame(c);
   const query = parseQuery(c, listQuery);
-  const slots = listSaveSlots(c.get('deps').sqlite, principal.userId, gameId).map(({ headSchema, ...slot }) => {
+  const { sqlite } = c.get('deps');
+  const slots = listSaveSlots(sqlite, principal.userId, gameId).map(({ headSchema, ...slot }) => {
     const schema = query.schema ?? headSchema;
+    const revisions = listSaveRevisionSummaries(
+      sqlite,
+      principal.userId,
+      gameId,
+      slot.slotId,
+      query.historyFor === slot.slotId
+        ? { before: slot.headRevision, schema, migratesFrom: query.migratesFrom }
+        : undefined,
+    );
     return {
       ...slot,
+      releaseVersion: revisions.find((revision) => revision.revision === slot.headRevision)?.releaseVersion,
       status: deriveSaveStatus(headSchema, schema, query.migratesFrom),
-      olderCompatible: listCompatibleRevisions(c.get('deps').sqlite, principal.userId, gameId, slot.slotId, schema),
+      // The SDK consumes the revision numbers from this existing field.
+      olderCompatible: revisions.filter((revision) => revision.saveSchemaVersion <= schema).map((row) => row.revision),
+      earlierRevisions: revisions.flatMap(({ saveSchemaVersion, ...revision }) => {
+        const status = deriveSaveStatus(saveSchemaVersion, schema, query.migratesFrom);
+        return revision.revision < slot.headRevision && (status === 'ok' || status === 'needs_migration')
+          ? [{ ...revision, status }]
+          : [];
+      }),
     };
   });
   return c.json({ slots });

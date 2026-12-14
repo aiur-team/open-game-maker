@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+# A single service drains persisted requests; failures are recorded and infrastructure timeouts are retried.
+set -uo pipefail
+[[ $# == 2 && $1 == --repo && -n $2 ]] || exit 64
+repo=$2
+root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+queue=$root/catalogue-requests
+logs=$root/catalogue
+umask 077
+mkdir -p "$queue" "$logs" || exit 1
+scope=$(printf '%s' "$root" | sha256sum) || exit 1
+scope=${scope%% *}
+attention=${HS_ATTENTION:-${OGM_QA_ATTENTION:-}}
+if [[ -z $attention && -f $root/attention-path ]]; then IFS= read -r attention < "$root/attention-path" || :; fi
+shopt -s nullglob
+save_attempts() {
+  local tmp
+  tmp=$(mktemp "$logs/.attempts.XXXXXXXXXX") || return 1
+  printf '%s\n' "$1" > "$tmp" && mv -f -- "$tmp" "$state"
+}
+report_failure() {
+  local message
+  message="qa-catalogue-check triggered by $sha failed or needs retry (exit $1): $log [catalogue:$scope:$epoch]"
+  [[ -z ${2:-} ]] || message="qa-catalogue-check triggered by $sha failed: $2: $log [catalogue:$scope:$epoch]"
+  if [[ -z $attention ]]; then printf '%s\n' "$message" >&2; return 1; fi
+  if [[ ! -f $attention ]] || ! grep -Fq "[catalogue:$scope:$epoch]" "$attention"; then
+    printf '%s %s\n' "$(date -u +%FT%TZ)" "$message" >> "$attention" || return 1
+  fi
+}
+requests=("$queue"/tick.*)
+while ((${#requests[@]})); do
+  read -r sha event < "${requests[0]}" || exit 1
+  [[ $sha =~ ^[0-9a-f]{7,40}$ ]] || exit 64
+  event=${event:-legacy}
+  [[ $event =~ ^[a-z0-9-]{1,100}$ ]] || exit 64
+  # Deploy and review hooks may enqueue different abbreviations of the same commit.
+  resolved=$(git -C "$repo" rev-parse --verify "${sha}^{commit}" 2>/dev/null) && sha=$resolved
+  # This attempt's lines start here; the cause of an incomplete verdict is read from them.
+  start=0
+  [[ ! -f $logs/$sha.log ]] || start=$(wc -c < "$logs/$sha.log")
+  session=${OGM_QA_SESSION_CMD:-$repo/ops/bin/ogm-qa-session}
+  identity=$("${OGM_QA_IDENTITY_CMD:-$repo/ops/bin/ogm-qa-catalogue-identity.ts}" 2>> "$logs/$sha.log") || identity=
+  if [[ -z $identity ]]; then
+    timeout --kill-after=10 120 "$session" >> "$logs/$sha.log" 2>&1 || :
+    identity=$("${OGM_QA_IDENTITY_CMD:-$repo/ops/bin/ogm-qa-catalogue-identity.ts}" 2>> "$logs/$sha.log") || identity=
+  fi
+  epoch=unknown.$sha
+  identity_pending=false
+  old_web= old_api= generation=0
+  [[ ! -f $logs/current ]] || read -r old_web old_api generation < "$logs/current"
+  [[ $generation =~ ^[0-9]+$ ]] || exit 70
+  if [[ $identity =~ ^([0-9a-f]{40})\ ([0-9a-f]{40})$ ]]; then
+    web=${BASH_REMATCH[1]} api=${BASH_REMATCH[2]}
+    if [[ $event == api-* ]]; then
+      [[ $sha == "$api" ]] || git -C "$repo" merge-base --is-ancestor "$sha" "$api" 2>/dev/null || identity_pending=true
+    elif [[ $event == web-* ]]; then
+      [[ $sha == "$web" ]] || git -C "$repo" merge-base --is-ancestor "$sha" "$web" 2>/dev/null || identity_pending=true
+    elif [[ $sha != "$web" && $sha != "$api" ]] && ! git -C "$repo" merge-base --is-ancestor "$sha" "$web" 2>/dev/null && ! git -C "$repo" merge-base --is-ancestor "$sha" "$api" 2>/dev/null; then
+      identity_pending=true
+    fi
+    if [[ $web != "$old_web" || $api != "$old_api" ]]; then
+      generation=$((generation + 1))
+      marker=$(mktemp "$logs/.current.XXXXXXXXXX") || exit 70
+      printf '%s %s %s\n' "$web" "$api" "$generation" > "$marker" && mv -f -- "$marker" "$logs/current" || exit 70
+    fi
+    epoch=$generation
+    [[ $identity_pending == false ]] || epoch=unknown.$sha
+    unresolved=$logs/deployment.unknown.$sha
+    [[ ! -f $unresolved.$event.state ]] || unresolved=$unresolved.$event
+    unresolved_event=
+    [[ ! -f $unresolved.event ]] || IFS= read -r unresolved_event < "$unresolved.event"
+    if [[ $identity_pending == false && -f $unresolved.state && ! -f $logs/deployment.$epoch.state && ( $event == legacy || $event == "$unresolved_event" ) ]]; then
+      mv -- "$unresolved.state" "$logs/deployment.$epoch.state" || exit 70
+      if [[ -f $unresolved.reported ]]; then
+        mv -- "$unresolved.reported" "$logs/deployment.$epoch.reported" || exit 70
+      fi
+      if [[ -f $unresolved.trigger ]]; then
+        mv -- "$unresolved.trigger" "$logs/deployment.$epoch.trigger" || exit 70
+      fi
+      if [[ -f $unresolved.event ]]; then
+        mv -- "$unresolved.event" "$logs/deployment.$epoch.event" || exit 70
+      fi
+    fi
+  elif [[ -n $old_web ]] && { [[ $sha == "$old_web" || $sha == "$old_api" ]] || git -C "$repo" merge-base --is-ancestor "$sha" "$old_web" 2>/dev/null || git -C "$repo" merge-base --is-ancestor "$sha" "$old_api" 2>/dev/null; }; then
+    prior=
+    [[ ! -f $logs/deployment.$generation.state ]] || IFS= read -r prior < "$logs/deployment.$generation.state"
+    prior_trigger=
+    [[ ! -f $logs/deployment.$generation.trigger ]] || IFS= read -r prior_trigger < "$logs/deployment.$generation.trigger"
+    prior_event=
+    [[ ! -f $logs/deployment.$generation.event ]] || IFS= read -r prior_event < "$logs/deployment.$generation.event"
+    distinct=false
+    [[ $event != api-* || $sha == "$old_api" ]] || distinct=true
+    [[ $event != web-* || $sha == "$old_web" ]] || distinct=true
+    if [[ ( $prior == 3 || $prior == passed ) && ( ( $event == legacy && $sha == "$prior_trigger" ) || ( $event != legacy && $distinct == false ) || ( $event == "$prior_event" && $sha == "$prior_trigger" ) ) ]]; then
+      # Identity is unavailable, so do not turn an exhausted SHA into a new audit.
+      if [[ $prior == 3 ]]; then
+        printf '%s catalogue verdict incomplete: deployment identity unavailable; previous failure already reported\n' "$(date -u +%FT%TZ)" >> "$logs/$sha.log" || exit 70
+      fi
+      rm -f -- "$logs/incomplete.$sha" && rm -- "${requests[0]}" || exit 1
+      requests=("$queue"/tick.*)
+      continue
+    elif [[ $prior =~ ^[0-2]$ && ( ( $event == legacy && $sha == "$prior_trigger" ) || ( $event != legacy && $distinct == false ) || ( $event == "$prior_event" && $sha == "$prior_trigger" ) ) ]]; then
+      epoch=$generation
+    else
+      identity_pending=true
+      [[ $event == legacy ]] || epoch=unknown.$sha.$event
+    fi
+  else
+    identity_pending=true
+  fi
+  log=$logs/$sha.log
+  state=$logs/deployment.$epoch.state
+  attempts=0
+  [[ ! -f $state ]] || IFS= read -r attempts < "$state"
+  if [[ $attempts == passed ]]; then
+    rm -f -- "$logs/incomplete.$sha" && rm -- "${requests[0]}" || exit 1
+    requests=("$queue"/tick.*)
+    continue
+  fi
+  [[ $attempts =~ ^[0-9]+$ ]] || exit 70
+  if ((attempts >= 3)); then
+    if [[ ! -f $logs/deployment.$epoch.reported ]]; then
+      report_failure 3 || exit 70
+      : > "$logs/deployment.$epoch.reported" || exit 70
+    fi
+    rm -f -- "$logs/incomplete.$sha" && rm -- "${requests[0]}" || exit 1
+    requests=("$queue"/tick.*)
+    continue
+  fi
+  if [[ -n ${OGM_QA_GM:-} ]]; then
+    read -r -a gm <<< "$OGM_QA_GM"
+  else
+    gm=(node "$repo/packages/gm-cli/dist/index.js")
+  fi
+  printf '\n%s audit attempt triggered by %s\n' "$(date -u +%FT%TZ)" "$sha" >> "$log" || exit 70
+  printf '%s\n' "$sha" > "$logs/deployment.$epoch.trigger" || exit 70
+  printf '%s\n' "$event" > "$logs/deployment.$epoch.event" || exit 70
+  save_attempts "$((attempts + 1))" || exit 70
+  if [[ $identity_pending == true ]]; then
+    printf 'deployment identity unavailable or requested deployment not yet active\n' >> "$log"
+    timeout --kill-after=10 120 "$session" >> "$log" 2>&1 || :
+    rc=3
+  else
+    timeout --kill-after=10 120 "$session" >> "$log" 2>&1
+    rc=$?
+  fi
+  if ((rc == 0)); then
+    (cd "$repo" && python3 "$repo/ops/bin/ogm-qa-catalogue-watchdog.py" \
+    --idle "${OGM_QA_CATALOGUE_IDLE_SEC:-900}" --deadline "${OGM_QA_CATALOGUE_TIMEOUT_SEC:-0}" \
+    --log "$log" -- "${gm[@]}" qa catalogue-check)
+    rc=$?
+  else
+    rc=70
+  fi
+  # Each API restart opens a new deployment generation, so count incomplete attempts per
+  # trigger too: a check that never audits ends in a failing verdict after 3 tries or an hour.
+  # The count lives while its request is queued; every removal clears it.
+  incomplete=$logs/incomplete.$sha
+  exhausted=false
+  ((attempts + 1 < 3)) || exhausted=true
+  detail=
+  if ((rc != 0 && rc != 1)); then
+    now=$(date +%s) first= count=0
+    [[ ! -f $incomplete ]] || read -r first count < "$incomplete" || :
+    [[ $first =~ ^[0-9]+$ && $count =~ ^[0-9]+$ ]] || first=$now count=0
+    count=$((count + 1))
+    ((count < 3 && now - first < 3600)) || exhausted=true
+    tmp=$(mktemp "$logs/.incomplete.XXXXXXXXXX") || exit 70
+    printf '%s %s\n' "$first" "$count" > "$tmp" && mv -f -- "$tmp" "$incomplete" || exit 70
+    if [[ $exhausted == true ]]; then
+      cause=$(tail -c +"$((start + 1))" "$log" | grep -aE 'HTTP [0-9]{3}|returned [0-9]{3}' | tail -n 1)
+      [[ -n $cause ]] || cause=$(tail -c +"$((start + 1))" "$log" | grep -aE '^qa catalogue-check: |identity unavailable' | tail -n 1)
+      cause=${cause:-exit $rc}
+      detail="no verdict after $count attempts in $(((now - first) / 60)) min: ${cause:0:300}"
+      printf '%s catalogue verdict fail: %s\n' "$(date -u +%FT%TZ)" "$detail" >> "$log" || exit 70
+    fi
+  fi
+  if ((rc != 0)) && { ((rc == 1)) || [[ $exhausted == true ]]; }; then
+    report_failure "$rc" "$detail" || exit 70
+    : > "$logs/deployment.$epoch.reported" || exit 70
+  fi
+  # The timer will retry retained requests; an intermediate attempt is not a verdict.
+  ((rc == 0 || rc == 1)) || [[ $exhausted == true ]] || exit 0
+  # A terminal result, including success, consumes this SHA's retry budget.
+  if ((rc == 0)); then
+    save_attempts passed || exit 70
+  else
+    save_attempts 3 || exit 70
+  fi
+  rm -f -- "$incomplete" && rm -- "${requests[0]}" || exit 1
+  requests=("$queue"/tick.*)
+done

@@ -7,13 +7,14 @@
     "build": "tsc -b",
     "dev": "tsx src/index.ts",
     "lint": "eslint src",
-    "pretest": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/game-repo-template build",
-    "pretypecheck": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/game-repo-template build",
+    "pretest": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/game-repo-template --filter @gm/sdk build",
+    "pretypecheck": "pnpm --filter @ogm/config --filter @ogm/contracts --filter @ogm/game-repo-template --filter @gm/sdk build",
     "start": "node dist/index.js",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@gm/sdk": "workspace:*",
     "@hono/node-server": "2.1.5",
     "@octokit/auth-app": "8.3.1",
     "@octokit/request": "10.0.16",
@@ -21,7 +22,8 @@
     "@ogm/contracts": "workspace:*",
     "@ogm/game-repo-template": "workspace:*",
     "hono": "4.13.16",
-    "octokit": "5.0.5"
+    "octokit": "5.0.5",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "tsx": "4.23.15"

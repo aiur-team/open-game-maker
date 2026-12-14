@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Weekly pack watch (core #2384): headless agents run part A of the gm-pack-watch skill, Codex first and Claude
+# (isolated: project settings only, no MCP, no session file) when Codex leaves no progress at all. The runner, not the
+# agent, decides how much is left: each pass gets the next few owned sources that `pack_watch.py pending` says were not
+# recorded as checked today, and must record them (2026-12-11: Codex marked 25 open-ended passes "incomplete" without
+# recording one source). Once none are left, a last pass files the fresh findings and writes the dated report. A pass
+# that records nothing ends that agent; a run with sources left or no report sends one attention line to HS_ATTENTION
+# (else OGM_QA_ATTENTION) and fails the unit. Agents work in the state dir (an untracked file in the live checkout
+# blocks its deploys).
+# Started by ogm-pack-watch.timer; by hand: `systemctl --user start ogm-pack-watch`.
+set -uo pipefail
+repo=${OGM_REPO:-$(git -C "$(dirname -- "$(readlink -f -- "$0")")" rev-parse --show-toplevel)} || exit 1
+dir=${OGM_PACK_WATCH_DIR:-$HOME/.local/state/ogm/pack-watch}
+library=${OGM_PACK_WATCH_LIBRARY:-$repo/assets-local}
+day=$(date -u +%F)
+report=$dir/$day.md
+findings=$dir/$day-findings.json
+state=$dir/state.json
+skill=$repo/.claude/skills/gm-pack-watch/SKILL.md
+tool=$repo/scripts/assets/pack_watch.py
+attention=${HS_ATTENTION:-${OGM_QA_ATTENTION:-}}
+umask 077
+mkdir -p "$dir" || exit 1
+if [[ ! -e $findings ]]; then printf '[]\n' > "$findings" || exit 1; fi
+log=$dir/$day.log
+started=$(date +%s)
+limit=${OGM_PACK_WATCH_TIMEOUT:-1800}   # seconds per pass
+batch=${OGM_PACK_WATCH_BATCH:-6}        # sources per pass
+deadline=$((started + ${OGM_PACK_WATCH_BUDGET:-9000}))  # 2.5 h for all passes, inside the unit's 3 h limit
+
+left() { python3 -I "$tool" pending "$library" "$state" --since "$day"; }
+rules="Read $skill first and follow it. Run its scripts by absolute path from $repo (the library is $library, the \
+state file $state); keep every file you make (findings, previews, notes) in $dir and never write inside $repo."
+sweep_prompt() {
+  printf '%s' "Part A of the gm-pack-watch skill for $day, steps 1-4, for these owned sources only: $1. $rules For \
+each source: read its store front newest first back to its last check (step 3) and check its owned packs for \
+updates (step 2, from public pages; nothing is downloaded), append findings to $findings, then mark the source \
+checked with \`python3 -I $tool record $state --checked <source>=$day\`. Checked means you read \
+those pages: what public pages cannot show (release order, exact dates, full file lists) is noted in \
+$dir/notes-$day.md and does not hold the source back. Leave a source unrecorded only when its pages could not be \
+reached, and say why in the notes. A source that is a bundle or library rather than a creator (Humble, Sonniss GDC, \
+Pixabay) has no store front of new releases: compare its owned packs with the public bundle or library page, then \
+record it. End with a one-line summary."
+}
+finish_prompt="Part A of the gm-pack-watch skill for $day, steps 5-7: every owned source is recorded as checked today. \
+$rules Append public multi-pack bundle sales to $findings and use \`python3 -I $tool fresh $state $findings --library $library\` to \
+select reviews. File one ticket if there are selected reviews and record only the reviews in the filed ticket. \
+Include all findings in the report at $report (use $dir/notes-$day.md for what failed). End with a one-line summary."
+
+codex_run() {
+  CODEX_HOME=${OGM_PACK_WATCH_CODEX_HOME:-$HOME/.aiur/accounts/codex/gamebuilder} timeout "$pass_limit" \
+    "${OGM_PACK_WATCH_CODEX:-codex}" exec \
+    --skip-git-repo-check -C "$dir" -s workspace-write \
+    -c sandbox_workspace_write.network_access=true -c approval_policy=never "$prompt"
+}
+claude_run() {
+  (cd "$dir" && timeout "$pass_limit" "${OGM_PACK_WATCH_CLAUDE:-claude}" -p --setting-sources project \
+    --strict-mcp-config --no-session-persistence --allowedTools 'Bash,Read,Write,Edit,WebFetch' "$prompt")
+}
+
+message=
+for agent in codex claude; do
+  progressed=
+  for ((pass = 1; ; pass++)); do
+    pass_started=$(date +%s)
+    pass_limit=$((deadline - pass_started < limit ? deadline - pass_started : limit))
+    if ((pass_limit <= 0)); then message="pack-watch $day out of time with sources left ($agent): $log"; break 2; fi
+    if ! pending=$(left); then message="pack-watch $day failed: pack_watch.py pending: $log"; break 2; fi
+    before=$(grep -c . <<< "$pending")
+    if [[ -n $pending ]]; then
+      prompt=$(sweep_prompt "$(head -n "$batch" <<< "$pending" | paste -sd ' ')")
+    else
+      prompt=$finish_prompt
+    fi
+    printf '%s start %s pass %s (%s sources left)\n' "$(date -u +%FT%TZ)" "$agent" "$pass" "$before" >> "$log"
+    "${agent}_run" < /dev/null >> "$log" 2>&1
+    rc=$?
+    printf '%s exit=%s %s pass %s\n' "$(date -u +%FT%TZ)" "$rc" "$agent" "$pass" >> "$log"
+    if [[ -z $pending ]]; then
+      # The report must be written by this run: one left by an earlier run today does not count.
+      if [[ $rc == 0 && -s $report && $(stat -c %Y "$report") -ge $started ]]; then
+        printf 'exit=0 pack-watch %s (%s, pass %s)\n' "$day" "$agent" "$pass"
+        exit 0
+      fi
+      message="pack-watch $day failed: every source checked but no report written ($agent): $log"
+      break 2
+    fi
+    after=$(left | grep -c .)
+    # A pass that recorded no source made no progress: another one would only repeat it.
+    ((after < before)) || break
+    progressed=1
+  done
+  # An agent that checked sources owns the run; the other agent starts only when the first checked none.
+  if [[ -n $progressed ]]; then
+    message="pack-watch $day incomplete ($agent): $after sources unchecked, see $log"
+    break
+  fi
+done
+
+message=${message:-"pack-watch $day failed: no agent checked a source (codex, then claude): $log"}
+if [[ -n $attention ]]; then printf '%s %s\n' "$(date -u +%FT%TZ)" "$message" >> "$attention"; fi
+printf '%s\nexit=1 pack-watch %s\n' "$message" "$day" >&2
+exit 1

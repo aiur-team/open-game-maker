@@ -15,6 +15,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
 
@@ -153,6 +154,117 @@ class Base(unittest.TestCase):
     def manifest(self, did):
         return json.loads((self.cfg["inbox"] / "quarantine" / self.drop(did)["quarantine"]
                            / "manifest.json").read_text())
+
+
+class IntakeTickets(Base):
+    def test_new_queue_entry_gets_ticket_once_and_old_entries_are_ignored(self):
+        called = []
+        self.syncer.ticket_filer = lambda cfg, qdir: called.append(qdir)
+        self.drive.add_file("FILEINTAKE01", "pack.fbx", ROOT)
+        self.poll()
+        self.poll(181)
+        self.assertEqual(len(called), 1)
+        self.assertEqual(json.loads((called[0] / "ticket.json").read_text())["manifest"],
+                         self.queue()[0]["manifest"])
+
+    def test_poll_files_and_dispatches_the_new_queue_entry(self):
+        self.syncer.ticket_filer = ds.file_intake_ticket
+        self.drive.add_file("FILEINTAKE01", "pack.fbx", ROOT)
+        created = subprocess.CompletedProcess([], 0, stdout="https://github.com/o/r/issues/42\n")
+        ready = subprocess.CompletedProcess([], 0, stdout=json.dumps({"state": "OPEN", "labels": [{"name": "agent:queued"}]}))
+        with patch.object(ds.subprocess, "run", side_effect=[created, ready, subprocess.CompletedProcess([], 0)]) as run:
+            self.poll()
+            self.poll(181)
+            self.poll(181)
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual(run.call_args.args[0], [str(Path.home() / ".local/bin/aiur-main"), "--todo", "42"])
+        record = self.cfg["inbox"] / Path(self.queue()[0]["manifest"]).parent / "ticket.json"
+        self.assertTrue(json.loads(record.read_text())["dispatched"])
+
+    def test_ticket_creation_and_dispatch_are_durable(self):
+        qdir = self.tmp / "drop"
+        qdir.mkdir()
+        ds.save_state(qdir / "ticket.json", {"manifest": "quarantine/drop/manifest.json"})
+        created = subprocess.CompletedProcess([], 0, stdout="https://github.com/o/r/issues/42\n", stderr="")
+        ready = subprocess.CompletedProcess([], 0, stdout=json.dumps({"state": "OPEN", "labels": [{"name": "agent:queued"}]}))
+        dispatched = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+        with patch.object(ds.subprocess, "run", side_effect=[created, ready, dispatched]) as run:
+            ds.file_intake_ticket(self.cfg, qdir)
+            ds.file_intake_ticket(self.cfg, qdir)
+        self.assertEqual(run.call_count, 3)
+        self.assertIn("build-lane:assets", run.call_args_list[0].args[0])
+        self.assertIn("agent:queued", run.call_args_list[0].args[0])
+        self.assertIn("Intake Drive drop: drop", run.call_args_list[0].args[0])
+        self.assertEqual(run.call_args_list[2].args[0], [str(Path.home() / ".local/bin/aiur-main"), "--todo", "42"])
+        self.assertTrue(json.loads((qdir / "ticket.json").read_text())["dispatched"])
+
+    def test_dispatch_failure_retries_without_creating_another_issue(self):
+        qdir = self.tmp / "drop"
+        qdir.mkdir()
+        ds.save_state(qdir / "ticket.json", {"manifest": "quarantine/drop/manifest.json"})
+        created = subprocess.CompletedProcess([], 0, stdout="https://github.com/o/r/issues/42\n", stderr="")
+        ready = subprocess.CompletedProcess([], 0, stdout=json.dumps({"state": "OPEN", "labels": [{"name": "agent:queued"}]}))
+        with patch.object(ds.subprocess, "run", side_effect=[created, ready, subprocess.CalledProcessError(1, "aiur")]):
+            with self.assertRaises(subprocess.CalledProcessError):
+                ds.file_intake_ticket(self.cfg, qdir)
+        with patch.object(ds.subprocess, "run", side_effect=[ready, subprocess.CompletedProcess([], 0)]) as run:
+            ds.file_intake_ticket(self.cfg, qdir)
+        self.assertEqual(run.call_args.args[0], [str(Path.home() / ".local/bin/aiur-main"), "--todo", "42"])
+
+    def test_already_dispatched_ticket_is_not_requeued(self):
+        qdir = self.tmp / "drop"
+        qdir.mkdir()
+        ds.save_state(qdir / "ticket.json", {"manifest": "quarantine/drop/manifest.json", "number": 42})
+        running = subprocess.CompletedProcess([], 0, stdout=json.dumps({"state": "OPEN", "labels": [{"name": "agent:in-progress"}]}))
+        with patch.object(ds.subprocess, "run", return_value=running) as run:
+            ds.file_intake_ticket(self.cfg, qdir)
+        self.assertEqual(run.call_count, 1)
+        self.assertTrue(json.loads((qdir / "ticket.json").read_text())["dispatched"])
+
+    def test_missing_gh_can_be_retried(self):
+        qdir = self.tmp / "drop"
+        qdir.mkdir()
+        ds.save_state(qdir / "ticket.json", {"manifest": "quarantine/drop/manifest.json"})
+        with patch.object(ds.subprocess, "run", side_effect=FileNotFoundError()):
+            with self.assertRaises(FileNotFoundError):
+                ds.file_intake_ticket(self.cfg, qdir)
+        self.assertFalse(json.loads((qdir / "ticket.json").read_text())["creating"])
+
+    def test_bad_credentials_can_be_retried(self):
+        qdir = self.tmp / "drop"
+        qdir.mkdir()
+        ds.save_state(qdir / "ticket.json", {"manifest": "quarantine/drop/manifest.json"})
+        failure = subprocess.CalledProcessError(1, "gh", stderr="HTTP 401: Bad credentials")
+        with patch.object(ds.subprocess, "run", side_effect=failure):
+            with self.assertRaises(subprocess.CalledProcessError):
+                ds.file_intake_ticket(self.cfg, qdir)
+        self.assertFalse(json.loads((qdir / "ticket.json").read_text())["creating"])
+
+    def test_uncertain_issue_creation_is_not_repeated(self):
+        qdir = self.tmp / "drop"
+        qdir.mkdir()
+        ds.save_state(qdir / "ticket.json", {"manifest": "quarantine/drop/manifest.json"})
+        empty = subprocess.CompletedProcess([], 0, stdout="[]", stderr="")
+        with patch.object(ds.subprocess, "run", side_effect=[subprocess.TimeoutExpired("gh", 120), empty]) as run:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                ds.file_intake_ticket(self.cfg, qdir)
+            ds.file_intake_ticket(self.cfg, qdir)
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args.args[0][:3], ["gh", "issue", "list"])
+
+    def test_uncertain_creation_recovers_issue_by_marker(self):
+        qdir = self.tmp / "drop"
+        qdir.mkdir()
+        manifest = "quarantine/drop/manifest.json"
+        ds.save_state(qdir / "ticket.json", {"manifest": manifest, "creating": True})
+        marker = "ogm-drive-intake-" + hashlib.sha256(manifest.encode()).hexdigest()
+        found = subprocess.CompletedProcess([], 0, stdout=json.dumps([
+            {"number": 42, "body": f"<!-- {marker} -->"}]), stderr="")
+        ready = subprocess.CompletedProcess([], 0, stdout=json.dumps({"state": "OPEN", "labels": [{"name": "agent:queued"}]}))
+        with patch.object(ds.subprocess, "run", side_effect=[found, ready, subprocess.CompletedProcess([], 0)]) as run:
+            ds.file_intake_ticket(self.cfg, qdir)
+        self.assertEqual(run.call_args.args[0], [str(Path.home() / ".local/bin/aiur-main"), "--todo", "42"])
+        self.assertTrue(json.loads((qdir / "ticket.json").read_text())["dispatched"])
 
 
 class FolderFiltering(Base):
@@ -358,6 +470,43 @@ class ReChange(Base):
         self.assertEqual(self.drive.downloads, [])
         self.assertEqual(self.drop("REFOLDER0001")["status"], "downloaded")
         self.assertEqual(len(self.queue()), 1)
+
+    def test_unchanged_archive_keeps_its_earlier_findings_in_a_new_revision(self):
+        # A broken zip stays broken until Kevin re-uploads it. If a later revision only fetched
+        # other files and reported integrity_ok, intake would unpack a drop with a corrupt archive.
+        # Its licence files must stay listed too, or intake would treat the pack as unlicensed.
+        self.drive.add_file("REFILE000003", "broken.zip", "REFOLDER0001", data=b"PK\x03\x04 truncated")
+        self.drive.add_file("REFILE000004", "pack.zip", "REFOLDER0001",
+                            data=zip_bytes([("Pack/License.txt", b"CC0")]))
+        self.poll(10)
+        self.poll(200)
+        self.assertFalse(self.manifest("REFOLDER0001")["integrity_ok"])
+        broken_q = self.drop("REFOLDER0001")["quarantine"]
+        self.drive.set_content("REFILE000001", b"v2")
+        self.poll(10)
+        self.poll(200)
+        self.assertEqual(self.drive.downloads[-1], "REFILE000001")
+        m = self.manifest("REFOLDER0001")
+        self.assertEqual(m["revision"], 2)
+        self.assertFalse(m["integrity_ok"])
+        self.assertTrue(any(p.startswith("Props/broken.zip: ") and broken_q in p for p in m["problems"]),
+                        m["problems"])
+        self.assertIn("Props/pack.zip!/Pack/License.txt", m["license_files"])
+        self.assertFalse(self.queue()[-1]["integrity_ok"])
+
+    def test_unchanged_archive_whose_earlier_quarantine_is_gone_is_flagged_not_failed(self):
+        # Quarantine folders are deleted after intake; that must not block every later revision.
+        self.drive.add_file("REFILE000004", "pack.zip", "REFOLDER0001",
+                            data=zip_bytes([("Pack/License.txt", b"CC0")]))
+        self.poll(10)
+        self.poll(200)
+        shutil.rmtree(self.cfg["inbox"] / "quarantine" / self.drop("REFOLDER0001")["quarantine"])
+        self.drive.set_content("REFILE000001", b"v2")
+        self.poll(10)
+        self.poll(200)
+        m = self.manifest("REFOLDER0001")
+        self.assertTrue(m["integrity_ok"], m["problems"])
+        self.assertTrue(any(w.startswith("Props/pack.zip: unchanged") for w in m["warnings"]), m["warnings"])
 
     def test_removed_and_readded_file_with_same_bytes_is_not_fetched_again(self):
         self.drive.trash("REFILE000002")

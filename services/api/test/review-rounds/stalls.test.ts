@@ -69,3 +69,59 @@ it('identifies a human-review owner who has not posted an open round', () => {
   });
   expect(missingOpenRounds(deps.db.select().from(schema.reviewRounds).all(), [owner])).toEqual([]);
 });
+
+it('does not remind creators about dismissed rounds or delivered older feedback', () => {
+  const deps = makeDeps();
+  seedDesignGame(deps);
+  const round = {
+    gameId: GAME,
+    track: 'art',
+    phase: 'concept',
+    category: 'art' as const,
+    ticket: '42',
+    sha: 'a'.repeat(40),
+    media: '[]',
+    postedAt: '2026-01-01T00:00:00Z',
+  };
+  postRound(deps.db, { ...round, id: 'dismissed', round: 1 });
+  postRound(deps.db, { ...round, id: 'feedback', round: 2 });
+  deps.db.insert(schema.reviewDismissals).values({ roundId: 'dismissed', dismissedAt: '2026-01-01T01:00:00Z' }).run();
+  deps.db
+    .insert(schema.olderReviewFeedback)
+    .values({ roundId: 'feedback', verdict: 'approved', answeredAt: '2026-01-01T01:00:00Z' })
+    .run();
+  expect(reviewStalls(deps.db, Date.parse('2026-01-03T00:00:00Z')).creator).toEqual([]);
+});
+
+it('does not request a new round for an applied unchecked verdict', () => {
+  const owner = { gameId: GAME, track: 'art', phase: 'concept', ticket: '42', status: 'human-review' };
+  const deps = makeDeps();
+  seedDesignGame(deps);
+  postRound(deps.db, {
+    id: 'round',
+    gameId: GAME,
+    track: 'art',
+    phase: 'concept',
+    category: 'art',
+    round: 1,
+    ticket: '42',
+    sha: 'a'.repeat(40),
+    media: '[]',
+    postedAt: '2026-01-01',
+  });
+  answerRound(deps.db, GAME, 'round', {
+    verdict: 'needs_work',
+    reReview: false,
+    notes: 'blue',
+    source: 'command',
+    at: '2026-01-02',
+  });
+  consumeRound(deps.db, GAME, 'round', 'run', '2026-01-03');
+  deps.db
+    .update(schema.reviewRounds)
+    .set({ changedPerNotesSha: 'b'.repeat(40) })
+    .run();
+  const rounds = deps.db.select().from(schema.reviewRounds).all();
+  expect(missingOpenRounds(rounds, [owner])).toEqual([]);
+  expect(missingOpenRounds([{ ...rounds[0]!, reReview: true }], [owner])).toEqual([owner]);
+});

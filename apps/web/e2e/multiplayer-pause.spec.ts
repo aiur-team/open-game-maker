@@ -10,6 +10,9 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { buildId, installGameApi } from './support/mock-game-api';
 import { launchArgs } from './support/gpu';
 
+// eslint-disable-next-line no-restricted-properties
+const bridgeOrigin = `http://127.0.0.1:${process.env.OGM_WEB_BRIDGE_PORT ?? '10001'}`;
+
 test.use({
   serviceWorkers: 'block',
   launchOptions: {
@@ -63,10 +66,16 @@ test('a room pause freezes both game frames until the shared countdown ends', as
             },
           }),
         );
-        await target.route('http://127.0.0.1:10001/g/game/**/index.html*', async (route) =>
+        await target.route('**/api/v1/artifacts/bytes/game/**/index.html*', async (route) =>
           route.fulfill({
-            contentType: 'text/html',
-            body: await readFile(new URL('./fixtures/fall-game/index.html', import.meta.url)),
+            contentType: 'application/octet-stream',
+            headers: { 'x-ogm-asset-content-type': 'text/html', 'x-ogm-transformed-integrity': 'identity' },
+            body: (await readFile(new URL('./fixtures/fall-game/index.html', import.meta.url), 'utf8'))
+              .replace(
+                "await (await fetch('./manifest.json')).json()",
+                await readFile(new URL('./fixtures/fall-game/manifest.json', import.meta.url), 'utf8'),
+              )
+              .replace('new URL(document.referrer).origin', JSON.stringify(new URL(route.request().url()).origin)),
           }),
         );
         await target.goto(`/g/game?room=${room.roomId}&test`);
@@ -143,14 +152,19 @@ test('two SDK clients stop and resume on the same per-seat tick', async ({ brows
           },
         }),
       );
-      await page.route('http://127.0.0.1:10001/g/game/**/index.html*', (route) =>
+      await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
         route.fulfill({
-          contentType: 'text/html',
+          contentType: 'application/octet-stream',
+          headers: { 'x-ogm-asset-content-type': 'text/html', 'x-ogm-transformed-integrity': 'identity' },
           body: '<html><body><script type="module" src="./per-seat-game.js"></script></body></html>',
         }),
       );
-      await page.route('http://127.0.0.1:10001/g/game/**/per-seat-game.js', (route) =>
-        route.fulfill({ contentType: 'text/javascript', body: bundle }),
+      await page.route('**/api/v1/artifacts/bytes/game/**/per-seat-game.js', (route) =>
+        route.fulfill({
+          contentType: 'application/octet-stream',
+          headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
+          body: bundle,
+        }),
       );
       await page.goto(`/g/game?room=${room.roomId}&test`);
       await expect.poll(() => roomState(page), { timeout: 30_000 }).toBe('connected');
@@ -200,17 +214,17 @@ async function roomState(page: Page): Promise<string | undefined> {
 }
 
 async function framePaused(page: Page): Promise<boolean | undefined> {
-  const frame = page.frames().find((item) => item.url().startsWith('http://127.0.0.1:10001/g/'));
+  const frame = page.frames().find((item) => item.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   return frame?.evaluate(() => (window as Window & { __fixture?: { paused?: boolean } }).__fixture?.paused);
 }
 
 async function framePosition(page: Page): Promise<number | undefined> {
-  const frame = page.frames().find((item) => item.url().startsWith('http://127.0.0.1:10001/g/'));
+  const frame = page.frames().find((item) => item.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   return frame?.evaluate(() => (window as Window & { __fixture?: { firstY?: number } }).__fixture?.firstY);
 }
 
 async function sdkState(page: Page): Promise<{ tick: number; paused: boolean } | undefined> {
-  const frame = page.frames().find((item) => item.url().startsWith('http://127.0.0.1:10001/g/'));
+  const frame = page.frames().find((item) => item.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame || frame.isDetached()) return undefined;
   try {
     return await frame.evaluate(() => {

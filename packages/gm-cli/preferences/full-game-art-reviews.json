@@ -1,0 +1,15 @@
+{
+  "id": "full-game-art-reviews",
+  "date": "2026-12-02",
+  "quote": "no im not going to be able to review one sprite at a time, replace everything in the game except the new hand-draw characters and show me full game screenshots",
+  "source": "https://github.com/its-everdred/open-games/issues/1011",
+  "scope": "role:visual",
+  "topic": "art-review-media",
+  "value": "full-game-screenshots",
+  "owner_ticket": 1844,
+  "check": {
+    "kind": "review-only",
+    "reason": "A reviewer must inspect the screenshots and confirm they show the full game rather than individual sprites."
+  },
+  "status": "active"
+}

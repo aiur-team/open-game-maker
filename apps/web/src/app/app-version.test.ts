@@ -71,4 +71,34 @@ describe('watchForNewDeploy', () => {
     expect(reload).toHaveBeenCalledOnce();
     stop();
   });
+
+  it('keeps the resumed library visible until it is left', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { reload, resume, stop } = setup('new222');
+    document.body.innerHTML = '<div class="games-screen"></div>';
+    await resume();
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    vi.advanceTimersByTime(10_000);
+    expect(reload).not.toHaveBeenCalled();
+    document.body.innerHTML = '';
+    vi.advanceTimersByTime(5_000);
+    expect(reload).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('does not reload while the library or game is still loading', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { reload, resume, stop } = setup('new222');
+    document.body.innerHTML = '<div class="games-loading"></div>';
+    await resume();
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    vi.advanceTimersByTime(5_000);
+    document.body.innerHTML = '<section class="game-screen"></section>';
+    vi.advanceTimersByTime(5_000);
+    expect(reload).not.toHaveBeenCalled();
+    document.body.innerHTML = '';
+    vi.advanceTimersByTime(5_000);
+    expect(reload).toHaveBeenCalledOnce();
+    stop();
+  });
 });

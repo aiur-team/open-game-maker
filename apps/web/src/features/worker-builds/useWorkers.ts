@@ -17,23 +17,25 @@ export type WorkerFeed = {
 };
 
 // Each game daemon owns a distinct ticket namespace. Keep that identity when combining library results.
-export function useWorkers(games: readonly Game[], currentGameId?: string, creatorId?: string) {
+export function useWorkers(games: readonly Game[], currentGameId?: string, creatorId?: string, activityMode = false) {
   const selected = currentGameId ? games.filter((game) => game.id === currentGameId) : games;
   const queries = useQueries({
     queries: selected.map((game) => ({
-      queryKey: ['game-workers', creatorId, game.id],
-      queryFn: () => api<WorkersPage>(`/games/${encodeURIComponent(game.id)}/workers`),
+      queryKey: ['game-workers', creatorId, game.id, activityMode],
+      queryFn: () =>
+        api<WorkersPage>(`/games/${encodeURIComponent(game.id)}/workers${activityMode ? '?activity=1' : ''}`),
       enabled: Boolean(creatorId),
       refetchInterval: 5_000,
       retry: false,
     })),
   });
-  const workers = queries.flatMap((query, index) =>
+  const activity = queries.flatMap((query, index) =>
     (query.isError ? [] : (query.data?.workers ?? [])).map((worker) => ({
-      ...worker,
-      ticket: `${selected[index]!.id}:${worker.ticket}`,
+      gameId: selected[index]!.id,
+      worker,
     })),
   );
+  const workers = activity.map(({ gameId, worker }) => ({ ...worker, ticket: `${gameId}:${worker.ticket}` }));
   const feeds: WorkerFeed[] = queries.flatMap((query, index) =>
     !query.isError && query.data
       ? [
@@ -47,8 +49,13 @@ export function useWorkers(games: readonly Game[], currentGameId?: string, creat
   );
   return {
     workers,
+    activity,
     feeds,
     loading: queries.some((query) => query.isLoading),
     error: queries.some((query) => query.isError || query.data?.daemonUnavailable || query.data?.trackerStale),
+    /** The games whose workers could not be read, so a screen can name them. */
+    failed: queries.flatMap((query, index) =>
+      query.isError || query.data?.daemonUnavailable || query.data?.trackerStale ? [selected[index]!.id] : [],
+    ),
   };
 }

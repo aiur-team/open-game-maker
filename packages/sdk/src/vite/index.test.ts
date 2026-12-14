@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { creditsDocumentSchema, type GameManifest } from '@ogm/contracts';
 
-import { foldDesignFiles, gmBuildArtifacts, regenerateCredits, sceneryArtifact } from './index.js';
+import { foldDesignFiles, gmBuildArtifacts, ownSdkVersion, regenerateCredits, sceneryArtifact } from './index.js';
 
 const entity = (id: string) => ({ id, prefab: 'spawn', level: 'main', origin: 'build', props: {} });
 const A = 'spawn_01K8ZTEMP00000000000000001';
@@ -51,6 +51,14 @@ describe('foldDesignFiles', () => {
     const dir = designDir({
       'a.json': { schemaVersion: 1, globals: { width: 10 }, entities: { [A]: entity(A) } },
       'look-scope.json': { source: 'commit', screens: { play: { sheet: 'evidence' } } },
+    });
+    expect(foldDesignFiles(dir)).toEqual({ schemaVersion: 1, globals: { width: 10 }, entities: { [A]: entity(A) } });
+  });
+
+  it('leaves the UI library pointer out of the design doc, so declaring a library never breaks the build', () => {
+    const dir = designDir({
+      'a.json': { schemaVersion: 1, globals: { width: 10 }, entities: { [A]: entity(A) } },
+      'ui-library.json': { gallery: 'design/ui/States.dc.html', sources: ['src/ui.css'], components: ['chip'] },
     });
     expect(foldDesignFiles(dir)).toEqual({ schemaVersion: 1, globals: { width: 10 }, entities: { [A]: entity(A) } });
   });
@@ -135,6 +143,58 @@ describe('regenerateCredits', () => {
     });
     expect(readFileSync(creditsFile, 'utf8')).toContain('Example Pack — Example Artist');
   });
+
+  it('publishes vendored code and refuses to overwrite hand-edited credits', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gm-code-credits-'));
+    const lock = join(dir, 'assets.lock.json');
+    const credits = join(dir, 'CREDITS.md');
+    writeFileSync(lock, JSON.stringify({ version: 1, family: 'pixel-art', pov: 'side', assets: [] }));
+    writeFileSync(
+      join(dir, 'code-credits.json'),
+      JSON.stringify([
+        {
+          name: 'aura-clash-ui',
+          author: 'Justin Finkelman',
+          url: 'https://example.test/aura',
+          license: 'MIT',
+          licenseFile: 'src/vendor/LICENSE',
+        },
+      ]),
+    );
+
+    const document = regenerateCredits(lock, credits);
+    expect(creditsDocumentSchema.parse(document).packs[0]).toMatchObject({
+      title: 'aura-clash-ui',
+      attribution: 'Justin Finkelman',
+      license: 'MIT',
+      licenseSource: 'src/vendor/LICENSE',
+      source: { url: 'https://example.test/aura' },
+    });
+    expect(readFileSync(credits, 'utf8')).toContain('aura-clash-ui — Justin Finkelman');
+    writeFileSync(credits, `${readFileSync(credits, 'utf8')}Hand edit\n`);
+    expect(() => regenerateCredits(lock, credits)).toThrow(/CREDITS\.md differs from generated credits/);
+    expect(readFileSync(credits, 'utf8')).toContain('Hand edit');
+  });
+
+  it('reads declarations from the game root when the lock is elsewhere', () => {
+    const root = mkdtempSync(join(tmpdir(), 'gm-code-root-'));
+    const elsewhere = mkdtempSync(join(tmpdir(), 'gm-code-lock-'));
+    const lock = join(elsewhere, 'assets.lock.json');
+    writeFileSync(lock, JSON.stringify({ version: 1, family: 'pixel-art', pov: 'side', assets: [] }));
+    writeFileSync(
+      join(root, 'code-credits.json'),
+      JSON.stringify([
+        {
+          name: 'Vendor',
+          author: 'Author',
+          url: 'https://example.test/vendor',
+          license: 'MIT',
+          licenseFile: 'LICENSE',
+        },
+      ]),
+    );
+    expect(regenerateCredits(lock, join(root, 'CREDITS.md'), root).packs[0]?.title).toBe('Vendor');
+  });
 });
 
 describe('sceneryArtifact', () => {
@@ -171,6 +231,18 @@ describe('scenery build integration', () => {
     const design = join(root, 'design');
     mkdirSync(design);
     writeFileSync(join(design, 'level.json'), JSON.stringify({ schemaVersion: 1, globals: {}, entities: {} }));
+    writeFileSync(
+      join(root, 'code-credits.json'),
+      JSON.stringify([
+        {
+          name: 'Vendor',
+          author: 'Author',
+          url: 'https://example.test/vendor',
+          license: 'MIT',
+          licenseFile: 'vendor/LICENSE',
+        },
+      ]),
+    );
     const id = 't1:example/tree@1';
     writeFileSync(
       join(root, 'assets.lock.json'),
@@ -218,15 +290,26 @@ describe('scenery build integration', () => {
     const files: Record<string, string> = {};
     gmBuildArtifacts({ manifest, designDir: design }).generateBundle.call({
       emitFile(file) {
-        files[file.fileName] = file.source;
+        files[file.fileName] = String(file.source);
         return file.fileName;
       },
     });
+    expect(creditsDocumentSchema.parse(JSON.parse(files['credits.json']!)).packs).toEqual(
+      expect.arrayContaining([expect.objectContaining({ title: 'Vendor', licenseSource: 'vendor/LICENSE' })]),
+    );
+    const creditsFile = join(root, 'CREDITS.md');
+    const generatedCredits = readFileSync(creditsFile, 'utf8');
+    writeFileSync(creditsFile, `${generatedCredits}Hand edit\n`);
+    expect(() => gmBuildArtifacts({ manifest, designDir: design }).generateBundle.call({ emitFile: () => '' })).toThrow(
+      /CREDITS\.md differs from generated credits/,
+    );
+    expect(readFileSync(creditsFile, 'utf8')).toContain('Hand edit');
+    writeFileSync(creditsFile, generatedCredits);
     expect(Object.keys(JSON.parse(files['design/design.json']!).entities)).toHaveLength(0);
     manifest.capabilities.push('scenery');
     gmBuildArtifacts({ manifest, designDir: design }).generateBundle.call({
       emitFile(file) {
-        files[file.fileName] = file.source;
+        files[file.fileName] = String(file.source);
         return file.fileName;
       },
     });
@@ -242,7 +325,7 @@ describe('scenery build integration', () => {
     const first = Object.keys(result.entities)[0];
     gmBuildArtifacts({ manifest, designDir: design }).generateBundle.call({
       emitFile(file) {
-        files[file.fileName] = file.source;
+        files[file.fileName] = String(file.source);
         return file.fileName;
       },
     });
@@ -250,12 +333,58 @@ describe('scenery build integration', () => {
     rmSync(join(root, 'scenery.json'));
     gmBuildArtifacts({ manifest, designDir: design }).generateBundle.call({
       emitFile(file) {
-        files[file.fileName] = file.source;
+        files[file.fileName] = String(file.source);
         return file.fileName;
       },
     });
     const empty = JSON.parse(files['design/design.json']!);
     expect(empty.globals['scenery.settings'].lighting).toBe('warm-forest');
     expect(empty.entities).toEqual({});
+  });
+});
+
+/* A live build names the core it was built with, so rollback and the running-equals-main check need not guess. */
+describe('manifest sdk', () => {
+  function built(sdk: string | undefined, sdkVersion: string): unknown {
+    const root = mkdtempSync(join(tmpdir(), 'gm-sdk-build-'));
+    const design = join(root, 'design');
+    mkdirSync(design);
+    writeFileSync(join(design, 'level.json'), JSON.stringify({ schemaVersion: 1, globals: {}, entities: {} }));
+    writeFileSync(
+      join(root, 'assets.lock.json'),
+      JSON.stringify({ version: 1, family: 'pixel-art', pov: 'side', assets: [] }),
+    );
+    const fixture = JSON.parse(
+      readFileSync(join(process.cwd(), '../contracts/fixtures/game.v1.json'), 'utf8'),
+    ) as GameManifest;
+    const manifest = { ...fixture, sdk } as GameManifest;
+    if (sdk === undefined) delete (manifest as { sdk?: string }).sdk;
+    const files: Record<string, string> = {};
+    try {
+      gmBuildArtifacts({ manifest, designDir: design, sdkVersion }).generateBundle.call({
+        emitFile(file) {
+          files[file.fileName] = String(file.source);
+          return file.fileName;
+        },
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+    return JSON.parse(files['manifest.json']!).sdk;
+  }
+
+  it('records the installed core release when the game declares "*" or nothing', () => {
+    expect(built('*', '0.0.0-core.ae5d36c8bf50')).toBe('0.0.0-core.ae5d36c8bf50');
+    expect(built(undefined, '0.0.0-core.ae5d36c8bf50')).toBe('0.0.0-core.ae5d36c8bf50');
+    expect(built('*', '1.2.3-beta.1.core.ae5d36c8bf50')).toBe('1.2.3-beta.1.core.ae5d36c8bf50');
+  });
+
+  it('keeps an explicit value and leaves a workspace build at "*"', () => {
+    expect(built('^1.0.0', '0.0.0-core.ae5d36c8bf50')).toBe('^1.0.0');
+    expect(built('*', '0.0.0')).toBe('*');
+  });
+
+  it('reads its own package version by default', () => {
+    expect(ownSdkVersion()).toBe(JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')).version);
   });
 });

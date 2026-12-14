@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Dialog } from '../../../components/Dialog';
+import { GlassDialog } from '../../../components/glass';
 
 export function VersioningDialog({
   title,
@@ -16,20 +16,22 @@ export function VersioningDialog({
   onClose(): void;
 }) {
   return (
-    <Dialog
+    /* The backdrop class is the studio menu's outside-click boundary: a dialog opened from the menu keeps it open. */
+    <GlassDialog
       title={title}
-      className="versioning-dialog"
       backdropClassName="versioning-dialog-backdrop"
       onClose={() => {
         if (!busy) onClose();
       }}
     >
-      {children}
-      {error ? (
-        <p className="versioning-dialog-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </Dialog>
+      <div className="versioning-dialog-body">
+        {children}
+        {error ? (
+          <p className="versioning-dialog-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </GlassDialog>
   );
 }

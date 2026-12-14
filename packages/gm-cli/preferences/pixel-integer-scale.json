@@ -1,0 +1,15 @@
+{
+  "id": "pixel-integer-scale",
+  "date": "2026-12-04",
+  "quote": "ensure this never happens in any pixel art games",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1970",
+  "scope": "all",
+  "topic": "pixel-integer-scale",
+  "value": "integer-device-pixel-scaling",
+  "owner_ticket": 1970,
+  "check": {
+    "kind": "review-only",
+    "reason": "Static detection and capture measurements supplement visual verification of each pixel-art game."
+  },
+  "status": "active"
+}

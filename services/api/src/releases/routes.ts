@@ -5,20 +5,24 @@ import type { ChangeNote } from '@ogm/contracts';
 import { deriveVersion } from '@ogm/design-log';
 import { authorize } from '@ogm/policy';
 
-import { actorFromPrincipal, requireAuthorization } from '../accounts/families.js';
+import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { requirePrincipal } from '../app/principal.js';
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { FsBaseDocSource } from '../design/base-doc.js';
-import { findGameForFamily, hasGameGrant } from '../games/games.js';
+import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
 import { countSavesAboveSchema } from '../saves/store.js';
 import { CommitUnavailable, HttpCommitClient } from './commit-client.js';
 import { checkPublishRights, RightsCheckUnavailable } from './rights.js';
-import { collectBuildArtifact } from './gc.js';
+import { buildRetention, collectBuildArtifact } from './gc.js';
+import { currentPublishedBuild, publishedBuilds } from '../artifacts/published.js';
+import { issueGrant } from '../artifacts/grants.js';
 import {
   ReleaseError,
   addChangeNote,
+  getBuild,
   listBuilds,
   listReleases,
   publish,
@@ -29,6 +33,7 @@ import {
   type ReleaseRuntime,
 } from './service.js';
 import { publishPreview, rollbackPreview } from './preview.js';
+import { listCheckRecords } from '../builds/check-records.js';
 
 export const prefix = '/';
 export type { ReleaseRuntime } from './service.js';
@@ -72,25 +77,32 @@ function requireBuilder(c: Parameters<typeof requirePrincipal>[0]): void {
   if (principal.service !== 'builder') throw new HttpError(403, 'forbidden');
 }
 
-function requirePlayer(c: Parameters<typeof requirePrincipal>[0], gameId: string): void {
+function requirePlayer(c: Parameters<typeof requirePrincipal>[0], gameId: string) {
   const principal = requirePrincipal(c, ['user']);
-  const game = findGameForFamily(c.get('deps').db, gameId, principal.familyId);
+  const game = findVisibleGame(c.get('deps').db, gameId, actorFromPrincipal(principal));
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {
-      familyId: game.familyId,
       ownerId: game.ownerId,
       visibility: game.visibility,
+      releaseState: game.releaseState,
       granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),
+      gameAccess: getGameAccess(c.get('deps').db, game.id, principal.userId),
     }),
   );
+  return { principal, game };
 }
 
 function requirePublisher(c: Parameters<typeof requirePrincipal>[0], gameId: string) {
   const principal = requirePrincipal(c, ['user']);
-  const game = findGameForFamily(c.get('deps').db, gameId, principal.familyId);
-  requireAuthorization(
-    authorize(actorFromPrincipal(principal), 'game.publish', { familyId: game.familyId, ownerId: game.ownerId }),
-  );
+  if (
+    principal.platformRole === 'qa' &&
+    c.req.method === 'GET' &&
+    (c.req.path.endsWith('/releases') || c.req.path.endsWith('/publish-checks') || c.req.path.endsWith('/builds'))
+  ) {
+    authorizedGameById(c, 'game.edit', gameId);
+    return principal;
+  }
+  authorizedGameById(c, 'game.publish', gameId);
   return principal;
 }
 
@@ -138,6 +150,7 @@ const buildPatch = z.union([
   z.object({ status: z.enum(['building', 'tested', 'failed']) }).strict(),
   z.object({ artifact: z.literal('gc') }).strict(),
 ]);
+const retentionBody = z.object({ budgetBytes: z.number().int().positive(), apply: z.boolean().optional() }).strict();
 const changelog = z
   .object({ summary: z.string().trim().min(1), items: z.array(note).optional() })
   .transform((value) => ({
@@ -175,9 +188,28 @@ const routes = new Hono<ApiBindings>()
       return errorResponse(c, error);
     }
   })
+  /* Build retention (#2331): a dry run unless `apply`; referenced builds are never collected. */
+  .post('/internal/builds/retention', async (c) => {
+    requireBuilder(c);
+    return c.json(await buildRetention(c.get('deps'), await parseBody(c, retentionBody)));
+  })
   .get('/api/v1/games/:gameId/builds', (c) => {
     requirePublisher(c, c.req.param('gameId'));
     return c.json({ builds: listBuilds(c.get('deps'), c.req.param('gameId')) });
+  })
+  /* Which commit a build came from, for anyone who can play it: `gm design parity` checks a capture's build this way. */
+  .get('/api/v1/games/:gameId/builds/:buildId/provenance', (c) => {
+    const { principal, game } = requirePlayer(c, c.req.param('gameId'));
+    const buildId = c.req.param('buildId');
+    const inspector = principal.platformRole !== 'none' || isCurrentGameEditor(c.get('deps'), game, principal);
+    const build = getBuild(c.get('deps'), game.id, buildId);
+    if (!build || (!inspector && currentPublishedBuild(c.get('deps'), game.id) !== buildId))
+      throw new HttpError(404, 'build_not_found');
+    return c.json({ id: build.id, gitSha: build.gitSha, status: build.status });
+  })
+  .get('/api/v1/games/:gameId/publish-checks', (c) => {
+    requirePublisher(c, c.req.param('gameId'));
+    return c.json({ records: listCheckRecords(c.get('deps'), c.req.param('gameId')) });
   })
   .get('/api/v1/games/:gameId/publish-preview', async (c) => {
     requirePublisher(c, c.req.param('gameId'));
@@ -224,18 +256,46 @@ const routes = new Hono<ApiBindings>()
     requirePublisher(c, c.req.param('gameId'));
     return c.json({ releases: listReleases(c.get('deps'), c.req.param('gameId')) });
   })
-  .get('/api/v1/games/:gameId/published', (c) => {
-    requirePlayer(c, c.req.param('gameId'));
+  .get('/api/v1/games/:gameId/published', async (c) => {
+    const deps = c.get('deps');
+    const { principal, game } = requirePlayer(c, c.req.param('gameId'));
     try {
-      const release = published(c.get('deps'), c.req.param('gameId'));
-      const etag = `"${release.id}"`;
-      c.header('ETag', etag);
-      c.header('Cache-Control', 'no-cache');
-      if (c.req.header('if-none-match') === etag) return c.body(null, 304);
+      const release = published(deps, c.req.param('gameId'));
+      const legacy = deps.config.allowLegacyFrameAssets === true;
+      const listedRelease = game.visibility === 'listed' && game.releaseState === 'released';
+      const scoped = legacy || deps.config.requireGameGrants || !listedRelease;
+      if (
+        scoped &&
+        currentPublishedBuild(deps, game.id) !== release.buildId &&
+        !(
+          (listedRelease || deps.config.artifactReleaseGate) &&
+          publishedBuilds(deps).some((build) => build.game_id === game.id && build.build_id === release.buildId)
+        )
+      )
+        throw new HttpError(404, 'published_build_unavailable');
+      const playUrl = new URL(`/g/${encodeURIComponent(release.gameId)}`, deps.config.appOrigin);
+      playUrl.search = new URLSearchParams({ build: release.buildId, mode: 'play', slice: '1' }).toString();
+      let buildUrl = playUrl.href;
+      if (scoped) {
+        c.header('Cache-Control', 'private, no-store');
+        if (legacy) {
+          const grant = await issueGrant(deps, game.id, release.buildId, principal.userId, c.req.raw.headers, 'player');
+          buildUrl = new URL(
+            `/d/${encodeURIComponent(release.gameId)}/${encodeURIComponent(release.buildId)}/${grant}/`,
+            deps.config.gamesOrigin,
+          ).href;
+        }
+      } else {
+        const etag = `"${release.id}"`;
+        c.header('ETag', etag);
+        c.header('Cache-Control', 'no-cache');
+        if (c.req.header('if-none-match') === etag) return c.body(null, 304);
+      }
       return c.json({
         releaseId: release.id,
         version: release.version,
-        buildUrl: `${runtime(c).gamesOrigin.replace(/\/$/, '')}/g/${release.gameId}/${release.buildId}/`,
+        buildId: release.buildId,
+        buildUrl,
         changelog: release.changelog,
       });
     } catch (error) {

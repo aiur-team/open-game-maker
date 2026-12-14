@@ -1,3 +1,4 @@
+import { GlassButton } from '../../components/glass';
 import type { SupportedOffer } from './admit';
 
 const LABELS: Record<SupportedOffer, string> = {
@@ -20,9 +21,9 @@ export function Offers({
     <section className="scope-offers" aria-label="Build options">
       {message ? <p role="alert">{message}</p> : null}
       {offers.map((offer) => (
-        <button className="tap-secondary" disabled={disabled} key={offer} type="button" onClick={() => onChoose(offer)}>
+        <GlassButton disabled={disabled} key={offer} onClick={() => onChoose(offer)}>
           {LABELS[offer]}
-        </button>
+        </GlassButton>
       ))}
     </section>
   );

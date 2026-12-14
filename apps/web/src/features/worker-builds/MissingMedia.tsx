@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { GlassButton } from '../../components/glass';
 import { api, ApiError } from '../../lib/api/client';
 
 type Status = 'sending' | 'asked' | 'error' | 'changed';
@@ -61,9 +62,9 @@ export function MissingMediaStatus({ status, onRetry }: { status?: Status; onRet
             ? 'Review changed or media is still loading.'
             : 'No media; could not reach the agent.'}
       {status === 'error' && (
-        <button type="button" onClick={onRetry}>
+        <GlassButton size="sm" onClick={onRetry}>
           Retry
-        </button>
+        </GlassButton>
       )}
     </div>
   );

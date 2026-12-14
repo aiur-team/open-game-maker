@@ -8,6 +8,7 @@ const hostTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 export const apiEnvSpec = {
   OGM_API_PORT: { kind: 'port' },
+  OGM_PUBLIC_API_PORT: { kind: 'port' },
   AIUR_API_URL: { kind: 'url', required: false },
   AIUR_API_TOKEN: { kind: 'secret', required: false },
   OGM_CORE_PC_AIUR_URL: { kind: 'url', required: false },
@@ -15,15 +16,22 @@ export const apiEnvSpec = {
   OGM_CORE_PC_REPO: { kind: 'string', required: false },
   OGM_CORE_BUMP_CORE_REPO: { kind: 'string', required: false },
   OGM_ANALYTICS_RETENTION_DAYS: { kind: 'int', default: '90' },
+  OGM_CREATOR_JOB_LIMIT: { kind: 'int', default: '1' },
   OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD: { kind: 'int', default: '5000000' },
+  OGM_TESTER_NEW_GAMES_PER_DAY: { kind: 'int', default: '1' },
+  OGM_NEW_GAME_PLAN_TICKET_LIMIT: { kind: 'int', default: '1' },
   OGM_RESET_ZONE_DEFAULT: { kind: 'string', default: hostTimeZone },
   OGM_INTAKE_DIR: { kind: 'path', required: false },
   OGM_REPORT_BUNDLE_MAX_BYTES: { kind: 'int', default: '2097152' },
   OGM_BLOB_PUT_MAX_BYTES: { kind: 'int', default: '67108864' },
   OGM_DATA_DIR: { kind: 'path' },
   OGM_GAMES_ROOT: { kind: 'path', required: false },
+  OGM_NEW_GAME_LOGO_WORKSPACE: { kind: 'path', required: false },
+  OGM_ASSETS_ROOT: { kind: 'path', required: false },
   OGM_GAMES_ORIGIN: { kind: 'url' },
   OGM_INTERNAL_TOKEN: { kind: 'secret' },
+  OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret', required: false },
+  OGM_ASSET_WATCH_TOKEN: { kind: 'secret', required: false },
   OGM_JOB_TOKEN_SECRET: { kind: 'secret' },
   OGM_BLOB_ROOT: { kind: 'path' },
   OGM_BLOB_SIGNING_KEY: { kind: 'secret' },
@@ -38,6 +46,7 @@ export const apiEnvSpec = {
   // The one implementation repository this instance keeps its games in, as `owner/repository`.
   OGM_INSTANCE_REPO: { kind: 'string' },
   OGM_QA_INSTANCE_REPO: { kind: 'string', required: false },
+  OGM_QA_AIUR_RELEASE_DIR: { kind: 'path', required: false },
   OGM_INSTANCE_OWNER_ID: { kind: 'string', required: false },
   OGM_BUILDER_BOT_TOKEN: { kind: 'secret' },
   OGM_BUILDER_BOT_LOGIN: { kind: 'string' },
@@ -67,10 +76,33 @@ export const apiEnvSpec = {
   OGM_DESIGN_DEFAULT_MS: { kind: 'int', default: '300000' },
   // How many queued product questions offer the creator a quick voice chat (#612).
   OGM_VOICE_QUESTIONS_AT: { kind: 'int', default: '5' },
+  OGM_ARTIFACT_RELEASE_GATE: { kind: 'bool', required: false },
+  OGM_GAME_RELEASE_CHECK: { kind: 'bool', required: false },
+  OGM_REQUIRE_GAME_GRANTS: { kind: 'bool', required: false },
+  OGM_ENFORCE_FRAME_ASSET_AUTH: { kind: 'bool', required: false },
 } as const;
 
 export function loadApiEnv(source?: Record<string, string | undefined>) {
   const env = loadEnv('api', apiEnvSpec, source);
+  if (env.OGM_ENFORCE_FRAME_ASSET_AUTH && !env.OGM_ARTIFACT_PROOF_SECRET) {
+    throw new ConfigError('api', ['OGM_ARTIFACT_PROOF_SECRET'], []);
+  }
+  if (env.OGM_PUBLIC_API_PORT === env.OGM_API_PORT) {
+    throw new ConfigError('api', [], [{ name: 'OGM_PUBLIC_API_PORT', reason: 'must differ from OGM_API_PORT' }]);
+  }
+  if (env.OGM_CREATOR_JOB_LIMIT < 0) {
+    throw new ConfigError('api', [], [{ name: 'OGM_CREATOR_JOB_LIMIT', reason: 'must be a non-negative integer' }]);
+  }
+  if (env.OGM_TESTER_NEW_GAMES_PER_DAY <= 0) {
+    throw new ConfigError('api', [], [{ name: 'OGM_TESTER_NEW_GAMES_PER_DAY', reason: 'must be a positive integer' }]);
+  }
+  if (env.OGM_NEW_GAME_PLAN_TICKET_LIMIT <= 0) {
+    throw new ConfigError(
+      'api',
+      [],
+      [{ name: 'OGM_NEW_GAME_PLAN_TICKET_LIMIT', reason: 'must be a positive integer' }],
+    );
+  }
   if (env.OGM_ANALYTICS_RETENTION_DAYS <= 0) {
     throw new ConfigError('api', [], [{ name: 'OGM_ANALYTICS_RETENTION_DAYS', reason: 'must be a positive integer' }]);
   }
@@ -135,6 +167,13 @@ export function loadApiEnv(source?: Record<string, string | undefined>) {
   }
   if (env.OGM_BLOB_PUT_MAX_BYTES <= 0) {
     throw new ConfigError('api', [], [{ name: 'OGM_BLOB_PUT_MAX_BYTES', reason: 'must be a positive integer' }]);
+  }
+  if (env.OGM_GAME_RELEASE_CHECK && !env.OGM_ARTIFACT_RELEASE_GATE) {
+    throw new ConfigError(
+      'api',
+      [],
+      [{ name: 'OGM_GAME_RELEASE_CHECK', reason: 'requires OGM_ARTIFACT_RELEASE_GATE; backfill and rehearse first' }],
+    );
   }
   const configuredAllowance = loadEnv(
     'api',

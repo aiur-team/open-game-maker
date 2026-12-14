@@ -1,3 +1,4 @@
+import { signIn } from '../auth-helpers.js';
 import { describe, expect, it } from 'vitest';
 import type { AiurClient } from '@ogm/aiur-client';
 
@@ -28,9 +29,14 @@ async function qaApp() {
   const session = (await (
     await internal('/internal/qa/session', { method: 'POST', body: JSON.stringify({ email: 'qa@example.test' }) })
   ).json()) as { gameId: string; cookie: { name: string; value: string } };
+  const fresh = await signIn(
+    app,
+    () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[],
+    'qa@example.test',
+  );
   const user = (path: string) =>
     app.request(`/api/v1/games/${session.gameId}${path}`, {
-      headers: { cookie: `${session.cookie.name}=${session.cookie.value}` },
+      headers: { cookie: fresh.session },
     });
   return { deps, internal, user };
 }
@@ -72,10 +78,13 @@ describe('QA ticket fixtures (#873)', () => {
     for (const ticket of [running, closed]) {
       const response = await user(`/tickets/${ticket}/detail`);
       expect(response.status).toBe(200);
-      const body = (await response.json()) as { summary: string; media: { kind: string; url: string }[] };
+      const body = (await response.json()) as {
+        summary: string;
+        media: { kind: string; blobId: `sha256:${string}` }[];
+      };
       expect(body.summary).toMatch(/^QA:/);
       expect(body.media.map((item) => item.kind)).toEqual(['image', 'video', 'audio']);
-      const hash = `sha256:${body.media[0]!.url.split('/blobs/sha256/')[1]!.split('?')[0]}` as const;
+      const hash = body.media[0]!.blobId;
       expect((await deps.blobStore.open(hash))?.ref.mime).toBe('image/png');
     }
 

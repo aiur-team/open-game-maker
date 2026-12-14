@@ -16,6 +16,26 @@ export type BoundaryCheck = (request: BoundaryCheckRequest) => Promise<void>;
 type Log = (line: Record<string, unknown>) => void;
 type Pull = { number: number; draft: boolean; head: { sha: string } };
 const POLL_CONCURRENCY = 4;
+const MAX_SEEN_HEADS = 10_000;
+
+// Pull heads this process already checked without error. A head's verdict never changes, so later polls skip it and
+// spend no GitHub requests on it (#2360); a head whose check failed is retried on the next poll.
+export class SeenPullHeads {
+  readonly #keys = new Set<string>();
+
+  static key(repository: Repository, pull: Pull): string {
+    return `${repository.owner}/${repository.name}#${pull.number}@${pull.head.sha}`.toLocaleLowerCase();
+  }
+
+  has(repository: Repository, pull: Pull): boolean {
+    return this.#keys.has(SeenPullHeads.key(repository, pull));
+  }
+
+  add(repository: Repository, pull: Pull): void {
+    if (this.#keys.size >= MAX_SEEN_HEADS) this.#keys.clear();
+    this.#keys.add(SeenPullHeads.key(repository, pull));
+  }
+}
 
 function errorDetails(error: unknown): Record<string, unknown> {
   return {
@@ -64,18 +84,22 @@ export async function runBoundaryPoll(options: {
   app: GitHubApp;
   check: BoundaryCheck;
   log: Log;
+  seen?: SeenPullHeads;
 }): Promise<void> {
   const groups = groupActiveRepositories(await options.api.activeRepositories());
   await mapConcurrent(groups, POLL_CONCURRENCY, async ({ repository, games }) => {
     try {
       const pulls = await openPulls(options.app, repository);
       await mapConcurrent(pulls, POLL_CONCURRENCY, async (pull) => {
+        if (options.seen?.has(repository, pull) === true) return;
+
         try {
           await options.check({
             repository,
             pull: { number: pull.number, draft: pull.draft, headSha: pull.head.sha },
             games,
           });
+          options.seen?.add(repository, pull);
         } catch (error) {
           options.log({
             event: 'boundary-poll-error',
@@ -103,11 +127,12 @@ export function startBoundaryPoller(options: {
   intervalMs?: number;
 }): { stop(): void } {
   let running = false;
+  const seen = new SeenPullHeads();
   const tick = async () => {
     if (running) return;
     running = true;
     try {
-      await runBoundaryPoll(options);
+      await runBoundaryPoll({ ...options, seen });
     } catch (error) {
       options.log({
         event: 'boundary-poll-error',

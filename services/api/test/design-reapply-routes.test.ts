@@ -10,7 +10,6 @@ import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helper
 
 const now = '2026-11-01T21:00:00.000Z';
 const ids = {
-  family: 'f_01K8Z6Y7X8P9Q0R1S2T3V4W5X6',
   creator: 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X7',
   game: 'g_01K8Z6Y7X8P9Q0R1S2T3V4W5X9',
   from: 'build_01K8Z6Y7X8P9Q0R1S2T3V4W5XA',
@@ -22,7 +21,6 @@ const creator: TestUser = {
   kind: 'user',
   userId: ids.creator,
   email: 'creator@example.test',
-  familyId: ids.family,
   platformRole: 'none',
   capability: 'creator',
 };
@@ -71,18 +69,9 @@ async function setup() {
   const deps = makeDeps();
   installUsers(deps, [creator]);
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.creator, createdAt: now })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values({ familyId: ids.family, userId: ids.creator, role: 'owner', capability: 'creator', joinedAt: now })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.creator,
       title: 'Game',
       visibility: 'private',
@@ -183,6 +172,7 @@ describe('design reapply routes', () => {
     expect(await designResponse.json()).toEqual({
       rev: 3,
       buildId: ids.to,
+      branchId: context.branch.id,
       doc: { schemaVersion: 1, globals: { 'world.gravity': 10 }, entities: {} },
     });
   });

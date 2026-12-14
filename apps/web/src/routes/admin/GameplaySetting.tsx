@@ -1,5 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 
+import { GlassPane } from '../../components/glass/Glass';
+import { GlassCheckbox } from '../../components/glass/GlassForms';
 import { adminKeys, adminRequest, invalidateAdmin } from './api';
 
 type GameplaySettings = { paidApisDuringGameplay: boolean };
@@ -14,10 +16,14 @@ export function GameplayToggle({
   onChange: (allowed: boolean) => void;
 }) {
   return (
-    <label className="admin-card admin-switch">
-      <input checked={allowed} disabled={busy} type="checkbox" onChange={(event) => onChange(event.target.checked)} />
-      Allow paid APIs during gameplay
-    </label>
+    <GlassPane className="admin-card admin-switch">
+      <GlassCheckbox
+        label="Allow paid APIs during gameplay"
+        checked={allowed}
+        disabled={busy}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </GlassPane>
   );
 }
 

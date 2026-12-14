@@ -107,6 +107,17 @@ test('the budget caps effects per scene and steps quality down on slow frames', 
   expect(await page.evaluate(() => window.__vfx!.visibility())).toBe('hidden');
 });
 
+test('budget: false keeps the tier through slow frames until setQuality moves it', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.__vfx!.start({ effects: ['torch'], maxEffects: 4, budget: false }));
+  await page.evaluate(() => Array.from({ length: 4 }, (_, i) => window.__vfx!.play('torch', 100 + i * 60, 180)));
+  await page.evaluate(() => window.__vfx!.step(30, 100));
+  expect(await page.evaluate(() => window.__vfx!.stats())).toMatchObject({ quality: 'high', effects: 4 });
+  // A game-level quality controller calls this: the oldest effects past the lower cap stop.
+  await page.evaluate(() => window.__vfx!.setQuality('low'));
+  expect(await page.evaluate(() => window.__vfx!.stats())).toMatchObject({ quality: 'low', effects: 2 });
+});
+
 test('three effects cost little main-thread time on a phone-class CPU', async ({ page, browserName }) => {
   await open(page);
   await page.evaluate(() => window.__vfx!.start({ effects: ['campfire', 'cast', 'legendary'], pixelSize: 3 }));

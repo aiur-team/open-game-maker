@@ -8,18 +8,9 @@ describe('ticketForScopeTarget', () => {
     const { db, sqlite } = openDb(':memory:');
     migrate({ sqlite });
     const at = '2026-11-01T18:00:00.000Z';
-    db.insert(schema.families)
-      .values({
-        id: 'f_87000000-0000-4000-8000-000000000001',
-        name: 'F',
-        ownerUserId: 'u_87000000-0000-4000-8000-000000000001',
-        createdAt: at,
-      })
-      .run();
     db.insert(schema.games)
       .values({
         id: 'g_87000000-0000-4000-8000-000000000001',
-        familyId: 'f_87000000-0000-4000-8000-000000000001',
         ownerId: 'u_87000000-0000-4000-8000-000000000001',
         title: 'Game',
         visibility: 'private',
@@ -32,7 +23,6 @@ describe('ticketForScopeTarget', () => {
         id: 'j_87000000-0000-4000-8000-000000000001',
         gameId: 'g_87000000-0000-4000-8000-000000000001',
         branchId: 'main',
-        familyId: 'f_87000000-0000-4000-8000-000000000001',
         creatorId: 'u_87000000-0000-4000-8000-000000000001',
         kind: 'scope',
         complexity: 1,

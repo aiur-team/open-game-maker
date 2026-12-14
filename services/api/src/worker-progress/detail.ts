@@ -22,7 +22,14 @@ export type TicketDetailView = {
   summary: string | null;
   issueUrl: string | null;
   pr: { number: number; url: string; state: string; ci: string | null } | null;
-  media: { id: string; kind: MediaKind; url: string; caption: string | null }[];
+  media: {
+    id: string;
+    kind: MediaKind;
+    blobId: BlobHash;
+    url: string;
+    caption: string | null;
+    capturedAt: string | null;
+  }[];
   // Files still copying: the panel polls until none are left, even for a closed ticket.
   mediaPending: number;
   timeline: { at: string; kind: string; label: string | null; quote: string | null }[];
@@ -108,6 +115,27 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+function githubLink(value: unknown, kind: 'issues' | 'pull'): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname !== 'github.com' ||
+      url.port ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    )
+      return null;
+    if (!new RegExp(`^/[^/]+/[^/]+/${kind}/[1-9][0-9]*$`, 'u').test(url.pathname)) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export async function ticketDetailView(
   deps: AppDeps,
   client: AiurClient,
@@ -120,11 +148,21 @@ export async function ticketDetailView(
   const media = await Promise.all(
     items.map(async (item, index) => {
       const hash = copies[index]!;
-      return hash === 'pending' || hash === 'failed'
-        ? []
-        : [{ id: item.id, kind: KIND[item.kind]!, url: await sign(hash), caption: text(item.caption) }];
+      if (hash === 'pending' || hash === 'failed') return [];
+      await sign(hash);
+      return [
+        {
+          id: item.id,
+          kind: KIND[item.kind]!,
+          blobId: hash,
+          url: new URL(`/blobs/sha256/${hash.slice(7)}`, deps.config.appOrigin).href,
+          caption: text(item.caption),
+          capturedAt: text(item.created_at),
+        },
+      ];
     }),
   );
+  const prUrl = read.pr ? githubLink(read.pr.url, 'pull') : null;
   return {
     ticket,
     title: read.title,
@@ -133,10 +171,11 @@ export async function ticketDetailView(
     running: read.live?.running === true,
     activity: text(read.live?.activity),
     summary: text(read.summary?.text),
-    issueUrl: text(read.url),
-    pr: read.pr
-      ? { number: read.pr.number, url: read.pr.url, state: read.pr.state, ci: text(read.pr.ci?.state) }
-      : null,
+    issueUrl: githubLink(read.url, 'issues'),
+    pr:
+      read.pr && prUrl
+        ? { number: read.pr.number, url: prUrl, state: read.pr.state, ci: text(read.pr.ci?.state) }
+        : null,
     media: media.flat(),
     mediaPending: copies.filter((copy) => copy === 'pending').length,
     timeline: read.timeline.map((entry) => ({

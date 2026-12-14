@@ -1,6 +1,6 @@
 import { constants, watch, type FSWatcher } from 'node:fs';
 import { lstat, open, readdir } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 
 import { AgentOutboxLine } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
@@ -13,8 +13,6 @@ import type { OutboxContext, OutboxHandler } from './outbox-handlers.js';
 
 export const MAX_LINE_BYTES = 64 * 1024;
 const READ_CHUNK = 4 * 1024 * 1024;
-const MAX_DEPTH = 6;
-const SKIP_DIRS = new Set(['node_modules', '.git']);
 
 export type RelayDeps = {
   root: string;
@@ -47,7 +45,8 @@ export function registerWorkspace(sqlite: Sqlite, jobId: string, workspaceRoot: 
     .run(root, jobId, new Date().toISOString());
 }
 
-// Ships `<workspace>/.gm/outbox/*.jsonl` lines (written inside the no-network sandbox) to their handlers. Offsets live
+// Ships `<workspace>/.gm/outbox/*.jsonl` lines (written inside the no-network sandbox) to their handlers. Only
+// registered workspaces under the root are read: walking the whole root took minutes on the fleet host. Offsets live
 // in SQLite, so a restart resumes where it stopped; a line is consumed once whether it is stored or rejected, and
 // handlers are idempotent on the line id. A trailing partial line waits for its newline.
 export function createOutboxRelay(deps: RelayDeps) {
@@ -63,27 +62,11 @@ export function createOutboxRelay(deps: RelayDeps) {
      ON CONFLICT(path) DO UPDATE SET offset = excluded.offset, updated_at = excluded.updated_at`,
   );
   const getPin = deps.sqlite.prepare('SELECT job_id AS jobId FROM build_chat_workspaces WHERE workspace_root = ?');
+  const listPins = deps.sqlite.prepare('SELECT workspace_root AS root FROM build_chat_workspaces');
+  const base = resolve(deps.root);
 
   const reject = (file: string, offset: number, reason: string) =>
     deps.log({ event: 'outbox-line-rejected', file, offset, reason });
-
-  async function findOutboxDirs(directory: string, depth: number, found: string[]): Promise<void> {
-    let entries;
-    try {
-      entries = await readdir(directory, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    if (entries.some((entry) => entry.isDirectory() && entry.name === '.gm')) {
-      found.push(join(directory, '.gm', 'outbox'));
-      return;
-    }
-    if (depth >= MAX_DEPTH) return;
-    for (const entry of entries) {
-      if (entry.isDirectory() && !SKIP_DIRS.has(entry.name))
-        await findOutboxDirs(join(directory, entry.name), depth + 1, found);
-    }
-  }
 
   async function processLine(file: string, offset: number, bytes: Buffer): Promise<void> {
     if (bytes.length > MAX_LINE_BYTES) return reject(file, offset, 'line_too_large');
@@ -164,16 +147,18 @@ export function createOutboxRelay(deps: RelayDeps) {
 
   async function scanOnce(): Promise<void> {
     if (deps.jobs() === null) return; // nothing can be checked against a job yet; offsets stay put
-    const dirs: string[] = [];
-    await findOutboxDirs(deps.root, 0, dirs);
+    const dirs = (listPins.all() as { root: string }[])
+      .map((pin) => resolve(pin.root))
+      .filter((root) => root === base || root.startsWith(base + sep))
+      .map((root) => join(root, '.gm', 'outbox'));
+    const isDirectory = (path: string) =>
+      lstat(path).then(
+        (stats) => stats.isDirectory(),
+        () => false,
+      );
     for (const dir of dirs) {
-      if (
-        !(await lstat(dir).then(
-          (stats) => stats.isDirectory(),
-          () => false,
-        ))
-      )
-        continue;
+      // Neither `.gm` nor `outbox` may be a symlink out of the sandbox's workspace.
+      if (!(await isDirectory(dirname(dir))) || !(await isDirectory(dir))) continue;
       if (timer && !watchers.has(dir)) {
         try {
           const watcher = watch(dir, () => void scan());

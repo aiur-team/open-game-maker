@@ -1,9 +1,15 @@
+import { ROOT_GAME_PATH, gameSourcePath } from '@ogm/contracts';
+
 import type { GitHubApp } from '../types.js';
+import { GitHubRequestError } from '../github-request.js';
 import type { BoundaryApi } from './api-client.js';
 import type { BlocklistLoader } from './blocklist.js';
 import { BoundaryCheckPoster } from './check-run.js';
 import { evaluateDiff } from './evaluate.js';
+import { isGameAllowlistPath } from './allowlist-path.js';
 import { buildDiffInput, pullChangedFiles } from './inputs.js';
+import { scopedLockfile } from './lockfile-scope.js';
+import { verifiedLockfileMetadata } from './lockfile-metadata.js';
 import type { BoundaryCheckRequest } from './poller.js';
 
 export type PullFile = { filename: string; status: string; sha: string };
@@ -13,8 +19,18 @@ export function gameForChangedFiles(
   changed: { filename: string }[],
   games: { gameId: string; path: string }[],
 ): { gameId: string; path: string } | null {
+  // A standalone game owns its whole repository, its root lockfile included; registration keeps it alone there.
+  if (games.length === 1 && games[0]!.path === ROOT_GAME_PATH) return changed.length > 0 ? games[0]! : null;
+  const gameFiles = changed.filter((file) => file.filename !== 'pnpm-lock.yaml');
+  if (gameFiles.length === 0) return null;
   const owners = games.filter((game) =>
-    changed.every((file) => file.filename === game.path || file.filename.startsWith(`${game.path}/`)),
+    gameFiles.every(
+      (file) =>
+        game.path === ROOT_GAME_PATH ||
+        file.filename === game.path ||
+        file.filename.startsWith(`${game.path}/`) ||
+        isGameAllowlistPath(file.filename, game.path),
+    ),
   );
   return owners.length === 1 ? (owners[0] ?? null) : null;
 }
@@ -24,12 +40,20 @@ export class BoundaryChecker {
   readonly #api: BoundaryApi;
   readonly #blocklist: BlocklistLoader;
   readonly #poster: BoundaryCheckPoster;
+  readonly #registryFetch: typeof fetch;
 
-  constructor(options: { app: GitHubApp; api: BoundaryApi; blocklist: BlocklistLoader; poster?: BoundaryCheckPoster }) {
+  constructor(options: {
+    app: GitHubApp;
+    api: BoundaryApi;
+    blocklist: BlocklistLoader;
+    poster?: BoundaryCheckPoster;
+    registryFetch?: typeof fetch;
+  }) {
     this.#app = options.app;
     this.#api = options.api;
     this.#blocklist = options.blocklist;
     this.#poster = options.poster ?? new BoundaryCheckPoster();
+    this.#registryFetch = options.registryFetch ?? fetch;
   }
 
   async check(request: BoundaryCheckRequest): Promise<void> {
@@ -61,6 +85,50 @@ export class BoundaryChecker {
       profileNames,
       gamePath: game.path,
     });
+    const lock = changed.find((file) => file.filename === 'pnpm-lock.yaml');
+    if (
+      lock &&
+      lock.status === 'modified' &&
+      changed.some((file) => file.filename === gameSourcePath(game.path, 'package.json'))
+    ) {
+      const pull = await github.request<{ base: { sha: string }; head: { sha: string } }>(
+        'GET /repos/{owner}/{repo}/pulls/{pull_number}',
+        { ...request.repository, repo: request.repository.name, pull_number: request.pull.number },
+      );
+      if (pull.data.head.sha === request.pull.headSha) {
+        const original = await github
+          .request<{ content: string; encoding: string }>('GET /repos/{owner}/{repo}/contents/{path}', {
+            ...request.repository,
+            repo: request.repository.name,
+            path: 'pnpm-lock.yaml',
+            ref: pull.data.base.sha,
+          })
+          .catch((error: unknown) => {
+            if (error instanceof GitHubRequestError && error.status === 404) return undefined;
+            throw error;
+          });
+        const head = built.input.files.find((file) => file.path === 'pnpm-lock.yaml')?.content;
+        const manifest = built.input.files.find(
+          (file) => file.path === gameSourcePath(game.path, 'package.json'),
+        )?.content;
+        if (original?.data.encoding === 'base64' && head !== undefined && manifest !== undefined) {
+          const base = Buffer.from(original.data.content.replaceAll('\n', ''), 'base64').toString('utf8');
+          built.input.scopedRootLockfile = scopedLockfile(
+            base,
+            head,
+            game.path === ROOT_GAME_PATH ? '.' : game.path,
+            manifest,
+          );
+          if (built.input.scopedRootLockfile) {
+            const metadata = await verifiedLockfileMetadata(base, head, this.#registryFetch);
+            if (metadata.unavailable) throw new Error('npm registry unavailable for lockfile verification');
+            built.input.scopedRootLockfile = metadata.complete;
+            built.input.verifiedLockfileIntegrities = metadata.integrities;
+            built.input.publicLockfileEmailMatches = metadata.emailMatches;
+          }
+        }
+      }
+    }
     const verdict = evaluateDiff(built.input);
     await this.#poster.post(github.request, request.repository, built.headSha, verdict);
   }

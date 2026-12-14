@@ -30,7 +30,7 @@ export async function pathMedia(
   )
     throw new Error('invalid media scope');
   if ([scope.owner, scope.name].some((part) => part === '.' || part === '..')) throw new Error('invalid media scope');
-  const parts = scope.gamePath?.split('/') ?? [];
+  const parts = scope.gamePath ? scope.gamePath.split('/') : []; /* '' is a standalone game at the root */
   if (parts.some((part) => !/^[a-zA-Z0-9_.-]+$/u.test(part) || part === '.' || part === '..'))
     throw new Error('invalid game path');
   const roots = [scope.workspaceRoot, deps.config.builderWorkspacesRoot, join(homedir(), '.aiur', 'w')].filter(

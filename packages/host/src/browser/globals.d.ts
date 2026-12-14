@@ -1,9 +1,11 @@
 interface Window {
   __host: {
+    frame: import('../frame.js').GameFrame;
     errors: unknown[];
     ready: { id: string }[];
     relays: unknown[];
     loads: string[];
+    system: string[];
     forge(): void;
   };
   __frames: { source?: string }[];

@@ -1,13 +1,117 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ICONS } from '../../icons';
 import { mergeShowcase } from './showcase';
+import records from './showcase-data.json';
 import { Tile } from './Tile';
 
 afterEach(cleanup);
 
+it.each([
+  [undefined, 'New', 'New'],
+  [4.2, '★ 4.2', 'Rating 4.2'],
+])('uses the real tile data when a showcase slug matches and the server rating is %s', (rating, label, description) => {
+  const game = {
+    id: 'g-goblin',
+    slug: 'goblin-cellar',
+    ownerId: 'o',
+    repo: null,
+    title: 'Goblin Cellar',
+    createdAt: '',
+    publishedReleaseId: 'release',
+    tagline: 'A published dungeon adventure',
+    stats: { rating, plays: 42, version: '2.0' },
+  };
+  const [listedGame] = mergeShowcase([game]);
+  const { container } = render(
+    <Tile game={listedGame!} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
+  );
+
+  expect(container.querySelector('.game-new-badge')).toHaveTextContent(label);
+  const tile = screen.getByRole('button', { name: `${game.title}: ${game.tagline}` });
+  expect(tile).toBeVisible();
+  expect(tile).toHaveAccessibleDescription(description);
+  expect(listedGame).toBe(game);
+});
+
+it.each([false, true])('shows one centered fallback title with demo badge %s', (demo) => {
+  const game = {
+    id: 'g',
+    ownerId: 'o',
+    repo: null,
+    title: 'The House of Loki',
+    createdAt: '',
+    publishedReleaseId: 'release',
+    demo,
+  };
+  const { container } = render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+  expect(screen.getAllByText('The House of Loki')).toHaveLength(1);
+  expect(container.querySelector('.game-cover-placeholder')).toHaveTextContent('The House of Loki');
+  expect(container.querySelector('.game-tile-meta strong')).toBeNull();
+});
+const curatedFixtures = () =>
+  mergeShowcase(
+    records.map((record) => ({
+      id: `showcase:${record.id}`,
+      slug: record.id,
+      title: record.title,
+      ownerId: 'o',
+      repo: null,
+      createdAt: '',
+    })),
+  );
+
+it('marks a restricted coming soon game for its viewer', () => {
+  const game = {
+    id: 'g',
+    ownerId: 'o',
+    repo: null,
+    title: 'Soon',
+    createdAt: '',
+    releaseState: 'coming_soon' as const,
+    canPlay: false,
+    stats: { rating: 4.2 },
+  };
+  const { rerender } = render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+  expect(screen.getByText('Coming soon')).toBeVisible();
+  const tile = screen.getByRole('button', { name: 'Soon: Coming soon' });
+  expect(tile).toBeInTheDocument();
+  expect(tile).not.toHaveAccessibleDescription();
+  // Kevin 2026-12-13: a coming-soon game's art shows desaturated so it reads as not yet playable.
+  expect(tile.querySelector('.game-cover')).toHaveAttribute('data-coming-soon');
+  rerender(
+    <Tile
+      game={{ ...game, releaseState: 'released' }}
+      selected={false}
+      tabIndex={0}
+      onClick={vi.fn()}
+      onFocus={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('button').querySelector('.game-cover')).not.toHaveAttribute('data-coming-soon');
+  rerender(
+    <Tile game={{ ...game, canPlay: true }} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
+  );
+  expect(screen.getByText('Coming soon')).toBeVisible();
+});
+
+it('announces the delisted state without the rating it replaces', () => {
+  const game = {
+    id: 'g',
+    ownerId: 'o',
+    repo: null,
+    title: 'Old game',
+    createdAt: '',
+    delistedAt: '2026-12-11T00:00:00Z',
+    stats: { rating: 4.2 },
+  };
+  render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'Old game: Delisted' })).not.toHaveAccessibleDescription();
+});
+
 describe('showcase tile', () => {
   it('replaces the title with a declared logo while retaining the accessible name', () => {
-    const game = { ...mergeShowcase([])[0]!, logoUrl: '/logo.png' };
+    const game = { ...curatedFixtures()[0]!, logoUrl: '/logo.png' };
     const { container } = render(
       <Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
     );
@@ -17,7 +121,7 @@ describe('showcase tile', () => {
   });
 
   it('shows the featured badge, title, icons and rating from the prototype', () => {
-    const entry = mergeShowcase([]).find((game) => game.title === 'Mossy Leap')!;
+    const entry = curatedFixtures().find((game) => game.title === 'Mossy Leap')!;
     const game = { ...entry, showcase: { ...entry.showcase!, badge: 'Featured' } };
     render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
     expect(screen.getByText('Featured')).toBeVisible();
@@ -25,12 +129,30 @@ describe('showcase tile', () => {
     expect(screen.getByText('★ 4.5')).toBeVisible();
     expect(screen.getByLabelText('Platformer, Cute, Retro')).toBeInTheDocument();
   });
+
+  it('draws the shared pencil for both showcase tag keys without changing their labels', () => {
+    const entry = curatedFixtures()[0]!;
+    const game = {
+      ...entry,
+      showcase: {
+        ...entry.showcase!,
+        displayTags: [
+          { key: 'sketch', label: 'Sketch', kind: 'vibe', color: 'var(--orange-b)' },
+          { key: 'pencil', label: 'Pencil', kind: 'vibe', color: 'var(--purple-b)' },
+        ],
+      },
+    };
+    render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
+    const icons = screen.getByLabelText('Sketch, Pencil').querySelectorAll('svg');
+    expect([...icons].map((icon) => icon.outerHTML)).toEqual([pencil, pencil]);
+  });
 });
 
 it('does not repeat the text title in the placeholder behind a logo', () => {
   const game = {
     id: 'g',
-    familyId: 'f',
     ownerId: 'o',
     repo: null,
     title: 'Blobs',
@@ -45,7 +167,6 @@ it('does not repeat the text title in the placeholder behind a logo', () => {
 it('uses the genre icons on a real game tile rather than player tags', () => {
   const game = {
     id: 'g',
-    familyId: 'f',
     ownerId: 'o',
     repo: null,
     title: 'Blobs',
@@ -58,7 +179,7 @@ it('uses the genre icons on a real game tile rather than player tags', () => {
   expect(screen.getByLabelText('puzzle, Cozy')).toBeInTheDocument();
   expect(screen.queryByLabelText('Solo, Multiplayer')).toBeNull();
   cleanup();
-  const unknown = { id: 'g', familyId: 'f', ownerId: 'o', repo: null, title: 'Game', createdAt: '', tags: ['Zany'] };
+  const unknown = { id: 'g', ownerId: 'o', repo: null, title: 'Game', createdAt: '', tags: ['Zany'] };
   const { container } = render(
     <Tile game={unknown} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
   );
@@ -69,7 +190,6 @@ it('uses the genre icons on a real game tile rather than player tags', () => {
 it('shows creating status and prevents opening a game before repository provisioning finishes', () => {
   const game = {
     id: 'g-creating',
-    familyId: 'f',
     ownerId: 'o',
     repo: null,
     title: 'Castle Game',
@@ -85,7 +205,6 @@ it('shows creating status and prevents opening a game before repository provisio
 it('shows retained uncertain creates as failed setup instead of a dead game tile', () => {
   const game = {
     id: 'g-uncertain',
-    familyId: 'f',
     ownerId: 'o',
     repo: null,
     title: 'Castle Game',
@@ -99,7 +218,7 @@ it('shows retained uncertain creates as failed setup instead of a dead game tile
 
 // #1312: a refreshed list pointed a card at a new build's logo and the card blanked until it loaded.
 it('keeps a card logo on screen while a refreshed list changes it, and loads first-screen art first', () => {
-  const game = { id: 'g', familyId: 'f', ownerId: 'o', repo: null, title: 'Dusk Helm', createdAt: '' };
+  const game = { id: 'g', ownerId: 'o', repo: null, title: 'Dusk Helm', createdAt: '' };
   const props = { selected: false, tabIndex: 0, onClick: vi.fn(), onFocus: vi.fn() };
   const { container, rerender } = render(<Tile game={{ ...game, logoUrl: '/old.png' }} eager {...props} />);
   const old = container.querySelector<HTMLImageElement>('img.game-logo')!;
@@ -115,4 +234,49 @@ it('keeps a card logo on screen while a refreshed list changes it, and loads fir
 
   rerender(<Tile game={{ ...game, logoUrl: '/new.png' }} {...props} />);
   expect(container.querySelector('img.game-logo')).toHaveAttribute('loading', 'lazy');
+});
+
+it('shows a Demo pill only for flagged games, including showcase tiles', () => {
+  const game = { id: 'g', ownerId: 'o', repo: null, title: 'Game', createdAt: '' };
+  const props = { selected: false, tabIndex: 0, onClick: vi.fn(), onFocus: vi.fn() };
+  const { rerender } = render(<Tile game={game} {...props} />);
+  expect(screen.queryByText('Demo')).toBeNull();
+  rerender(<Tile game={{ ...game, demo: true }} {...props} />);
+  expect(screen.getByText('Demo')).toBeVisible();
+  expect(screen.getByText('Demo')).toHaveClass('ogm-glass-tag');
+  expect(screen.getByRole('button', { name: 'Game, Demo' })).toBeInTheDocument();
+  rerender(<Tile game={{ ...curatedFixtures()[0]!, demo: true }} {...props} />);
+  expect(screen.getByText('Demo')).toBeVisible();
+});
+
+it('keeps an embedded title accessible without drawing another title or logo', () => {
+  const game = {
+    id: 'g',
+    ownerId: 'o',
+    repo: null,
+    title: 'Loki',
+    createdAt: '',
+    coverUrl: '/cover.png',
+    logoUrl: '/logo.png',
+    logoInArt: true,
+  };
+  const { container } = render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'Loki' })).toBeInTheDocument();
+  expect(screen.queryByText('Loki')).toBeNull();
+  expect(container.querySelector('.game-logo')).toBeNull();
+});
+
+it('keeps a new game accessible while its logo is pending or unavailable', () => {
+  const game = { id: 'g', ownerId: 'o', repo: null, title: 'Lantern Bay', createdAt: '' };
+  const props = { selected: false, tabIndex: 0, onClick: vi.fn(), onFocus: vi.fn() };
+  const { container, rerender } = render(<Tile game={{ ...game, logoStatus: 'pending' }} {...props} />);
+  expect(screen.getByRole('button', { name: 'Lantern Bay' })).toBeInTheDocument();
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
+
+  rerender(<Tile game={{ ...game, coverUrl: '/cover.png', logoStatus: 'failed' }} {...props} />);
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
+
+  rerender(<Tile game={{ ...game, coverUrl: '/cover.png', logoUrl: '/selected.png' }} {...props} />);
+  expect(container.querySelector('img.game-logo')).toHaveAttribute('src', '/selected.png');
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
 });

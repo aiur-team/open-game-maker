@@ -33,9 +33,16 @@ api=$(commit services/api/src/review-rounds/routes.ts)
 cat > "$scratch/gm" << 'GM'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$OGM_TEST_CALLS"
+if [[ $2 == publish-review-check && ${OGM_TEST_REQUIRE_QUEUED:-0} == 1 && ! -s $OGM_TEST_HEALTH_QUEUE ]]; then
+  exit 2
+fi
 rc=$OGM_TEST_RC
 [[ $2 == voice-e2e ]] && rc=${OGM_TEST_RC_VOICE:-$OGM_TEST_RC}
-printf 'exit=%s qa-%s\n' "$rc" "$2"
+[[ $2 == ticket-chat ]] && rc=${OGM_TEST_RC_CHAT:-$OGM_TEST_RC}
+name=qa-$2
+[[ $2 == review-e2e && " $* " == *" --creator-only "* ]] && name=qa-review-creator-e2e
+[[ $2 == ticket-chat && " $* " == *" --creator-only "* ]] && name=qa-ticket-chat-creator
+printf 'exit=%s %s\n' "$rc" "$name"
 exit "$rc"
 GM
 printf '#!/usr/bin/env bash\necho session >> "$OGM_TEST_CALLS"\n' > "$scratch/session"
@@ -48,10 +55,16 @@ cat > "$scratch/play" << 'PLAY'
 #!/usr/bin/env bash
 printf 'game-play %s\n' "$*" >> "$OGM_TEST_CALLS"
 rc=${OGM_TEST_RC_PLAY:-0}
+# A host problem that clears: the first play exits 75, the later one passes.
+if [[ -n ${OGM_TEST_HOST_ONCE:-} ]]; then
+  [[ -e $OGM_TEST_HOST_ONCE ]] || { touch "$OGM_TEST_HOST_ONCE"; rc=75; }
+fi
 while (($#)); do
   [[ $1 == --attention ]] && ((rc == 1)) && printf 'qa-game-play failed: blobs build_1: bridge error; trace hello\n' >> "$2"
   shift
 done
+[[ -n ${OGM_TEST_PLAY_INCONCLUSIVE:-} ]] && printf 'blobs build_1: inconclusive-host: phone: renderer starved\n'
+[[ -n ${OGM_TEST_PLAY_OTHER_HOST:-} ]] && printf 'castle build_2: check/host problem: scoped build access unavailable; not a game failure, played again later\n'
 printf 'exit=%s qa-game-play\n' "$rc"
 exit "$rc"
 PLAY
@@ -59,6 +72,24 @@ chmod +x "$scratch/gm" "$scratch/session" "$scratch/boot" "$scratch/paid" "$scra
 export OGM_QA_GM=$scratch/gm OGM_QA_SESSION_CMD=$scratch/session OGM_TEST_CALLS=$scratch/calls
 export OGM_QA_GAME_BOOT=$scratch/boot OGM_QA_PAID_APIS=$scratch/paid OGM_TEST_PAID=$scratch/paid-calls
 export OGM_QA_GAME_PLAY=$scratch/play
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$OGM_TEST_HEALTH"\nexit "${OGM_TEST_RC_HEALTH:-0}"\n' > "$scratch/health"
+chmod +x "$scratch/health"
+export OGM_QA_GAME_HEALTH=$scratch/health OGM_TEST_HEALTH=$scratch/health-calls
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$OGM_TEST_HEALTH_QUEUE"\n' > "$scratch/health-queue"
+chmod +x "$scratch/health-queue"
+export OGM_QA_GAME_HEALTH_QUEUE=$scratch/health-queue OGM_TEST_HEALTH_QUEUE=$scratch/health-queue-calls
+printf '#!/usr/bin/env bash\necho executor-notify >> "$OGM_TEST_CALLS"\nexit "${OGM_TEST_RC_NOTIFY:-0}"\n' > "$scratch/notify"
+chmod +x "$scratch/notify"
+export OGM_QA_EXECUTOR_NOTIFY=$scratch/notify
+printf '#!/usr/bin/env bash\necho phone-performance >> "$OGM_TEST_PHONE"\nexit "${OGM_TEST_RC_PHONE:-0}"\n' > "$scratch/phone"
+chmod +x "$scratch/phone"
+export OGM_QA_PHONE_PERFORMANCE=$scratch/phone OGM_TEST_PHONE=$scratch/phone-calls
+printf '#!/usr/bin/env bash\necho app-routes >> "$OGM_TEST_ROUTES"\nexit "${OGM_TEST_RC_ROUTES:-0}"\n' > "$scratch/app-routes"
+chmod +x "$scratch/app-routes"
+export OGM_QA_APP_ROUTES=$scratch/app-routes OGM_TEST_ROUTES=$scratch/routes-calls
+printf '#!/usr/bin/env bash\necho rooms >> "$OGM_TEST_CALLS"\nexit "${OGM_TEST_RC_ROOMS:-0}"\n' > "$scratch/rooms"
+chmod +x "$scratch/rooms"
+export OGM_QA_ROOMS=$scratch/rooms
 attention=$scratch/attention
 
 # Bad usage.
@@ -74,9 +105,27 @@ OGM_TEST_RC=0 "$hook" "$base" "$other" --repo "$stack" --attention "$attention" 
 assert_eq 'exit=0 qa-paid-apis' "$(cat "$scratch/out")" 'an unrelated deploy runs only the paid-API check'
 assert_eq session "$(cat "$scratch/calls")" 'the paid-API check gets a session and no E2E'
 assert_eq paid-apis "$(cat "$scratch/paid-calls")" 'the paid-API check runs on every deploy'
+assert_eq phone-performance "$(cat "$scratch/phone-calls")" 'phone performance runs on every deploy'
+assert_grep "--repo $stack" "$scratch/health-calls"
 short=$(git -C "$stack" rev-parse --short=12 "$other")
 assert_grep 'exit=0 qa-paid-apis' "$OGM_QA_ROOT/paid-apis/$short.log"
 [[ ! -e $attention ]] || fail 'a passing paid-API check woke the Executor'
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_PHONE=1 "$hook" "$base" "$other" --repo "$stack" --attention "$attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a performance budget miss fails the deploy hook'
+assert_grep "qa-phone-performance failed on $short" "$attention"
+rm -f "$attention"
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_HEALTH=1 "$hook" "$base" "$other" --repo "$stack" --attention "$attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a failed game-health check fails the deploy hook'
+assert_grep 'Game health run incomplete or failed' "$attention"
+rm -f "$attention"
+OGM_TEST_RC=0 OGM_TEST_RC_HEALTH=3 "$hook" "$base" "$other" --repo "$stack" --attention "$attention" > "$scratch/out"
+[[ ! -e $attention ]] || fail 'no-access status must not raise a repeated health alert'
 # A game's paid call that is no longer refused fails the deploy and wakes the Executor.
 set +e
 OGM_TEST_RC=0 OGM_TEST_RC_PAID=1 "$hook" "$base" "$other" --repo "$stack" --attention "$attention" > "$scratch/out"
@@ -84,6 +133,34 @@ rc=$?
 set -e
 assert_eq 1 "$rc" 'a paid-API refusal regression fails the deploy hook'
 assert_grep "qa-paid-apis failed on $short (exit 1): $OGM_QA_ROOT/paid-apis/$short.log" "$attention"
+rm -f "$attention"
+
+# A notifier change runs the real feed-to-row check and reports a failed check.
+from=$(git -C "$stack" rev-parse HEAD)
+to=$(commit services/api/src/executor-thread/notify.ts)
+: > "$scratch/calls"
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_NOTIFY=1 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a missing executor notification fails the deploy hook'
+assert_grep 'executor-notify' "$scratch/calls"
+assert_grep 'qa-executor-notify failed on' "$attention"
+rm -f "$attention"
+
+from=$to
+to=$(commit services/rooms/src/game-room.ts)
+: > "$scratch/calls"
+OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+assert_eq 1 "$(grep -cx rooms "$scratch/calls")" 'a room deploy runs the rooms check'
+assert_grep 'exit=0 qa-rooms-e2e' "$scratch/out"
+[[ ! -e $attention ]] || fail 'a passing rooms check woke the Executor'
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_ROOMS=1 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a failed rooms journey fails the deploy hook'
+assert_grep 'qa-rooms-e2e failed on' "$attention"
 rm -f "$attention"
 
 # Each New Game dependency triggers its smoke, and the daily run does so without a change.
@@ -143,7 +220,9 @@ rm -f "$attention"
 
 # Every game publish also checks that all published games still boot, and a broken one wakes the Executor.
 : > "$scratch/calls"
-OGM_TEST_RC=0 "$hook" --game-publish blobs build_1 --repo "$stack" --attention "$attention" > "$scratch/out"
+: > "$scratch/health-queue-calls"
+OGM_TEST_RC=0 OGM_TEST_REQUIRE_QUEUED=1 "$hook" --game-publish blobs build_1 --repo "$stack" --attention "$attention" > "$scratch/out"
+assert_grep '--game blobs --build build_1' "$scratch/health-queue-calls"
 assert_grep 'exit=0 qa-game-boot' "$scratch/out"
 set +e
 OGM_TEST_RC=0 OGM_TEST_RC_BOOT=1 "$hook" --game-publish blobs build_1 --repo "$stack" --attention "$attention" > "$scratch/out"
@@ -153,6 +232,13 @@ assert_eq 1 "$rc" 'a publish that leaves a game unbootable fails'
 assert_grep 'qa-game-boot failed after publishing blobs' "$attention"
 rm -f "$attention"
 : > "$scratch/calls"
+
+# An explicitly recorded no-review disposition still plays the build without a missing-review alert.
+: > "$scratch/calls"
+OGM_TEST_RC=0 "$hook" --game-publish blobs build_1 --repo "$stack" --attention "$attention" --skip-review-check > "$scratch/out"
+if grep -q 'qa publish-review-check' "$scratch/calls"; then fail 'no-review disposition ran review verification'; fi
+assert_grep 'game-play --game blobs --build build_1' "$scratch/calls"
+assert_grep 'exit=0 qa-game-play' "$OGM_QA_ROOT/game-publish/build_1.play.log"
 
 # A publish plays the published game in the production shell (#1272); a game stuck before its first frame fails the
 # publish, and the play check's own line (trace, stills) is the only wake.
@@ -173,6 +259,34 @@ rc=$?
 set -e
 assert_eq 1 "$rc" 'a crashed play check fails the publish hook'
 assert_grep 'qa-game-play failed after publishing blobs (exit 70)' "$attention"
+rm -f "$attention"
+: > "$scratch/calls"
+# A host problem (exit 75, #1777) is never a game failure: the hook plays it again later, and a second 75 leaves one
+# incomplete line, not a failure.
+export OGM_QA_HOST_RETRY_SEC=0
+OGM_TEST_RC=0 OGM_TEST_HOST_ONCE=$scratch/host-once "$hook" --game-publish blobs build_1 --repo "$stack" --attention "$attention" > "$scratch/out"
+assert_eq 2 "$(grep -c '^game-play' "$scratch/calls")" 'a host problem is played again later'
+assert_grep 'exit=0 qa-game-play' "$scratch/out"
+[[ ! -e $attention ]] || fail 'a host problem that cleared woke the Executor'
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_PLAY=75 "$hook" --game-publish blobs build_1 --repo "$stack" --attention "$attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a host problem that outlasts the later play is no pass'
+assert_grep 'exit=75 qa-game-play' "$scratch/out"
+assert_grep 'qa-game-play incomplete after publishing blobs: check/host problem, not a game failure (exit 75)' "$attention"
+grep -q 'failed' "$attention" && fail 'a host problem was reported as a game failure'
+rm -f "$attention" "$scratch/host-once"
+# A build the play check counted as inconclusive-host gets its one line from that check (#2150), none from the hook.
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_PLAY=75 OGM_TEST_PLAY_INCONCLUSIVE=1 "$hook" --game-publish blobs build_1 --repo "$stack" --attention "$attention" > "$scratch/out"
+set -e
+[[ ! -e $attention ]] || fail 'the hook repeated the attention line for an inconclusive build'
+# Another game's plain host problem in the same run still gets the hook's line.
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_PLAY=75 OGM_TEST_PLAY_INCONCLUSIVE=1 OGM_TEST_PLAY_OTHER_HOST=1 "$hook" --game-publish blobs build_1 --repo "$stack" --attention "$attention" > "$scratch/out"
+set -e
+assert_grep 'qa-game-play incomplete after publishing blobs' "$attention"
 rm -f "$attention"
 : > "$scratch/calls"
 
@@ -199,13 +313,27 @@ assert_grep 'exit=1 qa-game-play' "$scratch/out"
 assert_eq 'qa-game-play failed: blobs build_1: bridge error; trace hello' "$(cat "$attention")" 'only the per-game line'
 rm -f "$attention"
 : > "$scratch/calls"
+OGM_TEST_RC=0 OGM_TEST_HOST_ONCE=$scratch/host-once "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+assert_eq 2 "$(grep -c '^game-play' "$scratch/calls")" 'a deploy host problem is played again later'
+assert_grep 'exit=0 qa-game-play' "$scratch/out"
+[[ ! -e $attention ]] || fail 'a deploy host problem that cleared woke the Executor'
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_PLAY=75 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a deploy host problem that outlasts the later play is no pass'
+grep -qE 'qa-game-play incomplete on [0-9a-f]+: check/host problem, not a game failure \(exit 75\)' "$attention" ||
+  fail 'a deploy host problem left no incomplete line'
+grep -q 'failed' "$attention" && fail 'a deploy host problem was reported as a game failure'
+rm -f "$attention" "$scratch/host-once"
+: > "$scratch/calls"
 
 # A review screen changed and the E2E passes: a fresh session, the E2E for the deployed SHA, no wake.
 OGM_TEST_RC=0 "$hook" "$other" "$review" --repo "$stack" --attention "$attention" > "$scratch/out"
 short=$(git -C "$stack" rev-parse --short=12 "$review")
 assert_eq "session
-qa review-e2e --sha $short --out $stack/assets-local/review/app/qa-e2e/$short" "$(cat "$scratch/calls")" 'review deploy runs the E2E'
-assert_eq 'exit=0 qa-review-e2e
+qa review-e2e --creator-only --sha $short --out $stack/assets-local/review/app/qa-e2e/$short" "$(cat "$scratch/calls")" 'review deploy runs the E2E'
+assert_eq 'exit=0 qa-review-creator-e2e
 exit=0 qa-paid-apis' "$(cat "$scratch/out")" 'passes the E2E result line on'
 [[ ! -e $attention ]] || fail 'a passing run woke the Executor'
 
@@ -217,11 +345,11 @@ rc=$?
 set -e
 short=$(git -C "$stack" rev-parse --short=12 "$api")
 assert_eq 1 "$rc" 'a failing E2E exits 1'
-assert_eq 'exit=1 qa-review-e2e
+assert_eq 'exit=1 qa-review-creator-e2e
 exit=0 qa-paid-apis' "$(cat "$scratch/out")" 'passes the failing result line on'
 assert_eq 1 "$(wc -l < "$attention")" 'one attention line'
-assert_grep "qa-review-e2e failed on $short (exit 1): $OGM_QA_ROOT/review-e2e/$short.log" "$attention"
-assert_grep 'exit=1 qa-review-e2e' "$OGM_QA_ROOT/review-e2e/$short.log"
+assert_grep "qa-review-creator-e2e failed on $short (exit 1): $OGM_QA_ROOT/review-e2e/$short.log" "$attention"
+assert_grep 'exit=1 qa-review-creator-e2e' "$OGM_QA_ROOT/review-e2e/$short.log"
 
 # Every part of the deck triggers the run, not only files named review.
 for path in apps/web/src/features/worker-builds/SwipeVerdict.tsx apps/web/src/features/commands-inbox/commands.ts \
@@ -235,6 +363,39 @@ for path in apps/web/src/features/worker-builds/SwipeVerdict.tsx apps/web/src/fe
   assert_grep 'qa review-e2e' "$scratch/calls"
 done
 
+# The ticket chat changed (#1417): its round trip runs after the review E2E on the same session, and a failing round
+# trip wakes the Executor with its own line.
+from=$(git -C "$stack" rev-parse HEAD)
+to=$(commit apps/web/src/features/worker-builds/TicketConversation.tsx)
+short=$(git -C "$stack" rev-parse --short=12 "$to")
+: > "$scratch/calls"
+: > "$attention"
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_CHAT=1 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a failing ticket chat round trip fails the deploy hook'
+assert_eq "session
+qa review-e2e --creator-only --sha $short --out $stack/assets-local/review/app/qa-e2e/$short
+qa ticket-chat --creator-only" "$(cat "$scratch/calls")" 'review and ticket chat runs, one session'
+assert_eq "exit=0 qa-review-creator-e2e
+exit=1 qa-ticket-chat-creator
+exit=0 qa-paid-apis" "$(cat "$scratch/out")" 'the ticket chat result line'
+assert_eq 1 "$(wc -l < "$attention")" 'only the ticket chat run wakes the Executor'
+assert_grep "qa-ticket-chat-creator failed on $short (exit 1): $OGM_QA_ROOT/ticket-chat/$short.log" "$attention"
+rm -f "$attention"
+
+# Every part of the ticket chat triggers it: the composer, the API routes behind it and the aiur client.
+for path in apps/web/src/features/build-chat/AiurComposer.tsx services/api/src/build-chat/attachments.ts \
+  services/api/src/worker-progress/routes.ts services/api/src/qa/ticket-chat.ts services/api/src/commands/scope.ts \
+  packages/aiur-client/src/client.ts; do
+  from=$(git -C "$stack" rev-parse HEAD)
+  to=$(commit "$path")
+  : > "$scratch/calls"
+  OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" > /dev/null
+  assert_grep 'qa ticket-chat' "$scratch/calls"
+done
+
 # A voice path changed (#879): the voice E2E runs, after a fresh session, with its own stills folder.
 from=$(git -C "$stack" rev-parse HEAD)
 to=$(commit services/voice-host/lib/ogm_voice/transport.ex)
@@ -242,9 +403,11 @@ short=$(git -C "$stack" rev-parse --short=12 "$to")
 : > "$scratch/calls"
 OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
 assert_eq "session
-qa voice-e2e --sha $short --out $stack/assets-local/review/app/voice-e2e/$short" "$(cat "$scratch/calls")" 'voice deploy runs the voice E2E'
+qa voice-e2e --sha $short --out $stack/assets-local/review/app/voice-e2e/$short
+qa voice-e2e --browser webkit --sha $short --out $stack/assets-local/review/app/voice-e2e-webkit/$short" "$(cat "$scratch/calls")" 'voice deploy runs the voice E2E in Chromium and in WebKit (iPhone)'
 assert_eq 'exit=0 qa-voice-e2e
-exit=0 qa-paid-apis' "$(cat "$scratch/out")" 'passes the voice result line on'
+exit=0 qa-voice-webkit-e2e
+exit=0 qa-paid-apis' "$(cat "$scratch/out")" 'passes both voice result lines on'
 
 # Every voice path CI watches triggers it too: the hook and the voice host job read the same list.
 while read -r path; do
@@ -273,13 +436,16 @@ rc=$?
 set -e
 assert_eq 1 "$rc" 'a failing voice E2E exits 1'
 assert_eq "session
-qa review-e2e --sha $short --out $stack/assets-local/review/app/qa-e2e/$short
-qa voice-e2e --sha $short --out $stack/assets-local/review/app/voice-e2e/$short" "$(cat "$scratch/calls")" 'both runs, one session'
-assert_eq "exit=0 qa-review-e2e
+qa review-e2e --creator-only --sha $short --out $stack/assets-local/review/app/qa-e2e/$short
+qa voice-e2e --sha $short --out $stack/assets-local/review/app/voice-e2e/$short
+qa voice-e2e --browser webkit --sha $short --out $stack/assets-local/review/app/voice-e2e-webkit/$short" "$(cat "$scratch/calls")" 'all runs, one session'
+assert_eq "exit=0 qa-review-creator-e2e
 exit=1 qa-voice-e2e
-exit=0 qa-paid-apis" "$(cat "$scratch/out")" 'both result lines'
-assert_eq 1 "$(wc -l < "$attention")" 'only the failing run wakes the Executor'
+exit=1 qa-voice-webkit-e2e
+exit=0 qa-paid-apis" "$(cat "$scratch/out")" 'every result line'
+assert_eq 2 "$(wc -l < "$attention")" 'only the failing runs wake the Executor'
 assert_grep "qa-voice-e2e failed on $short (exit 1): $OGM_QA_ROOT/voice-e2e/$short.log" "$attention"
+assert_grep "qa-voice-webkit-e2e failed on $short (exit 1): $OGM_QA_ROOT/voice-webkit-e2e/$short.log" "$attention"
 
 # A run that hangs is cut off, fails, and wakes the Executor rather than holding the next deploy's check.
 printf '#!/usr/bin/env bash\nsleep 30\n' > "$scratch/hang"
@@ -308,5 +474,59 @@ set -e
 assert_eq 1 "$rc" 'a failed session exits 1'
 assert_eq session "$(cat "$scratch/calls")" 'no E2E without a session'
 assert_eq 1 "$(wc -l < "$attention")" 'a failed session wakes the Executor'
+
+# A catalogue change starts the exhaustive check after the fast deployment checks, with its own timeout.
+printf '#!/usr/bin/env bash\necho session >> "$OGM_TEST_CALLS"\n' > "$scratch/session"
+printf '#!/usr/bin/env bash\necho "catalogue-queue $*" >> "$OGM_TEST_CALLS"\nexit "${OGM_TEST_RC_QUEUE:-0}"\n' > "$scratch/catalogue-queue"
+chmod +x "$scratch/catalogue-queue"
+export OGM_QA_CATALOGUE_QUEUE=$scratch/catalogue-queue
+from=$(git -C "$stack" rev-parse HEAD)
+to=$(commit apps/web/src/routes/catalogue/CatalogueScreen.tsx)
+: > "$scratch/calls"
+: > "$attention"
+OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+assert_grep 'catalogue-queue' "$scratch/calls"
+assert_eq 'exit=0 qa-paid-apis
+exit=0 qa-catalogue-queued' "$(cat "$scratch/out")" 'catalogue is queued after the fast check'
+
+# The web publisher handles game health and catalogue separately. Its synchronous checks still decide the QA verdict.
+web_to=$(commit packages/voice-client/src/session.ts)
+: > "$OGM_TEST_CALLS"
+: > "$OGM_TEST_HEALTH"
+: > "$OGM_TEST_PHONE"
+: > "$OGM_TEST_ROUTES"
+: > "$attention"
+OGM_TEST_RC=0 OGM_TEST_RC_HEALTH=1 OGM_TEST_RC_QUEUE=1 "$hook" "$from" "$web_to" --web --repo "$stack" --attention "$attention" > "$scratch/out"
+[[ ! -s $OGM_TEST_HEALTH ]] || fail 'the web hook repeated game health'
+assert_not_grep 'catalogue-queue' "$OGM_TEST_CALLS"
+assert_not_grep 'voice-e2e' "$OGM_TEST_CALLS"
+assert_eq phone-performance "$(cat "$OGM_TEST_PHONE")" 'the web hook checks phone performance'
+assert_eq app-routes "$(cat "$OGM_TEST_ROUTES")" 'the web hook checks app routes'
+[[ ! -s $attention ]] || fail 'a passing web hook woke the Executor'
+rc=0
+OGM_TEST_RC=0 OGM_TEST_RC_ROUTES=1 "$hook" "$from" "$web_to" --web --repo "$stack" --attention "$attention" > "$scratch/out" || rc=$?
+assert_eq 1 "$rc" 'an app route failure fails the web hook'
+assert_grep 'qa-app-routes failed on' "$attention"
+
+OGM_QA_GM=$scratch/hang timeout 10 "$hook" "$from" "$to" --repo "$stack" > "$scratch/out" ||
+  fail 'a long catalogue audit must not hold the deployment hook'
+assert_grep 'exit=0 qa-catalogue-queued' "$scratch/out"
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_QUEUE=1 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a failed catalogue queue fails the hook'
+
+for path in \
+  apps/web/src/components/glass/asset-browser/GlassAssetBrowser.tsx \
+  packages/asset-cards/data/style-families.json \
+  services/api/src/app/principal.ts; do
+  from=$to
+  to=$(commit "$path")
+  : > "$scratch/calls"
+  OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+  assert_grep 'catalogue-queue' "$scratch/calls"
+  assert_grep 'exit=0 qa-catalogue-queued' "$scratch/out"
+done
 
 echo 'qa-review-hook: ok'

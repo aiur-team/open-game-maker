@@ -1,0 +1,15 @@
+{
+  "id": "parity-gate-scope",
+  "date": "2026-12-05",
+  "quote": "make sure these new gates don't slow down or block unrelated tickets, only prototypes that have mocks already",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2059#issuecomment-7441096731",
+  "scope": "all",
+  "topic": "parity-gate-applicability",
+  "value": "gate-only-screens-with-approved-mocks-or-design-sources",
+  "owner_ticket": 2059,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review gate applicability across dispatch, merge and review cards; tools/review-page/src/parity-round.test.ts covers the review-card bypass only."
+  },
+  "status": "active"
+}

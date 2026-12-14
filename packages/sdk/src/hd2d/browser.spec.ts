@@ -3,7 +3,7 @@ import { env } from 'node:process';
 
 const ALL_ON = 'facade=1&lighting=1&focus=1&particles=1&seed=7';
 /** Frames the probe times per tier. */
-const PROBE_FRAMES = 10;
+const PROBE_FRAMES = 60;
 
 // Software GL (CI) takes seconds per all-on Phaser frame, and each test boots the clearing several times.
 test.setTimeout(240_000);

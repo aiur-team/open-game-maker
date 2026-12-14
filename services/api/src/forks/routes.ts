@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
-import { actorFromPrincipal } from '../accounts/families.js';
+import { actorFromPrincipal } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
@@ -9,7 +9,11 @@ import { parseBody } from '../app/validate.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
-import { ForkError, forkGame } from './service.js';
+import { BranchNotFound } from '../design/store.js';
+import { CapActive } from '../branches/service.js';
+import { MergeBuildMissing } from '../branches/merge.js';
+import { declineOffer, offerChange, pendingOffers, takeOffer } from './offers.js';
+import { ForkError, forkGame, listVariants } from './service.js';
 
 export const prefix = '/api/v1';
 
@@ -21,7 +25,19 @@ const forkBody = z
   })
   .strict();
 
+const offerBody = z
+  .object({
+    branchId: z.string().min(1).default('main'),
+    fromRev: z.number().int().positive().optional(),
+    toRev: z.number().int().positive().optional(),
+    title: z.string().trim().min(1).max(60).optional(),
+  })
+  .strict();
+
 function errorResponse(c: Context<ApiBindings>, error: unknown): Response {
+  if (error instanceof BranchNotFound) return c.json({ error: 'branch_not_found' }, 404);
+  if (error instanceof CapActive) return c.json({ error: 'cap_active' }, 409);
+  if (error instanceof MergeBuildMissing) return c.json({ error: 'merge_build_missing' }, 409);
   if (error instanceof CommitUnavailable) return c.json({ error: 'commit_unavailable' }, 502);
   if (error instanceof RightsCheckUnavailable) return c.json({ error: 'rights_check_unavailable' }, 502);
   if (!(error instanceof ForkError)) throw error;
@@ -29,28 +45,85 @@ function errorResponse(c: Context<ApiBindings>, error: unknown): Response {
   return c.json({ error: error.code }, error.status);
 }
 
-const routes = new Hono<ApiBindings>().post('/games/:gameId/fork', async (c) => {
-  const principal = requirePrincipal(c, ['user']);
-  const body = await parseBody(c, forkBody).catch((error: unknown) => {
-    if (error instanceof HttpError && error.code === 'invalid_request') {
-      throw new HttpError(422, error.code, undefined, error.details);
-    }
-    throw error;
-  });
-  try {
-    return c.json(
-      await forkGame(c.get('deps'), releaseRuntimeFor(c.get('deps')), {
-        sourceGameId: c.req.param('gameId'),
-        releaseId: body.releaseId,
-        visibility: body.visibility,
-        ...(body.name === undefined ? {} : { name: body.name }),
+const routes = new Hono<ApiBindings>()
+  .get('/games/:gameId/variants', (c) => {
+    c.header('Cache-Control', 'no-store');
+    const principal = requirePrincipal(c, ['user']);
+    const actor = actorFromPrincipal(principal);
+    const gameId = c.req.param('gameId');
+    return c.json({
+      ...listVariants(c.get('deps'), gameId, actor),
+      offers: pendingOffers(c.get('deps'), gameId, actor),
+    });
+  })
+  .post('/games/:gameId/offers', async (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    const body = await parseBody(c, offerBody);
+    try {
+      const offer = await offerChange(c.get('deps'), releaseRuntimeFor(c.get('deps')), {
+        gameId: c.req.param('gameId'),
+        branchId: body.branchId,
+        ...(body.fromRev === undefined ? {} : { fromRev: body.fromRev }),
+        ...(body.toRev === undefined ? {} : { toRev: body.toRev }),
+        ...(body.title === undefined ? {} : { title: body.title }),
         actor: actorFromPrincipal(principal),
-      }),
-      201,
-    );
-  } catch (error) {
-    return errorResponse(c, error);
-  }
-});
+      });
+      return c.json(offer, 201);
+    } catch (error) {
+      return errorResponse(c, error);
+    }
+  })
+  .post('/games/:gameId/offers/:offerId/take', async (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    try {
+      return c.json(
+        await takeOffer(c.get('deps'), releaseRuntimeFor(c.get('deps')), {
+          gameId: c.req.param('gameId'),
+          offerId: c.req.param('offerId'),
+          actor: actorFromPrincipal(principal),
+        }),
+        201,
+      );
+    } catch (error) {
+      return errorResponse(c, error);
+    }
+  })
+  .post('/games/:gameId/offers/:offerId/decline', (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    try {
+      return c.json(
+        declineOffer(c.get('deps'), releaseRuntimeFor(c.get('deps')), {
+          gameId: c.req.param('gameId'),
+          offerId: c.req.param('offerId'),
+          actor: actorFromPrincipal(principal),
+        }),
+      );
+    } catch (error) {
+      return errorResponse(c, error);
+    }
+  })
+  .post('/games/:gameId/fork', async (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    const body = await parseBody(c, forkBody).catch((error: unknown) => {
+      if (error instanceof HttpError && error.code === 'invalid_request') {
+        throw new HttpError(422, error.code, undefined, error.details);
+      }
+      throw error;
+    });
+    try {
+      return c.json(
+        await forkGame(c.get('deps'), releaseRuntimeFor(c.get('deps')), {
+          sourceGameId: c.req.param('gameId'),
+          releaseId: body.releaseId,
+          visibility: body.visibility,
+          ...(body.name === undefined ? {} : { name: body.name }),
+          actor: actorFromPrincipal(principal),
+        }),
+        201,
+      );
+    } catch (error) {
+      return errorResponse(c, error);
+    }
+  });
 
 export default routes;

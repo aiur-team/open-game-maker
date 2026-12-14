@@ -3,9 +3,10 @@ import { createAuthClient } from 'better-auth/react';
 import { magicLinkClient } from 'better-auth/client/plugins';
 
 import { api, ApiError } from './client';
+import { clearViewAs } from './view-as';
 
-const visibilityKey = 'ogm.repoVisibility';
-export const AUTH_REQUEST_TIMEOUT_MS = 15_000;
+export const REPO_VISIBILITY_KEY = 'ogm.repoVisibility';
+export const AUTH_REQUEST_TIMEOUT_MS = 30_000;
 
 export const authClient = createAuthClient({
   baseURL: window.location.origin,
@@ -30,27 +31,54 @@ export async function getAuthCapabilities(): Promise<AuthCapabilities> {
 }
 
 export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(
-    () => controller.abort(new DOMException('Request timed out.', 'TimeoutError')),
-    AUTH_REQUEST_TIMEOUT_MS,
-  );
-  const abort = () => controller.abort(init.signal?.reason);
-
-  if (init.signal?.aborted) abort();
-  else init.signal?.addEventListener('abort', abort, { once: true });
-
-  try {
-    return await fetch(input, { ...init, credentials: 'include', signal: controller.signal });
-  } finally {
-    window.clearTimeout(timeout);
-    init.signal?.removeEventListener('abort', abort);
+  const url = new URL(input instanceof Request ? input.url : input.toString(), window.location.origin);
+  const retryable =
+    url.origin === window.location.origin &&
+    [
+      '/auth/providers',
+      '/auth/sign-in/magic-link',
+      '/auth/passkey/generate-authenticate-options',
+      '/auth/passkey/generate-register-options',
+    ].includes(url.pathname);
+  for (let attempt = 0; ; attempt++) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(
+      () => controller.abort(new DOMException('Request timed out.', 'TimeoutError')),
+      AUTH_REQUEST_TIMEOUT_MS,
+    );
+    const abort = () => controller.abort(init.signal?.reason);
+    if (init.signal?.aborted) abort();
+    else init.signal?.addEventListener('abort', abort, { once: true });
+    try {
+      return await fetch(input instanceof Request ? input.clone() : input, {
+        ...init,
+        credentials: 'include',
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (
+        attempt ||
+        !retryable ||
+        init.signal?.aborted ||
+        !(
+          controller.signal.aborted ||
+          (typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError')
+        )
+      )
+        throw error;
+    } finally {
+      window.clearTimeout(timeout);
+      init.signal?.removeEventListener('abort', abort);
+    }
   }
 }
 
-export async function signOut(): Promise<void> {
-  const result = await authClient.signOut();
+export async function signOut(expectedSessionId?: string): Promise<void> {
+  const result = await authClient.signOut(
+    expectedSessionId ? { fetchOptions: { headers: { 'x-ogm-expected-session-id': expectedSessionId } } } : undefined,
+  );
   if (result.error) throw result.error;
+  clearViewAs();
   navigate('/');
 }
 
@@ -61,38 +89,60 @@ export function getGitHubStatus(): Promise<GitHubStatus> {
 }
 
 // The API proves ownership from the OAuth code GitHub appended to the App's setup URL beside the installation id.
-export function connectGitHubInstallation(installationId: string, code: string): Promise<GitHubStatus> {
-  return api<GitHubStatus>('/github/connect', { method: 'POST', json: { installationId, code } });
+export function connectGitHubInstallation(installationId: string, code: string, userId: string): Promise<GitHubStatus> {
+  return api<GitHubStatus>('/github/connect', {
+    method: 'POST',
+    headers: { 'x-ogm-expected-user-id': userId },
+    json: { installationId, code },
+  });
 }
 
 const installStateKey = 'ogm.githubInstallState';
 
-// GitHub returns `state` unchanged to the App's setup URL (/connect/github). It carries `next` plus a nonce
-// only this tab knows, so a crafted callback link cannot connect someone else's installation.
-export function gitHubInstallUrl(next: string, slug = import.meta.env.VITE_GITHUB_APP_SLUG): string | null {
+// GitHub returns the tab's nonce and `next` to the App's setup URL. The initiating user stays in session storage.
+export function gitHubInstallUrl(
+  next: string,
+  userId: string,
+  slug = import.meta.env.VITE_GITHUB_APP_SLUG,
+): string | null {
   if (!slug) return null;
   const nonce = crypto.randomUUID();
-  sessionStorage.setItem(installStateKey, nonce);
+  try {
+    sessionStorage.setItem(installStateKey, JSON.stringify({ nonce, userId }));
+  } catch {
+    return null;
+  }
   const url = new URL(`https://github.com/apps/${encodeURIComponent(slug)}/installations/new`);
   url.searchParams.set('state', `${nonce}:${next}`);
   return url.href;
 }
 
-// The `next` of an install this tab started, or null for a callback it did not start. Single use.
-export function readGitHubInstallState(state: string | null): string | null {
-  const nonce = sessionStorage.getItem(installStateKey);
+// Consume the tab's nonce once, then return `next` only to the user who started the install.
+export function readGitHubInstallState(state: string | null, userId: string): string | null {
   const separator = state?.indexOf(':') ?? -1;
-  if (!state || !nonce || separator < 0 || state.slice(0, separator) !== nonce) return null;
-  sessionStorage.removeItem(installStateKey);
-  return state.slice(separator + 1);
+  if (!state || separator < 0) return null;
+  try {
+    const saved = sessionStorage.getItem(installStateKey);
+    if (saved === null) return null;
+    const pending = JSON.parse(saved) as { nonce?: unknown; userId?: unknown } | null;
+    if (pending?.nonce !== state.slice(0, separator)) return null;
+    sessionStorage.removeItem(installStateKey);
+    return pending.userId === userId ? state.slice(separator + 1) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function getRepoVisibilityDefault(): RepoVisibility {
-  return localStorage.getItem(visibilityKey) === 'public' ? 'public' : 'private';
+  try {
+    return localStorage.getItem(REPO_VISIBILITY_KEY) === 'public' ? 'public' : 'private';
+  } catch {
+    return 'private';
+  }
 }
 
 export function setRepoVisibilityDefault(value: RepoVisibility): void {
-  localStorage.setItem(visibilityKey, value);
+  localStorage.setItem(REPO_VISIBILITY_KEY, value);
 }
 
 export function safeNext(value: string | null, fallback: string): string {
@@ -102,6 +152,14 @@ export function safeNext(value: string | null, fallback: string): string {
 }
 
 export function authErrorMessage(error: unknown, fallback: string): string {
+  if (
+    error &&
+    typeof error === 'object' &&
+    'message' in error &&
+    typeof error.message === 'string' &&
+    /abort|timed? ?out/i.test(error.message)
+  )
+    return 'The request took too long. Please try again.';
   if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
     return error.message;
   }

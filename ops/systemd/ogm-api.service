@@ -9,6 +9,7 @@ Type=simple
 Slice=ogm-prod.slice
 Environment=OGM_REPO=@REPO@
 EnvironmentFile=-%h/.config/ogm/env/api.env
+EnvironmentFile=-%h/.config/ogm/env/asset-watch.env
 ExecStart=@REPO@/ops/bin/ogm-run api
 Restart=on-failure
 RestartSec=5

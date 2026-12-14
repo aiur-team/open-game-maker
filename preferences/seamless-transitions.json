@@ -1,0 +1,15 @@
+{
+  "id": "seamless-transitions",
+  "date": "2026-10-31",
+  "quote": "avoid a scenario where the image dims because one is fading in and the other is fading out... render the video behind the GIF and then simply have the GIF fade out",
+  "source": "https://github.com/its-everdred/open-game-maker/pull/2185",
+  "scope": "all",
+  "topic": "placeholder-transitions",
+  "value": "live-underneath-top-layer-fades",
+  "owner_ticket": 2185,
+  "check": {
+    "kind": "review-only",
+    "reason": "A dim or cut during a placeholder-to-live transition shows only in captured motion."
+  },
+  "status": "active"
+}

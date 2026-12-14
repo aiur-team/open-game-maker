@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 
@@ -61,33 +60,80 @@ for (const viewport of viewports) {
       timeout: 120_000,
     });
 
-    await menu.click();
+    // The global menu replaces the old pause trigger; the game can still request the host pause panel.
+    const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
+    if (!frame) throw new Error('Bridge fixture frame is missing');
+    await frame.evaluate(() => (window as Window & { __fixture: FixtureHook }).__fixture.send('host.pause', {}));
     const pauseDialog = page.getByRole('dialog', { name: 'Paused' });
     await expect(pauseDialog).toBeVisible();
+    const resumeFocus = pauseDialog.getByRole('button', { name: 'Resume', exact: true });
+    await expect(resumeFocus).toBeFocused();
+    await expect(resumeFocus).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Shift');
+    await expect(resumeFocus).toHaveCSS('outline-style', 'solid');
+    // Measure the settled sheet: separate bounding-box reads during its entrance can see different animation frames.
+    await pauseDialog.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
     await expect.poll(() => fixtureMessages(page)).toContain('lifecycle.pause');
     // Kevin, 2026-11-18: the studio circles sprayed over the pause panel. Pause shows one panel and nothing on top.
     await expect(page.getByRole('group', { name: 'Menu' })).toBeHidden();
-    // Kevin, 2026-11-24 (#1326): Resume, Restart, Leave, sound and File a bug; Settings, Edit and More stay quiet circles.
-    for (const name of ['Resume', 'Restart', 'Leave', 'Mute', 'File a bug', 'Settings', 'Edit', 'More']) {
+    // Ticket 2155: Resume, Restart and Leave; Sound, Edit, the bug report and More stay quiet circles.
+    for (const name of ['Resume', 'Restart', 'Leave game', 'Sound', 'Edit', 'Report a bug', 'More']) {
       await expect(pauseDialog.getByRole('button', { name, exact: true })).toBeVisible();
     }
     await expect(pauseDialog).toBeInViewport({ ratio: 1 });
-    for (const name of ['Mute', 'Settings', 'Edit', 'More']) {
+    for (const name of ['Sound', 'Edit', 'Report a bug', 'More']) {
       const box = await pauseDialog.getByRole('button', { name, exact: true }).boundingBox();
-      expect(box?.width).toBe(48);
-      expect(box?.height).toBe(48);
+      expect(box?.width).toBeCloseTo(48, 2);
+      expect(box?.height).toBeCloseTo(48, 2);
     }
+    // Kevin, 2026-11-29 (#1618): the bug report is just an icon between the pencil and More, and Restart and Leave go 50/50.
+    const edit = await pauseDialog.getByRole('button', { name: 'Edit', exact: true }).boundingBox();
+    const bug = await pauseDialog.getByRole('button', { name: 'Report a bug', exact: true }).boundingBox();
+    const moreButton = await pauseDialog.getByRole('button', { name: 'More', exact: true }).boundingBox();
+    expect(bug?.y).toBe(edit?.y);
+    expect(bug?.y).toBe(moreButton?.y);
+    expect(bug!.x).toBeGreaterThan(edit!.x);
+    expect(bug!.x).toBeLessThan(moreButton!.x);
+    const restart = await pauseDialog.getByRole('button', { name: 'Restart', exact: true }).boundingBox();
+    const leave = await pauseDialog.getByRole('button', { name: 'Leave game', exact: true }).boundingBox();
+    const resume = await pauseDialog.getByRole('button', { name: 'Resume', exact: true }).boundingBox();
+    expect(leave?.y).toBe(restart?.y);
+    expect(Math.abs(leave!.width - restart!.width)).toBeLessThanOrEqual(1);
+    expect(restart!.width + leave!.width).toBeGreaterThan(resume!.width * 0.9);
+    // Kevin, 2026-11-29 (#1618): the card is only as big as its rows, and the rows stack in one column in landscape too.
+    const card = await pauseDialog.boundingBox();
+    expect(restart!.y).toBeGreaterThan(resume!.y + resume!.height);
+    expect(edit!.y).toBeGreaterThan(restart!.y + restart!.height);
+    expect(card!.y + card!.height - (edit!.y + edit!.height)).toBeLessThanOrEqual(40);
+    expect(card!.height).toBeLessThan(viewport.height - 40);
+    await expect(pauseDialog.getByRole('slider')).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath(`menu-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
+    // Ticket 2155: Sound grows the same panel downward to two full-width sliders.
+    await pauseDialog.getByRole('button', { name: 'Sound', exact: true }).click();
+    const music = pauseDialog.getByRole('slider', { name: 'Music' });
+    await expect(music).toBeInViewport();
+    await expect(pauseDialog.getByRole('slider', { name: 'Game effects' })).toBeAttached();
+    expect((await pauseDialog.boundingBox())!.y).toBeCloseTo(card!.y, 0);
+    await page.screenshot({
+      path: testInfo.outputPath(`menu-sound-${viewport.width}x${viewport.height}.png`),
+      timeout: 120_000,
+    });
+    await pauseDialog.getByRole('button', { name: 'Sound', exact: true }).click();
+    await expect(music).toHaveCount(0);
 
     await pauseDialog.getByRole('button', { name: 'More' }).click();
     const more = page.getByRole('dialog', { name: 'More' });
+    // Ticket 2155: More replaces the contents of the same-sized panel.
+    await expect.poll(async () => Math.abs((await more.boundingBox())!.height - card!.height)).toBeLessThanOrEqual(1);
     const menuRow = more.getByRole('group', { name: 'Menu' });
     // Play mode carries no tickets or agent context (#1326): More holds only the game's own extras.
     await expect(menuRow.getByRole('button', { name: 'Invite', exact: true })).toBeVisible();
-    for (const name of ['Games', 'Edit', 'Ask for a change', 'Report a problem']) {
+    for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem']) {
       await expect(menuRow.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
     await page.screenshot({
@@ -146,47 +192,65 @@ test('play menu stays readable over light artwork', async ({ page }, testInfo) =
   expect(contrast).toBeGreaterThanOrEqual(4.5);
 });
 
-test('settings holds credits and keeps the game menu hidden until returning to pause', async ({ page }, testInfo) => {
+test('More holds credits and keeps the studio tray hidden until returning to pause', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'desktop covers the shared menu interaction');
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await openReadyGame(page);
-  await page.getByRole('button', { name: 'Menu' }).click({ force: true });
+  // Ticket 2155: the orb opens the same play menu a game's own pause request does.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const paused = page.getByRole('dialog', { name: 'Paused' });
   const menuRow = page.getByRole('group', { name: 'Menu' });
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Settings' });
-  await expect(settings).toBeVisible();
-  await expect(menuRow).toBeHidden();
-  await expect(settings.locator('summary').filter({ hasText: 'Sound' })).toHaveCSS('list-style-type', 'none');
-  await settings.locator('summary').filter({ hasText: 'Credits' }).click();
+  await paused.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Credits' }).click();
+  const credits = page.getByRole('dialog', { name: 'Credits' });
   await expect(
-    settings.getByText('Loading…').or(settings.locator('.credits-list, [role="alert"]')).first(),
+    credits.getByText('Loading…').or(credits.locator('.credits-list, [role="alert"]')).first(),
   ).toBeVisible();
-  await settings.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   await expect(menuRow).toBeHidden();
+  await credits.getByRole('button', { name: 'Back' }).click();
+  await page.keyboard.press('Escape');
+  await expect(paused).toBeVisible();
 });
 
-test('opening the menu in a room does not pause the game', async ({ page }, testInfo) => {
+test('opening the menu while connecting to a room does not pause the game', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'desktop covers the room lifecycle rule');
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
-  await page.goto('/g/game?room=room-1&test');
-  await expect.poll(() => gameState(page).then((state) => state?.bridgeState), { timeout: 30_000 }).toBe('ready');
+  let releaseGrant!: () => void;
+  const grantPending = new Promise<void>((resolve) => {
+    releaseGrant = resolve;
+  });
+  await page.route('**/api/v1/rooms/*/grant', async (route) => {
+    await grantPending;
+    await route.abort();
+  });
+  try {
+    await page.goto('/g/game?room=room-1&test');
+    await expect.poll(() => gameState(page).then((state) => state?.bridgeState), { timeout: 30_000 }).toBe('ready');
+    const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
+    if (!frame) throw new Error('Bridge fixture frame is missing');
+    await frame.evaluate(() => (window as Window & { __fixture: FixtureHook }).__fixture.send('load.frame', {}));
 
-  await page.getByRole('button', { name: 'Menu' }).click({ force: true });
-  const gameMenu = page.getByRole('dialog', { name: 'Game menu' });
-  await expect(gameMenu).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Paused' })).toHaveCount(0);
-  await expect(gameMenu.getByRole('button', { name: 'Restart' })).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Menu' })).toBeHidden();
-  expect(await fixtureMessages(page)).not.toContain('lifecycle.pause');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const gameMenu = page.getByRole('dialog', { name: 'Game menu' });
+    await expect(gameMenu).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Paused' })).toHaveCount(0);
+    await expect(gameMenu.getByRole('button', { name: 'Restart' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Menu' })).toBeHidden();
+    expect(await fixtureMessages(page)).not.toContain('lifecycle.pause');
+    // No path may strand the player: the menu closes while the room is still connecting.
+    await gameMenu.getByRole('button', { name: 'Resume' }).click();
+    await expect(gameMenu).toHaveCount(0);
+  } finally {
+    releaseGrant();
+  }
 });
 
 async function openReadyGame(page: Page): Promise<void> {
   await page.goto('/g/game?test');
   await expect.poll(() => gameState(page).then((state) => state?.bridgeState), { timeout: 30_000 }).toBe('ready');
-  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/g/`));
+  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame) throw new Error('Bridge fixture frame is missing');
   await frame.evaluate(() => (window as Window & { __fixture: FixtureHook }).__fixture.send('load.frame', {}));
 }
@@ -196,7 +260,7 @@ function gameState(page: Page): Promise<GameHook | undefined> {
 }
 
 async function fixtureMessages(page: Page): Promise<string[]> {
-  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/g/`));
+  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame || frame.isDetached()) return [];
   try {
     return await frame.evaluate(() =>

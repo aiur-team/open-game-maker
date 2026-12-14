@@ -1,0 +1,15 @@
+{
+  "id": "preserve-functional-controls",
+  "date": "2026-11-28",
+  "quote": "agents never hide, remove or move functional controls (menu, pause, back) as part of a 'visual fix'. That needs Kevin's explicit request or a decision card.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1395#issuecomment-7232263471",
+  "scope": "all",
+  "topic": "ui-functional-controls",
+  "value": "preserve-controls-unless-explicitly-approved",
+  "owner_ticket": 698,
+  "check": {
+    "kind": "review-only",
+    "reason": "The cited issue comment summarizes the preference; review changes to functional controls and the associated request or decision."
+  },
+  "status": "active"
+}

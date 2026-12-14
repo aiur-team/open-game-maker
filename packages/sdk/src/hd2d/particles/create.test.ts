@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { blurForDepth, DEFAULT_FOCUS } from '../focus/index.js';
-import { FIXTURE_SKY } from '../fixture/sky-preset.js';
-import { DEFAULT_FOREST_LIGHTING, sampleShaftIntensity } from '../lighting/index.js';
+import { FIXTURE_SKY, FIXTURE_WASH } from '../fixture/sky-preset.js';
+import { sampleShaftIntensity } from '../lighting/index.js';
 import { createParticleDriver, moteLook, MOTE_SHADE, type ParticleBackend } from './create.js';
 import { PARTICLE_PRESETS } from './presets.js';
 
@@ -27,11 +27,11 @@ function recorder() {
 
 describe('moteLook', () => {
   it("follows the lighting core's shaft intensity: dim outside shafts, full inside", () => {
-    const options = { lighting: DEFAULT_FOREST_LIGHTING };
+    const options = { lighting: FIXTURE_WASH };
     const samples: { light: number; alpha: number }[] = [];
     for (let x = 0; x <= 1; x += 0.01) {
       moteLook(options, x, 0.2, 1000, 10, 1, look);
-      samples.push({ light: sampleShaftIntensity(DEFAULT_FOREST_LIGHTING, x, 0.2, 1000), alpha: look[1]! });
+      samples.push({ light: sampleShaftIntensity(FIXTURE_WASH, x, 0.2, 1000), alpha: look[1]! });
     }
     // The sweep must cross both a shaft and the shadow between shafts, or it proves nothing.
     expect(Math.max(...samples.map((s) => s.light))).toBeGreaterThan(0.3);

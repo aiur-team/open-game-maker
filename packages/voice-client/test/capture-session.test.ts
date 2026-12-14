@@ -8,17 +8,25 @@ import { PcmPlayer } from '../src/audio/playback.js';
 // on Kevin's iPhone (#1325).
 function safariNavigator(type: string) {
   const audioSession = { type };
-  const tracks = [{ stop: vi.fn() }];
+  const tracks = [Object.assign(new EventTarget(), { enabled: true, muted: false, stop: vi.fn(), readyState: 'live' })];
   const getUserMedia = vi.fn(async () => {
     if (audioSession.type !== 'auto' && audioSession.type !== 'play-and-record') {
       throw new DOMException('AudioSession category is not compatible with audio capture.', 'InvalidStateError');
     }
-    return { getTracks: () => tracks };
+    return { getTracks: () => tracks, getAudioTracks: () => tracks };
   });
   return { audioSession, mediaDevices: { getUserMedia }, tracks };
 }
 
 class FakeContext {
+  static latest: FakeContext | undefined;
+
+  onAudioProcess: ((event: { inputBuffer: { getChannelData: () => Float32Array } }) => void) | undefined;
+
+  constructor() {
+    FakeContext.latest = this;
+  }
+
   resume(): Promise<void> {
     return Promise.resolve();
   }
@@ -27,7 +35,21 @@ class FakeContext {
   destination = {};
   close = vi.fn(async () => undefined);
   createMediaStreamSource = () => ({ connect: vi.fn(), disconnect: vi.fn() });
-  createScriptProcessor = () => ({ addEventListener: vi.fn(), connect: vi.fn(), disconnect: vi.fn() });
+  createAnalyser = () => ({
+    fftSize: 8,
+    getFloatTimeDomainData: (data: Float32Array) => data.fill(0.2),
+    disconnect: vi.fn(),
+  });
+  createScriptProcessor = () => ({
+    addEventListener: (
+      _type: string,
+      listener: (event: { inputBuffer: { getChannelData: () => Float32Array } }) => void,
+    ) => {
+      this.onAudioProcess = listener;
+    },
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+  });
   createGain = () => ({ gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() });
   createBufferSource = () => ({ buffer: null, connect: vi.fn(), start: vi.fn() });
   createBuffer = () => ({});
@@ -64,10 +86,84 @@ describe('capture audio session', () => {
   it('keeps recording while the voice reply plays, so the conversation can go on', async () => {
     const capture = await startCapture(() => undefined);
 
-    await new PcmPlayer(() => new FakeContext() as unknown as AudioContext).unlock();
+    const prepared = new FakeContext();
+    const contextFactory = vi.fn(() => new FakeContext() as unknown as AudioContext);
+    const player = new PcmPlayer(contextFactory, prepared as unknown as AudioContext);
+    await player.unlock();
 
     expect(nav.audioSession.type).toBe('play-and-record');
+    expect(contextFactory).not.toHaveBeenCalled();
+    player.close();
+    expect(prepared.close).toHaveBeenCalledOnce();
     capture.stop();
+  });
+
+  it('replaces an interrupted source after a reply while preserving the audio context and selected mute', async () => {
+    const capture = await startCapture(() => undefined);
+    const context = FakeContext.latest!;
+    await capture.recoverSource();
+    expect(nav.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+
+    nav.tracks[0]!.muted = true;
+    capture.setMuted(true);
+    const replacement = safariNavigator('play-and-record');
+    nav.mediaDevices.getUserMedia.mockImplementationOnce(replacement.mediaDevices.getUserMedia);
+    await capture.recoverSource();
+    expect(nav.mediaDevices.getUserMedia).toHaveBeenCalledTimes(2);
+    expect(nav.tracks[0]!.stop).toHaveBeenCalledOnce();
+    expect(replacement.tracks[0]!.enabled).toBe(false);
+    expect(FakeContext.latest).toBe(context);
+
+    capture.setMuted(false);
+    expect(replacement.tracks[0]!.enabled).toBe(true);
+    capture.stop();
+    expect(replacement.tracks[0]!.stop).toHaveBeenCalledOnce();
+  });
+
+  it('mutes the microphone track without ending the audio session', async () => {
+    const capture = await startCapture(() => undefined);
+    capture.setMuted(true);
+    expect(nav.tracks[0]!.enabled).toBe(false);
+    expect(nav.audioSession.type).toBe('play-and-record');
+
+    capture.setMuted(false);
+    expect(nav.tracks[0]!.enabled).toBe(true);
+    capture.stop();
+  });
+
+  it('reports a lost microphone but not a deliberate stop', async () => {
+    const failed = vi.fn();
+    const capture = await startCapture(() => undefined, undefined, undefined, failed);
+    nav.tracks[0]!.dispatchEvent(new Event('ended'));
+    expect(failed).toHaveBeenCalledOnce();
+    capture.stop();
+    nav.tracks[0]!.dispatchEvent(new Event('ended'));
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('reports a normalized waveform level and flattens it while muted', async () => {
+    const level = vi.fn();
+    const capture = await startCapture(() => undefined, level);
+
+    FakeContext.latest!.onAudioProcess!({ inputBuffer: { getChannelData: () => new Float32Array(8).fill(0.2) } });
+    expect(level.mock.lastCall?.[0]).toBeCloseTo(0.8);
+
+    capture.setMuted(true);
+    expect(level).toHaveBeenLastCalledWith(0);
+    capture.stop();
+  });
+
+  it('resumes the audio context before microphone permission resolves', async () => {
+    let grant!: (stream: Awaited<ReturnType<typeof nav.mediaDevices.getUserMedia>>) => void;
+    const pending = new Promise<Awaited<ReturnType<typeof nav.mediaDevices.getUserMedia>>>((resolve) => {
+      grant = resolve;
+    });
+    nav.mediaDevices.getUserMedia.mockImplementationOnce(() => pending);
+    const resume = vi.spyOn(FakeContext.prototype, 'resume');
+    const capture = startCapture(() => undefined);
+    expect(resume).toHaveBeenCalledOnce();
+    grant({ getTracks: () => nav.tracks, getAudioTracks: () => nav.tracks });
+    (await capture).stop();
   });
 
   it('keeps the session for recording until the last of two captures closes', async () => {

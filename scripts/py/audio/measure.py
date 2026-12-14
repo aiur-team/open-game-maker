@@ -203,9 +203,11 @@ def measure(path: Path, loop_search=False, music=True):
         audio["meter"] = meter; lap("beats")
         sidecar.update({"beats_s": [round(x, 3) for x in beats], "downbeats_s": [round(x, 3) for x in downbeats]})
         sidecar["sections"] = sections_of(mono, curve, duration); lap("sections")
-        audio["energy"] = energy_of(loud, mono)
     else:
         audio.update({"tempo_bpm": None, "meter": None})
+    # Integrated loudness is available from 0.4 s, even when a music cue is too short for key and tempo.
+    if music and duration >= SHORT_S:
+        audio["energy"] = energy_of(loud, mono)
     audio["spectral_centroid_hz"] = centroid_of(mono)
     audio["loopable"] = seam_ok(mono)
     lap("energy+centroid+seam")

@@ -1,0 +1,96 @@
+.ogm-user-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ogm-user-list > li + li > .ogm-user-row {
+  box-shadow: inset 0 1px var(--ogm-component-row-edge);
+}
+
+.ogm-user-list .ogm-user-row {
+  min-height: 60px;
+  padding: 10px 10px 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ogm-user-list > li:first-child > .ogm-user-row {
+  border-start-start-radius: var(--ogm-radius-lg);
+  border-start-end-radius: var(--ogm-radius-lg);
+}
+
+.ogm-user-list > li:last-child > .ogm-user-row {
+  border-end-start-radius: var(--ogm-radius-lg);
+  border-end-end-radius: var(--ogm-radius-lg);
+}
+
+.ogm-user-list .ogm-glass-menu-item:hover {
+  background: var(--ogm-component-row-edge);
+}
+
+.ogm-user-list .ogm-glass-menu-item:focus-visible {
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
+}
+
+.ogm-user-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.ogm-user-name {
+  overflow: hidden;
+  font: var(--ogm-component-row-title-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ogm-user-detail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
+  white-space: nowrap;
+}
+
+.ogm-user-chevron {
+  flex: none;
+  color: var(--ogm-ink-muted);
+}
+
+.ogm-user-avatar {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-glass-gloss), var(--ogm-ink-rule);
+  font: 700 17px var(--ogm-font-display);
+}
+
+.ogm-user-avatar:is([data-role='admin'], [data-role='maker'], [data-role='player'], [data-role='owner']) {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-user-role-fill);
+}
+
+.ogm-user-avatar[data-role='admin'] {
+  --ogm-user-role-fill: var(--ogm-role-working);
+}
+
+.ogm-user-avatar[data-role='maker'] {
+  --ogm-user-role-fill: var(--ogm-role-agents);
+}
+
+.ogm-user-avatar[data-role='player'] {
+  --ogm-user-role-fill: var(--ogm-role-go);
+}
+
+.ogm-user-avatar[data-role='owner'] {
+  --ogm-user-role-fill: var(--ogm-role-create);
+}

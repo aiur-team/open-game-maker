@@ -22,6 +22,7 @@ export function reviewAllowsClose(
   gameId: string,
   owners: readonly ReviewOwner[],
   rounds: readonly ReviewRound[],
+  integratedChanges: ReadonlySet<string> = new Set(),
 ): boolean {
   const owned = owners.filter((owner) => owner.gameId === gameId && owner.ticket === ticket);
   return owned.every((owner) => {
@@ -34,6 +35,12 @@ export function reviewAllowsClose(
           round.ticket === ticket,
       )
       .sort((a, b) => b.round - a.round)[0];
-    return latest?.verdict === 'approved';
+    return (
+      latest?.verdict === 'approved' ||
+      (latest?.verdict === 'needs_work' &&
+        latest.reReview === false &&
+        latest.changedPerNotesSha !== null &&
+        integratedChanges.has(latest.changedPerNotesSha))
+    );
   });
 }

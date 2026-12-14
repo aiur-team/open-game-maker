@@ -4,14 +4,19 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@ogm/db';
+import { ExecutorThreadElement, MAX_EXECUTOR_THREAD_ATTACHMENTS } from '@ogm/contracts';
 
 import { HttpError } from '../app/errors.js';
 import { readBoundedBody } from '../app/read-body.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { owner } from '../commands/core.js';
-import { findGameForFamily } from '../games/games.js';
+import type { Actor } from '@ogm/policy';
+
+import { actorFromPrincipal } from '../accounts/actor.js';
+import { findVisibleGame } from '../games/games.js';
 import { requirePrincipal } from '../app/principal.js';
+import { elementContext } from './element-context.js';
 
 // The creator's conversation with the Executor (#854), on the core daemon's thread API (aiur-team/aiur#8034). Only the
 // instance owner reaches it, as with the core Commands: the Executor is the owner's operator, not any creator's.
@@ -31,6 +36,9 @@ const SendBody = z
       .object({
         game_id: z.string().min(1).max(100).optional(),
         screen: z.string().min(1).max(300).optional(),
+        // An element the owner pointed at from the chat bar (#2490): which library component, where, at what size,
+        // in which web build. Free text is kept to one line without brackets so the note stays one bracketed line.
+        element: ExecutorThreadElement.optional(),
       })
       .strict()
       .optional(),
@@ -44,7 +52,7 @@ const SendBody = z
           })
           .strict(),
       )
-      .max(6)
+      .max(MAX_EXECUTOR_THREAD_ATTACHMENTS)
       .optional(),
   })
   .strict();
@@ -80,13 +88,13 @@ function present(message: ExecutorThreadMessage): ThreadMessage {
   return { ...message, attachments };
 }
 
-function contextLine(deps: AppDeps, familyId: string, context: z.output<typeof SendBody>['context']): string | null {
+function contextLine(deps: AppDeps, actor: Actor, context: z.output<typeof SendBody>['context']): string | null {
   if (!context) return null;
   const parts: string[] = [];
   if (context.game_id) {
-    let game: ReturnType<typeof findGameForFamily> | undefined;
+    let game: ReturnType<typeof findVisibleGame> | undefined;
     try {
-      game = findGameForFamily(deps.db, context.game_id, familyId);
+      game = findVisibleGame(deps.db, context.game_id, actor);
     } catch {
       game = undefined;
     }
@@ -101,6 +109,7 @@ function contextLine(deps: AppDeps, familyId: string, context: z.output<typeof S
     }
   }
   if (context.screen) parts.push(`screen ${context.screen}`);
+  if (context.element) parts.push(...elementContext(context.element));
   return parts.length === 0 ? null : `[Sent from Open Game Maker: ${parts.join(', ')}]`;
 }
 
@@ -134,8 +143,7 @@ export default new Hono<ApiBindings>()
   .post('/me/executor/thread/messages', async (c) => {
     const { client } = owner(c);
     const body = await parseBody(c, SendBody);
-    const familyId = requirePrincipal(c, ['user']).familyId;
-    const line = contextLine(c.get('deps'), familyId, body.context);
+    const line = contextLine(c.get('deps'), actorFromPrincipal(requirePrincipal(c, ['user'])), body.context);
     const message = await call(() =>
       client.sendExecutorThreadMessage(
         {

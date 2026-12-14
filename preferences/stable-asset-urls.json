@@ -1,0 +1,15 @@
+{
+  "id": "stable-asset-urls",
+  "date": "2026-12-03",
+  "quote": "why do the links even expire? i'd prefer assets had an ID and urls didn't expire",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1879",
+  "scope": "all",
+  "topic": "asset-urls",
+  "value": "permanent id-based URLs; every asset requires login",
+  "owner_ticket": 1879,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review asset URLs and access controls across all serving routes, including the later login requirement."
+  },
+  "status": "active"
+}

@@ -13,4 +13,4 @@ Until an instance repository has a release set, `gm new` keeps the template's `w
 
 After `gm new`, run `pnpm install` here so `pnpm-lock.yaml` picks up the new game, and commit the result: CI installs with `--frozen-lockfile`.
 
-The instance's own logo, sign-in and games screens read `VITE_INSTANCE_LOGO_URL` from the app host's `web.env`: set it to a root-relative path or HTTPS URL ending in `.png`, `.webp`, or `.svg` to brand this instance, or leave it blank for the Open Game Maker 2000 logo. Favicon and app icons stay separate.
+The instance's own logo, sign-in and games screens read `VITE_INSTANCE_LOGO_URL` from the app host's `web.env`: set it to a root-relative path or HTTPS URL ending in `.png`, `.webp`, or `.svg` to brand this instance, or leave it blank for the Open Game Maker logo. Favicon and app icons stay separate.

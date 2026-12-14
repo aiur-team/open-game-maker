@@ -1,0 +1,16 @@
+{
+  "id": "natural-environments",
+  "date": "2026-11-29",
+  "quote": "update whatever pathing, ground, map design skill to always use the tile set we made with smooth transitions between ground, grass, etc. also update it to include the level of detail we added to the previous scenes, like the path through the forest. lush fauna, bushes, etc. always use dense, random forest for wooded boundaries instead of a perfect straight line of trees. have trees scatter along the edges and become more dense and close together into the woods to create a natural looking barrier. even though players can't walk around past the boundary, fill the rest of the screen outside the boundary with randomly placed dense trees of random variety with similar clusters densely packed trees intermingled with more sparse scatterings. the stones we have look bad and all have square edges instead of natural clustering and scattering. see if we have other tile sets, if not expand search to other packs we have and apply pixel art shader if using 3D model. go meta and ensure the next agent building any kind of environment makes a far more natural, dynamic, believable scene.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1580",
+  "scope": "role:setting",
+  "topic": "natural-environments",
+  "value": "smooth-ground-lush-natural-boundaries-and-stones",
+  "owner_ticket": 1580,
+  "check": {
+    "kind": "review-only",
+    "reason": "Natural transitions, distribution and scene detail require inspection of rendered views."
+  },
+  "status": "active",
+  "compatible_with": ["purposeful-room-dressing"]
+}

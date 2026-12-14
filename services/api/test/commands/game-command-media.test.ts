@@ -10,7 +10,8 @@ import { eq } from 'drizzle-orm';
 import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { aiurMediaTiming, MAX_AIUR_IMAGE_BYTES } from '../../src/commands/aiur-media.js';
+import { aiurMediaTiming, externalMedia, MAX_AIUR_IMAGE_BYTES } from '../../src/commands/aiur-media.js';
+import { fakeExternalMedia } from '../setup-external-media.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 import { insertChatRow } from '../../src/build-chat/store.js';
 
@@ -19,7 +20,6 @@ import { insertChatRow } from '../../src/build-chat/store.js';
 // a URL the browser can load without an aiur credential: copied into the blob store and signed like a job's media.
 
 const ids = {
-  family: 'f_61100000-0000-4000-8000-000000000001',
   user: 'u_61100000-0000-4000-8000-000000000001',
   game: 'g_61100000-0000-4000-8000-000000000001',
 };
@@ -28,19 +28,11 @@ const PNG = new URL('../build-chat/fixtures/tiny.png', import.meta.url);
 
 function seed() {
   const deps = makeDeps();
-  deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.user, createdAt: AT })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values({ familyId: ids.family, userId: ids.user, role: 'owner', capability: 'creator', joinedAt: AT })
-    .run();
+  deps.config.instanceOwnerId = ids.user;
   deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.user,
       title: 'Blobs',
       slug: 'blobs',
@@ -56,7 +48,6 @@ function seed() {
     {
       kind: 'user',
       userId: ids.user,
-      familyId: ids.family,
       platformRole: 'none',
       capability: 'creator',
       email: 'creator@example.test',
@@ -120,7 +111,11 @@ const stalled = (signal?: AbortSignal) =>
   });
 
 const defaults = { ...aiurMediaTiming };
-afterEach(() => Object.assign(aiurMediaTiming, defaults));
+afterEach(() => {
+  Object.assign(aiurMediaTiming, defaults);
+  externalMedia.fetch = fakeExternalMedia;
+});
+const BLOB = expect.stringContaining('https://app.example.test/blobs/sha256/');
 
 async function setup(options: Decision['options'], files: Record<string, File>, creatorMarker = true, root?: string) {
   const deps = seed();
@@ -140,7 +135,9 @@ async function setup(options: Decision['options'], files: Record<string, File>, 
     }) as unknown as AiurClient;
   const { app } = await makeApp(deps);
   const read = async () => {
-    const response = await app.request(`/api/v1/games/${ids.game}/commands`, { headers: asUser(ids.user) });
+    const response = await app.request(`/api/v1/games/${ids.game}/commands`, {
+      headers: { ...asUser(ids.user), cookie: 'session=test' },
+    });
     expect(response.status, await response.clone().text()).toBe(200);
     const body = (await response.json()) as {
       commands: Array<{
@@ -313,25 +310,60 @@ describe('a jobless Command’s option media', () => {
     ];
     const deps = seed();
     deps.config.instanceOwnerId = ids.user;
+    deps.config.coreRepo = { owner: 'fixture', name: 'core' };
+    deps.registry.trackerTickets = async () => ({
+      stale: false,
+      tickets: [
+        {
+          ticket: '12',
+          title: 'Core',
+          labels: [],
+          closedAt: null,
+          updatedAt: AT,
+          outcome: 'Closed',
+          url: 'https://example.test/12',
+        },
+      ],
+    });
     deps.registry.coreAiurClient = {
       baseUrl: 'https://core.example.test',
       decisions: async () => [decision(options)],
       decisionMedia: async () => ({ mime: 'image/png', body: new Response(png).body! }),
     } as unknown as AiurClient;
     const { app } = await makeApp(deps);
-    const response = await app.request('/api/v1/me/core-commands', { headers: asUser(ids.user) });
+    const response = await app.request('/api/v1/me/core-commands', {
+      headers: { ...asUser(ids.user), cookie: 'session=test' },
+    });
     expect(response.status).toBe(200);
     const body = (await response.json()) as { commands: { options: { media: { url: string }; meta?: unknown }[] }[] };
     const url = new URL(body.commands[0]!.options[0]!.media.url);
     expect(url.origin).toBe(deps.config.appOrigin);
-    expect(url.pathname).toMatch(/^\/api\/v1\/blobs\/sha256\//);
-    const image = await app.request(`${url.pathname}${url.search}`);
+    expect(url.pathname).toMatch(/^\/blobs\/sha256\//);
+    expect((await app.request(`${url.pathname}${url.search}`)).status).toBe(401);
+    const image = await app.request(`${url.pathname}${url.search}`, {
+      headers: { ...asUser(ids.user), cookie: 'session=test' },
+    });
     expect(image.status).toBe(200);
     expect(new Uint8Array(await image.arrayBuffer())).toEqual(png);
   });
   it('lists marker metadata on the core creator command endpoint', async () => {
     const deps = seed();
     deps.config.instanceOwnerId = ids.user;
+    deps.config.coreRepo = { owner: 'fixture', name: 'core' };
+    deps.registry.trackerTickets = async () => ({
+      stale: false,
+      tickets: [
+        {
+          ticket: '12',
+          title: 'Core',
+          labels: [],
+          closedAt: null,
+          updatedAt: AT,
+          outcome: 'Closed',
+          url: 'https://example.test/12',
+        },
+      ],
+    });
     const marker = reviewMetaMarker(
       new Map([
         [
@@ -356,7 +388,9 @@ describe('a jobless Command’s option media', () => {
       ],
     } as unknown as AiurClient;
     const { app } = await makeApp(deps);
-    const response = await app.request('/api/v1/me/core-commands', { headers: asUser(ids.user) });
+    const response = await app.request('/api/v1/me/core-commands', {
+      headers: { ...asUser(ids.user), cookie: 'session=test' },
+    });
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
       commands: Array<{ options: Array<{ meta?: unknown; layout?: unknown }> }>;
@@ -389,7 +423,6 @@ describe('a jobless Command’s option media', () => {
         id: jobId,
         gameId: ids.game,
         branchId: 'main',
-        familyId: ids.family,
         creatorId: ids.user,
         kind: 'feature',
         complexity: 2,
@@ -428,6 +461,7 @@ describe('a jobless Command’s option media', () => {
           command_id: 'local',
           decision_id: 'dec_blobs',
           version,
+          choice_kind: 'media',
           question: 'Which?',
           options: [
             { id: 'pip', label: 'Pip', media_id: '01JBX2Q7M3K8V5N4R6T9W0YZAC' },
@@ -478,7 +512,7 @@ describe('a jobless Command’s option media', () => {
     const [flat, roll, hum] = options.map((option) => option.media);
     // Every URL is a signed blob URL, never the aiur host and never carrying its token.
     for (const media of [flat, roll, hum]) {
-      expect(media?.url).toContain('https://app.example.test/api/v1/blobs/sha256/');
+      expect(media?.url).toContain('https://app.example.test/blobs/sha256/');
       expect(String(media?.url)).not.toContain('127.0.0.1:4100');
     }
     // A still aiur sent without a size is measured, so its card keeps the picture's shape.
@@ -534,7 +568,10 @@ describe('a jobless Command’s option media', () => {
     expect(hum!).not.toHaveProperty('audio');
   });
 
-  it('passes a vetted https file through and copies each attachment only once', async () => {
+  // An outside URL in the deck was readable by anyone holding it (#1910): the API copies it like an attachment.
+  it('copies an outside https file into the blob store and copies each file only once', async () => {
+    const fetch = vi.fn(fakeExternalMedia);
+    externalMedia.fetch = fetch;
     const { read, decisionMedia } = await setup(
       [
         {
@@ -562,9 +599,36 @@ describe('a jobless Command’s option media', () => {
     const first = await read();
     await read();
 
-    expect(first[0]!.media).toMatchObject({ url: 'https://media.example.test/flat.png', width: 10, height: 20 });
+    expect(first[0]!.media).toMatchObject({ url: BLOB, width: 10, height: 20 });
+    expect(JSON.stringify(first)).not.toContain('media.example.test');
     expect(first[1]!.media).toMatchObject({ kind: 'image', width: 30, height: 40 });
     expect(decisionMedia).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]![1].accept).toEqual(['image/']);
+  });
+
+  it('never passes an outside URL on when the copy is refused', async () => {
+    externalMedia.fetch = async () => {
+      throw new Error('address not allowed');
+    };
+    const { read, deps } = await setup(
+      [
+        {
+          id: 'meta',
+          label: 'Metadata',
+          media: [{ kind: 'image', locator: { kind: 'url', value: 'https://169.254.169.254/latest/meta-data' } }],
+        },
+        {
+          id: 'stack',
+          label: 'Stack up',
+          media: [attachment('med_stack', 'image', 'image/png', { width: 3, height: 4 })],
+        },
+      ],
+      { med_stack: { mime: 'image/png', bytes: new Uint8Array([1]) } },
+    );
+
+    expect(await read()).toEqual([]);
+    expect(deps.lines.some((line) => line.event === 'game_command_media_copy_failed')).toBe(true);
   });
 
   it('omits a Command with unavailable option media, then lists it once the media resolves', async () => {
@@ -599,7 +663,7 @@ describe('a jobless Command’s option media', () => {
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     expect((await read()).map((option) => option.media)).toEqual([
       expect.objectContaining({ kind: 'image', width: 8 }),
-      expect.objectContaining({ kind: 'image', url: 'https://example.test/stack.png' }),
+      expect.objectContaining({ kind: 'image', url: BLOB }),
     ]);
     expect(decisionMedia).toHaveBeenCalledTimes(2);
   });
@@ -701,7 +765,7 @@ describe('a jobless Command’s option media', () => {
     expect(deps.lines.some((line) => line.event === 'game_command_media_copy_failed')).toBe(true);
   });
 
-  it('passes an https poster on and drops one only the aiur host holds', async () => {
+  it('copies an https poster and drops one only the aiur host holds', async () => {
     const { read } = await setup(
       [
         {
@@ -737,14 +801,15 @@ describe('a jobless Command’s option media', () => {
     const [roll, spin] = await read();
 
     expect(roll!.media).toEqual({
-      url: 'https://media.example.test/roll.mp4',
-      poster: 'https://media.example.test/roll.png',
+      url: BLOB,
+      poster: BLOB,
       width: 64,
       height: 48,
       duration_ms: 1000,
       kind: 'video',
     });
-    expect(spin!.media).toEqual({ url: 'https://media.example.test/spin.mp4', width: 640, height: 360, kind: 'video' });
+    expect(spin!.media).toEqual({ url: BLOB, width: 640, height: 360, kind: 'video' });
+    expect(roll!.media!.poster).not.toBe(roll!.media!.url);
   });
 
   it('omits a review when one option has no renderable media', async () => {

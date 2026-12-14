@@ -97,13 +97,14 @@ export function makeThreeRig(
     const yaw = movementYaw();
     const cos = Math.cos(yaw);
     const sin = Math.sin(yaw);
+    /* `move` is screen space (+y down), so pushing up walks away from the camera (-z at yaw 0). */
     return {
       ...frame,
       actions: {
         ...frame.actions,
         move: {
-          x: move.x * cos + move.y * sin,
-          y: move.x * sin - move.y * cos,
+          x: move.x * cos - move.y * sin,
+          y: move.x * sin + move.y * cos,
         },
       },
     };

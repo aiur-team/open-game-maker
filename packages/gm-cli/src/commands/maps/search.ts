@@ -60,6 +60,15 @@ export const command: GmCommand = {
       ctx.emit('maps.search', { args, rows: 0, built: false });
       return EXIT.failed;
     }
+    // A graph filter over an index with no graph counts is a broken library, not "no matches" (#1798).
+    const graphQuery = q.rooms !== undefined || q.loops !== undefined || q.secrets !== undefined;
+    if (graphQuery && !index.rows.some((row) => row.rooms !== null || row.loops !== null || row.secrets !== null)) {
+      ctx.err(
+        `none of the ${index.rows.length} indexed rows has a layout graph, so --rooms/--loops/--secret cannot match; add layout specs under inspiration/<collection>/layouts and run \`gm maps index\``,
+      );
+      ctx.emit('maps.search', { args, rows: 0, built: index.built, graphs: 0 });
+      return EXIT.failed;
+    }
     const matched: { row: (typeof index.rows)[number]; score: number; semantic?: number }[] = [];
     for (const row of index.rows) {
       const { hard, score } = matchRow(row, q);

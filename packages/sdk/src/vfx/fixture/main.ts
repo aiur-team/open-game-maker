@@ -76,6 +76,7 @@ window.__vfx = {
     return { update: summary(update), draw: summary(draw), instances: vfx!.stats().instances };
   },
   stats: () => vfx!.stats(),
+  setQuality: (quality: Vfx['quality']) => vfx!.setQuality(quality),
   rects: () => [game.getBoundingClientRect().toJSON(), vfx!.canvas.getBoundingClientRect().toJSON()],
   visibility: () => vfx!.canvas.style.visibility,
   destroy() {
@@ -101,6 +102,7 @@ declare global {
       capture(): { width: number; height: number; rgba: string };
       cost(frames: number): { update: Cost; draw: Cost; instances: number };
       stats(): ReturnType<Vfx['stats']>;
+      setQuality(quality: Vfx['quality']): void;
       rects(): [DOMRectReadOnly, DOMRectReadOnly];
       visibility(): string;
       destroy(): number;

@@ -1,6 +1,12 @@
-/** Bump the filename and host query together whenever this immutable, non-sensitive observer changes. */
+import { AUDIO_OUTPUT_FILE } from './audio-output.js';
+import { ENTRY_AUDIO_FILE } from './entry-audio.js';
+
+/** The filename and host query identify the v2 first-frame observer protocol. */
 export const FRAME_OBSERVER_FILE = '__ogm_frame_observer_v2.js';
 export const FRAME_OBSERVER = `(() => {
+  // These drawing hooks run after the Mini game realm guards browser globals.
+  const Canvas = window.HTMLCanvasElement;
+  const getStyle = window.getComputedStyle.bind(window);
   let sent = false;
   const originals = [];
   const pending = new Set();
@@ -13,7 +19,7 @@ export const FRAME_OBSERVER = `(() => {
     const bounds = canvas.getBoundingClientRect();
     let visible = bounds.width > 0 && bounds.height > 0 && bounds.right > 0 && bounds.bottom > 0 && bounds.left < innerWidth && bounds.top < innerHeight;
     for (let node = canvas; visible && node; node = node.parentElement) {
-      const style = getComputedStyle(node);
+      const style = getStyle(node);
       visible = style.visibility === 'visible' && Number(style.opacity) > 0;
     }
     return visible;
@@ -106,7 +112,7 @@ export const FRAME_OBSERVER = `(() => {
         if (name !== 'putImageData' && typeof this.globalAlpha === 'number' && this.globalAlpha <= 0) return result;
         if (name === 'putImageData' && (!args[0]?.width || !args[0]?.height || (args.length >= 7 && (!args[5] || !args[6])))) return result;
           const canvas = this.canvas;
-          if (canvas instanceof HTMLCanvasElement) {
+          if (canvas instanceof Canvas) {
             // A WebGL shadow/offscreen pass is not a frame on the game canvas.
             if (typeof this.getParameter === 'function' && this.getParameter(this.DRAW_FRAMEBUFFER_BINDING ?? this.FRAMEBUFFER_BINDING) !== null) return result;
             if (visibleCanvas(canvas)) signal(true);
@@ -120,9 +126,13 @@ export const FRAME_OBSERVER = `(() => {
   }
 })();`;
 
-/** Install before the game's scripts so existing SDK builds can report their first rendered frame. */
-export function observeFrameHtml(html: string): string {
-  const script = `<script src="./${FRAME_OBSERVER_FILE}"></script>`;
+/** Install before the game's scripts so existing SDK builds can report their first rendered frame and hand their audio
+ * output to the host (audio-output.ts). */
+export function observeFrameHtml(html: string, audioOutput = false, entryAudio = false): string {
+  const script =
+    `<script src="./${FRAME_OBSERVER_FILE}"></script>` +
+    (entryAudio ? `<script src="./${ENTRY_AUDIO_FILE}"></script>` : '') +
+    (audioOutput ? `<script src="./${AUDIO_OUTPUT_FILE}"></script>` : '');
   const doctype = /^\s*<!doctype[^>]*>/iu.exec(html);
   return doctype ? `${html.slice(0, doctype[0].length)}${script}${html.slice(doctype[0].length)}` : script + html;
 }

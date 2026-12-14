@@ -41,6 +41,8 @@ export async function handle(line: AgentOutboxLine, ctx: OutboxContext): Promise
     blocking: payload.blocking,
     ...(payload.pick === undefined ? {} : { pick: payload.pick }),
     ...(payload.topic === undefined ? {} : { topic: payload.topic }),
+    ...(payload.play_url === undefined ? {} : { play_url: payload.play_url }),
+    ...(payload.choice_kind === undefined ? {} : { choice_kind: payload.choice_kind }),
     status: 'open',
   };
   const { inserted } = insertChatRow(ctx.sqlite, {

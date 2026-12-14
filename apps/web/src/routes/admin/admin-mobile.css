@@ -1,8 +1,4 @@
 @media (max-width: 600px) {
-  .admin-shell {
-    padding-top: 18px;
-  }
-
   .admin-table-wrap {
     overflow: visible;
     border: 0;

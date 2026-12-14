@@ -28,10 +28,8 @@ describe('merge plan schema', () => {
     const { sqlite, db } = openDb(':memory:');
     migrate({ sqlite });
     sqlite.exec(`
-      INSERT INTO families (id, name, owner_user_id, created_at)
-      VALUES ('f_1', 'Family', 'u_1', 'now');
-      INSERT INTO games (id, family_id, owner_id, title, visibility, repo_visibility, created_at)
-      VALUES ('g_1', 'f_1', 'u_1', 'Game', 'private', 'private', 'now');
+      INSERT INTO games (id, owner_id, title, visibility, repo_visibility, created_at)
+      VALUES ('g_1', 'u_1', 'Game', 'private', 'private', 'now');
       INSERT INTO branches (id, game_id, name, git_ref, head_rev, status, created_by, created_at)
       VALUES
         ('b_1', 'g_1', 'main', 'refs/heads/main', 1, 'active', 'u_1', 'now'),

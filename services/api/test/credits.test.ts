@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,6 @@ import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
 const now = '2026-11-02T20:00:00.000Z';
 const owner = 'u_01ARZ3NDEKTSV4RRFFQ69G5FAV';
-const family = 'f_01ARZ3NDEKTSV4RRFFQ69G5FAV';
 
 function pack(id: string, privatePack = false) {
   return {
@@ -34,14 +33,13 @@ function addGame(
   gameId: string,
   buildId: string,
   packs: unknown[],
-  familyId = family,
+  ownerId = owner,
 ) {
   deps.db
     .insert(schema.games)
     .values({
       id: gameId,
-      familyId,
-      ownerId: owner,
+      ownerId,
       title: gameId,
       visibility: 'private',
       repoVisibility: 'private',
@@ -73,17 +71,11 @@ function addGame(
 
 async function setup() {
   const deps = makeDeps();
-  deps.db.insert(schema.families).values({ id: family, name: 'Family', ownerUserId: owner, createdAt: now }).run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values({ familyId: family, userId: owner, role: 'owner', capability: 'creator', joinedAt: now })
-    .run();
   installUsers(deps, [
     {
       kind: 'user',
       userId: owner,
       displayName: 'Owner',
-      familyId: family,
       platformRole: 'none',
       capability: 'creator',
       email: 'owner@example.test',
@@ -93,7 +85,20 @@ async function setup() {
 }
 
 describe('GET /api/v1/credits', () => {
-  it('badges an AI pack in credits from a legacy build using catalog provenance', async () => {
+  it('serves display credits without reading the asset catalogue and preserves build metadata', async () => {
+    const { deps } = await setup();
+    const generated = { ...pack('open'), aiGenerated: true };
+    addGame(deps, 'g_one', 'build_one', [generated]);
+    const app = createApp(deps);
+    // An unreadable library must not prevent displaying credits from the build.
+    app.route('/api/v1', creditsRoutes('/dev/null'));
+    const response = await app.request('/api/v1/credits?view=display&gameId=g_one&buildId=build_one', {
+      headers: asUser(owner),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ version: 1, packs: [generated] });
+  });
+  it('badges a legacy AI pack from the published snapshot while intake changes the source cards', async () => {
     const { deps } = await setup();
     const root = mkdtempSync(join(tmpdir(), 'ogm-credit-catalog-'));
     cpSync(fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url)), root, {
@@ -103,19 +108,26 @@ describe('GET /api/v1/credits', () => {
     const card = Object.values(index.collections)[0]!;
     card.generation = { method: 'ai', tool: 'fixture generator' };
     await writeIndex(root, index);
+    const published = join(root, 'index', 'cards.index.json');
+    const { ino } = statSync(published);
+    rmSync(join(root, 'packs'), { recursive: true });
     const packId = card.id.slice(3).split('@')[0]!;
     addGame(deps, 'g_one', 'build_one', [pack(packId), pack('authored')]);
     const app = createApp(deps);
     app.route('/api/v1', creditsRoutes(root));
     const response = await app.request('/api/v1/credits', { headers: asUser(owner) });
+    expect(response.status).toBe(200);
     const body = (await response.json()) as { packs: Array<{ pack: string; aiGenerated?: boolean }> };
     expect(body.packs.find((item) => item.pack === packId)?.aiGenerated).toBe(true);
     expect(body.packs.find((item) => item.pack === 'authored')?.aiGenerated).toBeUndefined();
+    expect(statSync(published).ino).toBe(ino);
   });
-  it('deduplicates packs from every current family game and keeps private packs visible', async () => {
+  it('deduplicates packs from every game the caller may see and keeps private packs visible', async () => {
     const { app, deps } = await setup();
     addGame(deps, 'g_one', 'build_one', [pack('open')]);
     addGame(deps, 'g_two', 'build_two', [pack('open'), pack('synty', true)]);
+    // Another account's private game is not the caller's to list (core#2272: no family scope), so its packs stay out.
+    addGame(deps, 'g_other', 'build_other', [pack('hidden', true)], 'u_01ARZ3NDEKTSV4RRFFQ69G5FBV');
 
     const response = await app.request('/api/v1/credits', { headers: asUser(owner) });
 
@@ -135,19 +147,14 @@ describe('GET /api/v1/credits', () => {
     expect(await response.json()).toEqual({ version: 1, packs: [pack('open')] });
   });
 
-  it('requires a signed-in family member', async () => {
+  it('requires a signed-in account', async () => {
     const { app } = await setup();
     expect((await app.request('/api/v1/credits')).status).toBe(401);
   });
 
-  it("does not expose another family's build through exact-build lookup", async () => {
+  it("does not expose another account's private build through exact-build lookup", async () => {
     const { app, deps } = await setup();
-    const otherFamily = 'f_01ARZ3NDEKTSV4RRFFQ69G5FBV';
-    deps.db
-      .insert(schema.families)
-      .values({ id: otherFamily, name: 'Other', ownerUserId: 'u_other', createdAt: now })
-      .run();
-    addGame(deps, 'g_other', 'build_other', [pack('synty', true)], otherFamily);
+    addGame(deps, 'g_other', 'build_other', [pack('synty', true)], 'u_01ARZ3NDEKTSV4RRFFQ69G5FBV');
 
     const response = await app.request('/api/v1/credits?gameId=g_other&buildId=build_other', {
       headers: asUser(owner),

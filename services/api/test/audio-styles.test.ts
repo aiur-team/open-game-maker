@@ -14,7 +14,6 @@ const CREATOR = {
   userId: 'u_audio_creator',
   email: 'audio@example.test',
   displayName: 'Audio Creator',
-  familyId: null,
   platformRole: 'none' as const,
   capability: 'creator' as const,
 };

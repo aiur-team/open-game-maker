@@ -1,0 +1,210 @@
+{
+  "version": 1,
+  "feature_slug": "hosted-game-runtime",
+  "plan_version": 1,
+  "capstone": "R11",
+  "product_features": [
+    {
+      "slug": "hosted-game-runtime",
+      "label": "Hosted game runtime",
+      "ticket_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10",
+        "R11"
+      ]
+    }
+  ],
+  "tickets": [
+    {
+      "id": "R1",
+      "title": "Define the browser runtime contract",
+      "lane": "foundation",
+      "complexity": 3,
+      "depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R1.md"
+    },
+    {
+      "id": "R2",
+      "title": "Publish immutable runtime releases",
+      "lane": "runtime",
+      "complexity": 3,
+      "depends_on": [
+        "R1"
+      ],
+      "serializes_with": [
+        "R4"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R2.md"
+    },
+    {
+      "id": "R3",
+      "title": "Declare and externalize runtime requirements",
+      "lane": "build",
+      "complexity": 3,
+      "depends_on": [
+        "R1"
+      ],
+      "serializes_with": [
+        "R4"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R3.md"
+    },
+    {
+      "id": "R4",
+      "title": "Select and load a compatible runtime",
+      "lane": "host",
+      "complexity": 4,
+      "depends_on": [
+        "R2",
+        "R3"
+      ],
+      "serializes_with": [
+        "R2",
+        "R3",
+        "R5"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R4.md"
+    },
+    {
+      "id": "R5",
+      "title": "Support local development and safe offline behavior",
+      "lane": "host",
+      "complexity": 4,
+      "depends_on": [
+        "R4"
+      ],
+      "serializes_with": [
+        "R4"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R5.md"
+    },
+    {
+      "id": "R6",
+      "title": "Migrate RestoreBound as the first game",
+      "lane": "games",
+      "complexity": 3,
+      "depends_on": [
+        "R4"
+      ],
+      "serializes_with": [
+        "R7",
+        "R8",
+        "R9"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R6.md"
+    },
+    {
+      "id": "R7",
+      "title": "Migrate Blobs to the shared runtime",
+      "lane": "games",
+      "complexity": 4,
+      "depends_on": [
+        "R6"
+      ],
+      "serializes_with": [
+        "R6",
+        "R8",
+        "R9"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R7.md"
+    },
+    {
+      "id": "R8",
+      "title": "Migrate Goblin Cellar to the shared runtime",
+      "lane": "games",
+      "complexity": 3,
+      "depends_on": [
+        "R6"
+      ],
+      "serializes_with": [
+        "R6",
+        "R7",
+        "R9"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R8.md"
+    },
+    {
+      "id": "R9",
+      "title": "Migrate Dusk Helm to the shared runtime",
+      "lane": "games",
+      "complexity": 4,
+      "depends_on": [
+        "R6"
+      ],
+      "serializes_with": [
+        "R6",
+        "R7",
+        "R8"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R9.md"
+    },
+    {
+      "id": "R10",
+      "title": "Inventory House of Loki runtime needs",
+      "lane": "games",
+      "complexity": 2,
+      "depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/R10.md"
+    },
+    {
+      "id": "R11",
+      "title": "Gate releases and prove no game rebuild",
+      "lane": "release",
+      "complexity": 4,
+      "depends_on": [
+        "R5",
+        "R7",
+        "R8",
+        "R9",
+        "R10"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "If R10 finds a House of Loki build, its researched migration must be completed before R11 acceptance."
+      ],
+      "tracker": null,
+      "document": "tickets/R11.md"
+    }
+  ]
+}

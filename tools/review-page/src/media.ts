@@ -19,7 +19,52 @@ import type { Media } from './cards.ts';
 type MediaKind = Media['kind'];
 type Encoder = (source: string, output: string, kind: MediaKind) => void;
 
+export class InvalidAudioError extends Error {}
+
+export function stageTextPaths(
+  text: string,
+  stage: (path: string) => Media | undefined,
+  onInvalid: (path: string) => void,
+): Media[] {
+  return [
+    ...text.matchAll(/(?<![\w/:])(?:file:)?(\/[\w./@%+-]+\.(?:png|jpe?g|webp|gif|mp4|webm|mp3|wav|ogg|m4a))/gi),
+  ].flatMap((match) => {
+    try {
+      const item = stage(match[1]!);
+      return item ? [item] : [];
+    } catch (error) {
+      if (!(error instanceof InvalidAudioError)) throw error;
+      onInvalid(match[1]!);
+      return [];
+    }
+  });
+}
+
 export function encodeMedia(source: string, output: string, kind: MediaKind, program = 'ffmpeg'): void {
+  if (kind === 'audio') {
+    try {
+      const progress = execFileSync(
+        program,
+        ['-v', 'error', '-xerror', '-i', source, '-map', '0:a:0', '-progress', 'pipe:1', '-nostats', '-f', 'null', '-'],
+        {
+          timeout: 60_000,
+          stdio: 'pipe',
+        },
+      );
+      if (![...progress.toString().matchAll(/^out_time_(?:us|ms)=(\d+)$/gm)].some((match) => Number(match[1]) > 0))
+        throw new InvalidAudioError('audio contains no samples');
+    } catch (error) {
+      const stderr = (error as { stderr?: unknown }).stderr;
+      if (
+        typeof (error as { status?: unknown }).status === 'number' &&
+        (typeof stderr === 'string' || Buffer.isBuffer(stderr)) &&
+        (String(stderr).includes('Invalid data found when processing input') ||
+          /Stream map ['"](?:0:a:0)?['"] matches no streams/.test(String(stderr)))
+      )
+        throw new InvalidAudioError('audio could not be decoded');
+      throw error;
+    }
+  }
   const args =
     kind === 'img'
       ? ['-frames:v', '1', '-vf', "scale='min(1600,iw)':-2", '-q:v', '3']
@@ -76,7 +121,7 @@ export class MediaStager {
     this.legacyMedia = legacyMedia;
   }
 
-  private permitted(path: string): boolean {
+  permitted(path: string): boolean {
     return this.allowedRoots.some((root) => {
       const rel = relative(realpathSync(root), path);
       return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
@@ -117,14 +162,13 @@ export class MediaStager {
     if (!kind) return undefined;
     const hash = hashFile(actual).slice(0, 20);
     const safeName = basename(actual, extname(actual)).replace(/[^a-zA-Z0-9._-]/g, '-');
-    const name = `${hash}-${safeName}${kind === 'img' ? '.jpg' : kind === 'video' ? '.mp4' : '.mp3'}`;
+    const name = `${hash}-${safeName}${kind === 'audio' ? '-verified' : ''}${kind === 'img' ? '.jpg' : kind === 'video' ? '.mp4' : '.mp3'}`;
     mkdirSync(join(this.output, 'm'), { recursive: true });
     const destination = join(this.output, 'm', name);
     if (!existsSync(destination)) {
       const temporary = join(this.output, 'm', `.tmp-${process.pid}-${name}`);
       try {
-        if (ext === '.mp3') copyFileSync(actual, temporary);
-        else this.encode(actual, temporary, kind);
+        this.encode(actual, temporary, kind);
         renameSync(temporary, destination);
       } finally {
         rmSync(temporary, { force: true });

@@ -40,9 +40,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 utility functions, actions, alignment, grid layout, or batch operations on game objects. Triggers on: align, grid layout, actions, set operations on groups of game objects.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "actions-and-utilities",
@@ -55,9 +55,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 utility functions, actions, alignment, grid layout, or batch operations on game objects. Triggers on: align, grid layout, actions, set operations on groups of game objects.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "actions-and-utilities",
@@ -70,9 +70,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 utility functions, actions, alignment, grid layout, or batch operations on game objects. Triggers on: align, grid layout, actions, set operations on groups of game objects.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "actions-and-utilities",
@@ -85,9 +85,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 utility functions, actions, alignment, grid layout, or batch operations on game objects. Triggers on: align, grid layout, actions, set operations on groups of game objects.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "actions-and-utilities",
@@ -415,9 +415,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "The operating manual for an Aiur agent working a ticket. Use at the start of every Aiur ticket turn — covers the agent:* label lifecycle, the brainstorm→plan→work→review turn workflow and which CE skill to use when, the Agent Workpad template, milestone alerts (emit_alert), complexity routing, the dev loop / commit / PR conventions, and cross-ticket event coordination.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "aiur-agent",
@@ -439,7 +439,7 @@
     "source": "user-agents/aiur-agent",
     "url": null,
     "license": "Apache-2.0",
-    "version": "463f4e5b3ca92e9df6944eb8a11938544612468c1bb00795256c2286309c0aca",
+    "version": "3415e44f9df6cf71602005b597960a9d16754622bbb8185609c09aca512c8650",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -454,7 +454,7 @@
     "source": "user-claude/aiur-agent",
     "url": null,
     "license": "Apache-2.0",
-    "version": "463f4e5b3ca92e9df6944eb8a11938544612468c1bb00795256c2286309c0aca",
+    "version": "3415e44f9df6cf71602005b597960a9d16754622bbb8185609c09aca512c8650",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -469,7 +469,7 @@
     "source": "user-codex/aiur-agent",
     "url": null,
     "license": "Apache-2.0",
-    "version": "463f4e5b3ca92e9df6944eb8a11938544612468c1bb00795256c2286309c0aca",
+    "version": "3415e44f9df6cf71602005b597960a9d16754622bbb8185609c09aca512c8650",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -550,9 +550,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Aiur context overlay for diagnosing runs, daemons, tickets, agents, events, providers, workspaces, dashboards, PRs, and infrastructure with correlated evidence and safe recovery ordering. Compose it with a general debugging skill.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "aiur-debug",
@@ -640,9 +640,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Act as the Experiment analyst for one Aiur experiment: pre-register a hypothesis and metrics before results exist (spec mode), or analyze results with confounder review and data-scientist-grade statistics (report mode), and submit through aiur experiments. Use for",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "aiur-experiment",
@@ -760,9 +760,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Explain what Aiur is and get a new user running it, in whichever mode they want. Use for",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "aiur-intro",
@@ -775,9 +775,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Explain what Aiur is and get a new user running it, in whichever mode they want. Use for",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "aiur-intro",
@@ -790,16 +790,16 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Explain what Aiur is and get a new user running it, in whichever mode they want. Use for",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "aiur-meta",
     "source": "user-agents/aiur-meta",
     "url": null,
     "license": "Apache-2.0",
-    "version": "85c7a9582fca538a75e23ebb90c17e4b3b4bcdaf5424582060f4ebdf1dcf7665",
+    "version": "7a27297c4f0211b4d1d6536a48c24b6542eae6b2f0050b667b7359cd850c3fd5",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -814,7 +814,7 @@
     "source": "user-claude/aiur-meta",
     "url": null,
     "license": "Apache-2.0",
-    "version": "85c7a9582fca538a75e23ebb90c17e4b3b4bcdaf5424582060f4ebdf1dcf7665",
+    "version": "7a27297c4f0211b4d1d6536a48c24b6542eae6b2f0050b667b7359cd850c3fd5",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -829,7 +829,7 @@
     "source": "user-codex/aiur-meta",
     "url": null,
     "license": "Apache-2.0",
-    "version": "85c7a9582fca538a75e23ebb90c17e4b3b4bcdaf5424582060f4ebdf1dcf7665",
+    "version": "7a27297c4f0211b4d1d6536a48c24b6542eae6b2f0050b667b7359cd850c3fd5",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -934,7 +934,7 @@
     "source": "user-agents/aiur-run",
     "url": null,
     "license": "Apache-2.0",
-    "version": "d4151fa63df4de2fac63a661a775d2a3965019779650bf219bb58131813d24fb",
+    "version": "a451a5e779e62801f6ebb07aee1e0a52a9639a472713c4cce99981c8654951b4",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -949,7 +949,7 @@
     "source": "user-claude/aiur-run",
     "url": null,
     "license": "Apache-2.0",
-    "version": "d4151fa63df4de2fac63a661a775d2a3965019779650bf219bb58131813d24fb",
+    "version": "a451a5e779e62801f6ebb07aee1e0a52a9639a472713c4cce99981c8654951b4",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -964,7 +964,7 @@
     "source": "user-codex/aiur-run",
     "url": null,
     "license": "Apache-2.0",
-    "version": "d4151fa63df4de2fac63a661a775d2a3965019779650bf219bb58131813d24fb",
+    "version": "a451a5e779e62801f6ebb07aee1e0a52a9639a472713c4cce99981c8654951b4",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -1015,9 +1015,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating or controlling sprite animations in Phaser 4. Covers spritesheets, atlases, AnimationManager, AnimationState, play/stop/chain, frame callbacks, and animation events. Triggers on: sprite animation, spritesheet, play animation, animation frames.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "animations",
@@ -1030,9 +1030,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating or controlling sprite animations in Phaser 4. Covers spritesheets, atlases, AnimationManager, AnimationState, play/stop/chain, frame callbacks, and animation events. Triggers on: sprite animation, spritesheet, play animation, animation frames.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "animations",
@@ -1045,9 +1045,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating or controlling sprite animations in Phaser 4. Covers spritesheets, atlases, AnimationManager, AnimationState, play/stop/chain, frame callbacks, and animation events. Triggers on: sprite animation, spritesheet, play animation, animation frames.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "animations",
@@ -1060,9 +1060,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating or controlling sprite animations in Phaser 4. Covers spritesheets, atlases, AnimationManager, AnimationState, play/stop/chain, frame callbacks, and animation events. Triggers on: sprite animation, spritesheet, play animation, animation frames.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "animations",
@@ -1075,6 +1075,36 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating or controlling sprite animations in Phaser 4. Covers spritesheets, atlases, AnimationManager, AnimationState, play/stop/chain, frame callbacks, and animation events. Triggers on: sprite animation, spritesheet, play animation, animation frames.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "anykit",
+    "source": "project-game/vendor/anykit",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": "MIT",
+    "version": "d0257df9e98a153b7f4fd8bc819ab0129863b4eb405ebf50374965c6dd071331",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Make a cohesive kit of 3D props from style references with two fal image-to-3D generators (Tripo, Meshy), pick per item, normalise and lineup.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "anymachine",
+    "source": "project-game/vendor/anymachine",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": "MIT",
+    "version": "1d2e0e249ee711f28a396d21ef10c091eb29ec3110af3f59a73b9635d68000e4",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Build a custom Blender rig, moving machine or static prop from references when no pack part fits; check and export GLB.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -1495,9 +1525,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when adding audio or sound to a Phaser 4 game. Covers loading audio, playing sounds, music, volume, spatial audio, Web Audio API, and SoundManager. Triggers on: sound, audio, music, volume, mute.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "audio-and-sound",
@@ -1510,9 +1540,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when adding audio or sound to a Phaser 4 game. Covers loading audio, playing sounds, music, volume, spatial audio, Web Audio API, and SoundManager. Triggers on: sound, audio, music, volume, mute.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "audio-and-sound",
@@ -1525,9 +1555,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when adding audio or sound to a Phaser 4 game. Covers loading audio, playing sounds, music, volume, spatial audio, Web Audio API, and SoundManager. Triggers on: sound, audio, music, volume, mute.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "audio-and-sound",
@@ -1540,9 +1570,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when adding audio or sound to a Phaser 4 game. Covers loading audio, playing sounds, music, volume, spatial audio, Web Audio API, and SoundManager. Triggers on: sound, audio, music, volume, mute.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "audio-and-sound",
@@ -2140,9 +2170,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with cameras in Phaser 4. Covers camera effects (shake, fade, flash, pan, zoom), following sprites, scroll, bounds, viewports, multiple cameras, and minimap. Triggers on: camera, viewport, scroll, zoom, follow, shake, fade.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "cameras",
@@ -2155,9 +2185,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with cameras in Phaser 4. Covers camera effects (shake, fade, flash, pan, zoom), following sprites, scroll, bounds, viewports, multiple cameras, and minimap. Triggers on: camera, viewport, scroll, zoom, follow, shake, fade.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "cameras",
@@ -2170,9 +2200,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with cameras in Phaser 4. Covers camera effects (shake, fade, flash, pan, zoom), following sprites, scroll, bounds, viewports, multiple cameras, and minimap. Triggers on: camera, viewport, scroll, zoom, follow, shake, fade.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "cameras",
@@ -2185,9 +2215,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with cameras in Phaser 4. Covers camera effects (shake, fade, flash, pan, zoom), following sprites, scroll, bounds, viewports, multiple cameras, and minimap. Triggers on: camera, viewport, scroll, zoom, follow, shake, fade.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "cameras",
@@ -2380,9 +2410,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Babysits or watches an open GitHub PR until merge-ready, continuously reacting to review comments, CI failures, and routine base movement throughout the PR",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-babysit-pr",
@@ -2455,9 +2485,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Explore vague or ambitious ideas into a right-sized requirements-only unified plan. Use when the user wants to brainstorm, think through scope, decide what to build, or needs collaborative product framing before planning. Also use when the user must scope work in territory they say they do not know (",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-brainstorm",
@@ -2620,9 +2650,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Structured code review for bugs, regressions, tests, and standards. Use before PRs or when asked for review; report-only by default, with explicit local apply available for user-directed fix workflows.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-code-review",
@@ -2725,9 +2755,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Create a git commit with a clear, value-communication message. Use when the user asks to commit/save staged or unstaged changes with a repo-appropriate, value-communicating message.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-commit",
@@ -2830,9 +2860,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Commit, push, and open a PR. Use when asked to ship/open a PR, or for PR-description-only flows like writing, rewriting, or describing a PR body.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-commit-push-pr",
@@ -2935,9 +2965,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Document a recently solved problem or durable project vocabulary in docs/solutions/ or CONCEPTS.md. Use when capturing a learning after work.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-compound",
@@ -3040,9 +3070,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Refresh docs/solutions learnings against the current codebase. Use when auditing stale, overlapping, superseded, or drifted learnings; avoid general refactor, debugging, or code review unless docs/solutions is explicit.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-compound-refresh",
@@ -3145,9 +3175,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Diagnosis loop for bugs and failing behavior. Use for errors, stack traces, regressions, failed tests, issue-tracker bugs, stuck investigations after failed fixes, or asks to debug/fix a bug.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-debug",
@@ -3370,9 +3400,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Review requirements, plans, or specs with role-specific lenses. Use when the user wants to improve an existing planning document.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-doc-review",
@@ -3445,9 +3475,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Hands-off, diff-scoped browser QA of the active branch: maps user flows, drives a real browser, autonomously fixes small breakages with regression tests and commits, judges experience against product personas, and writes a durable dogfood report. Manual invocation only.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-dogfood",
@@ -3490,9 +3520,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Create a durable, visual teaching artifact — plus an optional check-in (predict-then-reveal for diffs, corrected exercises) that makes it stick — for something worth learning: a concept, a diff, an idea, or a window of your own recent work. Use when the user wants to be taught, wants a deep explainer, wants to understand a substantial change, or wants a work recap built for retention. Not for ordinary Q&A, brief",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-explain",
@@ -3655,9 +3685,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Create a session handoff for another agent, or resume, find, and read any user-selected continuity source. Use when work or conversation must continue without access to the current session history.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-handoff",
@@ -3730,9 +3760,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Generate and evaluate grounded ideas. Use when the user asks for ideas, improvements, surprising options, or AI-generated directions before choosing one to develop; use ce-brainstorm to refine the user",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-ideate",
@@ -3835,9 +3865,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Run metric-driven optimization loops. Use when improving measurable outcomes such as search relevance, clustering quality, build performance, prompt quality, or scored behavior through experiments.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-optimize",
@@ -3940,9 +3970,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Create structured plans for multi-step work, including software and non-software tasks. Use when asked to plan, break down implementation, plan from requirements, or deepen an existing plan; prefer ce-brainstorm for exploratory framing.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-plan",
@@ -4015,9 +4045,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Start the dev server, inspect the feature in browser, and iterate on polish.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-polish",
@@ -4120,9 +4150,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Give a decisive, project-grounded point of view in the subject",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-pov",
@@ -4195,9 +4225,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Generate time-windowed product pulse reports from configured signals.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-product-pulse",
@@ -4270,9 +4300,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Draft launch or promotion copy for a shipped feature.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-promote",
@@ -4345,9 +4375,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Publish, read, comment on, or edit markdown in Proof. Use for Proof links, sharing specs/plans/drafts, or publish handoffs from planning workflows; avoid proofread, math, evidence, or proof-of-concept meanings.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-proof",
@@ -4570,9 +4600,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Resolve PR review feedback. Use when addressing review comments, resolving review threads, or fixing code-review feedback.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-resolve-pr-feedback",
@@ -4645,9 +4675,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Analyze Riffrec feedback captures from bundles or standalone recordings. Always load for `riffrec-*.zip`, `session.json` + `events.json` + `recording.webm` + `voice.webm` bundles, `.mp4`/`.mov`/`.webm` videos, `.m4a`/`.mp3`/`.wav` audio, or capture/share requests.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-riffrec-feedback-analysis",
@@ -4870,9 +4900,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Check Compound Engineering health and repo-local config.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-setup",
@@ -4945,9 +4975,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Simplify recently changed code for clarity, reuse, quality, and efficiency while preserving behavior. Use for tidy/refactor passes; use ce-debug for bugs.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-simplify-code",
@@ -5080,9 +5110,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Create or update STRATEGY.md. Use when starting a product, changing direction or roadmap, or when ce-ideate, ce-brainstorm, or ce-plan need upstream product grounding.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-strategy",
@@ -5155,9 +5185,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Sweep configured feedback sources (Slack, GitHub Issues; email experimental) for new items: acknowledge at source, analyze recordings, verify fixes merged to main, and emit an /lfg-ready plan. First run sets up sources; supports mode:headless for scheduled runs.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-sweep",
@@ -5230,9 +5260,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Run browser tests for pages affected by the current branch or PR.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-test-browser",
@@ -5335,9 +5365,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Build and test iOS apps on simulator with XcodeBuildMCP.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-test-xcode",
@@ -5500,9 +5530,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Execute a plan or concrete work prompt end-to-end. Use when implementing from docs/plans, a spec path, or a clear build request; use ce-debug for open-ended bugs. Standalone use owns the shipping tail; outer orchestrators pass `mode:return-to-caller <plan path>` for implementation and local verification only.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-work",
@@ -5665,9 +5695,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Set up isolated git worktrees — create a new branch for fresh work, or attach a worktree to an existing branch/PR/commit to work on it in isolation. Use when starting isolated work or isolating an existing ref; detects existing isolation first.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "ce-worktree",
@@ -6184,7 +6214,7 @@
     "source": "user-claude/synced/63cd6346-bbba-4fb7-b696-87d9da7a087f_46ec50a7-3d09-4b0f-beca-0bb97480cd41/computer-use",
     "url": null,
     "license": "Proprietary. LICENSE.txt has complete terms",
-    "version": "ffbf11e989df3b8c135f6c97e188982908a794a4b1ab640a48e6602129a0206b",
+    "version": "135b675595c6201e1a50cc1b85bb2722ac370d1e4a757f9a9bff6112a2287078",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -6199,7 +6229,7 @@
     "source": "user-claude/synced/ea4f601e-83b4-4a25-8c39-2f14184990d4_c75927b8-ddff-4e8c-b735-b1ff3a35511a/computer-use",
     "url": null,
     "license": "Proprietary. LICENSE.txt has complete terms",
-    "version": "ffbf11e989df3b8c135f6c97e188982908a794a4b1ab640a48e6602129a0206b",
+    "version": "135b675595c6201e1a50cc1b85bb2722ac370d1e4a757f9a9bff6112a2287078",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -6345,6 +6375,21 @@
     "removal_reason": null
   },
   {
+    "name": "create-statusline",
+    "source": "user-codex/.system/create-statusline",
+    "url": null,
+    "license": null,
+    "version": "9c7325cd6cae5cfdee1496388344655bb29d68f955f7054c2321997a92c527f9",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Build and enable a custom MCP statusline for the Codex CLI. Use when someone wants a provider that displays information in the terminal footer.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
     "name": "curves-and-paths",
     "source": "project-game/gm-audio/node_modules/@gm/sdk/node_modules/phaser/skills/curves-and-paths",
     "url": "https://github.com/its-everdred/open-game-maker",
@@ -6355,9 +6400,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with curves and paths in Phaser 4. Covers splines, bezier curves, lines, ellipses, path followers, and mathematical curve types. Triggers on: curve, path, spline, bezier, path follower.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "curves-and-paths",
@@ -6370,9 +6415,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with curves and paths in Phaser 4. Covers splines, bezier curves, lines, ellipses, path followers, and mathematical curve types. Triggers on: curve, path, spline, bezier, path follower.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "curves-and-paths",
@@ -6385,9 +6430,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with curves and paths in Phaser 4. Covers splines, bezier curves, lines, ellipses, path followers, and mathematical curve types. Triggers on: curve, path, spline, bezier, path follower.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "curves-and-paths",
@@ -6400,9 +6445,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with curves and paths in Phaser 4. Covers splines, bezier curves, lines, ellipses, path followers, and mathematical curve types. Triggers on: curve, path, spline, bezier, path follower.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "curves-and-paths",
@@ -6430,9 +6475,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using the Phaser 4 DataManager to store custom key-value data on game objects, listen for data change events, or manage game state. Triggers on: setData, getData, data events, custom data storage.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "data-manager",
@@ -6445,9 +6490,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using the Phaser 4 DataManager to store custom key-value data on game objects, listen for data change events, or manage game state. Triggers on: setData, getData, data events, custom data storage.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "data-manager",
@@ -6460,9 +6505,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using the Phaser 4 DataManager to store custom key-value data on game objects, listen for data change events, or manage game state. Triggers on: setData, getData, data events, custom data storage.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "data-manager",
@@ -6475,9 +6520,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using the Phaser 4 DataManager to store custom key-value data on game objects, listen for data change events, or manage game state. Triggers on: setData, getData, data events, custom data storage.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "data-manager",
@@ -6730,9 +6775,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Import large design artifacts into a writable workspace without overflowing inline tool-result limits. Use when an agent needs claude_design, a Claude Design URL/file, a large HTML design export, or any design payload that may exceed 100 KiB; especially before frontend-design implementation or re-import work.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "design-import",
@@ -6934,7 +6979,7 @@
     "source": "user-claude/synced/63cd6346-bbba-4fb7-b696-87d9da7a087f_46ec50a7-3d09-4b0f-beca-0bb97480cd41/docx",
     "url": null,
     "license": "Complete terms in LICENSE.txt",
-    "version": "b555a732276bba637440d124c1e1a3f8a322ad0441ae885a611c82083441cab7",
+    "version": "00d4c61b57602f42fb99a282e5f6b9b2b9c022e7c5b2b1a368271f316addf32e",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -6949,7 +6994,7 @@
     "source": "user-claude/synced/ea4f601e-83b4-4a25-8c39-2f14184990d4_c75927b8-ddff-4e8c-b735-b1ff3a35511a/docx",
     "url": null,
     "license": "Complete terms in LICENSE.txt",
-    "version": "b555a732276bba637440d124c1e1a3f8a322ad0441ae885a611c82083441cab7",
+    "version": "00d4c61b57602f42fb99a282e5f6b9b2b9c022e7c5b2b1a368271f316addf32e",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -7240,9 +7285,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with the Phaser 4 event system. Covers EventEmitter, scene events, game events, custom events, and event-driven communication. Triggers on: events, on, emit, EventEmitter, scene events, listeners.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "events-system",
@@ -7255,9 +7300,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with the Phaser 4 event system. Covers EventEmitter, scene events, game events, custom events, and event-driven communication. Triggers on: events, on, emit, EventEmitter, scene events, listeners.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "events-system",
@@ -7270,9 +7315,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with the Phaser 4 event system. Covers EventEmitter, scene events, game events, custom events, and event-driven communication. Triggers on: events, on, emit, EventEmitter, scene events, listeners.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "events-system",
@@ -7285,9 +7330,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with the Phaser 4 event system. Covers EventEmitter, scene events, game events, custom events, and event-driven communication. Triggers on: events, on, emit, EventEmitter, scene events, listeners.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "events-system",
@@ -7525,9 +7570,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when applying visual filters or post-processing effects in Phaser 4. Covers bloom, blur, glow, color matrix, barrel distortion, displacement, custom shaders, and the filter pipeline. Triggers on: filter, post-processing, shader, bloom, blur, glow, color effects.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "filters-and-postfx",
@@ -7540,9 +7585,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when applying visual filters or post-processing effects in Phaser 4. Covers bloom, blur, glow, color matrix, barrel distortion, displacement, custom shaders, and the filter pipeline. Triggers on: filter, post-processing, shader, bloom, blur, glow, color effects.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "filters-and-postfx",
@@ -7555,9 +7600,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when applying visual filters or post-processing effects in Phaser 4. Covers bloom, blur, glow, color matrix, barrel distortion, displacement, custom shaders, and the filter pipeline. Triggers on: filter, post-processing, shader, bloom, blur, glow, color effects.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "filters-and-postfx",
@@ -7570,9 +7615,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when applying visual filters or post-processing effects in Phaser 4. Covers bloom, blur, glow, color matrix, barrel distortion, displacement, custom shaders, and the filter pipeline. Triggers on: filter, post-processing, shader, bloom, blur, glow, color effects.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "filters-and-postfx",
@@ -7945,9 +7990,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 game object components and the mixin system. Covers Transform, Alpha, Tint, Origin, Depth, Flip, Mask, GetBounds, Lighting, and other shared component behaviors. Triggers on: component, mixin, transform, mask, bounds, lighting.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "game-object-components",
@@ -7960,9 +8005,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 game object components and the mixin system. Covers Transform, Alpha, Tint, Origin, Depth, Flip, Mask, GetBounds, Lighting, and other shared component behaviors. Triggers on: component, mixin, transform, mask, bounds, lighting.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "game-object-components",
@@ -7975,9 +8020,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 game object components and the mixin system. Covers Transform, Alpha, Tint, Origin, Depth, Flip, Mask, GetBounds, Lighting, and other shared component behaviors. Triggers on: component, mixin, transform, mask, bounds, lighting.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "game-object-components",
@@ -7990,9 +8035,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 game object components and the mixin system. Covers Transform, Alpha, Tint, Origin, Depth, Flip, Mask, GetBounds, Lighting, and other shared component behaviors. Triggers on: component, mixin, transform, mask, bounds, lighting.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "game-object-components",
@@ -8020,9 +8065,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating a new Phaser 4 game instance or configuring GameConfig options. Covers renderer selection, canvas setup, scaling, pixel art, FPS settings, boot sequence, and all config sub-objects. Triggers on: new Phaser.Game, GameConfig, game setup, renderer, pixel art, FPS.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "game-setup-and-config",
@@ -8035,9 +8080,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating a new Phaser 4 game instance or configuring GameConfig options. Covers renderer selection, canvas setup, scaling, pixel art, FPS settings, boot sequence, and all config sub-objects. Triggers on: new Phaser.Game, GameConfig, game setup, renderer, pixel art, FPS.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "game-setup-and-config",
@@ -8050,9 +8095,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating a new Phaser 4 game instance or configuring GameConfig options. Covers renderer selection, canvas setup, scaling, pixel art, FPS settings, boot sequence, and all config sub-objects. Triggers on: new Phaser.Game, GameConfig, game setup, renderer, pixel art, FPS.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "game-setup-and-config",
@@ -8065,9 +8110,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating a new Phaser 4 game instance or configuring GameConfig options. Covers renderer selection, canvas setup, scaling, pixel art, FPS settings, boot sequence, and all config sub-objects. Triggers on: new Phaser.Game, GameConfig, game setup, renderer, pixel art, FPS.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "game-setup-and-config",
@@ -8254,7 +8299,7 @@
     "source": "project-game/vendor/sprite-forge/generate2dmap",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": "MIT",
-    "version": "011d610ccce617726ab555d266ab117a6f2164134e3a99c50ae828144f065ea5",
+    "version": "ffc70c9feebcb097b88a947c98287b840660b8c7e297d48762d82c525e5c03e2",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -8299,7 +8344,7 @@
     "source": "project-game/vendor/sprite-forge/generate2dmedia",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": "MIT",
-    "version": "797e4fbd926029ca4b316b144224602f9e3502ce95134863ac43d90fddeaeccc",
+    "version": "1a0a4e4da60fc376c204e3c47a0488d592266d43d478946d8d70559349eb319a",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -8344,7 +8389,7 @@
     "source": "project-game/vendor/sprite-forge/generate2dsprite",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": "MIT",
-    "version": "e22bfd16968499693aa25f7653871e06c8b6f2ff6efb8e5ca55b3e8b47c4ed8b",
+    "version": "ace0fe814a9c8b1fdbd573d7972067e5f908c2626eabc3d74c19a4efa94160d4",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -8365,9 +8410,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Phaser 4 math and geometry utilities. Covers vectors, rectangles, circles, triangles, polygons, random number generation, angles, distance, interpolation, and snapping. Triggers on: Vector2, Rectangle, Circle, math, distance, angle, random, lerp.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "geometry-and-math",
@@ -8380,9 +8425,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Phaser 4 math and geometry utilities. Covers vectors, rectangles, circles, triangles, polygons, random number generation, angles, distance, interpolation, and snapping. Triggers on: Vector2, Rectangle, Circle, math, distance, angle, random, lerp.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "geometry-and-math",
@@ -8395,9 +8440,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Phaser 4 math and geometry utilities. Covers vectors, rectangles, circles, triangles, polygons, random number generation, angles, distance, interpolation, and snapping. Triggers on: Vector2, Rectangle, Circle, math, distance, angle, random, lerp.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "geometry-and-math",
@@ -8410,9 +8455,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Phaser 4 math and geometry utilities. Covers vectors, rectangles, circles, triangles, polygons, random number generation, angles, distance, interpolation, and snapping. Triggers on: Vector2, Rectangle, Circle, math, distance, angle, random, lerp.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "geometry-and-math",
@@ -8494,14 +8539,14 @@
     "source": "project-game/gm-3d",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "3fb8ebd9e50aa4eb96e8aea60c799d9f374bde731aaf6b01114b9c1196b86223",
+    "version": "7de706c720d5b72ee7ae487558b82256baa98e6b6c6dfa3878205f948e33d834",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
       "role:3d"
     ],
-    "purpose": "Author and verify rights-cleared 3D assets offline with Blender, then use Three.js at runtime.",
+    "purpose": "Load for any 3D model, rig or animation work - picking or adapting a pack model (KayKit, Synty, Kenney, Quaternius, Hivemind, Leartes), authoring or fixing a mesh in headless Blender, LODs, poly and texture budgets, texel density, skinning, retargeting clips (Mixamo, KayKit, mocap), exporting GLB, or a render on the NUC or the PC studio. Owns the budgets, the rig and clip contract and the export gates; three.js runtime detail lives in the vendored threejs skills.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8511,7 +8556,7 @@
     "source": "project-claude/gm-asset-intake",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "dc1652fb09a8aaf33023a26c2986b5ae7504559bdb8bff35cdf93e8a2a4dd1ec",
+    "version": "6779d41e07aa3c015db590f9b3ade55b6b066b30593fe8bdb0bee4d7d1ed6d0c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -8538,17 +8583,34 @@
   },
   {
     "name": "gm-asset-showcase",
+    "source": "project-claude/gm-asset-showcase",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "2dc6f8188c6b67dede3a086ba921e591bd1036055373da473fb85f465e4897b2",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:assets"
+    ],
+    "purpose": "Load when a newly installed asset set needs its style-picker showcase or review reel, or when asked to plan, render, repair or QA a set showcase. One living diorama world plus a synchronized sprite-sheet track, rights-gated from installed cards, delivered as pre-rendered MP4, GIF and poster; never a client-side compositor.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-asset-showcase",
     "source": "project-game/gm-asset-showcase",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "31f17ac46ba51bacb395731184021a4378cac8b4db0f9518edd68f0cb9426a13",
+    "version": "2dc6f8188c6b67dede3a086ba921e591bd1036055373da473fb85f465e4897b2",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
       "role:assets"
     ],
-    "purpose": "Build and verify a pre-rendered, rights-gated asset-set showcase from installed asset cards.",
+    "purpose": "Load when a newly installed asset set needs its style-picker showcase or review reel, or when asked to plan, render, repair or QA a set showcase. One living diorama world plus a synchronized sprite-sheet track, rights-gated from installed cards, delivered as pre-rendered MP4, GIF and poster; never a client-side compositor.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8558,14 +8620,15 @@
     "source": "project-claude/gm-asset-variants",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "e82494a0e49351d2c2533bb51efd6964344caecdf6b08b5e094afdcfcf9f0e09",
+    "version": "4949ef5b1ef7e7a9839b88d03c09d65a73f3e107355f59441706873bd6214305",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
-      "role:assets"
+      "role:assets",
+      "role:sprite"
     ],
-    "purpose": "Use when a game or scene needs an asset the library doesn",
+    "purpose": "Load when a scene needs an asset the library has nearly but not exactly (a recolour, a character holding a prop, a taller or shorter piece, a combined prop, an enemy palette), or when the creator asks to make a variation, remix or update an existing model, sprite, sound or texture. Makes the variant from a clone, never from or over the original, records its sources, and checks it by eye. Also holds the generation rules every Sprite Forge tool follows.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8580,7 +8643,8 @@
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
-      "role:assets"
+      "role:assets",
+      "role:sprite"
     ],
     "purpose": "Use when a game or scene needs an asset the library doesn",
     "status": "installed",
@@ -8592,14 +8656,15 @@
     "source": "project-game/gm-asset-variants",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "1d03102d613652a45d37f77716781939b628b86dc72be8b6db40d207fd37efee",
+    "version": "4949ef5b1ef7e7a9839b88d03c09d65a73f3e107355f59441706873bd6214305",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
-      "role:assets"
+      "role:assets",
+      "role:sprite"
     ],
-    "purpose": "Load when a scene needs an asset the library has nearly but not exactly (a recolour, a character holding a prop, a taller or shorter piece, a combined prop), or when the creator asks to make a variation, remix or update an existing model, sprite, sound or texture. Makes the variant from a clone, never from or over the original, records its sources, and checks it by eye.",
+    "purpose": "Load when a scene needs an asset the library has nearly but not exactly (a recolour, a character holding a prop, a taller or shorter piece, a combined prop, an enemy palette), or when the creator asks to make a variation, remix or update an existing model, sprite, sound or texture. Makes the variant from a clone, never from or over the original, records its sources, and checks it by eye. Also holds the generation rules every Sprite Forge tool follows.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8609,11 +8674,14 @@
     "source": "project-claude/gm-assets",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "dbb3ab499a80fa1e336ab5165bc57190989f3e24f86cfb99b77828f133aec5e8",
+    "version": "d7dd51e6bab7bd6552f209208819bf6aa381284c284df7dfa9cbdd76b59e650c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
-    "roles": [],
+    "roles": [
+      "role:concept",
+      "role:setting"
+    ],
     "purpose": "Use whenever a scene or game needs a model, character, creature, building, prop, texture or sound — before building anything yourself. Search the installed packs (tier 1), show a lineup, fetch a free pack when nothing fits (tier 2, verified licence), install it through intake, or clone a variant (tier 3). Also for",
     "status": "installed",
     "removed_date": null,
@@ -8628,7 +8696,28 @@
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
-    "roles": [],
+    "roles": [
+      "role:concept",
+      "role:setting"
+    ],
+    "purpose": "Use whenever a scene or game needs a model, character, creature, building, prop, texture or sound — before building anything yourself. Search the installed packs (tier 1), show a lineup, fetch a free pack when nothing fits (tier 2, verified licence), install it through intake, or clone a variant (tier 3). Also for",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-assets",
+    "source": "project-game/gm-assets",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "d7dd51e6bab7bd6552f209208819bf6aa381284c284df7dfa9cbdd76b59e650c",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:concept",
+      "role:setting"
+    ],
     "purpose": "Use whenever a scene or game needs a model, character, creature, building, prop, texture or sound — before building anything yourself. Search the installed packs (tier 1), show a lineup, fetch a free pack when nothing fits (tier 2, verified licence), install it through intake, or clone a variant (tier 3). Also for",
     "status": "installed",
     "removed_date": null,
@@ -8639,14 +8728,14 @@
     "source": "project-game/gm-audio",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "0743fe60b311220a1488933ed1d23982fa7f1942c822b8403d870a661e09f623",
+    "version": "5ba91e50112a89901e0e3813ab2a34e3d414a3acc5b9b8ea5f484cf33f453272",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
       "role:audio"
     ],
-    "purpose": "Build a clear, varied game mix through the SDK",
+    "purpose": "Load for any ticket that adds or changes a game",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8656,12 +8745,29 @@
     "source": "project-game/gm-build",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "5672c8a1d013e1ac46c3ce40ea5469b4cd5d4b771559145621ababf3b3573d0b",
+    "version": "b1a42a4feeb1d73eb568e50b6a0558776b7c45a086637fd038a967e8bd03310e",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Install and build a Game Maker repo inside the network-off sandbox.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-combat",
+    "source": "project-game/gm-combat",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "e832edbd0839e2c21a6d6ac06e1789d98d5449d30201988b9c8c079d151ea396",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:combat"
+    ],
+    "purpose": "Load for any ticket that builds or tunes fighting - player attacks, combos, dodge or roll, block and parry, enemy attacks and AI pressure, damage, health, difficulty, waves, bosses - or a creator note such as",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8679,23 +8785,30 @@
       "role:3d",
       "role:assets",
       "role:audio",
+      "role:combat",
+      "role:concept",
       "role:game-design",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use at the start of every Open Game Maker job in a game repo. Routes to the gm commands and the rest of the gm-* skills.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "gm-core",
     "source": "project-game/gm-core",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "97cef74f93047abe37222a5a1060a56057107ccce93c99ae3885a0d112f4d340",
+    "version": "e438dc1d97d3d1bf6ab9dd1d0a58aeae83ed8a03d49eb954e987bcad48d45387",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -8703,10 +8816,17 @@
       "role:3d",
       "role:assets",
       "role:audio",
+      "role:combat",
+      "role:concept",
       "role:game-design",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Load first in every Game Maker build. Routes the work, keeps the brief in control, and defines done.",
@@ -8727,16 +8847,23 @@
       "role:3d",
       "role:assets",
       "role:audio",
+      "role:combat",
+      "role:concept",
       "role:game-design",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use at the start of every Open Game Maker job in a game repo. Routes to the gm commands and the rest of the gm-* skills.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "gm-core",
@@ -8751,16 +8878,23 @@
       "role:3d",
       "role:assets",
       "role:audio",
+      "role:combat",
+      "role:concept",
       "role:game-design",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use at the start of every Open Game Maker job in a game repo. Routes to the gm commands and the rest of the gm-* skills.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "gm-core",
@@ -8775,16 +8909,23 @@
       "role:3d",
       "role:assets",
       "role:audio",
+      "role:combat",
+      "role:concept",
       "role:game-design",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use at the start of every Open Game Maker job in a game repo. Routes to the gm commands and the rest of the gm-* skills.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "gm-core",
@@ -8799,16 +8940,23 @@
       "role:3d",
       "role:assets",
       "role:audio",
+      "role:combat",
+      "role:concept",
       "role:game-design",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use at the start of every Open Game Maker job in a game repo. Routes to the gm commands and the rest of the gm-* skills.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "gm-core",
@@ -8823,16 +8971,23 @@
       "role:3d",
       "role:assets",
       "role:audio",
+      "role:combat",
+      "role:concept",
       "role:game-design",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use at the start of every Open Game Maker job in a game repo. Routes to the gm commands and the rest of the gm-* skills.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "gm-core",
@@ -8847,16 +9002,23 @@
       "role:3d",
       "role:assets",
       "role:audio",
+      "role:combat",
+      "role:concept",
       "role:game-design",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use at the start of every Open Game Maker job in a game repo. Routes to the gm commands and the rest of the gm-* skills.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "gm-core",
@@ -8871,13 +9033,50 @@
       "role:3d",
       "role:assets",
       "role:audio",
+      "role:combat",
+      "role:concept",
       "role:game-design",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use at the start of every Open Game Maker job in a game repo. Routes to the gm commands and the rest of the gm-* skills.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "gm-design-implement",
+    "source": "project-claude/gm-design-implement",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "c95e331862e5041f7aca9c540dc0978d104ff59330bf87cbb7be2e28ff46028d",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use on a ticket labelled phase:build or phase:polish, the last step of gm-design-loop, and whenever UI is implemented from exported Claude Design source. Build the approved prototype into the real game or app from its exported source, at every screen size, match the exported design detail for detail (gm look sheet and gm look check), playtest every playable round (gm-playtest), then run polish rounds on the live build until the creator approves.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-design-implement",
+    "source": "project-game/gm-design-implement",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "c95e331862e5041f7aca9c540dc0978d104ff59330bf87cbb7be2e28ff46028d",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use on a ticket labelled phase:build or phase:polish, the last step of gm-design-loop, and whenever UI is implemented from exported Claude Design source. Build the approved prototype into the real game or app from its exported source, at every screen size, match the exported design detail for detail (gm look sheet and gm look check), playtest every playable round (gm-playtest), then run polish rounds on the live build until the creator approves.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8887,12 +9086,14 @@
     "source": "project-claude/gm-design-loop",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "bf6b0fa8b5ed28c6259e967214747771c29194d9f3f062587ebf966f23309f14",
+    "version": "546b42606991bc3abd00aaaafd3b2f7d874d98409cfdba5c3db7773e39d6fa5b",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
-    "roles": [],
-    "purpose": "Use for any creator request to make or change part of a game, scene, screen or effect (",
+    "roles": [
+      "role:setting"
+    ],
+    "purpose": "Use for every creator request to make or change part of a game or the app (a scene, screen, HUD, menu, art, sound, gameplay or effect), whether it comes from New Game creation or the editor chat, and on every ticket labelled phase:mock, phase:prototype, phase:build or phase:polish. The three-step wrapper: mock, prototype, implement; each step ends in a creator review round (gm-design-review), and approval loads the next step automatically.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8906,8 +9107,157 @@
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
-    "roles": [],
+    "roles": [
+      "role:setting"
+    ],
     "purpose": "Use for any creator request to make or change part of a game, scene, screen or effect (",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-design-loop",
+    "source": "project-game/gm-design-loop",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "546b42606991bc3abd00aaaafd3b2f7d874d98409cfdba5c3db7773e39d6fa5b",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:setting"
+    ],
+    "purpose": "Use for every creator request to make or change part of a game or the app (a scene, screen, HUD, menu, art, sound, gameplay or effect), whether it comes from New Game creation or the editor chat, and on every ticket labelled phase:mock, phase:prototype, phase:build or phase:polish. The three-step wrapper: mock, prototype, implement; each step ends in a creator review round (gm-design-review), and approval loads the next step automatically.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-design-mock",
+    "source": "project-claude/gm-design-mock",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "74e4a734120160df9d767f77f089adaa66aa0ab0478684ece45c7fed241b5d85",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:concept"
+    ],
+    "purpose": "Use on a ticket labelled phase:mock, the first step of gm-design-loop, and for the first look review of a New Game. Make the cheapest things the creator can judge (about ten image mocks per screen through gm-image-mock and the mock broker, built from real pack assets; rough sound takes; a paper or playable sketch of the gameplay), check them, and post one review round.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-design-mock",
+    "source": "project-game/gm-design-mock",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "74e4a734120160df9d767f77f089adaa66aa0ab0478684ece45c7fed241b5d85",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:concept"
+    ],
+    "purpose": "Use on a ticket labelled phase:mock, the first step of gm-design-loop, and for the first look review of a New Game. Make the cheapest things the creator can judge (about ten image mocks per screen through gm-image-mock and the mock broker, built from real pack assets; rough sound takes; a paper or playable sketch of the gameplay), check them, and post one review round.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-design-prototype",
+    "source": "project-claude/gm-design-prototype",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "e36830b999475a0c5c4aafa6ca517dd48423b3f84cf258c103377794822e5553",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use on a ticket labelled phase:prototype, the second step of gm-design-loop, and whenever a UI or game design is made or changed in Claude Design. Build about ten variations of the approved mock on a Claude Design canvas, in context, and export the complete design source for the implement step.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-design-prototype",
+    "source": "project-game/gm-design-prototype",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "e36830b999475a0c5c4aafa6ca517dd48423b3f84cf258c103377794822e5553",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use on a ticket labelled phase:prototype, the second step of gm-design-loop, and whenever a UI or game design is made or changed in Claude Design. Build about ten variations of the approved mock on a Claude Design canvas, in context, and export the complete design source for the implement step.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-design-review",
+    "source": "project-claude/gm-design-review",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "3ca5021b88edef79f4dc1778ad793c600d08905bc7218bf8d19715295f588d61",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use whenever work reaches the creator for review or a creator decision is due, on any creator-request ticket (phase:*, lane:creative, role:* game work), from the editor chat or New Game. When to add a review round, how a round works (gm review post, the card, play link and scenario, media per option), when to block (almost never), one question per screen, the decision inventory, needs-changes with and without Re-review, and how approval moves the ticket on. The creator-facing contract over aiur Commands.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-design-review",
+    "source": "project-game/gm-design-review",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "3ca5021b88edef79f4dc1778ad793c600d08905bc7218bf8d19715295f588d61",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use whenever work reaches the creator for review or a creator decision is due, on any creator-request ticket (phase:*, lane:creative, role:* game work), from the editor chat or New Game. When to add a review round, how a round works (gm review post, the card, play link and scenario, media per option), when to block (almost never), one question per screen, the decision inventory, needs-changes with and without Re-review, and how approval moves the ticket on. The creator-facing contract over aiur Commands.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-dream-loop",
+    "source": "project-claude/gm-dream-loop",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": "MIT",
+    "version": "d24165f5c12e48e45c122e514e7242991c50074e10d2a69a5b79a2629c0845bd",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:assets",
+      "role:visual"
+    ],
+    "purpose": "Use when a game render must match an approved concept or target image (a look round, a diorama against its concept, a screen against its mock) and a scored, gated comparison is needed. Runs gm look score and gm look judge in tiers (silhouette, light, material, detail), iterates on the largest mismatch, and detects stalls.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-dream-loop",
+    "source": "project-game/gm-dream-loop",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": "MIT",
+    "version": "d24165f5c12e48e45c122e514e7242991c50074e10d2a69a5b79a2629c0845bd",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:assets",
+      "role:visual"
+    ],
+    "purpose": "Use when a game render must match an approved concept or target image (a look round, a diorama against its concept, a screen against its mock) and a scored, gated comparison is needed. Runs gm look score and gm look judge in tiers (silhouette, light, material, detail), iterates on the largest mismatch, and detects stalls.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8917,12 +9267,33 @@
     "source": "project-game/gm-editor-tuning",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "cc3932fba62a730a5dd8a02b93644f3baecb29f352c1fd1ba4c7f8fc1fa6c2a3",
+    "version": "b9ae4c5cbcb735ec63d33555e377cacf697ac93d4f486a8c653a69e0f5eeb675",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
-    "roles": [],
+    "roles": [
+      "role:combat",
+      "role:progression"
+    ],
     "purpose": "Load when gameplay values must be exposed to the editor or tuned by feel.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-game-feel",
+    "source": "project-game/gm-game-feel",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "b54c194e01d40bc7edebeb1354e824ccbb760a1db32894ae0a7e71f0d787b541",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:combat",
+      "role:gameplay"
+    ],
+    "purpose": "Load when a ticket touches how actions feel - hit feedback (hit-stop, flash, shake, knockback, debris, impact sound), movement and jump control (acceleration, turning, coyote time, input buffer, variable jump), juice on pickups and combos, or a creator note such as",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8932,7 +9303,7 @@
     "source": "project-game/gm-genre-platformer",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "bf53ae51e8b57d86b3c2024246e0d7e4185bbdd6d3d289632b2dfd882dc0630e",
+    "version": "3e1519ed1185d5613aa895938b2149bee464129468f542e43adaf5da86958410",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -8943,19 +9314,69 @@
     "removal_reason": null
   },
   {
+    "name": "gm-glass",
+    "source": "project-game/gm-glass",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "29c25b0f7e64d00845f60e0fdd7a54a57ad7b59666f940df69f7e543934acf7c",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Load when changing the Open Game Maker web app itself (apps/web): shell, catalogue, menus, settings, chat, editor chrome, review or play-view chrome. Applies the approved OGM Glass system and the creator",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-hd2d",
+    "source": "project-game/gm-hd2d",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "62d23534f65eb7a7226322b3ccec71b2e2c8b92d1e29506ddd25882c8900e830",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Load when a Phaser or three.js game turns on HD-2D lighting, focus or particles, edits an HD-2D scene, or tunes its quality tiers.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-image-mock",
+    "source": "project-claude/gm-image-mock",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "6b337252c2bcf49d4f3c1cece636231b6478a1ba64a3cd496603360cf6a955cb",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:concept",
+      "role:game-design",
+      "role:visual"
+    ],
+    "purpose": "Load whenever you make an image mock (a generated still of the player",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
     "name": "gm-image-mock",
     "source": "project-game/gm-image-mock",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "647f7533976609760d4b38e29b418fe60fe931fb413da1e9c4062e5e8f57dc7f",
+    "version": "6b337252c2bcf49d4f3c1cece636231b6478a1ba64a3cd496603360cf6a955cb",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
+      "role:concept",
       "role:game-design",
       "role:visual"
     ],
-    "purpose": "Load at the start of any visual design review (a new game",
+    "purpose": "Load whenever you make an image mock (a generated still of the player",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8965,14 +9386,33 @@
     "source": "project-game/gm-input",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "e60fc275e091faba207e8d704d9cab20865e3039c6f4c62e1b39550c3f576b16",
+    "version": "4075881c1798bd6450c626d84038d1d71859d749fc690528417cc08134e69c54",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
-      "role:gameplay"
+      "role:combat",
+      "role:gameplay",
+      "role:ui"
     ],
-    "purpose": "Declare gameplay actions and consume host-normalized input for every local player and device.",
+    "purpose": "Load for any controls, input actions, on-screen buttons, button prompts or controller icons, menus driven by keys or pad, input buffering, remapping, hold or tap alternatives, or device support claims. Declare gameplay actions and consume host-normalized input for every local player and device; the OGM host is the only controller layer.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-level-design",
+    "source": "project-game/gm-level-design",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "5994ea9420f3ca11f7ffff4759c76daef2a637741fac0a04f848b1998840ae95",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:setting"
+    ],
+    "purpose": "Load for any setting, map, level, dungeon, town, camp or arena ticket (role:setting), and when a scene reads as sparse, confusing, flat or repetitive. Turns a layout into a playable space (critical path, cycles, gating, landmarks, sightlines, encounter spaces, pacing), dresses it naturally, and checks it with check_layout.py and gm verify scene.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8982,14 +9422,15 @@
     "source": "project-game/gm-map-inspiration",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "00ad85dddfc599b7242634e0c879e95527bbbeee1a1f3a99cb325edd83bd944f",
+    "version": "2a2cc5f2fdf87423f776894018ec67116f939097647ab777301d1fd36e5d659b",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
-      "role:gameplay"
+      "role:gameplay",
+      "role:setting"
     ],
-    "purpose": "Load for every map, level, dungeon, room network, or terrain build. Chooses layout inspiration agent-side, derives a new graph, and renders it only with the game",
+    "purpose": "Load for every map, level, dungeon, camp, town, room network, or terrain build. Searches the CC3+ inspiration layouts agent-side, derives a new game-owned layout from one, and renders it only with the game",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -8999,7 +9440,7 @@
     "source": "project-game/gm-multiplayer-ready",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "3c04a19944d418651faea83db585dce747a61ac0aece6420a60100e4d63d59ea",
+    "version": "2cfa3fd70434f32d29f86aea5faa05077cbb82a8c852924ad179ab290c69ea9c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9012,11 +9453,58 @@
     "removal_reason": null
   },
   {
+    "name": "gm-new-game-create",
+    "source": "project-claude/gm-new-game-create",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "69c2341e9812461f8640ee6ecd14653243dcb5857304d08906b9770868ca7d56",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use for",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-new-game-create",
+    "source": "project-game/gm-new-game-create",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "69c2341e9812461f8640ee6ecd14653243dcb5857304d08906b9770868ca7d56",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use for",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-new-game-design",
+    "source": "project-claude/gm-new-game-design",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "6cb919215508f1aca25aed3d24026131eb5cf028a38c1bad5b6e256c760335a1",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:game-design"
+    ],
+    "purpose": "Load when a player starts the dedicated New Game flow and the game must be scoped with them. Runs the design conversation (typed or voice), front-loads rich creative questions, records every answer or provisional default as a decision, and produces the game design spec the Executor plans from.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
     "name": "gm-new-game-design",
     "source": "project-game/gm-new-game-design",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "de39aee7a9d093ace7bc40f0c6f291c5435a95f393c4f113be191aa34630bd79",
+    "version": "6cb919215508f1aca25aed3d24026131eb5cf028a38c1bad5b6e256c760335a1",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9030,17 +9518,34 @@
   },
   {
     "name": "gm-new-game-plan",
+    "source": "project-claude/gm-new-game-plan",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "3f9d36e818d35ef1fdc4dcb54c8e0845764893ca5945306eccce78159c9a089e",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:game-design"
+    ],
+    "purpose": "Plan a New Game parent as the Executor or as its dispatched tester planner. Preserve creator answers, file the appropriate bounded first-playable or full game plan, and keep it aligned with later decisions.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-new-game-plan",
     "source": "project-game/gm-new-game-plan",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "9bc5c2ab8a28ef1007a191f116165838b7f9464a12963841e2395954f60471f0",
+    "version": "3f9d36e818d35ef1fdc4dcb54c8e0845764893ca5945306eccce78159c9a089e",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
       "role:game-design"
     ],
-    "purpose": "Load as the Executor when a new-game parent issue (label request:new-game) arrives with a design spec. Architects the whole game, cuts parallel tickets with shallow dependencies, files them with features, epics and an aiur Build Order, plans the game as a five-stage prototype ladder (concepts, dioramas, rendered gameplay clips, real gameplay, iterations) with a creator review at each stage, and keeps re-planning as decisions change.",
+    "purpose": "Plan a New Game parent as the Executor or as its dispatched tester planner. Preserve creator answers, file the appropriate bounded first-playable or full game plan, and keep it aligned with later decisions.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -9050,7 +9555,7 @@
     "source": "project-game/gm-pack-adapter",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "7183b3e0db13c50d3c45edc7c1776ba2dc2dddbbb73d6eab88ebe3d24f2f9260",
+    "version": "6f82324144091bea5939a092c8796602888714ca0c8d3169c04b126622f5997e",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9067,7 +9572,7 @@
     "source": "project-claude/gm-pack-scout",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "ef7147cdd4be7dab203b408f7e6894609fa9763034ff2a31ac9434363d3d3b45",
+    "version": "856c01665c44454b4764fe8e3b8c60fdada0d5ed0ec162dd36db6c77f01a426c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9093,20 +9598,109 @@
     "removal_reason": null
   },
   {
+    "name": "gm-performance",
+    "source": "project-game/gm-performance",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "423e563138e93db4dc2efbbe6ebc0d1513801979a6aea670df9702e7894506cf",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:vfx"
+    ],
+    "purpose": "Load when a ticket touches frame rate or runtime cost - a stutter, hitch or slow phone, many bullets, enemies, debris or damage numbers, a new shader, effect, post pass or big texture, quality tiers, the game loop or interpolation, first-play hitches, or a stress test before release. iPhone Safari (WebKit) is the target device. Load gm-vfx for what effects look like.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-playtest",
+    "source": "project-game/gm-playtest",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "96a46e7bfa157d9e2adac1c3a74e9badc58f15126b46aa939de737756f5b2fcf",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:gameplay",
+      "role:progression",
+      "role:qa"
+    ],
+    "purpose": "Use before any Play link reaches the creator and on every ticket that delivers something playable (role:gameplay, role:qa, a first playable, a playable slice, a phase:build or phase:polish round of gameplay, a vertical slice). Defines what each playable rung must prove, runs the playtest pass (every mode, real input, first-30-seconds read, the feel, fairness and frame-rate lens, judged against the thresholds gm-game-feel, gm-combat, gm-progression and gm-performance own) and writes the notes the prototype review is built from.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-progression",
+    "source": "project-game/gm-progression",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "b16dfa543ff1b582184f1079b5974a2072867ebf7adbc7bd358ee0405fc67035",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:progression"
+    ],
+    "purpose": "Load for any ticket that builds or tunes how play moves forward over time - core, session and meta loops, waves and breathers, pick-one-of-three upgrade drafts, resources and economy (heat meters, currencies, shops), difficulty curves and adaptive assist, onboarding and the first minutes, saves and unlocks - or a creator note such as",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
     "name": "gm-qa",
     "source": "project-game/gm-qa",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "96613696adba7b396287af39aebbf97f31b8a7d580935dd62e735bfdbffda78b",
+    "version": "886aca790d3d18ae1b883ed7bce2297b5aaea313ee4007dadc9bb40c3fc3db8c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
+      "role:combat",
       "role:gameplay",
       "role:multiplayer",
+      "role:progression",
       "role:qa"
     ],
-    "purpose": "Use to QA a hosted game build like a player before calling it done, after a publish, or when a creator says something",
+    "purpose": "Use to QA a game build like a player before calling it done, after a publish, or when a creator says something",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-reference-qa",
+    "source": "project-claude/gm-reference-qa",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": "MIT",
+    "version": "bd30f32f3f07d0d4dd45b8f2ce29607e06004a470f6f95a4a9fd872e5ca6c9d7",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:3d"
+    ],
+    "purpose": "Load after a 3D asset, rig, animation or look-development milestone, before it goes to review - to compare the model (in Blender and in the game) against its reference (concept art, pack original, approved mock or earlier approved round) and report specific, ranked defects with evidence and a ship / ship with notes / no-ship verdict.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-reference-qa",
+    "source": "project-game/gm-reference-qa",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": "MIT",
+    "version": "bd30f32f3f07d0d4dd45b8f2ce29607e06004a470f6f95a4a9fd872e5ca6c9d7",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:3d"
+    ],
+    "purpose": "Load after a 3D asset, rig, animation or look-development milestone, before it goes to review - to compare the model (in Blender and in the game) against its reference (concept art, pack original, approved mock or earlier approved round) and report specific, ranked defects with evidence and a ship / ship with notes / no-ship verdict.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -9116,12 +9710,27 @@
     "source": "project-game/gm-repair",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "7e4d3a0a8f7e2fffb22754b7c42575b4a59902a3623a0a59b5077ce5e8fd87ba",
+    "version": "261b5bcdea1c443644048771815f772c6660147deeea53afa06a044124d3ac90",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
-    "purpose": "Repair one reproduced game failure from private diagnostics and leave its promise test green.",
+    "purpose": "Investigate a game report from private evidence and repair a reproduced failure.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-scene-clone",
+    "source": "project-game/gm-scene-clone",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "9b95781392e3d3e6eef08e24acdfe03a2fc200db6eec8c66d32d37d51c8c960e",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use when an approved scene mock or canvas prototype is rebuilt in the real game engine: the in-engine diorama, the first phase:build round of a scene or setting (gm-design-implement; ladder stage 2). Identify available assets and gaps with gm scene match and identify, place real scene data, register the ground plane and compare an in-engine capture with the approved target.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -9131,7 +9740,7 @@
     "source": "project-game/gm-scope-options",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "56a6d92ae374f028bfb2418655dfb107af78652a10b4f1bca83ea0d8dd85ec20",
+    "version": "3e3daac23dabe0332b5a4628c4d5351270c5a9048a37d3d86626b43efc4cb9d7",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9148,7 +9757,7 @@
     "source": "project-game/gm-set-kaykit",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "398ee9d334241779bc8c14bb181c029bf9bc83789e465adb1eaaa869e52f26ee",
+    "version": "986172b599339be13d8c54a884e447eb370bbab5d1d15901509dfb3d4e69419b",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9163,7 +9772,7 @@
     "source": "project-game/gm-set-limezu-modern",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "67d4a046b6b544c8a6729fe7138975defac4cbebaea0d8c3132af1b64650c1c2",
+    "version": "a053c68cbaf297a2073ed05b7fa9d27d104a43ae155e4ca214436053d1a9ff2c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9184,9 +9793,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use when a newly installed asset set needs a cohesive living-diorama and sprite-sheet showcase for the style picker, or when asked to plan, render, repair, or QA a set showcase. Produces pre-rendered looping MP4, GIF, and poster media; never a client-side compositor.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "gm-set-showcase",
@@ -9208,7 +9817,7 @@
     "source": "project-game/gm-set-smallscaleint",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "0156f38120244cdaea4f045be76ff4a9cf9ee9e6778b58ae25dcece8a7db6f19",
+    "version": "1b8465269b0664dfd3c38c593a4c3e0a34f03079ddee2a74b14e0ffb2ab3daaa",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9219,18 +9828,66 @@
     "removal_reason": null
   },
   {
+    "name": "gm-sprite-animation",
+    "source": "project-game/gm-sprite-animation",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "3164ced9e4cb97f97e6a03f2ba7e75441a0eef68b2aa64623490969e83eebe9e",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:sprite"
+    ],
+    "purpose": "Load for any 2D sprite or sprite-animation work - making, generating, fixing or reviewing a character, enemy, prop or effect sheet; walk, run, idle, attack, hurt or death cycles; frame counts and timing; syncing sprite frames to attack frame data; hit reactions drawn on sprites; layered 2D gear; pixel-art quality (scale, palette, shading, outline); sheet packing and engine export; or a creator note such as",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-sprite-forge",
+    "source": "project-game/gm-sprite-forge",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "7ab34c7fa80fc7b235a80d5e47b70d8481d6a80f6c31fccc384b19bf150da16c",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Load for lane:clone work and any sprite that must match a pack",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-trailer",
+    "source": "project-game/gm-trailer",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "285dbdbcad98a1ce4a98561153b6bb4daa35a4a87ba1717907bc559c7c60e50b",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Load for any game trailer ticket or refresh. Turns a game",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
     "name": "gm-ui-hud",
     "source": "project-game/gm-ui-hud",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "47c3f804f0ad14fcc1ea3e56477637bb7abb93b7951153cc6baf79a22322eb4a",
+    "version": "c8705a32da10d9a9265a4cbb9ff935650dc667c58d6663877d931f25c8aefa57",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
+      "role:ui",
       "role:visual"
     ],
-    "purpose": "Lay out the game",
+    "purpose": "Load for any game HUD, menu, title/won/lost screen, prompt, toast or banner, damage or pickup feedback drawn on screen, readable game text, or UI art that must fit several sizes. Lays the game",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -9240,17 +9897,24 @@
     "source": "project-claude/gm-verify",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "6010637dcc66d51c5d450e9c9caca0ec8ef0b0dcb45d39cc636b766442a65d08",
+    "version": "f5595a437c39c9fd12a16df354caf34059f3cfd453e6605097707f25a4a3721f",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
       "role:3d",
+      "role:assets",
+      "role:combat",
+      "role:concept",
       "role:gameplay",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
-    "purpose": "Use before showing the creator anything visual: a scene, a screen, a game change. Check by looking (stills at desktop and phone sizes, a timeline of the motion, close-ups of small events), then deliver clips the creator can play on a phone. Also for",
+    "purpose": "Verify visual game changes against their references and shipping gates.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -9266,8 +9930,15 @@
     "first_seen": "2026-11-10",
     "roles": [
       "role:3d",
+      "role:assets",
+      "role:combat",
+      "role:concept",
       "role:gameplay",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use before showing the creator anything visual: a scene, a screen, a game change. Check by looking (stills at desktop and phone sizes, a timeline of the motion, close-ups of small events), then deliver clips the creator can play on a phone. Also for",
@@ -9280,17 +9951,41 @@
     "source": "project-game/gm-verify",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "22997e20894c288949728cf2d5b681e1f8381ebafbc145c5cb192f9c75c2aa24",
+    "version": "97ecbf719a83f85b29adf2c6f6b010d925dd4b579f2145e16387bc372ec98636",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
       "role:3d",
+      "role:assets",
+      "role:combat",
+      "role:concept",
       "role:gameplay",
       "role:qa",
+      "role:setting",
+      "role:sprite",
+      "role:ui",
+      "role:vfx",
       "role:visual"
     ],
     "purpose": "Use before showing a creator any visual game change. Run deterministic gates, look at the evidence, and report the binary checklist.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "gm-vfx",
+    "source": "project-game/gm-vfx",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": null,
+    "version": "1f7b208f12742fb853a96d2dab9cbbba1f806592d37d88f83dac04d30a53992a",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [
+      "role:vfx"
+    ],
+    "purpose": "Load when a game needs a visual effect - a hit spark, slash, explosion, spell, pickup burst, status aura, fire or torch, ambient motes, a damage or low-health screen effect, post-processing - or when a creator note says effects look weak, muddy, noisy or wrong. Picks the effect source (pixelfx library, Effekseer, HD-2D particles, Fx3d), sets the look, caps and verification. Frame-rate rules are gm-performance.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -9300,7 +9995,7 @@
     "source": "project-game/gm-video",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "c69c790e391da7b77ec2b0a21bb1cf1b812884b152754d2eee57595bf6da8496",
+    "version": "2c5287978189c78fcfc3fa6f6e5a33c8bd0a527fb5f5a696efc869489b99580e",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9315,14 +10010,14 @@
     "source": "project-game/gm-voiceover",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": null,
-    "version": "6c171d84a626ec47ecbafb376fd241daf651a791955e1ca93ecc77dae7bd45f4",
+    "version": "47752812caa41619c8df39ef98f47d502c90b46c70c9bdfa6fc412f02eb98205",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [
       "role:audio"
     ],
-    "purpose": "Make a short consented local draft voiceover and caption timing without sending media to a service.",
+    "purpose": "Load for any ticket that adds spoken lines to a game (announcer callouts, character barks, townsfolk, narration, trailer reads) or offers the creator voice options. Owns voice casting samples through the media broker, the sample-before-mint rule, line and cooldown rules, captions, the local Chatterbox draft path and how to verify a voice line.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -9332,12 +10027,12 @@
     "source": "user-claude/synced/63cd6346-bbba-4fb7-b696-87d9da7a087f_46ec50a7-3d09-4b0f-beca-0bb97480cd41/google-workspace",
     "url": null,
     "license": null,
-    "version": "073e4f759b4aa054be72a4f5bb9d8f51d3df3f8e02149605cf5c5dad3412bc83",
+    "version": "6f78883ebef07ff3644c5ec8e6cef10c6ca59a21063f67b67df13e908a5b1ce0",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
-    "purpose": "Read this before the first Google Drive, Docs, Sheets or Slides connector call whenever the task creates or changes a Google file. Use this skill whenever the user wants to create or change a Google Doc, Sheet or Slides file in their Google Drive. Triggers include: a request that names Google Docs, Sheets, Slides or Drive and asks to make, edit, format, copy or rename a file; a docs.google.com link with a request to change that file, even a one-line fix or suggested edits; and any follow-up change to a Google file from earlier in the chat, even \\",
+    "purpose": "Read this before the first Google Drive, Docs, Sheets or Slides connector call whenever the task creates or changes a Google file. Use this skill whenever the user wants to create or change a Google Doc, Sheet or Slides file in their Google Drive. Triggers include: a request that names Google Docs, Sheets, Slides or Drive and asks to make, edit, format, copy, rename, move or trash a file; a docs.google.com link with a request to change that file, even a one-line fix or suggested edits; and any follow-up change to a Google file from earlier in the chat, even \\",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -9347,12 +10042,12 @@
     "source": "user-claude/synced/ea4f601e-83b4-4a25-8c39-2f14184990d4_c75927b8-ddff-4e8c-b735-b1ff3a35511a/google-workspace",
     "url": null,
     "license": null,
-    "version": "073e4f759b4aa054be72a4f5bb9d8f51d3df3f8e02149605cf5c5dad3412bc83",
+    "version": "6f78883ebef07ff3644c5ec8e6cef10c6ca59a21063f67b67df13e908a5b1ce0",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
-    "purpose": "Read this before the first Google Drive, Docs, Sheets or Slides connector call whenever the task creates or changes a Google file. Use this skill whenever the user wants to create or change a Google Doc, Sheet or Slides file in their Google Drive. Triggers include: a request that names Google Docs, Sheets, Slides or Drive and asks to make, edit, format, copy or rename a file; a docs.google.com link with a request to change that file, even a one-line fix or suggested edits; and any follow-up change to a Google file from earlier in the chat, even \\",
+    "purpose": "Read this before the first Google Drive, Docs, Sheets or Slides connector call whenever the task creates or changes a Google file. Use this skill whenever the user wants to create or change a Google Doc, Sheet or Slides file in their Google Drive. Triggers include: a request that names Google Docs, Sheets, Slides or Drive and asks to make, edit, format, copy, rename, move or trash a file; a docs.google.com link with a request to change that file, even a one-line fix or suggested edits; and any follow-up change to a Google file from earlier in the chat, even \\",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -9398,9 +10093,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when drawing shapes and graphics in Phaser 4. Covers the Graphics game object, lines, rectangles, circles, arcs, polygons, gradients, fill, stroke, and generated textures. Triggers on: Graphics, draw shape, fillRect, lineStyle, polygon, arc.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "graphics-and-shapes",
@@ -9413,9 +10108,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when drawing shapes and graphics in Phaser 4. Covers the Graphics game object, lines, rectangles, circles, arcs, polygons, gradients, fill, stroke, and generated textures. Triggers on: Graphics, draw shape, fillRect, lineStyle, polygon, arc.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "graphics-and-shapes",
@@ -9428,9 +10123,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when drawing shapes and graphics in Phaser 4. Covers the Graphics game object, lines, rectangles, circles, arcs, polygons, gradients, fill, stroke, and generated textures. Triggers on: Graphics, draw shape, fillRect, lineStyle, polygon, arc.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "graphics-and-shapes",
@@ -9443,9 +10138,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when drawing shapes and graphics in Phaser 4. Covers the Graphics game object, lines, rectangles, circles, arcs, polygons, gradients, fill, stroke, and generated textures. Triggers on: Graphics, draw shape, fillRect, lineStyle, polygon, arc.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "graphics-and-shapes",
@@ -9533,9 +10228,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Groups or Containers in Phaser 4. Covers organizing game objects, object pooling, batch operations, and nested transforms with Containers. Triggers on: Group, Container, object pool, getFirstDead, children.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "groups-and-containers",
@@ -9548,9 +10243,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Groups or Containers in Phaser 4. Covers organizing game objects, object pooling, batch operations, and nested transforms with Containers. Triggers on: Group, Container, object pool, getFirstDead, children.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "groups-and-containers",
@@ -9563,9 +10258,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Groups or Containers in Phaser 4. Covers organizing game objects, object pooling, batch operations, and nested transforms with Containers. Triggers on: Group, Container, object pool, getFirstDead, children.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "groups-and-containers",
@@ -9578,9 +10273,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Groups or Containers in Phaser 4. Covers organizing game objects, object pooling, batch operations, and nested transforms with Containers. Triggers on: Group, Container, object pool, getFirstDead, children.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "groups-and-containers",
@@ -9688,11 +10383,56 @@
     "removal_reason": null
   },
   {
+    "name": "impeccable",
+    "source": "project-game/vendor/impeccable/impeccable",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": "Apache-2.0",
+    "version": "0c2ce6c01322c3dd96bbfeab015295cee3f5ec87904a8f512ed5f90852a03dfe",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "impeccable",
+    "source": "user-agents/impeccable",
+    "url": null,
+    "license": null,
+    "version": "12d15997482e6d0734c5f2dcc4f62cea7bcba19953940214cffa5c6a7758aa93",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "impeccable",
+    "source": "user-claude/impeccable",
+    "url": null,
+    "license": null,
+    "version": "12d15997482e6d0734c5f2dcc4f62cea7bcba19953940214cffa5c6a7758aa93",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks.",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
     "name": "import-memory",
     "source": "user-claude/synced/63cd6346-bbba-4fb7-b696-87d9da7a087f_46ec50a7-3d09-4b0f-beca-0bb97480cd41/import-memory",
     "url": null,
     "license": null,
-    "version": "5179b0780b7025c93271c181636a23acc8d05cad3b20584639cbaf1cf9c3b07a",
+    "version": "2a5da2d9ff92056335c774db9d86b9b49042ddb2998f0765c0e53efc446b5199",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9707,7 +10447,7 @@
     "source": "user-claude/synced/ea4f601e-83b4-4a25-8c39-2f14184990d4_c75927b8-ddff-4e8c-b735-b1ff3a35511a/import-memory",
     "url": null,
     "license": null,
-    "version": "5179b0780b7025c93271c181636a23acc8d05cad3b20584639cbaf1cf9c3b07a",
+    "version": "2a5da2d9ff92056335c774db9d86b9b49042ddb2998f0765c0e53efc446b5199",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -9878,9 +10618,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when handling user input in Phaser 4. Covers keyboard keys, mouse clicks and movement, touch events, pointer handling, drag and drop, hit areas, interactive objects, and gamepad support. Triggers on: keyboard, mouse, touch, pointer, drag, drop, click, input, gamepad, cursor keys.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "input-keyboard-mouse-touch",
@@ -9893,9 +10633,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when handling user input in Phaser 4. Covers keyboard keys, mouse clicks and movement, touch events, pointer handling, drag and drop, hit areas, interactive objects, and gamepad support. Triggers on: keyboard, mouse, touch, pointer, drag, drop, click, input, gamepad, cursor keys.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "input-keyboard-mouse-touch",
@@ -9908,9 +10648,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when handling user input in Phaser 4. Covers keyboard keys, mouse clicks and movement, touch events, pointer handling, drag and drop, hit areas, interactive objects, and gamepad support. Triggers on: keyboard, mouse, touch, pointer, drag, drop, click, input, gamepad, cursor keys.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "input-keyboard-mouse-touch",
@@ -9923,9 +10663,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when handling user input in Phaser 4. Covers keyboard keys, mouse clicks and movement, touch events, pointer handling, drag and drop, hit areas, interactive objects, and gamepad support. Triggers on: keyboard, mouse, touch, pointer, drag, drop, click, input, gamepad, cursor keys.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "input-keyboard-mouse-touch",
@@ -10328,9 +11068,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Run the full autonomous shipping pipeline end-to-end, hands-off with no check-ins: plan, implement, review and fix, commit, push a branch, open a PR, and watch CI to green. Use only when the user explicitly asks to build or ship something autonomously all the way to an open PR, or invokes lfg directly — it pushes and opens a PR without stopping. Not for in-the-loop work where the user reviews each step: use ce-plan to plan, ce-work to implement a plan, ce-debug to fix a bug, or ce-commit-push-pr to commit and open a PR for existing changes.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "lfg",
@@ -10448,9 +11188,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when loading assets in Phaser 4. Covers the Loader plugin, loading images, spritesheets, atlases, audio, JSON, tilemaps, bitmap fonts, and tracking load progress. Triggers on: preload, this.load, asset loading, spritesheet, atlas, load progress.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "loading-assets",
@@ -10463,9 +11203,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when loading assets in Phaser 4. Covers the Loader plugin, loading images, spritesheets, atlases, audio, JSON, tilemaps, bitmap fonts, and tracking load progress. Triggers on: preload, this.load, asset loading, spritesheet, atlas, load progress.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "loading-assets",
@@ -10478,9 +11218,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when loading assets in Phaser 4. Covers the Loader plugin, loading images, spritesheets, atlases, audio, JSON, tilemaps, bitmap fonts, and tracking load progress. Triggers on: preload, this.load, asset loading, spritesheet, atlas, load progress.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "loading-assets",
@@ -10493,9 +11233,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when loading assets in Phaser 4. Covers the Loader plugin, loading images, spritesheets, atlases, audio, JSON, tilemaps, bitmap fonts, and tracking load progress. Triggers on: preload, this.load, asset loading, spritesheet, atlas, load progress.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "loading-assets",
@@ -10637,7 +11377,7 @@
     "source": "user-agents/meta-improve",
     "url": "https://github.com/its-everdred/skills",
     "license": "MIT",
-    "version": "d4488b390817400665674a7c2d1c0f3f465e13ced51e926953ee424d4f842421",
+    "version": "df2b10f30dfc00b54df18c3924b5f6a518438d9d1abc4597fe07cf01b13a0e9c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -10652,7 +11392,7 @@
     "source": "user-claude/meta-improve",
     "url": "https://github.com/its-everdred/skills",
     "license": "MIT",
-    "version": "d4488b390817400665674a7c2d1c0f3f465e13ced51e926953ee424d4f842421",
+    "version": "df2b10f30dfc00b54df18c3924b5f6a518438d9d1abc4597fe07cf01b13a0e9c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -10667,7 +11407,7 @@
     "source": "user-codex/meta-improve",
     "url": "https://github.com/its-everdred/skills",
     "license": "MIT",
-    "version": "d4488b390817400665674a7c2d1c0f3f465e13ced51e926953ee424d4f842421",
+    "version": "df2b10f30dfc00b54df18c3924b5f6a518438d9d1abc4597fe07cf01b13a0e9c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -10682,7 +11422,7 @@
     "source": "user-skills-repo/meta-improve",
     "url": "https://github.com/its-everdred/skills",
     "license": "MIT",
-    "version": "d4488b390817400665674a7c2d1c0f3f465e13ced51e926953ee424d4f842421",
+    "version": "df2b10f30dfc00b54df18c3924b5f6a518438d9d1abc4597fe07cf01b13a0e9c",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -10913,6 +11653,21 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Build a personalized Notion engineering home from technical docs, project context, and chat or connected sources. Use to get started with an engineering wiki and a clear view of current work.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-build-my-engineering-wiki",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-build-my-engineering-wiki",
+    "url": null,
+    "license": "MIT",
+    "version": "8ad30fbcbaabfd0ad4f9d6abd38911b976dd2b6b793a7684cae71bd24cfc2af9",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Build a personalized Notion engineering home from technical docs, project context, and chat or connected sources. Use to get started with an engineering wiki and a clear view of current work.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -10926,6 +11681,21 @@
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
+    "roles": [],
+    "purpose": "Create a team handbook in Notion from scattered processes, team documents, requests, and chat context. Make procedures easy to find, show who maintains them, and track related requests.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-create-my-team-handbook",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-create-my-team-handbook",
+    "url": null,
+    "license": "MIT",
+    "version": "22e78b9c7338a98004ce7ffe0d9fc238ed28e08a24e6f83b05de1a370df97179",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
     "roles": [],
     "purpose": "Create a team handbook in Notion from scattered processes, team documents, requests, and chat context. Make procedures easy to find, show who maintains them, and track related requests.",
     "status": "installed",
@@ -10943,6 +11713,21 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Turns scattered notes and recurring work into useful Notion trackers for requests, content plans, or team work. Use to set up or improve a tracker, choosing its fields and views from the user",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-database-designer",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-database-designer",
+    "url": null,
+    "license": "MIT",
+    "version": "b2609b495d5d317cc858fd17db6e80c26f195207872ad8e68f886425ad30731a",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Turns scattered notes and recurring work into useful Notion trackers for requests, content plans, or team work. Use to set up or improve a tracker, choosing its fields and views from the user",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -10956,6 +11741,21 @@
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
+    "roles": [],
+    "purpose": "Captures conversations and supplied notes as Notion wiki pages, how-to guides, FAQs, decision records, or retrospectives. Use when saving or updating durable knowledge from existing context; use research-documentation when new source discovery and synthesis is the main task.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-knowledge-capture",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-knowledge-capture",
+    "url": null,
+    "license": "MIT",
+    "version": "35cc3475d9cf5c31b9dd2dcc5cce801c58001cf1b6bbaa194256b686b6c80a2a",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
     "roles": [],
     "purpose": "Captures conversations and supplied notes as Notion wiki pages, how-to guides, FAQs, decision records, or retrospectives. Use when saving or updating durable knowledge from existing context; use research-documentation when new source discovery and synthesis is the main task.",
     "status": "installed",
@@ -10973,6 +11773,21 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Prepares meeting agendas, internal pre-reads, and decision briefs using Notion context and relevant research. Use for preparing the next or upcoming meeting, meeting preparation, recurring meeting context, or updating meeting outcomes; use knowledge-capture for a standalone record of an existing discussion.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-meeting-prep",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-meeting-prep",
+    "url": null,
+    "license": "MIT",
+    "version": "186423d8984b257e6f753da01d77b5ba0618bcfe43f749f76a1281ddcdccffa0",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Prepares meeting agendas, internal pre-reads, and decision briefs using Notion context and relevant research. Use for preparing the next or upcoming meeting, meeting preparation, recurring meeting context, or updating meeting outcomes; use knowledge-capture for a standalone record of an existing discussion.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -10986,6 +11801,21 @@
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
+    "roles": [],
+    "purpose": "Organize a semester in Notion from course notes, syllabi, assignments, and chat context. Use when getting organized for a course or semester to keep notes clear and upcoming work easy to find.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-organize-my-semester",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-organize-my-semester",
+    "url": null,
+    "license": "MIT",
+    "version": "c69be154679ed24cb1545a233c3100b4d47ef574843fd37c10eee97ff69c2554",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
     "roles": [],
     "purpose": "Organize a semester in Notion from course notes, syllabi, assignments, and chat context. Use when getting organized for a course or semester to keep notes clear and upcoming work easy to find.",
     "status": "installed",
@@ -11003,6 +11833,21 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Organize campaign briefs, content ideas, and production work in Notion. Use when planning a marketing campaign, building a content calendar, or tracking content production.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-plan-marketing-campaigns",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-plan-marketing-campaigns",
+    "url": null,
+    "license": "MIT",
+    "version": "c653019c788afd5176dd31e4ed7fcd470947c54dcc66f41cdd1f9b74a9918d38",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Organize campaign briefs, content ideas, and production work in Notion. Use when planning a marketing campaign, building a content calendar, or tracking content production.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -11016,6 +11861,21 @@
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
+    "roles": [],
+    "purpose": "Researches questions across Notion sources and synthesizes cited briefs, comparisons, or reports. Use when answering requires discovering and reconciling workspace information, optionally with external research, and returning or saving the findings.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-research-documentation",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-research-documentation",
+    "url": null,
+    "license": "MIT",
+    "version": "ce8bb8ba0f9f5171630d7543489560f7c987860ddc11e9161f31743041e722f1",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
     "roles": [],
     "purpose": "Researches questions across Notion sources and synthesizes cited briefs, comparisons, or reports. Use when answering requires discovering and reconciling workspace information, optionally with external research, and returning or saving the findings.",
     "status": "installed",
@@ -11033,6 +11893,21 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Create a useful initial Notion project home with tasks, docs, and meeting notes, then work with the user to confirm the team and choose a Projects database. Use when starting or organizing a project in Notion; routine task edits, status reports, and implementing a technical spec are separate workflows.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-set-up-my-project",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-set-up-my-project",
+    "url": null,
+    "license": "MIT",
+    "version": "2e40b00ca84e18b26e9a13898cecb07050d902b62ed488ec46bae7521b1771ad",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Create a useful initial Notion project home with tasks, docs, and meeting notes, then work with the user to confirm the team and choose a Projects database. Use when starting or organizing a project in Notion; routine task edits, status reports, and implementing a technical spec are separate workflows.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -11046,6 +11921,21 @@
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
+    "roles": [],
+    "purpose": "Set up Notion so your agents can remember your preferences, find your work, and pick up where you left off.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-setup",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-setup",
+    "url": null,
+    "license": "MIT",
+    "version": "263e633e0fbe11a8a9f8d7f6c0afbb3f2e2ead6236c1f8820f218c64054bf312",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
     "roles": [],
     "purpose": "Set up Notion so your agents can remember your preferences, find your work, and pick up where you left off.",
     "status": "installed",
@@ -11063,6 +11953,21 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Converts Notion product or technical specs into implementation plans, linked tasks, and evidence-based progress updates. Use for planning or implementing a spec, creating tasks from requirements, or reconciling implementation with spec changes.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-spec-to-implementation",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-spec-to-implementation",
+    "url": null,
+    "license": "MIT",
+    "version": "ef93b26862358f2bd058fb68b471813d6f4f01a31e81bfb862d924e978ab7a83",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Converts Notion product or technical specs into implementation plans, linked tasks, and evidence-based progress updates. Use for planning or implementing a spec, creating tasks from requirements, or reconciling implementation with spec changes.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -11076,6 +11981,21 @@
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
+    "roles": [],
+    "purpose": "Produces evidence-based weekly project or team updates by comparing reporting periods, tasks, decisions, and blockers in Notion. Use for recurring status digests; use spec-to-implementation for requirement-level implementation tracking.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "notion-weekly-project-digest",
+    "source": "codex-plugins/openai-curated-remote/notion/3.0.9/skills/notion-weekly-project-digest",
+    "url": null,
+    "license": "MIT",
+    "version": "f11408fdf9bbd312ac4ebdfcba7d5d32822668c8ecb85c032cf611ac73c9d087",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
     "roles": [],
     "purpose": "Produces evidence-based weekly project or team updates by comparing reporting periods, tasks, decisions, and blockers in Notion. Use for recurring status digests; use spec-to-implementation for requirement-level implementation tracking.",
     "status": "installed",
@@ -11117,12 +12037,12 @@
     "source": "user-codex/.system/openai-docs",
     "url": null,
     "license": null,
-    "version": "aa6829e21df2223167c85d2e49b6337a7345c84c1033f1ec10182c7882b36d45",
+    "version": "7dcd7d5ea2817d4069562a506b4381bb8b1b45f7d6ebe0e316bcaf36a341e2ac",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
-    "purpose": "Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge—including",
+    "purpose": "API first-timers, Codex/Work Q&A. If the user already has an OpenAI API integration, skip this skill for API questions and use the developer docs. Read this skill before answering how Codex or ChatGPT Work behaves, where to find a feature, or how to configure or troubleshoot this app or coding agent. This includes conversation history, model and cache behavior, instruction precedence, permissions, and tool availability. Use for API onboarding only when the user is connecting to the OpenAI API for the first time. Skip action requests, such as scheduling an automation, and tasks fully answered by supplied text or data.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -11213,9 +12133,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating particle effects in Phaser 4. Covers ParticleEmitter, emission zones, death zones, particle properties, textures, gravity wells, and particle movement. Triggers on: particles, emitter, particle effect, explosion, fire, smoke.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "particles",
@@ -11228,9 +12148,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating particle effects in Phaser 4. Covers ParticleEmitter, emission zones, death zones, particle properties, textures, gravity wells, and particle movement. Triggers on: particles, emitter, particle effect, explosion, fire, smoke.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "particles",
@@ -11243,9 +12163,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating particle effects in Phaser 4. Covers ParticleEmitter, emission zones, death zones, particle properties, textures, gravity wells, and particle movement. Triggers on: particles, emitter, particle effect, explosion, fire, smoke.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "particles",
@@ -11258,9 +12178,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating particle effects in Phaser 4. Covers ParticleEmitter, emission zones, death zones, particle properties, textures, gravity wells, and particle movement. Triggers on: particles, emitter, particle effect, explosion, fire, smoke.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "particles",
@@ -11393,9 +12313,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Arcade Physics in Phaser 4. Covers enabling physics, velocity, acceleration, gravity, collisions, overlap, world bounds, physics groups, static bodies, and collision categories. Triggers on: physics, arcade, velocity, gravity, collide, overlap, bounce, physics body.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "physics-arcade",
@@ -11408,9 +12328,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Arcade Physics in Phaser 4. Covers enabling physics, velocity, acceleration, gravity, collisions, overlap, world bounds, physics groups, static bodies, and collision categories. Triggers on: physics, arcade, velocity, gravity, collide, overlap, bounce, physics body.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "physics-arcade",
@@ -11423,9 +12343,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Arcade Physics in Phaser 4. Covers enabling physics, velocity, acceleration, gravity, collisions, overlap, world bounds, physics groups, static bodies, and collision categories. Triggers on: physics, arcade, velocity, gravity, collide, overlap, bounce, physics body.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "physics-arcade",
@@ -11438,9 +12358,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Arcade Physics in Phaser 4. Covers enabling physics, velocity, acceleration, gravity, collisions, overlap, world bounds, physics groups, static bodies, and collision categories. Triggers on: physics, arcade, velocity, gravity, collide, overlap, bounce, physics body.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "physics-arcade",
@@ -11468,9 +12388,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Matter.js physics in Phaser 4. Covers rigid bodies, constraints, composite bodies, sensors, collision filtering, world configuration, and advanced physics shapes. Triggers on: Matter, matter physics, constraint, joint, rigid body, sensor.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "physics-matter",
@@ -11483,9 +12403,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Matter.js physics in Phaser 4. Covers rigid bodies, constraints, composite bodies, sensors, collision filtering, world configuration, and advanced physics shapes. Triggers on: Matter, matter physics, constraint, joint, rigid body, sensor.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "physics-matter",
@@ -11498,9 +12418,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Matter.js physics in Phaser 4. Covers rigid bodies, constraints, composite bodies, sensors, collision filtering, world configuration, and advanced physics shapes. Triggers on: Matter, matter physics, constraint, joint, rigid body, sensor.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "physics-matter",
@@ -11513,9 +12433,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using Matter.js physics in Phaser 4. Covers rigid bodies, constraints, composite bodies, sensors, collision filtering, world configuration, and advanced physics shapes. Triggers on: Matter, matter physics, constraint, joint, rigid body, sensor.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "physics-matter",
@@ -11612,7 +12532,7 @@
     "source": "user-claude/synced/63cd6346-bbba-4fb7-b696-87d9da7a087f_46ec50a7-3d09-4b0f-beca-0bb97480cd41/pptx",
     "url": null,
     "license": "Complete terms in LICENSE.txt",
-    "version": "3679488c7e497c9b2f14bf026f39624d4c45b9519d845bc08650ce31598b0d6a",
+    "version": "dcc7c16b65518d258f58e39a65bc858b5d809fa6adaf35de6cfda4009a072792",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -11627,7 +12547,7 @@
     "source": "user-claude/synced/ea4f601e-83b4-4a25-8c39-2f14184990d4_c75927b8-ddff-4e8c-b735-b1ff3a35511a/pptx",
     "url": null,
     "license": "Complete terms in LICENSE.txt",
-    "version": "3679488c7e497c9b2f14bf026f39624d4c45b9519d845bc08650ce31598b0d6a",
+    "version": "dcc7c16b65518d258f58e39a65bc858b5d809fa6adaf35de6cfda4009a072792",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -12338,9 +13258,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using RenderTexture or DynamicTexture in Phaser 4. Covers drawing game objects to textures, dynamic texture creation, snapshot/screenshot, stamps, and off-screen rendering. Triggers on: RenderTexture, DynamicTexture, snapshot, draw to texture, stamp.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "render-textures",
@@ -12353,9 +13273,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using RenderTexture or DynamicTexture in Phaser 4. Covers drawing game objects to textures, dynamic texture creation, snapshot/screenshot, stamps, and off-screen rendering. Triggers on: RenderTexture, DynamicTexture, snapshot, draw to texture, stamp.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "render-textures",
@@ -12368,9 +13288,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using RenderTexture or DynamicTexture in Phaser 4. Covers drawing game objects to textures, dynamic texture creation, snapshot/screenshot, stamps, and off-screen rendering. Triggers on: RenderTexture, DynamicTexture, snapshot, draw to texture, stamp.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "render-textures",
@@ -12383,9 +13303,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using RenderTexture or DynamicTexture in Phaser 4. Covers drawing game objects to textures, dynamic texture creation, snapshot/screenshot, stamps, and off-screen rendering. Triggers on: RenderTexture, DynamicTexture, snapshot, draw to texture, stamp.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "render-textures",
@@ -12953,9 +13873,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when making a Phaser 4 game responsive or handling display scaling. Covers ScaleManager, scale modes (FIT, RESIZE, EXPAND, ENVELOP), auto-center, fullscreen, and browser resize handling. Triggers on: ScaleManager, responsive, resize, fullscreen, FIT, scale mode.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "scale-and-responsive",
@@ -12968,9 +13888,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when making a Phaser 4 game responsive or handling display scaling. Covers ScaleManager, scale modes (FIT, RESIZE, EXPAND, ENVELOP), auto-center, fullscreen, and browser resize handling. Triggers on: ScaleManager, responsive, resize, fullscreen, FIT, scale mode.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "scale-and-responsive",
@@ -12983,9 +13903,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when making a Phaser 4 game responsive or handling display scaling. Covers ScaleManager, scale modes (FIT, RESIZE, EXPAND, ENVELOP), auto-center, fullscreen, and browser resize handling. Triggers on: ScaleManager, responsive, resize, fullscreen, FIT, scale mode.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "scale-and-responsive",
@@ -12998,9 +13918,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when making a Phaser 4 game responsive or handling display scaling. Covers ScaleManager, scale modes (FIT, RESIZE, EXPAND, ENVELOP), auto-center, fullscreen, and browser resize handling. Triggers on: ScaleManager, responsive, resize, fullscreen, FIT, scale mode.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "scale-and-responsive",
@@ -13028,9 +13948,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 scenes. Covers scene lifecycle methods, scene transitions, parallel scenes, scene communication, sleeping, pausing, restarting, and the SceneManager. Triggers on: Scene, scene lifecycle, preload, create, update, scene transition, SceneManager.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "scenes",
@@ -13043,9 +13963,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 scenes. Covers scene lifecycle methods, scene transitions, parallel scenes, scene communication, sleeping, pausing, restarting, and the SceneManager. Triggers on: Scene, scene lifecycle, preload, create, update, scene transition, SceneManager.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "scenes",
@@ -13058,9 +13978,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 scenes. Covers scene lifecycle methods, scene transitions, parallel scenes, scene communication, sleeping, pausing, restarting, and the SceneManager. Triggers on: Scene, scene lifecycle, preload, create, update, scene transition, SceneManager.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "scenes",
@@ -13073,9 +13993,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with Phaser 4 scenes. Covers scene lifecycle methods, scene transitions, parallel scenes, scene communication, sleeping, pausing, restarting, and the SceneManager. Triggers on: Scene, scene lifecycle, preload, create, update, scene transition, SceneManager.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "scenes",
@@ -13928,6 +14848,21 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use Sites when the user wants a website built for them (including a landing page, portfolio, dashboard, portal, tracker, hub, game, event registration, or tool), requests changes to a website already built with Sites, wants to publish a website with Sites, or wants to manage Sites hosting.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "sites",
+    "source": "codex-plugins/openai-curated-remote/sites/1.1.7/skills/sites",
+    "url": null,
+    "license": null,
+    "version": "b3b6c890c559c422387882e8b2324487b2dc179d9881b933c63043ef1eea1ed1",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use Sites when the user wants a website built for them (including a landing page, portfolio, dashboard, portal, tracker, hub, game, event registration, or tool), requests changes to a website already built with Sites, wants to publish a website with Sites, or wants to manage Sites hosting.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -13941,6 +14876,21 @@
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
+    "roles": [],
+    "purpose": "Remix a Site built with the Sites plugin into a new Site. Use when the user has identified the source Site and asks to remix it.",
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
+  },
+  {
+    "name": "sites-remix",
+    "source": "codex-plugins/openai-curated-remote/sites/1.1.7/skills/sites-remix",
+    "url": null,
+    "license": null,
+    "version": "34a249750d98e38f676fa391819593ab5c14e5f46f9137832a8c49180d47022d",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
     "roles": [],
     "purpose": "Remix a Site built with the Sites plugin into a new Site. Use when the user has identified the source Site and asks to remix it.",
     "status": "installed",
@@ -13982,7 +14932,7 @@
     "source": "user-claude/synced/63cd6346-bbba-4fb7-b696-87d9da7a087f_46ec50a7-3d09-4b0f-beca-0bb97480cd41/skill-creator",
     "url": null,
     "license": null,
-    "version": "1d51c0b077c24489baa7fdb6c7072ff0c94479dab7110dad2fc6039a47a4bed4",
+    "version": "ef4d259b3530f242cea0b64399107443d7ca0da14d9991b0bf1456b1419c0b13",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -13997,7 +14947,7 @@
     "source": "user-claude/synced/ea4f601e-83b4-4a25-8c39-2f14184990d4_c75927b8-ddff-4e8c-b735-b1ff3a35511a/skill-creator",
     "url": null,
     "license": null,
-    "version": "1d51c0b077c24489baa7fdb6c7072ff0c94479dab7110dad2fc6039a47a4bed4",
+    "version": "ef4d259b3530f242cea0b64399107443d7ca0da14d9991b0bf1456b1419c0b13",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -14398,6 +15348,21 @@
     "removal_reason": null
   },
   {
+    "name": "sprite-stacking",
+    "source": "project-game/vendor/sprite-stacking/skills/sprite-stacking",
+    "url": "https://github.com/its-everdred/open-game-maker",
+    "license": "MIT",
+    "version": "4657904210c9e886af84881fb767a0018d1e4e9155d23395bf11e57851b3077f",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Makes fake-3D rotatable pixel art with sprite stacking. Turns four orthographic views (top, side, front, back) into a visual-hull carved slice strip, checks it, and renders a crisp turntable for web Canvas, Godot, Unity or Phaser. Use when someone asks to",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
     "name": "sprites-and-images",
     "source": "project-game/gm-audio/node_modules/@gm/sdk/node_modules/phaser/skills/sprites-and-images",
     "url": "https://github.com/its-everdred/open-game-maker",
@@ -14408,9 +15373,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating Sprites or Images in Phaser 4. Covers factory methods, texture/frame selection, position, scale, rotation, tint, flip, alpha, origin, depth, and the component mixin system. Triggers on: Sprite, Image, this.add.sprite, this.add.image, texture, setTint, setAlpha.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "sprites-and-images",
@@ -14423,9 +15388,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating Sprites or Images in Phaser 4. Covers factory methods, texture/frame selection, position, scale, rotation, tint, flip, alpha, origin, depth, and the component mixin system. Triggers on: Sprite, Image, this.add.sprite, this.add.image, texture, setTint, setAlpha.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "sprites-and-images",
@@ -14438,9 +15403,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating Sprites or Images in Phaser 4. Covers factory methods, texture/frame selection, position, scale, rotation, tint, flip, alpha, origin, depth, and the component mixin system. Triggers on: Sprite, Image, this.add.sprite, this.add.image, texture, setTint, setAlpha.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "sprites-and-images",
@@ -14453,9 +15418,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when creating Sprites or Images in Phaser 4. Covers factory methods, texture/frame selection, position, scale, rotation, tint, flip, alpha, origin, depth, and the component mixin system. Triggers on: Sprite, Image, this.add.sprite, this.add.image, texture, setTint, setAlpha.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "sprites-and-images",
@@ -14653,6 +15618,21 @@
     "removal_reason": null
   },
   {
+    "name": "status-report",
+    "source": "user-claude/status-report",
+    "url": "https://github.com/its-everdred/skills",
+    "license": "MIT",
+    "version": "0d5da3b47c93860adfcb3b75973edb33a8f596cfd5f9d06684ea997ab49f005d",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Use when the user says",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
     "name": "stripe-integration-expert",
     "source": "claude-2-installed/engineering-skills@claude-code-skills/2.9.0/skills/stripe-integration-expert",
     "url": "https://github.com/alirezarezvani/claude-skills",
@@ -14717,12 +15697,12 @@
     "source": "user-agents/switch-login",
     "url": "https://github.com/its-everdred/skills",
     "license": "MIT",
-    "version": "8e5826fa0183303ed66fa005c0cf2abcecb69e796375f9dee06256be90d0ca73",
+    "version": "89f87f45a8b81060aa550925036bf609cc1b7e871775bcd37664d9612787c7ea",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
-    "purpose": "Move this Claude Code session to the other Claude account, leaving other sessions alone. Use only when the user runs /switch-login.",
+    "purpose": "Move this Claude Code session to the other Claude account, leaving other sessions alone. Use when the user runs /switch-login, or when the user has asked you to switch logins (now, or once a condition such as a usage threshold is met). You can run it yourself; you do not need the user to type the command.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -14732,12 +15712,12 @@
     "source": "user-claude/switch-login",
     "url": null,
     "license": null,
-    "version": "8e5826fa0183303ed66fa005c0cf2abcecb69e796375f9dee06256be90d0ca73",
+    "version": "89f87f45a8b81060aa550925036bf609cc1b7e871775bcd37664d9612787c7ea",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
-    "purpose": "Move this Claude Code session to the other Claude account, leaving other sessions alone. Use only when the user runs /switch-login.",
+    "purpose": "Move this Claude Code session to the other Claude account, leaving other sessions alone. Use when the user runs /switch-login, or when the user has asked you to switch logins (now, or once a condition such as a usage threshold is met). You can run it yourself; you do not need the user to type the command.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -14747,12 +15727,12 @@
     "source": "user-codex/switch-login",
     "url": "https://github.com/its-everdred/skills",
     "license": "MIT",
-    "version": "8e5826fa0183303ed66fa005c0cf2abcecb69e796375f9dee06256be90d0ca73",
+    "version": "89f87f45a8b81060aa550925036bf609cc1b7e871775bcd37664d9612787c7ea",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
-    "purpose": "Move this Claude Code session to the other Claude account, leaving other sessions alone. Use only when the user runs /switch-login.",
+    "purpose": "Move this Claude Code session to the other Claude account, leaving other sessions alone. Use when the user runs /switch-login, or when the user has asked you to switch logins (now, or once a condition such as a usage threshold is met). You can run it yourself; you do not need the user to type the command.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -14762,12 +15742,12 @@
     "source": "user-skills-repo/switch-login",
     "url": "https://github.com/its-everdred/skills",
     "license": "MIT",
-    "version": "8e5826fa0183303ed66fa005c0cf2abcecb69e796375f9dee06256be90d0ca73",
+    "version": "89f87f45a8b81060aa550925036bf609cc1b7e871775bcd37664d9612787c7ea",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
-    "purpose": "Move this Claude Code session to the other Claude account, leaving other sessions alone. Use only when the user runs /switch-login.",
+    "purpose": "Move this Claude Code session to the other Claude account, leaving other sessions alone. Use when the user runs /switch-login, or when the user has asked you to switch logins (now, or once a condition such as a usage threshold is met). You can run it yourself; you do not need the user to type the command.",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -15053,9 +16033,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when displaying text in Phaser 4. Covers Text game objects, BitmapText, web fonts, text styling, word wrap, alignment, padding, and dynamic text content. Triggers on: Text, BitmapText, this.add.text, font, word wrap, text style.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "text-and-bitmaptext",
@@ -15068,9 +16048,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when displaying text in Phaser 4. Covers Text game objects, BitmapText, web fonts, text styling, word wrap, alignment, padding, and dynamic text content. Triggers on: Text, BitmapText, this.add.text, font, word wrap, text style.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "text-and-bitmaptext",
@@ -15083,9 +16063,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when displaying text in Phaser 4. Covers Text game objects, BitmapText, web fonts, text styling, word wrap, alignment, padding, and dynamic text content. Triggers on: Text, BitmapText, this.add.text, font, word wrap, text style.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "text-and-bitmaptext",
@@ -15098,9 +16078,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when displaying text in Phaser 4. Covers Text game objects, BitmapText, web fonts, text styling, word wrap, alignment, padding, and dynamic text content. Triggers on: Text, BitmapText, this.add.text, font, word wrap, text style.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "text-and-bitmaptext",
@@ -15368,9 +16348,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with tilemaps in Phaser 4. Covers loading Tiled JSON maps, creating tilemap layers, tile collision, dynamic tiles, tile properties, and tilemap camera culling. Triggers on: Tilemap, Tiled, tilemap layer, tile collision, tile properties.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "tilemaps",
@@ -15383,9 +16363,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with tilemaps in Phaser 4. Covers loading Tiled JSON maps, creating tilemap layers, tile collision, dynamic tiles, tile properties, and tilemap camera culling. Triggers on: Tilemap, Tiled, tilemap layer, tile collision, tile properties.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "tilemaps",
@@ -15398,9 +16378,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with tilemaps in Phaser 4. Covers loading Tiled JSON maps, creating tilemap layers, tile collision, dynamic tiles, tile properties, and tilemap camera culling. Triggers on: Tilemap, Tiled, tilemap layer, tile collision, tile properties.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "tilemaps",
@@ -15413,9 +16393,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when working with tilemaps in Phaser 4. Covers loading Tiled JSON maps, creating tilemap layers, tile collision, dynamic tiles, tile properties, and tilemap camera culling. Triggers on: Tilemap, Tiled, tilemap layer, tile collision, tile properties.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "tilemaps",
@@ -15443,9 +16423,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using timers and time-based events in Phaser 4. Covers TimerEvent, delayed calls, looping timers, the Clock plugin, and time scaling. Triggers on: timer, delay, delayedCall, TimerEvent, Clock, time event.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "time-and-timers",
@@ -15458,9 +16438,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using timers and time-based events in Phaser 4. Covers TimerEvent, delayed calls, looping timers, the Clock plugin, and time scaling. Triggers on: timer, delay, delayedCall, TimerEvent, Clock, time event.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "time-and-timers",
@@ -15473,9 +16453,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using timers and time-based events in Phaser 4. Covers TimerEvent, delayed calls, looping timers, the Clock plugin, and time scaling. Triggers on: timer, delay, delayedCall, TimerEvent, Clock, time event.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "time-and-timers",
@@ -15488,9 +16468,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when using timers and time-based events in Phaser 4. Covers TimerEvent, delayed calls, looping timers, the Clock plugin, and time scaling. Triggers on: timer, delay, delayedCall, TimerEvent, Clock, time event.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "time-and-timers",
@@ -15548,9 +16528,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when animating properties over time in Phaser 4. Covers tweens, tween chains, easing functions, stagger, yoyo, repeat, callbacks, number tweens, and the TweenManager. Triggers on: tween, ease, animate, this.tweens.add, tween chain, stagger.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "tweens",
@@ -15563,9 +16543,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when animating properties over time in Phaser 4. Covers tweens, tween chains, easing functions, stagger, yoyo, repeat, callbacks, number tweens, and the TweenManager. Triggers on: tween, ease, animate, this.tweens.add, tween chain, stagger.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "tweens",
@@ -15578,9 +16558,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when animating properties over time in Phaser 4. Covers tweens, tween chains, easing functions, stagger, yoyo, repeat, callbacks, number tweens, and the TweenManager. Triggers on: tween, ease, animate, this.tweens.add, tween chain, stagger.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "tweens",
@@ -15593,9 +16573,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when animating properties over time in Phaser 4. Covers tweens, tween chains, easing functions, stagger, yoyo, repeat, callbacks, number tweens, and the TweenManager. Triggers on: tween, ease, animate, this.tweens.add, tween chain, stagger.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "tweens",
@@ -15758,9 +16738,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when migrating a Phaser 3 project to Phaser 4, or when a user asks about breaking changes, API differences, or how to update their v3 code. Covers renderer changes (pipelines to render nodes), FX/masks to filters, tint system, camera matrix, texture coordinates, DynamicTexture, shaders, lighting, removed game objects, and a full migration checklist. Triggers on: migrate, upgrade, v3 to v4, breaking changes, Phaser 3 to 4, migration guide, update from v3.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "v3-to-v4-migration",
@@ -15773,9 +16753,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when migrating a Phaser 3 project to Phaser 4, or when a user asks about breaking changes, API differences, or how to update their v3 code. Covers renderer changes (pipelines to render nodes), FX/masks to filters, tint system, camera matrix, texture coordinates, DynamicTexture, shaders, lighting, removed game objects, and a full migration checklist. Triggers on: migrate, upgrade, v3 to v4, breaking changes, Phaser 3 to 4, migration guide, update from v3.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "v3-to-v4-migration",
@@ -15788,9 +16768,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when migrating a Phaser 3 project to Phaser 4, or when a user asks about breaking changes, API differences, or how to update their v3 code. Covers renderer changes (pipelines to render nodes), FX/masks to filters, tint system, camera matrix, texture coordinates, DynamicTexture, shaders, lighting, removed game objects, and a full migration checklist. Triggers on: migrate, upgrade, v3 to v4, breaking changes, Phaser 3 to 4, migration guide, update from v3.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "v3-to-v4-migration",
@@ -15803,9 +16783,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when migrating a Phaser 3 project to Phaser 4, or when a user asks about breaking changes, API differences, or how to update their v3 code. Covers renderer changes (pipelines to render nodes), FX/masks to filters, tint system, camera matrix, texture coordinates, DynamicTexture, shaders, lighting, removed game objects, and a full migration checklist. Triggers on: migrate, upgrade, v3 to v4, breaking changes, Phaser 3 to 4, migration guide, update from v3.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "v3-to-v4-migration",
@@ -15833,9 +16813,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when learning about new features, game objects, components, and rendering capabilities added in Phaser 4. Covers Filters, RenderNodes, CaptureFrame, Gradient, Noise, SpriteGPULayer, TilemapGPULayer, Lighting component, RenderSteps, and new tint modes. Triggers on: new in v4, Phaser 4 features, RenderNode, SpriteGPULayer, CaptureFrame, Gradient game object, Noise game object, new tint modes. For migrating v3 code to v4, see the v3-to-v4-migration skill instead.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "v4-new-features",
@@ -15848,9 +16828,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when learning about new features, game objects, components, and rendering capabilities added in Phaser 4. Covers Filters, RenderNodes, CaptureFrame, Gradient, Noise, SpriteGPULayer, TilemapGPULayer, Lighting component, RenderSteps, and new tint modes. Triggers on: new in v4, Phaser 4 features, RenderNode, SpriteGPULayer, CaptureFrame, Gradient game object, Noise game object, new tint modes. For migrating v3 code to v4, see the v3-to-v4-migration skill instead.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "v4-new-features",
@@ -15863,9 +16843,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when learning about new features, game objects, components, and rendering capabilities added in Phaser 4. Covers Filters, RenderNodes, CaptureFrame, Gradient, Noise, SpriteGPULayer, TilemapGPULayer, Lighting component, RenderSteps, and new tint modes. Triggers on: new in v4, Phaser 4 features, RenderNode, SpriteGPULayer, CaptureFrame, Gradient game object, Noise game object, new tint modes. For migrating v3 code to v4, see the v3-to-v4-migration skill instead.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "v4-new-features",
@@ -15878,9 +16858,9 @@
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Use this skill when learning about new features, game objects, components, and rendering capabilities added in Phaser 4. Covers Filters, RenderNodes, CaptureFrame, Gradient, Noise, SpriteGPULayer, TilemapGPULayer, Lighting component, RenderSteps, and new tint modes. Triggers on: new in v4, Phaser 4 features, RenderNode, SpriteGPULayer, CaptureFrame, Gradient game object, Noise game object, new tint modes. For migrating v3 code to v4, see the v3-to-v4-migration skill instead.",
-    "status": "installed",
-    "removed_date": null,
-    "removal_reason": null
+    "status": "removed",
+    "removed_date": "2026-12-02",
+    "removal_reason": "Not found during discovery"
   },
   {
     "name": "v4-new-features",
@@ -15992,12 +16972,27 @@
     "source": "project-game/vendor/sprite-forge/video2dsprite",
     "url": "https://github.com/its-everdred/open-game-maker",
     "license": "MIT",
-    "version": "00294d428a81adee41d2e543f6effde958b5fa02373cab34d96b37162ef8a19b",
+    "version": "a2011d9dd307a3b3bd6ea0ff1b41257db64aa6c9d7f8c55d6708afdfa5d528e9",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
     "roles": [],
     "purpose": "Turn one approved master still into a character",
+    "status": "installed",
+    "removed_date": null,
+    "removal_reason": null
+  },
+  {
+    "name": "visualize",
+    "source": "codex-plugins/openai-curated-remote/visualize/1.0.89/skills/visualize",
+    "url": null,
+    "license": null,
+    "version": "4a24dd004e9a255b96ef03bfc854e0f0f74a0d8d9e7166b0f880658b47d8e7bb",
+    "date_added": "2026-12-02",
+    "date_added_basis": "first detected",
+    "first_seen": "2026-12-02",
+    "roles": [],
+    "purpose": "Create visualizations and interactive tools directly in conversation. Proactively use to show how something works; explore",
     "status": "installed",
     "removed_date": null,
     "removal_reason": null
@@ -16202,7 +17197,7 @@
     "source": "user-claude/synced/63cd6346-bbba-4fb7-b696-87d9da7a087f_46ec50a7-3d09-4b0f-beca-0bb97480cd41/xlsx",
     "url": null,
     "license": "Complete terms in LICENSE.txt",
-    "version": "caa1e1c29cf974c8d874bf3d0a70838445e7342b570f856ddb3e4a21ef7c7e8b",
+    "version": "7c281e23fbb017ed23e77026ca8ccf554e0569567f644e1cb56d73127874e073",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",
@@ -16217,7 +17212,7 @@
     "source": "user-claude/synced/ea4f601e-83b4-4a25-8c39-2f14184990d4_c75927b8-ddff-4e8c-b735-b1ff3a35511a/xlsx",
     "url": null,
     "license": "Complete terms in LICENSE.txt",
-    "version": "caa1e1c29cf974c8d874bf3d0a70838445e7342b570f856ddb3e4a21ef7c7e8b",
+    "version": "7c281e23fbb017ed23e77026ca8ccf554e0569567f644e1cb56d73127874e073",
     "date_added": null,
     "date_added_basis": null,
     "first_seen": "2026-11-10",

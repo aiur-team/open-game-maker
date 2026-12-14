@@ -16,13 +16,19 @@ it('keeps room sends on the reviewed literal-message allowlist', () => {
 
   expect(calls).toEqual([
     "src/features/room/RoomControls.tsx: roomSession.send({ t: 'kick', userId });",
+    "src/features/room/RoomLayer.tsx: onClick={() => session.send({ t: 'net.ready', ready: !localSeat.ready })}",
+    "src/features/room/RoomLayer.tsx: onClick={() => session.send({ t: 'net.start.request' })}",
+    // This reply goes to the game frame, not the room wire.
+    'src/features/room/game-room-request.ts: options.send({',
     'src/features/room/session.ts: send: (message) => client.send(message),',
+    "src/features/room/useMenuRoomPause.ts: if (!pauseRequested.current) room.session.send({ t: 'match.pause.request' });",
+    "src/features/room/useMenuRoomPause.ts: if (awayIntent.current && !awayRequested.current) room.session.send({ t: 'match.pause.request', away: true });",
     "src/features/room/useMenuRoomPause.ts: room.session?.send({ t: 'match.resume.request' });",
-    "src/features/room/useMenuRoomPause.ts: room.session.send({ t: 'match.pause.request' });",
     "src/features/room/useRoomRuntime.ts: play: () => session.send({ t: 'phase', to: 'playing' }),",
     "src/features/room/useRoomRuntime.ts: edit: () => session.send({ t: 'phase', to: 'editing' }),",
     "src/routes/game/GameScreen.tsx: room.session?.send({ t: 'phase', to: nextMode === 'play' ? 'playing' : 'editing' });",
-    "src/routes/game/GameScreen.tsx: if (roomId !== undefined && room.snapshot?.matchPause) room.session?.send({ t: 'match.resume.request' });",
+    "src/routes/game/GameScreen.tsx: if (roomId !== undefined && awayHold.current) room.session?.send({ t: 'match.resume.request' });",
+    "src/routes/game/GameScreen.tsx: room.session?.send({ t: 'match.resume.request' });",
   ]);
 });
 

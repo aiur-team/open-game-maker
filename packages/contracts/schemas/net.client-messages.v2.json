@@ -416,6 +416,9 @@
           "t": {
             "type": "string",
             "const": "match.pause.request"
+          },
+          "away": {
+            "type": "boolean"
           }
         },
         "required": [

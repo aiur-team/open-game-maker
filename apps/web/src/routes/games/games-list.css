@@ -1,0 +1,583 @@
+/* Games list, one game per row (prototypes/ogm-glass/GamesList.html, ticket 1639, approved by Kevin 2026-12-01).
+   Portrait: one cover per row; the opened game's cover and details are one ringed glass unit, capped so the next
+   cover always peeks. Landscape: a cover grid when closed; when open, a cover rail with the opened tile joined to a
+   panel (large cover above the details), or on a phone the opened game fills the screen, details in a thin left
+   column. Cards carry the .glass-controls rim (ticket 1578) and a soft drop shadow. */
+.games-screen {
+  --bar: calc(var(--safe-t) + 72px);
+  --peek: 72px;
+  --gap: 14px;
+  --pad: 14px;
+  --details: 232px;
+  --r-lg: 20px;
+}
+
+/* The top controls sit in their own strip, off the game art. */
+.games-screen::before {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--bar);
+  background: var(--games-bar-fade);
+  content: '';
+  pointer-events: none;
+}
+
+.games-screen .games-floor {
+  padding-bottom: 0;
+}
+
+.games-screen .games-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  padding: var(--bar) max(var(--pad), var(--safe-r)) 24px max(var(--pad), var(--safe-l));
+}
+
+.games-screen .games-grid [role='gridcell'] {
+  scroll-margin-top: var(--bar);
+}
+
+/* Coming soon: the art and logo show in grey; the Coming soon badge keeps its colour. */
+.game-cover[data-coming-soon] > :not(.game-new-badge) {
+  filter: grayscale(1);
+}
+
+/* Game card */
+.games-screen .game-tile {
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--surface-deep);
+  box-shadow:
+    0 0 0 0.5px var(--control-outline),
+    var(--games-card-shadow);
+}
+
+.games-screen .game-tile::after,
+.games-screen .games-spotlight-media::after {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  padding: 0.5px;
+  border-radius: inherit;
+  background: var(--control-rim);
+  content: '';
+  pointer-events: none;
+  -webkit-mask:
+    var(--rim-mask) content-box,
+    var(--rim-mask);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
+}
+
+.games-screen .game-cover::after {
+  display: none;
+}
+
+/* Logo slot (ticket 1633): uniform scale, centred, clear of the card's edges and of its pills. */
+.games-screen .game-cover {
+  --logo-top: 9%;
+  --logo-bottom: 9%;
+}
+
+.games-screen .game-cover .game-logo {
+  top: var(--logo-top);
+  left: 10%;
+  width: 80%;
+  height: calc(100% - var(--logo-top) - var(--logo-bottom));
+  transform: none;
+  filter: drop-shadow(0 6px 14px var(--shadow-color-strong));
+}
+
+.games-screen .game-cover:has(.game-logo) .game-tile-meta {
+  display: none;
+}
+
+.games-screen .game-tile .game-tile-meta,
+.games-screen .showcase-tile .game-tile-meta {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 10%;
+  transform: none;
+  pointer-events: none;
+}
+
+.games-screen .game-tile .game-tag-icons,
+.games-screen .game-tile .showcase-tile-row {
+  display: none;
+}
+
+.games-screen .game-tile .game-tile-meta strong {
+  max-width: 100%;
+  margin: 0;
+  color: var(--ink);
+  font: 700 30px/1 var(--display);
+  text-align: center;
+  text-shadow: 0 3px 14px var(--shadow-color-strong);
+  white-space: normal;
+}
+
+.games-screen .game-tile:has(.game-new-badge) .game-tile-meta strong,
+.games-screen .game-tile:has(.game-building-chip) .game-tile-meta strong {
+  max-width: 100%;
+  margin: 0;
+}
+
+.games-screen .game-new-badge {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  bottom: auto;
+  left: 10px;
+  right: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--purple-b);
+  color: var(--dark);
+  font: 800 12px/1 var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.games-screen .game-demo-pill,
+.games-screen .game-building-chip {
+  z-index: 5;
+}
+
+/* The opened game */
+.games-screen .games-grid [role='gridcell'].is-selected > .game-cell-tile {
+  opacity: 0;
+  animation: none;
+}
+
+.games-screen .games-spotlight {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--k) 12%, var(--glass-fill-strong));
+  box-shadow:
+    0 0 0 2px var(--k),
+    var(--games-unit-shadow);
+}
+
+.games-screen .games-spotlight .showcase-ambient {
+  display: none;
+}
+
+/* In the list, a game replaced by another collapses to its card: its old panel must not cover the card's art. */
+@media (orientation: portrait) {
+  .games-screen.is-open .game-cell-exiting {
+    display: none;
+  }
+}
+
+.games-screen .games-spotlight-media {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: min(
+    calc((100vw - 2 * var(--pad)) * 9 / 16),
+    calc(100svh - var(--bar) - var(--gap) - var(--details) - var(--peek))
+  );
+  overflow: hidden;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--surface-deep);
+}
+
+.games-screen .games-spotlight-media::after {
+  display: none;
+}
+
+.games-screen .games-close {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  right: 10px;
+  width: 40px;
+  height: 40px;
+}
+
+.games-screen .games-close .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.games-screen .games-spotlight-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px 14px;
+}
+
+.games-screen .games-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.games-screen .games-title-row h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.games-screen .games-detail-logo {
+  display: block;
+  width: min(100%, 12rem);
+  height: 3rem;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.games-screen .games-plays-pill {
+  flex: none;
+  gap: 4px;
+}
+
+.games-screen .games-plays-pill .icon {
+  display: grid;
+  width: 14px;
+  height: 14px;
+}
+
+.games-screen .games-plays-pill .icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.games-screen .games-spotlight h1 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font: 700 24px/1.1 var(--display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.games-screen .games-detail-meta {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font: 700 13px/1.2 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+
+.games-screen .games-tagline {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font: 600 14px/1.4 var(--body);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.games-screen .games-detail-tags {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 0 -14px;
+  padding: 0 14px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+  -webkit-mask-image: var(--games-tags-fade);
+  mask-image: var(--games-tags-fade);
+}
+
+.games-screen .games-detail-tags::-webkit-scrollbar {
+  display: none;
+}
+
+.games-screen .games-detail-tags li {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px 0 7px;
+  border: 1px solid color-mix(in srgb, var(--tag-color) 45%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tag-color) 16%, var(--games-tag-fill));
+  color: var(--ink-2);
+  font: 700 12px/1 var(--body);
+  white-space: nowrap;
+}
+
+.games-screen .games-detail-tags .icon {
+  display: grid;
+  width: 15px;
+  height: 15px;
+  color: var(--tag-color);
+}
+
+.games-screen .games-detail-tags .icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Keep the targets square and leave room for the Edit label at larger text sizes. */
+.games-screen .games-spotlight-actions {
+  --minimum-action-size: 50px;
+  --action-size: max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1)));
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--action-size));
+  justify-content: start;
+  gap: 10px;
+}
+
+.games-screen .games-spotlight-actions > * {
+  width: 100%;
+  height: var(--action-size);
+  padding: 0;
+}
+
+.games-screen .games-edit > .icon > svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* A review notice would sit on the opened game's X; it moves to the top left while a game is open. */
+:root:has(.games-screen.is-open) .worker-tracker-game-toast {
+  right: auto;
+  left: max(16px, var(--safe-l));
+}
+
+/* Landscape */
+@media (orientation: landscape) {
+  .games-screen {
+    --rail: clamp(220px, 31vw, 380px);
+    --rowpeek: 0.4;
+    --cols: 2;
+    --cg: 12px;
+  }
+
+  /* GamesLandscape.dc.html wraps tags. */
+  .games-screen .games-detail-tags {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .games-screen .games-detail-tags li {
+    width: fit-content;
+    max-width: 100%;
+    height: auto;
+    min-height: 28px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .games-screen .games-detail-tags .icon {
+    flex: none;
+  }
+
+  /* Closed: a cover grid, two across on a phone and three on a tablet, the next row always partly showing. */
+  .games-screen .games-grid {
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: var(--cg);
+  }
+
+  /* Open: a cover rail on the left, the opened game's panel joined to its rail tile. */
+  .games-screen.is-open .games-grid {
+    --tile: calc((100svh - var(--bar) - var(--pad) - 12px - 2 * 10px) / (2 + var(--rowpeek)));
+    grid-template-columns: var(--rail);
+    gap: 10px;
+    padding-top: calc(var(--bar) + 6px);
+    padding-bottom: calc(var(--pad) + 6px);
+  }
+
+  .games-screen.is-open .games-grid [role='gridcell'] {
+    scroll-margin-top: calc(var(--bar) + 6px);
+  }
+
+  .games-screen.is-open .game-tile {
+    width: calc(100% - 12px);
+    max-height: var(--tile);
+  }
+
+  .games-screen.is-open .games-grid [role='gridcell'].is-selected > .game-cell-tile {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    margin: -6px 0 -6px -2px;
+    padding: 6px 0 6px 6px;
+    overflow: visible;
+    border-radius: calc(var(--r-lg) + 6px) 0 0 calc(var(--r-lg) + 6px);
+    background: color-mix(in srgb, var(--k) 12%, var(--glass-fill-strong));
+    box-shadow:
+      -2px 0 0 0 var(--k),
+      0 -2px 0 0 var(--k),
+      0 2px 0 0 var(--k);
+    opacity: 1;
+  }
+
+  .games-screen.is-open .games-grid [role='gridcell'].is-selected > .game-cell-tile .game-tile {
+    width: calc(100% - 6px);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    background: var(--surface-deep);
+  }
+
+  .games-screen.is-open .game-cell-spotlight {
+    position: fixed;
+    z-index: 4;
+    top: var(--bar);
+    right: max(var(--pad), var(--safe-r));
+    bottom: max(var(--pad), var(--executor-chat-clearance, 0px));
+    left: calc(max(var(--pad), var(--safe-l)) + var(--rail));
+  }
+
+  /* The outgoing panel fades out above the next one. */
+  .games-screen.is-open .game-cell-exiting {
+    z-index: 5;
+  }
+
+  .games-screen.is-open .games-spotlight {
+    height: 100%;
+    overflow: hidden;
+    border-radius: 0 var(--r-lg) var(--r-lg) var(--r-lg);
+  }
+
+  .games-screen .games-spotlight .showcase-ambient {
+    display: block;
+    z-index: -1;
+    inset: 0;
+    filter: blur(18px) saturate(1.3);
+    opacity: 0.22;
+    transform: scale(1.15);
+    animation: none;
+  }
+
+  /* The large cover (the trailer plays here), then the details. */
+  .games-screen .games-spotlight-media {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 40%;
+    border-radius: 0;
+  }
+
+  /* Details stay whole; a long decision list scrolls inside them rather than pushing Play off screen. */
+  .games-screen .games-spotlight-copy {
+    position: relative;
+    flex: 0 1 auto;
+    gap: 12px;
+    min-height: 0;
+    padding: 18px 22px 22px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (orientation: landscape) and (min-height: 600px) {
+  .games-screen {
+    --cols: 3;
+    --cg: 14px;
+  }
+
+  .games-screen .games-spotlight h1 {
+    font-size: 32px;
+  }
+
+  .games-screen .games-tagline {
+    font-size: 16px;
+  }
+
+  .games-screen .games-detail-tags li {
+    min-height: 32px;
+    padding: 0 12px 0 9px;
+    font-size: 14px;
+  }
+
+  .games-screen .games-spotlight-actions {
+    --minimum-action-size: 56px;
+  }
+
+  .games-screen .games-close {
+    top: 14px;
+    right: 14px;
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* Phone landscape, open: full screen, the details in a thin left column, the cover filling the right. The top
+   controls and the menu stay over it (Kevin 2026-12-01: "make menu accessible from game select"), so the X takes the
+   cover's top-left corner. */
+@media (orientation: landscape) and (max-height: 599px) {
+  .games-screen {
+    --column: clamp(250px, 34vw, 300px);
+  }
+
+  .games-screen.is-open::before,
+  .games-screen.is-open .games-grid [role='gridcell']:not(.is-selected),
+  .games-screen.is-open .games-grid [role='gridcell'].is-selected > .game-cell-tile {
+    display: none;
+  }
+
+  .games-screen.is-open .game-cell-spotlight {
+    z-index: 60;
+    inset: 0;
+  }
+
+  .games-screen.is-open .games-spotlight {
+    flex-direction: row-reverse;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .games-screen .games-spotlight-media {
+    height: 100%;
+  }
+
+  .games-screen .games-spotlight-copy {
+    flex: none;
+    justify-content: safe center;
+    width: var(--column);
+    /* Keep scrolled content between the GM logo and the pinned chat. */
+    margin-top: var(--bar);
+    margin-bottom: var(--executor-chat-clearance, 0px);
+    padding: 0 16px calc(14px + var(--safe-b)) calc(16px + var(--safe-l));
+  }
+
+  .games-screen.is-open .games-close {
+    right: auto;
+    left: calc(var(--column) + 10px);
+  }
+
+  /* Two tiles do not fit the thin column. */
+  .games-screen .mf-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .games-screen .games-spotlight h1 {
+    display: -webkit-box;
+    font-size: 22px;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .games-screen .games-tagline {
+    font-size: 13px;
+  }
+
+  .games-screen .games-spotlight-actions {
+    --minimum-action-size: 46px;
+    gap: 8px;
+  }
+}

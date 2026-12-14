@@ -2,15 +2,33 @@ import { describe, expect, it } from 'vitest';
 
 import type { EditorLibrary, EditorLibraryItem } from '@ogm/contracts/browser';
 
-import { chooseGroup, filterLibrary, finerChips, matchesQuery, toggleChip } from './library-filter';
+import {
+  chooseBrowse,
+  chooseGroup,
+  choosePack,
+  filterLibrary,
+  finerChips,
+  matchesQuery,
+  tagChips,
+  toggleChip,
+  toggleTag,
+} from './library-filter';
 
-const item = (id: string, group: string, tag: string, pack: string, size?: EditorLibraryItem['size']) => ({
+const item = (
+  id: string,
+  group: string,
+  tag: string,
+  pack: string,
+  size?: EditorLibraryItem['size'],
+  tags?: string[],
+) => ({
   id,
   label: id,
   group,
   tag,
   pack,
   ...(size ? { size } : {}),
+  ...(tags ? { tags } : {}),
 });
 
 const library: EditorLibrary = {
@@ -24,10 +42,10 @@ const library: EditorLibrary = {
     { id: 'fantasy', label: 'Fantasy' },
   ],
   items: [
-    item('Fence A1', 'fences', 'Fence', 'rural'),
-    item('Fence B1', 'fences', 'Fence', 'rural'),
-    item('Tree A1', 'nature', 'Tree', 'fantasy'),
-    item('Tree B4', 'nature', 'Tree', 'rural'),
+    item('Fence A1', 'fences', 'Fence', 'rural', undefined, ['farm', 'modern']),
+    item('Fence B1', 'fences', 'Fence', 'rural', undefined, ['farm', 'modern']),
+    item('Tree A1', 'nature', 'Tree', 'fantasy', undefined, ['forest', 'medieval']),
+    item('Tree B4', 'nature', 'Tree', 'rural', undefined, ['farm', 'forest', 'modern']),
     item('Flora A2', 'nature', 'Flora', 'fantasy'),
   ],
 };
@@ -72,5 +90,49 @@ describe('library filter', () => {
     expect(matchesQuery(fence, 'zombie', 'Zombie Rural')).toBe(true);
     expect(matchesQuery(fence, 'ence')).toBe(false);
     expect(filterLibrary(library, { query: 'fantasy' }).map((piece) => piece.id)).toEqual(['Tree A1', 'Flora A2']);
+  });
+
+  it('browses by set: a pack first, then its kinds and family words, so one pack reads as its own shelf', () => {
+    const bySet = choosePack(chooseBrowse({ group: 'nature', query: 'a' }, 'set'), 'rural');
+    expect(bySet).toEqual({ browse: 'set', pack: 'rural', query: 'a' });
+    expect(finerChips(library, { ...bySet, query: '' })).toEqual([
+      { step: 'group', value: 'fences', label: 'Fences', count: 2 },
+      { step: 'group', value: 'nature', label: 'Nature', count: 1 },
+      { step: 'tag', value: 'Fence', label: 'Fence', count: 2 },
+      { step: 'tag', value: 'Tree', label: 'Tree', count: 1 },
+    ]);
+    const ruralNature = toggleChip({ ...bySet, query: '' }, { step: 'group', value: 'nature' });
+    expect(filterLibrary(library, ruralNature).map((piece) => piece.id)).toEqual(['Tree B4']);
+    /* With a kind open, the family words are that kind's only: no Fence chip under Nature. */
+    expect(finerChips(library, ruralNature).map((chip) => chip.value)).toEqual(['fences', 'nature']);
+    /* No pack chosen yet: nothing finer to offer. */
+    expect(finerChips(library, { browse: 'set', query: '' })).toEqual([]);
+  });
+
+  it('browses by tags across kinds and packs: tags add up, and a tag every shown piece has is not offered', () => {
+    const byTags = chooseBrowse({ query: '' }, 'tags');
+    expect(tagChips(library, byTags)).toEqual([
+      { value: 'farm', label: 'Farm', count: 3 },
+      { value: 'modern', label: 'Modern', count: 3 },
+      { value: 'forest', label: 'Forest', count: 2 },
+      { value: 'medieval', label: 'Medieval', count: 1 },
+    ]);
+    const forest = toggleTag(byTags, 'forest');
+    expect(filterLibrary(library, forest).map((piece) => piece.id)).toEqual(['Tree A1', 'Tree B4']);
+    expect(tagChips(library, forest)).toEqual([
+      { value: 'forest', label: 'Forest', count: 2 },
+      { value: 'farm', label: 'Farm', count: 1 },
+      { value: 'medieval', label: 'Medieval', count: 1 },
+      { value: 'modern', label: 'Modern', count: 1 },
+    ]);
+    const forestFarm = toggleTag(forest, 'farm');
+    expect(filterLibrary(library, forestFarm).map((piece) => piece.id)).toEqual(['Tree B4']);
+    expect(toggleTag(forestFarm, 'farm')).toEqual(forest);
+    /* Kind and pack chips belong to the other views: browsing by tags offers no finer row. */
+    expect(finerChips(library, { ...forest, group: 'nature' })).toEqual([]);
+  });
+
+  it('finds pieces by their tags in search too', () => {
+    expect(filterLibrary(library, { query: 'medi' }).map((piece) => piece.id)).toEqual(['Tree A1']);
   });
 });

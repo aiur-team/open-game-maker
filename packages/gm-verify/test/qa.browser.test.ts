@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { build } from 'esbuild';
 import type { Browser } from 'playwright';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { launch } from '../src/browser.js';
 import { hasFfmpeg } from '../src/capture.js';
@@ -79,6 +79,98 @@ describe('gm qa open', () => {
 });
 
 describe('gm qa drive', () => {
+  it('taps shell controls outside the game iframe and rejects unknown controls', async () => {
+    const page = await browser.newPage({ hasTouch: true });
+    try {
+      await page.setContent(
+        '<button data-action="advance" aria-label="Confirm" onclick="this.dataset.pressed=\'yes\'">✓</button><iframe srcdoc="<p>Game</p>"></iframe>',
+      );
+      const player = new Player(page, out(), { label: 'host', touch: true });
+      const steps = soloJourneySchema.parse({
+        name: 'host',
+        steps: [
+          { do: 'tap', text: 'host:confirm' },
+          { do: 'tap', text: 'host:unknown' },
+        ],
+      }).steps;
+      expect((await player.run(steps[0]!, 0)).ok).toBe(true);
+      expect(await page.locator('button').getAttribute('data-pressed')).toBe('yes');
+      expect((await player.run(steps[1]!, 1)).error).toContain('unknown host control: unknown');
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('finds controls and reads values inside a game iframe', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.setContent(
+        `<iframe srcdoc="<button onclick=&quot;document.body.innerHTML='<span class=invite>/join/token</span>'&quot;>Play</button>"></iframe>`,
+      );
+      const player = new Player(page, out(), { label: 'frame', touch: false });
+      const steps = soloJourneySchema.parse({
+        name: 'frame',
+        steps: [
+          { do: 'expect', text: 'Play', timeoutMs: 5000 },
+          { do: 'click', text: 'Play' },
+          { do: 'read', as: 'link', selector: '.invite' },
+        ],
+      }).steps;
+      for (const [index, step] of steps.entries()) expect((await player.run(step, index)).ok).toBe(true);
+      expect(player.vars.link).toBe('/join/token');
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('redacts invitation tokens from navigation failures', async () => {
+    const page = await browser.newPage();
+    try {
+      const player = new Player(page, out(), {
+        label: 'redact',
+        touch: false,
+        vars: { link: 'http://127.0.0.1:1/join/private-token' },
+      });
+      const step = soloJourneySchema.parse({ name: 'redact', steps: [{ do: 'goto', url: '{link}' }] }).steps[0]!;
+      const result = await player.run(step, 0);
+      expect(result.ok).toBe(false);
+      expect(JSON.stringify(result)).not.toContain('private-token');
+      expect(result.error).toContain('/join/[redacted]');
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('requires the requested connected room members on rejoin', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(server.url);
+      await page.evaluate(() => {
+        Object.assign(window, {
+          __ogmHost: {
+            room: {
+              state: () => ({ status: 'connected', members: { a: { connected: true }, b: { connected: false } } }),
+            },
+          },
+        });
+      });
+      const player = new Player(page, out(), { label: 'room-state', touch: false });
+      const step = roomJourneySchema.shape.rejoin.parse({ do: 'expect', roomClients: 2, timeoutMs: 100 });
+      expect((await player.run(step, 0)).ok).toBe(false);
+      await page.evaluate(() => {
+        Object.assign(window, {
+          __ogmHost: {
+            room: {
+              state: () => ({ status: 'connected', members: { a: { connected: true }, b: { connected: true } } }),
+            },
+          },
+        });
+      });
+      expect((await player.run(step, 1)).ok).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
   it('plays a desktop journey with the keyboard, waits on text and pixels, and records a clip', async () => {
     const dir = out();
     const journey = soloJourneySchema.parse({
@@ -197,6 +289,33 @@ describe('gm qa drive', () => {
 });
 
 describe('gm qa room', () => {
+  it('does not count a moving app shell as a changed game frame', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.route('http://app.test/**', (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<body style="margin:0;background:red"><iframe title="Game" style="width:200px;height:200px" src="http://game.test/d/game/build/private-grant/index.html"></iframe></body>',
+        }),
+      );
+      await page.route('http://game.test/**', (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<body style="margin:0;background:linear-gradient(black,white)"></body>',
+        }),
+      );
+      await page.goto('http://app.test/g/game');
+      const player = new Player(page, out(), { label: 'isolated', touch: false, autoGameFrame: true });
+      await player.mark();
+      await page.evaluate(() => {
+        document.body.style.background = 'blue';
+      });
+      const step = roomJourneySchema.shape.rejoin.parse({ do: 'expect', pixels: 'changed', timeoutMs: 100 });
+      expect((await player.run(step, 0)).ok).toBe(false);
+    } finally {
+      await page.close();
+    }
+  });
   const room = (overrides: Record<string, unknown> = {}) => ({
     ...roomJourneySchema.parse({
       name: 'room',
@@ -222,12 +341,30 @@ describe('gm qa room', () => {
     countdownSpreadMs: 60_000,
   });
 
+  it('does not record a bearer invitation in a failed room open', async () => {
+    const result = await qaRoom(browser, 'http://127.0.0.1:1/join/private-token', room(), {
+      outDir: out(),
+      clients: 2,
+      ffmpegBinary: 'no-such-ffmpeg',
+    });
+    expect(result.verdict).toBe('fail');
+    expect(JSON.stringify(result)).not.toContain('private-token');
+  });
+
   it(
     'seats three mixed phone and desktop clients, syncs the countdown, shares a move and survives a drop',
     { timeout: 400_000 },
     async () => {
       const dir = out();
-      const result = await qaRoom(browser, server.url, room(), { outDir: dir, clients: 3 });
+      const states = [0, 1, 2].map((seat) => {
+        const path = join(dir, `state-${seat}.json`);
+        writeFileSync(path, JSON.stringify({ cookies: [], origins: [] }));
+        return path;
+      });
+      const contexts = vi.spyOn(browser, 'newContext');
+      const result = await qaRoom(browser, server.url, room(), { outDir: dir, clients: 3, storageStates: states });
+      expect(contexts.mock.calls.map(([options]) => options?.storageState)).toEqual(states);
+      contexts.mockRestore();
       expect(result.checks.map((c) => `${c.name}:${c.ok ? 'ok' : c.detail}`)).toEqual([
         'host:ok',
         'join:ok',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createFrameGovernor, pickQuality } from './quality.js';
+import { createFrameGovernor, createQualityController, pickQuality, type Hd2dQuality } from './quality.js';
 
 describe('pickQuality', () => {
   it.each([
@@ -56,5 +56,38 @@ describe('createFrameGovernor', () => {
     for (let frame = 0; frame < 4; frame += 1) governor.sample(50, 'high');
     governor.reset();
     expect(governor.sample(50, 'high')).toBe('high');
+  });
+});
+
+describe('createQualityController', () => {
+  const budget = { frameMs: 33, slowFrames: 3 };
+  const target = () => {
+    const seen: Hd2dQuality[] = [];
+    return { seen, setQuality: (quality: Hd2dQuality) => seen.push(quality) };
+  };
+
+  it('puts every target on its tier and steps them down together', () => {
+    const controller = createQualityController({ quality: 'high', budget });
+    const [hd2d, vfx] = [target(), target()];
+    controller.add(hd2d);
+    controller.add(vfx);
+    for (let i = 0; i < 3; i += 1) controller.sample(50);
+    expect(controller.quality).toBe('low');
+    expect(hd2d.seen).toEqual(['high', 'low']);
+    expect(vfx.seen).toEqual(['high', 'low']);
+  });
+
+  it('stops driving a removed target, and a pinned tier restarts the count', () => {
+    const controller = createQualityController({ budget });
+    const vfx = target();
+    const remove = controller.add(vfx);
+    controller.sample(50);
+    controller.sample(50);
+    controller.setQuality('high');
+    controller.sample(50);
+    expect(controller.quality).toBe('high');
+    remove();
+    controller.setQuality('off');
+    expect(vfx.seen).toEqual(['high']);
   });
 });

@@ -135,53 +135,18 @@
   align-items: center;
 }
 
-.room-invite,
-.room-badge {
+.room-invite-control .room-invite,
+.room-badge-wrap .room-badge {
   width: 64px;
-  min-width: 64px;
   height: 64px;
-  min-height: 64px;
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-  box-shadow: var(--pop-sm);
   font: 800 20px var(--display);
 }
 
-.room-invite {
-  border-color: transparent;
-}
-
-.room-invite-control output {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 12;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  padding: 4px 8px;
-  background: var(--paper);
-  color: var(--ink);
-  font: 700 12px var(--body);
-}
-
-.room-badge {
-  background: var(--yellow-b);
-}
-
-.members-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+.room-badge-wrap .members-popover {
+  inset: calc(100% + 8px) 0 auto auto;
   z-index: 12;
   width: min(320px, calc(100vw - 24px));
   padding: 12px;
-  border: 3px solid var(--ink);
-  border-radius: 18px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--pop);
 }
 
 .members-popover ul {
@@ -245,9 +210,8 @@
   pointer-events: auto;
 }
 
-.watcher-camera button[aria-pressed='true'] {
-  background: var(--yellow-b);
-  color: var(--dark);
+.watcher-camera .ogm-glass-segmented > button {
+  min-height: var(--tap-secondary);
 }
 
 .watcher-status {
@@ -270,11 +234,6 @@
 .room-phase-card {
   width: min(420px, 100%);
   padding: 22px;
-  border: 3px solid var(--ink);
-  border-radius: 22px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--pop);
   text-align: center;
 }
 
@@ -283,15 +242,25 @@
   font-family: var(--display);
 }
 
-.room-phase-card button {
-  min-width: 64px;
-  min-height: 64px;
-  border: 3px solid var(--ink);
-  border-color: transparent;
-  border-radius: 999px;
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-  font-weight: 800;
+.room-lobby {
+  align-items: safe center;
+  overflow-y: auto;
+}
+
+.room-lobby-players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.room-lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .game-frame {
@@ -306,7 +275,13 @@
   overflow: hidden;
   opacity: 1;
   pointer-events: none;
+  background: var(--surface-deep);
   transition: opacity 220ms ease-out;
+}
+
+.game-loading-layer.is-neutral .game-loading-cover,
+.game-loading-layer.is-neutral .game-loading-glass {
+  opacity: 0;
 }
 
 .game-loading-layer.is-done {
@@ -314,11 +289,26 @@
 }
 
 .game-loading-art,
-.game-loading-art img {
+.game-loading-art img,
+.game-loading-art-fill,
+.game-loading-art-fill img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+}
+
+.game-loading-layer.is-cover .game-loading-art img {
+  object-fit: cover;
+}
+.game-loading-art-fill {
+  overflow: hidden;
+  filter: blur(18px) brightness(0.45);
+  transform: scale(1.08);
+}
+
+.game-loading-art-fill img {
   object-fit: cover;
 }
 
@@ -362,10 +352,17 @@
   align-items: center;
   justify-content: space-between;
   padding: 5vh 24px 10vh;
-  background: color-mix(in srgb, var(--surface-deep) 35%, transparent);
 }
 
-.game-loading-glass > .game-display-picture {
+.game-loading-logo-area {
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) calc(10vh + 12px) env(safe-area-inset-left);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+}
+
+.game-loading-logo-area > .game-display-picture {
   display: block;
   width: min(78%, 560px);
   height: 45%;
@@ -377,7 +374,7 @@
   object-fit: contain;
 }
 
-.game-loading-glass > .game-display-picture .game-loading-logo {
+.game-loading-logo-area > .game-display-picture .game-loading-logo {
   width: 100%;
   height: 100%;
 }
@@ -385,18 +382,9 @@
 .game-loading-progress {
   margin-top: auto;
   width: min(320px, calc(100% - 24px));
-  height: 12px;
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--paper) 35%, transparent);
 }
 
 .game-loading-progress span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--ink);
   transition: width 100ms linear;
 }
 
@@ -404,70 +392,25 @@
   z-index: 20;
 }
 
-.platform-hud,
-.platform-pause-shade {
+/* Play has no top bar (issue 688): a failed game fills the screen, and the pause menu stays a modal over it (issue 1618). */
+.game-screen.is-playing > .screen-error {
+  inset: 0;
+}
+
+.game-screen.is-playing .game-stage:has(> .platform-hud .platform-pause-shade) {
+  z-index: 21;
+}
+
+.platform-hud {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-.platform-pause-shade {
-  z-index: 7;
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--night) 72%, transparent);
-  pointer-events: auto;
-}
-
-.platform-pause-dialog:not(.game-menu) {
-  width: min(420px, calc(100vw - 32px));
-  max-height: calc(100svh - 32px);
-  overflow: auto;
-  display: grid;
-  gap: 12px;
-  padding: 20px;
-  border: 3px solid var(--ink);
-  border-radius: 22px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--pop);
-}
-
-.platform-pause-dialog h2 {
-  margin: 0;
-  font-family: var(--display);
-}
-
-.save-slots,
 .platform-settings {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.save-slots button[aria-pressed='true'] {
-  background: var(--yellow-b);
-  color: var(--dark);
-}
-
-.save-slots button:has(img) {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.save-slots img {
-  width: 120px;
-  max-width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: contain;
-  border-radius: 6px;
-}
-
-.save-slots time {
-  display: block;
-  font-size: 0.8em;
 }
 
 .platform-settings label {
@@ -476,30 +419,24 @@
   gap: 6px;
 }
 
-.update-indicator {
+/* Library buttons are position: relative; these two float over the stage. */
+.game-stage > .replay-viewer-toggle {
+  position: absolute;
+}
+
+.game-screen .update-indicator {
   position: absolute;
   right: max(8px, var(--safe-r));
   bottom: max(8px, var(--safe-b));
   z-index: 4;
-  min-height: 44px;
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  background: var(--green-b);
-  color: var(--dark);
-  box-shadow: var(--pop-sm);
 }
 
-.reapply-card {
+.reapply-card.ogm-glass-pane {
   position: absolute;
   inset: max(16px, var(--safe-t)) max(16px, var(--safe-r)) max(16px, var(--safe-b)) max(16px, var(--safe-l));
   z-index: 9;
   overflow: auto;
   padding: 20px;
-  border: 3px solid var(--ink);
-  border-radius: 22px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--pop);
 }
 
 .reapply-card h2,
@@ -513,21 +450,6 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-block: 6px;
-}
-
-.platform-pause-dialog:not(.game-menu) button,
-.reapply-card button {
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: var(--action-secondary);
-  color: var(--action-secondary-text);
-}
-
-.platform-pause-dialog:not(.game-menu) .tap-primary,
-.reapply-card > .tap-primary {
-  border-color: transparent;
-  background: var(--action-primary);
-  color: var(--action-primary-text);
 }
 
 @media (max-width: 600px) {

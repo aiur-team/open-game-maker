@@ -58,6 +58,7 @@ function validateGeneratedNames(result: JobResult): void {
   for (const name of Object.keys(result.files)) generatedPath('.', name);
   for (const asset of Object.values(result.assets)) {
     for (const name of Object.values(asset.file)) if (name) generatedPath('.', name);
+    for (const name of Object.values(asset.lod ?? {}).flat()) generatedPath('.', name);
   }
   for (const names of Object.values(result.companions ?? {})) {
     for (const name of names) generatedPath('.', name);

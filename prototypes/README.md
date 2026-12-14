@@ -2,6 +2,10 @@
 
 These prototypes are frozen; do not port them into production code. Read their write-ups, then use the maintained replacements.
 
+## `ogm-glass` (live, not archived)
+
+Approved OGM UI: [`ogm-glass/`](ogm-glass/) (open `index.html`); match it exactly. It is refreshed from the Claude Design canvas. A board made in the export instead of on the canvas is carried back to the canvas (`tools/to_canvas.py`) before the next refresh, or the refresh drops it; see its README.
+
 ## `studio-v0`
 
 The studio prototype proved the title-to-library-to-editor loop, visual language, build tracker, and deploy shape. Its detailed notes remain in [`studio-v0/README.md`](studio-v0/README.md). The product and deploy flow now live in `apps/web` and `apps/web/tools/deploy.sh`.
@@ -17,3 +21,7 @@ The title-city prototype proved the castle-town look and its mobile loading pipe
 ## Capture tools
 
 The prototype-only capture scripts are superseded by OGM-090's `@ogm/gm-verify` commands: `gm run`, `gm shot`, and `gm perf`. The copies under `apps/web/title-town/tools` remain only for maintaining the town.
+
+## `neo-tokyo-mobile-spike` (spike, #1372)
+
+Export, viewer and measurement scripts for one Neo Tokyo street block on a phone profile. Findings: [`docs/research/neo-tokyo-mobile-spike.md`](../docs/research/neo-tokyo-mobile-spike.md). The pack and its exports stay host-local.

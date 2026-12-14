@@ -1,8 +1,9 @@
 import type { ActionFrame } from '@ogm/contracts/input';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { deliverMenuFrame, setMenuActionKinds } from './host-frames.js';
+import { deliverMenuFrame, holdMenuInput, setMenuActionKinds, setMenuControlInputs } from './host-frames.js';
 import { createMenu, type Menu } from './index.js';
+import { SdkHostApi } from '../core/host-api.js';
 
 // Dusk Helm's shape: one stick, then buttons in the order the host draws them (first = A) and binds pads (a, x, b).
 const kinds = { move: 'stick', attack: 'button', block: 'button', charge: 'button' } as const;
@@ -27,8 +28,8 @@ const frame = (source: ActionFrame['source'], actions: ActionFrame['actions'], p
   actions,
 });
 
-const key = (code: string, type: 'keydown' | 'keyup' = 'keydown') => {
-  const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true });
+const key = (code: string, type: 'keydown' | 'keyup' = 'keydown', repeat = false) => {
+  const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true, repeat });
   document.body.dispatchEvent(event);
   return event;
 };
@@ -60,6 +61,41 @@ describe('createMenu', () => {
     expect(document.querySelector('[data-gm-focus]')?.id).toBe('play');
   });
 
+  it('uses the active named set for touch confirm and back', () => {
+    setMenuControlInputs({
+      actions: {
+        move: 'stick',
+        attack: 'button',
+        block: 'button',
+        charge: 'button',
+        accept: 'button',
+        cancel: 'button',
+      },
+      controls: {
+        menu: {
+          layout: 'dpad',
+          stick: 'move',
+          buttons: [
+            { action: 'accept', icon: 'confirm', label: 'Confirm', behavior: 'tap' },
+            { action: 'cancel', icon: 'back', label: 'Back', behavior: 'tap' },
+          ],
+        },
+      },
+    });
+    const host = new SdkHostApi(
+      () => undefined,
+      () => undefined,
+    );
+    host.controls.set({ layout: 'menu' });
+    const { root, clicks } = title();
+    const onBack = vi.fn();
+    open({ root, onBack });
+    deliverMenuFrame(frame('touch', { accept: true }));
+    deliverMenuFrame(frame('touch', { accept: false, cancel: true }));
+    expect(clicks).toEqual(['play']);
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
   it('starts the game from the title when Enter or Space is pressed, once per press', () => {
     const { root, clicks } = title();
     open({ root });
@@ -81,6 +117,23 @@ describe('createMenu', () => {
     expect(document.querySelectorAll('[data-gm-focus]')).toHaveLength(1);
     key('Enter');
     expect(clicks).toEqual(['settings']);
+  });
+
+  it('navigates to a control revealed when focus is repaired', () => {
+    const { root } = title();
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    const menu = open({ root });
+    const settings = root.querySelector<HTMLButtonElement>('#settings')!;
+    const play = root.querySelector<HTMLButtonElement>('#play')!;
+    const quit = root.querySelector<HTMLButtonElement>('#quit')!;
+    play.hidden = true;
+    quit.hidden = true;
+    settings.addEventListener('focus', () => {
+      quit.hidden = false;
+    });
+
+    key('ArrowDown');
+    expect(menu.focused).toBe(quit);
   });
 
   it("presses the focused item from the on-screen controller's A button, once while it is held", () => {
@@ -140,6 +193,30 @@ describe('createMenu', () => {
     vi.advanceTimersByTime(20);
     vi.advanceTimersByTime(20);
     expect(clicks).toEqual(['play']);
+  });
+
+  it('uses the first direct pad sample after text entry only to record held buttons', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 }));
+    const pad = { index: 0, connected: true, buttons, axes: [0, 0, 0, 0] } as unknown as Gamepad;
+    const { root } = title();
+    const onBack = vi.fn();
+    open({ root, getGamepads: () => [pad], onBack });
+
+    const release = holdMenuInput();
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    buttons[1]!.pressed = true;
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    release();
+    vi.advanceTimersByTime(20);
+    expect(onBack).not.toHaveBeenCalled();
+
+    buttons[1]!.pressed = false;
+    vi.advanceTimersByTime(20);
+    buttons[1]!.pressed = true;
+    vi.advanceTimersByTime(20);
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it('gives input to the newest menu and hands it back when that menu closes', () => {
@@ -234,6 +311,30 @@ describe('createMenu', () => {
     expect(menu.focused?.id).toBe('ok');
     document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', repeat: true, bubbles: true }));
     expect(clicks).toEqual([]);
+  });
+
+  it('requires a new directional key press after text entry and permits fresh presses to repeat', () => {
+    const { root } = title();
+    const menu = open({ root, initial: root.querySelector<HTMLElement>('#settings') });
+    key('ArrowRight');
+    expect(menu.focused?.id).toBe('play');
+
+    const release = holdMenuInput();
+    release();
+    key('ArrowRight', 'keydown', true);
+    expect(menu.focused?.id).toBe('play');
+
+    key('ArrowRight', 'keyup');
+    key('ArrowRight');
+    expect(menu.focused?.id).toBe('quit');
+    key('ArrowLeft');
+    expect(menu.focused?.id).toBe('play');
+    key('ArrowLeft', 'keydown', true);
+    expect(menu.focused?.id).toBe('settings');
+
+    window.dispatchEvent(new Event('blur'));
+    key('ArrowRight', 'keydown', true);
+    expect(menu.focused?.id).toBe('settings');
   });
 
   it('stops listening once every menu is closed', () => {

@@ -1,0 +1,15 @@
+{
+  "id": "back-on-every-screen",
+  "date": "2026-12-08",
+  "quote": "In Blobs, I click Online VS, and there's no top-left back button, and the menu has no Leave game button. Make sure every game UI screen always has a back button.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2180",
+  "scope": "all",
+  "topic": "game-screen-back",
+  "value": "back-on-every-screen",
+  "owner_ticket": 2180,
+  "check": {
+    "kind": "rule",
+    "id": "back-on-every-screen"
+  },
+  "status": "active"
+}

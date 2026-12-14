@@ -5,6 +5,7 @@ import { loadJson } from './helpers.js';
 import { emittedValidator } from './json-schema.js';
 
 type LockFixture = {
+  audience?: string;
   assets: Array<{
     id: string;
     path: string;
@@ -25,15 +26,24 @@ describe('assets lock contract', () => {
     expect(doc.assets[0]?.meta).toBeDefined();
   });
 
-  it('rejects rights that prohibit redistribution', () => {
+  it('rejects rights that prohibit redistribution in a public game, naming the entry', () => {
     const doc = fixture();
     doc.assets[0]!.rights.redistribution = 'none';
-    expect(AssetsLockSchema.safeParse(doc).error?.issues.map((issue) => issue.path)).toContainEqual([
-      'assets',
-      0,
-      'rights',
-      'redistribution',
-    ]);
+    doc.audience = 'public';
+    const issue = AssetsLockSchema.safeParse(doc).error?.issues.find(
+      (item) => item.path.join('/') === 'assets/0/rights/redistribution',
+    );
+    expect(issue?.message).toContain(doc.assets[0]!.id);
+  });
+
+  it("lets a private game's lock hold assets whose pack forbids redistribution", () => {
+    const doc = fixture();
+    doc.assets[0]!.rights.redistribution = 'none';
+    for (const audience of ['private', undefined]) {
+      doc.audience = audience;
+      expect(AssetsLockSchema.safeParse(doc).success).toBe(true);
+      expect(emittedValidator('assets-lock.v1')(doc)).toBe(true);
+    }
   });
 
   it('rejects unsorted and duplicate ids', () => {

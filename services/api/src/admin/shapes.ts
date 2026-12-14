@@ -1,19 +1,17 @@
 import { z } from 'zod';
 
-import { Id, IsoTime, JobKind, JobStage, JobState, MicroUsd } from '@ogm/contracts';
+import { gameDescriptionSchema, Id, IsoTime, JobKind, JobStage, JobState, MicroUsd } from '@ogm/contracts';
 
 // Response shapes of `/api/v1/admin/*`; only the admin screens (OGM-079) read them.
-export const MemberRow = z.object({
+export const BudgetAccountRow = z.object({
   userId: Id,
   email: z.string(),
-  role: z.enum(['owner', 'admin', 'member']),
-  capability: z.enum(['creator', 'player']),
-  joinedAt: IsoTime,
+  role: z.enum(['player', 'maker', 'admin']),
   dailyMicroUsd: MicroUsd,
   remainingMicroUsd: MicroUsd,
 });
 export const BudgetOverview = z.object({
-  familyDayMicroUsd: MicroUsd,
+  dayMicroUsd: MicroUsd,
   platformCapMicroUsd: MicroUsd,
   resetsAt: IsoTime,
   unitLabel: z.string(),
@@ -21,7 +19,7 @@ export const BudgetOverview = z.object({
   slots: z.object({ new_game: z.number().int(), edit: z.number().int() }),
   inUse: z.object({ new_game: z.number().int(), edit: z.number().int() }),
   queued: z.array(Id),
-  members: z.array(MemberRow),
+  accounts: z.array(BudgetAccountRow),
 });
 export const IntakeDrop = z.object({
   dropId: z.string(),
@@ -67,7 +65,7 @@ export const AdminBuild = z.object({
   retries: z.number().int(),
 });
 
-export type MemberRow = z.infer<typeof MemberRow>;
+export type BudgetAccountRow = z.infer<typeof BudgetAccountRow>;
 export type BudgetOverview = z.infer<typeof BudgetOverview>;
 export type IntakeDrop = z.infer<typeof IntakeDrop>;
 export type GameAbuseFlag = z.infer<typeof GameAbuseFlag>;
@@ -80,13 +78,8 @@ const timeZone = z
   .string()
   .refine((zone) => zone === 'UTC' || Intl.supportedValuesOf('timeZone').includes(zone), 'unknown time zone');
 
-export const PatchMemberBody = z
-  .object({ role: z.enum(['admin', 'member']).optional(), capability: z.enum(['creator', 'player']).optional() })
-  .strict()
-  .refine((body) => body.role !== undefined || body.capability !== undefined, { message: 'no changes' });
 export const PatchSettingsBody = z
   .object({
-    friendsAllowed: z.boolean().optional(),
     resetZone: timeZone.optional(),
     unitLabel: z.string().trim().min(1).max(24).optional(),
     microUsdPerUnit: MicroUsd.min(1).optional(),
@@ -104,14 +97,16 @@ export const FlagGameAbuseBody = z.object({ reason: AbuseFlagReason }).strict();
 export const RegisterGameBody = z
   .object({
     title: z.string().trim().min(1).max(120),
-    // A user id as the app stores it (`u_<uuid>`); not `Id` because the family's own member ids are what the route
-    // looks up and an unknown one must be a 404 from that lookup, not a 400 from the body.
+    description: gameDescriptionSchema.optional(),
+    // A user id as the app stores it (`u_<uuid>`); not `Id`, so an unknown one is a 404 from the account lookup,
+    // not a 400 from the body.
     ownerId: z.string().trim().min(1).max(64).optional(),
     repo: z
       .object({
         owner: z.string().trim().min(1).max(100),
         name: z.string().trim().min(1).max(100),
-        path: z.string().trim().min(1).max(200),
+        // `''` registers a standalone game: its source is the whole repository.
+        path: z.string().trim().max(200),
       })
       .strict(),
     daemon: z
@@ -124,6 +119,6 @@ export const RegisterGameBody = z
       })
       .strict(),
     visibility: z.enum(['listed', 'private']).optional(),
-    repoVisibility: z.enum(['public', 'private']).optional(),
+    repoVisibility: z.enum(['public', 'private']),
   })
   .strict();

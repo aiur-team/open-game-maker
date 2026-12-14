@@ -20,6 +20,7 @@ export interface GameTextSnapshot {
   tick: number;
   mode: 'play' | 'edit';
   state: unknown;
+  rngState: RngState;
   players: unknown[];
   net: { role: 'host' | 'peer'; localPlayerIndex: number; players: number[] };
   truncated?: boolean;
@@ -36,7 +37,8 @@ export interface RuntimeHooks extends GmTestHooks {
   renderGameToText(): GameTextSnapshot;
   renderInfo(): RuntimeRenderInfo;
   bundle(): BugBundle;
-  restore(save: SaveData<unknown>): void;
+  restore(save: SaveData<unknown>, tick?: number): void;
+  resetHistory(): void;
 }
 
 export class SdkHooks<D, S> implements RuntimeHooks {
@@ -166,6 +168,7 @@ export class SdkHooks<D, S> implements RuntimeHooks {
       tick: this.runtime.clock.tick,
       mode: this.runtime.mode,
       state: structuredClone(this.runtime.instance.serialize().data),
+      rngState: this.runtime.rng.snapshot(),
       players: structuredClone(this.runtime.players),
       net: {
         role: this.runtime.net.role,
@@ -183,8 +186,13 @@ export class SdkHooks<D, S> implements RuntimeHooks {
     };
   }
 
-  restore(save: SaveData<unknown>): void {
+  restore(save: SaveData<unknown>, tick?: number): void {
     this.runtime.instance.restore(structuredClone(save) as SaveData<S>);
+    if (tick !== undefined) this.runtime.clock.reset(tick);
+    this.resetHistory();
+  }
+
+  resetHistory(): void {
     // History before the restore no longer leads to this state; rewinding past it must fail rather than replay it.
     for (const history of [this.frames, this.inputHistory, this.keyframes, this.textKeyframes]) history.length = 0;
     this.captureKeyframe();
@@ -198,12 +206,16 @@ export class SdkHooks<D, S> implements RuntimeHooks {
     return (this.runtime.instance.pick?.(nx, ny) ?? []).length > 0;
   }
 
-  setSeed(seed: number): void {
-    this.runtime.rng.setSeed(seed);
+  setSeed(seed: number, state?: RngState): void {
+    if (state) this.runtime.rng.restore(structuredClone(state));
+    else this.runtime.rng.setSeed(seed);
   }
 
   inject(frame: ActionFrame): void {
+    const wasPaused = this.runtime.clock.paused;
+    if (wasPaused) this.runtime.clock.resume();
     this.runtime.inject(frame);
+    if (wasPaused) this.runtime.clock.pause();
   }
 
   probes(): Record<string, number | string | boolean> {

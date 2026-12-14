@@ -30,7 +30,7 @@ The operator clicks these in the Google Cloud console; the client secret is neve
 printed in a log.
 
 1. Open `https://console.cloud.google.com/auth/overview` in a project of your own (no billing account is needed).
-2. **Branding**: app name `Open Game Maker 2000`, your support email, authorised domain `makeopen.games`.
+2. **Branding**: app name `Open Game Maker`, your support email, authorised domain `makeopen.games`.
 3. **Audience**: user type **External**, publishing status **Testing**. Add every allow-listed Google address as a
    test user: in testing mode Google refuses anyone else before the app sees them (100 test users at most). The
    allow-list at `/admin/users` still decides on top of that.

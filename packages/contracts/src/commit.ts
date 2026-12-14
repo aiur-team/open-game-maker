@@ -1,4 +1,14 @@
 import { z } from 'zod';
+import { AssetDecision, AssetDecisions } from './asset-decisions.js';
+import {
+  AssetAllowlist,
+  AssetAllowlistEntry,
+  AssetDislike,
+  AssetDislikes,
+  AssetPackRules,
+} from './assets-allowlist.js';
+import { AssetScope } from './asset-scope.js';
+import { lockEntrySchema } from './assets.js';
 
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
@@ -17,6 +27,20 @@ export const PACKAGES_ROOT = 'packages';
 
 export function gameFolder(slug: string): string {
   return `${GAMES_ROOT}/${slug}`;
+}
+
+// A standalone game (an imported fork, say) owns its whole repository: its registry path is `''`, the repository root.
+// A `null` path still means no source is registered, so readers test `== null`, never falsiness.
+export const ROOT_GAME_PATH = '';
+
+// A path inside a game's source, joined so the root game gets `rel` and a folder game `<folder>/rel`.
+export function gameSourcePath(gamePath: string, rel: string): string {
+  return gamePath === ROOT_GAME_PATH ? rel : `${gamePath}/${rel}`;
+}
+
+// The prefix every path a game owns starts with: `''` for a root game, `<folder>/` otherwise.
+export function gameSourcePrefix(gamePath: string): string {
+  return gamePath === ROOT_GAME_PATH ? '' : `${gamePath.replace(/\/+$/u, '')}/`;
 }
 
 const BoundaryReason = z
@@ -43,6 +67,38 @@ export type BoundaryVerdict = z.infer<typeof BoundaryVerdict>;
  * registry id and the commit service resolves its folder from the API.
  */
 export const CommitOp = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('update_asset_allowlist'),
+      gameId: Identifier,
+      additions: z.array(AssetAllowlistEntry).max(100),
+      removals: z.array(Identifier).max(100),
+      packAdditions: z.array(AssetAllowlistEntry).max(100).optional(),
+      packRemovals: z.array(Identifier).max(100).optional(),
+      exclusions: z.array(Identifier).max(100).optional(),
+      restore: z.array(Identifier).max(100).optional(),
+      includePackRules: z.boolean().optional(),
+      dislikes: z.array(AssetDislike).max(100).optional(),
+      includeDislikes: z.boolean().optional(),
+      decisions: z.array(AssetDecision).max(100).optional(),
+      includeDecisions: z.boolean().optional(),
+      preserveUnchangedDecisions: z.boolean().optional(),
+      /** Replaces the game's `assets.scope.json` (#2382). */
+      scope: AssetScope.optional(),
+      includeScope: z.boolean().optional(),
+    })
+    .strict(),
+  /*
+   * Adds library lock entries, and their CREDITS.md lines, for catalogue assets the editor picker set (#2341). The
+   * service refuses any id the game's allowlist does not hold and any entry whose rights are not clean.
+   */
+  z
+    .object({
+      kind: z.literal('lock_slot_assets'),
+      gameId: Identifier,
+      entries: z.array(lockEntrySchema).min(1).max(20),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('create_game'),
@@ -110,6 +166,13 @@ export const CommitOp = z.discriminatedUnion('kind', [
       labels: z.array(z.string().min(1)),
       // Present when the report is about one game: the issue lands in the instance repo with a `game:<slug>` label.
       gameId: Identifier.optional(),
+      idempotencyKey: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,100}$/)
+        .optional(),
+      reconcile: z.boolean().optional(),
+      // An automated repair issue keeps one idempotency key across repeated failures of a game.
+      updateExisting: z.boolean().optional(),
     })
     .strict(),
   z
@@ -125,7 +188,17 @@ export const CommitOp = z.discriminatedUnion('kind', [
 export type CommitOp = z.infer<typeof CommitOp>;
 
 export const CommitResult = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), sha: z.string().min(1) }).strict(),
+  z
+    .object({
+      ok: z.literal(true),
+      sha: z.string().min(1),
+      allowlist: AssetAllowlist.optional(),
+      packRules: AssetPackRules.optional(),
+      dislikes: AssetDislikes.optional(),
+      decisions: AssetDecisions.optional(),
+      scope: AssetScope.optional(),
+    })
+    .strict(),
   z.object({ ok: z.literal(false), verdict: BoundaryVerdict }).strict(),
 ]);
 

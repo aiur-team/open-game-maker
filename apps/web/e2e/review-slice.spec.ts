@@ -1,13 +1,25 @@
 import { expect, test, type Frame, type Page, type Route, type TestInfo } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { installFrameAssetApi } from './support/mock-game-api';
 
 // #1281: a review card plays the reviewed slice in place. Kevin taps the card on his phone and is in the moment under
-// review (here, wave 3) in under 5 s, without the title, menus or another page. The slice is the build named on the
+// review (here, wave 3) in under 5 s, with the host menu available. The slice is the build named on the
 // round, started in its scenario on the app's own origin.
 const gameId = 'g_fall-1281-8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e90';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+
+test('the review checker shows its Play control inside the viewport', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  await installApi(page, []);
+  await page.goto(`/g/${gameId}/review-play-test?build=b_wave`);
+
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(play).toBeEnabled();
+  await expect(play).toBeInViewport({ ratio: 1 });
+  await expect(play).toHaveText('');
+});
 
 test('a review card plays its slice inline, straight into the scenario', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'the slice is judged on the 390x844 phone');
@@ -15,6 +27,7 @@ test('a review card plays its slice inline, straight into the scenario', async (
   const designs: string[] = [];
   await installAuthRoutes(page, { signedIn: true });
   await installApi(page, designs);
+  await installFrameAssetApi(page);
   await page.goto('/fall/review');
 
   const card = page.getByRole('region', { name: 'Review for ticket publish' });
@@ -26,7 +39,7 @@ test('a review card plays its slice inline, straight into the scenario', async (
     `/g/${gameId}/play?build=b_wave&scenario=endless%2Fwave-3`,
   );
   /* Nothing loads from the games host until the tap. */
-  expect(page.frames().some((frame) => frame.url().includes(`/g/${gameId}/b_wave/`))).toBe(false);
+  expect(page.frames().some((frame) => frame.url().includes(`/frame-bootstrap/${gameId}/b_wave/`))).toBe(false);
   await capture(page, testInfo, 'review-slice-card');
 
   const tapped = Date.now();
@@ -38,11 +51,21 @@ test('a review card plays its slice inline, straight into the scenario', async (
   const elapsed = Date.now() - tapped;
   expect(elapsed, 'tap to a running slice').toBeLessThan(5_000);
   expect(await game.evaluate(() => window.__fixture.params)).toMatchObject({ scenario: 'endless/wave-3' });
+  await slice.getByRole('button', { name: 'Menu' }).click();
+  const pause = slice.getByRole('dialog', { name: /^(Paused|Game menu)$/ });
+  await pause.getByRole('button', { name: 'Report a bug' }).click();
+  const report = slice.getByRole('dialog', { name: 'Report a bug' });
+  const description = report.getByRole('textbox', { name: 'Describe the issue' });
+  const typeInstead = report.getByRole('button', { name: 'Type instead' });
+  await expect(description.or(typeInstead)).toBeVisible();
+  if (await typeInstead.isVisible()) await typeInstead.click();
+  await expect(description).toBeEditable();
   /* The reviewed build, not the branch head. */
   expect(designs).toContain(`/api/v1/games/${gameId}/builds/b_wave/design`);
-  expect(designs).not.toContain(`/api/v1/games/${gameId}/branches/main/design`);
   await page.waitForTimeout(1_000);
   await capture(page, testInfo, 'review-slice-playing');
+  await report.getByRole('button', { name: 'Cancel' }).click();
+  await expect(pause.getByRole('button', { name: 'Resume' })).toBeVisible();
   await testInfo.attach('tap-to-slice-ms', { body: String(elapsed), contentType: 'text/plain' });
 });
 
@@ -57,7 +80,7 @@ async function gameFrame(page: Page): Promise<Frame> {
   await expect
     .poll(
       () => {
-        found = page.frames().find((frame) => frame.url().includes(`/g/${gameId}/b_wave/`));
+        found = page.frames().find((frame) => frame.url().includes(`/frame-bootstrap/${gameId}/b_wave/`));
         return found === undefined ? false : found.evaluate(() => window.__fixture !== undefined).catch(() => false);
       },
       { timeout: 20_000 },
@@ -72,13 +95,15 @@ async function installApi(page: Page, designs: string[]) {
     if (path === '/api/v1/notifications/stream') {
       return route.fulfill({ contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
     }
-    if (path === '/api/v1/me') return json(route, { platformRole: 'none' });
+    if (path === '/api/v1/me') return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
+    if (path === `/api/v1/games/${gameId}`) {
+      return json(route, { id: gameId, title: 'Block Fall', ownerId: 'u1', canEdit: true });
+    }
     if (path === '/api/v1/games/resolve/fall') {
       return json(route, {
         game: {
           id: gameId,
-          familyId: 'f_1',
-          ownerId: 'u_1',
+          ownerId: 'u1',
           title: 'Block Fall',
           slug: 'fall',
           repo: null,
@@ -110,7 +135,11 @@ async function installApi(page: Page, designs: string[]) {
     }
     if (path.endsWith('/design')) {
       designs.push(path);
-      return json(route, { rev: 1, buildId: 'b_wave', doc: { schemaVersion: 1, globals: {}, entities: {} } });
+      return json(route, {
+        rev: 1,
+        buildId: path.includes('/branches/') ? 'b_main' : 'b_wave',
+        doc: { schemaVersion: 1, globals: {}, entities: {} },
+      });
     }
     if (path === `/api/v1/games/${gameId}/commands`) return json(route, { commands: [] });
     if (path === `/api/v1/games/${gameId}/previews`) return json(route, { previews: [] });

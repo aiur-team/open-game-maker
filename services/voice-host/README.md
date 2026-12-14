@@ -47,10 +47,12 @@ transcoding it. `OGM_NARRATION_CONCURRENCY` limits API-side renders to 2 by defa
 
 The service binds the conversation socket to `127.0.0.1:40400` and internal HTTP to `127.0.0.1:40401` by default. The internal surface is:
 
-- `GET /healthz`
+- `GET /healthz`, with `sessions` (live calls and dictations) and `draining`
 - `POST /internal/briefing` with `Authorization: Bearer <OGM_VOICE_INTERNAL_SECRET>`; the legacy
   `X-OGM-Internal` form is also accepted
 - `POST /internal/narration` with the same credential and `{ text, voice_id, format: "pcm_24000" }`
+- `POST /internal/drain` with the same credential: the host refuses new sockets (HTTP 503) and keeps live ones, so
+  `ops/bin/ogm-voice-host deploy` can wait for `sessions` to reach 0 before it restarts the host
 
 Ingress setup remains owned by `ops/bin/ogm-ingress.sh`, which maps `/ws/voice` to `OGM_VOICE_PORT`.
 

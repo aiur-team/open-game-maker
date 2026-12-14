@@ -5,7 +5,14 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
 const GENERATED_DIRECTORIES = ['art', 'demo', 'town'];
-const PRIVATE_TRACKS = new Set(['art/music/camelot.mp3', 'art/music/underground.mp3']);
+const PRIVATE_TRACKS = new Set([
+  'art/music/camelot.mp3',
+  'art/music/underground.mp3',
+  ...['distance', 'quasar', 'weightlessness', 'cosmic-space', 'painful', 'avalanche'].map(
+    (name) => `art/music/editor-${name}.mp3`,
+  ),
+  ...['drop', 'pickup', 'delete', 'setting', 'confirm', 'undo'].map((name) => `art/sfx/editor-${name}.mp3`),
+]);
 
 function publicPath(path) {
   return path.split(sep).join('/').toLowerCase();
@@ -108,10 +115,15 @@ export async function stagePrototype(prototypeDirectory, shellDirectory, destina
     cp(join(shellDirectory, 'favicon.ico'), join(destination, 'favicon.ico')),
     cp(join(shellDirectory, 'icons'), join(destination, 'icons'), { recursive: true }),
     cp(join(shellDirectory, 'site.webmanifest'), join(destination, 'site.webmanifest')),
+    cp(join(shellDirectory, 'brand', 'gm.webp'), join(destination, 'art', 'gm.webp')),
+    cp(join(shellDirectory, 'brand', 'logo.webp'), join(destination, 'art', 'logo-big.webp')),
   ]);
 
   const fragment = await readFile(join(prototypeDirectory, 'index.html'), 'utf8');
-  await writeFile(join(destination, 'index.html'), wrapIndex(fragment));
+  await writeFile(
+    join(destination, 'index.html'),
+    wrapIndex(fragment.replaceAll(`Open Game Maker ${'2000'}`, 'Open Game Maker')),
+  );
   if (publicOnly) await removePrivateFiles(destination);
   await isolateServiceWorker(destination);
 

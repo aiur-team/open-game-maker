@@ -14,6 +14,20 @@ async function image(path: string, width: number, height: number) {
 }
 
 describe('loading artwork validation', () => {
+  it('accepts display-sized WebP and AVIF and rejects a mislabeled image', async () => {
+    const root = tempDir();
+    mkdirSync(join(root, 'public/media'), { recursive: true });
+    const source = sharp({ create: { width: 390, height: 844, channels: 3, background: 'black' } });
+    await source.clone().webp().toFile(join(root, 'public/media/portrait.webp'));
+    await source.clone().avif().toFile(join(root, 'public/media/landscape.avif'));
+    writeFileSync(
+      join(root, 'gm.manifest.json'),
+      JSON.stringify({ loading: { portrait: 'media/portrait.webp', landscape: 'media/landscape.avif' } }),
+    );
+    expect(await checkLoading(root)).toEqual([]);
+    await source.png().toFile(join(root, 'public/media/landscape.avif'));
+    expect(await checkLoading(root)).toHaveLength(1);
+  });
   it('accepts absent artwork and valid sources, and rejects invalid or missing images', async () => {
     const root = tempDir();
     mkdirSync(join(root, 'public/media'), { recursive: true });
@@ -25,8 +39,13 @@ describe('loading artwork validation', () => {
     await image(join(root, 'public/media/p.png'), 1440, 2560);
     await image(join(root, 'public/media/l.png'), 2560, 1440);
     expect(await checkLoading(root)).toEqual([]);
-    await image(join(root, 'public/media/l.png'), 2560, 1500);
-    expect(await checkLoading(root)).toEqual([expect.stringContaining('16:9')]);
+    await image(join(root, 'public/media/p.png'), 2560, 1440);
+    expect(await checkLoading(root)).toEqual([]);
+    manifest({ landscape: 'media/l.png' });
+    expect(await checkLoading(root)).toEqual([]);
+    manifest({ portrait: 'media/p.png', landscape: 'media/l.png' });
+    await image(join(root, 'public/media/l.png'), 640, 400);
+    expect(await checkLoading(root)).toEqual([]);
     manifest({ portrait: '../outside.png' });
     expect(await checkLoading(root)).toHaveLength(2);
     await image(join(root, 'outside.png'), 1440, 2560);

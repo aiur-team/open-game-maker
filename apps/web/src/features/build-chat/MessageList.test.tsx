@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../../app/query';
-import { MessageList } from './MessageList';
+import { Conversation } from './Conversation';
+import { MessageRows } from './MessageList';
 import type { StreamedChatMessage } from './stream';
 
 const base = {
@@ -10,6 +11,14 @@ const base = {
   at: '2026-11-01T09:00:00Z',
   actor: 'agent' as const,
 };
+
+function MessageList({ messages }: { messages: StreamedChatMessage[] }) {
+  return (
+    <Conversation>
+      <MessageRows messages={messages} />
+    </Conversation>
+  );
+}
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -59,7 +68,7 @@ describe('MessageList', () => {
         id: 'm_1',
         kind: 'image',
         text: 'The new room',
-        media: { url: 'https://example.test/room.webp', width: 640, height: 360 },
+        media: { id: `sha256:${'a'.repeat(64)}`, width: 640, height: 360 },
       },
       { ...base, id: 'm_2', kind: 'progress', actor: 'system', text: 'Wiring the door' },
       {
@@ -81,6 +90,7 @@ describe('MessageList', () => {
     expect(screen.getByRole('img', { name: 'The new room' }).parentElement).toHaveStyle({
       aspectRatio: '640 / 360',
     });
+    expect(screen.getByRole('img', { name: 'The new room' })).toHaveAttribute('src', `/blobs/sha256/${'a'.repeat(64)}`);
     expect(screen.getByText('Wiring the door')).toBeInTheDocument();
     expect(screen.getByText('Which door?')).toBeInTheDocument();
     expect(screen.getByText('Wooden')).toBeInTheDocument();
@@ -140,6 +150,12 @@ describe('MessageList', () => {
     expect(screen.getByText('Still readable')).toBeInTheDocument();
   });
 
+  it('does not add a read-aloud control to agent messages', () => {
+    render(<MessageList messages={[{ ...base, id: 'm_agent', kind: 'text', text: 'The door is ready.' }]} />);
+    expect(screen.getByText('The door is ready.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Read aloud' })).not.toBeInTheDocument();
+  });
+
   it('keeps a failed media row reserved and captioned', () => {
     render(
       <MessageList
@@ -149,7 +165,7 @@ describe('MessageList', () => {
             id: 'm_failed',
             kind: 'image',
             text: 'Door preview',
-            media: { url: 'https://example.test/missing.webp', width: 640, height: 360 },
+            media: { id: `sha256:${'b'.repeat(64)}`, width: 640, height: 360 },
           },
         ]}
       />,

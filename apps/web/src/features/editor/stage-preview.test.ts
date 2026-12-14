@@ -17,9 +17,12 @@ describe('stage preview', () => {
       onState,
     );
     expect(container.querySelector('img')?.src).toBe('https://example.test/concept.webp');
+    expect(onState).not.toHaveBeenCalled();
+    container.querySelector('img')!.dispatchEvent(new Event('load'));
     expect(onState).toHaveBeenCalledWith(
       expect.objectContaining({
         bridgeState: 'ready',
+        firstFrame: true,
         manifest: expect.objectContaining({ palette: { categories: [], items: [] } }),
       }),
     );
@@ -28,16 +31,54 @@ describe('stage preview', () => {
   });
   it('plays a rendered clip with its poster', () => {
     const container = document.createElement('div');
+    const onState = vi.fn();
     const controller = mountStagePreview(
       container,
       { kind: 'clip', url: 'https://example.test/clip.mp4', poster: 'https://example.test/poster.webp' },
-      vi.fn(),
+      onState,
     );
     const video = container.querySelector('video');
     expect(video?.src).toBe('https://example.test/clip.mp4');
     expect(video?.poster).toBe('https://example.test/poster.webp');
     expect(video?.loop).toBe(true);
+    expect(onState).not.toHaveBeenCalled();
+    video!.dispatchEvent(new Event('loadeddata'));
+    expect(onState).toHaveBeenCalledWith(expect.objectContaining({ firstFrame: true }));
     controller.dispose();
     expect(container.children).toHaveLength(0);
+  });
+  it('reports a broken stage once and never as ready, so the entry screen can offer retry', () => {
+    const container = document.createElement('div');
+    const onState = vi.fn();
+    const controller = mountStagePreview(
+      container,
+      { kind: 'image', url: 'https://example.test/broken.webp' },
+      onState,
+    );
+    const image = container.querySelector('img')!;
+    image.dispatchEvent(new Event('error'));
+    image.dispatchEvent(new Event('load'));
+    expect(onState).toHaveBeenCalledOnce();
+    expect(onState).toHaveBeenCalledWith({ bridgeState: 'error', dropped: 0 });
+    controller.dispose();
+  });
+  it('reports a stalled stage instead of holding the entry screen forever', () => {
+    vi.useFakeTimers();
+    try {
+      const onState = vi.fn();
+      const container = document.createElement('div');
+      const controller = mountStagePreview(
+        container,
+        { kind: 'image', url: 'https://example.test/stalled.webp' },
+        onState,
+      );
+      vi.advanceTimersByTime(30_000);
+      expect(onState).toHaveBeenCalledWith(expect.objectContaining({ bridgeState: 'error' }));
+      container.querySelector('img')!.dispatchEvent(new Event('load'));
+      expect(onState).toHaveBeenCalledTimes(1);
+      controller.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

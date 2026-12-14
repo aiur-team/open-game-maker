@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CommitServiceIssueWriter, StoredIssueWriter } from '../src/reports/issue-writer.js';
@@ -11,7 +12,6 @@ const SIG = 'c'.repeat(64);
 const input = {
   gameId: ids.game,
   ownerId: ids.owner,
-  familyId: ids.family,
   reportId: 'r_70000000-0000-4000-8000-0000000000aa',
   releaseId: ids.release,
   signature: SIG,
@@ -61,25 +61,21 @@ describe('repair admission', () => {
     expect(deps.db.select().from(schema.budgetLedger).all()).toHaveLength(0);
   });
 
+  // core#2272: the game owner must be a signed-up account on the allow list before a repair spends anything.
+  it('refuses a repair when the game owner is not an account', async () => {
+    const { deps } = await reportsApp();
+    deps.db.delete(schema.allowedUsers).where(eq(schema.allowedUsers.email, 'o@example.test')).run();
+    await expect(admitRepair({ ...deps, defaults }, input)).rejects.toMatchObject({
+      status: 409,
+      code: 'owner_not_account',
+    });
+    expect(deps.db.select().from(schema.jobs).all()).toHaveLength(0);
+  });
+
   it('returns the weekly reset when the owner has no edit Energy', async () => {
     const { deps } = await reportsApp();
-    const date = new Date();
-    deps.db
-      .insert(schema.user)
-      .values({
-        id: ids.owner,
-        name: 'Owner',
-        email: 'owner@example.test',
-        emailVerified: true,
-        createdAt: date,
-        updatedAt: date,
-      })
-      .run();
-    deps.db
-      .insert(schema.allowedUsers)
-      .values({ email: 'owner@example.test', role: 'maker', addedBy: 'env', addedAt: date.toISOString() })
-      .run();
-    deps.db.insert(schema.weeklyJobBudgets).values({ email: 'owner@example.test', newGames: 2, edits: 0 }).run();
+    // reportsApp signs the owner up as a maker (o@example.test).
+    deps.db.insert(schema.weeklyJobBudgets).values({ email: 'o@example.test', newGames: 2, edits: 0 }).run();
     expect(await admitRepair({ ...deps, defaults }, input)).toEqual({
       pendingBudget: true,
       budgetReason: 'weekly_user',

@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { useLocation, useParams } from 'react-router';
 
+import { GlassButton } from '../components/glass/Glass';
 import { captureError } from '../features/bug-report';
 
 type BoundaryProps = {
@@ -47,9 +48,9 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
     if (this.state.crashed) {
       return (
         <div className="screen-error" role="alert">
-          <button className="tap-primary" type="button" onClick={() => this.setState({ crashed: false })}>
+          <GlassButton tone="go" size="lg" onClick={() => this.setState({ crashed: false })}>
             Try again
-          </button>
+          </GlassButton>
         </div>
       );
     }

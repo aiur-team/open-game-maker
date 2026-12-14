@@ -1,0 +1,11 @@
+[Unit]
+Description=Check owned asset packs daily
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=2h
+Persistent=true
+Unit=ogm-asset-watch.service
+
+[Install]
+WantedBy=timers.target

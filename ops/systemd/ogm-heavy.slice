@@ -1,0 +1,6 @@
+[Unit]
+Description=OGM heavy background jobs (retention)
+
+[Slice]
+CPUWeight=20
+IOWeight=10

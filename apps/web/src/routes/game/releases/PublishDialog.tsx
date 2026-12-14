@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 
+import { GlassButton, GlassField, GlassTextarea } from '../../../components/glass';
 import { ApiError } from '../../../lib/api/client';
 import { VersioningDialog } from '../versions/VersioningDialog';
 import { publishRelease, refreshReleaseData, usePublishPreview } from './api';
@@ -23,6 +24,7 @@ export function PublishDialog({
   const [initialized, setInitialized] = useState(false);
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string>();
+  const changedId = useId();
 
   useEffect(() => {
     if (initialized || preview.data === undefined) return;
@@ -61,27 +63,28 @@ export function PublishDialog({
     >
       <form className="versioning-dialog-form" onSubmit={(event) => void submit(event)}>
         {preview.isPending ? <p>Preparing changelog…</p> : null}
-        <label>
-          What changed
-          <textarea
+        <GlassField id={changedId} label="What changed">
+          <GlassTextarea
+            id={changedId}
             rows={8}
             disabled={preview.data === undefined || busy}
             value={text}
             onChange={(event) => setText(event.currentTarget.value)}
           />
-        </label>
+        </GlassField>
         {publicRepo ? <p className="release-public-note">These words will be public.</p> : null}
         <div className="versioning-dialog-actions">
-          <button className="tap-secondary" type="button" disabled={busy} onClick={onClose}>
+          <GlassButton disabled={busy} onClick={onClose}>
             Cancel
-          </button>
-          <button
-            className="tap-primary"
+          </GlassButton>
+          <GlassButton
+            tone="go"
+            size="lg"
             type="submit"
             disabled={preview.data === undefined || busy || text.trim() === ''}
           >
             {busy ? 'Publishing…' : version === undefined ? 'Publish' : `Publish ${version}`}
-          </button>
+          </GlassButton>
         </div>
       </form>
     </VersioningDialog>

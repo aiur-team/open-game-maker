@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StoreApi } from 'zustand/vanilla';
+import { createStore } from 'zustand/vanilla';
 
 import type { DesignDoc, GameManifest, PlacementResult, TargetRef } from '@ogm/contracts/browser';
 
 import type { GameFrameController } from './frame';
 import { GizmoOverlay } from './GizmoOverlay';
+import { Palette } from './Palette';
 import type { EditorSessionState } from './session';
 
 const entityId = 'e_01BX5ZZKBKACTAV9WEVGEMMVRZ';
@@ -45,7 +47,7 @@ function harness(selection: string[] = []) {
     commitStroke,
     setSelection,
   } as unknown as EditorSessionState;
-  const session = { getState: () => state } as StoreApi<EditorSessionState>;
+  const session = createStore<EditorSessionState>(() => state);
   const frame = {
     applyDesign: vi.fn(),
     pick: vi.fn(),
@@ -560,6 +562,69 @@ describe('GizmoOverlay', () => {
     fireEvent.pointerCancel(canvas, { pointerId: 2, pointerType: 'touch' });
     expect(test.commitStroke).not.toHaveBeenCalled();
     expect(test.frame.applyDesign).toHaveBeenLastCalledWith(4, test.session.getState().doc, []);
+  });
+
+  describe('carrying a palette piece onto the game with a finger', () => {
+    /* A phone has no pointer outside the finger: the creator presses a goblin in the palette below the game, drags it
+       up and lets go over the dungeon. The finger stays captured by the palette piece, so the canvas only sees it when
+       the palette carries the press across (ticket 1363). */
+    const palette: GameManifest['palette'] = {
+      categories: [{ id: 'monsters', label: 'Monsters', kind: 'items' }],
+      items: [{ prefab: 'goblin1', label: 'Goblin Scout', category: 'monsters' }],
+    };
+    function editor() {
+      const test = harness();
+      function Editor() {
+        const [prefab, setPrefab] = useState<string>();
+        return (
+          <>
+            <GizmoOverlay
+              activePrefab={prefab}
+              frame={test.frame}
+              manifest={manifest}
+              session={test.session}
+              snap={{ version: 1, enabled: false, grid: 1 }}
+            />
+            <Palette palette={palette} onPick={setPrefab} />
+          </>
+        );
+      }
+      render(<Editor />);
+      const canvas = screen.getByLabelText('Editor canvas');
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 100, 60));
+      const tray = document.querySelector('.editor-palette')!;
+      vi.spyOn(tray, 'getBoundingClientRect').mockReturnValue(rect(0, 60, 100, 40));
+      const goblin = screen.getByRole('button', { name: 'Goblin Scout' });
+      const touch = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', clientX: number, clientY: number) =>
+        fireEvent[type](goblin, { pointerId: 7, pointerType: 'touch', clientX, clientY });
+      return { test, touch };
+    }
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+
+    it('places the piece where the finger lets go over the game', async () => {
+      const { test, touch } = editor();
+      touch('pointerDown', 50, 80);
+      touch('pointerMove', 50, 70);
+      expect(screen.queryByRole('status')).toBeNull();
+      touch('pointerMove', 30, 20);
+      expect(screen.getByRole('status')).toHaveTextContent('goblin1');
+      touch('pointerUp', 30, 20);
+      expect(test.frame.validatePlacement).toHaveBeenLastCalledWith('goblin1', { position: [30, 20, 0] });
+      await act(async () => test.placement({ ok: true }));
+      expect(test.submit).toHaveBeenCalledOnce();
+    });
+
+    it('puts the piece back when the finger returns to the palette before letting go', async () => {
+      const { test, touch } = editor();
+      touch('pointerDown', 50, 80);
+      touch('pointerMove', 30, 20);
+      touch('pointerMove', 50, 80);
+      touch('pointerUp', 50, 80);
+      await act(async () => test.placement({ ok: true }));
+      expect(test.submit).not.toHaveBeenCalled();
+      expect(screen.queryByRole('status')).toBeNull();
+    });
   });
 
   it('uses game projection for a 3D placement, including a quick release', async () => {

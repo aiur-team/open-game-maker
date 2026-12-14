@@ -1,0 +1,33 @@
+/* What a review card's library sheet (GlassDialog) holds: the note and its actions, or one enlarged sample. Layout
+   only; the sheet, fields and buttons come from the UI library. */
+.worker-review-sheet {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+
+.worker-review-sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.worker-review-zoom {
+  justify-items: center;
+}
+
+.worker-review-zoom img {
+  display: block;
+  width: 100%;
+  max-height: calc(100svh - 160px);
+  object-fit: contain;
+  touch-action: pinch-zoom;
+}
+
+/* The close orb in the corner of a ticket or review dialog. */
+.worker-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 3;
+}

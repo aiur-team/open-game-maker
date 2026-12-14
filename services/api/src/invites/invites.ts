@@ -4,18 +4,18 @@ import { schema } from '@ogm/db';
 import { authorize, type Actor } from '@ogm/policy';
 import { and, eq, gte } from 'drizzle-orm';
 
-import { requireAuthorization } from '../accounts/families.js';
+import { requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { getGameAccess } from '../games/games.js';
 import { hashOf, mint } from './tokens.js';
 
 const INVITE_TTL_MS = 72 * 60 * 60 * 1000;
 const INVITE_LIMIT = 10;
 
+// Play and room invitations only; accounts come from the allow list (core#2272).
 export type CreateInvitationInput =
-  | { kind: 'member'; email: string; capability: 'creator' | 'player' }
-  | { kind: 'play'; email: string; gameId: string }
-  | { kind: 'room'; email?: string; gameId: string; roomId: string };
+  { kind: 'play'; email: string; gameId: string } | { kind: 'room'; email?: string; gameId: string; roomId: string };
 
 export type CreateInvitationOptions = {
   nowMs?: number;
@@ -23,10 +23,18 @@ export type CreateInvitationOptions = {
   delivery?: 'email' | 'link';
 };
 
-export type AcceptResult =
-  | { kind: 'member'; familyId: string; capability: 'creator' | 'player' }
-  | { kind: 'play'; gameId: string }
-  | { kind: 'room'; gameId: string; roomId: string };
+export type AcceptResult = { kind: 'play'; gameId: string } | { kind: 'room'; gameId: string; roomId: string };
+
+export function requireInvitationCapacity(db: Pick<AppDeps['db'], 'select'>, inviterId: string, nowMs: number): void {
+  const since = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+  const recent = db
+    .select({ id: schema.invitations.id })
+    .from(schema.invitations)
+    .where(and(eq(schema.invitations.inviterId, inviterId), gte(schema.invitations.createdAt, since)))
+    .limit(INVITE_LIMIT)
+    .all();
+  if (recent.length >= INVITE_LIMIT) throw new HttpError(429, 'invite_rate_limited');
+}
 
 export async function createInvitation(
   deps: AppDeps,
@@ -35,44 +43,29 @@ export async function createInvitation(
   options: CreateInvitationOptions = {},
 ): Promise<{ id: string; expiresAt: string; token: string }> {
   const { nowMs = Date.now(), ttlMs = INVITE_TTL_MS, delivery = 'email' } = options;
-  requireAuthorization(authorize(actor, 'member.invite', { familyId: actor.familyId, inviteKind: input.kind }));
+  requireAuthorization(authorize(actor, 'member.invite', { inviteKind: input.kind }));
 
-  const family = deps.db.select().from(schema.families).where(eq(schema.families.id, actor.familyId)).get();
-  if (!family) throw new HttpError(404, 'family_not_found');
-  if ('gameId' in input) {
-    const game = deps.db
-      .select({ id: schema.games.id })
-      .from(schema.games)
-      .where(and(eq(schema.games.id, input.gameId), eq(schema.games.familyId, actor.familyId)))
-      .get();
-    if (!game) throw new HttpError(404, 'game_not_found');
+  const game = deps.db
+    .select({ id: schema.games.id, ownerId: schema.games.ownerId })
+    .from(schema.games)
+    .where(eq(schema.games.id, input.gameId))
+    .get();
+  if (!game) throw new HttpError(404, 'game_not_found');
+  // Play access is the game's to give: its owner, an account with Edit access to it, or an admin. Room invitations
+  // come only from createRoomInvitation, which checks the room's host.
+  if (
+    input.kind === 'play' &&
+    actor.platformRole !== 'admin' &&
+    game.ownerId !== actor.userId &&
+    getGameAccess(deps.db, game.id, actor.userId) !== 'edit'
+  ) {
+    throw new HttpError(403, 'not_owner');
   }
 
   const email = input.email?.trim().toLowerCase() ?? '';
   if (delivery === 'email' && !email) throw new HttpError(400, 'invite_email_required');
-  if (input.kind !== 'member' && email) {
-    const users = deps.registry.userDirectory;
-    if (!users) throw new HttpError(503, 'user_directory_unavailable');
-    const recipientId = await users.userIdForEmail(email);
-    const isMember = recipientId
-      ? Boolean(
-          deps.db
-            .select({ userId: schema.familyMembers.userId })
-            .from(schema.familyMembers)
-            .where(and(eq(schema.familyMembers.familyId, actor.familyId), eq(schema.familyMembers.userId, recipientId)))
-            .get(),
-        )
-      : false;
-    if (!isMember && !family.friendsAllowed) throw new HttpError(403, 'friends_not_allowed');
-  }
 
-  const since = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
-  const recent = deps.db
-    .select({ id: schema.invitations.id })
-    .from(schema.invitations)
-    .where(and(eq(schema.invitations.inviterId, actor.userId), gte(schema.invitations.createdAt, since)))
-    .all();
-  if (recent.length >= INVITE_LIMIT) throw new HttpError(429, 'invite_rate_limited');
+  requireInvitationCapacity(deps.db, actor.userId, nowMs);
 
   const id = `i_${randomUUID()}`;
   const createdAt = new Date(nowMs).toISOString();
@@ -82,12 +75,10 @@ export async function createInvitation(
     .insert(schema.invitations)
     .values({
       id,
-      familyId: actor.familyId,
       kind: input.kind,
       email,
       tokenHash: token.hash,
-      capability: input.kind === 'member' ? input.capability : null,
-      gameId: input.kind === 'member' ? null : input.gameId,
+      gameId: input.gameId,
       roomId: input.kind === 'room' ? input.roomId : null,
       inviterId: actor.userId,
       expiresAt,
@@ -102,10 +93,12 @@ export async function createInvitation(
       throw new HttpError(503, 'mail_sender_unavailable');
     }
     try {
+      const path =
+        input.kind === 'play' ? `/welcome?${new URLSearchParams({ invite: token.token })}` : `/join/${token.token}`;
       await mail.send({
         to: email,
-        subject: 'Your Open Game Maker 2000 invitation',
-        text: `Open this invitation before it expires: ${deps.config.appOrigin}/join/${token.token}`,
+        subject: 'Your Open Game Maker invitation',
+        text: `Open this invitation before it expires: ${deps.config.appOrigin}${path}`,
       });
     } catch {
       deps.db.delete(schema.invitations).where(eq(schema.invitations.id, id)).run();
@@ -142,15 +135,9 @@ export async function acceptInvitation(
   return deps.db.transaction((tx) => {
     const fresh = tx.select().from(schema.invitations).where(eq(schema.invitations.id, invitation.id)).get();
     if (!fresh || fresh.revokedAt) throw new HttpError(410, 'invite_gone');
+    // The invitee reopening their accepted play link goes back to the game; anyone else finds it gone.
     if (fresh.acceptedAt) {
-      if (fresh.kind === 'member' && fresh.acceptedBy === userId) {
-        const member = tx
-          .select({ familyId: schema.familyMembers.familyId })
-          .from(schema.familyMembers)
-          .where(and(eq(schema.familyMembers.userId, userId), eq(schema.familyMembers.familyId, fresh.familyId)))
-          .get();
-        if (member) return { kind: 'member', familyId: fresh.familyId, capability: fresh.capability ?? 'player' };
-      }
+      if (fresh.kind === 'play' && fresh.acceptedBy === userId) return { kind: 'play', gameId: fresh.gameId };
       throw new HttpError(410, 'invite_gone');
     }
     if (Date.parse(fresh.expiresAt) <= nowMs) throw new HttpError(410, 'invite_gone');
@@ -159,21 +146,19 @@ export async function acceptInvitation(
       .set({ acceptedAt, acceptedBy: userId })
       .where(eq(schema.invitations.id, fresh.id))
       .run();
-
-    if (fresh.kind === 'member') {
-      const existing = tx
-        .select({ familyId: schema.familyMembers.familyId })
-        .from(schema.familyMembers)
-        .where(eq(schema.familyMembers.userId, userId))
-        .get();
-      if (existing) throw new HttpError(409, 'already_in_family');
-      const capability = fresh.capability ?? 'player';
-      tx.insert(schema.familyMembers)
-        .values({ familyId: fresh.familyId, userId, role: 'member', capability, joinedAt: acceptedAt })
+    // The invitee signed in on the open invitation; keep them allowed once it is accepted.
+    if (fresh.email) {
+      tx.insert(schema.allowedUsers)
+        .values({
+          email: fresh.email.trim().toLowerCase(),
+          role: 'player',
+          addedBy: fresh.inviterId,
+          addedAt: acceptedAt,
+        })
+        .onConflictDoNothing()
         .run();
-      return { kind: 'member', familyId: fresh.familyId, capability };
     }
-    if (!fresh.gameId) throw new HttpError(410, 'invite_gone');
+
     if (fresh.kind === 'play') {
       tx.insert(schema.gameGrants)
         .values({ gameId: fresh.gameId, userId, sourceInviteId: fresh.id })
@@ -189,10 +174,8 @@ export async function acceptInvitation(
 export function invitationResponse(invitation: typeof schema.invitations.$inferSelect) {
   return {
     id: invitation.id,
-    familyId: invitation.familyId,
     kind: invitation.kind,
     email: invitation.email,
-    capability: invitation.capability,
     gameId: invitation.gameId,
     roomId: invitation.roomId,
     inviterId: invitation.inviterId,

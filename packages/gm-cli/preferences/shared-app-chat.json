@@ -1,0 +1,15 @@
+{
+  "id": "shared-app-chat",
+  "date": "2026-12-11",
+  "quote": "i feel like ive seen a few/better chat UIs in our designs, make sure to consolidate all chat UI/UX",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2490#issuecomment-7636796586",
+  "scope": "role:ui",
+  "topic": "shared-app-chat",
+  "value": "shared-conversation-and-composer",
+  "owner_ticket": 2490,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review new app chat surfaces for reuse of the shared conversation and composer. The UI library gate checks shared control styles."
+  },
+  "status": "active"
+}

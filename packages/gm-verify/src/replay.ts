@@ -7,6 +7,7 @@ import type { ReplayResult as ReplayResultValue } from '@ogm/contracts';
 import { z } from 'zod';
 
 import { launch, openGame, type OpenedGame } from './browser.js';
+import { pageExceededMemory } from './browser-scope.js';
 import { serveStatic } from './server.js';
 
 const STEP_MS = 1000 / 60;
@@ -241,6 +242,7 @@ async function replayIn(input: ReplayBundle, options: ReplayOptions, directory: 
       })
       .catch(() => undefined);
     const completed = await withDeadline(operation, options.wallClockMs ?? DEFAULT_WALL_CLOCK_MS);
+    if (browser && (await pageExceededMemory(browser))) throw new Error('page exceeded 4 GB');
     return (
       completed ??
       ({
@@ -253,6 +255,9 @@ async function replayIn(input: ReplayBundle, options: ReplayOptions, directory: 
         durationMs: Math.max(0, Date.now() - startedAt),
       } satisfies ReplayResult)
     );
+  } catch (error) {
+    if (browser && (await pageExceededMemory(browser))) throw new Error('page exceeded 4 GB', { cause: error });
+    throw error;
   } finally {
     await game?.close().catch(() => undefined);
     await browser?.close().catch(() => undefined);

@@ -1,6 +1,20 @@
-import { FakeAudioBuffer, FakeAudioNode, FakeBufferSource, FakeGainNode } from './fake-nodes.js';
+import {
+  FakeAudioBuffer,
+  FakeAudioNode,
+  FakeBufferSource,
+  FakeGainNode,
+  FakeStereoPannerNode,
+  FakeBiquadFilterNode,
+} from './fake-nodes.js';
 
-export { FakeAudioBuffer, FakeAudioNode, FakeBufferSource, FakeGainNode } from './fake-nodes.js';
+export {
+  FakeAudioBuffer,
+  FakeAudioNode,
+  FakeBufferSource,
+  FakeGainNode,
+  FakeStereoPannerNode,
+  FakeBiquadFilterNode,
+} from './fake-nodes.js';
 
 export class FakeAudioContext extends EventTarget {
   state: AudioContextState | 'interrupted' = 'suspended';
@@ -8,6 +22,8 @@ export class FakeAudioContext extends EventTarget {
   sampleRate = 44_100;
   readonly destination = new FakeAudioNode();
   readonly gains: FakeGainNode[] = [];
+  readonly panners: FakeStereoPannerNode[] = [];
+  readonly filters: FakeBiquadFilterNode[] = [];
   readonly sources: FakeBufferSource[] = [];
   readonly buffers: FakeAudioBuffer[] = [];
   readonly decoded = new FakeAudioBuffer();
@@ -18,6 +34,18 @@ export class FakeAudioContext extends EventTarget {
     const gain = new FakeGainNode();
     this.gains.push(gain);
     return gain;
+  }
+
+  createStereoPanner(): FakeStereoPannerNode {
+    const panner = new FakeStereoPannerNode();
+    this.panners.push(panner);
+    return panner;
+  }
+
+  createBiquadFilter(): FakeBiquadFilterNode {
+    const filter = new FakeBiquadFilterNode();
+    this.filters.push(filter);
+    return filter;
   }
 
   createBufferSource(): FakeBufferSource {

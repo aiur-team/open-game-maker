@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 
 import type { AgreedScope } from '@ogm/contracts';
 import { migrate, openDb, schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { scopeSessions } from '../../src/scope/store.js';
 
 const at = '2026-11-01T18:00:00.000Z';
 const ids = {
-  family: 'f_87000000-0000-4000-8000-000000000001',
   creator: 'u_87000000-0000-4000-8000-000000000001',
   game: 'g_87000000-0000-4000-8000-000000000001',
   job: 'j_87000000-0000-4000-8000-000000000001',
@@ -21,11 +21,9 @@ const agreed = JSON.parse(
 function setup() {
   const { sqlite, db } = openDb(':memory:');
   migrate({ sqlite });
-  db.insert(schema.families).values({ id: ids.family, name: 'Family', ownerUserId: ids.creator, createdAt: at }).run();
   db.insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.creator,
       title: 'Game',
       visibility: 'private',
@@ -38,7 +36,6 @@ function setup() {
       id: ids.job,
       gameId: ids.game,
       branchId: 'main',
-      familyId: ids.family,
       creatorId: ids.creator,
       kind: 'scope',
       complexity: 1,
@@ -81,12 +78,8 @@ describe('scope session store revisions', () => {
     expect(session).toMatchObject({ status: 'open', revision: 0 });
 
     expect(scopeSessions.agree(db, ids.session, agreed, 'hash-1', at)).toBe(true);
-    expect(scopeSessions.beginRevision(db, ids.session, 1, at)).toMatchObject({
-      status: 'revising',
-      revision: 1,
-      scope: agreed,
-    });
-    expect(scopeSessions.beginRevision(db, ids.session, 1, at)).toMatchObject({ status: 'revising', revision: 1 });
+    // An existing session may already have been revising when the HTTP routes were retired.
+    db.update(schema.scopeSessions).set({ status: 'revising' }).where(eq(schema.scopeSessions.id, ids.session)).run();
 
     const revised = { ...agreed, revision: 2, title: 'Smaller Fox Workshop' };
     expect(scopeSessions.agree(db, ids.session, revised, 'hash-2', at)).toBe(true);
@@ -97,10 +90,10 @@ describe('scope session store revisions', () => {
     expect(scopeSessions.get(db, ids.session)).toMatchObject({ status: 'agreed', revision: 2, scope: revised });
   });
 
-  it('refuses a stale revision start and a skipped agreement', () => {
+  it('refuses a skipped agreement for an existing revision', () => {
     const { db } = setup();
     expect(scopeSessions.agree(db, ids.session, agreed, 'hash-1', at)).toBe(true);
-    expect(scopeSessions.beginRevision(db, ids.session, 2, at)).toBeNull();
+    db.update(schema.scopeSessions).set({ status: 'revising' }).where(eq(schema.scopeSessions.id, ids.session)).run();
     expect(scopeSessions.agree(db, ids.session, { ...agreed, revision: 3 }, 'hash-3', at)).toBe(false);
     expect(scopeSessions.revisions(db, ids.session)).toHaveLength(1);
   });

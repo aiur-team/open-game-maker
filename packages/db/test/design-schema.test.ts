@@ -2,19 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import { migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
-import { branches, designTransactions, editLeases, families, games } from '../src/schema/index.js';
+import { branches, designTransactions, editLeases, games } from '../src/schema/index.js';
 
 const createdAt = '2026-11-01T16:00:00.000Z';
 
 function seededDb() {
   const opened = openDb(':memory:');
   migrate({ sqlite: opened.sqlite });
-  opened.db.insert(families).values({ id: 'f_1', name: 'Family', ownerUserId: 'u_1', createdAt }).run();
   opened.db
     .insert(games)
     .values({
       id: 'g_1',
-      familyId: 'f_1',
       ownerId: 'u_1',
       title: 'Game',
       visibility: 'private',

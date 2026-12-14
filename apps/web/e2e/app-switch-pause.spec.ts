@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { installGameApi } from './support/mock-game-api';
-import { bridgeOrigin, bridgeState, gameFrame, setHidden } from './support/visibility';
+import { buildId, installGameApi } from './support/mock-game-api';
+import { bridgeState, gameFrame, setHidden } from './support/visibility';
 
 type SdkState = { tick: number; paused: boolean; counter: number };
 
@@ -29,24 +29,46 @@ test.beforeAll(async () => {
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the shell lifecycle is the same at every size');
+  // Keep outgoing telemetry out of Playwright's request interception while the document is being replaced.
+  // The pause, reload and restore still use the real shell and game frame.
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const sendBeacon = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url, data) => {
+      const target = new URL(url, location.href);
+      return (
+        (target.origin === location.origin && target.pathname === '/api/v1/telemetry/client-events') ||
+        sendBeacon(url, data)
+      );
+    };
+  });
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
-  await page.route(`${bridgeOrigin}/g/game/**/index.html*`, (route) =>
+  // Headless browsers may suspend animation frames in the cross-origin fixture iframe.
+  // Keep its simulation clock running so this test exercises the pause messages.
+  const frameClock =
+    '<script>window.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 16); window.cancelAnimationFrame = clearTimeout;</script>';
+  await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
     route.fulfill({
-      contentType: 'text/html',
-      body: '<html><body><script type="module" src="./solo-sdk-game.js"></script></body></html>',
+      contentType: 'application/octet-stream',
+      headers: { 'x-ogm-asset-content-type': 'text/html', 'x-ogm-transformed-integrity': 'identity' },
+      body: `<html><body>${frameClock}<script type="module" src="./solo-sdk-game.js"></script></body></html>`,
     }),
   );
-  await page.route(`${bridgeOrigin}/g/game/**/solo-sdk-game.js`, (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: bundle }),
+  await page.route('**/api/v1/artifacts/bytes/game/**/solo-sdk-game.js', (route) =>
+    route.fulfill({
+      contentType: 'application/octet-stream',
+      headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
+      body: bundle,
+    }),
   );
 });
 
 test('a pause made before switching apps is still there, with the game untouched, on return', async ({ page }) => {
   await openPlaying(page);
   await page.getByRole('button', { name: 'Menu' }).click({ force: true });
-  const paused = page.getByRole('dialog', { name: 'Paused' });
-  await expect(paused).toBeVisible();
+  const menu = page.getByRole('dialog', { name: 'Paused' });
+  await expect(menu).toBeVisible();
   await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
   const before = (await sdkState(page))!;
 
@@ -55,11 +77,12 @@ test('a pause made before switching apps is still there, with the game untouched
   // Long enough for a resumed game to run dozens of steps.
   await page.waitForTimeout(1_000);
 
-  await expect(paused).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   expect(await sdkState(page)).toEqual(before);
 
   // The next switch away ends with the tab evicted: the reload keeps that same pause and game.
   await setHidden(page, true);
+  await expectAwaySnapshot(page, before.counter);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
@@ -69,6 +92,14 @@ test('a pause made before switching apps is still there, with the game untouched
 
 test('switching apps mid-game pauses it, and only Resume starts it again', async ({ page }) => {
   await openPlaying(page);
+  const frame = gameFrame(page)!;
+  await frame.evaluate(() => {
+    (window as Window & { __menuResumes?: number }).__menuResumes = 0;
+    window.addEventListener('gm-menu-resume', () => {
+      const state = window as Window & { __menuResumes: number };
+      state.__menuResumes += 1;
+    });
+  });
   await setHidden(page, true);
   await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
   const left = (await sdkState(page))!;
@@ -78,8 +109,38 @@ test('switching apps mid-game pauses it, and only Resume starts it again', async
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   expect(await sdkState(page)).toEqual(left);
 
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' }).click();
+  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' }).click({ force: true });
   await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThan(left.counter);
+  expect(await frame.evaluate(() => (window as Window & { __menuResumes: number }).__menuResumes)).toBe(1);
+});
+
+test('a game requests the host pause menu and resumes from it', async ({ page }) => {
+  await openPlaying(page);
+  const frame = gameFrame(page)!;
+  const supported = await frame.evaluate(() => {
+    (window as Window & { __menuResumes?: number }).__menuResumes = 0;
+    window.addEventListener('gm-menu-resume', () => {
+      const state = window as Window & { __menuResumes: number };
+      state.__menuResumes += 1;
+    });
+    const runtime = (
+      window as Window & {
+        __pauseFixture: { host: { capabilities: Set<string>; requestPause(): void } };
+      }
+    ).__pauseFixture;
+    if (!runtime.host.capabilities.has('host.pause')) return false;
+    runtime.host.requestPause();
+    return true;
+  });
+  expect(supported).toBe(true);
+  const dialog = page.getByRole('dialog', { name: 'Paused' });
+  await expect(dialog).toBeVisible();
+  await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
+  const paused = (await sdkState(page))!;
+  expect(await frame.evaluate(() => (window as Window & { __menuResumes: number }).__menuResumes)).toBe(0);
+  await dialog.getByRole('button', { name: 'Resume' }).click({ force: true });
+  await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThan(paused.counter);
+  await expect.poll(() => frame.evaluate(() => (window as Window & { __menuResumes: number }).__menuResumes)).toBe(1);
 });
 
 test('a tab reloaded in the background comes back paused where the player left it', async ({ page }) => {
@@ -87,8 +148,7 @@ test('a tab reloaded in the background comes back paused where the player left i
   await setHidden(page, true);
   await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
   const left = (await sdkState(page))!;
-  // The SDK's save from the pause reaches the shell before the tab goes.
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('ogm.away.game'))).toContain('"counter"');
+  await expectAwaySnapshot(page, left.counter, 30_000);
 
   // The browser recreates an evicted tab while it is still in the background; the player opens it after.
   await page.addInitScript(() => {
@@ -106,6 +166,7 @@ test('a tab reloaded in the background comes back paused where the player left i
 
   // Evicted again before the player resumes: the same game comes back once more.
   await setHidden(page, true);
+  await expectAwaySnapshot(page, left.counter);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   await expect.poll(async () => (await sdkState(page))?.counter).toBe(left.counter);
@@ -118,10 +179,19 @@ test('a tab reloaded in the background comes back paused where the player left i
   expect(await page.evaluate(() => sessionStorage.getItem('ogm.away.game'))).toContain('"counter"');
 });
 
+async function expectAwaySnapshot(page: Page, counter: number, timeout = 15_000): Promise<void> {
+  // An older save or empty pause marker can be present before the SDK's current save reaches the shell.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('ogm.away.game') ?? 'null')), { timeout })
+    .toMatchObject({ buildId, save: { saveSchemaVersion: 1, data: { counter } } });
+}
+
 async function openPlaying(page: Page): Promise<void> {
   await page.goto('/g/game?test');
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   await expect.poll(async () => (await sdkState(page))?.counter ?? 0, { timeout: 15_000 }).toBeGreaterThan(10);
+  // The shell saw the game's first frame: no stall reload can replace the frame mid-test.
+  await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
 }
 
 async function sdkState(page: Page): Promise<SdkState | undefined> {

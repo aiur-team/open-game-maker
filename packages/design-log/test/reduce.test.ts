@@ -276,3 +276,46 @@ describe('reduce', () => {
     expect(elapsed).toBeLessThan(500);
   });
 });
+
+it('resets entity membership while retaining unrelated property overrides', () => {
+  const reset: EditorCommand = { op: 'invoke', command: 'entity.reset', args: { entityId: ids.entity } };
+  const working = reduceCommands([
+    { rev: 1, command: { op: 'set', control: 'door.locked', targets: [ids.entity], value: true } },
+    { rev: 2, command: { op: 'invoke', command: 'entity.delete', args: { entityId: ids.entity } } },
+    { rev: 3, command: reset },
+  ]);
+  expect(working.entityOps[ids.entity]).toBeUndefined();
+  expect(working.entries[`door.locked@${ids.entity}`]?.value).toBe(true);
+});
+
+it('discards membership and associated overrides for a reset creator-added entity', () => {
+  const id = 'e_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+  const working = reduceCommands([
+    {
+      rev: 1,
+      command: {
+        op: 'invoke',
+        command: 'entity.create',
+        args: { entityId: id, prefab: 'door', parent: 'level_1', props: {} },
+      },
+    },
+    { rev: 2, command: { op: 'set', control: 'door.locked', targets: [id], value: true } },
+    { rev: 3, command: { op: 'invoke', command: 'entity.reset', args: { entityId: id } } },
+  ]);
+  expect(working.entityOps[id]).toBeUndefined();
+  expect(working.entries[`door.locked@${id}`]).toBeUndefined();
+});
+
+it('folds undo and redo of a membership reset without losing a separate override', () => {
+  const commands: Array<{ rev: number; command: EditorCommand }> = [
+    { rev: 1, command: { op: 'set', control: 'door.locked', targets: [ids.entity], value: true } },
+    { rev: 2, command: { op: 'invoke', command: 'entity.delete', args: { entityId: ids.entity } } },
+    { rev: 3, command: { op: 'invoke', command: 'entity.reset', args: { entityId: ids.entity } } },
+    { rev: 4, command: { op: 'invoke', command: 'entity.delete', args: { entityId: ids.entity } } },
+  ];
+  expect(reduceCommands(commands).entityOps[ids.entity]?.kind).toBe('delete');
+  commands.push({ rev: 5, command: { op: 'invoke', command: 'entity.reset', args: { entityId: ids.entity } } });
+  const redone = reduceCommands(commands);
+  expect(redone.entityOps[ids.entity]).toBeUndefined();
+  expect(redone.entries[`door.locked@${ids.entity}`]?.value).toBe(true);
+});

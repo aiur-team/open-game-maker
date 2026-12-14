@@ -6,16 +6,28 @@ export interface MusicOptions {
   loop?: [number, number];
 }
 
+export interface MusicStem {
+  id: string;
+  gain?: number;
+  pan?: number;
+}
+
 interface Track {
   name: string;
   source: AudioBufferSourceNode;
   gain: GainNode;
 }
 
+const LOOP_EDGE_FADE_SECONDS = 0.005;
+const loopBuffers = new WeakMap<AudioBuffer, Map<string, AudioBuffer>>();
+
+type MusicRequest = { stems: MusicStem[]; options: MusicOptions; key: string };
+
 export class MusicPlayer {
   private readonly introDone = new Set<string>();
-  private current: Track | null = null;
-  private wanted: { id: string; options: MusicOptions } | null = null;
+  private current: Track[] = [];
+  private currentKey: string | null = null;
+  private wanted: MusicRequest | null = null;
   private generation = 0;
 
   constructor(
@@ -25,20 +37,26 @@ export class MusicPlayer {
   ) {}
 
   play(id: string | null, options: MusicOptions = {}): void {
-    this.wanted = id ? { id, options } : null;
-    if (id && this.current?.name === id) return;
+    this.playStems(id ? [{ id }] : [], options);
+  }
+
+  playStems(stems: MusicStem[], options: MusicOptions = {}): void {
+    const layers = stems.map((stem) => ({ ...stem }));
+    const key = JSON.stringify({ layers, vol: options.vol, loop: options.loop });
+    this.wanted = layers.length === 0 ? null : { stems: layers, options, key };
+    if (this.wanted && this.currentKey === key) return;
     this.generation += 1;
     const fade = options.fade ?? 1.2;
     this.endCurrent(fade);
-    if (id && this.context.state === 'running') void this.start(id, options, this.generation);
+    if (this.wanted && this.context.state === 'running')
+      void this.start(this.wanted.stems, this.wanted.options, key, this.generation);
   }
 
   replay(): void {
-    if (!this.wanted || this.context.state !== 'running') return;
-    if (this.current?.name === this.wanted.id) return;
+    if (!this.wanted || this.context.state !== 'running' || this.currentKey === this.wanted.key) return;
     this.generation += 1;
     this.endCurrent(0.8);
-    void this.start(this.wanted.id, this.wanted.options, this.generation);
+    void this.start(this.wanted.stems, this.wanted.options, this.wanted.key, this.generation);
   }
 
   stop(): void {
@@ -47,30 +65,73 @@ export class MusicPlayer {
     this.endCurrent(0);
   }
 
-  private async start(id: string, options: MusicOptions, generation: number): Promise<void> {
-    const buffer = await this.bank.load(id);
-    if (!buffer || generation !== this.generation || this.context.state !== 'running') return;
+  private async start(stems: MusicStem[], options: MusicOptions, key: string, generation: number): Promise<void> {
+    const buffers = await Promise.all(stems.map(async (stem) => ({ stem, buffer: await this.bank.load(stem.id) })));
+    if (generation !== this.generation || this.context.state !== 'running') return;
 
     const { fade = 1.2, vol = 1, loop } = options;
-    const source = this.context.createBufferSource();
-    const gain = this.context.createGain();
-    source.buffer = buffer;
-    source.loop = true;
-    if (loop) [source.loopStart, source.loopEnd] = loop;
-    gain.gain.value = 0;
-    gain.gain.setTargetAtTime(vol, this.context.currentTime, fade / 4);
-    source.connect(gain).connect(this.bus);
-    source.start(0, loop && this.introDone.has(id) ? loop[0] : 0);
-    this.introDone.add(id);
-    this.current = { name: id, source, gain };
+    const tracks: Track[] = [];
+    for (const { stem, buffer } of buffers) {
+      if (!buffer) continue;
+      const source = this.context.createBufferSource();
+      const gain = this.context.createGain();
+      source.buffer = smoothLoopEdges(this.context, buffer, loop);
+      source.loop = true;
+      if (loop) [source.loopStart, source.loopEnd] = loop;
+      gain.gain.value = 0;
+      gain.gain.setTargetAtTime(vol * (stem.gain ?? 1), this.context.currentTime, Math.max(fade / 4, 0.001));
+      source.connect(gain);
+      if (stem.pan !== undefined) {
+        const panner = this.context.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, stem.pan));
+        gain.connect(panner).connect(this.bus);
+      } else gain.connect(this.bus);
+      source.start(0, loop && this.introDone.has(stem.id) ? loop[0] : 0);
+      this.introDone.add(stem.id);
+      tracks.push({ name: stem.id, source, gain });
+    }
+    if (tracks.length === 0) return;
+    this.current = tracks;
+    this.currentKey = key;
   }
 
   private endCurrent(fade: number): void {
-    if (!this.current) return;
     const old = this.current;
-    this.current = null;
-    old.gain.gain.cancelScheduledValues(this.context.currentTime);
-    old.gain.gain.setTargetAtTime(0, this.context.currentTime, Math.max(fade / 4, 0.001));
-    old.source.stop(this.context.currentTime + fade * 2);
+    this.current = [];
+    this.currentKey = null;
+    for (const track of old) {
+      track.gain.gain.cancelScheduledValues(this.context.currentTime);
+      track.gain.gain.setTargetAtTime(0, this.context.currentTime, Math.max(fade / 4, 0.001));
+      track.source.stop(this.context.currentTime + fade * 2);
+    }
   }
+}
+
+/** Remove MP3 decoder padding discontinuities at the repeated loop edge. */
+function smoothLoopEdges(context: AudioContext, buffer: AudioBuffer, loop?: [number, number]): AudioBuffer {
+  const start = loop?.[0] ?? 0;
+  const end = loop?.[1] ?? buffer.duration;
+  const key = `${start}:${end}`;
+  let variants = loopBuffers.get(buffer);
+  const cached = variants?.get(key);
+  if (cached) return cached;
+  const fadeSamples = Math.max(1, Math.round(LOOP_EDGE_FADE_SECONDS * buffer.sampleRate));
+  const startSample = Math.max(0, Math.min(buffer.length, Math.round(start * buffer.sampleRate)));
+  const endSample = Math.max(startSample, Math.min(buffer.length, Math.round(end * buffer.sampleRate)));
+  const copy = context.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    const original = buffer.getChannelData(channel);
+    const samples = copy.getChannelData(channel);
+    samples.set(original);
+    for (let i = 0; i < fadeSamples && startSample + i < endSample; i += 1) {
+      const edgeGain = i / fadeSamples;
+      samples[startSample + i]! *= edgeGain;
+      const tail = endSample - 1 - i;
+      if (tail >= startSample) samples[tail]! *= edgeGain;
+    }
+  }
+  variants ??= new Map();
+  variants.set(key, copy);
+  loopBuffers.set(buffer, variants);
+  return copy;
 }

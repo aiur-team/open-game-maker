@@ -1,0 +1,13 @@
+.ogm-preview-license {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 0 7px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 11px;
+  background: var(--catalogue-dark-overlay);
+  color: var(--ogm-ink-ink);
+  font: 800 11px/1 var(--ogm-font-body);
+}

@@ -57,6 +57,31 @@ def legendary(g):
     ]
 
 
+def hit_spark(g, direction=(1.0, 0.0), tier='medium'):
+    """A one-shot directional hit flash and debris burst; direction is horizontal X/Z."""
+    scales = {'small': 0.65, 'medium': 1.0, 'large': 1.4}
+    if tier not in scales:
+        raise ValueError("tier must be 'small', 'medium', or 'large'")
+    dx, dz = direction
+    length = (dx * dx + dz * dz) ** 0.5
+    if not length:
+        raise ValueError('direction must be non-zero')
+    dx, dz = dx / length, dz / length
+    s = scales[tier]
+    return [
+        g.node('hit-flash', T + 'Star.png', life=(8, 8), every=1, maxgen=1,
+               scale_ease=((0.25 * s, 0.25 * s), (1.8 * s, 1.8 * s)),
+               c0=(255, 245, 190, 255), c1=(255, 95, 30, 0)),
+        g.node('hit-sparks', T + 'Particle_Hard.png', life=(10, 18), every=0.25, maxgen=12,
+               sphere=(0, 0.08 * s),
+               vel=((dx * 0.12 * s - 0.035 * s, dx * 0.12 * s + 0.035 * s),
+                    (0.015 * s, 0.10 * s),
+                    (dz * 0.12 * s - 0.035 * s, dz * 0.12 * s + 0.035 * s)),
+               grav=0.003 * s, scale=(0.06 * s, 0.12 * s),
+               c0=(255, (190, 255), (70, 145), 255), c1=(255, 65, 15, 0), fadeout=7),
+    ]
+
+
 def write_all(outdir):
     g = Generator()
     out = Path(outdir)
@@ -69,6 +94,7 @@ def write_all(outdir):
     g.project(out / 'torch.efkproj', campfire(g, size=0.55, sparks=6), end=240)
     g.project(out / 'cast.efkproj', cast(g), end=60, loop=False)
     g.project(out / 'legendary.efkproj', legendary(g), end=240)
+    g.project(out / 'hit-spark.efkproj', hit_spark(g), end=36, loop=False)
     return sorted(out.glob('*.efkproj'))
 
 

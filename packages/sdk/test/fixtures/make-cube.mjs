@@ -24,7 +24,7 @@ binary.set(compressedPositions);
 binary.set(compressedIndices, indexOffset);
 
 const gltf = {
-  asset: { version: '2.0', generator: 'Open Game Maker 2000 test fixture' },
+  asset: { version: '2.0', generator: 'Open Game Maker test fixture' },
   extensionsUsed: ['EXT_meshopt_compression'],
   extensionsRequired: ['EXT_meshopt_compression'],
   scene: 0,

@@ -1,0 +1,16 @@
+{
+  "id": "disliked-look-five-renders",
+  "date": "2026-11-15",
+  "quote": "i don't like the smiles, send me 5 variations rendered. i also want many variations on screen at any time. random one chosen for each blob",
+  "source": "https://github.com/its-everdred/open-games/issues/473",
+  "scope": "all",
+  "topic": "review-option-count",
+  "value": "five-in-game-renders-per-screen",
+  "owner_ticket": 1709,
+  "check": {
+    "kind": "review-only",
+    "reason": "Whether the options are rendered in the actual game and separated per screen requires reviewing the media."
+  },
+  "status": "superseded",
+  "superseded_by": "review-option-count"
+}

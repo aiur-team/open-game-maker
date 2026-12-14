@@ -1,0 +1,268 @@
+.build-order {
+  --aiur-color-fg: var(--ogm-ink-ink);
+  --aiur-color-muted: var(--ogm-ink-muted);
+  --aiur-color-faint: var(--ogm-ink-muted);
+  --aiur-color-surface: var(--ogm-glass-fill);
+  --aiur-color-surface-2: var(--ogm-glass-fill-strong);
+  --aiur-color-bg-app: var(--ogm-ground-night);
+  --aiur-color-line: var(--ogm-ink-rule);
+  --aiur-color-line-strong: var(--ogm-ink-rule);
+  --aiur-color-hairline: var(--ogm-ink-rule);
+  --aiur-color-accent: var(--ogm-role-working);
+  --aiur-color-accent-ink: var(--ogm-ink-dark);
+  --aiur-color-accent-soft: var(--ogm-glass-fill-strong);
+  --aiur-color-good: var(--ogm-role-go);
+  --aiur-color-attention: var(--ogm-role-needs-you);
+  --aiur-color-attention-ink: var(--ogm-ink-dark);
+  --aiur-color-attention-soft: var(--ogm-glass-fill-strong);
+  --aiur-color-blocking: var(--ogm-role-danger);
+  --aiur-color-blocking-ink: var(--ogm-ink-dark);
+  --aiur-color-blocking-soft: var(--ogm-glass-fill-strong);
+  --aiur-color-super: var(--ogm-role-agents);
+  --aiur-color-super-ink: var(--ogm-ink-dark);
+  --aiur-color-super-soft: var(--ogm-glass-fill-strong);
+  --aiur-color-focus: var(--ogm-role-focus);
+  --aiur-radius-lg: var(--ogm-radius-lg);
+  --aiur-radius-md: var(--ogm-radius-md);
+  --aiur-radius-pill: var(--ogm-radius-pill);
+  --aiur-space-1: var(--ogm-space-1);
+  --aiur-space-2: var(--ogm-space-2);
+  --aiur-space-3: var(--ogm-space-3);
+  --aiur-space-4: var(--ogm-space-4);
+  --aiur-font-body: var(--ogm-font-body);
+  --aiur-font-display: var(--ogm-font-display);
+  --aiur-font-mono: var(--ogm-font-body);
+  --aiur-text-xs: 11px;
+  --aiur-text-sm: 13px;
+  --aiur-text-md: 16px;
+  --aiur-text-lg: 20px;
+  --aiur-motion-fast: var(--ogm-motion-ease-duration);
+  --aiur-ease-standard: var(--ogm-motion-ease);
+  min-width: 0;
+}
+.build-order-header {
+  display: flex;
+  align-items: center;
+  gap: var(--ogm-space-3);
+}
+.build-order-title-desktop {
+  display: none;
+}
+.build-order .aiur-bo-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+}
+.build-order-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ogm-space-3);
+  padding: var(--ogm-space-4);
+}
+.build-order-map {
+  position: relative;
+  min-width: 0;
+}
+.build-order-connections {
+  display: none;
+}
+.build-order-connections[data-direction='vertical'] {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--ogm-ink-muted);
+  stroke-width: 2px;
+}
+.build-order-connections[data-direction='vertical'] [data-state='cleared'] {
+  color: var(--ogm-role-go);
+  stroke: currentColor;
+  stroke-dasharray: none;
+}
+.build-order-connections[data-direction='vertical'] :is([data-state='blocking'], [data-state='terminal_unsatisfied']) {
+  color: var(--ogm-role-danger);
+  stroke: currentColor;
+  stroke-dasharray: none;
+}
+.build-order-connections[data-direction='vertical'] [data-state='unknown'] {
+  stroke-dasharray: 6 6;
+}
+.build-order-connections[data-direction='vertical'] marker path {
+  fill: currentColor;
+  stroke: none;
+}
+@media (min-width: 900px) {
+  .build-order-title-phone {
+    display: none;
+  }
+  .build-order-title-desktop {
+    display: inline;
+  }
+  .build-order-connections {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--ogm-ink-muted);
+    stroke-width: 2px;
+    stroke-dasharray: 6 6;
+  }
+  .build-order-connections [data-state='cleared'] {
+    stroke: var(--ogm-role-go);
+    stroke-dasharray: none;
+  }
+  .build-order-connections [data-state='blocking'],
+  .build-order-connections [data-state='terminal_unsatisfied'] {
+    stroke: var(--ogm-role-danger);
+  }
+  .build-order-content:has(.build-order-detail) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 30%);
+    gap: var(--ogm-space-4);
+    align-items: start;
+  }
+}
+
+/* Aiur owns the content; lay its ticket rows out as the Glass phase cards. */
+.build-order .aiur-bo-phase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ogm-space-2);
+  margin-block: var(--ogm-space-4);
+}
+.build-order .aiur-bo-phase h4 {
+  margin: 0;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-title-font);
+}
+.build-order .aiur-bo-phase-lane h5 {
+  margin: 0 0 var(--ogm-space-2);
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-title-font);
+}
+@media (max-width: 899px) {
+  .build-order .aiur-bo-phase {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .build-order .aiur-bo-phase h4 {
+    grid-column: 1 / -1;
+  }
+  .build-order .aiur-bo-phase-lane,
+  .build-order .aiur-bo-phase-lane .aiur-bo-table-wrap,
+  .build-order .aiur-bo-phase-lane .aiur-bo-table,
+  .build-order .aiur-bo-phase-lane .aiur-bo-table tbody {
+    display: contents;
+  }
+  .build-order .aiur-bo-phase-lane h5 {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .build-order .aiur-bo-tickets {
+    display: grid;
+    grid-template-columns: repeat(var(--bo-phases), minmax(200px, 1fr));
+    grid-template-rows: auto auto repeat(var(--bo-lanes), minmax(150px, auto));
+    gap: var(--ogm-space-3);
+    align-items: start;
+    overflow-x: auto;
+  }
+  .build-order .aiur-bo-tickets > h3 {
+    grid-column: 1 / -1;
+  }
+  .build-order .aiur-bo-phase {
+    display: grid;
+    grid-row: 2 / span calc(var(--bo-lanes) + 1);
+    grid-template-rows: subgrid;
+    margin: 0;
+  }
+  .build-order .aiur-bo-phase-lane {
+    grid-row: var(--bo-lane-row);
+  }
+  .build-order .aiur-bo-phase .aiur-bo-table tbody {
+    grid-template-columns: 1fr;
+  }
+}
+.build-order .aiur-bo-table,
+.build-order .aiur-bo-table tbody {
+  display: block;
+  width: 100%;
+}
+.build-order .aiur-bo-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.build-order .aiur-bo-table tbody {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ogm-space-2);
+}
+.build-order .aiur-bo-table tr {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ogm-space-1);
+  padding: var(--ogm-space-3);
+  border: 1px solid var(--ogm-ink-rule);
+  border-radius: var(--ogm-radius-md);
+  background: var(--ogm-glass-fill);
+}
+.build-order .aiur-bo-table tr[data-selected='true'] {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-agents);
+}
+.build-order .aiur-bo-table tr[data-status='done'],
+.build-order .aiur-bo-table tr[data-status='closed'] {
+  opacity: 0.72;
+}
+.build-order .aiur-bo-table td:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.build-order .aiur-bo-complexity {
+  display: grid;
+  place-items: center;
+  width: var(--ogm-space-5);
+  height: var(--ogm-space-5);
+  border: 1px solid var(--ogm-ink-muted);
+  border-radius: var(--ogm-radius-pill);
+}
+.build-order [data-compact='true'] .aiur-bo-table td:nth-child(n + 3):nth-child(-n + 7),
+.build-order [data-compact='true'] .aiur-bo-ticket-id {
+  display: none;
+}
+.build-order .aiur-bo-table td {
+  display: block;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.build-order .aiur-bo-table td:nth-child(2) {
+  font: var(--ogm-component-row-title-font);
+}
+.build-order .aiur-bo-ticket-link {
+  color: var(--ogm-ink-ink);
+}
+.build-order .aiur-bo-table td:nth-child(3)::before {
+  content: 'Epic: ';
+}
+.build-order .aiur-bo-table td:nth-child(4)::before {
+  content: 'Feature: ';
+}
+.build-order .aiur-bo-table td:nth-child(5)::before {
+  content: 'Lane: ';
+}
+.build-order .aiur-bo-table td:nth-child(6)::before {
+  content: 'Wave: ';
+}
+.build-order .aiur-bo-table td:nth-child(7)::before {
+  content: 'Kind: ';
+}

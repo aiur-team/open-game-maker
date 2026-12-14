@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  AiurHttpError,
+  MAX_REPLAY_BEHIND,
+  SLOW_READ_MS,
   subscribeEvents,
   type AiurClient,
   type EventRecord,
@@ -37,6 +40,10 @@ class FakeChannel implements PhoenixChannelLike {
   pushRecord(payload: unknown): void {
     for (const callback of this.handlers.get('record') ?? []) callback(payload);
   }
+
+  pushHeartbeat(headSeq: number): void {
+    for (const callback of this.handlers.get('heartbeat') ?? []) callback({ head_seq: headSeq, observed_at: 'x' });
+  }
 }
 
 class FakeSocket implements PhoenixSocketLike {
@@ -67,11 +74,29 @@ class FakeSocket implements PhoenixSocketLike {
   }
 }
 
-function fakeClient(eventsToken = vi.fn().mockResolvedValue({ token: 'token', expires_in_seconds: 300 })): AiurClient {
+function headPage(head: number) {
+  return { records: [], oldest_seq: 1, head_seq: head, epoch: 'e1', instance: 'local' };
+}
+
+function fakeClient(
+  eventsToken = vi.fn().mockResolvedValue({ token: 'token', expires_in_seconds: 300 }),
+  events = vi.fn().mockResolvedValue(headPage(1000)),
+): AiurClient {
   return {
     baseUrl: 'http://127.0.0.1:4000',
     eventsToken,
+    events,
   } as unknown as AiurClient;
+}
+
+function collectSockets() {
+  const sockets: FakeSocket[] = [];
+  const socketFactory = (_url: string, _params: unknown, joinPayload: Record<string, unknown>) => {
+    const socket = new FakeSocket(joinPayload);
+    sockets.push(socket);
+    return socket;
+  };
+  return { sockets, socketFactory };
 }
 
 function exportedEvent(seq: number): EventRecord {
@@ -308,5 +333,185 @@ describe('subscribeEvents', () => {
 
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'feature_disabled' }));
     expect(sockets).toHaveLength(1);
+  });
+
+  // #1554: a join from a stale cursor made the games daemon replay and decode its whole journal on every reconnect.
+  it('reads the head without a cursor and joins at head, as a reset, when the cursor is far behind', async () => {
+    const { sockets, socketFactory } = collectSockets();
+    const events = vi.fn().mockResolvedValue(headPage(52_000));
+    const onReset = vi.fn();
+    const controller = new AbortController();
+    const promise = subscribeEvents(
+      fakeClient(undefined, events),
+      {
+        after: 0,
+        patterns: ['ticket.*.lifecycle.changed'],
+        onRecord: vi.fn(),
+        onReset,
+        onError: vi.fn(),
+        signal: controller.signal,
+      },
+      { socketFactory, sleep: async () => undefined },
+    );
+    await until(() => sockets.length === 1);
+
+    expect(events).toHaveBeenCalledWith(undefined, 1, ['ticket.*.lifecycle.changed']);
+    expect(onReset).toHaveBeenCalledWith({ oldest_seq: 1, head_seq: 52_000, epoch: 'e1' });
+    expect(sockets[0]!.channelInstance.joinPayload).toEqual({ after: 52_000, topics: ['ticket.*.lifecycle.changed'] });
+    controller.abort();
+    await promise;
+  });
+
+  it('replays a cursor that is close behind head instead of skipping it', async () => {
+    const { sockets, socketFactory } = collectSockets();
+    const onReset = vi.fn();
+    const controller = new AbortController();
+    const promise = subscribeEvents(
+      fakeClient(undefined, vi.fn().mockResolvedValue(headPage(10 + MAX_REPLAY_BEHIND))),
+      { after: 10, patterns: [], onRecord: vi.fn(), onReset, onError: vi.fn(), signal: controller.signal },
+      { socketFactory, sleep: async () => undefined },
+    );
+    await until(() => sockets.length === 1);
+
+    expect(onReset).not.toHaveBeenCalled();
+    expect(sockets[0]!.channelInstance.joinPayload).toMatchObject({ after: 10 });
+    controller.abort();
+    await promise;
+  });
+
+  // A rare topic matches nothing for hours; without heartbeats the cursor stays at its last match and every rejoin
+  // rescans everything since.
+  it('advances to the previous heartbeat head, reports it, and rejoins there', async () => {
+    const { sockets, socketFactory } = collectSockets();
+    const onPosition = vi.fn();
+    const controller = new AbortController();
+    const promise = subscribeEvents(
+      fakeClient(),
+      {
+        after: 10,
+        patterns: [],
+        onRecord: vi.fn(),
+        onReset: vi.fn(),
+        onPosition,
+        onError: vi.fn(),
+        signal: controller.signal,
+      },
+      { socketFactory, sleep: async () => undefined },
+    );
+    await until(() => sockets.length === 1);
+    const channel = sockets[0]!.channelInstance;
+    channel.pushHeartbeat(400);
+    expect(onPosition).not.toHaveBeenCalled();
+    channel.pushHeartbeat(450);
+    channel.pushHeartbeat(450);
+    expect(onPosition.mock.calls).toEqual([[400], [450]]);
+
+    channel.pushRecord({ type: 'auth_expiring', in_ms: 30000 });
+    await until(() => sockets.length === 2);
+    expect(sockets[1]!.channelInstance.joinPayload).toMatchObject({ after: 450 });
+    controller.abort();
+    await promise;
+  });
+
+  it('waits out the backoff before joining when the head read is slow', async () => {
+    const { sockets, socketFactory } = collectSockets();
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    let clock = 0;
+    const events = vi.fn(async () => {
+      clock += SLOW_READ_MS + 1;
+      return headPage(1000);
+    });
+    const controller = new AbortController();
+    const promise = subscribeEvents(
+      fakeClient(undefined, events),
+      { after: 990, patterns: [], onRecord: vi.fn(), onReset: vi.fn(), onError: vi.fn(), signal: controller.signal },
+      { socketFactory, sleep, random: () => 0.5, now: () => clock },
+    );
+    await until(() => sockets.length === 1);
+
+    expect(sleep).toHaveBeenCalledWith(1000, controller.signal);
+    controller.abort();
+    await promise;
+  });
+
+  // After a journal reset, a cursor past head names records that no longer exist: join at the new head.
+  it('joins at head, as a reset, when the cursor is ahead of head', async () => {
+    const { sockets, socketFactory } = collectSockets();
+    const onReset = vi.fn();
+    const controller = new AbortController();
+    const promise = subscribeEvents(
+      fakeClient(undefined, vi.fn().mockResolvedValue(headPage(1000))),
+      { after: 5000, patterns: [], onRecord: vi.fn(), onReset, onError: vi.fn(), signal: controller.signal },
+      { socketFactory, sleep: async () => undefined },
+    );
+    await until(() => sockets.length === 1);
+
+    expect(onReset).toHaveBeenCalledWith({ oldest_seq: 1, head_seq: 1000, epoch: 'e1' });
+    expect(sockets[0]!.channelInstance.joinPayload).toMatchObject({ after: 1000 });
+    controller.abort();
+    await promise;
+  });
+
+  it('reports a failed head read, backs off and retries before joining', async () => {
+    const { sockets, socketFactory } = collectSockets();
+    const onError = vi.fn();
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const events = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(headPage(1000));
+    const controller = new AbortController();
+    const promise = subscribeEvents(
+      fakeClient(undefined, events),
+      { after: 990, patterns: [], onRecord: vi.fn(), onReset: vi.fn(), onError, signal: controller.signal },
+      { socketFactory, sleep, random: () => 0.5 },
+    );
+    await until(() => sockets.length === 1);
+
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'timeout' }));
+    expect(sleep).toHaveBeenCalledWith(1000, controller.signal);
+    expect(events).toHaveBeenCalledTimes(2);
+    controller.abort();
+    await promise;
+  });
+
+  it('forgets the heartbeat head seen before a reset', async () => {
+    const { sockets, socketFactory } = collectSockets();
+    const onPosition = vi.fn();
+    const controller = new AbortController();
+    const promise = subscribeEvents(
+      fakeClient(),
+      {
+        after: 990,
+        patterns: [],
+        onRecord: vi.fn(),
+        onReset: vi.fn(),
+        onPosition,
+        onError: vi.fn(),
+        signal: controller.signal,
+      },
+      { socketFactory, sleep: async () => undefined },
+    );
+    await until(() => sockets.length === 1);
+    const channel = sockets[0]!.channelInstance;
+    channel.pushHeartbeat(5000);
+    channel.pushRecord({ type: 'reset', oldest_seq: 1, head_seq: 20, epoch: 'e2' });
+    channel.pushHeartbeat(30);
+    expect(onPosition).not.toHaveBeenCalled();
+    channel.pushHeartbeat(40);
+    expect(onPosition.mock.calls).toEqual([[30]]);
+    controller.abort();
+    await promise;
+  });
+
+  it('stops for good when the head read says the feed is disabled', async () => {
+    const { sockets, socketFactory } = collectSockets();
+    const onError = vi.fn();
+    const events = vi.fn().mockRejectedValue(new AiurHttpError(404, 'feature_disabled', 'disabled', 'games'));
+    await subscribeEvents(
+      fakeClient(undefined, events),
+      { after: 0, patterns: [], onRecord: vi.fn(), onReset: vi.fn(), onError, signal: new AbortController().signal },
+      { socketFactory, sleep: async () => undefined },
+    );
+
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'feature_disabled' }));
+    expect(sockets).toHaveLength(0);
   });
 });

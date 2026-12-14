@@ -6,6 +6,8 @@ type TrailerGame = Pick<GameSummary, 'trailerUrl'>;
 
 // The selecting gesture starts the same element that GameTrailer later adopts on iOS.
 const videos = new Map<string, HTMLVideoElement>();
+// Retired trailers still fading out: their last frame can still be copied.
+const fading = new Map<string, HTMLVideoElement>();
 const gains = new WeakMap<HTMLVideoElement, GainNode>();
 const fadeSeconds = 0.6;
 let selectedUrl: string | undefined;
@@ -24,6 +26,7 @@ function preserve(video: HTMLVideoElement): void {
 
 function retire(url: string, video: HTMLVideoElement): void {
   videos.delete(url);
+  fading.set(url, video);
   const gain = gains.get(video);
   if (gain) ramp(gain, 0, fadeSeconds);
   preserve(video);
@@ -31,6 +34,7 @@ function retire(url: string, video: HTMLVideoElement): void {
     () => {
       video.pause();
       video.remove();
+      if (fading.get(url) === video) fading.delete(url);
       gain?.disconnect();
     },
     fadeSeconds * 1000 + 200,
@@ -66,6 +70,12 @@ export function trailerVideo(url: string): HTMLVideoElement {
     videos.set(url, video);
   }
   return video;
+}
+
+/** The trailer's element only if it has shown a frame; never creates one. */
+export function playedTrailer(url: string): HTMLVideoElement | undefined {
+  const video = videos.get(url) ?? fading.get(url);
+  return video?.hasAttribute('data-playing') ? video : undefined;
 }
 
 export function activeTrailerUrl(game: TrailerGame): string | undefined {

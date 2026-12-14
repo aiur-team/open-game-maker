@@ -41,13 +41,37 @@ export async function serveBlob(
     return { status: 403, headers: { 'Cache-Control': 'no-store' } };
   }
 
-  const opened = await store.open(request.hash);
+  return serveOpenedBlob(store, request.hash, 'public, max-age=31536000, immutable');
+}
+
+/** Call only after the requesting principal has been authorized for this specific hash. */
+export async function serveAuthorizedBlob(
+  store: BlobStore,
+  hash: BlobHash,
+): Promise<{
+  status: 200 | 404;
+  headers: Record<string, string>;
+  stream?: NodeJS.ReadableStream;
+}> {
+  return serveOpenedBlob(store, hash, 'private, no-store');
+}
+
+async function serveOpenedBlob(
+  store: BlobStore,
+  hash: BlobHash,
+  cacheControl: string,
+): Promise<{
+  status: 200 | 404;
+  headers: Record<string, string>;
+  stream?: NodeJS.ReadableStream;
+}> {
+  const opened = await store.open(hash);
   if (!opened) return { status: 404, headers: {} };
 
   return {
     status: 200,
     headers: {
-      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Cache-Control': cacheControl,
       'Content-Security-Policy': 'sandbox',
       'Content-Disposition': 'inline',
       'Content-Length': String(opened.ref.bytes),

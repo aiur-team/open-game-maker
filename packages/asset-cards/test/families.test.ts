@@ -36,6 +36,7 @@ const SMALLSCALEINT_PACKS = [
   'smallscaleint-2d-character-pack-2',
   'smallscaleint-2d-demons-topdown-assetpack',
   'smallscaleint-2d-desert-fantasy-tileset',
+  'smallscaleint-2d-dungeon-tileset',
   'smallscaleint-2d-hd-barbarian-pack-1',
   'smallscaleint-2d-hd-character-knight',
   'smallscaleint-2d-hd-character-pack-1',
@@ -58,7 +59,8 @@ const SMALLSCALEINT_PACKS = [
   'smallscaleint-projectiles-barbarian-pack-hd',
 ].sort();
 
-const family = (overrides: Partial<StyleFamily>): StyleFamily => ({ ...loadFamilies()[0], ...overrides });
+// A family holding exactly the packs a test names: the base family's sets (now Kenney's own packs) are dropped.
+const family = (overrides: Partial<StyleFamily>): StyleFamily => ({ ...loadFamilies()[0], sets: [], ...overrides });
 
 let index: CardIndex;
 beforeAll(async () => {
@@ -66,11 +68,12 @@ beforeAll(async () => {
 });
 
 describe('style-families.json', () => {
-  it('holds exactly the seven C2 families, Synty ones not offered at creation', () => {
+  it('holds the registered families, Synty ones not offered at creation', () => {
     expect(loadFamilies().map((f) => f.id)).toEqual([
       'chunky-low-poly',
       'detailed-low-poly',
       'simple-low-poly',
+      'photoreal',
       'pixel-art',
       'flat-cartoon',
       'isometric-2d',
@@ -105,6 +108,13 @@ describe('style-families.json', () => {
     expect(familyFor('kenney-tiny-dungeon')).toBe('pixel-art');
     expect(familyFor('kenney-mini-dungeon')).toBe('chunky-low-poly');
     expect(familyFor('kenney-music-loops')).toBeUndefined();
+  });
+
+  it('groups the Tiny Swords companion packs in one pixel-art set', () => {
+    for (const id of ['pixelfrog-tiny-swords', 'pixelfrog-tiny-swords-enemy']) {
+      expect(familyFor(id)).toBe('pixel-art');
+      expect(setFor(id)?.id).toBe('pixelfrog-tiny-swords');
+    }
   });
 
   it('groups compatible packs into trait-defined sets instead of vendor catalogues', () => {
@@ -149,7 +159,28 @@ describe('style-families.json', () => {
     expect(
       setFor('limezu-modern-farm')?.packs.find((pack) => pack.id === 'limezu-modern-farm')?.compatible_with,
     ).toEqual(['limezu-modern-interiors', 'limezu-modern-exteriors', 'limezu-modern-user-interface']);
-    expect(loadFamilies().flatMap((f) => f.sets)).toHaveLength(11);
+    expect(loadFamilies().flatMap((f) => f.sets)).toHaveLength(20);
+  });
+
+  // Kevin 2026-12-10: Kenney low-poly 3D packs that match Kenney Mini Dungeon are one style set. The colormap atlas
+  // is the measured line between that look and Kenney's earlier, retro and character kits, which stay in sets of their own
+  // so a game built on Mini Dungeon is never steered toward a kit that looks different.
+  it('groups the Kenney colormap kits with Mini Dungeon and keeps the other Kenney 3D lines apart', () => {
+    const colormap = setFor('kenney-mini-dungeon');
+    expect(colormap?.id).toBe('kenney-colormap');
+    expect(colormap?.traits.texture_style).toContain('colormap');
+    expect(colormap?.packs.map((pack) => pack.id)).toEqual(
+      expect.arrayContaining(['kenney-mini-characters', 'kenney-modular-cave-kit', 'kenney-graveyard-kit']),
+    );
+    expect(setFor('kenney-nature-kit-classic')?.id).toBe('kenney-3d-classic');
+    expect(setFor('kenney-retro-fantasy-kit')?.id).toBe('kenney-retro-3d');
+    expect(setFor('kenney-animated-characters-survivors')?.id).toBe('kenney-animated-characters');
+    expect(setFor('kenney-blocky-characters')?.id).toBe('kenney-blocky-characters');
+    const chunky = loadFamilies().find((f) => f.id === 'chunky-low-poly')!;
+    const kenney = packsOfFamily(chunky).filter((id) => id.startsWith('kenney-'));
+    expect(kenney.length).toBeGreaterThanOrEqual(54);
+    const unset = kenney.filter((id) => setFor(id) === undefined);
+    expect(unset).toEqual([]);
   });
 
   it('registers every imported SmallScaleInt pack in one measured isometric set', () => {
@@ -158,6 +189,7 @@ describe('style-families.json', () => {
       .sets.find((candidate) => candidate.id === 'smallscaleint');
     expect(set?.packs.map((pack) => pack.id).sort()).toEqual(SMALLSCALEINT_PACKS);
     expect(set?.picker_families).toEqual(['pixel-art']);
+    expect(set?.showcase_pack).toBe('smallscaleint-fantasy-tileset-2d-isometric');
     expect(set?.traits).toMatchObject({ perspective: 'isometric 2:1' });
     expect(set?.previews).toEqual({
       specimen: 'sets/smallscaleint/specimen.png',
@@ -173,6 +205,21 @@ describe('style-families.json', () => {
         creatures: 'sets/smallscaleint/diorama.creatures.256.gif',
       },
     });
+  });
+
+  // Kevin 2026-11-28: every rendered 3D pack goes into one visual set (Athens and Glimvale count as liked),
+  // and Sourwood Trees gets a style set of its own; both reach New Game through Adjust, not as starting styles.
+  it('groups the rendered 3D packs into one realistic set and Sourwood Trees into its own', () => {
+    const photoreal = loadFamilies().find((f) => f.id === 'photoreal')!;
+    const realistic = photoreal.sets.find((set) => set.id === 'realistic-3d-fantasy');
+    expect(realistic?.packs).toHaveLength(18);
+    expect(realistic?.packs.map((pack) => pack.id)).toEqual(
+      expect.arrayContaining(['leartes-stylized-ancient-athens', 'hivemind-glimvale', 'leartes-gothic-cathedral']),
+    );
+    expect(realistic?.packs.map((pack) => pack.id)).not.toContain('leartes-sourwood-trees');
+    expect(setFor('leartes-sourwood-trees')?.id).toBe('stylized-nature');
+    expect(setFor('leartes-favela')?.id).toBe('leartes-cosmos');
+    expect(photoreal.creation_choice).toBe(false);
   });
 
   // The seeds (filename words, no images) call Kenney's 3D kits simple-low-poly; C2 §2 and this file call them
@@ -254,7 +301,7 @@ describe('StyleFamilySchema', () => {
     const families = structuredClone(loadFamilies());
     Object.assign(
       families.find((entry) => entry.id === 'isometric-2d')!.sets.find((set) => set.id === 'smallscaleint')!,
-      { picker_families: ['photoreal'] },
+      { picker_families: ['realistic-pbr'] },
     );
 
     expect(StyleFamiliesSchema.safeParse(families).success).toBe(false);

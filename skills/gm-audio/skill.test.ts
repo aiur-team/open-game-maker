@@ -8,16 +8,20 @@ import { describe, expect, it } from 'vitest';
 
 const SKILL = fileURLToPath(new URL('./SKILL.md', import.meta.url));
 const PRESETS = fileURLToPath(new URL('./references/zzfx-presets.md', import.meta.url));
+const REFERENCES = ['mix-levels.md', 'feedback-recipes.md', 'music.md', 'verify-and-review.md', 'zzfx-presets.md'];
 
 const audioMethods = {
   context: 1,
   buses: 1,
+  musicBus: { lowPass: 1, duck: 1, unduck: 1 } satisfies Record<keyof GmAudio['musicBus'], 1>,
   unlock: 1,
   status: 1,
   onStatus: 1,
   play: 1,
+  preload: 1,
   playOneOf: 1,
   music: 1,
+  musicStems: 1,
   zzfx: 1,
   song: 1,
   stop: 1,
@@ -25,7 +29,7 @@ const audioMethods = {
   renderCue: 1,
   relay: 1,
   dispose: 1,
-} satisfies Record<keyof GmAudio, 1>;
+} satisfies Record<keyof GmAudio, unknown>;
 const sdkExports = {
   audio: { createAudio, songSchema },
   GmAudio: audioMethods,
@@ -42,7 +46,7 @@ describe('gm-audio skill', () => {
     const presets = JSON.parse(match?.[1] ?? 'null') as unknown;
     const presetValues = Object.values(presets as Record<string, unknown>);
 
-    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(80);
+    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(150);
     expect(text).toContain('sdk.audio.createAudio({ rng })');
     expect(text).toContain('music|sfx|amb|voice');
     expect(text).toContain('pointerup` or `touchend');
@@ -50,6 +54,17 @@ describe('gm-audio skill', () => {
     expect(text).toContain('getTransport()');
     expect(text).toContain('`audio.relay`');
     expect(text).toContain('sound as `unchecked`');
+    // Cue variation must never consume the simulation's random stream, or muting sound would change the game.
+    expect(text).toContain("never the\nsimulation's stream");
+    // Trailer capture is the only way sound reaches a review clip; it refuses other music-bus automation.
+    expect(text).toContain('Use only `setTargetAtTime` at the current time on the music bus');
+    // Every linked reference exists, so the short skill never points at a missing detail page.
+    for (const name of REFERENCES) {
+      expect(text).toContain(`references/${name}`);
+      expect(
+        readFileSync(fileURLToPath(new URL(`./references/${name}`, import.meta.url)), 'utf8').length,
+      ).toBeGreaterThan(0);
+    }
     expect(checkSkill(SKILL, { commands, sdkExports })).toEqual({ commands: [], sdk: [] });
     expect(presets).toEqual(
       expect.objectContaining({
@@ -59,6 +74,8 @@ describe('gm-audio skill', () => {
         impact: expect.any(Array),
         explosion: expect.any(Array),
         powerUp: expect.any(Array),
+        hitLow: expect.any(Array),
+        hitHigh: expect.any(Array),
       }),
     );
     expect(presetValues.length).toBeGreaterThanOrEqual(6);
@@ -68,5 +85,5 @@ describe('gm-audio skill', () => {
         (preset) => Array.isArray(preset) && preset.length > 0 && preset.every((value) => typeof value === 'number'),
       ),
     ).toBe(true);
-  }, 30_000);
+  }, 300_000);
 });

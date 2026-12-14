@@ -1,12 +1,15 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
+import { lstat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
 import {
   buildIndex,
   buildMapIndex,
   coverageTable,
+  loadCatalog,
   loadFamilies,
   recompute,
+  writeCatalogSnapshot,
   writeFamilies,
   writeIndex,
   writeMapIndex,
@@ -17,29 +20,14 @@ import { FsBlobStore, type BlobHash } from '@ogm/blob-store';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
-import { PREVIEW_KINDS, sha256File, walk, type PreviewKind } from '../../packs/hashwalk.js';
+import { PREVIEW_KINDS, libraryPath, sha256File, walk, type PreviewKind } from '../../packs/hashwalk.js';
+import { MIME } from '../../packs/mime.js';
 import { indexedSpecs } from '../../maps/specs.js';
 
 /** Library prefixes copied into the blob store; originals are never read here, let alone moved. */
 const IMPORT_PREFIXES = ['previews', join('private', 'previews'), join('private', 'hash-manifests')];
 
-export const MIME: Record<string, string> = {
-  '.webp': 'image/webp',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.svg': 'image/svg+xml',
-  '.mp3': 'audio/mpeg',
-  '.ogg': 'audio/ogg',
-  '.opus': 'audio/ogg',
-  '.wav': 'audio/wav',
-  '.m4a': 'audio/mp4',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.json': 'application/json',
-  '.txt': 'text/plain',
-};
+export { MIME } from '../../packs/mime.js';
 
 /** The index entry fields this command adds; the card files on disk never carry them. */
 export type PreviewBlobs = {
@@ -72,14 +60,38 @@ export async function importPreviews(root: string, blobRoot: string, index: Card
     }
   }
 
+  // A public collection's own preview often lives in its pack folder (packs/<id>/icon.png), outside the copied
+  // prefixes; copy just that file so the New Game tiles can show it (#1867). Paid and private packs never qualify.
+  const importOwnPreview = async (key: string): Promise<BlobHash | undefined> => {
+    const abs = libraryPath(root, key);
+    if (!abs) return undefined;
+    const info = await lstat(abs).catch(() => undefined);
+    if (!info?.isFile()) return undefined;
+    const hash: BlobHash = `sha256:${await sha256File(abs)}`;
+    keyToHash.set(key, hash);
+    if (await store.head(hash)) {
+      stats.skipped += 1;
+      return hash;
+    }
+    const stored = await store.put(
+      createReadStream(abs),
+      MIME[extname(abs).toLowerCase()] ?? 'application/octet-stream',
+    );
+    if (stored.hash !== hash) throw new Error(`${key} changed while importing`);
+    stats.put += 1;
+    return hash;
+  };
+
   for (const card of index.cards) {
     const entry = card as typeof card & PreviewBlobs;
     if (!entry.previews) continue;
     const blob: Partial<Record<PreviewKind, BlobHash>> = {};
     let isPrivate = false;
+    const ownPreviews = card.card_type === 'collection' && card.resolved.rights.audience === 'public';
     for (const kind of PREVIEW_KINDS) {
       const key = card.previews?.[kind];
-      const hash = key ? keyToHash.get(key) : undefined;
+      let hash = key ? keyToHash.get(key) : undefined;
+      if (key && !hash && ownPreviews && !key.startsWith('private/')) hash = await importOwnPreview(key);
       if (!key || !hash) continue;
       blob[kind] = hash;
       if (key.startsWith('private/')) isPrivate = true;
@@ -101,15 +113,19 @@ async function runIndex(ctx: GmContext, flags: Record<string, unknown>): Promise
       'OGM_BLOB_ROOT=~/.local/share/ogm/blobs gm packs index --import-previews',
     );
   }
+  const started = Date.now();
   const index = await buildIndex(root);
   const imported = blobRoot ? await importPreviews(root, blobRoot, index) : null;
   const familyReport = flags.families === true ? recompute(index, loadFamilies()) : null;
   if (familyReport && familyReport.failures.length === 0) writeFamilies(familyReport.families);
-  await writeIndex(root, index);
+  await writeIndex(root, index, started);
   // The map-inspiration index is derived from the same cards + layout specs, so one command keeps both current.
-  const { specs } = await indexedSpecs(root, index);
+  const { specs, invalid } = await indexedSpecs(root, index);
   const { maps, hidden } = buildMapIndex(index, specs);
   await Promise.all([writeMapIndex(root, maps), writeMapLayouts(root, maps, specs)]);
+  // Searches read this persisted catalogue snapshot instead of re-walking every pack per call (#1771).
+  if (existsSync(join(root, 'catalog.json')))
+    await writeCatalogSnapshot(root, await loadCatalog(root, index), index, started);
 
   const summary = {
     cards: index.cards.length,
@@ -136,6 +152,7 @@ async function runIndex(ctx: GmContext, flags: Record<string, unknown>): Promise
       ctx.out(`previews: ${imported.put} put, ${imported.skipped} already stored, ${imported.mapped} cards mapped`);
     if (familyReport) coverageTable(familyReport.families).forEach(ctx.out);
   }
+  for (const line of invalid) ctx.err(`invalid: ${line}`);
   for (const failure of familyReport?.failures ?? []) ctx.err(failure);
   ctx.emit('assets.index', summary);
   return familyReport && familyReport.failures.length > 0 ? EXIT.failed : EXIT.ok;

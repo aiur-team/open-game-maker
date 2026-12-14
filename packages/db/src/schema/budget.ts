@@ -1,15 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-import { families } from './accounts.js';
 import { jobs } from './jobs.js';
 
-export const familyBudgetSettings = sqliteTable(
-  'family_budget_settings',
+// The instance's one budget settings row (id 'instance'); budgets are per account, with no family (core#2270).
+export const budgetSettings = sqliteTable(
+  'budget_settings',
   {
-    familyId: text('family_id')
-      .primaryKey()
-      .references(() => families.id, { onDelete: 'cascade' }),
+    id: text('id').primaryKey(),
     resetZone: text('reset_zone').notNull(),
     unitLabel: text('unit_label').notNull(),
     microUsdPerUnit: integer('micro_usd_per_unit').notNull(),
@@ -19,12 +17,13 @@ export const familyBudgetSettings = sqliteTable(
     hardCapMultiplier: real('hard_cap_multiplier').notNull(),
   },
   (table) => [
+    check('budget_settings_singleton', sql`${table.id} = 'instance'`),
     check(
-      'family_budget_settings_values',
+      'budget_settings_values',
       sql`${table.microUsdPerUnit} > 0 AND (${table.platformCapMicroUsd} IS NULL OR ${table.platformCapMicroUsd} >= 0)`,
     ),
     check(
-      'family_budget_settings_slots',
+      'budget_settings_slots',
       sql`${table.slotsNewGame} >= 0 AND ${table.slotsEdit} >= 0 AND ${table.hardCapMultiplier} > 0`,
     ),
   ],
@@ -33,25 +32,16 @@ export const familyBudgetSettings = sqliteTable(
 export const allowances = sqliteTable(
   'allowances',
   {
-    familyId: text('family_id')
-      .notNull()
-      .references(() => families.id, { onDelete: 'cascade' }),
-    userId: text('user_id').notNull(),
+    userId: text('user_id').primaryKey(),
     dailyMicroUsd: integer('daily_micro_usd').notNull(),
   },
-  (table) => [
-    primaryKey({ columns: [table.familyId, table.userId] }),
-    check('allowances_daily', sql`${table.dailyMicroUsd} >= 0`),
-  ],
+  (table) => [check('allowances_daily', sql`${table.dailyMicroUsd} >= 0`)],
 );
 
 export const budgetLedger = sqliteTable(
   'budget_ledger',
   {
     id: text('id').primaryKey(),
-    familyId: text('family_id')
-      .notNull()
-      .references(() => families.id, { onDelete: 'cascade' }),
     userId: text('user_id').notNull(),
     jobId: text('job_id')
       .notNull()
@@ -64,8 +54,8 @@ export const budgetLedger = sqliteTable(
     dayKey: text('day_key').notNull(),
   },
   (table) => [
-    index('budget_ledger_family_day').on(table.familyId, table.dayKey),
-    index('budget_ledger_user_day').on(table.familyId, table.userId, table.dayKey),
+    index('budget_ledger_day').on(table.dayKey),
+    index('budget_ledger_user_day').on(table.userId, table.dayKey),
     index('budget_ledger_job').on(table.jobId),
     check('budget_ledger_kind', sql`${table.kind} IN ('reservation', 'release', 'usage', 'adjustment')`),
     check('budget_ledger_amount', sql`${table.amountMicroUsd} >= 0`),

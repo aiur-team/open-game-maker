@@ -7,7 +7,6 @@ import { users } from '../build-chat/setup.js';
 
 export const NOW = '2026-11-04T18:00:00.000Z';
 export const GAME = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
-export const FAMILY = users.owner.familyId;
 export const OWNER = users.owner.userId;
 // The creation chat's own ticket: the design conversation runs here until the request exists.
 export const SCOPE_JOB = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
@@ -29,7 +28,6 @@ function jobRow(id: string, kind: 'new_game' | 'scope', extra: Record<string, un
     id,
     gameId: GAME,
     branchId: 'main',
-    familyId: FAMILY,
     creatorId: OWNER,
     kind,
     complexity: kind === 'scope' ? 1 : 3,
@@ -48,12 +46,10 @@ function jobRow(id: string, kind: 'new_game' | 'scope', extra: Record<string, un
 // The game, its creation chat and its filed request: the rows a design decision's foreign keys need, plus the parent
 // ticket the Executor reads.
 export function seedDesignGame(deps: AppDeps): void {
-  deps.db.insert(schema.families).values({ id: FAMILY, name: 'Family', ownerUserId: OWNER, createdAt: NOW }).run();
   deps.db
     .insert(schema.games)
     .values({
       id: GAME,
-      familyId: FAMILY,
       ownerId: OWNER,
       title: 'Lantern Bay',
       slug: 'lantern-bay',
@@ -94,6 +90,7 @@ export function insertOpenDesignCommand(deps: AppDeps, overrides: OpenCommand = 
       command_id: overrides.commandId ?? CP_ID,
       decision_id: overrides.decisionId ?? DECISION_ID,
       version: overrides.version ?? 2,
+      choice_kind: 'media',
       question: overrides.question ?? 'Which door?',
       options: overrides.options ?? [
         { id: 'wood', label: 'Wooden' },

@@ -1,70 +1,68 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import type {
-  CreditsDocument,
-  GameManifest,
-  PlayerSettings,
-  SaveData,
-  SaveListQuery,
-  SaveSlot,
-} from '@ogm/contracts/browser';
+import type { CreditsDocument, GameManifest, PlayerSettings, SaveData } from '@ogm/contracts/browser';
 
-import {
-  getOptionalSaves,
-  getSave,
-  putSave,
-  type OptionalCapability,
-  type SaveContext,
-} from '../../features/editor/api';
+import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
-import {
-  saveSlotLabel,
-  saveSlotLoadable,
-  saveSlotOptions,
-  storeSaveWrite,
-  type SaveSlotId,
-  type SaveWrite,
-} from '../../features/editor/hud/saves';
+import type { SaveSlotId } from '../../features/editor/hud/saves';
 import { loadSettings, saveSettings } from '../../features/editor/hud/settings';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
+import { GlassMenuItem } from '../../components/glass';
 import { useOptionalGameMenu } from '../../app/GameMenu';
-import { CreditsList } from '../settings/CreditsList';
-import { getCredits } from '../settings/credits';
-import { SharedSettings } from './SharedSettings';
-import { assignableKey } from './control-keys';
-import { PauseMenu } from './PauseMenu';
-import { BugComposer, type FileBug } from '../../features/game-menu/BugComposer';
+import { CreditsList } from './CreditsList';
+import { SaveSlotsSheet } from './SaveSlotsSheet';
+import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
+import { getCredits } from './credits';
+import { loadBindings } from './control-bindings';
+import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
+import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
+import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
+import {
+  AccessibilityPage,
+  ControlsPage,
+  GameOptionsPage,
+  RunOptionsPage,
+} from '../../features/game-menu/family/SettingsPages';
+import '../../features/game-menu/game-menu.css';
+import './pause-menu.css';
+import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/BugComposer';
+import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
+import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 
-export type PlatformSaveApi = {
-  list(gameId: string, query?: SaveListQuery): Promise<OptionalCapability<{ slots: SaveSlot[] }>>;
-  read(gameId: string, slotId: SaveSlotId): Promise<SaveData<unknown>>;
-  write: SaveWrite;
-};
+type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
 
 type PlatformHudProps = {
   build: 'draft' | 'published';
   frame: GameFrameController;
   gameId: string;
+  gameTitle?: string;
   actions?: GameManifest['inputs']['actions'];
   controlBindings?: GameManifest['controlBindings'];
   controlReservedKeys?: GameManifest['controlReservedKeys'];
   gameOptions?: GameManifest['gameOptions'];
+  /** The game's open run-start request (`host.runOptions`); the sheet shows while the pause menu is closed. */
+  runOptions?: { title: string; options: readonly string[] };
+  /** Answers the run-start sheet: Play, or backed out. */
+  onRunOptionsClose?(play: boolean): void;
   open?: boolean;
   /** The global game menu pauses solo play while it is open; room play remains live. */
   paused: boolean;
+  resumeDisabled?: boolean;
   pauseName?: string;
   resumeAt?: number;
   serverOffsetMs?: number;
   saveContext: SaveContext;
   saves: boolean;
   manualSaveSlots?: boolean;
+  manualAutoSave?: boolean;
   /** A failed startup restore must not overwrite the existing automatic save. */
   saveWritesDisabled?: boolean;
   manualLoadDisabled?: boolean;
   setCloseLocked?(locked: boolean): void;
-  onSavePersisted?(save: SaveData<unknown>, restored?: boolean): void;
+  onSaveSnapshot?(save: SaveData<unknown>): void;
+  onSavePersisted?(save: SaveData<unknown>): void;
   /** The running build's save schema; absent when the build did not report one. */
   saveSchema?: number;
   /** The one older schema the build still migrates; absent when it cannot migrate. */
@@ -77,41 +75,25 @@ type PlatformHudProps = {
   onRestart?(): void;
   onEdit?(): void;
   editDisabled?: boolean;
+  playerOnly?: boolean;
+  hideDownload?: boolean;
   /** Receives the More page's container, where the studio menu shows the rest of the actions. */
   onMoreHost?(host: HTMLElement | null): void;
   /** Files a bug from the play menu; without it the menu offers none. */
   onFileBug?: FileBug;
+  captureBugStills?(): Promise<BugCapture[]>;
+  captureBugReplay?(): Promise<BugReplay | undefined>;
   /** The host's log that rides along with a bug. */
   bugLog?(): string;
+  bugVersion?: string;
+  bugPrivateIssue?: boolean;
+  bugErrorCount?(): number;
+  bugDictationOwner?: { gameId: string; creatorId: string };
   onResume(): void;
 };
 
-const defaultSaveApi: PlatformSaveApi = { list: getOptionalSaves, read: getSave, write: putSave };
 const defaultCreditsApi = (gameId: string, buildId: string) => getCredits(gameId, buildId);
-
-function loadBindings(
-  gameId: string,
-  defaults: GameManifest['controlBindings'],
-  reserved: readonly string[] = [],
-): Record<string, string> {
-  if (!defaults) return {};
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(`ogm.controls.${gameId}`) ?? 'null');
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return { ...defaults };
-    const entries = Object.entries(value);
-    const actions = Object.values(defaults).sort();
-    if (
-      entries.some(
-        ([key, action]) => typeof action !== 'string' || (defaults[key] !== action && !assignableKey(key, reserved)),
-      )
-    )
-      return { ...defaults };
-    if (JSON.stringify(entries.map(([, action]) => action).sort()) !== JSON.stringify(actions)) return { ...defaults };
-    return Object.fromEntries(entries) as Record<string, string>;
-  } catch {
-    return { ...defaults };
-  }
-}
+const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
 
 function loadGameOptions(gameId: string, options: NonNullable<GameManifest['gameOptions']>) {
   let stored: unknown;
@@ -139,69 +121,79 @@ function loadGameOptions(gameId: string, options: NonNullable<GameManifest['game
   );
 }
 
-/** The list request facts for the running build; without its schema the API compares each slot with its own head. */
-function listQuery(saveSchema: number | undefined, migratesFrom: number | undefined): SaveListQuery | undefined {
-  if (saveSchema === undefined) return undefined;
-  return migratesFrom === undefined ? { schema: saveSchema } : { schema: saveSchema, migratesFrom };
-}
-
 export function PlatformHud({
   build,
   frame,
   gameId,
+  gameTitle,
   actions,
   controlBindings,
   controlReservedKeys,
   gameOptions,
+  runOptions,
+  onRunOptionsClose,
   open,
   paused,
+  resumeDisabled,
   pauseName,
   resumeAt,
   serverOffsetMs = 0,
   saveContext,
   saves,
   manualSaveSlots = false,
+  manualAutoSave = false,
   saveWritesDisabled = false,
   manualLoadDisabled = false,
   setCloseLocked,
+  onSaveSnapshot,
   onSavePersisted,
   saveSchema,
   migratesFrom,
-  saveApi = defaultSaveApi,
+  saveApi,
   toast = pushToast,
   creditsApi = defaultCreditsApi,
   onLeave,
   onRestart,
   onEdit,
   editDisabled,
+  playerOnly = false,
+  hideDownload = false,
   onMoreHost,
   onFileBug,
+  captureBugStills,
+  captureBugReplay,
   bugLog,
+  bugVersion,
+  bugPrivateIssue,
+  bugErrorCount,
+  bugDictationOwner,
   onResume,
 }: PlatformHudProps) {
   const visible = open ?? paused;
   const gameMenu = useOptionalGameMenu();
   const setPausePanelVisible = gameMenu?.setPausePanelVisible;
-  // More holds only the game's own extras (a room invite); play mode carries no tickets or agent context (#1326).
-  const hasMore = (gameMenu?.controls?.extras.length ?? 0) > 0;
+  const setHostsPlayMenu = gameMenu?.setHostsPlayMenu;
+  // The Menu orb opens this panel for as long as a game with a host pause is on screen (ticket 2155).
+  useLayoutEffect(() => {
+    setHostsPlayMenu?.(true);
+    return () => setHostsPlayMenu?.(false);
+  }, [setHostsPlayMenu]);
+  // The game's own extras (a room invite) sit in More; players never get them (#1420).
+  const hasExtras = !playerOnly && (gameMenu?.controls?.extras.length ?? 0) > 0;
   useLayoutEffect(() => {
     setPausePanelVisible?.(visible);
     return () => setPausePanelVisible?.(false);
   }, [setPausePanelVisible, visible]);
-  const [slots, setSlots] = useState<SaveSlot[]>();
-  const [savesAvailable, setSavesAvailable] = useState(false);
-  const [loadingSave, setLoadingSave] = useState(false);
-  const loadingSaveRef = useRef(false);
-  const [selectedSlot, setSelectedSlot] = useState<SaveSlotId>('auto');
+  const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
   const [settings, setSettings] = useState<PlayerSettings>(() => loadSettings());
-  const [page, setPage] = useState<'pause' | 'settings' | 'more' | 'bug'>('pause');
+  const [page, setPage] = useState<Page>('pause');
   const [log, setLog] = useState('');
-  const [creditsOpen, setCreditsOpen] = useState(false);
+  const [reportErrorCount, setReportErrorCount] = useState(0);
   const [optionValues, setOptionValues] = useState<Record<string, boolean | string | number>>(() =>
     loadGameOptions(gameId, gameOptions ?? []),
   );
   const [bindings, setBindings] = useState<Record<string, string>>(() =>
-    loadBindings(gameId, controlBindings, controlReservedKeys),
+    loadBindings(gameId, controlBindings, actions, controlReservedKeys),
   );
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
@@ -213,48 +205,49 @@ export function PlatformHud({
     return () => clearInterval(timer);
   }, [resumeAt]);
   const resumeRef = useRef<HTMLButtonElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const slotsRef = useRef(slots);
-  const selectedSlotRef = useRef(selectedSlot);
-  const saveContextRef = useRef(saveContext);
-  const saveQueueRef = useRef(Promise.resolve());
-  slotsRef.current = slots;
-  selectedSlotRef.current = selectedSlot;
-  saveContextRef.current = saveContext;
+
+  const {
+    slots,
+    historyThumbnails,
+    busy: saveBusy,
+    load,
+    save,
+  } = usePlatformSaves({
+    frame,
+    gameId,
+    saves,
+    saveWritesDisabled,
+    manualLoadDisabled,
+    setCloseLocked,
+    onSaveSnapshot,
+    onSavePersisted,
+    saveSchema,
+    migratesFrom,
+    historySlot: visible && page === 'saves' ? detailSlot : undefined,
+    saveContext,
+    saveApi,
+    toast,
+  });
 
   useEffect(() => {
-    if (!manualSaveSlots) setSelectedSlot('auto');
-  }, [manualSaveSlots]);
-
-  useEffect(() => {
-    if (!saves) {
-      setSavesAvailable(false);
-      setSlots(undefined);
-      return;
-    }
-    let active = true;
-    void saveApi
-      .list(gameId, listQuery(saveSchema, migratesFrom))
-      .then((result) => {
-        if (!active) return;
-        setSavesAvailable(result.available);
-        setSlots(result.available ? result.value.slots : undefined);
-      })
-      .catch(() => {
-        if (active) toast('Saves unavailable');
-      });
+    const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast));
+    const stopLoadError = frame.onSaveLoadError(() => toast('Load failed'));
     return () => {
-      active = false;
+      stopEvent();
+      stopLoadError();
     };
-  }, [gameId, migratesFrom, saveApi, saveSchema, saves, toast]);
+  }, [build, frame, toast]);
 
   useEffect(() => {
     setOptionValues(loadGameOptions(gameId, gameOptions ?? []));
   }, [gameId, gameOptions]);
 
   useEffect(() => {
-    setBindings(loadBindings(gameId, controlBindings, controlReservedKeys));
-  }, [gameId, controlBindings, controlReservedKeys]);
+    setBindings(loadBindings(gameId, controlBindings, actions, controlReservedKeys));
+  }, [gameId, controlBindings, actions, controlReservedKeys]);
 
   useEffect(() => {
     const normalized = saveSettings(settings);
@@ -266,70 +259,62 @@ export function PlatformHud({
   }, [frame, settings, gameOptions, optionValues, controlBindings, bindings]);
 
   useEffect(() => {
-    let active = true;
-    const stopSave =
-      savesAvailable && !saveWritesDisabled
-        ? frame.onSaveWrite((payload) => {
-            const selected = selectedSlotRef.current;
-            const context = saveContextRef.current;
-            saveQueueRef.current = saveQueueRef.current
-              .then(async () => {
-                try {
-                  for (const slot of selected === 'auto' ? (['auto'] as const) : (['auto', selected] as const)) {
-                    await storeSaveWrite(gameId, slot, payload, slotsRef.current ?? [], saveApi.write, context);
-                  }
-                  onSavePersisted?.(payload);
-                } finally {
-                  // A write whose response was lost may still have landed: reread the heads either way.
-                  const result = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
-                  if (active) {
-                    setSavesAvailable(result.available);
-                    const nextSlots = result.available ? result.value.slots : undefined;
-                    slotsRef.current = nextSlots;
-                    setSlots(nextSlots);
-                  }
-                }
-              })
-              .catch(() => toast('Save failed'));
-          })
-        : () => undefined;
-    const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast));
-    const stopLoadError = frame.onSaveLoadError(() => toast('Load failed'));
+    /* The bug and Download pages manage their own focus. */
+    if (!visible || page === 'bug' || page === 'download') return;
+    const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
+    const target = page === 'pause' ? pauseTarget : backRef.current;
+    if (!target) return;
+    if (page !== 'pause') {
+      target.focus();
+      return;
+    }
+    // Programmatic focus keeps keyboard access without showing the focus ring until keyboard input.
+    target.dataset.programmaticFocus = 'true';
+    const revealFocus = () => delete target.dataset.programmaticFocus;
+    document.addEventListener('keydown', revealFocus);
+    target.addEventListener('blur', revealFocus);
+    target.focus();
     return () => {
-      active = false;
-      stopSave();
-      stopEvent();
-      stopLoadError();
+      revealFocus();
+      document.removeEventListener('keydown', revealFocus);
+      target.removeEventListener('blur', revealFocus);
     };
-  }, [
-    build,
-    frame,
-    gameId,
-    migratesFrom,
-    onSavePersisted,
-    saveApi,
-    saveSchema,
-    savesAvailable,
-    saveWritesDisabled,
-    toast,
-  ]);
-
-  useEffect(() => {
-    /* The bug page focuses its own text box. */
-    if (visible && page !== 'bug') (page !== 'pause' ? backRef : resumeRef).current?.focus();
   }, [page, visible]);
 
   useEffect(() => {
-    if (!visible) {
-      setPage('pause');
-      setCreditsOpen(false);
+    if (!visible || (page === 'saves' && slots === undefined)) {
+      setPage(visible ? 'more' : 'pause');
+      setDetailSlot(undefined);
     }
-  }, [visible]);
+  }, [page, slots, visible]);
+
+  /* Requested ids in the game's order; ids the manifest does not declare are dropped. */
+  const runOptionList = runOptions
+    ? runOptions.options.flatMap((id) => gameOptions?.find((option) => option.id === id) ?? [])
+    : [];
+  const runSheet = runOptions !== undefined && runOptionList.length > 0 && !visible;
+  /* A request naming no declared option has nothing to show: answer it so the game falls back to its own screen. */
+  const runOptionsUnknown = runOptions !== undefined && runOptionList.length === 0;
+  useEffect(() => {
+    if (runOptionsUnknown) onRunOptionsClose?.(false);
+  }, [runOptionsUnknown, onRunOptionsClose]);
+  useEffect(() => {
+    if (runSheet) playRef.current?.focus();
+  }, [runSheet]);
 
   useEffect(() => {
     if (!paused) return;
+    const owner = Symbol();
+    pausedHudOwners.set(frame, owner);
     frame.pause();
-    return () => frame.resume();
+    return () => {
+      // A remount can claim the same paused frame before the outgoing HUD releases it.
+      queueMicrotask(() => {
+        if (pausedHudOwners.get(frame) !== owner) return;
+        pausedHudOwners.delete(frame);
+        frame.resume();
+      });
+    };
   }, [frame, paused]);
 
   useEffect(() => {
@@ -338,7 +323,7 @@ export function PlatformHud({
   }, [gameId, saveContext.buildId]);
 
   useEffect(() => {
-    if (!creditsOpen || credits !== undefined) return;
+    if (page !== 'credits' || credits !== undefined) return;
     let active = true;
     setCreditsFailed(false);
     void creditsApi(gameId, saveContext.buildId)
@@ -351,200 +336,249 @@ export function PlatformHud({
     return () => {
       active = false;
     };
-  }, [credits, creditsApi, creditsOpen, gameId, saveContext.buildId]);
+  }, [credits, creditsApi, page, gameId, saveContext.buildId]);
 
-  const resume = () => {
-    onResume();
+  const back = () => {
+    if (saveBusy) return;
+    setPage(page === 'pause' || page === 'more' || page === 'bug' ? 'pause' : 'more');
   };
-  const load = async () => {
-    if (loadingSaveRef.current) return;
-    const slot = slots?.find((candidate) => candidate.slotId === selectedSlot);
-    if (!saveSlotLoadable(slot)) return;
-    loadingSaveRef.current = true;
-    setCloseLocked?.(true);
-    setLoadingSave(true);
-    const transaction = saveQueueRef.current.then(async () => {
-      const restored = await frame.restoreSave(await saveApi.read(gameId, selectedSlot));
-      const latest = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
-      if (!latest.available) throw new Error('saves unavailable');
-      await storeSaveWrite(gameId, 'auto', restored, latest.value.slots, saveApi.write, saveContextRef.current);
-      onSavePersisted?.(restored, true);
-      const refreshed = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
-      if (refreshed.available) {
-        slotsRef.current = refreshed.value.slots;
-        setSlots(refreshed.value.slots);
-      }
-      frame.confirmSaveRecovery();
-    });
-    saveQueueRef.current = transaction.catch(() => undefined);
+  const handleMenuKeyDown = (event: KeyboardEvent | React.KeyboardEvent<HTMLDivElement>) => {
+    if (page === 'pause' || page === 'more') moveMenuFocus(event);
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    if (page !== 'pause') back();
+    else if (!resumeAt && !resumeDisabled) onResume();
+  };
+  const listenForMoreKeys = (shade: HTMLDivElement | null) => {
+    if (!shade) return;
+    // The game's extras are portaled here from StudioMenu, outside this React subtree.
+    shade.addEventListener('keydown', handleMenuKeyDown);
+    return () => shade.removeEventListener('keydown', handleMenuKeyDown);
+  };
+  const store = (key: string, value: object | null) => {
     try {
-      await transaction;
-      setCloseLocked?.(false);
-      resume();
+      if (value) localStorage.setItem(key, JSON.stringify(value));
+      else localStorage.removeItem(key);
     } catch {
-      toast('Load failed');
-    } finally {
-      loadingSaveRef.current = false;
-      setCloseLocked?.(false);
-      setLoadingSave(false);
+      /* Storage is optional. */
     }
   };
+  const update = (patch: Partial<PlayerSettings>) => setSettings((current) => ({ ...current, ...patch }));
+  const openBug = onFileBug
+    ? () => {
+        setLog(bugLog?.() ?? '');
+        setReportErrorCount(bugErrorCount?.() ?? 0);
+        setPage('bug');
+      }
+    : undefined;
+  const label = paused ? 'Paused' : 'Game menu';
+  const pages: Array<{ page: Page; title: string; icon: string; color: string; shown: boolean }> = [
+    { page: 'controls', title: 'Controls', icon: 'versus', color: 'var(--blue-b)', shown: true },
+    { page: 'a11y', title: 'Accessibility', icon: 'solo', color: 'var(--aqua-b)', shown: true },
+    {
+      page: 'options',
+      title: 'Game options',
+      icon: 'settings',
+      color: 'var(--purple-b)',
+      shown: !!gameOptions?.length,
+    },
+    {
+      page: 'saves',
+      title: 'Saves',
+      icon: 'publish',
+      color: 'var(--green-b)',
+      shown: manualSaveSlots && slots !== undefined,
+    },
+    {
+      page: 'download',
+      title: 'Download',
+      icon: 'download',
+      color: 'var(--green-b)',
+      shown: build === 'published' && !!saveContext.buildId && !hideDownload,
+    },
+    { page: 'credits', title: 'Credits', icon: 'credits', color: 'var(--yellow-b)', shown: true },
+  ];
+  const title = page === 'more' ? 'More' : pages.find((item) => item.page === page)?.title;
+  let body: ReactNode;
+  if (page === 'more')
+    body = (
+      <>
+        <div className="mf-rows">
+          {pages
+            .filter((item) => item.shown)
+            .map((item) => {
+              const Row = item.page === 'download' ? GlassMenuItem : 'button';
+              return (
+                <Row key={item.page} type="button" className="mf-row" onClick={() => setPage(item.page)}>
+                  <span className="mf-tint" style={{ '--k': item.color } as React.CSSProperties}>
+                    <Icon name={item.icon} />
+                  </span>
+                  <span className="mf-grow">{item.title}</span>
+                  <Icon name="caretRight" />
+                </Row>
+              );
+            })}
+        </div>
+        {hasExtras ? <div ref={onMoreHost} className="pause-more-host" /> : null}
+      </>
+    );
+  else if (page === 'controls')
+    body = (
+      <ControlsPage
+        actions={actions ?? {}}
+        defaults={controlBindings}
+        bindings={controlBindings ? bindings : undefined}
+        reservedKeys={controlReservedKeys}
+        onChange={(next) => {
+          setBindings(next);
+          store(`ogm.controls.${gameId}`, next);
+        }}
+        onReset={() => {
+          setBindings({ ...controlBindings });
+          store(`ogm.controls.${gameId}`, null);
+        }}
+      />
+    );
+  else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
+  else if (page === 'options')
+    body = (
+      <GameOptionsPage
+        options={gameOptions ?? []}
+        values={optionValues}
+        onChange={(values) => {
+          setOptionValues(values);
+          store(`ogm.game-options.${gameId}`, values);
+        }}
+      />
+    );
+  else if (page === 'credits')
+    body = (
+      <>
+        {credits === undefined && !creditsFailed ? <p className="mf-note">Loading…</p> : null}
+        {creditsFailed ? <p role="alert">Unavailable</p> : null}
+        {credits ? <CreditsList packs={credits.packs} /> : null}
+      </>
+    );
 
   return (
     <div className="platform-hud">
-      {visible ? (
-        <div className="platform-pause-shade" data-gm-overlay-allowed>
-          <div
-            className={page === 'pause' || page === 'bug' ? 'platform-pause-dialog game-menu' : 'platform-pause-dialog'}
-            data-studio-menu-boundary
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              page === 'pause'
-                ? paused
-                  ? 'Paused'
-                  : 'Game menu'
-                : page === 'more'
-                  ? 'More'
-                  : page === 'bug'
-                    ? 'File a bug'
-                    : 'Settings'
-            }
+      {runSheet ? (
+        <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed data-gamepad-escape-target>
+          <MenuPanel
+            className="platform-pause-dialog"
+            label={runOptions.title}
+            title={runOptions.title}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || event.defaultPrevented) return;
+              event.preventDefault();
+              onRunOptionsClose?.(false);
+            }}
           >
-            {page === 'settings' ? (
-              <SharedSettings
-                settings={settings}
-                onChange={setSettings}
-                actions={actions ?? {}}
-                bindings={controlBindings ? bindings : undefined}
-                reservedKeys={controlReservedKeys}
-                onBindingsChange={(next) => {
-                  setBindings(next);
-                  try {
-                    localStorage.setItem(`ogm.controls.${gameId}`, JSON.stringify(next));
-                  } catch {
-                    /* Storage is optional. */
-                  }
-                }}
-                onResetBindings={() => {
-                  const next = { ...controlBindings };
-                  setBindings(next);
-                  try {
-                    localStorage.removeItem(`ogm.controls.${gameId}`);
-                  } catch {
-                    /* Storage is optional. */
-                  }
-                }}
-                options={gameOptions ?? []}
-                gameOptions={optionValues}
-                onGameOptionsChange={(values) => {
-                  setOptionValues(values);
-                  try {
-                    localStorage.setItem(`ogm.game-options.${gameId}`, JSON.stringify(values));
-                  } catch {
-                    /* Storage is optional. */
-                  }
-                }}
-                backRef={backRef}
-                onBack={() => {
-                  if (loadingSaveRef.current) return;
-                  setPage('pause');
-                  setCreditsOpen(false);
-                }}
-              >
-                {manualSaveSlots && savesAvailable && slots !== undefined ? (
-                  <details>
-                    <summary>
-                      <Icon name="publish" />
-                      Saves
-                    </summary>
-                    <div className="shared-settings-content save-slots" role="group" aria-label="Save slots">
-                      {saveSlotOptions(slots).map(({ id, slot }) => (
-                        <button
-                          className="tap-secondary"
-                          type="button"
-                          key={id}
-                          disabled={loadingSave}
-                          aria-pressed={selectedSlot === id}
-                          onClick={() => setSelectedSlot(id)}
-                        >
-                          {slot?.thumbnail ? <img src={slot.thumbnail} alt="" /> : null}
-                          {slot?.label ?? saveSlotLabel(id)}
-                          {slot?.savedAt ? (
-                            <time dateTime={slot.savedAt}> {new Date(slot.savedAt).toLocaleString()}</time>
-                          ) : null}
-                        </button>
-                      ))}
-                      <button
-                        className="tap-secondary"
-                        type="button"
-                        disabled={
-                          loadingSave ||
-                          manualLoadDisabled ||
-                          !saveSlotLoadable(slots.find((slot) => slot.slotId === selectedSlot))
-                        }
-                        onClick={() => void load()}
-                      >
-                        {manualLoadDisabled ? 'Update game to load' : 'Load'}
-                      </button>
-                    </div>
-                  </details>
-                ) : null}
-                <details onToggle={(event) => setCreditsOpen(event.currentTarget.open)}>
-                  <summary>
-                    <Icon name="credits" />
-                    Credits
-                  </summary>
-                  <div className="shared-settings-content">
-                    {credits === undefined && !creditsFailed ? <p>Loading…</p> : null}
-                    {creditsFailed ? <p role="alert">Unavailable</p> : null}
-                    {credits ? <CreditsList packs={credits.packs} /> : null}
-                  </div>
-                </details>
-              </SharedSettings>
-            ) : page === 'bug' && onFileBug ? (
-              <BugComposer backRef={backRef} log={log} fileBug={onFileBug} onBack={() => setPage('pause')} />
-            ) : page === 'more' ? (
-              <div className="pause-more">
-                <button
-                  ref={backRef}
-                  type="button"
-                  className="shared-settings-back"
-                  aria-label="Back"
-                  onClick={() => setPage('pause')}
-                >
-                  <Icon name="close" />
-                </button>
-                <div ref={onMoreHost} className="pause-more-host" />
-              </div>
-            ) : (
-              <PauseMenu
-                title={paused ? 'Paused' : 'Game menu'}
+            <RunOptionsPage
+              options={runOptionList}
+              values={optionValues}
+              playRef={playRef}
+              onChange={(values) => {
+                setOptionValues(values);
+                store(`ogm.game-options.${gameId}`, values);
+              }}
+              onPlay={() => onRunOptionsClose?.(true)}
+            />
+          </MenuPanel>
+        </div>
+      ) : null}
+      {visible && page === 'bug' && onFileBug ? (
+        <BugReportSheet
+          log={log}
+          gameTitle={gameTitle}
+          version={bugVersion}
+          privateIssue={bugPrivateIssue}
+          errorCount={reportErrorCount}
+          dictationOwner={bugDictationOwner}
+          fileBug={onFileBug}
+          captureStills={captureBugStills}
+          captureReplay={captureBugReplay}
+          onBack={back}
+        />
+      ) : visible && page === 'saves' && slots !== undefined ? (
+        <SaveSlotsSheet
+          slots={slots}
+          historyThumbnails={historyThumbnails}
+          detailSlot={detailSlot}
+          busy={saveBusy}
+          loadDisabled={manualLoadDisabled}
+          saveDisabled={saveWritesDisabled || !frame.captureSave}
+          manualAutoSave={manualAutoSave}
+          onOpenSlot={setDetailSlot}
+          onLoad={(id, revision) => {
+            void load(id, revision).then((loaded) => {
+              if (loaded) onResume();
+            });
+          }}
+          onSave={save}
+          onBack={() => setDetailSlot(undefined)}
+          onEscape={() => setPage('more')}
+          onClose={() => {
+            setDetailSlot(undefined);
+            setPage('pause');
+          }}
+        />
+      ) : visible && page === 'download' ? (
+        <div
+          className="platform-pause-shade ogm-glass-scrim deck-export-scrim"
+          data-gm-overlay-allowed
+          onMouseDown={(event) => {
+            if (event.target instanceof Element && !event.target.closest('button:not(:disabled), a[href]')) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <DeckExportSheet
+            onBack={back}
+            onClose={onResume}
+            resumeDisabled={!!(resumeAt || resumeDisabled)}
+            onReport={openBug}
+          />
+        </div>
+      ) : visible ? (
+        <div
+          ref={page === 'more' ? listenForMoreKeys : undefined}
+          className="platform-pause-shade mf mf-shade"
+          data-gm-overlay-allowed
+          data-gamepad-escape-target
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget && page === 'pause' && !resumeAt && !resumeDisabled) onResume();
+          }}
+        >
+          <MenuPanel
+            className="platform-pause-dialog"
+            label={page === 'pause' ? label : (title ?? label)}
+            title={page === 'pause' ? (gameTitle ?? label) : (title ?? label)}
+            onBack={page === 'pause' ? undefined : back}
+            backRef={backRef}
+            onKeyDown={page === 'more' ? undefined : handleMenuKeyDown}
+          >
+            {page === 'pause' ? (
+              <PlayRoot
                 pauseName={pauseName}
                 countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
-                muted={settings.mute}
-                volume={settings.volume}
+                settings={settings}
+                onSettings={update}
                 resumeRef={resumeRef}
+                moreRef={moreRef}
+                resumeDisabled={resumeDisabled}
                 editDisabled={editDisabled}
-                onResume={resume}
+                onResume={onResume}
                 onRestart={onRestart}
                 onLeave={onLeave}
-                onMute={(mute) => setSettings((current) => ({ ...current, mute }))}
-                onVolume={(volume) => setSettings((current) => ({ ...current, volume }))}
-                onBug={
-                  onFileBug
-                    ? () => {
-                        setLog(bugLog?.() ?? '');
-                        setPage('bug');
-                      }
-                    : undefined
-                }
-                onSettings={() => setPage('settings')}
-                onEdit={onEdit}
-                onMore={hasMore ? () => setPage('more') : undefined}
+                onEdit={playerOnly ? undefined : onEdit}
+                onBug={openBug}
+                onMore={() => setPage('more')}
               />
+            ) : (
+              body
             )}
-          </div>
+          </MenuPanel>
         </div>
       ) : null}
     </div>

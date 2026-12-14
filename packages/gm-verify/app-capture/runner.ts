@@ -2,13 +2,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { type Locator } from 'playwright';
 import type { DesignDoc } from '@ogm/contracts/browser';
 import { REVIEW_VIEWPORTS, VIEWPORTS } from '@ogm/contracts';
 import { captureFile } from '../../../apps/web/e2e/support/shell-capture-files';
 import { serveStatic } from '../src/server';
-import { GPU_ARGS, SOFTWARE_ARGS } from '../src/browser';
-import { encodeMp4 } from '../src/qa/media';
+import { launch } from '../src/browser';
+import { pageExceededMemory } from '../src/browser-scope';
+import { encodeReviewClip } from '../src/qa/media';
 
 import { gameFrame, openShell } from './open-shell';
 import { captureStill, ScreenshotTimeout } from './still';
@@ -17,14 +18,24 @@ import { fixedAspectMinimumFill, matchesPlayAreaAspect, measurePlayArea } from '
 import { measureImageDistortion, type ImageDistortion } from './image-distortion';
 import { frameCovered, frameTransform } from './frame-geometry';
 import { trackShadowRoots } from './capture-instrumentation';
+import { inspectHostZones, inspectHudText } from './hud-dom';
+import { hudProblems } from '../src/hud';
 
-const [dist, out, tapsJson, editArg, videoArg, softwareArg, testFastArg, limitsJson, scenario] = process.argv.slice(2);
+const [dist, out, tapsJson, editArg, videoArg, softwareArg, testFastArg, limitsJson, scenario, inputArg, pixelArtArg] =
+  process.argv.slice(2);
 if (!dist || !out || !tapsJson) throw new Error('missing capture arguments');
 const taps = JSON.parse(tapsJson) as string[];
 const design = JSON.parse(readFileSync(resolve(dist, 'design/design.json'), 'utf8')) as DesignDoc;
 const manifestFile = captureFile(dist, 'manifest.json');
-const manifest = manifestFile ? (JSON.parse(readFileSync(manifestFile, 'utf8')) as { title?: unknown }) : {};
+const manifest = manifestFile
+  ? (JSON.parse(readFileSync(manifestFile, 'utf8')) as { title?: unknown; pixelArt?: boolean; tags?: unknown })
+  : {};
 const title = typeof manifest.title === 'string' ? manifest.title : 'Local game';
+const declaredPixelArt =
+  pixelArtArg === 'pixel-art' ||
+  manifest.pixelArt === true ||
+  (Array.isArray(manifest.tags) &&
+    manifest.tags.some((tag: unknown) => typeof tag === 'string' && /^pixel[ -]art$/iu.test(tag)));
 const web = fileURLToPath(new URL('./web/', import.meta.url));
 console.error('shell capture: starting app server');
 const server = await serveStatic(web);
@@ -41,19 +52,19 @@ const measurements: (
   | { viewport: string; screen: string; ok: true; skipped: true; reason: string }
 )[] = [];
 const distortions: ImageDistortion[] = [];
+const pixelScaleUnchecked: { viewport: string; screen: string; reason: string }[] = [];
+const pixelScales: { viewport: string; screen: string; x: number; y: number; ok: boolean }[] = [];
+const hud: { viewport: string; screen: string; problem: string }[] = [];
 try {
   mkdirSync(out, { recursive: true });
-  const viewports = REVIEW_VIEWPORTS.map((id) => VIEWPORTS[id]);
+  const viewports = [...REVIEW_VIEWPORTS, 'desktop' as const].map((id) => VIEWPORTS[id]);
   for (const { width, height } of testFastArg === '--test-fast' ? viewports.slice(0, 1) : viewports) {
     const size = `${width}x${height}`;
     console.error(`shell capture: opening ${size}`);
     // A new browser per viewport releases WebGL resources between captures.
-    const browser = await chromium.launch({
-      headless: true,
-      args: softwareArg === '1' ? [...SOFTWARE_ARGS, '--disable-gpu-compositing'] : GPU_ARGS,
-    });
+    const browser = await launch(softwareArg === '1', true);
     try {
-      const { context, page, errors } = await openShell(browser, {
+      const { context, page, errors, recordingStartedAt } = await openShell(browser, {
         ...(scenario ? { scenario } : {}),
         game: { dist },
         server,
@@ -62,11 +73,16 @@ try {
         title,
         width,
         height,
-        deviceScaleFactor: fast ? 1 : 2,
+        deviceScaleFactor:
+          width === 390 && height === 844 && testFastArg !== '--test-fast' ? 3 : fast || width === 1920 ? 1 : 2,
+        desktop: width === 1920 && height === 1080,
         initScript: trackShadowRoots,
         ...(videoArg === '1' ? { videoDir: out } : {}),
       });
       try {
+        await page.waitForFunction(() => document.querySelector('.game-loading-layer:not(.is-done)') === null, null, {
+          timeout: 120_000,
+        });
         if (softwareArg !== '1') await captureStill(page, undefined, `first frame at ${size}`, 5_000);
         await page.waitForTimeout(settleMs);
         const check = () => {
@@ -74,10 +90,16 @@ try {
         };
         check();
         const measureImages = async (screen: string, still?: string) => {
+          let pixelFrameDetected = declaredPixelArt;
           for (let attempt = 0; attempt < 3; attempt++) {
             const frames = page.frames();
             const frame = gameFrame(page);
             if (!frame) throw new Error(`game frame missing at ${size}`);
+            pixelFrameDetected ||= await frame.evaluate(() =>
+              Array.from(document.querySelectorAll('canvas')).some((canvas) =>
+                ['pixelated', 'crisp-edges'].includes(getComputedStyle(canvas).imageRendering),
+              ),
+            );
             await Promise.all(
               frames.map((item) =>
                 item.evaluate(() => (window as unknown as { __gmCapturePause?: () => void }).__gmCapturePause?.()),
@@ -138,6 +160,64 @@ try {
                   )
                 ).every((value, index) => value >= 0 && value === versions[index]);
               if (stable) {
+                const frameBox = await (await frame.frameElement()).boundingBox();
+                const frameWidth = await frame.evaluate(() => innerWidth);
+                const frameHeight = await frame.evaluate(() => innerHeight);
+                if (frameBox) {
+                  const result = await frame.evaluate((declaredPixelArt) => {
+                    let candidates = 0;
+                    const canvases = Array.from(document.querySelectorAll('canvas')).flatMap((canvas) => {
+                      const style = getComputedStyle(canvas);
+                      const rect = canvas.getBoundingClientRect();
+                      if (!declaredPixelArt && !['pixelated', 'crisp-edges'].includes(style.imageRendering)) return [];
+                      candidates++;
+                      if (
+                        !canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+                        !rect.width ||
+                        !rect.height ||
+                        !canvas.width ||
+                        !canvas.height
+                      )
+                        return [];
+                      return [
+                        {
+                          width: rect.width,
+                          height: rect.height,
+                          backingWidth: canvas.width,
+                          logicalWidth: Number(canvas.dataset.gmLogicalWidth) || canvas.width,
+                          backingHeight: canvas.height,
+                          logicalHeight: Number(canvas.dataset.gmLogicalHeight) || canvas.height,
+                          dpr: devicePixelRatio,
+                        },
+                      ];
+                    });
+                    return { canvases, candidates };
+                  }, declaredPixelArt);
+                  if ((declaredPixelArt || result.candidates > 0) && result.canvases.length === 0)
+                    pixelScaleUnchecked.push({ viewport: size, screen, reason: 'no visible canvas' });
+                  for (const canvas of result.canvases) {
+                    const deviceWidth = ((canvas.width * frameBox.width) / frameWidth) * canvas.dpr;
+                    const x = deviceWidth / canvas.logicalWidth;
+                    const deviceHeight = ((canvas.height * frameBox.height) / frameHeight) * canvas.dpr;
+                    const y = deviceHeight / canvas.logicalHeight;
+                    const integer = (value: number) => value >= 1 && Math.abs(value - Math.round(value)) < 0.001;
+                    pixelScales.push({
+                      viewport: size,
+                      screen,
+                      x,
+                      y,
+                      ok:
+                        integer(x) &&
+                        integer(y) &&
+                        integer(canvas.backingWidth / canvas.logicalWidth) &&
+                        integer(canvas.backingHeight / canvas.logicalHeight) &&
+                        integer(deviceWidth / canvas.backingWidth) &&
+                        integer(deviceHeight / canvas.backingHeight),
+                    });
+                  }
+                }
+                if (!frameBox && pixelFrameDetected)
+                  pixelScaleUnchecked.push({ viewport: size, screen, reason: 'game frame is hidden' });
                 distortions.push(...findings);
                 return;
               }
@@ -149,6 +229,8 @@ try {
               );
             }
           }
+          if (pixelFrameDetected)
+            pixelScaleUnchecked.push({ viewport: size, screen, reason: 'screen changed during pixel measurement' });
           distortions.push({
             element: 'document',
             file: '',
@@ -213,32 +295,104 @@ try {
             }
           }
         };
+        const measureHud = async (screen: string) => {
+          try {
+            const frame = gameFrame(page);
+            const box = frame && (await (await frame.frameElement()).boundingBox());
+            if (!frame || !box) throw new Error('game frame is hidden');
+            const frameWidth = await frame.evaluate(() => innerWidth);
+            const scale = box.width / frameWidth;
+            const { texts, truncated } = await frame.evaluate(inspectHudText);
+            const scaled = texts.map((item) => ({
+              ...item,
+              fontPx: item.fontPx * scale,
+              rect: {
+                left: box.x + item.rect.left * scale,
+                top: box.y + item.rect.top * scale,
+                width: item.rect.width * scale,
+                height: item.rect.height * scale,
+              },
+            }));
+            const problems = hudProblems(scaled, await page.evaluate(inspectHostZones));
+            if (truncated) problems.push('more visible text than the HUD check reads; the rest is unchecked');
+            for (const problem of problems) hud.push({ viewport: size, screen, problem });
+          } catch (error) {
+            hud.push({
+              viewport: size,
+              screen,
+              problem: `could not read the HUD: ${error instanceof Error ? error.message : String(error)}`,
+            });
+          }
+        };
+        const desktop = width === 1920 && height === 1080;
+        const press = (target: Locator) =>
+          desktop ? target.click({ timeout: 45_000 }) : target.tap({ timeout: 45_000 });
+        const runInput = async () => {
+          for (const step of (inputArg || '').split(',').filter(Boolean)) {
+            const [kind, value, y] = step.split(':');
+            if (kind === 'wait') await page.waitForTimeout(Number(value));
+            else if (kind === 'key') {
+              const frame = gameFrame(page);
+              if (!frame) throw new Error(`game frame missing at ${size}`);
+              await (await frame.frameElement()).focus();
+              const canvas = frame.locator('canvas:visible').first();
+              if (await canvas.count()) await canvas.focus();
+              await page.keyboard.press(value!);
+            } else if (kind === 'tap') {
+              const frame = gameFrame(page);
+              if (!frame) throw new Error(`game frame missing at ${size}`);
+              const box = await (await frame.frameElement()).boundingBox();
+              const viewport = await frame.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+              const x = Number(value),
+                gameY = Number(y);
+              if (!box || x >= viewport.width || gameY >= viewport.height)
+                throw new Error(`input tap outside game at ${size}`);
+              const screenX = box.x + (x * box.width) / viewport.width;
+              const screenY = box.y + (gameY * box.height) / viewport.height;
+              if (desktop) await page.mouse.click(screenX, screenY);
+              else await page.touchscreen.tap(screenX, screenY);
+            } else throw new Error(`invalid input step: ${step}`);
+          }
+        };
+        let clipStartS = 0;
+        if (!taps.length) {
+          clipStartS = Math.max(0, (Date.now() - recordingStartedAt) / 1000);
+          await runInput();
+        }
         await measureImages('play', 'play');
         await measure('play');
+        await measureHud('play');
         console.error(`shell capture: play still captured at ${size}`);
         const game = page.frameLocator('.game-frame iframe');
         for (const text of taps) {
           const target = game.getByText(text, { exact: true }).first();
           await target.waitFor({ state: 'visible', timeout: 45_000 });
           await measureImages(`before ${text}`);
-          await target.tap({ timeout: 45_000 });
+          await press(target);
           await page.waitForTimeout(1_200);
           await measureImages(`after ${text}`);
+          await measureHud(`after ${text}`);
         }
+        if (!taps.length && !inputArg) clipStartS = Math.max(0, (Date.now() - recordingStartedAt) / 1000);
         if (taps.length) {
+          clipStartS = Math.max(0, (Date.now() - recordingStartedAt) / 1000);
+          await runInput();
           await page.waitForTimeout(fast ? 500 : 9_000);
           check();
           await measureImages('ingame', 'ingame');
           await measure('ingame');
+          await measureHud('ingame');
+        } else if (videoArg === '1') {
+          await page.waitForTimeout(fast ? 500 : 9_000);
         }
         const menu = page.getByRole('button', { name: 'Menu', exact: true }).first();
-        await menu.tap();
+        await press(menu);
         await page.waitForTimeout(1_500);
         check();
         await measureImages('menu', 'menu');
         await measure('menu');
         if (editArg === '1') {
-          await page.getByRole('button', { name: 'Edit', exact: true }).tap();
+          await press(page.getByRole('button', { name: 'Edit', exact: true }));
           await page.locator('.edit-workspace').waitFor({ timeout: 30_000 });
           await page.waitForFunction(
             () => {
@@ -254,12 +408,20 @@ try {
           await measureImages('edit', 'edit');
           await measure('edit');
         }
+        const clipDuration = inputArg
+          ? Math.max(20, Math.ceil((Date.now() - recordingStartedAt) / 1000 - clipStartS))
+          : 20;
         const video = page.video();
         await context.close();
-        if (videoArg === '1' && video) encodeMp4(await video.path(), resolve(out, `motion-${size}.mp4`), 0);
+        if (videoArg === '1' && video)
+          encodeReviewClip(await video.path(), resolve(out, `motion-${size}.mp4`), clipStartS, undefined, clipDuration);
       } finally {
         await context.close();
       }
+      if (await pageExceededMemory(browser)) throw new Error('page exceeded 4 GB');
+    } catch (error) {
+      if (await pageExceededMemory(browser)) throw new Error('page exceeded 4 GB', { cause: error });
+      throw error;
     } finally {
       await browser.close();
     }
@@ -287,6 +449,9 @@ try {
   }
   writeFileSync(resolve(out, 'play-area.json'), JSON.stringify(measurements));
   writeFileSync(resolve(out, 'image-distortion.json'), JSON.stringify(distortions));
+  writeFileSync(resolve(out, 'pixel-scales.json'), JSON.stringify(pixelScales));
+  writeFileSync(resolve(out, 'pixel-scale-unchecked.json'), JSON.stringify(pixelScaleUnchecked));
+  writeFileSync(resolve(out, 'hud.json'), JSON.stringify(hud));
 } catch (error) {
   if (!(error instanceof ScreenshotTimeout)) throw error;
   console.error(error.message);

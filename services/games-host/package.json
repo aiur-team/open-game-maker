@@ -11,9 +11,18 @@
     "./layout": {
       "types": "./dist/layout.d.ts",
       "import": "./dist/layout.js"
+    },
+    "./artifact-proof": {
+      "types": "./dist/artifact-proof.d.ts",
+      "import": "./dist/artifact-proof.js"
+    },
+    "./live-files": {
+      "types": "./dist/live-files.d.ts",
+      "import": "./dist/live-files.js"
     }
   },
   "scripts": {
+    "prebuild": "pnpm --filter @gm/host run build:frame",
     "build": "tsc -b",
     "pretypecheck": "pnpm --filter @ogm/config --filter @ogm/contracts build",
     "start": "node dist/index.js",
@@ -25,6 +34,7 @@
     "lint": "eslint src test playwright.config.ts vitest.config.ts"
   },
   "dependencies": {
+    "@gm/host": "workspace:*",
     "@hono/node-server": "2.1.5",
     "@ogm/config": "workspace:*",
     "@ogm/contracts": "workspace:*",

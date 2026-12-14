@@ -34,9 +34,24 @@ const detail = (ticket: string, running: boolean) => ({
   pr: running ? null : { number: 66, url: 'https://github.com/owner/blobs/pull/66', state: 'merged', ci: 'passed' },
   mediaPending: 0,
   media: [
-    { id: 's', kind: 'image', url: 'https://api.example.test/blobs/sha256/still', caption: 'Forest still' },
-    { id: 'c', kind: 'video', url: 'https://api.example.test/blobs/sha256/clip', caption: 'Opening cut' },
-    { id: 'a', kind: 'audio', url: 'https://api.example.test/blobs/sha256/sound', caption: null },
+    {
+      id: 's',
+      kind: 'image',
+      blobId: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      caption: 'Forest still',
+    },
+    {
+      id: 'c',
+      kind: 'video',
+      blobId: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      caption: 'Opening cut',
+    },
+    {
+      id: 'a',
+      kind: 'audio',
+      blobId: 'sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      caption: null,
+    },
   ],
   timeline: [
     { at: '2026-11-17T09:00:00Z', kind: 'round_started', label: 'Round 1 started', quote: null },
@@ -52,11 +67,13 @@ test('opens a build conversation through the voice check path', async ({ page, b
   await installAuthRoutes(page, { signedIn: true });
   await installApi(page);
   await openChat(page, baseURL!, 'Forest backdrop');
-  await expect(page.getByRole('dialog', { name: 'Forest backdrop' }).locator('.job-conversation-close')).toBeVisible();
+  const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
+  await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
+  await expect(conversation.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await expect(page.locator('.ticket-detail-dialog')).toHaveCount(0);
 });
 
-test('opens a running and a closed ticket’s detail from the hammer', async ({ page }, testInfo) => {
+test('opens a running and a closed ticket’s detail from Activity', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the test sets each acceptance viewport itself');
   testInfo.setTimeout(240_000);
   await installAuthRoutes(page, { signedIn: true });
@@ -65,7 +82,7 @@ test('opens a running and a closed ticket’s detail from the hammer', async ({ 
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await openTicketBuilds(page);
-    const close = page.getByRole('button', { name: 'Close builds' });
+    const close = page.getByRole('button', { name: 'Close activity' });
     await expect(close).toBeInViewport();
     await openRunningTicket(page, 'Forest backdrop');
     let dialog = page.getByRole('dialog', { name: 'Forest backdrop' });
@@ -82,15 +99,160 @@ test('opens a running and a closed ticket’s detail from the hammer', async ({ 
     await fits(page);
     await dialog.getByRole('button', { name: 'Close' }).click();
     await close.click();
-    await expect(page.getByRole('region', { name: 'Builds' })).toBeHidden();
+    await expect(page.getByRole('region', { name: 'Activity' })).toBeHidden();
   }
+});
+
+test('switches Activity views and opens a scheduled ticket’s conversation', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  if (!isMobile) {
+    await page.addInitScript(() => {
+      let confirm = false;
+      window.addEventListener('test:gamepad-confirm', () => {
+        confirm = true;
+        requestAnimationFrame(() => requestAnimationFrame(() => (confirm = false)));
+      });
+      Object.defineProperty(navigator, 'getGamepads', {
+        value: () => [{ index: 0, axes: [0, 0, 0, 0], buttons: [{ pressed: confirm, value: Number(confirm) }] }],
+      });
+    });
+  }
+  await installAuthRoutes(page, { signedIn: true });
+  // Exercise the ticket conversation. The filed-job chat is covered by the voice-check journey.
+  await installApi(page, { hasFiledJob: false });
+  await page.goto(`/all/activity?game=${gameId}`);
+
+  const view = page.getByRole('group', { name: 'View' });
+  const list = view.getByRole('button', { name: 'List' });
+  const board = view.getByRole('button', { name: 'Board' });
+  const timeline = view.getByRole('button', { name: 'Timeline' });
+  const buildOrder = view.getByRole('button', { name: 'Build order' });
+  const scope = page.getByRole('combobox', { name: 'Game', exact: true });
+  const details = page.getByRole('complementary', { name: 'Ticket details' });
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(scope).toHaveValue(gameId);
+  await expect(page.getByText('Forest backdrop', { exact: true }).first()).toBeVisible();
+  const card = page.getByRole('button', { name: /^Forest backdrop/ });
+  const cardImage = (isMobile ? card : page.getByRole('row').filter({ has: card })).locator('img');
+  await cardImage.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => cardImage.evaluate((element: HTMLImageElement) => element.naturalWidth), { timeout: 15_000 })
+    .toBe(480);
+
+  if (isMobile) {
+    await board.tap();
+  } else {
+    const table = page.getByRole('table', { name: 'Blobs activity' });
+    await expect(table.getByRole('columnheader', { name: 'Progress' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Waits on' })).toHaveCount(0);
+    const progress = table.getByRole('progressbar', { name: 'Forest backdrop progress' });
+    await expect(progress).toHaveCSS('height', '10px');
+    await page.getByRole('button', { name: /^Blob trailer/ }).click();
+    const closed = page.getByRole('dialog', { name: 'Blob trailer' });
+    await expect(closed).toBeVisible();
+    await closed.getByRole('button', { name: 'Close' }).click();
+    await board.focus();
+    await page.evaluate(() => window.dispatchEvent(new Event('test:gamepad-confirm')));
+  }
+  await expect(board).toHaveAttribute('aria-pressed', 'true');
+  const boardRegion = page.getByRole('region', { name: 'Activity board' });
+  const columns = boardRegion.locator(':scope > .activity-board-column');
+  const columnPages = page.getByRole('group', { name: 'Board columns' });
+  if (isMobile) {
+    const activeColumns = columnPages.getByRole('button', { name: 'In progress and In review' });
+    await expect(columns).toHaveCount(2);
+    await expect(activeColumns).toHaveAttribute('aria-pressed', 'true');
+    await columnPages.getByRole('button', { name: 'Backlog and Todo' }).click();
+    await expect(boardRegion.getByRole('region', { name: 'Todo', exact: true })).toBeVisible();
+    await columnPages.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(columns).toHaveCount(1);
+    await expect(boardRegion.getByRole('button', { name: /^Blob trailer/ })).toBeVisible();
+    await activeColumns.click();
+    await expect(columns).toHaveCount(2);
+  } else {
+    await expect(columns).toHaveCount(5);
+    await expect(columnPages).toHaveCount(0);
+    await expect(boardRegion.getByRole('region', { name: 'Done', exact: true })).toContainText('Blob trailer');
+  }
+  const [firstColumn, secondColumn] = await columns.evaluateAll((elements) =>
+    elements.map((element) => ({
+      top: element.getBoundingClientRect().top,
+      left: element.getBoundingClientRect().left,
+    })),
+  );
+  expect(firstColumn!.top).toBe(secondColumn!.top);
+  expect(firstColumn!.left).toBeLessThan(secondColumn!.left);
+  const working = boardRegion.getByRole('region', { name: 'In progress' });
+  await expect(working).toContainText('Forest backdrop');
+  if (!isMobile) {
+    await working.getByRole('button', { name: /^Forest backdrop/ }).click();
+    const focused = page.getByRole('dialog', { name: 'Forest backdrop' });
+    await expect(focused).toBeVisible();
+    await focused.getByRole('button', { name: 'Close' }).click();
+  }
+
+  await timeline.focus();
+  await expect(timeline).toBeFocused();
+  await timeline.press('Enter');
+  await expect(timeline).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/view=gantt/);
+  await expect(page.getByText('Phase 2', { exact: true })).toBeVisible();
+  if (!isMobile) await expect(details.getByRole('heading', { name: 'Forest backdrop' })).toBeVisible();
+  await page.getByRole('button', { name: /^Forest backdrop,/ }).click();
+  if (!isMobile) {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const [headingBox, toolbarBox] = await Promise.all([
+      page.getByRole('heading', { name: 'Activity', exact: true }).boundingBox(),
+      view.boundingBox(),
+    ]);
+    expect(headingBox!.y + headingBox!.height).toBeLessThanOrEqual(toolbarBox!.y);
+    await expect(details).toContainText('Blob trailer');
+    await expect(details.getByRole('link', { name: 'Open the issue' })).toHaveAttribute(
+      'href',
+      'https://github.com/owner/blobs/issues/12',
+    );
+    await details.getByRole('button', { name: 'Open chat' }).click();
+  }
+  const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
+  await expect(conversation.getByText('The first forest still is ready.')).toBeVisible();
+  await conversation.getByRole('button', { name: 'Reviews' }).click();
+  await expectMedia(conversation);
+  await conversation.getByRole('button', { name: 'Close' }).click();
+  await expect(timeline).toHaveAttribute('aria-pressed', 'true');
+
+  await buildOrder.click();
+  await expect(buildOrder).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/view=build/);
+  const buildOrderTicket = page.getByRole('region', { name: 'Wave 2' }).getByRole('button', {
+    name: /^Forest backdrop/,
+  });
+  await expect(buildOrderTicket).toBeVisible();
+  await expect(buildOrderTicket).toHaveCSS('color', 'rgb(242, 234, 214)');
+  await expect(page.locator('.activity-build-graph svg > path[data-state="cleared"]')).toHaveAttribute(
+    'marker-end',
+    /-cleared\)$/,
+  );
+  await buildOrderTicket.click();
+  await expect(conversation).toBeVisible();
+  await conversation.getByRole('button', { name: 'Close' }).click();
+  await list.click();
+  await scope.selectOption('all');
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(scope).toHaveValue('all');
+  await expect(page.getByText('Forest backdrop', { exact: true }).first()).toBeVisible();
 });
 
 async function expectMedia(dialog: ReturnType<Page['getByRole']>) {
   const still = dialog.getByRole('img', { name: 'Forest still' });
   await expect.poll(() => still.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(480);
-  await expect(dialog.locator('video')).toHaveAttribute('src', 'https://api.example.test/blobs/sha256/clip');
-  await expect(dialog.locator('audio')).toHaveAttribute('src', 'https://api.example.test/blobs/sha256/sound');
+  await expect(dialog.locator('video')).toHaveAttribute(
+    'src',
+    '/blobs/sha256/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  );
+  await expect(dialog.locator('audio')).toHaveAttribute(
+    'src',
+    '/blobs/sha256/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+  );
 }
 
 async function fits(page: Page) {
@@ -98,18 +260,67 @@ async function fits(page: Page) {
   expect(await body.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 }
 
-async function installApi(page: Page) {
+async function installApi(page: Page, { hasFiledJob = true } = {}) {
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v1/notifications/stream')
       return route.fulfill({ contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
-    if (path === '/api/v1/me') return json(route, { platformRole: 'none' });
+    if (path === '/api/v1/me') return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
     if (path === '/api/v1/games')
       return json(route, {
-        games: [{ id: gameId, familyId: 'f_1', ownerId: 'u1', title: 'Blobs', repo: null, createdAt: '2026-11-01' }],
+        games: [{ id: gameId, ownerId: 'u1', title: 'Blobs', repo: null, createdAt: '2026-11-01' }],
       });
     if (path === `/api/v1/games/${gameId}/workers`)
       return json(route, { workers: [{ ticket: '12', title: 'Forest backdrop', percent: 40, etaSeconds: null }] });
+    if (path === `/api/v1/games/${gameId}/build-order`) return json(route, { features: ['forest'] });
+    if (path === `/api/v1/games/${gameId}/build-order/forest`)
+      return json(route, {
+        contract: 'aiur.build_order',
+        contract_version: 1,
+        build_order_id: 'forest',
+        title: 'Forest',
+        generated_at: '2026-11-17T12:00:00Z',
+        sources: { pack: { status: 'known' }, tracker: { status: 'known' }, progress: { status: 'known' } },
+        progress: { status: 'known', total: 2, done: 1, percent: 50 },
+        epics: [],
+        features: [],
+        lanes: [],
+        gates: [],
+        waves: [
+          { index: 1, label: 'Wave 1', tickets: ['11'] },
+          { index: 2, label: 'Wave 2', tickets: ['12'] },
+        ],
+        critical_path: { status: 'known', hours: 2, tickets: ['11', '12'] },
+        edges: [{ kind: 'depends_on', from: '12', to: '11', state: 'cleared' }],
+        tickets: [
+          {
+            id: '11',
+            number: 11,
+            title: 'Blob trailer',
+            phase: 1,
+            status: 'done',
+            progress_percent: 100,
+            started_at: '2026-11-17T08:00:00Z',
+            ended_at: '2026-11-17T09:00:00Z',
+          },
+          {
+            id: '12',
+            number: 12,
+            title: 'Forest backdrop',
+            phase: 2,
+            status: 'running',
+            progress_percent: 40,
+            started_at: '2026-11-17T09:00:00Z',
+            estimate_hours: 2,
+          },
+        ],
+      });
+    if (path === `/api/v1/games/${gameId}/tickets/12/conversation`)
+      return json(route, {
+        workerState: 'running',
+        workerUnavailable: false,
+        messages: [{ text: 'The first forest still is ready.' }],
+      });
     if (path === `/api/v1/games/${gameId}/tickets/completed`)
       return json(route, {
         tickets: [
@@ -129,25 +340,29 @@ async function installApi(page: Page) {
       return json(route, { commands: [], previews: [], rounds: [] });
     if (path === '/api/v1/jobs')
       return json(route, {
-        jobs: [
-          {
-            id: 'j_12',
-            gameId,
-            creatorId: 'u1',
-            aiurIssueNumber: 12,
-            state: 'filed',
-            plan: { title: 'Forest backdrop', summary: '', scope: { included: [], excluded: [] }, tickets: [] },
-            updatedAt: '2026-11-17T12:00:00Z',
-          },
-        ],
+        jobs: hasFiledJob
+          ? [
+              {
+                id: 'j_12',
+                gameId,
+                creatorId: 'u1',
+                aiurIssueNumber: 12,
+                state: 'filed',
+                plan: { title: 'Forest backdrop', summary: '', scope: { included: [], excluded: [] }, tickets: [] },
+                updatedAt: '2026-11-17T12:00:00Z',
+              },
+            ]
+          : [],
       });
     if (path.startsWith('/api/v1/jobs')) return json(route, { messages: [] });
     return json(route, { error: 'not_mocked', path }, 404);
   });
-  await page.route('**/api.example.test/blobs/sha256/*', (route) => {
+  await page.route('**/blobs/sha256/*', (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop();
-    if (name === 'still') return route.fulfill({ contentType: 'image/svg+xml', body: STILL });
-    if (name === 'clip') return route.fulfill({ contentType: 'video/mp4', body: MP4 });
+    if (name === 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+      return route.fulfill({ contentType: 'image/svg+xml', body: STILL });
+    if (name === 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')
+      return route.fulfill({ contentType: 'video/mp4', body: MP4 });
     return route.fulfill({ contentType: 'audio/mpeg', body: Buffer.alloc(0) });
   });
 }

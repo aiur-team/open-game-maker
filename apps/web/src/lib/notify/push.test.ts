@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Notify = typeof import('./index') & typeof import('./slice');
@@ -114,6 +114,172 @@ describe('useNotificationFeed', () => {
     unsubscribe();
     unmount();
     expect(source.close).toHaveBeenCalled();
+  });
+
+  it('offers Play for playable builds and keeps failed builds in the updates feed', () => {
+    const { unmount } = renderHook(() => notify.useNotificationFeed('owner'));
+    const source = FakeEventSource.instances.at(-1)!;
+    for (const [body, data] of [
+      ['Forest road', { gameId: 'g_failed', ok: 0 }],
+      ['g_ready', { gameId: 'g_ready', ok: 1 }],
+      ['Forest road', { firstPlayableGameId: 'g_first' }],
+    ]) {
+      source.dispatchEvent(
+        new MessageEvent('build.done', {
+          data: JSON.stringify({ title: 'Build result', body, data }),
+        }),
+      );
+    }
+
+    expect(notify.notifyState().toasts.map(({ text, play }) => [text, play])).toEqual([
+      ['Your build is ready to try', { gameId: 'g_ready', title: 'game' }],
+      ['Forest road is ready to try', { gameId: 'g_first', title: 'Forest road' }],
+    ]);
+    unmount();
+  });
+
+  it('does not reopen a playable toast when the same notification is delivered again', () => {
+    const emitPlayable = (id: string) =>
+      FakeEventSource.instances.at(-1)!.dispatchEvent(
+        new MessageEvent('build.done', {
+          data: JSON.stringify({ id, body: 'Forest road', data: { firstPlayableGameId: 'g_first' } }),
+        }),
+      );
+
+    const firstFeed = renderHook(() => notify.useNotificationFeed('owner'));
+    emitPlayable('n_first');
+    expect(notify.notifyState().toasts).toHaveLength(1);
+    notify.dismissToast(notify.notifyState().toasts[0]!.id);
+    firstFeed.unmount();
+
+    const nextFeed = renderHook(() => notify.useNotificationFeed('owner'));
+    emitPlayable('n_first');
+    expect(notify.notifyState().toasts).toEqual([]);
+    expect(notify.notifyState().updates.at(-1)?.gameId).toBe('g_first');
+    emitPlayable('n_second');
+    expect(notify.notifyState().toasts).toHaveLength(1);
+    nextFeed.unmount();
+  });
+
+  it('keeps first-playable updates for different games with the same title', () => {
+    const { unmount } = renderHook(() => notify.useNotificationFeed('owner'));
+    const source = FakeEventSource.instances.at(-1)!;
+    for (const gameId of ['g_first', 'g_second', 'g_first']) {
+      source.dispatchEvent(
+        new MessageEvent('build.done', {
+          data: JSON.stringify({
+            title: 'Your game is playable',
+            body: 'Forest road',
+            data: { firstPlayableGameId: gameId },
+          }),
+        }),
+      );
+    }
+
+    const state = notify.notifyState();
+    expect(state.unreadUpdates).toBe(2);
+    for (const gameId of ['g_first', 'g_second']) {
+      expect(notify.scopedUpdates(state, 'owner', gameId)).toMatchObject({
+        unread: 1,
+        updates: [{ gameId, text: 'Your game is playable — Forest road' }],
+      });
+    }
+    unmount();
+  });
+
+  it('replays an unread asset update with its evidence into the owner updates', async () => {
+    respond({
+      '/api/v1/notifications?unread=1&kind=asset.update&limit=100': () =>
+        json([
+          {
+            id: 'n_asset',
+            kind: 'asset.update',
+            title: 'New version: KayKit',
+            body: '7 → 8',
+            data: { text: 'New models', storeUrl: 'https://example.test/pack' },
+          },
+        ]),
+    });
+    const { unmount } = renderHook(() => notify.useNotificationFeed('owner'));
+    FakeEventSource.instances.at(-1)!.onopen?.();
+    await waitFor(() =>
+      expect(notify.notifyState().updates).toContainEqual(
+        expect.objectContaining({
+          text: 'New version: KayKit — 7 → 8',
+          asset: { noticeId: 'n_asset', text: 'New models', storeUrl: 'https://example.test/pack' },
+        }),
+      ),
+    );
+    unmount();
+  });
+
+  it('does not replay a notice already received and read while the query was in flight', async () => {
+    let release!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('kind=asset.update')
+          ? pending
+          : url.endsWith('/read')
+            ? new Response(null, { status: 204 })
+            : json([]),
+      ),
+    );
+    const item = {
+      id: 'n_asset',
+      kind: 'asset.update',
+      title: 'New version: KayKit',
+      body: '7 → 8',
+      data: { text: 'New models', storeUrl: 'https://example.test/pack' },
+    };
+    const { unmount } = renderHook(() => notify.useNotificationFeed('owner'));
+    const source = FakeEventSource.instances.at(-1)!;
+    source.onopen?.();
+    source.dispatchEvent(new MessageEvent('asset.update', { data: JSON.stringify(item) }));
+    expect(notify.notifyState().unreadUpdates).toBe(1);
+    notify.readUpdates();
+    await act(async () => {
+      release(json([item]));
+      await pending;
+    });
+    expect(notify.notifyState().unreadUpdates).toBe(0);
+    expect(notify.notifyState().updates).toHaveLength(1);
+    unmount();
+  });
+
+  it('loads the next unread asset batch after the first hundred are acknowledged', async () => {
+    const items = Array.from({ length: 101 }, (_, i) => ({
+      id: `n_${i}`,
+      kind: 'asset.update',
+      title: `Pack ${i}`,
+      body: '1 → 2',
+      data: { text: 'Release', storeUrl: `https://example.test/${i}` },
+    }));
+    const unread = new Set(items.map((item) => item.id));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('kind=asset.update')) return json(items.filter((item) => unread.has(item.id)).slice(0, 100));
+        const match = /\/notifications\/(n_\d+)\/read$/.exec(url);
+        if (match) {
+          unread.delete(match[1]!);
+          return new Response(null, { status: 204 });
+        }
+        return json([]);
+      }),
+    );
+    const { unmount } = renderHook(() => notify.useNotificationFeed('owner'));
+    FakeEventSource.instances.at(-1)!.onopen?.();
+    await waitFor(() => expect(notify.notifyState().unreadUpdates).toBe(100));
+    await act(async () => {
+      notify.readUpdates();
+    });
+    await waitFor(() => expect(notify.notifyState().unreadUpdates).toBe(1));
+    expect(notify.notifyState().updates.at(-1)?.asset?.noticeId).toBe('n_100');
+    unmount();
   });
 
   it('shows the notification body when the title is empty', () => {

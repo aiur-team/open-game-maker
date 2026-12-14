@@ -46,6 +46,10 @@ export function fakeScene(sheets: Map<string, SyntheticSheet>) {
       sprite.frame = frame;
       return sprite;
     },
+    setFrame(frame: number) {
+      sprite.frame = frame;
+      return sprite;
+    },
     setPosition(x: number, y: number) {
       sprite.x = x;
       sprite.y = y;

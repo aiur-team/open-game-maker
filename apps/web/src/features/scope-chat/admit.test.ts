@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AgreedScope } from '@ogm/contracts';
 
-import { admitNewGame } from './admit';
+import { admissionRefusal, admitNewGame } from './admit';
 
 const scope: AgreedScope = {
   session_id: 's_1',
@@ -25,6 +25,21 @@ const scope: AgreedScope = {
 };
 
 describe('admitNewGame', () => {
+  it('maps a game-provisioning limit into the same refusal shown for job admission', () => {
+    expect(
+      admissionRefusal({
+        status: 402,
+        body: {
+          error: 'energy_limit_reached',
+          remainingUnits: 0,
+          resetsAt: '2026-11-28T08:00:00.000Z',
+          offers: ['ask_admin'],
+          window: 'day',
+        },
+      }),
+    ).toMatchObject({ kind: 'refused', offers: ['ask_admin'], window: 'day' });
+    expect(admissionRefusal({ status: 503 })).toBeNull();
+  });
   it('uses the agreed scope unchanged and navigates after admission', async () => {
     const request = vi.fn().mockResolvedValue({ jobId: 'j_1', state: 'admitted' });
     const navigate = vi.fn();
@@ -36,6 +51,7 @@ describe('admitNewGame', () => {
 
     expect(request).toHaveBeenCalledWith('/jobs', {
       method: 'POST',
+      reauthenticate: true,
       json: {
         gameId: 'g_1',
         branchId: 'main',
@@ -65,7 +81,7 @@ describe('admitNewGame', () => {
       status: 402,
       body: {
         error: 'allowance_exceeded',
-        remainingMicroUsd: 1200000,
+        remainingUnits: 1.2,
         resetsAt: '2026-11-02T07:00:00.000Z',
         offers: ['trim', 'queue'],
       },

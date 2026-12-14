@@ -4,11 +4,11 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { catalogRoot } from '../../skills/catalog.js';
-import { readRecipe, renderRecipe, variation } from '../../sprite-forge.js';
+import { readRecipe, renderRecipe, replayHistorical, variation } from '../../sprite-forge.js';
 
 export const command: GmCommand = {
   name: 'sprite-forge rerun',
-  summary: 'rerender a sprite recipe with its pinned rig and Blender version',
+  summary: 'rerender a sprite recipe (or replay a captured historical round) with its pinned rig and Blender version',
   usage: '<recipe.json> [--seed N] [--vary key=min:max:count] [--out directory]',
   flags: {
     seed: { type: 'number', help: 'override the recipe seed' },
@@ -19,11 +19,28 @@ export const command: GmCommand = {
     if (args.length !== 1) throw new UsageError('provide one recipe', 'gm help sprite-forge rerun');
     const path = resolve(ctx.cwd, args[0]!);
     let recipe = await readRecipe(path);
-    if (recipe.scene === 'historical')
-      throw new UsageError(
-        'historical recipe is archival and cannot be rerun',
-        'capture and verify the historical rig first',
+    if (recipe.scene === 'historical') {
+      if (!recipe.archive?.replay)
+        throw new UsageError(
+          'historical recipe is archival and cannot be rerun',
+          'capture and verify the historical rig first',
+        );
+      if (flags.seed !== undefined || flags.vary !== undefined)
+        throw new UsageError('a captured historical rig replays only its approved settings', 'drop --seed and --vary');
+      const destination =
+        typeof flags.out === 'string' ? resolve(ctx.cwd, flags.out) : join(dirname(path), `replay-${recipe.seed}`);
+      await replayHistorical(
+        recipe,
+        dirname(path),
+        join(catalogRoot(ctx.cwd, ctx.skillsDir), 'gm-sprite-forge'),
+        destination,
+        ctx.env ?? {},
+        ctx.home,
       );
+      if (ctx.json) printJson(ctx, { path: destination });
+      else ctx.out(destination);
+      return EXIT.ok;
+    }
     const originalSeed = recipe.seed;
     recipe = {
       ...recipe,

@@ -1,4 +1,14 @@
-.toasts {
+.notify-announcements {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Where the toasts stack; each one is a GlassToast. */
+.notify-stack {
   position: fixed;
   inset-inline: 0;
   top: max(12px, var(--safe-t));
@@ -9,13 +19,14 @@
   pointer-events: none;
 }
 
-.toast {
-  margin: 0;
-  padding: 10px 16px;
-  border-radius: var(--r);
-  background: var(--paper);
-  backdrop-filter: var(--glass);
-  color: var(--ink);
-  font: 700 15px var(--body);
-  box-shadow: var(--pop-sm);
+.notify-stack > .ogm-glass-toast {
+  max-width: calc(100vw - 32px);
+}
+
+.notify-stack:has(.notify-playable) {
+  top: calc(max(12px, var(--safe-t)) + var(--ogm-orb-md) + 8px);
+}
+
+.notify-playable {
+  pointer-events: auto;
 }

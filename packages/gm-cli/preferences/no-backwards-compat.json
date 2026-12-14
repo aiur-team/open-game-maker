@@ -1,0 +1,15 @@
+{
+  "id": "no-backwards-compat",
+  "date": "2026-11-09",
+  "quote": "update internal labels we are not backwards compatible until i say so",
+  "source": "https://github.com/its-everdred/open-game-maker/pull/2185",
+  "scope": "all",
+  "topic": "backwards-compatibility",
+  "value": "none-until-creator-says",
+  "owner_ticket": 2185,
+  "check": {
+    "kind": "review-only",
+    "reason": "Whether a rename added an alias, shim or migration needs a reviewer to read the diff."
+  },
+  "status": "active"
+}

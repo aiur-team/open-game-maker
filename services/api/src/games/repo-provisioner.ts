@@ -27,6 +27,7 @@ export class NullRepoProvisioner implements RepoProvisioner {
       repo,
       url: `https://github.com/${owner}/${repo}`,
       path,
+      sha: '0'.repeat(40),
     };
   }
 }
@@ -77,6 +78,7 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
     }
     const result = (await response.json().catch(() => null)) as {
       ok?: boolean;
+      sha?: unknown;
       verdict?: { reasons?: { detail?: string }[] };
     } | null;
     if (result?.ok === false && result.verdict?.reasons?.some((reason) => reason.detail === 'github rate limited')) {
@@ -86,7 +88,16 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
       throw new ProvisioningOutcomeUnknownError('commit service outcome is unknown');
     }
     if (!response.ok || result?.ok !== true) throw new Error(`commit service refused create_game (${response.status})`);
+    if (typeof result.sha !== 'string' || !/^[0-9a-f]{40}$/.test(result.sha)) {
+      throw new ProvisioningOutcomeUnknownError('commit service returned an invalid create commit');
+    }
     const { owner, name } = game.repository ?? this.#instanceRepo;
-    return { owner, repo: name, url: `https://github.com/${owner}/${name}`, path: gameFolder(game.slug) };
+    return {
+      owner,
+      repo: name,
+      url: `https://github.com/${owner}/${name}`,
+      path: gameFolder(game.slug),
+      sha: result.sha,
+    };
   }
 }

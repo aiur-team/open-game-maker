@@ -131,7 +131,6 @@ test('keeps models and painted sprites together in a no-build scene', async ({ p
     position: { x: (bounds.width - 640 * scale) / 2 + 200 * scale, y: (bounds.height - 480 * scale) / 2 + 250 * scale },
   });
   await expect(page.getByRole('button', { name: 'Move scenery:tree', exact: true })).toBeVisible();
-  await page.getByLabel('Game editor').click();
   await page.getByRole('button', { name: 'Rocks', exact: true }).click();
   await page.getByRole('button', { name: 'rock', exact: true }).click();
   await canvas.click({ position: { x: bounds.width * 0.75, y: bounds.height * 0.7 } });

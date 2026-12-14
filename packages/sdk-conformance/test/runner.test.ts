@@ -7,7 +7,7 @@ import type { Check } from '../src/types.js';
 import { fakeContext } from './fake-session.js';
 
 describe('runChecks', () => {
-  it('runs C1 to C11 in order on a conformant game with none failing', async () => {
+  it('runs C1 to C14 in order on a conformant game with none failing', async () => {
     const results = await runChecks(fakeContext());
     expect(results.map((result) => result.id)).toEqual([
       'C1',
@@ -21,6 +21,9 @@ describe('runChecks', () => {
       'C9',
       'C10',
       'C11',
+      'C12',
+      'C13',
+      'C14',
     ]);
     expect(results.filter((result) => result.status === 'fail')).toEqual([]);
   });

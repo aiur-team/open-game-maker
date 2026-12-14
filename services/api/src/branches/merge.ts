@@ -10,7 +10,7 @@ import type {
 } from '@ogm/contracts';
 import { MergePlanSchema } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
-import { InvalidResolution, apply, applyResolutions, planMerge, sideDelta } from '@ogm/design-log';
+import { InvalidResolution, apply, applyResolutions, externalSideDelta, planMerge, sideDelta } from '@ogm/design-log';
 
 import type { BaseDocSource } from '../design/base-doc.js';
 import { assertLeaseForWrite } from '../design/lease.js';
@@ -90,6 +90,11 @@ function controlsOf(manifest: GameManifest): ControlDecl[] {
   return (manifest as GameManifest & { controls?: ControlDecl[] }).controls ?? [];
 }
 
+/** The plan's source version: in the same game, or in the variant that offered it. */
+function sourceBranchOf(sqlite: Sqlite, plan: MergePlan): Branch {
+  return resolveBranch(sqlite, plan.sourceGameId ?? plan.gameId, plan.sourceBranchId);
+}
+
 function planRow(sqlite: Sqlite, gameId: string, planId: string): PlanRow {
   const row = sqlite
     .prepare<[string, string], PlanRow>('SELECT * FROM merge_plans WHERE game_id = ? AND id = ?')
@@ -146,6 +151,27 @@ function transactionsThrough(sqlite: Sqlite, branch: Branch, afterRev: number): 
   );
 }
 
+function insertPlan(sqlite: Sqlite, plan: MergePlan, targetHeadRev: number, now: Date): void {
+  sqlite
+    .prepare(
+      `INSERT INTO merge_plans
+         (id, game_id, source_branch_id, target_branch_id, base_rev, target_head_rev,
+          plan_json, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      plan.id,
+      plan.gameId,
+      plan.sourceBranchId,
+      plan.targetBranchId,
+      plan.baseRev,
+      targetHeadRev,
+      JSON.stringify(plan),
+      plan.status,
+      now.toISOString(),
+    );
+}
+
 export async function createMergePlan(
   sqlite: Sqlite,
   source: BaseDocSource,
@@ -176,24 +202,56 @@ export async function createMergePlan(
     code: 'clean',
     status: merge.conflicts.length > 0 ? 'resolving' : 'planned',
   };
-  sqlite
-    .prepare(
-      `INSERT INTO merge_plans
-         (id, game_id, source_branch_id, target_branch_id, base_rev, target_head_rev,
-          plan_json, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
-      plan.id,
-      plan.gameId,
-      plan.sourceBranchId,
-      plan.targetBranchId,
-      plan.baseRev,
-      targetBranch.headRev,
-      JSON.stringify(plan),
-      plan.status,
-      now.toISOString(),
-    );
+  insertPlan(sqlite, plan, targetBranch.headRev, now);
+  return plan;
+}
+
+/**
+ * Plans a variant's offered change (revisions fromRev..toRev of one of its versions) into a version of the original.
+ * The two games share no log, so the original's side is what it holds now wherever it differs from the variant's base.
+ */
+export async function createOfferMergePlan(
+  sqlite: Sqlite,
+  source: BaseDocSource,
+  input: {
+    gameId: string;
+    targetBranchId: string;
+    sourceGameId: string;
+    sourceBranchId: string;
+    fromRev: number;
+    toRev: number;
+  },
+  options: { id?: string; now?: Date } = {},
+): Promise<MergePlan> {
+  const sourceBranch = resolveBranch(sqlite, input.sourceGameId, input.sourceBranchId);
+  const targetBranch = resolveBranch(sqlite, input.gameId, input.targetBranchId);
+  const baseRev = input.fromRev - 1;
+  const [{ doc: baseDoc }, { doc: targetDoc }, oursManifest, theirsManifest] = await Promise.all([
+    snapshotAt(sqlite, source, sourceBranch.id, baseRev),
+    snapshotAt(sqlite, source, targetBranch.id),
+    manifestFor(source, sourceBranch),
+    manifestFor(source, targetBranch),
+  ]);
+  const offered = readTransactions(sqlite, sourceBranch.id, baseRev, Number.MAX_SAFE_INTEGER).filter(
+    (transaction) => transaction.rev <= input.toRev,
+  );
+  const ours = sideDelta(baseDoc, offered);
+  const theirs = externalSideDelta(baseDoc, targetDoc, ours);
+  const merge = planMerge({ baseDoc, ours, theirs, oursManifest, theirsManifest });
+  const now = options.now ?? new Date();
+  const plan: MergePlan = {
+    id: options.id ?? stableId('merge', now),
+    gameId: input.gameId,
+    sourceBranchId: sourceBranch.id,
+    sourceGameId: input.sourceGameId,
+    targetBranchId: targetBranch.id,
+    baseRev,
+    auto: merge.auto,
+    conflicts: merge.conflicts,
+    code: 'clean',
+    status: merge.conflicts.length > 0 ? 'resolving' : 'planned',
+  };
+  insertPlan(sqlite, plan, targetBranch.headRev, now);
   return plan;
 }
 
@@ -236,7 +294,7 @@ function assertMutable(plan: MergePlan): void {
 }
 
 async function controlsForPlan(sqlite: Sqlite, source: BaseDocSource, plan: MergePlan): Promise<ControlDecl[]> {
-  const sourceBranch = resolveBranch(sqlite, plan.gameId, plan.sourceBranchId);
+  const sourceBranch = sourceBranchOf(sqlite, plan);
   const targetBranch = resolveBranch(sqlite, plan.gameId, plan.targetBranchId);
   const [ours, theirs] = await Promise.all([manifestFor(source, sourceBranch), manifestFor(source, targetBranch)]);
   return [...new Map([...controlsOf(ours), ...controlsOf(theirs)].map((control) => [control.id, control])).values()];
@@ -336,7 +394,7 @@ export async function landMergePlan(
         },
         now,
       );
-      const sourceBranch = resolveBranch(sqlite, gameId, currentPlan.sourceBranchId);
+      const sourceBranch = sourceBranchOf(sqlite, currentPlan);
       const transaction = appendTransaction(
         sqlite,
         {
@@ -401,7 +459,7 @@ export function rollbackMergePlan(
         },
         now,
       );
-      const sourceBranch = resolveBranch(sqlite, gameId, plan.sourceBranchId);
+      const sourceBranch = sourceBranchOf(sqlite, plan);
       const transaction = appendTransaction(
         sqlite,
         {

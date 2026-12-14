@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TicketDetail, type TicketDetailView } from './TicketDetail';
+import { rawControls } from '../../test/library-controls';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', () => ({ api }));
@@ -24,9 +25,9 @@ const view: TicketDetailView = {
   issueUrl: 'https://github.com/owner/blobs/issues/644',
   pr: { number: 666, url: 'https://github.com/owner/blobs/pull/666', state: 'merged', ci: 'passed' },
   media: [
-    { id: 'a', kind: 'image', url: '/blobs/sha256/a?sig=1', caption: 'Title card' },
-    { id: 'b', kind: 'video', url: '/blobs/sha256/b?sig=1', caption: '23 s cut' },
-    { id: 'c', kind: 'audio', url: '/blobs/sha256/c?sig=1', caption: null },
+    { id: 'a', kind: 'image', blobId: `sha256:${'a'.repeat(64)}`, caption: 'Title card' },
+    { id: 'b', kind: 'video', blobId: `sha256:${'b'.repeat(64)}`, caption: '23 s cut' },
+    { id: 'c', kind: 'audio', blobId: `sha256:${'c'.repeat(64)}`, caption: null },
   ],
   mediaPending: 0,
   timeline: [
@@ -64,9 +65,12 @@ describe('ticket detail', () => {
     for (const chip of ['Needs review', 'Playtesting and verification', '#666 Merged', 'Checks passed'])
       expect(within(dialog).getByText(chip)).toBeVisible();
     expect(within(dialog).getByText('Capturing the 16:9 cut')).toBeVisible();
-    expect(within(dialog).getByRole('img', { name: 'Title card' })).toHaveAttribute('src', view.media[0]!.url);
-    expect(dialog.querySelector('video')).toHaveAttribute('src', view.media[1]!.url);
-    expect(dialog.querySelector('audio')).toHaveAttribute('src', view.media[2]!.url);
+    expect(within(dialog).getByRole('img', { name: 'Title card' })).toHaveAttribute(
+      'src',
+      `/blobs/sha256/${'a'.repeat(64)}`,
+    );
+    expect(dialog.querySelector('video')).toHaveAttribute('src', `/blobs/sha256/${'b'.repeat(64)}`);
+    expect(dialog.querySelector('audio')).toHaveAttribute('src', `/blobs/sha256/${'c'.repeat(64)}`);
     // Newest first, with the creator's words quoted.
     const entries = within(dialog)
       .getAllByRole('listitem')
@@ -74,9 +78,25 @@ describe('ticket detail', () => {
     expect(entries.map((item) => item.querySelector('span')?.textContent)).toEqual(['Needs changes', 'Round started']);
     expect(within(dialog).getByText('trailers should loop').tagName).toBe('BLOCKQUOTE');
     expect(within(dialog).getByRole('link', { name: 'Ticket' })).toHaveAttribute('href', view.issueUrl);
-    expect(within(dialog).getByRole('link', { name: 'Open game' })).toHaveAttribute('href', '/g/g%201');
+    const play = within(dialog).getByRole('link', { name: 'Play' });
+    expect(play).toHaveAttribute('href', '/g/g%201');
+    expect(play).toHaveClass('ogm-glass-play');
+    expect(play).not.toHaveTextContent(/\S/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Conversation' }));
     expect(onConversation).toHaveBeenCalled();
+  });
+
+  it('shows its state as library tags and its actions as library orbs', async () => {
+    api.mockResolvedValue(view);
+    const dialog = show(() => {});
+    expect(await within(dialog).findByText('Needs review')).toHaveClass('ogm-glass-tag');
+    for (const chip of ['Playtesting and verification', 'Checks passed'])
+      expect(within(dialog).getByText(chip)).toHaveClass('ogm-glass-tag');
+    for (const name of ['Close', 'Conversation'])
+      expect(within(dialog).getByRole('button', { name })).toHaveClass('ogm-glass-orb');
+    expect(rawControls(dialog)).toEqual([]);
+    // The sheet itself is the library dialog, so a glass token change reaches it (core #2423).
+    expect(dialog).toHaveClass('ogm-glass-sheet', 'ogm-dialog');
   });
 
   // A closed ticket's clip may still be copying when the dialog opens; it must appear without reopening the dialog.

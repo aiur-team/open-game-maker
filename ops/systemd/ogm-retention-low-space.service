@@ -1,0 +1,14 @@
+# OGM storage retention when free space drops under 150 GB. Install: docs/ops/runbook.md "Storage retention".
+[Unit]
+Description=OGM storage retention (free space under 150 GB)
+
+[Service]
+Type=oneshot
+Slice=ogm-heavy.slice
+IOSchedulingClass=idle
+Nice=19
+Environment=OGM_REPO=@REPO@
+EnvironmentFile=-%h/.config/ogm/env/retention.env
+ExecStart=@REPO@/ops/bin/ogm-retention --if-free-below 150
+TimeoutStartSec=2h
+NoNewPrivileges=yes

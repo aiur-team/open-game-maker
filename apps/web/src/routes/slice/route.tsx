@@ -1,11 +1,27 @@
 import type { ScreenRoute } from '../../app/screen';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { SliceScreen } from './SliceScreen';
 
-// One slice of a game, `/g/<gameId>/play?build=<buildId>&scenario=<name>`: that build, started in that scenario, with
-// nothing around it. Review cards embed it; the editor stays at `/g/<gameId>` (#1281).
+// Retain the play tap before opening the same game shell for direct links and embedded cards.
+function SliceEntry() {
+  const { gameId = '' } = useParams();
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const input = new URLSearchParams(search);
+  const params = new URLSearchParams();
+  for (const key of ['build', 'scenario', 'seed']) {
+    const value = input.get(key);
+    if (value !== null) params.set(key, value);
+  }
+  params.set('mode', 'play');
+  params.set('slice', '1');
+  const destination = { pathname: `/g/${encodeURIComponent(gameId)}`, search: `?${params}` };
+  return <SliceScreen onPlay={() => navigate(destination, { replace: true })} />;
+}
+
 export const route: ScreenRoute = {
   path: '/g/:gameId/play',
-  element: <SliceScreen />,
+  element: <SliceEntry />,
   chrome: 'bare',
   auth: 'required',
 };

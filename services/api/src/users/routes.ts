@@ -4,9 +4,9 @@ import { z } from 'zod';
 
 import { schema } from '@ogm/db';
 import { authorize, type Actor } from '@ogm/policy';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
-import { actorFromPrincipal, requireAuthorization } from '../accounts/families.js';
+import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
@@ -22,7 +22,6 @@ import {
 import { authContextFor } from '../auth/routes.js';
 import { weeklyLimits } from '../budget/weekly-jobs.js';
 import { energyProbeOwnsEmail } from '../qa/energy-probe.js';
-import { createInvitation } from '../invites/invites.js';
 
 // The instance sign-in allow list and its roles. Every route is admin-only, so a player cannot
 // reach user management even by hand-crafting the request.
@@ -43,7 +42,7 @@ type Caller = { actor: Actor; email: string };
 function admin(c: Context<ApiBindings>): Caller {
   const principal = requirePrincipal(c, ['user']);
   const actor = actorFromPrincipal(principal);
-  requireAuthorization(authorize(actor, 'admin.members.manage', { familyId: actor.familyId }));
+  requireAuthorization(authorize(actor, 'admin.members.manage'));
   const row = c
     .get('deps')
     .db.select({ email: schema.user.email })
@@ -53,66 +52,27 @@ function admin(c: Context<ApiBindings>): Caller {
   return { actor, email: normalizeEmail(row?.email ?? '') };
 }
 
-// The magic link carries an email-bound family invitation to first run, or opens the named game.
-async function sendInvite(
-  deps: AppDeps,
-  actor: Actor,
-  address: string,
-  role: 'player' | 'maker' | 'admin',
-  gameId?: string,
-): Promise<void> {
+// The magic link signs the address in and opens the named game, or the games list. The allow list is the account; no
+// invitation is needed (core#2272).
+async function sendInvite(deps: AppDeps, address: string, gameId?: string): Promise<void> {
   const auth = authContextFor(deps);
   if (!auth) throw new HttpError(503, 'mail_sender_unavailable');
-  const membership = deps.db
-    .select({ familyId: schema.familyMembers.familyId })
-    .from(schema.familyMembers)
-    .innerJoin(schema.user, eq(schema.user.id, schema.familyMembers.userId))
-    .where(sql`lower(${schema.user.email}) = ${address}`)
-    .get();
-  const firstRun = !gameId && Boolean(actor.familyId) && (!membership || membership.familyId === actor.familyId);
-  const callback = new URL(
-    gameId ? `/g/${encodeURIComponent(gameId)}` : firstRun ? '/welcome' : '/games',
-    deps.config.appOrigin,
+  const callback = new URL(gameId ? `/g/${encodeURIComponent(gameId)}` : '/games', deps.config.appOrigin);
+  const response = await auth.auth.handler(
+    new Request(new URL('/auth/sign-in/magic-link', deps.config.appOrigin), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: deps.config.appOrigin },
+      body: JSON.stringify({ email: address, callbackURL: callback.href }),
+    }),
   );
-  let invitationId: string | undefined;
-  if (firstRun && !membership) {
-    const invitation = await createInvitation(
-      deps,
-      actor,
-      {
-        kind: 'member',
-        email: address,
-        capability: role === 'player' ? 'player' : 'creator',
-      },
-      { delivery: 'link' },
-    );
-    invitationId = invitation.id;
-    callback.searchParams.set('invite', invitation.token);
-  }
-  try {
-    const response = await auth.auth.handler(
-      new Request(new URL('/auth/sign-in/magic-link', deps.config.appOrigin), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin: deps.config.appOrigin },
-        body: JSON.stringify({ email: address, callbackURL: callback.href }),
-      }),
-    );
-    if (!response.ok) {
-      deps.log({ event: 'admin-invite-mail-failed', reason: `status_${response.status}` });
-      throw new HttpError(502, 'mail_failed');
-    }
-  } catch (error) {
-    if (invitationId) deps.db.delete(schema.invitations).where(eq(schema.invitations.id, invitationId)).run();
-    throw error;
+  if (!response.ok) {
+    deps.log({ event: 'admin-invite-mail-failed', reason: `status_${response.status}` });
+    throw new HttpError(502, 'mail_failed');
   }
 }
 
-function requireFamilyGame(deps: AppDeps, familyId: string, gameId: string): void {
-  const game = deps.db
-    .select({ id: schema.games.id })
-    .from(schema.games)
-    .where(and(eq(schema.games.id, gameId), eq(schema.games.familyId, familyId)))
-    .get();
+function requireGame(deps: AppDeps, gameId: string): void {
+  const game = deps.db.select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.id, gameId)).get();
   if (!game) throw new HttpError(404, 'game_not_found');
 }
 
@@ -128,13 +88,13 @@ const routes = new Hono<ApiBindings>()
     const { actor } = admin(c);
     const deps = c.get('deps');
     const body = await parseBody(c, AddUserBody);
-    if (body.gameId) requireFamilyGame(deps, actor.familyId, body.gameId);
+    if (body.gameId) requireGame(deps, body.gameId);
     const qaRun = c.req.header('x-ogm-qa-run');
     const addedBy = qaRun && /^[a-f0-9-]{36}$/.test(qaRun) ? `${actor.userId}:qa:${qaRun}` : actor.userId;
     const added = addAllowedUser(deps.db, { email: body.email, role: body.role, addedBy });
     if (!added) throw new HttpError(409, 'email_already_listed');
     try {
-      await sendInvite(deps, actor, added.email, body.role, body.gameId);
+      await sendInvite(deps, added.email, body.gameId);
     } catch (error) {
       removeAllowedUser(deps.db, added.email);
       throw error;
@@ -142,12 +102,13 @@ const routes = new Hono<ApiBindings>()
     return c.json({ user: added }, 201);
   })
   .patch('/:email', async (c) => {
-    const { email: callerEmail } = admin(c);
+    const { email: callerEmail, actor } = admin(c);
     const body = await parseBody(c, PatchUserBody);
     const address = normalizeEmail(c.req.param('email'));
     const deps = c.get('deps');
     if (address === callerEmail && body.role !== 'admin') throw new HttpError(409, 'self_demote');
-    if (!setAllowedRole(deps.db, address, body.role)) throw new HttpError(404, 'user_not_found');
+    if (roleForEmail(deps.db, address) === 'qa') throw new HttpError(409, 'qa_role_managed');
+    if (!setAllowedRole(deps.db, address, body.role, actor.userId)) throw new HttpError(404, 'user_not_found');
     return c.json({ user: listAllowedUsers(deps.db).find((row) => row.email === address) });
   })
   .put('/:email/weekly-budget', async (c) => {
@@ -172,15 +133,16 @@ const routes = new Hono<ApiBindings>()
     return c.body(null, 204);
   })
   .post('/:email/invite', async (c) => {
-    const { actor } = admin(c);
+    admin(c);
     const deps = c.get('deps');
     const address = normalizeEmail(c.req.param('email'));
     const body = await parseBody(c, InviteBody);
     // The invite re-checks the address, so a resend can never mail someone the list does not hold.
     const existingRole = roleForEmail(deps.db, address);
     if (existingRole === null) throw new HttpError(404, 'user_not_found');
-    if (body.gameId) requireFamilyGame(deps, actor.familyId, body.gameId);
-    await sendInvite(deps, actor, address, existingRole, body.gameId);
+    if (existingRole === 'qa') throw new HttpError(403, 'qa_read_only');
+    if (body.gameId) requireGame(deps, body.gameId);
+    await sendInvite(deps, address, body.gameId);
     return c.json({ invited: address });
   });
 

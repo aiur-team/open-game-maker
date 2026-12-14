@@ -37,7 +37,7 @@ export class SeededRng implements Rng {
 
   setSeed(seed: number): void {
     if (!Number.isFinite(seed)) throw new RangeError('rng seed must be finite');
-    this.initialSeed = seed >>> 0 || 1;
+    this.initialSeed = seed >>> 0;
     this.state = this.initialSeed;
   }
 

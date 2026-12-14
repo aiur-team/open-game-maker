@@ -1,68 +1,62 @@
-import type { FamilyBudgetSettings } from '@ogm/contracts';
+import type { BudgetSettings } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { and, eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 export type BudgetDefaults = {
   dailyAllowanceMicroUsd: number;
   resetZone: string;
   defaultAllowanceConfigured?: boolean;
+  creatorJobLimit?: number;
 };
 
 // Legacy cost caps remain effective only when an admin has explicitly configured them.
-export function hasExplicitAllowance(db: Db, familyId: string, userId: string): boolean {
+export const BUDGET_SETTINGS_ID = 'instance';
+
+export function hasExplicitAllowance(db: Db, userId: string): boolean {
   return (
     db
       .select({ userId: schema.allowances.userId })
       .from(schema.allowances)
-      .where(and(eq(schema.allowances.familyId, familyId), eq(schema.allowances.userId, userId)))
+      .where(eq(schema.allowances.userId, userId))
       .get() !== undefined
   );
 }
 
-export function hasExplicitPlatformCap(db: Db, familyId: string): boolean {
+export function hasExplicitPlatformCap(db: Db): boolean {
   const row = db
-    .select({ cap: schema.familyBudgetSettings.platformCapMicroUsd })
-    .from(schema.familyBudgetSettings)
-    .where(eq(schema.familyBudgetSettings.familyId, familyId))
+    .select({ cap: schema.budgetSettings.platformCapMicroUsd })
+    .from(schema.budgetSettings)
+    .where(eq(schema.budgetSettings.id, BUDGET_SETTINGS_ID))
     .get();
   return row?.cap != null;
 }
 
-export function dailyAllowance(db: Db, familyId: string, userId: string, defaults: BudgetDefaults): number {
+export function dailyAllowance(db: Db, userId: string, defaults: BudgetDefaults): number {
   return (
     db
       .select({ dailyMicroUsd: schema.allowances.dailyMicroUsd })
       .from(schema.allowances)
-      .where(and(eq(schema.allowances.familyId, familyId), eq(schema.allowances.userId, userId)))
+      .where(eq(schema.allowances.userId, userId))
       .get()?.dailyMicroUsd ?? defaults.dailyAllowanceMicroUsd
   );
 }
 
-export function getBudgetSettings(db: Db, familyId: string, defaults: BudgetDefaults): FamilyBudgetSettings {
-  const stored = db
-    .select()
-    .from(schema.familyBudgetSettings)
-    .where(eq(schema.familyBudgetSettings.familyId, familyId))
-    .get();
-  const members = db
+// The instance's budget settings; budgets are per account, with no family (core#2272).
+export function getBudgetSettings(db: Db, defaults: BudgetDefaults): BudgetSettings {
+  const stored = db.select().from(schema.budgetSettings).where(eq(schema.budgetSettings.id, BUDGET_SETTINGS_ID)).get();
+  // Without a configured cap the platform cap is the sum of every signed-up allow-list account's allowance.
+  const accounts = db
     .select({ dailyMicroUsd: schema.allowances.dailyMicroUsd })
-    .from(schema.familyMembers)
-    .leftJoin(
-      schema.allowances,
-      and(
-        eq(schema.allowances.familyId, schema.familyMembers.familyId),
-        eq(schema.allowances.userId, schema.familyMembers.userId),
-      ),
-    )
-    .where(eq(schema.familyMembers.familyId, familyId))
+    .from(schema.allowedUsers)
+    .innerJoin(schema.user, sql`lower(${schema.user.email}) = ${schema.allowedUsers.email}`)
+    .leftJoin(schema.allowances, eq(schema.allowances.userId, schema.user.id))
     .all();
   const defaultPlatformCap = Math.max(
     defaults.dailyAllowanceMicroUsd,
-    members.reduce((total, member) => total + (member.dailyMicroUsd ?? defaults.dailyAllowanceMicroUsd), 0),
+    accounts.reduce((total, account) => total + (account.dailyMicroUsd ?? defaults.dailyAllowanceMicroUsd), 0),
   );
 
   return {
-    familyId,
     resetZone: stored?.resetZone ?? defaults.resetZone,
     unitLabel: stored?.unitLabel ?? 'energy',
     microUsdPerUnit: stored?.microUsdPerUnit ?? 100_000,

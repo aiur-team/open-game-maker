@@ -1,0 +1,57 @@
+/* Tasks (core #2191): the review list with the admin-only Executor chat under it. Built on glass.css and
+   reviews-list.css; blue is the one accent of everything interactive in the chat (preference context-accent-colour). */
+.gap{width:40px;flex:none}
+.top .gap{width:48px}
+
+.xc .msg.me{background:var(--gloss),var(--blue)}
+.xc .step svg{color:var(--blue)}
+.talk,.g a.talk{background:var(--gloss),var(--blue);color:var(--dark);border-color:rgba(255,255,255,.55)}
+.g a.orb.talk{color:var(--dark)}
+
+/* task list: the Reviews list cards in a scrolling section */
+.tl{position:absolute;left:14px;right:14px;top:80px;bottom:0;display:flex;flex-direction:column;gap:20px;overflow:hidden}
+.tl>*{flex:none}
+.tl.fold{bottom:96px}
+
+/* Executor chat panel: header, thread, the shared composer */
+.sec-hd{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px 4px 18px;flex:none}
+.sec-hd .h3{flex:1}
+.xc{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;border-radius:28px 28px 0 0}
+.xc .thread{flex:1;min-height:0;overflow:hidden;justify-content:flex-end;padding:4px 14px 10px}
+.xc .thread>*{flex:none}
+.xc .composer{margin:0 10px 12px;box-shadow:none}
+.xc .composer .orb{box-shadow:none}
+.xc .composer .in{white-space:nowrap;overflow:hidden}
+.xc.full{top:76px}
+
+/* menu */
+.covers{position:absolute;left:14px;right:14px;top:76px;display:grid;gap:14px}
+.covers .cover{display:block;aspect-ratio:16/9}
+.scrim{z-index:6}
+.sheet.menu{bottom:auto;z-index:7}
+.menu-hd{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 4px 16px}
+.menu-body{display:flex;flex-direction:column;gap:12px;padding:10px 14px 16px}
+.row.tk{border-color:rgba(255,145,51,.55);background:linear-gradient(180deg,rgba(255,145,51,.16),rgba(255,145,51,.06));min-height:68px}
+.tk .ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--dark);background:var(--gloss),var(--orange);border:1px solid rgba(255,255,255,.55);flex:none}
+.tk .t{font-size:20px}
+.tk .n{min-width:28px;height:28px;padding:0 9px;border-radius:14px;display:grid;place-items:center;font:800 15px/1 var(--body);background:var(--orange);color:var(--dark)}
+.places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.row.place{min-height:52px}.place .t{font-size:16px}
+
+/* phone landscape: list left, chat right */
+.land .top{height:60px;padding-top:6px;right:auto;width:400px}
+.land .top .gap{width:0}
+.land .tl.left{top:64px;right:auto;width:372px;gap:12px}
+.land .xc.right{left:412px;top:0;border-radius:28px 0 0 28px}
+.land .msg{font-size:14px}
+
+/* component preview */
+.kit{position:absolute;inset:16px 14px;display:flex;flex-direction:column;gap:12px}
+.xc.static{position:relative;inset:auto;border-radius:28px;flex:none}
+.xc.static.tall{height:460px}
+
+/* the folded chat: one bar that opens it */
+.g a.xc.fold{left:10px;right:10px;bottom:12px;height:76px;flex-direction:row;align-items:center;gap:12px;padding:0 18px 0 14px;border-radius:38px;color:var(--ink)}
+.g a.xc.fold.static{position:relative;inset:auto;flex:none}
+.fold .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fold .last{font:700 13px/1.3 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

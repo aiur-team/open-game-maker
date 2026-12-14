@@ -2,16 +2,22 @@ import { coherentBuildings } from './buildings.js';
 import { facing } from './facing.js';
 import { framing, type MockMeasure } from './framing.js';
 import { Grid } from './grid.js';
+import { brightestExit, landmarks, type FrameLuma } from './light.js';
 import { CHECK_ORDER, type Camera, type Finding, type Scene, type Severity } from './model.js';
 import { noOverlap } from './overlap.js';
 import { naturalPlacement } from './placement.js';
 import { connectedRuns, unmeasured } from './runs.js';
 import { traversable } from './traverse.js';
+import { variety } from './variety.js';
 
 export interface CheckOptions {
   camera: Camera;
   minDensity: number;
   mock?: MockMeasure;
+  /** A render of the game at `camera`, for the exit and landmark lighting checks. */
+  frame?: FrameLuma;
+  /** The game's character height on screen at zoom 1, in pixels, for the landmark size check. */
+  characterHeight?: number;
   /** Finding or check ids the worker lists as known limitations; they stay in the report but do not fail it. */
   allow: readonly string[];
 }
@@ -35,7 +41,10 @@ export function checkScene(name: string, scene: Scene, options: CheckOptions): S
     ...facing(grid),
     ...traversable(grid),
     ...naturalPlacement(grid, options),
+    ...landmarks(grid, options.camera, options.frame, options.characterHeight),
+    ...brightestExit(grid, options.camera, options.frame),
     ...(options.mock ? framing(grid, options.camera, options.mock) : []),
+    ...variety(grid),
     ...unmeasured(grid),
     ...scene.notes,
   ];

@@ -2,53 +2,29 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const createdAt = () => text('created_at').notNull();
-
-export const families = sqliteTable(
-  'families',
-  {
-    id: text('id').primaryKey(),
-    name: text('name').notNull(),
-    ownerUserId: text('owner_user_id').notNull(),
-    friendsAllowed: integer('friends_allowed', { mode: 'boolean' }).notNull().default(false),
-    createdAt: createdAt(),
-  },
-  (table) => [
-    uniqueIndex('families_owner_user_id_unique').on(table.ownerUserId),
-    check('families_friends_allowed_check', sql`${table.friendsAllowed} IN (0, 1)`),
-  ],
-);
-
-export const familyMembers = sqliteTable(
-  'family_members',
-  {
-    familyId: text('family_id')
-      .notNull()
-      .references(() => families.id, { onDelete: 'cascade' }),
-    userId: text('user_id').notNull(),
-    role: text('role', { enum: ['owner', 'admin', 'member'] }).notNull(),
-    capability: text('capability', { enum: ['creator', 'player'] }).notNull(),
-    joinedAt: text('joined_at').notNull(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.familyId, table.userId] }),
-    uniqueIndex('family_members_user_id_unique').on(table.userId),
-    check('family_members_role_check', sql`${table.role} IN ('owner', 'admin', 'member')`),
-    check('family_members_capability_check', sql`${table.capability} IN ('creator', 'player')`),
-  ],
-);
+type LogoReservation = { title: string; expiresAt: number };
 
 export const games = sqliteTable(
   'games',
   {
     id: text('id').primaryKey(),
-    familyId: text('family_id')
-      .notNull()
-      .references(() => families.id, { onDelete: 'cascade' }),
     ownerId: text('owner_id').notNull(),
     title: text('title').notNull(),
+    newGameLogo: text('new_game_logo', { mode: 'json' }).$type<{
+      requestId: string;
+      index: number | null;
+      fallbackRequestId?: string;
+      awaitingRequest?: LogoReservation;
+      awaitingFallback?: LogoReservation;
+      fallbacks?: { requestId: string; awaiting?: LogoReservation }[];
+    }>(),
+    creatorName: text('creator_name'),
     // The shareable URL segment. Unique per instance, nullable only for rows written before slugs existed.
     slug: text('slug'),
     visibility: text('visibility', { enum: ['listed', 'private'] }).notNull(),
+    releaseState: text('release_state', { enum: ['released', 'coming_soon'] })
+      .notNull()
+      .default('released'),
     githubOwner: text('github_owner'),
     githubRepo: text('github_repo'),
     // The game's folder inside the instance repository (`games/<slug>`), fixed for the life of the game so renaming
@@ -60,12 +36,11 @@ export const games = sqliteTable(
     forkedFromGameId: text('forked_from_game_id'),
     forkedFromReleaseId: text('forked_from_release_id'),
     forkable: integer('forkable', { mode: 'boolean' }).notNull().default(true),
-    allowAiGeneratedAssets: integer('allow_ai_generated_assets', { mode: 'boolean' }).notNull().default(true),
+    demo: integer('demo', { mode: 'boolean' }).notNull().default(false),
     createdAt: createdAt(),
     delistedAt: text('delisted_at'),
   },
   (table) => [
-    index('games_family_id_index').on(table.familyId),
     index('games_owner_id_index').on(table.ownerId),
     uniqueIndex('games_slug_unique').on(table.slug),
     check('games_visibility_check', sql`${table.visibility} IN ('listed', 'private')`),
@@ -75,8 +50,25 @@ export const games = sqliteTable(
       sql`(${table.forkedFromGameId} IS NULL AND ${table.forkedFromReleaseId} IS NULL) OR (${table.forkedFromGameId} IS NOT NULL AND ${table.forkedFromReleaseId} IS NOT NULL)`,
     ),
     check('games_forkable_check', sql`${table.forkable} IN (0, 1)`),
-    check('games_allow_ai_generated_assets_check', sql`${table.allowAiGeneratedAssets} IN (0, 1)`),
   ],
+);
+
+export const newGameLogoRequests = sqliteTable(
+  'new_game_logo_requests',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    title: text('title').notNull(),
+    lookId: text('look_id'),
+    vibe: text('vibe'),
+    createdAt: createdAt(),
+    status: text('status', { enum: ['pending', 'ready', 'failed', 'fallback'] }).notNull(),
+    generated: text('generated', { mode: 'json' }).$type<{
+      hashes: Array<`sha256:${string}`>;
+      source: string;
+    }>(),
+  },
+  (table) => [index('new_game_logo_requests_owner_created').on(table.ownerId, table.createdAt)],
 );
 
 // Every slug a game has ever had, so a renamed game still opens from the link someone already shared. `slug` is the
@@ -100,18 +92,18 @@ export const githubConnections = sqliteTable('github_connections', {
   connectedAt: text('connected_at').notNull(),
 });
 
+// Play and room invitations only: accounts come from the allow list, with no family (core#2272).
 export const invitations = sqliteTable(
   'invitations',
   {
     id: text('id').primaryKey(),
-    familyId: text('family_id')
-      .notNull()
-      .references(() => families.id, { onDelete: 'cascade' }),
-    kind: text('kind', { enum: ['member', 'play', 'room'] }).notNull(),
+    kind: text('kind', { enum: ['play', 'room'] }).notNull(),
     email: text('email').notNull(),
     tokenHash: text('token_hash').notNull(),
-    capability: text('capability', { enum: ['creator', 'player'] }),
-    gameId: text('game_id').references(() => games.id, { onDelete: 'cascade' }),
+    roomCode: text('room_code'),
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
     roomId: text('room_id'),
     inviterId: text('inviter_id').notNull(),
     expiresAt: text('expires_at').notNull(),
@@ -122,16 +114,13 @@ export const invitations = sqliteTable(
   },
   (table) => [
     uniqueIndex('invitations_token_hash_unique').on(table.tokenHash),
-    index('invitations_family_email_index').on(table.familyId, table.email),
+    uniqueIndex('invitations_room_code_unique').on(table.roomCode),
+    index('invitations_email_index').on(table.email),
     index('invitations_inviter_created_index').on(table.inviterId, table.createdAt),
-    check('invitations_kind_check', sql`${table.kind} IN ('member', 'play', 'room')`),
-    check(
-      'invitations_capability_check',
-      sql`${table.capability} IS NULL OR ${table.capability} IN ('creator', 'player')`,
-    ),
+    check('invitations_kind_check', sql`${table.kind} IN ('play', 'room')`),
     check(
       'invitations_target_check',
-      sql`(${table.kind} = 'member' AND ${table.capability} IS NOT NULL AND ${table.gameId} IS NULL AND ${table.roomId} IS NULL) OR (${table.kind} = 'play' AND ${table.capability} IS NULL AND ${table.gameId} IS NOT NULL AND ${table.roomId} IS NULL) OR (${table.kind} = 'room' AND ${table.capability} IS NULL AND ${table.gameId} IS NOT NULL AND ${table.roomId} IS NOT NULL)`,
+      sql`(${table.kind} = 'play' AND ${table.roomId} IS NULL) OR (${table.kind} = 'room' AND ${table.roomId} IS NOT NULL)`,
     ),
   ],
 );
@@ -148,4 +137,46 @@ export const gameGrants = sqliteTable(
       .references(() => invitations.id),
   },
   (table) => [primaryKey({ columns: [table.gameId, table.userId] }), index('game_grants_user_index').on(table.userId)],
+);
+
+// Owner-managed access is separate from invitation grants, so an explicit Hide can override an older invite.
+export const gameAccess = sqliteTable(
+  'game_access',
+  {
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    access: text('access', { enum: ['hide', 'play', 'edit'] }).notNull(),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.gameId, table.email] }),
+    index('game_access_email_index').on(table.email),
+    check('game_access_access_check', sql`${table.access} IN ('hide', 'play', 'edit')`),
+  ],
+);
+
+export const gameAccessAudit = sqliteTable('game_access_audit', {
+  id: text('id').primaryKey(),
+  gameId: text('game_id')
+    .notNull()
+    .references(() => games.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  previousAccess: text('previous_access', { enum: ['hide', 'play', 'edit'] }),
+  access: text('access', { enum: ['hide', 'play', 'edit'] }).notNull(),
+  actorId: text('actor_id').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+export const gameEarlyAccess = sqliteTable(
+  'game_early_access',
+  {
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.gameId, table.userId] })],
 );

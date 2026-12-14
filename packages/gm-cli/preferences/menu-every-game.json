@@ -1,0 +1,15 @@
+{
+  "id": "menu-every-game",
+  "date": "2026-12-02",
+  "quote": "there's no menu button in goblin for me to test it. every game should have the menu button",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1334#issuecomment-7368291482",
+  "scope": "all",
+  "topic": "game-menu-availability",
+  "value": "host-menu-in-every-game",
+  "owner_ticket": 1334,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review real game entry points to confirm the host menu is available."
+  },
+  "status": "active"
+}

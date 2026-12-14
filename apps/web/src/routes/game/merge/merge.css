@@ -15,52 +15,14 @@
   gap: 10px;
 }
 
-.merge-summary p,
-.merge-conflict-progress > span {
-  margin: 0;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  padding: 6px 10px;
-  background: var(--paper-2);
-  font-weight: 800;
-}
-
 .merge-conflict-progress {
   justify-content: space-between;
-}
-
-.merge-conflict-progress button,
-.merge-actions button,
-.merge-choices button,
-.merge-code-conflict button {
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  background: var(--paper-2);
-  color: var(--ink);
-  font-weight: 800;
-  box-shadow: var(--pop-sm);
-}
-
-.merge-actions .tap-primary,
-.merge-code-conflict button {
-  border-color: transparent;
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-}
-
-.merge-choices button[aria-pressed='true'] {
-  background: var(--yellow-b);
-  color: var(--dark);
 }
 
 .merge-conflict,
 .merge-code-conflict,
 .merge-preview-result {
   padding: clamp(18px, 3vw, 30px);
-  border: 3px solid var(--ink);
-  border-radius: calc(var(--r) + 6px);
-  background: var(--paper-2);
-  box-shadow: var(--pop-sm);
 }
 
 .merge-conflict > header {
@@ -121,32 +83,11 @@
   margin-top: 16px;
 }
 
-.merge-custom-value {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 800;
-}
-
-.merge-custom-value input {
-  min-height: var(--tap-primary);
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  padding-inline: 14px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-}
-
 .merge-actions {
   position: sticky;
   bottom: max(8px, var(--safe-b));
   justify-content: flex-end;
   padding: 10px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--night-2) 88%, transparent);
-  backdrop-filter: var(--glass);
 }
 
 @media (max-width: 600px) {
@@ -160,13 +101,10 @@
 
   .merge-actions {
     position: static;
-    border-radius: var(--r);
   }
 
   .merge-actions button,
-  .merge-choices button,
-  .merge-custom-value,
-  .merge-custom-value input {
+  .merge-choices > * {
     width: 100%;
   }
 }

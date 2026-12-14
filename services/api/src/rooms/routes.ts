@@ -9,6 +9,10 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import type { AppDeps } from '../app/types.js';
+import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
+import { hashOf } from '../invites/tokens.js';
+import { acceptInvitation } from '../invites/invites.js';
 import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
 import {
   createRoom,
@@ -21,13 +25,19 @@ import {
 
 export const prefix = '/';
 
-const joinLimiters = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
+const joinLimiters = new WeakMap<
+  AppDeps,
+  {
+    ip: ReturnType<typeof createRateLimiter>;
+    codeAccount: ReturnType<typeof createRateLimiter>;
+  }
+>();
 
 export function setup(deps: AppDeps): void {
-  joinLimiters.set(deps, createRateLimiter(10));
+  joinLimiters.set(deps, { ip: createRateLimiter(10), codeAccount: createRateLimiter(10) });
 }
 
-function joinLimiter(c: Context<ApiBindings>): ReturnType<typeof createRateLimiter> {
+function joinLimiter(c: Context<ApiBindings>) {
   const limiter = joinLimiters.get(c.get('deps'));
   if (!limiter) throw new Error('rooms context used before setup');
   return limiter;
@@ -38,6 +48,7 @@ const createRoomBody = z
   .object({
     branchId: z.string().min(1),
     buildId: z.string().min(1),
+    initialPhase: z.enum(['playing', 'editing']).optional(),
     maxPlayers: z.number().int().optional(),
     /* Protocol 2 room options (#497 §4.7); a body without them still creates a v1 room. */
     protocol: z.union([z.literal(1), z.literal(2)]).optional(),
@@ -46,6 +57,7 @@ const createRoomBody = z
     pauseOnDisconnect: z.boolean().optional(),
     rulesetHash: z.string().max(64).optional(),
     mode: z.string().min(1).max(32).optional(),
+    requireMatch: z.boolean().optional(),
   })
   .strict();
 const revokeBody = z
@@ -82,9 +94,28 @@ const routes = new Hono<ApiBindings>()
   })
   .get('/api/v1/join/:inviteToken', async (c) => {
     const principal = requirePrincipal(c, ['user']);
-    if (!joinLimiter(c)(clientIp(c.req.raw.headers))) throw new HttpError(429, 'rate_limited');
+    const token = c.req.param('inviteToken');
+    const limit = joinLimiter(c);
+    if (!limit.ip(clientIp(c.req.raw.headers)) || (/^\d{4}$/.test(token) && !limit.codeAccount(principal.userId))) {
+      throw new HttpError(429, 'rate_limited');
+    }
     c.header('cache-control', 'no-store');
-    return c.json(await joinRoom(c.get('deps'), principal, c.req.param('inviteToken')));
+    const { gameId, branchId, buildId } = c.req.query();
+    const anyExpected = gameId !== undefined || branchId !== undefined || buildId !== undefined;
+    if (anyExpected && (!gameId || !branchId || !buildId)) throw new HttpError(400, 'invalid_room_pin');
+    const expectedPin = gameId && branchId && buildId ? { gameId, branchId, buildId } : undefined;
+    const deps = c.get('deps');
+    const invitation = deps.db
+      .select()
+      .from(schema.invitations)
+      .where(eq(schema.invitations.tokenHash, hashOf(token)))
+      .get();
+    // A play invitation's mail link opens /join too: accepting it grants play on the game.
+    if (invitation?.kind === 'play') {
+      if (expectedPin) throw new HttpError(400, 'invalid_room_pin');
+      return c.json(await acceptInvitation(deps, token, principal.userId));
+    }
+    return c.json(await joinRoom(deps, principal, token, Date.now(), expectedPin));
   })
   .get('/api/v1/rooms/:roomId/grant', async (c) => {
     const principal = requirePrincipal(c, ['user']);

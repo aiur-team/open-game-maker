@@ -1,25 +1,46 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
+import { withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
-import { readGames, saveGames } from './gamesCache';
+import { clearGamesDenial, denyGames, gamesDenialEpoch, gamesDenied, readGames, saveGames } from './gamesCache';
 import type { GameSummary } from './types';
 
 type GamesResponse = GameSummary[] | { games: GameSummary[] };
 
-export function useGames() {
+export function useGames(role: 'creator' | 'player' | undefined) {
   const { data: session } = useSession();
   const userId = session?.user.id;
   return useQuery({
-    queryKey: ['games', userId],
-    initialData: () => readGames(userId),
+    queryKey: ['games', userId, role],
+    enabled: role !== undefined,
+    refetchInterval: ({ state }) => (state.data?.some((game) => game.logoStatus === 'pending') ? 5000 : false),
+    // A denied snapshot must be revalidated even if React Query still considers its old data fresh.
+    ...(gamesDenied(userId, role) ? { staleTime: 0 } : {}),
+    initialData: () => (role === 'creator' && !gamesDenied(userId) ? readGames(userId) : undefined),
     initialDataUpdatedAt: 0,
     queryFn: async ({ signal }) => {
-      const games = unwrapGames(await api<GamesResponse>('/games', { signal }));
-      if (!signal.aborted) saveGames(userId, games);
-      return games;
+      const epoch = gamesDenialEpoch(userId, role);
+      try {
+        const games = unwrapGames(await fetchGames(signal));
+        if (!signal.aborted && epoch === gamesDenialEpoch(userId, role)) {
+          clearGamesDenial(userId, role);
+          if (role === 'creator') saveGames(userId, games);
+        }
+        return games;
+      } catch (error) {
+        if (!signal.aborted && error instanceof ApiError && [401, 403].includes(error.status)) {
+          denyGames(userId, 'creator');
+          denyGames(userId, 'player');
+        }
+        throw error;
+      }
     },
   });
+}
+
+export async function fetchGames(signal: AbortSignal): Promise<GamesResponse> {
+  return withDeadline(signal, (requestSignal) => api<GamesResponse>('/games', { signal: requestSignal }));
 }
 
 export function unwrapGames(response: GamesResponse): GameSummary[] {

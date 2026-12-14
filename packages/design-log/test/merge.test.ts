@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { ControlDecl, DesignDoc, GameManifest, MergePlan, Patch } from '@ogm/contracts';
 
 import { apply } from '../src/apply.js';
-import { InvalidResolution, applyResolutions, planMerge, sideDelta } from '../src/merge.js';
-import { baseDoc, ids, transaction } from './helpers.js';
+import { InvalidResolution, applyResolutions, externalSideDelta, planMerge, sideDelta } from '../src/merge.js';
+import { baseDoc, ids, setTx, transaction } from './helpers.js';
 
 const entityB = 'e_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 
@@ -440,5 +440,46 @@ describe('applyResolutions', () => {
     expect(apply(target, applyResolutions(plan, [control('door.count', '/props/door.count', 'count')]))).toMatchObject({
       entities: { [ids.entity]: { props: { 'door.count': 7 } } },
     });
+  });
+});
+
+// core#2340: a variant's offer has no log shared with its original, so the original's side comes from its current doc.
+describe('externalSideDelta', () => {
+  it('names only the offered paths the target changed since the source base', () => {
+    const base = baseDoc();
+    const ours = sideDelta(base, [
+      setTx(1, true),
+      transaction(2, [], [{ op: 'replace', path: ['globals', 'world.gravity'], value: 4 }]),
+    ]);
+    const target: DesignDoc = { ...baseDoc({ 'door.locked': false }), globals: { 'world.gravity': 12 } };
+
+    const theirs = externalSideDelta(base, target, ours);
+    expect(theirs).toEqual({
+      '/globals/world.gravity': {
+        path: '/globals/world.gravity',
+        before: 9.8,
+        after: 12,
+        txId: 'tx_00000000000000000000000000',
+      },
+    });
+    const merged = planMerge({ baseDoc: base, ours, theirs, oursManifest: manifest([]), theirsManifest: manifest([]) });
+    expect(merged.auto).toEqual([
+      { op: 'replace', path: ['entities', ids.entity, 'props', 'door.locked'], value: true },
+    ]);
+    expect(merged.conflicts).toEqual([
+      expect.objectContaining({ path: '/globals/world.gravity', kind: 'both_changed' }),
+    ]);
+  });
+
+  it('reads an entity the target removed as deleted, so the edit becomes a delete-versus-edit card', () => {
+    const base = baseDoc();
+    const ours = sideDelta(base, [setTx(1, true)]);
+    const target: DesignDoc = { ...base, entities: {} };
+
+    const theirs = externalSideDelta(base, target, ours);
+    expect(theirs).toEqual({ [`/entities/${ids.entity}`]: 'deleted' });
+    const merged = planMerge({ baseDoc: base, ours, theirs, oursManifest: manifest([]), theirsManifest: manifest([]) });
+    expect(merged.auto).toEqual([]);
+    expect(merged.conflicts).toEqual([expect.objectContaining({ kind: 'delete_vs_edit' })]);
   });
 });

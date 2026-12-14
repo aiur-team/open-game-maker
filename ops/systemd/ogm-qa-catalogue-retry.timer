@@ -1,0 +1,10 @@
+[Unit]
+Description=Retry retained catalogue audit requests
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=15min
+Unit=ogm-qa-catalogue.service
+
+[Install]
+WantedBy=timers.target

@@ -1,33 +1,13 @@
-.pause-menu-note {
-  color: var(--text-muted);
-  text-align: center;
+/* While the pause panel is up, the studio tray never floats over it; More shows the game's extras inside it. */
+body:has(.platform-pause-dialog) .studio-menu-control .studio-menu-tray {
+  display: none;
 }
 
-.pause-menu-note p {
-  margin: 0;
-}
-
-/* The play menu takes the game menu's sheet (ticket 1326); other pages keep the panel card. */
-.platform-pause-shade:has(.game-menu) {
-  background: color-mix(in srgb, var(--surface-page) 62%, transparent);
-}
-
-/* The studio's round buttons keep their own shape inside the pause panel. */
 .platform-pause-dialog .menu-circle {
   border: 0;
   border-radius: 50%;
   background: var(--night-3);
   color: var(--cream);
-}
-
-/* While the pause panel is up, the studio tray never floats over it; More shows it inside the panel instead. */
-body:has(.platform-pause-dialog) .studio-menu-control .studio-menu-tray {
-  display: none;
-}
-
-.pause-more {
-  position: relative;
-  padding-top: 56px;
 }
 
 .platform-pause-dialog .pause-more-host .studio-menu-tray {
@@ -46,12 +26,6 @@ body:has(.platform-pause-dialog) .studio-menu-control .studio-menu-tray {
   max-height: none;
   margin: 0;
   overflow: visible;
-}
-
-.platform-pause-dialog .pause-more-host .studio-menu-tray .studio-menu-sheet {
-  position: static;
-  width: 100%;
-  max-height: none;
 }
 
 /* A game extra with nothing to show (room members outside a room) leaves no gap in the row. */

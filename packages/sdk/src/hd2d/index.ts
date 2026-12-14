@@ -1,10 +1,13 @@
 export { createHd2d, type Hd2d, type Hd2dOptions, type Hd2dTarget } from './create.js';
 export {
   createFrameGovernor,
+  createQualityController,
   DEFAULT_FRAME_BUDGET,
   pickQuality,
   type DeviceProfile,
   type FrameBudget,
+  type QualityController,
+  type QualityTarget,
   type Hd2dQuality,
 } from './quality.js';
 export {

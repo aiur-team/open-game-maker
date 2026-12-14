@@ -1,0 +1,9 @@
+[Unit]
+Description=OGM storage retention free-space check (hourly)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

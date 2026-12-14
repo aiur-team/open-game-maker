@@ -32,6 +32,22 @@ const decision = (longContext: string): Decision => ({
 });
 
 describe('a registered game’s playable Command', () => {
+  it('preserves the published play link from the decision', () => {
+    expect(
+      toGameCommand(decision('<!-- gm-play-link:https://example.test/play/demo?scenario=test -->'))?.play_url,
+    ).toBe('https://example.test/play/demo?scenario=test');
+  });
+
+  it('withholds gameplay decisions with unsafe or missing play links', () => {
+    for (const link of ['', 'https://trusted.example@attacker.test/play/demo', 'https://example.test/not-a-build']) {
+      expect(toGameCommand(decision(`<!-- gm-choice-kind:gameplay -->\n<!-- gm-play-link:${link} -->`))).toBeNull();
+    }
+  });
+
+  it('withholds native gameplay kinds without a play link', () => {
+    expect(toGameCommand({ ...decision(''), kind: 'gameplay' })).toBeNull();
+  });
+
   it('gives each option its slice from the context marker', () => {
     const marker = playableMarker(
       new Map([

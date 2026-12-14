@@ -38,7 +38,6 @@ export const JobBundle = z
         pov: z.string(),
         genre: z.string(),
         multiplayer: z.boolean(),
-        allowAiGeneratedAssets: z.boolean().default(true),
         // The instance admin's "Allow paid APIs during gameplay" (default off): while false, design no live paid feature.
         paidApisDuringGameplay: z.boolean(),
         branch: z.literal('main'),
@@ -51,6 +50,13 @@ export const JobBundle = z
       .strict()
       .optional(),
     attachments: z.array(JobBundleAttachment).optional(),
+    plannerBase: z
+      .object({
+        branch: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/),
+        sha: z.string().regex(/^[a-f0-9]{40}$/),
+      })
+      .strict()
+      .optional(),
     // The instance's Energy and the creator's preference when the job started (#598); `gm energy` reads it.
     energy: EnergyView.optional(),
   })

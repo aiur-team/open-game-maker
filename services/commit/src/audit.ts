@@ -12,6 +12,8 @@ export type AuditEntry = {
   result: 'allowed' | 'refused' | 'error';
   sha?: string;
   verdict?: BoundaryVerdict;
+  /** What threw, for a result of `error`: the 502 answer carries no detail (og#1641 hid a Blobs fold failure). */
+  error?: string;
   actor: 'api';
 };
 

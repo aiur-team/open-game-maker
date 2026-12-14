@@ -8,7 +8,6 @@ import { handle } from '../../src/scope/outbox.js';
 
 const at = '2026-11-01T18:00:00.000Z';
 const ids = {
-  family: 'f_88000000-0000-4000-8000-000000000001',
   creator: 'u_88000000-0000-4000-8000-000000000001',
   game: 'g_88000000-0000-4000-8000-000000000001',
   job: 'j_88000000-0000-4000-8000-000000000001',
@@ -21,11 +20,9 @@ const agreed = JSON.parse(
 function setup() {
   const { sqlite, db } = openDb(':memory:');
   migrate({ sqlite });
-  db.insert(schema.families).values({ id: ids.family, name: 'Family', ownerUserId: ids.creator, createdAt: at }).run();
   db.insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.creator,
       title: 'Game',
       visibility: 'private',
@@ -38,7 +35,6 @@ function setup() {
       id: ids.job,
       gameId: ids.game,
       branchId: 'main',
-      familyId: ids.family,
       creatorId: ids.creator,
       kind: 'scope',
       complexity: 1,

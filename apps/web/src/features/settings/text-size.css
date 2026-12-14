@@ -1,0 +1,18 @@
+.text-size {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 14px;
+  border-radius: var(--ogm-radius-md);
+  background: var(--ogm-glass-fill);
+  color: var(--ogm-ink-muted);
+  font: 700 14px/1 var(--ogm-font-display);
+}
+.text-size > span:last-child {
+  font-size: 24px;
+}
+.text-size > .ogm-glass-slider {
+  flex: 1;
+  min-width: 0;
+}

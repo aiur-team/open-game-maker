@@ -4,7 +4,6 @@ import {
   AgreedScope,
   AudioDirection,
   ScopeChoices,
-  ScopeRevisionRequest,
   ScopeSession,
   audioDirectionText,
   hasAudioDirection,
@@ -16,6 +15,16 @@ function fixture(name: string): unknown {
 }
 
 describe('scope contracts', () => {
+  it('keeps optional title and game text font choices in the creation plan', () => {
+    const choices = fixture('choices') as Record<string, unknown>;
+    const fonts = {
+      title: { assetId: 't1:fonts/title@1', bold: true, italic: false },
+      gameText: { assetId: 't1:fonts/body@1', bold: false, italic: true },
+    };
+    expect(ScopeChoices.parse({ ...choices, fonts }).fonts).toEqual(fonts);
+    expect(ScopeChoices.safeParse({ ...choices, fonts: { title: { assetId: '' } } }).success).toBe(false);
+  });
+
   it('accepts the worked choices and agreed scope fixtures', () => {
     expect(ScopeChoices.parse(fixture('choices'))).toMatchObject({
       players: 'single',
@@ -39,7 +48,6 @@ describe('scope contracts', () => {
         at: '2026-11-01T18:00:00.000Z',
       }),
     ).toMatchObject({ status: 'revising', revision: 1 });
-    expect(ScopeRevisionRequest.parse({ expectedRevision: 1 })).toEqual({ expectedRevision: 1 });
   });
 
   it('rejects an unsupported player mode and an incomplete ticket', () => {
@@ -51,7 +59,6 @@ describe('scope contracts', () => {
     expect(AgreedScope.safeParse({ ...agreed, revision: 0 }).success).toBe(false);
     const { revision: _revision, ...legacyAgreement } = agreed as Record<string, unknown>;
     expect(AgreedScope.parse(legacyAgreement).revision).toBe(1);
-    expect(ScopeRevisionRequest.safeParse({ expectedRevision: 0 }).success).toBe(false);
   });
 
   it('reads the audio direction as a direction, not pack ids, and refuses an empty one', () => {

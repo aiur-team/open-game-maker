@@ -1,0 +1,122 @@
+/**
+ * The Back rule of the play check (#2180): every screen but the title and live play shows the host Back, and the game
+ * menu has Leave game.
+ */
+import { hostControl } from '@ogm/gm-verify';
+
+import { tapGameStep } from './qa-tap-path.js';
+
+type Page = Parameters<typeof tapGameStep>[0];
+
+/** `back: null` is a screen the check could not look at; `why` says which. */
+export type ScreenResult = { id: string; back: boolean | null; why?: string; unreached?: boolean };
+
+const BACK = '.studio-back-button';
+const MENU = '.studio-menu-button:not(.studio-back-button)';
+const SETTLE_MS = 1_200;
+const BACK_WAIT_MS = 10_000;
+
+const shown = (page: Page, selector: string, timeout: number) =>
+  page
+    .locator(selector)
+    .first()
+    .waitFor({ state: 'visible', timeout })
+    .then(
+      () => true,
+      () => false,
+    );
+
+/** Runs in the page before the shell boots: drop the held game a previous page left for this tab to resume. */
+export function forgetAway(): void {
+  /* It runs in the game's frame too, whose sandbox refuses storage; that must not count as a game error. */
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith('ogm.away.')) sessionStorage.removeItem(key);
+  } catch {
+    return;
+  }
+}
+
+/** WebKit's error for a fetch the page's own navigation cancelled ("Fetch API cannot load <url> due to access control checks."). */
+export function navigationAbort(message: string): boolean {
+  return /due to access control checks\.?$/u.test(message.trim());
+}
+
+/** Whether a page error counts against the game: a navigation-cancelled fetch during the walk's own reload does not. */
+export function keepPageError(reloading: boolean, message: string): boolean {
+  return !(reloading && navigationAbort(message));
+}
+
+/** Reload to the title before each screen, tap its path and look for the host Back. */
+export async function walkBackScreens(
+  page: Page,
+  screens: readonly { id: string; tap: string[] }[],
+  options: { reload(): Promise<void>; deadline: number; timeoutMs: number },
+): Promise<ScreenResult[]> {
+  const results: ScreenResult[] = [];
+  const game = page.frameLocator('.game-frame iframe');
+  for (const { id, tap } of screens) {
+    /* A path ending on the host's own control opens a host screen, not a game screen. */
+    if (hostControl(page, tap.at(-1)!)) continue;
+    if (Date.now() >= options.deadline) {
+      results.push({ id, back: null, why: 'out of time' });
+      continue;
+    }
+    let step = '';
+    try {
+      await options.reload();
+      for (step of tap) {
+        await tapGameStep(page, game, step, options.timeoutMs);
+        await page.waitForTimeout(SETTLE_MS);
+      }
+    } catch {
+      results.push(
+        step
+          ? { id, back: null, unreached: true, why: `could not tap "${step}"` }
+          : { id, back: null, why: 'the game did not reload' },
+      );
+      continue;
+    }
+    /* A loaded host can take seconds to relay the game's Back to the shell; only a passing screen returns early. */
+    const back = await shown(page, BACK, BACK_WAIT_MS);
+    /* A browser closed by the deadline shows nothing: that is no verdict on the screen. */
+    results.push(!back && page.isClosed() ? { id, back: null, why: 'out of time' } : { id, back });
+  }
+  return results;
+}
+
+/**
+ * Open the game menu the way a player does and look for Leave game; false also when there is no menu to open. Leave game
+ * is found by its accessible name, a button or a link, so the menu's markup can change without breaking the check.
+ */
+export async function menuHasLeaveGame(page: Page, timeoutMs: number): Promise<boolean> {
+  const leave = page
+    .getByRole('button', { name: 'Leave game', exact: true })
+    .or(page.getByRole('link', { name: 'Leave game', exact: true }))
+    .filter({ visible: true })
+    .first();
+  if (await leave.isVisible()) return true;
+  if (!(await shown(page, MENU, timeoutMs))) return false;
+  await page.locator(MENU).first().tap({ timeout: timeoutMs });
+  return leave.waitFor({ state: 'visible', timeout: timeoutMs }).then(
+    () => true,
+    () => false,
+  );
+}
+
+export function judgeScreens(observation: { screens?: ScreenResult[]; leaveGame?: boolean; target?: string }): {
+  failures: string[];
+  unchecked: string[];
+} {
+  const where = observation.target ? ` (${observation.target})` : '';
+  const failures: string[] = [];
+  const unchecked: string[] = [];
+  if (observation.screens && !observation.screens.length)
+    unchecked.push('no screen between the title and play is declared, so Back was not checked');
+  for (const screen of observation.screens ?? []) {
+    if (screen.back === false) failures.push(`screen "${screen.id}" has no Back${where}`);
+    else if (screen.unreached) failures.push(`screen "${screen.id}" was not reached: ${screen.why}${where}`);
+    else if (screen.back === null) unchecked.push(`screen "${screen.id}" was not checked for Back: ${screen.why}`);
+  }
+  if (observation.leaveGame === false) failures.push(`the game menu has no Leave game${where}`);
+  return { failures, unchecked };
+}

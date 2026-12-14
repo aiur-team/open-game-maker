@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 import type { Phase, ServerMessage } from '@ogm/contracts';
 
+import { GlassButton, GlassPane } from '../../components/glass';
+
 /** Protocol 2 adds `abandoned`: every seat forfeited, so the room ended with nobody left in it. */
 export type EndedReason = Extract<ServerMessage, { t: 'ended' }>['reason'] | 'abandoned';
 
@@ -58,16 +60,16 @@ export function PhaseScreens({ lastSaveAt, now = Date.now, onLeave, ...input }: 
 
   return (
     <div className="room-phase-screen" role="status" aria-live="polite">
-      <div className="room-phase-card">
+      <GlassPane strong className="room-phase-card">
         <h2>{screen.title}</h2>
         {remaining === undefined ? null : <p>{remaining} seconds</p>}
         {lastSaveAt ? <p>Last autosave {new Date(lastSaveAt).toLocaleTimeString()}</p> : null}
         {screen.kind === 'ended' ? (
-          <button className="tap-primary" type="button" onClick={onLeave}>
+          <GlassButton tone="go" size="lg" onClick={onLeave}>
             Leave
-          </button>
+          </GlassButton>
         ) : null}
-      </div>
+      </GlassPane>
     </div>
   );
 }

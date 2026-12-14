@@ -52,4 +52,31 @@ describe('jump buffer and coyote card', () => {
     advanceTime(player, 17);
     expect(player.body.vy).toBeLessThan(0);
   });
+
+  it('does not bounce again on landing while jump is still held', async () => {
+    const player = await controller();
+    player.input(jump, true);
+    advanceTime(player, 17);
+    player.input(jump, false);
+    advanceTime(player, 50);
+    player.body.vy = 0;
+    player.input(jump, true);
+    advanceTime(player, 17);
+    expect(player.body.vy).toBeGreaterThanOrEqual(0);
+  });
+
+  it('cuts the rise when jump is released early, so a tap hops lower than a hold', async () => {
+    const tap = await controller();
+    const hold = await controller();
+    for (const player of [tap, hold]) {
+      player.input(jump, true);
+      advanceTime(player, 17);
+    }
+    tap.input(idle, false);
+    hold.input(jump, false);
+    advanceTime(tap, 34);
+    advanceTime(hold, 34);
+    expect(tap.body.vy).toBeGreaterThan(hold.body.vy);
+    expect(tap.body.vy).toBeLessThan(0);
+  });
 });

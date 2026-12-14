@@ -1,4 +1,122 @@
 :root {
+  /* UI library catalogue backdrops (/admin/ui, core #2422): Kevin's iOS references show glass over a colourful wallpaper,
+     a flat dark and a flat light grey. */
+  --ui-specimen-colour:
+    radial-gradient(circle at 18% 22%, #e0447a 0, transparent 34%),
+    radial-gradient(circle at 78% 30%, #2f8f5b 0, transparent 38%),
+    radial-gradient(circle at 55% 85%, #3a6fd8 0, transparent 40%),
+    radial-gradient(circle at 90% 90%, #e2a43b 0, transparent 30%), #1d1a24;
+  --ui-specimen-dark: #1c1c1e;
+  --ui-specimen-light: #d9d9de;
+  /* Reviews list artboard colours. */
+  --reviews-art-1: rgba(255, 255, 255, 0.38);
+  --reviews-art-2: rgba(55, 51, 64, 0.5);
+  --reviews-art-3: rgba(255, 255, 255, 0.5);
+  --reviews-art-4: rgba(57, 54, 67, 0.8);
+  --reviews-art-5: rgba(242, 234, 214, 0.08);
+  --reviews-art-6: rgba(57, 54, 67, 0.5);
+  --reviews-art-7: rgba(15, 14, 22, 0.7);
+  --reviews-art-8: rgba(57, 54, 67, 0.96);
+  --reviews-art-9: rgba(15, 14, 22, 0.6);
+  --reviews-art-10: rgba(255, 255, 255, 0.32);
+  --reviews-art-11: rgba(55, 51, 64, 0.55);
+  --reviews-art-12: rgba(15, 14, 22, 0.55);
+
+  /* Catalogue detail artwork and player controls. */
+  --catalogue-mannequin: #82796c;
+  --catalogue-animation-background: #707780;
+  --catalogue-control-fill: rgba(242, 234, 214, 0.08);
+  --catalogue-dark-overlay: rgba(15, 14, 22, 0.78);
+  --catalogue-overlay-fade: linear-gradient(rgba(15, 14, 22, 0.78), transparent);
+  --catalogue-model-background: radial-gradient(90% 70% at 50% 45%, #3b3747, #1b1922);
+  --catalogue-model-ring: rgba(116, 200, 237, 0.55);
+  --catalogue-model-glow: radial-gradient(closest-side, rgba(116, 200, 237, 0.18), transparent);
+  --catalogue-model-tile-border: rgba(255, 255, 255, 0.1);
+  --catalogue-model-tile-fill: rgba(20, 19, 29, 0.82);
+  --catalogue-background:
+    radial-gradient(165px circle at 10% 10%, var(--ogm-glow-1), transparent),
+    radial-gradient(165px circle at 92% 16%, var(--ogm-glow-2), transparent),
+    radial-gradient(165px circle at 30% 92%, var(--ogm-glow-3), transparent),
+    radial-gradient(165px circle at 88% 86%, var(--ogm-glow-4), transparent), var(--ogm-ground-night);
+
+  /* Glass access artboard palette. */
+  --access-art-1: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24),
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0) 51%
+  );
+  --access-art-2: radial-gradient(closest-side, rgb(214 93 14/0.34), rgb(214 93 14/0.13) 55%, transparent);
+  --access-art-3: radial-gradient(closest-side, rgb(177 98 134/0.32), rgb(177 98 134/0.13) 55%, transparent);
+  --access-art-4: radial-gradient(closest-side, rgb(69 133 136/0.36), rgb(69 133 136/0.14) 55%, transparent);
+  --access-art-5: radial-gradient(closest-side, rgb(215 153 33/0.22), rgb(215 153 33/0.08) 55%, transparent);
+  --access-art-6: #0f0e16;
+  --access-art-7: #1a1824;
+  --access-art-8: #282532;
+  --access-art-9: #f2ead6;
+  --access-art-10: rgba(242, 234, 214, 0.82);
+  --access-art-11: #c4beb0;
+  --access-art-12: rgba(242, 234, 214, 0.6);
+  --access-art-13: rgba(242, 234, 214, 0.14);
+  --access-art-14: #1d1b16;
+  --access-art-15: #94d742;
+  --access-art-16: #ffbf32;
+  --access-art-17: #ff9133;
+  --access-art-18: #f76d67;
+  --access-art-19: #ff9b8f;
+  --access-art-20: #74c8ed;
+  --access-art-21: #6fd6b4;
+  --access-art-22: #d795e4;
+  --access-art-23: #eca2b8;
+  --access-art-24: #05cde6;
+  --access-art-25: #168efd;
+  --access-art-26: #4146ff;
+  --access-art-27: #b7f171;
+  --access-art-28: #46c46a;
+  --access-art-29: #1f8a52;
+  --access-art-30: rgba(24, 22, 32, 0.55);
+  --access-art-31: rgba(30, 27, 40, 0.88);
+  --access-art-32: rgba(242, 234, 214, 0.05);
+  --access-art-33: rgba(242, 234, 214, 0.42);
+  --access-art-34: rgba(255, 255, 255, 0.38);
+  --access-art-35: rgba(55, 51, 64, 0.5);
+  --access-art-36: rgba(255, 255, 255, 0.5);
+  --access-art-37: rgba(0, 0, 0, 0.3);
+  --access-art-38: #393643;
+  --access-art-39: rgba(15, 14, 22, 0.5);
+  --access-art-40: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.04) 50%, transparent 51%);
+  --access-art-41: rgba(15, 14, 22, 0.55);
+  --access-art-42: rgba(242, 234, 214, 0.34);
+  --access-art-43: radial-gradient(closest-side, rgb(214 93 14 / 0.34), rgb(214 93 14 / 0.13) 55%, transparent);
+  --access-art-44: radial-gradient(closest-side, rgb(177 98 134 / 0.32), rgb(177 98 134 / 0.13) 55%, transparent);
+  --access-art-45: radial-gradient(closest-side, rgb(69 133 136 / 0.36), rgb(69 133 136 / 0.14) 55%, transparent);
+  --access-art-46: radial-gradient(closest-side, rgb(215 153 33 / 0.22), rgb(215 153 33 / 0.08) 55%, transparent);
+  --access-art-47: rgba(0, 0, 0, 0.42);
+  --access-art-48: rgba(57, 54, 67, 0.55);
+  --access-art-49: rgba(0, 0, 0, 0.55);
+  --access-art-50: rgba(36, 33, 46, 0.62);
+  --access-art-51: rgba(242, 234, 214, 0.08);
+  --access-art-52: rgba(116, 200, 237, 0.26);
+
+  --catalogue-on-blue: #0f1a22;
+  --catalogue-white: #fff;
+  --catalogue-border-light: rgba(255, 255, 255, 0.3);
+  --catalogue-control-fill: rgba(40, 36, 52, 0.62);
+  --catalogue-panel-fill: rgba(28, 25, 38, 0.72);
+  --catalogue-marker-fill: rgba(15, 14, 22, 0.78);
+  --catalogue-marker-border: rgba(242, 234, 214, 0.7);
+  --catalogue-marker-empty: rgba(15, 14, 22, 0.4);
+  --catalogue-flag-scrim: rgba(15, 14, 22, 0.5);
+  --catalogue-flag-border-dark: rgba(0, 0, 0, 0.42);
+  --catalogue-flag-shadow: rgba(0, 0, 0, 0.3);
+  --catalogue-flag-handle: rgba(242, 234, 214, 0.35);
+  --catalogue-flag-pack: rgba(242, 234, 214, 0.65);
+  --catalogue-flag-tile: #000;
+  --catalogue-flag-shade: linear-gradient(to top, rgba(11, 10, 7, 0.92), rgba(11, 10, 7, 0.35) 38%, transparent 62%);
+  --catalogue-flag-name-shadow: rgba(0, 0, 0, 0.6);
+  --catalogue-flag-composer: rgba(15, 14, 22, 0.55);
+  --catalogue-flag-attach: rgba(242, 234, 214, 0.08);
+
   color-scheme: dark;
   --surface-page: #0f0e16;
   --surface-deep: #1d1b16;
@@ -59,6 +177,7 @@
   --option-craft: hsl(259 72% 66%);
   --option-tcg: hsl(283 72% 66%);
   --option-rhythm: hsl(306 72% 66%);
+  --option-tabletop: hsl(330 72% 66%);
   --option-retro: hsl(0 72% 66%);
   --option-future: hsl(30 72% 66%);
   --option-cool: hsl(60 72% 66%);
@@ -114,7 +233,11 @@
   --terrain-outline: #49392c;
   --editor-paper-image: url('/proto/demo/assets/img/paper-bg.png');
   --shadow-color: rgba(0, 0, 0, 0.35);
+  --menu-sheet-shadow: 0 20px 60px rgb(0 0 0 / 40%);
+  --menu-sheet-backdrop: rgb(0 0 0 / 50%);
+  --menu-reviews-gradient: linear-gradient(180deg, color-mix(in srgb, var(--orange-b) 16%, transparent), transparent);
   --shadow-color-strong: rgba(0, 0, 0, 0.6);
+  --option-media-fill: rgba(0, 0, 0, 0.2);
   --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
   --body: 'Nunito', system-ui, sans-serif;
   --pop: 0 12px 32px var(--shadow-color);
@@ -153,6 +276,31 @@
   --glass-edge: rgb(242 234 214 / 0.32);
   --glass-shine: rgb(255 255 255 / 0.14);
   --button-sheen: linear-gradient(to bottom, rgb(255 255 255 / 0.18), transparent 55%);
+  /* Raised-glass rim: light top and bottom, dark sides, blended round the corners. */
+  --glass-rim: linear-gradient(
+    to bottom,
+    color-mix(in srgb, white 46%, transparent),
+    color-mix(in srgb, black 38%, transparent),
+    color-mix(in srgb, white 46%, transparent)
+  );
+  --rim-mask: linear-gradient(#000 0 0);
+  /* OGM Glass orbs and pills (prototypes/ogm-glass/glass.css): a hard top-half gloss over the fill, a white edge. */
+  --gloss: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.04) 50%, transparent 51%);
+  --orb-edge: rgb(255 255 255 / 0.38);
+  --orb-edge-bright: rgb(255 255 255 / 0.55);
+  --orb-highlight: rgb(255 255 255 / 0.5);
+  /* Games list, one game per row (prototypes/ogm-glass/GamesList.html, #1639). The card rim reuses .glass-controls. */
+  --glass-fill-strong: rgb(30 27 40 / 0.88);
+  --orb-fill: rgb(55 51 64 / 0.5);
+  --games-card-shadow: 0 10px 24px -6px rgb(0 0 0 / 0.5);
+  --games-unit-shadow: 0 18px 44px rgb(0 0 0 / 0.4);
+  --games-bar-fade: linear-gradient(to bottom, rgb(15 14 22) 88%, rgb(15 14 22 / 0));
+  --games-tag-fill: rgb(57 54 67 / 0.45);
+  --games-button-highlight: rgb(255 255 255 / 0.6);
+  --games-row-fill: rgb(57 54 67 / 0.5);
+  --games-row-edge: rgb(242 234 214 / 0.08);
+  --games-scrim: rgb(15 14 22 / 0.5);
+  --games-tags-fade: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 28px), transparent);
   /* Scene chips over the game on the edit page. */
   --scene-chip-ink: rgb(245 231 200 / 0.82);
   --scene-chip-fill: rgb(255 255 255 / 0.08);
@@ -168,6 +316,69 @@
   --map-select: #ffc43a;
   --map-select-fill: rgb(255 196 58 / 0.35);
   --map-glass: rgb(28 21 40 / 0.88);
+}
+
+/*
+ * Light mode (core #2489): Settings sets data-ogm-theme to 'light' (Sunrise) or 'prism' on <html>. The glass tokens switch in
+ * glass-tokens.css; these are the app-wide page tokens. Bright coloured ground, never white; plum ink.
+ */
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) {
+  color-scheme: light;
+  --surface-page: var(--ogm-ground-night);
+  --surface-deep: var(--ogm-ground-night-2);
+  --surface-card: rgb(255 255 255 / 0.6);
+  --surface-raised: rgb(255 255 255 / 0.75);
+  --text: var(--ogm-ink-ink);
+  --text-muted: var(--ogm-ink-muted);
+  --text-danger: var(--ogm-role-danger-ink);
+  --border: rgb(120 52 40 / 0.3);
+  --action-secondary: rgb(255 255 255 / 0.7);
+  --action-secondary-text: var(--ogm-ink-ink);
+  --focus-ring: var(--ogm-role-focus);
+  --paper: rgb(255 255 255 / 0.55);
+  --paper-2: rgb(255 255 255 / 0.45);
+  --paper-3: rgb(255 255 255 / 0.6);
+  --ink: var(--ogm-ink-ink);
+  --ink-2: var(--ogm-ink-ink-2);
+  --muted: var(--ogm-ink-muted);
+  --rule: var(--ogm-ink-rule);
+  --night: var(--ogm-ground-night);
+  --night-2: var(--ogm-ground-night-3);
+  --night-3: var(--ogm-ground-night-2);
+  --shadow-color: rgb(120 52 40 / 0.2);
+  --glass-fill: var(--ogm-glass-fill);
+  --glass-fill-strong: var(--ogm-glass-fill-strong);
+  --glass-edge: rgb(255 255 255 / 0.8);
+  --orb-fill: var(--ogm-component-orb-fill);
+  --review-header: var(--ogm-glass-fill-strong);
+  --glow-night: var(--ogm-ground-night);
+  --glow-sheen: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.22),
+    transparent 38%,
+    rgb(255 255 255 / 0.1) 62%,
+    transparent 80%
+  );
+  --games-row-fill: var(--ogm-component-row-fill);
+  --games-row-edge: var(--ogm-component-row-edge);
+  --games-tag-fill: var(--ogm-component-tag-fill);
+  --games-scrim: var(--ogm-component-scrim-fill);
+  --games-card-shadow: 0 10px 24px -6px rgb(120 52 40 / 0.25);
+  --games-unit-shadow: 0 18px 44px rgb(120 52 40 / 0.2);
+  --games-bar-fade: linear-gradient(to bottom, var(--ogm-ground-night) 88%, transparent);
+  --menu-sheet-shadow: 0 20px 60px rgb(120 52 40 / 0.25);
+  --menu-sheet-backdrop: var(--ogm-component-scrim-fill);
+}
+
+/* Resolve the slider fill on the input where its current value is defined. */
+.ogm-animation-controls .ogm-glass-slider,
+.ogm-animation-preview.compact .ogm-glass-slider,
+.ogm-model-controls .ogm-glass-slider {
+  --catalogue-slider-track: linear-gradient(
+    to right,
+    var(--ogm-role-working) 0 var(--ogm-slider-fill),
+    var(--ogm-component-progress-track) var(--ogm-slider-fill) 100%
+  );
 }
 
 * {
@@ -225,9 +436,7 @@ select {
   min-height: var(--tap-secondary);
 }
 
-button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set),
-button.editor-play-button,
-.showcase-play-control button {
+button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set) {
   background-image: var(--button-sheen);
 }
 
@@ -257,6 +466,62 @@ button.editor-play-button,
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
+}
+
+/* Shared material for circular and capsule controls. The mode changes only tokens. */
+.glass-controls {
+  --control-fill: rgb(32 32 34 / 0.8);
+  --control-fill-layer: linear-gradient(var(--control-fill), var(--control-fill));
+  --control-outline: rgb(0 0 0 / 0.7);
+  --control-rim: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.35),
+    rgb(0 0 0 / 0.65) 34%,
+    rgb(0 0 0 / 0.72) 66%,
+    rgb(255 255 255 / 0.35)
+  );
+  --control-sheen: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.06),
+    transparent 10%,
+    transparent 90%,
+    rgb(255 255 255 / 0.06)
+  );
+  --control-highlight: transparent;
+  --control-bottom: transparent;
+  --control-shadow: 0 0 0 transparent;
+  --control-selected: rgb(255 255 255 / 0.16);
+  --control-ink: #f7f7f8;
+  --control-track: rgb(255 255 255 / 0.22);
+  --control-blue: #57b3ff;
+  --control-blur: blur(16px) saturate(1.25);
+}
+
+.glass-controls[data-theme='light'] {
+  --control-fill: rgb(255 255 255 / 0.72);
+  --control-outline: rgb(0 0 0 / 0.04);
+  --control-rim: linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.03),
+    rgb(0 0 0 / 0.32) 38%,
+    rgb(0 0 0 / 0.32) 62%,
+    rgb(0 0 0 / 0.03)
+  );
+  --control-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.55), rgb(225 225 225 / 0.1) 42%, rgb(255 255 255 / 0.3));
+  --control-highlight: rgb(255 255 255 / 0.8);
+  --control-bottom: rgb(0 0 0 / 0.03);
+  --control-shadow: 0 7px 20px rgb(0 0 0 / 0.08);
+  --control-selected: rgb(0 0 0 / 0.12);
+  --control-ink: #111;
+  --control-track: rgb(0 0 0 / 0.2);
+  --control-blue: #0878dd;
+}
+
+/* The menu family's slider fill (ticket 2155); `--v` is the slider's own value. GlassSlider draws its own fill. */
+.mf input[type='range']:not(.ogm-glass-slider)::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--action-primary) var(--v, 50%), var(--m-track) var(--v, 50%));
 }

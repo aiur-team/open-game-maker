@@ -10,11 +10,10 @@ import { makeDeps } from './helpers.js';
 
 const NOW = new Date('2026-11-01T16:00:00.000Z');
 const ids = {
-  family: 'f_00000000-0000-4000-8000-000000000001',
   user: 'u_00000000-0000-4000-8000-000000000002',
   game: 'g_00000000-0000-4000-8000-000000000003',
 };
-const actor = { userId: ids.user, familyId: ids.family, platformRole: 'none' as const, capability: 'creator' as const };
+const actor = { userId: ids.user, platformRole: 'none' as const, capability: 'creator' as const };
 const defaults = { dailyAllowanceMicroUsd: 11_000_000, resetZone: 'America/Los_Angeles' };
 
 function request(overrides: Partial<CreateJobRequest> = {}): CreateJobRequest {
@@ -37,24 +36,9 @@ function request(overrides: Partial<CreateJobRequest> = {}): CreateJobRequest {
 function harness(input: { daily?: number; platformCap?: number } = {}) {
   const deps = makeDeps();
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.user, createdAt: NOW.toISOString() })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values({
-      familyId: ids.family,
-      userId: ids.user,
-      role: 'owner',
-      capability: 'creator',
-      joinedAt: NOW.toISOString(),
-    })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.user,
       title: 'Game',
       visibility: 'private',
@@ -64,13 +48,13 @@ function harness(input: { daily?: number; platformCap?: number } = {}) {
     .run();
   deps.db
     .insert(schema.allowances)
-    .values({ familyId: ids.family, userId: ids.user, dailyMicroUsd: input.daily ?? 11_000_000 })
+    .values({ userId: ids.user, dailyMicroUsd: input.daily ?? 11_000_000 })
     .run();
   if (input.platformCap !== undefined) {
     deps.db
-      .insert(schema.familyBudgetSettings)
+      .insert(schema.budgetSettings)
       .values({
-        familyId: ids.family,
+        id: 'instance',
         resetZone: defaults.resetZone,
         unitLabel: 'energy',
         microUsdPerUnit: 100_000,
@@ -94,7 +78,6 @@ function insertActive(deps: ReturnType<typeof makeDeps>, id: string, kind: 'new_
       id,
       gameId: ids.game,
       branchId: 'main',
-      familyId: ids.family,
       creatorId: ids.user,
       kind,
       complexity: 3,

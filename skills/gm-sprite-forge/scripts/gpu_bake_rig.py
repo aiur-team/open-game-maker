@@ -2,12 +2,14 @@
 
 Usage: blender -b --factory-startup --python gpu_bake_rig.py -- <out_dir> <builder.py> [key=value ...]
   builder.py defines build(P) -> list of root objects, built at any size around the origin, Z up, front -Y.
-  keys: mode=props|sheet  height_px=<target sprite height>  cell=256|128|64  samples=128  supersample=4  shadow=1
+  keys: mode=props|sheet  height_px=<hero_px>  ref_height=<the pack's; required, pixel_scale.py>
+        fit=0 (1: fit this model's S-view height to height_px instead, as the bake-offs matching an original do)  cell=256|128|64  samples=128  supersample=4  shadow=1
         sun_elev=55 sun_az=-60 (deg, relative to the camera)  frame_start=1 frame_end=24 (sheet; a builder may set
         them, end = start of the next loop)  origin_row=<pixel row of the feet, default cell*208/256>
 The builder may also set P['frame_start'] / P['frame_end'] for its own action.
 Same camera for every arm: orthographic, 60 deg from vertical, yaw 45 deg, world origin at (cell/2, cell*208/256).
-The model is scaled uniformly so its projected height in the S view equals height_px; nothing else is fitted.
+The model is scaled uniformly so a character of the pack's ref_height stands height_px tall (fit=1: so its own
+projected height in the S view does); nothing else is fitted.
 props: writes <out>/raw_<N|E|S|W>.png at cell*supersample. sheet: raw_<row>_<col>.png for 8 rows
 (E, SE, S, SW, W, NW, N, NE) x 15 frames. Finish with gpu_bake_finish.py. Writes only to out_dir; prints GPU use.
 """
@@ -22,9 +24,12 @@ import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pixel_scale import pack_scale  # noqa: E402
+
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, BUILDER = argv[0], argv[1]
-P = {'mode': 'props', 'height_px': 150.0, 'cell': 256, 'samples': 128, 'supersample': 4,
+P = {'mode': 'props', 'height_px': 150.0, 'ref_height': 0.0, 'fit': 0.0, 'cell': 256, 'samples': 128, 'supersample': 4,
      'sun_elev': 55.0, 'sun_az': -60.0, 'sun_energy': 4.0, 'sky': 0.35, 'shadow': 1, 'frame_start': 1, 'frame_end': 24}
 for kv in argv[2:]:
     k, v = kv.split('=', 1)
@@ -137,7 +142,7 @@ def main():
     root.rotation_euler = (0, 0, math.radians(45 if P['mode'] == 'sheet' else 180))  # S view
     bpy.context.view_layer.update()
     x0, x1, y0, y1 = projected_box(sc, objs)
-    s = P['height_px'] / ((y1 - y0) * CELL)
+    s = P['height_px'] / ((y1 - y0) * CELL) if P['fit'] else pack_scale(P['height_px'], P['ref_height'], UNIT_PX)
     root.scale = (s, s, s)
     os.makedirs(OUT, exist_ok=True)
     for old in os.listdir(OUT):  # a reused directory must not mix earlier props and sheet frames

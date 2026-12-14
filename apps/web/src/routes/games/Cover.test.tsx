@@ -2,8 +2,20 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Cover } from './Cover';
 import { mergeShowcase } from './showcase';
+import records from './showcase-data.json';
 
 afterEach(cleanup);
+const curatedFixtures = () =>
+  mergeShowcase(
+    records.map((record) => ({
+      id: `showcase:${record.id}`,
+      slug: record.id,
+      title: record.title,
+      ownerId: 'o',
+      repo: null,
+      createdAt: '',
+    })),
+  );
 
 describe('game covers', () => {
   it('offers responsive formats and an eager selected cover', () => {
@@ -141,7 +153,7 @@ describe('game covers', () => {
   });
 
   it('uses the prototype scene for a showcase entry', () => {
-    const game = mergeShowcase([]).find((entry) => entry.title === 'Mossy Leap')!;
+    const game = curatedFixtures().find((entry) => entry.title === 'Mossy Leap')!;
     const { container } = render(<Cover game={game} />);
     expect(container.querySelector('canvas')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByText('Mossy Leap')).toBeInTheDocument();

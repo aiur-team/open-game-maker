@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Dialog } from '../../components/Dialog';
+import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
+import { ReReviewCheckbox, ReviewNoteField } from './ReReviewCheckbox';
 import { Icon } from '../../components/Icon';
+import './review-sheet.css';
 
 type Verdict = 'approved' | 'needs_work';
 
@@ -12,12 +14,13 @@ export function SwipeVerdict({
 }: {
   children: ReactNode;
   disabled: boolean;
-  onSend(verdict: Verdict, note: string): Promise<void>;
+  onSend(verdict: Verdict, note: string, reReview: boolean): Promise<void>;
   onPendingChange?(pending: boolean): void;
 }) {
   const [note, setNote] = useState('');
+  const [reReview, setReReview] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [pending, setPending] = useState<{ verdict: Verdict; note: string }>();
+  const [pending, setPending] = useState<{ verdict: Verdict; note: string; reReview: boolean }>();
   const [sending, setSending] = useState(false);
   const [zoom, setZoom] = useState<{ src: string; alt: string }>();
   const start = useRef<
@@ -30,7 +33,7 @@ export function SwipeVerdict({
     const timer = window.setTimeout(() => {
       setSending(true);
       void send
-        .current(pending.verdict, pending.note)
+        .current(pending.verdict, pending.note, pending.reReview)
         .catch(() => {})
         .finally(() => {
           setSending(false);
@@ -46,7 +49,7 @@ export function SwipeVerdict({
   const vote = (verdict: Verdict) => {
     if (disabled || pending || sending) return;
     if (verdict === 'needs_work') setNotesOpen(true);
-    else setPending({ verdict, note: '' });
+    else setPending({ verdict, note: '', reReview: false });
   };
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.isPrimary === false) {
@@ -97,6 +100,9 @@ export function SwipeVerdict({
           className="review-deck-card worker-review-swipe"
           tabIndex={0}
           aria-label="Review media; press Enter to zoom an image"
+          onDragStart={(event) => {
+            if (event.target instanceof HTMLImageElement) event.preventDefault();
+          }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return;
             const image = event.currentTarget.querySelector('img');
@@ -134,33 +140,25 @@ export function SwipeVerdict({
         </div>
       </div>
       <div className="review-deck-actions">
-        <button
-          type="button"
-          className="review-deck-undo tap-secondary"
-          aria-label="Undo"
-          disabled={!pending || sending}
-          onClick={() => setPending(undefined)}
-        >
+        <GlassOrb aria-label="Undo" disabled={!pending || sending} onClick={() => setPending(undefined)}>
           <Icon name="rollback" />
-        </button>
-        <button
-          type="button"
-          className="review-deck-thumb tap-secondary"
+        </GlassOrb>
+        <GlassOrb
+          size="lg"
           aria-label="Needs changes"
           disabled={disabled || Boolean(pending) || sending}
           onClick={() => vote('needs_work')}
         >
           <Icon name="thumbsDown" />
-        </button>
-        <button
-          type="button"
-          className="review-deck-thumb tap-secondary"
+        </GlassOrb>
+        <GlassOrb
+          size="lg"
           aria-label="Looks good"
           disabled={disabled || Boolean(pending) || sending}
           onClick={() => vote('approved')}
         >
           <Icon name="thumbsUp" />
-        </button>
+        </GlassOrb>
       </div>
       {pending && !sending && (
         <div role="status" className="review-deck-progress">
@@ -173,31 +171,24 @@ export function SwipeVerdict({
             if (event.key === 'Escape') event.stopPropagation();
           }}
         >
-          <Dialog
-            title="Needs changes"
-            className="review-deck-reason"
-            backdropClassName="review-deck-reason-backdrop worker-review-sheet-backdrop"
-            onClose={() => setNotesOpen(false)}
-          >
-            <label>
-              Note (optional)
-              <textarea value={note} maxLength={3900} onChange={(event) => setNote(event.target.value)} />
-            </label>
-            <div className="review-deck-reason-actions">
-              <button
-                type="button"
-                onClick={() => {
-                  setNotesOpen(false);
-                  setPending({ verdict: 'needs_work', note });
-                }}
-              >
-                Send changes
-              </button>
-              <button type="button" onClick={() => setNotesOpen(false)}>
-                Cancel
-              </button>
+          <GlassDialog title="Needs changes" onClose={() => setNotesOpen(false)}>
+            <div className="worker-review-sheet">
+              <ReviewNoteField value={note} maxLength={3900} onChange={setNote}>
+                <ReReviewCheckbox checked={reReview} onChange={setReReview} />
+              </ReviewNoteField>
+              <div className="worker-review-sheet-actions">
+                <GlassButton
+                  onClick={() => {
+                    setNotesOpen(false);
+                    setPending({ verdict: 'needs_work', note, reReview });
+                  }}
+                >
+                  Send changes
+                </GlassButton>
+                <GlassButton onClick={() => setNotesOpen(false)}>Cancel</GlassButton>
+              </div>
             </div>
-          </Dialog>
+          </GlassDialog>
         </div>
       )}
       {zoom && (
@@ -206,19 +197,12 @@ export function SwipeVerdict({
             if (event.key === 'Escape') event.stopPropagation();
           }}
         >
-          <Dialog
-            title="Review image"
-            className="review-deck-fullscreen"
-            backdropClassName="review-deck-fullscreen-backdrop worker-review-sheet-backdrop"
-            onClose={() => setZoom(undefined)}
-          >
-            <div className="review-deck-fullscreen-media">
+          <GlassDialog title="Review image" onClose={() => setZoom(undefined)}>
+            <div className="worker-review-sheet worker-review-zoom">
               <img src={zoom.src} alt={zoom.alt} />
+              <GlassButton onClick={() => setZoom(undefined)}>Close</GlassButton>
             </div>
-            <button type="button" onClick={() => setZoom(undefined)}>
-              Close
-            </button>
-          </Dialog>
+          </GlassDialog>
         </div>
       )}
     </>

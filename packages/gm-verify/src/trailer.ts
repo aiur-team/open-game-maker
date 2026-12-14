@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import { z } from 'zod';
 
 import { launch, openGame } from './browser.js';
+import { pageExceededMemory } from './browser-scope.js';
 import { ffmpeg } from './capture.js';
 import { trailerAudioArgs as trailerAudioArgsFor } from './trailer-audio.js';
 import { trailerInputSchema } from './trailer-script.js';
 import { soundLogCues, type SoundLog } from './trailer-log.js';
-import { TRAILER_FILE, TRAILER_RECORD, trailerRecord } from './trailer-check.js';
+import { PORTRAIT_FILE, PORTRAIT_SIZE, TRAILER_FILE, TRAILER_RECORD, trailerRecord } from './trailer-check.js';
 import type { TrailerMenus } from './trailer-menus.js';
 import { recordTrailerVideo } from './trailer-video.js';
 import { acquireSlot, type SemaphoreOptions } from './semaphore.js';
@@ -35,7 +36,10 @@ export const trailerScriptSchema = z
   });
 export type TrailerScript = z.output<typeof trailerScriptSchema>;
 
-/** Capture each named scenario in isolation, then assemble the game's one 16:9 trailer and its frame record. */
+/**
+ * Capture each named scenario in isolation, then assemble the game's one 16:9 trailer and its frame record, or with
+ * `portrait` a 9:16 phone review cut with the same audio mix and no record.
+ */
 export async function captureTrailer(options: {
   serveDir: string;
   outDir: string;
@@ -44,10 +48,12 @@ export async function captureTrailer(options: {
   fps?: number;
   menus?: TrailerMenus;
   slots?: SemaphoreOptions;
+  portrait?: boolean;
 }): Promise<string[]> {
   const script = trailerScriptSchema.parse(options.script);
   const fps = options.fps ?? 30;
   const menus = options.menus ?? { selectors: [], routes: [] };
+  const portrait = options.portrait === true;
   if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error('frame rate must be an integer from 1 to 60');
   if (script.some((scene) => Math.abs(scene.seconds * fps - Math.round(scene.seconds * fps)) > 1e-7))
     throw new Error('scenario durations must align to the frame rate');
@@ -78,7 +84,10 @@ export async function captureTrailer(options: {
         viewport: 'phone',
         tier: 'mobile',
         trailerAudio: true,
-        contextOptions: { viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 },
+        contextOptions: {
+          viewport: portrait ? { width: 360, height: 640 } : { width: 640, height: 360 },
+          deviceScaleFactor: 1,
+        },
       });
       const silent = join(tmp, `${index}-silent.mp4`);
       const clip = join(tmp, `${index}.mp4`);
@@ -86,7 +95,14 @@ export async function captureTrailer(options: {
         try {
           await recordTrailerVideo(
             game.hooks,
-            { script: scene.inputs, seconds: scene.seconds, fps, surface: scene.surface, menus },
+            {
+              script: scene.inputs,
+              seconds: scene.seconds,
+              fps,
+              surface: scene.surface,
+              menus,
+              ...(portrait ? { size: PORTRAIT_SIZE } : {}),
+            },
             silent,
           );
         } catch (error) {
@@ -112,12 +128,15 @@ export async function captureTrailer(options: {
     writeFileSync(list, clips.map((_, index) => `file '${index}.mp4'`).join('\n') + '\n');
     const assembled = join(tmp, TRAILER_FILE);
     ffmpeg('ffmpeg', ['-f', 'concat', '-safe', '1', '-i', list, '-c', 'copy', '-movflags', '+faststart', assembled]);
-    const video = join(options.outDir, TRAILER_FILE);
-    const record = join(options.outDir, TRAILER_RECORD);
+    const video = join(options.outDir, portrait ? PORTRAIT_FILE : TRAILER_FILE);
     renameSync(assembled, video);
+    if (browser && (await pageExceededMemory(browser))) throw new Error('page exceeded 4 GB');
+    if (portrait) return [video];
+    const record = join(options.outDir, TRAILER_RECORD);
     writeFileSync(record, JSON.stringify(trailerRecord(readFileSync(video), fps, menus, script), null, 2) + '\n');
     return [video, record];
   } catch (error) {
+    if (browser && (await pageExceededMemory(browser))) throw new Error('page exceeded 4 GB', { cause: error });
     if (timedOut) throw new Error(`trailer timed out after ${timeoutMs} ms`, { cause: error });
     throw error;
   } finally {

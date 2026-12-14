@@ -1,24 +1,42 @@
 import type { Context } from 'hono';
+import { schema } from '@ogm/db';
+import { authorize } from '@ogm/policy';
+import { eq } from 'drizzle-orm';
 
-import { authorize, type Action } from '@ogm/policy';
-
-import { actorFromPrincipal, requireAuthorization } from '../accounts/families.js';
+import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ChatJob } from '../app/registry.js';
 import type { ApiBindings } from '../app/types.js';
+import { authorizedGameById } from '../games/authorize.js';
+import { isReviewAdmin } from '../games/review-admin.js';
 
-export async function authorizedChatJob(c: Context<ApiBindings>, action: Action, ownerOnly = false): Promise<ChatJob> {
+// Review administrators may read any game's chat; writing to it still needs edit rights on the game.
+export async function authorizedChatJob(c: Context<ApiBindings>, read = false): Promise<ChatJob> {
   const principal = requirePrincipal(c, ['user']);
   const job = await c.get('deps').registry.chatJobs?.get(c.req.param('jobId') ?? '');
   if (!job) throw new HttpError(404, 'job_not_found');
-  requireAuthorization(
-    authorize(actorFromPrincipal(principal), action, {
-      gameId: job.gameId,
-      familyId: job.familyId,
-      ownerId: job.ownerId,
-    }),
-  );
-  if (ownerOnly && principal.userId !== job.ownerId) throw new HttpError(403, 'job_owner_required');
+  if (read && isReviewAdmin(c.get('deps'), principal)) return job;
+  if (principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
+  authorizeChatJobAccess(c, job);
   return job;
+}
+
+export function authorizeChatJobAccess(c: Context<ApiBindings>, job: ChatJob): void {
+  const principal = requirePrincipal(c, ['user']);
+  const game = c
+    .get('deps')
+    .db.select({ id: schema.games.id })
+    .from(schema.games)
+    .where(eq(schema.games.id, job.gameId))
+    .get();
+  if (job.kind === 'scope' && !game) {
+    requireAuthorization(
+      authorize(actorFromPrincipal(principal), 'game.edit', {
+        ownerId: job.ownerId,
+      }),
+    );
+    return;
+  }
+  authorizedGameById(c, 'game.edit', job.gameId);
 }

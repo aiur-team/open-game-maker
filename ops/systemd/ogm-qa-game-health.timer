@@ -1,0 +1,10 @@
+[Unit]
+Description=Check published games hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=ogm-qa-game-health-trigger.service
+
+[Install]
+WantedBy=timers.target

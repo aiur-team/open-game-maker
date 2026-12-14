@@ -11,7 +11,6 @@ import { makeDeps } from './helpers.js';
 
 const now = '2026-11-01T20:00:00.000Z';
 const ids = {
-  family: 'f_01K8Z6Y7X8P9Q0R1S2T3V4W5X6',
   creator: 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X7',
   game: 'g_01K8Z6Y7X8P9Q0R1S2T3V4W5X9',
   from: 'build_01K8Z6Y7X8P9Q0R1S2T3V4W5XA',
@@ -60,14 +59,9 @@ function design(value: number): DesignDoc {
 function setup() {
   const deps = makeDeps();
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.creator, createdAt: now })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.creator,
       title: 'Game',
       visibility: 'private',
@@ -81,7 +75,6 @@ function setup() {
       id: ids.job,
       gameId: ids.game,
       branchId: 'main',
-      familyId: ids.family,
       creatorId: ids.creator,
       kind: 'feature',
       complexity: 3,

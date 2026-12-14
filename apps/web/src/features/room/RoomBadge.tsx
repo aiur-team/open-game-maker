@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { Membership } from '@ogm/contracts';
+import { GlassOrb } from '../../components/glass';
 
 import { MembersPopover } from './MembersPopover';
 
@@ -16,15 +17,14 @@ export function RoomBadge(props: RoomBadgeProps) {
   const count = Object.values(props.members).filter((member) => member.connected).length;
   return (
     <span className="room-badge-wrap">
-      <button
-        className="room-badge tap-primary"
-        type="button"
+      <GlassOrb
+        className="room-badge"
         aria-expanded={open}
         aria-label={`${count} room ${count === 1 ? 'member' : 'members'}`}
         onClick={() => setOpen((current) => !current)}
       >
         {count}
-      </button>
+      </GlassOrb>
       {open ? <MembersPopover {...props} /> : null}
     </span>
   );

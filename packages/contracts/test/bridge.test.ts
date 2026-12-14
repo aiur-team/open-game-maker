@@ -24,6 +24,36 @@ function issuePaths(schema: z.ZodType, value: unknown): string[] {
 }
 
 describe('bridge contract', () => {
+  it('carries runtime visibility and values for declared editor panels', () => {
+    const message = {
+      v: 1,
+      id: 'panels-1',
+      t: 'editor.panels.set',
+      payload: { panels: [{ id: 'tuning', visible: false, values: { 'hero.speed': 4 } }] },
+    };
+    expect(gameToHostSchema.safeParse(message).success).toBe(true);
+    expect(bridgeJson(message)).toBe(true);
+    expect(gameToHostSchema.safeParse({ ...message, payload: { panels: [{ id: '', visible: true }] } }).success).toBe(
+      false,
+    );
+  });
+
+  it('reports host input at the simulation tick where the game applies it', () => {
+    const message = {
+      v: 1,
+      id: 'input-1',
+      t: 'replay.input',
+      payload: {
+        tick: 12,
+        frame: { playerIndex: 0, tick: 12, source: 'touch', actions: { jump: true } },
+        applied: true,
+      },
+    };
+    expect(gameToHostSchema.safeParse(message).success).toBe(true);
+    expect(bridgeJson(message)).toBe(true);
+    expect(gameToHostSchema.safeParse({ ...message, payload: { ...message.payload, tick: -1 } }).success).toBe(false);
+  });
+
   it('carries normalized editor projection requests and world-space results', () => {
     const request = { v: 1, id: 'project-1', t: 'editor.project', payload: { x: 0.25, y: 0.75 } };
     const response = {
@@ -44,6 +74,18 @@ describe('bridge contract', () => {
     expect(SDK_PROTOCOL).toBe(1);
   });
 
+  it('accepts snapshot captures and validates the optional Auto save flag', () => {
+    const request = { v: 1, id: 'save-1', t: 'save.capture', payload: {} };
+    for (const payload of [{}, { forAutoSave: true }]) {
+      const capture = { ...request, payload };
+      expect(hostToGameSchema.parse(capture)).toEqual(capture);
+      expect(bridgeJson(capture)).toBe(true);
+    }
+    const invalid = { ...request, payload: { forAutoSave: 'true' } };
+    expect(hostToGameSchema.safeParse(invalid).success).toBe(false);
+    expect(bridgeJson(invalid)).toBe(false);
+  });
+
   it.each([
     ['bridge.v1.json', hostToGameSchema],
     ['bridge-design-apply.v1.json', hostToGameSchema],
@@ -59,6 +101,38 @@ describe('bridge contract', () => {
   it('carries the hello tier the host picked', () => {
     const hello = hostToGameSchema.parse(loadJson('fixtures/bridge.v1.json'));
     expect(hello.t === 'hello' && hello.payload.tier).toBe('mobile');
+  });
+
+  it('counts code points in text entry requests and results in both validators', () => {
+    const atLimit = '𠮷'.repeat(256);
+    const overLimit = `${atLimit}𠮷`;
+    const request = {
+      v: 1,
+      id: 'text-1',
+      t: 'host.textEntry.open',
+      payload: { kind: 'name', maxLength: 256, charset: atLimit, initial: atLimit },
+    };
+    const result = {
+      v: 1,
+      id: 'result-1',
+      replyTo: request.id,
+      t: 'host.textEntry.result',
+      payload: { value: atLimit },
+    };
+
+    expect(gameToHostSchema.safeParse(request).success).toBe(true);
+    expect(hostToGameSchema.safeParse(result).success).toBe(true);
+    expect(bridgeJson(request)).toBe(true);
+    expect(bridgeJson(result)).toBe(true);
+
+    const overLimitResult = { ...result, payload: { value: overLimit } };
+    expect(hostToGameSchema.safeParse(overLimitResult).success).toBe(false);
+    expect(bridgeJson(overLimitResult)).toBe(false);
+    for (const field of ['charset', 'initial']) {
+      const overLimitRequest = { ...request, payload: { ...request.payload, [field]: overLimit } };
+      expect(gameToHostSchema.safeParse(overLimitRequest).success).toBe(false);
+      expect(bridgeJson(overLimitRequest)).toBe(false);
+    }
   });
 
   it('accepts load progress and completion messages from a game', () => {
@@ -139,6 +213,41 @@ describe('bridge contract', () => {
   });
 
   /* A published bundle's inlined manifest names its media by shared address (#1250); a rejected ready never boots. */
+  it('accepts the ready manifest of an immutable legacy self-controls build', () => {
+    const ready = loadJson<{ payload: { manifest: { inputs: Record<string, unknown> } } }>(
+      'fixtures/bridge-ready.v1.json',
+    );
+    ready.payload.manifest.inputs.touch = 'self';
+    expect(gameToHostSchema.safeParse(ready).success).toBe(true);
+    expect(bridgeJson(ready)).toBe(true);
+  });
+
+  it('keeps ready compatible with legacy values for newly typed manifest fields', () => {
+    const ready = loadJson<{ payload: { manifest: Record<string, unknown> } }>('fixtures/bridge-ready.v1.json');
+    Object.assign(ready.payload.manifest, {
+      maxPlayers: null,
+      assetBudgets: { lazy: { music: false } },
+      portable: { standard: 2, targets: ['web'] },
+    });
+
+    const message = gameToHostSchema.parse(ready);
+    expect(message.t === 'ready' && message.payload.manifest).toMatchObject({
+      maxPlayers: undefined,
+      assetBudgets: undefined,
+      portable: undefined,
+    });
+    expect(bridgeJson(ready)).toBe(true);
+
+    const declarations = {
+      maxPlayers: 2,
+      assetBudgets: { lazy: { music: { desktop: 1024 } } },
+      portable: { standard: 1, targets: ['web'], requires: [], render: { default: { api: 'canvas2d', fit: 'fixed' } } },
+    };
+    Object.assign(ready.payload.manifest, declarations);
+    const supported = gameToHostSchema.parse(ready);
+    expect(supported.t === 'ready' && supported.payload.manifest).toMatchObject(declarations);
+  });
+
   it('accepts a ready whose logo and loading images point at shared blobs', () => {
     const ready = loadJson<{ payload: { manifest: Record<string, unknown> } }>('fixtures/bridge-ready.v1.json');
     const shared = (n: number) => `/a/${String(n).repeat(64)}.png`;
@@ -151,6 +260,13 @@ describe('bridge contract', () => {
       expect(issuePaths(gameToHostSchema, ready)).toEqual(['payload.manifest.logo']);
       expect(bridgeJson(ready)).toBe(false);
     }
+  });
+
+  it('accepts compressed shared loading art in ready messages', () => {
+    const ready = loadJson<{ payload: { manifest: Record<string, unknown> } }>('fixtures/bridge-ready.v1.json');
+    ready.payload.manifest.loading = { portrait: `/a/${'1'.repeat(64)}.webp`, landscape: `/a/${'2'.repeat(64)}.avif` };
+    expect(gameToHostSchema.safeParse(ready).success).toBe(true);
+    expect(bridgeJson(ready)).toBe(true);
   });
 
   it('keeps direction: a game cannot send design.apply and a host cannot send ready', () => {

@@ -1,5 +1,6 @@
 import type { AiurClient } from '@ogm/aiur-client';
 import type { Principal } from '@ogm/contracts';
+import { schema } from '@ogm/db';
 
 import type { ChatJob } from '../../src/app/registry.js';
 import { makeApp, makeDeps } from '../helpers.js';
@@ -7,34 +8,29 @@ import { makeApp, makeDeps } from '../helpers.js';
 export const FIXTURES = new URL('./fixtures/', import.meta.url);
 export const JOB_ID = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 export const OTHER_JOB_ID = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e70';
-const FAMILY = 'f_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e02';
 
 export const users = {
   owner: {
     kind: 'user',
     userId: 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e03',
-    familyId: FAMILY,
     platformRole: 'none',
     capability: 'creator',
   },
   sibling: {
     kind: 'user',
     userId: 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e04',
-    familyId: FAMILY,
     platformRole: 'none',
     capability: 'creator',
   },
   player: {
     kind: 'user',
     userId: 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e05',
-    familyId: FAMILY,
     platformRole: 'none',
     capability: 'player',
   },
   maintainer: {
     kind: 'user',
     userId: 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e06',
-    familyId: FAMILY,
     platformRole: 'maintainer',
     capability: 'creator',
   },
@@ -44,7 +40,6 @@ export function chatJob(overrides: Partial<ChatJob> = {}): ChatJob {
   return {
     jobId: JOB_ID,
     gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01',
-    familyId: FAMILY,
     ownerId: users.owner.userId,
     kind: 'feature',
     state: 'running',
@@ -67,17 +62,33 @@ export function jobTable(...jobs: ChatJob[]) {
 
 export type FakeAiur = Pick<AiurClient, 'message' | 'progress' | 'decisions' | 'decision' | 'decide'>;
 
-export function makeChatDeps(jobs = jobTable(chatJob()), client?: FakeAiur) {
+export function makeChatDeps(jobs = jobTable(chatJob()), client?: FakeAiur, seedGame = true) {
   const deps = makeDeps();
+  deps.config.instanceOwnerId = users.owner.userId;
+  const now = '2026-11-01T00:00:00.000Z';
+  if (seedGame) {
+    deps.db
+      .insert(schema.games)
+      .values({
+        id: chatJob().gameId,
+        ownerId: users.owner.userId,
+        title: 'Game',
+        visibility: 'private',
+        repoVisibility: 'private',
+        createdAt: now,
+      })
+      .run();
+  }
   deps.registry.chatJobs = jobs.directory;
   if (client) deps.registry.aiurClientFor = () => client;
   return deps;
 }
 
-export async function makeChatApp(jobs = jobTable(chatJob()), client?: FakeAiur) {
-  const result = await makeApp(makeChatDeps(jobs, client));
+export async function makeChatApp(jobs = jobTable(chatJob()), client?: FakeAiur, seedGame = true) {
+  const result = await makeApp(makeChatDeps(jobs, client, seedGame));
   result.deps.registry.principalResolvers.push(async (c) => {
     const user = c.req.header('x-test-user') as keyof typeof users | undefined;
+    if (user && user in users) c.set('agentAuthenticated', true);
     return user && user in users ? users[user] : null;
   });
   return { ...result, jobs };

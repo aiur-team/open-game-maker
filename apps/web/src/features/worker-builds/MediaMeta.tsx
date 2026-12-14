@@ -12,6 +12,5 @@ export function MediaMeta({ meta }: { meta: MediaMetaValue }) {
   const created = meta.created_at ? new Date(meta.created_at) : undefined;
   if (created && !Number.isNaN(created.getTime()))
     parts.push(`${String(created.getUTCHours()).padStart(2, '0')}:${String(created.getUTCMinutes()).padStart(2, '0')}`);
-  if (meta.ai_generated) parts.push('AI');
   return <span className="media-meta">{parts.filter(Boolean).join(' · ')}</span>;
 }

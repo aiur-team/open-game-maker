@@ -3,16 +3,21 @@ import { useQuery } from '@tanstack/react-query';
 import { gameJobsQueryKey, isTerminal } from '../../features/build-chat/jobs';
 import { listJobs } from '../../features/editor/api';
 import { useSession } from '../../lib/api/session';
+import { ApiError } from '../../lib/api/client';
+import { pollWithAccess } from '../../lib/api/poll-access';
 
-export function useEditConversation(gameId: string, branchId: string) {
+export function useEditConversation(gameId: string, branchId: string, canEdit = false, canReadJobs = canEdit) {
+  const { data: session } = useSession();
   const jobs = useQuery({
-    queryKey: gameJobsQueryKey(gameId),
-    queryFn: () => listJobs(gameId),
-    enabled: gameId !== '',
-    refetchInterval: 5_000,
+    queryKey: [...gameJobsQueryKey(gameId), session?.session?.id],
+    queryFn: () =>
+      pollWithAccess(session?.session?.id, `/jobs?gameId=${encodeURIComponent(gameId)}`, () => listJobs(gameId)),
+    enabled: gameId !== '' && canReadJobs,
+    retry: false,
+    refetchInterval: ({ state }) =>
+      state.error instanceof ApiError && [401, 403].includes(state.error.status) ? false : 5_000,
   });
   const rows = jobs.data?.jobs;
-  const { data: session } = useSession();
   const [admittedJobId, setAdmittedJobId] = useState<string>();
   const previousJob = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -20,7 +25,7 @@ export function useEditConversation(gameId: string, branchId: string) {
     previousJob.current = undefined;
   }, [gameId, branchId]);
   const eligible = rows?.filter(
-    (job) => job.branchId === branchId && job.creatorId === session?.user?.id && !isTerminal(job.state),
+    (job) => job.branchId === branchId && (canEdit || job.creatorId === session?.user?.id) && !isTerminal(job.state),
   );
   const job =
     eligible?.find((item) => item.id === admittedJobId) ??

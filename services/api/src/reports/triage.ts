@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { markTerminal } from '../jobs/spend-cap.js';
+import { markJobTerminal } from '../jobs/terminal.js';
 import { findOpenTriage, findReport, setDiagnosticsKey, storeTriage } from './store.js';
 
 export const DIAGNOSTICS_MAX_BYTES = 200 * 1024;
@@ -35,6 +35,7 @@ function lifecycle(deps: AppDeps) {
     events: deps.events,
     defaults: {
       dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
+      creatorJobLimit: deps.config.creatorJobLimit,
       defaultAllowanceConfigured: deps.config.defaultDailyAllowanceConfigured,
       resetZone: deps.config.resetZoneDefault,
     },
@@ -44,7 +45,7 @@ function lifecycle(deps: AppDeps) {
 function cancelProvisional(deps: AppDeps, jobId: string | null): void {
   if (!jobId) return;
   const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
-  if (job && !['done', 'failed', 'cancelled'].includes(job.state)) markTerminal(lifecycle(deps), jobId, 'cancelled');
+  if (job && !['done', 'failed', 'cancelled'].includes(job.state)) markJobTerminal(lifecycle(deps), jobId, 'cancelled');
 }
 
 function existingCompletion(row: ReturnType<typeof findReport>): CompleteTriageValue | undefined {
@@ -133,7 +134,6 @@ export function completeTriage(deps: AppDeps, reportId: string, input: CompleteT
       deps.events.emit('job.changed', {
         jobId: job.id,
         gameId: job.gameId,
-        familyId: job.familyId,
         state: job.state,
       });
     }

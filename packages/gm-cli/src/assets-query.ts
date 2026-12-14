@@ -1,5 +1,6 @@
 import type { SearchQuery } from '@ogm/asset-cards';
-import { GENRES, MOODS, type Genre, type Mood, type Use } from '@ogm/contracts';
+import type { Use } from '@ogm/contracts';
+import { GENRES, MOODS, PACK_USE_TAGS, type Genre, type Mood } from '@ogm/contracts/vocabulary';
 
 import { UsageError, type FlagSpec } from './command.js';
 
@@ -33,6 +34,34 @@ export const FILTER_FLAGS: FlagSpec = {
   tier: { type: 'number', help: 'library tier 1, 2 or 3' },
   directions: { type: 'number', help: 'exact facing count of a directional sprite (8)' },
   collection: { type: 'string', help: 'only this collection id' },
+};
+
+export const CATALOG_FILTER_FLAGS: FlagSpec = {
+  pack: { type: 'string', help: 'catalogue pack id (ordinary catalogue search)' },
+  style: { type: 'string', help: 'catalogue style family (ordinary catalogue search)' },
+  license: { type: 'string', help: 'catalogue licence id (ordinary catalogue search)' },
+  'ai-generated': { type: 'boolean', default: false, help: 'only AI-generated catalogue assets' },
+  tag: { type: 'string', help: `catalogue use tag across styles (${PACK_USE_TAGS.map(({ id }) => id).join(', ')})` },
+};
+
+/** The `--tag` value, refusing a tag the curated vocabulary does not hold. */
+export function catalogTag(flags: Record<string, unknown>, command: string): { tag?: string } {
+  if (flags.tag === undefined) return {};
+  if (!PACK_USE_TAGS.some(({ id }) => id === flags.tag))
+    throw new UsageError(`unknown tag "${String(flags.tag)}"`, `gm ${command} --tag ${PACK_USE_TAGS[0].id}`);
+  return { tag: flags.tag as string };
+}
+
+export const CARD_KIND_ALIASES: Record<string, { kind: string; subkind?: string }> = {
+  animation: { kind: 'anim' },
+  map: { kind: 'inspiration', subkind: 'map' },
+  tile: { kind: 'sprite', subkind: 'tile' },
+  sheet: { kind: 'sprite', subkind: 'sheet' },
+  effect: { kind: 'vfx' },
+  music: { kind: 'audio', subkind: 'music' },
+  sfx: { kind: 'audio', subkind: 'sfx' },
+  voice: { kind: 'audio', subkind: 'voice' },
+  'ui-kit': { kind: 'ui' },
 };
 
 /** The values of a repeatable string flag, refusing a value the card schema could never hold. */

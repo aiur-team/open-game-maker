@@ -3,7 +3,8 @@ import { z, type ZodType } from 'zod';
 import { AiurContractError } from './errors.js';
 
 const DecimalStringSchema = z.string().regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?$/);
-const MoneySchema = z.record(z.string(), DecimalStringSchema);
+const UsageMoneySchema = z.record(z.string(), z.string().regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/));
+const TokenCountSchema = z.number().int().nonnegative();
 const CoverageSchema = z
   .object({
     status: z.string(),
@@ -14,14 +15,14 @@ const CoverageSchema = z
   .loose();
 const ApiEquivalentSchema = z
   .object({
-    amount: MoneySchema,
+    amount: UsageMoneySchema,
     coverage: CoverageSchema,
   })
   .loose();
 const UsageMeasureSchema = z
   .object({
-    tokens: z.number().int().nonnegative(),
-    provider_reported: MoneySchema,
+    tokens: z.union([z.record(z.string(), TokenCountSchema), TokenCountSchema]),
+    provider_reported: UsageMoneySchema,
     api_equivalent: ApiEquivalentSchema,
   })
   .loose();
@@ -43,22 +44,27 @@ export const TicketUsageSchema = z
     authority: z.record(z.string(), z.unknown()),
     freshness: z.record(z.string(), z.unknown()),
     totals: UsageMeasureSchema,
-    by_model: z.array(UsageMeasureSchema.extend({ model: z.string() }).loose()),
+    by_model: z.array(UsageMeasureSchema.extend({ model: z.string().nullable() }).loose()),
     by_provider: z.array(
       UsageMeasureSchema.extend({
-        provider: z.string(),
+        provider: z.string().nullable(),
         upstream_provider: z.string().nullable().optional(),
       }).loose(),
     ),
     sessions: z.array(
       UsageMeasureSchema.extend({
-        run_id: z.string(),
+        run_id: z.string().nullable(),
         by_model: z.array(z.record(z.string(), z.unknown())),
         by_provider: z.array(z.record(z.string(), z.unknown())),
       }).loose(),
     ),
   })
   .loose();
+
+export function hasCompleteTicketUsage(usage: TicketUsage): boolean {
+  const pricing = usage.totals.api_equivalent.coverage.status;
+  return (usage.state === 'ok' && pricing === 'known') || (usage.state === 'available' && pricing === 'complete');
+}
 
 const PhaseReadingSchema = z
   .object({
@@ -111,6 +117,93 @@ export const UsageAccountsSchema = z
     ),
   })
   .loose();
+
+const CapacityFreshnessSchema = z.enum(['fresh', 'partial', 'stale', 'unknown']);
+const CapacityStateSchema = z.enum(['available', 'last_resort', 'reserved', 'limited', 'exhausted', 'held', 'unknown']);
+const CapacityReadingSchema = z
+  .object({
+    observed_at: z.string().nullable(),
+    age_ms: z.number().int().nonnegative().nullable(),
+    freshness: CapacityFreshnessSchema,
+  })
+  .loose();
+export const CapacityViewSchema = z
+  .object({
+    contract: z.literal('aiur.capacity'),
+    contract_version: z.literal(1),
+    observed_at: z.string(),
+    energy: z
+      .object({
+        state: z.enum(['available', 'last_resort', 'exhausted', 'unknown']),
+        level: z.number().min(0).max(1).nullable(),
+        binding_source: z.string().nullable(),
+        unknown_sources: z.array(z.string()),
+      })
+      .merge(CapacityReadingSchema)
+      .loose(),
+    sources: z.array(
+      z
+        .object({
+          backend: z.string(),
+          billing: z.string(),
+          serves: z.array(z.string()),
+          last_resort: z.boolean(),
+          state: CapacityStateSchema,
+          reason: z.string().nullable(),
+          detail: z.string().nullable(),
+          accounts: z.array(
+            z
+              .object({
+                account: z.string(),
+                reserved: z.boolean(),
+                remaining_percent: z.number().min(0).max(100).nullable(),
+                projected_percent: z.number().min(0).max(100).nullable(),
+                reserve_percent: z.number().min(0).max(100).nullable(),
+                resets_at: z.string().nullable(),
+                open_holds: z.number().int().nonnegative(),
+              })
+              .merge(CapacityReadingSchema)
+              .loose(),
+          ),
+          balance: z
+            .object({
+              remaining_usd: z.number().nullable(),
+            })
+            .merge(CapacityReadingSchema)
+            .loose()
+            .nullable(),
+          limits: z.array(
+            z
+              .object({
+                period: z.string(),
+                limit_usd: z.number().nullable(),
+                spent_usd: z.number().nullable(),
+                reached: z.boolean().nullable(),
+              })
+              .merge(CapacityReadingSchema)
+              .loose(),
+          ),
+        })
+        .loose(),
+    ),
+    limits: z.array(
+      z
+        .object({
+          period: z.string(),
+          limit_usd: z.number().nullable(),
+          spent_usd: z.number().nullable(),
+          reached: z.boolean().nullable(),
+        })
+        .merge(CapacityReadingSchema)
+        .loose(),
+    ),
+  })
+  .loose()
+  .superRefine((capacity, ctx) => {
+    if (capacity.energy.state === 'unknown' && capacity.energy.level !== null) {
+      ctx.addIssue({ code: 'custom', path: ['energy', 'level'], message: 'unknown capacity level must be null' });
+    }
+  });
 
 export const IssueEntrySchema = z
   .object({
@@ -268,6 +361,7 @@ export const EventPageSchema = z
 
 const DecisionAnswerSchema = z
   .object({
+    decision_version: z.number().int().positive().optional(),
     selected_option_id: z.string().nullable().optional(),
     option_id: z.string().nullable().optional(),
     option: z.string().nullable().optional(),
@@ -366,6 +460,7 @@ export function parseContract<T extends ZodType>(schema: T, value: unknown): z.o
 export type TicketUsage = z.infer<typeof TicketUsageSchema>;
 export type TicketProgress = z.infer<typeof TicketProgressSchema>;
 export type UsageAccounts = z.infer<typeof UsageAccountsSchema>;
+export type CapacityView = z.infer<typeof CapacityViewSchema>;
 export type IssueEntry = z.infer<typeof IssueEntrySchema>;
 export type AiurState = z.infer<typeof StateSchema>;
 export type SpendCap = z.infer<typeof SpendCapSchema>;

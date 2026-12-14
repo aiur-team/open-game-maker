@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 import { Icon } from '../../components/Icon';
-import { AiBadge, withAiGeneratedLabel } from '../../components/AiBadge';
-import { pickerFamilies, setsForFamily, type CatalogFamily, type StyleChoice } from './catalog';
+import { GlassButton, GlassOrb } from '../../components/glass';
+import { isSuggested, pickerFamilies, setsForFamily, type CatalogFamily, type StyleChoice } from './catalog';
+import type { Option } from './options';
+import { SuggestedBadge } from './SuggestedBadge';
 import { FamilyStep } from './FamilyStep';
 import { OtherTile } from './OtherTile';
 
@@ -14,32 +16,35 @@ type FocusTarget = { kind: 'family' | 'set'; id: string };
 export function StyleStep({
   families,
   selected,
+  selectedPickerFamilyId,
   other,
-  full,
-  allowAiGenerated,
-  onAllowAiGeneratedChange,
-  onFull,
+  otherMaxLength,
+  suggestedTags = [],
+  suggestedBy,
   onOtherChange,
   onSelect,
 }: {
   families: CatalogFamily[];
   selected: string[];
+  selectedPickerFamilyId?: string;
   other: string | undefined;
-  full: boolean;
-  allowAiGenerated: boolean;
-  onAllowAiGeneratedChange(value: boolean): void;
-  onFull(): void;
+  otherMaxLength?: number;
+  /** Use tags the picked genres suggest; their packs and styles come first (#1540). */
+  suggestedTags?: readonly string[];
+  /** The picked genre those tags come from; its badge marks the promoted styles and sets. */
+  suggestedBy?: Option;
   onOtherChange(value: string | undefined): void;
-  onSelect(id: string): void;
+  onSelect(id: string, camera: string | undefined, pickerFamilyId: string): void;
 }) {
   const [view, setView] = useState<View>({ kind: 'families' });
   const root = useRef<HTMLDivElement>(null);
   const focusTarget = useRef<FocusTarget | undefined>(undefined);
-  const familyOptions = useMemo(() => pickerFamilies(families, allowAiGenerated), [allowAiGenerated, families]);
+  const openedCard = useRef<string | undefined>(undefined);
+  const familyOptions = useMemo(() => pickerFamilies(families, suggestedTags), [families, suggestedTags]);
   const familyId = view.kind === 'families' ? undefined : view.familyId;
   const visibleSets = useMemo(
-    () => (familyId ? setsForFamily(families, familyId, allowAiGenerated) : []),
-    [allowAiGenerated, families, familyId],
+    () => (familyId ? setsForFamily(families, familyId, suggestedTags) : []),
+    [families, familyId, suggestedTags],
   );
 
   useEffect(() => {
@@ -54,6 +59,7 @@ export function StyleStep({
       if (view.kind !== 'detail' || visibleSets.length === 0) return;
       const index = visibleSets.findIndex((choice) => choice.id === view.setId);
       const next = visibleSets[(index + offset + visibleSets.length) % visibleSets.length]!;
+      openedCard.current = undefined;
       setView({ ...view, setId: next.id });
     },
     [view, visibleSets],
@@ -77,8 +83,9 @@ export function StyleStep({
   }, [cycle, view.kind]);
 
   const openFamily = (familyId: string) => {
-    const choices = setsForFamily(families, familyId, allowAiGenerated);
+    const choices = setsForFamily(families, familyId, suggestedTags);
     if (choices.length === 1) {
+      openedCard.current = undefined;
       setView({ kind: 'detail', familyId, setId: choices[0]!.id });
       return;
     }
@@ -86,8 +93,40 @@ export function StyleStep({
   };
 
   const choose = (choice: StyleChoice) => {
-    onSelect(choice.id);
-    focusTarget.current = { kind: 'family', id: view.kind === 'detail' ? view.familyId : choice.familyId };
+    const directShowcase = openedCard.current !== choice.id && choice.showcase;
+    const stop = choice.showcase?.stops[0];
+    const hasShowcaseMedia =
+      stop?.region?.videoUrl ??
+      choice.showcase?.regionVideoUrl ??
+      choice.showcase?.tileVideoUrl ??
+      stop?.region?.gifUrl ??
+      stop?.region?.posterUrl ??
+      stop?.tileFallbackUrl;
+    const pack = directShowcase
+      ? hasShowcaseMedia
+        ? choice.packs.find((candidate) => candidate.id === choice.showcasePack)
+        : undefined
+      : cardPreview(choice).pack;
+    const perspective = choice.perspective?.toLowerCase();
+    const fallback = perspective?.startsWith('isometric')
+      ? 'isometric'
+      : perspective === 'topdown'
+        ? 'top-down'
+        : perspective === 'side'
+          ? 'side'
+          : perspective === '3d'
+            ? '3d'
+            : undefined;
+    const cameras = pack?.cameras ?? [];
+    const camera =
+      cameras.length === 1
+        ? cameras[0]
+        : fallback && (cameras.length === 0 || fallback === '3d' || cameras.includes(fallback))
+          ? fallback
+          : undefined;
+    const pickerFamilyId = view.kind === 'detail' ? view.familyId : choice.familyId;
+    onSelect(choice.id, camera, pickerFamilyId);
+    focusTarget.current = { kind: 'family', id: pickerFamilyId };
     setView({ kind: 'families' });
   };
 
@@ -97,43 +136,50 @@ export function StyleStep({
 
   return (
     <div className="new-style-step" ref={root}>
-      {view.kind !== 'detail' ? (
-        <label className="new-style-ai-switch">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={allowAiGenerated}
-            onChange={(event) => onAllowAiGeneratedChange(event.currentTarget.checked)}
-          />
-          AI-generated assets
-        </label>
-      ) : null}
       {view.kind === 'families' ? (
-        <div className="new-option-grid" role="group" aria-label="What should it look like?">
-          <FamilyStep families={familyOptions} onOpen={openFamily} />
-          <OtherTile title="Style" value={other} full={full} onFull={onFull} onChange={onOtherChange} />
+        <div className="new-option-grid" role="group" aria-label="What should it look like?" data-layout="look">
+          <FamilyStep
+            families={familyOptions}
+            catalog={families}
+            selected={selected[0]}
+            selectedPickerFamilyId={selectedPickerFamilyId}
+            suggestedTags={suggestedTags}
+            suggestedBy={suggestedBy}
+            onOpen={openFamily}
+          />
+          <OtherTile
+            title="Style"
+            value={other}
+            maxLength={otherMaxLength}
+            full={false}
+            look
+            onChange={onOtherChange}
+          />
         </div>
       ) : null}
 
       {view.kind === 'grid' ? (
         <div className="new-style-grid-view">
-          <button
+          <GlassOrb
             className="new-style-icon-button tap-secondary"
-            type="button"
             aria-label="Back to styles"
             onClick={() => {
               focusTarget.current = { kind: 'family', id: view.familyId };
               setView({ kind: 'families' });
             }}
           >
-            <span aria-hidden="true">←</span>
-          </button>
+            <Icon name="arrowLeft" />
+          </GlassOrb>
           <div className="new-style-set-grid" role="group" aria-label={`${familyLabel} sets`}>
             {visibleSets.map((choice) => (
               <SetTile
                 key={choice.id}
                 choice={choice}
-                onOpen={() => setView({ kind: 'detail', familyId: view.familyId, setId: choice.id })}
+                suggestedBy={suggestedBy && isSuggested(suggestedTags)(choice) ? suggestedBy : undefined}
+                onOpen={() => {
+                  openedCard.current = choice.id;
+                  setView({ kind: 'detail', familyId: view.familyId, setId: choice.id });
+                }}
               />
             ))}
           </div>
@@ -148,40 +194,44 @@ export function StyleStep({
             onPreviousStyle={() => cycle(-1)}
             onNextStyle={() => cycle(1)}
           />
-          <button
-            className="new-style-select tap-primary"
-            type="button"
+          <GlassButton
+            className="new-style-select"
+            tone="go"
             aria-label={`Select ${active.label}`}
             aria-pressed={selected.includes(active.id)}
             onClick={() => choose(active)}
           >
             Select
-          </button>
+          </GlassButton>
         </div>
       ) : null}
     </div>
   );
 }
 
-function SetTile({ choice, onOpen }: { choice: StyleChoice; onOpen(): void }) {
+function cardPreview(choice: StyleChoice) {
   const firstStop = choice.showcase?.stops[0];
-  const previewPack = choice.packs.find((pack) => pack.thumbnailUrl);
   const showcasePreview = firstStop?.region?.gifUrl ?? firstStop?.region?.posterUrl ?? firstStop?.tileFallbackUrl;
-  const preview = showcasePreview ?? previewPack?.thumbnailUrl;
-  const generated =
-    showcasePreview === undefined
-      ? previewPack?.aiGenerated === true
-      : choice.packs.length > 0 && choice.packs.every((pack) => pack.aiGenerated);
+  if (showcasePreview) {
+    return { preview: showcasePreview, pack: choice.packs.find((candidate) => candidate.id === choice.showcasePack) };
+  }
+  const pack = choice.packs.find((candidate) => candidate.thumbnailUrl);
+  return { preview: pack?.thumbnailUrl, pack };
+}
+
+function SetTile({ choice, suggestedBy, onOpen }: { choice: StyleChoice; suggestedBy?: Option; onOpen(): void }) {
+  const { preview } = cardPreview(choice);
   return (
     <button
       className="new-style-set tap-primary"
       type="button"
-      aria-label={withAiGeneratedLabel(choice.label, generated)}
+      aria-label={choice.label}
       data-style-set={choice.id}
       onClick={onOpen}
     >
       {preview ? <img src={preview} alt="" /> : <Icon name="other" className="new-option-icon" />}
-      {generated ? <AiBadge /> : null}
+
+      {suggestedBy ? <SuggestedBadge genre={suggestedBy} /> : null}
     </button>
   );
 }
@@ -208,12 +258,7 @@ function ShowcaseDetail({
         <div className="new-style-showcase">
           <StyleArrow direction="previous" onClick={onPreviousStyle} />
           <div className="new-style-still new-style-region-track">
-            {preview ? (
-              <img src={preview} alt={withAiGeneratedLabel(`${choice.label} preview`, previewPack?.aiGenerated)} />
-            ) : (
-              <Icon name="other" />
-            )}
-            {previewPack?.aiGenerated ? <AiBadge /> : null}
+            {preview ? <img src={preview} alt={`${choice.label} preview`} /> : <Icon name="other" />}
           </div>
           <StyleArrow direction="next" onClick={onNextStyle} />
         </div>
@@ -232,7 +277,6 @@ function ShowcaseDetail({
   const regionPosterUrl = region?.posterUrl;
   const sheetPosterUrl = sheetMedia?.posterUrl;
   const startSeconds = stop?.startSeconds ?? 0;
-  const aiGenerated = choice.packs.length > 0 && choice.packs.every((pack) => pack.aiGenerated);
 
   const seek = (index: number) => {
     const next = showcase.stops[Math.min(index, showcase.stops.length - 1)];
@@ -274,7 +318,6 @@ function ShowcaseDetail({
                     sheet.current.currentTime = tile.current.currentTime;
                 }
           }
-          aiGenerated={aiGenerated}
         />
         <StyleArrow direction="next" onClick={onNextStyle} />
         <ShowcaseTrack
@@ -287,24 +330,23 @@ function ShowcaseDetail({
           startSeconds={outlineActive ? 0 : startSeconds}
           fallbackAlt={`${outlineActive ? showcase.outlineOptions?.label : (stop?.label ?? choice.label)} sprite sheets fallback`}
           videoRef={sheet}
-          aiGenerated={aiGenerated}
         />
       </div>
       <div className="new-style-scene-row">
-        <button
-          className="new-style-scene-button tap-secondary"
-          type="button"
+        <GlassButton
+          className="new-style-scene-button"
+          size="sm"
           aria-label="Previous scene"
           onClick={() => cycleScene(-1)}
         >
           <span aria-hidden="true">|‹</span>
-        </button>
+        </GlassButton>
         <div className="new-style-stops" role="group" aria-label="Showcase regions">
           {showcase.stops.map((candidate, index) => (
             <button
               className="new-style-stop"
               type="button"
-              aria-label={withAiGeneratedLabel(candidate.label, aiGenerated)}
+              aria-label={candidate.label}
               aria-pressed={index === activeStop}
               onClick={() => seek(index)}
               key={candidate.id}
@@ -317,14 +359,13 @@ function ShowcaseDetail({
                   decoding="sync"
                 />
               ) : null}
-              {aiGenerated ? <AiBadge /> : null}
             </button>
           ))}
           {showcase.outlineOptions ? (
             <button
               className="new-style-stop"
               type="button"
-              aria-label={withAiGeneratedLabel(showcase.outlineOptions.label, aiGenerated)}
+              aria-label={showcase.outlineOptions.label}
               aria-pressed={outlineActive}
               onClick={() => seek(showcase.stops.length)}
             >
@@ -336,18 +377,12 @@ function ShowcaseDetail({
                   decoding="sync"
                 />
               ) : null}
-              {aiGenerated ? <AiBadge /> : null}
             </button>
           ) : null}
         </div>
-        <button
-          className="new-style-scene-button tap-secondary"
-          type="button"
-          aria-label="Next scene"
-          onClick={() => cycleScene(1)}
-        >
+        <GlassButton className="new-style-scene-button" size="sm" aria-label="Next scene" onClick={() => cycleScene(1)}>
           <span aria-hidden="true">›|</span>
-        </button>
+        </GlassButton>
       </div>
     </div>
   );
@@ -356,14 +391,13 @@ function ShowcaseDetail({
 function StyleArrow({ direction, onClick }: { direction: 'previous' | 'next'; onClick(): void }) {
   const previous = direction === 'previous';
   return (
-    <button
+    <GlassOrb
       className={`new-style-icon-button new-style-style-button new-style-style-${direction} tap-secondary`}
-      type="button"
       aria-label={`${previous ? 'Previous' : 'Next'} style`}
       onClick={onClick}
     >
-      <span aria-hidden="true">{previous ? '‹' : '›'}</span>
-    </button>
+      <Icon name={previous ? 'caretLeft' : 'caretRight'} />
+    </GlassOrb>
   );
 }
 
@@ -377,7 +411,6 @@ function ShowcaseTrack({
   fallbackAlt,
   videoRef,
   onTimeUpdate,
-  aiGenerated,
 }: {
   className: string;
   label: string;
@@ -388,7 +421,6 @@ function ShowcaseTrack({
   fallbackAlt: string;
   videoRef: RefObject<HTMLVideoElement | null>;
   onTimeUpdate?(): void;
-  aiGenerated: boolean;
 }) {
   const [ready, setReady] = useState(false);
   return (
@@ -396,7 +428,7 @@ function ShowcaseTrack({
       {fallbackUrl || posterUrl ? (
         <img
           src={fallbackUrl ?? posterUrl}
-          alt={withAiGeneratedLabel(fallbackAlt, aiGenerated)}
+          alt={fallbackAlt}
           onError={(event) => {
             if (posterUrl && event.currentTarget.src !== new URL(posterUrl, window.location.href).href)
               event.currentTarget.src = posterUrl;
@@ -410,7 +442,7 @@ function ShowcaseTrack({
           ref={videoRef}
           src={videoUrl}
           poster={posterUrl}
-          aria-label={withAiGeneratedLabel(label, aiGenerated)}
+          aria-label={label}
           autoPlay
           loop
           muted
@@ -424,7 +456,6 @@ function ShowcaseTrack({
           onTimeUpdate={onTimeUpdate}
         />
       ) : null}
-      {aiGenerated ? <AiBadge /> : null}
     </div>
   );
 }

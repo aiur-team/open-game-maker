@@ -3,23 +3,27 @@
 # restart it when it is down. The stack runs services as detached processes, not systemd units, so this mirrors the
 # host's auto-update: env from ~/.config/ogm/env/voice-host.env, log in ~/ogm-stack.voice-host.log.
 #
-# usage: ogm-voice-host <check-env|build|start|stop|restart|health|ensure> [--repo <checkout>]
+# usage: ogm-voice-host <check-env|build|start|stop|restart|drain|deploy|health|ensure> [--repo <checkout>]
 #
 #   check-env  names every missing or mismatched setting in voice-host.env and api.env (names only, never values)
 #   build      fetches the Mix deps and builds the prod release in <repo>/services/voice-host
 #   start      check-env, then starts the release unless it already answers; waits for /healthz
 #   stop       stops the process listening on the internal port
-#   restart    stop, then start
+#   restart    stop, then start (cuts live calls: a deploy calls deploy instead)
+#   drain      the host stops taking new sessions; waits until its live sessions end, at most OGM_VOICE_DRAIN_SEC (600)
+#   deploy     what a deploy calls (#2285): when the checkout changed a path in ops/voice-paths, or voice-host.env
+#              changed, since the running host started, drain then restart; otherwise leave it running (ensure)
 #   health     prints the /healthz answer; exit 1 when it does not answer
 #   ensure     health, or restart when it does not answer (the supervision a periodic pass calls)
 #
-# --repo defaults to this script's checkout. OGM_ENV_DIR overrides the env directory, OGM_VOICE_LOG the log file.
+# --repo defaults to this script's checkout. OGM_ENV_DIR overrides the env directory, OGM_VOICE_LOG the log file,
+# OGM_VOICE_STATE the directory that records which commit and env the running host started from.
 # exit 0 ok; 1 the step failed; 64 bad usage.
 
 set -uo pipefail
 
 usage() {
-  printf 'usage: ogm-voice-host <check-env|build|start|stop|restart|health|ensure> [--repo <checkout>]\n' >&2
+  printf 'usage: ogm-voice-host <check-env|build|start|stop|restart|drain|deploy|health|ensure> [--repo <checkout>]\n' >&2
   exit 64
 }
 
@@ -32,7 +36,7 @@ while (($#)); do
       repo=$2
       shift 2
       ;;
-    check-env | build | start | stop | restart | health | ensure)
+    check-env | build | start | stop | restart | drain | deploy | health | ensure)
       [[ -z $action ]] || usage
       action=$1
       shift
@@ -44,6 +48,10 @@ done
 
 env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
 log=${OGM_VOICE_LOG:-$HOME/ogm-stack.voice-host.log}
+state_dir=${OGM_VOICE_STATE:-$HOME/.local/state/ogm/voice-host}
+started_from=$state_dir/started-from
+drain_sec=${OGM_VOICE_DRAIN_SEC:-600}
+drain_poll=${OGM_VOICE_DRAIN_POLL:-5}
 dir=$repo/services/voice-host
 release=$dir/_build/prod/rel/voice_host/bin/voice_host
 
@@ -188,12 +196,80 @@ start() {
   )
   for i in $(seq 1 60); do
     if answer=$(healthz); then
+      record_start
       say "running: $answer"
       return 0
     fi
     sleep 0.5
   done
   die "no /healthz on port $internal after 30 s (see $log)"
+}
+
+# The commit and env a fresh host started from, so a deploy can tell whether the host needs the new code.
+checkout_commit() { git -C "$repo" rev-parse --verify -q HEAD 2> /dev/null; }
+env_digest() { sha256sum < "$env_dir/voice-host.env" 2> /dev/null | cut -d' ' -f1; }
+
+record_start() {
+  mkdir -p -- "$state_dir" && printf '%s\n%s\n' "$(checkout_commit)" "$(env_digest)" > "$started_from" ||
+    say 'could not record the commit the host started from; the next deploy restarts it'
+}
+
+# Exit 0 when the running host already runs this checkout's voice code and env; prints why it would restart.
+unchanged() {
+  local from env paths=()
+  [[ -f $started_from ]] || {
+    say 'no record of what the running host started from'
+    return 1
+  }
+  { read -r from && read -r env; } < "$started_from"
+  [[ -n $from ]] && git -C "$repo" cat-file -e "$from^{commit}" 2> /dev/null || {
+    say 'the commit the host started from is unknown here'
+    return 1
+  }
+  [[ $env == "$(env_digest)" ]] || {
+    say 'voice-host.env changed'
+    return 1
+  }
+  mapfile -t paths < "$repo/ops/voice-paths"
+  git -C "$repo" diff --quiet "$from" HEAD -- "${paths[@]}" || {
+    say "voice paths changed since ${from:0:12}"
+    return 1
+  }
+  say "voice paths and env unchanged since ${from:0:12}; not restarting"
+}
+
+sessions() {
+  local answer
+  answer=$(healthz) || return 1
+  [[ $answer =~ \"sessions\":([0-9]+) ]] || return 1
+  printf '%s' "${BASH_REMATCH[1]}"
+}
+
+drain() {
+  local secret status live waited=0
+  healthz > /dev/null || {
+    say 'not running; nothing to drain'
+    return 0
+  }
+  secret=$(env_value voice-host OGM_VOICE_INTERNAL_SECRET)
+  # The secret goes to curl on stdin, never on its command line.
+  status=$(printf 'Authorization: Bearer %s\n' "$secret" |
+    curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X POST -H @- "http://127.0.0.1:$internal/internal/drain" 2> /dev/null)
+  if [[ $status != 200 ]]; then
+    # A host from before #2285 has no drain endpoint and reports no sessions: there is nothing to wait for.
+    say "drain answered ${status:-nothing}; restarting without waiting"
+    return 0
+  fi
+  while live=$(sessions) && ((live > 0)); do
+    if ((waited >= drain_sec)); then
+      say "$live live session(s) after ${drain_sec} s; restarting anyway"
+      return 0
+    fi
+    say "draining: $live live session(s)"
+    sleep "$drain_poll"
+    waited=$((waited + drain_poll))
+  done
+  say 'drained'
 }
 
 case $action in
@@ -204,6 +280,18 @@ case $action in
   restart)
     stop
     start
+    ;;
+  drain) drain ;;
+  deploy)
+    if ! answer=$(healthz); then
+      say 'down; restarting'
+      stop
+      start
+    elif ! unchanged; then
+      drain
+      stop
+      start
+    fi
     ;;
   health)
     answer=$(healthz) || die "no /healthz on port $internal"

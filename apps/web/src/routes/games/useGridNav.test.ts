@@ -9,6 +9,22 @@ function key(name: string) {
 }
 
 describe('useGridNav', () => {
+  // The cog's publish and roll back dialogs are portaled: Enter on their button must not open a game underneath.
+  it('ignores keys from outside the grid element', () => {
+    const onSelect = vi.fn();
+    const { result } = renderHook(() =>
+      useGridNav({ count: 3, selectedIndex: null, columns: () => 3, onSelect, onOpen: vi.fn(), onClose: vi.fn() }),
+    );
+    const event = {
+      ...key('Enter'),
+      target: document.createElement('button'),
+      currentTarget: document.createElement('div'),
+    };
+    act(() => result.current.onKeyDown(event as unknown as KeyboardEvent));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
   it('counts grid tracks even when the selected cell spans the first row', () => {
     const container = document.createElement('div');
     container.style.gridTemplateColumns = '320px 320px 320px';
@@ -28,6 +44,21 @@ describe('useGridNav', () => {
       }),
     );
     expect(result.current.tabIndexFor(1)).toBe(0);
+  });
+
+  // A dialog opened from a game's cog is portalled out of the list; its Enter must not launch the game.
+  it('ignores keys from outside the list’s own DOM', () => {
+    const onOpen = vi.fn();
+    const { result } = renderHook(() =>
+      useGridNav({ count: 1, selectedIndex: 0, columns: () => 1, onSelect: vi.fn(), onOpen, onClose: vi.fn() }),
+    );
+    const list = document.createElement('div');
+    const enter = (target: Node) =>
+      ({ key: 'Enter', target, currentTarget: list, preventDefault: vi.fn() }) as unknown as KeyboardEvent;
+    act(() => result.current.onKeyDown(enter(document.createElement('button'))));
+    expect(onOpen).not.toHaveBeenCalled();
+    act(() => result.current.onKeyDown(enter(list.appendChild(document.createElement('button')))));
+    expect(onOpen).toHaveBeenCalledOnce();
   });
 
   it('does not move keyboard focus into the inert selected tile', () => {

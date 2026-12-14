@@ -142,6 +142,33 @@ export function sideDelta(baseDoc: DesignDoc, transactions: readonly Transaction
   return result;
 }
 
+const OUTSIDE_TX_ID = 'tx_00000000000000000000000000';
+
+/**
+ * The target's side of a merge whose target has no transaction log shared with the source (a variant's change offered
+ * back to its original): for each path the source changed, what the target holds now, where it differs from the
+ * source's base. An entity the target no longer has reads as deleted, so the plan raises the same delete-vs-edit card.
+ */
+export function externalSideDelta(baseDoc: DesignDoc, targetDoc: DesignDoc, ours: SideDelta): SideDelta {
+  const result: SideDelta = {};
+  for (const pointer of Object.keys(ours).sort()) {
+    const root = entityRoot(pointer);
+    if (root !== undefined) {
+      const entityId = fromPointer(root)[1] as string;
+      if (baseDoc.entities[entityId] !== undefined && targetDoc.entities[entityId] === undefined) {
+        result[root] = 'deleted';
+        continue;
+      }
+    }
+    const path = fromPointer(pointer);
+    const before = valueAt(baseDoc, path);
+    const after = valueAt(targetDoc, path);
+    if (isDeepStrictEqual(before, after)) continue;
+    result[pointer] = { path: pointer, before: cloneValue(before), after: cloneValue(after), txId: OUTSIDE_TX_ID };
+  }
+  return result;
+}
+
 function controlForPath(manifest: GameManifest, pointer: string): ControlDecl | undefined {
   const controls = (manifest as GameManifest & { controls?: ControlDecl[] }).controls ?? [];
   return controls.find((control) => pointer === control.path || pointer.endsWith(control.path));

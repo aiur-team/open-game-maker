@@ -14,7 +14,6 @@ import { deriveSaveStatus } from '../src/saves/status.js';
 import { makeDeps } from './helpers.js';
 
 const ids = {
-  family: 'f_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   game: 'g_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   user: 'u_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   other: 'u_01BX5ZZKBKACTAV9WEVGEMMVRZ',
@@ -30,14 +29,9 @@ const now = new Date('2026-11-01T16:00:00.000Z');
 function setup() {
   const deps = makeDeps();
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.user, createdAt: now.toISOString() })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.user,
       title: 'Save test',
       visibility: 'listed',

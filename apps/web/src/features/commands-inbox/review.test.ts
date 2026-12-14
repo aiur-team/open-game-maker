@@ -111,6 +111,7 @@ describe('deck state readings', () => {
     state = deckReducer(state, { type: 'judge', optionId: 'v3', verdict: 'dislike' });
     state = deckReducer(state, { type: 'close-reason' });
     expect(reviewOf(state)).toEqual({
+      reReview: false,
       likes: ['v1'],
       dislikes: [{ option_id: 'v2', reason: 'too robotic' }, { option_id: 'v3' }],
     });
@@ -127,7 +128,7 @@ describe('deck state readings', () => {
     const state = judge(initialDeck(), 'like', 'dislike', 'like');
     expect(answerOf(command, state)).toEqual({
       option_id: 'v1',
-      review: { likes: ['v1', 'v3'], dislikes: [{ option_id: 'v2' }] },
+      review: { likes: ['v1', 'v3'], dislikes: [{ option_id: 'v2' }], reReview: false },
     });
   });
 

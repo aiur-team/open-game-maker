@@ -1,6 +1,6 @@
 ---
 name: gm-dream-loop
-description: Compare concept art to a game render with a gated visual judge and iterate on the largest mismatches.
+description: Use when a game render must match an approved concept or target image (a look round, a diorama against its concept, a screen against its mock) and a scored, gated comparison is needed. Runs gm look score and gm look judge in tiers (silhouette, light, material, detail), iterates on the largest mismatch, and detects stalls.
 license: MIT
 ---
 
@@ -33,3 +33,6 @@ approved style and composition, including stylized art. Search the existing asse
 
 The upstream reference is `NousResearch/hermes-agent`, `optional-skills/creative/dream-loop`, commit
 `78abaafcccec20a546c94e8734a70e38c08a6a69`; its MIT license is included alongside this file.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm look judge`, `gm look score`.

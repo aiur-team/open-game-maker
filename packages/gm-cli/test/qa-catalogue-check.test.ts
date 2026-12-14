@@ -1,0 +1,106 @@
+import { expect, it } from 'vitest';
+import {
+  catalogueAudioMedia,
+  catalogueAudioTiles,
+  catalogueBrowserInterrupted,
+  catalogueDeploymentSha,
+  catalogueIdentity,
+  cataloguePageProblem,
+  requireCatalogueDeployment,
+  requireCatalogueIdentity,
+  sampleCatalogueAudio,
+} from '../src/qa-catalogue-check.js';
+
+it('rejects empty, malformed and wrong-kind catalogue results', () => {
+  expect(cataloguePageProblem({ assets: [] }, 'music')).toBe('no assets returned');
+  expect(cataloguePageProblem({ assets: [{}] }, 'music')).toBe('invalid asset');
+  expect(cataloguePageProblem({ assets: [{ title: 'Sprite', kind: 'sprite' }] }, 'music')).toBe(
+    'asset does not match the selected kind',
+  );
+  expect(cataloguePageProblem({ assets: [{ title: 'Music', kind: 'music' }] }, 'music')).toBeUndefined();
+  expect(
+    cataloguePageProblem(
+      {
+        assets: [
+          { title: 'Tile', kind: 'tile' },
+          { title: 'Sheet', kind: 'sheet' },
+        ],
+      },
+      'sprite',
+    ),
+  ).toBeUndefined();
+  expect(
+    cataloguePageProblem({ assets: [{ title: 'Pack', kind: 'model', kinds: ['sheet'] }] }, 'sprite'),
+  ).toBeUndefined();
+  expect(
+    cataloguePageProblem({ assets: [{ title: 'Pack', kind: 'sprite', kinds: ['sprite', 'music'] }] }, 'music'),
+  ).toBeUndefined();
+});
+
+it('classifies browser crashes and disconnects as interrupted audits', () => {
+  expect(catalogueBrowserInterrupted(new Error('page crashed'), false, true)).toBe(true);
+  expect(catalogueBrowserInterrupted(new Error('Target page, context or browser has been closed'), false, true)).toBe(
+    true,
+  );
+  expect(catalogueBrowserInterrupted(new Error('timeout'), true, true)).toBe(true);
+  expect(catalogueBrowserInterrupted(new Error('timeout'), false, false)).toBe(true);
+  expect(catalogueBrowserInterrupted(new Error('missing tile'), false, true)).toBe(false);
+});
+
+it('detects an API or catalogue change even if the web deployment is unchanged', async () => {
+  const identity = { generation: 'generation-1', version: 'version-1', startedAtMs: 123 };
+  const response = (value: unknown) => (async () => new Response(JSON.stringify(value))) as typeof fetch;
+  expect(await catalogueIdentity('https://app.example', 'qa=secret', response(identity))).toEqual(identity);
+  await expect(
+    requireCatalogueIdentity('https://app.example', 'qa=secret', identity, response({ ...identity, startedAtMs: 124 })),
+  ).rejects.toThrow('catalogue changed');
+  await expect(
+    catalogueIdentity('https://app.example', 'qa=secret', response({ ...identity, generation: '' })),
+  ).rejects.toThrow('invalid catalogue identity');
+});
+
+it('checks later audio pages and rejects a repeated cursor', async () => {
+  const first = { assets: [{ id: 'one', title: 'One', kind: 'music' }], nextCursor: 'next' };
+  const next = async () => ({ assets: [{ id: 'two', title: 'Two', kind: 'music' }], nextCursor: null });
+  expect((await catalogueAudioTiles(first, 'music', next)).map(({ id, title }) => ({ id, title }))).toEqual([
+    { id: 'one', title: 'One' },
+    { id: 'two', title: 'Two' },
+  ]);
+  await expect(catalogueAudioTiles(first, 'music', async () => first)).rejects.toThrow('repeated catalogue cursor');
+  await expect(
+    catalogueAudioTiles(first, 'music', async () => ({
+      assets: [{ id: 'bad', title: 'Bad', kind: 'sfx' }],
+      nextCursor: null,
+    })),
+  ).rejects.toThrow('selected kind');
+});
+
+it('samples across the listing and includes assets changed since the last pass', () => {
+  const tiles = Array.from({ length: 100 }, (_, i) => ({ id: String(i), title: String(i), fingerprint: String(i) }));
+  const previous = Object.fromEntries(tiles.map((tile) => [tile.id, tile.fingerprint]));
+  previous['1'] = 'old';
+  const sample = sampleCatalogueAudio(tiles, previous);
+  expect(sample).toHaveLength(21);
+  expect(sample.map((tile) => tile.id)).toEqual(expect.arrayContaining(['0', '1', '99']));
+  expect(sampleCatalogueAudio(tiles, undefined)).toHaveLength(20);
+});
+
+it('requires a valid deployment identity for every audit', async () => {
+  const sha = 'a'.repeat(40);
+  const ok = (async () => new Response(JSON.stringify({ sha }))) as typeof fetch;
+  const bad = (async () => new Response(JSON.stringify({ sha: 'unknown' }))) as typeof fetch;
+  expect(await catalogueDeploymentSha('https://app.example', ok)).toBe(sha);
+  await expect(requireCatalogueDeployment('https://app.example', 'b'.repeat(40), ok)).rejects.toThrow(
+    'deployment changed',
+  );
+  await expect(catalogueDeploymentSha('https://app.example', bad)).rejects.toThrow('invalid deployment marker');
+});
+
+it('names the audio media status behind a disabled Play button', () => {
+  const seen = new Map([
+    ['/api/catalog/assets/a%2Fb%401/media/source', '404'],
+    ['/api/catalog/assets/other/media/source', '200'],
+  ]);
+  expect(catalogueAudioMedia(seen, 'a/b@1')).toBe('source 404');
+  expect(catalogueAudioMedia(seen, 'missing')).toBe('no audio request was made');
+});

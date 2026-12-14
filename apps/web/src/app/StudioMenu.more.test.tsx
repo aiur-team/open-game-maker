@@ -1,4 +1,7 @@
+vi.mock('../routes/games/useGames', () => ({ useGames: () => ({ data: [] }) }));
+
 import { useEffect, useMemo, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,10 +11,13 @@ import { StudioMenu } from './StudioMenu';
 
 vi.mock('../features/build-chat/jobs', () => ({
   isTerminal: (value: string) => ['done', 'failed', 'cancelled'].includes(value),
-  useMyJobs: () => ({ jobs: [], active: [], games: [] }),
+  useMyJobs: () => ({ jobs: [], active: [], games: [{ id: 'game-1', title: 'Game', ownerId: 'owner' }] }),
   setJobPaused: vi.fn(),
 }));
 vi.mock('../features/worker-builds/useWorkers', () => ({ useWorkers: () => ({ workers: [], feeds: [] }) }));
+vi.mock('../features/worker-builds/useAdminReviewGames', () => ({
+  useAdminReviewGames: () => ({ data: undefined, isError: false, isLoading: false }),
+}));
 vi.mock('../features/worker-builds/useWorkerReviews', () => ({
   useWorkerReviews: () => ({ reviews: [], error: false, loading: false }),
 }));
@@ -23,8 +29,18 @@ vi.mock('../features/commands-inbox/commands', () => ({
   useCreatorReviewCommands: () => ({ commands: [], error: false, loading: false }),
   useCreatorCommands: () => ({ commands: [], sessions: [] }),
 }));
-vi.mock('../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
-vi.mock('../routes/admin/api', () => ({ useAdminMe: () => ({ data: undefined }) }));
+const account = vi.hoisted(() => ({ creator: false }));
+vi.mock('../lib/api/session', () => ({
+  useSession: () => ({ data: account.creator ? { user: { id: 'owner' } } : null }),
+}));
+vi.mock('../features/energy/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/energy/api')>()),
+  useEnergy: () => ({ data: undefined }),
+}));
+vi.mock('../routes/admin/api', () => ({
+  useAdminMe: () =>
+    account.creator ? { data: { platformRole: 'none', capability: 'creator' }, attested: true } : { data: undefined },
+}));
 vi.mock('../lib/sound', () => ({
   getVolume: () => 0.75,
   onChange: () => () => undefined,
@@ -73,7 +89,7 @@ function PausePanel() {
   }, [open, setPausePanelVisible]);
   const [more, setMore] = useState(false);
   return (
-    <div className="platform-pause-dialog" data-studio-menu-boundary>
+    <div className="platform-pause-dialog" data-studio-menu-boundary data-testid="pause-state" data-open={open}>
       <button type="button" onClick={() => setOpen(true)}>
         Pause
       </button>
@@ -86,6 +102,11 @@ function PausePanel() {
       {more ? <div data-testid="more-host" ref={setMoreHost} /> : null}
     </div>
   );
+}
+
+function MenuStateProbe() {
+  const { open } = useGameMenu();
+  return <span data-testid="menu-state" data-open={open} />;
 }
 
 function renderGame() {
@@ -106,9 +127,20 @@ function circleNames() {
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  account.creator = false;
+  vi.unstubAllGlobals();
+});
 
 describe('StudioMenu inside the pause panel', () => {
+  it('opens the global menu independently of the pause panel', async () => {
+    renderGame();
+    fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+    expect(screen.getByTestId('pause-state')).toHaveAttribute('data-open', 'false');
+  });
+
   it('returns focus to the trigger after the pause panel closes', async () => {
     renderGame();
     await screen.findByRole('button', { name: 'Menu' });
@@ -117,33 +149,30 @@ describe('StudioMenu inside the pause panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus());
   });
-  // The editor's menu is its own paused modal (#1326), with Resume in its header; see the test below.
-  it.each(['/g/showcase/example'])('keeps the trigger available without a pause panel at %s', async (path) => {
-    render(
-      <MemoryRouter initialEntries={[path]}>
-        <GameMenuProvider>
-          <StudioMenu />
-          <PlayControls />
-        </GameMenuProvider>
-      </MemoryRouter>,
-    );
-    const trigger = await screen.findByRole('button', { name: 'Menu' });
-    fireEvent.click(trigger);
-    expect(trigger).toBeVisible();
-  });
   it('opens the paused modal in the editor and hides the trigger behind it', async () => {
+    /* The editor is creator-only, so its paused modal is shown to a signed-in creator. */
+    account.creator = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Promise<Response>(() => {})),
+    );
     render(
-      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
-        <GameMenuProvider>
-          <StudioMenu />
-          <PlayControls />
-        </GameMenuProvider>
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <PlayControls />
+            <MenuStateProbe />
+          </GameMenuProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
-    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+    expect(screen.getByTestId('menu-state')).toHaveAttribute('data-open', 'true');
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
+    expect(screen.getByTestId('menu-state')).toHaveAttribute('data-open', 'false');
     expect(screen.getByRole('button', { name: 'Menu' })).toBeVisible();
   });
 
@@ -154,7 +183,6 @@ describe('StudioMenu inside the pause panel', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('data-game-play', 'true'));
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
-    expect(circleNames()).toEqual(expect.arrayContaining(['Games', 'Edit', 'Mute']));
 
     fireEvent.click(screen.getByRole('button', { name: 'Toggle more' }));
 
@@ -176,9 +204,8 @@ describe('StudioMenu inside the pause panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Toggle more' }));
 
     expect(container.querySelector('.studio-menu-control')).toContainElement(
-      screen.getByRole('group', { name: 'Menu' }),
+      screen.getByRole('group', { name: 'Menu', hidden: true }),
     );
-    expect(circleNames()).toContain('Games');
   });
 
   // A remount would drop an invite already in flight, and a second tap would then create a second room.
@@ -190,7 +217,7 @@ describe('StudioMenu inside the pause panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Toggle more' }));
-    expect(screen.getByRole('button', { name: 'Invite pending' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Invite pending', hidden: true })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Toggle more' }));
 
     expect(screen.getByTestId('more-host')).toContainElement(screen.getByRole('button', { name: 'Invite pending' }));

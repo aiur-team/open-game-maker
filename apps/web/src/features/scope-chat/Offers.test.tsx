@@ -12,6 +12,8 @@ describe('Offers', () => {
 
     expect(screen.getByRole('button', { name: 'Queue for the reset' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Ask an admin' })).toBeVisible();
+    for (const name of ['Queue for the reset', 'Ask an admin'])
+      expect(screen.getByRole('button', { name })).toHaveClass('ogm-glass-button');
 
     fireEvent.click(screen.getByRole('button', { name: 'Queue for the reset' }));
     expect(onChoose).toHaveBeenCalledWith('queue');

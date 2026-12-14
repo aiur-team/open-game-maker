@@ -24,6 +24,13 @@ describe('SeededRng', () => {
     expect(rng.int(4)).toBeLessThan(4);
   });
 
+  it('preserves zero as a valid replay seed', () => {
+    const rng = new SeededRng(0);
+
+    expect(rng.seed()).toBe(0);
+    expect(rng.next()).toBe(new SeededRng(0).next());
+  });
+
   it('can restore its internal state for keyframe replay', () => {
     const rng = new SeededRng(17);
     rng.next();

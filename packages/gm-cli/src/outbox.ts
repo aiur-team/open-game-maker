@@ -14,35 +14,83 @@ import {
 } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-import { AgentOutboxLine, ChatPostPayload, Id, type AgentOutboxLine as AgentOutboxLineValue } from '@ogm/contracts';
+import {
+  AgentOutboxLine,
+  ChatPostPayload,
+  Id,
+  gameManifestSchema,
+  type AgentOutboxLine as AgentOutboxLineValue,
+} from '@ogm/contracts';
 
 import { CommandError, UsageError } from './command.js';
 
 const MAX_LINE_BYTES = 64 * 1024;
 const MAX_CLIP_BYTES = 25 * 1024 * 1024;
 
-export function workspaceRoot(cwd: string): string {
+export function workspaceRoot(cwd: string, env?: NodeJS.ProcessEnv): string {
   try {
-    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim();
+    if (!env) return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim();
+    return execFileSync('/usr/bin/git', ['rev-parse', '--show-toplevel'], {
+      cwd,
+      encoding: 'utf8',
+      env: { PATH: '/usr/bin:/bin' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
   } catch {
     throw new UsageError('not inside a git workspace', 'run gm from a game workspace');
   }
 }
 
 /**
- * The game's own folder: the nearest directory from `cwd` up to the workspace root holding a `gm.manifest.json`.
- * A one-game repository answers its root; a monorepo (Open-Games: `games/<slug>/`) answers the game's folder, so a
- * game's ledger and rules never leak to its siblings.
+ * The game's own folder: the nearest game manifest from `cwd` up to the workspace root. A root build recipe explicitly
+ * identifies a standalone fork. If both root and nested directories could be games, do not guess which is registered.
  */
+export function hasRootGame(root: string): boolean {
+  if (existsSync(join(root, '.ogm-build.json')) || existsSync(join(root, 'gm.manifest.json'))) return true;
+  if (!existsSync(join(root, 'package.json'))) return false;
+  try {
+    return gameManifestSchema.safeParse(JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))).success;
+  } catch {
+    return false;
+  }
+}
+
+/** A fallback for a missing workspace must never turn an ambiguous game into a successful check. */
+export class AmbiguousGameError extends CommandError {
+  constructor() {
+    super(
+      'ambiguous game location: both the repository root and a nested folder may be games; run from the repository root for a standalone fork',
+    );
+  }
+}
+
+export function rethrowAmbiguousGame(error: unknown): void {
+  if (error instanceof AmbiguousGameError) throw error;
+}
+
 export function gameDir(cwd: string, root: string = workspaceRoot(cwd)): string {
   let dir = resolve(cwd);
   const top = resolve(root);
-  while (dir.startsWith(top)) {
-    if (existsSync(join(dir, 'gm.manifest.json'))) return dir;
-    if (dir === top) break;
+  // A root build recipe explicitly makes the entire checkout one fork.
+  if (existsSync(join(top, '.ogm-build.json'))) return top;
+  const prefix = top.endsWith(sep) ? top : top + sep;
+  let candidate: string | undefined;
+  while (dir !== top && dir.startsWith(prefix)) {
+    // A generic package manifest does not displace an enclosing game's explicit marker.
+    if (existsSync(join(dir, 'gm.manifest.json'))) {
+      candidate = dir;
+      break;
+    }
+    if (!candidate && existsSync(join(dir, 'package.json')) && existsSync(join(dir, 'manifest.json'))) candidate = dir;
     dir = dirname(dir);
   }
-  return top;
+  if (
+    candidate &&
+    existsSync(join(top, 'package.json')) &&
+    (hasRootGame(top) || existsSync(join(top, 'manifest.json')))
+  )
+    throw new AmbiguousGameError();
+  return candidate ?? top;
 }
 
 export function jobContext(options: { cwd: string; job?: string; environmentJob?: string | null }): {
@@ -176,7 +224,7 @@ export function copyOutboxMedia(root: string, source: string, kind: 'image' | 'c
 }
 
 /** The job's chat posts by id, with what each carries: a text line, or an image or clip the creator can see. */
-export function knownChatMessageIds(root: string, jobId: string): Map<string, ChatPostPayload['kind']> {
+export function knownChatMessageIds(root: string, jobId: string): Map<string, ChatPostPayload> {
   const file = join(root, '.gm', 'outbox', 'chat.jsonl');
   let contents: string;
   try {
@@ -185,14 +233,14 @@ export function knownChatMessageIds(root: string, jobId: string): Map<string, Ch
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return new Map();
     throw new CommandError(`cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const ids = new Map<string, ChatPostPayload['kind']>();
+  const ids = new Map<string, ChatPostPayload>();
   for (const raw of contents.split('\n')) {
     if (!raw.trim()) continue;
     try {
       const parsed = AgentOutboxLine.safeParse(JSON.parse(raw));
       if (!parsed.success || parsed.data.type !== 'chat.post' || parsed.data.job_id !== jobId) continue;
       const post = ChatPostPayload.safeParse(parsed.data.payload);
-      if (post.success) ids.set(parsed.data.id, post.data.kind);
+      if (post.success) ids.set(parsed.data.id, post.data);
     } catch {
       // A malformed prior line is not a valid media candidate.
     }

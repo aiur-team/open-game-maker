@@ -1,5 +1,5 @@
 import type { ActionValue, HostApi, Viewport } from '@ogm/contracts';
-import type { Runtime, StepListener } from '@gm/sdk/core';
+import { SeededRng, type Runtime, type StepListener } from '@gm/sdk/core';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import { DEFAULT_DESIGN, createGame, type GameSave, type LevelDesign } from '../
 
 class TestHost {
   readonly capabilities = new Set<string>();
+  readonly rng = new SeededRng(1);
   readonly inputs = new Map<string, Set<(value: ActionValue) => void>>();
 
   readonly input: HostApi['input'] = {

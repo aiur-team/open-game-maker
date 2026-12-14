@@ -37,6 +37,7 @@ const Bundle = z.looseObject({
 
 export interface RepairApi {
   claim(): Promise<TriageClaimValue | null>;
+  fetchBundle(reportId: string, signal: AbortSignal): Promise<Response>;
   uploadDiagnostics(reportId: string, diagnostics: unknown): Promise<string>;
   findOpen(signature: string, excludeReportId: string): Promise<string | null>;
   complete(reportId: string, completion: CompleteTriageValue): Promise<CompleteTriageValue>;
@@ -48,7 +49,6 @@ export type WorkerDeps = {
   api: RepairApi;
   config: RepairConfig;
   gamesRoot: string;
-  fetch?: typeof fetch;
   replay?: Replay;
   log: (line: Record<string, unknown>) => void;
 };
@@ -95,9 +95,7 @@ export function createWorker(deps: WorkerDeps) {
     let bytes: Uint8Array;
     try {
       bytes = await readBounded(
-        await (deps.fetch ?? fetch)(claim.bundleUrl, {
-          signal: AbortSignal.timeout(deps.config.wallClockMinutes * 60_000),
-        }),
+        await deps.api.fetchBundle(claim.reportId, AbortSignal.timeout(deps.config.wallClockMinutes * 60_000)),
       );
     } catch (error) {
       const reason = error instanceof RangeError ? 'bundle_too_large' : 'bundle_fetch_failed';

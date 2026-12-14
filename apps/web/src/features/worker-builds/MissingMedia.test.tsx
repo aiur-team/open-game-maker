@@ -20,3 +20,8 @@ it('reports a changed review without claiming the agent was asked', async () => 
   expect(await screen.findByText('Review changed or media is still loading.')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
+it('offers retry as a library button', async () => {
+  api.mockRejectedValue(new ApiError(400, {}));
+  render(<MissingMedia path="/review" />);
+  expect(await screen.findByRole('button', { name: 'Retry' })).toHaveClass('ogm-glass-button');
+});

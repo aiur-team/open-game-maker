@@ -11,7 +11,43 @@ function requestError(status: number, data: unknown, headers: Record<string, str
 }
 
 describe('GitHub issues writer', () => {
-  it('checks the game pinned core commit contains gm-prototype', async () => {
+  it('adds all routed roles in one GitHub request', async () => {
+    const request = vi.fn<GitHubRequest>().mockResolvedValue(response(200, []));
+    const client = createIssuesClient({ token: 'fixture', request });
+
+    await client.addLabels('owner/game', 7, ['role:ui', 'role:audio']);
+
+    expect(request).toHaveBeenCalledExactlyOnceWith('POST /repos/{owner}/{repo}/issues/{issue_number}/labels', {
+      owner: 'owner',
+      repo: 'game',
+      issue_number: 7,
+      labels: ['role:ui', 'role:audio'],
+    });
+  });
+
+  it('verifies the planner capacity gate and recovers an uncertain add or removal', async () => {
+    let blocked = false;
+    const request = vi.fn<GitHubRequest>(async (route) => {
+      if (route === 'GET /repos/{owner}/{repo}/issues/{issue_number}') return response(200, { id: 42, state: 'open' });
+      if (route === 'GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by')
+        return response(200, blocked ? [{ id: 42 }] : []);
+      if (route.startsWith('POST ') && route.includes('/dependencies/')) {
+        blocked = true;
+        throw requestError(422, {});
+      }
+      if (route.startsWith('DELETE ') && route.includes('/dependencies/')) {
+        blocked = false;
+        throw requestError(404, {});
+      }
+      throw new Error(`unexpected route ${route}`);
+    });
+    const client = createIssuesClient({ token: 'fixture', request });
+    await expect(client.blockBy!('owner/game', 7, 8)).resolves.toBeUndefined();
+    expect(blocked).toBe(true);
+    await expect(client.unblockBy!('owner/game', 7, 8)).resolves.toBeUndefined();
+    expect(blocked).toBe(false);
+  });
+  it('checks the game pinned core commit contains gm-design-loop', async () => {
     const sha = 'a'.repeat(40);
     const manifest = Buffer.from(JSON.stringify({ core: { sha, ref: 'main' } })).toString('base64');
     const request = vi
@@ -19,24 +55,24 @@ describe('GitHub issues writer', () => {
       .mockResolvedValueOnce(response(200, { encoding: 'base64', content: manifest }))
       .mockResolvedValueOnce(response(200, { type: 'file' }));
     expect(
-      await createIssuesClient({ token: 'fixture', request }).hasPrototypeSkill('owner/game', 'example/core'),
+      await createIssuesClient({ token: 'fixture', request }).hasDesignLoopSkill('owner/game', 'example/core'),
     ).toBe(true);
     expect(request).toHaveBeenLastCalledWith(
       'GET /repos/{owner}/{repo}/contents/{path}',
-      expect.objectContaining({ owner: 'example', repo: 'core', path: 'skills/gm-prototype/SKILL.md', ref: sha }),
+      expect.objectContaining({ owner: 'example', repo: 'core', path: 'skills/gm-design-loop/SKILL.md', ref: sha }),
     );
     const missing = vi
       .fn<GitHubRequest>()
       .mockResolvedValueOnce(response(200, { encoding: 'base64', content: manifest }))
       .mockRejectedValueOnce(requestError(404, {}));
     expect(
-      await createIssuesClient({ token: 'fixture', request: missing }).hasPrototypeSkill('owner/game', 'example/core'),
+      await createIssuesClient({ token: 'fixture', request: missing }).hasDesignLoopSkill('owner/game', 'example/core'),
     ).toBe(false);
     const upstream = vi
       .fn<GitHubRequest>()
       .mockResolvedValueOnce(response(200, { encoding: 'base64', content: manifest }))
       .mockResolvedValueOnce(response(200, { type: 'file' }));
-    expect(await createIssuesClient({ token: 'fixture', request: upstream }).hasPrototypeSkill('owner/game')).toBe(
+    expect(await createIssuesClient({ token: 'fixture', request: upstream }).hasDesignLoopSkill('owner/game')).toBe(
       true,
     );
     expect(upstream).toHaveBeenLastCalledWith(

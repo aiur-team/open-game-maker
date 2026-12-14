@@ -1,0 +1,97 @@
+/* Adapted from CatModel.html. */
+.ogm-model-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ogm-model-stage {
+  position: relative;
+  height: 420px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--catalogue-model-background);
+}
+.ogm-model-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ogm-model-zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+}
+.ogm-model-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+}
+.ogm-model-controls input {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-model-controls .ogm-glass-slider {
+  height: 44px;
+  --ogm-component-slider-track: var(--catalogue-slider-track);
+}
+.ogm-model-controls .ogm-glass-slider::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: calc((var(--ogm-component-slider-track-height) - 20px) / 2);
+}
+.ogm-model-controls .ogm-glass-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+}
+.ogm-model-zoom .ogm-glass-button,
+.ogm-model-controls .ogm-glass-button {
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+}
+.ogm-model-controls .ogm-glass-button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ogm-role-working) 24%, transparent);
+}
+.ogm-model-stage::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 128px;
+  width: 200px;
+  height: 40px;
+  translate: -50% 0;
+  border-radius: 50%;
+  border: 2px solid var(--catalogue-model-ring);
+  background: var(--catalogue-model-glow);
+  pointer-events: none;
+}
+.ogm-model-related {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.ogm-model-related button {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  padding: 5px;
+  border: 1px solid var(--catalogue-model-tile-border);
+  border-radius: 16px;
+  background: var(--catalogue-model-tile-fill);
+}
+.ogm-model-related button[aria-pressed='true'] {
+  outline: 3px solid var(--ogm-role-working);
+  outline-offset: -2px;
+}
+.ogm-model-related img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

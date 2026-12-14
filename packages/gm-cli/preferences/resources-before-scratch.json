@@ -1,0 +1,15 @@
+{
+  "id": "resources-before-scratch",
+  "date": "2026-11-29",
+  "quote": "If I were to ever randomly ask for snow, instead of an agent just trying to redraw or recreate snow on its own, I would rather the agent look through all of our resources and include this list. As a place to find resources that might help them before they try to do anything from scratch.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1617",
+  "scope": "all",
+  "topic": "resources-before-scratch",
+  "value": "search-packs-and-tools-first",
+  "owner_ticket": 1617,
+  "check": {
+    "kind": "review-only",
+    "reason": "Whether a worker searched packs and tools before building is read from its workpad, which names what the search found or that nothing fit."
+  },
+  "status": "active"
+}

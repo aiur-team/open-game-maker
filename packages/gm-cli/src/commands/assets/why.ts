@@ -1,9 +1,10 @@
+import { rightsForCard } from '@ogm/asset-cards/lock-entry';
 import { cardById, licenseFor, loadIndex } from '@ogm/asset-cards';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { requireAssetsRoot } from '../../context.js';
 import { readLock } from '../../lock.js';
-import { refusalsForUse, rightsForCard, type RefusalRule } from '../../rules.js';
+import { refusalsForUse, type RefusalRule } from '../../rules.js';
 
 function verdict(rule: RefusalRule | undefined): string {
   return rule === undefined ? 'ok' : `refused ${rule}`;

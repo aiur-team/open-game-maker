@@ -1,0 +1,54 @@
+$ gm assets fonts   # every .ttf/.otf under assets-local/packs (2026-11-28)
+Kenney Blocks  pixel,display  Regular  -
+Kenney Bold  display,sans  Regular  -
+Kenney Future  display,sans  Regular  -
+Kenney Future Narrow  condensed,display,sans  Regular  -
+Kenney Future Square  display,sans  Regular  -
+Kenney High  pixel,display  Regular  -
+Kenney High Square  pixel,display  Regular  -
+Kenney Input Flairs  -  Regular  -
+Kenney Input Generic  -  Regular  -
+Kenney Input Keyboard & Mouse  -  Regular  -
+Kenney Input Meta Quest  -  Regular  -
+Kenney Input Nintendo Gamecube  -  Regular  -
+Kenney Input Nintendo Switch  -  Regular  -
+Kenney Input Nintendo Switch 2  -  Regular  -
+Kenney Input Nintendo Wii  -  Regular  -
+Kenney Input Nintendo WiiU  -  Regular  -
+Kenney Input Playdate  -  Regular  -
+Kenney Input PlayStation Series  -  Regular  -
+Kenney Input Steam Controller  -  Regular  -
+Kenney Input Steam Deck  -  Regular  -
+Kenney Input Steam Frame  -  Regular  -
+Kenney Input Touch  -  Regular  -
+Kenney Input Valve Index  -  Regular  -
+Kenney Input Xbox Series  -  Regular  -
+Kenney Mini  pixel  Regular  -
+Kenney Mini Square  pixel,display  Regular  -
+Kenney Mini Square Mono  monospace,pixel,display  Regular  -
+Kenney Pixel  pixel  Regular  -
+Kenney Pixel Square  pixel,display  Regular  -
+Kenney Rocket  pixel,display  Regular  -
+Kenney Rocket Square  pixel,display  Regular  -
+Kenney Space  display,sans  Regular  -
+Kenney Thick  pixel,display  Regular  -
+KenVector Future  display,sans  Regular  -
+KenVector Future Thin  display,sans  Regular  -
+Liberation Sans  sans  Regular  -
+NinjaAdventure  pixel  Regular  -
+
+$ gm assets fonts <the Fonts step stand-ins: Google Fonts OFL files>
+Alegreya  serif  Italic,Regular  bold,italic,bold_italic
+Almendra  serif  Bold,Bold Italic,Italic,Regular  bold,italic,bold_italic
+Cinzel  display,serif  Regular  bold
+Grenze Gotisch  blackletter  Regular  bold
+IM FELL English  serif  Italic,Regular  italic
+MedievalSharp  sans  Regular  -
+Nunito  sans  ExtraLight Italic,ExtraLight  bold,italic,bold_italic
+Patrick Hand  handwritten  Regular  -
+Pirata One  display  Regular  -
+Press Start 2P  pixel,monospace  Regular  -
+Spectral  serif  Bold,Bold Italic,Italic,Regular  bold,italic,bold_italic
+Uncial Antiqua  handwritten  Regular  -
+UnifrakturMaguntia  blackletter  Book  -
+VT323  pixel,monospace  Regular  -

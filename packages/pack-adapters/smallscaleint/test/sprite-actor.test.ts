@@ -27,10 +27,15 @@ function card(frame: number, names: string[]) {
   return { sheets, loader: fakeLoader({ meta: { sprite: { drawn_view: 'iso', animations } } as never }) };
 }
 
-async function actor(frame: number, names: string[], variant: 'shadow' | 'shadowless' = 'shadow') {
+async function actor(
+  frame: number,
+  names: string[],
+  variant: 'shadow' | 'shadowless' = 'shadow',
+  durationsTicks?: Partial<Record<string, readonly number[]>>,
+) {
   const { sheets, loader } = card(frame, names);
   const fake = fakeScene(sheets);
-  const bound = await createSpriteActor(fake.scene, loader, 'hero', { variant });
+  const bound = await createSpriteActor(fake.scene, loader, 'hero', { variant, durationsTicks });
   return { ...fake, actor: bound };
 }
 
@@ -43,7 +48,7 @@ describe.each([128, 64])('createSpriteActor on a %i px sheet', (frame) => {
     for (const [role, name] of Object.entries(actions)) {
       for (const facing of DIRECTIONS) {
         for (let f = 0; f < 15; f += 1) {
-          bound.sync({ x: 3, y: 40, facing, action: role, t: (f + 0.5) / FPS });
+          bound.sync({ x: 3, y: 40, facing, action: role, t: f / FPS });
           expect(cell(sprite.texture, sprite.frame)).toEqual({
             url: `${BASE}${name}.png`,
             row: MEASURED_ROWS.indexOf(facing),
@@ -72,20 +77,48 @@ describe('createSpriteActor', () => {
 
   it('loops a loop role and holds a one-shot on its last frame past the end', async () => {
     const { actor: bound, sprite } = await actor(64, ['Walk', 'Die']);
-    const t = 20.5 / FPS;
-    bound.sync({ x: 0, y: 0, facing: 'E', action: 'walk', t });
+    bound.sync({ x: 0, y: 0, facing: 'E', action: 'walk' });
+    bound.update(20 * Math.round(60 / FPS));
     expect(sprite.frame).toBe(5);
-    bound.sync({ x: 0, y: 0, facing: 'E', action: 'die', t });
+    bound.sync({ x: 0, y: 0, facing: 'E', action: 'die' });
+    bound.update(100);
     expect(sprite.frame).toBe(14);
-    bound.sync({ x: 0, y: 0, facing: 'E', action: 'die', t: 60 });
-    expect(sprite.frame).toBe(14);
+  });
+
+  it('uses per-action frame durations and exposes hit-stop on the pack actor', async () => {
+    const durationsTicks = [2, ...Array<number>(14).fill(1)];
+    const { actor: bound, sprite } = await actor(64, ['Walk'], 'shadow', { walk: durationsTicks });
+    bound.sync({ x: 0, y: 0, facing: 'E', action: 'walk' });
+    bound.update(1);
+    expect(sprite.frame).toBe(0);
+    bound.update(1);
+    expect(sprite.frame).toBe(1);
+    bound.freeze(50);
+    bound.update(2);
+    expect(sprite.frame).toBe(1);
+    bound.advanceFreeze(50);
+    bound.update(1);
+    expect(sprite.frame).toBe(2);
+  });
+
+  it('preserves frame progress across facings and accepts legacy absolute-time sync', async () => {
+    const { actor: bound, sprite, cell } = await actor(64, ['Walk']);
+    bound.sync({ x: 0, y: 0, facing: 'E', action: 'walk' });
+    bound.update(5);
+    bound.sync({ x: 0, y: 0, facing: 'S', action: 'walk' });
+    expect(cell(sprite.texture, sprite.frame).col).toBe(1);
+    bound.sync({ x: 0, y: 0, facing: 'S', action: 'walk', t: 0.5 });
+    expect(cell(sprite.texture, sprite.frame).col).toBe(6);
+    bound.sync({ x: 0, y: 0, facing: 'S', action: 'walk', t: 0.08 });
+    expect(cell(sprite.texture, sprite.frame).col).toBe(0);
   });
 
   it('accepts a set action name and falls back to the next name a role lists', async () => {
     const { actor: bound, sprite, cell } = await actor(64, ['Idle2']);
-    bound.sync({ x: 0, y: 0, facing: 'S', action: 'idle', t: 0 });
+    bound.sync({ x: 0, y: 0, facing: 'S', action: 'idle' });
     expect(cell(sprite.texture, sprite.frame).url).toBe(`${BASE}Idle2.png`);
-    bound.sync({ x: 0, y: 0, facing: 'S', action: 'Idle2', t: 16 / FPS });
+    bound.sync({ x: 0, y: 0, facing: 'S', action: 'Idle2' });
+    bound.update(Math.round(60 / FPS));
     expect(sprite.frame).toBe(2 * 15 + 1);
   });
 
@@ -115,12 +148,13 @@ describe('createSpriteActor on real card shapes', () => {
     ]);
     const bound = await createSpriteActor(fake.scene, loader, 'hero', { variant: 'shadowless' });
     for (let f = 0; f < 14; f += 1) {
-      bound.sync({ x: 0, y: 0, facing: 'NW', action: 'attack.melee.1', t: (f + 0.5) / FPS });
+      bound.sync({ x: 0, y: 0, facing: 'NW', action: 'attack.melee.1', t: f / FPS });
       expect(fake.cell(fake.sprite.texture, fake.sprite.frame)).toEqual({ url: `${BASE}Attack1.png`, row: 5, col: f });
     }
-    bound.sync({ x: 0, y: 0, facing: 'NW', action: 'attack.melee.1', t: 40 });
+    bound.sync({ x: 0, y: 0, facing: 'NW', action: 'attack.melee.1' });
+    bound.update(40 * Math.round(60 / FPS));
     expect(fake.cell(fake.sprite.texture, fake.sprite.frame).col).toBe(13);
-    expect(() => bound.sync({ x: 0, y: 0, facing: 'E', action: 'walk', t: 0 })).toThrow(
+    expect(() => bound.sync({ x: 0, y: 0, facing: 'E', action: 'walk' })).toThrow(
       /no shadowless sheet for action walk/,
     );
   });

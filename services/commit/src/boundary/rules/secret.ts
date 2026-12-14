@@ -11,9 +11,20 @@ const TOKEN_PATTERNS = [
   /\bsk-[A-Za-z0-9]{20,}/u,
   /\bAKIA[0-9A-Z]{16}\b/u,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/u,
-  /^\s*(?:OGM|AIUR|GITHUB|NETLIFY)_[A-Z0-9_]+=\S+/u,
 ];
+const ENV_ASSIGNMENT = /(?:^|\s)(?:OGM|AIUR|GITHUB|NETLIFY)_[A-Z0-9_]+=(?:"([^"]*)"(?!\S)|'([^']*)'(?!\S)|(\S+))/gu;
+const EXAMPLE_VALUE =
+  /^(?:[A-Za-z0-9_-]{0,16}|\.\.\.|<(?:[A-Za-z][A-Za-z0-9 _.-]{0,31}|\.\.\.)>|\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\}))$/u;
+const POSIX_PATH_VALUE = /^(?:~\/)?[A-Za-z0-9._/ -]+$/u;
 const ENTROPY_TOKEN = /[A-Za-z0-9+/=_-]{32,}/gu;
+// Asset IDs are names, not credentials. Only remove complete, delimited IDs;
+// scan the rest of the line (and explicit token patterns) as usual.
+const ASSET_ID =
+  /(?<![A-Za-z0-9_:/@.-])t[12]:[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9/._-]*@[A-Za-z0-9._-]+(?![A-Za-z0-9_/@.-])/gu;
+// File paths (review media in a decision inventory) join many short names with `/` into one long token.
+// Judge each segment on its own: a path ending in a file extension, or under assets-local/, is split apart.
+const FILE_PATH =
+  /(?<![A-Za-z0-9._+=/-])\/?(?:assets-local(?:\/[A-Za-z0-9._-]+)+|[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*\/[A-Za-z0-9._-]*\.[A-Za-z0-9]+)(?![A-Za-z0-9_+=/-]|\.[A-Za-z0-9_+=/-])/gu;
 
 function entropy(value: string): number {
   const counts = new Map<string, number>();
@@ -26,8 +37,26 @@ function entropy(value: string): number {
   return result;
 }
 
-function knownHash(line: string, token: string): boolean {
-  return /^[0-9a-f]{64}$/iu.test(token) && /["']?sha256["']?\s*[:=]/iu.test(line);
+function knownHash(line: string, token: string, trusted: ReadonlySet<string> | undefined): boolean {
+  if (/^[0-9a-f]{64}$/iu.test(token) && /["']?sha256["']?\s*[:=]/iu.test(line)) return true;
+  if (!trusted) return false;
+  const sri = /\bintegrity:\s*(sha(?:1|256|384|512)-[A-Za-z0-9+/]+={0,2})(?=[\s,}'"]|$)/u.exec(line)?.[1];
+  if (sri !== token) return false;
+  const [algorithm, digest] = sri.split('-');
+  const expected = algorithm === 'sha1' ? 20 : algorithm === 'sha256' ? 32 : algorithm === 'sha384' ? 48 : 64;
+  const decoded = Buffer.from(digest!, 'base64');
+  return decoded.length === expected && decoded.toString('base64') === digest && trusted.has(token);
+}
+
+/** Game Maker's own record ids (`build_` + a ULID) are random by design; a README naming a build is not a secret. */
+const OGM_ID = /^(?:build|rel|snap|j|job|g|u)_[0-9A-HJKMNP-TV-Z]{26}$/u;
+
+function documentedPath(value: string): boolean {
+  if (!value.includes('/') || !POSIX_PATH_VALUE.test(value)) return false;
+  // An unmarked relative path can also be a single encoded token.
+  if (!value.startsWith('/') && /^[A-Za-z0-9/]+$/u.test(value) && entropy(value) > 4.5) return false;
+  const segments = value.replaceAll('/', ' ');
+  return ![...segments.matchAll(ENTROPY_TOKEN)].some(({ 0: token }) => !OGM_ID.test(token) && entropy(token) > 4.5);
 }
 
 function textFile(path: string): boolean {
@@ -42,15 +71,44 @@ export const secretRule: BoundaryRule = (input) => {
     if (file.status === 'removed' || file.content === undefined || !textFile(file.path)) continue;
     const lines = file.content.split(/\r?\n/u);
     lines.forEach((line, index) => {
-      const explicit = TOKEN_PATTERNS.some((pattern) => pattern.test(line));
-      if (explicit) {
+      let unsafeAssignment = false;
+      let startsWithAssignment = false;
+      const remainder = line
+        .trimStart()
+        .replace(
+          ENV_ASSIGNMENT,
+          (
+            assignment: string,
+            doubleQuoted: string | undefined,
+            singleQuoted: string | undefined,
+            bare: string | undefined,
+            offset: number,
+          ) => {
+            startsWithAssignment ||= offset === 0;
+            if (!startsWithAssignment) return assignment;
+            const value = doubleQuoted ?? singleQuoted ?? bare ?? '';
+            unsafeAssignment ||= !EXAMPLE_VALUE.test(value) && !documentedPath(value);
+            return ' ';
+          },
+        );
+      if (unsafeAssignment || TOKEN_PATTERNS.some((pattern) => pattern.test(line))) {
         reasons.push({ code: 'secret', path: file.path, detail: `token-like string at line ${index + 1}` });
         return;
       }
       if (line.includes('data:')) return;
       ENTROPY_TOKEN.lastIndex = 0;
-      const tokenLike = [...line.matchAll(ENTROPY_TOKEN)].some(
-        ({ 0: token }) => !knownHash(line, token) && entropy(token) > 4.5,
+      const entropyLine = remainder.replace(ASSET_ID, ' ').replace(FILE_PATH, (path) => path.replaceAll('/', ' '));
+      const tokenLike = [...entropyLine.matchAll(ENTROPY_TOKEN)].some(
+        ({ 0: token }) =>
+          !knownHash(
+            line,
+            token,
+            file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile === true
+              ? input.verifiedLockfileIntegrities
+              : undefined,
+          ) &&
+          !OGM_ID.test(token) &&
+          entropy(token) > 4.5,
       );
       if (tokenLike)
         reasons.push({ code: 'secret', path: file.path, detail: `high-entropy string at line ${index + 1}` });

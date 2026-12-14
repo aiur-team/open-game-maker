@@ -1,17 +1,23 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import type { VoiceTarget } from '@ogm/contracts';
 import { useQuery } from '@tanstack/react-query';
 import type { CommandAdvance, CommandOption, FidelityPhase } from '@ogm/contracts';
 import { commandPath, commandSource, ticketStatePath, type ReviewCommand } from './review-command';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { queryClient } from '../../app/query';
 import { creatorCommandsQueryKey, gameCommandsQueryKey } from '../commands-inbox/commands';
 import { letterOf, mediaKindOf, withoutLinks } from '../commands-inbox/review';
 import { PlayableCard } from '../commands-inbox/playable';
-import { Dialog } from '../../components/Dialog';
+import { GlassButton, GlassDialog, GlassOrb, GlassPane, GlassSegmented } from '../../components/glass';
+import { Icon } from '../../components/Icon';
+import { ReReviewCheckbox, ReviewNoteField } from './ReReviewCheckbox';
 import { MediaMeta } from './MediaMeta';
 import { ReviewMatrix } from './ReviewMatrix';
 import { TicketScenes } from './TicketScenes';
+import { AiurComposer } from '../build-chat/AiurComposer';
 import './command-review-card.css';
+import './review-sheet.css';
 
 type Option = CommandOption;
 const PIPELINE = ['original', '3d', '2d'] as const;
@@ -68,6 +74,8 @@ export function CommandReviewCard({
   onAnswered,
   ticketState,
   onSendingChange,
+  readOnly = false,
+  creatorId,
 }: {
   command: ReviewCommand;
   onAnswered(review: {
@@ -78,14 +86,27 @@ export function CommandReviewCard({
   }): void;
   ticketState?: string;
   onSendingChange?(sending: boolean): void;
+  readOnly?: boolean;
+  creatorId?: string;
 }) {
   const [note, setNote] = useState('');
+  const draftRef = useRef<ComposerElement | null>(null);
+  const [dictationSession] = useState(() => crypto.randomUUID());
+  const dictationGame = 'source' in command ? 'core' : command.game_id;
+  const dictationTarget = useMemo<VoiceTarget | undefined>(
+    () =>
+      creatorId && dictationGame
+        ? { kind: 'edit', game_id: dictationGame, creator_id: creatorId, session_id: dictationSession }
+        : undefined,
+    [creatorId, dictationGame, dictationSession],
+  );
+  const [reReview, setReReview] = useState(false);
   const [votes, setVotes] = useState<Record<string, 'like' | 'dislike'>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [selectedOption, setSelectedOption] = useState(command.options[0]?.id ?? '');
   const [sending, setSending] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string>();
   const [advanceFailed, setAdvanceFailed] = useState(false);
   const [zoom, setZoom] = useState<{ url: string; label: string }>();
   const [picking, setPicking] = useState<{ id: string; label: string; version: number }>();
@@ -93,11 +114,12 @@ export function CommandReviewCard({
   const suppressImageClick = useRef(false);
   useEffect(() => {
     setSaved(false);
+    setReReview(false);
     setSelectedOption(command.options[0]?.id ?? '');
     setVotes({});
     setReasons({});
     setPicking(undefined);
-    setError(false);
+    setError(undefined);
   }, [command.version]);
   const selected = command.options.find((option) => option.id === selectedOption) ?? command.options[0];
   useEffect(() => {
@@ -120,20 +142,24 @@ export function CommandReviewCard({
       dislikes: { option_id: string; reason?: string }[];
       liked_notes?: { option_id: string; reason: string }[];
       notes?: string;
+      reReview?: boolean;
     },
     advance?: CommandAdvance,
+    throwOnError = false,
   ) => {
     setSending(true);
-    setError(false);
+    setError(undefined);
     try {
       const result = await api<{ advanced?: boolean }>(
         commandPath(command, `/${encodeURIComponent(command.decision_id)}/answer`),
         {
           method: 'POST',
+          reauthenticate: true,
           json: {
             option_id: optionId,
             version: command.version,
             review,
+            ...(review.dislikes.length && !review.likes.length ? { change_request: true } : {}),
             ...(advance ? { advance } : {}),
           },
         },
@@ -146,8 +172,31 @@ export function CommandReviewCard({
       setSaved(true);
       setPicking(undefined);
       onAnswered(advance ? { ...review, advance } : review);
-    } catch {
-      setError(true);
+    } catch (error) {
+      const body = error instanceof ApiError ? error.body : null;
+      const held =
+        body &&
+        typeof body === 'object' &&
+        'error' in body &&
+        (body.error === 'review_ticket_held' ||
+          (body.error &&
+            typeof body.error === 'object' &&
+            'code' in body.error &&
+            body.error.code === 'review_ticket_held'));
+      const ledgerPending =
+        body && typeof body === 'object' && 'error' in body && body.error === 'review_ledger_pending';
+      if (ledgerPending) {
+        setSaved(true);
+        setPicking(undefined);
+      }
+      setError(
+        held
+          ? 'This ticket is on hold. Its review can advance after the hold is lifted.'
+          : ledgerPending
+            ? 'Answer saved. The review is still being recorded; you do not need to send it again.'
+            : 'That answer did not send. Try again.',
+      );
+      if (throwOnError) throw error;
     } finally {
       setSending(false);
     }
@@ -175,6 +224,12 @@ export function CommandReviewCard({
           }
         : {}),
       ...(note.trim() ? { notes: note.trim() } : {}),
+      ...(reReview ||
+      note.trim() ||
+      likes.some((id) => reasons[id]?.trim()) ||
+      (!approve && (none || dislikes.length > 0))
+        ? { reReview }
+        : {}),
     };
     void send(optionId, review, approve);
   };
@@ -239,20 +294,16 @@ export function CommandReviewCard({
           {withoutLinks(command.options.find(({ id }) => id === command.recommend)?.label ?? '')}
         </p>
       ) : null}
-      <label>
-        Note (optional)
-        <textarea
-          value={note}
-          disabled={sending || saved}
-          maxLength={2000}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      </label>
+      {!readOnly && (
+        <ReviewNoteField value={note} disabled={sending || saved || readOnly} maxLength={2000} onChange={setNote}>
+          <ReReviewCheckbox checked={reReview} disabled={sending || saved || readOnly} onChange={setReReview} />
+        </ReviewNoteField>
+      )}
       {rows ? (
         <ReviewMatrix
           key={command.version}
           rows={rows}
-          disabled={sending || saved}
+          disabled={sending || saved || readOnly}
           votes={Object.fromEntries(
             candidates.map(({ id }) => [
               id,
@@ -271,21 +322,17 @@ export function CommandReviewCard({
         />
       ) : (
         <>
-          <div className="worker-review-option-pages" aria-label="Review options">
-            {command.options.map((option, index) => (
-              <button
-                type="button"
-                className="worker-review-page tap-secondary"
-                key={option.id}
-                aria-label={`View option ${String.fromCharCode(65 + index)}`}
-                aria-pressed={selected?.id === option.id}
-                disabled={sending || saved}
-                onClick={() => setSelectedOption(option.id)}
-              >
-                {String.fromCharCode(65 + index)}
-              </button>
-            ))}
-          </div>
+          <GlassSegmented
+            label="Review options"
+            value={selected?.id ?? ''}
+            disabled={sending || saved}
+            options={command.options.map((option, index) => ({
+              value: option.id,
+              label: String.fromCharCode(65 + index),
+              ariaLabel: `View option ${String.fromCharCode(65 + index)}`,
+            }))}
+            onValueChange={setSelectedOption}
+          />
           <div
             className="worker-review-options"
             aria-label="Current option"
@@ -299,11 +346,7 @@ export function CommandReviewCard({
             {[...command.options]
               .sort((left, right) => Number(right.id === selected?.id) - Number(left.id === selected?.id))
               .map((option) => (
-                <div
-                  className="worker-review-option review-deck-card"
-                  key={option.id}
-                  hidden={option.id !== selected?.id}
-                >
+                <GlassPane className="worker-review-option" key={option.id} hidden={option.id !== selected?.id}>
                   {option.playable ? (
                     <PlayableCard gameId={commandSource(command)} card={option} options={command.options} />
                   ) : option.media && mediaKindOf(option.media) === 'audio' ? (
@@ -348,14 +391,16 @@ export function CommandReviewCard({
                       aria-label={`${option.label} audio ${index + 2}`}
                     />
                   ))}
-                  {isOriginal(option) ? null : (
+                  {isOriginal(option) || readOnly ? null : (
                     <>
                       <div
                         className="worker-review-votes"
                         aria-label={`Rate ${letterOf(command.options, option.id)}: ${withoutLinks(option.label)}`}
                       >
-                        <button
-                          type="button"
+                        <GlassOrb
+                          size="sm"
+                          tone={votes[option.id] === 'like' ? 'go' : 'glass'}
+                          aria-label="Like"
                           aria-pressed={votes[option.id] === 'like'}
                           disabled={sending || saved}
                           onClick={() =>
@@ -367,10 +412,12 @@ export function CommandReviewCard({
                             })
                           }
                         >
-                          👍
-                        </button>
-                        <button
-                          type="button"
+                          <Icon name="thumbsUp" />
+                        </GlassOrb>
+                        <GlassOrb
+                          size="sm"
+                          tone={votes[option.id] === 'dislike' ? 'danger' : 'glass'}
+                          aria-label="Dislike"
                           aria-pressed={votes[option.id] === 'dislike'}
                           disabled={sending || saved}
                           onClick={() =>
@@ -382,27 +429,22 @@ export function CommandReviewCard({
                             })
                           }
                         >
-                          👎
-                        </button>
+                          <Icon name="thumbsDown" />
+                        </GlassOrb>
                       </div>
                       {votes[option.id] || reasons[option.id] ? (
-                        <label className="worker-review-option-note">
-                          Note for {letterOf(command.options, option.id)} (optional)
-                          <textarea
-                            value={reasons[option.id] ?? ''}
-                            disabled={sending || saved}
-                            maxLength={1000}
-                            onChange={(event) =>
-                              setReasons((current) => ({ ...current, [option.id]: event.target.value }))
-                            }
-                          />
-                        </label>
+                        <ReviewNoteField
+                          label={`Note for ${letterOf(command.options, option.id)} (optional)`}
+                          value={reasons[option.id] ?? ''}
+                          disabled={sending || saved}
+                          maxLength={1000}
+                          onChange={(text) => setReasons((current) => ({ ...current, [option.id]: text }))}
+                        />
                       ) : null}
-                      <button
-                        type="button"
+                      <GlassButton
                         disabled={sending || saved}
                         onClick={() => {
-                          setError(false);
+                          setError(undefined);
                           setPicking({
                             id: option.id,
                             label: `Pick ${letterOf(command.options, option.id)}: ${withoutLinks(option.label)}`,
@@ -411,90 +453,105 @@ export function CommandReviewCard({
                         }}
                       >
                         Pick {letterOf(command.options, option.id)}: {withoutLinks(option.label)}
-                      </button>
+                      </GlassButton>
                     </>
                   )}
-                </div>
+                </GlassPane>
               ))}
           </div>
         </>
       )}
-      <div className="worker-review-submit">
-        <button
-          className="worker-review-change"
-          disabled={sending || saved || !canSend}
-          type="button"
-          onClick={() => sendReview()}
-        >
-          Send
-        </button>
-        <button
-          className="worker-review-change"
-          disabled={sending || saved}
-          type="button"
-          onClick={() => sendReview(true)}
-        >
-          None of these
-        </button>
-        {advance && (
-          <button
-            className="worker-review-change worker-review-advance"
-            disabled={sending || saved}
-            type="button"
-            onClick={() => sendReview(false, advance)}
-          >
-            Approve → {RUNG_LABEL[advance]}
-          </button>
-        )}
-      </div>
+      {!readOnly && (
+        <div className="worker-review-submit">
+          <GlassButton disabled={sending || saved || !canSend} onClick={() => sendReview()}>
+            Send
+          </GlassButton>
+          <GlassButton disabled={sending || saved} onClick={() => sendReview(true)}>
+            None of these
+          </GlassButton>
+          {advance && (
+            <GlassButton
+              className="worker-review-advance"
+              disabled={
+                sending ||
+                saved ||
+                reReview ||
+                Boolean(note.trim()) ||
+                dislikes.length > 0 ||
+                likes.some((id) => reasons[id]?.trim())
+              }
+              onClick={() => sendReview(false, advance)}
+            >
+              Approve → {RUNG_LABEL[advance]}
+            </GlassButton>
+          )}
+        </div>
+      )}
       {saved && (
         <p role="status">
           Saved · sent to agent · Ticket state:{' '}
           {('source' in command ? coreState.data?.state : ticketState) ?? 'updating'}
         </p>
       )}
-      {error && <p role="alert">That answer did not send. Try again.</p>}
-      {advanceFailed && <p role="alert">Answer sent, but the ticket did not move to the next phase.</p>}
-      {picking && picking.version === command.version && (
+      {error && <p role="alert">{error}</p>}
+      {advanceFailed && <p role="alert">Answer saved. The phase advance is pending and will retry automatically.</p>}
+      {!readOnly && picking && picking.version === command.version && (
         <div onKeyDown={(event) => event.stopPropagation()}>
-          <Dialog
+          <GlassDialog
             title={picking.label}
-            className="review-deck-reason"
-            backdropClassName="review-deck-reason-backdrop worker-review-sheet-backdrop"
             onClose={() => {
               if (!sending) setPicking(undefined);
             }}
           >
-            <label>
-              Note (optional)
-              <textarea
-                value={note}
-                disabled={sending}
-                maxLength={2000}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </label>
-            {error && <p role="alert">That answer did not send. Try again.</p>}
-            <div className="review-deck-reason-actions">
-              <button
-                type="button"
-                disabled={sending}
-                onClick={() => {
-                  if (picking.version === command.version)
-                    void send(picking.id, {
-                      likes: [picking.id],
-                      dislikes: [],
-                      ...(note.trim() ? { notes: note.trim() } : {}),
-                    });
-                }}
-              >
-                Send choice
-              </button>
-              <button type="button" disabled={sending} onClick={() => setPicking(undefined)}>
-                Cancel
-              </button>
+            <div className="worker-review-sheet">
+              <div className="review-note-row">
+                <AiurComposer
+                  jobId={command.ticket ?? command.decision_id}
+                  dictationTarget={dictationTarget}
+                  draftRef={draftRef}
+                  draftOnly
+                  placeholder="Note (optional)"
+                  initialDraft={note}
+                  postText={async (_job, text) => {
+                    if (text.length > 2000) throw new Error('Note is too long');
+                    await send(
+                      picking.id,
+                      { likes: [picking.id], dislikes: [], notes: text.trim(), reReview },
+                      undefined,
+                      true,
+                    );
+                  }}
+                />
+                <ReReviewCheckbox checked={reReview} disabled={sending} onChange={setReReview} />
+              </div>
+              {error && <p role="alert">{error}</p>}
+              <div className="worker-review-sheet-actions">
+                <GlassButton
+                  disabled={sending}
+                  onClick={() => {
+                    if (picking.version !== command.version) return;
+                    const draft = draftRef.current;
+                    const input = draft?.shadowRoot?.querySelector('textarea');
+                    if (input?.readOnly && !draft?.hasAttribute('data-recording')) return;
+                    if (draft && (draft.value.trim() || draft.hasAttribute('data-recording'))) {
+                      void draft.send();
+                    } else {
+                      void send(picking.id, {
+                        likes: [picking.id],
+                        dislikes: [],
+                        reReview,
+                      });
+                    }
+                  }}
+                >
+                  Send choice
+                </GlassButton>
+                <GlassButton disabled={sending} onClick={() => setPicking(undefined)}>
+                  Cancel
+                </GlassButton>
+              </div>
             </div>
-          </Dialog>
+          </GlassDialog>
         </div>
       )}
       {zoom && (
@@ -503,19 +560,12 @@ export function CommandReviewCard({
             if (event.key === 'Escape') event.stopPropagation();
           }}
         >
-          <Dialog
-            title="Review image"
-            className="review-deck-fullscreen"
-            backdropClassName="review-deck-fullscreen-backdrop worker-review-sheet-backdrop"
-            onClose={() => setZoom(undefined)}
-          >
-            <div className="review-deck-fullscreen-media">
+          <GlassDialog title="Review image" onClose={() => setZoom(undefined)}>
+            <div className="worker-review-sheet worker-review-zoom">
               <img src={zoom.url} alt={zoom.label} />
+              <GlassButton onClick={() => setZoom(undefined)}>Close</GlassButton>
             </div>
-            <button type="button" onClick={() => setZoom(undefined)}>
-              Close
-            </button>
-          </Dialog>
+          </GlassDialog>
         </div>
       )}
     </section>

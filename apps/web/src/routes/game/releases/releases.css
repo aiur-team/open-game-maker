@@ -1,35 +1,18 @@
 .release-body {
   display: grid;
   gap: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.release-publish,
-.release-history button {
-  border: 3px solid transparent;
-  border-radius: 999px;
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-  font-weight: 800;
-  box-shadow: var(--pop-sm);
+.release-body > *,
+.release-history > [role='article'] {
+  min-width: 0;
 }
 
 .published-release,
-.release-history article {
+.release-history > [role='article'] {
   padding: clamp(18px, 3vw, 30px);
-  border: 3px solid var(--ink);
-  border-radius: calc(var(--r) + 6px);
-  background: var(--paper-2);
-  box-shadow: var(--pop-sm);
-}
-
-.published-release > span,
-.release-history article > header > span {
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  padding: 5px 9px;
-  background: var(--green-b);
-  color: var(--dark);
-  font-weight: 800;
 }
 
 .published-release h2,
@@ -43,14 +26,18 @@
   gap: 18px;
 }
 
-.release-history article > header {
+.release-history > [role='article'] > header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
 
-.release-history article > header p {
+.release-history > [role='article'] > header > div {
+  min-width: 0;
+}
+
+.release-history > [role='article'] > header p {
   margin-block: 4px 0;
   color: var(--muted);
 }
@@ -60,8 +47,18 @@
   font-weight: 800;
 }
 
-@media (max-width: 600px) {
-  .release-publish {
-    width: 100%;
-  }
+.release-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.release-actions > .ogm-glass-button {
+  flex: 1;
+}
+
+/* One column of release cards on the glass page, also where settings pages split into two. */
+.release-screen .settings-glass-content {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 720px;
 }

@@ -20,12 +20,12 @@ defmodule OgmVoice.DictationSocket do
     transcriber_opts = Keyword.put(Map.get(opts, :transcriber_opts, []), :owner, self())
     scheduler = Map.get(opts, :deadline_scheduler, &default_deadline_scheduler/1)
 
-    state = %{transcriber: transcriber, session: nil, committed?: false, closed?: false}
+    state = %{transcriber: transcriber, session: nil, monitor: nil, committed?: false, closed?: false}
 
     with :ok <- OgmVoice.DictationLeases.claim(leases, nonce, self()),
          {:ok, session} <- start_transcriber(transcriber, transcriber_opts) do
       scheduler.(@deadline_ms)
-      {:ok, %{state | session: session}}
+      {:ok, %{state | session: session, monitor: Process.monitor(session)}}
     else
       {:error, :replayed} ->
         send(self(), {:dictation_start_error, "token_replayed", "Dictation token was already used."})
@@ -68,6 +68,10 @@ defmodule OgmVoice.DictationSocket do
 
   def handle_info({:voice_closed}, state) do
     push(%{state | closed?: true}, %{v: 1, type: "ended"})
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{monitor: ref, closed?: false} = state) do
+    error(%{state | closed?: true}, "provider_unavailable", "Dictation stopped unexpectedly. Try again.")
   end
 
   def handle_info(:dictation_deadline, %{closed?: false} = state) do

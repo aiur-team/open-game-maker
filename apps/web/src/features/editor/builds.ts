@@ -1,8 +1,8 @@
-import type { Job, ReapplyReport } from '@ogm/contracts/browser';
+import type { MemberJob, ReapplyReport } from '@ogm/contracts/browser';
 
 import type { DesignSnapshot, OptionalCapability } from './api';
 
-export function readyBuildSignal(jobs: readonly Job[], branch: string): string | undefined {
+export function readyBuildSignal(jobs: readonly MemberJob[], branch: string): string | undefined {
   const ready = [...jobs]
     .filter((job) => job.branchId === branch && (job.stage === 'ready' || job.state === 'done'))
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];

@@ -26,6 +26,39 @@ function lattice(pieces: readonly Piece[]): boolean {
   return even(xs) && even(ys) && new Set(pieces.map(cellKey)).size >= 0.8 * slots;
 }
 
+const TREE = /(?<!s)tree|(?<!s)pine|oak|birch|spruce|fir\b|palm|willow|maple|conifer/i;
+/** Fewest trees in one line before it reads as planted. */
+const LINE = 5;
+const DIRECTIONS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [0, 1],
+  [1, 1],
+  [1, -1],
+];
+
+/** Single-file runs of LINE+ trees at an even step along a row, column or diagonal: a planted line, not a wood. */
+function treeLines(trees: readonly Piece[]): Piece[][] {
+  const at = new Map(trees.map((tree) => [cellKey(tree), tree]));
+  const get = (x: number, y: number) => at.get(`${x},${y}`);
+  const lines: Piece[][] = [];
+  for (const tree of trees)
+    for (const [dx, dy] of DIRECTIONS)
+      for (let step = 1; step <= 3; step++) {
+        if (get(tree.x - dx * step, tree.y - dy * step)) continue;
+        const run: Piece[] = [];
+        for (let next: Piece | undefined = tree; next; next = get(next.x + dx * step, next.y + dy * step))
+          run.push(next);
+        if (run.length < LINE) continue;
+        // A run inside a dense wood has trees beside it; a planted line stands alone.
+        const flanked = run.filter((p) => get(p.x - dy, p.y + dx) || get(p.x + dy, p.y - dx)).length;
+        if (flanked <= run.length / 3) lines.push(run);
+      }
+  // A step-2 line also holds a step-4 line; report each set of trees once, as its longest run.
+  return lines.filter(
+    (run) => !lines.some((other) => other.length > run.length && run.every((piece) => other.includes(piece))),
+  );
+}
+
 /** Dressing looks grown, not stamped: dense enough, never on a lattice unless formal, grounded, and no void in frame. */
 export function naturalPlacement(grid: Grid, options: PlacementOptions): Finding[] {
   const findings: Finding[] = [];
@@ -85,6 +118,30 @@ export function naturalPlacement(grid: Grid, options: PlacementOptions): Finding
       message: `${informal.length} ${name === 'all props' ? 'props' : name} sit on a regular grid; cluster and vary them, or tag them formal`,
       cells: informal.map((piece) => ({ x: piece.x, y: piece.y })),
       objects: informal.map((piece) => piece.key),
+    });
+  }
+  const trees = dressing.filter((piece) => TREE.test(piece.asset) && !piece.tags.has('formal'));
+  for (const run of treeLines(trees)) {
+    findings.push({
+      check: 'natural-placement',
+      id: 'natural-placement/tree-line',
+      severity: 'high',
+      message: `${run.length} trees stand in a straight line from (${run[0]!.x},${run[0]!.y}); scatter them into an uneven wood that thickens away from the edge, or tag them formal`,
+      cells: run.map((piece) => ({ x: piece.x, y: piece.y })),
+      objects: run.map((piece) => piece.key),
+    });
+  }
+  const species = new Map<string, number>();
+  for (const tree of trees) species.set(tree.asset, (species.get(tree.asset) ?? 0) + 1);
+  const [top, count] = [...species].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  if (trees.length >= 8 && count >= 0.75 * trees.length) {
+    findings.push({
+      check: 'natural-placement',
+      id: 'natural-placement/repeated-species',
+      severity: 'medium',
+      message: `${count} of ${trees.length} trees are ${top}; mix in other species and sizes`,
+      cells: [],
+      objects: trees.filter((tree) => tree.asset === top).map((tree) => tree.key),
     });
   }
   const voids = pieces.filter(

@@ -8,15 +8,15 @@
   list-style: none;
 }
 
+.commands-inbox-entry {
+  min-width: 0;
+}
+
 .commands-inbox-item {
-  position: relative;
   display: grid;
   gap: 10px;
   min-width: 0;
   padding: 14px 56px 14px 14px;
-  border: 1px solid var(--rule);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--paper) 78%, transparent);
 }
 
 .commands-inbox-question {
@@ -29,11 +29,6 @@
   position: absolute;
   top: 12px;
   right: 12px;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
 }
 
 .commands-inbox-open .icon svg {

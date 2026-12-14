@@ -9,20 +9,43 @@ into each game daemon's config, and `gm plan check` refuses a ticket whose roles
 
 | Label | Work | Mandatory skills |
 |---|---|---|
-| `role:visual` | screens, HUD, menus, look and layout | gm-core, gm-verify, gm-ui-hud, gm-image-mock, gm-dream-loop |
-| `role:3d` | models, scenes, cameras and 3D assets | gm-core, gm-3d, gm-verify, gm-dream-loop |
-| `role:gameplay` | rules, controls, entities, maps and game feel | gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration |
+| `role:visual` | screens, HUD, menus, look and layout | gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop |
+| `role:3d` | models, rigs, clips, scenes, cameras and 3D assets | gm-core, gm-3d, gm-reference-qa, gm-verify |
+| `role:gameplay` | rules, controls, entities, maps and game feel | gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest |
+| `role:combat` | attacks, defence, enemies, damage, difficulty and hit feel | gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa |
+| `role:progression` | waves, drafts, economy, difficulty, onboarding, saves and unlocks | gm-core, gm-progression, gm-editor-tuning, gm-playtest, gm-qa |
+| `role:setting` | maps, levels, ground, paths, lighting and environment dressing | gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock |
 | `role:audio` | music, sound effects and voice | gm-core, gm-audio, gm-voiceover |
-| `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify |
+| `role:concept` | image mocks, art direction and concept rounds | gm-core, gm-design-mock, gm-image-mock, gm-assets, gm-verify |
+| `role:sprite` | 2D sprites, sheets, frame timing and pixel finish | gm-core, gm-sprite-animation, gm-pixel-art, gm-asset-variants, gm-verify |
+| `role:ui` | HUD, menus, prompts, on-screen controls and readable text | gm-core, gm-design-loop, impeccable, gm-ui-hud, gm-input, gm-verify |
+| `role:design` | a screen built from an approved design source, matched part for part | gm-core, gm-design-implement, gm-design-loop, impeccable, gm-ui-hud, gm-verify |
+| `role:vfx` | effects, shaders, post-processing, frame rate and quality tiers | gm-core, gm-vfx, gm-performance, gm-verify |
+| `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify, gm-playtest |
 | `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa |
-| `role:game-design` | scope, flow, plans and creator options | gm-core, gm-new-game-design, gm-new-game-plan, gm-image-mock, gm-scope-options |
+| `role:game-design` | scope, flow, plans and creator options | gm-core, gm-research, gm-new-game, gm-image-mock |
 | `role:assets` | pack adapters, variants and showcases | gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop |
+
+Every role set starts with gm-core: its [Load when… index](../SKILL.md#load-when) lists every other skill and its
+[Other tools](../SKILL.md#other-tools) every tool (gm CLI, generators, packs and catalogue, vendored skills, host steps).
+
+## Routing an ask
+
+Filing a ticket, run `gm skills route "<title and body>"` and add the labels it prints. Its table,
+[capabilities.json](capabilities.json), maps each kind of work to its labels, with the words that identify it and, where
+skills compete (UI and design), why the chosen set wins and the evidence. A screen built from an approved design source
+gets `role:design` as well as `role:ui`; an OGM app screen gets `build-lane:web` (gm-glass). When a bake-off picks a
+new winner, change the role row above and the kind's `why` and `evidence` together.
 
 ## The game label
 
-`game:<slug>` maps to `gm-core` and the set skill `gm-set-<set>`, where `<set>` is the `set` in
-`games/<slug>/gm.lock.json` (a game with no set gets `gm-core` alone). It carries game-wide context only; the work
-skills come from the roles.
+`game:<slug>` maps to `gm-core`, `gm-design-review` (any game ticket can owe the creator a round) and the set skill
+`gm-set-<set>`, where `<set>` is the `set` in `games/<slug>/gm.lock.json` (a game with no set gets no set skill). It
+carries game-wide context only; the work skills come from the roles.
+
+Skills stay general. What one game, pack or tool has taught us is in its context doc (Open-Games
+`docs/<slug>/CONTEXT.md`, `docs/packs/<pack>.md`; core `docs/tools/<tool>.md`), named on the ticket's `Context:` line
+and read before work (gm-core, Context docs). The set skill is only the adapter route; its pack doc holds the learnings.
 
 ## Recommended vendored skills
 
@@ -44,6 +67,11 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 | `vendor/gamedev/threejs-scene-setup/SKILL.md` | the renderer, scene, resize, or render loop |
 | `vendor/gamedev/threejs-materials-lighting/SKILL.md` | a model that looks black, flat, or wrong |
 | `vendor/gamedev/camera-systems/SKILL.md` | a follow, orbit, or framing camera |
+| `vendor/threejs/threejs-animation/SKILL.md` | the mixer, crossfades, or `SkeletonUtils.clone` |
+| `vendor/threejs/threejs-loaders/SKILL.md` | loading GLB, textures, or Draco/Meshopt data |
+| `vendor/gamedev/threejs-gltf-loading/SKILL.md` | a GLB that loads wrong (scale, axes, skins) |
+
+`gm-dream-loop` matches a whole render to approved concept art; open it for look milestones.
 
 ### role:visual
 
@@ -55,19 +83,81 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 | `vendor/phaser/text-and-bitmaptext/SKILL.md` | readable text in a Phaser game |
 | `vendor/phaser/filters-and-postfx/SKILL.md` | a screen effect in a Phaser game |
 | `vendor/frontend-design/frontend-design/SKILL.md` | layout and type of menus, HUD and app screens; the approved targets and the app's prototype palette tokens win |
-| `vendor/sprite-forge/generate2dsprite/SKILL.md` | a 2D sprite no pack has (gm-asset-variants' rules: ask first, `--route codex-cli`) |
+| `vendor/sprite-forge/generate2dsprite/SKILL.md` | a 2D sprite no pack has (images through the broker: gm-asset-variants, Generation) |
 | `vendor/video-to-game/references/study-the-video.md` | the creator's clip is the look to match, or a build is compared with it |
 
 ### role:gameplay
 
 | Skill | Load when |
 |---|---|
-| `vendor/gamedev/game-feel/SKILL.md` | shake, hit-stop, easing, knockback, or feedback |
+| `vendor/gamedev/game-feel/SKILL.md` | trauma math or easing behind gm-game-feel's numbers |
 | `vendor/gamedev/input-systems/SKILL.md` | actions, buffering, coyote time, rebinding, or touch |
 | `vendor/phaser/input-keyboard-mouse-touch/SKILL.md` | pointer, keyboard, or touch input in a Phaser game |
 | `vendor/phaser/physics-arcade/SKILL.md` | movement and collision in a Phaser game |
 | `vendor/phaser/tweens/SKILL.md` | eased motion in a Phaser game |
 | `vendor/phaser/cameras/SKILL.md` | follow, shake, or zoom in a Phaser game |
+
+`gm-combat`, `gm-progression` and `gm-performance` are the first on-demand skills for gameplay: open them when the
+ticket touches attacks and enemies, pacing and rewards, or frame rate.
+
+### role:combat
+
+| Skill | Load when |
+|---|---|
+| `vendor/gamedev/game-feel/SKILL.md` | trauma math or easing curves behind gm-game-feel's tiers |
+| `vendor/gamedev/physics-tuning/SKILL.md` | a fixed step, tunnelling, or continuous collision |
+| `vendor/phaser/tweens/SKILL.md` | eased motion in a Phaser game |
+| `vendor/phaser/cameras/SKILL.md` | shake or camera push in a Phaser game |
+| `vendor/phaser/physics-arcade/SKILL.md` | hitboxes and knockback in a Phaser game |
+
+### role:progression
+
+| Skill | Load when |
+|---|---|
+| `vendor/gamedev/save-systems/SKILL.md` | save slots, versions, or migrations |
+| `vendor/gamedev/procedural-gen/SKILL.md` | seeded runs, waves, or generated rewards |
+| `vendor/gamedev/level-design/SKILL.md` | pacing a level or a run |
+| `vendor/gamedev/prototype-fast/SKILL.md` | a timeboxed slice that tests one loop |
+
+### role:sprite
+
+| Skill | Load when |
+|---|---|
+| `vendor/sprite-forge/generate2dsprite/SKILL.md` | a 2D character, prop or FX sheet no pack has |
+| `vendor/sprite-forge/video2dsprite/SKILL.md` | turning a clip the creator supplies into 2D frames |
+| `vendor/sprite-forge/codeart2d/SKILL.md` | an explicit last resort: sprites drawn in code |
+
+### role:ui
+
+| Skill | Load when |
+|---|---|
+| `vendor/gamedev/game-ui-ux/SKILL.md` | HUD anchors, safe areas, focus order, or the screen stack |
+| `vendor/gamedev/input-systems/SKILL.md` | rebinding or buffering |
+| `vendor/frontend-design/frontend-design/SKILL.md` | type and layout of menus and HUD; the approved targets win |
+| `vendor/phaser/scale-and-responsive/SKILL.md` | scaling and aspect in a Phaser game |
+| `vendor/phaser/text-and-bitmaptext/SKILL.md` | readable text in a Phaser game |
+| `vendor/phaser/input-keyboard-mouse-touch/SKILL.md` | pointer, keyboard, or touch input in a Phaser game |
+
+### role:vfx
+
+| Skill | Load when |
+|---|---|
+| `vendor/threejs/threejs-performance/SKILL.md` | draw calls, instancing, or a frame budget |
+| `vendor/threejs/threejs-postprocessing/SKILL.md` | bloom or another screen effect in a three.js game |
+| `vendor/threejs/threejs-shaders/SKILL.md` | a custom shader |
+| `vendor/phaser/particles/SKILL.md` | emitters in a Phaser game (cap with `maxAliveParticles`) |
+| `vendor/phaser/filters-and-postfx/SKILL.md` | a screen effect in a Phaser game |
+| `vendor/gamedev/physics-tuning/SKILL.md` | the fixed step behind render interpolation |
+
+### role:setting
+
+| Skill | Load when |
+|---|---|
+| `vendor/gamedev/level-design/SKILL.md` | blockout, gating, or encounter spaces |
+| `vendor/gamedev/procedural-gen/SKILL.md` | scattered or generated dressing |
+| `vendor/phaser/tilemaps/SKILL.md` | a tile-based level in a Phaser game |
+
+Open `gm-hd2d` when the game uses `@gm/sdk/hd2d`, and `gm-design-implement` (`references/scene-clone.md`) for the build round of an approved scene mock.
 
 ### role:audio
 
@@ -75,6 +165,9 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 |---|---|
 | `vendor/gamedev/audio-design/SKILL.md` | buses, ducking, adaptive music, or SFX variation |
 | `vendor/phaser/audio-and-sound/SKILL.md` | playing sound in a Phaser game |
+
+Open `gm-game-feel` for the timing a hit, combo or pickup sound lines up with, and `gm-trailer` for a review clip with
+game audio.
 
 ### role:game-design
 
@@ -93,10 +186,12 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 | `vendor/sprite-forge/generate2dmap/SKILL.md` | a 2D tilemap, prop pack or parallax background |
 | `vendor/sprite-forge/video2dsprite/SKILL.md` | turning a clip the creator supplies into 2D frames (its one-clip pipeline, never Generate) |
 
-Sprite Forge rows are for 2D games and follow gm-asset-variants' rules: ask the Executor before any generation, every
-generating call passes `--route codex-cli`, no provider key, no paid-pack references.
+Sprite Forge rows are for 2D games and follow gm-asset-variants (Generation): generation needs no ask, images go only
+through the broker (`gm-image-mock`), pack references only when their rights include `style-reference`, no provider key.
 
 ## Everything else is on demand
 
-Skills outside a ticket's mandatory set are found with `gm skills search <words>` and read with
-`gm skills show <name>`. That catalog is for discovery; it never replaces the inlined set.
+Every first-party skill is listed once, with when to load it, in gm-core's
+[Load when… index](../SKILL.md#load-when); open any of them when the step it names comes up. Find others with
+`gm skills search <words>` and read one with `gm skills show <name>`. The index and the catalog are for discovery;
+they never replace the inlined set.

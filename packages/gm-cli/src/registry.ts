@@ -13,7 +13,7 @@ function isCommandFile(name: string): boolean {
 }
 
 /** Scan `<dir>/<namespace>/<cmd>.{js,ts}` and import each file's `command`; duplicate names throw naming both files. */
-async function scanCommands(dir: string): Promise<Registry> {
+export async function scanCommands(dir: string): Promise<Registry> {
   const registry: Registry = new Map();
   for (const namespace of readdirSync(dir).sort()) {
     const nsDir = join(dir, namespace);

@@ -25,6 +25,15 @@ const toggle: ControlDecl = {
 };
 
 describe('validateValue', () => {
+  it('requires an asset ID and an animation clip for an asset slot', () => {
+    const animation: ControlDecl = { ...toggle, widget: { kind: 'asset', assetKind: 'animation' } };
+    const music: ControlDecl = { ...toggle, widget: { kind: 'asset', assetKind: 'music' } };
+    expect(validateValue(animation, { id: 't3:game/attack', clip: 'Slash' })).toEqual({ ok: true });
+    expect(validateValue(animation, { id: 't3:game/attack' })).toEqual({ ok: false, reason: 'type' });
+    expect(validateValue(music, { id: 't3:game/music', clip: 'Slash' })).toEqual({ ok: false, reason: 'type' });
+    expect(validateValue(music, { id: '../music' })).toEqual({ ok: false, reason: 'type' });
+    expect(validateValue(music, { id: 't3:game/music' })).toEqual({ ok: true });
+  });
   it('checks primitive type, range, step, and declared options', () => {
     expect(validateValue(slider, 15)).toEqual({ ok: false, reason: 'range' });
     expect(validateValue(slider, 1.25)).toEqual({ ok: false, reason: 'range' });

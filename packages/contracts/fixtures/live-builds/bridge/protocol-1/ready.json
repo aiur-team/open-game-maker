@@ -1,0 +1,112 @@
+{
+  "v": 1,
+  "id": "g-2",
+  "t": "ready",
+  "payload": {
+    "protocol": 1,
+    "manifest": {
+      "id": "dusk-helm",
+      "sdk": "*",
+      "title": "Dusk Helm",
+      "genres": ["rpg", "roguelike", "adventure"],
+      "description": "Fight your way home.",
+      "logo": "/a/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png",
+      "loading": {
+        "portrait": "/a/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png",
+        "landscape": "/a/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.png"
+      },
+      "inputs": {
+        "actions": {
+          "move": "stick",
+          "attack": "button",
+          "block": "button",
+          "charge": "button",
+          "use": "button",
+          "roll": "button",
+          "inventory": "button",
+          "map": "button"
+        },
+        "icons": {
+          "attack": "attack",
+          "block": "block",
+          "charge": "heavy-attack",
+          "use": "use",
+          "roll": "roll",
+          "map": "map",
+          "inventory": "inventory"
+        }
+      },
+      "presentation": {
+        "orientation": "any",
+        "minLogical": {
+          "w": 360,
+          "h": 640
+        },
+        "fit": "responsive"
+      },
+      "view": "iso",
+      "dimension": "2d",
+      "capabilities": [],
+      "palette": {
+        "categories": [],
+        "items": []
+      },
+      "tools": [],
+      "gizmos": {},
+      "grid": {
+        "size": 1,
+        "units": "px"
+      },
+      "controlBindings": {
+        "KeyW": "move.up",
+        "ArrowUp": "move.up",
+        "KeyS": "move.down",
+        "ArrowDown": "move.down",
+        "KeyA": "move.left",
+        "ArrowLeft": "move.left",
+        "KeyD": "move.right",
+        "ArrowRight": "move.right",
+        "Space": "attack",
+        "KeyE": "use",
+        "Enter": "use",
+        "KeyF": "block",
+        "KeyQ": "charge",
+        "ShiftLeft": "roll",
+        "ShiftRight": "roll",
+        "KeyI": "inventory",
+        "KeyM": "map"
+      },
+      "modes": [
+        {
+          "id": "world",
+          "label": "World",
+          "tap": "Play>Continue>Start"
+        }
+      ],
+      "saves": true,
+      "overrides": {
+        "aliases": {},
+        "retired": []
+      },
+      "images": {
+        "loading": {
+          "mode": "per-ratio",
+          "variants": {
+            "phone-portrait": "media/loading-phone-portrait.png",
+            "phone-landscape": "media/loading-phone-landscape.png",
+            "tablet-portrait": "media/loading-tablet-portrait.png",
+            "tablet-landscape": "media/loading-tablet-landscape.png",
+            "desktop": "media/loading-desktop.png"
+          }
+        }
+      },
+      "saveSchema": 1
+    },
+    "marks": [
+      ["start", 0.4],
+      ["frame0", 180.2]
+    ],
+    "firstFrameSignal": true,
+    "reportCaptureAsync": true
+  }
+}

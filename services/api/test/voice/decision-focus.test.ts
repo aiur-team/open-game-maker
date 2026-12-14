@@ -100,7 +100,7 @@ describe('voice started from a decision', () => {
     const deps = fixture();
 
     const briefing = await buildBriefing(
-      { db: deps.db, sqlite: deps.sqlite, defaults, now: () => NOW },
+      { db: deps.db, sqlite: deps.sqlite, defaults, now: () => NOW, instanceOwnerId: ids.creator },
       { ...build, command_id: 'd_hero' },
     );
 
@@ -119,7 +119,10 @@ describe('voice started from a decision', () => {
   it('keeps the plain briefing when voice was not started from a decision', async () => {
     const deps = fixture();
 
-    const briefing = await buildBriefing({ db: deps.db, sqlite: deps.sqlite, defaults, now: () => NOW }, build);
+    const briefing = await buildBriefing(
+      { db: deps.db, sqlite: deps.sqlite, defaults, now: () => NOW, instanceOwnerId: ids.creator },
+      build,
+    );
 
     expect(briefing.commands?.map(({ id }) => id)).toEqual(['d_goblins', 'd_hero']);
     expect(briefing.extra.map(({ title }) => title)).not.toContain('Open decision');

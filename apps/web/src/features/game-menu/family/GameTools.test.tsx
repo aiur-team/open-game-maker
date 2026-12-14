@@ -1,0 +1,426 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { rawControls } from '../raw-controls.testing';
+import { CogTools, type ToolGame } from './GameTools';
+
+vi.mock('../../worker-builds/useWorkers', () => ({
+  useWorkers: () => ({
+    workers: [
+      { ticket: 'g1:41', title: 'Forest road', percent: 55, etaSeconds: null, state: 'in-progress' },
+      { ticket: 'g1:73', title: 'Boss door', percent: 20, etaSeconds: null, state: 'parked' },
+      { ticket: 'g1:16', title: 'UI kit', percent: null, etaSeconds: null, state: 'human-review' },
+    ],
+    loading: false,
+    error: false,
+  }),
+}));
+vi.mock('../../commands-inbox/commands', () => ({
+  useCreatorCommands: () => ({ commands: [{ game_id: 'g1', ticket: '73' }], sessions: [] }),
+}));
+vi.mock('../../build-chat/jobs', () => ({ useMyJobs: () => ({ jobs: [] }), isTerminal: () => false }));
+vi.mock('../../worker-builds/usePastTickets', () => ({
+  usePastTickets: () => ({
+    tickets: [
+      { ticket: '3', title: 'Old menu', outcome: 'Cancelled' },
+      { ticket: '4', title: 'Title card', outcome: 'Completed' },
+    ],
+  }),
+}));
+vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const users = [
+  { email: 'player@example.test', name: 'Player', userId: 'player', role: 'player', access: 'hide' },
+  { email: 'maker@example.test', name: 'Alexis', userId: 'maker', role: 'maker', access: 'play' },
+  { email: 'owner@example.test', name: 'Owner', userId: 'owner', role: 'maker', access: 'edit' },
+  { email: 'invite@example.test', name: null, userId: null, role: 'player', access: 'hide' },
+];
+
+const releases = [1, 2].map((n) => ({
+  id: `r${n}`,
+  version: String(n),
+  buildId: `b${n}`,
+  publishedAt: '2026-12-01T00:00:00Z',
+  changelog: { summary: `Change ${n}`, items: [] },
+}));
+const allVariants = {
+  forkedFrom: { id: 'g0', title: 'Blobs VS Blocks' },
+  forkReleaseId: 'r2',
+  canOffer: false,
+  offers: [] as object[],
+  variants: [
+    { id: 'g2', title: 'Blobs Zen', creatorName: 'Ada', published: true },
+    { id: 'g3', title: 'Blobs Night', creatorName: 'Owner', published: false },
+  ],
+};
+let variants_: object = allVariants;
+let forkStatus = 201;
+let branches_: object[] = [{ id: 'main', name: 'main', status: 'active', version: '3', latestBuildId: null }];
+
+beforeEach(() => {
+  variants_ = allVariants;
+  forkStatus = 201;
+  branches_ = [{ id: 'main', name: 'main', status: 'active', version: '3', latestBuildId: null }];
+});
+let game_ = { id: 'g1', ownerId: 'owner', visibility: 'private', releaseState: 'released', canManageRelease: true };
+
+function renderCog(game: Partial<ToolGame> = {}) {
+  const fetcher = vi.fn(
+    async (url: string, init?: RequestInit) =>
+      new Response(
+        JSON.stringify(
+          init?.method === 'PUT'
+            ? {}
+            : url.endsWith('/take')
+              ? { offer: {}, plan: { id: 'merge1', targetBranchId: 'b7' } }
+              : url.endsWith('/offers') || url.endsWith('/decline')
+                ? {}
+                : url.endsWith('/fork')
+                  ? forkStatus === 201
+                    ? { game: { id: 'g9' } }
+                    : { rights: [{ asset: 'pack/hero.png' }] }
+                  : url.endsWith('/variants')
+                    ? variants_
+                    : url.includes('/access')
+                      ? { users }
+                      : url.endsWith('/branches')
+                        ? { branches: branches_ }
+                        : url.endsWith('/builds')
+                          ? { builds: [] }
+                          : url.endsWith('/releases')
+                            ? { releases }
+                            : game_,
+        ),
+        {
+          status: url.endsWith('/fork') ? forkStatus : 200,
+          headers: { 'content-type': 'application/json' },
+        },
+      ),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const onEscape = vi.fn();
+  let path = '';
+  function Where() {
+    path = useLocation().pathname;
+    return null;
+  }
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/all']}>
+        <CogTools game={{ id: 'g1', ownerId: 'owner', canManageAccess: true, ...game }} onEscape={onEscape} />
+        <Where />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return { fetcher, onEscape, path: () => path };
+}
+
+// Ticket 2155: Activity used to launch the game and Versions left the list; both now expand where the cog is.
+it('opens Activity and Versions in place, with Back and Escape returning', () => {
+  const { onEscape, path } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
+  expect(screen.getByRole('button', { name: /Forest road/ })).toHaveTextContent('Working');
+  expect(screen.getByRole('button', { name: /UI kit/ })).toHaveTextContent('Needs you');
+  // An open decision stops even a parked ticket: it must read as waiting, not hide in Build order.
+  expect(screen.getByRole('button', { name: /Boss door/ })).toHaveTextContent('Needs you');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  expect(screen.getByRole('heading', { name: 'Versions' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^Other versions/ }));
+  expect(screen.getByRole('link', { name: /^Manage versions/ })).toHaveAttribute('href', '/g/g1/versions');
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Back' }), { key: 'Escape' });
+  expect(onEscape).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Versions/ }), { key: 'Escape' });
+  expect(onEscape).toHaveBeenCalledOnce();
+  expect(path()).toBe('/all');
+});
+
+it('explains the agent-edit limit on the version edit link', async () => {
+  branches_.push({ id: 'b2', name: 'Night sky', status: 'active' });
+  renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  fireEvent.click((await screen.findByText('Night sky')).closest('button')!);
+  const edit = screen.getByRole('link', { name: /^Edit Night sky/ });
+  expect(edit).toHaveTextContent('Agent edits are only available on the main version.');
+  expect(edit).toHaveAttribute('href', '/g/g1?v=b2&mode=edit');
+});
+
+// Core #2423: tiles, rows, folds, segmented choices, orbs and status pills come from the UI library.
+it('builds every tool from the UI library', async () => {
+  variants_ = {
+    ...allVariants,
+    offers: [{ id: 'offer1', title: 'Chain', from: { id: 'g2', title: 'Blobs Zen' }, creatorName: 'Ada' }],
+  };
+  renderCog();
+  const container = document.body;
+  expect(screen.getByRole('button', { name: /^Activity/ })).toHaveClass('ogm-glass-menu-item');
+  expect(rawControls(container)).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
+  expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
+  expect(within(screen.getByRole('button', { name: /Forest road/ })).getByText('Working')).toHaveClass(
+    'ogm-glass-status',
+  );
+  fireEvent.click(screen.getByRole('button', { name: /^Completed/ }));
+  expect(rawControls(container)).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  const who = await screen.findByRole('group', { name: 'Who can play' });
+  expect(who).toHaveClass('ogm-glass-segmented');
+  fireEvent.click(await screen.findByRole('button', { name: /^Main/ }));
+  expect(screen.getByRole('button', { name: /^New version/ })).toHaveClass('ogm-glass-menu-item');
+  expect(rawControls(container)).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
+  expect(await screen.findByRole('button', { name: 'Decline Chain' })).toHaveClass('ogm-glass-orb');
+  expect(screen.getByRole('button', { name: /^Make my own version/ })).toHaveClass('ogm-glass-menu-item');
+  expect(rawControls(container)).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
+  expect(await screen.findByRole('group', { name: 'Alexis access' })).toHaveClass('ogm-glass-segmented');
+  expect(rawControls(container)).toEqual([]);
+});
+
+it('groups game access by owner, users and invites while keeping the access controls', async () => {
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
+  const members = await screen.findByRole('list', { name: 'Users' });
+  const maker = within(members).getByRole('group', { name: 'Alexis access' });
+  expect(within(members).getByText('Maker')).toBeVisible();
+  expect(within(screen.getByRole('list', { name: 'Owner' })).queryByRole('group')).toBeNull();
+  const invited = screen.getByRole('list', { name: 'Invited' });
+  expect(within(invited).getByRole('group', { name: 'invite@example.test access' })).toBeVisible();
+  expect(
+    within(within(members).getByRole('group', { name: 'Player access' })).getByRole('button', { name: 'Edit' }),
+  ).toBeDisabled();
+  fireEvent.click(within(maker).getByRole('button', { name: 'Edit' }));
+  await waitFor(() =>
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/games/g1/access/maker%40example.test',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ access: 'edit' }) }),
+    ),
+  );
+});
+
+it('sends a play invitation for this game and only submits once while sending', async () => {
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Invite by email' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Invite by email' }));
+  fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'guest@example.test' } });
+
+  let finishSend: (response: Response) => void = () => {};
+  fetcher.mockImplementationOnce(() => new Promise((resolve) => (finishSend = resolve)));
+  fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
+  const sending = await dialog.findByRole('button', { name: 'Sending…' });
+  expect(sending).toBeDisabled();
+  fireEvent.click(sending);
+  expect(fetcher.mock.calls.filter(([path]) => path === '/api/v1/invites')).toHaveLength(1);
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/v1/invites',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ kind: 'play', email: 'guest@example.test', gameId: 'g1' }),
+    }),
+  );
+
+  finishSend(new Response(null, { status: 201 }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Access' })).toBeVisible();
+});
+
+it('keeps the invitation address and lets the owner retry after a sending error', async () => {
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Invite by email' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Invite by email' }));
+  const email = dialog.getByLabelText('Email');
+  fireEvent.change(email, { target: { value: 'guest@example.test' } });
+
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 502 }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Couldn’t send the invitation.');
+  expect(email).toHaveValue('guest@example.test');
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 201 }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
+});
+
+// An admin may release another creator's coming-soon game but not manage its people.
+it('leaves Access out for someone who can only release the game', () => {
+  const { fetcher } = renderCog({ canManageAccess: false });
+  expect(screen.getByRole('button', { name: /^Versions/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Access/ })).toBeNull();
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+// Kevin asked what Completed counts: closed work, with cancelled never counted as done.
+it('says what Completed counts and opens it in place', () => {
+  renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
+  const completed = screen.getByRole('button', { name: /^Completed/ });
+  expect(completed).toHaveTextContent('1 done · 1 cancelled');
+  fireEvent.click(completed);
+  expect(screen.getByText('Old menu')).toBeVisible();
+});
+
+// Only an older release can be rolled back to; the live one is already what players have.
+it('lists releases newest first and offers roll back only for older ones', async () => {
+  renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^v2/ }));
+  expect(screen.queryByRole('button', { name: /^Roll back/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^v1/ }));
+  expect(screen.getByRole('button', { name: /^Roll back to v1/ })).toBeVisible();
+  const play = screen.getByRole('link', { name: 'Play' });
+  expect(play).toHaveAttribute('href', '/g/g1?build=b1');
+  expect(play).not.toHaveTextContent(/\S/);
+});
+
+it('makes a private game playable by listing and releasing it', async () => {
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  expect(await screen.findByRole('button', { name: 'Private' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Playable' }));
+  await waitFor(() =>
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/games/g1',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ visibility: 'listed', releaseState: 'released' }),
+      }),
+    ),
+  );
+});
+
+// The server lists a coming-soon game as it releases it unless told to keep visibility: Private must say so.
+it('never lists a coming-soon game when asked to make it private', async () => {
+  const before = game_;
+  game_ = { ...before, releaseState: 'coming_soon' };
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Private' }));
+  await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
+  const [, init] = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
+  expect(JSON.parse(String(init!.body))).toMatchObject({ visibility: 'private', preserveVisibility: true });
+  game_ = before;
+});
+
+// An admin who is not the owner can show the Soon card, so the same button has to take it down again.
+it('lets a non-owner turn Soon off without listing the game', async () => {
+  const before = game_;
+  game_ = { ...before, ownerId: 'someone', releaseState: 'coming_soon' };
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  expect(await screen.findByRole('button', { name: 'Playable' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Soon' }));
+  await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
+  const [, init] = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
+  expect(JSON.parse(String(init!.body))).toEqual({ releaseState: 'released', preserveVisibility: true });
+  game_ = before;
+});
+
+// The rollback dialog is portalled out of the tool: its Escape must close it and leave the cog where it was.
+it('keeps Escape inside the rollback dialog', async () => {
+  const { onEscape } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^v1/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Roll back to v1/ }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Versions' })).toBeVisible();
+  expect(onEscape).not.toHaveBeenCalled();
+});
+
+// Ticket 1455: a game's copies sit under it; someone else's shows once published, and anyone may make their own.
+it('lists the original and the variants, and makes your own version from the published release', async () => {
+  const { fetcher, path } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
+  expect(await screen.findByRole('link', { name: /Blobs VS Blocks\s*Original/ })).toHaveAttribute('href', '/g/g0');
+  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Zen\s*Ada$/ })).toHaveAttribute(
+    'href',
+    '/g/g2?mode=play',
+  );
+  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Night.*Not published/ })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Make my own version' }));
+  await waitFor(() => expect(path()).toBe('/g/g9'));
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/v1/games/g1/fork',
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ releaseId: 'r2', visibility: 'private' }) }),
+  );
+});
+
+it('says why a game whose assets are protected cannot be copied', async () => {
+  forkStatus = 422;
+  renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Make my own version' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('This game uses assets that can’t be copied');
+});
+
+it('offers no copy when the game cannot be copied', async () => {
+  variants_ = { forkedFrom: null, forkReleaseId: null, canOffer: false, variants: [], offers: [] };
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/v1/games/g1/variants', expect.anything()));
+  await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'Make my own version' })).toBeNull();
+});
+
+// Ticket 2340: a copy's maker offers a version's changes back; the original's owner reviews it in a new version or
+// declines it.
+it("lists what was offered back, and reviews an offer in a new version's merge or declines it", async () => {
+  variants_ = {
+    ...allVariants,
+    offers: [
+      { id: 'offer1', title: 'Chain counter sound', from: { id: 'g2', title: 'Blobs Zen' }, creatorName: 'Ada' },
+    ],
+  };
+  const { fetcher, path } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
+  const offered = await screen.findByRole('group', { name: 'Offered back' });
+  expect(offered).toHaveTextContent('Chain counter sound');
+  expect(offered).toHaveTextContent('From Blobs Zen');
+
+  fireEvent.click(within(offered).getByRole('button', { name: 'Decline Chain counter sound' }));
+  await waitFor(() =>
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/v1/games/g1/offers/offer1/decline',
+      expect.objectContaining({ method: 'POST' }),
+    ),
+  );
+  fireEvent.click(within(offered).getByRole('button', { name: 'Review Chain counter sound' }));
+  await waitFor(() => expect(path()).toBe('/g/g1/merge/merge1'));
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/v1/games/g1/offers/offer1/take',
+    expect.objectContaining({ method: 'POST' }),
+  );
+});
+
+it("offers a copy's changed versions back to the original", async () => {
+  variants_ = { ...allVariants, canOffer: true };
+  branches_ = [
+    { id: 'main', name: 'main', status: 'active', headRev: 2 },
+    { id: 'b2', name: 'Night sky', status: 'active', headRev: 0 },
+  ];
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
+  const group = await screen.findByRole('group', { name: 'Offer back to Blobs VS Blocks' });
+  expect(within(group).queryByRole('button', { name: /Night sky/ })).toBeNull();
+  fireEvent.click(within(group).getByRole('button', { name: /All my changes/ }));
+  await waitFor(() =>
+    expect(within(group).getByRole('button', { name: /All my changes/ })).toHaveTextContent('Offered'),
+  );
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/v1/games/g1/offers',
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ branchId: 'main' }) }),
+  );
+});

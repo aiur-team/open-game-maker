@@ -6,11 +6,13 @@ import { eq } from 'drizzle-orm';
 import { ALLOW_LIST_SEEDED_KEY, listAllowedUsers, seedAllowList, setAllowedRole } from '../src/auth/allow-list.js';
 import { authContextFor } from '../src/auth/routes.js';
 import { NullRepoProvisioner } from '../src/games/repo-provisioner.js';
+import { createGameRow } from '../src/games/games.js';
 import { signIn } from './auth-helpers.js';
 import { INTERNAL_TOKEN, makeApp } from './helpers.js';
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 type Made = Awaited<ReturnType<typeof makeApp>>;
@@ -31,16 +33,6 @@ const body = (value: unknown, init: RequestInit = {}): RequestInit => ({
 async function adminSession(made: Made, email = 'kevin@example.com') {
   const { session } = await signIn(made.app, outbox(made.deps), email);
   setAllowedRole(made.deps.db, email, 'admin');
-  const owner = made.deps.db.select().from(schema.user).where(eq(schema.user.email, email)).get()!;
-  const now = new Date().toISOString();
-  made.deps.db
-    .insert(schema.families)
-    .values({ id: 'family-admin', name: 'Admin family', ownerUserId: owner.id, createdAt: now })
-    .run();
-  made.deps.db
-    .insert(schema.familyMembers)
-    .values({ familyId: 'family-admin', userId: owner.id, role: 'owner', capability: 'creator', joinedAt: now })
-    .run();
   return session;
 }
 
@@ -88,6 +80,54 @@ describe('the seed of the allow list', () => {
 });
 
 describe('/api/v1/admin/users', () => {
+  it('gives a newly invited player the listed games without granting private ones', async () => {
+    const made = await makeApp();
+    const admin = await adminSession(made);
+    const owner = made.deps.db.select().from(schema.user).where(eq(schema.user.email, 'kevin@example.com')).get()!;
+    const create = (title: string) =>
+      createGameRow(made.deps.db, {
+        ownerId: owner.id,
+        title,
+        repoVisibility: 'private',
+      });
+    const first = create('First');
+    made.deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, first.id)).run();
+    const other = create('Other');
+    const added = await made.app.request('/api/v1/admin/users', {
+      ...body({ email: 'player@example.com', role: 'player' }),
+      headers: { cookie: admin },
+    });
+    expect(added.status).toBe(201);
+    const second = create('Second');
+    const access = await made.app.request(`/api/v1/games/${first.id}/access`, { headers: { cookie: admin } });
+    expect(((await access.json()) as { users: { email: string; access: string }[] }).users).toContainEqual(
+      expect.objectContaining({ email: 'player@example.com', access: 'play' }),
+    );
+    const setAccess = (gameId: string, access: 'hide' | 'play') =>
+      made.app.request(`/api/v1/games/${gameId}/access/player%40example.com`, {
+        ...body({ access }, { method: 'PUT' }),
+        headers: { cookie: admin },
+      });
+    expect((await setAccess(second.id, 'hide')).status).toBe(200);
+    const player = await signIn(made.app, outbox(made.deps), 'player@example.com');
+    const headers = { cookie: player.session };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>app</html>')));
+    expect((await made.app.request(`/api/v1/games/${second.id}`, { headers })).status).toBe(403);
+    expect((await setAccess(second.id, 'play')).status).toBe(200);
+    const list = await made.app.request('/api/v1/games', { headers });
+    expect(((await list.json()) as { games: { id: string }[] }).games.map((game) => game.id).sort()).toEqual(
+      [first.id, second.id].sort(),
+    );
+    for (const game of [first, second])
+      expect((await made.app.request(`/api/v1/games/${game.id}`, { headers })).status).toBe(200);
+    for (const game of [first, second])
+      expect((await made.app.request(`/api/v1/web-shell/g/${game.id}`, { headers })).status).toBe(200);
+    // A private game the player was given no access to stays out of reach.
+    expect((await made.app.request(`/api/v1/games/${other.id}`, { headers })).status).toBe(404);
+    expect((await setAccess(first.id, 'hide')).status).toBe(200);
+    expect((await made.app.request(`/api/v1/games/${first.id}`, { headers })).status).toBe(403);
+    expect((await made.app.request(`/api/v1/web-shell/g/${first.id}`, { headers })).status).toBe(403);
+  });
   it('keeps a player out of user management', async () => {
     const made = await makeApp();
     const player = await signIn(made.app, outbox(made.deps), 'kim@example.com');
@@ -179,7 +219,9 @@ describe('/api/v1/admin/users', () => {
     expect(unlisted.status).toBe(404);
   });
 
-  it('sends a family-bound first-run link to a newly invited maker', async () => {
+  // The allow list is the account (core#2272): a new maker's link signs them in to the games list, and no member
+  // invitation is minted for them to accept.
+  it('mails a newly added maker a sign-in link to the games list, with no invitation', async () => {
     const made = await makeApp();
     const admin = await adminSession(made);
     const response = await made.app.request('/api/v1/admin/users', {
@@ -193,56 +235,12 @@ describe('/api/v1/admin/users', () => {
     const mail = outbox(made.deps)().find((entry) => entry.to === 'new-maker@example.com')!;
     const url = new URL(/https:\/\/\S+/.exec(mail.text)![0]);
     const callback = new URL(url.searchParams.get('callbackURL')!);
-    expect(callback.pathname).toBe('/welcome');
-    const token = callback.searchParams.get('invite');
-    expect(token).toBeTruthy();
-    const verified = await made.app.request(url.pathname + url.search);
-    const cookie = verified.headers
-      .getSetCookie()
-      .map((line) => line.split(';')[0])
-      .join('; ');
-    const accepted = await made.app.request(`/api/v1/invites/${token}/accept`, { method: 'POST', headers: { cookie } });
-    expect(accepted.status).toBe(200);
-    expect(await accepted.json()).toMatchObject({ kind: 'member', familyId: 'family-admin', capability: 'creator' });
+    expect(callback.pathname).toBe('/games');
+    expect(callback.searchParams.has('invite')).toBe(false);
+    expect(made.deps.db.select().from(schema.invitations).all()).toHaveLength(0);
   });
 
-  it('preserves instance-wide invitations for an admin without a family', async () => {
-    const made = await makeApp();
-    const admin = await adminSession(made);
-    made.deps.db.delete(schema.familyMembers).where(eq(schema.familyMembers.familyId, 'family-admin')).run();
-    const response = await made.app.request('/api/v1/admin/users', {
-      ...body({ email: 'no-family@example.com', role: 'maker' }),
-      headers: { cookie: admin },
-    });
-    expect(response.status).toBe(201);
-    const mail = outbox(made.deps)().find((entry) => entry.to === 'no-family@example.com')!;
-    const link = new URL(/https:\/\/\S+/.exec(mail.text)![0]);
-    expect(new URL(link.searchParams.get('callbackURL')!).pathname).toBe('/games');
-  });
-
-  it('revokes an outstanding family invite when an address is removed', async () => {
-    const made = await makeApp();
-    const admin = await adminSession(made);
-    const headers = { cookie: admin };
-    await made.app.request('/api/v1/admin/users', { ...body({ email: 'retry@example.com', role: 'maker' }), headers });
-    const first = outbox(made.deps)().find((mail) => mail.to === 'retry@example.com')!;
-    const link = new URL(/https:\/\/\S+/.exec(first.text)![0]);
-    const token = new URL(link.searchParams.get('callbackURL')!).searchParams.get('invite');
-    expect(
-      (await made.app.request('/api/v1/admin/users/retry%40example.com', { method: 'DELETE', headers })).status,
-    ).toBe(204);
-    await made.app.request('/api/v1/admin/users', { ...body({ email: 'retry@example.com', role: 'maker' }), headers });
-    const verified = await made.app.request(link.pathname + link.search);
-    const cookie = verified.headers
-      .getSetCookie()
-      .map((line) => line.split(';')[0])
-      .join('; ');
-    expect(
-      (await made.app.request(`/api/v1/invites/${token}/accept`, { method: 'POST', headers: { cookie } })).status,
-    ).toBe(410);
-  });
-
-  it('removes a newly minted invitation when the sign-in request fails', async () => {
+  it('removes the added address when the sign-in request fails', async () => {
     const made = await makeApp();
     const admin = await adminSession(made);
     const auth = authContextFor(made.deps)!.auth;
@@ -252,7 +250,6 @@ describe('/api/v1/admin/users', () => {
       headers: { cookie: admin },
     });
     expect(result.status).toBe(502);
-    expect(made.deps.db.select().from(schema.invitations).all()).toHaveLength(0);
     expect(listAllowedUsers(made.deps.db).some((row) => row.email === 'failure@example.com')).toBe(false);
     handler.mockRestore();
   });
@@ -289,16 +286,6 @@ describe('roles at the API boundary', () => {
     setAllowedRole(made.deps.db, 'kim@example.com', 'player');
     const player = await signIn(made.app, outbox(made.deps), 'kim@example.com');
     const maker = await signIn(made.app, outbox(made.deps), 'sam@example.com');
-    const makerId = made.deps.db.select().from(schema.user).where(eq(schema.user.email, 'sam@example.com')).get()!.id;
-    const joinedAt = new Date().toISOString();
-    made.deps.db
-      .insert(schema.families)
-      .values({ id: 'family-maker', name: 'Maker household', ownerUserId: makerId, createdAt: joinedAt })
-      .run();
-    made.deps.db
-      .insert(schema.familyMembers)
-      .values([{ familyId: 'family-maker', userId: makerId, role: 'owner', capability: 'creator', joinedAt }])
-      .run();
     const create = { ...body({ title: 'Puzzle', repoVisibility: 'private' }) };
 
     const fromPlayer = await made.app.request('/api/v1/games', { ...create, headers: { cookie: player.session } });

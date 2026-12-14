@@ -11,6 +11,7 @@ and the four-to-six numbers a 3D card carries.
 from __future__ import annotations
 
 import json
+import hashlib
 import math
 import sys
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import preprocess_kaykit as kaykit  # noqa: E402  (shared card shape and source helpers)
+from model_filter import is_helper  # noqa: E402
 
 MODEL_EXTS = kaykit.MODEL_EXTS
 # Blender opens these headlessly; `.mtl` and texture companions travel with them.
@@ -29,6 +31,7 @@ SOURCE_PREFERENCE = (".fbx", ".obj", ".dae", ".blend")
 # Relative to a pack's extracted root. Converting a source never overwrites vendor bytes, and the
 # glTF lands next to the vendor's own format folders so one canonical-key walk finds both.
 GLB_DIR = "glb"
+UNITY_GLB_DIR = Path(".ogm-unity-glb")
 # C4 §5.5 mobile budget is 300 k visible triangles per scene; one model over it cannot ship on a
 # phone tier, which is what KayKit's own card flag already means. Tier *files* are made later by
 # `gm build assets` (OGM-063): import never makes variants (D-TIERS), so preprocessing records the
@@ -104,6 +107,45 @@ def families_from_file(path: Path) -> list[dict]:
     return document
 
 
+def unity_fingerprint(extracted: Path) -> str:
+    """Fingerprint source and material inputs without reading large texture payloads."""
+    digest = hashlib.sha256(b"ogm-unity-binding-v1")
+    for path in sorted(extracted.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(extracted)
+        if relative.parts[0] == UNITY_GLB_DIR.name:
+            continue
+        if path.suffix.lower() not in SOURCE_EXTS | {".mat", ".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff"}:
+            continue
+        stat = path.stat()
+        digest.update(f"{relative.as_posix()}\0{stat.st_size}\0{stat.st_mtime_ns}\n".encode())
+    for archive in sorted((extracted.parent / "originals").glob("*.unitypackage")):
+        stat = archive.stat()
+        digest.update(f"{archive.name}\0{stat.st_size}\0{stat.st_mtime_ns}\n".encode())
+    return digest.hexdigest()
+
+
+def binding_current(target: Path, fingerprint: str) -> bool:
+    marker = target.with_suffix(".glb.bound")
+    return target.is_file() and marker.is_file() and marker.read_text(encoding="utf-8") == fingerprint
+
+
+def model_key(path: Path, pack_id: str) -> str:
+    """Ignore engine export folders without changing established KayKit card IDs."""
+    if pack_id.startswith("kaykit-"):
+        return kaykit.canonical_key(path)
+    engines = {"unity", "unreal", "godot", "ue"}
+    formats = {"fbx", "glb", "gltf", "obj", "blend", "blender"}
+    parts = []
+    for part in path.parts[:-1]:
+        words = [word for word in kaykit.slug(part).split("-") if word]
+        if (len(words) > 1 and words[0] in formats) or set(words) <= engines:
+            continue
+        parts.append(part)
+    return kaykit.canonical_key(Path(*parts, path.name))
+
+
 def plan_pack(manifest: dict, extracted: Path, glb_dir: str = GLB_DIR) -> list[SourcePlan]:
     """Group a pack's extracted tree by canonical key and pick the file that represents each key.
 
@@ -113,15 +155,40 @@ def plan_pack(manifest: dict, extracted: Path, glb_dir: str = GLB_DIR) -> list[S
     discovery treats them: silently picking one loses a model.
     """
     pack_id, version = manifest["id"], manifest["current"]
+    is_unity = any((extracted.parent / "originals").glob("*.unitypackage"))
+    fingerprint = unity_fingerprint(extracted) if is_unity else ""
     candidates: dict[str, list[Path]] = {}
     for path in extracted.rglob("*"):
-        if not path.is_file() or path.suffix.lower() not in MODEL_EXTS | SOURCE_EXTS:
+        if not path.is_file() or path.suffix.lower() not in MODEL_EXTS | SOURCE_EXTS or is_helper(path):
             continue
-        candidates.setdefault(kaykit.canonical_key(path.relative_to(extracted)), []).append(path)
+        relative = path.relative_to(extracted)
+        key_path = Path(*relative.parts[1:]) if relative.parts[0] == UNITY_GLB_DIR.name else relative
+        candidates.setdefault(model_key(key_path, pack_id), []).append(path)
     plans: list[SourcePlan] = []
     for key, paths in sorted(candidates.items()):
         paths.sort(key=lambda item: item.as_posix().lower())
+        # Unity output has a dedicated directory so neither vendor GLBs nor older
+        # output of uncertain origin is overwritten.
+        if is_unity:
+            sources = [path for path in paths if path.suffix.lower() in SOURCE_EXTS]
+            managed = extracted / UNITY_GLB_DIR / Path(key).with_suffix(".glb")
+            if len(sources) == 1:
+                if binding_current(managed, fingerprint):
+                    plans.append(SourcePlan(pack_id, version, key, managed.relative_to(extracted), None,
+                                            tuple(path.relative_to(extracted) for path in paths if path != managed)))
+                else:
+                    plans.append(SourcePlan(pack_id, version, key, sources[0].relative_to(extracted),
+                                            managed.relative_to(extracted)))
+                continue
         models = [path for path in paths if path.suffix.lower() in MODEL_EXTS]
+        # Old conversions under glb/ can have the former engine-folder key. Prefer
+        # a vendor model when that generated file's original source is present.
+        vendor_models = [path for path in models if path.relative_to(extracted).parts[0] != glb_dir]
+        if vendor_models and not pack_id.startswith("kaykit-"):
+            source_keys = {kaykit.canonical_key(path.relative_to(extracted)) for path in paths
+                           if path.suffix.lower() in SOURCE_EXTS}
+            models = [path for path in models if path in vendor_models or
+                      kaykit.canonical_key(path.relative_to(extracted)) not in source_keys]
         # glTF is canonical when a pack ships both: it carries external resources the card records.
         canonical_models = [path for path in models if path.suffix.lower() == ".gltf"] or models
         chosen = _single(canonical_models) if canonical_models else None
@@ -169,7 +236,7 @@ def conversion_argv(script: Path, source: Path, target: Path, *, scale: float = 
                     blender: str = "blender") -> list[str]:
     """Blender argv for one conversion. `--python-exit-code 1` must precede `--python`."""
     argv = [blender, "--background", "--factory-startup", "--python-exit-code", "1",
-            "--python", str(script), "--",
+            "--python-use-system-env", "--python", str(script), "--",
             "--input", str(source), "--output", str(target), "--scale", f"{scale:g}"]
     if normalize:
         argv.append("--normalize")

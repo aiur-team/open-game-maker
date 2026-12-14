@@ -6,7 +6,7 @@
     "font": "Lilita One",
     "color": "#fabd2f",
     "badge": "",
-    "tagline": "Build a dungeon, fill it with goblins, then fight your way out.",
+    "tagline": "Build a dungeon and escape.",
     "genres": ["RPG", "Battle"],
     "vibe": ["Cozy", "Epic"],
     "art": "Toy 3D",
@@ -26,44 +26,37 @@
       {
         "key": "rpg",
         "label": "RPG",
-        "kind": "genre",
-        "color": "hsl(47 72% 66%)"
+        "kind": "genre"
       },
       {
         "key": "battle",
         "label": "Battle",
-        "kind": "genre",
-        "color": "hsl(165 72% 66%)"
+        "kind": "genre"
       },
       {
         "key": "cozy",
         "label": "Cozy",
-        "kind": "vibe",
-        "color": "hsl(180 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "epic",
         "label": "Epic",
-        "kind": "vibe",
-        "color": "hsl(210 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "toy3d",
         "label": "Toy 3D",
-        "kind": "art",
-        "color": "hsl(198 72% 66%)"
+        "kind": "art"
       },
       {
         "key": "dungeon",
         "label": "Dungeon",
-        "kind": "world",
-        "color": "hsl(0 72% 66%)"
+        "kind": "world"
       },
       {
         "key": "solo",
         "label": "Solo",
-        "kind": "players",
-        "color": "hsl(0 72% 66%)"
+        "kind": "players"
       }
     ]
   },
@@ -74,7 +67,7 @@
     "font": "Press Start 2P",
     "color": "#b8bb26",
     "badge": "",
-    "tagline": "Hop, bop and collect every coin in the Greenwood.",
+    "tagline": "Collect coins in Greenwood.",
     "genres": ["Platformer"],
     "vibe": ["Cute", "Retro"],
     "art": "16-bit pixel",
@@ -94,38 +87,32 @@
       {
         "key": "platformer",
         "label": "Platformer",
-        "kind": "genre",
-        "color": "hsl(189 72% 66%)"
+        "kind": "genre"
       },
       {
         "key": "cute",
         "label": "Cute",
-        "kind": "vibe",
-        "color": "hsl(90 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "retro",
         "label": "Retro",
-        "kind": "vibe",
-        "color": "hsl(0 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "bit16",
         "label": "16-bit pixel",
-        "kind": "art",
-        "color": "hsl(66 72% 66%)"
+        "kind": "art"
       },
       {
         "key": "forest",
         "label": "Forest",
-        "kind": "world",
-        "color": "hsl(30 72% 66%)"
+        "kind": "world"
       },
       {
         "key": "solo",
         "label": "Solo",
-        "kind": "players",
-        "color": "hsl(0 72% 66%)"
+        "kind": "players"
       }
     ]
   },
@@ -136,7 +123,7 @@
     "font": "Bungee",
     "color": "#83a598",
     "badge": "",
-    "tagline": "Island-hopping dogfights over a pixel sea.",
+    "tagline": "Dogfights over a pixel sea.",
     "genres": ["Shooter"],
     "vibe": ["Retro", "Epic"],
     "art": "16-bit pixel",
@@ -156,44 +143,37 @@
       {
         "key": "shooter",
         "label": "Shooter",
-        "kind": "genre",
-        "color": "hsl(0 72% 66%)"
+        "kind": "genre"
       },
       {
         "key": "retro",
         "label": "Retro",
-        "kind": "vibe",
-        "color": "hsl(0 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "epic",
         "label": "Epic",
-        "kind": "vibe",
-        "color": "hsl(210 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "bit16",
         "label": "16-bit pixel",
-        "kind": "art",
-        "color": "hsl(66 72% 66%)"
+        "kind": "art"
       },
       {
         "key": "ocean",
         "label": "Ocean",
-        "kind": "world",
-        "color": "hsl(120 72% 66%)"
+        "kind": "world"
       },
       {
         "key": "solo",
         "label": "Solo",
-        "kind": "players",
-        "color": "hsl(0 72% 66%)"
+        "kind": "players"
       },
       {
         "key": "coop",
         "label": "Co-op 2",
-        "kind": "players",
-        "color": "hsl(47 72% 66%)"
+        "kind": "players"
       }
     ]
   },
@@ -204,7 +184,7 @@
     "font": "Bungee",
     "color": "#fbf1c7",
     "badge": "",
-    "tagline": "Carve the slalom. Outrun the yeti.",
+    "tagline": "Ski fast. Outrun the yeti.",
     "genres": ["Racing", "Sports"],
     "vibe": ["Funny", "Retro"],
     "art": "16-bit pixel",
@@ -224,50 +204,42 @@
       {
         "key": "racing",
         "label": "Racing",
-        "kind": "genre",
-        "color": "hsl(94 72% 66%)"
+        "kind": "genre"
       },
       {
         "key": "sports",
         "label": "Sports",
-        "kind": "genre",
-        "color": "hsl(71 72% 66%)"
+        "kind": "genre"
       },
       {
         "key": "funny",
         "label": "Funny",
-        "kind": "vibe",
-        "color": "hsl(270 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "retro",
         "label": "Retro",
-        "kind": "vibe",
-        "color": "hsl(0 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "bit16",
         "label": "16-bit pixel",
-        "kind": "art",
-        "color": "hsl(66 72% 66%)"
+        "kind": "art"
       },
       {
         "key": "snow",
         "label": "Snow",
-        "kind": "world",
-        "color": "hsl(210 72% 66%)"
+        "kind": "world"
       },
       {
         "key": "solo",
         "label": "Solo",
-        "kind": "players",
-        "color": "hsl(0 72% 66%)"
+        "kind": "players"
       },
       {
         "key": "versus",
         "label": "Versus 2",
-        "kind": "players",
-        "color": "hsl(94 72% 66%)"
+        "kind": "players"
       }
     ]
   },
@@ -278,7 +250,7 @@
     "font": "Bungee",
     "color": "#b8bb26",
     "badge": "",
-    "tagline": "Turn-based skirmishes on a pocket-sized map.",
+    "tagline": "Pocket turn-based skirmishes.",
     "genres": ["Strategy", "Battle"],
     "vibe": ["Cool", "Retro"],
     "art": "16-bit pixel",
@@ -298,56 +270,47 @@
       {
         "key": "strategy",
         "label": "Strategy",
-        "kind": "genre",
-        "color": "hsl(118 72% 66%)"
+        "kind": "genre"
       },
       {
         "key": "battle",
         "label": "Battle",
-        "kind": "genre",
-        "color": "hsl(165 72% 66%)"
+        "kind": "genre"
       },
       {
         "key": "cool",
         "label": "Cool",
-        "kind": "vibe",
-        "color": "hsl(60 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "retro",
         "label": "Retro",
-        "kind": "vibe",
-        "color": "hsl(0 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "bit16",
         "label": "16-bit pixel",
-        "kind": "art",
-        "color": "hsl(66 72% 66%)"
+        "kind": "art"
       },
       {
         "key": "forest",
         "label": "Forest",
-        "kind": "world",
-        "color": "hsl(30 72% 66%)"
+        "kind": "world"
       },
       {
         "key": "solo",
         "label": "Solo",
-        "kind": "players",
-        "color": "hsl(0 72% 66%)"
+        "kind": "players"
       },
       {
         "key": "versus",
         "label": "Versus 2",
-        "kind": "players",
-        "color": "hsl(94 72% 66%)"
+        "kind": "players"
       },
       {
         "key": "online",
         "label": "Online",
-        "kind": "players",
-        "color": "hsl(141 72% 66%)"
+        "kind": "players"
       }
     ]
   },
@@ -358,7 +321,7 @@
     "font": "Lilita One",
     "color": "#83a598",
     "badge": "",
-    "tagline": "A frog mail carrier on a rainy island.",
+    "tagline": "An island frog delivers mail.",
     "genres": ["Adventure"],
     "vibe": ["Cozy"],
     "art": "16-bit pixel",
@@ -379,32 +342,27 @@
       {
         "key": "adventure",
         "label": "Adventure",
-        "kind": "genre",
-        "color": "hsl(24 72% 66%)"
+        "kind": "genre"
       },
       {
         "key": "cozy",
         "label": "Cozy",
-        "kind": "vibe",
-        "color": "hsl(180 72% 66%)"
+        "kind": "vibe"
       },
       {
         "key": "bit16",
         "label": "16-bit pixel",
-        "kind": "art",
-        "color": "hsl(66 72% 66%)"
+        "kind": "art"
       },
       {
         "key": "ocean",
         "label": "Ocean",
-        "kind": "world",
-        "color": "hsl(120 72% 66%)"
+        "kind": "world"
       },
       {
         "key": "solo",
         "label": "Solo",
-        "kind": "players",
-        "color": "hsl(0 72% 66%)"
+        "kind": "players"
       }
     ]
   }

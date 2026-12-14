@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
+import sharp from 'sharp';
 
 import { captureMetadataPath } from '../src/look/run-provenance.js';
 import { gm, tempDir } from './helpers.js';
@@ -298,6 +299,65 @@ describe('gm look check', { timeout: 60_000 }, () => {
 });
 
 describe('changed look checks', { timeout: 60_000 }, () => {
+  it('replays a declared profile from verified scope images in a fresh checkout', async () => {
+    const root = game({ commitStills: false });
+    git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const base = git(root, 'rev-parse', 'HEAD').trim();
+    mkdirSync(join(root, 'review'), { recursive: true });
+    mkdirSync(join(root, 'look'), { recursive: true });
+    writeFileSync(join(root, '.gitignore'), '*.png\nlook/*.json\n');
+    const image = await sharp(
+      Buffer.from(
+        '<svg width="140" height="140" xmlns="http://www.w3.org/2000/svg"><rect width="140" height="140" fill="#191919"/><circle cx="70" cy="70" r="48" fill="#1e1e1e"/><path d="M 45 29 A 48 48 0 0 1 95 29 M 45 111 A 48 48 0 0 0 95 111" fill="none" stroke="#5d5d5d" stroke-width="3"/></svg>',
+      ),
+    )
+      .png()
+      .toBuffer();
+    writeFileSync(join(root, 'design/target.png'), image);
+    writeFileSync(join(root, STILL), image);
+    writeFileSync(join(root, 'review/decisions.json'), '{"screens":{"play":{"target":"design/target.png"}}}');
+    writeFileSync(
+      join(root, 'design/look-profiles.json'),
+      JSON.stringify([
+        {
+          screen: 'play',
+          reference: 'design/target.png',
+          render: STILL,
+          shape: 'circle',
+          refBox: [22, 22, 96, 96],
+          candBox: [22, 22, 96, 96],
+        },
+      ]),
+    );
+    writeFileSync(join(root, 'look/play.sheet.png'), 'sheet');
+    const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
+    writeFileSync(
+      join(root, 'look/play.sheet.png.json'),
+      JSON.stringify({ sheet: hash('sheet'), target: hash(image), still: hash(image) }),
+    );
+    commit(root);
+    capture(root, STILL);
+    await look(root, 'sheet-profile', { answer: 'VERDICT: pass' }, ['look/play.sheet.png']);
+    await look(root, 'still-profile', { answer: 'VERDICT: pass' }, [STILL]);
+    expect((await gm(['look', 'scope', 'add', 'play', '--still', STILL], { cwd: root })).code).toBe(0);
+    git(root, 'add', 'design/look-scope.json');
+    git(root, 'commit', '-qm', 'record scope');
+    const clone = tempDir('gm-look-profile-clone-');
+    git(clone, 'clone', '-q', root, '.');
+    const result = await gm(['look', 'check', '--changed', base, '--json'], { cwd: clone });
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.out[0]!).stills).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: 'design/look-profiles.json', status: 'pass' })]),
+    );
+    const prior = git(clone, 'rev-parse', 'HEAD').trim();
+    const manifest = join(clone, 'design/look-profiles.json');
+    writeFileSync(manifest, `${readFileSync(manifest, 'utf8')}\n`);
+    git(clone, 'add', 'design/look-profiles.json');
+    git(clone, 'commit', '-qm', 'change profile');
+    const changed = await gm(['look', 'check', '--changed', prior, '--json'], { cwd: clone });
+    expect(changed.code).toBe(1);
+    expect(changed.out[0]).toContain('profile changes need refreshed evidence');
+  });
   it('fails closed for visual paths without a scope and permits nonvisual changes', async () => {
     const root = game();
     const base = git(root, 'rev-parse', 'HEAD').trim();
@@ -795,6 +855,161 @@ describe('changed look checks', { timeout: 60_000 }, () => {
 describe('gm look check with approved targets', { timeout: 60_000 }, () => {
   const SHEET = 'look/select.sheet.png';
 
+  it('does not require refreshed scope for pending-only profile changes', async () => {
+    const root = game();
+    mkdirSync(join(root, 'review'));
+    writeFileSync(join(root, 'review/decisions.json'), JSON.stringify({ screens: { select: { target: null } } }));
+    writeFileSync(
+      join(root, 'design/look-scope.json'),
+      JSON.stringify({ source: git(root, 'rev-parse', 'HEAD').trim(), inputs: {}, screens: {} }),
+    );
+    commit(root);
+    const base = git(root, 'rev-parse', 'HEAD').trim();
+    writeFileSync(
+      join(root, 'design/look-profiles.json'),
+      JSON.stringify([
+        {
+          screen: 'select',
+          shape: 'circle',
+          reference: 'old.png',
+          render: STILL,
+          refBox: [0, 0, 10, 10],
+          candBox: [0, 0, 10, 10],
+        },
+      ]),
+    );
+    commit(root);
+    const result = await gm(['look', 'check', '--changed', base], { cwd: root });
+    expect(result.code).toBe(0);
+    expect(result.err.join('\n')).not.toContain('profile changes need refreshed evidence');
+  });
+
+  it('still requires non-pending scope for a shared visual change', async () => {
+    const root = game();
+    const base = git(root, 'rev-parse', 'HEAD').trim();
+    mkdirSync(join(root, 'review'));
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'review/decisions.json'), JSON.stringify({ screens: { select: { target: null } } }));
+    writeFileSync(join(root, 'src/game.ts'), 'export const game = 1;');
+    const blob = git(root, 'hash-object', 'src/game.ts').trim();
+    writeFileSync(
+      join(root, 'design/look-scope.json'),
+      JSON.stringify({ source: base, inputs: { 'src/game.ts': blob }, screens: { select: {} } }),
+    );
+    commit(root);
+    const result = await gm(['look', 'check', '--changed', base], { cwd: root });
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('visual changes need a ticket scope');
+  });
+
+  it('does not require a visual scope for changes to a pending screen', async () => {
+    const root = game();
+    const base = git(root, 'rev-parse', 'HEAD').trim();
+    mkdirSync(join(root, 'review'));
+    mkdirSync(join(root, 'src/screens'), { recursive: true });
+    writeFileSync(join(root, 'review/decisions.json'), JSON.stringify({ screens: { select: { target: null } } }));
+    writeFileSync(join(root, 'src/screens/select.ts'), 'export const select = 1;');
+    commit(root);
+    const result = await gm(['look', 'check', '--changed', base], { cwd: root });
+    expect(result.code).toBe(0);
+    expect(result.err.join('\n')).toContain('pending look target for "select"');
+  });
+
+  it('skips old scope evidence for a pending screen in changed checks', async () => {
+    const root = game();
+    const base = git(root, 'rev-parse', 'HEAD').trim();
+    mkdirSync(join(root, 'review'));
+    writeFileSync(join(root, 'review/decisions.json'), JSON.stringify({ screens: { select: { target: null } } }));
+    writeFileSync(
+      join(root, 'design/look-scope.json'),
+      JSON.stringify({ source: base, inputs: {}, screens: { select: {} } }),
+    );
+    commit(root);
+    const result = await gm(['look', 'check', '--changed', base], { cwd: root });
+    expect(result.err.join('\n')).not.toContain('invalid scope evidence for "select"');
+    expect(result.err.join('\n')).toContain('pending look target for "select"');
+  });
+
+  it('lists null targets as pending without requiring a sheet', async () => {
+    const root = game();
+    mkdirSync(join(root, 'review'));
+    writeFileSync(
+      join(root, 'review/decisions.json'),
+      JSON.stringify({ screens: { select: { target: null, provisional: { owner: 'team', until: 'mock' } } } }),
+    );
+    await look(root, 'still', { answer: 'VERDICT: pass' });
+    const result = await gm(['look', 'check'], { cwd: root });
+    expect(result.code).toBe(0);
+    expect([...result.out, ...result.err].join('\n')).toContain('pending look target for "select"');
+  });
+
+  it('defers control profiles for a pending screen', async () => {
+    const root = game();
+    mkdirSync(join(root, 'review'));
+    writeFileSync(join(root, 'review/decisions.json'), JSON.stringify({ screens: { select: { target: null } } }));
+    writeFileSync(
+      join(root, 'design/look-profiles.json'),
+      JSON.stringify([
+        {
+          screen: 'select',
+          shape: 'circle',
+          reference: 'old.png',
+          render: STILL,
+          refBox: [0, 0, 10, 10],
+          candBox: [0, 0, 10, 10],
+        },
+      ]),
+    );
+    await look(root, 'still', { answer: 'VERDICT: pass' });
+    const result = await gm(['look', 'check', '--all'], { cwd: root });
+    expect(result.code).toBe(0);
+    expect(result.err.join('\n')).toContain('control profile pending an approved target');
+  });
+
+  it('does not count a pending target as look evidence', async () => {
+    const root = game();
+    rmSync(join(root, STILL));
+    commit(root);
+    mkdirSync(join(root, 'review'));
+    writeFileSync(join(root, 'review/decisions.json'), JSON.stringify({ screens: { select: { target: null } } }));
+    const result = await gm(['look', 'check'], { cwd: root });
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('no tN.png stills to judge');
+  });
+
+  it('rejects retired registry targets and explicit sheet overrides', async () => {
+    const root = game();
+    mkdirSync(join(root, 'review'));
+    const decisions = join(root, 'review/decisions.json');
+    writeFileSync(
+      decisions,
+      JSON.stringify({ screens: { select: { target: 'old.png' } }, retired_targets: ['old.png'] }),
+    );
+    await look(root, 'still', { answer: 'VERDICT: pass' });
+    const check = await gm(['look', 'check'], { cwd: root });
+    expect(check.code).toBe(1);
+    expect(check.err.join('\n')).toContain('retired target');
+    const sheet = await gm(['look', 'sheet', 'select', '--still', STILL, '--target', './old.png'], { cwd: root });
+    expect(sheet.code).toBe(2);
+    expect(sheet.err.join('\n')).toContain('retired');
+  });
+
+  it('rejects a symlink alias of a retired target', async () => {
+    const root = game();
+    mkdirSync(join(root, 'review'));
+    writeFileSync(join(root, 'old.png'), 'retired');
+    symlinkSync('old.png', join(root, 'alias.png'));
+    writeFileSync(
+      join(root, 'review/decisions.json'),
+      JSON.stringify({ screens: { select: { target: 'alias.png' } }, retired_targets: ['old.png'] }),
+    );
+    await look(root, 'still', { answer: 'VERDICT: pass' });
+    expect((await gm(['look', 'check'], { cwd: root })).err.join('\n')).toContain('retired target');
+    expect(
+      (await gm(['look', 'sheet', 'select', '--still', STILL, '--target', 'alias.png'], { cwd: root })).err.join('\n'),
+    ).toContain('retired');
+  });
+
   it('requires each target file to be recorded before accepting its judged sheet', async () => {
     const root = game();
     const target = 'design/flow/screens/target/play.png';
@@ -873,6 +1088,7 @@ describe('gm look check with approved targets', { timeout: 60_000 }, () => {
     expect(mismatch.err[0]).toMatch(new RegExp(`^fail ${SHEET}: VERDICT: fail in looks/sheet-`));
     expect(mismatch.err[0]).toContain('The board is missing; the render shows it.');
     expect(match.code).toBe(0);
+    expect(match.err).toContain('unchecked: no control profiles declared in design/look-profiles.json');
   });
 
   it('a new sheet needs a new look: an answer for the old bytes does not cover it', async () => {

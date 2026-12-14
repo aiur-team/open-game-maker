@@ -1,0 +1,61 @@
+--- auto-update.sh
++++ auto-update.sh
+@@ -99 +99,18 @@
+-  [ $DRY = 1 ] && { log "open-games: would run bump-core.sh"; return; }
++  local request="$E/.core-bump-request" target ticket reason core pin diff_status request_id recorded_id recorded_core tmp merged_commit pin_json path expected index inventory_changed=0
++  local -a vendored_paths
++  [ -f "$request" ] || return
++  [ $DRY = 1 ] && { log "open-games: would run requested bump-core.sh"; return; }
++  read -r target ticket reason < "$request" || { log "open-games: invalid core bump request"; return; }
++  if [[ ! "$target" =~ ^(main|[0-9a-fA-F]{40})$ || ! "$ticket" =~ ^[0-9]+$ || -z "$reason" ]]; then
++    log "open-games: invalid core bump request"; return
++  fi
++  request_id=$(sha256sum "$request" | cut -d' ' -f1)
++  if [ -f "$E/.core-bump-active" ]; then read -r recorded_id recorded_core < "$E/.core-bump-active" || :; fi
++  if [ "$request_id" = "${recorded_id:-}" ] && [[ "${recorded_core:-}" =~ ^[0-9a-f]{40}$ ]]; then
++    core=$recorded_core
++  else
++    if [ "$target" = main ]; then target=HEAD; fi
++    core=$(git -C "$STACK" rev-parse --verify "$target^{commit}" 2>/dev/null) || { log "open-games: requested core is unavailable"; return; }
++    tmp=$(mktemp "$E/.core-bump-active.XXXXXX") || return
++    printf '%s %s\n' "$request_id" "$core" > "$tmp" && mv -f "$tmp" "$E/.core-bump-active" || { rm -f "$tmp"; return; }
++  fi
+@@ -104 +121 @@
+-  local core pr mg; core=$(git -C "$STACK" rev-parse HEAD); read -r pr mg < <(gh pr view executor/core-bump -R its-everdred/open-games --json number,state,mergeable -q 'select(.state=="OPEN")|"\(.number) \(.mergeable)"' 2>/dev/null)
++  local pr mg; read -r pr mg < <(gh pr view executor/core-bump -R its-everdred/open-games --json number,state,mergeable -q 'select(.state=="OPEN")|"\(.number) \(.mergeable)"' 2>/dev/null)
+@@ -109,0 +127,35 @@
++  pin_json=$(git -C "$OG" show refs/remotes/bump-base/main:vendor/core.json 2>/dev/null) || { log "open-games: cannot read core pin"; return; }
++  pin=$(printf '%s' "$pin_json" | node -e 'let s=""; process.stdin.on("data", x => s += x); process.stdin.on("end", () => { try { process.stdout.write(JSON.parse(s).core.sha || ""); } catch { process.exitCode = 1; } });') || { log "open-games: cannot read core pin"; return; }
++  [[ "$pin" =~ ^[0-9a-f]{40}$ ]] || { log "open-games: invalid core pin"; return; }
++  if [ "$pin" = "$core" ]; then
++    # Only a merged bump consumes the request; an already-pinned target alone is not proof.
++    merged_commit=$(gh pr view executor/core-bump -R its-everdred/open-games --json state,mergeCommit -q 'select(.state=="MERGED")|.mergeCommit.oid' 2>/dev/null)
++    if [[ "$merged_commit" =~ ^[0-9a-f]{40}$ ]] &&
++      gh api "repos/its-everdred/open-games/contents/vendor/core.json?ref=$merged_commit" --jq .content 2>/dev/null | base64 -d 2>/dev/null | grep -q "\"sha\": *\"$core\""; then
++      rm -f "$request" "$E/.core-bump-active"
++      log "open-games: requested core bump merged; request consumed"
++    else
++      log "open-games: requested core already pinned; request retained"
++    fi
++    return
++  fi
++  vendored_paths=(packages/aiur-client packages/asset-cards packages/asset-measure packages/asset-previews packages/blob-store packages/config packages/contracts packages/design-log packages/game-repo-template packages/gm-cli packages/gm-verify packages/iframe-bridge packages/sdk packages/pack-adapters/kaykit packages/pack-adapters/smallscaleint)
++  # New vendored packages need review; compare all packages until the inventory is updated.
++  if ! printf '%s' "$pin_json" | node -e 'let s=""; process.stdin.on("data", x => s += x); process.stdin.on("end", () => { try { const known = new Set(["@gm/sdk", "@gm/pack-kaykit", "@gm/pack-smallscaleint", ..."aiur-client asset-cards asset-measure asset-previews blob-store config contracts design-log game-repo-template gm-cli gm-verify iframe-bridge".split(" ").map(x => "@ogm/" + x)]); const names = Object.keys(JSON.parse(s).core.packages); if (names.length !== known.size || names.some(x => !known.has(x))) process.exitCode = 1; } catch { process.exitCode = 1; } });'; then
++    inventory_changed=1
++  fi
++  if [ "$inventory_changed" = 0 ]; then
++    local -a vendored_names=(@ogm/aiur-client @ogm/asset-cards @ogm/asset-measure @ogm/asset-previews @ogm/blob-store @ogm/config @ogm/contracts @ogm/design-log @ogm/game-repo-template @ogm/gm-cli @ogm/gm-verify @ogm/iframe-bridge @gm/sdk @gm/pack-kaykit @gm/pack-smallscaleint)
++    for index in "${!vendored_paths[@]}"; do
++      path=${vendored_paths[$index]}; expected=${vendored_names[$index]}
++      if ! git -C "$STACK" show "$pin:$path/package.json" 2>/dev/null | grep -qF "\"name\": \"$expected\""; then inventory_changed=1; break; fi
++    done
++  fi
++  if [ "$inventory_changed" = 1 ]; then
++    vendored_paths=(packages apps services tools skills templates games/samplers)
++    log "open-games: vendored inventory changed; comparing all workspace roots"
++  fi
++  git -C "$STACK" diff --quiet "$pin" "$core" -- "${vendored_paths[@]}"
++  diff_status=$?
++  if [ "$diff_status" = 0 ]; then log "open-games: no vendored package changes; bump skipped"; return; fi
++  if [ "$diff_status" != 1 ]; then log "open-games: cannot compare requested core to pin"; return; fi

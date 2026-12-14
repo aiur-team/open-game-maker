@@ -8,7 +8,7 @@ export type WorkerReview =
   | { kind: 'preview'; gameId: string; gameTitle?: string; preview: Preview; round: Round }
   | { kind: 'standalone-preview'; gameId: string; gameTitle?: string; preview: Preview };
 
-type Game = { id: string; title?: string; slug?: string | null };
+type Game = { id: string; title?: string; slug?: string | null; ownerId?: string };
 
 // Gameplay rounds are represented by their playable preview; the rounds endpoint excludes them.
 export function useWorkerReviews(games: readonly Game[], creatorId?: string) {
@@ -37,7 +37,7 @@ export function useWorkerReviews(games: readonly Game[], creatorId?: string) {
     const previews = queries[index * 2 + 1]?.data as { previews: Preview[] } | undefined;
     return [
       ...(rounds?.rounds ?? [])
-        .filter((round) => !round.buildId || !queries[index * 2 + 1]?.isPending)
+        .filter((round) => !round.buildId || round.buildId === `live-${round.id}` || !queries[index * 2 + 1]?.isPending)
         .map((round): WorkerReview => {
           const preview = previews?.previews.find(
             (item) => item.ticket === round.ticket && item.buildId === round.buildId,

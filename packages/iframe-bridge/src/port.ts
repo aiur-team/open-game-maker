@@ -1,22 +1,31 @@
-import { BRIDGE_MAX_BYTES, BRIDGE_MAX_MSGS_PER_S, type Envelope } from '@ogm/contracts/bridge';
+import {
+  BRIDGE_MAX_BYTES,
+  BRIDGE_MAX_MSGS_PER_S,
+  REPORT_CAPTURE_MAX_CHARS,
+  type Envelope,
+} from '@ogm/contracts/bridge';
 import { BridgeError } from './errors.js';
 import { TokenBucket } from './limits.js';
 import type { Bridge, BridgeStats, Validator } from './types.js';
 
 // prettier-ignore
-export interface PortOptions { validate: Validator; onMessage: (env: Envelope<string, unknown>) => void; now?: () => number; }
+export interface PortOptions { validate: Validator; onMessage: (env: Envelope<string, unknown>) => void; now?: () => number; allowLargeScene?: boolean; }
 // prettier-ignore
 interface HandshakeOptions extends PortOptions { localWindow: Window; origin: string; source?: MessageEventSource | null; cleanup?: () => void; }
 // prettier-ignore
-type Pending = { resolve: (value: unknown) => void; reject: (error: BridgeError) => void; timer: ReturnType<typeof setTimeout>; };
+type Pending = { resolve: (value: unknown) => void; reject: (error: BridgeError) => void; timer: ReturnType<typeof setTimeout>; type: string; };
 type Drop = keyof BridgeStats['dropped'];
 const zeroStats = (): BridgeStats => ({ dropped: { tooLarge: 0, rateLimited: 0, invalid: 0 }, sent: 0, received: 0 });
+const captureLimit = REPORT_CAPTURE_MAX_CHARS + 1024;
+/** Saved tile grids and object maps can outgrow the ordinary envelope limit. */
+export const LARGE_SCENE_MAX_CHARS = 16 * 1024 * 1024;
 
 // prettier-ignore
 export class PortBridge implements Bridge {
   readonly ready: Promise<void>;
   private readonly state = zeroStats();
   private readonly bucket = new TokenBucket(BRIDGE_MAX_MSGS_PER_S, BRIDGE_MAX_MSGS_PER_S);
+  private readonly largeMessageBucket = new TokenBucket(6, 6);
   private readonly pending = new Map<string, Pending>();
   private port: MessagePort | undefined;
   private settled = false;
@@ -49,7 +58,9 @@ export class PortBridge implements Bridge {
   send(env: Envelope<string, unknown>): void {
     if (!this.port) throw new BridgeError(this.closed ? 'closed' : 'not_ready');
     const data = JSON.stringify(env);
-    if (data.length > BRIDGE_MAX_BYTES) throw new BridgeError('too_large');
+    const limit = env.t === 'editor.scene.load' && env.replyTo === undefined ? LARGE_SCENE_MAX_CHARS
+      : env.t === 'capture.frame' && env.replyTo ? captureLimit : BRIDGE_MAX_BYTES;
+    if (data.length > limit) throw new BridgeError('too_large');
     this.port.postMessage(data);
     this.state.sent += 1;
   }
@@ -60,7 +71,7 @@ export class PortBridge implements Bridge {
         this.pending.delete(env.id);
         reject(new BridgeError('timeout'));
       }, timeoutMs);
-      this.pending.set(env.id, { resolve: resolve as (value: unknown) => void, reject, timer });
+      this.pending.set(env.id, { resolve: resolve as (value: unknown) => void, reject, timer, type: env.t });
       try { this.send(env); }
       catch (error) {
         clearTimeout(timer);
@@ -86,11 +97,24 @@ export class PortBridge implements Bridge {
   private receive(data: unknown): void {
     if (this.closed) return;
     if (typeof data !== 'string') return this.drop('invalid');
-    if (data.length > BRIDGE_MAX_BYTES) return this.drop('tooLarge');
+    const large = data.length > BRIDGE_MAX_BYTES;
+    const scene = large && this.opts.allowLargeScene === true && data.length <= LARGE_SCENE_MAX_CHARS;
+    const capture = large && data.length <= captureLimit && Array.from(this.pending.values()).some((pending) => pending.type === 'capture.still');
+    if (large && !scene && !capture) return this.drop('tooLarge');
+    if (large && !this.largeMessageBucket.take(this.now())) return this.drop('rateLimited');
     if (!this.bucket.take(this.now())) return this.drop('rateLimited');
     let env: Envelope<string, unknown> | null;
-    try { env = this.opts.validate(JSON.parse(data)); }
-    catch { return this.drop('invalid'); }
+    try {
+      const raw: unknown = JSON.parse(data);
+      if (large) {
+        if (!raw || typeof raw !== 'object') return this.drop('invalid');
+        const { t, replyTo } = raw as Partial<Envelope<string, unknown>>;
+        const isScene = scene && t === 'editor.scene.load' && replyTo === undefined;
+        const isCapture = capture && t === 'capture.frame' && typeof replyTo === 'string' && this.pending.get(replyTo)?.type === 'capture.still';
+        if (!isScene && !isCapture) return this.drop('tooLarge');
+      }
+      env = this.opts.validate(raw);
+    } catch { return this.drop('invalid'); }
     if (!env) return this.drop('invalid');
     this.state.received += 1;
     const request = env.replyTo ? this.pending.get(env.replyTo) : undefined;

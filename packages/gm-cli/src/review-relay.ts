@@ -38,13 +38,26 @@ export async function submitReviewRelay(
     const deadline = Date.now() + 300_000;
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 250));
-      let result: { state?: string; id?: string; round?: number; error?: string };
+      let result: {
+        state?: string;
+        id?: string;
+        round?: number;
+        error?: string;
+        tokenGame?: string;
+        requestedGame?: string;
+      };
       try {
         result = JSON.parse(readFileSync(responseFile, 'utf8')) as typeof result;
       } catch {
         continue;
       }
-      if (result.state === 'failed') throw new CommandError(result.error || 'review submission refused');
+      if (result.state === 'failed') {
+        if (result.error === 'game_mismatch')
+          throw new CommandError(
+            `game_mismatch: token game ${result.tokenGame}, requested game ${result.requestedGame}`,
+          );
+        throw new CommandError(result.error || 'review submission refused');
+      }
       if (result.state === 'done' && result.id === submission.id && Number.isInteger(result.round))
         return JSON.stringify({ id: result.id, round: result.round });
     }

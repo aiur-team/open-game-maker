@@ -11,6 +11,8 @@ const JOB_ID = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 function workspace(): string {
   const root = tempDir('gm-checkpoint-alias-');
   execFileSync('git', ['init', '-q'], { cwd: root });
+  mkdirSync(join(root, '.gm', 'context'), { recursive: true });
+  writeFileSync(join(root, '.gm', 'context', 'ticket'), '71');
   return root;
 }
 
@@ -32,7 +34,8 @@ async function mediaFlags(root: string, options: string[]): Promise<string[]> {
 describe('gm checkpoint alias', () => {
   it('still requests a Command and names the new command', async () => {
     const root = workspace();
-    const media = await mediaFlags(root, ['a', 'b']);
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const media = await mediaFlags(root, ids);
     const result = await gm(
       [
         'checkpoint',
@@ -45,6 +48,7 @@ describe('gm checkpoint alias', () => {
         'a=A',
         '--option',
         'b=B',
+        ...ids.slice(2).flatMap((id) => ['--option', `${id}=${id}`]),
         ...media,
       ],
       { cwd: root },

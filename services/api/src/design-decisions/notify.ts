@@ -39,11 +39,11 @@ export function executorMessage(notice: ExecutorNotice): string {
   if (notice.kind === 'default') {
     const minutes = Math.max(1, Math.round(notice.afterMs / 60_000));
     const waited = `about ${minutes} minute${minutes === 1 ? '' : 's'}`;
-    return `Design decision ${notice.decision.id} took its provisional default after ${waited} without a reply: ${chosen}. Affects ${affects}. Re-plan with gm-new-game-plan if that changes the Build Order.`;
+    return `Design decision ${notice.decision.id} took its provisional default after ${waited} without a reply: ${chosen}. Affects ${affects}. Re-plan with gm-new-game if that changes the Build Order.`;
   }
   const replaces = notice.previous === null ? '' : ` instead of "${labelOf(notice.previous, notice.previous.chosen)}"`;
   const previous = notice.previous === null ? 'the earlier answer' : notice.previous.id;
-  return `Design decision ${notice.decision.id} supersedes ${previous}: ${chosen} now stands${replaces}. Affects ${affects}. Re-plan with gm-new-game-plan.`;
+  return `Design decision ${notice.decision.id} supersedes ${previous}: ${chosen} now stands${replaces}. Affects ${affects}. Re-plan with gm-new-game.`;
 }
 
 // Best effort: the decision is already recorded and the Command answered, so a failed message must never undo either.

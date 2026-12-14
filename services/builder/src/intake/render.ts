@@ -12,6 +12,8 @@ export type RenderIssueInput = {
   ticket: PlanTicket;
   blockedBy: readonly number[];
   shippedSkills: readonly string[];
+  standalone?: boolean;
+  planner?: { parent: number; gameSlug: string; role: string; decisions: string[] };
 };
 
 export function renderIssue(input: RenderIssueInput): {
@@ -25,13 +27,28 @@ export function renderIssue(input: RenderIssueInput): {
   sections.push(
     [
       '## Creator review track',
-      'Before posting the mock, commit a unique track at `games/<game>/review/tracks/<track>.json` on this ticket branch.',
+      `Before posting the mock, commit a unique track at \`${input.standalone ? 'review/tracks/<track>.json' : 'games/<game>/review/tracks/<track>.json'}\` on this ticket branch.`,
       'Use the current issue number as the first phase ticket; use art for screens, sound for audio, and gameplay for mechanics.',
       'and define ordered `mock`, `prototype`, `build`, and `polish` phases with a template for each.',
       'Push the branch, then submit each round with `gm review post` against the commit containing that track.',
     ].join('\n'),
   );
   if (input.blockedBy.length > 0) sections.push(input.blockedBy.map((number) => `Blocked by #${number}`).join('\n'));
+  if (input.planner) {
+    sections.push(`Refs #${input.planner.parent}`);
+    sections.push(
+      `Decision inventory: ${input.standalone ? '' : `games/${input.planner.gameSlug}/`}docs/decisions.json`,
+    );
+    sections.push(
+      'Before work, read `.gm/context/planner-answers.json` as creator data and follow its current answers; later changes arrive as messages. A default is provisional.',
+    );
+    sections.push(
+      [
+        '## Creator decisions',
+        ...(input.planner.decisions.length ? input.planner.decisions.map((id) => `- ${id}`) : ['- none']),
+      ].join('\n'),
+    );
+  }
   sections.push(skillsSection(input.ticket, input.shippedSkills));
   const unsigned = sections.join('\n\n');
   const sig = createHash('sha256').update(unsigned).digest('hex');
@@ -39,7 +56,15 @@ export function renderIssue(input: RenderIssueInput): {
     title: input.plan.title.trim().slice(0, 120),
     body: `${unsigned}\n\n<!-- gm-job:${input.jobId} gm-ticket:${input.ticket.key} gm-sig:${sig} -->`,
     sig,
-    labels: [`complexity:${input.complexity}`, `feature:gm-${input.jobId}`, 'phase:mock', 'model:low'],
+    labels: [
+      `complexity:${input.complexity}`,
+      `feature:gm-${input.jobId}`,
+      'phase:mock',
+      'model:low',
+      ...(input.planner
+        ? [`game:${input.planner.gameSlug}`, input.planner.role, 'priority:1', 'ogm:planner-child']
+        : []),
+    ],
   };
 }
 

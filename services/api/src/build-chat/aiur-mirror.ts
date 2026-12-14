@@ -3,8 +3,8 @@ import type { Sqlite } from '@ogm/db';
 
 import type { LogLine } from '../app/types.js';
 import type { AiurClientResolver, ChatJobDirectory } from '../app/registry.js';
-import { inWorkspace, messageAttachments, mirrorText } from './attachments.js';
-import { getChatRow, insertChatRow, markMirror, pendingMirrors, type MediaSigner } from './store.js';
+import { inWorkspace, messageAttachments, mirrorText, readBlob, type AttachmentRow } from './attachments.js';
+import { getChatRow, insertChatRow, markMirror, pendingMirrors } from './store.js';
 
 export const MIRROR_FAILED_TEXT = "Your message didn't reach the builder; try again.";
 
@@ -12,7 +12,6 @@ export type MirrorDeps = {
   sqlite: Sqlite;
   jobs: () => ChatJobDirectory | null;
   clientFor: () => AiurClientResolver | null;
-  sign: MediaSigner;
   blobStore: BlobStore;
   publish: (jobId: string) => void;
   log: (line: LogLine) => void;
@@ -41,30 +40,63 @@ export function createMirror(deps: MirrorDeps): Mirror {
   const requestTimeoutMs = deps.requestTimeoutMs ?? 15_000;
   const drains = new Map<string, Promise<void>>();
 
-  async function send(id: string): Promise<void> {
+  function fail(row: NonNullable<ReturnType<typeof getChatRow>>, ticket: string): boolean {
+    markMirror(deps.sqlite, row.id, 'failed');
+    insertChatRow(deps.sqlite, {
+      jobId: row.jobId,
+      actor: 'system',
+      kind: 'text',
+      text: MIRROR_FAILED_TEXT,
+      aiur: { ticket },
+    });
+    deps.publish(row.jobId);
+    return true;
+  }
+
+  async function send(id: string): Promise<boolean> {
     const row = getChatRow(deps.sqlite, id);
-    if (row === null || row.mirrorState !== 'pending') return;
+    if (row === null || row.mirrorState !== 'pending') return true;
     const job = await deps.jobs()?.get(row.jobId);
-    if (!job?.aiur) return;
+    if (!job?.aiur) return false;
     const resolveClient = deps.clientFor();
-    if (!resolveClient) return;
+    if (!resolveClient) return false;
     const client = await resolveClient(job.aiur.daemonSlug);
-    if (!client) return;
-    const attachments = messageAttachments(deps.sqlite, row.id);
-    const message =
-      attachments.length > 0
-        ? await mirrorText(row.text, attachments, deps, await inWorkspace(deps.sqlite, row.jobId, attachments))
-        : (row.text ??
-          (row.kind === 'image' && row.mediaHash !== null
-            ? `Creator attached an image: ${await deps.sign(row.mediaHash)}`
-            : null));
-    if (message === null) return;
+    if (!client) return false;
+    let attachments = messageAttachments(deps.sqlite, row.id);
+    if (!attachments.length && row.kind === 'image' && row.mediaHash) {
+      attachments = [
+        {
+          id: row.id,
+          kind: 'image',
+          name: 'image.webp',
+          mime: 'image/webp',
+          bytes: 1,
+          jobId: row.jobId,
+          creatorId: '',
+          messageId: row.id,
+          blobHash: row.mediaHash,
+          createdAt: row.at,
+        } satisfies AttachmentRow,
+      ];
+    }
+    const placed = attachments.length > 0 && (await inWorkspace(deps.sqlite, row.jobId, attachments));
+    const images = [];
+    for (const item of attachments) {
+      if (item.kind !== 'image') continue;
+      const bytes = await readBlob(deps.blobStore, item.blobHash);
+      if (!bytes) return fail(row, job.aiur.ticket);
+      images.push({ name: item.name, mime_type: item.mime, data: bytes.toString('base64') });
+    }
+    const message = attachments.length > 0 ? await mirrorText(row.text, attachments, deps, placed) : row.text;
+    if (message === null) return false;
 
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
-        await client.message(job.aiur.ticket, message, row.id, AbortSignal.timeout(requestTimeoutMs));
+        const signal = AbortSignal.timeout(requestTimeoutMs);
+        if (images.length) await client.message(job.aiur.ticket, message, row.id, signal, images);
+        else await client.message(job.aiur.ticket, message, row.id, signal);
         markMirror(deps.sqlite, id, 'sent');
-        return;
+        return true;
       } catch (error) {
         deps.log({
           event: 'chat-mirror-error',
@@ -76,15 +108,7 @@ export function createMirror(deps: MirrorDeps): Mirror {
         if (attempt < attempts - 1) await sleep(backoff(attempt));
       }
     }
-    markMirror(deps.sqlite, id, 'failed');
-    insertChatRow(deps.sqlite, {
-      jobId: row.jobId,
-      actor: 'system',
-      kind: 'text',
-      text: MIRROR_FAILED_TEXT,
-      aiur: { ticket: job.aiur.ticket },
-    });
-    deps.publish(row.jobId);
+    return fail(row, job.aiur.ticket);
   }
 
   function mirror(id: string): Promise<void> {
@@ -97,7 +121,7 @@ export function createMirror(deps: MirrorDeps): Mirror {
     const task = previous
       .catch(() => {})
       .then(async () => {
-        for (const row of pendingMirrors(deps.sqlite, jobId)) await send(row.id);
+        for (const row of pendingMirrors(deps.sqlite, jobId)) if (!(await send(row.id))) break;
       });
     const tracked = task.finally(() => {
       if (drains.get(jobId) === tracked) drains.delete(jobId);

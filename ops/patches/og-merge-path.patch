@@ -1,0 +1,58 @@
+--- og-batch.sh
++++ og-batch.sh
+@@ -57,2 +57,11 @@
+   fi
++  # core #2407: review media in a game folder fails the release gate after the merge; refuse it here, before it costs the batch a bisect.
++  rm_out=$("$D/og-review-media-guard.sh" "$OG" "$merge_base" "${SHA[$P]}"); rm_rc=$?
++  if [ $rm_rc = 2 ]; then plog "$P" "review-media check failed to read the diff; retry"; fin "$P" 2; continue; fi
++  if [ $rm_rc != 0 ]; then echo "$rm_out" >> "$D/og-merge-$P.log"; plog "$P" "review media committed under games/*/review/; not merged"
++    ct=$(ticket "$P")
++    if [ -n "$ct" ]; then
++      timeout 60 gh issue view "$ct" -R $R --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked" or startswith("hold:"))' 2>/dev/null | grep -q true || "$D/og-rework.sh" "$ct" "Your PR #$P commits review media into the game folder, which the release gate refuses at publish (it would block every publish of the game). Move these files to assets-local/review/<game>/, link them from the PR, remove them from the branch with git rm --cached, push, and mark the PR ready: $(echo "$rm_out" | sed -n 's/^== review-media FAIL \([^ ]*\) .*/\1/p' | head -8 | xargs)"
++    fi
++    fin "$P" 1; continue; fi
+   if git -C "$W0" -c user.name=ci -c user.email=ci@local merge -q --no-ff --no-edit "${SHA[$P]}" >/dev/null 2>&1; then inb+=("$P"); continue; fi
+@@ -171,2 +180,5 @@
+ echo "selection: publish games=[$(echo "$pubg" | xargs)]"
++# core #2407: publish at the batch's last merge commit (it contains the earlier ones); og-publish.sh fetches until main has it.
++if [ ${#merged[@]} -gt 0 ]; then export OG_PUBLISH_SHA=$(timeout 60 gh pr view "${merged[-1]}" -R $R --json mergeCommit -q .mergeCommit.oid 2>/dev/null)
++  [ -n "$OG_PUBLISH_SHA" ] && echo "publish at merge ${OG_PUBLISH_SHA:0:9} or later" || echo "merge commit of #${merged[-1]} unknown: publishing whatever main is"; fi
+ # Every touched game publishes, deletions included: #948 (gm.manifest.json +0 -4) left Blobs unpublished for 5 h under select(.additions>0) (2026-11-23).
+--- og-local-ci.sh
++++ og-local-ci.sh
+@@ -37,2 +37,4 @@
+   tail -25 "$log"; echo "== $g $s FAILED"; return 1; }
++# core #2407: review media committed under games/*/review/ fails the release gate after the merge; fail CI instead.
++if [ $r = 0 ]; then "$(dirname "$(readlink -f "$0")")/og-review-media-guard.sh" "$W" "$base" HEAD || r=1; fi
+ if [ $r = 0 ]; then
+--- og-merge.sh
++++ og-merge.sh
+@@ -29,2 +29,5 @@
+   echo "selection: publish games=[$pg]"
++  # core #2407: publish the merge commit itself; og-publish.sh fetches until main contains it.
++  export OG_PUBLISH_SHA=$(gh pr view "$P" -R its-everdred/open-games --json mergeCommit -q .mergeCommit.oid 2>/dev/null)
++  [ -n "$OG_PUBLISH_SHA" ] && echo "publish at merge ${OG_PUBLISH_SHA:0:9} or later" || echo "merge commit unknown: publishing whatever main is"
+   . "$D/og-publish-parallel.sh"
+--- og-publish.sh
++++ og-publish.sh
+@@ -27,6 +27,5 @@
+   BUILD=$(grep -oE 'build_[0-9A-Z]{20,}' "$log" | tail -1); WHY=$(grep -m1 -oE "^inconclusive-host: the game's tests timed out|^ *gate error: GitHubRequestError|^ *CommitUnavailable: commit service returned 5" "$log" | sed -E 's/^ *//; s/: .*//'); [ "$r" != 0 ] && CAUSE=$(grep -avE 'ExperimentalWarning|trace-warnings|^\s*$' "$log" | tail -2 | tr -s ' \n' ' ' | cut -c1-300); rm -f "$log"; return $r; }
+-# Two slots can fetch at once: a lost race on the ref lock retries.
+-# A failed fetch must not publish the ref's older main.
+-f=1; for try in 1 2 3; do git -C "$OG" -c credential.helper='!gh auth git-credential' fetch -q --no-write-fetch-head https://github.com/its-everdred/Open-Games +main:refs/remotes/publish-base/main && { f=0; break; }; sleep $((try * 5)); done
+-[ $f = 0 ] && FETCHED=$(date +%s) && SHA=$(git -C "$OG" rev-parse --verify -q 'refs/remotes/publish-base/main^{commit}') && echo "main ${SHA:0:9}"; r=$?
++# core #2407: fetch main, and with OG_PUBLISH_SHA (the merge og-merge/og-batch just made) fetch until main contains it.
++. "$D/og-publish-sha.sh"
++og_publish_fetch_main "$OG"; r=$?
+ # Coalesce queued duplicates: automerge.sh starts one publish per merged PR, so three RestoreBound merges in 16 min queued
+@@ -49,3 +48,4 @@
+ if not x: sys.exit(1)
+-ok=[e for e in x if e[0]==0]; print(*(ok[-1] if ok else x[-1]))' "$HOME/.local/state/ogm/publishes.ndjson" "$S" "$STARTED" 2>/dev/null); then
++ok=[e for e in x if e[0]==0]; print(*(ok[-1] if ok else x[-1]))' "$HOME/.local/state/ogm/publishes.ndjson" "$S" "$STARTED" 2>/dev/null) &&
++  { [ -z "${OG_PUBLISH_SHA:-}" ] || git -C "$OG" merge-base --is-ancestor "$OG_PUBLISH_SHA" "${P#* }" 2>/dev/null; }; then   # core #2407: never fold into a publish of a main without this merge
+   echo "og-publish: a publish of $S at ${P#* } that fetched main after this request ended (exit ${P%% *}); folded into it"; echo "exit=${P%% *} og-publish $S"; exit "${P%% *}"; fi
+@@ -64,3 +64,3 @@
+     rl="$D/og-publish-$S-$(date -u +%Y%m%dT%H%M%SZ)-retry.log"
+-    if systemd-run --user --quiet --on-active=20m --unit="og-publish-retry-$S-$(date +%s)" -E PATH="$PATH" -E HOME="$HOME" -E OG_PUBLISH_RETRY=1 ${HSA:+-E HS_ATTENTION="$HSA"} ${OG_PUBLISH_GM:+-E OG_PUBLISH_GM="$OG_PUBLISH_GM"} \
++    if systemd-run --user --quiet --on-active=20m --unit="og-publish-retry-$S-$(date +%s)" -E PATH="$PATH" -E HOME="$HOME" -E OG_PUBLISH_RETRY=1 ${HSA:+-E HS_ATTENTION="$HSA"} ${OG_PUBLISH_GM:+-E OG_PUBLISH_GM="$OG_PUBLISH_GM"} ${OG_PUBLISH_SHA:+-E OG_PUBLISH_SHA="$OG_PUBLISH_SHA"} \
+         /bin/bash -c '"$0" "$1" > "$2" 2>&1' "$D/og-publish.sh" "$S" "$rl"; then echo "og-publish: $WHY failure; publishing $S again in 20 min (log $rl)"

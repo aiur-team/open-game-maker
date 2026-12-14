@@ -39,7 +39,6 @@ describe('QA New Game cleanup', () => {
     });
     const qa = readQaState(deps.db)!;
     const game = createGameRow(deps.db, {
-      familyId: qa.familyId,
       ownerId: qa.userId,
       title: 'QA unfinished',
       repoVisibility: 'private',
@@ -200,7 +199,6 @@ describe('QA New Game cleanup', () => {
     ).toBeUndefined();
     expect(deps.db.select().from(schema.games).where(eq(schema.games.id, game.id)).get()).toBeUndefined();
     const old = createGameRow(deps.db, {
-      familyId: qa.familyId,
       ownerId: qa.userId,
       title: 'QA old',
       repoVisibility: 'private',
@@ -229,7 +227,6 @@ describe('QA New Game cleanup', () => {
     expect((await app.request(oldPath, { method: 'DELETE', headers, body: oldBody })).status).toBe(409);
     expect((await app.request(oldPath, { method: 'DELETE', headers, body: oldBody })).status).toBe(200);
     const isolated = createGameRow(deps.db, {
-      familyId: qa.familyId,
       ownerId: qa.userId,
       title: 'QA isolated',
       repoVisibility: 'private',

@@ -1,6 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderUi, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ICONS } from '../../icons';
 import { type CatalogFamily } from './catalog';
 import { StyleStep } from './StyleStep';
 
@@ -126,16 +129,18 @@ function set(id: string, label: string): CatalogFamily['sets'][number] {
   };
 }
 
+function render(element: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+  return renderUi(<QueryClientProvider client={client}>{element}</QueryClientProvider>);
+}
+
 function renderStep(onSelect = vi.fn()) {
   render(
     <StyleStep
       families={families}
       selected={[]}
       other={undefined}
-      full={false}
-      allowAiGenerated
-      onAllowAiGeneratedChange={vi.fn()}
-      onFull={vi.fn()}
+
       onOtherChange={vi.fn()}
       onSelect={onSelect}
     />,
@@ -154,6 +159,14 @@ describe('StyleStep', () => {
     expect(screen.queryByRole('img', { name: /pack preview/i })).not.toBeInTheDocument();
   });
 
+  it('renders the shared pencil for the Sketch style family', () => {
+    renderStep();
+
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
+    const sketch = screen.getByRole('button', { name: 'Sketch' });
+    expect(sketch.querySelector('.ogm-option-icon svg')?.outerHTML).toBe(pencil);
+  });
+
   it('opens an aliased set from Pixel art and selects from detail without an extra back control', () => {
     const onSelect = renderStep();
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
@@ -166,8 +179,192 @@ describe('StyleStep', () => {
     expect(screen.getByRole('button', { name: 'Select SmallScaleInt' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Back to Pixel art sets' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Select SmallScaleInt' }));
-    expect(onSelect).toHaveBeenCalledWith('smallscaleint');
+    expect(onSelect).toHaveBeenCalledWith('smallscaleint', undefined, 'pixel-art');
     expect(screen.getByRole('button', { name: 'Pixel art' })).toBeVisible();
+  });
+
+  it('returns the pack that supplies the style card thumbnail', () => {
+    const choice = set('mixed', 'Mixed');
+    choice.packs = [
+      { id: 'other', name: 'Other', thumbnailUrl: null, aiGenerated: false, cameras: ['side'] },
+      { id: 'preview', name: 'Preview', thumbnailUrl: '/preview.png', aiGenerated: false, cameras: ['isometric'] },
+    ];
+    const onSelect = vi.fn();
+    render(
+      <StyleStep
+        families={[family('pixel-art', 'Pixel art', [choice])]}
+        selected={[]}
+        other={undefined}
+        onOtherChange={vi.fn()}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric', 'pixel-art');
+  });
+
+  it('uses the showcase source pack when another thumbnail has a different camera', () => {
+    const choice = { ...set('mixed', 'Mixed'), showcase: legacyShowcase, showcasePack: 'source' };
+    choice.packs = [
+      { id: 'other', name: 'Other', thumbnailUrl: '/other.png', aiGenerated: false, cameras: ['side'] },
+      { id: 'source', name: 'Source', thumbnailUrl: null, aiGenerated: false, cameras: ['isometric'] },
+    ];
+    const onSelect = vi.fn();
+    render(
+      <StyleStep
+        families={[family('pixel-art', 'Pixel art', [choice])]}
+        selected={[]}
+        other={undefined}
+        onOtherChange={vi.fn()}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric', 'pixel-art');
+  });
+
+  it('uses the visible thumbnail pack for a showcase without a card preview', () => {
+    const choice = {
+      ...set('mixed', 'Mixed'),
+      showcase: { stops: [{ id: 'scene', label: 'Scene', startSeconds: 0 }] },
+      showcasePack: 'source',
+    };
+    choice.packs = [
+      { id: 'thumbnail', name: 'Thumbnail', thumbnailUrl: '/thumb.png', aiGenerated: false, cameras: ['side'] },
+      { id: 'source', name: 'Source', thumbnailUrl: null, aiGenerated: false, cameras: ['isometric'] },
+    ];
+    const onSelect = vi.fn();
+    render(
+      <StyleStep
+        families={[family('pixel-art', 'Pixel art', [choice, set('another', 'Another')])]}
+        selected={[]}
+        other={undefined}
+        onOtherChange={vi.fn()}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mixed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'side', 'pixel-art');
+  });
+
+  it('uses the displayed showcase source when a single set opens directly', () => {
+    const choice = {
+      ...set('mixed', 'Mixed'),
+      showcase: { tileVideoUrl: '/video.mp4', stops: [{ id: 'scene', label: 'Scene', startSeconds: 0 }] },
+      showcasePack: 'source',
+    };
+    choice.packs = [
+      { id: 'thumbnail', name: 'Thumbnail', thumbnailUrl: '/thumb.png', aiGenerated: false, cameras: ['side'] },
+      { id: 'source', name: 'Source', thumbnailUrl: null, aiGenerated: false, cameras: ['isometric'] },
+    ];
+    const onSelect = vi.fn();
+    render(
+      <StyleStep
+        families={[family('pixel-art', 'Pixel art', [choice])]}
+        selected={[]}
+        other={undefined}
+        onOtherChange={vi.fn()}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric', 'pixel-art');
+  });
+
+  it('uses the displayed showcase source after cycling away from a grid card', () => {
+    const choice = {
+      ...set('mixed', 'Mixed'),
+      showcase: { tileVideoUrl: '/video.mp4', stops: [{ id: 'scene', label: 'Scene', startSeconds: 0 }] },
+      showcasePack: 'source',
+    };
+    choice.packs = [
+      { id: 'thumbnail', name: 'Thumbnail', thumbnailUrl: '/thumb.png', aiGenerated: false, cameras: ['side'] },
+      { id: 'source', name: 'Source', thumbnailUrl: null, aiGenerated: false, cameras: ['isometric'] },
+    ];
+    const onSelect = vi.fn();
+    render(
+      <StyleStep
+        families={[family('pixel-art', 'Pixel art', [set('another', 'Another'), choice])]}
+        selected={[]}
+        other={undefined}
+        onOtherChange={vi.fn()}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Another' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next style' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric', 'pixel-art');
+  });
+
+  it('treats a generic model pack with multiple supported views as 3D', () => {
+    const choice = { ...set('model', 'Model'), traits: { perspective: '3d' } };
+    choice.packs = [
+      {
+        id: 'models',
+        name: 'Models',
+        thumbnailUrl: '/model.png',
+        aiGenerated: false,
+        cameras: ['isometric', 'top-down', 'third-person', 'first-person', 'side'],
+      },
+    ];
+    const onSelect = vi.fn();
+    render(
+      <StyleStep
+        families={[family('pixel-art', 'Pixel art', [choice])]}
+        selected={[]}
+        other={undefined}
+        onOtherChange={vi.fn()}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Model' }));
+    expect(onSelect).toHaveBeenCalledWith('model', '3d', 'pixel-art');
+  });
+
+  it('does not choose a camera from an invisible pack when the card has no preview', () => {
+    const choice = set('mixed', 'Mixed');
+    choice.packs = [
+      { id: 'side', name: 'Side', thumbnailUrl: null, aiGenerated: false, cameras: ['side'] },
+      { id: 'iso', name: 'Iso', thumbnailUrl: null, aiGenerated: false, cameras: ['isometric'] },
+    ];
+    const onSelect = vi.fn();
+    render(
+      <StyleStep
+        families={[family('pixel-art', 'Pixel art', [choice])]}
+        selected={[]}
+        other={undefined}
+        onOtherChange={vi.fn()}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
+    expect(onSelect).toHaveBeenCalledWith('mixed', undefined, 'pixel-art');
+  });
+
+  it('uses the measured isometric perspective when the source pack is not tagged yet', () => {
+    const choice = { ...set('iso', 'Iso'), traits: { perspective: 'isometric 2:1' } };
+    const onSelect = vi.fn();
+    render(
+      <StyleStep
+        families={[family('pixel-art', 'Pixel art', [choice])]}
+        selected={[]}
+        other={undefined}
+        onOtherChange={vi.fn()}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Iso' }));
+    expect(onSelect).toHaveBeenCalledWith('iso', 'isometric', 'pixel-art');
   });
 
   it('badges generated pack thumbnails and hides them when the game setting is off', () => {
@@ -192,50 +389,25 @@ describe('StyleStep', () => {
         ],
       },
     ]);
-    const onAllowAiGeneratedChange = vi.fn();
-    const view = render(
+    render(
       <StyleStep
         families={[generated]}
         selected={[]}
         other={undefined}
-        full={false}
-        allowAiGenerated
-        onAllowAiGeneratedChange={onAllowAiGeneratedChange}
-        onFull={vi.fn()}
+
         onOtherChange={vi.fn()}
         onSelect={vi.fn()}
       />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
-    expect(screen.getByRole('button', { name: 'Generated, AI-generated' })).toContainElement(
-      screen.getAllByLabelText('AI-generated')[0],
-    );
-    expect(screen.getByRole('button', { name: 'Mixed, AI-generated' })).toContainElement(
-      screen.getAllByLabelText('AI-generated')[1],
-    );
-    fireEvent.click(screen.getByRole('switch', { name: 'AI-generated assets' }));
-    expect(onAllowAiGeneratedChange).toHaveBeenCalledWith(false);
-
-    view.rerender(
-      <StyleStep
-        families={[generated]}
-        selected={[]}
-        other={undefined}
-        full={false}
-        allowAiGenerated={false}
-        onAllowAiGeneratedChange={onAllowAiGeneratedChange}
-        onFull={vi.fn()}
-        onOtherChange={vi.fn()}
-        onSelect={vi.fn()}
-      />,
-    );
-    expect(screen.queryByRole('button', { name: 'Generated, AI-generated' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Authored' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Mixed' })).not.toContainElement(screen.queryByLabelText('AI-generated'));
+    expect(screen.getByRole('button', { name: 'Generated' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mixed' })).toBeVisible();
+    expect(screen.queryByRole('switch', { name: /AI-generated/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('AI-generated')).not.toBeInTheDocument();
   });
 
-  it('badges showcase media for a set containing multiple generated packs', () => {
+  it('shows showcase media without generated markers', () => {
     const generated = family('pixel-art', 'Pixel art', [
       {
         ...set('generated', 'Generated'),
@@ -252,17 +424,14 @@ describe('StyleStep', () => {
         families={[generated]}
         selected={[]}
         other={undefined}
-        full={false}
-        allowAiGenerated
-        onAllowAiGeneratedChange={vi.fn()}
-        onFull={vi.fn()}
+
         onOtherChange={vi.fn()}
         onSelect={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Generated, AI-generated' }));
-    expect(screen.getAllByLabelText('AI-generated').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Generated' }));
+    expect(screen.queryByLabelText('AI-generated')).not.toBeInTheDocument();
   });
 
   it('opens a single-set family directly and wraps controls and arrow keys', () => {
@@ -355,10 +524,7 @@ describe('StyleStep', () => {
         families={v6Families}
         selected={[]}
         other={undefined}
-        full={false}
-        allowAiGenerated
-        onAllowAiGeneratedChange={vi.fn()}
-        onFull={vi.fn()}
+
         onOtherChange={vi.fn()}
         onSelect={vi.fn()}
       />,
@@ -410,5 +576,29 @@ describe('StyleStep', () => {
     const next = screen.getByLabelText('Diorama preview');
     expect(screen.getByRole('button', { name: 'Select Pixel Town' })).toBeVisible();
     expect(next.closest('.new-style-track')).toHaveAttribute('data-ready', 'false');
+  });
+});
+
+describe('StyleStep library controls (core 2423)', () => {
+  it('draws the family tiles as glass options and the set grid back control as an orb', () => {
+    renderStep();
+    for (const label of ['Chunky low poly', 'Pixel art', 'Flat cartoon', 'Isometric', 'Sketch']) {
+      expect(screen.getByRole('button', { name: label })).toHaveClass('ogm-glass-option', 'ogm-option-look');
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
+    expect(screen.getByRole('button', { name: 'Back to styles' })).toHaveClass('ogm-glass-orb');
+  });
+
+  it('draws the style arrows as orbs, scene steps as pills and Select as the one filled button', () => {
+    renderStep();
+    fireEvent.click(screen.getByRole('button', { name: 'Isometric' }));
+    for (const label of ['Previous style', 'Next style']) {
+      expect(screen.getByRole('button', { name: label })).toHaveClass('ogm-glass-orb');
+    }
+    // Scene steps stay a different control from the style arrows: pills, not circles.
+    for (const label of ['Previous scene', 'Next scene']) {
+      expect(screen.getByRole('button', { name: label })).toHaveClass('ogm-glass-button', 'ogm-size-sm');
+    }
+    expect(screen.getByRole('button', { name: 'Select SmallScaleInt' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
   });
 });

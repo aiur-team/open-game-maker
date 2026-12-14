@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { APP_ORIGIN, followLink, requestMagicLink, SESSION_COOKIE, cookiePair, signIn } from './auth-helpers.js';
-import { createAuth, createAuthLogger } from '../src/auth/auth.js';
+import { createAuth, createAuthLogger, parsePreviewOrigins } from '../src/auth/auth.js';
 import { loadAuthEnv } from '../src/auth/env.js';
 import { makeApp, makeDeps } from './helpers.js';
+import { hasAgentProof } from '../src/auth/agent-proof.js';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -57,6 +58,35 @@ function mailLink(text: string): URL {
 }
 
 describe('allow-list enforcement on Better Auth', () => {
+  it('rejects a Settings sign-out when the browser cookie has switched sessions', async () => {
+    vi.stubEnv('OGM_ALLOWED_EMAILS', 'kim@example.com,sam@example.com');
+    const { app, deps } = await makeApp();
+    const mailFor = (email: string) => () => outbox(deps)().filter((mail) => mail.to === email);
+    const first = await signIn(app, mailFor('kim@example.com'), 'kim@example.com');
+    const second = await signIn(app, mailFor('sam@example.com'), 'sam@example.com');
+    const sessionId = async (cookie: string) => {
+      const response = await app.request('/auth/get-session', { headers: { cookie } });
+      const session = (await response.json()) as { session: { id: string } } | null;
+      return session?.session.id;
+    };
+    const expected = (await sessionId(first.session))!;
+    const other = (await sessionId(second.session))!;
+    expect(expected).toBeTruthy();
+    expect(other).toBeTruthy();
+    expect(other).not.toBe(expected);
+    const signOut = (cookie: string) =>
+      app.request(post('/auth/sign-out', {}, { cookie, 'x-ogm-expected-session-id': expected }));
+
+    const mismatched = await signOut(second.session);
+    expect(mismatched.status).toBe(409);
+    expect(mismatched.headers.get('set-cookie')).toBeNull();
+    expect(await sessionId(second.session)).toBe(other);
+
+    expect((await signOut(first.session)).status).toBe(200);
+    expect(await sessionId(first.session)).toBeUndefined();
+    expect((await signOut(first.session)).status).toBe(200);
+  });
+
   it('sends a magic link without an age cookie', async () => {
     const { app, deps } = await makeApp();
     const response = await requestMagicLink(app, 'kim@example.com');
@@ -79,6 +109,49 @@ describe('allow-list enforcement on Better Auth', () => {
     const verified = await followLink(app, mails[0].text);
     expect(cookiePair(verified, SESSION_COOKIE)).toBeDefined();
     expect(users(deps)).toEqual([{ email: 'kim@example.com', age_band: null, age_attested_at: null }]);
+    expect(deps.sqlite.prepare('SELECT name_setup_required FROM user WHERE email = ?').get('kim@example.com')).toEqual({
+      name_setup_required: 1,
+    });
+    await app.request('/auth/update-user', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: APP_ORIGIN,
+        cookie: cookiePair(verified, SESSION_COOKIE)!,
+      },
+      body: JSON.stringify({ nameSetupRequired: false }),
+    });
+    expect(deps.sqlite.prepare('SELECT name_setup_required FROM user WHERE email = ?').get('kim@example.com')).toEqual({
+      name_setup_required: 1,
+    });
+    const session = deps.sqlite.prepare('SELECT id, user_id FROM session').get() as { id: string; user_id: string };
+    expect(hasAgentProof(deps.db, session.id, session.user_id)).toBe(true);
+    expect(hasAgentProof(deps.db, session.id, 'other')).toBe(false);
+    expect(hasAgentProof(deps.db, session.id, session.user_id, new Date(Date.now() + 25 * 60 * 60 * 1000))).toBe(false);
+  });
+
+  it('requires a fresh magic-link session for agent routes while keeping play routes public', async () => {
+    const { app, deps } = await makeApp();
+    const { session } = await signIn(app, outbox(deps), 'kim@example.com');
+    const headers = { cookie: session };
+    expect((await app.request('/auth/get-session', { headers })).headers.get('x-ogm-capability')).toBe('creator');
+    expect((await app.request('/api/v1/jobs?state=active', { headers })).status).toBe(200);
+    deps.sqlite.prepare("DELETE FROM verification WHERE identifier LIKE 'ogm-agent-session:%'").run();
+    expect((await app.request('/api/v1/jobs?state=active', { headers })).status).toBe(401);
+    expect((await app.request('/healthz')).status).toBe(200);
+  }, 60_000);
+
+  it('does not grant agent access to a session minted outside passkey or magic-link sign-in', async () => {
+    const { auth, deps } = mutableAllowListAuth();
+    const ctx = await auth.$context;
+    const user = await ctx.internalAdapter.createUser(
+      { email: 'kim@example.com', name: 'Kim', emailVerified: true },
+      { method: 'admin' },
+    );
+    const session = await ctx.internalAdapter.createSession(user.id);
+    expect(session).not.toBeNull();
+    const row = deps.sqlite.prepare('SELECT id FROM session WHERE token = ?').get(session!.token) as { id: string };
+    expect(hasAgentProof(deps.db, row.id, user.id)).toBe(false);
   });
 
   it('keeps the retired age endpoint as a side-effect-free compatibility no-op', async () => {
@@ -265,6 +338,46 @@ describe('sign-in methods', () => {
     expect(deps.lines).toContainEqual(
       expect.objectContaining({ event: 'auth-ready', mailSender: 'admin-inbox', google: false }),
     );
+  });
+
+  // An internal preview of the app (#1660) is another origin: its magic link must open on the preview, or the
+  // production app would get the session instead.
+  it('sends a preview its own magic link and returns the session to the preview', async () => {
+    const preview = 'https://preview.example.test:8444';
+    vi.stubEnv('OGM_PREVIEW_ORIGINS', `${preview} https://other-preview.example.test`);
+    const { app, deps } = await makeApp();
+    const ask = (origin: string) =>
+      app.request('/auth/sign-in/magic-link', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: JSON.stringify({ email: 'kim@example.com', callbackURL: `${origin}/signin?magic=1` }),
+      });
+
+    expect((await ask(preview)).status).toBe(200);
+    const link = mailLink(outbox(deps)().at(-1)!.text);
+    expect(link.origin).toBe(preview);
+    expect(link.pathname).toBe('/auth/magic-link/verify');
+    const verified = await app.request(`${link.pathname}${link.search}`);
+    expect(verified.headers.get('location')).toBe(`${preview}/signin?magic=1`);
+    expect(cookiePair(verified, SESSION_COOKIE)).toBeDefined();
+
+    expect((await ask(APP_ORIGIN)).status).toBe(200);
+    expect(mailLink(outbox(deps)().at(-1)!.text).origin).toBe(APP_ORIGIN);
+
+    // Only listed previews get their own link; Better Auth skips its callback origin check under test, so the
+    // trustedOrigins half is proven on the host (docs/ops/ingress.md).
+    await ask('https://evil.example.test');
+    expect(mailLink(outbox(deps)().at(-1)!.text).origin).toBe(APP_ORIGIN);
+  });
+
+  it('refuses a preview origin list with a path or a non-HTTP scheme at boot', () => {
+    expect(parsePreviewOrigins(undefined)).toEqual([]);
+    expect(parsePreviewOrigins(' https://a.test:8444/  https://b.test ')).toEqual([
+      'https://a.test:8444',
+      'https://b.test',
+    ]);
+    expect(() => parsePreviewOrigins('https://a.test/app')).toThrow(/OGM_PREVIEW_ORIGINS/);
+    expect(() => parsePreviewOrigins('ftp://a.test')).toThrow(/OGM_PREVIEW_ORIGINS/);
   });
 
   it('ignores the retired age-cookie secret in old env files', () => {

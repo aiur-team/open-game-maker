@@ -3,7 +3,7 @@ import { CREATOR_AUDIENCE_MARKER, reviewMetaMarker } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
-import { insertChatRow } from '../../src/build-chat/store.js';
+import { insertChatRow, listCommands, parseCommand, updateCommand } from '../../src/build-chat/store.js';
 import { AIUR_LIST_TIMEOUT_MS } from '../../src/commands/aiur.js';
 import { createInboxWriter } from '../../src/job-commands/inbox.js';
 import { createCommandPoller } from '../../src/job-commands/poller.js';
@@ -15,10 +15,8 @@ import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 // the Executor; until aiur has an audience field, a decision without Game Maker's creator marker stays out of creator views.
 
 const ids = {
-  family: 'f_70000000-0000-4000-8000-000000000001',
   user: 'u_70000000-0000-4000-8000-000000000001',
   outsider: 'u_70000000-0000-4000-8000-000000000002',
-  otherFamily: 'f_70000000-0000-4000-8000-000000000003',
   blobs: 'g_70000000-0000-4000-8000-000000000001',
   castle: 'g_70000000-0000-4000-8000-000000000002',
   foreign: 'g_70000000-0000-4000-8000-000000000003',
@@ -31,26 +29,16 @@ const AT = '2026-11-08T10:00:00.000Z';
 
 function seed() {
   const deps = makeDeps();
-  for (const [family, owner] of [
-    [ids.family, ids.user],
-    [ids.otherFamily, ids.outsider],
-  ] as const) {
-    deps.db.insert(schema.families).values({ id: family, name: 'Family', ownerUserId: owner, createdAt: AT }).run();
-    deps.db
-      .insert(schema.familyMembers)
-      .values({ familyId: family, userId: owner, role: 'owner', capability: 'creator', joinedAt: AT })
-      .run();
-  }
-  for (const [id, familyId, ownerId, title] of [
-    [ids.blobs, ids.family, ids.user, 'Blobs'],
-    [ids.castle, ids.family, ids.user, 'Castle'],
-    [ids.foreign, ids.otherFamily, ids.outsider, 'Elsewhere'],
+  deps.config.instanceOwnerId = ids.user;
+  for (const [id, ownerId, title] of [
+    [ids.blobs, ids.user, 'Blobs'],
+    [ids.castle, ids.user, 'Castle'],
+    [ids.foreign, ids.outsider, 'Elsewhere'],
   ] as const) {
     deps.db
       .insert(schema.games)
       .values({
         id,
-        familyId,
         ownerId,
         title,
         slug: title.toLowerCase(),
@@ -64,13 +52,9 @@ function seed() {
   }
   installUsers(
     deps,
-    [
-      [ids.user, ids.family],
-      [ids.outsider, ids.otherFamily],
-    ].map(([userId, familyId]) => ({
+    [ids.user, ids.outsider].map((userId) => ({
       kind: 'user' as const,
-      userId: userId!,
-      familyId: familyId!,
+      userId,
       platformRole: 'none' as const,
       capability: 'creator' as const,
       email: `${userId}@example.test`,
@@ -127,6 +111,80 @@ async function read(deps: ReturnType<typeof makeDeps>, path: string, userId: str
 }
 
 describe('the creator’s decision inbox', () => {
+  it('hides a former creator’s review queue after their capability is changed to player', async () => {
+    const deps = seed();
+    deps.registry.principalResolvers = [
+      async (c) => {
+        c.set('agentAuthenticated', true);
+        return {
+          kind: 'user',
+          userId: ids.user,
+          platformRole: 'none',
+          capability: 'player',
+        };
+      },
+    ];
+    serveAiur(deps, { [ids.blobs]: [decision('d_private')] });
+    const { app } = await makeApp(deps);
+    const request = (path: string) => app.request(`/api/v1${path}`, { headers: asUser(ids.user) });
+    expect((await request('/me/commands?includeQuestions=1')).status).toBe(403);
+    expect((await request(`/games/${ids.blobs}/commands`)).status).toBe(403);
+    expect((await request(`/games/${ids.blobs}/review-rounds`)).status).toBe(403);
+    for (const path of [
+      `/games/${ids.blobs}/commands/d_private/answer`,
+      `/games/${ids.blobs}/review-rounds/r/answer`,
+      `/games/${ids.blobs}/previews/12/answer`,
+    ]) {
+      const response = await app.request(`/api/v1${path}`, {
+        method: 'POST',
+        headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+        body: '{}',
+      });
+      expect(response.status).toBe(403);
+    }
+  });
+  it('lists the owner’s games and rejects another creator’s Command access', async () => {
+    const deps = seed();
+    deps.registry.principalResolvers.length = 0;
+    installUsers(deps, [
+      {
+        kind: 'user',
+        userId: ids.user,
+        platformRole: 'admin',
+        capability: 'creator',
+        email: 'admin@example.test',
+      },
+      {
+        kind: 'user',
+        userId: ids.outsider,
+        platformRole: 'none',
+        capability: 'creator',
+        email: 'creator@example.test',
+      },
+    ]);
+    serveAiur(deps, { [ids.blobs]: [decision('d_blobs')], [ids.foreign]: [decision('d_foreign')] });
+    const { app } = await makeApp(deps);
+    const request = (path: string, userId = ids.user) => app.request(`/api/v1${path}`, { headers: asUser(userId) });
+    const admin = (await (await request('/me/commands?includeQuestions=1')).json()) as {
+      commands: Array<{ decision_id: string }>;
+    };
+    expect(admin.commands.map((item) => item.decision_id).sort()).toEqual(['d_blobs', 'd_foreign']);
+    const own = (await (await request('/me/commands')).json()) as { commands: Array<{ decision_id: string }> };
+    // An admin's inbox covers every game (Kevin 2026-12-09: admin sees everything).
+    expect(own.commands.map((item) => item.decision_id).sort()).toEqual(['d_blobs', 'd_foreign']);
+    const ownReview = (await (await request('/me/commands?includeQuestions=1&owned=1')).json()) as {
+      commands: Array<{ decision_id: string }>;
+    };
+    expect(ownReview.commands.map((item) => item.decision_id)).toEqual(['d_blobs']);
+    expect((await request('/me/commands', ids.outsider)).status).toBe(403);
+    expect((await request('/me/review-games', ids.outsider)).status).toBe(403);
+    const games = (await (await request('/me/review-games')).json()) as { games: Array<{ id: string }> };
+    expect(games.games.map((game) => game.id)).toContain(ids.foreign);
+    expect((await request(`/games/${ids.foreign}/commands`)).status).toBe(200);
+    expect((await request(`/games/${ids.blobs}/commands`, ids.outsider)).status).not.toBe(200);
+    expect((await request(`/games/${ids.foreign}/review-rounds`)).status).toBe(200);
+    expect((await request(`/games/${ids.blobs}/review-rounds`, ids.outsider)).status).not.toBe(200);
+  });
   it('lists marker metadata and layout on /me/commands', async () => {
     const deps = seed();
     const metadata = reviewMetaMarker(
@@ -268,7 +326,6 @@ describe('the creator’s decision inbox', () => {
         id: ids.job,
         gameId: ids.blobs,
         branchId: 'main',
-        familyId: ids.family,
         creatorId: ids.user,
         kind: 'feature',
         complexity: 2,
@@ -295,18 +352,13 @@ describe('the creator’s decision inbox', () => {
     );
   });
 
-  // The menu lists only games the caller may edit: a family game another member owns stays out until it is shared.
-  it('leaves out a family game the caller may see but not edit', async () => {
+  // The menu lists only games the caller may edit: a listed game another maker owns stays out until it is shared.
+  it('leaves out a listed game the caller may see but not edit', async () => {
     const deps = seed();
-    deps.db
-      .insert(schema.familyMembers)
-      .values({ familyId: ids.family, userId: ids.member, role: 'member', capability: 'creator', joinedAt: AT })
-      .run();
     deps.db
       .insert(schema.games)
       .values({
         id: ids.shared,
-        familyId: ids.family,
         ownerId: ids.member,
         title: 'Theirs',
         visibility: 'listed',
@@ -335,7 +387,6 @@ describe('a job’s Commands in the decision inbox', () => {
         id: ids.job,
         gameId: ids.blobs,
         branchId: 'main',
-        familyId: ids.family,
         creatorId: ids.user,
         kind: 'feature',
         complexity: 2,
@@ -371,7 +422,6 @@ describe('a job’s Commands in the decision inbox', () => {
             {
               jobId: ids.job,
               gameId: ids.blobs,
-              familyId: ids.family,
               ownerId: ids.user,
               kind: 'feature',
               state: 'running',
@@ -396,6 +446,7 @@ describe('a job’s Commands in the decision inbox', () => {
         command_id: commandId,
         decision_id: decisionId,
         version: 1,
+        choice_kind: 'media',
         question: 'Which door?',
         options: [
           { id: 'wood', label: 'Wooden door', playable: { scenario: 'door=wood', seconds: 8 } },
@@ -405,6 +456,19 @@ describe('a job’s Commands in the decision inbox', () => {
       },
     });
   }
+
+  it('reports an unmirrored game decision for core-deck deduplication without making it answerable', async () => {
+    const deps = seed();
+    seedJob(deps);
+    serveAiur(deps, { [ids.blobs]: [decision('d_unmirrored'), decision('d_pending', { decision_status: 'pending' })] });
+    const body = (await (await read(deps, '/me/commands?includeQuestions=1')).json()) as {
+      commands: Array<{ decision_id: string }>;
+      game_decision_ids: string[];
+    };
+    expect(body.commands).toEqual([]);
+    expect(body.game_decision_ids).toContain('d_unmirrored');
+    expect(body.game_decision_ids).toContain('d_pending');
+  });
 
   // A decision mirrored before aiur marked it for the creator (or before this app read the mark) is stored without an
   // audience. The next poll must catch it up, or it stays hidden from the creator for good.
@@ -475,7 +539,16 @@ describe('a job’s Commands in the decision inbox', () => {
 
     await poller.tick();
     // Only the creator's decision is mirrored (#595), so only it reaches the menu.
-    expect(deps.sqlite.prepare(`SELECT id FROM build_chat_messages WHERE kind = 'command'`).all()).toHaveLength(1);
+    const rows = listCommands(deps.sqlite, ids.job);
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
+    expect(parseCommand(row!)).toMatchObject({ choice_kind: 'media' });
+
+    // Rows from older versions omitted the media kind unless the decision supplied a marker.
+    updateCommand(deps.sqlite, row!.id, { choice_kind: undefined });
+    await poller.tick();
+    expect(parseCommand(listCommands(deps.sqlite, ids.job)[0]!)).toMatchObject({ choice_kind: 'media' });
+
     const body = (await (await read(deps, '/me/commands')).json()) as { commands: Array<Record<string, unknown>> };
 
     expect(body.commands).toEqual([]);

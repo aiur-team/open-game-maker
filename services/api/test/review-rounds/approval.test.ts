@@ -6,7 +6,7 @@ import { answerRound, getRound, postRound } from '../../src/review-rounds/store.
 import { GAME, seedDesignGame } from '../design-decisions/fixtures.js';
 import { makeDeps } from '../helpers.js';
 
-it('advances mock to build on the same ticket and closes only after the final approval', async () => {
+it('advances mock to build on the same ticket and leaves it open after final approval', async () => {
   const deps = makeDeps();
   seedDesignGame(deps);
   const track = {
@@ -36,6 +36,7 @@ it('advances mock to build on the same ticket and closes only after the final ap
     setFidelity: vi.fn(),
     close: vi.fn(),
     cancel: vi.fn(),
+    held: vi.fn().mockResolvedValue(false),
     legacyStarted: vi.fn().mockResolvedValue(false),
     integrated: vi.fn().mockResolvedValue(true),
   };
@@ -81,7 +82,7 @@ it('advances mock to build on the same ticket and closes only after the final ap
   });
   answerRound(deps.db, GAME, 'last', { verdict: 'approved', notes: null, source: 'preview', at: '2026-01-05' });
   await advanceApproval({ ...input, round: getRound(deps.db, GAME, 'last')! });
-  expect(issues.close).toHaveBeenCalledWith('owner/repo', '42');
+  expect(issues.close).not.toHaveBeenCalled();
 });
 
 it('does not close a ticket with another owned unapproved phase', async () => {
@@ -111,6 +112,7 @@ it('does not close a ticket with another owned unapproved phase', async () => {
     setFidelity: vi.fn(),
     close: vi.fn(),
     cancel: vi.fn(),
+    held: vi.fn().mockResolvedValue(false),
     legacyStarted: vi.fn().mockResolvedValue(false),
     integrated: vi.fn().mockResolvedValue(true),
   };
@@ -155,6 +157,7 @@ it('keeps legacy track phase IDs while assigning their next fidelity rung', asyn
     setFidelity: vi.fn(),
     close: vi.fn(),
     cancel: vi.fn(),
+    held: vi.fn().mockResolvedValue(false),
     legacyStarted: vi.fn().mockResolvedValue(false),
     integrated: vi.fn().mockResolvedValue(true),
   };
@@ -213,6 +216,7 @@ it('serializes competing transitions on a shared ticket', async () => {
     setFidelity: vi.fn(),
     close: vi.fn(),
     cancel: vi.fn(),
+    held: vi.fn().mockResolvedValue(false),
     legacyStarted: vi.fn().mockResolvedValue(false),
     integrated: vi.fn().mockResolvedValue(true),
   };
@@ -264,13 +268,14 @@ it.each(['pending', 'queued', 'ambiguous'])('reconciles a legacy follow-up (%s)'
     setFidelity: vi.fn(),
     close: vi.fn(),
     cancel: vi.fn(),
+    held: vi.fn().mockResolvedValue(false),
     legacyStarted: vi.fn().mockResolvedValue(false),
     integrated: vi.fn().mockResolvedValue(true),
   };
   if (state === 'ambiguous') issues.legacyStarted.mockResolvedValue(true);
   const enqueueLegacy = vi.fn();
   const delivery = { rework: vi.fn(), findMarker: vi.fn().mockResolvedValue({ runId: 'run-1' }) };
-  await advanceApproval({
+  const input = {
     db: deps.db,
     round: getRound(deps.db, GAME, 'r')!,
     track,
@@ -279,7 +284,13 @@ it.each(['pending', 'queued', 'ambiguous'])('reconciles a legacy follow-up (%s)'
     delivery,
     enqueueLegacy,
     now: () => '2026-01-03',
-  });
+  };
+  if (state === 'pending') {
+    issues.held.mockResolvedValueOnce(true);
+    await expect(advanceApproval(input)).rejects.toThrow('review_ticket_held');
+    expect(enqueueLegacy).not.toHaveBeenCalled();
+  }
+  await advanceApproval(input);
   expect(enqueueLegacy).toHaveBeenCalledTimes(state === 'pending' ? 1 : 0);
   expect(issues.cancel).not.toHaveBeenCalled();
   expect(delivery.rework).not.toHaveBeenCalled();
@@ -395,6 +406,7 @@ it('keeps an already queued legacy successor from closing over another pending a
     setFidelity: vi.fn(),
     close: vi.fn(),
     cancel: vi.fn(),
+    held: vi.fn().mockResolvedValue(false),
     legacyStarted: vi.fn().mockResolvedValue(false),
     integrated: vi.fn().mockResolvedValue(true),
   };
@@ -415,5 +427,5 @@ it('keeps an already queued legacy successor from closing over another pending a
     .values({ roundId: 's', ticket: '42', state: 'consumed', createdAt: '2026-01-02' })
     .run();
   await advanceApproval(input);
-  expect(issues.close).toHaveBeenCalledWith('owner/repo', '42');
+  expect(issues.close).not.toHaveBeenCalled();
 });

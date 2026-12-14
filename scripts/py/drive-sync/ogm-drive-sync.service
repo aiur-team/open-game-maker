@@ -4,7 +4,7 @@
 # Logs:     journalctl --user -u ogm-drive-sync -f   (also ~/.local/state/ogm/drive-sync/drive-sync.log)
 # Edit the paths below if the repo is not at ~/games/open-game-maker-2000.
 [Unit]
-Description=Open Game Maker 2000: Google Drive asset watch folder
+Description=Open Game Maker: Google Drive asset watch folder
 After=network-online.target
 Wants=network-online.target
 

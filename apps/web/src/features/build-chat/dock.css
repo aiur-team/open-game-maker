@@ -12,12 +12,11 @@
 .build-chat-panel {
   width: min(390px, calc(100vw - 32px));
   padding: 12px;
-  border: 1px solid var(--rule);
-  border-radius: 18px;
-  background: var(--surface-card);
-  box-shadow: var(--pop);
-  backdrop-filter: var(--glass);
   animation: build-chat-rise 0.2s;
+}
+
+.app-chrome:has(.build-chat-dock[data-state='chat']) {
+  background: transparent;
 }
 
 .build-chat-dock[data-state='chat'] .build-chat-panel {
@@ -28,8 +27,7 @@
 
 .build-chat-panel-head,
 .build-chat-chat-head,
-.build-chat-queued-actions,
-.build-chat-composer-actions {
+.build-chat-queued-actions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -47,30 +45,29 @@
   font: 700 17px var(--display);
 }
 
-.build-chat-close,
-.build-chat-back,
-.build-chat-queued-actions button,
-.build-chat-composer-actions button,
-.build-chat-read,
-.build-chat-type {
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--surface-raised);
-  color: var(--ink);
-  font-weight: 700;
+.build-chat-native-conversation {
+  min-width: 0;
+}
+
+.build-chat-native-actions {
+  justify-content: flex-end;
+}
+
+.build-chat-dock[data-state='chat'] .build-chat-chat-head {
+  padding-right: 124px;
+}
+
+.build-chat-chat-head h3 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .build-chat-summary {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: var(--surface-raised);
-  color: var(--ink);
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 6px 10px;
-  text-align: left;
 }
 
 .build-chat-summary-label,
@@ -92,18 +89,6 @@
 
 .build-chat-bar {
   grid-column: 1 / -1;
-  height: 12px;
-  overflow: hidden;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--surface-deep);
-}
-
-.build-chat-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--action-primary);
-  transition: width 0.3s;
 }
 
 .build-chat-jobs {
@@ -120,15 +105,9 @@
 }
 
 .build-chat-job-main {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 5px 8px;
-  text-align: left;
 }
 
 .build-chat-job-main strong {
@@ -136,23 +115,6 @@
   font: 600 14px var(--display);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.build-chat-kind {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--purple-b) 30%, transparent);
-  font: 700 11px var(--body);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.build-chat-kind.new_game {
-  background: color-mix(in srgb, var(--blue-b) 30%, transparent);
-}
-
-.build-chat-kind.repair {
-  background: color-mix(in srgb, var(--orange-b) 30%, transparent);
 }
 
 .build-chat-job-phase,
@@ -198,6 +160,10 @@
 }
 
 @media (max-width: 600px) {
+  .app-chrome:has(.build-chat-dock[data-state='chat']) .studio-logo {
+    display: none;
+  }
+
   .build-chat-dock[data-state='chat'] {
     inset: 0;
     align-items: stretch;
@@ -222,9 +188,17 @@
     max-height: none;
     flex: 1;
   }
+}
 
-  .build-chat-voice {
-    grid-template-columns: 1fr;
+@media (max-width: 440px) {
+  .build-chat-dock[data-state='chat'] .build-chat-chat-head:has(.glass-composer-cost.warn) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto 124px;
+    padding-right: 0;
+  }
+
+  .build-chat-dock .build-chat-chat-head .glass-composer-cost-pills {
+    grid-column: 1 / -1;
   }
 }
 
@@ -259,7 +233,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .build-chat-bar > span,
   .build-chat-panel {
     animation: none;
     transition: none;

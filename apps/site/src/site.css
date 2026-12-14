@@ -32,22 +32,9 @@ pre {
   background: var(--night-2);
 }
 
-.placeholders label {
-  display: grid;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.placeholders input {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--tap-secondary);
-  padding: 0 12px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: var(--night);
-  color: var(--ink);
+/* the labels are the literal tokens the commands use, so keep their case */
+.placeholders .ogm-glass-field > label {
+  text-transform: none;
 }
 
 .step {
@@ -146,11 +133,11 @@ pre {
   font-size: 14px;
 }
 
-.substep .done {
-  width: 28px;
-  height: 28px;
-  margin: 8px;
-  accent-color: var(--green-b);
+/* the label pads the 24px box out to a 44px tap target */
+.substep .ogm-glass-checkbox {
+  justify-content: center;
+  min-width: 44px;
+  margin: 0 4px;
 }
 
 .hand {
@@ -190,15 +177,7 @@ pre {
 }
 
 .copy {
-  display: grid;
-  place-items: center;
-  width: var(--tap-secondary);
-  height: var(--tap-secondary);
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
+  margin: 6px;
 }
 
 .copy[data-copied] {
@@ -249,8 +228,8 @@ pre {
     padding: 10px;
   }
 
-  .substep .done {
-    margin: 8px 2px;
+  .substep .ogm-glass-checkbox {
+    margin: 0;
   }
 
   .command pre,

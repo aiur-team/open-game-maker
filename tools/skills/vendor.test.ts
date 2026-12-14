@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,6 +17,8 @@ const SETS = {
   'sprite-stacking': 'MIT',
   'frontend-design': 'Apache-2.0',
   impeccable: 'Apache-2.0',
+  'ce-design-iterator': 'MIT',
+  everdred: 'MIT',
 } as const;
 /** Tool sets ship the scripts their gm wrappers run; the engine sets stay text only. */
 const TOOL_SETS = ['sprite-forge', 'video-to-game', 'sprite-stacking', 'impeccable', 'anymachine', 'anykit'];
@@ -60,7 +62,7 @@ describe('vendored skill sets', () => {
   it('holds the expected skills per set', () => {
     const count = (set: string) =>
       skillFiles.filter((f) => rel(f).startsWith(`${set}/`) && f.endsWith('/SKILL.md')).length;
-    expect(Object.keys(SETS).map(count)).toEqual([1, 1, 28, 11, 17, 5, 0, 1, 1, 1]);
+    expect(Object.keys(SETS).map(count)).toEqual([1, 1, 28, 11, 17, 5, 0, 1, 1, 1, 1, 2]);
     expect(existsSync(join(vendor, 'threejs/threejs-react-three-fiber'))).toBe(false);
   });
 
@@ -97,17 +99,20 @@ describe('vendored skill sets', () => {
     expect(read('frontend-design/LICENSE.txt')).toContain('Apache License');
     expect(read('impeccable/LICENSE')).toContain('Apache License');
     expect(read('impeccable/NOTICE')).toContain('pbakaus/impeccable');
+    expect(read('ce-design-iterator/LICENSE')).toContain('Copyright (c) 2025 Kieran Klaassen');
   });
 
   it('pins each set to a full commit in skills.lock', () => {
     expect(Object.keys(lock.sets).sort()).toEqual([
       '0x0funky/agent-sprite-forge',
       'CloudAI-X/threejs-skills',
+      'EveryInc/compound-engineering-plugin',
       'anthropics/claude-plugins-official',
       'apekshik/anykit',
       'apekshik/anymachine',
       'danielwh2/sprite-stacking',
       'gamedev-skills/awesome-gamedev-agent-skills',
+      'its-everdred/skills',
       'lovisdotio/video-to-game',
       'pbakaus/impeccable',
       'phaserjs/phaser',
@@ -117,6 +122,32 @@ describe('vendored skill sets', () => {
       expect(set.license).toBe(SETS[set.path]);
       expect(statSync(join(vendor, set.path)).isDirectory()).toBe(true);
     }
+  });
+});
+
+/*
+ * Worker skill roots (`.claude/skills`, `.codex/skills`) list only top-level `skills/<name>/` directories, so a vendored
+ * skill a worker must load by name needs a top-level link to its one vendored copy (#2080, the game UI bake-off arms).
+ */
+describe('vendored skills loaded by name', () => {
+  it.each([
+    ['frontend-design', 'frontend-design/frontend-design'],
+    ['ce-design-iterator', 'ce-design-iterator/ce-design-iterator'],
+    ['research-spike', 'everdred/research-spike'],
+    ['build-order', 'everdred/build-order'],
+  ])('links skills/%s to its vendored copy', (name, target) => {
+    const link = join(vendor, '..', name);
+    expect(lstatSync(link).isSymbolicLink(), name).toBe(true);
+    expect(realpathSync(link)).toBe(realpathSync(join(vendor, target)));
+    expect(frontMatter(join(link, 'SKILL.md')).name).toBe(name);
+  });
+
+  it('adapts ce-design-iterator to gm captures and parity, keeping the N-round loop', () => {
+    const skill = read('ce-design-iterator/ce-design-iterator/SKILL.md');
+    expect(skill).toContain('gm look shell --dist');
+    expect(skill).toContain('gm design parity --game');
+    expect(skill).toContain('default: 10');
+    expect(skill).not.toContain('agent-browser');
   });
 });
 

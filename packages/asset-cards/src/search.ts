@@ -1,6 +1,8 @@
 import type { AssetCard } from '@ogm/contracts';
 
 import { inFamily, packOf, setFor } from './families.js';
+import { sourceFileKind } from './catalog-kind.js';
+import type { CatalogHit } from './catalog-snapshot.js';
 import type { CardIndex, ResolvedCard, SearchQuery } from './types.js';
 
 type Status = AssetCard['status'];
@@ -16,6 +18,7 @@ const STATUS_RANK: Record<Status, number> = {
 const TAGGED: Status[] = ['tagged', 'reviewed'];
 const AUDIO_SEARCHABLE: Status[] = ['measured', 'tagged', 'reviewed'];
 const MEASURED: Status[] = ['measured', 'tagged', 'reviewed'];
+const SOURCE_ALIASES = { 'ui-kit': 'ui', effect: 'vfx', map: 'inspiration' } as const;
 const BIDI_CONTROLS = new Set([
   0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069,
 ]);
@@ -46,6 +49,33 @@ function tierOf(id: string): number | undefined {
 function normalize(word: string): string {
   const lowered = word.toLowerCase();
   return lowered.length > 3 && lowered.endsWith('s') ? lowered.slice(0, -1) : lowered;
+}
+
+/** A tool card's searchable facts (#1617): `gm assets search snow` must reach a tool whose capability is weather.snow. */
+export function toolWords(card: AssetCard): string[] {
+  const tool = card.tool;
+  if (!tool) return [];
+  return [
+    ...tool.capabilities,
+    ...(tool.runtime ?? []),
+    ...(tool.styles ?? []),
+    ...(tool.packs ?? []),
+    tool.integration?.npm ?? '',
+    tool.note ?? '',
+  ].filter(Boolean);
+}
+
+/** Multiple declared tool styles are alternatives; an `any` lock also keeps scalar `any` matches. */
+export function toolFitsFamily(
+  styles: readonly string[] | null | undefined,
+  family: string | undefined,
+  scalarStyle: string | null | undefined,
+): boolean {
+  if (!family) return true;
+  if (styles === null) return false;
+  return (
+    !styles?.length || styles.includes('any') || styles.includes(family) || (family === 'any' && scalarStyle === 'any')
+  );
 }
 
 function tokens(text: string | undefined): string[] {
@@ -82,6 +112,7 @@ function fieldsOf(card: ResolvedCard): [number, string[]][] {
     ...(card.sprite?.animations ?? []).map((animation) => animation.name),
     ...(card.rig?.clips ?? []).flatMap((clip) => [clip.name, clip.canonical]),
     ...(card.anim?.clips ?? []).flatMap((clip) => [clip.name, clip.canonical]),
+    ...toolWords(card),
   ];
   return [
     [3, tokens(card.title)],
@@ -96,8 +127,10 @@ function fieldsOf(card: ResolvedCard): [number, string[]][] {
  * so `Rig_Medium` needs both `rig` and `medium`.
  */
 export function score(card: ResolvedCard, words: string[]): number {
-  const fields = fieldsOf(card);
-  const queryTokens = words.flatMap(tokens);
+  return scoreFields(fieldsOf(card), words.flatMap(tokens));
+}
+
+function scoreFields(fields: [number, string[]][], queryTokens: string[]): number {
   if (queryTokens.length === 0) return 0;
   let total = 0;
   for (const word of queryTokens) {
@@ -111,13 +144,27 @@ export function score(card: ResolvedCard, words: string[]): number {
   return total;
 }
 
-/** The rig a card's skeleton is, plus the rig whose clips it can play (`retarget_rig_id`). */
+/** A model's own and retarget rigs, or the rig a standalone animation targets. */
 function rigIdsOf(card: ResolvedCard): string[] {
+  const targetRigId = card.kind === 'anim' ? card.anim?.target_rig_id : undefined;
+  if (targetRigId) return [targetRigId];
   return [card.rig?.rig_id, card.rig?.retarget_rig_id].filter((id): id is string => Boolean(id));
 }
 
 function collectionOf(index: CardIndex, card: ResolvedCard): ResolvedCard | undefined {
   return card.card_type === 'asset' && card.collection ? index.collections[card.collection] : undefined;
+}
+
+/** Source-only cards retain the catalogue's filename-derived filters. */
+function sourceKind(card: ResolvedCard) {
+  if (card.provenance?.['*']?.tool !== 'limezu-source-cards@0.1') return undefined;
+  const primary = card.source?.files.find((file) => file.role === 'primary');
+  return primary && sourceFileKind(primary.path, { id: packOf(card.id) ?? '' });
+}
+
+function searchSubkind(card: ResolvedCard): string | undefined {
+  const kind = sourceKind(card);
+  return kind === 'tile' || kind === 'sheet' || kind === 'map' ? kind : card.subkind;
 }
 
 /** Every filter except text: rights, status, kind and the explicit flags. */
@@ -128,15 +175,30 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
   if (q.excludeAiGenerated && card.generation?.method === 'ai') return false;
   if (q.generated && !card.generated) return false;
   if (!card.resolved.rights.uses.includes(use)) return false;
-  if ((use === 'in-game' || use === 'placeholder') && kindsOf(card).includes('inspiration')) return false;
+  const source = sourceKind(card);
+  if ((use === 'in-game' || use === 'placeholder') && (kindsOf(card).includes('inspiration') || source === 'map'))
+    return false;
 
   const kinds = kindsOf(card);
-  const candidates = q.kind ? kinds.filter((kind) => kind === q.kind) : kinds.length > 0 ? kinds : [undefined];
+  const alias = source && source in SOURCE_ALIASES ? SOURCE_ALIASES[source as keyof typeof SOURCE_ALIASES] : undefined;
+  const candidates = q.kind
+    ? kinds.filter((kind) => (kind === q.kind && !alias) || (q.kind === alias && kind === 'sprite'))
+    : kinds.length > 0
+      ? kinds
+      : [undefined];
   if (candidates.length === 0) return false;
   if (!candidates.some((kind) => statusAllowed(kind, card.status, q.includeDraft))) return false;
-  if (q.subkind && card.card_type === 'asset' && card.subkind !== q.subkind) return false;
+  if (
+    q.subkind &&
+    card.card_type === 'asset' &&
+    searchSubkind(card) !== q.subkind &&
+    !searchSubkind(card)?.startsWith(`${q.subkind}/`)
+  )
+    return false;
 
-  if (q.family && card.resolved.style_family !== q.family) return false;
+  const tool = card.card_type === 'asset' && card.kind === 'tool';
+  const toolStyles: readonly string[] | undefined = tool ? card.tool?.styles : undefined;
+  if (q.family && card.resolved.style_family !== q.family && !toolStyles?.includes(q.family)) return false;
   if (q.moods?.length) {
     // The generated card type gives these fields as fixed-length tuple unions, so compare as plain string lists.
     const moods: readonly string[] = card.describe?.moods ?? [];
@@ -152,8 +214,18 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
   if (q.set !== undefined) {
     if (set !== q.set) return false;
   }
-  if (q.gameFamily && !inFamily(card, q.gameFamily)) return false;
-  if (q.gameSets?.length && card.resolved.style_family !== 'any') {
+  if (
+    q.gameFamily &&
+    !(tool
+      ? toolFitsFamily(toolStyles, q.gameFamily, card.resolved.style_family)
+      : inFamily(card, q.gameFamily) ||
+        (q.gameFamily === 'isometric-2d' &&
+          !card.resolved.style_family &&
+          card.collection &&
+          index.collections[card.collection]?.collection_info?.drawn_view === 'iso'))
+  )
+    return false;
+  if (q.gameSets?.length && card.resolved.style_family !== 'any' && !tool) {
     if ((!set || !q.gameSets.includes(set)) && (!pack || !q.gamePacks?.includes(pack))) return false;
   }
   if (q.pov && !(card.resolved.pov_fit ?? []).includes(q.pov)) return false;
@@ -162,9 +234,11 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
   if (q.collection && card.id !== q.collection && card.collection !== q.collection) return false;
   if (q.rigId && !rigIdsOf(card).includes(q.rigId)) return false;
   if (q.sameRigAs) {
+    const candidateRigs = rigIdsOf(card);
+    if (candidateRigs.length === 0) return false;
     const reference = index.cards.find((other) => other.id === q.sameRigAs);
     const wanted = reference ? rigIdsOf(reference) : [];
-    if (!rigIdsOf(card).some((id) => wanted.includes(id))) return false;
+    if (!candidateRigs.some((id) => wanted.includes(id))) return false;
   }
   return true;
 }
@@ -191,8 +265,78 @@ function characterTier(card: ResolvedCard, words: string[], animatedRigs: Set<st
   return card.kind === 'model' && animated ? 2 : 1;
 }
 
+/** Shared relevance components for callers that page results from more than one source. */
+export type PreparedSearchRank = {
+  tier: number;
+  names: Set<string>;
+  fields: [number, string[]][];
+  collection: number;
+  status: number;
+};
+
+export function prepareSearchRank(card: ResolvedCard, animatedRigs: Set<string>): PreparedSearchRank {
+  const describe = card.describe ?? {};
+  const character = card.card_type === 'asset' && (card.subkind === 'character' || card.subkind === 'creature');
+  const names = new Set(
+    character ? [card.title, card.id, ...(describe.objects ?? []), ...(describe.roles ?? [])].flatMap(tokens) : [],
+  );
+  const animated = (card.rig?.clips ?? []).length > 0 || rigIdsOf(card).some((id) => animatedRigs.has(id));
+  return {
+    tier: character ? (card.kind === 'model' && animated ? 2 : 1) : 0,
+    names,
+    fields: fieldsOf(card),
+    collection: Number(card.card_type === 'collection'),
+    status: STATUS_RANK[card.status],
+  };
+}
+
+export function preparedSearchRank(prepared: PreparedSearchRank, words: string[]) {
+  const queryTokens = words.flatMap(tokens);
+  return {
+    tier: queryTokens.length && queryTokens.every((word) => prepared.names.has(word)) ? prepared.tier : 0,
+    score: words.length ? scoreFields(prepared.fields, queryTokens) : 0,
+    collection: prepared.collection,
+    status: prepared.status,
+  };
+}
+
+/**
+ * Interleave each run of equally ranked results by pack, keeping each pack's own order. Ties used to fall back to id
+ * order, so one pack (the alphabetically first) filled the first page for every broad word: `tree --set
+ * smallscaleint` showed ten desert tiles and no rural ones (core #1665). Better-ranked results still come first.
+ */
+export function spreadTies<T>(sorted: readonly T[], same: (a: T, b: T) => boolean, pack: (item: T) => string): T[] {
+  const out: T[] = [];
+  for (let start = 0; start < sorted.length;) {
+    let end = start + 1;
+    while (end < sorted.length && same(sorted[end - 1]!, sorted[end]!)) end += 1;
+    const queues = new Map<string, T[]>();
+    for (let at = start; at < end; at += 1) {
+      const item = sorted[at]!;
+      const key = pack(item);
+      const queue = queues.get(key);
+      if (queue) queue.push(item);
+      else queues.set(key, [item]);
+    }
+    const lists = [...queues.values()];
+    for (let round = 0; out.length < end; round += 1) {
+      for (const list of lists) if (round < list.length) out.push(list[round]!);
+    }
+    start = end;
+  }
+  return out;
+}
+
 export function search(index: CardIndex, q: SearchQuery): ResolvedCard[] {
   const words = q.words ?? [];
+  // The local audio tagger orders moods by model lift. Other card authors do not promise an order.
+  const moodRank = (card: ResolvedCard): number => {
+    if (!q.moods?.length) return 0;
+    const provenance = card.provenance?.['describe.moods'] ?? card.provenance?.describe;
+    if (provenance?.by !== 'model' || provenance.tool !== 'build_audio_cards@0.1') return q.moods.length;
+    const moods: readonly string[] = card.describe?.moods ?? [];
+    return q.moods.reduce((rank, mood) => rank + 1 / (moods.indexOf(mood) + 1), 0);
+  };
   const animatedRigs = new Set(
     index.cards.flatMap((card) => (card.card_type === 'asset' && card.anim ? [card.anim.target_rig_id] : [])),
   );
@@ -201,15 +345,23 @@ export function search(index: CardIndex, q: SearchQuery): ResolvedCard[] {
     .map((card) => ({ card, score: words.length > 0 ? score(card, words) : 0 }))
     .filter(({ score: value }) => words.length === 0 || value > 0)
     .map((row) => ({ ...row, tier: words.length > 0 ? characterTier(row.card, words, animatedRigs) : 0 }));
-  scored.sort(
-    (a, b) =>
-      b.tier - a.tier ||
-      b.score - a.score ||
-      Number(a.card.card_type === 'collection') - Number(b.card.card_type === 'collection') ||
-      STATUS_RANK[b.card.status] - STATUS_RANK[a.card.status] ||
-      a.card.id.localeCompare(b.card.id),
-  );
-  const hits = scored.map(({ card }) => card);
+  const rank = (a: (typeof scored)[number], b: (typeof scored)[number]) =>
+    b.tier - a.tier ||
+    b.score - a.score ||
+    Number(a.card.card_type === 'collection') - Number(b.card.card_type === 'collection') ||
+    STATUS_RANK[b.card.status] - STATUS_RANK[a.card.status] ||
+    moodRank(b.card) - moodRank(a.card);
+  scored.sort((a, b) => rank(a, b) || a.card.id.localeCompare(b.card.id));
+  // Only ranked (worded) searches spread; a filter-only listing keeps its id order.
+  const ordered =
+    words.length > 0
+      ? spreadTies(
+          scored,
+          (a, b) => rank(a, b) === 0,
+          ({ card }) => packOf(card.id) ?? card.id,
+        )
+      : scored;
+  const hits = ordered.map(({ card }) => card);
   return q.limit === undefined ? hits : hits.slice(0, q.limit);
 }
 
@@ -218,22 +370,39 @@ export function info(index: CardIndex, ids: string[]): (ResolvedCard | { id: str
   return ids.map((id) => byId.get(id) ?? { id, missing: true });
 }
 
+function safeRowText(value: string): string {
+  return [...value]
+    .map((character) => {
+      const code = character.codePointAt(0)!;
+      return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || BIDI_CONTROLS.has(code) ? '?' : character;
+    })
+    .join('');
+}
+
+function formatPreview(preview?: string): string {
+  return preview ? `  preview=${safeRowText(preview)}` : '';
+}
+
 /** One search row: `id  kind/subkind  status  family  title`. */
 export function formatRow(card: ResolvedCard): string {
   const kind =
     card.card_type === 'asset'
-      ? `${card.kind ?? '-'}/${card.subkind ?? '-'}`
+      ? `${card.kind ?? '-'}/${searchSubkind(card) ?? '-'}`
       : `collection/${kindsOf(card).join('+') || '-'}`;
-  const safe = (value: string): string =>
-    [...value]
-      .map((character) => {
-        const code = character.codePointAt(0)!;
-        return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || BIDI_CONTROLS.has(code) ? '?' : character;
-      })
-      .join('');
-  const generation = card.generation?.method === 'ai' ? `  [AI-generated: ${safe(card.generation.tool)}]` : '';
+  const generation = card.generation?.method === 'ai' ? `  [AI-generated: ${safeRowText(card.generation.tool)}]` : '';
   const madeBy = card.generated ? '  [Made by Game Maker]' : '';
   const status =
     card.status === 'measured' && kindsOf(card).includes('audio') ? 'measured [low-confidence]' : card.status;
-  return `${[card.id, kind, status, card.resolved.style_family ?? '-', card.title].map(safe).join('  ')}${generation}${madeBy}`;
+  const tool = card.tool ? `  ${safeRowText(card.tool.url)}` : '';
+  const preview =
+    card.card_type === 'asset' && card.kind === 'tool' ? (card.previews?.sheet ?? card.previews?.thumb) : undefined;
+  return `${[card.id, kind, status, card.resolved.style_family ?? '-', card.title].map(safeRowText).join('  ')}${tool}${formatPreview(preview)}${generation}${madeBy}`;
+}
+
+/** A recovered catalogue asset has no fully validated card, but it can still have a tool preview. */
+export function formatCatalogRow({ asset, card, recoveredToolPreview }: CatalogHit): string {
+  if (card) return formatRow(card);
+  const preview = asset.kind === 'tool' && asset.rights.uses.length ? recoveredToolPreview : undefined;
+  const label = [asset.id, String(asset.kind), asset.title].map(safeRowText).join('  ');
+  return `${label}${formatPreview(preview)}${asset.aiGenerated ? '  [AI-generated]' : ''}`;
 }

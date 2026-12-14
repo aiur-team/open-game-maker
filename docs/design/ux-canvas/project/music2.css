@@ -1,0 +1,43 @@
+/* Round 2 (2026-11-30): album covers, filters and sort, sound effects. Extends music.css. */
+.cat .mcv{flex:none;width:56px;height:56px;border-radius:14px;object-fit:cover;display:grid;place-items:center;color:rgba(255,255,255,.92);box-shadow:0 4px 12px rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.14);overflow:hidden}
+.cat .mcv svg{width:24px;height:24px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.cat .mcv.sm{width:40px;height:40px;border-radius:10px}
+.cat .mcv.sm svg{width:18px;height:18px}
+.cat .mpk{display:flex;align-items:center;gap:12px;padding:4px 4px 6px}
+.cat .mpk .mt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cat .mpk .mt .h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .mpk .mt .sub{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .wd.sm.ld .gb{width:40px;min-width:40px}
+.cat .mrow .wd{flex:none}
+.cat .mfil{display:flex;align-items:center;gap:8px}
+.cat .mfil .seg{flex:none}
+.cat .mfil .seg button{height:36px;padding:0 14px;font-size:14px}
+.cat .gb.mdd{height:40px;padding:0 10px 0 14px;font-size:14px;gap:4px}
+.cat .gb.mdd[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
+.cat .gb.mdd svg{width:16px;height:16px;opacity:.8}
+.cat .mfp{display:flex;flex-direction:column;gap:14px}
+.cat .mfp .lbl{padding:0 4px}
+.cat .mck{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 6px;border-radius:14px;border:0;background:transparent;color:var(--ink);font:700 15px/1.2 var(--body);text-align:left;width:100%}
+.cat .mck .bx{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;border:2px solid rgba(242,234,214,.4)}
+.cat .mck[aria-pressed="true"] .bx{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.cat .mck .bx svg{width:16px;height:16px}
+.cat .mck .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .mck .cnt{flex:none}
+.cat .malb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cat .malb.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cat .mat{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cat .mat .cv{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 12px rgba(0,0,0,.28);padding:0;background:#1a1824}
+.cat .mat .cv>img,.cat .mat .cv>span{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:grid;place-items:center;color:rgba(255,255,255,.92)}
+.cat .mat .cv>span svg{width:40px;height:40px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35))}
+.cat .mat .cv .cnt{position:absolute;left:8px;bottom:8px;inset:auto auto 8px 8px;width:auto;height:20px;background:rgba(15,14,22,.78)}
+.cat .mat.open .cv{box-shadow:0 4px 12px rgba(0,0,0,.28),inset 0 0 0 3px var(--acc);outline:3px solid var(--acc);outline-offset:-3px}
+.cat .mat .nm{font:700 14px/1.2 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .mat .pk{font:600 12px/1.2 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .mexp{grid-column:1/-1;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:20px;background:rgba(28,25,38,.72);border:1px solid var(--rule)}
+.cat .msheet{position:absolute;left:0;right:0;bottom:0;z-index:8;border-radius:28px 28px 0 0;padding:10px 16px 24px;display:flex;flex-direction:column;gap:14px}
+.cat .msheet .grab{align-self:center;width:44px;height:5px;border-radius:3px;background:rgba(242,234,214,.3)}
+.cat .mscrim{position:absolute;inset:0;z-index:7;background:rgba(8,7,12,.55)}
+.cat .seg.full{width:100%}
+.cat .mck[aria-pressed="false"] .bx svg{display:none}
+.cat .mfil .seg button{padding:0 12px}
+.cat .mfil .gb.mdd{padding:0 8px 0 12px}

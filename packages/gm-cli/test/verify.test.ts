@@ -10,9 +10,17 @@ import { appFrame, finish, parseRecord } from '../src/commands/run/index.js';
 import type { VerifyReport } from '@ogm/gm-verify';
 import { gm, tempDir } from './helpers.js';
 
-const perfState = vi.hoisted(() => ({ events: [] as string[], budgetError: false }));
+const perfState = vi.hoisted(() => ({
+  events: [] as string[],
+  budgetError: false,
+  load: 0.2,
+  url: '',
+  cpu: 0,
+  framesError: false,
+}));
 
 vi.mock('@ogm/gm-verify', () => ({
+  pageExceededMemory: async () => false,
   acquireSlot: async () => {
     perfState.events.push('acquire');
     return { release: () => perfState.events.push('release') };
@@ -21,8 +29,9 @@ vi.mock('@ogm/gm-verify', () => ({
     perfState.events.push('launch');
     return { close: async () => perfState.events.push('close') };
   },
-  measureLoad: async () => {
+  measureLoad: async (_browser: unknown, _url: string, options: { cpu: number }) => {
     perfState.events.push('measure');
+    perfState.cpu = options.cpu;
     return {
       device: 'iPhone 13',
       cpu: 4,
@@ -45,6 +54,20 @@ vi.mock('@ogm/gm-verify', () => ({
     return {};
   },
   readInputScript: () => [],
+  launchWebkit: async () => {
+    perfState.events.push('launch webkit');
+    return { close: async () => perfState.events.push('close') };
+  },
+  waitForQuietHost: async () => ({ loadPerCore: perfState.load, quiet: perfState.load <= 1 }),
+  hostLoadPerCore: () => perfState.load,
+  measureFrames: async (_browser: unknown, url: string, options: { cpu: number }) => {
+    perfState.events.push('frames');
+    perfState.url = url;
+    perfState.cpu = options.cpu;
+    if (perfState.framesError) throw new Error('page crashed');
+    return { intervals: Array.from({ length: 60 }, () => 16.7), renderInfo: null, consoleErrors: [] };
+  },
+  summarizeFrames: (intervals: number[]) => ({ frames: intervals.length, p95: 16.7, pass: true }),
 }));
 
 const unknownBudgets = (): VerifyReport['budgets'] => ({
@@ -200,11 +223,65 @@ describe('gm perf', () => {
     const code = await perfCommand.run(ctx, [], {
       url: 'http://127.0.0.1:8000/',
       device: 'iphone13',
-      cpu: 4,
       tier: 'mobile',
     });
     expect(code).toBe(0);
     expect(perfState.events).toEqual(['acquire', 'launch', 'measure', 'close', 'release']);
+    // Load time keeps its 4x phone throttle by default.
+    expect(perfState.cpu).toBe(4);
+  });
+});
+
+describe('gm perf --frames', () => {
+  const run = (flags: Record<string, unknown>) => {
+    const lines: string[] = [];
+    const ctx = {
+      cwd: process.cwd(),
+      config: { verifySoftwareGl: false, verifyQueue: false },
+      json: false,
+      out: (line: string) => lines.push(line),
+      err: () => {},
+    } as GmContext;
+    const defaults = { url: 'http://127.0.0.1:8000/', frames: true, browser: 'chromium', seconds: 20, warmup: 5 };
+    return perfCommand
+      .run(ctx, [], { budget: '33.3', hitch: 50, viewport: '390x844', 'quiet-wait': 0, ...defaults, ...flags })
+      .then((code) => ({ code, lines }));
+  };
+
+  it('opens the scenario in WebKit and passes on a quiet host', async () => {
+    perfState.events.length = 0;
+    perfState.load = 0.2;
+    const { code, lines } = await run({ browser: 'webkit', scenario: 'boss' });
+    expect(code).toBe(0);
+    expect(perfState.events).toEqual(['acquire', 'launch webkit', 'frames', 'close', 'release']);
+    expect(perfState.url).toBe('http://127.0.0.1:8000/?scenario=boss');
+    expect(perfState.cpu).toBe(1);
+    expect(lines.at(-1)).toBe('pass');
+  });
+
+  it('closes the browser and releases the slot when the page fails', async () => {
+    perfState.events.length = 0;
+    perfState.framesError = true;
+    const { code } = await run({}).finally(() => {
+      perfState.framesError = false;
+    });
+    expect(code).toBe(1);
+    expect(perfState.events).toEqual(['acquire', 'launch', 'frames', 'close', 'release']);
+  });
+
+  it('reports unchecked with exit 3 when the host is busy', async () => {
+    perfState.load = 4;
+    const { code, lines } = await run({});
+    perfState.load = 0.2;
+    expect(code).toBe(3);
+    expect(lines.at(-1)).toMatch(/^unchecked: host load 4 per core/);
+  });
+
+  it('refuses CPU throttling outside Chromium and an unknown browser', async () => {
+    await expect(run({ browser: 'webkit', cpu: 4 })).rejects.toThrow(/--cpu throttling needs --browser chromium/);
+    await expect(run({ browser: 'firefox' })).rejects.toThrow(/--browser must be chromium or webkit/);
+    await expect(run({ hitch: 0 })).rejects.toThrow(/--hitch must be at least 1 ms/);
+    expect((await gm(['perf', '--browser', 'webkit'])).err[0]).toMatch(/--browser applies to --frames only/);
   });
 });
 

@@ -6,14 +6,20 @@ import { createBranch } from './create-branch.js';
 import { createGame } from './create-game.js';
 import { fileIssue } from './file-issue.js';
 import { foldDesign } from './fold-design.js';
+import { lockSlotAssets } from './lock-slot-assets.js';
 import { merge } from './merge.js';
 import { release } from './release.js';
 import { restoreGame } from './restore-game.js';
 import { setVisibility } from './set-visibility.js';
+import { updateAssetAllowlist } from './update-asset-allowlist.js';
 
 export async function executeOperation(op: CommitOp, context: OperationContext): Promise<CommitResult> {
   try {
     switch (op.kind) {
+      case 'update_asset_allowlist':
+        return await updateAssetAllowlist(op, context);
+      case 'lock_slot_assets':
+        return await lockSlotAssets(op, context);
       case 'create_game':
         return await createGame(op, context);
       case 'fold_design':

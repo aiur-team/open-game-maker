@@ -8,7 +8,8 @@ import { recordDesignDecision } from '../../src/design-decisions/store.js';
 import { buildBriefing, type VoiceTarget } from '../../src/voice/briefing-push.js';
 import { answerVoiceCommand } from '../../src/voice/command-answer.js';
 import { questionSession } from '../../src/voice/question-session.js';
-import { ids, worked } from '../budget/fixture.js';
+import { ids } from '../budget/fixture.js';
+import { worked } from './access-fixture.js';
 import { makeApp } from '../helpers.js';
 
 // A quick question session (#612) is loaded with the game's queued product questions and its decision record, and
@@ -41,6 +42,7 @@ const decision = (id: string, markdown: string, createdAt: string): Decision => 
 // The question list reads the build chat, which the app sets up.
 async function fixture() {
   const deps = worked();
+  deps.config.instanceOwnerId = ids.creator;
   deps.db
     .update(schema.games)
     .set({ slug: 'cave-run', githubOwner: 'fixture', githubRepo: 'games' })
@@ -97,7 +99,13 @@ describe('a quick question session', () => {
     });
 
     const briefing = await buildBriefing(
-      { db: deps.db, sqlite: deps.sqlite, defaults, questionSession: (gameId) => questionSession(deps, gameId) },
+      {
+        db: deps.db,
+        sqlite: deps.sqlite,
+        defaults,
+        instanceOwnerId: ids.creator,
+        questionSession: (gameId) => questionSession(deps, gameId),
+      },
       target,
     );
 

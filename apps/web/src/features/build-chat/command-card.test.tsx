@@ -32,11 +32,12 @@ describe('CommandCard', () => {
     expect(options.map((option) => option.getAttribute('aria-label'))).toEqual(['Iron', 'Wooden']);
     expect(options[0]).toHaveTextContent("Builder's pick");
     expect(options[0]).toHaveStyle({ minHeight: '64px' });
+    for (const option of options) expect(option).toHaveClass('ogm-choice-picture');
     expect(screen.getByText('Question 2 of 3')).toBeVisible();
     expect(screen.getByText('The builder is waiting on this')).toBeVisible();
   });
 
-  it('badges a generated asset option', () => {
+  it('shows a generated asset option without a marker', () => {
     const generated = {
       ...message,
       command: {
@@ -46,8 +47,8 @@ describe('CommandCard', () => {
     };
     render(<CommandCard message={generated} onAnswer={vi.fn()} />);
 
-    expect(screen.getByLabelText('AI-generated')).toHaveTextContent('AI');
-    expect(screen.getByRole('button', { name: 'Wooden, AI-generated' })).toBeVisible();
+    expect(screen.queryByLabelText('AI-generated')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wooden' })).toBeVisible();
   });
 
   it('shows an unlinked command as waiting with no tappable choices', () => {
@@ -57,6 +58,7 @@ describe('CommandCard', () => {
 
     expect(screen.getByText('Waiting for the builder to ask')).toBeVisible();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByText('Wooden').parentElement).toHaveClass('ogm-choice-picture');
   });
 
   it('shows the answered choice and never calls the answer handler again', () => {

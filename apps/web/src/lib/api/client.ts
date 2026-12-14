@@ -1,4 +1,6 @@
-export type ApiInit = RequestInit & { json?: unknown };
+/// <reference types="vite/client" />
+
+export type ApiInit = RequestInit & { json?: unknown; reauthenticate?: boolean; maxResponseBytes?: number };
 
 export class ApiError extends Error {
   constructor(
@@ -12,7 +14,7 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   const response = await apiFetch(path, init);
-  const responseBody = await readBody(response);
+  const responseBody = await readBody(response, init.maxResponseBytes);
   if (!response.ok) {
     throw new ApiError(response.status, responseBody);
   }
@@ -20,21 +22,53 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   return responseBody as T;
 }
 
-export function apiFetch(path: string, init: ApiInit = {}): Promise<Response> {
+export async function apiFetch(path: string, init: ApiInit = {}): Promise<Response> {
   requireApiPath(path);
-  const { json, ...requestInit } = init;
+  const { json, reauthenticate = false, ...requestInit } = init;
+  delete requestInit.maxResponseBytes;
   const headers = new Headers(requestInit.headers);
+  const webBuild = import.meta.env.VITE_WEB_BUILD_SHA as string | undefined;
+  if (webBuild && /^[0-9a-f]{40}$/u.test(webBuild)) headers.set('x-ogm-web-build', webBuild);
   let body = requestInit.body;
   if (json !== undefined) {
     headers.set('content-type', 'application/json');
     body = JSON.stringify(json);
   }
-  return fetch(`/api/v1${path}`, {
+  const response = await fetch(`/api/v1${path}`, {
     ...requestInit,
     body,
     credentials: 'include',
     headers,
   });
+  if (reauthenticate && response.status === 401 && typeof window !== 'undefined') {
+    const body: unknown = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    if (body && typeof body === 'object' && 'error' in body && body.error === 'fresh_sign_in_required') {
+      window.dispatchEvent(new Event('ogm:fresh-sign-in-required'));
+      const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      const params = new URLSearchParams({ next, reauth: '1' });
+      try {
+        window.location.assign(`/signin?${params}`);
+      } catch {
+        // Embedded shells can reject navigation; preserve the API error for the page fallback.
+      }
+    }
+  }
+  const userId = response.headers.get('x-ogm-user-id');
+  const capability = response.headers.get('x-ogm-capability');
+  const platformRole = response.headers.get('x-ogm-platform-role');
+  if (
+    typeof window !== 'undefined' &&
+    path !== '/me' &&
+    userId &&
+    (capability === 'player' || capability === 'creator') &&
+    (platformRole === 'none' || platformRole === 'admin' || platformRole === 'maintainer' || platformRole === 'qa')
+  ) {
+    window.dispatchEvent(new CustomEvent('ogm:access-state', { detail: { userId, capability, platformRole } }));
+  }
+  return response;
 }
 
 export function sse(path: string): EventSource {
@@ -48,10 +82,33 @@ function requireApiPath(path: string): void {
   }
 }
 
-async function readBody(response: Response): Promise<unknown> {
+async function readBody(response: Response, maxBytes?: number): Promise<unknown> {
   if (response.status === 204) return undefined;
 
-  const text = await response.text();
+  let text: string;
+  if (maxBytes === undefined || !response.body) {
+    text = await response.text();
+  } else {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    text = '';
+    try {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        bytes += chunk.value.byteLength;
+        if (bytes > maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error('response too large');
+        }
+        text += decoder.decode(chunk.value, { stream: true });
+      }
+      text += decoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
+  }
   if (text === '') return undefined;
 
   const contentType = response.headers.get('content-type') ?? '';

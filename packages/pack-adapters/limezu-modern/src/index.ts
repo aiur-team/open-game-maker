@@ -23,6 +23,7 @@ export {
   type TileLayerName,
   type TiledMap,
 } from './map.js';
+export { scatterProps, type PropDressing, type PropObject } from './scatter.js';
 export { createSpriteActor4, facing4, type SpriteActor4, type SpriteActor4State } from './sprite-actor4.js';
 export {
   composeLayers,

@@ -1,18 +1,26 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import type { Job } from '@ogm/contracts';
+import type { MemberJob } from '@ogm/contracts';
 
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify';
 import { cancelJob } from './jobs';
 import { JobRow } from './JobRow';
 
-export function JobList({ jobs, unitLabel, onOpen }: { jobs: Job[]; unitLabel: string; onOpen(job: Job): void }) {
+export function JobList({
+  jobs,
+  unitLabel,
+  onOpen,
+}: {
+  jobs: MemberJob[];
+  unitLabel: string;
+  onOpen(job: MemberJob): void;
+}) {
   const navigate = useNavigate();
   const [cancelHidden, setCancelHidden] = useState<string[]>([]);
 
-  const cancel = async (job: Job) => {
+  const cancel = async (job: MemberJob) => {
     if (!window.confirm(job.plan.title)) return;
     try {
       await cancelJob(job.id);

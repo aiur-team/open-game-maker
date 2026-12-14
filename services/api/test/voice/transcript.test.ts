@@ -6,7 +6,8 @@ import { listSince } from '../../src/build-chat/store.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
 import { scopeSessions } from '../../src/scope/store.js';
 import type { VoiceTarget } from '../../src/voice/briefing-push.js';
-import { ids, worked } from '../budget/fixture.js';
+import { ids } from '../budget/fixture.js';
+import { worked } from './access-fixture.js';
 import { makeApp } from '../helpers.js';
 
 const SECRET = 'voice-internal-secret-for-tests';
@@ -71,6 +72,17 @@ async function setup() {
 }
 
 describe('POST /internal/voice/transcript', () => {
+  it('rejects a transcript from a downgraded creator session', async () => {
+    const { deps, request } = await setup();
+    deps.db
+      .update(schema.allowedUsers)
+      .set({ role: 'player' })
+      .where(eq(schema.allowedUsers.email, 'c@example.test'))
+      .run();
+    const response = await request(build, 'creator', 'make a change');
+    expect(response.status).not.toBe(200);
+    expect(listSince(deps.sqlite, ids.running, 0)).toHaveLength(0);
+  });
   it('creates one edit job on the first spoken turn and attaches both sides of the conversation', async () => {
     const { deps, request } = await setup();
     const target: VoiceTarget = {
@@ -158,7 +170,6 @@ describe('POST /internal/voice/transcript', () => {
   it('routes pre-Finish draft dictation to its temporary chat without a game row', async () => {
     const { deps, request } = await setup();
     const draft = gameDrafts.create(deps.db, {
-      familyId: ids.family,
       creatorId: ids.creator,
       choices: {
         genre: 'platformer',
@@ -168,7 +179,6 @@ describe('POST /internal/voice/transcript', () => {
         players: 'single',
         pov: 'side-on',
       },
-      allowAiGeneratedAssets: true,
     });
     gameDrafts.attachTicket(deps.db, draft.id, 'owner/instance', 42);
     const target: VoiceTarget = {
@@ -212,7 +222,7 @@ describe('POST /internal/voice/transcript', () => {
     const forgedBuild = { ...build, creator_id: ids.other };
     const forgedScope = { ...scope, session_id: 'missing' };
 
-    expect((await request(forgedBuild, 'creator', 'no', 'user-3')).status).toBe(404);
+    expect((await request(forgedBuild, 'creator', 'no', 'user-3')).status).toBe(403);
     expect((await request(forgedScope, 'agent', 'no', 'agent-3')).status).toBe(404);
     expect(listSince(deps.sqlite, ids.running, 0)).toEqual([]);
   });

@@ -1,7 +1,8 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 
 import type { MergeConflict } from '@ogm/contracts/browser';
 
+import { GlassField, GlassInput, GlassPane, GlassSegmented } from '../../../components/glass';
 import type { DesignSnapshot } from '../../../features/editor/api';
 import { allowsBoth, type ConflictResolution } from './resolution';
 import { displayValue, SideBySide } from './SideBySide';
@@ -33,6 +34,7 @@ export function ConflictCard({
   const theirsValue = sideValue(conflict.theirs);
   const scalar = scalarValue(mineValue) ?? scalarValue(theirsValue);
   const selected = typeof resolution === 'string' ? resolution : resolution === undefined ? undefined : 'value';
+  const customId = useId();
   const [custom, setCustom] = useState(() =>
     resolution !== undefined && typeof resolution === 'object'
       ? displayValue(resolution.value)
@@ -55,7 +57,7 @@ export function ConflictCard({
   };
 
   return (
-    <article className="merge-conflict" aria-label={`Conflict ${conflict.path}`}>
+    <GlassPane role="article" className="merge-conflict" aria-label={`Conflict ${conflict.path}`}>
       <header>
         <div>
           <p>{LABELS[conflict.kind]}</p>
@@ -79,21 +81,22 @@ export function ConflictCard({
         mineValue={mineValue}
         theirsValue={theirsValue}
       />
-      <div className="merge-choices" role="group" aria-label="Resolution">
-        <Choice label="Mine" selected={selected === 'ours'} disabled={disabled} onClick={() => onResolve('ours')} />
-        <Choice
-          label="Theirs"
-          selected={selected === 'theirs'}
+      <div className="merge-choices">
+        <GlassSegmented
+          label="Resolution"
+          value={selected ?? ''}
           disabled={disabled}
-          onClick={() => onResolve('theirs')}
+          options={[
+            { value: 'ours', label: 'Mine' },
+            { value: 'theirs', label: 'Theirs' },
+            ...(allowsBoth(conflict) ? [{ value: 'both', label: 'Both' }] : []),
+          ]}
+          onValueChange={(value) => onResolve(value as 'ours' | 'theirs' | 'both')}
         />
-        {allowsBoth(conflict) ? (
-          <Choice label="Both" selected={selected === 'both'} disabled={disabled} onClick={() => onResolve('both')} />
-        ) : null}
         {scalar !== undefined ? (
-          <label className="merge-custom-value">
-            Value
-            <input
+          <GlassField id={customId} label="Value">
+            <GlassInput
+              id={customId}
               aria-label="Custom value"
               disabled={disabled}
               value={custom}
@@ -101,28 +104,10 @@ export function ConflictCard({
               onChange={(event) => setCustom(event.currentTarget.value)}
               onKeyDown={onCustomKeyDown}
             />
-          </label>
+          </GlassField>
         ) : null}
       </div>
-    </article>
-  );
-}
-
-function Choice({
-  label,
-  selected,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  selected: boolean;
-  disabled: boolean;
-  onClick(): void;
-}) {
-  return (
-    <button className="tap-primary" type="button" aria-pressed={selected} disabled={disabled} onClick={onClick}>
-      {label}
-    </button>
+    </GlassPane>
   );
 }
 

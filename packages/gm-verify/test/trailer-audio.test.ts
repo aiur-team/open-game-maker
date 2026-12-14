@@ -25,10 +25,43 @@ describe('trailer audio mix', () => {
     expect(() => trailerAudioArgs('in', 'out', 1, [{ file: 'x', time: -1, gain: 1 }])).toThrow();
     expect(() => trailerAudioArgs('in', 'out', 1, [{ file: 'x', time: 0, gain: NaN }])).toThrow();
     expect(() => trailerAudioArgs('in', 'out', 0, [])).toThrow();
+    expect(() => trailerAudioArgs('in', 'out', 1, [{ file: 'x', time: 0, gain: 1, loopPoints: [2, 1] }])).toThrow();
   });
 });
 
 const ffmpegAvailable = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0;
+
+it.skipIf(!ffmpegAvailable)(
+  'repeats the selected loop range after its intro (requires ffmpeg)',
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), 'trailer-loop-points-'));
+    const video = join(dir, 'video.mp4');
+    const cue = join(dir, 'cue.wav');
+    const output = join(dir, 'output.mp4');
+    const run = (args: string[]) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...args]);
+    try {
+      run(['-f', 'lavfi', '-i', 'color=size=16x16:rate=10:duration=1.5', '-c:v', 'libx264', video]);
+      run(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.6', cue]);
+      run(
+        trailerAudioArgs(video, output, 1.5, [
+          { file: cue, time: 0, gain: 1, loop: true, loopPoints: [0.2, 0.4], length: 1.5 },
+        ]),
+      );
+      const probe = spawnSync(
+        'ffprobe',
+        ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', output],
+        {
+          encoding: 'utf8',
+        },
+      );
+      expect(probe.status).toBe(0);
+      expect(probe.stdout.trim().split('\n')).toEqual(['video', 'audio']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  30_000,
+);
 
 it.skipIf(!ffmpegAvailable)(
   'applies overlapping music gain ramps to the encoded audio (requires ffmpeg)',
@@ -50,8 +83,15 @@ it.skipIf(!ffmpegAvailable)(
             busGain: {
               initial: 1,
               targets: [
-                { time: 0.4, target: 0.1, timeConstant: 0.05 },
+                { time: 0.4, target: 0.5, timeConstant: 0.05 },
                 { time: 1, target: 1, timeConstant: 0.05 },
+              ],
+            },
+            duckGain: {
+              initial: 1,
+              targets: [
+                { time: 0.4, target: 0.25, timeConstant: 0.08 },
+                { time: 1, target: 1, timeConstant: 0.25 },
               ],
             },
           },

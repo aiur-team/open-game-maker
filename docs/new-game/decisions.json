@@ -1,0 +1,95 @@
+[
+  {
+    "id": "new-game-look-mock",
+    "area": "new game look",
+    "question": "Is this look screen right?",
+    "why": "Sets the direction for this New Game question.",
+    "options": [
+      {
+        "label": "Looks good",
+        "media": "docs/new-game/mock-1351/look.png"
+      },
+      {
+        "label": "Needs changes",
+        "media": "docs/new-game/mock-1351/look.png"
+      }
+    ],
+    "recommendation": "Looks good: keeps the existing question grid while showing each choice.",
+    "sources": [
+      "ticket #1351"
+    ],
+    "phase": "mock",
+    "ticket": 1351,
+    "status": "answered",
+    "answer": "Looks good",
+    "answered_at": "2026-12-02T03:18:49.552700Z",
+    "reuse": {
+      "paths": [
+        "docs/new-game/mock-1351/look.png"
+      ],
+      "notes": "Approved image mock; prototype in the existing creation shell."
+    }
+  },
+  {
+    "id": "new-game-camera-mock",
+    "area": "new game camera",
+    "question": "Is this camera screen right?",
+    "why": "Sets the direction for this New Game question.",
+    "options": [
+      {
+        "label": "Looks good",
+        "media": "docs/new-game/mock-1351/camera.png"
+      },
+      {
+        "label": "Needs changes",
+        "media": "docs/new-game/mock-1351/camera.png"
+      }
+    ],
+    "recommendation": "Looks good: keeps the existing question grid while showing each choice.",
+    "sources": [
+      "ticket #1351"
+    ],
+    "phase": "mock",
+    "ticket": 1351,
+    "status": "answered",
+    "answer": "Looks good",
+    "answered_at": "2026-12-02T03:18:37.811493Z",
+    "reuse": {
+      "paths": [
+        "docs/new-game/mock-1351/camera.png"
+      ],
+      "notes": "Approved image mock; prototype in the existing creation shell."
+    }
+  },
+  {
+    "id": "new-game-setting-mock",
+    "area": "new game setting",
+    "question": "Is this setting screen right?",
+    "why": "Sets the direction for this New Game question.",
+    "options": [
+      {
+        "label": "Looks good",
+        "media": "docs/new-game/mock-1351/setting.png"
+      },
+      {
+        "label": "Needs changes",
+        "media": "docs/new-game/mock-1351/setting.png"
+      }
+    ],
+    "recommendation": "Looks good: keeps the existing question grid while showing each choice.",
+    "sources": [
+      "ticket #1351"
+    ],
+    "phase": "mock",
+    "ticket": 1351,
+    "status": "answered",
+    "answer": "Looks good",
+    "answered_at": "2026-12-02T03:18:57.129581Z",
+    "reuse": {
+      "paths": [
+        "docs/new-game/mock-1351/setting.png"
+      ],
+      "notes": "Approved image mock; prototype in the existing creation shell."
+    }
+  }
+]

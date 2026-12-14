@@ -27,7 +27,7 @@ describe('app events', () => {
       throw new Error('bad subscriber');
     });
     events.on('budget.changed', (event) => seen.push(event.userId));
-    expect(() => events.emit('budget.changed', { familyId: 'f', userId: 'u' })).not.toThrow();
+    expect(() => events.emit('budget.changed', { userId: 'u' })).not.toThrow();
     expect(seen).toEqual(['u']);
     expect(lines).toEqual([expect.objectContaining({ event: 'listener-error', kind: 'budget.changed' })]);
   });
@@ -36,10 +36,10 @@ describe('app events', () => {
     const events = createAppEvents();
     const seen: string[] = [];
     const off = events.on('job.changed', (event) => seen.push(event.state));
-    events.emit('job.changed', { jobId: 'j', gameId: 'g', familyId: 'f', state: 'running' });
+    events.emit('job.changed', { jobId: 'j', gameId: 'g', state: 'running' });
     events.emit('notify', trigger);
     off();
-    events.emit('job.changed', { jobId: 'j', gameId: 'g', familyId: 'f', state: 'done' });
+    events.emit('job.changed', { jobId: 'j', gameId: 'g', state: 'done' });
     expect(seen).toEqual(['running']);
   });
 });

@@ -5,13 +5,11 @@ import { registerCatalog } from '../src/achievements/catalog.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const now = '2026-11-01T00:00:00.000Z';
-const familyId = 'f-achievement-routes';
 const creator: TestUser = {
   kind: 'user',
   userId: 'u-creator',
   displayName: 'Creator',
   email: 'creator@example.test',
-  familyId,
   platformRole: 'none',
   capability: 'creator',
 };
@@ -20,7 +18,6 @@ const player: TestUser = {
   userId: 'u-player',
   displayName: 'Player',
   email: 'player@example.test',
-  familyId,
   platformRole: 'none',
   capability: 'player',
 };
@@ -29,7 +26,6 @@ const admin: TestUser = {
   userId: 'u-admin',
   displayName: 'Admin',
   email: 'admin@example.test',
-  familyId,
   platformRole: 'admin',
   capability: 'creator',
 };
@@ -37,22 +33,9 @@ const admin: TestUser = {
 function seed(deps: ReturnType<typeof makeDeps>) {
   installUsers(deps, [creator, player, admin]);
   deps.db
-    .insert(schema.families)
-    .values({ id: familyId, name: 'Family', ownerUserId: creator.userId, createdAt: now })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values([
-      { familyId, userId: creator.userId, role: 'owner', capability: 'creator', joinedAt: now },
-      { familyId, userId: player.userId, role: 'member', capability: 'player', joinedAt: now },
-      { familyId, userId: admin.userId, role: 'admin', capability: 'creator', joinedAt: now },
-    ])
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: 'g-achievements',
-      familyId,
       ownerId: creator.userId,
       title: 'Castle',
       visibility: 'listed',

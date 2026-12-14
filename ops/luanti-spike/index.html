@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Luanti desktop spike</title>
+    <script type="module" src="./spike.mjs"></script>
+  </head>
+  <body>
+    <form>
+      <fieldset>
+        <label>
+          Game
+          <select name="game">
+            <option value="mineclonia">Mineclonia</option>
+            <option value="voxelibre">VoxeLibre</option>
+          </select>
+        </label>
+        <label>Restore test save <input name="save" type="file" accept=".luanti-save" /></label>
+        <button>Start</button>
+      </fieldset>
+    </form>
+    <canvas id="canvas" width="960" height="540" tabindex="0"></canvas>
+    <p><button id="save" disabled>Save and exit</button></p>
+    <output role="status">Choose a game and start.</output>
+  </body>
+</html>

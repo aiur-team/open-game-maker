@@ -5,6 +5,7 @@ import type { AgentOutboxLine } from '@ogm/contracts';
 import type { OutboxContext } from '../build-chat/outbox-handlers.js';
 import { getChatRow, insertChatRow } from '../build-chat/store.js';
 import { NarrationLine } from './render.js';
+import { registerNarrationBlobs } from './access.js';
 
 export const type = 'narration.render';
 
@@ -16,6 +17,14 @@ export async function handle(line: AgentOutboxLine, ctx: OutboxContext): Promise
   const { lines } = Payload.parse(line.payload);
   const results = await ctx.renderNarration(lines);
   const succeeded = results.filter((result) => 'key' in result);
+  const job = ctx.sqlite.prepare('SELECT game_id AS gameId FROM jobs WHERE id = ?').get(ctx.jobId) as
+    { gameId: string } | undefined;
+  if (job)
+    registerNarrationBlobs(
+      ctx.sqlite,
+      job.gameId,
+      succeeded.flatMap((item) => [item.audio_id, item.alignment_id]),
+    );
   const cached = succeeded.filter((result) => result.cached).length;
   const failed = results.length - succeeded.length;
   const text =

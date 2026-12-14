@@ -1,120 +1,126 @@
 ---
 name: gm-image-mock
-description: Load at the start of any visual design review (a new game's look, a restyle, a screen, character or aesthetic options). Step 1 of game design prototyping: generate pure image mock-ups of exactly what the player will see, informed by the chosen kit, and show them as options before any real-asset diorama or build work.
+description: Load whenever you make an image mock (a scene, setting, mood or art-direction still, a logo lockup, thumbnail, character or aesthetic option; a game screen's still is inspiration only, its target is a code artboard) on a phase:mock ticket (gm-design-mock), a New Game look review, a restyle or a sprite clone round. How to write the art brief, pick rights-cleared pack references, call the mock broker (request-mock.py), make every image an aspect set, critique it with a vision look, and record its provenance.
 ---
 
-# Image mocks: review step 1
+# Image mocks
 
-Follow the image sizing rule in `gm-ui-hud`: never scale images non-uniformly; use 9-slice or separate pieces for
-resizable art, and generate a separately named asset at the exact slot aspect ratio for a new shape. State its pixel
-size in the prompt and mark it AI-generated as usual. Include the distortion gate's output in the verify checklist.
+A creator judges a look fastest from a picture. An image mock is a generated frame built from the game's real pack
+assets, for scenes, art direction and moods; a game screen's target is a code artboard (`gm-design-loop`, first
+section). What the mock step delivers and how the
+round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each image is made.
 
-**Every image is an aspect set** (creator, 2026-11-20: "make all images work for all device sizes and aspect ratios include phones"). Anything a player or the creator sees (thumbnail, logo lockup, loading and title art, backgrounds, panels, and the review images themselves) is made for phone portrait (390x844), phone landscape (844x390), tablet and desktop, never desktop alone. Fill a slot one of two ways: a background plate larger than every ratio with the foreground (logo, characters) placed per ratio inside a marked safe area, or one image generated at each exact ratio. Never crop through the subject, stretch, or add bars. Post review rounds phone portrait first, each composite at its real display size, and record the ratios and anchors in the recipe so the app can serve the right one. A round with only a wide desktop image is not ready to post.
+## Rules that never bend
 
-**Every review image carries its metadata** (creator, 2026-11-21): ship each with a sidecar (`<image>.meta.json`, the round's `recipe.json` or `provenance.json`, or the broker's `.gm-mock/done/<id>.json` left in place) naming kind, model, cost (free for Codex), skill, tools and time, which the review page prints under the image, and a round that recreates or varies an existing asset shows the original next to every candidate.
+- **Only the broker generates** (see "Generation" below for every generator).
+- **Real pack references on every image** (creator, 2026-11-21: "the agent did not upload any pack assets so the images
+  don't look anything like the actual in game assets"): 2+ `--ref` files under `assets-local/packs/` or
+  `assets-local/sets/`, or, for a logo-derived screen, the game logo. The broker also refuses a pack whose rights lack
+  `style-reference` (some vendor licences ban AI reference use). Contract and gotchas: `references/broker.md`.
+- **The game's style and camera** (creator, 2026-11-21: "mocks should match the graphics style and isometric angle so
+  they can be useful for copying in prototype phase with real engine assets"): exactly the camera the player sees in
+  the game (never off-camera or wide shots); characters are the pack's high-res sprites, never small or invented ones.
+  Logo-derived screens (title, loading, end, thumbnail) continue the logo's own style, viewpoint and motifs with the
+  logo attached, with no dark vignette behind the logo; show the composite early. A game's own camera and logo facts
+  live in its `docs/<slug>/` decisions, not here.
+- **Every image is an aspect set** (creator, 2026-11-20: "make all images work for all device sizes and aspect ratios
+  include phones"): phone portrait first, then phone landscape, tablet and desktop. Never desktop alone, never crop
+  through the subject, stretch or letterbox. Sizes, safe areas and the two fill methods: `references/aspect-sets.md`.
+  Never scale non-uniformly: `../gm-ui-hud/references/image-distortion.md`.
+- **Every image is marked AI-generated in its metadata and carries its record** (creator, 2026-11-21; never as a
+  visible badge on app screens, preference `ai-asset-markers`, 2026-12-01): commit the broker's
+  `<out>/<id>.json` beside the PNG (kind, model, cost, refs, prompt, time); the review page prints it under the image.
+  Each image mock also returns `<id>-nb3.png`, Nano Banana 3 on the same prompt and refs (Kevin 2026-12-08 bake-off, daily cap): show both on the review card, labelled by model.
+  A round that recreates or varies an existing asset shows the original beside every candidate.
+- Functional controls stay where they are (preference `preserve-functional-controls`).
 
-A creator judges a look fastest from a picture of the game screen. Before building dioramas or wiring real assets,
-show **image mocks**: generated stills of the actual play screen, steered by the kit (asset set) the game uses. Real
-assets come in step 2, built toward the mock the creator picked.
+## Generation
 
-## When
+The one generation rule every skill links to (gm-asset-variants, gm-3d, gm-sprite-forge, the Sprite Forge tools).
+- **Authorised, no ask** (Kevin, 2026-11-10): any installed generation skill may run without asking; mark every output
+  AI-generated in its metadata. Installing a new generation tool still needs the creator's yes.
+- **Images only through the broker** (`scripts/request-mock.py`), never a built-in image tool (`image_gen`,
+  `imagegen`): it skips the reference and rights checks and is off for Codex workers (2026-11-21). Images are free
+  through the signed-in Codex CLI. Mockups, logos and look options are generated painted images, never hand-coded SVG
+  or code-drawn art (Kevin, 2026-11-13).
+- **No keys, no spend, no fal for workers.** Never add or ask for a provider key (it counts as consent to spend). A
+  paid or fal step (image-to-3D, TRELLIS) is an Executor host step: write `Executor:` in the workpad with the staged
+  inputs; the Executor runs it from its ledger.
+- **Paid packs leave the host only as broker references** whose rights include `style-reference`; no other cloud
+  processing of pack files.
 
-- Always first for a new game's look, a restyle, a new screen, and character or aesthetic options.
-- Skip only when the creator asks to see the real assets directly, or the change is too small to need a picture.
+## Two lanes, set by the ticket label
 
-## Make the options
+- **`lane:creative`** (towns, settings and biomes, art direction, moods, logos and thumbnails): image generation for
+  composition, lighting and beauty, from the scene's real pack assets
+  (creator, 2026-11-20: "mocks do a MUCH better job with creativity, creating beautiful and aspirational directions").
+  No lineup, in-engine render or empty field stands in for a mock.
+- **`lane:clone`** (rebuilding or varying a pack's sprites): no imagination. Load `gm-sprite-forge` (timing and pixel
+  standards: `gm-sprite-animation`), attach the originals, match pixel density, outline, shading and camera exactly. A clone "better" than the original is off-style.
 
-1. **Read the direction, then pick the real assets.** The creator's concept art, logo, spec and feedback ledger set the
-   mood; the kit's set card gives the game's genre and camera. Pick the pack assets this scene uses first
-   (`gm assets search`: buildings, props, tiles, the high-res class sprites for characters) and attach them to every
-   generation. Logo-derived screens (title, loading, end screen, thumbnail) follow the logo: its viewpoint (a
-   first-person door, never an isometric background behind it), its rocks, and the logo attached as a reference.
-   Write the direction into each prompt in plain words.
-2. **Four options that differ greatly.** Different environment, palette, board or play-area treatment, HUD shape, and
-   character staging. Never four tints of one scene.
-3. **The player's screen, nothing else.** Each mock is one in-game frame as the player sees it, from the game's real
-   camera: playfield, HUD (score, next, timers), characters, effects at a key moment (a clear, a hit, a win). No
-   off-camera, wide, orbit or debug views. Phone portrait first, then phone landscape, tablet and desktop (the aspect set above).
-4. **Rosters are voted item by item.** For characters (or any set the game ships several of), first ask how many
-   the game starts with, then offer **twice that many** individual options, each its own card with a name and a
-   one-line personality. Push each past the kit's default look (colours, props, expression, pose) so no two read as
-   the same character. Never offer pre-bundled collections as the choice.
-5. **Supporting pics** when the review needs them: character select, aesthetic choices (block sets, frames, palettes),
-   a menu. Same rules.
-6. **Respect the creator's feedback.** Read the game's feedback ledger (`design/feedback.json`) when it exists; never
-   show an option that breaks a rule there or repeats one the creator rejected.
+## Make one image
 
-## A target clip
+1. **Read what is settled.** `gm context <ticket>` (approved work to extend), `gm design current --json` (the
+   creator's latest design), `docs/<slug>/decisions.json`, the feedback ledger `design/feedback.json` (never break or
+   repeat a rejected rule; `gm options check` the set), the concept art and the last approved round. An approved design
+   exists? Mock with it attached, never off-design (`gm-design-mock`).
+2. **Write the art brief once per round** (`references/art-brief.md`): the ten axes (shape, silhouette, value, colour
+   roles, edge, material, light, detail, camera, motion) in observable words, plus the moment the frame shows
+   (`references/moments.md`). Never "beautiful", "epic", "satisfying", "AAA" or a living artist's name.
+3. **Pick the references.** `gm assets search <words> --game <slug> --allowed --use style-reference --pov <camera>` for the scene's
+   tiles, buildings, props and characters; look at `gm assets sheet <id...> --out lineup.png` before choosing. Attach
+   3-6 refs that together cover ground, structure, character and palette (the broker sends at most 8).
+4. **Write the prompt card** (`references/art-brief.md`, "Prompt card"): a fixed baseline block shared by every option
+   in the round, then one delta block per option; name each reference by number and role ("Image 1: ground tiles,
+   match their pixel density and palette").
+5. **Generate** with an aspect the broker supports:
 
-When the creator wants the game to look like a video, the creator supplies the clip; never generate, download or
-ask a model for one. The vendored video-to-game tools read it locally with ffmpeg:
+   ```sh
+   python3 <this skill>/scripts/request-mock.py --prompt-file brief/a.txt --out review/mocks/<round> \
+     --name a-phone-portrait --aspect 9:16 --game <slug> --ref assets-local/packs/<pack>/<tile>.png --ref assets-local/sets/<set>/<render>.png
+   ```
 
-1. **Study it.** `python3 .claude/skills/vendor/video-to-game/scripts/study_video.py <clip> -o study/` writes frames,
-   `sheet.jpg`, a palette and the cuts. Follow `.claude/skills/vendor/video-to-game/references/study-the-video.md`:
-   look at every frame and write the camera, hero, palette and light from named frames into each mock prompt.
-2. **Compare a build with it.** Shoot the same three spots each pass, run
-   `python3 .claude/skills/vendor/video-to-game/scripts/side_by_side.py <clip> <shot.png> -o pairs/ --times <s>`,
-   look at each pair and fix one difference at a time
-   (`.claude/skills/vendor/video-to-game/references/look-and-post.md`).
-   `python3 .claude/skills/vendor/video-to-game/scripts/best_window.py <take.mp4> --length 3` finds the liveliest
-   seconds of a recorded take.
-
-No fal and no provider key: never add or ask for one. Upstream's fal generation is not vendored; pictures come from
-the packs, gm-asset-variants and the generation routes below.
-
-## Generate
-
-Never call a built-in image tool (`image_gen`, `imagegen`): it bypasses the reference check and is off for workers.
-Always run `python3 <this skill>/scripts/request-mock.py --prompt-file <file> --out <dir> --ref <workspace path>...
-[--aspect 9:16]`. The broker refuses an image without 2+ refs under `assets-local/packs/` or `assets-local/sets/` (or
-the game logo from `assets-local/review/<slug>/` for a logo-derived screen) and says why.
-The host's mock broker writes the image into `<dir>`; the script waits and prints the paths. You never hold a provider
-key. Mark outputs as AI-generated. Keep each prompt self-contained: the screen, the moment, the palette, the HUD.
-
-**Two lanes, set by the ticket's label** (creator, 2026-11-20: "mocks do a MUCH better job with creativity, creating
-beautiful and aspirational directions"; the sprite pipeline needs "direct clone of existing style"):
-- **`lane:creative`** (towns, settings and biomes, UI screens, HUD, menus, title, loading and end screens, logos,
-  thumbnails): image generation for composition, lighting, layout and beauty, built from the game's real pack assets
-  for that scene attached directly, in the game's graphics style and camera (isometric for Dusk Helm scenes), so the
-  prototype rung can rebuild it from those assets (creator, 2026-11-21: "mocks should match the graphics style and
-  isometric angle so they can be useful for copying in prototype phase with real engine assets"). Characters are the
-  high-res class sprites. No lineups, in-engine renders or empty fields stand in for a mock, and a round never posts
-  with an option lacking media.
-- **`lane:clone`** (rebuilding or varying a pack's sprites): no imagination. Load `gm-sprite-forge`, attach the
-  originals to every generation, match their pixel density, outline, shading and camera exactly, and pass its gates.
-  A clone that is "better" than the original is off-style.
-
-Budget: one image per option per view, then regenerate only the ones that came out wrong. Look at every image before
-sending it (gm-verify). If your tools cannot show you an image (a shell-only agent), ask a vision model:
-`request-mock.py --kind look --ref <shot> --ref <target> --prompt-file <questions>` writes its plain answers to
-`<out>/<name>-<id>.look.md`, ending in `VERDICT: pass` or `VERDICT: fail` (`gm look check` gates the PR on it); ask about every rule in the feedback ledger and every difference from the target: wrong genre, unreadable HUD, extra limbs or off-kit style means regenerate or drop it.
+   One image per option per view; regenerate only the ones that came out wrong. Edits change one thing: pass the
+   approved image as a ref and say "change only X; keep everything else".
+6. **Critique before anyone sees it** (`references/critique.md`): the grayscale value test, the silhouette test, the
+   three-distance test, the drift list and the feedback ledger. A shell-only agent asks a vision model:
+   `request-mock.py --kind look --ref <mock> --ref <pack ref or target> --prompt-file <questions>` writes
+   `<out>/<name>-<id>.look.md` ending `VERDICT: pass|fail`; `gm look check --changed --phase mock` gates the PR on it.
+   Wrong genre or camera, unreadable HUD, extra limbs or off-kit style: regenerate or drop it. Then `gm-verify`.
+7. **Make the aspect set** for every option that survives (`references/aspect-sets.md`), phone portrait first.
 
 ## Before a mock becomes a build target
 
-A painted mock can promise what the engine cannot draw. Before the picked mock becomes a ticket's target:
-1. **Prefer restyled real renders** (the render-restyle tool) as targets; a pure prompt mock is direction, not spec.
-2. **Feasibility list:** map every element (camera and staging, board, pieces, background, HUD, characters) to a kit
-   card id or an engine feature, and mark what needs code (procedural geometry, a material) or an engine change. Gaps go
-   to the creator as a question with options, never silently swapped for primitives.
-3. **Evidence matches the mock's moment:** the same mode, board size and situation (a chain mid-clear), from the same
-   camera.
-4. **The look check gates the push:** any `VERDICT: fail` or unanswered question on changed stills or explicitly selected screens means no PR; a
-   broker error (such as 402) is a blocker to report, not a pass.
+A painted mock can promise what the engine cannot draw. Before the picked mock becomes the next step's target:
+1. **Feasibility list:** map every element (camera, board, pieces, background, HUD, characters, effects) to a pack card
+   id or an engine feature, and mark what needs code (a shader, procedural geometry) or an engine change. Gaps go to the
+   creator as an inventory decision with options, never silently swapped for primitives.
+2. **Prefer a paintover of a real capture** when the screen already exists: a `gm shot` still passed as Image 1 with
+   "keep the camera, layout and every asset; change only <the light, palette, HUD treatment>". It is closer to
+   buildable than a pure prompt.
+3. **Evidence matches the mock's moment:** same mode, board size and situation, same camera.
+4. **The look check gates the push:** any `VERDICT: fail` or unanswered question on changed stills means no PR; a
+   broker error is a blocker to report, never a pass.
 
-## Show
+## A target clip
 
-Raise one `decision.requested` Command with `blocking: false` only once every option has media: the mocks in `media[]` (option ids A to D), recommendation first, each option described as what the player sees
-in one line. The creator answers per option (like or dislike, a note each) and with notes on the whole set; apply both.
-Label them as mock-ups. Build and ship the recommendation while the pick is pending; silence is a provisional default, never approval. Record the pick in the decision log; the pick is the visual target for the diorama and build
-work that follows. A mock answers how the game looks; how it feels (speed, chain pause, controls) is never a still or a
-link: offer playable options instead (`gm decide --playable <id>=<scenario query>`), which the review deck plays one
-after another in the card.
+When the creator wants the game to look like a video, the creator supplies the clip; never generate, download or ask
+a model for one. Upstream's fal generation is not vendored. `python3 .claude/skills/vendor/video-to-game/scripts/study_video.py <clip> -o study/` writes frames, `sheet.jpg`,
+a palette and the cuts: follow `.claude/skills/vendor/video-to-game/references/study-the-video.md` and write the
+camera, hero, palette and light from named frames into each brief. Compare a build with
+`python3 .claude/skills/vendor/video-to-game/scripts/side_by_side.py <clip> <shot.png> -o pairs/ --times <s>` and fix
+one difference at a time (`.claude/skills/vendor/video-to-game/references/look-and-post.md`);
+`python3 .claude/skills/vendor/video-to-game/scripts/best_window.py <take.mp4> --length 3` finds the liveliest seconds.
 
 ## Voice samples
 
-Same rule for audio: sample before you mint. `request-mock.py --kind voices --out <dir>` lists the voices;
-`--kind voice --voice-id <id> --prompt-file <line.txt> --out <dir>` makes one short sample (one line, under 300
-characters). Offer six voices per character choice, each speaking the same two lines in character, and let the
-creator like or dislike them in the review deck before generating any full set. Voices must be expressive, never
-monotone: use `--voice-model eleven_v3 --stability 0.0` with emotion tags in the line (`[excited] Nice one!`,
-`[laughs]`, `[shouting]`) and pick character or animation voices.
+Voice samples go through the same broker; how to make, cast and post them: `gm-voiceover`.
+
+## Done when
+
+- Every image has its broker record committed beside it, 2+ rights-cleared pack refs (or the logo), and a passing look.
+- Every surviving option has its aspect set, phone portrait first, with no text under 16 px or outside the safe area.
+- The brief, prompt card and feasibility list are in the round folder, so the prototype step can rebuild the mock.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets search`, `gm assets sheet`, `gm context`, `gm design current`, `gm look check`, `gm options check`, `gm shot`; scripts: `scripts/request-mock.py`.

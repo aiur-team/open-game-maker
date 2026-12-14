@@ -19,6 +19,13 @@ export const allowedUsers = sqliteTable(
   ],
 );
 
+// An explicit marker keeps QA privileges independent of maker/admin grants.
+export const qaUsers = sqliteTable('qa_users', {
+  email: text('email')
+    .primaryKey()
+    .references(() => allowedUsers.email, { onDelete: 'cascade' }),
+});
+
 // Limits are keyed by address so an administrator can configure an invite before first sign-in.
 // Null means unlimited. An absent row uses the instance defaults.
 export const weeklyJobBudgets = sqliteTable(

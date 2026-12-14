@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,9 +6,20 @@ const session = vi.hoisted(() => ({ data: undefined as unknown }));
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: session.data }) }));
 const setSound = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/sound', () => ({ set: setSound }));
+const sound = vi.hoisted(() => ({
+  status: 'tap' as 'tap' | 'on' | 'off',
+  listeners: new Set<() => void>(),
+}));
+vi.mock('../../lib/sound', () => ({
+  set: setSound,
+  status: () => sound.status,
+  onChange: (f: () => void) => {
+    sound.listeners.add(f);
+    return () => sound.listeners.delete(f);
+  },
+}));
 vi.mock('./TitleTown', () => ({ TitleTown: () => null }));
-vi.mock('../../app/StudioMenu', () => ({ StudioMenu: () => null }));
+vi.mock('../../app/StudioMenu', () => ({ StudioMenu: () => <button>Menu</button> }));
 vi.mock('../../lib/input', async () => {
   const actual = await vi.importActual<typeof import('../../lib/input')>('../../lib/input');
   return { ...actual, useInitialFocus: vi.fn(), useFocusable: () => ({ ref: vi.fn() }) };
@@ -45,12 +56,28 @@ function renderTitle() {
 afterEach(() => {
   cleanup();
   session.data = undefined;
+  sound.status = 'tap';
 });
 
 describe('title screen', () => {
   beforeEach(() => {
     session.data = undefined;
   });
+
+  it('does not show the studio menu', () => {
+    renderTitle();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
+  });
+
+  it('shows the recolored default logo', () => {
+    renderTitle();
+    expect(screen.getByRole('img', { name: 'Open Game Maker' })).toHaveAttribute('src', '/brand/logo.webp');
+  });
+
+  it('uses the approved glossy green Start control', () => {
+    renderTitle();
+    expect(screen.getByRole('button', { name: 'Start' })).toHaveClass('ogm-glass-button', 'ogm-tone-go', 'ogm-size-lg');
+  }, 30_000);
 
   it('stops title music when leaving and starts it again on return', () => {
     const view = renderTitle();
@@ -73,5 +100,27 @@ describe('title screen', () => {
     renderTitle();
     screen.getByRole('button', { name: 'Start' }).click();
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/all'));
+  });
+
+  // Browsers keep audio off until a tap: the title asks for one, and only while the audio is waiting for it. The ask
+  // is a cue, not a control: any tap unlocks audio, and a tap on it must still reach the town behind it.
+  it('asks for a tap while the audio is waiting and hides once sound starts', () => {
+    renderTitle();
+    expect(screen.getByText('Tap for sound').closest('button, a')).toBeNull();
+    act(() => {
+      sound.status = 'on';
+      sound.listeners.forEach((f) => f());
+    });
+    expect(screen.queryByText('Tap for sound')).toBeNull();
+  });
+
+  it('does not ask when sound is already on or the creator muted it', () => {
+    sound.status = 'on';
+    renderTitle();
+    expect(screen.queryByText('Tap for sound')).toBeNull();
+    cleanup();
+    sound.status = 'off';
+    renderTitle();
+    expect(screen.queryByText('Tap for sound')).toBeNull();
   });
 });

@@ -1,0 +1,85 @@
+import { PROTOCOL_VERSION, gameToHostSchema, type AuthorityMode, type Envelope } from '@ogm/contracts/browser';
+import { api } from '../../lib/api/client';
+import type { CreatedRoom } from './InviteButton';
+import { roomInviteReference } from './invite-reference';
+
+type Options = {
+  gameId: string;
+  branchId: string;
+  buildId?: string;
+  authorityMode?: AuthorityMode;
+  roomId?: string;
+  activate(room: CreatedRoom, signal: AbortSignal): Promise<void>;
+  leave(): Promise<void>;
+  send(envelope: Envelope<string, unknown>): void;
+};
+
+/** Game requests use the same authenticated, invitation-only endpoints as the host UI. */
+export async function handleGameRoomRequest(envelope: Envelope<string, unknown>, options: Options): Promise<boolean> {
+  if (envelope.t !== 'net.room.create' && envelope.t !== 'net.room.join' && envelope.t !== 'net.room.leave')
+    return false;
+  const parsed = gameToHostSchema.safeParse(envelope);
+  if (
+    !parsed.success ||
+    (parsed.data.t !== 'net.room.create' && parsed.data.t !== 'net.room.join' && parsed.data.t !== 'net.room.leave')
+  )
+    return true;
+  const request = parsed.data;
+  const signal = AbortSignal.timeout(25_000);
+  const reply = (payload: object) =>
+    options.send({
+      v: 1,
+      id: 'room-result',
+      t: 'net.room.result',
+      payload: { requestId: request.payload.requestId, ...payload },
+    });
+  try {
+    if (request.t === 'net.room.leave') {
+      await options.leave();
+      reply({ ok: true });
+      return true;
+    }
+    if (options.roomId) throw new Error('Already in a room');
+    if (request.t === 'net.room.create') {
+      if (!options.buildId) throw new Error('Game build unavailable');
+      const room = await api<CreatedRoom>(`/games/${encodeURIComponent(options.gameId)}/rooms`, {
+        method: 'POST',
+        signal,
+        json: {
+          branchId: options.branchId,
+          buildId: options.buildId,
+          maxPlayers: request.payload.maxPlayers,
+          protocol: PROTOCOL_VERSION,
+          requireMatch: true,
+          initialPhase: 'playing',
+          ...(options.authorityMode ? { mode: options.authorityMode } : {}),
+        },
+      });
+      const invitation = await api<{ url: string }>(`/rooms/${encodeURIComponent(room.roomId)}/invites`, {
+        method: 'POST',
+        signal,
+        json: {},
+      });
+      signal.throwIfAborted();
+      await options.activate(room, signal);
+      reply({ ok: true, invite: invitation.url });
+    } else {
+      if (!options.buildId) throw new Error('Game build unavailable');
+      const reference = roomInviteReference(request.payload.invite);
+      if (!reference) throw new Error('Invalid invitation');
+      const expected = new URLSearchParams({
+        gameId: options.gameId,
+        branchId: options.branchId,
+        buildId: options.buildId,
+      });
+      const room = await api<CreatedRoom>(`/join/${reference}?${expected}`, { signal });
+      if (room.pin.gameId !== options.gameId) throw new Error('Invitation is for another game');
+      signal.throwIfAborted();
+      await options.activate(room, signal);
+      reply({ ok: true });
+    }
+  } catch {
+    reply({ ok: false, error: 'Room request failed' });
+  }
+  return true;
+}

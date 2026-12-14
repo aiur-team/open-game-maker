@@ -1,0 +1,26 @@
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--ogm-ink-ink);
+  font-family: var(--ogm-font-body);
+}
+
+html[data-ogm-theme] body {
+  background-color: var(--ui-specimen-dark, var(--ogm-ground-night));
+  background-image: var(--ogm-component-backdrop-palette-a, none);
+}
+
+html[data-ogm-theme='light'] body {
+  background-color: var(--ui-specimen-light, var(--ogm-ground-night));
+}
+
+#root {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}

@@ -79,8 +79,7 @@ export const command: GmCommand = {
       message: question,
       payload: {
         question,
-        // Raised blocking like `gm decide`: aiur retires a non-blocking Command once its ticket has no running agent
-        // (until aiur #7872 is deployed), and a queued question must wait for its voice session.
+        // Raised blocking: a queued product question must wait for its voice session.
         blocking: true,
         kind: 'direction_checkpoint',
         authority: 'supervisor_allowed',

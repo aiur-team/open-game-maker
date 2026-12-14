@@ -4,6 +4,7 @@ import json
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -152,6 +153,20 @@ def test_per_track_rights_gate_inference_and_narrow_preview_prefix(tmp_path):
     assert jobs[0]["preview_prefix"] == "private/previews"
 
 
+def test_private_audience_requires_private_previews_even_when_redistribution_is_in_build(tmp_path):
+    pack = tmp_path / "pack"
+    ext = pack / "v1" / "extracted"
+    ext.mkdir(parents=True)
+    (pack / "pack.json").write_text(json.dumps({"current": "v1"}))
+    (pack / "collection.card.json").write_text(json.dumps({"rights": {"uses": ["vision-input"], "processing": "local-only", "audience": "private", "redistribution": "in-build"}}))
+    (ext / "song.wav").write_bytes(b"audio")
+    [job] = a.audio_files(tmp_path)
+    assert job["preview_prefix"] == "private/previews"
+    public = {"uses": ["vision-input"], "audience": "public", "redistribution": "free"}
+    private = {"uses": ["vision-input"], "audience": "private", "redistribution": "in-build"}
+    assert a.audio_rights.source_policy(public, [{"rights": private}]) == (True, "private/previews")
+
+
 def test_restricted_alternate_format_blocks_preferred_format(tmp_path):
     pack = tmp_path / "pack"
     ext = pack / "v1" / "extracted"
@@ -208,3 +223,116 @@ def test_audio_rights_refuses_symlinked_card(tmp_path):
     (cards / "alias.card.json").symlink_to(real)
     with pytest.raises(ValueError, match="card symlink"):
         a.audio_rights.source_cards(pack)
+
+
+def _crash_or_hang(job):
+    """A stand-in for analyse: "crash" segfaults its worker the way the numba crash did, "hang" never returns."""
+    import os, resource, signal, time
+    if job["file"] == "crash":
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # no core dump to write; keeps the test fast
+        os.kill(os.getpid(), signal.SIGSEGV)
+    if job["file"] == "hang":
+        if job.get("pidfile"):  # stuck with a child running, as when ffmpeg hangs under analyse
+            import subprocess
+            Path(job["pidfile"]).write_text(str(subprocess.Popen(["sleep", "600"]).pid))
+        time.sleep(600)
+    return {"file": job["file"], "status": "ok", "secs": 0.0}
+
+
+def _run(files, timeout=60.0):
+    t0 = time.monotonic()
+    results = {r["file"]: r for r in a.run_jobs([{"file": f} for f in files], _crash_or_hang, workers=2, timeout=timeout)}
+    return results, time.monotonic() - t0
+
+
+def test_a_worker_that_segfaults_fails_its_file_and_the_run_goes_on():
+    """multiprocessing.Pool lost a crashed worker's task and waited forever (#2112); the run must name the file and finish."""
+    results, _ = _run(["a", "crash", "b", "c", "d"])
+    assert set(results) == {"a", "crash", "b", "c", "d"}
+    assert results["crash"]["status"] == "fail" and "SIGSEGV" in results["crash"]["error"]
+    assert all(results[f]["status"] == "ok" for f in "abcd")  # jobs that shared the broken pool are not blamed
+
+
+def test_every_file_crashing_still_ends_the_run():
+    """The 2026-12-05 runs crashed on all 16 files; each must come back as its own fail."""
+    many = list(a.run_jobs([{"file": "crash"}] * 5, _crash_or_hang, workers=2, timeout=60.0))
+    assert len(many) == 5 and all(r["status"] == "fail" and "SIGSEGV" in r["error"] for r in many)
+
+
+def test_a_file_past_the_timeout_fails_and_the_rest_finish():
+    """A stuck worker must not stall the run: it is failed after the limit, including when it is the last job left."""
+    results, took = _run(["a", "hang", "b", "c"], timeout=3.0)
+    assert results["hang"]["status"] == "fail" and "timed out" in results["hang"]["error"]
+    assert all(results[f]["status"] == "ok" for f in "abc")
+    assert took < 60
+    results, took = _run(["hang"], timeout=2.0)
+    assert results["hang"]["status"] == "fail" and took < 60
+
+
+def test_a_timed_out_file_takes_its_child_processes_with_it(tmp_path):
+    """Killing only the worker would orphan the ffmpeg it started, and stuck ffmpegs would pile up over a long run."""
+    pidfile = tmp_path / "child.pid"
+    results = list(a.run_jobs([{"file": "hang", "pidfile": str(pidfile)}], _crash_or_hang, workers=1, timeout=6.0))  # room for the spawned worker to import and start its child
+    assert results[0]["status"] == "fail" and "timed out" in results[0]["error"]
+    stat = Path(f"/proc/{pidfile.read_text()}/stat")
+    for _ in range(50):
+        if not stat.exists() or stat.read_text().split(") ")[1].startswith("Z"):
+            break
+        time.sleep(0.1)
+    assert not stat.exists() or stat.read_text().split(") ")[1].startswith("Z")
+
+
+def _old_sidecar(sha):
+    """A sidecar written before music clips existed (all 1,472 Sidetrax tracks): measures and CLAP, a waveform only."""
+    return {
+        "file": "Song.wav", "pack": "p", "sha256": sha, "bytes": 1, "music": True,
+        "measure": {"audio": {"duration_s": 3.0}, "sidecar": {"sections": [
+            {"start_s": 0.0, "end_s": 1.0, "loudness": -30.0, "energy": 0.0},
+            {"start_s": 1.0, "end_s": 3.0, "loudness": -12.0, "energy": 0.5}]}},
+        "clap": {"model": a.CLAP_ID, "excerpts": [{"name": "typical", "embedding": [0.1]}]},
+        "preview": {"waveform": "private/previews/old-waveform.png"},
+    }
+
+
+def test_stale_previews_reuse_the_stored_measures_instead_of_reanalysing(tmp_path, monkeypatch):
+    """Re-measuring a track costs ~145 s (72 CPU-hours for Sidetrax); a sidecar missing only its clip keeps its measures
+    and embeddings and gets the clip and tile cut from its stored sections."""
+    import numpy as np
+    import soundfile as sf
+
+    if not a.previews.have_ffmpeg():
+        import pytest
+        pytest.skip("ffmpeg unavailable: the clip cannot be cut")
+    vdir = tmp_path / "packs" / "p" / "v1"
+    (vdir / "extracted").mkdir(parents=True)
+    song = vdir / "extracted" / "Song.wav"
+    sf.write(song, np.sin(np.linspace(0, 3 * 440 * 6.283, 3 * 8000)).astype("float32") * 0.3, 8000)
+    sha = a.sha256(song)
+    sc = a.sidecar_path(vdir, song)
+    sc.parent.mkdir(parents=True)
+    sc.write_text(json.dumps(_old_sidecar(sha)))
+    monkeypatch.setattr(a, "ROOT", tmp_path)
+    monkeypatch.setattr(a, "embed", lambda *_: (_ for _ in ()).throw(AssertionError("CLAP must not run again")))
+    monkeypatch.setitem(sys.modules, "measure", None)  # importing measure now raises: the full path is off limits
+    job = {"pack": "p", "version_dir": vdir, "file": song, "music": True, "preview_prefix": "private/previews",
+           "hints": ["dark"], "refresh": False}
+
+    result = a.analyse(job)
+
+    assert result["status"] == "backfill", result
+    data = json.loads(sc.read_text())
+    assert data["measure"] == _old_sidecar(sha)["measure"] and data["clap"] == _old_sidecar(sha)["clap"]
+    assert data["hints"] == ["dark"]
+    assert (tmp_path / data["preview"]["clip"]).is_file() and data["preview"]["clip"].startswith("private/previews/")
+    assert (vdir / data["preview_tile"]).is_file()
+    assert a.analysis_current(data, sha, vdir, True, "private/previews", ["dark"], tmp_path)
+    assert a.analyse(job)["status"] == "skip"
+
+
+def test_a_changed_file_or_music_flag_is_measured_again_not_backfilled():
+    old = _old_sidecar("abc")
+    assert a.measures_reusable(old, "abc", True)
+    assert not a.measures_reusable(old, "def", True)
+    assert not a.measures_reusable(old, "abc", False)
+    assert not a.measures_reusable({**old, "clap": {"model": "other", "excerpts": [{}]}}, "abc", True)
+    assert not a.measures_reusable({k: v for k, v in old.items() if k != "measure"}, "abc", True)

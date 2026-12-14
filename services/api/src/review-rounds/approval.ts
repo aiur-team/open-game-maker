@@ -3,7 +3,7 @@ import { FidelityPhase, phaseEffort, type ReviewTrack } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import type { ReviewRound } from './store.js';
 import { assignPhaseOwner, phaseOwner, otherPhaseInProgress } from './owners.js';
-import { reviewAllowsClose, reviewApprovalsSettled } from './close-gate.js';
+import { reviewApprovalsSettled } from './close-gate.js';
 import { dispatchRework, type ReworkDelivery } from './rework.js';
 import type { ReviewIssues } from './issues.js';
 
@@ -12,7 +12,7 @@ export async function advanceApproval(input: {
   round: ReviewRound;
   track: ReviewTrack;
   repo: string;
-  issues: Pick<ReviewIssues, 'setFidelity' | 'close' | 'legacyStarted' | 'integrated'>;
+  issues: Pick<ReviewIssues, 'setFidelity' | 'close' | 'legacyStarted' | 'integrated' | 'held'>;
   enqueueLegacy: (ticket: string) => Promise<void>;
   delivery: ReworkDelivery;
   now: () => string;
@@ -63,6 +63,7 @@ export async function advanceApproval(input: {
       if (!intent.runId) {
         if (!(await issues.legacyStarted(repo, previous.ticket))) {
           if (!(await issues.integrated(repo, round.sha, round.prNumber))) return;
+          if (await issues.held(repo, previous.ticket)) throw new Error('review_ticket_held');
           await enqueueLegacy(previous.ticket);
         }
         db.update(schema.reviewDispatchIntents)
@@ -70,12 +71,6 @@ export async function advanceApproval(input: {
           .where(eq(schema.reviewDispatchIntents.roundId, round.id))
           .run();
       }
-      const owners = db
-        .select()
-        .from(schema.reviewPhaseOwners)
-        .where(eq(schema.reviewPhaseOwners.gameId, round.gameId))
-        .all()
-        .map((owner) => ({ ...owner, status: '' }));
       const rounds = db.select().from(schema.reviewRounds).where(eq(schema.reviewRounds.gameId, round.gameId)).all();
       db.update(schema.reviewDispatchIntents)
         .set({ state: 'delivered' })
@@ -87,13 +82,13 @@ export async function advanceApproval(input: {
         .where(eq(schema.reviewDispatchIntents.ticket, round.ticket))
         .all();
       if (!reviewApprovalsSettled(round.ticket, rounds, intents, round.id)) return;
-      if (reviewAllowsClose(round.ticket, round.gameId, owners, rounds)) await issues.close(repo, round.ticket);
       db.update(schema.reviewDispatchIntents)
         .set({ state: 'consumed' })
         .where(eq(schema.reviewDispatchIntents.roundId, round.id))
         .run();
       return;
     }
+    if (await issues.held(repo, round.ticket)) throw new Error('review_ticket_held');
     assignPhaseOwner(db, {
       gameId: round.gameId,
       track: round.track,
@@ -112,12 +107,6 @@ export async function advanceApproval(input: {
     await dispatchRework(db, round, delivery, now, reason);
     return;
   }
-  const owners = db
-    .select()
-    .from(schema.reviewPhaseOwners)
-    .where(eq(schema.reviewPhaseOwners.gameId, round.gameId))
-    .all()
-    .map((owner) => ({ ...owner, status: '' }));
   const rounds = db.select().from(schema.reviewRounds).where(eq(schema.reviewRounds.gameId, round.gameId)).all();
   db.insert(schema.reviewDispatchIntents)
     .values({ roundId: round.id, ticket: round.ticket, state: 'delivered', createdAt: now() })
@@ -129,7 +118,6 @@ export async function advanceApproval(input: {
     .where(eq(schema.reviewDispatchIntents.ticket, round.ticket))
     .all();
   if (!reviewApprovalsSettled(round.ticket, rounds, intents, round.id)) return;
-  if (reviewAllowsClose(round.ticket, round.gameId, owners, rounds)) await issues.close(repo, round.ticket);
   db.insert(schema.reviewDispatchIntents)
     .values({ roundId: round.id, ticket: round.ticket, state: 'consumed', createdAt: now() })
     .onConflictDoUpdate({ target: schema.reviewDispatchIntents.roundId, set: { state: 'consumed' } })

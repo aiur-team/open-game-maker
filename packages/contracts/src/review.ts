@@ -34,6 +34,7 @@ export const CommandReview = z
     liked_notes: z.array(ReviewLikeNote).max(MAX_REVIEW_CARDS).optional(),
     // Anything that applies to the whole set rather than one card. Absent when the creator said nothing extra.
     notes: ReviewNotes.optional(),
+    reReview: z.boolean().optional(),
   })
   .strict()
   .superRefine((review, ctx) => {
@@ -72,6 +73,7 @@ export function rungOfLabels(labels: readonly string[]): FidelityPhase | undefin
 export const CommandAnswerBody = z
   .object({
     option_id: z.string().regex(/^[a-z0-9_-]{1,32}$/),
+    expected_version: z.number().int().positive().optional(),
     review: CommandReview.optional(),
     // Set when the creator approved the ticket's rung with this answer; it must be the ticket's next rung.
     advance: CommandAdvance.optional(),
@@ -126,6 +128,7 @@ export const ReviewAnswerPayload = z
       )
       .max(MAX_REVIEW_CARDS),
     notes: ReviewNotes.optional(),
+    reReview: z.boolean().optional(),
     advance: CommandAdvance.optional(),
   })
   .strict();

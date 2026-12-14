@@ -3,7 +3,7 @@ import { streamSSE } from 'hono/streaming';
 
 import { ChatPostBody, ChatSinceQuery, type ChatMessagesPage } from '@ogm/contracts';
 import { HttpError } from '../app/errors.js';
-import { requirePrincipal } from '../app/principal.js';
+import { principalMiddleware, requirePrincipal } from '../app/principal.js';
 import { readBoundedBody } from '../app/read-body.js';
 import type { ChatJob } from '../app/registry.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
@@ -20,21 +20,22 @@ import {
   toChatAttachment,
   writeAttachmentInbox,
 } from './attachments.js';
-import { mediaSigner } from './media.js';
 import { loadOutboxHandlers } from './outbox-handlers.js';
 import { createOutboxRelay } from './outbox-relay.js';
 import { createProgressPoller } from './progress-poller.js';
 import {
   insertChatRow,
+  latestSequence,
   listSince,
   newMessageId,
   shownInChat,
   toMessage,
   type ChatRow,
-  type MediaSigner,
 } from './store.js';
 import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
 import { getNarrationRenderer } from '../narration/render.js';
+import { authorizeChatJobAccess } from './authorization.js';
+import { isReviewAdmin } from '../games/review-admin.js';
 
 export const prefix = '/api/v1/jobs';
 
@@ -44,7 +45,6 @@ const UPLOADS_PER_MINUTE = 20;
 type ChatRuntime = {
   hub: ChatHub;
   mirror: Mirror;
-  sign: MediaSigner;
   posts: Map<string, number[]>;
   uploads: Map<string, number[]>;
 };
@@ -60,7 +60,6 @@ export function getChatRuntime(deps: AppDeps): ChatRuntime {
 export function setup(deps: AppDeps): void {
   if (runtimes.has(deps)) return;
   const hub = createChatHub();
-  const sign = mediaSigner(deps.blobStore);
   const publish = (jobId: string) => hub.publish(jobId);
   const jobs = () => deps.registry.chatJobs;
   const clientFor = () => deps.registry.aiurClientFor;
@@ -68,12 +67,11 @@ export function setup(deps: AppDeps): void {
     sqlite: deps.sqlite,
     jobs,
     clientFor,
-    sign,
     blobStore: deps.blobStore,
     publish,
     log: deps.log,
   });
-  runtimes.set(deps, { hub, mirror, sign, posts: new Map(), uploads: new Map() });
+  runtimes.set(deps, { hub, mirror, posts: new Map(), uploads: new Map() });
 
   const flush = (jobId: string) =>
     mirror.flushPending(jobId).catch((error: unknown) => {
@@ -137,13 +135,34 @@ function allow(window: Map<string, number[]>, key: string, limit: number, now = 
 }
 
 // Creator rows carry their attachments; other rows never do, so they skip the lookup.
-function messageOf(deps: AppDeps, row: ChatRow, sign: MediaSigner) {
+function messageOf(deps: AppDeps, row: ChatRow) {
   const attachments = row.actor === 'creator' ? messageAttachments(deps.sqlite, row.id).map(toChatAttachment) : [];
-  return toMessage(row, sign, attachments);
+  return toMessage(row, deps.config.appOrigin, attachments);
 }
 
 function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
   const deps = c.get('deps');
+  const userId = requirePrincipal(c, ['user']).userId;
+  const headers = new Headers(c.req.raw.headers);
+  const auth = new Hono<ApiBindings>();
+  auth.use(async (context, next) => {
+    context.set('deps', deps);
+    await next();
+  });
+  auth.use(principalMiddleware());
+  auth.get('/', (context) => {
+    const principal = requirePrincipal(context, ['user']);
+    if (principal.userId !== userId) return context.body(null, 403);
+    if (!isReviewAdmin(deps, principal)) authorizeChatJobAccess(context, job);
+    return context.body(null, 204);
+  });
+  const allowed = async () => {
+    try {
+      return (await auth.request('http://127.0.0.1/', { headers })).ok;
+    } catch {
+      return false;
+    }
+  };
   const runtime = getChatRuntime(deps);
   if (!runtime.hub.canSubscribe(job.jobId)) throw new HttpError(503, 'too_many_streams');
 
@@ -152,18 +171,33 @@ function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
     const finished = new Promise<void>((resolve) => {
       finish = resolve;
     });
+    stream.onAbort(finish);
     let cursor = since;
-    let chain = Promise.resolve();
+    const watermark = latestSequence(deps.sqlite, job.jobId);
+    let chain = stream.write(`event: replay-boundary\ndata: ${watermark}\n\n`).then(() => {});
     // Serial: each pass drains every row past the cursor, so wake-ups never reorder or repeat rows.
     const pump = () => {
       chain = chain
         .then(async () => {
           for (;;) {
+            if (!(await allowed())) {
+              finish();
+              return;
+            }
             const rows = listSince(deps.sqlite, job.jobId, cursor);
             if (rows.length === 0) return;
             for (const row of rows) {
               if (shownInChat(row)) {
-                await stream.write(formatChatFrame(row.seq, await messageOf(deps, row, runtime.sign)));
+                if (!(await allowed())) {
+                  finish();
+                  return;
+                }
+                const message = await messageOf(deps, row);
+                if (!(await allowed())) {
+                  finish();
+                  return;
+                }
+                await stream.write(formatChatFrame(row.seq, message));
               }
               cursor = row.seq;
             }
@@ -173,9 +207,16 @@ function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
     };
 
     const unsubscribe = runtime.hub.subscribe(job.jobId, pump);
-    stream.onAbort(finish);
     const keepalive = setInterval(() => {
-      void stream.write(': ping\n\n').catch(finish);
+      chain = chain
+        .then(async () => {
+          if (!(await allowed())) {
+            finish();
+            return;
+          }
+          await stream.write(': ping\n\n');
+        })
+        .catch(finish);
     }, 25_000);
     keepalive.unref();
     pump();
@@ -191,22 +232,21 @@ function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
 
 export default new Hono<ApiBindings>()
   .get('/:jobId/chat', async (c) => {
-    const job = await authorizedChatJob(c, 'game.edit');
+    const job = await authorizedChatJob(c, true);
     return chatStream(c, job, sinceOf(c));
   })
   .get('/:jobId/chat/messages', async (c) => {
-    const job = await authorizedChatJob(c, 'game.edit');
+    const job = await authorizedChatJob(c, true);
     const since = sinceOf(c);
-    const { sign } = getChatRuntime(c.get('deps'));
     const rows = listSince(c.get('deps').sqlite, job.jobId, since);
     const page: ChatMessagesPage = {
-      messages: await Promise.all(rows.filter(shownInChat).map((row) => messageOf(c.get('deps'), row, sign))),
+      messages: await Promise.all(rows.filter(shownInChat).map((row) => messageOf(c.get('deps'), row))),
       last_seq: rows.at(-1)?.seq ?? since,
     };
     return c.json(page);
   })
   .post('/:jobId/chat/attachments', async (c) => {
-    const job = await authorizedChatJob(c, 'job.create', true);
+    const job = await authorizedChatJob(c);
     const deps = c.get('deps');
     const runtime = getChatRuntime(deps);
     if (!allow(runtime.uploads, job.jobId, UPLOADS_PER_MINUTE)) throw new HttpError(429, 'rate_limited');
@@ -228,7 +268,7 @@ export default new Hono<ApiBindings>()
     return c.json(toChatAttachment(row), 201);
   })
   .post('/:jobId/chat', async (c) => {
-    const job = await authorizedChatJob(c, 'job.create', true);
+    const job = await authorizedChatJob(c);
     const body = await parseBody(c, ChatPostBody);
     const deps = c.get('deps');
     const runtime = getChatRuntime(deps);
@@ -272,5 +312,5 @@ export default new Hono<ApiBindings>()
       .catch((error: unknown) => {
         deps.log({ event: 'chat-mirror-error', jobId: job.jobId, error: (error as Error).name });
       });
-    return c.json(await toMessage(row, runtime.sign, attachments.map(toChatAttachment)), 201);
+    return c.json(await toMessage(row, deps.config.appOrigin, attachments.map(toChatAttachment)), 201);
   });

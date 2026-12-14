@@ -242,7 +242,7 @@ def load(packs: Path, only="*"):
     for sc in sorted(packs.glob("*/*/analysis/**/*.analysis.json")):
         rel = sc.relative_to(packs)
         pid, sidecar_version = rel.parts[0], rel.parts[1]
-        if not matches_any(pid, only):
+        if not matches_any(pid, only) or name_tags.is_metadata_only(pid):
             continue
         pack = packs / pid
         if pid not in policies:
@@ -274,6 +274,8 @@ def load(packs: Path, only="*"):
         if not allowed:
             continue
         d["_preview_prefix"] = prefix
+        d["preview"] = {key: value for key, value in (d.get("preview") or {}).items()
+                        if audio_rights.preview_allowed(value, prefix)}
         rows.append(d)
     return rows
 
@@ -501,11 +503,16 @@ def sfx_describe(d, lift, sets, a, stem, pid):
 
 def build_pack_derivatives(pid: str, items: list[dict], collection: dict, packs: Path) -> bool:
     music = sorted((item for item in items if item.get("music")), key=lambda item: item["file"])
-    if not music or any("preview_tile" not in item for item in music):
-        return False
     prefix = P.preview_prefix(collection.get("rights"))
-    if any(item.get("_preview_prefix") == "private/previews" for item in music):
+    if any(item.get("_preview_prefix") == "private/previews" for item in items):
         prefix = "private/previews"
+    previous = collection.get("previews") or {}
+    safe = {key: value for key, value in previous.items() if audio_rights.preview_allowed(value, prefix)}
+    changed = safe != previous
+    if changed:
+        collection["previews"] = safe
+    if not music or any("preview_tile" not in item for item in music):
+        return changed
     combined_hash = hashlib.sha256("\0".join(item["sha256"] for item in music).encode()).hexdigest()
     tiles = [packs / pid / item["_ver"] / item["preview_tile"] for item in music]
     missing = [path for path in tiles if not path.is_file()]
@@ -655,7 +662,8 @@ def build(rows, sets, means, packs: Path, update_counts=True, limit=0):
                 card["flags"] = flags
             out = packs / pid / "cards" / (path_id + ".card.json")
             selected = selected_sidecars is None or any(item["_sidecar"] in selected_sidecars for item in g)
-            pack_records.append((out, card, selected))
+            card_prefix = "private/previews" if any(x.get("_preview_prefix") != "previews" for x in g) else "previews"
+            pack_records.append((out, card, selected, card_prefix))
             if d["music"]:
                 embedding = np.mean([excerpt["embedding"] for excerpt in d["clap"]["excerpts"]], axis=0)
                 norm = float(np.linalg.norm(embedding))
@@ -678,7 +686,7 @@ def build(rows, sets, means, packs: Path, update_counts=True, limit=0):
                     flags_count[flag] += 1
                 written += 1
         set_ids = P.compatibility_sets(compatibility_rows, pid)
-        for out, card, selected in pack_records:
+        for out, card, selected, card_prefix in pack_records:
             if card["id"] in set_ids:
                 card["describe"]["set"] = set_ids[card["id"]]
                 card["provenance"]["describe.set"] = {
@@ -693,6 +701,8 @@ def build(rows, sets, means, packs: Path, update_counts=True, limit=0):
                 continue
             if out.is_file():
                 card = preserve_locked(json.loads(out.read_text()), card)
+            card["previews"] = {key: value for key, value in card.get("previews", {}).items()
+                                if audio_rights.preview_allowed(value, card_prefix)}
             staged = stage_json(out, card)
             records.append((out, staged, card))
         collection_changed = build_pack_derivatives(pid, items, cc, packs)

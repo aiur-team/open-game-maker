@@ -23,10 +23,8 @@ describe('release schema', () => {
     const { sqlite } = openDb(':memory:');
     migrate({ sqlite });
     sqlite.exec(`
-      INSERT INTO families (id, name, owner_user_id, friends_allowed, created_at)
-      VALUES ('f_1', 'Family', 'u_1', 0, '2026-11-01T00:00:00.000Z');
-      INSERT INTO games (id, family_id, owner_id, title, visibility, repo_visibility, created_at)
-      VALUES ('g_1', 'f_1', 'u_1', 'Game', 'private', 'private', '2026-11-01T00:00:00.000Z');
+      INSERT INTO games (id, owner_id, title, visibility, repo_visibility, created_at)
+      VALUES ('g_1', 'u_1', 'Game', 'private', 'private', '2026-11-01T00:00:00.000Z');
       INSERT INTO branches (id, game_id, name, git_ref, head_rev, status, created_by, created_at)
       VALUES ('br_1', 'g_1', 'main', 'refs/heads/main', 0, 'active', 'u_1', '2026-11-01T00:00:00.000Z');
       INSERT INTO builds

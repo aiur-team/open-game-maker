@@ -39,6 +39,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
@@ -84,9 +87,15 @@ importers:
       '@tanstack/react-query':
         specifier: 5.105.1
         version: 5.105.1(@types/react@19.3.0)(react@19.3.1)
+      '@zip.js/zip.js':
+        specifier: 2.25.1
+        version: 2.25.1
       better-auth:
         specifier: 1.7.15
         version: 1.7.15(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/better-sqlite3@9.6.0)(better-sqlite3@13.0.3)(kysely@0.29.8))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@7.3.7(@types/node@26.6.6)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)))
+      html-to-image:
+        specifier: 1.11.13
+        version: 1.11.13
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -220,6 +229,9 @@ importers:
 
   packages/asset-cards:
     dependencies:
+      '@ogm/asset-measure':
+        specifier: workspace:*
+        version: link:../asset-measure
       '@ogm/config':
         specifier: workspace:*
         version: link:../config
@@ -302,6 +314,9 @@ importers:
       ajv-formats:
         specifier: 3.0.1
         version: 3.0.1(ajv@8.20.0)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -311,6 +326,10 @@ importers:
         version: 16.0.0
 
   packages/core-release:
+    dependencies:
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
     devDependencies:
       vitest:
         specifier: 5.0.5
@@ -380,6 +399,9 @@ importers:
       '@gltf-transform/functions':
         specifier: 4.5.1
         version: 4.5.1(@types/node@26.6.6)
+      '@gm/host':
+        specifier: workspace:*
+        version: link:../host
       '@gm/pack-smallscaleint':
         specifier: workspace:*
         version: link:../pack-adapters/smallscaleint
@@ -422,6 +444,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      gltf-validator:
+        specifier: 2.0.0-dev.3.10
+        version: 2.0.0-dev.3.10
       meshoptimizer:
         specifier: 1.3.0
         version: 1.3.0
@@ -434,6 +459,9 @@ importers:
       three:
         specifier: 0.186.1
         version: 0.186.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       ulid:
         specifier: 3.0.2
         version: 3.0.2
@@ -453,9 +481,15 @@ importers:
       '@types/yauzl':
         specifier: 2.10.3
         version: 2.10.3
+      opentype.js:
+        specifier: 2.0.0
+        version: 2.0.0
 
   packages/gm-verify:
     dependencies:
+      '@gm/host':
+        specifier: workspace:*
+        version: link:../host
       '@ogm/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -472,9 +506,6 @@ importers:
       '@colyseus/sdk':
         specifier: 0.18.9
         version: 0.18.9(@colyseus/core@0.18.24)(typescript@6.0.3)(zod@4.6.7)
-      '@gm/host':
-        specifier: workspace:*
-        version: link:../host
       '@ogm/config':
         specifier: workspace:*
         version: link:../config
@@ -487,6 +518,15 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+
+  packages/handheld-runtime:
+    devDependencies:
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/health:
     dependencies:
@@ -502,6 +542,15 @@ importers:
       '@ogm/iframe-bridge':
         specifier: workspace:*
         version: link:../iframe-bridge
+      css-tree:
+        specifier: 3.2.1
+        version: 3.2.1
+      es-module-lexer:
+        specifier: 2.3.2
+        version: 2.3.2
+      parse5:
+        specifier: 8.0.1
+        version: 8.0.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -512,6 +561,12 @@ importers:
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
+      '@types/css-tree':
+        specifier: 3.2.0
+        version: 3.2.0
+      es-module-shims:
+        specifier: 2.8.4
+        version: 2.8.4
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -781,6 +836,9 @@ importers:
       '@ogm/games-host':
         specifier: workspace:*
         version: link:../games-host
+      '@ogm/gm-verify':
+        specifier: workspace:*
+        version: link:../../packages/gm-verify
       '@ogm/health':
         specifier: workspace:*
         version: link:../../packages/health
@@ -851,6 +909,9 @@ importers:
 
   services/commit:
     dependencies:
+      '@gm/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@hono/node-server':
         specifier: 2.1.5
         version: 2.1.5(hono@4.13.16)
@@ -875,6 +936,9 @@ importers:
       octokit:
         specifier: 5.0.5
         version: 5.0.5
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
     devDependencies:
       tsx:
         specifier: 4.23.15
@@ -888,9 +952,15 @@ importers:
       '@ogm/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@ogm/core-release':
+        specifier: workspace:*
+        version: link:../../packages/core-release
 
   services/games-host:
     dependencies:
+      '@gm/host':
+        specifier: workspace:*
+        version: link:../../packages/host
       '@hono/node-server':
         specifier: 2.1.5
         version: 2.1.5(hono@4.13.16)
@@ -981,6 +1051,18 @@ importers:
 
   services/voice-host: {}
 
+  skills/gm-3d:
+    devDependencies:
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   skills/gm-audio:
     devDependencies:
       '@gm/sdk':
@@ -999,8 +1081,56 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  skills/gm-combat:
+    devDependencies:
+      '@gm/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@ogm/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  skills/gm-design-mock:
+    devDependencies:
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   skills/gm-editor-tuning:
     devDependencies:
+      '@ogm/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  skills/gm-game-feel:
+    devDependencies:
+      '@gm/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@ogm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -1029,6 +1159,18 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  skills/gm-image-mock:
+    devDependencies:
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   skills/gm-input:
     devDependencies:
       '@ogm/contracts':
@@ -1046,6 +1188,9 @@ importers:
 
   skills/gm-map-inspiration:
     devDependencies:
+      '@gm/pack-smallscaleint':
+        specifier: workspace:*
+        version: link:../../packages/pack-adapters/smallscaleint
       '@ogm/gm-cli':
         specifier: workspace:*
         version: link:../../packages/gm-cli
@@ -1077,7 +1222,7 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  skills/gm-new-game-plan:
+  skills/gm-new-game:
     devDependencies:
       '@types/node':
         specifier: 26.6.6
@@ -1104,10 +1249,58 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  skills/gm-performance:
+    devDependencies:
+      '@gm/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  skills/gm-progression:
+    devDependencies:
+      '@gm/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@ogm/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   skills/gm-repair: {}
 
   skills/gm-scope-options:
     devDependencies:
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  skills/gm-sprite-animation:
+    devDependencies:
+      '@gm/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@ogm/gm-cli':
         specifier: workspace:*
         version: link:../../packages/gm-cli
@@ -1126,6 +1319,21 @@ importers:
       '@ogm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ogm/gm-cli':
+        specifier: workspace:*
+        version: link:../../packages/gm-cli
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  skills/gm-vfx:
+    devDependencies:
+      '@gm/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@ogm/gm-cli':
         specifier: workspace:*
         version: link:../../packages/gm-cli
@@ -2906,6 +3114,9 @@ packages:
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
+  '@types/css-tree@3.2.0':
+    resolution: {integrity: sha512-J5KXmk6BFIepOT7280FdFyNs4c5fh0Uee0otjKEvzchrRs38Ii9qminqc4ds0L19X8Zd/rT+brR9jkBthygjWw==}
+
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
 
@@ -3046,6 +3257,10 @@ packages:
 
   '@vitest/spy@5.0.5':
     resolution: {integrity: sha512-lwJRExuH417257Q5wv9QYugN9IMJkoxcrKrYxGPQkBzl7wlNpTUxD/5yNX4ESKVUIShKPgkGchYPFMWOOk0wzw==}
+
+  '@zip.js/zip.js@2.25.1':
+    resolution: {integrity: sha512-/ZRBU5LNmnmj/4SGnvSmYe5UMavqeOg4MvfoMhAr0CRQGpRITwOJ8QD+9ppCIEkuzXJVDz0pIc8ZHCXoKCio1Q==}
+    engines: {bun: '>=0.7.0', deno: '>=1.0.0', node: '>=18.0.0'}
 
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
@@ -3503,6 +3718,9 @@ packages:
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
 
+  es-module-shims@2.8.4:
+    resolution: {integrity: sha512-ea5srn5L89PWVad6Qle6r2kg+HvvLiL/GHqgNx06eFrkERHkrTFWaqo1w8Sd+XI3Xr0iAG5x3ZQ7mQ/hnQzNpA==}
+
   es-object-atoms@1.1.2:
     resolution: {integrity: sha512-HWcBoN6NileqtSydK2FqHbS/LoDd2pqrnQHLyJzBj4kOp/ky2MWMN694xOfkK8/SnUsW2DH7EfyVlydKCsm1Zw==}
     engines: {node: '>= 0.4'}
@@ -3683,6 +3901,9 @@ packages:
     resolution: {integrity: sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==}
     engines: {node: '>=10.13.0'}
 
+  gltf-validator@2.0.0-dev.3.10:
+    resolution: {integrity: sha512-odJ4k0tRkGXiDGn78yDBg+fBbAIvBnXxh3RwAta0emSxGtyagFE8B4xELB1oYe3S5RD8Ci3uZAsZaascH2LAEQ==}
+
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
@@ -3712,6 +3933,9 @@ packages:
   html-encoding-sniffer@6.0.0:
     resolution: {integrity: sha512-CV9TW3Y3f8/wT0BRFc1/KAVQ3TUHiXmaAb6VW9vtiMFf7SLoMd1PdAc4W3KFOFETBJUb90KatHqlsZMWV+R9Gg==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+
+  html-to-image@1.11.13:
+    resolution: {integrity: sha512-cuOPoI7WApyhBElTTb9oqsawRvZ0rHhaHwghRLlTuffoD1B2aDemlCruLeZrUIIdvG7gs9xeELEPm6PhuASqrg==}
 
   http-errors@2.0.1:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
@@ -6159,6 +6383,8 @@ snapshots:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
 
+  '@types/css-tree@3.2.0': {}
+
   '@types/deep-eql@4.0.2': {}
 
   '@types/esrecurse@4.3.1': {}
@@ -6346,6 +6572,8 @@ snapshots:
       vite: 8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
 
   '@vitest/spy@5.0.5': {}
+
+  '@zip.js/zip.js@2.25.1': {}
 
   accepts@2.0.0:
     dependencies:
@@ -6671,6 +6899,8 @@ snapshots:
 
   es-module-lexer@2.3.2: {}
 
+  es-module-shims@2.8.4: {}
+
   es-object-atoms@1.1.2:
     dependencies:
       es-errors: 1.3.0
@@ -6960,6 +7190,8 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
+  gltf-validator@2.0.0-dev.3.10: {}
+
   gopd@1.2.0: {}
 
   has-symbols@1.1.0: {}
@@ -6983,6 +7215,8 @@ snapshots:
       '@exodus/bytes': 1.16.0(@noble/hashes@2.4.0)
     transitivePeerDependencies:
       - '@noble/hashes'
+
+  html-to-image@1.11.13: {}
 
   http-errors@2.0.1:
     dependencies:

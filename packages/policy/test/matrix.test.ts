@@ -5,17 +5,16 @@ import { ACTIONS, authorize, type Action, type Actor, type Resource } from '../s
 const actors = {
   maintainer: {
     userId: 'maintainer',
-    familyId: 'family-a',
     platformRole: 'maintainer',
     capability: 'creator',
   },
-  admin: { userId: 'admin', familyId: 'family-a', platformRole: 'admin', capability: 'creator' },
-  creator: { userId: 'creator', familyId: 'family-a', platformRole: 'none', capability: 'creator' },
-  player: { userId: 'player', familyId: 'family-a', platformRole: 'none', capability: 'player' },
+  admin: { userId: 'admin', platformRole: 'admin', capability: 'creator' },
+  creator: { userId: 'creator', platformRole: 'none', capability: 'creator' },
+  player: { userId: 'player', platformRole: 'none', capability: 'player' },
 } as const satisfies Record<string, Actor>;
 
 type ActorName = keyof typeof actors;
-type Scope = 'own' | 'other' | 'other-family';
+type Scope = 'own' | 'other';
 
 const own = [
   'game.create',
@@ -31,59 +30,25 @@ const own = [
   'report.file',
 ] as const satisfies readonly Action[];
 
-const admin = [
-  ...own,
-  'admin.budget.set',
-  'admin.members.manage',
-  'admin.settings.set',
-  'admin.analytics.read',
-  'game.flag_abuse',
-  'report.view',
-  'admin.gameplay.set',
-] as const satisfies readonly Action[];
-
-const sameFamilyOther = {
+// Kevin 2026-12-09: a player plays and never edits, a maker creates and edits their own games, an admin does everything.
+// A listed game is playable by every account; there is no family scope.
+const otherAllowed = {
   maintainer: ACTIONS,
-  admin: [
-    'game.create',
-    'game.play',
-    'game.fork',
-    'member.invite',
-    'admin.budget.set',
-    'admin.members.manage',
-    'admin.settings.set',
-    'admin.analytics.read',
-    'game.delist',
-    'game.flag_abuse',
-    'report.file',
-    'report.view',
-    'admin.gameplay.set',
-  ],
+  admin: ACTIONS,
   creator: ['game.create', 'game.play', 'game.fork', 'member.invite', 'report.file'],
   player: ['game.play', 'report.file'],
 } as const satisfies Record<ActorName, readonly Action[]>;
 
 const ownAllowed = {
   maintainer: ACTIONS,
-  admin,
+  admin: ACTIONS,
   creator: own,
-  player: [
-    'game.edit',
-    'game.publish',
-    'game.play',
-    'game.fork',
-    'job.cancel',
-    'job.edit',
-    'game.delist',
-    'report.file',
-  ],
+  player: ['game.play', 'report.file'],
 } as const satisfies Record<ActorName, readonly Action[]>;
 
 function resource(actor: Actor, action: Action, scope: Scope): Resource {
-  const ownResource = scope === 'own';
   return {
-    familyId: scope === 'other-family' ? 'family-b' : actor.familyId,
-    ownerId: ownResource ? actor.userId : 'another-user',
+    ownerId: scope === 'own' ? actor.userId : 'another-user',
     visibility: 'listed',
     inviteKind: 'play',
     audit: actor.platformRole === 'maintainer' && scope === 'other',
@@ -91,29 +56,25 @@ function resource(actor: Actor, action: Action, scope: Scope): Resource {
 }
 
 const rows = Object.entries(actors).flatMap(([name, actor]) =>
-  (['own', 'other', 'other-family'] as const).flatMap((scope) =>
+  (['own', 'other'] as const).flatMap((scope) =>
     ACTIONS.map((action) => ({
       name: name as ActorName,
       actor,
       scope,
       action,
-      ok:
-        scope !== 'other-family' &&
-        (scope === 'own' ? ownAllowed[name as ActorName] : sameFamilyOther[name as ActorName]).includes(
-          action as never,
-        ),
+      ok: (scope === 'own' ? ownAllowed : otherAllowed)[name as ActorName].includes(action as never),
     })),
   ),
 );
 
 describe(`authorization matrix (${rows.length} rows)`, () => {
-  it('exposes abuse flags as an admin-only family action', () => {
+  it('exposes abuse flags as an admin-only action', () => {
     const action: Action = 'game.flag_abuse';
     expect(ACTIONS).toContain(action);
     expect(authorize(actors.maintainer, action, resource(actors.maintainer, action, 'other')).ok).toBe(true);
     expect(authorize(actors.admin, action, resource(actors.admin, action, 'other')).ok).toBe(true);
     expect(authorize(actors.creator, action, resource(actors.creator, action, 'own')).ok).toBe(false);
-    expect(authorize(actors.admin, action, resource(actors.admin, action, 'other-family')).ok).toBe(false);
+    expect(authorize(actors.player, action, resource(actors.player, action, 'other')).ok).toBe(false);
   });
 
   it('treats job edits as owner-only controls', () => {

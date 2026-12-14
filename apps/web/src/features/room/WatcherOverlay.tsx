@@ -2,6 +2,13 @@ import { useEffect } from 'react';
 
 import type { Presence } from '@ogm/contracts';
 
+import { GlassSegmented } from '../../components/glass';
+
+const CAMERA_OPTIONS = [
+  { value: 'follow', label: 'Follow' },
+  { value: 'free', label: 'Free' },
+] as const;
+
 type WatcherOverlayProps = {
   branchName: string;
   camera?: 'follow' | 'free';
@@ -28,23 +35,13 @@ export function WatcherOverlay({
   return (
     <aside className="watcher-overlay" aria-label="Room status">
       {onCamera ? (
-        <div className="mode-segment watcher-camera" role="group" aria-label="Camera">
-          <button
-            className="tap-secondary"
-            type="button"
-            aria-pressed={camera === 'follow'}
-            onClick={() => onCamera('follow')}
-          >
-            Follow
-          </button>
-          <button
-            className="tap-secondary"
-            type="button"
-            aria-pressed={camera === 'free'}
-            onClick={() => onCamera('free')}
-          >
-            Free
-          </button>
+        <div className="watcher-camera">
+          <GlassSegmented
+            label="Camera"
+            value={camera}
+            options={CAMERA_OPTIONS}
+            onValueChange={(value) => onCamera(value as 'follow' | 'free')}
+          />
         </div>
       ) : null}
       <span className="room-version-badge">{version === undefined ? branchName : `${branchName} · v${version}`}</span>

@@ -12,14 +12,9 @@ const at = (minutes: number) => new Date(new Date(now).getTime() + minutes * 60_
 function setup() {
   const deps = makeDeps();
   deps.db
-    .insert(schema.families)
-    .values({ id: 'f_00000000-0000-4000-8000-000000000001', name: 'F', ownerUserId: 'u_a', createdAt: now })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: gameId,
-      familyId: 'f_00000000-0000-4000-8000-000000000001',
       ownerId: 'u_a',
       title: 'Game',
       visibility: 'private',

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { Id } from './api.js';
 import { IsoTimeSchema, RevisionSchema, StableIdSchema, patchSchema } from './design-log.js';
 
 export const BranchSchema = z.looseObject({
@@ -51,10 +52,15 @@ export const MergeConflictSchema = z.looseObject({
 });
 export type MergeConflict = z.infer<typeof MergeConflictSchema>;
 
+/** A registered game has a uuid id; a copy made by the fork route has a stable one. */
+const GameIdSchema = z.union([Id, StableIdSchema]);
+
 export const MergePlanSchema = z.looseObject({
   id: StableIdSchema,
-  gameId: StableIdSchema,
+  gameId: GameIdSchema,
   sourceBranchId: StableIdSchema,
+  /** Set when the source version belongs to another game: a variant's change offered back to its original. */
+  sourceGameId: GameIdSchema.optional(),
   targetBranchId: StableIdSchema,
   baseRev: RevisionSchema,
   auto: z.array(patchSchema),

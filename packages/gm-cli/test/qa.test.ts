@@ -8,7 +8,13 @@ import { journeySchema } from '@ogm/gm-verify';
 import { describe, expect, it } from 'vitest';
 
 import { COMMANDS_DIR, loadCommands } from '../src/cli.js';
-import { localRoomBlocker, localScenarioArgs, scenarioScript } from '../src/commands/qa/room.js';
+import {
+  command as roomCommand,
+  localRoomBlocker,
+  localScenarioArgs,
+  scenarioScript,
+} from '../src/commands/qa/room.js';
+import type { GmContext } from '../src/command.js';
 import { extractCommands } from '../src/skills/lint.js';
 import { gm, tempDir } from './helpers.js';
 
@@ -97,6 +103,12 @@ describe('gm qa usage', () => {
     expect((await gm(['qa', 'room', '--local', '--url', BUILD])).err).toEqual([
       '--local tests the local build, not --url. Try: gm qa room --local',
     ]);
+  });
+
+  it('rejects storage states for the local simulator', async () => {
+    await expect(
+      roomCommand.run({ cwd: tempDir() } as GmContext, [], { local: true, 'storage-states': 'host.json,guest.json' }),
+    ).rejects.toThrow('--storage-states applies to hosted rooms only');
   });
 
   it('passes seats, seed and start configuration to the local scenario, four seats by default', () => {

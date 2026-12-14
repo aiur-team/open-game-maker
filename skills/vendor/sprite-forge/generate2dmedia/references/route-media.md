@@ -35,7 +35,11 @@ lists providers (and, if wanted, local routes) to try before the rest, which kee
 
 `--route auto` (default) walks the order. `--route api` or `--route local` keeps one group;
 `openai`, `gemini`, `xai`, `byteplus`, `fal`, `codex-cli`, `grok-cli` or `grok-acp` names one route,
-and `fal:<endpoint-id>` one fal.ai model. Every API route is checked against its model's record in
+and `fal:<endpoint-id>` one fal.ai model. Image-only `--route broker` explicitly sends the request
+to the host mock broker; it is never part of automatic routing, accepts at most 8 references, and
+supports native 1:1, 4:3, 3:2, 16:9, 9:16 and 9:19.5 aspects. The default square size maps to 1:1;
+`auto` maps to 9:16. The broker reports no price estimate and refuses `--budget-usd`, `--max-calls`, and a set
+`FORGE_MAX_PAID_REQUESTS` cap because it cannot enforce or record them. Every API route is checked against its model's record in
 [capabilities.json](capabilities.json) before anything runs. A route that cannot take the request
 is skipped with the reason: too many references, a resolution it does not render, a first frame it
 refuses, or a fal.ai image model with no reference to edit. A request is adapted, with a note, when:
@@ -64,6 +68,7 @@ python "<skill-dir>/scripts/route_media.py" resolve --kind image
 python "<skill-dir>/scripts/route_media.py" resolve --kind image --references 2 --tier hero
 python "<skill-dir>/scripts/route_media.py" image --prompt-file prompts/master.txt --reference art/identity.png --reference art/peer.png --size 1024x1024 --out-dir outputs/hero-master
 python "<skill-dir>/scripts/route_media.py" image --prompt-file prompts/master.txt --reference art/identity.png --route gemini --tier hero --out-dir outputs/hero-master-pro
+gm py -- "<skill-dir>/scripts/route_media.py" image --prompt-file prompts/master.txt --reference art/identity.png --size 900x1950 --route broker --out-dir outputs/hero-master-broker
 python "<skill-dir>/scripts/route_media.py" video --prompt-file prompts/idle.txt --reference art/hero-master.png --last-frame art/hero-master.png --duration 6 --resolution 720p --out-dir outputs/hero-idle
 python "<skill-dir>/scripts/route_media.py" video --prompt-file prompts/attack.txt --reference art/hero-master.png --last-frame art/hero-master.png --route fal:fal-ai/veo3.1/first-last-frame-to-video --provider-option fal:safety_tolerance="5" --out-dir outputs/hero-attack
 python "<skill-dir>/scripts/route_media.py" video --prompt-file prompts/run.txt --reference art/hero-master.png --tier draft --out-dir outputs/hero-run --dry-run
@@ -72,7 +77,7 @@ python "<skill-dir>/scripts/route_media.py" video --prompt-file prompts/run.txt 
 | Option | Meaning |
 |---|---|
 | `--prompt-file` | UTF-8 prompt the agent wrote. Local routes take the size and every instruction from it |
-| `--reference` | image: repeatable, in the order the prompt names them (OpenAI 16, Gemini 14, BytePlus 10, Codex 8, xAI 5, Grok one-shot 1; fal.ai image models need at least one); video: the first frame (the approved still) |
+| `--reference` | image: repeatable, in the order the prompt names them (broker and Codex 8, OpenAI 16, Gemini 14, BytePlus 10, xAI 5, Grok one-shot 1; fal.ai image models need at least one); video: the first frame (the approved still) |
 | `--size` | image: `WIDTHxHEIGHT` or `auto` (default `1024x1024`); each provider gets its own form (OpenAI `size`, Gemini aspect ratio and `1K`/`2K`/`4K`, xAI aspect ratio and `1k`/`2k`, Seedream `WxH`) |
 | `--transparent` | image: a native transparent background where the model has one (OpenAI GPT Image); elsewhere a note says to key the backdrop |
 | `--last-frame` | video: pins the end frame (same canvas as the first frame) where the route can; the result says `lastFrameUsed` |
@@ -82,7 +87,7 @@ python "<skill-dir>/scripts/route_media.py" video --prompt-file prompts/run.txt 
 | `--tier` | `draft`, `standard` (default) or `hero`: each provider's model for that tier, for example Gemini Pro for hero masters and xAI 1.5 Lite for draft clips |
 | `--provider-option [PROVIDER:]KEY=VALUE` | a request field passed as is (VALUE is JSON when it parses: `seed=7`, `safety_tolerance="5"`); `PROVIDER:` limits it to one provider; dotted keys nest; fields ASF sets itself are refused |
 | `--out-dir` | a new folder: `generated.<ext>`, `job.json`, `prompt.txt`; an existing folder is refused |
-| `--route` | `auto` (default), `api`, `local`, one route, or `fal:<endpoint-id>` |
+| `--route` | `auto` (default), `api`, `local`, one route, image-only `broker`, or `fal:<endpoint-id>` |
 | `--project-dir` | project root holding `.forge/` (ledger, run records, proofs); default the current folder |
 | `--dry-run` | print the plan and estimate of the route that would run; no key is used, nothing is sent or written |
 | `--budget-usd`, `--max-calls`, `--timeout`, `--purpose` | opt-in caps, the route's time limit, receipt text |

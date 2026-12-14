@@ -55,9 +55,12 @@ export type StoredCommand = ChatCommand & {
   // many changes there were. Kept apart from `option_id`, which the poller keeps equal to aiur's answer.
   corrected_option_id?: string;
   corrections?: number;
+  // The draft answer's displayed revision remains stable if Aiur later enriches the request.
+  answer_version?: number;
+  answer_origin?: 'player' | 'skip' | 'default' | 'unknown';
 };
 
-// Mints a short-lived URL for a blob hash (the blob store's signed GET).
+// Resolves a blob hash for command media that still uses URL-shaped payloads.
 export type MediaSigner = (hash: BlobHash) => Promise<string>;
 
 const columns = `
@@ -127,8 +130,16 @@ export function findCommand(sqlite: Sqlite, jobId: string, identifier: string): 
   );
 }
 
-// A product question (#612) waits for a voice session and is never shown one by one, so the chat leaves its row out.
 export function shownInChat(row: ChatRow): boolean {
+  // Older draft polls stored every transcript role as agent text under an unhyphenated hash.
+  if (
+    row.jobId.startsWith('draft:') &&
+    row.actor === 'agent' &&
+    row.kind === 'text' &&
+    /^m_[0-9a-f]{32}$/u.test(row.id)
+  )
+    return false;
+  // A product question (#612) waits for a voice session, so the chat leaves its row out.
   return parseCommand(row)?.text_only !== true;
 }
 
@@ -136,6 +147,13 @@ export function listSince(sqlite: Sqlite, jobId: string, since: number, limit = 
   return sqlite
     .prepare(`SELECT ${columns} FROM build_chat_messages WHERE job_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?`)
     .all(jobId, since, limit) as ChatRow[];
+}
+
+export function latestSequence(sqlite: Sqlite, jobId: string): number {
+  const row = sqlite.prepare('SELECT MAX(seq) AS seq FROM build_chat_messages WHERE job_id = ?').get(jobId) as {
+    seq: number | null;
+  };
+  return row.seq ?? 0;
 }
 
 export function markMirror(sqlite: Sqlite, id: string, state: MirrorState): void {
@@ -174,15 +192,17 @@ export function updateCommand(sqlite: Sqlite, id: string, patch: Partial<StoredC
 
 export async function toMessage(
   row: ChatRow,
-  sign: MediaSigner,
+  appOrigin: string,
   attachments: ChatAttachment[] = [],
 ): Promise<BuildChatMessage> {
+  const blobUrl = (hash: string) => `${appOrigin.replace(/\/$/u, '')}/blobs/sha256/${hash.slice(7)}`;
   const media =
     row.mediaHash === null || row.width === null || row.height === null
       ? undefined
       : {
-          url: await sign(row.mediaHash),
-          ...(row.posterHash === null ? {} : { poster: await sign(row.posterHash) }),
+          id: row.mediaHash,
+          url: blobUrl(row.mediaHash),
+          ...(row.posterHash === null ? {} : { poster_id: row.posterHash, poster: blobUrl(row.posterHash) }),
           width: row.width,
           height: row.height,
           ...(row.durationMs === null ? {} : { duration_ms: row.durationMs }),

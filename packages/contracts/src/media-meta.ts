@@ -12,6 +12,15 @@ export const MediaMeta = z
   })
   .strict();
 
+export const ImageProvenance = z
+  .object({
+    source_record: z.string().trim().min(1).max(512),
+    record_sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+    source_image_sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+    image_sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+  })
+  .strict();
+
 export const MediaLayout = z
   .object({ row: z.string().trim().min(1).max(100), stage: z.enum(['original', '3d', '2d', 'candidate']).optional() })
   .strict();

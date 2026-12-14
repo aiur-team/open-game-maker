@@ -31,8 +31,13 @@ set skill installed.
 - Test every binding with generated fixtures; never read pack bytes or `assets-local/`.
 - Every convention records how and when it was verified; README lists what the adapter binds and leaves to the game.
 - Run both scaffold checks and keep engine-specific imports inside the matching SDK wrapper.
+- The set skill's export table (`gm-set-<set>`) names only what `src/index.ts` exports; update it in the same PR. On
+  2026-12-02 all three set skills listed exports that did not exist (`kaykitConventions`, `snapToKitGrid`, ...).
 
 ## Eject only for a real divergence
 
 When a game needs different gameplay behavior, copy adapter source into `src/pack/`, remove the dependency, and
 treat the copy as L3. Keep the package unchanged; return to it when the shared contract can serve the game again.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm new`, `gm skills sync`.

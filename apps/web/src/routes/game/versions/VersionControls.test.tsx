@@ -1,10 +1,31 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { rawControls } from '../../../test/library-controls';
 
 import { VersionControls } from './VersionControls';
 
 describe('VersionControls', () => {
+  /* Versions and releases belong to the game's maker; a player or another user only plays. */
+  it('shows nothing to someone who cannot edit the game', () => {
+    render(
+      <MemoryRouter>
+        <VersionControls gameId="game" branchId="main" mode="play" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('group', { name: 'Versions and releases' })).not.toBeInTheDocument();
+  });
+
+  it('offers read-only version navigation to QA', () => {
+    render(
+      <MemoryRouter>
+        <VersionControls gameId="game" branchId="main" mode="play" canViewVersions />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Versions' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Releases' })).toBeVisible();
+  });
+
   it('keeps version navigation out of the fixed editor chrome', () => {
     const { rerender } = renderControls('edit');
 
@@ -12,7 +33,7 @@ describe('VersionControls', () => {
 
     rerender(
       <MemoryRouter>
-        <VersionControls gameId="game" branchId="main" mode="play" />
+        <VersionControls gameId="game" branchId="main" mode="play" canEdit />
       </MemoryRouter>,
     );
     expect(screen.getByRole('group', { name: 'Versions and releases' })).toBeVisible();
@@ -22,7 +43,7 @@ describe('VersionControls', () => {
     const onNavigate = vi.fn();
     const view = render(
       <MemoryRouter>
-        <VersionControls gameId="game" branchId="main" mode="play" onNavigate={onNavigate} />
+        <VersionControls gameId="game" branchId="main" mode="play" canEdit onNavigate={onNavigate} />
       </MemoryRouter>,
     );
 
@@ -41,3 +62,19 @@ function renderControls(mode: 'play' | 'edit') {
     </MemoryRouter>,
   );
 }
+
+// Core #2423: icon orbs from the library, with drawn icons rather than text glyphs.
+it('draws the version and release shortcuts as library icon orbs', () => {
+  render(
+    <MemoryRouter>
+      <VersionControls gameId="game" branchId="main" mode="play" canEdit />
+    </MemoryRouter>,
+  );
+  for (const name of ['Versions', 'Releases']) {
+    const orb = screen.getByRole('button', { name });
+    expect(orb).toHaveClass('ogm-glass-orb');
+    expect(orb.querySelector('svg')).not.toBeNull();
+    expect(orb).toHaveTextContent(/^$/);
+  }
+  expect(rawControls()).toEqual([]);
+});

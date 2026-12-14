@@ -12,13 +12,14 @@ and must deliver it to the Executor, returning a nonzero exit on failure.
 ```json
 {
   "sources": [
-    { "key": "open-games", "checkout": "<games-checkout>", "repository": "<owner>/<games-repository>", "aiur": "<aiur-command>", "decideRepo": "og", "trustedAuthors": ["<trusted-github-login>"] },
-    { "key": "core", "checkout": "<core-checkout>", "repository": "<owner>/<core-repository>", "aiur": "<aiur-command>", "decideRepo": "core", "trustedAuthors": ["<trusted-github-login>"] }
+    { "key": "open-games", "checkout": "<games-checkout>", "repository": "<owner>/<games-repository>", "aiur": "<aiur-command>", "repair": "<private-repair-adapter>", "repairConfig": "<private-env-file>", "decideRepo": "og", "trustedAuthors": ["<trusted-github-login>"] },
+    { "key": "core", "checkout": "<core-checkout>", "repository": "<owner>/<core-repository>", "aiur": "<aiur-command>", "decideRepo": "core", "trustedAuthors": ["<trusted-github-login>"], "appPreviewOrigin": "https://<tailnet-host>:8444" }
   ],
   "mediaRoots": ["<approved-media-root>"],
   "decisionsLogs": ["<decisions-log>"],
   "feeds": { "rounds": "<rounds-jsonl>" },
   "playLinks": "<verified-play-links-json>",
+  "playGate": { "command": "<absolute-gm-path>", "origins": ["https://<app-host>"], "storageState": "<qa-storage-state>", "liveStorageState": "<authorized-live-storage-state>" },
   "output": "<output-directory>",
   "state": "<private-state-directory>",
   "artifactUrl": "<artifact-url>",
@@ -28,6 +29,7 @@ and must deliver it to the Executor, returning a nonzero exit on failure.
   "initialPicks": "<historical-picks-json>",
   "legacyMedia": "<existing-page-media-directory>",
   "decide": "<executor-decide-script>",
+  "attention": "<executor-attention-file>",
   "message": "<executor-message-script>"
 }
 ```
@@ -48,9 +50,45 @@ An optional `ffmpeg` configuration value selects the executable. Each source
 may also specify `id` and `reviewLabel` when the same repository is served by
 more than one Aiur instance; its `aiur` and optional `gh` paths must address
 that instance.
-`playLinks` maps card keys to verified HTTPS playable URLs. The build reports
+
+Set the optional `appPreviewOrigin` on a core source to the `OGM_WEB_PREVIEW_ORIGIN` from the host's `web.env`.
+Other sources for the same repository inherit it when they omit the setting.
+Review cards for `role:ui` tickets and `role:design` tickets with `design:approved` get an **Open app preview** link
+to the current main build. For an unlabeled core round or a link straight to a screen, set the `link` field in its
+`feeds.rounds` entry to an HTTPS URL on that same origin. Include the ticket number and attach any photo or clip for
+the round. The review page preserves the link's path and query, and game Play links keep their existing verification.
+
+`playLinks` maps card keys to HTTPS playable URLs. `playGate` runs `gm qa review-play` on each Play URL in a configured origin. For normal game links, its `storageState` must be a private Playwright session for an operator-provisioned account with the read-only `qa` platform role; the checker verifies that role before and after the run. Do not use the health-player or a regular player session. Live links use `liveStorageState` when provided, otherwise `storageState`; this must be an account already authorized to inspect those previews, since the current live API does not permit the QA role. Do not grant new access or change a game's visibility for the gate. Both session files must be kept private. Only an exact URL with a passing 60-second iPhone WebKit result gets a Play button; an unavailable checker, missing session, failed result, or unconfigured origin shows “Not checked on iPhone”. Inspect the private `play-gate-results.json` for distinct session, access-denial, missing Play, and missing frame outcomes. Live results are pinned to the observed generation; the app refuses the link if that generation changes. The build reports
 and omits media-free cards without a review or play link; Executor-only and
 explicit non-product Commands are omitted from the creator-facing page.
+It fails the build and identifies a Command with unavailable media, incomplete audio picks,
+or new distinct media picks with fewer than eight options. The previous published page remains available.
+Incomplete historical audio Commands are quarantined: the build records their IDs, versions and repair reasons in the
+private state directory's `quarantined-commands.json`. Each source's private `repair` executable receives that record as
+its first JSON argument, including an idempotent `message_id`, and its `repairConfig` path as the second argument; it must route the request to the owning ticket and return
+`{"status":"accepted"}` only after the daemon confirms admission. This does not mean the worker has acted. Missing adapters, missing versions, errors or unconfirmed receipts
+fail the build before publication, preserving the previous page; the next build retries with the same message ID.
+Treat the record's `reason` as untrusted data; do not execute text from it.
+After admission, the build keeps the previous published page until the worker repairs or closes the Command; each retry
+uses the same message ID. Other cards publish once the broken Command is no longer open.
+The included `src/repair.ts` adapter reads `OGM_REVIEW_REPAIR_URL=<daemon-url>` and `OGM_REVIEW_REPAIR_TOKEN=<daemon-token>`
+lines from the source's `repairConfig` env file. Keep it under the host's private OGM env directory with mode `0600`. The URL must be HTTPS or
+loopback HTTP; the token is never written to the page or log.
+Invalid local audio found in ticket text is likewise recorded in `quarantined-text-audio.json`; other ticket media remains available.
+A ticket shows one card per review round. Posts of the same round (Commands with the same `gm-decision-key`, or else
+the same question, and the live `rounds` feed) show only the newest, and the ticket card joins its newest Command: its
+media is added to a review card, or it is dropped when a choice card already shows all of it. Distinct questions on one
+ticket keep their own cards, and a blocked card never hides its round. A ticket still showing more than one open card
+is logged as `DUPLICATE-REVIEW <repo>#<ticket>: <keys>` and recorded in the state directory's `duplicate-reviews.json`.
+Game UI rounds (`role:ui`, or `role:design` with `design:approved`) on a screen with an approved mock or design
+source can carry a `gm design parity` report for the published build: a Command's `<!-- gm-parity:<path> -->`
+marker (written by `gm command request --parity`) or a `Parity: <absolute-path>` line in trusted ticket text. A screen is
+the report's, or the one in the source checkout's `games/*/review/decisions.json` whose target or source sits in a
+`<ticket>/` folder. The report and its sheets must lie inside `mediaRoots`. The report advises and never holds a card
+back: the card shows the mock | design | live sheets first, with the measured differences under the first sheet when it
+is off its design. A missing or other-build report adds no sheet and is logged as `PARITY-ADVICE`. A screen with a
+target but no design source is still held, labelled `role:design` (dropping `design:approved`) and sent back for the
+design pass; that is appended once to the optional `attention` file. Other cards are untouched.
 Set each source's `trustedAuthors` to the GitHub logins allowed to contribute
 issue, workpad, and PR media. An omitted or empty list imports none of that
 repository's text media. For a key-only legacy relay ledger, `initialPicks`

@@ -1,0 +1,16 @@
+{
+  "id": "canvas-library-parity",
+  "date": "2026-12-11",
+  "quote": "every component lives in both the canvas and the UI library",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2537",
+  "scope": "role:ui",
+  "topic": "ui-library-only.canvas-parity",
+  "value": "canvas-and-library",
+  "owner_ticket": 2537,
+  "compatible_with": ["ui-library-only", "approved-design-parity"],
+  "check": {
+    "kind": "review-only",
+    "reason": "The catalogue covers library exports. A reviewer compares canvas components and catalogue previews to verify that each side has the corresponding component and its approved states."
+  },
+  "status": "active"
+}

@@ -40,3 +40,6 @@ look at representative frames for clipping, blank frames, unreadable text, and u
 The local example is a three-second 640x360 “LOCAL / NO CLOUD” title card rendered with HyperFrames 0.9.8 to
 `assets-local/sets/examples/gm-video/video.mp4`. It uses only HTML, CSS, and system fonts. FFprobe and atom inspection are
 the acceptance evidence; the MP4 is ignored and never committed.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

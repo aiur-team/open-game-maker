@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { tierSchema, viewIdSchema } from '@ogm/contracts';
+import { SCENARIO_NAME, viewIdSchema, webTierSchema } from '@ogm/contracts';
 import { z } from 'zod';
 
 import { tierBudgetOverridesSchema } from './budgets.js';
@@ -74,7 +74,8 @@ export const verifyRequestSchema = z.strictObject({
     boot: z.boolean().optional(),
     /* The signed-in app frame needs a URL and a storage state, which a request never carries. */
     frame: z.enum(['host', 'bare']).optional(),
-    tier: tierSchema,
+    /* The web runner only measures the existing browser tiers. */
+    tier: webTierSchema,
     rig: viewIdSchema.optional(),
     frames: z.array(z.number().min(0)).max(120).optional(),
     timeline: timelineSchema.optional(),
@@ -86,6 +87,9 @@ export const verifyRequestSchema = z.strictObject({
       })
       .optional(),
     inputs: inputScriptSchema.max(10_000).optional(),
+    scenario: z.string().regex(SCENARIO_NAME).optional(),
+    seed: z.number().int().min(0).max(0xffffffff).optional(),
+    probeTrace: z.number().positive().max(600).optional(),
     budgets: tierBudgetOverridesSchema.optional(),
   }),
 });

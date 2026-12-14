@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ogm-qa-signin against a fake app: it asks for a magic link, reads it from the admin inbox (mail_outbox), opens it,
-# accepts a pending member invitation only while the account has no family, and saves a 600 storage state that carries
-# the session cookie. Without a QA address or a database it stops with 65 before touching anything.
+# and saves a 600 storage state that carries the session cookie. The allow list is the account (core#2272): no member
+# invitation, family members call or me.family. Without a QA address or a database it stops with 65 before touching anything.
 
 set -euo pipefail
 
@@ -45,8 +45,8 @@ if ! node -e "require('$repo/packages/gm-verify/node_modules/playwright').chromi
   exit 0
 fi
 
-# The fake app: the magic-link request writes the link (and a stale invitation from before) into mail_outbox, the
-# link sets the session cookie, /api/v1/me answers for it, and accepting the invitation puts the account in a family.
+# The fake app: the magic-link request writes the link into mail_outbox, the
+# link sets the session cookie and /api/v1/me answers with the account type. A family or invitation call is a 410.
 cat > "$scratch/server.mjs" << 'SERVER'
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -55,12 +55,12 @@ import { createServer } from 'node:http';
 const [repo, dbPath, portFile, logFile] = process.argv.slice(2);
 const Database = createRequire(`${repo}/packages/db/package.json`)('better-sqlite3');
 const db = new Database(dbPath);
-db.exec('CREATE TABLE mail_outbox (id TEXT, "to" TEXT, subject TEXT, text TEXT, html TEXT, created_at TEXT, opened_at TEXT); CREATE TABLE invitations (id TEXT, email TEXT, family_id TEXT, inviter_id TEXT, kind TEXT); CREATE TABLE allowed_users (email TEXT PRIMARY KEY, added_by TEXT, added_at TEXT)');
+db.exec('CREATE TABLE mail_outbox (id TEXT, "to" TEXT, subject TEXT, text TEXT, html TEXT, created_at TEXT, opened_at TEXT); CREATE TABLE allowed_users (email TEXT PRIMARY KEY, added_by TEXT, added_at TEXT)');
 const mail = (to, text, at = new Date().toISOString()) =>
   db.prepare('INSERT INTO mail_outbox VALUES (?, ?, ?, ?, NULL, ?, NULL)').run(`m_${Math.random()}`, to, 's', text, at);
-let family = null;
 let dropMail = false;
 let dropResponse = false;
+let legacySpotlight = false;
 const log = [];
 const server = createServer((req, res) => {
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -71,36 +71,31 @@ const server = createServer((req, res) => {
     dropResponse = true; res.writeHead(204).end();
   } else if (req.url === '/fail-mail-once') {
     dropMail = true; res.writeHead(204).end();
-  } else if (req.url === '/reset-test-family') {
-    family = null; res.writeHead(204).end();
-  } else if (req.url === '/api/v1/families/f_1/members') {
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ members: family ? [{ userId: 'u_qa', email: 'qa@example.com' }] : [] }));
-  } else if (req.method === 'DELETE' && req.url === '/api/v1/admin/members/u_qa') {
-    family = null; res.writeHead(204).end();
+  } else if (req.url === '/legacy-spotlight') {
+    legacySpotlight = true; res.writeHead(204).end();
+  } else if (req.url.startsWith('/api/v1/families') || req.url.startsWith('/api/v1/invites') || req.url.startsWith('/api/v1/admin/members')) {
+    res.writeHead(410).end();
   } else if (req.method === 'DELETE' && req.url === '/api/v1/admin/users/qa%40example.com') {
     db.prepare('DELETE FROM allowed_users WHERE email = ?').run('qa@example.com');
     res.writeHead(204).end();
   } else if (req.url === '/api/v1/me' && (req.headers.cookie ?? '').includes('admin=1')) {
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ user: { id: 'admin' }, family: { id: 'f_1' } }));
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ user: { id: 'admin' }, platformRole: 'admin', capability: 'creator' }));
   } else if (req.url === '/admin/users') {
     res.writeHead(200, { 'content-type': 'text/html' }).end(`<h2>Users</h2><form><label>Email<input required type="email"></label><label>Role<select><option value="player">Player</option></select></label><button>Add user</button></form><script>document.querySelector('form').onsubmit = async (event) => { event.preventDefault(); await fetch('/api/v1/admin/users', { method: 'POST' }); };</script>`);
   } else if (req.method === 'POST' && req.url === '/api/v1/admin/users') {
     if (db.prepare('SELECT email FROM allowed_users WHERE email = ?').get('qa@example.com')) { res.writeHead(409).end(); return; }
-    family = null;
     db.prepare('INSERT INTO allowed_users VALUES (?, ?, ?)').run('qa@example.com', `admin:qa:${req.headers['x-ogm-qa-run']}`, new Date().toISOString());
-    db.prepare('INSERT INTO invitations VALUES (?, ?, ?, ?, ?)').run(`i_${Math.random()}`, 'qa@example.com', 'f_1', 'admin', 'member');
-    const callback = encodeURIComponent(`${origin}/welcome?invite=inv_token`);
+    const callback = encodeURIComponent(`${origin}/games`);
     if (!dropMail) mail('qa@example.com', `Open this link to sign in: ${origin}/auth/magic-link/verify?token=t2&callbackURL=${callback}`);
     dropMail = false;
     if (dropResponse) { dropResponse = false; req.socket.destroy(); } else res.writeHead(201).end();
   } else if (req.url.startsWith('/auth/magic-link/verify?token=t2')) {
-    res.writeHead(302, { 'set-cookie': 'better-auth.session_token=qa-session; Path=/; HttpOnly', location: '/welcome?invite=inv_token' }).end();
-  } else if (req.url === '/welcome?invite=inv_token') {
-    res.writeHead(200, { 'content-type': 'text/html' }).end(`<script>fetch('/api/v1/invites/inv_token/accept', {method:'POST'}).then(r => { if (r.ok) location.href = '/?from-invite'; });</script>`);
-  } else if (req.url === '/?from-invite') {
-    res.writeHead(200, { 'content-type': 'text/html' }).end(`<button id="start">Start</button><script>document.querySelector('#start').onclick=()=>location.href='/all';</script>`);
+    res.writeHead(302, { 'set-cookie': 'better-auth.session_token=qa-session; Path=/; HttpOnly', location: '/games' }).end();
+  } else if (req.url === '/games') {
+    res.writeHead(302, { location: '/all' }).end();
   } else if (req.url === '/all') {
-    res.writeHead(200, { 'content-type': 'text/html' }).end(`<button id="blobs">Blobs</button><button id="play" hidden>Play Blobs</button><script>document.querySelector('#blobs').onclick=()=>document.querySelector('#play').hidden=false;document.querySelector('#play').onclick=()=>location.href='/play/blobs';</script>`);
+    const playLabel = legacySpotlight ? 'Play Blobs' : 'Play';
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<button id="blobs">Blobs</button><div class="games-spotlight"><button id="play" aria-label="${playLabel}" hidden></button></div><script>document.querySelector('#blobs').onclick=()=>document.querySelector('#play').hidden=false;document.querySelector('#play').onclick=()=>location.href='/play/blobs';</script>`);
   } else if (req.url === '/play/blobs') {
     res.writeHead(302, { location: '/g/blobs' }).end();
   } else if (req.url === '/g/blobs') {
@@ -108,17 +103,13 @@ const server = createServer((req, res) => {
   } else if (req.url === '/game') {
     res.writeHead(200, { 'content-type': 'text/html' }).end(`<button>Play</button><script>let i = 0; const labels = ['Endless', 'Blobs', 'Play']; document.querySelector('button').onclick = function () { if (i < labels.length) this.textContent = labels[i++]; else document.body.innerHTML = '<div data-gm-play-area></div>'; };</script>`);
   } else if (req.method === 'POST' && req.url === '/auth/sign-in/magic-link') {
-    mail('qa@example.com', `Open this invitation before it expires: ${origin}/join/inv_token`, '2026-01-01T00:00:00.000Z');
     mail('qa@example.com', `Open this link to sign in:\n\n${origin}/auth/magic-link/verify?token=t1&callbackURL=${origin}/\n`);
     res.writeHead(200, { 'content-type': 'application/json' }).end('{"status":true}');
   } else if (req.url.startsWith('/auth/magic-link/verify?token=t1')) {
     res.writeHead(302, { 'set-cookie': 'better-auth.session_token=qa-session; Path=/; HttpOnly', location: '/' }).end();
   } else if (req.url === '/api/v1/me' && signedIn) {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ user: { id: 'u_qa', email: 'qa@example.com' }, family }));
-  } else if (req.method === 'POST' && req.url === '/api/v1/invites/inv_token/accept' && signedIn) {
-    family = { id: 'f_1', name: 'Weaver QA' };
-    res.writeHead(200, { 'content-type': 'application/json' }).end('{"kind":"member"}');
+    res.end(JSON.stringify({ user: { id: 'u_qa', email: 'qa@example.com' }, platformRole: 'none', capability: 'player' }));
   } else if (req.url === '/') {
     res.writeHead(200, { 'content-type': 'text/html' }).end('<p>home</p>');
   } else {
@@ -142,32 +133,29 @@ state=$HOME/.config/ogm/qa/storage.json
 assert_eq 600 "$(stat -c %a "$state")" 'storage state is mode 600'
 assert_eq 700 "$(stat -c %a "$(dirname "$state")")" 'its directory is mode 700'
 assert_grep '"value": "qa-session"' "$state"
-assert_grep 'invitation accepted' "$scratch/out"
-assert_grep 'family: Weaver QA' "$scratch/out"
+assert_grep '; account: player' "$scratch/out"
 assert_not_grep 'qa-session' "$scratch/out"
 
-# Signed in again with a family: the invitation is left alone.
-"$signin" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; fail 'second run failed'; }
-assert_not_grep 'invitation' "$scratch/out"
-assert_eq 1 "$(grep -c 'POST /api/v1/invites/inv_token/accept' "$scratch/requests")" 'the invitation is accepted once'
-
 # Exercise the Admin UI and phone first-run path using the fake app.
-curl -fsS "$origin/reset-test-family" > /dev/null
 printf '{"cookies":[{"name":"admin","value":"1","domain":"127.0.0.1","path":"/","expires":-1,"httpOnly":false,"secure":false,"sameSite":"Lax"}],"origins":[]}' > "$scratch/admin-state.json"
 "$signin" --admin-state "$scratch/admin-state.json" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; cat "$scratch/requests" >&2; fail 'invite-to-play run failed'; }
 assert_grep 'invite-to-play started Blobs Endless' "$scratch/out"
 assert_grep 'POST /api/v1/admin/users' "$scratch/requests"
-assert_grep 'QA membership, allow-list entry and invitation removed' "$scratch/out"
-"$signin" --admin-state "$scratch/admin-state.json" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; fail 'second invite-to-play run failed'; }
-assert_eq 2 "$(grep -c 'DELETE /api/v1/admin/members/u_qa' "$scratch/requests")" 'both runs clean up membership'
+assert_grep 'QA allow-list entry removed' "$scratch/out"
+curl -fsS "$origin/legacy-spotlight" > /dev/null
+"$signin" --admin-state "$scratch/admin-state.json" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; fail 'invite-to-play run against the older spotlight failed'; }
+assert_grep 'invite-to-play started Blobs Endless' "$scratch/out"
+assert_eq 2 "$(grep -c 'DELETE /api/v1/admin/users/qa%40example.com' "$scratch/requests")" 'both runs clean up the allow-list entry'
 curl -fsS "$origin/fail-mail-once" > /dev/null
 if "$signin" --admin-state "$scratch/admin-state.json" > "$scratch/out" 2>&1; then fail 'missing invitation unexpectedly passed'; fi
-assert_grep 'QA membership, allow-list entry and invitation removed' "$scratch/out"
+assert_grep 'QA allow-list entry removed' "$scratch/out"
 assert_eq 3 "$(grep -c 'DELETE /api/v1/admin/users/qa%40example.com' "$scratch/requests")" 'failure cleans up allow-list entry'
 curl -fsS "$origin/fail-response-once" > /dev/null
 if "$signin" --admin-state "$scratch/admin-state.json" > "$scratch/out" 2>&1; then fail 'lost response unexpectedly passed'; fi
 assert_grep 'reconciled an indeterminate add response' "$scratch/out"
-assert_grep 'QA membership, allow-list entry and invitation removed' "$scratch/out"
+assert_grep 'QA allow-list entry removed' "$scratch/out"
 assert_eq 4 "$(grep -c 'DELETE /api/v1/admin/users/qa%40example.com' "$scratch/requests")" 'lost response cleans up allow-list entry'
+
+if grep -E 'families|invites|admin/members' "$scratch/requests"; then fail 'no family, member or invitation call'; fi
 
 printf 'qa-signin: ok\n'

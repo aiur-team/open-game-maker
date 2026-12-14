@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -b && node tools/build.mts",
-    "check": "tsc -b && node tools/build.mts --check",
+    "build": "tsc -b && node --disable-warning=ExperimentalWarning tools/build.mts",
+    "check": "tsc -b && node --disable-warning=ExperimentalWarning tools/build.mts --check",
     "pretest": "pnpm run check",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
@@ -17,6 +17,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@ogm/gm-cli": "workspace:*",
     "@playwright/test": "1.64.1",
     "jsdom": "27.4.0"
   }

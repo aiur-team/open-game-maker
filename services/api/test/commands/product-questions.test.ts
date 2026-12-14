@@ -12,27 +12,19 @@ import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 // and once five (configurable) are waiting the inbox gets one entry offering a quick two-way voice chat instead.
 
 const ids = {
-  family: 'f_71000000-0000-4000-8000-000000000001',
   user: 'u_71000000-0000-4000-8000-000000000001',
   blobs: 'g_71000000-0000-4000-8000-000000000001',
   castle: 'g_71000000-0000-4000-8000-000000000002',
   job: 'j_71000000-0000-4000-8000-000000000001',
 };
 const AT = '2026-11-09T10:00:00.000Z';
-const QUESTION = `${CREATOR_AUDIENCE_MARKER}\n${CREATOR_TEXT_ONLY_MARKER}`;
+const QUESTION = `${CREATOR_AUDIENCE_MARKER}\n${CREATOR_TEXT_ONLY_MARKER}\n<!-- gm-choice-kind:media -->`;
 
 function seed() {
   const deps = makeDeps();
+  deps.config.instanceOwnerId = ids.user;
   // Product questions queue only where they can be asked: the voice host is configured.
   Object.assign(deps.config, { voiceTokenSecret: 'v'.repeat(32), voiceWsUrl: 'wss://voice.example.test' });
-  deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.user, createdAt: AT })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values({ familyId: ids.family, userId: ids.user, role: 'owner', capability: 'creator', joinedAt: AT })
-    .run();
   for (const [id, title] of [
     [ids.blobs, 'Blobs'],
     [ids.castle, 'Castle'],
@@ -41,7 +33,6 @@ function seed() {
       .insert(schema.games)
       .values({
         id,
-        familyId: ids.family,
         ownerId: ids.user,
         title,
         slug: title.toLowerCase(),
@@ -57,7 +48,6 @@ function seed() {
     {
       kind: 'user' as const,
       userId: ids.user,
-      familyId: ids.family,
       platformRole: 'none' as const,
       capability: 'creator' as const,
       email: 'creator@example.test',
@@ -130,7 +120,15 @@ describe('the product-question queue', () => {
     const review = await read(deps, '/me/commands?includeQuestions=1');
     expect(review.commands).toHaveLength(9);
     // Castle has four: below the threshold, so nothing is offered for it yet.
-    expect(menu.question_sessions).toEqual([{ game_id: ids.blobs, game_title: 'Blobs', count: 5 }]);
+    expect(menu.question_sessions).toEqual([
+      expect.objectContaining({
+        game_id: ids.blobs,
+        game_title: 'Blobs',
+        count: 5,
+        opened_at: expect.any(String),
+        snapshot: expect.stringMatching(/^[a-f0-9]{64}$/),
+      }),
+    ]);
     const inbox = await read(deps, `/games/${ids.blobs}/commands`);
     expect(inbox.commands.map(({ decision_id }) => decision_id)).toEqual([]);
   });
@@ -152,7 +150,13 @@ describe('the product-question queue', () => {
     serveAiur(deps, { [ids.castle]: questions('q_castle_', 2) });
 
     expect((await read(deps, '/me/commands')).question_sessions).toEqual([
-      { game_id: ids.castle, game_title: 'Castle', count: 2 },
+      expect.objectContaining({
+        game_id: ids.castle,
+        game_title: 'Castle',
+        count: 2,
+        opened_at: expect.any(String),
+        snapshot: expect.stringMatching(/^[a-f0-9]{64}$/),
+      }),
     ]);
   });
 
@@ -176,7 +180,6 @@ describe('the product-question queue', () => {
         id: ids.job,
         gameId: ids.blobs,
         branchId: 'main',
-        familyId: ids.family,
         creatorId: ids.user,
         kind: 'feature',
         complexity: 2,
@@ -202,7 +205,6 @@ describe('the product-question queue', () => {
     const job = {
       jobId: ids.job,
       gameId: ids.blobs,
-      familyId: ids.family,
       ownerId: ids.user,
       kind: 'feature',
       state: 'running',
@@ -229,7 +231,15 @@ describe('the product-question queue', () => {
 
     expect(await read(deps, '/me/commands')).toEqual({
       commands: [],
-      question_sessions: [{ game_id: ids.blobs, game_title: 'Blobs', count: 1 }],
+      question_sessions: [
+        expect.objectContaining({
+          game_id: ids.blobs,
+          game_title: 'Blobs',
+          count: 1,
+          opened_at: expect.any(String),
+          snapshot: expect.stringMatching(/^[a-f0-9]{64}$/),
+        }),
+      ],
     });
     // Nor is it shown one by one as a card in the build's chat.
     const chat = (await (

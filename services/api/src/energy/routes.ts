@@ -1,13 +1,15 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 
-import { EnergyCapsUpdate, EnergyLimits, EnergyPreferenceUpdate } from '@ogm/contracts';
+import { EnergyCapsUpdate, EnergyLimits, EnergyPreferenceUpdate, EnergyReminderRequest } from '@ogm/contracts';
 import { authorize } from '@ogm/policy';
 
-import { actorFromPrincipal, requireAuthorization } from '../accounts/families.js';
+import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
+import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { scheduleEnergyReminder } from './reminders.js';
 import { readHistory } from './samples.js';
 import { readEnergySnapshot } from './source.js';
 import { readPreference, writeCaps, writeLimits, writePreference } from './store.js';
@@ -79,6 +81,15 @@ const routes = new Hono<ApiBindings>()
     const caps = await parseBody(c, EnergyCapsUpdate);
     writeCaps(c.get('deps').db, caps, new Date());
     return c.json(await admin(c, actor.userId));
+  })
+  // Remind me on the Limit reached sheet (#2255): one inbox and push notice at the reset the refusal named.
+  .post('/reminders', async (c) => {
+    const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
+    const reminder = await parseBody(c, EnergyReminderRequest);
+    const result = scheduleEnergyReminder(c.get('deps').db, actor.userId, reminder, new Date());
+    if (result === 'out_of_range') throw new HttpError(422, 'reminder_out_of_range');
+    if (result === 'too_many') throw new HttpError(429, 'too_many_reminders');
+    return c.body(null, 204);
   });
 
 export default routes;

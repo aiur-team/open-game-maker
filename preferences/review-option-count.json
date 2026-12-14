@@ -1,0 +1,17 @@
+{
+  "id": "review-option-count",
+  "date": "2026-12-01",
+  "quote": "no play button for mischief stroll, always send more than 3 options, let’s say 10",
+  "source": "https://github.com/its-everdred/open-games/issues/1234#issuecomment-7299234180",
+  "scope": "all",
+  "topic": "review-option-count",
+  "value": "about-10",
+  "owner_ticket": 1709,
+  "check": {
+    "kind": "rule",
+    "id": "review-option-count"
+  },
+  "status": "active",
+  "supersedes": ["disliked-look-five-renders"],
+  "compatible_with": ["mockup-options-max-3"]
+}

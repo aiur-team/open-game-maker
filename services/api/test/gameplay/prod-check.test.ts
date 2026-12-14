@@ -69,6 +69,7 @@ describe('the post-deploy paid-API check', () => {
 
   it('uploads a preview that the paid-host scan refuses and that nothing after it would install', async () => {
     const { deps } = world();
+    deps.registry.reviewHold = async () => false;
     const app = createApp(deps);
     app.route(
       '/internal',

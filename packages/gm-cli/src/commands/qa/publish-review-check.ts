@@ -53,7 +53,12 @@ export const command: GmCommand = {
       for (const gap of gaps) ctx.err(`prototype review missing for ${gap.slug} build ${gap.buildId}`);
       return EXIT.failed;
     }
-    const result = JSON.parse(response.body) as { recorded?: boolean; roundId?: string };
+    const result = JSON.parse(response.body) as { recorded?: boolean; roundId?: string; waiting?: string };
+    if (!result.recorded && result.waiting) {
+      /* Held for its gameplay check (#2150): the play check that follows reports a failure itself. */
+      ctx.out(`prototype review held: ${result.waiting}`);
+      return EXIT.ok;
+    }
     if (!result.recorded) {
       ctx.err(`published build ${buildId} has no prototype review round`);
       return EXIT.failed;

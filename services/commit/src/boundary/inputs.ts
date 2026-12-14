@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 
-import { AssetsLockSchema, type AssetsLock } from '@ogm/contracts';
+import {
+  AssetsLockSchema,
+  PRIVATE_CATALOGUE_TILE_MARKER,
+  gameSourcePath,
+  gameSourcePrefix,
+  type AssetsLock,
+} from '@ogm/contracts';
 
 import { mapConcurrent } from '../concurrency.js';
 import { GitHubRequestError } from '../github-request.js';
@@ -40,31 +46,94 @@ function fileStatus(status: string): BoundaryFileStatus {
   return 'modified';
 }
 
-function binaryFile(path: string, content: Buffer): boolean {
-  const extension = posix.extname(path).slice(1).toLocaleLowerCase();
-  return BINARY_EXTENSIONS.has(extension) || content.includes(0);
+function binaryExtension(path: string): boolean {
+  return BINARY_EXTENSIONS.has(posix.extname(path).slice(1).toLocaleLowerCase());
 }
+
+function binaryFile(path: string, content: Buffer): boolean {
+  return binaryExtension(path) || content.includes(0);
+}
+
+type BlobFacts = { bytes: number; sha256: string; nul: boolean; privateCatalogueTile?: boolean; text?: string };
+
+// A git blob sha names its bytes, so the facts read from one never change. Release checks of a mostly unchanged game
+// tree reuse them instead of refetching every blob and spending the App's hourly GitHub budget (#2360).
+export class BlobFactCache {
+  readonly #entries = new Map<string, BlobFacts>();
+  readonly #maxBytes: number;
+  #bytes = 0;
+
+  constructor(maxBytes = 64 * 1024 * 1024) {
+    this.#maxBytes = maxBytes;
+  }
+
+  static #cost(facts: BlobFacts): number {
+    return 256 + (facts.text?.length ?? 0) * 2;
+  }
+
+  get(key: string): BlobFacts | undefined {
+    const facts = this.#entries.get(key);
+    if (facts === undefined) return undefined;
+    this.#entries.delete(key);
+    this.#entries.set(key, facts);
+    return facts;
+  }
+
+  set(key: string, facts: BlobFacts): void {
+    const cost = BlobFactCache.#cost(facts);
+    if (cost > this.#maxBytes) return;
+    const previous = this.#entries.get(key);
+    if (previous !== undefined) {
+      this.#bytes -= BlobFactCache.#cost(previous);
+      this.#entries.delete(key);
+    }
+    this.#entries.set(key, facts);
+    this.#bytes += cost;
+    for (const [oldest, value] of this.#entries) {
+      if (this.#bytes <= this.#maxBytes) break;
+      this.#entries.delete(oldest);
+      this.#bytes -= BlobFactCache.#cost(value);
+    }
+  }
+}
+
+const sharedBlobFacts = new BlobFactCache();
 
 async function fetchBlob(
   request: GitHubRequest,
   repository: Repository,
   sha: string,
   path: string,
+  cache: BlobFactCache = sharedBlobFacts,
 ): Promise<BoundaryFile> {
-  const response = await request<Blob>('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', {
-    ...repository,
-    repo: repository.name,
-    file_sha: sha,
-  });
-  const raw = decodeBase64(response.data.content, response.data.encoding);
-  const binary = binaryFile(path, raw);
+  const key = `${repository.owner}/${repository.name}@${sha}`.toLocaleLowerCase();
+  let facts = cache.get(key);
+  if (facts === undefined) {
+    const response = await request<Blob>('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', {
+      ...repository,
+      repo: repository.name,
+      file_sha: sha,
+    });
+    const raw = decodeBase64(response.data.content, response.data.encoding);
+    const nul = raw.includes(0);
+    facts = {
+      bytes: response.data.size,
+      sha256: createHash('sha256').update(raw).digest('hex'),
+      nul,
+      ...(raw.includes(PRIVATE_CATALOGUE_TILE_MARKER) ? { privateCatalogueTile: true } : {}),
+      ...(raw.byteLength <= MAX_TEXT_BYTES && !nul ? { text: raw.toString('utf8') } : {}),
+    };
+    cache.set(key, facts);
+  }
+  const binary = binaryExtension(path) || facts.nul;
   return {
     path,
     status: 'modified',
-    bytes: response.data.size,
-    sha256: createHash('sha256').update(raw).digest('hex'),
+    bytes: facts.bytes,
+    sha256: facts.sha256,
     binary,
-    ...(raw.byteLength <= MAX_TEXT_BYTES && !binary ? { content: raw.toString('utf8') } : {}),
+    ...(facts.privateCatalogueTile ? { privateCatalogueTile: true } : {}),
+    ...(facts.text !== undefined && !binary ? { content: facts.text } : {}),
   };
 }
 
@@ -195,6 +264,7 @@ export async function buildTreeInput(options: {
   blocklist: ReadonlySet<string> | null;
   profileNames: string[];
   gamePath?: string;
+  blobCache?: BlobFactCache;
 }): Promise<BoundaryInput> {
   const commit = await options.request<GitCommit>('GET /repos/{owner}/{repo}/git/commits/{commit_sha}', {
     ...options.repository,
@@ -214,15 +284,17 @@ export async function buildTreeInput(options: {
       entry.type === 'blob' &&
       entry.path !== undefined &&
       entry.sha !== undefined &&
-      (options.gamePath === undefined || entry.path.startsWith(`${normalizeGamePath(options.gamePath)}/`)),
+      (options.gamePath === undefined || entry.path.startsWith(gameSourcePrefix(normalizeGamePath(options.gamePath)))),
   );
   const files = await mapConcurrent(blobs, 8, async (entry): Promise<BoundaryFile> => ({
-    ...(await fetchBlob(options.request, options.repository, entry.sha, entry.path)),
+    ...(await fetchBlob(options.request, options.repository, entry.sha, entry.path, options.blobCache)),
     status: 'added',
     mode: entry.mode,
   }));
   const lockfilePath =
-    options.gamePath === undefined ? 'assets.lock.json' : `${normalizeGamePath(options.gamePath)}/assets.lock.json`;
+    options.gamePath === undefined
+      ? 'assets.lock.json'
+      : gameSourcePath(normalizeGamePath(options.gamePath), 'assets.lock.json');
   const lockFile = files.find(({ path }) => path === lockfilePath);
   let lockfile: AssetsLock | null = null;
   if (lockFile?.content !== undefined) {
@@ -279,6 +351,7 @@ function inlineFiles(source: { path: string; content: string; mode?: string }[])
       bytes: raw.byteLength,
       sha256: createHash('sha256').update(raw).digest('hex'),
       binary,
+      ...(raw.includes(PRIVATE_CATALOGUE_TILE_MARKER) ? { privateCatalogueTile: true } : {}),
       ...(binary ? {} : { content }),
       ...(mode === undefined ? {} : { mode }),
     };

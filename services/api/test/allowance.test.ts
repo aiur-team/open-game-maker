@@ -11,18 +11,9 @@ const NOW = new Date('2026-11-01T16:00:00.000Z');
 function seed(dailyMicroUsd = 5_000_000) {
   const deps = makeDeps();
   deps.db
-    .insert(schema.families)
-    .values({ id: 'f_1', name: 'Family', ownerUserId: 'u_1', createdAt: NOW.toISOString() })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values({ familyId: 'f_1', userId: 'u_1', role: 'owner', capability: 'creator', joinedAt: NOW.toISOString() })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: 'g_1',
-      familyId: 'f_1',
       ownerId: 'u_1',
       title: 'Game',
       visibility: 'private',
@@ -30,14 +21,13 @@ function seed(dailyMicroUsd = 5_000_000) {
       createdAt: NOW.toISOString(),
     })
     .run();
-  deps.db.insert(schema.allowances).values({ familyId: 'f_1', userId: 'u_1', dailyMicroUsd }).run();
+  deps.db.insert(schema.allowances).values({ userId: 'u_1', dailyMicroUsd }).run();
   deps.db
     .insert(schema.jobs)
     .values({
       id: 'j_1',
       gameId: 'g_1',
       branchId: 'main',
-      familyId: 'f_1',
       creatorId: 'u_1',
       kind: 'feature',
       complexity: 2,
@@ -64,7 +54,6 @@ describe('allowance arithmetic', () => {
       .insert(schema.budgetLedger)
       .values({
         id: 'l_yesterday',
-        familyId: 'f_1',
         userId: 'u_1',
         jobId: 'j_1',
         kind: 'reservation',
@@ -74,7 +63,7 @@ describe('allowance arithmetic', () => {
       })
       .run();
 
-    expect(allowanceRemaining({ db: deps.db, familyId: 'f_1', userId: 'u_1', now: NOW, defaults })).toMatchObject({
+    expect(allowanceRemaining({ db: deps.db, userId: 'u_1', now: NOW, defaults })).toMatchObject({
       dailyMicroUsd: 5_000_000,
       remainingMicroUsd: 2_000_000,
     });
@@ -83,9 +72,17 @@ describe('allowance arithmetic', () => {
   it('charges reconciled usage only beyond the reservation', () => {
     const deps = seed();
     reserve({ db: deps.db, jobId: 'j_1', at: NOW, zone: defaults.resetZone });
-    recordUsage({ db: deps.db, jobId: 'j_1', microUsd: 3_500_000, runId: 'run-1', at: NOW, zone: defaults.resetZone });
+    recordUsage({
+      db: deps.db,
+      jobId: 'j_1',
+      microUsd: 3_500_000,
+      runId: 'run-1',
+      at: NOW,
+      zone: defaults.resetZone,
+      note: 'test',
+    });
 
-    expect(allowanceRemaining({ db: deps.db, familyId: 'f_1', userId: 'u_1', now: NOW, defaults })).toMatchObject({
+    expect(allowanceRemaining({ db: deps.db, userId: 'u_1', now: NOW, defaults })).toMatchObject({
       remainingMicroUsd: 1_500_000,
     });
   });
@@ -93,9 +90,33 @@ describe('allowance arithmetic', () => {
   it('records usage deltas and releases unused reservation once', () => {
     const deps = seed();
     reserve({ db: deps.db, jobId: 'j_1', at: NOW, zone: defaults.resetZone });
-    recordUsage({ db: deps.db, jobId: 'j_1', microUsd: 1_000_000, runId: 'run-1', at: NOW, zone: defaults.resetZone });
-    recordUsage({ db: deps.db, jobId: 'j_1', microUsd: 1_500_000, runId: 'run-1', at: NOW, zone: defaults.resetZone });
-    recordUsage({ db: deps.db, jobId: 'j_1', microUsd: 1_500_000, runId: 'run-1', at: NOW, zone: defaults.resetZone });
+    recordUsage({
+      db: deps.db,
+      jobId: 'j_1',
+      microUsd: 1_000_000,
+      runId: 'run-1',
+      at: NOW,
+      zone: defaults.resetZone,
+      note: 'test',
+    });
+    recordUsage({
+      db: deps.db,
+      jobId: 'j_1',
+      microUsd: 1_500_000,
+      runId: 'run-1',
+      at: NOW,
+      zone: defaults.resetZone,
+      note: 'test',
+    });
+    recordUsage({
+      db: deps.db,
+      jobId: 'j_1',
+      microUsd: 1_500_000,
+      runId: 'run-1',
+      at: NOW,
+      zone: defaults.resetZone,
+      note: 'test',
+    });
 
     expect(
       deps.db

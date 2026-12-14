@@ -11,8 +11,16 @@ port=${OGM_API_PORT:-$(env_value api OGM_API_PORT)}
 email=${OGM_QA_EMAIL:-$(env_value qa OGM_QA_EMAIL)}
 [[ -n $token && $port =~ ^[0-9]+$ ]] || { printf '%s\n' 'qa-energy-budget: internal token or API port missing' >&2; exit 65; }
 [[ -n $email || $# -eq 1 ]] || { printf '%s\n' 'qa-energy-budget: run ogm-qa-session first' >&2; exit 65; }
-QA_ENERGY_TOKEN=$token QA_ENERGY_PORT=$port QA_ENERGY_EMAIL=$email QA_ENERGY_MODE=${1:-check} node --input-type=module - <<'NODE'
-const { QA_ENERGY_TOKEN: token, QA_ENERGY_PORT: port, QA_ENERGY_EMAIL: email, QA_ENERGY_MODE: mode } = process.env;
+if [[ $# -eq 0 ]]; then
+  repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+  "${OGM_QA_SESSION_CMD:-$repo/ops/bin/ogm-qa-session}" --email "$email" || exit $?
+fi
+cookie_name=$(env_value qa OGM_QA_SESSION_COOKIE_NAME)
+cookie_value=$(env_value qa OGM_QA_SESSION_COOKIE)
+game_id=$(env_value qa OGM_QA_GAME_ID)
+[[ $# -eq 1 || ( -n $cookie_name && -n $cookie_value && -n $game_id ) ]] || { printf '%s\n' 'qa-energy-budget: fresh QA session missing' >&2; exit 65; }
+QA_ENERGY_TOKEN=$token QA_ENERGY_PORT=$port QA_ENERGY_EMAIL=$email QA_ENERGY_COOKIE_NAME=$cookie_name QA_ENERGY_COOKIE_VALUE=$cookie_value QA_ENERGY_GAME=$game_id QA_ENERGY_MODE=${1:-check} node --input-type=module - <<'NODE'
+const { QA_ENERGY_TOKEN: token, QA_ENERGY_PORT: port, QA_ENERGY_EMAIL: email, QA_ENERGY_MODE: mode, QA_ENERGY_COOKIE_NAME: cookieName, QA_ENERGY_COOKIE_VALUE: cookieValue, QA_ENERGY_GAME: gameId } = process.env;
 const base = `http://127.0.0.1:${port}`;
 const internal = async (path, method = 'GET', body) => {
   const response = await fetch(base + path, { method, headers: { 'x-ogm-internal': token, ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(30000) });
@@ -25,7 +33,7 @@ if (mode === '--recover') {
   if (active) await end(active.id);
   console.log('qa-energy-budget: recovery complete');
 } else {
-  const session = await internal('/internal/qa/session', 'POST', { email });
+  const session = { gameId, cookie: { name: cookieName, value: cookieValue } };
   const { id } = await internal('/internal/qa/energy-budget/begin', 'POST');
   console.log(`qa-energy-budget: probe ${id} started`);
   try {

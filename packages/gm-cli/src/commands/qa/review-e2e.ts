@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
@@ -23,7 +24,7 @@ function headSha(cwd: string): string {
 export const command: GmCommand = {
   name: 'qa review-e2e',
   summary: 'open ticket details, then complete a review round and a Command as the QA creator, at four sizes',
-  usage: '[--sha <deployed sha>] [--origin <app origin>] [--out <dir>]',
+  usage: '[--sha <deployed sha>] [--origin <app origin>] [--out <dir>] [--daemon]',
   example: 'qa review-e2e --sha 56d3dc1a2',
   flags: {
     sha: { type: 'string', help: 'the deployed web commit, which names the stills folder (default: this checkout)' },
@@ -31,7 +32,9 @@ export const command: GmCommand = {
     api: { type: 'string', help: 'the API the host reaches (default: http://127.0.0.1:<OGM_API_PORT>)' },
     out: { type: 'string', help: 'stills folder (default: assets-local/review/app/qa-e2e/<sha>)' },
     'inject-regression': { type: 'boolean', help: 'test only: hide the round note box, which the run must catch' },
+    'creator-only': { type: 'boolean', help: 'check creator ticket and review reads; owner verdicts are not checked' },
     'break-media': { type: 'boolean', help: 'test only: the review picture answers 404, which the run must catch' },
+    daemon: { type: 'boolean', help: 'run verdict delivery through a disposable isolated Aiur daemon' },
   },
   async run(ctx, args, flags) {
     if (args.length > 0) throw new UsageError(`unexpected argument ${args[0]}`, 'gm help qa review-e2e');
@@ -42,9 +45,17 @@ export const command: GmCommand = {
     const apiUrl =
       (flags.api as string | undefined) ?? (api.OGM_API_PORT ? `http://127.0.0.1:${api.OGM_API_PORT}` : '');
     const done = (code: number) => {
-      ctx.out(`exit=${code} qa-review-e2e`);
+      ctx.out(`exit=${code} ${flags['creator-only'] === true ? 'qa-review-creator-e2e' : 'qa-review-e2e'}`);
       return code;
     };
+    if (flags['creator-only'] === true && (flags['break-media'] === true || flags['inject-regression'] === true)) {
+      ctx.err('qa review-e2e: regression injection requires the full owner check');
+      return done(EXIT.failed);
+    }
+    if (flags['creator-only'] === true && flags.daemon === true) {
+      ctx.err('qa review-e2e: the daemon check requires the full owner check');
+      return done(EXIT.failed);
+    }
     const missing = [
       !origin && 'OGM_APP_ORIGIN (api.env)',
       !apiUrl && 'OGM_API_PORT (api.env)',
@@ -62,8 +73,21 @@ export const command: GmCommand = {
     }
     const sha = (flags.sha as string | undefined) ?? headSha(ctx.cwd);
     const out = resolve(ctx.cwd, (flags.out as string | undefined) ?? join('assets-local/review/app/qa-e2e', sha));
-    let results: Awaited<ReturnType<typeof reviewE2e>>;
+    let results: Awaited<ReturnType<typeof reviewE2e>> | undefined;
     let lock: { release(): void } | undefined;
+    let failure: Error | undefined;
+    let daemonRequested = false;
+    const lease = randomBytes(16).toString('hex');
+    const daemonControl = async (method: 'POST' | 'DELETE') => {
+      const response = await fetch(`${apiUrl.replace(/\/$/, '')}/internal/qa/review-daemon`, {
+        method,
+        headers: { 'x-ogm-internal': api.OGM_INTERNAL_TOKEN!, 'content-type': 'application/json' },
+        body: JSON.stringify({ lease }),
+        signal: AbortSignal.timeout(120_000),
+      });
+      if (!response.ok)
+        throw new Error(`QA daemon ${method === 'POST' ? 'start' : 'cleanup'} returned ${response.status}`);
+    };
     try {
       const { acquireSlot } = await import('@ogm/gm-verify');
       const waitMs = Number(ctx.env?.OGM_QA_LOCK_WAIT_MS) || LOCK_WAIT_MS;
@@ -77,6 +101,10 @@ export const command: GmCommand = {
         if (!error.message.startsWith('no free capture slot')) throw error;
         throw new Error(`another review E2E still held the QA game after ${waitMs} ms`);
       });
+      if (flags.daemon === true) {
+        daemonRequested = true;
+        await daemonControl('POST');
+      }
       results = await withBrowser(ctx, (browser) =>
         reviewE2e(browser, {
           origin,
@@ -86,6 +114,8 @@ export const command: GmCommand = {
           out,
           injectRegression: flags['inject-regression'] === true,
           breakMedia: flags['break-media'] === true,
+          creatorOnly: flags['creator-only'] === true,
+          ...(flags.daemon === true ? { daemonLease: lease } : {}),
           stamp: `${sha
             .slice(0, 12)
             .toLowerCase()
@@ -93,13 +123,35 @@ export const command: GmCommand = {
         }),
       );
     } catch (error) {
-      ctx.err(`qa review-e2e: ${(error as Error).message}`);
-      return done(EXIT.failed);
+      failure = error as Error;
     } finally {
+      if (daemonRequested) {
+        try {
+          await daemonControl('DELETE');
+        } catch (error) {
+          const cleanup = error as Error;
+          failure = failure ? new Error(`${failure.message}; ${cleanup.message}`) : cleanup;
+        }
+      }
       lock?.release();
     }
+    if (failure) {
+      ctx.err(`qa review-e2e: ${failure.message}`);
+      return done(EXIT.failed);
+    }
+    if (!results) {
+      ctx.err('qa review-e2e: no results');
+      return done(EXIT.failed);
+    }
+    if (flags['creator-only'] === true && !ctx.json) ctx.out('owner review and Command verdicts: unchecked');
     const ok = results.every((result) => result.ok);
-    if (ctx.json) printJson(ctx, { ok, out: relative(ctx.cwd, out) || '.', results });
+    if (ctx.json)
+      printJson(ctx, {
+        ok,
+        out: relative(ctx.cwd, out) || '.',
+        results,
+        ...(flags['creator-only'] === true ? { ownerVerdicts: 'unchecked' } : {}),
+      });
     else {
       for (const result of results) ctx.out(`${result.viewport} ${result.ok ? 'pass' : `fail: ${result.failure}`}`);
       ctx.out(`stills ${relative(ctx.cwd, out) || '.'}`);

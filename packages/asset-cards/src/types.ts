@@ -29,6 +29,8 @@ export type CardIndex = {
   collections: Record<string, ResolvedCard>;
   soundSets: SoundSetCard[];
   errors: IndexError[];
+  /** Relative card paths used to detect deletions and additions in a persisted index. */
+  inputs?: string[];
 };
 
 export type SearchQuery = {

@@ -37,6 +37,7 @@ ok   no-model-rights  font-kenney-future.json
 ok   model-writes-allowlist  font-kenney-future.json
 ok   spec-source-allows-derive-layout  layout-profantasy-example-dungeon.json
 ok   spec-linked-from-card  layout-profantasy-example-dungeon.json
+ok   spec-source-hash  layout-profantasy-example-dungeon.json
 ok   spec-loop-count  layout-profantasy-example-dungeon.json
 ok   spec-dead-ends  layout-profantasy-example-dungeon.json
 ok   spec-room-count  layout-profantasy-example-dungeon.json

@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 
 import { Icon } from '../components/Icon';
 import { MenuRing } from '../components/MenuCircle';
+import { GlassOrb } from '../components/glass/Glass';
 import type { SoundStatus } from '../lib/sound';
 
 const LONG_PRESS_MS = 450;
@@ -91,8 +92,7 @@ export function VolumeCircle({
   };
 
   return (
-    <button
-      type="button"
+    <GlassOrb
       className="menu-circle volume-circle"
       aria-label={on ? 'Mute' : 'Unmute'}
       aria-expanded={sliderOpen || menuOpen}
@@ -125,7 +125,7 @@ export function VolumeCircle({
           {decisionCount}
         </span>
       )}
-    </button>
+    </GlassOrb>
   );
 }
 

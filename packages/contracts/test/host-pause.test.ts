@@ -10,3 +10,7 @@ it('lets a game show or hide the host Pause control, and only with a boolean the
     expect(gameToHostSchema.safeParse(message(payload)).success).toBe(false);
   }
 });
+
+it('accepts a game request to open the host pause menu', () => {
+  expect(gameToHostSchema.safeParse({ v: 1, id: '1', t: 'host.pause', payload: {} }).success).toBe(true);
+});

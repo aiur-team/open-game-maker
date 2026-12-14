@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { installComposerVoiceErrorFixtures } from './support/voice-error-fixtures';
 
 // #1223: on Kevin's iPhone every edit-page composer failure read "Message or voice could not be started." and never
 // reached the API. Each forced failure must name its cause on screen and post it to the client-error report.
@@ -12,21 +13,20 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
   test.skip(testInfo.project.name !== 'desktop', 'The viewport is set here; one browser covers it');
   test.slow(); /* one page walks three failures and three stills while the game frame renders */
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
-  });
   const reports = await openEditChat(page);
   const composer = page.locator('.edit-workspace-chat aiur-composer');
   const alert = page.locator('.edit-workspace-chat [role="alert"]');
+  const voice = composer.getByRole('button', { name: 'Voice', exact: true });
 
-  await composer.getByRole('button', { name: 'Hold to dictate' }).press(' ');
+  await voice.click();
   await expect(alert).toHaveText(/^Microphone blocked\..*Safari.*\(dictation: mic_denied\)$/);
   await page.screenshot({ path: testInfo.outputPath('edit-mic-denied.png') });
   await expect
     .poll(() => reports)
     .toContainEqual(expect.objectContaining({ action: 'dictation', code: 'mic_denied', target_kind: 'edit' }));
 
-  await composer.getByRole('button', { name: 'Start voice conversation' }).click();
+  await voice.click();
+  await composer.getByRole('button', { name: 'Talk live', exact: true }).click();
   await expect(alert).toHaveText('Voice unavailable. (voice: api_403)');
   await page.screenshot({ path: testInfo.outputPath('edit-token-403.png') });
   await expect
@@ -50,7 +50,9 @@ async function openEditChat(page: Page): Promise<unknown[]> {
   // Registered after installGameApi, so these win over its catch-all.
   await page.route('**/api/v1/me/commands**', (route) => json(route, { commands: [], sessions: [] }));
   await page.route('**/api/v1/me/core-commands', (route) => json(route, { commands: [], targets: [] }));
-  await page.route('**/api/v1/me', (route) => json(route, { platformRole: 'none' }));
+  await page.route('**/api/v1/me', (route) =>
+    json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' }),
+  );
   await page.route('**/api/v1/me/executor/thread', (route) => json(route, {}, 403));
   await page.route('**/api/v1/energy', (route) =>
     json(route, { level: 'limited', preference: 'balanced', windows: [], services: [] }),
@@ -58,8 +60,7 @@ async function openEditChat(page: Page): Promise<unknown[]> {
   await page.route('**/api/v1/games/game/branches', (route) => json(route, { branches: [] }));
   await page.route('**/api/v1/games', (route) => json(route, { games: [] }));
   await page.route('**/api/v1/budget/status', (route) => json(route, { unitLabel: 'coins' }));
-  await page.route('**/api/v1/voice/token', (route) => json(route, { error: 'forbidden' }, 403));
-  await page.route('**/api/v1/voice/dictation-token', (route) => json(route, { error: 'forbidden' }, 403));
+  await installComposerVoiceErrorFixtures(page);
   await page.route('**/api/v1/jobs', (route) =>
     route.request().method() === 'POST' ? json(route, { error: 'internal' }, 500) : route.fallback(),
   );

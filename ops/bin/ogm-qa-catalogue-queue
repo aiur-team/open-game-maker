@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Persist the request before starting a separate systemd worker; retry timer drains retained requests.
+set -euo pipefail
+[[ ( $# == 4 || ( $# == 6 && $5 == --event && $6 =~ ^[a-z0-9-]{1,100}$ ) ) && $1 == --repo && -n $2 && $3 == --sha && $4 =~ ^[0-9a-f]{7,40}$ ]] || exit 64
+root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+queue=$root/catalogue-requests
+umask 077
+mkdir -p "$queue"
+event=${6:-legacy}
+if [[ $event == web ]]; then
+  exec 9> "$root/catalogue-web.lock"
+  flock -x 9
+  previous=none
+  [[ ! -f $root/catalogue-web-sha ]] || IFS= read -r previous < "$root/catalogue-web-sha"
+  event=web-$previous-$4
+  marker=$(mktemp "$root/.catalogue-web.XXXXXXXXXX")
+  printf '%s\n' "$4" > "$marker"
+  mv -- "$marker" "$root/catalogue-web-sha"
+fi
+request=$(mktemp "$queue/pending.XXXXXXXXXX")
+printf '%s %s\n' "$4" "$event" > "$request"
+mv -- "$request" "$queue/tick.${request##*.}"
+if ! "${OGM_SYSTEMCTL:-systemctl}" --user start --no-block ogm-qa-catalogue.service; then
+  attention=${OGM_QA_ATTENTION:-}
+  if [[ -z $attention && -f $root/attention-path ]]; then IFS= read -r attention < "$root/attention-path" || :; fi
+  if [[ -n $attention ]]; then
+    printf '%s Catalogue check incomplete: worker could not start; request retained\n' "$(date -u +%FT%TZ)" >> "$attention"
+  else
+    printf 'Catalogue check incomplete: worker could not start; request retained\n' >&2
+  fi
+  exit 1
+fi

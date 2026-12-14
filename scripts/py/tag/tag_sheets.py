@@ -297,7 +297,7 @@ def expected_sheet_key(card: dict, collection_rights: dict, restrictions=()) -> 
     for other in (restrictions or [card]):
         if "rights" in other:
             grants.append(other["rights"])
-    prefix = "previews" if all(isinstance(grant, dict) and grant.get("redistribution") in ("free", "in-build") for grant in grants) else "private/previews"
+    prefix = "previews" if all(isinstance(grant, dict) and grant.get("audience") == "public" and grant.get("redistribution") in ("free", "in-build") for grant in grants) else "private/previews"
     kind = card.get("kind")
     params = {"version": 1}
     if kind == "sprite":

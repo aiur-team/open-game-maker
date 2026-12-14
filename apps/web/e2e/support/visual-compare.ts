@@ -14,7 +14,6 @@ export const prototypeThresholds = {
   title: 0.25,
   games: 0.21,
   'creation-option': 0.08,
-  'creation-talk': 0.14,
   editor: 0.2,
 } as const;
 

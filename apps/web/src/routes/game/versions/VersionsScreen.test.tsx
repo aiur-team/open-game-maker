@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { rawControls } from '../../../test/library-controls';
 
 import type { VersionBranch } from './rules';
 import { VersionsScreen } from './VersionsScreen';
+import { VersionRow } from './VersionRow';
 
 const branch = (id: string, overrides: Partial<VersionBranch> = {}): VersionBranch => ({
   id,
@@ -27,6 +29,25 @@ afterEach(() => {
 });
 
 describe('VersionsScreen', () => {
+  it('keeps version mutations disabled for a read-only viewer', () => {
+    render(
+      <VersionRow
+        branch={branch('blue')}
+        current={false}
+        mainBranchId="main"
+        readOnly
+        onOpen={vi.fn()}
+        onArchive={vi.fn()}
+        onMerge={vi.fn()}
+      />,
+    );
+    const play = screen.getByRole('button', { name: 'Play' });
+    expect(play).toBeEnabled();
+    expect(play).not.toHaveTextContent(/\S/);
+    expect(screen.getByRole('button', { name: 'Edit blue' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Archive blue' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bring blue into main' })).toBeDisabled();
+  });
   it('disables creation at five active versions and enables it when another row is archived', async () => {
     const branches = ['main', 'one', 'two', 'three', 'four'].map((id) => branch(id));
     stubVersionApi(branches);
@@ -45,7 +66,7 @@ describe('VersionsScreen', () => {
 
   it.each([
     ['Switch to blue', '/g/game?v=blue'],
-    ['Play blue', '/g/game?v=blue&mode=play'],
+    ['Play', '/g/game?v=blue&mode=play'],
     ['Edit blue', '/g/game?v=blue&mode=edit'],
   ])('%s opens the canonical game URL', async (action, expected) => {
     stubVersionApi([branch('main', { name: 'main' }), branch('blue')]);
@@ -53,9 +74,9 @@ describe('VersionsScreen', () => {
 
     const selected = await screen.findByRole('article', { name: 'blue version' });
     expect(selected).toHaveAttribute('aria-current', 'true');
-    expect(selected).toHaveTextContent('Builders work on the main version');
+    expect(selected).toHaveTextContent('Agent edits are only available on the main version.');
 
-    fireEvent.click(screen.getByRole('button', { name: action }));
+    fireEvent.click(within(selected).getByRole('button', { name: action }));
     expect(await screen.findByTestId('location')).toHaveTextContent(expected);
   });
 
@@ -143,3 +164,22 @@ function stubVersionApi(branches: VersionBranch[], buildStatus = 200) {
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
+
+// Core #2423: the screen, its rows and the new-version dialog are built from the UI library, no screen-styled controls.
+it('builds the versions screen, its rows and the new-version dialog from the UI library', async () => {
+  stubVersionApi([branch('main', { name: 'main' }), branch('blue')]);
+  renderVersions('/g/game/versions?v=blue');
+
+  const selected = await screen.findByRole('article', { name: 'blue version' });
+  expect(selected).toHaveClass('ogm-glass-pane', 'ogm-tint');
+  expect(screen.getByRole('article', { name: 'main version' })).not.toHaveClass('ogm-tint');
+  expect(screen.getByText('2 of 5')).toHaveClass('ogm-glass-tag');
+  expect(screen.getByRole('button', { name: 'Publish' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+  expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-button');
+  expect(rawControls()).toEqual([]);
+
+  fireEvent.click(screen.getByRole('button', { name: 'New version from here' }));
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveClass('ogm-glass-input');
+  expect(screen.getByRole('button', { name: 'Create version' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+  expect(rawControls()).toEqual([]);
+}, 15_000);

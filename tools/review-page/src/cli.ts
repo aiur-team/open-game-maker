@@ -1,3 +1,5 @@
+import { checkedPlay, type PlayGateConfig } from './play-gate.ts';
+import { publishedPlayLink } from './published-play-link.ts';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
@@ -13,11 +15,14 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addAppPreview } from './app-preview.ts';
 import { isReviewable, selectCards, renderPage } from './build.ts';
 import { filesDelta } from './bundle.ts';
 import type { Card } from './cards.ts';
-import { commandMedia, encodeMedia, hashFile, MediaStager } from './media.ts';
+import { commandMedia, encodeMedia, hashFile, MediaStager, stageTextPaths } from './media.ts';
+import { gateParityRounds } from './parity-round.ts';
 import { phaseFor, updatePhase } from './phase.ts';
+import { duplicateRounds, oneCardPerRound } from './rounds.ts';
 import { isComplete, readPicks, relayPicks, validatePick, type Pick } from './relay.ts';
 import { collectCommands, collectReviewTickets, feedCards, type Source } from './sources.ts';
 
@@ -38,6 +43,8 @@ interface Config {
   ffmpeg?: string;
   legacyMedia?: string;
   playLinks?: string;
+  playGate?: PlayGateConfig;
+  attention?: string;
 }
 
 function readJson<T>(path: string, fallback: T): T {
@@ -78,6 +85,12 @@ function pathsFromLogs(paths: string[]): Map<string, string> {
 }
 
 function build(config: Config): void {
+  const sources = config.sources.map((source): Source => {
+    const appPreviewOrigin =
+      source.appPreviewOrigin ??
+      config.sources.find((peer) => peer.repository === source.repository && peer.appPreviewOrigin)?.appPreviewOrigin;
+    return appPreviewOrigin === undefined ? source : { ...source, appPreviewOrigin };
+  });
   mkdirSync(config.output, { recursive: true });
   mkdirSync(config.state, { recursive: true, mode: 0o700 });
   if (existsSync(join(config.state, 'pending.json')))
@@ -90,13 +103,16 @@ function build(config: Config): void {
   );
   const paths = pathsFromLogs(config.decisionsLogs ?? []);
   const media = (items: unknown[]) => commandMedia(items, paths, stager);
+  const invalidTextAudio: string[] = [];
   const textMedia = (text: string) => {
-    const local = [
-      ...text.matchAll(/(?<![\w/:])(?:file:)?(\/[\w./@%+-]+\.(?:png|jpe?g|webp|gif|mp4|webm|mp3|wav|ogg|m4a))/gi),
-    ].flatMap((match) => {
-      const item = stager.stage(match[1]!);
-      return item ? [item] : [];
-    });
+    const local = stageTextPaths(
+      text,
+      (path) => stager.stage(path),
+      (path) => {
+        invalidTextAudio.push(path);
+        console.error(`Quarantined invalid audio evidence: ${path}`);
+      },
+    );
     const remote = [
       ...text.matchAll(/https:\/\/[^\s)<>]+\.(png|jpe?g|webp|gif|mp4|webm|mp3|wav|ogg|m4a)(?:\?[^\s)<>]*)?/gi),
     ].map((match) => ({
@@ -113,47 +129,70 @@ function build(config: Config): void {
     }));
     return [...local, ...remote, ...markdownImages];
   };
-  const open = config.sources.flatMap((source) => {
-    const commands = collectCommands(source, run, media);
-    const mediaPaths = (card: Card): Set<string> => {
-      const paths = new Set<string>();
-      const visit = (value: unknown): void => {
-        if (value && typeof value === 'object') {
-          if ('src' in value && typeof value.src === 'string') paths.add(value.src);
-          Object.values(value).forEach(visit);
-        }
-      };
-      visit(card);
-      return paths;
-    };
-    return [
-      ...commands,
-      ...collectReviewTickets(source, run, textMedia).filter(
-        (card) =>
-          !commands.some((command) => {
-            const existing = mediaPaths(command);
-            return command.ticket === card.ticket && card.shared.every((item) => existing.has(item.src));
-          }),
-      ),
-    ];
+  const quarantined: {
+    repo: string;
+    source?: string;
+    ticket: number;
+    decision: string;
+    version?: number;
+    reason: string;
+  }[] = [];
+  const open = sources.flatMap((source) => {
+    const commands = collectCommands(source, run, media, (entry) => {
+      quarantined.push(entry);
+      writeState(join(config.state, 'quarantined-commands.json'), quarantined);
+      console.error(`Quarantined historical audio Command ${entry.decision}: ${entry.reason}`);
+      if (!source.repair || !entry.ticket || !Number.isSafeInteger(entry.version) || entry.version! < 1)
+        throw new Error(
+          `Cannot route repair for Command ${entry.decision}; configure a private repair adapter and decision version`,
+        );
+      const receipt = JSON.parse(
+        run(
+          source.repair,
+          [
+            JSON.stringify({ ...entry, message_id: `review-media:${entry.decision}:${entry.version}` }),
+            source.repairConfig ?? '',
+          ],
+          source.checkout,
+        ),
+      ) as { status?: string; warning?: string };
+      if (receipt.status !== 'accepted' || receipt.warning)
+        throw new Error(`Repair for Command ${entry.decision} was not confirmed`);
+      throw new Error(`Repair for Command ${entry.decision} is pending; previous page remains available`);
+    });
+    return [...commands, ...collectReviewTickets(source, run, textMedia)];
   });
   for (const [name, path] of Object.entries(config.feeds ?? {})) {
     if (!existsSync(path)) throw new Error(`Missing feed: ${path}`);
-    open.push(...feedCards(name, readFileSync(path, 'utf8'), (item) => stager.stage(item)));
+    open.push(...feedCards(name, readFileSync(path, 'utf8'), (item) => stager.stage(item), sources));
   }
   if (config.playLinks && !existsSync(config.playLinks)) throw new Error('Missing play-links file');
   const playLinks = config.playLinks ? readJson<Record<string, string>>(config.playLinks, {}) : {};
   for (const card of open) {
-    if (!playLinks[card.key]) continue;
+    const explicitPlay = card.playSource === 'preview' || card.playSource === 'command';
+    delete card.playSource;
+    if (explicitPlay || !playLinks[card.key]) continue;
     const url = new URL(playLinks[card.key]!);
     if (url.protocol !== 'https:') throw new Error(`Invalid play link for ${card.key}`);
-    card.play = url.href;
+    card.play = card.requiresPlay ? publishedPlayLink(url.href) : url.href;
+  }
+  const blockedKeys = new Set<string>();
+  for (let i = open.length - 1; i >= 0; i--) {
+    const card = open[i]!;
+    if (card.requiresPlay && !card.play) {
+      console.error(`CARD-BLOCKED ${card.key}: gameplay review needs a play link`);
+      blockedKeys.add(card.key);
+      open.splice(i, 1);
+    }
   }
   const labelsByTicket = new Map<string, string[]>();
-  for (const card of open.filter(isReviewable)) {
-    if (!card.ticket) continue;
-    const source = config.sources.find((item) => item.key === card.repo && (item.id ?? '') === (card.source ?? ''));
+  const sourceOf = (card: Card) => {
+    const source = sources.find((item) => item.key === card.repo && (item.id ?? '') === (card.source ?? ''));
     if (!source) throw new Error(`Unknown card repository: ${card.repo}`);
+    return source;
+  };
+  const labelsOf = (card: Card) => {
+    const source = sourceOf(card);
     const key = `${card.repo}#${card.source ?? ''}#${card.ticket}`;
     if (!labelsByTicket.has(key)) {
       const result = JSON.parse(
@@ -168,16 +207,64 @@ function build(config: Config): void {
         result.labels.map((label) => label.name),
       );
     }
-    const phase = phaseFor(labelsByTicket.get(key)!);
+    return labelsByTicket.get(key)!;
+  };
+  for (const key of gateParityRounds(open, {
+    source: sourceOf,
+    labels: labelsOf,
+    run,
+    decide: config.decide,
+    state: config.state,
+    stage: (path) => stager.stage(path),
+    permitted: (path) => stager.permitted(path),
+    ...(config.attention ? { attention: config.attention } : {}),
+  }))
+    blockedKeys.add(key);
+  open.splice(0, open.length, ...oneCardPerRound(open, blockedKeys));
+  for (const card of open) {
+    if (!card.ticket) continue;
+    const labels = labelsOf(card);
+    addAppPreview(card, sourceOf(card).appPreviewOrigin, labels);
+    if (!isReviewable(card)) continue;
+    const phase = phaseFor(labels);
     if (phase) card.phase = phase;
   }
   const picks = readJson<Record<string, number>>(join(config.state, 'picks-at.json'), {});
   const previous = previousCards(config);
   const baselines = readJson<Record<string, { at: number; card: Card }>>(join(config.state, 'baselines.json'), {});
-  const selected = selectCards(open, previous, picks, Date.now(), baselines);
+  const selected = selectCards(open, previous, picks, Date.now(), baselines, blockedKeys);
+  writeFileSync(join(config.state, 'quarantined-commands.json'), JSON.stringify(quarantined, null, 2) + '\n', {
+    mode: 0o600,
+  });
+  writeFileSync(
+    join(config.state, 'quarantined-text-audio.json'),
+    JSON.stringify([...new Set(invalidTextAudio)], null, 2) + '\n',
+    { mode: 0o600 },
+  );
+  const playReports: Record<string, unknown> = {};
+  for (const card of selected) {
+    if (!card.play) continue;
+    const checked = checkedPlay(card.play, config.playGate, (report) => {
+      playReports[card.key] = report;
+    });
+    if (!checked) {
+      delete card.play;
+      card.playUnchecked = true;
+    } else if (new URL(card.play).pathname.startsWith('/live/')) {
+      const pinned = new URL(card.play);
+      pinned.searchParams.set('generation', (playReports[card.key] as { generation: string }).generation);
+      card.play = pinned.href;
+    }
+  }
+  writeState(join(config.state, 'play-gate-results.json'), playReports);
   const cards = selected.filter(isReviewable);
   const skipped = selected.filter((card) => !isReviewable(card));
   if (skipped.length) console.error(`Skipped ${skipped.length} cards without media or a review link`);
+  // The uncarded check reports tickets in review with no card; this one reports any ticket with more than one.
+  const duplicates = duplicateRounds(cards.filter((card) => !picks[card.key] || card.ignoreSavedBefore !== undefined));
+  for (const [round, keys] of Object.entries(duplicates))
+    console.error(`DUPLICATE-REVIEW ${round}: ${keys.join(', ')}`);
+  writeState(join(config.state, 'duplicate-reviews.json'), duplicates);
   cards.sort((a, b) => (b.top ?? 0) - (a.top ?? 0) || b.at.localeCompare(a.at) || a.key.localeCompare(b.key));
   const template = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/page.html'), 'utf8');
   const page = join(config.output, 'index.html');

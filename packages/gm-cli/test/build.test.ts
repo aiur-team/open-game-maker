@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { checkBuildDir } from '../src/commands/build/index.js';
 import { gm, tempDir } from './helpers.js';
 
 const manifest = {
@@ -46,6 +47,22 @@ function game(files: Record<string, unknown>, fail = false, includePublishFiles 
 
 /* The publisher refuses a build dir without a valid manifest and design, so gm build must catch it first. */
 describe('gm build', () => {
+  it('validates build output with the same legacy manifest compatibility as the publisher', () => {
+    const dist = tempDir('gm-dist-');
+    mkdirSync(join(dist, 'design'));
+    writeFileSync(join(dist, 'manifest.json'), JSON.stringify({ ...manifest, maxPlayers: null }));
+    writeFileSync(join(dist, 'design', 'design.json'), JSON.stringify(design));
+
+    expect(checkBuildDir(dist)).toEqual([]);
+  });
+
+  it('rejects a description that publication would reject', async () => {
+    const result = await gm(['build'], {
+      cwd: game({ 'manifest.json': { ...manifest, description: 'x'.repeat(31) }, 'design/design.json': design }),
+    });
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('/description');
+  });
   it('passes when the build leaves a valid manifest and design in dist/', async () => {
     const result = await gm(['build'], { cwd: game({ 'manifest.json': manifest, 'design/design.json': design }) });
     expect(result.err).toEqual([]);
@@ -70,9 +87,6 @@ describe('gm build', () => {
     const capped = await gm(['build'], { cwd: game({ 'manifest.json': six, 'design/design.json': design }) });
     expect(capped.err).toHaveLength(5);
     expect(capped.err.join('\n')).not.toContain('button f ');
-    const self = { ...guessed, inputs: { ...guessed.inputs, touch: 'self' } };
-    const drawn = await gm(['build'], { cwd: game({ 'manifest.json': self, 'design/design.json': design }) });
-    expect(drawn.err).toEqual([]);
   }, 60_000);
 
   it('rejects origin-root assets with the publish error', async () => {

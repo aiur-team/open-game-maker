@@ -27,6 +27,7 @@ describe('OtherTile dictation', () => {
     };
     render(<OtherTile title="Vibe" full={false} onChange={onChange} onFull={vi.fn()} dictation={dictation} />);
 
+    expect(screen.getByRole('button', { name: 'Other' })).toHaveClass('ogm-glass-option', 'ogm-tone-info');
     fireEvent.click(screen.getByRole('button', { name: 'Other' }));
     act(() => listener?.({ kind: 'final', text: 'Moonlit and cozy' }));
 
@@ -55,5 +56,52 @@ describe('OtherTile dictation', () => {
 
     expect(dictation.pressEnd).toHaveBeenCalledOnce();
     expect(off).toHaveBeenCalledOnce();
+  });
+
+  it('uses the same available length for dictated and edited text', () => {
+    let listener: ((transcript: { kind: 'final'; text: string }) => void) | undefined;
+    const dictation = {
+      pressStart: vi.fn(),
+      pressEnd: vi.fn(),
+      on: (_event: 'transcript', next: typeof listener) => {
+        listener = next;
+        return vi.fn();
+      },
+    };
+    const onChange = vi.fn();
+    render(<OtherTile title="World" full={false} maxLength={8} onChange={onChange} dictation={dictation} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    act(() => listener?.({ kind: 'final', text: 'Moon base and beyond' }));
+    const transcript = screen.getByRole('textbox', { name: 'Your own world' });
+    expect(transcript).toHaveValue('Moon bas');
+    fireEvent.change(transcript, { target: { value: 'Very long world' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onChange).toHaveBeenCalledWith('Very lon');
+  });
+});
+
+describe('OtherTile library controls (core 2423)', () => {
+  it('draws a filled Other as a glass pane with orb actions', () => {
+    render(<OtherTile title="Vibe" value="Moonlit" full={false} onChange={vi.fn()} onFull={vi.fn()} />);
+    expect(screen.getByText('“Moonlit”').closest('.new-other')).toHaveClass('ogm-glass-pane', 'ogm-tint');
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveClass('ogm-glass-orb');
+    expect(screen.getByRole('button', { name: 'Remove' })).toHaveClass('ogm-glass-orb');
+  });
+
+  it('draws the pick and typing faces with library buttons and field', () => {
+    const dictation = { pressStart: vi.fn(), pressEnd: vi.fn(), on: vi.fn(() => vi.fn()) };
+    render(<OtherTile title="Vibe" full={false} onChange={vi.fn()} onFull={vi.fn()} dictation={dictation} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    const sayIt = screen.getByRole('button', { name: 'Say it' });
+    expect(sayIt).toHaveClass('ogm-glass-button');
+    expect(sayIt.closest('.new-other')).toHaveClass('ogm-glass-pane');
+    fireEvent.pointerDown(sayIt, { pointerId: 1 });
+    expect(dictation.pressStart).toHaveBeenCalledOnce();
+    fireEvent.pointerUp(sayIt, { pointerId: 1 });
+    expect(dictation.pressEnd).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Type it' }));
+    expect(screen.getByRole('textbox', { name: 'Your own vibe' })).toHaveClass('ogm-glass-input');
+    expect(screen.getByRole('button', { name: 'Add' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
   });
 });

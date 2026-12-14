@@ -1,5 +1,7 @@
 import type { GameManifest } from '@ogm/contracts/browser';
 
+import { GlassButton, GlassCheckbox, GlassInput } from '../../components/glass';
+
 import type { SnapPrefs } from './SnapPrefs';
 
 type ToolsProps = {
@@ -18,33 +20,25 @@ export function Tools({ tools, active, snap, canUndo, canRedo, onTool, onSnap, o
   return (
     <div className="editor-tools" aria-label="Tools">
       {tools.map((tool) => (
-        <button
-          className="tap-secondary"
-          type="button"
-          key={tool}
-          aria-pressed={tool === active}
-          onClick={() => onTool(tool)}
-        >
+        <GlassButton size="sm" key={tool} pressed={tool === active} onClick={() => onTool(tool)}>
           {tool}
-        </button>
+        </GlassButton>
       ))}
-      <button className="tap-secondary" type="button" disabled={!canUndo} onClick={onUndo}>
+      <GlassButton size="sm" disabled={!canUndo} onClick={onUndo}>
         Undo
-      </button>
-      <button className="tap-secondary" type="button" disabled={!canRedo} onClick={onRedo}>
+      </GlassButton>
+      <GlassButton size="sm" disabled={!canRedo} onClick={onRedo}>
         Redo
-      </button>
-      <label className="snap-toggle">
-        <input
-          type="checkbox"
-          checked={snap.enabled}
-          onChange={(event) => onSnap({ ...snap, enabled: event.currentTarget.checked })}
-        />
-        Snap
-      </label>
+      </GlassButton>
+      <GlassCheckbox
+        className="snap-toggle"
+        label="Snap"
+        checked={snap.enabled}
+        onChange={(event) => onSnap({ ...snap, enabled: event.currentTarget.checked })}
+      />
       <label className="grid-size">
         Grid
-        <input
+        <GlassInput
           type="number"
           min="0.125"
           max="1024"

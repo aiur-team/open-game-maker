@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["skill.test.ts"],
+  "references": [
+    {
+      "path": "../../packages/gm-cli"
+    },
+    {
+      "path": "../../packages/sdk"
+    }
+  ]
+}

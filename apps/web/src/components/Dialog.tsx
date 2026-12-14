@@ -8,65 +8,139 @@ const FOCUSABLE =
 // the studio chrome, that closes on Escape and keeps focus inside until it unmounts. Colours and shape come from the
 // caller's classes so each surface keeps its own look.
 export function Dialog({
+  inert,
   title,
   className,
   backdropClassName,
+  gameOverlay,
+  renderHeading,
   onClose,
+  returnFocus,
+  heading,
+  inline,
+  part,
   children,
+  closeOnBackdrop = false,
+  role = 'dialog',
+  isolateEvents = false,
 }: {
+  inert?: boolean;
   title: ReactNode;
+  renderHeading?(title: ReactNode, id: string): ReactNode;
   className: string;
   backdropClassName: string;
+  gameOverlay?: boolean;
   onClose(): void;
+  returnFocus?(invoker: HTMLElement | null): void;
+  /** Custom dialog heading. Put the provided id on its title for the accessible name. */
+  heading?(titleId: string): ReactNode;
+  /** Keep a dialog inside its overlay host's stacking context. */
+  inline?: boolean;
+  part?: string;
   children?: ReactNode;
+  closeOnBackdrop?: boolean;
+  /** `alertdialog` for a question that interrupts (a destructive confirm). */
+  role?: 'dialog' | 'alertdialog';
+  /** Keep portalled pointer events from reaching the screen underneath. */
+  isolateEvents?: boolean;
 }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLElement>(null);
   const invokerRef = useRef<HTMLElement | null>(document.activeElement as HTMLElement | null);
+  const returnFocusRef = useRef(returnFocus);
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    dialog?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    return () => invokerRef.current?.focus();
+    // A closing dialog can restore focus between this dialog's render and its mount effect.
+    const invoker = invokerRef.current?.isConnected
+      ? invokerRef.current
+      : (document.activeElement as HTMLElement | null);
+    (dialog?.querySelector<HTMLElement>(FOCUSABLE) ?? dialog)?.focus();
+    return () => {
+      if (returnFocusRef.current) returnFocusRef.current(invoker);
+      else invoker?.focus();
+    };
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (gameOverlay && event.key === 'Enter') {
+      // Keep native confirmation in the dialog before the window's spatial navigation handles Enter.
+      event.stopPropagation();
+      return;
+    }
+    // A child dialog can be portalled outside this one while its events still bubble through React.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
+      // Portals bubble through React: Escape must not also close whatever opened this dialog.
+      event.stopPropagation();
       onClose();
       return;
     }
     if (event.key !== 'Tab') return;
+    event.stopPropagation();
     const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
-    if (focusable.length === 0) return;
+    if (focusable.length === 0) {
+      event.preventDefault();
+      dialogRef.current?.focus();
+      return;
+    }
     const first = focusable[0]!;
     const last = focusable.at(-1)!;
-    if (event.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
+    if (
+      event.shiftKey &&
+      (document.activeElement === first ||
+        document.activeElement === dialogRef.current ||
+        !dialogRef.current?.contains(document.activeElement))
+    ) {
       event.preventDefault();
       last.focus();
     } else if (
       !event.shiftKey &&
-      (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))
+      (document.activeElement === last ||
+        document.activeElement === dialogRef.current ||
+        !dialogRef.current?.contains(document.activeElement))
     ) {
       event.preventDefault();
       first.focus();
     }
   };
 
-  return createPortal(
-    <div className={backdropClassName}>
+  const content = (
+    <div
+      className={backdropClassName}
+      data-gm-overlay-allowed={gameOverlay || inline ? '' : undefined}
+      onPointerDown={(event) => {
+        if (inline && event.target === event.currentTarget) event.preventDefault();
+        if (isolateEvents) event.stopPropagation();
+      }}
+      onMouseDown={(event) => {
+        if (!closeOnBackdrop && event.target === event.currentTarget) event.preventDefault();
+      }}
+      onClick={
+        closeOnBackdrop || isolateEvents
+          ? (event) => {
+              if (isolateEvents) event.stopPropagation();
+              if (closeOnBackdrop && event.target === event.currentTarget) onClose();
+            }
+          : undefined
+      }
+    >
       <section
         ref={dialogRef}
         aria-labelledby={titleId}
         aria-modal="true"
+        inert={inert}
         className={className}
-        role="dialog"
+        data-part={part}
+        role={role}
+        tabIndex={-1}
         onKeyDown={onKeyDown}
       >
-        <h2 id={titleId}>{title}</h2>
+        {renderHeading ? renderHeading(title, titleId) : heading ? heading(titleId) : <h2 id={titleId}>{title}</h2>}
         {children}
       </section>
-    </div>,
-    document.body,
+    </div>
   );
+  return inline ? content : createPortal(content, document.body);
 }

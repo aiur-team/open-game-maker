@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import type { AiurClient } from '@ogm/aiur-client';
+import { eq } from 'drizzle-orm';
+import { schema } from '@ogm/db';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
 import { answerRound, getRound, postRound } from '../../src/review-rounds/store.js';
 import { GAME, seedDesignGame } from '../design-decisions/fixtures.js';
@@ -8,6 +10,7 @@ import { makeDeps } from '../helpers.js';
 it('dispatches a needs-work verdict once and records the worker session after its queue drains', async () => {
   const deps = makeDeps();
   seedDesignGame(deps);
+  deps.db.update(schema.games).set({ githubOwner: 'owner', githubRepo: 'repo' }).where(eq(schema.games.id, GAME)).run();
   postRound(deps.db, {
     id: 'round',
     gameId: GAME,
@@ -43,9 +46,11 @@ it('dispatches a needs-work verdict once and records the worker session after it
         : { status: 'idle', running: null, queue: { depth: 0 } },
   } as unknown as AiurClient;
   const setFidelity = vi.fn();
+  const held = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false);
   const sync = createReviewSync({
     db: deps.db,
     issues: {
+      held,
       legacyStarted: vi.fn(),
       integrated: vi.fn(),
       setFidelity,
@@ -57,9 +62,14 @@ it('dispatches a needs-work verdict once and records the worker session after it
     now: () => Date.parse('2026-01-01T01:01:00Z'),
   });
   await sync();
+  expect(rework).not.toHaveBeenCalled();
+  expect(getRound(deps.db, GAME, 'round')?.consumedByRun).toBeNull();
+  await sync();
   await sync();
   expect(rework).toHaveBeenCalledOnce();
   expect(setFidelity).not.toHaveBeenCalled();
-  expect(message).toBe('<!-- gm-review-verdict:round -->\n  Fix it\nexactly.  \n<!-- gm-review-end -->');
+  expect(message).toBe(
+    '<!-- gm-review-verdict:round -->\n  Fix it\nexactly.  \nReview round: round\nRe-review: required. Implement the changes and post a new review round.\n<!-- gm-review-end -->',
+  );
   expect(getRound(deps.db, GAME, 'round')?.consumedByRun).toBe('run-1');
 });

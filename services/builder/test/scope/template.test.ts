@@ -10,6 +10,22 @@ const choices = JSON.parse(
 ) as ScopeChoices;
 
 describe('scope ticket template', () => {
+  it('carries the selected fonts into the scope request', () => {
+    const issue = renderScopeTicket({
+      jobId: 'j_1',
+      sessionId: 's_1',
+      choices: {
+        ...choices,
+        fonts: {
+          title: { assetId: 't1:fonts/title@1', bold: true, italic: false },
+          gameText: { assetId: 't1:fonts/body@1', bold: false, italic: true },
+        },
+      },
+    });
+    expect(issue.body).toContain('- Title font: t1:fonts/title@1 (bold)');
+    expect(issue.body).toContain('- Game text font: t1:fonts/body@1 (italic)');
+  });
+
   it('renders the scope marker, skill, acceptance, and final label set', () => {
     const issue = renderScopeTicket({
       jobId: 'j_88000000-0000-4000-8000-000000000001',

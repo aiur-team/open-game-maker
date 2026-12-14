@@ -1,0 +1,10 @@
+[Unit]
+Description=Retry retained published-game health requests
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+Unit=ogm-qa-game-health.service
+
+[Install]
+WantedBy=timers.target

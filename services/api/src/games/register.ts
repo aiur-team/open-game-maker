@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 
-import { GAMES_ROOT, gameFolder, isReservedGameSlug } from '@ogm/contracts';
+import { GAMES_ROOT, ROOT_GAME_PATH, gameFolder, isReservedGameSlug } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { findGame, type GameRow } from './games.js';
+import { assertListable } from './listing.js';
 import { isSlugAvailable } from './slug.js';
 
 // Registering a game whose repository already exists — a game living in an Open-Games monorepo, say — writes the
@@ -19,7 +21,8 @@ import { isSlugAvailable } from './slug.js';
 // fleet starts no new daemon for a game whose instance is already running.
 export type RegisterGameInput = {
   shareRepoDaemon?: boolean;
-  familyId: string;
+  // Required for a standalone game (`repo.path` `''`); a folder game's slug comes from its folder.
+  slug?: string;
   ownerId: string;
   title: string;
   repo: { owner: string; name: string; path: string };
@@ -31,7 +34,8 @@ export type RegisterGameInput = {
     status?: 'stopped' | 'starting' | 'running' | 'idle';
   };
   visibility?: 'listed' | 'private';
-  repoVisibility?: 'public' | 'private';
+  // The repository's own GitHub visibility: a guess here would let a private repository publish as public.
+  repoVisibility: 'public' | 'private';
 };
 
 // GitHub's own shapes: an owner is letters, digits and inner hyphens; a repository name also allows `.` and `_`.
@@ -49,6 +53,19 @@ export function registeredSlug(path: string): string {
   return slug;
 }
 
+// The slug a registration names: a folder game's comes from its folder; a standalone game, whose source is the whole
+// repository (path `''`), has no folder to name it, so its slug is given explicitly.
+export function registrationSlug(path: string, slug?: string): string {
+  if (path !== ROOT_GAME_PATH) {
+    const derived = registeredSlug(path);
+    if (slug !== undefined && slug !== derived) throw new HttpError(422, 'game_slug_mismatch');
+    return derived;
+  }
+  if (slug === undefined) throw new HttpError(422, 'game_slug_required');
+  if (!SLUG.test(slug) || slug.length > 48) throw new HttpError(422, 'game_slug_invalid');
+  return slug;
+}
+
 export function registerExistingGame(db: Db, input: RegisterGameInput): GameRow {
   const title = input.title.trim();
   if (title === '') throw new HttpError(422, 'title_required');
@@ -57,8 +74,8 @@ export function registerExistingGame(db: Db, input: RegisterGameInput): GameRow 
     throw new HttpError(422, 'repo_name_invalid');
   }
 
-  const slug = registeredSlug(input.repo.path);
-  const path = gameFolder(slug);
+  const slug = registrationSlug(input.repo.path, input.slug);
+  const path = input.repo.path === ROOT_GAME_PATH ? ROOT_GAME_PATH : gameFolder(slug);
   // The daemon row's repo follows the fleet's convention (lowercase), so the fleet's next start finds this row.
   const repo = `${input.repo.owner}/${input.repo.name}`.toLowerCase();
   // The slug is the game's identity everywhere else (play link, daemon row, aiur grants), so a taken slug is a
@@ -80,6 +97,20 @@ export function registerExistingGame(db: Db, input: RegisterGameInput): GameRow 
     )
     .get();
   if (registered) throw new HttpError(409, 'game_repo_already_registered');
+  // A standalone game owns every path in its repository, so it never shares one with another game: either way round,
+  // the pull-request boundary could no longer tell which game a change belongs to.
+  const repoGames = db
+    .select({ path: schema.games.githubPath })
+    .from(schema.games)
+    .where(
+      and(
+        sql`lower(${schema.games.githubOwner}) = ${input.repo.owner.toLowerCase()}`,
+        sql`lower(${schema.games.githubRepo}) = ${input.repo.name.toLowerCase()}`,
+      ),
+    )
+    .all();
+  if (repoGames.some((game) => game.path === ROOT_GAME_PATH) || (path === ROOT_GAME_PATH && repoGames.length > 0))
+    throw new HttpError(409, 'game_repo_already_registered');
   // A daemon row's port is unique and its slug is the primary key; the game's own row is the one to refuse here, so a
   // second registration for one instance cannot start two daemons or answer two games' Commands.
   if (
@@ -108,13 +139,13 @@ export function registerExistingGame(db: Db, input: RegisterGameInput): GameRow 
     throw new HttpError(409, 'daemon_port_taken');
   }
 
+  if (input.visibility === 'listed') assertListable(join(input.daemon.checkoutPath, path));
   const id = `g_${randomUUID()}`;
   const createdAt = new Date().toISOString();
   db.transaction((tx) => {
     tx.insert(schema.games)
       .values({
         id,
-        familyId: input.familyId,
         ownerId: input.ownerId,
         title,
         slug,
@@ -123,7 +154,7 @@ export function registerExistingGame(db: Db, input: RegisterGameInput): GameRow 
         githubPath: path,
         repoUrl: `https://github.com/${repo}`,
         visibility: input.visibility ?? 'private',
-        repoVisibility: input.repoVisibility ?? 'public',
+        repoVisibility: input.repoVisibility,
         createdAt,
       })
       .run();

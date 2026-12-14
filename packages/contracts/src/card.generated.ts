@@ -37,6 +37,10 @@ export const assetCardMetaDefs: Record<string, object> = {
       },
       "root_motion": {
         "type": "boolean"
+      },
+      "thumb": {
+        "$ref": "#/$defs/assetPath",
+        "description": "Private asset-library thumbnail for this clip."
       }
     },
     "additionalProperties": false
@@ -937,9 +941,9 @@ export type AssetCard = SubkindByKind & {
   status: "quarantined" | "draft" | "measured" | "tagged" | "reviewed" | "rejected";
   title: string;
   /**
-   * B11 §4.7 taxonomy plus `inspiration` (C2 §9).
+   * B11 §4.7 taxonomy plus `inspiration` (C2 §9) and `tool`: a code library, shader set, editor or technique agents can use instead of building from scratch (#1617).
    */
-  kind?: "model" | "anim" | "sprite" | "texture" | "vfx" | "audio" | "ui" | "inspiration";
+  kind?: "model" | "anim" | "sprite" | "texture" | "vfx" | "audio" | "ui" | "inspiration" | "tool";
   subkind?: string;
   /**
    * Asset cards: the collection this asset belongs to. Fields left out inherit from it (see C3 'Inheritance').
@@ -966,6 +970,7 @@ export type AssetCard = SubkindByKind & {
   font?: Font;
   vfx?: Vfx;
   map?: Map;
+  tool?: Tool;
   collection_info?: CollectionInfo;
   style_family?:
     | "chunky-low-poly"
@@ -974,7 +979,8 @@ export type AssetCard = SubkindByKind & {
     | "pixel-art"
     | "flat-cartoon"
     | "isometric-2d"
-    | "sketch";
+    | "sketch"
+    | "photoreal";
   cameras?: ("isometric" | "top-down" | "third-person" | "first-person" | "side")[];
   settings?: PackSettings;
   scenes?: PackScene[];
@@ -1258,6 +1264,7 @@ export interface Previews {
   sheet?: BucketKey;
   waveform?: BucketKey;
   clip?: BucketKey;
+  phone?: BucketKey;
   specimen?: BucketKey;
   diorama?: BucketKey;
   loop?: BucketKey;
@@ -3850,6 +3857,10 @@ export interface Clip {
     | "other";
   loop?: boolean;
   root_motion?: boolean;
+  /**
+   * Private asset-library thumbnail for this clip.
+   */
+  thumb?: string;
 }
 /**
  * Stand-alone animation files (e.g. Synty ANIMATION packs).
@@ -4181,6 +4192,21 @@ export interface Font {
   family: string;
   style: string;
   weight?: number;
+  /**
+   * A variable font's wght axis [min, max]; it can draw any weight in it.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  weight_range?: [number, number];
+  /**
+   * This face is italic or oblique.
+   */
+  italic?: boolean;
+  /**
+   * Style filters read from the font itself (OS/2 class and PANOSE, outlines, names) at measure time.
+   */
+  categories?: ("pixel" | "handwritten" | "serif" | "sans" | "display" | "monospace" | "blackletter" | "condensed")[];
   glyph_ranges: (
     "basic-latin" | "latin-1" | "latin-ext-a" | "latin-ext-b" | "greek" | "cyrillic" | "symbols" | "cjk"
   )[];
@@ -4383,6 +4409,99 @@ export interface Map {
     };
   };
 }
+/**
+ * A tool card's facts (#1617): what it can do, where it runs and how to call it. `capabilities` are dotted lowercase words (weather.snow, vfx.dissolve, procgen.tilemap) and are also searchable.
+ */
+export interface Tool {
+  /**
+   * The repo or home page.
+   */
+  url: string;
+  demo?: string;
+  /**
+   * @minItems 1
+   */
+  capabilities: [string, ...string[]];
+  /**
+   * Style families the tool's output fits.
+   *
+   * Items: C2 §2 starter families, plus photoreal (ambientCG/Poly Haven textures; not a creation choice yet) and any (style-neutral: most audio, UI sounds, particle masks, fonts).
+   */
+  styles?: (
+    | "chunky-low-poly"
+    | "detailed-low-poly"
+    | "simple-low-poly"
+    | "pixel-art"
+    | "flat-cartoon"
+    | "isometric-2d"
+    | "sketch"
+    | "photoreal"
+    | "any"
+  )[];
+  /**
+   * Pack ids it is known to work with.
+   */
+  packs?: string[];
+  /**
+   * @minItems 1
+   */
+  runtime: [
+    (
+      | "browser"
+      | "node"
+      | "webgl2"
+      | "webgpu"
+      | "three"
+      | "phaser"
+      | "react"
+      | "web-components"
+      | "godot"
+      | "unity"
+      | "csharp"
+      | "python"
+      | "desktop-app"
+      | "none"
+    ),
+    ...(
+      | "browser"
+      | "node"
+      | "webgl2"
+      | "webgpu"
+      | "three"
+      | "phaser"
+      | "react"
+      | "web-components"
+      | "godot"
+      | "unity"
+      | "csharp"
+      | "python"
+      | "desktop-app"
+      | "none"
+    )[]
+  ];
+  maturity?: {
+    stars?: number;
+    pushed?: string;
+    checked?: string;
+    tests?: boolean;
+  };
+  integration?: {
+    npm?: string;
+    entry?: string;
+    /**
+     * The smallest working call or the steps to port it.
+     */
+    call?: string;
+  };
+  /**
+   * Why it is interesting, in the creator's words when he gave them.
+   */
+  note?: string;
+  /**
+   * True once a game uses it; false while it is only catalogued.
+   */
+  adopted?: boolean;
+}
 export interface CollectionInfo {
   vendor: string;
   version: string;
@@ -4395,6 +4514,10 @@ export interface CollectionInfo {
   counts: {
     [k: string]: number | undefined;
   };
+  /**
+   * A shared drawn view when every applicable sprite in the collection has that view; individual sprite metadata takes precedence.
+   */
+  drawn_view?: "iso" | "topdown" | "side";
   /**
    * Curation: what this collection supplies toward a complete style family (C2 §2).
    */
@@ -4426,6 +4549,10 @@ export interface CollectionInfo {
    * All files in the collection, including those without cards.
    */
   files_total?: number;
+  /**
+   * 3D packs: world height (model units, unnormalized) of the pack's standard character, or a declared reference for packs without characters, measured at intake. Sets the one pixel scale for every model in the pack (gm-sprite-forge pixel-scale contract, #2337).
+   */
+  ref_height?: number;
 }
 export interface PackScene {
   path: string;

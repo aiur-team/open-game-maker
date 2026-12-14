@@ -1,0 +1,17 @@
+--- auto-update.sh
++++ auto-update.sh
+@@ -73 +73,8 @@
++observe_web_lag(){
++  [ "$DRY" = 0 ] && [ -x "$STACK/ops/bin/ogm-web-lag" ] || return 0
++  local app_origin
++  app_origin=$(set -a; . "$EN/web.env"; printf '%s' "${OGM_PUBLIC_APP_ORIGIN:-}")
++  "$STACK/ops/bin/ogm-web-lag" "$STACK" "$app_origin" "$(cat "$E/.stack-deployed" 2>/dev/null)" "$E/.web-lag" >> "$LOG" 2>&1 || :
++}
++
+ update_ogm(){
+@@ -91 +98,2 @@
++  observe_web_lag  # Record service/web skew before an immediate web deploy can hide it.
+   # Web deploy costs Netlify credits: at most once per hour, only when apps/web or the title town changed.
+@@ -188 +196 @@
+-  update_aiur; owner; update_ogm; owner; bump_open_games
++  update_aiur; owner; observe_web_lag; update_ogm; owner; observe_web_lag; bump_open_games

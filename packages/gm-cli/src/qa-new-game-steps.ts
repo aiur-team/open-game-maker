@@ -9,6 +9,15 @@ export const QA_TURNS = [
 
 export type CreatedGame = { id: string; ok: boolean; status: number };
 
+type CreationPath = '/api/v1/games' | '/api/v1/jobs';
+type CreationBody = { id?: unknown; details?: { gameId?: unknown }; jobId?: unknown };
+type CreationReceipt = {
+  at: number;
+  status: number;
+  ok: boolean;
+  id: unknown;
+};
+
 /** Exercise the actual creator UI; the caller owns recording, verification and cleanup. */
 export async function newGameSteps(
   page: Page,
@@ -31,7 +40,7 @@ export async function newGameSteps(
   await still('genre');
   await select('Adventure', 'Vibe');
   await still('vibe');
-  await select('Cozy', 'Art');
+  await select('Cozy', 'Look');
   await still('art');
   await button('Pixel art').click(timeout);
   await button('Kenney 1-Bit').waitFor(timeout);
@@ -46,68 +55,99 @@ export async function newGameSteps(
   await still('world');
   await select('Forest', 'Players');
   await still('players');
-  await button('Solo').click(timeout);
-  await button('Next').scrollIntoViewIfNeeded(timeout);
-  const responsePromise = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === '/api/v1/games' && response.request().method() === 'POST',
-    timeout,
-  );
-  const [response] = await Promise.all([responsePromise, button('Next').click(timeout)]);
-  const body = (await response.json()) as { id?: unknown; details?: { gameId?: unknown } };
-  const id = response.ok() ? body.id : body.details?.gameId;
-  if (typeof id !== 'string') throw new Error(`game creation returned ${response.status()} without a game ID`);
-  await created({ id, ok: response.ok(), status: response.status() });
+  await select('Solo', 'Assets');
+  await still('adjust');
+  await button('Skip').click(timeout);
+  await heading('Start with').waitFor(timeout);
+  await still('summary');
+  await button('Next').click(timeout);
+  await heading('Fonts').waitFor(timeout);
+  await still('fonts');
+  // The compact landscape Fonts header keeps just the Next action.
+  const fontsSkip = button('Skip');
+  await ((await fontsSkip.isVisible()) ? fontsSkip : button('Next')).click(timeout);
+  await heading('Sound').waitFor(timeout);
+  await still('sound');
+  await button('Next').click(timeout);
   await heading('Talk it through').waitFor(timeout);
   await still('talk');
-  if (!response.ok()) throw new Error(`game creation returned ${response.status()}`);
-  const composer = page.locator('.build-chat-composer textarea');
-  const builder = page.locator('[aria-label="Builder"] .caption .line');
-  for (const turn of QA_TURNS) {
-    const before = await builder.count();
+  const composer = page.getByRole('textbox', { name: 'Type or talk', exact: true });
+  const builder = page.locator('.talk-log .ogm-message-agent');
+  const send = async (turn: string) => {
     await composer.fill(turn, timeout);
     await button('Send').click(timeout);
-    await page.waitForFunction(
-      (count) => document.querySelectorAll('[aria-label="Builder"] .caption .line').length > count,
-      before,
-      timeout,
-    );
-  }
-  await still('conversation');
-  const finish = button('Finish');
+  };
+  await builder.first().waitFor({ timeout: 180_000 });
+  const before = await builder.count();
+  await send(QA_TURNS[0]);
+  await builder.nth(before).waitFor(timeout);
+  await send(QA_TURNS[1]);
+
+  // The final assistant reply can consist solely of the agreed scope.
+  const finish = button('Make the plan');
   await page.waitForFunction(
     () => {
       const buttons = Array.from(document.querySelectorAll('button'));
-      return buttons.some((item) => item.textContent?.trim() === 'Finish' && !item.disabled);
+      return buttons.some((item) => item.textContent?.trim() === 'Make the plan' && !item.disabled);
     },
     undefined,
     { timeout: 180_000 },
   );
-  const captured: { status?: number; jobId?: unknown } = {};
-  let finishedAt: number;
-  const pattern = '**/api/v1/jobs';
+  await still('conversation');
+  const receipts = new Map<string, CreationReceipt | Error>();
+  const pattern = /\/api\/v1\/(games|jobs)$/u;
   const handler: Parameters<Page['route']>[1] = async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
-    const response = await route.fetch();
-    const job = (await response.json().catch(() => ({}))) as { jobId?: unknown };
-    captured.status = response.status();
-    captured.jobId = job.jobId;
+    const path = new URL(route.request().url()).pathname;
+    const isGame = path === '/api/v1/games';
+    const response = await route.fetch(timeout);
+    const at = Date.now();
+    const body = (await response.json().catch(() => undefined)) as CreationBody | undefined;
+    const ok = response.ok();
+    const status = response.status();
+    const id = isGame ? (ok ? body?.id : body?.details?.gameId) : body?.jobId;
+    if (isGame && typeof id === 'string') {
+      try {
+        // The browser can admit the job as soon as this response arrives.
+        await created({ id, ok, status });
+      } catch (error) {
+        receipts.set(
+          path,
+          error instanceof Error ? error : new Error('could not record the created game', { cause: error }),
+        );
+        await route.fulfill({ status: 500 });
+        return;
+      }
+    }
+    receipts.set(path, { at, status, ok, id });
     await route.fulfill({ response });
+  };
+  const waitForPost = async (path: CreationPath) => {
+    if (!receipts.has(path)) {
+      await page.waitForResponse(
+        (response) => new URL(response.url()).pathname === path && response.request().method() === 'POST',
+        timeout,
+      );
+    }
+    const receipt = receipts.get(path);
+    if (!receipt) throw new Error(`could not read the response from ${path}`);
+    if (receipt instanceof Error) throw receipt;
+    return receipt;
   };
   await page.route(pattern, handler);
   try {
-    const jobResponse = page.waitForResponse(
-      (item) => new URL(item.url()).pathname === '/api/v1/jobs' && item.request().method() === 'POST',
-      timeout,
-    );
-    await Promise.all([jobResponse, finish.click(timeout)]);
-    finishedAt = Date.now();
+    const [game] = await Promise.all([waitForPost('/api/v1/games'), finish.click(timeout)]);
+    const { id } = game;
+    if (typeof id !== 'string') throw new Error(`game creation returned ${game.status} without a game ID`);
+    if (!game.ok) throw new Error(`game creation returned ${game.status}`);
+
+    const job = await waitForPost('/api/v1/jobs');
+    if (!job.ok) throw new Error(`Make the plan returned ${job.status}`);
+    if (typeof job.id !== 'string') throw new Error('Make the plan returned no request ID');
+    await page.waitForURL((url) => url.pathname === '/all' && url.searchParams.get('spotlight') === id, timeout);
+    await still('library');
+    return { gameId: id, requestId: job.id, finishedAt: job.at };
   } finally {
     await page.unroute(pattern, handler);
   }
-  if (!captured.status || captured.status < 200 || captured.status >= 300)
-    throw new Error(`Finish returned ${captured.status ?? 'no response'}`);
-  if (typeof captured.jobId !== 'string') throw new Error('Finish returned no request ID');
-  await page.waitForURL((url) => url.pathname === '/all' && url.searchParams.get('spotlight') === id, timeout);
-  await still('library');
-  return { gameId: id, requestId: captured.jobId, finishedAt };
 }

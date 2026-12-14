@@ -43,6 +43,8 @@ export function useGridNav(options: GridNavOptions) {
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
+      // Dialogs are portaled out of the grid but their keys still bubble here through React.
+      if (event.target instanceof Node && !event.currentTarget.contains(event.target)) return;
       if (event.target instanceof Element && event.target.closest('.games-spotlight')) return;
       const columns = Math.max(1, options.columns());
       let next = focused;

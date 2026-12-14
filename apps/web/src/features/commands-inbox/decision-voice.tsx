@@ -4,7 +4,10 @@ import type { VoiceTarget } from '@ogm/contracts';
 import { VoiceClient, type VoiceClientOptions } from '@ogm/voice-client';
 
 import { Icon } from '../../components/Icon';
-import { probeVoice, type VoiceAvailability } from '../build-chat/voice';
+import { withDeadline } from '../../lib/api/deadline';
+import { probeVoice, voiceReconnectToken } from '../build-chat/voice';
+import { beginLiveVoice } from '../voice-preferences/live';
+import { loadVoicePreferences } from '../voice-preferences/settings';
 
 // Two-way voice from inside a decision (#597). The voice target names the decision, so the agent is briefed on its
 // question, options and cards first. A clear spoken choice is answered by the agent through the same route a click
@@ -17,7 +20,17 @@ export type DecisionVoiceTarget = Extract<VoiceTarget, { kind: 'build' | 'questi
 // volume once the agent's queued speech has played out.
 export const DUCKED_VOLUME = 0.2;
 
-export function DecisionVoice({
+type DecisionVoiceProps = {
+  target: DecisionVoiceTarget | undefined;
+  onLive(live: boolean): void;
+  onSpeaking(speaking: boolean): void;
+  onHeard(): void;
+  autoStart?: boolean;
+  probe?: typeof probeVoice;
+  createVoiceClient?: (options: VoiceClientOptions) => VoiceClient;
+};
+
+export function useDecisionVoice({
   target,
   onLive,
   onSpeaking,
@@ -25,41 +38,37 @@ export function DecisionVoice({
   autoStart = false,
   probe = probeVoice,
   createVoiceClient = (options) => new VoiceClient(options),
-}: {
-  target: DecisionVoiceTarget;
-  onLive(live: boolean): void;
-  onSpeaking(speaking: boolean): void;
-  // A final turn from either side: the agent may have just saved a spoken choice, so the screen rereads the Commands.
-  onHeard(): void;
-  // Start the call as soon as voice is available: opening a question session is the press that starts it.
-  autoStart?: boolean;
-  probe?: (target: VoiceTarget) => Promise<VoiceAvailability>;
-  createVoiceClient?: (options: VoiceClientOptions) => VoiceClient;
-}) {
+}: DecisionVoiceProps) {
+  const releaseLiveRef = useRef<(() => void) | undefined>(undefined);
   const [client, setClient] = useState<VoiceClient>();
   const [starting, setStarting] = useState(false);
   const [notice, setNotice] = useState('');
   const clientRef = useRef<VoiceClient | undefined>(undefined);
+  const startAttempt = useRef(0);
   const callbacks = useRef({ onLive, onSpeaking, onHeard });
   callbacks.current = { onLive, onSpeaking, onHeard };
 
   // The button only appears where voice works: the voice host is configured and the target is one the creator may
   // talk to. The token it mints is short-lived, so a press asks for a fresh one.
-  const [available, setAvailable] = useState(false);
+  const [availability, setAvailability] = useState<{ targetKey: string; available: boolean }>();
   const targetKey = JSON.stringify(target);
+  const available = availability?.targetKey === targetKey && availability?.available === true;
+  const checkingAvailability = targetKey !== undefined && availability?.targetKey !== targetKey;
   useEffect(() => {
-    let current = true;
-    probe(JSON.parse(targetKey) as DecisionVoiceTarget).then(
+    if (!targetKey) {
+      setAvailability(undefined);
+      return;
+    }
+    const check = new AbortController();
+    withDeadline(check.signal, (signal) => probe(JSON.parse(targetKey) as DecisionVoiceTarget, signal)).then(
       (voice) => {
-        if (current) setAvailable(voice.available);
+        if (!check.signal.aborted) setAvailability({ targetKey, available: voice.available });
       },
       () => {
-        if (current) setAvailable(false);
+        if (!check.signal.aborted) setAvailability({ targetKey, available: false });
       },
     );
-    return () => {
-      current = false;
-    };
+    return () => check.abort();
   }, [probe, targetKey]);
 
   // Leaving the decision ends the call, including one still starting: a press whose token or microphone arrives after
@@ -70,6 +79,8 @@ export function DecisionVoice({
     return () => {
       mounted.current = false;
       clientRef.current?.end();
+      releaseLiveRef.current?.();
+      releaseLiveRef.current = undefined;
       clientRef.current = undefined;
     };
   }, []);
@@ -77,24 +88,33 @@ export function DecisionVoice({
   const stop = (ending: VoiceClient) => {
     if (clientRef.current !== ending) return;
     clientRef.current = undefined;
+    releaseLiveRef.current?.();
+    releaseLiveRef.current = undefined;
     setClient(undefined);
     callbacks.current.onSpeaking(false);
     callbacks.current.onLive(false);
   };
 
   const start = async () => {
-    if (starting || clientRef.current) return;
+    if (!target || starting || clientRef.current) return;
+    const attempt = ++startAttempt.current;
     setStarting(true);
     setNotice('');
     try {
       const voice = await probe(target);
-      if (!mounted.current) return;
+      if (!mounted.current || attempt !== startAttempt.current) return;
       if (!voice.available) {
         setNotice('Voice is not available right now.');
         return;
       }
-      const created = createVoiceClient({ url: voice.url, token: voice.token, target });
+      const created = createVoiceClient({
+        url: voice.url,
+        token: voice.token,
+        target,
+        reconnectToken: () => voiceReconnectToken(target, probe),
+      });
       clientRef.current = created;
+      releaseLiveRef.current = beginLiveVoice();
       const speech = speakingClock((speaking) => callbacks.current.onSpeaking(speaking));
       created.on('agent_audio', (frame) => speech.heard(frame.format, frame.data_b64));
       created.on('interrupted', () => speech.stop());
@@ -119,23 +139,51 @@ export function DecisionVoice({
       setClient(created);
       callbacks.current.onLive(true);
     } catch {
+      if (attempt !== startAttempt.current) return;
       const failed = clientRef.current;
       failed?.end();
       if (failed) stop(failed);
     } finally {
-      setStarting(false);
+      if (attempt === startAttempt.current) setStarting(false);
+    }
+  };
+
+  const end = () => {
+    ++startAttempt.current;
+    setStarting(false);
+    const ending = clientRef.current;
+    if (ending) {
+      ending.end();
+      stop(ending);
     }
   };
 
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (!autoStart || !available || autoStarted.current) return;
+    if (!autoStart || !available || autoStarted.current || loadVoicePreferences().talkLive === false) return;
     autoStarted.current = true;
     void start();
   });
 
   const live = client !== undefined;
-  if (!available && !live) return null;
+  return {
+    target,
+    available,
+    checkingAvailability,
+    live,
+    starting,
+    notice,
+    end,
+    toggle: () => {
+      if (client) end();
+      else void start();
+    },
+  };
+}
+
+export function DecisionVoiceControl({ controller }: { controller: ReturnType<typeof useDecisionVoice> }) {
+  const { target, available, live, starting, notice, toggle } = controller;
+  if ((!available && !live) || !target) return null;
   return (
     <>
       <button
@@ -145,14 +193,7 @@ export function DecisionVoice({
         aria-pressed={live}
         className={`review-screen-voice tap-secondary${live ? ' is-live' : ''}`}
         disabled={starting}
-        onClick={() => {
-          if (client) {
-            client.end();
-            stop(client);
-          } else {
-            void start();
-          }
-        }}
+        onClick={toggle}
         type="button"
       >
         <Icon name="mic" />
@@ -164,6 +205,11 @@ export function DecisionVoice({
       )}
     </>
   );
+}
+
+export function DecisionVoice(props: DecisionVoiceProps) {
+  const controller = useDecisionVoice(props);
+  return <DecisionVoiceControl controller={controller} />;
 }
 
 const PCM_RATES: Record<string, number> = { pcm_16000: 16_000, pcm_24000: 24_000, pcm_44100: 44_100 };

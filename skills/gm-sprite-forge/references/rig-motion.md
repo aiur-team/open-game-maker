@@ -1,8 +1,11 @@
-# Rig and motion (hero Stage 2, #1202)
+# Rig and motion
 
 How a TRELLIS character mesh becomes an animated sprite sheet judged against the pack's own animation. Everything runs
 locally on the CPU, costs nothing and sends nothing to a cloud service, except a vendor rig (see Rigged bodies), which
 is a paid fal call the creator approves first and which uploads only our own mesh, never a pack file.
+
+Weights, export and round-trip rules for any rig: gm-3d `references/rigging-animation.md`. Frame timing and pixel
+standards for the finished sheet: gm-sprite-animation.
 
 **Gate.** Animation waits behind an approved static sprite (SKILL.md). The one exception is the #1202 ticket's: the
 tooling may be built and debugged on an existing mesh as a test subject, with no creator review of the result. Only an
@@ -67,7 +70,7 @@ Blender at a time on the NUC.
 5. **Feet.** The foot lock keeps each planted ankle on one ground speed (a loop) or in place (an attack). A two-bone IK
    pass then solves thigh and shin to it and lowers the hips when a leg cannot reach.
 6. **Render.** S and SE (sheet rows 2 and 1) through the pack camera, with the same projection and scale rule as
-   `gpu_bake_rig.py`: the rig's rest pose in the S view is scaled to `height_px`. `engine=workbench` renders flat
+   `gpu_bake_rig.py`: the pack's `ref_height` stands `height_px` tall (`fit=1`: the rig's own rest pose in the S view does). `engine=workbench` renders flat
    silhouettes in seconds for scoring; `engine=cycles` renders the review frames.
 
 `score_cell.py` then finishes the frames with `gpu_bake_finish.py` (colour pass against the pack sheet), scores them with
@@ -82,7 +85,7 @@ loop, none for an attack, in pixels at the pack cell.
 {"mesh": "assets-local/.../model_mesh.glb", "rotz": 0, "blender": "<wrapper above>", "stance": "ssi-barbarian",
  "model": "TRELLIS multi-view mesh (Stage 1 Warrior, $0.02)", "cost_usd": 0,
  "pack": {"walk": "<pack>/Walk_Shadowless.png", "attack": "<pack>/Attack1_Shadowless.png"},
- "render": {"height_px": 43, "origin_row": 88, "samples": 32, "supersample": 2, "threads": 6},
+ "render": {"height_px": 43, "fit": 1, "origin_row": 88, "samples": 32, "supersample": 2, "threads": 6},
  "cells": [
   {"name": "A-handkey-walk", "clip": "walk", "motion": {"kind": "handkey", "params": {"stride": 0.65, "arm": 16}}},
   {"name": "A-kaykit-chop", "clip": "attack",
@@ -115,7 +118,8 @@ loop, none for an attack, in pixels at the pack cell.
   `presets/finish-c.json`): the cell renders crisp (`filter=0.01` and `supersample=1` are added unless `render` sets them: `gpu_bake_finish.py` would box-average a supersample first) with the
   cloth and weapon masks, which become its materials; hard bands per material, 1 px lines where they meet, a darkened
   outline, the clip's pack sheet as the `ssi_tone` colour reference. C4 is the default when `pixel` is omitted; it preserves model albedo hue, keeps detail and omits internal lines. It renders an aligned albedo pass. Old renders need a fresh render before C4 can be scored.
-- `render` keys: `rows` (default `1,2`; scoring follows it), `frames` (15), `cell` (128), `height_px`, `origin_row`,
+- `render` keys: `rows` (default `1,2`; scoring follows it), `frames` (15), `cell` (128), `height_px`, `ref_height` (the pack's; required
+  unless `fit` is 1, which fits the rest pose to `height_px`, as a mesh with no pack does), `fit`, `origin_row`,
   `samples`, `supersample`, `threads`, `filter` (Cycles pixel filter width, 1.5; 0.01 renders without anti-aliasing),
   `sun_elev`, `sun_az`, `sun_energy`, `sky`, `mask_s`, `mask_v` (`mask=1` is added for you when `pixel.cloth` is set or
   `pixel.finish` is `C`). Use the pack class's Stage 1 values
@@ -339,100 +343,29 @@ Keep mocap under `assets-local/experiments/sprite-pipeline/hero-s2/mocap/` in fo
 | 100STYLE | CC BY 4.0 | walk styles only; retargeted BVH zip 4.7 GB, range-fetch single styles (#1282) |
 | Hand-keyed (`handkey.py`) | own | the only source tuned to the pack's timing |
 
-## Findings (#1202, Stage 1 Warrior mesh as test subject)
+## What the rounds taught (any game)
 
-Round-1 review cells (Cycles, S and SE, `ssi-barbarian` stance, foot lock and IK unless noted), scored against the
-6Barbarian Walk and Attack1. Motion correlation is the mean of the rows, SE then S:
+The full rounds, numbers and verdicts that taught these are a game's own record: Dusk Helm's are in Open-Games
+`docs/dusk-helm/hero-motion.md`.
 
-| Cell | Motion corr (SE, S) | Silhouette IoU | Foot slide px | Render min |
-|---|---|---|---|---|
-| Walk: hand-keyed, best of a 10-setting search | 0.61 (0.78, 0.44) | 0.45 | 0.40 | 1.5 |
-| Walk: Bandai giant | 0.40 (0.53, 0.26) | 0.35 | 0.42 | 0.9 |
-| Walk: KayKit Walking_C | 0.38 (0.42, 0.34) | 0.35 | 0.69 | 0.6 |
-| Walk: KayKit Walking_A, rotations copied, no lock or IK | 0.38 (0.43, 0.33) | 0.37 | 2.54 | 1.0 |
-| Walk: CMU 07_01 | 0.33 (0.26, 0.40) | 0.41 | 0.69 | 0.5 |
-| Walk: LaFAN1 walk1 | 0.33 (0.27, 0.40) | 0.41 | 0.77 | 1.7 |
-| Attack: hand-keyed `chop` | 0.62 (0.63, 0.62) | 0.28 | 0.35 | 1.0 |
-| Attack: hand-keyed `combo` (closest by eye) | 0.51 (0.52, 0.50) | 0.30 | 0.62 | 0.9 |
-| Attack: Bandai slash | 0.45 (0.42, 0.48) | 0.24 | 0.21 | 1.8 |
-| Attack: KayKit `Melee_1H_Attack_Chop` | -0.16 (-0.19, -0.14) | 0.23 | 0.07 | 0.8 |
+- **Pick the clip, not the tuning.** Professional animator or mocap clips, played through the plain name-mapped
+  retarget (`kind: copy`, or `kind: own` for a rigged body's own library) and sampled evenly as delivered, were the
+  first motion the creator approved. Every round that added our own layers (stance, IK, foot lock, hand keys, retime,
+  key-pose resampling) was rejected. When a move reads wrong, find another clip.
+- **Scores did not predict the verdict.** Motion correlation and foot slide ranked cells the creator rejected; look at
+  phone clips beside the pack's own clip before posting a round.
+- **A stance layer fits one clip, not a class.** An Idle stance can raise one walk and lower another (a pack caster
+  walks with its casting arm raised); give such a clip its own layer in the cell's `motion`.
+- **The weapon is a separate fix.** Attach it on the hand bone, never fused into the body; size it to the pack clip,
+  not the default. For an attack set `"pitch": 90`, `"roll": 0` (the haft continues the hand bone), then measure the
+  blade's turn about the haft and add it to `spin`:
 
-An earlier silhouette pass over all 11 retargeted walks (KayKit A/B/C, CMU 02_01/07_01/08_01, four Bandai styles,
-LaFAN1; before the loop-seam fix) put every one between 0.23 and 0.52.
+  ```sh
+  <blender wrapper> --python skills/gm-sprite-forge/scripts/motion/render_motion.py -- <dir> <dir>/spec.json \
+    frames=60 blade_only=1 engine=workbench          # writes <dir>/blade.json, renders nothing
+  gm py -- skills/gm-sprite-forge/scripts/motion/blade.py <dir>/blade.json   # "spin -106 deg (faces 0.82 of the swing)"
+  ```
 
-- **Calibration.** Pack walks scored against the 6Barbarian Walk: reskins of the same animation (3Nomad, 4Berserker)
-  0.97; every other SmallScaleInt character's walk 0.0-0.6. Motion correlation of 0.7 or more therefore means "the
-  pack's own animation", not "a good walk". Retargeted libraries score where the pack's other walks do.
-- **Rig fit** (`fit_accuracy.py`, 43 px sprite). On seven realistic rigged bodies in A-pose (Kenney, Synty), knees
-  land within 1 px on 4 of 7 (worst 2.05 px, a kilted Synty warrior: knees are placed by proportion) and elbows within
-  1 px on 5 of 7 (Kenney Medium fails at 10.7 px). In T-pose the shoulders drift 4-13 px; KayKit's big-headed bodies
-  fail at the arms. Within 1 px is likely, not guaranteed: look at `landmarks.png` for every new mesh.
-- **Bone heat** fails on every vertex of raw TRELLIS meshes; the voxel proxy fixes it, and a raised arm or a swung
-  leg deforms cleanly with a fused weapon following the hand.
-- **Feet.** Copying rotations (Blender's built-in route) slides 2.5 px per contact frame; the lock and IK pass keeps
-  0.2-0.5 px. Rokoko's free retarget add-on was not tried in this spike.
-- **Not run:** arm B (UniRig needs a CUDA GPU with 8 GB or more; the NUC has none and the PC is off-limits) and arm C
-  (`fal-ai/meshy/rigging` is listed at 0.80 USD per call, not the planned 0.32; skipped without spend).
-
-## Next rung: the creator round on base bodies
-
-Kevin's Stage 1 verdicts (2026-11-22) carry into this round: Wizard and Ranger matched the pack as models, the Warrior
-was close, and its weapon is to be rendered separately so the player can carry many. The round runs on the approved
-base bodies, not on those meshes:
-
-- One `cells.json` per approved body (Warrior, Wizard and Ranger, each male and female:
-  `hero-base/<class>-<m|f>/gen/model_mesh.glb`) as `mesh`, scored against that class's pack sheets (6Barbarian,
-  3Wizard, 5BarbArcher): a walk and one attack, with phone clips.
-- One stance layer per class in `retarget.STANCES`, matched to that class's pack Idle (`ssi-barbarian`,
-  `ssi-wizard`, `ssi-ranger`). Fix stance here, not by asking for a new mesh. An Idle stance does not fit every
-  clip: on the base-body dry run it raised the Ranger's hand-keyed walk from 0.43 to 0.53 but lowered the Wizard's
-  from 0.37 to 0.21, because the pack Wizard walks with its casting arm raised ahead. Give such a clip its own layer
-  in the cell's `motion` (`"stance": "ssi-wizard-walk"`).
-- Base bodies set `"finish": "base"` with `pack.idle`, and `"pixel": {"colours": 8, "cloth": 6, "smooth": true}`:
-  This records the earlier finish B recipe for comparison; omit `pixel` for the current C4 default. The attack is scored against the class's own clip: Warrior
-  Attack1 (`chop`), Wizard CastSpell (`cast`), Ranger QuickShot (`bow`).
-- The class weapon goes in `weapon` on the hand bone, never fused into the body. With nothing fused, the fit's
-  weapon cut-off does nothing. Size it to the pack clip, not the default: the Warrior's KayKit `axe_1handed` needs
-  `"length": 0.75` (at 0.35 it vanished into the fist at 1x), the Ranger's `bow_withString` `0.9` with `"roll": 90`.
-
-Dry run (2026-11-22, unapproved base bodies, workbench, debug only): the fit lands knees, elbows, wrists and ankles on
-the joints of all six bodies (`landmarks.png`), with no tearing at sprite scale. Hand-keyed walks score 0.32-0.58 with
-0.15-0.38 px foot slide; KayKit `Walking_C` scores 0.29-0.66 with about 1 px slide and reads as a lunging high-knee
-gait on every body.
-
-## Creator verdict on the round (2026-11-23)
-
-Kevin rejected every cell of the round: hand-keyed, KayKit, Bandai and CMU, walks and attacks, on all six bodies
-("none move like humans at all"). No rig or motion source in this step is approved, and its correlation and foot-slide
-scores did not predict his verdict. Do not post another round from these tools; the next step is the dedicated
-rigging and animation bake-off in #1282, which waits on his approval. The static base bodies remain approved; finish B is retained for historical comparison.
-
-## Creator verdict on round 3 (2026-11-24): the first approved motion
-
-Kevin liked all three round 3 attacks on the Warrior male ("movement is good"): Big chop (Kevin Iglesias free sampler
-`Attack2H01`), Quick chop (Meshy library 4 `Attack`) and Hammer slam (Meshy library 128 `Heavy_Hammer_Swing`). They
-are the Warrior's attack set: light = Quick chop, main = Big chop, heavy = Hammer slam.
-
-**What made it work, and the pipeline for every later move:** professional animator or mocap clips, played on the
-Meshy-rigged base body through the plain name-mapped retarget (`kind: copy`, or `kind: own` for the rig's own library
-clips), sampled evenly as delivered. No stance layer, no foot lock, no IK, no retime and no hand-keyed poses. Every
-earlier round that added our own layers (stance, IK, hand keys, key-pose resampling) was rejected. Pick the clip, not
-the tuning: when a move is wrong, find another clip.
-
-His note on the same verdict, "axe model and angle is bad": the weapon is a separate fix that does not touch the
-motion. The pack Barbarian holds the haft near its end along the forearm line, blade facing the swing. For an attack,
-set the weapon's `"pitch": 90` and `"roll": 0` (the haft continues the hand bone), then measure the blade's turn about
-the haft and add it to `spin`:
-
-```sh
-<blender wrapper> --python skills/gm-sprite-forge/scripts/motion/render_motion.py -- <dir> <dir>/spec.json \
-  frames=60 blade_only=1 engine=workbench          # writes <dir>/blade.json, renders nothing
-gm py -- skills/gm-sprite-forge/scripts/motion/blade.py <dir>/blade.json   # "spin -106 deg (faces 0.82 of the swing)"
-```
-
-`blade.py` points the edge along the head's motion, each step weighted by its speed squared so the fast strike decides
-and the slower wind-up, which runs the other way, cannot turn the axe round. The spin is per clip: Big chop -106,
-Hammer slam -45, Quick chop -21 on the Meshy rig with the KayKit `axe_1handed`. Measuring again with the new `spin`
-should print about 0 (Quick chop: +1). `blade_only` keeps a cell's frames, so it can run in the cell's own directory. A
-head that is symmetric about its haft (double-bit axe, sword) has no single edge, and the measure stops with an error:
-set `spin` by eye for those.
+  `blade.py` points the edge along the head's motion, weighted by speed squared so the strike decides. The spin is per
+  clip; measuring again should print about 0. A head symmetric about its haft (double-bit axe, sword) has no single
+  edge: set `spin` by eye.

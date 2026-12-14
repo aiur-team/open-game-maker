@@ -1,0 +1,11 @@
+{
+  "use:tabletop": [
+    "kaykit-board-game-bits",
+    "kenney-board-game-icons",
+    "kenney-board-game-info",
+    "kenney-boardgame-pack",
+    "kenney-casino-audio",
+    "kenney-domino-pack",
+    "kenney-playing-cards-pack"
+  ]
+}

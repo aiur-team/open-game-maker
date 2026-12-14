@@ -2,25 +2,21 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { schema } from '@ogm/db';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GitHubInstallationLookup } from '../src/app/registry.js';
 import { GitHubOAuthUnavailableError } from '../src/github/installations.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
-// Creators never connect GitHub: the instance operator installed the App on the instance repository once, so a
-// game is created without a github_connections row. The connect routes stay for the maintainer GitHub panel, and
-// the connect screen knows only the installation id and the OAuth code GitHub hands back. The commit service alone
-// holds the App credentials and answers the login only when that code proves the creator controls the installation.
+// Game creation uses the operator's instance repository without a creator's GitHub connection. The connect screen
+// receives an installation ID and an OAuth code from GitHub. The commit service holds the App credentials and
+// returns a login only when that code proves the creator controls the installation.
 
-const now = '2026-11-02T00:00:00.000Z';
-const familyId = 'f-family';
 const user = (userId: string): TestUser => ({
   kind: 'user',
   userId,
   displayName: userId,
   email: `${userId}@example.com`,
-  familyId,
   platformRole: 'none',
   capability: 'creator',
 });
@@ -29,22 +25,6 @@ const other = user('u-other');
 
 function seed(deps: ReturnType<typeof makeDeps>) {
   installUsers(deps, [creator, other]);
-  deps.db
-    .insert(schema.families)
-    .values({ id: familyId, name: 'Household', ownerUserId: creator.userId, createdAt: now })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values(
-      [creator, other].map((u) => ({
-        familyId,
-        userId: u.userId,
-        role: 'member',
-        capability: 'creator',
-        joinedAt: now,
-      })),
-    )
-    .run();
 }
 
 type App = Awaited<ReturnType<typeof makeApp>>['app'];
@@ -96,6 +76,26 @@ describe('GitHub connect routes', () => {
     expect(response.status).toBe(400);
   });
 
+  it('refuses to spend a pending OAuth code under a different signed-in account', async () => {
+    const loginFor = vi.fn(async () => 'octocat');
+    const { app, deps } = await appWith(loginFor);
+    const connectPending = (who: TestUser) => {
+      const request = json(who, { installationId: '4242', code: 'code-abc' });
+      return app.request('/api/v1/github/connect', {
+        ...request,
+        headers: { ...request.headers, 'x-ogm-expected-user-id': creator.userId },
+      });
+    };
+
+    const response = await connectPending(other);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'github_account_changed' });
+    expect(loginFor).not.toHaveBeenCalled();
+    expect(deps.db.select().from(schema.githubConnections).all()).toEqual([]);
+
+    expect((await connectPending(creator)).status).toBe(200);
+  });
+
   it('requires the OAuth code GitHub appends to the setup URL', async () => {
     const proved: string[] = [];
     const { app } = await appWith(async (id) => {
@@ -126,10 +126,6 @@ describe('GitHub connect routes', () => {
   it('refuses a player, who cannot create games', async () => {
     const { app, deps } = await appWith();
     installUsers(deps, [{ ...user('u-player'), capability: 'player' }]);
-    deps.db
-      .insert(schema.familyMembers)
-      .values({ familyId, userId: 'u-player', role: 'member', capability: 'player', joinedAt: now })
-      .run();
     expect((await connect(app, '4242', 'code-abc', { ...user('u-player'), capability: 'player' })).status).toBe(403);
   });
 
@@ -199,6 +195,54 @@ describe('GitHub connection revalidation', () => {
     ]);
   });
 
+  it.each([null, 'renamed-old-login'])(
+    'keeps a replacement connection when a stale lookup returns %s',
+    async (login) => {
+      const started = Promise.withResolvers<void>();
+      const revalidation = Promise.withResolvers<string | null>();
+      const { app, deps } = await appWith(
+        async (id) => (id === '4242' ? 'old-login' : 'new-login'),
+        async () => {
+          started.resolve();
+          return revalidation.promise;
+        },
+      );
+      expect((await connect(app, '4242')).status).toBe(200);
+
+      const staleStatus = status(app);
+      await started.promise;
+      expect((await connect(app, '4243')).status).toBe(200);
+      revalidation.resolve(login);
+
+      expect(await staleStatus).toEqual({ connected: true, login: 'new-login' });
+      expect(deps.db.select().from(schema.githubConnections).all()).toEqual([
+        expect.objectContaining({ userId: creator.userId, installationId: '4243', login: 'new-login' }),
+      ]);
+    },
+  );
+
+  it('drops a revoked installation after another status check refreshes its login', async () => {
+    const started = Promise.withResolvers<void>();
+    const revoked = Promise.withResolvers<null>();
+    const revalidate = vi
+      .fn<GitHubInstallationLookup['revalidate']>()
+      .mockImplementationOnce(() => {
+        started.resolve();
+        return revoked.promise;
+      })
+      .mockResolvedValueOnce('new-login');
+    const { app, deps } = await appWith(async () => 'old-login', revalidate);
+    expect((await connect(app, '4242')).status).toBe(200);
+
+    const revokedStatus = status(app);
+    await started.promise;
+    expect(await status(app)).toEqual({ connected: true, login: 'new-login' });
+    revoked.resolve(null);
+
+    expect(await revokedStatus).toEqual({ connected: false });
+    expect(deps.db.select().from(schema.githubConnections).all()).toEqual([]);
+  });
+
   it('keeps the stored connection when GitHub cannot be reached', async () => {
     const { app, deps } = await appWith(
       async () => 'octocat',
@@ -239,7 +283,7 @@ describe('create against the fake commit server', () => {
         if (request.method === 'GET' && request.url === '/internal/installations/4242') {
           response.end(JSON.stringify({ login: 'octocat' }));
         } else if (request.method === 'POST' && request.url === '/internal/commit') {
-          response.end(JSON.stringify({ ok: true, sha: 'repo-created' }));
+          response.end(JSON.stringify({ ok: true, sha: 'd'.repeat(40) }));
         } else {
           response.statusCode = 404;
           response.end(JSON.stringify({ error: 'installation_not_found' }));

@@ -8,6 +8,7 @@ import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js
 import { printJson } from '../../context.js';
 import { smallScaleIntFacts, type LockEntry, type PackFacts } from '../../scene-check/facts.js';
 import { occupiedShare, type MockMeasure } from '../../scene-check/framing.js';
+import type { FrameLuma } from '../../scene-check/light.js';
 import { overlaySvg } from '../../scene-check/overlay.js';
 import { readTiledScene, type MapSource } from '../../scene-check/read.js';
 import { checkScene, reportMarkdown } from '../../scene-check/report.js';
@@ -59,7 +60,7 @@ export const command: GmCommand = {
   summary:
     'check a scene is structurally coherent: connected runs, closed buildings, overlap, facing, routes, placement',
   usage:
-    '<game> <scene> [--under <map.json>@dx,dy] [--mock <png>] [--overlay <png>] [--out <base>] [--allow <id>] [--json]',
+    '<game> <scene> [--under <map.json>@dx,dy] [--mock <png>] [--frame <png>] [--overlay <png>] [--out <base>] [--allow <id>] [--json]',
   example: USAGE,
   flags: {
     under: {
@@ -68,6 +69,10 @@ export const command: GmCommand = {
       help: 'a map drawn beneath the scene, at cell offset dx,dy (map.json@dx,dy)',
     },
     mock: { type: 'string', help: 'approved mock PNG; compares how much of the frame the scene fills' },
+    frame: {
+      type: 'string',
+      help: 'a render of the game at this camera (same aspect as --view); checks exits and landmarks are lit',
+    },
     'mock-character': { type: 'string', help: 'character height in the mock, in pixels, measured by eye' },
     'character-height': { type: 'string', help: "the game's character height on screen at zoom 1, in pixels" },
     view: { type: 'string', default: '390x844', help: 'framed camera size in screen pixels (WxH)' },
@@ -125,17 +130,30 @@ export const command: GmCommand = {
       zoom: positive(flags.zoom, 'zoom')!,
       ...(center ? { center: { x: center[0], y: center[1] } } : {}),
     };
+    const characterHeight = positive(flags['character-height'], 'character-height');
     let mock: MockMeasure | undefined;
     if (flags.mock !== undefined) {
       const image = sharp(locate(ctx.cwd, game, String(flags.mock))).ensureAlpha();
       const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
       const character = positive(flags['mock-character'], 'mock-character');
-      const characterHeight = positive(flags['character-height'], 'character-height');
       mock = {
         occupied: occupiedShare(data, info.width, info.height),
         ...(character ? { character: character / info.height } : {}),
         ...(characterHeight ? { characterHeight } : {}),
       };
+    }
+    let frame: FrameLuma | undefined;
+    if (flags.frame !== undefined) {
+      const image = sharp(locate(ctx.cwd, game, String(flags.frame)));
+      const { width: fw = 0, height: fh = 0 } = await image.metadata();
+      if (!fw || !fh || Math.abs(fw / fh - width / height) > 0.02 * (width / height)) {
+        throw new UsageError(`--frame is ${fw}x${fh}; it needs the --view aspect ${width}x${height}`, USAGE);
+      }
+      // One luma byte per camera pixel, so the frame maps onto the camera however dense the device's pixels were.
+      const [w, h] = [Math.round(width), Math.round(height)];
+      const luma = await image.resize(w, h, { fit: 'fill' }).removeAlpha().toColourspace('b-w').raw().toBuffer();
+      if (luma.length !== w * h) throw new CommandError('cannot read --frame as one luma byte per pixel');
+      frame = { width: w, height: h, luma };
     }
     const minDensity = Number(flags['min-density']);
     if (!Number.isFinite(minDensity) || minDensity < 0)
@@ -145,6 +163,8 @@ export const command: GmCommand = {
       minDensity,
       allow: (flags.allow as string[] | undefined) ?? [],
       ...(mock ? { mock } : {}),
+      ...(frame ? { frame } : {}),
+      ...(characterHeight ? { characterHeight } : {}),
     });
     const markdown = reportMarkdown(report);
     if (flags.out !== undefined) {

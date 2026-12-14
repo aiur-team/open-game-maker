@@ -48,6 +48,14 @@ describe('bridge forwarding', () => {
     store.getState().welcome({ userId: 'owner-1', playerIndex: 0, sessionId: 'session-1' }, state());
   });
 
+  it('detaches the game when the room ends without replaying stale players', () => {
+    attachBridgeForwarding({ bridge, client, store });
+    bridge.send.mockClear();
+    store.getState().end('owner-closed');
+    expect(payloads(bridge, 'net.room.detached')).toEqual([{}]);
+    expect(payloads(bridge, 'net.players')).toEqual([]);
+  });
+
   it('forwards protocol 2 pause and tick messages and relays game inputs', () => {
     const forwarding = attachBridgeForwarding({ bridge, client, store });
     client.emitNet({ t: 'net.pause', epoch: 'epoch-1', tick: 42, startAt: 1000 });

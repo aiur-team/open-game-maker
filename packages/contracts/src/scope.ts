@@ -20,6 +20,7 @@ export const AudioDirection = z
 
 export const ScopeChoices = z
   .object({
+    title: z.string().trim().min(1).max(120).optional(),
     genre: shortText,
     vibe: shortText,
     family: shortText,
@@ -27,6 +28,13 @@ export const ScopeChoices = z
     players: z.enum(['single', 'multi']),
     pov: shortText,
     audio: AudioDirection.optional(),
+    fonts: z
+      .object({
+        title: z.object({ assetId: shortText, bold: z.boolean(), italic: z.boolean() }).strict().optional(),
+        gameText: z.object({ assetId: shortText, bold: z.boolean(), italic: z.boolean() }).strict().optional(),
+      })
+      .strict()
+      .optional(),
     other: z.string().trim().min(1).max(2000).optional(),
   })
   .strict();
@@ -57,12 +65,6 @@ export const AgreedScope = z
     complexity: z.number().int().min(1).max(5),
     open_questions: z.array(z.string().trim().min(1).max(2000)).max(50),
     ideas: z.array(z.string().trim().min(1).max(2000)).max(50),
-  })
-  .strict();
-
-export const ScopeRevisionRequest = z
-  .object({
-    expectedRevision: z.number().int().positive(),
   })
   .strict();
 
@@ -100,12 +102,10 @@ export function audioDirectionText(direction: AudioDirection): string {
 
 export type AgreedScope = z.infer<typeof AgreedScope>;
 export type AgreedScopeTicket = z.infer<typeof AgreedScopeTicket>;
-export type ScopeRevisionRequest = z.infer<typeof ScopeRevisionRequest>;
 export type ScopeSession = z.infer<typeof ScopeSession>;
 
 export const scopeSchemas = {
   'scope.choices.v1': ScopeChoices,
   'scope.agreed.v1': AgreedScope,
-  'scope.revision-request.v1': ScopeRevisionRequest,
   'scope.session.v1': ScopeSession,
 } satisfies Record<string, z.ZodType>;

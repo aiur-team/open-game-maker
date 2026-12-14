@@ -13,7 +13,7 @@ fi
 g=("$OGM_GIT" -c user.name=ogm-proof -c user.email=ogm-proof@localhost -C "$ws/repo")
 in_sandbox "$ws" "$OGM_GIT" init -q "$ws/repo" >/dev/null
 in_sandbox "$ws" "${g[@]}" commit -q --allow-empty -m proof >/dev/null
-in_sandbox "$ws" "${g[@]}" remote add origin https://github.com/its-everdred/open-game-maker-2000.git
+in_sandbox "$ws" "${g[@]}" remote add origin https://github.com/its-everdred/open-game-maker.git
 
 push_rc=0
 push_err="$(in_sandbox "$ws" env GIT_TERMINAL_PROMPT=0 "${g[@]}" push --dry-run origin \

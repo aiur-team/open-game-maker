@@ -2,19 +2,20 @@ import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { schema } from '@ogm/db';
+
 import { signJobToken } from '../src/app/job-token.js';
-import { JOB_SECRET, makeApp } from './helpers.js';
+import { asUser, installUsers, JOB_SECRET, makeApp, makeDeps } from './helpers.js';
 
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
 const jobId = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
-const familyId = 'f_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e02';
 const userId = 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e03';
 
 const fixture = JSON.parse(
   readFileSync(new URL('../../../packages/contracts/fixtures/analytics/ingest.request.json', import.meta.url), 'utf8'),
 ) as { events: Array<Record<string, unknown>> };
 
-function jobHeaders(input = { jobId, gameId, familyId }) {
+function jobHeaders(input = { jobId, gameId }) {
   return {
     authorization: `Bearer ${signJobToken(input, JOB_SECRET)}`,
     'content-type': 'application/json',
@@ -49,13 +50,10 @@ describe('POST /api/v1/analytics/events', () => {
       rejected: [{ index: 1, reason: 'meta: unrecognized key prompt' }],
     });
     expect(
-      deps.sqlite
-        .prepare('SELECT game_id, job_id, family_id, principal_kind, principal_id, meta_json FROM activity_events')
-        .get(),
+      deps.sqlite.prepare('SELECT game_id, job_id, principal_kind, principal_id, meta_json FROM activity_events').get(),
     ).toEqual({
       game_id: gameId,
       job_id: jobId,
-      family_id: familyId,
       principal_kind: 'job',
       principal_id: jobId,
       meta_json: JSON.stringify({ command: 'gm verify', system: 'combat' }),
@@ -86,15 +84,25 @@ describe('POST /api/v1/analytics/events', () => {
     deps.sqlite.close();
   });
 
-  it('allows only human jobless events from a user-resolved family', async () => {
+  it('allows only human jobless events on a game the user may play', async () => {
     const { app, deps } = await makeApp();
+    deps.db
+      .insert(schema.games)
+      .values({
+        id: gameId,
+        ownerId: userId,
+        title: 'Game',
+        visibility: 'private',
+        repoVisibility: 'private',
+        createdAt: '2026-11-01T00:00:00.000Z',
+      })
+      .run();
     deps.registry.principalResolvers.push(async (c) =>
       c.req.header('x-test-user')
-        ? { kind: 'user', userId, displayName: 'Test User', familyId, platformRole: 'none', capability: 'creator' }
+        ? { kind: 'user', userId, displayName: 'Test User', platformRole: 'none', capability: 'creator' }
         : null,
     );
-    deps.registry.gameResolver = async (id) =>
-      id === gameId ? { familyId, ownerId: userId, visibility: 'private' } : null;
+    deps.registry.gameResolver = async (id) => (id === gameId ? { ownerId: userId, visibility: 'private' } : null);
     const agent = { ...fixture.events[0], jobId: undefined };
     const human = { ...agent, ts: '2026-10-31T09:12:04Z', actor: 'human', source: 'editor' };
     const withJob = { ...human, ts: '2026-10-31T09:12:05Z', jobId };
@@ -126,18 +134,70 @@ describe('POST /api/v1/analytics/events', () => {
     expect(unresolved.status).toBe(403);
     expect(await unresolved.json()).toEqual({ error: 'game_unresolved' });
 
-    deps.registry.gameResolver = async () => ({
-      familyId: 'f_00000000-0000-4000-8000-000000000099',
-      ownerId: userId,
-      visibility: 'private',
-    });
-    const crossFamily = await app.request('/api/v1/analytics/events', {
+    // Another person's private game: the user may not play it, so nothing is recorded (core#2272: no family pass).
+    deps.registry.gameResolver = async () => ({ ownerId: 'u_someone-else', visibility: 'private' });
+    deps.sqlite.prepare("UPDATE games SET owner_id = 'u_someone-else'").run();
+    const notPlayable = await app.request('/api/v1/analytics/events', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-test-user': '1' },
       body: JSON.stringify({ events: [human] }),
     });
-    expect(crossFamily.status).toBe(403);
-    expect(await crossFamily.json()).toEqual({ error: 'game_unresolved' });
+    expect(notPlayable.status).toBe(403);
+    expect(await notPlayable.json()).toEqual({ error: 'game_unresolved' });
+    deps.sqlite.close();
+  });
+
+  /* 2026-12-09: the prod game-health player session got 403 game_unresolved on every Blobs and Goblin Cellar build,
+     because ingest only accepted users in the game's family; the play routes let invited and catalogue players in. */
+  it('records game events from a player who may play the game', async () => {
+    const deps = makeDeps();
+    const playerId = 'u_00000000-0000-4000-8000-0000000000ab';
+    deps.db
+      .insert(schema.games)
+      .values({
+        id: gameId,
+        ownerId: userId,
+        title: 'Game',
+        slug: 'game',
+        githubPath: 'games/game',
+        visibility: 'private',
+        repoVisibility: 'private',
+        releaseState: 'released',
+        createdAt: '2026-11-01T00:00:00.000Z',
+      })
+      .run();
+    installUsers(deps, [
+      {
+        kind: 'user',
+        userId: playerId,
+        displayName: 'Player',
+        platformRole: 'none',
+        capability: 'player',
+        email: 'player@example.test',
+      },
+    ]);
+    const { app } = await makeApp(deps);
+    const human = { ...fixture.events[0], jobId: undefined, actor: 'human', source: 'editor' };
+    const send = () =>
+      app.request('/api/v1/analytics/events', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...asUser(playerId) },
+        body: JSON.stringify({ events: [human] }),
+      });
+
+    const beforeListing = await send();
+    expect(beforeListing.status).toBe(403);
+    expect(await beforeListing.json()).toEqual({ error: 'game_unresolved' });
+    deps.sqlite.prepare("UPDATE games SET visibility = 'listed'").run();
+
+    const played = await send();
+    expect(played.status).toBe(202);
+    expect(await played.json()).toEqual({ accepted: 1, rejected: [] });
+    expect(deps.sqlite.prepare('SELECT game_id, principal_id FROM activity_events').get()).toEqual({
+      game_id: gameId,
+      principal_id: playerId,
+    });
+
     deps.sqlite.close();
   });
 

@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { GAMES_ROOT, PACKAGES_ROOT, gameFolder as folderFor } from '@ogm/contracts';
+import { GAMES_ROOT, PACKAGES_ROOT, ROOT_GAME_PATH, gameFolder as folderFor } from '@ogm/contracts';
 
 export class UnsafePathError extends Error {
   readonly path: string;
@@ -73,8 +73,10 @@ export function gameFolder(slug: string): string {
   return folderFor(normalizeGameSlug(slug));
 }
 
-// A game's registry path without its trailing slash, so folder comparisons are one shape everywhere.
+// A game's registry path without its trailing slash, so folder comparisons are one shape everywhere. `''` is a
+// standalone game that owns the repository root.
 export function normalizeGamePath(input: string): string {
+  if (input === ROOT_GAME_PATH) return ROOT_GAME_PATH;
   const normalized = normalizeCommitPath(input).replace(/\/+$/u, '');
   const segments = normalized.split('/');
   if (segments.length !== 2 || segments[0] !== GAMES_ROOT) {

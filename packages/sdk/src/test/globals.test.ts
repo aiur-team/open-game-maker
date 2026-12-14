@@ -12,6 +12,7 @@ const makeHooks = (): GmTestHooks => ({
   renderGameToText: vi.fn(() => ({ coords: 'grid', tick: 0, mode: 'play' as const, state: {}, players: [] })),
   renderInfo: vi.fn(() => ({ calls: 0, triangles: 0, frameMs: 0, textureBytes: 0, backend: 'test' })),
   hitTest: vi.fn(() => false),
+  restore: vi.fn(),
   setSeed: vi.fn(),
   inject: vi.fn(),
   probes: vi.fn(() => ({})),

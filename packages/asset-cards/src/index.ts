@@ -1,4 +1,41 @@
 export type { CardIndex, IndexError, ResolvedCard, Rights, SearchQuery } from './types.js';
+export { catalogAudioSourceHash, catalogTaxonomy } from './catalog-taxonomy.js';
+export { cardTaxonomy } from './taxonomy-card.js';
+export { generateIntakeWaveform, generateWaveform, isWaveformPeaks, WAVEFORM_BUCKETS } from './waveform.js';
+export { catalogTaxonomyTree, type CatalogTaxonomyOptions } from './catalog-taxonomy-tree.js';
+export { catalogTaxonomyPage, TaxonomyCursorExpired } from './catalog-taxonomy-page.js';
+export type { TaxonomyBranch, TaxonomyPageAsset } from './catalog-taxonomy-page.js';
+export { atlasRevision } from './atlas-taxonomy.js';
+export { existingAtlasIds } from './atlas-batch.js';
+export { TAXONOMY, classifyTaxonomy, taxonomyTree, taxonomyTreeBuilder } from './taxonomy.js';
+export type { TaxonomyAssignment, TaxonomyEvidence, TaxonomyFilter, TaxonomyNode } from './taxonomy.js';
+export { CATALOG_KINDS, catalogKind, type CatalogKind } from './catalog-kind.js';
+export { catalogMedia, type CatalogMedia, type CatalogMediaRole } from './catalog-media.js';
+export { loadCatalog } from './catalog-load.js';
+export { CATALOG_SNAPSHOT_PATH, searchCatalogue, writeCatalogSnapshot, type CatalogHit } from './catalog-snapshot.js';
+export { TOOLS_PACK_MANIFEST } from './tools-pack.js';
+export {
+  NO_USAGE,
+  USED_IN_PATH,
+  readUsedIn,
+  usedInByAsset,
+  writeUsedIn,
+  type UsedInEntry,
+  type UsedInGame,
+  type UsedInIndex,
+} from './used-in.js';
+export {
+  buildCatalog,
+  searchCatalog,
+  searchCatalogPage,
+  scopeTags,
+  toCatalogAsset,
+  type CatalogAsset,
+  type CatalogIndex,
+  type CatalogPack,
+  type CatalogPackInput,
+  type CatalogQuery,
+} from './catalog.js';
 export { fallbackEditorPalette } from './editor-palette.js';
 export { intersectRights, resolve } from './resolve.js';
 export {
@@ -6,14 +43,20 @@ export {
   INDEX_PATH,
   buildIndex,
   buildPackIndex,
+  cardFileGroups,
   cardFiles,
   isStale,
+  loadInspirationCard,
   loadIndex,
   writeIndex,
+  type CardSource,
 } from './build.js';
-export { formatRow, info, kindsOf, passes, search, statusAllowed } from './search.js';
+export { formatRow, info, kindsOf, passes, search, spreadTies, statusAllowed } from './search.js';
+export { CatalogCursorExpired, decodeCatalogCursor } from './catalog-cursor.js';
 export { facets } from './facets.js';
-export { SHEET_MAX, labelOf, writeSheet } from './sheet.js';
+export { fontFamilies, type FontFace, type FontFamily } from './fonts.js';
+export { COLLECTION_MAX, SHEET_MAX, labelOf, writeCollectionSheets, writeSheet } from './sheet.js';
+export type { CollectionGroup } from './sheet.js';
 export {
   COVERAGE_KEYS,
   FAMILIES_PATH,
@@ -39,9 +82,11 @@ export {
   type StyleSetPack,
   type StyleSetTraits,
   type StyleShowcase,
+  styleFamiliesRevision,
 } from './families.js';
 export { coverageTable, recompute } from './families-coverage.js';
 export { LICENSES, licenseFor, type LicenseRow } from './licenses.js';
+export { PACK_TAGS_PATH, PackTagsSchema, loadPackTags, tagsOfPack, type PackTags } from './pack-tags.js';
 export {
   ATLAS_COLLECTION_ID,
   ATLAS_GENERATION,
@@ -59,6 +104,7 @@ export {
   materializeAtlasSprite,
   readAtlasRgba,
   searchAtlas,
+  searchAtlasPage,
   type AtlasDatabaseInput,
   type AtlasMaterialized,
   type AtlasRow,
@@ -81,3 +127,26 @@ export {
   type MapIndex,
 } from './maps.js';
 export { editorLibrary, packLabel, tagOf, type LibrarySource } from './library.js';
+
+export { CATALOG_RIGHTS, matchesCatalogRights, type CatalogRightsFilter } from './catalog-rights.js';
+export { isGamePack, packCameras, packSettings } from './pack-scene.js';
+
+export { cooperativeSort } from './cooperative-sort.js';
+export { loadIdIndex } from './id-index.js';
+export { readIndexJson } from './index-json.js';
+export { carryPreviewBlobs, readPreviewBlobs } from './preview-blobs.js';
+export { backfillTaxonomyThumbnails } from './taxonomy-thumbnail-backfill.js';
+export { taxonomyThumbnailEligibility } from './taxonomy-thumbnail-eligibility.js';
+export { waveformCacheKey } from './waveform.js';
+export {
+  readTaxonomyThumbnail,
+  readTaxonomyThumbnailManifest,
+  TAXONOMY_THUMBNAIL_DIR,
+  taxonomyThumbnailNodeKey,
+  type TaxonomyThumbnail,
+  type TaxonomyThumbnailManifest,
+} from './taxonomy-thumbnail-store.js';
+
+export { openPublishedCatalog, type CatalogSource, type PublishedCatalog } from './catalog-snapshot.js';
+export { catalogScopeDetails } from './catalog-scope.js';
+export { warmAtlasCounts } from './atlas-counts.js';

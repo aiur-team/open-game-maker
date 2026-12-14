@@ -78,7 +78,8 @@ def discover(roots, previous, today, authoritative_prefixes=()):
         for directory, subdirs, files in os.walk(root, followlinks=True, onerror=fail_walk):
             current = Path(directory)
             ancestors = {p.resolve() for p in current.parents if p == root or root in p.parents}
-            subdirs[:] = [name for name in subdirs if (current / name).resolve() not in ancestors and (current / name).resolve() != current.resolve()]
+            # node_modules holds installed copies of the same skills; following its pnpm links made a run take 25+ min.
+            subdirs[:] = [name for name in subdirs if name != 'node_modules' and (current / name).resolve() not in ancestors and (current / name).resolve() != current.resolve()]
             if 'SKILL.md' in files:
                 paths.append(current / 'SKILL.md')
         for path in sorted(paths):

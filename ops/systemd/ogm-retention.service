@@ -1,0 +1,14 @@
+# OGM storage retention. Install: docs/ops/runbook.md "Storage retention". Run log: ~/.local/state/ogm/purge/
+[Unit]
+Description=OGM storage retention (nightly)
+
+[Service]
+Type=oneshot
+Slice=ogm-heavy.slice
+IOSchedulingClass=idle
+Nice=19
+Environment=OGM_REPO=@REPO@
+EnvironmentFile=-%h/.config/ogm/env/retention.env
+ExecStart=@REPO@/ops/bin/ogm-retention
+TimeoutStartSec=2h
+NoNewPrivileges=yes

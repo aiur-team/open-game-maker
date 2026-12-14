@@ -1,7 +1,7 @@
 import type { GameManifest, SaveData } from '@ogm/contracts/game';
 import type { Insets } from '@ogm/contracts/input';
 
-import type { TargetHit } from '../types.js';
+import type { SuspendObservation, TargetHit } from '../types.js';
 
 /** What the host page puts on `window.__conf` for the Node session to drive. */
 export interface ConfApi {
@@ -9,11 +9,13 @@ export interface ConfApi {
   /** Set when the frame failed before `ready`. */
   readonly failure: string | null;
   errors: string[];
+  readonly back: boolean;
   saves: SaveData<unknown>[];
   applied: { rev: number; result: string }[];
   placements: { ok: boolean; reason?: string }[];
   request(type: string, payload: unknown): Promise<unknown>;
   send(type: string, payload: unknown): void;
+  suspend(): Promise<SuspendObservation>;
   barrier(): Promise<void>;
   setViewport(width: number, height: number, safe: Insets): void;
   scan(n: number): Promise<TargetHit[]>;

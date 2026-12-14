@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 
 import type { GameCommand } from '@ogm/contracts';
 
-import { AiBadge, withAiGeneratedLabel } from '../../components/AiBadge';
 import { Icon } from '../../components/Icon';
 import { reviewTitle } from '../../routes/review/title';
 import { draftState, useIsSent, useReviewDraft } from './drafts';
@@ -47,14 +46,8 @@ export function ReviewRowLink({ command, href }: { command: GameCommand; href: s
   const title = reviewTitle(withoutLinks(command.title));
   const total = command.options.length;
   const done = total === 0 ? 0 : Math.min(draft.deck.cards.length, total) / total;
-  const thumbnail = command.options.find((candidate) => candidate.media !== undefined);
   return (
-    <Link
-      aria-label={withAiGeneratedLabel(`${title}, ${state}`, thumbnail?.aiGenerated)}
-      className="review-row-link"
-      data-state={state}
-      to={href}
-    >
+    <Link aria-label={`${title}, ${state}`} className="review-row-link" data-state={state} to={href}>
       <RowThumb command={command} />
       <span className="review-row-title">{title}</span>
       {state === 'sent' ? (
@@ -85,7 +78,6 @@ function RowThumb({ command }: { command: GameCommand }) {
       ) : (
         <img alt="" src={media.poster ?? media.url} />
       )}
-      {option?.aiGenerated ? <AiBadge /> : null}
     </span>
   );
 }

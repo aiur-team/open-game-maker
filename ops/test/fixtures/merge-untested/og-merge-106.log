@@ -1,0 +1,3 @@
+selection: games=[blobs] shared_files=0
+exit=0 og-ci 106
+exit=0 og-merge 106

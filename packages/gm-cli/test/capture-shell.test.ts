@@ -11,11 +11,19 @@ describe('gm capture shell', () => {
     writeFileSync(join(root, 'dist', 'index.html'), 'game');
     writeFileSync(join(root, 'dist', 'design', 'design.json'), '{}');
   }
+  function fakeSystemd(bin: string) {
+    writeFileSync(
+      join(bin, 'systemd-run'),
+      '#!/bin/sh\nif [ -n "$LOG" ]; then printf "scope %s\\n" "$*" >> "$LOG"; fi\nwhile [ "$1" != "--" ]; do shift; done\nshift\nexec "$@"\n',
+      { mode: 0o755 },
+    );
+  }
   it('runs the web build and capture with local paths and releases the capture slot', async () => {
     const root = tempDir();
     fixture(root);
     const bin = join(root, 'bin');
     mkdirSync(bin);
+    fakeSystemd(bin);
     const log = join(root, 'calls');
     const pnpm = join(bin, 'pnpm');
     mkdirSync(join(root, 'shots'));
@@ -36,6 +44,7 @@ describe('gm capture shell', () => {
     expect(readFileSync(join(root, 'shots', 'play-390x844.png'), 'utf8')).toBe('new');
     expect(existsSync(join(root, 'shots', 'ingame-390x844.png'))).toBe(false);
     const calls = readFileSync(log, 'utf8');
+    expect(calls).toContain('scope --user --scope --quiet -p MemoryMax=4G -p MemorySwapMax=0');
     expect(calls).toContain(`vite build`);
     expect(calls).toContain(
       `playwright test --config e2e/shell-capture.config.ts --max-failures=1|${join(root, 'dist')}|["Play"]`,
@@ -84,6 +93,7 @@ describe('gm capture shell', () => {
     fixture(root);
     const bin = join(root, 'bin');
     mkdirSync(bin);
+    fakeSystemd(bin);
     const pnpm = join(bin, 'pnpm');
     writeFileSync(pnpm, '#!/bin/sh\nif [ "$2" = playwright ]; then exit 5; fi\n');
     chmodSync(pnpm, 0o755);

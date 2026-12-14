@@ -1,13 +1,12 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import type { Release } from '@ogm/contracts/browser';
 
 import { UpdateIndicator, type PublishedApi } from './UpdateIndicator';
 
 const currentBuild = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 const nextBuild = 'b_01BX5ZZKBKACTAV9WEVGEMMVS0';
-const release = (buildId: string) => ({ buildId }) as Release;
+const release = (buildId: string) => ({ id: `release-${buildId}`, gameId: 'game', buildId });
 
 afterEach(() => {
   cleanup();
@@ -15,6 +14,52 @@ afterEach(() => {
 });
 
 describe('UpdateIndicator', () => {
+  it('does not repeat the seeded request during StrictMode effect replay', async () => {
+    vi.useFakeTimers();
+    const api = vi.fn<PublishedApi>().mockResolvedValue({ available: true, modified: false, etag: '"seed"' });
+    const onPublishedRelease = vi.fn();
+    const publishedRelease = { ...release(currentBuild), version: 'v14' };
+    render(
+      <StrictMode>
+        <UpdateIndicator
+          api={api}
+          currentBuildId={currentBuild}
+          gameId="game"
+          initialResult={{
+            available: true,
+            modified: true,
+            etag: '"seed"',
+            value: publishedRelease,
+          }}
+          onPublishedRelease={onPublishedRelease}
+          onUpdate={vi.fn()}
+        />
+      </StrictMode>,
+    );
+    expect(api).not.toHaveBeenCalled();
+    expect(onPublishedRelease).toHaveBeenCalledExactlyOnceWith(publishedRelease);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(api).toHaveBeenCalledWith('game', '"seed"');
+  });
+  it('reuses the launch response once, then fetches again on a later mount', async () => {
+    const api = vi.fn<PublishedApi>().mockResolvedValue({ available: false });
+    const first = render(
+      <UpdateIndicator
+        api={api}
+        currentBuildId={currentBuild}
+        gameId="game"
+        initialResult={{ available: false }}
+        onUpdate={vi.fn()}
+      />,
+    );
+    await act(async () => Promise.resolve());
+    expect(api).not.toHaveBeenCalled();
+    first.unmount();
+    render(<UpdateIndicator api={api} currentBuildId={currentBuild} gameId="game" onUpdate={vi.fn()} />);
+    await act(async () => Promise.resolve());
+    expect(api).toHaveBeenCalledTimes(1);
+  });
   it('keeps a matching ETag quiet, then shows one action for a changed release on visibility return', async () => {
     vi.useFakeTimers();
     const api = vi
@@ -40,6 +85,10 @@ describe('UpdateIndicator', () => {
       await Promise.resolve();
     });
     expect(screen.getByRole('button', { name: 'Update available' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Update available' })).toHaveClass(
+      'ogm-glass-button',
+      'update-indicator',
+    );
   });
 
   it('hides when the optional published route is unavailable', async () => {

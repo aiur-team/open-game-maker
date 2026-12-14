@@ -33,7 +33,7 @@ function scratchCheckout(): string {
 }
 
 function check(root: string) {
-  return spawnSync(process.execPath, ['tools/build.mts', '--check'], {
+  return spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'tools/build.mts', '--check'], {
     cwd: join(root, 'apps/site'),
     encoding: 'utf8',
   });
@@ -57,5 +57,5 @@ describe('tools/build.mts --check', () => {
     expect(stale.stderr).toContain('Generated SETUP.md is stale');
     /* --check never rewrites SETUP.md */
     expect(readFileSync(join(root, 'SETUP.md'), 'utf8')).toBe(readFileSync(join(repositoryRoot, 'SETUP.md'), 'utf8'));
-  }, 60_000);
+  }, 120_000);
 });

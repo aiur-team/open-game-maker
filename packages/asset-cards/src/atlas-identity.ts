@@ -1,0 +1,18 @@
+export const ATLAS_PACK = 'angais-pixel-art-atlas';
+export const ATLAS_VERSION = '1.4m';
+export const ATLAS_COLLECTION_ID = `t1:${ATLAS_PACK}@${ATLAS_VERSION}`;
+export const ATLAS_GENERATION = { method: 'ai' as const, tool: 'Krea 2 Turbo + pixel-art LoRA' };
+
+export function atlasRowId(id: string): number | undefined {
+  const prefix = `t1:${ATLAS_PACK}/sprites/`;
+  const suffix = `@${ATLAS_VERSION}`;
+  if (!id.startsWith(prefix) || !id.endsWith(suffix)) return undefined;
+  const rowText = id.slice(prefix.length, -suffix.length);
+  if (!/^\d+$/.test(rowText)) return undefined;
+  const rowId = Number(rowText);
+  return Number.isSafeInteger(rowId) && String(rowId) === rowText ? rowId : undefined;
+}
+
+export function isAtlasSpriteId(id: string): boolean {
+  return atlasRowId(id) !== undefined;
+}

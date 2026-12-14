@@ -1,0 +1,12 @@
+[Unit]
+Description=Lift ticket holds when a player records the milestone they wait on
+After=network-online.target ogm-api.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm.slice
+ExecStart=@REPO@/ops/bin/ogm-milestone-unblock
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=5min

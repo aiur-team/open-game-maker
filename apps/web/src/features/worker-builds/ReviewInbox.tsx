@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
   commandPath,
   commandSource,
@@ -7,8 +7,10 @@ import {
   type ReviewCommand,
   type ReviewTarget,
 } from './review-command';
-import { Dialog } from '../../components/Dialog';
+import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { CommandReviewCard } from './CommandReviewCard';
+import { TicketConversation, type ConversationTarget } from './TicketConversation';
+import { AnsweredReviewCard } from './AnsweredReviewCard';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import { RoundCard } from '../../routes/review/RoundReviews';
@@ -24,11 +26,14 @@ import '../build-chat/conversation-modal.css';
 import '../commands-inbox/review-deck.css';
 import '../commands-inbox/review-glass.css';
 import './review-inbox.css';
+import './review-sheet.css';
 import '../commands-inbox/decision-deck.css';
+import { Icon } from '../../components/Icon';
 
 export function ReviewInbox({
   reviews,
   commands,
+  readOnlyReviewGames = [],
   onClose,
   targets = [],
   workers = [],
@@ -37,9 +42,13 @@ export function ReviewInbox({
   initialReview,
   initialCommand,
   initialTarget,
+  embedded = false,
+  onBusyChange,
+  creatorId,
 }: {
   reviews: readonly WorkerReview[];
   commands: readonly ReviewCommand[];
+  readOnlyReviewGames?: readonly string[];
   onClose(): void;
   targets?: readonly ReviewTarget[];
   workers?: readonly WorkerBuild[];
@@ -48,7 +57,11 @@ export function ReviewInbox({
   initialReview?: WorkerReview;
   initialCommand?: ReviewCommand;
   initialTarget?: ReviewTarget;
+  embedded?: boolean;
+  onBusyChange?(busy: boolean): void;
+  creatorId?: string;
 }) {
+  const [conversation, setConversation] = useState<ConversationTarget>();
   const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
   const [answeredTickets, setAnsweredTickets] = useState<ReadonlySet<string>>(() => new Set());
   const [current, setCurrent] = useState<WorkerReview | undefined>(initialReview);
@@ -57,7 +70,14 @@ export function ReviewInbox({
   const [command, setCommand] = useState<ReviewCommand | undefined>(initialCommand);
   const [sessionSavedCommand, setSessionSavedCommand] = useState<SessionAnsweredCommand>();
   const [savedCommand, setSavedCommand] = useState<AnsweredCommand>();
-  const [sending, setSending] = useState(false);
+  const [sending, setSendingState] = useState(false);
+  const setSending = useCallback(
+    (value: boolean) => {
+      setSendingState(value);
+      onBusyChange?.(value);
+    },
+    [onBusyChange],
+  );
   const busy = sending;
   const [target, setTarget] = useState<ReviewTarget | undefined>(initialTarget);
   const answeredReviewData = useAnsweredReviews(reviews, commands);
@@ -111,8 +131,10 @@ export function ReviewInbox({
   ];
   const missingPaths = [
     ...pendingReviews.flatMap((review) =>
+      !readOnlyReviewGames.includes(review.gameId) &&
       review.kind === 'round' &&
       review.round.track !== 'prototype-publish' &&
+      review.round.buildId !== `live-${review.round.id}` &&
       ((!review.round.media.some((item) => item.role !== 'target') && !review.round.buildId) ||
         Boolean(review.round.buildId))
         ? [
@@ -121,6 +143,8 @@ export function ReviewInbox({
         : [],
     ),
     ...pendingCommands.flatMap((item) =>
+      readOnlyReviewGames.includes(commandSource(item)) ||
+      item.text_only ||
       item.options.every(({ media, audio, audioClips, playable }) => media || audio || audioClips?.length || playable)
         ? []
         : [commandPath(item, `/${encodeURIComponent(item.decision_id)}/missing-media`)],
@@ -170,9 +194,9 @@ export function ReviewInbox({
     <div className="worker-review-queue">
       <p aria-live="polite">{queue.length} left</p>
       {(queue.length > 1 || (activeKey && !queue.some((entry) => entry.key === activeKey))) && (
-        <button type="button" className="worker-review-next" disabled={busy} onClick={next}>
+        <GlassButton disabled={busy} onClick={next}>
           Next
-        </button>
+        </GlassButton>
       )}
     </div>
   );
@@ -204,12 +228,7 @@ export function ReviewInbox({
                         sent.decision_id === entry.item.decision_id,
                     )?.review,
                   );
-        return (
-          <button type="button" className="worker-review-answered" key={entry.key} onClick={() => show(entry)}>
-            <strong>{title}</strong>
-            <span>{answer}</span>
-          </button>
-        );
+        return <AnsweredReviewCard key={entry.key} title={title} summary={answer} onClick={() => show(entry)} />;
       })}
     </section>
   ) : null;
@@ -271,34 +290,41 @@ export function ReviewInbox({
       else if (!incomplete && !error) show(queue[0]);
     }
   });
+  if (conversation) {
+    return (
+      <TicketConversation ticket={conversation} creatorId={creatorId} onClose={() => setConversation(undefined)} />
+    );
+  }
   if (target) {
     return (
-      <Dialog
+      <ReviewDialog
+        embedded={embedded}
         title="Needs Review"
-        className="job-conversation-dialog build-review-dialog"
+        className="build-review-dialog"
         backdropClassName="job-conversation-backdrop"
         onClose={onClose}
       >
-        <button type="button" className="job-conversation-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+        <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </GlassOrb>
         {queueControls}
         <p>{target.title}</p>
         {missingStatus(targetPath(target))}
-      </Dialog>
+      </ReviewDialog>
     );
   }
   if (command && 'source' in command && command.options.some((option) => option.playable)) {
     return (
-      <Dialog
+      <ReviewDialog
+        embedded={embedded}
         title="Needs Review"
-        className="job-conversation-dialog build-review-dialog"
+        className="build-review-dialog"
         backdropClassName="job-conversation-backdrop"
         onClose={onClose}
       >
-        <button type="button" className="job-conversation-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+        <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </GlassOrb>
         {queueControls}
         {newCommandKeys.has(commandKey(command)) ? (
           <p className="review-round-new" role="status">
@@ -306,25 +332,29 @@ export function ReviewInbox({
           </p>
         ) : null}
         <p role="alert">The playable preview is unavailable.</p>
-      </Dialog>
+      </ReviewDialog>
     );
   }
   if (
     command &&
-    command.options.every(({ media, audio, audioClips, playable }) => media || audio || audioClips?.length || playable)
+    (command.text_only ||
+      command.options.every(
+        ({ media, audio, audioClips, playable }) => media || audio || audioClips?.length || playable,
+      ))
   ) {
     return (
-      <Dialog
+      <ReviewDialog
+        embedded={embedded}
         title="Needs Review"
-        className="job-conversation-dialog decision-deck build-review-dialog"
+        className="decision-deck build-review-dialog"
         backdropClassName="job-conversation-backdrop"
         onClose={() => {
           if (!busy) onClose();
         }}
       >
-        <button type="button" className="job-conversation-close" aria-label="Close" disabled={busy} onClick={onClose}>
-          ×
-        </button>
+        <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" disabled={busy} onClick={onClose}>
+          <Icon name="close" />
+        </GlassOrb>
         <div className="decision-deck-body">
           {queueControls}
           {collapsedAnswers}
@@ -337,6 +367,8 @@ export function ReviewInbox({
           <CommandReviewCard
             key={`${commandSource(command)}:${command.decision_id}`}
             command={command}
+            creatorId={creatorId}
+            readOnly={readOnlyReviewGames.includes(commandSource(command))}
             onSendingChange={setSending}
             ticketState={
               workers.find((worker) => worker.ticket === `${commandSource(command)}:${command.ticket}`)?.state
@@ -344,23 +376,33 @@ export function ReviewInbox({
             onAnswered={(review) => {
               setAnswered((seen) => new Set(seen).add(commandKey(command)));
               rememberCommand(command, review);
+              if (!('source' in command) && command.ticket)
+                setConversation({ gameId: command.game_id, ticket: command.ticket, title: command.title });
+              else if ('source' in command && command.ticket)
+                setConversation({
+                  source: 'core',
+                  daemon: command.daemon,
+                  ticket: command.ticket,
+                  title: command.title,
+                });
             }}
           />
         </div>
-      </Dialog>
+      </ReviewDialog>
     );
   }
   if (command) {
     return (
-      <Dialog
+      <ReviewDialog
+        embedded={embedded}
         title="Needs Review"
-        className="job-conversation-dialog build-review-dialog"
+        className="build-review-dialog"
         backdropClassName="job-conversation-backdrop"
         onClose={onClose}
       >
-        <button type="button" className="job-conversation-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+        <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </GlassOrb>
         {queueControls}
         {collapsedAnswers}
         {newCommandKeys.has(commandKey(command)) ? (
@@ -369,20 +411,21 @@ export function ReviewInbox({
           </p>
         ) : null}
         {missingStatus(commandPath(command, `/${encodeURIComponent(command.decision_id)}/missing-media`))}
-      </Dialog>
+      </ReviewDialog>
     );
   }
   if (!current) {
     return (
-      <Dialog
+      <ReviewDialog
+        embedded={embedded}
         title="Needs Review"
-        className="job-conversation-dialog decision-deck build-review-dialog"
+        className="decision-deck build-review-dialog"
         backdropClassName="job-conversation-backdrop"
         onClose={onClose}
       >
-        <button type="button" className="job-conversation-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+        <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </GlassOrb>
         {error ? <p role="alert">Could not load all reviews.</p> : null}
         {collapsedAnswers}
         {savedCommand ? (
@@ -407,7 +450,7 @@ export function ReviewInbox({
           </section>
         ) : null}
         {queue.length === 0 && !error ? <p>All reviews answered.</p> : null}
-      </Dialog>
+      </ReviewDialog>
     );
   }
   const done = () => {
@@ -415,19 +458,25 @@ export function ReviewInbox({
     setAnswered(seen);
     const ticket = current.kind === 'standalone-preview' ? current.preview.ticket : current.round.ticket;
     setAnsweredTickets((previous) => new Set(previous).add(`${current.gameId}:${ticket}`));
+    setConversation({
+      gameId: current.gameId,
+      ticket,
+      title: current.kind === 'standalone-preview' ? (current.preview.title ?? `Ticket ${ticket}`) : `Ticket ${ticket}`,
+    });
   };
   return (
-    <Dialog
+    <ReviewDialog
+      embedded={embedded}
       title="Needs Review"
-      className="job-conversation-dialog decision-deck build-review-dialog"
+      className="decision-deck build-review-dialog"
       backdropClassName="job-conversation-backdrop"
       onClose={() => {
         if (!sending) onClose();
       }}
     >
-      <button type="button" className="job-conversation-close" aria-label="Close" disabled={sending} onClick={onClose}>
-        ×
-      </button>
+      <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" disabled={sending} onClick={onClose}>
+        <Icon name="close" />
+      </GlassOrb>
       <div className="decision-deck-body">
         {queueControls}
         {collapsedAnswers}
@@ -437,6 +486,7 @@ export function ReviewInbox({
           </p>
         ) : null}
         {current.kind === 'round' &&
+        !readOnlyReviewGames.includes(current.gameId) &&
         !current.round.media.some((item) => item.role !== 'target') &&
         !current.round.buildId ? (
           missingStatus(
@@ -447,13 +497,16 @@ export function ReviewInbox({
             <RoundCard
               gameId={current.gameId}
               round={current.round}
+              readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
               swipe
               onPendingChange={setSending}
               onPlay={onClose}
             />
-            {current.round.buildId &&
+            {!readOnlyReviewGames.includes(current.gameId) &&
+              current.round.buildId &&
               current.round.track !== 'prototype-publish' &&
+              current.round.buildId !== `live-${current.round.id}` &&
               missingStatus(
                 `/games/${encodeURIComponent(current.gameId)}/review-rounds/${encodeURIComponent(current.round.id)}/missing-media?kind=build`,
               )}
@@ -463,6 +516,7 @@ export function ReviewInbox({
             <PreviewCard
               gameId={current.gameId}
               preview={current.preview}
+              readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
               swipe
               onPendingChange={setSending}
@@ -472,7 +526,7 @@ export function ReviewInbox({
           </div>
         )}
       </div>
-    </Dialog>
+    </ReviewDialog>
   );
 }
 
@@ -502,4 +556,64 @@ function sentSummary(command: ReviewCommand, review: SentReview | undefined): st
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+function ReviewDialog({ embedded, ...props }: ComponentProps<typeof GlassDialog> & { embedded: boolean }) {
+  const detail = useRef<HTMLElement>(null);
+  const wideViewport = () => window.innerWidth >= 900 && window.innerWidth > window.innerHeight;
+  const [wide, setWide] = useState(wideViewport);
+  useEffect(() => {
+    if (!embedded) return;
+    detail.current?.focus();
+  }, [embedded]);
+  useEffect(() => {
+    if (!embedded) return;
+    const resize = () => setWide(wideViewport());
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [embedded]);
+  if (!embedded) return <GlassDialog {...props} className={`conversation-dialog ${props.className ?? ''}`} />;
+  return (
+    <section
+      ref={detail}
+      role="dialog"
+      aria-modal={!wide}
+      aria-label={typeof props.title === 'string' ? props.title : 'Review'}
+      className={`studio-review-detail job-conversation-dialog ${props.className ?? ''}`}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          props.onClose();
+        } else if (event.key === 'Tab' && !wide) {
+          const focusable = [
+            ...(detail.current?.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+            ) ?? []),
+          ];
+          const first = focusable[0];
+          const last = focusable.at(-1);
+          if (!first || !last) {
+            event.preventDefault();
+            detail.current?.focus();
+          } else if (
+            event.shiftKey &&
+            (document.activeElement === first || document.activeElement === detail.current)
+          ) {
+            event.preventDefault();
+            last.focus();
+          } else if (
+            !event.shiftKey &&
+            (document.activeElement === last || document.activeElement === detail.current)
+          ) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      }}
+    >
+      <h2>{props.title}</h2>
+      {props.children}
+    </section>
+  );
 }

@@ -12,22 +12,18 @@ export type ScopeSessionResponse = {
 };
 
 export type ScopeTransport = {
-  createSession(
-    gameId: string,
-    choices: ScopeChoices,
-    allowAiGeneratedAssets?: boolean,
-  ): Promise<{ sessionId: string; jobId: string }>;
+  createSession(gameId: string, choices: ScopeChoices): Promise<{ sessionId: string; jobId: string }>;
   getSession(gameId: string, sessionId: string): Promise<ScopeSessionResponse>;
   abandonSession(gameId: string, sessionId: string): Promise<void>;
   postText(jobId: string, text: string, attachments?: string[]): Promise<StreamedChatMessage>;
-  subscribe(jobId: string, onMessage: (message: StreamedChatMessage) => void): () => void;
+  subscribe(jobId: string, onMessage: (message: StreamedChatMessage, live: boolean) => void): () => void;
 };
 
 export const scopeTransport: ScopeTransport = {
-  createSession: (_gameId, choices, allowAiGeneratedAssets = true) =>
+  createSession: (_gameId, choices) =>
     api<{ draftId: string; jobId: string }>('/game-drafts', {
       method: 'POST',
-      json: { choices, allowAiGeneratedAssets },
+      json: { choices },
     }).then((draft) => ({ sessionId: draft.draftId, jobId: draft.jobId })),
   getSession: (gameId, sessionId) => api(`/game-drafts/${encodeURIComponent(sessionId)}`),
   abandonSession: (_gameId, sessionId) =>
@@ -35,7 +31,9 @@ export const scopeTransport: ScopeTransport = {
   postText: (jobId, text, attachments) =>
     api(`/jobs/${encodeURIComponent(jobId)}/chat`, {
       method: 'POST',
+      reauthenticate: true,
       json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}) },
     }),
-  subscribe: (jobId, onMessage) => subscribeChat(jobId, 0, onMessage),
+  // A scope session always creates a fresh draft and chat job, so its initial greeting is new too.
+  subscribe: (jobId, onMessage) => subscribeChat(jobId, 0, (message) => onMessage(message, true)),
 };

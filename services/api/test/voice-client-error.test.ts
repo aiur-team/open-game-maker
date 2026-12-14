@@ -6,7 +6,6 @@ const creator: TestUser = {
   kind: 'user',
   userId: 'u-creator',
   email: 'u-creator@example.com',
-  familyId: 'f-family',
   platformRole: 'none',
   capability: 'creator',
 };

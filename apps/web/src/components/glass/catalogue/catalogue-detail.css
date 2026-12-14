@@ -1,0 +1,85 @@
+/* Adapted from the shared header and content offsets in the catalogue artboards. */
+.ogm-catalogue-detail {
+  position: relative;
+  min-height: 100dvh;
+  color: var(--ogm-ink-ink);
+  background: var(--catalogue-background);
+}
+.ogm-catalogue-detail-header {
+  box-sizing: border-box;
+  height: 72px;
+  padding: 14px 14px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ogm-catalogue-detail-header > div {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-catalogue-detail-header h1 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 24px/1.1 var(--ogm-font-display);
+}
+.ogm-catalogue-detail-header p {
+  margin: -2px 0 0;
+  font: 700 13px var(--ogm-font-body);
+  color: var(--ogm-ink-muted);
+}
+.ogm-catalogue-detail-header button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.ogm-catalogue-detail-content {
+  padding: 8px 14px 0;
+}
+.ogm-catalogue-detail-overlay {
+  min-height: 100dvh;
+}
+.ogm-catalogue-detail-overlay .ogm-catalogue-detail-header {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 72px;
+}
+.ogm-catalogue-detail-overlay .ogm-catalogue-detail-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 96px;
+  z-index: -1;
+  background: var(--catalogue-overlay-fade);
+}
+.ogm-catalogue-detail-overlay .ogm-catalogue-detail-content {
+  padding: 0;
+}
+.ogm-catalogue-detail-overlay .ogm-map-preview {
+  min-height: 100dvh;
+}
+@media (min-width: 800px) {
+  .ogm-catalogue-detail:not(.ogm-catalogue-detail-overlay) .ogm-catalogue-detail-header,
+  .ogm-catalogue-detail:not(.ogm-catalogue-detail-overlay) .ogm-catalogue-detail-content {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+}
+/* The detail artboards (CatAnim, CatFlag) own the screen: Back and the flag sit where the studio logo and menu orb
+   would, and the orb blocked the flag on phones. */
+.app-chrome:has(.ogm-catalogue-detail) {
+  padding: 0;
+}
+.app-chrome:has(.ogm-catalogue-detail) main {
+  width: 100%;
+}
+.app-chrome:has(.ogm-catalogue-detail) .studio-logo,
+.app-chrome:has(.ogm-catalogue-detail) .studio-menu-control {
+  display: none;
+}
+/* CatFlag: the header keeps Back and the title while the sheet is open; the flag orb gives way to the sheet. */
+.ogm-catalogue-detail:has(.ogm-asset-flag) .ogm-catalogue-detail-header > :last-child {
+  visibility: hidden;
+}

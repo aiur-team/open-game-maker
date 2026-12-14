@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the OGM pack watch weekly
+
+[Timer]
+OnCalendar=Mon *-*-* 15:00:00 UTC
+Persistent=true
+Unit=ogm-pack-watch.service
+
+[Install]
+WantedBy=timers.target

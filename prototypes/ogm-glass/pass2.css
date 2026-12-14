@@ -1,0 +1,83 @@
+/* OGM Glass design pass 2 (core #1663): workflow progress, visual updates, chat with an embedded review, review scopes.
+   Built on glass.css, reviews-list.css and tasks.css. Orange stays the review context's accent (gates waiting on you,
+   the open round); blue is the chat's; purple is agent progress (the menu ring). */
+.p2-head{display:flex;align-items:center;justify-content:center;gap:8px;padding-top:4px;min-width:0}
+.p2-head .h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p2-body{position:absolute;left:14px;right:14px;top:76px;bottom:0;display:flex;flex-direction:column;gap:16px;overflow:hidden;padding-top:4px}
+.p2-body>*{flex:none}
+.orb.you,.g a.orb.you,.g span.orb.you{background:var(--gloss),var(--orange);color:var(--dark);border-color:rgba(255,255,255,.55)}
+
+/* the request: the creator's words, overall progress and an estimate */
+.req{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.req .ask{font:600 17px/1.3 var(--display)}
+.req .pr{display:flex;align-items:center;gap:10px}
+.req .pr .bar{flex:1}
+.req .pr .bar>b{background:var(--purple)}
+.req .num{font:700 18px/1 var(--display);color:var(--purple)}
+.eta{display:inline-flex;align-items:center;gap:6px;font:700 13px/1 var(--body);color:var(--muted)}
+
+/* stage track: review gates above, stages on a rail below (the workflow-in-chat indicator, #2159) */
+.stg{padding:14px 12px 12px}
+.track{display:flex;flex-direction:column;gap:10px}
+.track .gates,.track .steps{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;position:relative}
+.gate{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+.gate.ok{color:var(--dark);background:var(--gloss),var(--green);border:1px solid rgba(255,255,255,.5)}
+.gate.you{color:var(--dark);background:var(--gloss),var(--orange);border:1px solid rgba(255,255,255,.55);box-shadow:0 0 0 4px rgba(255,145,51,.22),0 10px 24px -8px var(--orange)}
+.gate.none{visibility:hidden}
+.track .rail{position:absolute;left:12.5%;right:12.5%;top:21px;height:3px;border-radius:2px;background:rgba(242,234,214,.14)}
+.track .rail b{display:block;height:100%;border-radius:2px;background:var(--purple)}
+.st{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+.st .o{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--night-3);color:var(--muted);border:1px solid var(--rule)}
+.st.done .o{background:var(--gloss),color-mix(in srgb,var(--purple) 60%,#2a2140);color:var(--ink);border-color:rgba(255,255,255,.35)}
+.st.now .o{background:var(--gloss),var(--purple);color:var(--dark);border-color:rgba(255,255,255,.55);box-shadow:0 0 0 5px rgba(215,149,228,.2)}
+.st.todo .o{border-style:dashed;background:transparent;color:var(--faint)}
+.st .l{font:700 12px/1 var(--body);color:var(--muted)}
+.st.now .l{color:var(--ink)}
+
+/* parallel lanes */
+.lane{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.lane .lh{display:flex;align-items:center;gap:8px}
+.lane .lh b{flex:1;font:600 16px/1.2 var(--display)}
+.lane .bar>b{background:var(--blue)}
+.bar.dash{background:repeating-linear-gradient(90deg,rgba(242,234,214,.22) 0 8px,transparent 8px 14px)}
+
+/* the next review gate */
+.g a.gatecard{display:flex;align-items:center;gap:12px;padding:12px 16px 12px 12px;color:var(--ink)}
+.gatecard .grow{flex:1;display:flex;flex-direction:column;gap:3px}
+.gatecard .s{font:700 13px/1.2 var(--body);color:var(--muted)}
+
+/* visual updates */
+.vu{position:relative;margin:0;border-radius:18px;overflow:hidden;background:var(--night-2);box-shadow:0 14px 34px -14px rgba(0,0,0,.7)}
+.vu img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.vu.big img{aspect-ratio:16/11}
+.vu figcaption{position:absolute;left:8px;right:8px;bottom:8px;display:flex;align-items:center;gap:6px;min-width:0}
+.vu .ago{font:700 12px/1 var(--body);color:var(--ink);text-shadow:0 1px 4px rgba(0,0,0,.8);white-space:nowrap}
+.vu .ln{margin-left:auto;font:700 12px/1 var(--body);color:var(--ink-2);text-shadow:0 1px 4px rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vu:not(.big) .ago{display:none}
+.vu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+
+/* chat with an embedded review */
+.p2-chat{top:76px}
+.p2-chat .msg.me{background:var(--gloss),var(--blue)}
+.p2-chat .step svg{color:var(--blue)}
+.rv{align-self:stretch;display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:22px;box-shadow:0 0 0 1px rgba(255,145,51,.45),0 18px 44px rgba(0,0,0,.4)}
+.rv-hd{display:flex;align-items:center;gap:10px}
+.rv-hd b{font:600 17px/1.25 var(--display)}
+.rv-ab{display:grid;grid-template-columns:1fr 1fr;gap:10px;height:150px}
+.rv-ft{display:flex;align-items:center;gap:8px;padding-left:12px;min-height:48px;border-radius:24px;background:rgba(15,14,22,.45);box-shadow:inset 0 0 0 1px var(--rule)}
+.rv-ft .in{flex:1;font:600 15px var(--body);color:rgba(242,234,214,.5)}
+.rv-ft .btn{margin:2px}
+
+/* review scopes */
+.seg.scope{flex:none}
+.seg .sb{flex:1;height:40px;border-radius:var(--r-pill);display:grid;place-items:center;color:var(--muted);font:700 15px var(--body);text-decoration:none}
+.seg .sb[aria-pressed="true"]{background:var(--gloss),var(--ink);color:var(--dark)}
+.past{display:flex;align-items:center;gap:12px;padding:8px;border-radius:16px;opacity:.8}
+.past .th{width:52px;height:52px;border-radius:12px;overflow:hidden;flex:none}
+.past .th img{width:100%;height:100%;object-fit:cover;display:block}
+.past .tx{display:flex;flex-direction:column;gap:6px;min-width:0}
+.past b{font:600 15px/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.past .meta{display:flex;align-items:center;gap:8px}
+.past .s{font:700 12px/1 var(--body);color:var(--muted)}
+.rc .meta .gm{font:800 12px/1 var(--body);color:var(--ink-2);white-space:nowrap}
+.rc .meta .gm+.age{margin-left:2px}

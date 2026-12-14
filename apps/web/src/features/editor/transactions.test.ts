@@ -8,6 +8,7 @@ import {
   type Entity,
 } from '@ogm/contracts/browser';
 import { apply, canonical } from '@ogm/design-log/browser';
+import { fold, reduce } from '@ogm/design-log';
 
 import {
   coalesceIntents,
@@ -148,4 +149,51 @@ describe('editor transaction intents', () => {
     expect(intent.inverse).toEqual([{ op: 'remove', path: ['entities', entity.id] }]);
     expect(canonical(apply(intent.doc, intent.inverse))).toBe(canonical(original));
   });
+});
+
+it('replays a reset using the shipped value and preserves its inverse', () => {
+  const doc = baseDoc();
+  doc.entities[entityId]!.props['enemy.speed'] = 4;
+  const intent = createIntent(doc, [{ op: 'reset', control: 'enemy.speed', targets: [entityId] }], 'Revert', {
+    baseValues: { [`enemy.speed@${entityId}`]: 1 },
+  });
+  expect(intent.doc.entities[entityId]!.props['enemy.speed']).toBe(1);
+  expect(apply(intent.doc, intent.inverse)).toEqual(doc);
+  expect(replayIntent(intent, doc).doc).toEqual(intent.doc);
+  expect(intent.inverseCommands).toEqual([speed(4)]);
+  const gameId = 'g_01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  const branchId = 'b_01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  const tx = (rev: number, commands: EditorCommand[]) => ({
+    id: `tx_01ARZ3NDEKTSV4RRFFQ69G5FA${rev}`,
+    gameId,
+    branchId,
+    rev,
+    baseRev: rev - 1,
+    leaseToken: 1,
+    actor: 'u_01ARZ3NDEKTSV4RRFFQ69G5FAV',
+    kind: 'manual' as const,
+    label: 'Edit',
+    baseBuildId: buildId,
+    commands,
+    patches: [],
+    inverse: [],
+    createdAt: '2026-11-01T12:00:00.000Z',
+  });
+  const working = reduce({
+    gameId,
+    branchId,
+    buildId,
+    baseDoc: baseDoc(),
+    txs: [tx(1, [speed(4)]), tx(2, intent.commands)],
+  });
+  const next = baseDoc();
+  next.entities[entityId]!.props['enemy.speed'] = 7;
+  expect(fold(next, working).doc.entities[entityId]!.props['enemy.speed']).toBe(7);
+});
+
+it('records local inverse commands in reverse order for repeated scalar writes', () => {
+  const doc = baseDoc();
+  const edits = [speed(4), speed(7)];
+  const result = createIntent(doc, edits, 'Tune speed');
+  expect(result.inverseCommands).toEqual([speed(4), speed(1)]);
 });

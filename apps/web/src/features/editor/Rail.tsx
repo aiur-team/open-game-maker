@@ -1,5 +1,6 @@
 import type { GameManifest } from '@ogm/contracts/browser';
 
+import { GlassButton } from '../../components/glass';
 import { FocusZone } from '../../lib/input';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import { SceneryThumbnail } from './SceneryThumbnail';
@@ -37,11 +38,10 @@ export function Rail({
         const thumbnail = item?.thumbnail;
         const asset = sceneryAsset(item, sceneryAssets, buildPinnedAssets);
         return (
-          <button
-            className="tap-secondary"
-            type="button"
+          <GlassButton
+            size="sm"
             key={category.id}
-            aria-pressed={category.id === active}
+            pressed={category.id === active}
             aria-label={category.label}
             onClick={() => onChange(category.id)}
           >
@@ -53,7 +53,7 @@ export function Rail({
               <TerrainThumbnail prefab={item.prefab} />
             ) : null}
             <span>{category.label}</span>
-          </button>
+          </GlassButton>
         );
       })}
     </FocusZone>

@@ -50,9 +50,25 @@ export function reviewPayload(review: CommandReview, advance?: CommandAdvance): 
       })),
     ],
     ...(review.notes === undefined ? {} : { notes: review.notes }),
+    ...(review.reReview === undefined ? {} : { reReview: review.reReview }),
     ...(advance === undefined ? {} : { advance }),
   };
   return JSON.stringify(payload);
+}
+
+export function reviewMessage(cards: readonly { id: string; label: string }[], review: CommandReview): string {
+  const label = (id: string) => cards.find((card) => card.id === id)?.label ?? id;
+  return [
+    ...review.likes.map(
+      (id) =>
+        `Liked ${label(id)}${review.liked_notes?.find((item) => item.option_id === id)?.reason ? `: ${review.liked_notes.find((item) => item.option_id === id)!.reason}` : ''}`,
+    ),
+    ...review.dislikes.map(({ option_id, reason }) => `Disliked ${label(option_id)}${reason ? `: ${reason}` : ''}`),
+    review.notes,
+    review.reReview ? 'Re-review requested.' : undefined,
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 // The decision fields for a review answer. `optionId` is the card the answer chose, so it is never one of aiur's

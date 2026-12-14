@@ -2,6 +2,8 @@ import { loadEnv } from '@ogm/config';
 
 export const authEnvSpec = {
   OGM_APP_ORIGIN: { kind: 'url' },
+  // Space-separated origins of internal app previews (#1660); each may sign in and gets magic links to itself.
+  OGM_PREVIEW_ORIGINS: { kind: 'string', required: false },
   OGM_SESSION_SECRET: { kind: 'secret' },
   OGM_WS_TOKEN_SECRET: { kind: 'secret' },
   OGM_ALLOWED_EMAILS: { kind: 'string', required: false },

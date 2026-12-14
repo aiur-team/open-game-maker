@@ -1,6 +1,6 @@
 .versioning-screen {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--executor-chat-clearance, 0px);
   z-index: 30;
   overflow: auto;
   background: var(--paper);
@@ -30,15 +30,6 @@
   font: 700 clamp(1.7rem, 4vw, 3.2rem) / 1 var(--display);
 }
 
-.versioning-head > span,
-.version-row-badges span {
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  padding: 5px 9px;
-  background: var(--paper-2);
-  font-weight: 800;
-}
-
 .versioning-body {
   width: min(1120px, calc(100% - 32px));
   margin: 0 auto;
@@ -52,16 +43,6 @@
 
 .version-row {
   padding: clamp(18px, 3vw, 30px);
-  border: 3px solid var(--ink);
-  border-radius: calc(var(--r) + 6px);
-  background: var(--paper-2);
-  box-shadow: var(--pop-sm);
-}
-
-.version-row[aria-current='true'] {
-  box-shadow:
-    0 0 0 4px var(--aqua-b),
-    var(--pop);
 }
 
 .version-row header,
@@ -84,8 +65,7 @@
   margin: 0;
 }
 
-.version-row h2,
-.versioning-dialog h2 {
+.version-row h2 {
   font-family: var(--display);
 }
 
@@ -104,79 +84,28 @@
   margin-top: 18px;
 }
 
-.version-row-actions button,
-.version-new,
-.versioning-dialog button {
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  background: var(--paper-2);
-  color: var(--ink);
-  font-weight: 800;
-  box-shadow: var(--pop-sm);
-}
-
-.version-row-actions .tap-primary,
-.version-new,
-.versioning-dialog .tap-primary {
-  border-color: transparent;
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-}
-
-.version-controls button {
-  display: grid;
-  padding: 0;
-  place-items: center;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  background: var(--paper-2);
-  color: var(--ink);
-  box-shadow: var(--pop-sm);
-  font: 800 20px var(--display);
-}
-
-.versioning-dialog-backdrop {
-  position: fixed;
-  inset: 0;
+/* GlassDialog sits centred at its old card size over the glass scrim (layout only; the look is the library's). */
+.ogm-glass-scrim.versioning-dialog-backdrop {
   z-index: 80;
   display: grid;
   padding: max(16px, var(--safe-t)) max(16px, var(--safe-r)) max(16px, var(--safe-b)) max(16px, var(--safe-l));
   place-items: center;
-  background: color-mix(in srgb, var(--night) 76%, transparent);
 }
 
-.versioning-dialog {
+.ogm-glass-scrim.versioning-dialog-backdrop > .ogm-dialog {
+  position: relative;
+  inset: auto;
   width: min(540px, 100%);
   max-height: 100%;
-  overflow: auto;
-  padding: clamp(20px, 5vw, 36px);
-  border: 3px solid var(--ink);
-  border-radius: calc(var(--r) + 8px);
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--pop);
 }
 
-.versioning-dialog h2 {
-  margin-top: 0;
+.versioning-dialog-body {
+  padding: 0 16px 16px;
 }
 
-.versioning-dialog-form,
-.versioning-dialog-form label {
+.versioning-dialog-form {
   display: grid;
   gap: 12px;
-}
-
-.versioning-dialog input,
-.versioning-dialog textarea {
-  width: 100%;
-  min-height: var(--tap-secondary);
-  border: 2px solid var(--ink);
-  border-radius: var(--r);
-  padding: 10px 12px;
-  background: var(--paper-2);
-  color: var(--ink);
-  font: inherit;
 }
 
 .versioning-dialog-actions {
@@ -204,7 +133,28 @@
     width: 100%;
   }
 
-  .version-row-actions > button {
+  .version-row-actions > .ogm-glass-button {
     width: 100%;
   }
+}
+
+/* Publish inside Versions (ticket 1639): Publish, the Coming soon card on home, and the release history. */
+.version-publish {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.version-publish h2 {
+  margin: 0;
+  font: 700 1.4rem/1 var(--display);
+}
+
+.version-publish-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.version-publish-rows > .ogm-glass-row > span:not(.ogm-glass-tag) {
+  flex: 1;
 }

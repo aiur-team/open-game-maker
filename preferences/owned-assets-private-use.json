@@ -1,0 +1,15 @@
+{
+  "id": "owned-assets-private-use",
+  "date": "2026-12-08",
+  "quote": "nothing is redistributed, internal use, all audio is usable in any game, keep licences for a future export.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2193",
+  "scope": "all",
+  "topic": "owned-asset-use",
+  "value": "usable-in-private-games",
+  "owner_ticket": 2193,
+  "check": {
+    "kind": "review-only",
+    "reason": "The asset rights rules allow private builds and refuse export; review that nobody raises a licence card for an owned pack."
+  },
+  "status": "active"
+}

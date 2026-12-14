@@ -2,45 +2,37 @@ import { extname } from 'node:path';
 import { and, desc, eq, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 
-import { fallbackEditorPalette, loadIndex, packOf, type ResolvedCard } from '@ogm/asset-cards';
+import { fallbackEditorPalette, packOf } from '@ogm/asset-cards';
+import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import { loadEnv } from '@ogm/config';
 import { AgreedScope, type AssetsLock } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { authorize } from '@ogm/policy';
-
-import { actorFromPrincipal, requireAuthorization } from '../accounts/families.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { thumbnailUrl } from '../catalog/routes.js';
-import { mediaSigner } from '../build-chat/media.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
-import { findGameForFamily } from '../games/games.js';
 import { authorizedGame } from '../games/authorize.js';
+import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
 import { listSceneDocs, readGameLock, readSceneryFile, readScenerySource } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
 import { latestSceneryEdit } from './edit-time.js';
 import { listScenes } from '../scenes/store.js';
+import { sceneCheckout, sceneGameSlugs } from '../scenes/identity.js';
 
 export const prefix = '/api/v1';
 
 export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
   function checkout(c: Parameters<typeof requirePrincipal>[0]) {
-    const principal = requirePrincipal(c, ['user']);
     const deps = c.get('deps');
     const gameId = c.req.param('gameId');
     if (!gameId) throw new HttpError(400, 'invalid_request');
-    const game = findGameForFamily(deps.db, gameId, principal.familyId);
-    requireAuthorization(
-      authorize(actorFromPrincipal(principal), 'game.edit', { familyId: game.familyId, ownerId: game.ownerId }),
-    );
-    const daemon = game.slug
-      ? deps.db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get()
-      : undefined;
-    if (!daemon || !game.githubPath) throw new HttpError(404, 'scenery_source_unavailable');
-    return { game, path: game.githubPath, checkout: daemon.checkoutPath };
+    const game = authorizedGame(c, 'game.edit');
+    const target = sceneCheckout(deps.db, game);
+    if (!target) throw new HttpError(404, 'scenery_source_unavailable');
+    return { game, ...target };
   }
   async function source(
     c: Parameters<typeof requirePrincipal>[0],
@@ -124,62 +116,46 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
         const key = `${review.jobId}\0${review.commandId}`;
         if (!reviewTimes.has(key)) reviewTimes.set(key, review.at);
       }
-      const row = selectStageMedia(
-        commands,
-        (id) => getChatRow(deps.sqlite, id),
-        game.allowAiGeneratedAssets,
-        reviewTimes,
-      );
+      const row = selectStageMedia(commands, (id) => getChatRow(deps.sqlite, id), reviewTimes);
       c.header('Cache-Control', 'private, no-store');
       if (!row || !row.mediaHash) return c.json({ stage: null });
-      const sign = mediaSigner(deps.blobStore);
       return c.json({
         stage: {
           kind: row.kind,
           at: row.at,
-          url: await sign(row.mediaHash),
-          ...(row.posterHash ? { poster: await sign(row.posterHash) } : {}),
+          url: `/blobs/sha256/${row.mediaHash.slice(7)}`,
+          ...(row.posterHash ? { poster: `/blobs/sha256/${row.posterHash.slice(7)}` } : {}),
         },
       });
     })
     .get('/games/:gameId/editor/fallback', async (c) => {
       const game = authorizedGame(c, 'game.edit');
       const deps = c.get('deps');
-      const daemon = game.slug
-        ? deps.db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get()
-        : undefined;
+      const daemon = daemonRowForGame(deps.db, game.id);
       let assets: AssetsLock['assets'] = [];
-      if (daemon && game.githubPath) {
+      if (daemon && game.githubPath != null) {
         try {
           assets = (await readGameLock(daemon.checkoutPath, game.githubPath)).lock.assets;
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new HttpError(404, 'editor_assets_unavailable');
         }
       }
-      let cards: ResolvedCard[] = [];
+      const ids = assets.map((entry) => entry.id);
+      const packs = new Set(ids.map(packOf).filter((pack) => pack !== undefined));
+      const index =
+        assetsRoot && ids.length > 0
+          ? await readPublishedCards(assetsRoot, { ids, collectionPacks: [...packs] })
+          : undefined;
       const thumbnails = new Map<string, string>();
-      if (assetsRoot && assets.length > 0) {
-        const index = await loadIndex(assetsRoot);
-        cards = index.cards;
-        const packs = new Set(assets.map((asset) => packOf(asset.id)).filter((pack) => pack !== undefined));
-        await Promise.all(
-          Object.values(index.collections).map(async (card) => {
-            const pack = packOf(card.id);
-            if (!pack || !packs.has(pack)) return;
-            const url = await thumbnailUrl(c.get('deps').blobStore, card);
-            if (url) thumbnails.set(pack, url);
-          }),
-        );
-      }
-      const byId = new Map(cards.map((card) => [card.id, card]));
-      const ids = assets
-        .filter(
-          (entry) =>
-            game.allowAiGeneratedAssets ||
-            (entry.meta?.generation?.method !== 'ai' && byId.get(entry.id)?.generation?.method !== 'ai'),
-        )
-        .map((entry) => entry.id);
-      const palette = fallbackEditorPalette(ids, cards, (card) => thumbnails.get(packOf(card.id) ?? ''));
+      await Promise.all(
+        Object.values(index?.collections ?? {}).map(async (card) => {
+          const pack = packOf(card.id);
+          if (!pack || !packs.has(pack)) return;
+          const url = await thumbnailUrl(deps.blobStore, card);
+          if (url) thumbnails.set(pack, url);
+        }),
+      );
+      const palette = fallbackEditorPalette(ids, index?.cards ?? [], (card) => thumbnails.get(packOf(card.id) ?? ''));
       const locked = new Map(assets.map((asset) => [asset.id, asset]));
       palette.palette.items = palette.palette.items.map((item) => {
         const thumbnail = item.thumbnail ?? thumbnails.get(packOf(item.prefab) ?? '');
@@ -208,11 +184,20 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
         const scope = AgreedScope.safeParse(data);
         if (scope.success) {
           const items = scopePaletteItems(scope.data);
-          const labels = { characters: 'Characters', scenery: 'Scenery', props: 'Props', audio: 'Audio' } as const;
+          const labels = {
+            characters: 'Characters',
+            scenery: 'Scenery',
+            props: 'Props',
+            audio: 'Audio',
+          } as const;
           for (const item of items) {
             const category = item.category as keyof typeof labels;
             if (!palette.palette.categories.some((entry) => entry.id === category))
-              palette.palette.categories.push({ id: category, label: labels[category], kind: 'items' });
+              palette.palette.categories.push({
+                id: category,
+                label: labels[category],
+                kind: 'items',
+              });
             palette.palette.items.push(item);
           }
         }
@@ -221,18 +206,18 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       return c.json(palette);
     })
     .get('/games/:gameId/editor/scenes', async (c) => {
-      const target = checkout(c);
+      const game = authorizedGame(c, 'game.edit');
+      const target = sceneCheckout(c.get('deps').db, game);
       c.header('Cache-Control', 'private, no-store');
-      let files;
-      try {
-        files = await listSceneDocs(target.checkout, target.path, target.game.slug ?? undefined);
-      } catch {
-        throw new HttpError(404, 'scenery_source_unavailable');
-      }
-      /* Once a scene is opened, the shared store (#1209) holds its history; the repository copy only lists the rest. */
-      const shared = listScenes(c.get('deps').db, target.game.id);
+      const db = c.get('deps').db;
+      const files = target
+        ? await listSceneDocs(target.checkout, target.path, sceneGameSlugs(db, game)).catch(() => undefined)
+        : undefined;
+      /* The shared scene history remains available while the repository checkout is offline. */
+      const shared = listScenes(db, game.id);
+      if (!files && shared.length === 0) throw new HttpError(404, 'scenery_source_unavailable');
       const ids = new Set(shared.map((scene) => scene.id));
-      const scenes = [...shared, ...files.filter((scene) => !ids.has(scene.id))].sort((a, b) =>
+      const scenes = [...shared, ...(files ?? []).filter((scene) => !ids.has(scene.id))].sort((a, b) =>
         a.id.localeCompare(b.id),
       );
       return c.json({ scenes });
@@ -280,19 +265,28 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
         url: `${prefix}/games/${encodeURIComponent(c.req.param('gameId'))}/scenery/assets/${index}${buildId ? `~build.${Buffer.from(buildId).toString('base64url')}` : selected === 'main' ? '' : `~${Buffer.from(selected).toString('base64url')}`}/${entry.sha256}/${entry.path.split('/').map(encodeURIComponent).join('/')}`,
       }));
       c.header('Cache-Control', 'private, no-store');
-      return c.json({ scene: bundle.scene, assets, ...(updatedAt ? { updatedAt } : {}) });
+      return c.json({
+        scene: bundle.scene,
+        assets,
+        ...(updatedAt ? { updatedAt } : {}),
+      });
     })
     .get('/games/:gameId/scenery/assets/:index/:hash/*', async (c) => {
       const index = c.req.param('index');
       const match = /^(\d+)(?:~(?:(build)\.)?([A-Za-z0-9_-]+))?$/u.exec(index);
       if (!match) throw new HttpError(404, 'scenery_asset_unavailable');
       const selection = match[3] ? Buffer.from(match[3], 'base64url').toString('utf8') : undefined;
-      const bundle = await source(
-        c,
-        false,
-        match[2] ? undefined : (selection ?? 'main'),
-        match[2] ? selection : undefined,
-      );
+      let bundle: { root: string; lock: AssetsLock; commit?: string };
+      if (match[3]) {
+        bundle = await source(c, false, match[2] ? undefined : selection, match[2] ? selection : undefined);
+      } else {
+        const target = checkout(c);
+        try {
+          bundle = await readGameLock(target.checkout, target.path);
+        } catch {
+          throw new HttpError(404, 'scenery_source_unavailable');
+        }
+      }
       const entry = bundle.lock.assets[Number(match[1])];
       const marker = `/scenery/assets/${index}/${c.req.param('hash')}/`;
       const pathname = new URL(c.req.url).pathname;
@@ -340,5 +334,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     });
 }
 
-const env = loadEnv('api', { OGM_ASSETS_ROOT: { kind: 'path', required: false } });
+const env = loadEnv('api', {
+  OGM_ASSETS_ROOT: { kind: 'path', required: false },
+});
 export default sceneryRoutes(env.OGM_ASSETS_ROOT);

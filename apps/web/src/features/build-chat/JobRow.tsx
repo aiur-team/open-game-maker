@@ -1,8 +1,11 @@
-import type { Job } from '@ogm/contracts';
+import type { MemberJob } from '@ogm/contracts';
 
+import { GlassButton, GlassMenuItem, GlassProgress, GlassTag } from '../../components/glass';
+
+import { budgetPauseLabel } from './job-status';
 import { formatUsage } from './units';
 
-const KIND_LABELS: Record<Job['kind'], string> = {
+const KIND_LABELS: Record<MemberJob['kind'], string> = {
   new_game: 'New game',
   feature: 'Feature',
   repair: 'Repair',
@@ -17,7 +20,7 @@ export function JobRow({
   onCancel,
   cancelAvailable = true,
 }: {
-  job: Job;
+  job: MemberJob;
   unitLabel: string;
   onOpen(): void;
   onEdit(): void;
@@ -26,30 +29,31 @@ export function JobRow({
 }) {
   const progress = job.state === 'done' ? 100 : (job.progressPercent ?? 0);
   const queuedAtReset = job.state === 'queued' && job.start === 'at_reset';
-  const phase = job.stageText ?? (job.state === 'done' ? 'Ready to try' : 'Waiting to start');
+  const phase =
+    job.state === 'queued' && job.start === 'now' && job.position !== undefined
+      ? `Waiting for a build slot: #${job.position}`
+      : (job.stageText ?? (job.state === 'done' ? 'Ready to try' : 'Waiting to start'));
 
   return (
     <li className={`build-chat-job ${job.state}`}>
-      <button className="build-chat-job-main" type="button" onClick={onOpen}>
-        <span className={`build-chat-kind ${job.kind}`}>{KIND_LABELS[job.kind]}</span>
+      <GlassMenuItem className="build-chat-job-main" onClick={onOpen}>
+        <GlassTag className={`build-chat-kind ${job.kind}`}>{KIND_LABELS[job.kind]}</GlassTag>
         <strong>{job.plan.title}</strong>
-        <span className="build-chat-job-phase">{phase}</span>
+        <span className="build-chat-job-phase">{budgetPauseLabel(job) ?? phase}</span>
         <span className="build-chat-job-progress">{progress}%</span>
-        <span className="build-chat-bar" aria-hidden="true">
-          <span style={{ width: `${progress}%` }} />
-        </span>
-        <small>{formatUsage(job.usageMicroUsd, job.reservation.amountMicroUsd, unitLabel)}</small>
-      </button>
+        <GlassProgress className="build-chat-bar" aria-hidden="true" label={job.plan.title} value={progress} />
+        <small>{formatUsage(job.usageUnits, job.reservationUnits, unitLabel)}</small>
+      </GlassMenuItem>
       {queuedAtReset ? (
         <div className="build-chat-queued-actions">
           <span>{job.startAt ? `Starts ${formatStart(job.startAt)}` : 'Starts at the daily reset'}</span>
-          <button className="tap-secondary" type="button" onClick={onEdit}>
+          <GlassButton size="sm" onClick={onEdit}>
             Edit
-          </button>
+          </GlassButton>
           {cancelAvailable ? (
-            <button className="tap-secondary" type="button" onClick={onCancel}>
+            <GlassButton size="sm" onClick={onCancel}>
               Cancel
-            </button>
+            </GlassButton>
           ) : null}
         </div>
       ) : null}

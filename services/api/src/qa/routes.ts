@@ -9,22 +9,29 @@ import { parseBody } from '../app/validate.js';
 import { parseEmailList } from '../auth/access.js';
 import { authContextFor } from '../auth/routes.js';
 import { ensureQaAccount, mintQaSession } from './account.js';
+import { healthSession } from './health-account.js';
 import { activeEnergyProbe, beginEnergyProbe, endEnergyProbe } from './energy-probe.js';
 import { cardGames } from './cards.js';
 import { deleteTicketFixtures, seedTicketFixtures } from './tickets.js';
+import { deleteTicketChatFixtures, seedTicketChatFixture, ticketChatReport } from './ticket-chat.js';
 import { deleteReviewFixtures, reviewFixtureReport, seedReviewFixtures } from './fixtures.js';
+import { beginQaReviewDaemon, endQaReviewDaemon } from './daemon-lifecycle.js';
 import { deleteVoiceFixtures, seedVoiceFixture, voiceFixtureReport } from './voice.js';
 import { deleteQaNewGame, listNewQaGames, newGameQaReport } from './unprovisioned-games.js';
 
 // The host's QA routes (#859): the QA creator account and its session (`ops/bin/ogm-qa-session`), and the fixtures a
-// prod review and voice E2Es (`gm qa review-e2e`, `gm qa voice-e2e`) seed, read back and delete on the QA game. Only the internal token reaches
+// prod review, voice and ticket chat checks (`gm qa review-e2e`, `gm qa voice-e2e`, `gm qa ticket-chat`) seed, read back and delete on the QA game. Only the internal token reaches
 // them; a user session never does.
 export const prefix = '/internal/qa';
 
 const RUN = /^[a-z0-9-]{1,40}$/u;
-const SessionBody = z.object({ email: z.string().email() }).strict();
+const SessionBody = z.object({ email: z.string().email(), provisionOnly: z.boolean().optional() }).strict();
+const HealthSessionBody = z
+  .object({ email: z.string().email(), role: z.enum(['qa', 'player', 'maker', 'admin']) })
+  .strict();
 const Base64 = z.string().min(1).max(4_000_000);
 const RunBody = z.object({ run: z.string().regex(RUN) }).strict();
+const DaemonLease = z.object({ lease: z.string().regex(/^[a-f0-9]{32}$/u) }).strict();
 const FenceBody = z.object({ owner: z.string().regex(RUN) }).strict();
 const DeleteNewGameBody = z
   .object({
@@ -50,12 +57,26 @@ const DeleteNewGameBody = z
   })
   .strict()
   .refine((body) => new Set(body.jobs).size === body.jobs.length);
+const ChatFixtureBody = z.object({ run: z.string().regex(RUN), still: Base64 }).strict();
 const FixturesBody = z
   .object({ run: z.string().regex(RUN), media: z.object({ still: Base64, clip: Base64, audio: Base64 }).strict() })
   .strict();
+const ReviewFixturesBody = FixturesBody.extend({
+  daemonLease: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/u)
+    .optional(),
+});
 
 function requireOperator(c: Context<ApiBindings>): void {
   if (!hasInternalCredential(c)) throw new HttpError(401, 'unauthenticated');
+}
+
+function requireReviewLease(c: Context<ApiBindings>): void {
+  const active = c.get('deps').qaReviewDaemonLease;
+  const supplied = c.req.header('x-ogm-qa-daemon-lease');
+  if ((active !== undefined || supplied !== undefined) && (!supplied || supplied !== active))
+    throw new HttpError(409, 'qa_daemon_lease_unavailable');
 }
 
 function run(c: Context<ApiBindings>): string {
@@ -131,7 +152,7 @@ export default new Hono<ApiBindings>()
   .get('/cards', async (c) => {
     requireOperator(c);
     c.header('cache-control', 'no-store');
-    return c.json({ games: await cardGames(c.get('deps')) });
+    return c.json({ games: await cardGames(c.get('deps'), c.req.raw.headers) });
   })
   .get('/new-games', (c) => {
     requireOperator(c);
@@ -175,32 +196,79 @@ export default new Hono<ApiBindings>()
       email: body.email,
       maintainers: parseEmailList(auth.env.OGM_MAINTAINER_EMAILS),
     });
-    const session = await mintQaSession(auth.auth, state.userId);
     c.header('cache-control', 'no-store');
+    if (body.provisionOnly) {
+      const context = await auth.auth.$context;
+      return c.json({
+        userId: state.userId,
+        email: state.email,
+        gameId: state.gameId,
+        cookieName: context.authCookies.sessionToken.name,
+      });
+    }
+    const session = await mintQaSession(auth.auth, state.userId);
     return c.json({ userId: state.userId, email: state.email, gameId: state.gameId, ...session });
+  })
+  .post('/health-session', async (c) => {
+    requireOperator(c);
+    const body = await parseBody(c, HealthSessionBody);
+    const deps = c.get('deps');
+    const auth = authContextFor(deps);
+    if (!auth) throw new HttpError(503, 'auth_unavailable');
+    const session = await healthSession(deps.db, auth.auth, {
+      ...body,
+      maintainers: parseEmailList(auth.env.OGM_MAINTAINER_EMAILS),
+    });
+    c.header('cache-control', 'no-store');
+    return c.json(session);
   })
   .post('/review-fixtures', bodyLimit({ maxSize: 12_000_000 }), async (c) => {
     requireOperator(c);
-    const body = await parseBody(c, FixturesBody);
+    const body = await parseBody(c, ReviewFixturesBody);
+    const deps = c.get('deps');
+    if (body.daemonLease !== undefined) {
+      if (body.daemonLease !== deps.qaReviewDaemonLease || !deps.qaReviewDaemon)
+        throw new HttpError(409, 'qa_daemon_lease_unavailable');
+    } else if (deps.qaReviewDaemonLease !== undefined) throw new HttpError(409, 'qa_daemon_already_running');
     const bytes = (value: string) => new Uint8Array(Buffer.from(value, 'base64'));
-    const seeded = await seedReviewFixtures(c.get('deps'), body.run, {
-      still: bytes(body.media.still),
-      clip: bytes(body.media.clip),
-      audio: bytes(body.media.audio),
-    });
+    const seeded = await seedReviewFixtures(
+      deps,
+      body.run,
+      {
+        still: bytes(body.media.still),
+        clip: bytes(body.media.clip),
+        audio: bytes(body.media.audio),
+      },
+      body.daemonLease ? deps.qaReviewDaemon : undefined,
+      body.daemonLease,
+    );
     return c.json(seeded, 201);
   })
-  .get('/review-fixtures/:run', (c) => {
+  .post('/review-daemon', async (c) => {
     requireOperator(c);
-    return c.json(reviewFixtureReport(c.get('deps'), run(c)));
+    const body = await parseBody(c, DaemonLease);
+    await beginQaReviewDaemon(c.get('deps'), body.lease);
+    return c.json({ status: 'started' }, 201);
+  })
+  .delete('/review-daemon', async (c) => {
+    requireOperator(c);
+    const body = await parseBody(c, DaemonLease);
+    await endQaReviewDaemon(c.get('deps'), body.lease);
+    return c.json({ status: 'stopped' });
+  })
+  .get('/review-fixtures/:run', async (c) => {
+    requireOperator(c);
+    return c.json(await reviewFixtureReport(c.get('deps'), run(c)));
   })
   .delete('/review-fixtures', (c) => {
     requireOperator(c);
+    requireReviewLease(c);
     deleteReviewFixtures(c.get('deps'));
     return c.json({ status: 'deleted' });
   })
   .delete('/review-fixtures/:run', (c) => {
     requireOperator(c);
+    requireReviewLease(c);
     deleteReviewFixtures(c.get('deps'), run(c));
     return c.json({ status: 'deleted' });
   })
@@ -223,6 +291,28 @@ export default new Hono<ApiBindings>()
   .delete('/ticket-fixtures/:run', (c) => {
     requireOperator(c);
     deleteTicketFixtures(c.get('deps'), run(c));
+    return c.json({ status: 'deleted' });
+  })
+  // The ticket chat check (#1417): seeded, read back for what reached the QA boundary, deleted.
+  .post('/ticket-chat-fixtures', bodyLimit({ maxSize: 6_000_000 }), async (c) => {
+    requireOperator(c);
+    const body = await parseBody(c, ChatFixtureBody);
+    const still = new Uint8Array(Buffer.from(body.still, 'base64'));
+    return c.json(await seedTicketChatFixture(c.get('deps'), body.run, still), 201);
+  })
+  .get('/ticket-chat-fixtures/:run', (c) => {
+    requireOperator(c);
+    c.header('cache-control', 'no-store');
+    return c.json(ticketChatReport(c.get('deps'), run(c)));
+  })
+  .delete('/ticket-chat-fixtures', (c) => {
+    requireOperator(c);
+    deleteTicketChatFixtures(c.get('deps'));
+    return c.json({ status: 'deleted' });
+  })
+  .delete('/ticket-chat-fixtures/:run', (c) => {
+    requireOperator(c);
+    deleteTicketChatFixtures(c.get('deps'), run(c));
     return c.json({ status: 'deleted' });
   })
   // The voice E2E's build chat (#879): seeded, read back for the stored transcript, deleted.

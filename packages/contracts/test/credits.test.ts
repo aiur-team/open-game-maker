@@ -1,6 +1,51 @@
 import { describe, expect, it } from 'vitest';
 
-import { creditsFromLock, mergeCreditsDocuments, renderCredits, type AssetsLock } from '../src/index.js';
+import {
+  contributionOf,
+  creditsFromLock,
+  mergeCreditsDocuments,
+  renderCredits,
+  type AssetsLock,
+} from '../src/index.js';
+
+it('keeps code credits for the same source with different game-local licence paths', () => {
+  const code = { name: 'Library', author: 'Author', url: 'https://example.test/library', license: 'MIT' };
+  const one = creditsFromLock({ assets: [] }, [{ ...code, licenseFile: 'vendor/LICENSE' }]);
+  const two = creditsFromLock({ assets: [] }, [{ ...code, licenseFile: 'src/LICENSE' }]);
+  expect(
+    mergeCreditsDocuments([one, two])
+      .packs.map((pack) => pack.licenseSource)
+      .sort(),
+  ).toEqual(['src/LICENSE', 'vendor/LICENSE']);
+});
+
+it('does not describe CC0 code as an asset pack', () => {
+  const text = renderCredits({ assets: [] }, [
+    {
+      name: 'Example',
+      author: 'Author',
+      url: 'https://example.test/code',
+      license: 'CC0-1.0',
+      licenseFile: 'LICENSE',
+    },
+  ]);
+  expect(text).toContain('Example — Author');
+  expect(text).not.toContain('CC0 assets from:');
+  expect(text).not.toContain('code:');
+});
+
+it('escapes markup in code attribution', () => {
+  const text = renderCredits({ assets: [] }, [
+    {
+      name: '<shader>',
+      author: 'A_B',
+      url: 'https://example.test/code',
+      license: 'MIT',
+      licenseFile: 'LICENSE',
+    },
+  ]);
+  expect(text).toContain('\\<shader\\> — A\\_B');
+});
 
 function entry(overrides: Partial<AssetsLock['assets'][number]> = {}): AssetsLock['assets'][number] {
   return {
@@ -89,5 +134,88 @@ describe('asset credits', () => {
         { version: 1, packs: [{ ...pack, attribution: 'Someone else' }] },
       ]),
     ).toThrow('inconsistent credit metadata');
+  });
+
+  // A game's credits roll is built from its lock, so every pack the lock uses appears once, with the lock's own link and
+  // licence and the words for what its files gave the game. A hand-written list would drift from the inventory.
+  it('rolls one credit per pack in the lock, with its link, licence and contribution', () => {
+    const music = {
+      pack: 'tune-pack',
+      title: 'Tune Pack',
+      licenseSource: 'LICENSE',
+      attribution: 'Tune Maker',
+      source: { label: 'Tune Maker', url: 'https://example.test/tunes' },
+    };
+    const lock = {
+      assets: [
+        entry(),
+        entry({ id: 't1:example-pack/castle@1', path: 'models/castle.glb' }),
+        entry({ id: 't1:example-pack/sprites/hero@1', path: 'hero-sheet.png' }),
+        entry({ id: 't1:tune-pack/music/theme@1', path: 'theme.ogg', license: 'CC0-1.0', credit: music }),
+        entry({ id: 't1:tune-pack/sfx/click@1', path: 'click.ogg', license: 'CC0-1.0', credit: music }),
+        entry({ id: 't1:tune-pack/fonts/round@1', path: 'round.woff2', license: 'CC0-1.0', credit: music }),
+      ],
+    };
+    const code = [
+      { name: 'Shader', author: 'Coder', url: 'https://example.test/code', license: 'MIT', licenseFile: 'LICENSE' },
+    ];
+
+    const packs = creditsFromLock(lock, code).packs;
+
+    expect(packs.map((pack) => pack.pack).sort()).toEqual(
+      [
+        ...new Set(lock.assets.map((item) => item.credit!.pack)),
+        packs.find((pack) => pack.title === 'Shader')!.pack,
+      ].sort(),
+    );
+    for (const item of lock.assets) {
+      expect(packs.find((pack) => pack.pack === item.credit!.pack)).toMatchObject({
+        license: item.license,
+        source: item.credit!.source,
+      });
+    }
+    expect(Object.fromEntries(packs.map((pack) => [pack.title, pack.contributes]))).toEqual({
+      'Example Pack': ['3D models', 'art', 'sprites'],
+      'Tune Pack': ['font', 'music', 'sound effects'],
+      Shader: ['code'],
+    });
+  });
+
+  it('names voices, animations and effects, and gives no words to an unknown file type', () => {
+    const contribution = (id: string, path: string) => contributionOf({ id, path });
+    expect(contribution('t3:game/voice/hero.hi', 'voice/hero.hi.mp3')).toBe('voices');
+    expect(contribution('t3:game/anim/rig', 'rig.glb')).toBe('animations');
+    expect(
+      contributionOf({
+        id: 't3:game/model/hero',
+        path: 'hero.glb',
+        meta: { rig: { rig_type: 'humanoid', rig_id: 'rig:0123456789ab', joint_count: 20 } },
+      }),
+    ).toBe('characters');
+    expect(
+      contributionOf({
+        id: 't3:game/audio/mystic',
+        path: 'mystic.mp3',
+        credit: { ...entry().credit!, pack: 'x:derived:kenney-music-loops' },
+      }),
+    ).toBe('music');
+    expect(contribution('t3:game/image/vfx/star', 'star.png')).toBe('effects');
+    expect(contribution('t3:game/data/level', 'level.json')).toBeUndefined();
+    // Whole words only: a pack named for animated characters still gave models, and a "blasting" sound is no sting.
+    expect(contribution('t1:kenney-animated-characters/hero@1', 'hero.glb')).toBe('3D models');
+    expect(contribution('t1:sfx/blasting@1', 'blasting.ogg')).toBe('sound effects');
+    expect(contribution('t1:kenney-voiceover-pack/hello@1', 'hello.ogg')).toBe('voices');
+    expect(contribution('t1:pack/Spritesheets/hero@1', 'Spritesheets/hero.png')).toBe('sprites');
+    expect(contribution('t3:game/audio/battle', 'battleMusic.ogg')).toBe('music');
+  });
+
+  it('unions what a pack contributed across build documents', () => {
+    const pack = creditsFromLock({ assets: [entry()] }).packs[0]!;
+    expect(
+      mergeCreditsDocuments([
+        { version: 1, packs: [{ ...pack, contributes: ['art'] }] },
+        { version: 1, packs: [{ ...pack, contributes: ['music', 'art'] }] },
+      ]).packs[0]!.contributes,
+    ).toEqual(['art', 'music']);
   });
 });

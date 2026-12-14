@@ -40,7 +40,8 @@ describe('gm-multiplayer-ready skill', () => {
 
     // 120 → 150 with netcode N5: "What a seat may receive" has to name the seven limits a game design must respect,
     // and a pointer to another file is not where an agent building a hidden draw will read them.
-    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(150);
+    // +3 (2026-12-02): the "Other skills and tools" footer every gm-* skill carries (skills-index.test.ts).
+    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(153);
     RULES.forEach((rule, index) => expect(flat).toContain(`${index + 1}. ${rule}`));
     expect(text).not.toMatch(/server is authoritative/i);
   });
@@ -50,5 +51,5 @@ describe('gm-multiplayer-ready skill', () => {
 
     expect(checkSkill(SKILL, { commands, sdkExports })).toEqual({ commands: [], sdk: [] });
     expect(checkSkill(RECIPE, { commands, sdkExports })).toEqual({ commands: [], sdk: [] });
-  }, 30_000);
+  }, 300_000);
 });

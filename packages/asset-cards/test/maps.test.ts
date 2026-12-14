@@ -3,8 +3,18 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import type { MapLayoutSpec } from '@ogm/contracts';
+
 import { buildIndex, type CardIndex, type LayoutSpecRow, type ResolvedCard } from '../src/index.js';
-import { buildMapIndex, featuresOf, layoutRow, loadMapIndex, writeMapIndex } from '../src/maps.js';
+import {
+  buildMapIndex,
+  featuresOf,
+  layoutRow,
+  loadMapIndex,
+  writeMapIndex,
+  writeMapLayouts,
+  loadMapLayout,
+} from '../src/maps.js';
 import { FIXTURE, libraryCopy } from './helpers.js';
 
 const ANNUAL = 'inspiration/profantasy-cartographers-annual';
@@ -174,9 +184,48 @@ describe('buildMapIndex', () => {
     expect(built.maps.rows[0]?.rooms).toBe(7);
     expect(built.maps.rows[0]?.size).toBe('medium');
   });
+
+  it('does not substitute another revision for the layout linked by the card', () => {
+    const document = resolved(card('example-dungeon-01'), ['derive-layout']);
+    document.map = { ...document.map!, layout_spec: { id: SPEC.id, status: 'extracted' } };
+    const other = { ...SPEC, id: 'layout:profantasy-cartographers-annual/example-dungeon-01@illustrative#9' };
+    const built = buildMapIndex(indexOf([document]), [other]);
+    expect(built.maps.rows[0]).toMatchObject({ from: 'card', layout_id: null, rooms: null });
+  });
+
+  it('does not attach a layout that the card has not linked', () => {
+    const document = resolved(card('example-dungeon-01'), ['derive-layout']);
+    document.map = { ...document.map!, layout_spec: { status: 'pending' } };
+    const built = buildMapIndex(indexOf([document]), [SPEC]);
+    expect(built.maps.rows[0]).toMatchObject({ from: 'card', layout_id: null, rooms: null });
+  });
 });
 
 describe('the map index file', () => {
+  it('caches the graph of the indexed source when another source shares its layout id', async () => {
+    const root = libraryCopy();
+    const file = new URL('../../contracts/fixtures/cards/layout-profantasy-example-dungeon.json', import.meta.url);
+    const spec = JSON.parse(readFileSync(file, 'utf8')) as MapLayoutSpec;
+    const document = resolved(card('example-dungeon-01'), ['derive-layout']);
+    const other = { ...spec, source: { ...spec.source, card_id: 't1:example/other-map@v1' } };
+    const { maps } = buildMapIndex(indexOf([document]), [spec, other]);
+
+    expect(await writeMapLayouts(root, maps, [spec, other])).toBe(1);
+    expect(await loadMapLayout(root, document.id, spec.id)).toEqual(spec);
+  });
+
+  it('caches the same graph the index selected when a layout binding is duplicated', async () => {
+    const root = libraryCopy();
+    const file = new URL('../../contracts/fixtures/cards/layout-profantasy-example-dungeon.json', import.meta.url);
+    const spec = JSON.parse(readFileSync(file, 'utf8')) as MapLayoutSpec;
+    const document = resolved(card('example-dungeon-01'), ['derive-layout']);
+    const duplicate = { ...spec, notes: 'A different graph at the same binding' };
+    const { maps } = buildMapIndex(indexOf([document]), [spec, duplicate]);
+
+    expect(await writeMapLayouts(root, maps, [spec, duplicate])).toBe(1);
+    expect(await loadMapLayout(root, document.id, spec.id)).toEqual(spec);
+  });
+
   it('round-trips through disk and reads as empty when it has never been built', async () => {
     const root = libraryCopy();
     expect((await loadMapIndex(root)).rows).toEqual([]);

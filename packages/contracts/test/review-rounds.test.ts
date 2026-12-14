@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ReviewSubmission, ReviewTrack } from '../src/review-rounds.js';
+import { PlaytestNotes, ReviewSubmission, ReviewTrack } from '../src/review-rounds.js';
 
 const base = {
   id: 'd9428888-122b-4b0e-b1c8-9f7900000001',
@@ -27,6 +27,18 @@ describe('review submissions', () => {
           { kind: 'still', ref: 'target.png', role: 'target' },
           { kind: 'still', ref: 'work.png', meta: value },
         ],
+      }).success,
+    ).toBe(true);
+  });
+  it('validates concise playtest notes on build media', () => {
+    expect(PlaytestNotes.safeParse(['controls responded']).success).toBe(true);
+    expect(PlaytestNotes.safeParse([]).success).toBe(false);
+    expect(
+      ReviewSubmission.safeParse({
+        ...base,
+        category: 'gameplay',
+        media: [{ kind: 'build', ref: 'preview-1', notes: ['controls responded'] }],
+        question: 'Does this feel clear?',
       }).success,
     ).toBe(true);
   });
@@ -75,7 +87,7 @@ describe('review submissions', () => {
       false,
     );
   });
-  it('accepts audio and stills for mock rounds while keeping later rung requirements', () => {
+  it('accepts audio for sound mocks and requires a build for gameplay mocks', () => {
     expect(
       ReviewSubmission.safeParse({
         ...base,
@@ -91,7 +103,8 @@ describe('review submissions', () => {
       media: [{ kind: 'still', ref: 'mock.png' }],
       question: 'Which?',
     };
-    expect(ReviewSubmission.safeParse(mock).success).toBe(true);
+    expect(ReviewSubmission.safeParse(mock).success).toBe(false);
+    expect(ReviewSubmission.safeParse({ ...mock, media: [{ kind: 'build', ref: 'build_1' }] }).success).toBe(true);
     expect(ReviewSubmission.safeParse({ ...mock, phase: 'build' }).success).toBe(false);
   });
   it('rejects ambiguous track phases', () => {

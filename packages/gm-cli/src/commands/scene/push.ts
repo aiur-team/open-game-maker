@@ -55,15 +55,12 @@ export const command: GmCommand = {
     validateHd2d(copy.doc);
 
     const label = typeof flags.label === 'string' ? flags.label : '';
-    const remote = sceneRemote(ctx, ticket, ref.scene);
+    const remote = sceneRemote(ctx, ticket, ref.game, ref.scene);
     const result = await withSceneLock(ref, async () => {
       if (remote) {
         // The API applies the same commit rules on the shared store, then this checkout mirrors what it holds.
         const pushed = await remote.push({ baseRev: copy.baseRev, doc: copy.doc, label });
-        if (pushed.ok) {
-          const shared = await remote.get();
-          if (shared) await writeStore(ref, shared);
-        }
+        if (pushed.ok && pushed.store) await writeStore(ref, pushed.store);
         return pushed;
       }
       const now = new Date();

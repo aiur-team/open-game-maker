@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { AgentOutboxLine, CREATOR_AUDIENCE_MARKER, decisionKeyFromMarker } from '@ogm/contracts';
@@ -12,7 +12,18 @@ const JOB_ID = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 function workspace(): string {
   const root = tempDir('gm-decide-');
   execFileSync('git', ['init', '-q'], { cwd: root });
+  mkdirSync(join(root, '.gm', 'context'), { recursive: true });
+  writeFileSync(join(root, '.gm', 'context', 'ticket'), '71');
   return root;
+}
+
+/** A `gh` that finds no comments on the ticket, so `gm decide`'s relayed-answer check never reads GitHub (#2152). */
+function noComments(root: string): { PATH: string } {
+  const bin = join(root, 'bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexit 0\n');
+  chmodSync(join(bin, 'gh'), 0o755);
+  return { PATH: `${bin}:${process.env.PATH}` };
 }
 
 async function media(root: string, count: number): Promise<string[]> {
@@ -24,6 +35,7 @@ async function media(root: string, count: number): Promise<string[]> {
       cwd: root,
     });
     ids.push(post.out[0]!);
+    if (count === 2) return [ids[0]!, ids[0]!];
   }
   return ids;
 }
@@ -60,6 +72,7 @@ async function decide(
       topic,
       '--question',
       question,
+      ...(ids.length === 2 ? ['--choice-kind', 'confirmation'] : []),
       ...options,
       '--recommend',
       'o0',
@@ -68,15 +81,24 @@ async function decide(
       ...extra,
       '--json',
     ],
-    { cwd: root },
+    { cwd: root, env: noComments(root) },
   );
 }
 
 describe('gm decide', () => {
+  it('refuses three distinct media alternatives without recording a decision', async () => {
+    const root = workspace();
+    const result = await decide(root, await media(root, 3));
+    expect(result.code).toBe(2);
+    expect(result.err.join('\n')).toContain('at least eight options');
+    expect(outboxLines(root)).toHaveLength(0);
+    expect(existsSync(join(root, 'design', 'decisions.json'))).toBe(false);
+  });
+
   it('asks with as many options as the question needs and titles the Command with its topic', async () => {
     const root = workspace();
-    // Six voices: more than the old fixed 2-5, so the option count follows the question.
-    const result = await decide(root, await media(root, 6));
+    // Eight media alternatives meet the minimum and exceed the old fixed 2-5 limit.
+    const result = await decide(root, await media(root, 8));
 
     expect(result).toMatchObject({ code: 0, err: [] });
     const printed = JSON.parse(result.out[0]!) as {
@@ -88,7 +110,7 @@ describe('gm decide', () => {
     // The marker is what puts the Command in the creator's inbox rather than the Executor's.
     expect(printed.emit_event.payload.context.long_context_markdown).toContain(CREATOR_AUDIENCE_MARKER);
     expect(printed.emit_event.payload.recommendation).toEqual({ option_id: 'o0', reason: 'The tower is vertical' });
-    expect(printed.emit_event.payload.options).toHaveLength(6);
+    expect(printed.emit_event.payload.options).toHaveLength(8);
 
     const [line] = outboxLines(root);
     expect(line!.payload).toMatchObject({ command_id: printed.command_id, topic: 'Hero jump feel' });
@@ -97,17 +119,21 @@ describe('gm decide', () => {
     ]);
   });
 
-  // aiur retires a non-blocking Command 5 minutes after its ticket has no running agent, so a creator's pick expired
-  // unseen (#669). Until aiur #7872 is deployed every creator Command is raised blocking, even without --blocking.
-  it('raises the creator Command blocking even without --blocking', async () => {
+  // gm-design-review: "Raise every pick non-blocking" (the aiur expiry behind #669 was fixed in aiur #7872), so a pick
+  // is non-blocking unless --blocking names a spend, account, licence or irreversible step; --no-blocking also parses.
+  it.each([
+    [[], false],
+    [['--no-blocking'], false],
+    [['--blocking'], true],
+  ])('raises the creator Command with %j as blocking=%s', async (extra, blocking) => {
     const root = workspace();
-    const result = await decide(root, await media(root, 2));
+    const result = await decide(root, await media(root, 2), extra);
 
     expect(result).toMatchObject({ code: 0, err: [] });
     const printed = JSON.parse(result.out[0]!) as { emit_event: { payload: Record<string, any> } };
     expect(printed.emit_event.payload.context.long_context_markdown).toContain(CREATOR_AUDIENCE_MARKER);
-    expect(printed.emit_event.payload.blocking).toBe(true);
-    expect(outboxLines(root)[0]!.payload).toMatchObject({ blocking: true });
+    expect(printed.emit_event.payload.blocking).toBe(blocking);
+    expect(outboxLines(root)[0]!.payload).toMatchObject({ blocking });
   });
 
   // Tickets parked with `gm build park --on blobs/diorama` are released by the API when the Command carrying that key is
@@ -192,6 +218,10 @@ describe('gm decide', () => {
         'Hero jump feel',
         '--question',
         'How should the hero jump?',
+        '--choice-kind',
+        'gameplay',
+        '--play-link',
+        'https://example.test/play/demo?scenario=sandbox',
         '--option',
         'a=Tight',
         '--option',
@@ -249,6 +279,14 @@ describe('gm decide', () => {
   it('accepts a playable slice as the thing the creator tries on an option', async () => {
     const root = workspace();
     const [only] = await media(root, 1);
+    const preview = join(root, 'playable.png');
+    writeFileSync(
+      preview,
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    );
     const result = await gm(
       [
         'decide',
@@ -256,6 +294,10 @@ describe('gm decide', () => {
         JOB_ID,
         '--topic',
         'Hero jump feel',
+        '--choice-kind',
+        'gameplay',
+        '--play-link',
+        'https://example.test/play/demo?scenario=sandbox',
         '--question',
         'How should the hero jump?',
         '--option',
@@ -264,6 +306,10 @@ describe('gm decide', () => {
         'b=Floaty',
         '--media',
         `a=${only}`,
+        '--preview',
+        `b=${preview}`,
+        '--playable',
+        'a=scenario=sandbox&jump=tight',
         '--playable',
         'b=scenario=sandbox&jump=floaty',
         '--recommend',

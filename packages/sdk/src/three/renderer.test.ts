@@ -67,13 +67,13 @@ describe('createRenderer', () => {
     expect(rendererSpies.compileAsync).toHaveBeenCalledWith(scene, camera);
   });
 
-  it('preserves the drawing buffer when capture mode requests it', () => {
+  it('honors the requested drawing buffer option', () => {
     const canvas = document.createElement('canvas');
 
-    createRenderer(canvas, { tier: 'low', preserveDrawingBuffer: true });
+    createRenderer(canvas, { tier: 'low', preserveDrawingBuffer: false });
 
     expect(rendererSpies.construct).toHaveBeenCalledWith(
-      expect.objectContaining({ canvas, preserveDrawingBuffer: true }),
+      expect.objectContaining({ canvas, preserveDrawingBuffer: false }),
     );
   });
 

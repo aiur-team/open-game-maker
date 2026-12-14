@@ -1,6 +1,6 @@
 # @ogm/contracts
 
-Shared runtime contracts for Open Game Maker 2000. C3 asset cards and map
+Shared runtime contracts for Open Game Maker. C3 asset cards and map
 layouts remain JSON-Schema-first; newer families are authored in Zod and emit
 committed JSON Schema.
 
@@ -21,3 +21,14 @@ pnpm --filter @ogm/contracts test
 
 `check` rejects stale generated types, stale emitted schemas, and fixtures that
 do not validate against their matching schema.
+
+## Compatibility with live builds
+
+Game-facing contracts (the game manifest and the bridge) are additive. Each game
+builds against its own pinned core, but the host validates every build with the
+latest schemas, so a removed or narrowed field breaks every live build that still
+uses it. `fixtures/live-builds/` holds the `dist/manifest.json` of each game's
+live build and one bridge handshake per pinned `SDK_PROTOCOL`;
+`test/live-builds.test.ts` fails when the host rejects any of them. To retire a
+field, keep accepting the old form (an explicit `.or()` or a default) until no live or
+pinned build uses it. A fixture changes only when its game's pin moves.

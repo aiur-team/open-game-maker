@@ -24,11 +24,23 @@ export function fitExitingLayers(container: HTMLElement): void {
 
 export type TileRects = Map<string, DOMRect>;
 
+// In landscape the opened game's panel is fixed beside the rail; a transform on its cell would re-anchor it there.
+function hasFixedPanel(cell: Element): boolean {
+  const panel = cell.querySelector(':scope > .game-cell-spotlight');
+  return panel !== null && getComputedStyle(panel).position === 'fixed';
+}
+
+// Keep transition snapshots stable while the page itself scrolls between captures.
+function documentRect(element: Element): DOMRect {
+  const rect = element.getBoundingClientRect();
+  return new DOMRect(rect.left + window.scrollX, rect.top + window.scrollY, rect.width, rect.height);
+}
+
 export function measureTiles(container: HTMLElement | null): TileRects {
   return new Map(
     [...(container?.querySelectorAll<HTMLElement>('[data-game-id]') ?? [])].map((tile) => [
       tile.dataset.gameId!,
-      tile.getBoundingClientRect(),
+      documentRect(tile),
     ]),
   );
 }
@@ -39,7 +51,7 @@ export function glideTiles(container: HTMLElement | null, before: TileRects): vo
   for (const tile of container.querySelectorAll<HTMLElement>('[data-game-id]')) {
     const old = before.get(tile.dataset.gameId!);
     if (!old) continue;
-    const next = tile.getBoundingClientRect();
+    const next = documentRect(tile);
     const dx = old.left - next.left;
     const dy = old.top - next.top;
     const sx = next.width ? old.width / next.width : 1;
@@ -47,9 +59,10 @@ export function glideTiles(container: HTMLElement | null, before: TileRects): vo
     const phoneOpening = tile.classList.contains('is-selected') && window.matchMedia('(max-width: 600px)').matches;
     if (
       (dx === 0 && dy === 0 && sx === 1 && sy === 1) ||
-      (next.bottom < 0 && old.bottom < 0) ||
-      (next.top > window.innerHeight && old.top > window.innerHeight) ||
-      !tile.animate
+      (next.bottom < window.scrollY && old.bottom < window.scrollY) ||
+      (next.top > window.scrollY + window.innerHeight && old.top > window.scrollY + window.innerHeight) ||
+      !tile.animate ||
+      hasFixedPanel(tile)
     )
       continue;
     // Keep the incoming details legible while the cell changes aspect ratio.
@@ -82,14 +95,38 @@ export function glideTiles(container: HTMLElement | null, before: TileRects): vo
   }
 }
 
-export type CoverRect = { id: string; rect: DOMRect };
+export type CoverRect = { id: string; rect: DOMRect; clipPath?: string };
+
+function coverInset(art: DOMRect, frame: DOMRect): string | undefined {
+  const edges = [
+    (frame.top - art.top) / art.height,
+    (art.right - frame.right) / art.width,
+    (art.bottom - frame.bottom) / art.height,
+    (frame.left - art.left) / art.width,
+  ];
+  if (edges.some((edge) => edge > 0))
+    return `inset(${edges.map((edge) => `${Math.max(0, edge * 100).toFixed(2)}%`).join(' ')})`;
+}
 
 export function measureCovers(container: HTMLElement | null): Map<string, CoverRect> {
   const covers = new Map<string, CoverRect>();
   for (const cell of container?.querySelectorAll<HTMLElement>('[data-game-id]') ?? []) {
     const host = cell.querySelector<HTMLElement>('.game-cover-host');
     const id = cell.dataset.gameId;
-    if (host && id) covers.set(id, { id, rect: host.getBoundingClientRect() });
+    if (!host || !id) continue;
+    // The moving host carries the art's old geometry and the crop that was visible inside the tile.
+    const art = host.closest('[data-scroll-parallax]')
+      ? host.querySelector('[data-parallax-art]:not([data-painted="false"])')
+      : null;
+    const frame = documentRect(host);
+    const artRect = art && documentRect(art);
+    if (artRect?.width && artRect.height) {
+      covers.set(id, { id, rect: artRect, clipPath: coverInset(artRect, frame) });
+    } else {
+      // Back can interrupt an opening glide while the cover is still cropped.
+      const clipPath = host.getAnimations?.().length ? getComputedStyle(host).clipPath : undefined;
+      covers.set(id, { id, rect: frame, clipPath: clipPath?.startsWith('inset(') ? clipPath : undefined });
+    }
   }
   return covers;
 }
@@ -97,14 +134,18 @@ export function measureCovers(container: HTMLElement | null): Map<string, CoverR
 // Counter the cell's FLIP so the same cover starts at its own old rectangle.
 export function glideCover(container: HTMLElement, before: TileRects, cover: CoverRect | null): void {
   if (!cover || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // One fixed panel replacing another cross-fades; a glide would leave the new panel's art empty underneath.
+  const exiting = [...container.querySelectorAll('.game-cell-exiting')];
+  if (exiting.some((layer) => getComputedStyle(layer).position === 'fixed')) return;
   const cell = [...container.querySelectorAll<HTMLElement>('[data-game-id]')].find(
     (item) => item.dataset.gameId === cover.id,
   );
   const host = cell?.querySelector<HTMLElement>('.game-cover-host');
   const oldCell = before.get(cover.id);
   if (!cell || !host || !oldCell || !host.animate) return;
-  const nextCell = cell.getBoundingClientRect();
-  const nextCover = host.getBoundingClientRect();
+  // A fixed panel's cover glides from its old place on screen; it does not ride its cell.
+  const nextCell = hasFixedPanel(cell) ? oldCell : documentRect(cell);
+  const nextCover = documentRect(host);
   if (!nextCell.width || !nextCell.height || !nextCover.width || !nextCover.height || !oldCell.width || !oldCell.height)
     return;
   // Phone cells move at their final size; only the cover changes size.
@@ -115,7 +156,13 @@ export function glideCover(container: HTMLElement, before: TileRects, cover: Cov
   const dy = (cover.rect.top - oldCell.top) / sy - (nextCover.top - nextCell.top);
   const xScale = cover.rect.width / sx / nextCover.width;
   const yScale = cover.rect.height / sy / nextCover.height;
-  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01 && Math.abs(xScale - 1) < 0.0001 && Math.abs(yScale - 1) < 0.0001)
+  if (
+    !cover.clipPath &&
+    Math.abs(dx) < 0.01 &&
+    Math.abs(dy) < 0.01 &&
+    Math.abs(xScale - 1) < 0.0001 &&
+    Math.abs(yScale - 1) < 0.0001
+  )
     return;
   const options: KeyframeAnimationOptions = { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' };
   for (const ancestor of [host.closest('.game-cover'), host.closest('.games-spotlight-media')]) {
@@ -134,8 +181,12 @@ export function glideCover(container: HTMLElement, before: TileRects, cover: Cov
   track(
     host.animate(
       [
-        { transformOrigin: 'top left', transform: `translate(${dx}px, ${dy}px) scale(${xScale}, ${yScale})` },
-        { transformOrigin: 'top left', transform: 'none' },
+        {
+          transformOrigin: 'top left',
+          transform: `translate(${dx}px, ${dy}px) scale(${xScale}, ${yScale})`,
+          clipPath: cover.clipPath,
+        },
+        { transformOrigin: 'top left', transform: 'none', clipPath: cover.clipPath ? 'inset(0)' : undefined },
       ],
       options,
     ),

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { ChatMedia } from '@ogm/contracts';
+
 import { insertChatRow, lastPhase, listSince, toMessage, updateCommand } from '../../src/build-chat/store.js';
 import { makeDeps } from '../helpers.js';
 import { JOB_ID, OTHER_JOB_ID } from './setup.js';
@@ -82,18 +84,27 @@ describe('build chat store', () => {
     expect(lastPhase(sqlite, JOB_ID)).toBe('work');
   });
 
-  it('mints media URLs at read time and never stores them', async () => {
+  it('retains usable media URLs for older web builds', async () => {
     const { sqlite } = makeDeps();
     const hash = `sha256:${'a'.repeat(64)}` as const;
+    const poster = `sha256:${'b'.repeat(64)}` as const;
     const { row } = insertChatRow(sqlite, {
       id: ULID,
       jobId: JOB_ID,
       actor: 'agent',
-      kind: 'image',
-      media: { hash, width: 64, height: 48 },
+      kind: 'clip',
+      media: { hash, posterHash: poster, width: 64, height: 48 },
     });
-    const message = await toMessage(row!, async (h) => `https://blobs.example.test/${h.slice(7, 11)}?sig=x`);
-    expect(message.media).toEqual({ url: 'https://blobs.example.test/aaaa?sig=x', width: 64, height: 48 });
+    const message = await toMessage(row!, 'https://app.example');
+    expect(message.media).toEqual({
+      id: hash,
+      url: `https://app.example/blobs/sha256/${'a'.repeat(64)}`,
+      poster_id: poster,
+      poster: `https://app.example/blobs/sha256/${'b'.repeat(64)}`,
+      width: 64,
+      height: 48,
+    });
+    expect(ChatMedia.safeParse(message.media).success).toBe(true);
     expect(JSON.stringify(row)).not.toContain('https://');
   });
 });

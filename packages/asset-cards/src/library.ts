@@ -77,8 +77,42 @@ export type LibrarySource = {
   set?: string;
   /** Packs the game already uses (`assets.lock.json`): their cards are offered too. */
   packs: readonly string[];
-  allowAiGenerated: boolean;
 };
+
+export type EditorPiece = {
+  item: EditorLibraryItem;
+  thumb: string;
+  packLabel: string;
+  set?: string;
+};
+
+/** Project a placeable card once when publishing the index. */
+export function editorPiece(card: ResolvedCard, collections: CardIndex['collections']): EditorPiece | undefined {
+  const pack = packOf(card.id);
+  if (!pack || card.card_type !== 'asset') return undefined;
+  if (card.kind !== 'sprite' && card.kind !== 'model') return undefined;
+  if (!statusAllowed(card.kind, card.status) || !card.resolved.rights.uses.includes('in-game')) return undefined;
+  const thumb = thumbOf(card, pack);
+  if (!thumb) return undefined;
+  const size = sizeOf(card);
+  const tags = tagsOf(card);
+  const collection = card.collection ? collections[card.collection] : undefined;
+  const set = card.resolved.set;
+  return {
+    item: {
+      id: card.id,
+      label: card.title.trim().slice(0, 120) || card.id,
+      pack,
+      group: groupOf(card),
+      tag: tagOf(card.title),
+      ...(size ? { size } : {}),
+      ...(tags.length > 0 ? { tags } : {}),
+    },
+    thumb,
+    packLabel: packLabel(collection?.title ?? pack),
+    ...(set !== undefined ? { set } : {}),
+  };
+}
 
 /**
  * A game's map-maker library from the card catalog, plus where each item's thumbnail lives (a path under the asset
@@ -89,34 +123,30 @@ export function editorLibrary(
   source: LibrarySource,
 ): { library: EditorLibrary; thumbs: Map<string, string> } {
   const packs = new Set(source.packs);
+  const pieces: EditorPiece[] = [];
+  for (const card of index.cards) {
+    if (!(source.set !== undefined && card.resolved.set === source.set) && !packs.has(packOf(card.id) ?? '')) continue;
+    const piece = editorPiece(card, index.collections);
+    if (piece) pieces.push(piece);
+  }
+  return libraryFromPieces(pieces, source.set);
+}
+
+/** Assemble selected pieces in index order so equal items and pack labels retain their original precedence. */
+export function libraryFromPieces(
+  pieces: Iterable<EditorPiece>,
+  set: string | undefined,
+): { library: EditorLibrary; thumbs: Map<string, string> } {
   const items: EditorLibraryItem[] = [];
   const thumbs = new Map<string, string>();
   const packLabels = new Map<string, string>();
   const inSet = new Set<string>();
-  for (const card of index.cards) {
-    const pack = packOf(card.id);
-    if (!pack || card.card_type !== 'asset') continue;
-    if (!(source.set !== undefined && card.resolved.set === source.set) && !packs.has(pack)) continue;
-    if (card.kind !== 'sprite' && card.kind !== 'model') continue;
-    if (!statusAllowed(card.kind, card.status) || !card.resolved.rights.uses.includes('in-game')) continue;
-    if (!source.allowAiGenerated && card.generation?.method === 'ai') continue;
-    const thumb = thumbOf(card, pack);
-    if (!thumb) continue;
-    thumbs.set(card.id, thumb);
-    if (source.set !== undefined && card.resolved.set === source.set) inSet.add(card.id);
-    const size = sizeOf(card);
-    items.push({
-      id: card.id,
-      label: card.title.trim().slice(0, 120) || card.id,
-      pack,
-      group: groupOf(card),
-      tag: tagOf(card.title),
-      ...(size ? { size } : {}),
-    });
-    if (!packLabels.has(pack)) {
-      const collection = card.collection ? index.collections[card.collection] : undefined;
-      packLabels.set(pack, packLabel(collection?.title ?? pack));
-    }
+  for (const piece of pieces) {
+    const { item, thumb, packLabel } = piece;
+    thumbs.set(item.id, thumb);
+    if (set !== undefined && piece.set === set) inSet.add(item.id);
+    items.push(item);
+    if (!packLabels.has(item.pack)) packLabels.set(item.pack, packLabel);
   }
   const order = new Map<string, number>(GROUPS.map((group, position) => [group.id, position]));
   /* The game's own set first within each kind: its look is the one the scene is drawn in. */
@@ -127,7 +157,7 @@ export function editorLibrary(
   const used = new Set(items.map((item) => item.group));
   return {
     library: {
-      ...(source.set ? { set: source.set } : {}),
+      ...(set ? { set } : {}),
       groups: GROUPS.filter((group) => used.has(group.id)).map((group) => ({ ...group })),
       packs: [...packLabels].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label)),
       items,
@@ -173,6 +203,24 @@ export function tagOf(title: string): string {
   const first = title.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[\s_-]+/)[0] ?? '';
   if (!/^[A-Za-z]{2,}$/.test(first)) return 'Other';
   return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
+}
+
+/** Environment and setting words carry no meaning when a card is tagged for anywhere. */
+const PLACELESS = new Set(['neutral']);
+
+/**
+ * The tags a piece shares across kinds and packs: where it belongs (`forest`, `tavern`) and its setting (`medieval`),
+ * from the card and what it inherits from its pack.
+ */
+export function tagsOf(card: ResolvedCard): string[] {
+  const tags = new Set<string>([
+    ...(card.describe?.environments ?? []),
+    ...(card.resolved.environments ?? []),
+    ...(card.describe?.settings ?? []),
+    ...(card.resolved.settings ?? []),
+  ]);
+  for (const tag of PLACELESS) tags.delete(tag);
+  return [...tags].sort();
 }
 
 /** `2D HD Zombie Rural Tileset (Smallscaleint)` → `Zombie Rural`. */

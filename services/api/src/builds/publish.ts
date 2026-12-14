@@ -3,12 +3,12 @@ import { existsSync } from 'node:fs';
 import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { creditsDocumentSchema, DesignDocSchema, gameManifestSchema } from '@ogm/contracts';
+import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema, gameDescriptionSchema } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete, precompressBuild } from '@ogm/games-host/layout';
 import { and, eq, inArray } from 'drizzle-orm';
 
-import { budgetDefaults } from '../admin/family.js';
+import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
 import { switchBranchBuild } from '../design/reapply.js';
 import { scanBuild } from '../gameplay/paid-integrations.js';
@@ -18,11 +18,19 @@ import { resolveBranch, StaleBaseRev } from '../design/store.js';
 import { isTerminal } from '../jobs/state.js';
 import { markTerminal } from '../jobs/spend-cap.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
-import { registerBuild, updateBuild } from '../releases/service.js';
+import { RightsCheckUnavailable } from '../releases/rights.js';
+import { publish, registerBuild, ReleaseError, updateBuild } from '../releases/service.js';
+import {
+  recordReleaseCheck,
+  releaseCheckActor,
+  releaseCheckEnabled,
+  skipSupersededCandidates,
+} from '../releases/release-check-store.js';
 import { withArtifactMutation } from './artifact-lock.js';
-import { BuildCacheError, completeBuildCache, sharedBuildFileUrls, storeDisplayImageBlobs } from './cache-plan.js';
-import { untarGz } from './untar.js';
+import { BuildCacheError, completeBuildCache } from './cache-plan.js';
+import { BadArchive, untarGz } from './untar.js';
 import { makeDisplayImages, type DisplayImage } from './display-images.js';
+import { hasDeclaredUiLibrary, verifyUiLibraryContents } from './ui-library.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
@@ -36,6 +44,23 @@ const stagedDir = (deps: AppDeps, jobId: string) => join(stagingRoot(deps), jobI
 const completedRoot = (deps: AppDeps) => join(deps.config.gamesRoot, '.completed');
 const displayQueue = (deps: AppDeps) => join(deps.config.gamesRoot, '.display-pending');
 const displayMarker = (deps: AppDeps, buildId: string) => join(displayQueue(deps), buildId);
+const jobLocks = new Map<string, Promise<void>>();
+
+async function withJobLock<T>(jobId: string, operation: () => Promise<T>): Promise<T> {
+  const previous = jobLocks.get(jobId) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  jobLocks.set(jobId, current);
+  await previous;
+  try {
+    return await operation();
+  } finally {
+    if (jobLocks.get(jobId) === current) jobLocks.delete(jobId);
+    release();
+  }
+}
 
 function jobRow(deps: AppDeps, jobId: string) {
   return deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
@@ -43,6 +68,14 @@ function jobRow(deps: AppDeps, jobId: string) {
 
 export function awaitsBuild(deps: AppDeps, jobId: string): boolean {
   const job = jobRow(deps, jobId);
+  if (job?.kind === 'new_game') {
+    const planner = deps.db
+      .select({ id: schema.jobTickets.issueNumber })
+      .from(schema.jobTickets)
+      .where(and(eq(schema.jobTickets.jobId, jobId), eq(schema.jobTickets.key, 'new-game-plan')))
+      .get();
+    if (planner) return false;
+  }
   return job !== undefined && (BUILD_KINDS as readonly string[]).includes(job.kind) && !isTerminal(job.state);
 }
 
@@ -57,12 +90,30 @@ export function runCompleted(deps: AppDeps, jobId: string): boolean {
 }
 
 // Unpacks the hook's archive beside the games root and swaps it in whole, replacing an earlier upload.
-export async function stageArtifact(deps: AppDeps, jobId: string, gitSha: string, archive: Buffer): Promise<void> {
+export async function stageArtifact(
+  deps: AppDeps,
+  jobId: string,
+  gitSha: string,
+  archive: Buffer,
+  checkId?: string,
+): Promise<void> {
+  return withJobLock(jobId, () => stageArtifactLocked(deps, jobId, gitSha, archive, checkId));
+}
+
+async function stageArtifactLocked(
+  deps: AppDeps,
+  jobId: string,
+  gitSha: string,
+  archive: Buffer,
+  checkId?: string,
+): Promise<void> {
+  if (!awaitsBuild(deps, jobId)) throw new BadArchive('job_not_awaiting_build');
   const temporary = join(stagingRoot(deps), `.${jobId}.${randomUUID()}`);
   try {
     await mkdir(join(temporary, 'build'), { recursive: true });
     await untarGz(archive, join(temporary, 'build'));
     await writeFile(join(temporary, 'git-sha'), gitSha);
+    if (checkId) await writeFile(join(temporary, 'check-id'), checkId);
     await rm(stagedDir(deps, jobId), { recursive: true, force: true });
     await rename(temporary, stagedDir(deps, jobId));
   } finally {
@@ -70,7 +121,8 @@ export async function stageArtifact(deps: AppDeps, jobId: string, gitSha: string
   }
 }
 
-export type PublishOutcome = { state: 'done'; buildId: string } | { state: 'failed'; reason: string } | null;
+export type PublishOutcome =
+  { state: 'done'; buildId: string } | { state: 'failed'; reason: string; errors?: string[] } | null;
 
 const publishing = new Set<string>();
 
@@ -80,6 +132,10 @@ export const isPublishing = (jobId: string) => publishing.has(jobId);
 // the job's branch to it, mark it tested, then finish the job. A failure before the switch removes the build and fails
 // the job; once the switch has committed, the branch points at the build, so it is kept and only the failure is logged.
 export async function publishStaged(deps: AppDeps, jobId: string): Promise<PublishOutcome> {
+  return withJobLock(jobId, () => publishStagedLocked(deps, jobId));
+}
+
+async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<PublishOutcome> {
   if (publishing.has(jobId) || !awaitsBuild(deps, jobId) || !existsSync(stagedDir(deps, jobId))) return null;
   let release: ReturnType<typeof releaseRuntimeFor>;
   let design: ReturnType<typeof getDesignRuntime>;
@@ -94,17 +150,24 @@ export async function publishStaged(deps: AppDeps, jobId: string): Promise<Publi
   let buildId: string | undefined;
   let target: string | undefined;
   let switched = false;
+  const checkId = await readFile(join(stagedDir(deps, jobId), 'check-id'), 'utf8').catch(() => '');
   try {
+    if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
+      throw new PublishFailure('artifact_release_gate_required');
     const staged = stagedDir(deps, jobId);
     const files = join(staged, 'build');
-    const manifest = gameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
-    if (!manifest.success) throw new PublishFailure('manifest_invalid');
+    const manifest = builtGameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
+    if (!manifest.success || !(await hasDeclaredUiLibrary(files, manifest.data.uiLibrary)))
+      throw new PublishFailure('manifest_invalid');
+    if (manifest.data.description !== undefined && !gameDescriptionSchema.safeParse(manifest.data.description).success)
+      throw new PublishFailure('manifest_invalid');
     if (!DesignDocSchema.safeParse(await readJson(join(files, 'design', 'design.json'))).success) {
       throw new PublishFailure('design_invalid');
     }
     if (!creditsDocumentSchema.safeParse(await readJson(join(files, 'credits.json'))).success) {
       throw new PublishFailure('credits_invalid');
     }
+    if (!(await verifyUiLibraryContents(files, manifest.data.uiLibrary))) throw new PublishFailure('manifest_invalid');
     const integrations = await scanBuild(files);
     if (integrations.credentials.length > 0) throw new PublishFailure('provider_credential');
     if (integrations.paid.length > 0 && !paidApisDuringGameplay(deps.db)) throw new PublishFailure('paid_integration');
@@ -135,22 +198,21 @@ export async function publishStaged(deps: AppDeps, jobId: string): Promise<Publi
         buildId: build.id,
         previousBuildId,
         sdkVersion: manifest.data.sdk,
+        privateAssets: true,
+        uiLibrary: manifest.data.uiLibrary,
       });
-      const sharedUrls = await sharedBuildFileUrls(files, [
-        'media/thumbnail.png',
-        ...(manifest.data.logo ? [manifest.data.logo] : []),
-        ...(manifest.data.loading ? [manifest.data.loading.portrait, manifest.data.loading.landscape] : []),
-      ]);
       await rename(files, buildTarget);
       await writeFile(
         join(buildTarget, '.ogm-display.json'),
         JSON.stringify({
           logo: manifest.data.logo,
+          logoInArt: manifest.data.logoInArt,
           loading: manifest.data.loading,
+          images: manifest.data.images,
+          uiLibrary: manifest.data.uiLibrary,
           genres: manifest.data.genres,
           description: manifest.data.description,
           tags: manifest.data.tags,
-          sharedUrls,
           pending: true,
         }),
       );
@@ -161,20 +223,101 @@ export async function publishStaged(deps: AppDeps, jobId: string): Promise<Publi
       switched = true;
       return { branchId: branch.id, buildId: build.id, switchTx };
     });
+    if (checkId)
+      deps.db
+        .update(schema.publishChecks)
+        .set({ buildId: published.buildId })
+        .where(eq(schema.publishChecks.id, checkId))
+        .run();
     const displayTarget = buildDir(deps.config.gamesRoot, job.gameId, published.buildId);
     scheduleDisplayImages(deps, displayTarget, displayMarker(deps, published.buildId), manifest.data);
     void precompressBuild(deps.config.gamesRoot, displayTarget).catch((error: unknown) =>
       deps.log({ event: 'build_precompress_failed', buildId: published.buildId, reason: errorName(error) }),
     );
     design.stream.publish(published.branchId, published.switchTx.transaction);
-    await updateBuild(deps, release, published.buildId, 'tested');
+    // Legacy hooks can preserve the editor's build, but cannot make it eligible for a manual release either.
+    await updateBuild(deps, release, published.buildId, checkId ? 'tested' : 'failed');
+
+    const game = deps.db
+      .select({ visibility: schema.games.visibility, releaseState: schema.games.releaseState })
+      .from(schema.games)
+      .where(eq(schema.games.id, job.gameId))
+      .get();
+    const branch = deps.db
+      .select({ name: schema.branches.name })
+      .from(schema.branches)
+      .where(eq(schema.branches.id, published.branchId))
+      .get();
+    let publishResult: 'pending' | 'published' | 'skipped' | 'skipped_private' | 'failed' =
+      checkId &&
+      game?.visibility === 'private' &&
+      game.releaseState === 'released' &&
+      branch?.name === 'main' &&
+      awaitsBuild(deps, jobId)
+        ? 'skipped_private'
+        : 'skipped';
+    let errors: string[] = [];
+    if (!checkId && game?.visibility === 'listed' && branch?.name === 'main') {
+      deps.log({
+        event: 'build_auto_publish_skipped',
+        jobId,
+        gameId: job.gameId,
+        buildId: published.buildId,
+        reason: 'legacy_hook',
+      });
+    }
+    if (checkId && branch?.name === 'main' && releaseCheckEnabled(deps)) {
+      recordReleaseCheck(deps, published.buildId, 'pending');
+      publishResult = 'pending';
+    } else if (checkId && game?.visibility === 'listed' && branch?.name === 'main') {
+      try {
+        await publish(deps, release, {
+          gameId: job.gameId,
+          buildId: published.buildId,
+          actor: releaseCheckActor,
+          requireListed: true,
+          activeJobId: jobId,
+        });
+        publishResult = 'published';
+      } catch (error) {
+        publishResult =
+          error instanceof ReleaseError && ['game_unpublished', 'job_not_active'].includes(error.code)
+            ? 'skipped'
+            : 'failed';
+        errors = gateErrors(error);
+        deps.log({
+          event: 'build_auto_publish_failed',
+          jobId,
+          gameId: job.gameId,
+          buildId: published.buildId,
+          reason: errorName(error),
+          ...(error instanceof RightsCheckUnavailable && error.cliPath ? { cliPath: error.cliPath } : {}),
+          /* The name alone hid which release gate refused (restorebound, 2026-11-29). */
+          ...(error instanceof ReleaseError ? { code: error.code, ...(error.payload ?? {}) } : {}),
+        });
+      }
+    }
+    if (checkId)
+      deps.db.update(schema.publishChecks).set({ publishResult }).where(eq(schema.publishChecks.id, checkId)).run();
+    if (publishResult === 'pending') skipSupersededCandidates(deps, published.branchId);
+
+    if (publishResult === 'failed') {
+      settle(deps, jobId, 'failed', errors);
+      return { state: 'failed', reason: 'auto_publish_failed', errors };
+    }
 
     settle(deps, jobId, 'done');
     deps.log({ event: 'build_published', jobId, gameId: job.gameId, buildId: published.buildId });
     return { state: 'done', buildId: published.buildId };
   } catch (error) {
-    const reason =
-      error instanceof PublishFailure || error instanceof BuildCacheError ? error.message : errorName(error);
+    const validationError = error instanceof PublishFailure || error instanceof BuildCacheError;
+    const reason = validationError ? error.message : errorName(error);
+    if (checkId)
+      deps.db
+        .update(schema.publishChecks)
+        .set({ publishResult: 'failed' })
+        .where(eq(schema.publishChecks.id, checkId))
+        .run();
     if (switched && buildId) {
       settle(deps, jobId, 'done');
       deps.log({ event: 'build_publish_incomplete', jobId, gameId: job.gameId, buildId, reason });
@@ -183,7 +326,7 @@ export async function publishStaged(deps: AppDeps, jobId: string): Promise<Publi
     if (target) await rm(target, { recursive: true, force: true }).catch(() => undefined);
     if (buildId) await rm(displayMarker(deps, buildId), { force: true }).catch(() => undefined);
     if (buildId) await updateBuild(deps, release, buildId, 'failed').catch(() => undefined);
-    settle(deps, jobId, 'failed');
+    settle(deps, jobId, 'failed', [validationError ? reason : 'build_publish_failed']);
     deps.log({ event: 'build_publish_failed', jobId, gameId: job.gameId, reason });
     return { state: 'failed', reason };
   } finally {
@@ -195,7 +338,9 @@ export async function publishStaged(deps: AppDeps, jobId: string): Promise<Publi
 type DisplayManifest = {
   images?: Record<string, { variants?: Record<string, string> }>;
   logo?: string;
-  loading?: { portrait: string; landscape: string };
+  logoInArt?: boolean;
+  loading?: { portrait?: string; landscape: string };
+  uiLibrary?: string;
   genres?: string[];
   description?: string;
   tags?: string[];
@@ -213,7 +358,7 @@ function scheduleDisplayImages(
   // Limit expensive encoders to one build at a time; the sweep picks up the remainder.
   if (deriving.size > 0) return;
   deriving.add(target);
-  void writeDisplayImages(deps, target, manifest)
+  void writeDisplayImages(target, manifest)
     .then(() => rm(marker, { force: true }))
     .catch((error: unknown) => deps.log({ event: 'build_display_images_failed', reason: errorName(error) }))
     .finally(() => {
@@ -263,44 +408,36 @@ async function retryDisplayImages(deps: AppDeps, attempted = new Set<string>()):
 // Publish the metadata atomically only after every referenced variant exists. Until then readers use originals.
 // The list's card art (thumbnail and logo) is published first: a build's loading screens can take the encoder many
 // minutes, and until its card art has variants every phone downloads the multi-megabyte originals.
-async function writeDisplayImages(deps: AppDeps, target: string, manifest: DisplayManifest): Promise<void> {
+async function writeDisplayImages(target: string, manifest: DisplayManifest): Promise<void> {
   const current = await readJson(join(target, '.ogm-display.json'));
   let cards =
     current && typeof current === 'object' && 'partial' in current && current.partial === true && 'images' in current
       ? (current.images as Record<string, DisplayImage>)
       : undefined;
   if (!cards) {
-    cards = await publishDisplayImages(
-      deps,
-      target,
-      manifest,
-      {},
-      await makeDisplayImages(target, manifest.logo),
-      true,
-    );
+    cards = await publishDisplayImages(target, manifest, {}, await makeDisplayImages(target, manifest.logo), true);
   }
   const rest = await makeDisplayImages(
     target,
     manifest.logo,
-    manifest.loading ? [manifest.loading.portrait, manifest.loading.landscape] : [],
-    Object.values(manifest.images ?? {}).flatMap((slot) => Object.values(slot.variants ?? {})),
+    manifest.loading
+      ? [...(manifest.loading.portrait ? [manifest.loading.portrait] : []), manifest.loading.landscape]
+      : [],
+    Object.values(manifest.images ?? {}).flatMap((slot) =>
+      Object.entries(slot.variants ?? {}).flatMap(([viewport, path]) => (viewport === 'handheld-4x3' ? [] : [path])),
+    ),
     Object.keys(cards),
   );
-  await publishDisplayImages(deps, target, manifest, cards, rest, false);
+  await publishDisplayImages(target, manifest, cards, rest, false);
 }
 
 async function publishDisplayImages(
-  deps: AppDeps,
   target: string,
   manifest: DisplayManifest,
   published: Record<string, DisplayImage>,
   fresh: Record<string, DisplayImage>,
   partial: boolean,
 ): Promise<Record<string, DisplayImage>> {
-  await withArtifactMutation(() => storeDisplayImageBlobs(deps.config.gamesRoot, target, fresh));
-  for (const image of Object.values(fresh))
-    for (const format of ['avif', 'webp', 'png'] as const)
-      for (const entry of image.sources[format]) entry.path = `/a/${entry.path.split('/').at(-1)}`;
   const images = { ...published, ...fresh };
   const temporary = join(target, `.ogm-display-${randomUUID()}.tmp`);
   try {
@@ -308,7 +445,9 @@ async function publishDisplayImages(
       temporary,
       JSON.stringify({
         logo: manifest.logo,
+        logoInArt: manifest.logoInArt,
         loading: manifest.loading,
+        uiLibrary: manifest.uiLibrary,
         genres: manifest.genres,
         description: manifest.description,
         tags: manifest.tags,
@@ -366,7 +505,7 @@ export async function sweepBuilds(deps: AppDeps, graceMs: number, now = new Date
     .all();
   await mkdir(completedRoot(deps), { recursive: true });
   for (const job of completed) {
-    if (isTerminal(job.state) || publishing.has(job.jobId)) continue;
+    if (isTerminal(job.state) || publishing.has(job.jobId) || !awaitsBuild(deps, job.jobId)) continue;
     try {
       if (existsSync(stagedDir(deps, job.jobId))) {
         await publishStaged(deps, job.jobId);
@@ -414,8 +553,15 @@ export function startBuildSweep(deps: AppDeps, options: { graceMs: number; inter
 }
 
 // A job cancelled while its build was publishing has already ended; its terminal state stands.
-function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed'): void {
+function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed', failureReasons?: readonly string[]): void {
   try {
+    // The operator polls by job ID after losing the upload response, so keep the same refusal on the job.
+    if (state === 'failed' && failureReasons && awaitsBuild(deps, jobId))
+      deps.db
+        .update(schema.jobs)
+        .set({ failureReasons: JSON.stringify(failureReasons) })
+        .where(eq(schema.jobs.id, jobId))
+        .run();
     markTerminal(lifecycle(deps), jobId, state, { deferRelease: true });
   } catch (error) {
     deps.log({ event: 'build_job_not_settled', jobId, state, reason: errorName(error) });
@@ -423,6 +569,15 @@ function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed'): void {
 }
 
 class PublishFailure extends Error {}
+
+// One line per refused item: `auto_publish_failed` alone hid restorebound's missing files for days (#1786).
+function gateErrors(error: unknown): string[] {
+  if (!(error instanceof ReleaseError))
+    return [error instanceof Error ? `${error.name}: ${error.message}` : errorName(error)];
+  const payload = error.payload;
+  const reasons = payload ? ('rights' in payload ? payload.rights : payload.verdict.reasons) : [];
+  return reasons.length ? reasons.map((r) => (r.path ? `${r.path}: ${r.detail}` : r.detail)) : [error.code];
+}
 
 async function readJson(path: string): Promise<unknown> {
   try {

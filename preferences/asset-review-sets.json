@@ -1,0 +1,15 @@
+{
+  "id": "asset-review-sets",
+  "date": "2026-12-10",
+  "quote": "for the new asset review cards, include assortments of assets, i don't want to approve every item, more so sets of 5+",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2384#issuecomment-7599734570",
+  "scope": "all",
+  "topic": "asset-review-granularity",
+  "value": "themed-sets-of-5-plus",
+  "owner_ticket": 2384,
+  "check": {
+    "kind": "review-only",
+    "reason": "Pack-watch cards are gated by the gm-pack-watch fresh check; other asset review cards need a reviewer to confirm each option is a themed set of five or more pieces."
+  },
+  "status": "active"
+}

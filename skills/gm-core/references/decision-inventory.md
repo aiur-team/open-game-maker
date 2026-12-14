@@ -7,24 +7,34 @@ defect, and so is a playable build the creator was never shown.
 
 ## The inventory
 
-One per game, in the instance repo: `docs/<slug>/decisions.json` (an array) and `docs/<slug>/decisions.md`, rendered
-from it in the same commit (grouped by area; one row per decision: id, question, options, recommendation, status,
-answer, ticket). Never edit the `.md` alone.
+One per game: `games/<slug>/docs/decisions.json` (an array) and its `decisions.md`, rendered from it in the same
+commit. The instance root's `docs/<slug>/decisions.json` is part of the same inventory. Every gate and search (`gm design
+parity`, `gm check`, `gm decide`, `gm context`, `gm work search`, `gm plan check`, the PR review check and `gm publish`
+review filtering) reads both by one rule: every game-local entry counts, then each root entry whose `id` the game-local
+file lacks. Never copy an entry across to satisfy a gate. The `gm decisions` commands read and write one file, the
+game-local one if it exists, else the root one. A games PR may only touch `games/<slug>/**`, so a games PR writes the
+game-local file. The `.md` is
+grouped by area, one row per decision, including its rationale, sources and answer date.
+Never edit the `.md` by hand. `gm decisions render` warns with the ID of each invalid entry and renders the valid
+entries; fix the warnings before relying on the page as a complete inventory.
 
 | Field | Holds |
 |---|---|
 | `id` | Stable, `<area>-<short-name>` (`enemies-first-biome`). Never reused or renumbered. |
 | `area` | `enemies`, `town`, `classes`, `combat`, `inventory-ui`, `loot`, `upgrades-progression`, `world-biomes`, `bosses`, `hud-controls`, `audio`, `story-townsfolk`, `meta-run-structure`, `look`. Add areas the genre needs (a puzzle game: `pieces`, `modes`, `scoring`). |
+| `kind`, `play_link` | For gameplay, rules, feel or controls, set `kind` and the published HTTPS build URL in `play_link`; gameplay options also need a `playable` scenario query. |
 | `question` | What the creator decides, in player words, a few words long. |
 | `why` | What it changes in play, one line. |
-| `options[]` | `{label, media}` or `{label, media_needed}`: `media` is a path or URL to the still, clip, audio or playable; `media_needed` says what to make before it can be asked. |
+| `options[]` | `{label, media}` or `{label, media_needed}`: `media` names the still, clip, audio or playable; audio must be a workspace file so it can be checked before raising. `media_needed` says what to make before it can be asked. |
 | `recommendation` | The option label the agent would ship, and why in one line. |
 | `sources[]` | Where it came from: a New Game form field, a privacy-safe summary of the conversation (never the raw words), a ticket, a doc path. |
 | `ticket` | The ticket that builds it; `null` until one exists. |
 | `phase` | The approval rung represented by a `review/decisions.json` screen target or answered ticket decision: `mock`, `prototype`, `build`, or `polish`. Creative prototype PRs require `mock` or later; build PRs require `prototype` or later. |
 | `status` | `open` (not yet asked) → `asked` (a Command is raised) → `answered` (the creator picked) or `defaulted` (the recommendation stands after silence; a later answer still wins). |
-| `answer`, `answered_at` | The picked label plus any note; ISO time. `null` until then. |
+| `answer`, `answered_at` | The picked label plus any note; ISO time or a historical date. `null` until then. |
+| `answer_source` | For a chat, ticket or voice answer: the link to the creator's message; `answer` holds his words. |
 | `reuse` | Optional, once a round is approved: `{paths, generator?, notes?}`, the files and folders it left to build on, the script that made them, and how to extend them. `gm context` points later tickets at them. |
+| `parity_exception` | Optional, only on an `answered` entry whose `answer` holds the creator's own words: `{screen, parts?, regions?, quote}`. `gm design parity` blanks those `data-part` boxes, or `{size: "390x844", x, y, w, h}` regions, on both sides before scoring and prints the id and quote; part positions still must match. `quote` must appear in `answer`, so an agent cannot excuse a gap on its own say. Example: Blobs versus-play keeps the game's blobs and faces in `board-p1`, `board-p2` and `next`. |
 
 ```json
 { "id": "enemies-first-biome", "area": "enemies", "question": "Which enemies in the first biome?",
@@ -51,44 +61,59 @@ Other records stay what they are: `design/decisions.json` (the Commands `gm deci
 (approved look targets), `design/feedback.json` (rejections) and the spec's decision log (what the design conversation
 settled; each settled item enters the inventory as `answered`).
 
+In `review/decisions.json`, set a screen's `target` to `null` while its approved artwork is pending. List retired
+target paths relative to the game root in the top-level `retired_targets` array, for example
+`{"screens":{"play":{"target":null}},"retired_targets":["design/old-play.png"]}`. Retired paths cannot be
+used as screen targets or passed to `gm look sheet --target`.
+
+## Host-owned screens
+
+A game never decides these: no inventory entry, Command, mock or `review/decisions.json` screen for them. The OGM host
+draws them for every game (`gm-ui-hud`; host menu design: core #2155).
+
+- pause
+- settings
+- save
+- bug report
+- leave
+
+The look commands and `gm decisions check` refuse a `review/decisions.json` that lists one.
+
 ## Who writes it
 
 1. **Planning.** For a new game the Executor writes the inventory from the form, the conversation and every ticket's
-   spec before queueing tickets (`gm-new-game-plan`). For a feature on an existing game, whoever scopes it adds the
+   spec before queueing tickets (`gm-new-game`, `references/planning.md`). For a feature on an existing game, whoever scopes it adds the
    feature's decisions first (`gm-scope-options`). Each ticket body lists its ids under `## Creator decisions`.
-2. **Building.** At the start of a ticket, raise each of its `open` decisions as a non-blocking Command with media on
-   every option: one decision per Command, or one multi-question Command when the creator judges each option
-   separately (like or dislike each enemy). Default to letting the creator pick several (like or dislike each option);
-   a single pick only when the options truly exclude each other (creator, 2026-11-20: "i should be able to pick
-   multiple, i like all 3"). Motion media (clips, GIFs) is a short seamless loop that plays muted on its own.
-   Options for a screen or layout are rendered mocks of the real screen in the game's look (gm-image-mock), never
-   bare layout sketches ("these are very boring. render as a mock first"). Set `status: asked`, build the recommendation, and continue. A decision
-   you discover while building goes into the inventory first, then is raised the same way.
+2. **Building.** At the start of a ticket, raise each of its `open` decisions (`gm decisions raise <id>`) as a
+   non-blocking Command with media on every option, set it `asked`, build the recommendation, and continue. A decision
+   you discover while building goes into the inventory first, then is raised the same way. What the options show and
+   how the round is posted: `gm-design-review`.
 3. **Answers.** The worker that receives the answer writes `answered`, `answer` and `answered_at` in its next PR, and
    `reuse` when the answer approves work later tickets should extend (`--reuse`, `--generator`, `--reuse-note`). The
    Executor writes `defaulted` when it applies a provisional default.
+4. **Chat answers.** When the creator settles a decision in a game chat, a ticket conversation or a voice reply
+   (#2151, 2026-12-07: an answer left in the transcript was asked again), record it at once:
+   `gm decisions answer <id> [<option>] --quote "<his words>" --source <link to the message> [--at <time said>]`. It
+   writes `answer` (his words, verbatim), `answer_source` and `answered_at`, from `open`, `asked` or `defaulted`; an
+   `answered` entry is refused. Quote only what the creator wrote or said, never a paraphrase or an inferred pick. A
+   chat answer with no inventory entry yet gets its entry added first (as in planning, with `sources` naming the
+   message), then the command above; run `gm decisions check` after the edit.
+5. **Repeated requests.** A creator request for something already ticketed (`gm work search <topic>`) is added as a
+   comment on that ticket, quoting the request with its source; never file a second ticket.
+
+## Answered is final
+
+Kevin, 2026-12-06: "we have a big duplicate work problem" (a music round re-asked Goblin Cellar's dungeon music after
+he had picked Cluster B and Silencia). Before raising any creator Command, read the game's inventory (resolved as
+above) and the ticket's relay comments. An `answered` entry is never asked again unless the creator ticked Re-review.
+`gm decide --decision <id>` and `gm decisions raise` refuse an answered id or the exact same question (`gm decide
+--revisit` is for Re-review only), and `gm decide` warns when its topic matches an answered entry's area; a reworded
+question is caught only by its id, so always pass `--decision`. The same question is also refused when the creator
+answered it in the app (a Command in `design/decisions.json` with an answered `.gm/inbox/commands/<id>.json`) or the
+relay recorded his pick on the ticket (an `## Answered decision` comment); the refusal quotes the answer and its source. A proof or rerun round shows the kept
+picks as fixed and asks only about new options, saying so in the question.
 
 ## Prototype review
 
-Every playable build that changes what the creator can do or see reaches them as a prototype review, raised by the
-worker as a non-blocking review Command (the first walk-around demo counts). Its body:
-
-```md
-## Prototype review
-Play: <play link>   Clip: <phone-playable MP4>
-**Works now:** move with the stick, enter the shop, open the chest
-**Known limitations:** no attacking, no walk animation, no setting yet
-**Weigh in on:** enemies-first-biome, town-shop-building, inventory-ui-grid
-```
-
-- **Play** opens the game's editor in the app with that build selected and started in the reviewed slice,
-  `<app origin>/g/<gameId>?mode=edit&build=<buildId>&scenario=<name>`. The scenario is one the game declares
-  (`GameModule.scenarios`: a named start state that skips the title and menus); add one for each slice you build. The
-  review card embeds the same build and scenario (`/g/<gameId>/play?build=<buildId>&scenario=<name>`), so the creator
-  plays it in place. `gm check` fails a Play link with no scenario, and `gm review post` a build item without one.
-  Never the games-host build URL (`/g/<gameId>/<buildId>/`): it takes the home-screen app out to the browser.
-- **Works now** and **Known limitations** are checked in that build, not copied from the ticket. A limitation the
-  creator would hit in the first minute is always listed.
-- **Weigh in on** names 3–6 inventory ids this build makes judgeable, each raised as its own decision.
-- Put the same section in the PR body; a PR with no creator-visible change writes `Prototype review: none`.
-- Ship the recommendation meanwhile. The build is not delivered until its review is raised.
+Every playable build that changes what the creator can do or see reaches them as a prototype review; its format,
+Play link rules and the needs-changes paths are in `gm-design-review`.

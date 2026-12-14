@@ -76,7 +76,7 @@ for (const [device, viewport] of Object.entries(landscapes)) {
     await page.route('**/api/v1/jobs?gameId=*', (route) => route.fulfill({ json: { jobs: [] } }));
     await page.route('**/api/v1/budget/status', (route) => route.fulfill({ json: { unitLabel: 'coins' } }));
     await page.route('**/api/v1/games/*/commands', (route) => route.fulfill({ json: { commands } }));
-    await page.route('**/api/v1/me/commands', (route) =>
+    await page.route('**/api/v1/me/commands**', (route) =>
       route.fulfill({
         json: { commands: commands.map((command) => ({ ...command, game_id: 'g_2', game_title: 'Goblin Cellar' })) },
       }),
@@ -87,30 +87,35 @@ for (const [device, viewport] of Object.entries(landscapes)) {
     const spotlight = page.locator('.games-spotlight');
     const cover = spotlight.locator('.games-spotlight-media');
     const close = page.getByRole('button', { name: 'Close game' });
-    // Exercise the same fixed notice element as the review feed while the detail is open.
-    await page.evaluate(() => {
-      const notice = document.createElement('button');
-      notice.className = 'worker-tracker-toast worker-tracker-game-toast';
-      notice.textContent = 'New review ready';
-      document.body.append(notice);
-    });
-    const notice = page.getByRole('button', { name: 'New review ready' });
     await expect(spotlight.getByRole('heading', { name: 'Goblin Cellar' })).toBeInViewport({
       ratio: 1,
       timeout: 60_000,
     });
     await expect(page.getByRole('button', { name: 'New game' })).toHaveCount(0);
-    await expectApart(close, cover);
-    await expectApart(close, notice);
-    await expectApart(close, page.locator('.studio-library-volume button'));
     expect(
       await close.evaluate((element) => {
         const box = element.getBoundingClientRect();
         return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
       }),
     ).toBe(true);
-    expect((await spotlight.boundingBox())!.height).toBeLessThanOrEqual(viewport.height * 0.71);
-    await expect(page.locator('[data-game-id]:not(.is-selected) .game-tile').first()).toBeInViewport();
+    await expect(spotlight.getByRole('button', { name: 'Play', exact: true })).toBeInViewport({ ratio: 1 });
+    if (viewport.height < 600) {
+      // Kevin, approved 2026-12-01: on a phone held sideways the opened game fills the screen, details on the left,
+      // cover on the right. The menu stays reachable over it ("make menu accessible from game select").
+      expect(await spotlight.boundingBox()).toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+      const [copy, media] = [
+        (await spotlight.locator('.games-spotlight-copy').boundingBox())!,
+        (await cover.boundingBox())!,
+      ];
+      expect(copy.x + copy.width).toBeLessThanOrEqual(media.x + 1);
+      for (const control of [page.getByRole('button', { name: 'Menu', exact: true })]) {
+        await expect(control).toBeVisible();
+        await expectApart(close, control);
+      }
+    } else {
+      // A tablet keeps the cover rail beside the opened game, with the next game always on screen.
+      await expect(page.locator('[data-game-id]:not(.is-selected) .game-tile').first()).toBeInViewport();
+    }
     const session = await page.context().newCDPSession(page);
     try {
       const { data } = await session.send('Page.captureScreenshot', { format: 'png', fromSurface: true });
@@ -120,22 +125,33 @@ for (const [device, viewport] of Object.entries(landscapes)) {
     }
     await close.click();
     await expect(spotlight).toHaveCount(0);
-    await notice.evaluate((element) => element.remove());
-    await page.goto('/all?spotlight=g_2', { waitUntil: 'domcontentloaded' });
 
-    // the rest of the list and Play stay reachable
-    const play = spotlight.getByRole('button', { name: 'Play Goblin Cellar' });
-    await play.scrollIntoViewIfNeeded();
-    await expect(play).toBeInViewport();
-    await page.locator('.studio-library-volume button').press('Shift+F10');
-    await page.getByRole('button', { name: 'Decisions: 3' }).click();
-    await expect(page.getByRole('button', { name: 'Blobs character voices, Goblin Cellar' })).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await close.click();
-    await expect(spotlight).toHaveCount(0);
+    // With the game closed the menu and its decisions are back.
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('button', { name: 'Tasks, 3 open' }).click();
+    await expect(page.getByRole('button', { name: /^Which character voices/ })).toBeVisible();
   });
 }
+
+test('keeps the landscape game Play button clear of the pinned Executor chat', async ({ page }) => {
+  await mockGamesRoutes(page);
+  await page.route('**/api/v1/me/executor/thread', (route) =>
+    route.fulfill({ json: { conversation_id: 'conv', can_send: true } }),
+  );
+  await page.route('**/api/v1/me/executor/thread/messages?**', (route) =>
+    route.fulfill({ json: { messages: [], next_after: 0, queued: [] } }),
+  );
+  await page.setViewportSize(landscapes.iPad);
+  await page.goto('/all?spotlight=g_2', { waitUntil: 'domcontentloaded' });
+  const bar = page.locator('.executor-chat-bar');
+  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  await expect(bar).toBeVisible();
+  for (const viewport of [landscapes.iPad, { width: 1280, height: 800 }, landscapes['844 phone']]) {
+    await page.setViewportSize(viewport);
+    await play.click({ trial: true });
+    await expectApart(play, bar);
+  }
+});
 
 async function expectApart(a: Locator, b: Locator) {
   const [x, y] = [(await a.boundingBox())!, (await b.boundingBox())!];

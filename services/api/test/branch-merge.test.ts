@@ -12,7 +12,6 @@ import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helper
 
 const now = '2026-11-01T20:30:00.000Z';
 const ids = {
-  family: 'f_01K8Z6Y7X8P9Q0R1S2T3V4W5X6',
   creator: 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X7',
   other: 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X8',
   game: 'g_01K8Z6Y7X8P9Q0R1S2T3V4W5X9',
@@ -24,7 +23,6 @@ const creator: TestUser = {
   kind: 'user',
   userId: ids.creator,
   email: 'creator@example.test',
-  familyId: ids.family,
   platformRole: 'none',
   capability: 'creator',
 };
@@ -32,7 +30,6 @@ const other: TestUser = {
   kind: 'user',
   userId: ids.other,
   email: 'other@example.test',
-  familyId: ids.family,
   platformRole: 'none',
   capability: 'creator',
 };
@@ -91,21 +88,9 @@ async function setup() {
   const deps = makeDeps();
   installUsers(deps, [creator, other]);
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.creator, createdAt: now })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values([
-      { familyId: ids.family, userId: ids.creator, role: 'owner', capability: 'creator', joinedAt: now },
-      { familyId: ids.family, userId: ids.other, role: 'member', capability: 'creator', joinedAt: now },
-    ])
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.creator,
       title: 'Merge fixture',
       visibility: 'private',
@@ -418,6 +403,6 @@ describe('branch merge routes', () => {
       headers: { ...asUser(ids.other), 'content-type': 'application/json' },
       body: JSON.stringify({ sourceBranchId: context.branch.id }),
     });
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
   });
 });

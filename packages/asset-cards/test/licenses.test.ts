@@ -84,6 +84,32 @@ describe('licence table', () => {
     });
   });
 
+  it('keeps Tiny Swords redistribution in builds and processing local', () => {
+    expect(licenseFor('LicenseRef-pixelfrog-free')).toMatchObject({
+      processing: 'local-only',
+      ceiling: { redistribution: 'in-build', attribution: null },
+    });
+    expect(licenseFor('LicenseRef-pixelfrog-enemy')).toMatchObject({
+      processing: 'local-only',
+      ceiling: { audience: 'private', redistribution: 'none' },
+    });
+  });
+
+  it('has unconfirmed Creative Commons rows for the Black Friday packs, with credit and no derivatives under ND', () => {
+    const all = ['in-game', 'placeholder', 'derive-layout', 'style-reference', 'vision-input'];
+    for (const [id, uses] of [
+      ['CC-BY-4.0', all],
+      ['CC-BY-SA-4.0', all],
+      ['CC-BY-ND-4.0', ['in-game', 'placeholder', 'vision-input']],
+    ] as const) {
+      const row = licenseFor(id);
+      expect(row?.ceiling, id).toMatchObject({ uses, audience: 'public', redistribution: 'free' });
+      expect(row?.ceiling.attribution, id).toContain(id.replace('CC-', 'CC ').replace(/-4\.0$/, ' 4.0'));
+      expect(row?.processing, id).toBe('local-only');
+      expect(row?.confirmed, id).toBeUndefined();
+    }
+  });
+
   it('gives each confirmed row its ceiling through the rights engine, and each unconfirmed row only the strict default', () => {
     for (const row of LICENSES) {
       const effective = effectiveRights(basisFor(row));

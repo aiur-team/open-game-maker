@@ -95,17 +95,17 @@ const routes = new Hono<ApiBindings>()
     requireCommitService(c);
     const deps = c.get('deps');
     const game = deps.db
-      .select({ familyId: schema.games.familyId })
+      .select({ id: schema.games.id })
       .from(schema.games)
       .where(eq(schema.games.id, c.req.param('id')))
       .get();
     if (game === undefined) throw new HttpError(404, 'game_not_found');
 
+    // With no families (core#2272) any account may touch any game's history, so every account's name and email is
+    // scrubbed from every game's commits.
     const profiles = deps.db
       .select({ name: schema.user.name, email: schema.user.email })
-      .from(schema.familyMembers)
-      .innerJoin(schema.user, eq(schema.familyMembers.userId, schema.user.id))
-      .where(eq(schema.familyMembers.familyId, game.familyId))
+      .from(schema.user)
       .orderBy(asc(schema.user.name))
       .all();
     const terms = [

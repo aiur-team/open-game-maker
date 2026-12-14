@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { getChatRuntime } from '../../src/build-chat/routes.js';
 import { insertChatRow, listSince } from '../../src/build-chat/store.js';
-import { as, chatJob, jobTable, JOB_ID, makeChatApp } from './setup.js';
+import { as, chatJob, jobTable, JOB_ID, makeChatApp, users } from './setup.js';
 
 const url = (path = '') => `/api/v1/jobs/${JOB_ID}/chat${path}`;
 const json = { 'content-type': 'application/json' };
@@ -17,13 +17,14 @@ function sse(response: Response) {
   let buffer = '';
   const field = (block: string, name: string) => new RegExp(`^${name}: ?(.*)$`, 'm').exec(block)?.[1] ?? '';
   return {
-    async next(): Promise<Frame> {
+    async next(includeBoundary = false): Promise<Frame> {
       for (;;) {
         const end = buffer.indexOf('\n\n');
         if (end !== -1) {
           const block = buffer.slice(0, end);
           buffer = buffer.slice(end + 2);
           if (block.startsWith(':')) continue;
+          if (!includeBoundary && field(block, 'event') === 'replay-boundary') continue;
           return {
             id: field(block, 'id'),
             event: field(block, 'event'),
@@ -65,6 +66,50 @@ function recordingAiur() {
 }
 
 describe('build chat routes', () => {
+  it('stops an open chat stream when its creator is demoted', async () => {
+    const { app, deps } = await makeChatApp();
+    let creator = true;
+    deps.registry.principalResolvers = [
+      async (c) => {
+        c.set('agentAuthenticated', true);
+        return { ...users.owner, capability: creator ? 'creator' : 'player' };
+      },
+    ];
+    const response = await app.request(url(), { headers: as('owner') });
+    expect(response.status).toBe(200);
+    const stream = sse(response);
+    creator = false;
+    insertChatRow(deps.sqlite, {
+      jobId: JOB_ID,
+      actor: 'agent',
+      kind: 'text',
+      text: 'private reply',
+      at: new Date().toISOString(),
+    });
+    getChatRuntime(deps).hub.publish(JOB_ID);
+    await expect(stream.next()).rejects.toThrow('stream ended');
+  });
+  it('keeps legacy media URLs in the messages route for deployed web builds', async () => {
+    const { app, deps } = await makeChatApp();
+    const hash = `sha256:${'a'.repeat(64)}` as const;
+    const poster = `sha256:${'b'.repeat(64)}` as const;
+    insertChatRow(deps.sqlite, {
+      jobId: JOB_ID,
+      actor: 'agent',
+      kind: 'clip',
+      media: { hash, posterHash: poster, width: 64, height: 48 },
+    });
+
+    const response = await app.request(url('/messages'), { headers: as('owner') });
+    expect(response.status).toBe(200);
+    const page = (await response.json()) as { messages: { media?: Record<string, unknown> }[] };
+    expect(page.messages[0]?.media).toMatchObject({
+      id: hash,
+      url: `https://app.example.test/blobs/sha256/${'a'.repeat(64)}`,
+      poster_id: poster,
+      poster: `https://app.example.test/blobs/sha256/${'b'.repeat(64)}`,
+    });
+  });
   it('stores a creator post and mirrors it to the job ticket through the aiur client', async () => {
     const aiur = recordingAiur();
     const { app, deps } = await makeChatApp(jobTable(chatJob()), aiur.client);
@@ -98,7 +143,7 @@ describe('build chat routes', () => {
   });
 
   it.each([
-    ['another family member', 'sibling', 403],
+    ['another maker (private game)', 'sibling', 404],
     ['a player', 'player', 403],
   ] as const)('refuses %s', async (_label, user, status) => {
     const { app } = await makeChatApp();
@@ -198,6 +243,7 @@ describe('build chat routes', () => {
     expect(response.headers.get('content-type')).toContain('text/event-stream');
     const stream = sse(response);
     try {
+      expect(await stream.next(true)).toEqual({ id: '', event: 'replay-boundary', data: 3 });
       expect(await stream.next()).toEqual({
         id: '3',
         event: 'message',
@@ -221,6 +267,55 @@ describe('build chat routes', () => {
       insertChatRow(deps.sqlite, { jobId: JOB_ID, actor: 'agent', kind: 'text', text });
     const response = await app.request(url(), { headers: { ...as('owner'), 'last-event-id': '1' } });
     expect((await readFrames(response, 1)).map((frame) => frame.data.text)).toEqual(['two']);
+  });
+
+  it('releases stream capacity when a client cancels immediately', async () => {
+    const { app, deps } = await makeChatApp();
+    for (let index = 0; index < 12; index++) {
+      const response = await app.request(url(), { headers: as('owner') });
+      expect(response.status).toBe(200);
+      await response.body!.cancel();
+    }
+    expect(getChatRuntime(deps).hub.canSubscribe(JOB_ID)).toBe(true);
+  });
+
+  it('reserves capacity before an unread boundary can block the stream', async () => {
+    const { app } = await makeChatApp();
+    const responses: Response[] = [];
+    try {
+      const batch = await Promise.all(Array.from({ length: 11 }, () => app.request(url(), { headers: as('owner') })));
+      responses.push(...batch.filter((response) => response.status === 200));
+      expect(responses).toHaveLength(10);
+      expect(batch.filter((response) => response.status === 503)).toHaveLength(1);
+    } finally {
+      await Promise.all(responses.map((response) => response.body!.cancel()));
+    }
+    const recovered = await app.request(url(), { headers: as('owner') });
+    expect(recovered.status).toBe(200);
+    await recovered.body!.cancel();
+  });
+
+  it('ends an open stream when the caller loses creator access', async () => {
+    const { app, deps } = await makeChatApp();
+    let capability: 'creator' | 'player' = 'creator';
+    deps.registry.principalResolvers.unshift(async (c) => {
+      c.set('agentAuthenticated', true);
+      return { ...users.owner, capability };
+    });
+    insertChatRow(deps.sqlite, { jobId: JOB_ID, actor: 'agent', kind: 'text', text: 'before' });
+    const stream = sse(await app.request(url(), { headers: as('owner') }));
+    expect((await stream.next()).data.text).toBe('before');
+    capability = 'player';
+    insertChatRow(deps.sqlite, { jobId: JOB_ID, actor: 'agent', kind: 'text', text: 'after' });
+    getChatRuntime(deps).hub.publish(JOB_ID);
+    await expect(stream.next()).rejects.toThrow('stream ended');
+  });
+
+  it('streams a creator scope chat before its game row exists', async () => {
+    const { app, deps } = await makeChatApp(jobTable(chatJob({ kind: 'scope' })), undefined, false);
+    insertChatRow(deps.sqlite, { jobId: JOB_ID, actor: 'agent', kind: 'text', text: 'draft' });
+    const stream = sse(await app.request(url(), { headers: as('owner') }));
+    expect((await stream.next()).data.text).toBe('draft');
   });
 
   it('shows a creator post on the open stream', async () => {

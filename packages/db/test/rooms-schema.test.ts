@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
-import { families, games, roomMembers, rooms } from '../src/schema/index.js';
+import { games, roomMembers, rooms } from '../src/schema/index.js';
 
 function migratedDb() {
   const opened = openDb(':memory:');
@@ -11,13 +11,9 @@ function migratedDb() {
 }
 
 function insertGame(db: ReturnType<typeof migratedDb>['db']) {
-  db.insert(families)
-    .values({ id: 'f-1', name: 'Household', ownerUserId: 'u-owner', createdAt: '2026-11-01T00:00:00.000Z' })
-    .run();
   db.insert(games)
     .values({
       id: 'g-1',
-      familyId: 'f-1',
       ownerId: 'u-owner',
       title: 'Castle Game',
       visibility: 'private',

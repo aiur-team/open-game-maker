@@ -5,7 +5,7 @@ steps:
     outcome: A Linux host runs OGM as one normal user through systemd user units.
     preconditions: A Debian or Ubuntu x86_64 machine with about 100 GB free.
     agent_prompt: &agent_prompt |-
-      You are setting up Open Game Maker 2000 on this machine for me. Clone `https://github.com/its-everdred/open-game-maker-2000` (I have access) if it is not at `~/games/open-game-maker-2000`, read `SETUP.md` at its root, and do **step {{N}}, {{title}}**, sub-steps in order. Run each step's Check before moving on. Stop when you reach a hand step and print it for me exactly as written (sudo, browser sign-ins and consoles are mine); continue after I say done. Never add a provider API key, never authorise spending, never print a secret, and never commit anything under `assets-local/` or `~/.config/ogm`. Report each sub-step as done, skipped (why) or blocked (what you need from me).
+      You are setting up Open Game Maker on this machine for me. Clone `https://github.com/its-everdred/open-game-maker` (I have access) if it is not at `~/games/open-game-maker-2000`, read `SETUP.md` at its root, and do **step {{N}}, {{title}}**, sub-steps in order. Run each step's Check before moving on. Stop when you reach a hand step and print it for me exactly as written (sudo, browser sign-ins and consoles are mine); continue after I say done. Never add a provider API key, never authorise spending, never print a secret, and never commit anything under `assets-local/` or `~/.config/ogm`. Report each sub-step as done, skipped (why) or blocked (what you need from me).
 
       {{hand_list}}
     substeps:
@@ -17,7 +17,7 @@ steps:
         cites: [ops/bin/ogm-host-setup.sh]
       - kind: run
         text: Clone OGM at the path expected by the Drive worker.
-        command: git clone https://github.com/its-everdred/open-game-maker-2000 ~/games/open-game-maker-2000
+        command: git clone https://github.com/its-everdred/open-game-maker ~/games/open-game-maker-2000
         writes: [~/games/open-game-maker-2000]
         check: git -C ~/games/open-game-maker-2000 log -1
         cites: [scripts/py/drive-sync/README.md]
@@ -100,9 +100,10 @@ steps:
           pnpm --filter @ogm/config build
           for unit in api rooms games voice-host intake backup drive-sync; do pnpm --filter @ogm/config exec ogm-env-init "$unit"; done
           cp services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-commit.env
-          # Fill OGM_API_PORT=4300, OGM_COMMIT_PORT=4301,
+          # Fill OGM_API_PORT=4300, OGM_PUBLIC_API_PORT=4306, OGM_COMMIT_PORT=4301,
           # OGM_ROOMS_PORT=4302, OGM_GAMES_PORT=<unused-loopback-port>,
           # OGM_VOICE_PORT=40400, and OGM_VOICE_INTERNAL_PORT=40401.
+          # Set OGM_API_INTERNAL_URL=http://127.0.0.1:4300 in games.env.
           # Optional: OGM_ROOMS_SEAT_RECONNECT_SEC=60 in rooms.env (default 30).
           # Fill OGM_DATA_DIR=~/.local/share/ogm/data,
           # OGM_BLOB_ROOT=~/.local/share/ogm/blobs,
@@ -228,6 +229,33 @@ steps:
         writes: [~/.config/ogm/env/api.env, ~/.config/ogm/env/ogm-commit.env]
         check: grep -l '^OGM_INTERNAL_TOKEN=' ~/.config/ogm/env/*.env lists both files
         cites: [docs/ops/runbook.md, .env.example]
+      - kind: run
+        text: Set the same independently generated OGM_ARTIFACT_PROOF_SECRET in api.env and games.env to enable authenticated asset byte requests.
+        command: |-
+          node <<'NODE'
+          const { readFileSync, lstatSync, writeFileSync, chmodSync } = require('node:fs');
+          const { randomBytes } = require('node:crypto');
+          const { homedir } = require('node:os');
+          const { join } = require('node:path');
+          const files = ['api.env', 'games.env'].map(name => join(homedir(), '.config/ogm/env', name));
+          const rows = files.map(path => {
+            if (!lstatSync(path).isFile()) throw new Error('Expected an ordinary env file');
+            const text = readFileSync(path, 'utf8');
+            const values = [...text.matchAll(/^OGM_ARTIFACT_PROOF_SECRET=(.*)$/gm)].map(match => match[1].trim()).filter(Boolean);
+            if (values.length > 1) throw new Error('Duplicate artifact proof secrets');
+            return { path, text, value: values[0] };
+          });
+          if (rows[0].value && rows[1].value && rows[0].value !== rows[1].value) throw new Error('Artifact proof secrets differ');
+          const secret = rows[0].value || rows[1].value || randomBytes(32).toString('hex');
+          for (const row of rows) {
+            const text = row.text.replace(/^OGM_ARTIFACT_PROOF_SECRET=.*\n?/gm, '');
+            writeFileSync(row.path, `${text.trimEnd()}\nOGM_ARTIFACT_PROOF_SECRET=${secret}\n`, { mode: 0o600 });
+            chmodSync(row.path, 0o600);
+          }
+          NODE
+        writes: [~/.config/ogm/env/api.env, ~/.config/ogm/env/games.env]
+        check: Both files contain the same OGM_ARTIFACT_PROOF_SECRET and have mode 0600.
+        cites: [docs/ops/runbook.md]
 
   - id: 5
     title: Find assets
@@ -287,7 +315,7 @@ steps:
     outcome: Local drops enter the intake queue, with an optional free Drive watch folder.
     preconditions: Step 5 is complete and the intake env file points at the asset and state roots.
     agent_prompt: |-
-      You are setting up Open Game Maker 2000 on this machine for me. Clone `https://github.com/its-everdred/open-game-maker-2000` (I have access) if it is not at `~/games/open-game-maker-2000`, read `SETUP.md` at its root, and do **step {{N}}, {{title}}**, sub-steps in order. Run each step's Check before moving on. Stop when you reach a hand step and print it for me exactly as written (sudo, browser sign-ins and consoles are mine); continue after I say done. Never add a provider API key, never authorise spending, never print a secret, and never commit anything under `assets-local/` or `~/.config/ogm`. For the Drive path, never open the Google console or read, print or copy the key file's contents; only check that `~/.config/ogm/drive-sa.json` exists with mode 600. Report each sub-step as done, skipped (why) or blocked (what you need from me).
+      You are setting up Open Game Maker on this machine for me. Clone `https://github.com/its-everdred/open-game-maker` (I have access) if it is not at `~/games/open-game-maker-2000`, read `SETUP.md` at its root, and do **step {{N}}, {{title}}**, sub-steps in order. Run each step's Check before moving on. Stop when you reach a hand step and print it for me exactly as written (sudo, browser sign-ins and consoles are mine); continue after I say done. Never add a provider API key, never authorise spending, never print a secret, and never commit anything under `assets-local/` or `~/.config/ogm`. For the Drive path, never open the Google console or read, print or copy the key file's contents; only check that `~/.config/ogm/drive-sa.json` exists with mode 600. Report each sub-step as done, skipped (why) or blocked (what you need from me).
 
       {{hand_list}}
     substeps:
@@ -387,7 +415,7 @@ steps:
       - kind: optional
         text: Choose instance branding for the logo shown on the title, sign-in, and games screens without changing the app icons.
         command: |-
-          # In web.env, leave VITE_INSTANCE_LOGO_URL blank for the Open Game Maker 2000 logo.
+          # In web.env, leave VITE_INSTANCE_LOGO_URL blank for the Open Game Maker logo.
           # Or set it to a root-relative path or HTTPS URL ending in .png, .webp, or .svg.
           # The configured image is fitted into the existing logo boxes; favicon and app icons stay separate.
           apps/web/tools/deploy.sh --dry-run

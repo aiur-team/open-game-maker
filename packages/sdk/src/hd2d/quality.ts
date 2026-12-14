@@ -26,8 +26,10 @@ export interface FrameBudget {
 }
 
 /**
- * 30 fps, and about two seconds of it. #1225 measured headless desktop at ~46 fps with effects off and ~8 fps
- * with lighting and focus on, so a tier that cannot hold 30 fps is dropped, not left to stutter.
+ * 30 fps, and about two seconds of net slow frames. The 60-frame #1225 desktop Chromium probe measured Phaser at
+ * 33 ms mean off, 33 ms mean / 34 ms p95 on low, and 36 ms mean / 42 ms p95 on high with one focus blur pass at
+ * the tier's shader quality. High is near the effects-off baseline but slower than low; the runtime governor
+ * handles slower devices and frame-time variation.
  */
 export const DEFAULT_FRAME_BUDGET: FrameBudget = { frameMs: 1000 / 30, slowFrames: 60 };
 
@@ -49,6 +51,55 @@ export function createFrameGovernor(budget: FrameBudget = DEFAULT_FRAME_BUDGET) 
     },
     reset(): void {
       slow = 0;
+    },
+  };
+}
+
+/** Anything with a quality tier: an `Hd2d`, a `Vfx`, or the game's own effects. */
+export interface QualityTarget {
+  setQuality(quality: Hd2dQuality): void;
+}
+
+export interface QualityController {
+  readonly quality: Hd2dQuality;
+  /** Puts a target on the controller's tier now and on every change; returns the call that removes it. */
+  add(target: QualityTarget): () => void;
+  /** One frame's duration; slow frames step every target down together. */
+  sample(frameMs: number): void;
+  /** Pins a tier (a settings menu, a capture) and restarts the slow-frame count. */
+  setQuality(quality: Hd2dQuality): void;
+}
+
+/**
+ * One quality tier for the whole game. Create HD-2D and VFX with `budget: false`, `add` them here and call `sample`
+ * once per frame, so one slow-frame count drives every effect system instead of each stepping down on its own.
+ */
+export function createQualityController(
+  options: { quality?: Hd2dQuality; budget?: FrameBudget } = {},
+): QualityController {
+  const governor = createFrameGovernor(options.budget ?? DEFAULT_FRAME_BUDGET);
+  const targets = new Set<QualityTarget>();
+  let quality: Hd2dQuality = options.quality ?? 'high';
+  const apply = (next: Hd2dQuality) => {
+    if (next === quality) return;
+    quality = next;
+    for (const target of targets) target.setQuality(next);
+  };
+  return {
+    get quality() {
+      return quality;
+    },
+    add(target) {
+      targets.add(target);
+      target.setQuality(quality);
+      return () => targets.delete(target);
+    },
+    sample(frameMs) {
+      apply(governor.sample(frameMs, quality));
+    },
+    setQuality(next) {
+      governor.reset();
+      apply(next);
     },
   };
 }

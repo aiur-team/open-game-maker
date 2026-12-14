@@ -103,6 +103,8 @@ describe('gm assets facets, info, sheet, list', () => {
     expect(byMood.out).toEqual([
       't1:kenney-music-loops/loops/infinite-descent@1.1  audio/music/loop  tagged  any  Infinite Descent',
     ]);
+    const catalogueKind = await gm(['assets', 'search', '--kind', 'music', '--mood', 'tense'], { env });
+    expect(catalogueKind.out).toEqual(byMood.out);
     const both = await gm(['assets', 'search', '--kind', 'audio', '--mood', 'tense', '--mood', 'cheerful'], { env });
     expect(both.out).toEqual([]);
     const byGenre = await gm(['assets', 'search', '--genre', 'chiptune'], { env });
@@ -110,6 +112,50 @@ describe('gm assets facets, info, sheet, list', () => {
     const counts = await gm(['assets', 'facets', '--kind', 'audio', '--include-draft'], { env });
     expect(counts.out).toContain('genre  chiptune  1');
     expect(counts.out).toContain('game_fit  menu  1');
+    const catalogueKindFacets = await gm(['assets', 'facets', '--kind', 'music', '--mood', 'tense'], { env });
+    expect(catalogueKindFacets.out).toContain('genre  chiptune  1');
+  });
+
+  it('uses catalogue kinds and counts for ordinary facets', async () => {
+    const root = library();
+    writeFileSync(
+      join(root, 'catalog.json'),
+      JSON.stringify({
+        packs: [
+          { id: 'kenney-mini-dungeon', vendor: 'Kenney', title: 'Mini Dungeon' },
+          { id: 'kenney-music-loops', vendor: 'Kenney', title: 'Music Loops' },
+        ],
+      }),
+    );
+    const result = await gm(['assets', 'facets', '--kind', 'music', '--json'], { env: { OGM_ASSETS_ROOT: root } });
+    const rows = result.out.map((line) => JSON.parse(line) as { facet: string; counts: Record<string, number> });
+    expect(rows.find((row) => row.facet === 'kind')?.counts.music).toBeGreaterThan(0);
+  });
+
+  it('includes reference-only catalogue assets for --use all', async () => {
+    const root = library();
+    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [] }));
+    const all = await gm(['assets', 'facets', '--use', 'all', '--json'], { env: { OGM_ASSETS_ROOT: root } });
+    const rows = all.out.map((line) => JSON.parse(line) as { facet: string; counts: Record<string, number> });
+    expect(rows.find((row) => row.facet === 'kind')?.counts.map).toBeGreaterThan(0);
+  });
+
+  // #1549: agents get the same Tabletop assets filter as the catalogue screen, and a typo is refused, not ignored.
+  it('filters catalogue facets by a use tag and refuses an unknown tag', async () => {
+    const root = library();
+    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [] }));
+    const env = { OGM_ASSETS_ROOT: root };
+    const kinds = async (args: string[]) => {
+      const result = await gm(['assets', 'facets', '--use', 'all', ...args, '--json'], { env });
+      const rows = result.out.map((line) => JSON.parse(line) as { facet: string; counts: Record<string, number> });
+      return rows.find((row) => row.facet === 'kind')?.counts ?? {};
+    };
+    expect((await kinds([])).map).toBeGreaterThan(0);
+    // No fixture pack is curated as tabletop, so the tag leaves nothing.
+    expect(Object.values(await kinds(['--tag', 'use:tabletop'])).every((count) => count === 0)).toBe(true);
+    const bad = await gm(['assets', 'search', 'orc', '--tag', 'use:nope'], { env });
+    expect(bad.code).toBe(2);
+    expect(bad.err[0]).toContain('unknown tag "use:nope"');
   });
 
   it('refuses a mood or genre the card schema cannot hold', async () => {
@@ -143,6 +189,43 @@ describe('gm assets facets, info, sheet, list', () => {
     const png = readFileSync(out);
     expect(png.subarray(1, 4).toString()).toBe('PNG');
     expect(png.readUInt32BE(16)).toBeGreaterThan(png.readUInt32BE(20)); // IHDR width > height
+  });
+
+  it('writes numbered collection images per pack and type with a number-to-id legend', async () => {
+    const dir = tempDir();
+    const result = await gm(
+      [
+        'assets',
+        'sheet',
+        ORC,
+        't1:kenney-mini-dungeon/wall@2.0',
+        '--collections',
+        '--type',
+        'bits',
+        '--out',
+        join(dir, 'items.png'),
+      ],
+      { env: { OGM_ASSETS_ROOT: library() } },
+    );
+    expect(result.code).toBe(0);
+    const image = join(dir, 'items-kenney-mini-dungeon-bits.png');
+    expect(result.out).toEqual([
+      `wrote ${image} (kenney-mini-dungeon · bits: 2 numbered)`,
+      `wrote ${join(dir, 'items.json')} (number → id)`,
+    ]);
+    expect(readFileSync(image).subarray(1, 4).toString()).toBe('PNG');
+    const legend = JSON.parse(readFileSync(join(dir, 'items.json'), 'utf8'));
+    expect(legend.groups[0].items).toEqual([
+      { n: 1, id: ORC },
+      { n: 2, id: 't1:kenney-mini-dungeon/wall@2.0' },
+    ]);
+  });
+
+  it('refuses --type without --collections', async () => {
+    const result = await gm(['assets', 'sheet', ORC, '--type', 'bits', '--out', join(tempDir(), 's.png')], {
+      env: { OGM_ASSETS_ROOT: library() },
+    });
+    expect(result.code).toBe(2);
   });
 
   it('lists a lockfile read-only and notes when there is none', async () => {

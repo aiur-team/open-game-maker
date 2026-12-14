@@ -44,6 +44,24 @@ function makeSource(dependencies: Record<string, string> = {}): { cwd: string; p
 }
 
 describe('gm new', () => {
+  it.each([
+    ['isometric', 'iso'],
+    ['top-down', 'topdown'],
+    ['third-person', 'follow'],
+    ['first-person', 'fps'],
+    ['3d', 'follow'],
+    ['undetermined', undefined],
+    ['constructor', 'constructor'],
+  ])('maps pack camera %s to the game lock point of view', async (camera, expected) => {
+    const { cwd, pack } = makeSource();
+    const result = await gm(['new', 'game-2d', 'camera-game', '--family', 'isometric-2d', '--pov', camera], {
+      cwd,
+      env: { GM_SKILLS_DIR: pack },
+    });
+    expect(result.code).toBe(0);
+    expect(JSON.parse(readFileSync(join(cwd, 'games/camera-game/gm.lock.json'), 'utf8')).pov).toBe(expected);
+  });
+
   it('copies a scaffold without skills and records a creation lock', async () => {
     const { cwd, pack } = makeSource();
     const game = join(cwd, 'games/my-game');

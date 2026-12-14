@@ -1,0 +1,20 @@
+/* Keep scroll rotation separate from the card's existing pointer-tilt transition. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-scroll-parallax] {
+    perspective: 900px;
+  }
+
+  [data-scroll-parallax] > [data-parallax-card] {
+    rotate: x var(--scroll-tilt, 0deg);
+  }
+
+  [data-scroll-parallax][data-parallax-resuming] > [data-parallax-card] {
+    animation: ogm-parallax-resume-tilt 160ms ease-out;
+  }
+
+  @keyframes ogm-parallax-resume-tilt {
+    from {
+      rotate: x 0deg;
+    }
+  }
+}

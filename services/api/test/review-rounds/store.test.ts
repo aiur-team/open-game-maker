@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { schema } from '@ogm/db';
 
 import {
   answerRound,
@@ -49,6 +50,19 @@ describe('review round posting', () => {
     expect(answerRound(deps.db, GAME, 'mock', answer)).toBe(true);
     expect(answerRound(deps.db, GAME, 'mock', answer)).toBe(true);
     expect(getRound(deps.db, GAME, 'mock')).toMatchObject({ verdict: 'needs_work', notes: 'Add stars' });
+  });
+  it('keeps an explicitly requested re-review on an approval in any phase', () => {
+    const { deps, round } = setup();
+    expect(
+      answerRound(deps.db, GAME, round.id, {
+        verdict: 'approved',
+        notes: null,
+        reReview: true,
+        source: 'command',
+        at: '2026-11-14',
+      }),
+    ).toBe(true);
+    expect(getRound(deps.db, GAME, round.id)).toMatchObject({ verdict: 'needs_work', reReview: true });
   });
   it('accepts an identical retry of an approval recorded before upgrade', () => {
     const { deps, round } = setup();
@@ -157,10 +171,39 @@ describe('review rounds', () => {
     };
     expect(answerRound(deps.db, GAME, round.id, answer)).toBe(true);
     expect(answerRound(deps.db, GAME, round.id, answer)).toBe(true);
-    expect(answerRound(deps.db, GAME, round.id, { ...answer, verdict: 'approved' })).toBe(false);
+    expect(answerRound(deps.db, GAME, round.id, { ...answer, verdict: 'approved', notes: null })).toBe(false);
     expect(getRound(deps.db, GAME, round.id)).toMatchObject({ verdict: 'needs_work', notes: answer.notes });
     expect(consumeRound(deps.db, GAME, round.id, 'run-1', answer.at)).toBe(true);
     expect(consumeRound(deps.db, GAME, round.id, 'run-2', answer.at)).toBe(false);
     expect(getRound(deps.db, GAME, round.id)?.consumedByRun).toBe('run-1');
   });
+});
+
+it('refuses a new round once the merged completion has begun advancing', () => {
+  const { deps } = setup();
+  const submission = {
+    id: 'd9428888-122b-4b0e-b1c8-9f7900000041',
+    track: 'sound',
+    phase: 'cue',
+    category: 'sound' as const,
+    ticket: '42',
+    sha: 'a'.repeat(40),
+    media: [{ kind: 'clip' as const, ref: 'clip.mp4', hasAudio: true }],
+  };
+  submitRound(deps.db, GAME, submission);
+  answerRound(deps.db, GAME, submission.id, {
+    verdict: 'needs_work',
+    notes: 'blue',
+    reReview: false,
+    source: 'command',
+    at: '2026-01-01',
+  });
+  consumeRound(deps.db, GAME, submission.id, 'run', '2026-01-02');
+  deps.db
+    .insert(schema.appMeta)
+    .values({ key: `review:changed-transition:${submission.id}`, value: 'b'.repeat(40) })
+    .run();
+  expect(() => submitRound(deps.db, GAME, { ...submission, id: 'd9428888-122b-4b0e-b1c8-9f7900000042' })).toThrow(
+    'review_phase_not_ready',
+  );
 });

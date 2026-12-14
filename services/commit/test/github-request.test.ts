@@ -23,6 +23,32 @@ describe('withSafeGitHubRequests', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
+  // og#1641: one GitHub 500 among the 3,142 blob reads of a Blobs release gate failed the publish.
+  it('reads again after a GitHub 5xx, at most twice, and never repeats a write', async () => {
+    const delay = vi.fn(async () => undefined);
+    const flaky = vi
+      .fn<GitHubRequest>()
+      .mockRejectedValueOnce(failure(500))
+      .mockRejectedValueOnce(failure(502))
+      .mockResolvedValueOnce({ data: { ok: true } });
+    await expect(
+      withSafeGitHubRequests(flaky, delay)('GET /repos/{owner}/{repo}/git/blobs/{file_sha}'),
+    ).resolves.toEqual({
+      data: { ok: true },
+    });
+    expect(flaky).toHaveBeenCalledTimes(3);
+
+    const down = vi.fn<GitHubRequest>().mockRejectedValue(failure(500));
+    await expect(withSafeGitHubRequests(down, delay)('GET /app')).rejects.toBeInstanceOf(GitHubRequestError);
+    expect(down).toHaveBeenCalledTimes(3);
+
+    const write = vi.fn<GitHubRequest>().mockRejectedValue(failure(500));
+    await expect(withSafeGitHubRequests(write, delay)('POST /repos/{owner}/{repo}/git/trees')).rejects.toBeInstanceOf(
+      GitHubRequestError,
+    );
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it('fails closed after the single rate-limit retry', async () => {
     const request = vi.fn<GitHubRequest>().mockRejectedValue(
       failure(403, {

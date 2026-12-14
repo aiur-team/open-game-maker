@@ -3,13 +3,15 @@ import { readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import type { CardIndex, ResolvedCard } from '@ogm/asset-cards';
+import { collectionParts, libraryRoot, rightsForCard } from '@ogm/asset-cards/lock-entry';
+import { licenseFor, packOf, type CardIndex, type LicenseRow, type ResolvedCard } from '@ogm/asset-cards';
 import { blobPath } from '@ogm/blob-store';
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
+import { lockAssetIdSchema, lockEntrySchema } from '@ogm/contracts/assets';
 
 import { readLock } from '../lock.js';
-import { collectionParts, entrySource, libraryRoot, resolveEntry } from '../resolve.js';
-import { rightsForCard, type LockRights } from '../rules.js';
+import { entrySource, resolveEntry } from '../resolve.js';
+import { intersectLockRights, type LockRights } from '../rules.js';
 
 export type Game = { id: string; dir: string; lock: AssetsLock };
 
@@ -35,6 +37,222 @@ export function restrictedReason(rights: LockRights | undefined): string | null 
   if (rights === undefined) return 'no rights are recorded for it';
   if (rights.redistribution === 'free') return null;
   return `redistribution is ${rights.redistribution}`;
+}
+
+// HX-01 will supply the shared handheld contract.
+export type ExportMode = 'personal' | 'shareable';
+
+export type RightsBlocker = {
+  id: string;
+  pack: string;
+  license: string;
+  code:
+    | 'no-rights'
+    | 'noassertion'
+    | 'unknown-license'
+    | 'unconfirmed-license'
+    | 'source-unverified'
+    | 'private-audience'
+    | 'no-redistribution'
+    | 'needs-in-game'
+    | 'not-personal-ok';
+  reason: string;
+};
+
+export function exportSourceIds(entry: Pick<LockEntry, 'derived_from' | 'meta'>): string[] {
+  return [...new Set([...(entry.derived_from ?? []), ...(entry.meta?.generated?.derived_from ?? [])])];
+}
+
+export function exportPack(entry: Pick<LockEntry, 'id' | 'credit' | 'derived_from' | 'meta'>): string {
+  if (!entry.id.startsWith('t3:')) return packOf(entry.id) ?? 'game-owned';
+  const sources = new Set(
+    exportSourceIds(entry)
+      .filter((id) => !id.startsWith('t3:'))
+      .map(packOf),
+  );
+  return (sources.size === 1 ? [...sources][0] : undefined) ?? entry.credit?.pack ?? 'game-owned';
+}
+
+/** First-party licences are declarations made in the game lock, backed by the corresponding credit record. */
+function hasFirstPartyLicense(entry: LockEntry, sources: string[], byId: ReadonlyMap<string, LockEntry>): boolean {
+  if (!entry.id.startsWith('t3:')) return false;
+  if (entry.license === 'LicenseRef-creator-supplied') {
+    return entry.credit?.licenseSource === 'supplied for this game' && sources.length === 0;
+  }
+  if (entry.license !== 'LicenseRef-made-by-agent' || entry.credit?.licenseSource !== 'created for this game') {
+    return false;
+  }
+  const gamePrefix = entry.id.slice(0, entry.id.indexOf('/') + 1);
+  return sources.every((id) => id.startsWith(gamePrefix) && byId.get(id)?.license === entry.license);
+}
+
+// The Pixabay track IDs in the Blobs lock reviewed for D23.
+const D23_PIXABAY_TRACKS = new Set([
+  '116998',
+  '127450',
+  '177244',
+  '183632',
+  '187446',
+  '197797',
+  '199525',
+  '239117',
+  '245976',
+  '345013',
+]);
+
+/** D23 provisionally covers the reviewed Blobs soundtrack while explicit personal-device confirmations are pending. */
+function reviewedBlobsSoundtrack(entry: LockEntry, sources: string[], row: LicenseRow): boolean {
+  const [source, extra] = sources;
+  const trackId = /^t1:pixabay-music-curated\/.+-(\d+)@2026-11-03$/.exec(source ?? '')?.[1];
+  return (
+    row.id === 'LicenseRef-Pixabay-Content-License' &&
+    entry.id.startsWith('t3:blobs/audio/soundtrack/') &&
+    entry.credit?.licenseSource === row.ref &&
+    extra === undefined &&
+    trackId !== undefined &&
+    D23_PIXABAY_TRACKS.has(trackId)
+  );
+}
+
+export type ExportSource = {
+  status: ResolvedCard['status'];
+  license: string;
+  rights: LockRights;
+  derivedFrom?: readonly string[];
+};
+
+function sourceLineage(
+  entry: LockEntry,
+  byId: ReadonlyMap<string, LockEntry>,
+  currentSources: ReadonlyMap<string, ExportSource> | undefined,
+): { ids: string[]; cycle?: string } {
+  const seen = new Set<string>();
+  const visiting = new Set<string>();
+  const pending = [{ id: entry.id, leaving: false }];
+  for (let item = pending.pop(); item; item = pending.pop()) {
+    const { id, leaving } = item;
+    if (leaving) {
+      visiting.delete(id);
+      continue;
+    }
+    if (visiting.has(id)) return { ids: [], cycle: id };
+    if (seen.has(id)) continue;
+    seen.add(id);
+    visiting.add(id);
+    pending.push({ id, leaving: true });
+    const locked = byId.get(id);
+    for (const source of locked ? exportSourceIds(locked) : []) pending.push({ id: source, leaving: false });
+    for (const source of currentSources?.get(id)?.derivedFrom ?? []) pending.push({ id: source, leaving: false });
+  }
+  seen.delete(entry.id);
+  return { ids: [...seen] };
+}
+
+function canonicalLicense(license: string): string {
+  return licenseFor(license)?.id ?? license;
+}
+
+function verifiedExportSource(source: ExportSource | undefined, lockedLicense: string): boolean {
+  if (!source || source.status === 'quarantined' || source.status === 'rejected') return false;
+  return validExportRights(source.rights) && canonicalLicense(source.license) === lockedLicense;
+}
+
+function validExportRights(rights: LockRights | undefined): rights is LockRights {
+  return lockEntrySchema.shape.rights.safeParse(rights).success;
+}
+
+/** Evaluate every locked asset using the narrowest lock, card, and licence permissions. */
+export function exportBlockers(
+  lock: AssetsLock,
+  mode: ExportMode,
+  options: {
+    currentRights?: ReadonlyMap<string, LockRights>;
+    /** When supplied, every library source named by a derivative must be present and usable. */
+    currentSources?: ReadonlyMap<string, ExportSource>;
+  } = {},
+): RightsBlocker[] {
+  const { currentRights, currentSources } = options;
+  const byId = new Map(lock.assets.map((entry) => [entry.id, entry]));
+  const blockers: RightsBlocker[] = [];
+  for (const entry of lock.assets) {
+    const pack = exportPack(entry);
+    const block = (code: RightsBlocker['code'], reason: string) => {
+      blockers.push({ id: entry.id, pack, license: entry.license, code, reason });
+    };
+    const { ids: sources, cycle } = sourceLineage(entry, byId, currentSources);
+    if (cycle !== undefined) {
+      block('source-unverified', `Source ${cycle} forms a cycle in the asset provenance`);
+      continue;
+    }
+    const additionalRights = [
+      currentRights?.get(entry.id),
+      ...sources.flatMap((id) => [byId.get(id)?.rights, currentSources?.get(id)?.rights ?? currentRights?.get(id)]),
+    ].filter((rights) => rights !== undefined);
+    if (!validExportRights(entry.rights) || !additionalRights.every(validExportRights)) {
+      block('no-rights', 'Asset has missing or invalid rights');
+      continue;
+    }
+    const row = typeof entry.license === 'string' ? licenseFor(entry.license) : undefined;
+    if (row?.id === 'NOASSERTION') {
+      block('noassertion', 'No licence is asserted for this asset');
+      continue;
+    }
+    if (!row && !hasFirstPartyLicense(entry, sources, byId)) {
+      block('unknown-license', 'Licence is absent from the registry or lacks first-party provenance');
+      continue;
+    }
+    const isReviewedSoundtrack = row !== undefined && reviewedBlobsSoundtrack(entry, sources, row);
+    if (row?.id.startsWith('LicenseRef-') && !row.confirmed && !isReviewedSoundtrack) {
+      block('unconfirmed-license', 'The licence terms have not been confirmed');
+      continue;
+    }
+    const rights = intersectLockRights([
+      entry.rights,
+      ...additionalRights,
+      ...(row === undefined ? [] : [row.ceiling]),
+    ]);
+    const lockedLicense = row?.id ?? entry.license;
+    const unverifiedSource = sources.find((id) => {
+      if (!lockAssetIdSchema.safeParse(id).success) return true;
+      const source = byId.get(id);
+      if (source && (typeof source.license !== 'string' || canonicalLicense(source.license) !== lockedLicense)) {
+        return true;
+      }
+      if (id.startsWith('t3:')) return source === undefined;
+      return currentSources !== undefined && !verifiedExportSource(currentSources.get(id), lockedLicense);
+    });
+    if (rights.redistribution === 'none') {
+      block('no-redistribution', 'Effective rights prohibit redistribution');
+    } else if (row?.id === 'CC-BY-ND-4.0' && sources.length > 0) {
+      block('no-redistribution', 'The licence allows exports of unchanged copies only');
+    } else if (!rights.uses.includes('in-game')) {
+      block('needs-in-game', 'Effective rights do not allow use in the game');
+    } else if (unverifiedSource) {
+      const reason = unverifiedSource.startsWith('t3:')
+        ? 'needs a separate entry in the asset lock with the same licence'
+        : 'could not be verified under the locked licence';
+      block('source-unverified', `Source ${unverifiedSource} ${reason}`);
+    } else if (rights.audience === 'private') {
+      if (mode === 'shareable') {
+        block('private-audience', 'Shareable exports require public-audience rights');
+      } else if (
+        !row?.personal_devices?.quote.trim() &&
+        !(rights.redistribution === 'in-build' && isReviewedSoundtrack)
+      ) {
+        block('not-personal-ok', 'The licence has no confirmed personal-device allowance');
+      }
+    }
+  }
+  return blockers.sort((left, right) => left.pack.localeCompare(right.pack) || left.id.localeCompare(right.id));
+}
+
+export function toExportBlocker(blocker: RightsBlocker) {
+  return {
+    kind: 'rights' as const,
+    assetId: blocker.id,
+    pack: blocker.pack,
+    reason: `${blocker.reason} (${blocker.license})`,
+  };
 }
 
 export async function gameIdOf(dir: string): Promise<string> {
@@ -163,6 +381,7 @@ export async function planUsed(
   blobRoot: string | null,
   index: CardIndex | null,
   includeRestricted: boolean,
+  includePackMetadata = true,
 ): Promise<ExportPlan> {
   const cards = new Map((index?.cards ?? []).map((card) => [card.id, card]));
   const files: ExportFile[] = [];
@@ -207,9 +426,10 @@ export async function planUsed(
       }
     }
   }
-  for (const [pack, dir] of [...packs].sort(([left], [right]) => left.localeCompare(right))) {
-    files.push(...(await packMetadataFiles(dir, pack)));
-  }
+  if (includePackMetadata)
+    for (const [pack, dir] of [...packs].sort(([left], [right]) => left.localeCompare(right))) {
+      files.push(...(await packMetadataFiles(dir, pack)));
+    }
   const kept = merge(files)
     .filter((file) => includeRestricted || !restrictedPaths.has(file.path))
     .map((file) => (restrictedPaths.has(file.path) ? { ...file, restricted: true } : file));

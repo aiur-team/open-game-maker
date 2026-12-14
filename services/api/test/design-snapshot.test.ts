@@ -12,7 +12,6 @@ import { appendBuildSwitch, appendTransaction, ensureMainBranch, insertBranch } 
 import { makeDeps } from './helpers.js';
 
 const ids = {
-  family: 'f_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   game: 'g_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   owner: 'u_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   build: 'build_01ARZ3NDEKTSV4RRFFQ69G5FAV',
@@ -35,14 +34,9 @@ function baseDoc(gravity = 1): DesignDoc {
 function setup() {
   const deps = makeDeps();
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.owner, createdAt: now.toISOString() })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.owner,
       title: 'Game',
       visibility: 'private',

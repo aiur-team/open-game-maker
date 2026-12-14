@@ -18,12 +18,21 @@ describe('audio relay', () => {
     audio.relay(true);
     audio.play('hit', { vol: 0.6, rate: 1.2 });
     audio.music('theme');
+    audio.musicStems(
+      [
+        { id: 'lead', gain: 0.5 },
+        { id: 'bass', gain: 0.7 },
+      ],
+      { vol: 0.8 },
+    );
     audio.music(null);
 
     expect(bridge.send.mock.calls).toEqual([
       ['audio.relay', { cue: 'hit', vol: 0.6, rate: 1.2 }],
       ['audio.relay', { loop: 'theme', gain: 1 }],
       ['audio.relay', { loop: 'theme', gain: 0 }],
+      ['audio.relay', { loop: 'lead', gain: 0.4 }],
+      ['audio.relay', { loop: 'lead', gain: 0 }],
     ]);
     expect(context.sources).toHaveLength(0);
     expect(context.gains[0]!.gain.targets.at(-1)?.[0]).toBe(0);

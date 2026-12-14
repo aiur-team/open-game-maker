@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Post-deploy stack check (core #1659): every OGM service answers GET /healthz with 200 within the wait.
+# auto-update runs it after restarting the services; a red result puts them back on the previous release.
+# Exit 0 when all answer, 1 naming the services that did not.
+set -uo pipefail
+wait_sec=${OGM_STACK_CHECK_WAIT_SEC:-120}
+services=${OGM_STACK_CHECK_SERVICES:-api=4300 commit=4301 games=10000 rooms=4302}
+deadline=$((SECONDS + wait_sec))
+down=()
+for spec in $services; do
+  name=${spec%%=*} port=${spec#*=}
+  until [[ $(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:$port/healthz") == 200 ]]; do
+    if ((SECONDS >= deadline)); then down+=("$name"); break; fi
+    sleep "${OGM_STACK_CHECK_POLL_SEC:-2}"
+  done
+done
+if ((${#down[@]})); then
+  echo "stack check: no healthy /healthz from ${down[*]} within ${wait_sec}s"
+  exit 1
+fi
+echo 'stack check: all services healthy'

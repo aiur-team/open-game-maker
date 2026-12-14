@@ -7,7 +7,8 @@ import type { AppDeps } from '../../src/app/types.js';
 import { findCommand, insertChatRow, parseCommand } from '../../src/build-chat/store.js';
 import { answerCommand } from '../../src/job-commands/answer.js';
 import { answerVoiceCommand } from '../../src/voice/command-answer.js';
-import { ids, insertJob, NOW, worked } from '../budget/fixture.js';
+import { ids, insertJob, NOW } from '../budget/fixture.js';
+import { worked } from './access-fixture.js';
 import { makeApp } from '../helpers.js';
 
 const target = {
@@ -26,6 +27,7 @@ const scopeTarget = {
 
 function fixture() {
   const deps = worked();
+  deps.config.instanceOwnerId = ids.creator;
   deps.db
     .update(schema.jobs)
     .set({ aiurRepo: 'owner/game', aiurIssueNumber: 7 })
@@ -86,7 +88,6 @@ async function withChatCommand(deps: ReturnType<typeof fixture>) {
   const job = {
     jobId: ids.running,
     gameId: ids.game,
-    familyId: 'family',
     ownerId: ids.creator,
     kind: 'feature' as const,
     state: 'running' as const,
@@ -107,6 +108,27 @@ async function withChatCommand(deps: ReturnType<typeof fixture>) {
 }
 
 describe('answerVoiceCommand', () => {
+  it('rejects a creator who is not the instance owner', async () => {
+    const deps = fixture();
+    deps.config.instanceOwnerId = ids.other;
+    await expect(
+      answerVoiceCommand(deps, { target, command_id: 'decision-1', choice: 'ship', idempotency_key: 'not-owner' }),
+    ).resolves.toEqual({ status: 'failed' });
+  });
+  it('rejects an old voice session after a creator is downgraded', async () => {
+    const deps = fixture();
+    deps.db
+      .update(schema.allowedUsers)
+      .set({ role: 'player' })
+      .where(eq(schema.allowedUsers.email, 'c@example.test'))
+      .run();
+    await expect(
+      answerVoiceCommand(deps, { target, command_id: 'decision-1', choice: 'ship', idempotency_key: 'downgraded' }),
+    ).resolves.toEqual({ status: 'failed' });
+    expect(
+      deps.db.select().from(schema.commands).where(eq(schema.commands.decisionId, 'decision-1')).get()?.status,
+    ).toBe('open');
+  });
   // Kevin (#597): clicked, typed and spoken answers write one decision record. A spoken answer that only reached aiur
   // left the inbox showing the Command open, so the review deck offered it again and a click then hit a conflict.
   it('writes a spoken answer to the same record a click writes', async () => {

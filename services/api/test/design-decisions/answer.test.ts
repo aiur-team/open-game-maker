@@ -22,7 +22,7 @@ const json = { 'content-type': 'application/json' };
 async function setup(kind: 'scope' | 'feature' = 'scope', options: { seed?: boolean } = {}) {
   const client = fakeAiur();
   const jobs = jobTable(chatJob({ kind, aiur: { daemonSlug: 'game-1', ticket: String(PARENT_TICKET) } }));
-  const { app, deps } = await makeChatApp(jobs, client);
+  const { app, deps } = await makeChatApp(jobs, client, false);
   if (options.seed !== false) seedDesignGame(deps);
   return { app, deps, client };
 }
@@ -99,11 +99,47 @@ describe('design decisions recorded from the build chat', () => {
     expect(client.messages[0]!.text).toContain('supersedes D-01');
     expect(client.messages[0]!.text).toContain('"Wooden"');
     expect(client.messages[0]!.text).toContain('instead of "Iron"');
-    // The aiur Command keeps the answer it was given; the history is what carries the later choice.
+    // Keep aiur's original answer while persisting the creator's current choice for other workers.
     expect(parseCommand(listCommands(deps.sqlite, SCOPE_JOB).at(-1)!)).toMatchObject({
       status: 'answered',
       option_id: 'iron',
+      corrected_option_id: 'wood',
+      corrections: 1,
     });
+  });
+
+  it('keeps concurrent corrections in the order the creator sent them', async () => {
+    const { app, deps, client } = await setup();
+    insertOpenDesignCommand(deps);
+    expect((await answer(app, 'iron')).status).toBe(200);
+    const original = client.message.bind(client);
+    let release!: () => void;
+    let started!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const entered = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let calls = 0;
+    client.message = async (...args: Parameters<typeof client.message>) => {
+      if (++calls === 1) {
+        started();
+        await waiting;
+      }
+      return original(...args);
+    };
+    const first = answer(app, 'wood');
+    await entered;
+    const second = answer(app, 'iron');
+    release();
+    expect((await first).status).toBe(200);
+    expect((await second).status).toBe(200);
+    expect(parseCommand(listCommands(deps.sqlite, SCOPE_JOB).at(-1)!)).toMatchObject({
+      corrected_option_id: 'iron',
+      corrections: 2,
+    });
+    expect(listDesignDecisions(deps.db, GAME).map((decision) => decision.chosen)).toEqual(['iron', 'wood', 'iron']);
   });
 
   it('tells the Executor about a later answer whose earlier one never reached the history', async () => {
@@ -160,6 +196,13 @@ describe('design decisions recorded from the build chat', () => {
   it('answers the Command even when the decision cannot be recorded', async () => {
     const { app, deps } = await setup('scope', { seed: false });
     insertOpenDesignCommand(deps);
+
+    const other = await app.request(`/api/v1/jobs/${SCOPE_JOB}/commands/${CP_ID}/answer`, {
+      method: 'POST',
+      headers: { ...json, ...as('sibling') },
+      body: JSON.stringify({ option_id: 'wood' }),
+    });
+    expect(other.status).toBe(403);
 
     const response = await answer(app, 'wood');
 

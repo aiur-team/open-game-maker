@@ -1,10 +1,11 @@
+import { AdminError } from './AdminError';
 import { useIntake } from './api';
 import type { IntakeStatus } from './types';
 
 export function Intake() {
   const intake = useIntake();
   if (intake.isPending) return <p className="admin-state">Loading intake…</p>;
-  if (intake.isError) return <p className="admin-state">Not allowed</p>;
+  if (intake.isError) return <AdminError errors={[intake.error]} />;
   return <IntakeSummary data={intake.data} />;
 }
 

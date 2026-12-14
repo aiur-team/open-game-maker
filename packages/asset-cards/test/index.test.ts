@@ -8,6 +8,7 @@ import {
   readFileSync,
   readdirSync,
   symlinkSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -156,7 +157,7 @@ describe('buildIndex', () => {
     expect(existsSync(join(root, 'assets-local', INDEX_PATH))).toBe(true);
   }, 30_000);
 
-  it('writes valid cards and warns when the command encounters an invalid card', () => {
+  it('writes valid cards but fails when the command encounters an invalid card', () => {
     const root = mkdtempSync(join(tmpdir(), 'asset-index-command-'));
     mkdirSync(join(root, 'packs', 'broken', 'cards'), { recursive: true });
     cpSync(join(FIXTURE, 'packs/kenney-mini-dungeon'), join(root, 'packs/kenney-mini-dungeon'), { recursive: true });
@@ -168,9 +169,10 @@ describe('buildIndex', () => {
     const script = fileURLToPath(new URL('../scripts/build-index.mjs', import.meta.url));
     const result = spawnSync(process.execPath, [script, root], { encoding: 'utf8' });
 
-    expect(result.status).toBe(0);
+    // A skipped card silently drops its pack from search, so the rebuild must fail rather than only warn.
+    expect(result.status).toBe(1);
     expect(result.stderr).toContain('WARNING: skipped invalid card packs/broken/cards/bad.card.json');
-    expect(result.stderr).toContain('invalid card(s) skipped');
+    expect(result.stderr).toMatch(/ERROR: \d+ invalid card\(s\) skipped/);
     const index = JSON.parse(readFileSync(indexPath, 'utf8'));
     expect(index.cards.some((card: { id: string }) => card.id === ORC)).toBe(true);
     expect(index.errors.some((error: { path: string }) => error.path === 'packs/broken/cards/bad.card.json')).toBe(
@@ -214,6 +216,33 @@ describe('buildIndex', () => {
     const resolved = resolve(asset, { [collection.id]: collection });
     expect(resolved.resolved.set).toBe('kenney-mini-3d');
     expect(resolved.resolved.provenance['describe.set']).toEqual({ by: 'collection' });
+  });
+
+  it('replaces an unlocked source-card set fallback when its collection is classified later', () => {
+    type Card = Parameters<typeof resolve>[0];
+    const collection = JSON.parse(
+      readFileSync(join(FIXTURE, 'packs/kenney-mini-dungeon/collection.card.json'), 'utf8'),
+    ) as Card;
+    const asset = JSON.parse(
+      readFileSync(join(FIXTURE, 'packs/kenney-mini-dungeon/cards/character-orc.card.json'), 'utf8'),
+    ) as Card;
+    collection.describe = { ...collection.describe, set: 'kenney-mini-3d', pov_fit: ['iso'] };
+    asset.describe = { ...asset.describe, style_family: 'pixel-art', set: 'limezu-modern', pov_fit: ['topdown'] };
+    asset.provenance['describe.style_family'] = {
+      by: 'code',
+      tool: 'limezu-source-cards@0.1',
+      at: '2026-10-31T00:00:00Z',
+      input: 'style set fallback',
+    };
+    asset.provenance['describe.set'] = { ...asset.provenance['describe.style_family'] };
+    asset.provenance['describe.pov_fit'] = { ...asset.provenance['describe.style_family'] };
+    expect(resolve(asset, { [collection.id]: collection }).resolved.style_family).toBe('chunky-low-poly');
+    expect(resolve(asset, { [collection.id]: collection }).resolved).toMatchObject({
+      set: 'kenney-mini-3d',
+      pov_fit: ['iso'],
+    });
+    asset.provenance['describe.style_family'].locked = true;
+    expect(resolve(asset, { [collection.id]: collection }).resolved.style_family).toBe('pixel-art');
   });
 
   it('inherits the collection generation marker onto the item card with provenance', () => {
@@ -278,6 +307,28 @@ describe('loadIndex', () => {
     expect(rebuilt.vocab).not.toBe('old-cache');
   });
 
+  it('rebuilds a cache that predates recorded input paths', async () => {
+    const root = libraryCopy();
+    const current = await loadIndex(root);
+    const legacy = { ...current, vocab: 'legacy-cache' };
+    delete legacy.inputs;
+    await writeIndex(root, legacy);
+    const future = new Date(Date.now() + 60_000);
+    utimesSync(join(root, INDEX_PATH), future, future);
+    const loaded = await loadIndex(root);
+    expect(loaded.vocab).not.toBe('legacy-cache');
+    expect(loaded.inputs).toContain('packs/kenney-mini-dungeon/cards/character-orc.card.json');
+  });
+
+  it('rebuilds when a previously indexed card is deleted', async () => {
+    const root = libraryCopy();
+    const first = await loadIndex(root);
+    expect(first.cards.some((card) => card.id === ORC)).toBe(true);
+    unlinkSync(join(root, 'packs/kenney-mini-dungeon/cards/character-orc.card.json'));
+    expect(await isStale(root)).toBe(true);
+    expect((await loadIndex(root)).cards.some((card) => card.id === ORC)).toBe(false);
+  });
+
   it('serves the rebuilt index when the stale index directory is read-only', async () => {
     const root = libraryCopy();
     const cards = join(root, 'packs/kenney-mini-dungeon/cards');
@@ -311,7 +362,11 @@ describe('loadIndex', () => {
     const destination = await writeIndex(root, index);
 
     expect(JSON.parse(readFileSync(destination, 'utf8')).cards).toHaveLength(index.cards.length);
-    expect(readdirSync(join(root, 'index'))).toEqual(['cards.index.json']);
+    expect(
+      readdirSync(join(root, 'index'))
+        .filter((file) => file !== '.cards.index.lock')
+        .sort(),
+    ).toEqual(['cards.ids.sqlite', 'cards.index.json']);
   });
 
   it('keeps card trees marked indexignore out of the general index', async () => {

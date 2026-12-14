@@ -26,6 +26,9 @@ export const EnergyServes = z.enum(['coding', 'images', 'voice', 'deploy']);
 // How a reading is known: reported by the provider, estimated from listed prices, or unknown (missing or stale).
 export const EnergyBasis = z.enum(['reported', 'estimate', 'unknown']);
 
+// A reserved source id carries the job's binding without adding fields to the strict v1 bundle.
+export const ENERGY_BINDING_SOURCE_PREFIX = 'ogm:energy-binding:';
+
 // null = no limit set, or usage unknown: shown as unknown, never as full or empty.
 const Percent = z.number().min(0).max(100).nullable();
 
@@ -42,6 +45,13 @@ export const EnergySource = z
     stale: z.boolean(),
   })
   .strict();
+
+// Badge levels use the same thresholds as the Energy ring; an unknown share is never full or empty.
+export function energyLevelFromUsedPercent(usedPercent: number | null): z.infer<typeof EnergyLevel> {
+  if (usedPercent === null) return 'unknown';
+  if (usedPercent >= 100) return 'critical';
+  return usedPercent > 75 ? 'limited' : 'healthy';
+}
 
 export const EnergyView = z
   .object({
@@ -107,6 +117,11 @@ export const EnergyResource = z
     origin: EnergyOrigin,
     editable: z.boolean(),
     state: EnergyResourceState,
+    reason: z.string().nullable().optional(),
+    detail: z.string().nullable().optional(),
+    openHolds: z.number().int().nonnegative().optional(),
+    reservePercent: Percent.optional(),
+    projectedPercent: Percent.optional(),
   })
   .strict();
 
@@ -194,6 +209,19 @@ export const EnergyAdminView = EnergyView.extend({
 
 export const EnergyPreferenceUpdate = z.object({ preference: EnergyPreference }).strict();
 
+// POST /api/v1/energy/reminders: notify the creator at the reset a refusal named, with the refused request (#2255).
+export const EnergyReminderRequest = z
+  .object({
+    at: IsoTime,
+    request: z.string().trim().min(1).max(300).optional(),
+    url: z
+      .string()
+      .max(400)
+      .regex(/^\/(?![/\\])/u)
+      .optional(),
+  })
+  .strict();
+
 export type EnergyPreference = z.infer<typeof EnergyPreference>;
 export type EnergyWindowName = z.infer<typeof EnergyWindowName>;
 export type EnergyServiceName = z.infer<typeof EnergyServiceName>;
@@ -209,6 +237,7 @@ export type EnergyCap = z.infer<typeof EnergyCap>;
 export type EnergyCapsUpdate = z.infer<typeof EnergyCapsUpdate>;
 export type EnergyHistoryPoint = z.infer<typeof EnergyHistoryPoint>;
 export type EnergyAdminView = z.infer<typeof EnergyAdminView>;
+export type EnergyReminderRequest = z.infer<typeof EnergyReminderRequest>;
 
 export const energySchemas = {
   'energy.view.v1': EnergyView,
@@ -216,4 +245,5 @@ export const energySchemas = {
   'energy.limits.v1': EnergyLimits,
   'energy.caps.v1': EnergyCapsUpdate,
   'energy.preference.v1': EnergyPreferenceUpdate,
+  'energy.reminder.v1': EnergyReminderRequest,
 } satisfies Record<string, z.ZodType>;

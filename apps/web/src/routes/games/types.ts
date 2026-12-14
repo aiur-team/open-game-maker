@@ -1,6 +1,6 @@
 import { ICONS } from '../../icons';
 import type { Showcase } from './showcase';
-import type { Branch, Job, JobKind, JobState, SlotId, ViewportId } from '@ogm/contracts';
+import type { Branch, MemberJob, JobKind, JobState, SlotId, ViewportId } from '@ogm/contracts';
 
 export type { Branch };
 
@@ -16,35 +16,46 @@ export type GameSummary = {
   showcase?: Showcase;
   id: string;
   creationStatus?: 'creating' | 'failed' | 'ready';
-  familyId: string;
   ownerId: string;
   title: string;
-  allowAiGeneratedAssets?: boolean;
+  creatorName?: string;
+  demo?: boolean;
   /** The shareable `/play/<slug>` segment; null only for a game written before slugs existed. */
   slug?: string | null;
   visibility?: 'listed' | 'private';
+  releaseState?: 'released' | 'coming_soon';
+  delistedAt?: string | null;
+  canPlay?: boolean;
+  canEdit?: boolean;
+  canManageAccess?: boolean;
+  canManageRelease?: boolean;
   repoVisibility?: 'public' | 'private';
   repo: { owner: string; name: string; url?: string; visibility?: 'public' | 'private' } | null;
   createdAt: string;
   updatedAt?: string;
   lastPlayedAt?: string | null;
+  logoInArt?: boolean;
   logoUrl?: string | null;
+  logoStatus?: 'pending' | 'failed';
+  logoMeta?: { aiGenerated: boolean; source: string };
   logoImage?: DisplayImage | null;
   coverImage?: DisplayImage | null;
   slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;
-  loadingUrls?: { portrait: string; landscape: string };
-  loadingImages?: { portrait: DisplayImage; landscape: DisplayImage };
+  loadingUrls?: { portrait?: string; landscape: string };
+  loadingImages?: { portrait?: DisplayImage; landscape: DisplayImage };
+  /** The game's own loading track; without one the app plays its title music while the game loads. */
+  loadingMusicUrl?: string;
   coverUrl?: string | null;
   trailerUrl?: string | null;
   publishedReleaseId?: string | null;
   tagline?: string;
   tags?: string[];
   /** Play-data stats; a stat the game has no data for is absent. */
-  stats?: { plays?: number; version?: string };
+  stats?: { rating?: number; plays?: number; version?: string };
   choices?: { genre?: string[]; vibe?: string[] };
 };
 
-export type JobView = Pick<Job, 'id' | 'gameId'> & {
+export type JobView = Pick<MemberJob, 'id' | 'gameId'> & {
   kind: JobKind;
   state: JobState;
   friendlyState?: string;
@@ -54,6 +65,10 @@ export type JobView = Pick<Job, 'id' | 'gameId'> & {
 };
 
 export const TERMINAL_JOB_STATES = new Set<JobState>(['done', 'failed', 'cancelled']);
+
+export function isGameSetupIncomplete(game: GameSummary): boolean {
+  return game.creationStatus === 'creating' || game.creationStatus === 'failed';
+}
 
 // Blobs predates manifest genres; its established puzzle genre remains available until it is republished.
 export function gameGenres(game: GameSummary): string[] {
@@ -78,6 +93,12 @@ const TAG_ICONS: Record<string, string> = {
   multiplayer: 'party',
 };
 
+const PENCIL_TAGS = new Set(['pencil', 'sketch']);
+
+export function tagArtwork(key: string): string {
+  return PENCIL_TAGS.has(key) ? 'edit' : key;
+}
+
 /** Genre labels can come from creators; unknown labels use the existing generic icon. */
 export function genreIcon(name: string): string {
   const key = name
@@ -85,5 +106,5 @@ export function genreIcon(name: string): string {
     .toLowerCase()
     .replace(/[\s-]+/g, ' ');
   if (Object.hasOwn(TAG_ICONS, key)) return TAG_ICONS[key]!;
-  return Object.hasOwn(ICONS, key) ? key : 'other';
+  return Object.hasOwn(ICONS, tagArtwork(key)) ? key : 'other';
 }

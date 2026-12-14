@@ -73,6 +73,48 @@ it('captures the shared ticket step failure and its URL at each size', async () 
   }
 });
 
+it('requires daemon fixtures for a daemon run and sends its lease only to review seeding', async () => {
+  ticketSteps.mockImplementation(async () => {});
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith('/review-fixtures') && init?.method === 'POST')
+      return Response.json({ gameId: 'g_qa', roundId: 'qa-round', decisionId: 'qa_test', mode: 'recorder' });
+    return Response.json({});
+  });
+  vi.stubGlobal('fetch', fetch);
+  const page = { url: () => 'https://app.example.test/all', close: async () => {}, screenshot: async () => {} };
+  const context = { addCookies: async () => {}, newPage: async () => page, close: async () => {} };
+  const browser = { newContext: async () => context } as unknown as Parameters<typeof reviewE2e>[0];
+  const results = await reviewE2e(browser, {
+    origin: 'https://app.example.test',
+    api: 'http://127.0.0.1:4300',
+    internalToken: 'test',
+    cookie: { name: 'session', value: 'test' },
+    out: tempDir(),
+    injectRegression: false,
+    breakMedia: false,
+    stamp: 'test',
+    daemonLease: 'a'.repeat(32),
+  });
+  expect(results.every((result) => result.failure?.includes('daemon'))).toBe(true);
+  const seed = fetch.mock.calls.find(
+    ([url, init]) => String(url).endsWith('/review-fixtures') && init?.method === 'POST',
+  );
+  expect(JSON.parse(String(seed?.[1]?.body))).toMatchObject({ daemonLease: 'a'.repeat(32) });
+  const deletes = fetch.mock.calls.filter(
+    ([url, init]) => String(url).includes('/review-fixtures') && init?.method === 'DELETE',
+  );
+  expect(deletes.length).toBeGreaterThan(0);
+  expect(deletes.every(([, init]) => new Headers(init?.headers).get('x-ogm-qa-daemon-lease') === 'a'.repeat(32))).toBe(
+    true,
+  );
+  const tickets = fetch.mock.calls.filter(
+    ([url, init]) => String(url).endsWith('/ticket-fixtures') && init?.method === 'POST',
+  );
+  expect(tickets.length).toBeGreaterThan(0);
+  expect(tickets.every(([, init]) => !('daemonLease' in JSON.parse(String(init?.body))))).toBe(true);
+  ticketSteps.mockReset();
+});
+
 it('captures the review page and named wait when opening the deck fails', async () => {
   openDeck.mockRejectedValueOnce(new Error('wait for review row QA review: timeout'));
   vi.stubGlobal(
@@ -105,6 +147,97 @@ it('captures the review page and named wait when opening the deck fails', async 
   expect(results[0]?.stills.some((still) => /review-failure\.png$/u.test(still))).toBe(true);
   expect(results[0]?.url).toBe('https://app.example.test/all');
   expect(screenshotTimeouts.mock.calls.some(([timeout]) => timeout === 5_000)).toBe(true);
+});
+
+it('checks creator ticket and review reads while leaving owner verdicts unchecked', async () => {
+  ticketSteps.mockImplementation(async () => {});
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/review-fixtures') && init?.method === 'POST')
+        return Response.json({ gameId: 'g_qa', roundId: 'qa-round', decisionId: 'qa_test' });
+      return Response.json({});
+    }),
+  );
+  let ownerAllowed = false;
+  let mediaBroken = false;
+  let htmlFallback = false;
+  const request = {
+    get: vi.fn(async (url: string) => {
+      if (url.endsWith('/me/commands')) return new Response('', { status: ownerAllowed ? 200 : 403 });
+      if (url.endsWith('/review-rounds'))
+        return Response.json({
+          rounds: [
+            {
+              id: 'qa-round',
+              question: 'QA review round',
+              media: ['still', 'clip', 'audio'].map((kind) => ({ kind, url: `https://app.example.test/${kind}` })),
+            },
+          ],
+        });
+      const kind = url.split('/').at(-1);
+      const mime = htmlFallback
+        ? 'text/html'
+        : kind === 'still'
+          ? 'image/png'
+          : kind === 'clip'
+            ? 'video/mp4'
+            : 'audio/mpeg';
+      return new Response('media', { status: mediaBroken ? 404 : 200, headers: { 'content-type': mime } });
+    }),
+  };
+  // Playwright response methods, not Fetch Response properties.
+  const get = async (url: string) => {
+    const response = await request.get(url);
+    return {
+      ok: () => response.ok,
+      status: () => response.status,
+      headers: () => Object.fromEntries(response.headers),
+      json: () => response.json(),
+      body: async () => Buffer.from(await response.arrayBuffer()),
+    };
+  };
+  let decodeFailed = false;
+  const page = {
+    close: async () => {},
+    evaluate: async () => !decodeFailed,
+    url: () => 'https://app.example.test/all',
+    screenshot: async () => {},
+  };
+  const context = { addCookies: async () => {}, newPage: async () => page, close: async () => {}, request: { get } };
+  const browser = { newContext: async () => context } as unknown as Parameters<typeof reviewE2e>[0];
+  const config = {
+    origin: 'https://app.example.test',
+    api: 'http://127.0.0.1:4300',
+    internalToken: 'test',
+    cookie: { name: 'session', value: 'test' },
+    out: tempDir(),
+    injectRegression: false,
+    breakMedia: false,
+    stamp: 'test',
+    creatorOnly: true,
+  };
+  const results = await reviewE2e(browser, config);
+  expect(results.every((result) => result.ok)).toBe(true);
+  expect(request.get.mock.calls.some(([url]) => url.endsWith('/me/commands'))).toBe(true);
+  ownerAllowed = true;
+  const allowed = await reviewE2e(browser, config);
+  expect(allowed.every((result) => result.failure?.includes('expected 403'))).toBe(true);
+  ownerAllowed = false;
+  mediaBroken = true;
+  const broken = await reviewE2e(browser, config);
+  expect(broken.every((result) => result.failure?.includes('failed to load'))).toBe(true);
+  mediaBroken = false;
+  htmlFallback = true;
+  const html = await reviewE2e(browser, config);
+  expect(html.every((result) => result.failure?.includes('failed to load'))).toBe(true);
+  htmlFallback = false;
+  decodeFailed = true;
+  const invalidMedia = await reviewE2e(browser, config);
+  expect(invalidMedia.every((result) => result.failure?.includes('failed to decode'))).toBe(true);
+  ticketSteps.mockImplementation(async (_page, _origin, capture) => {
+    if (capture) await capture('ticket-running');
+  });
 });
 
 it('rejects broken images and unloaded video or audio in the production readiness gate', () => {
@@ -471,6 +604,18 @@ describe('gm qa review-e2e', () => {
     expect(err.join('\n')).toContain('ops/bin/ogm-qa-session');
   });
 
+  it('labels creator-only failures distinctly and rejects owner-only fault injection', async () => {
+    const review = await gm(['qa', 'review-e2e', '--creator-only'], { home: host('') });
+    expect(review.code).toBe(1);
+    expect(review.out.at(-1)).toBe('exit=1 qa-review-creator-e2e');
+    const chat = await gm(['qa', 'ticket-chat', '--creator-only'], { home: host('') });
+    expect(chat.code).toBe(1);
+    expect(chat.out.at(-1)).toBe('exit=1 qa-ticket-chat-creator');
+    const invalid = await gm(['qa', 'review-e2e', '--creator-only', '--break-media'], { home: host('') });
+    expect(invalid.code).toBe(1);
+    expect(invalid.err.join('\n')).toContain('requires the full owner check');
+  });
+
   it('fails with its exit line when the QA session has expired', async () => {
     const qa =
       'OGM_QA_SESSION_COOKIE_NAME=s\nOGM_QA_SESSION_COOKIE=v\nOGM_QA_SESSION_EXPIRES=2020-01-01T00:00:00.000Z\n';
@@ -478,6 +623,23 @@ describe('gm qa review-e2e', () => {
     expect(code).toBe(1);
     expect(out.at(-1)).toBe('exit=1 qa-review-e2e');
     expect(err.join('\n')).toContain('expired');
+  });
+
+  it('cleans up its own daemon lease if startup is refused', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('', { status: 409 }))
+      .mockResolvedValueOnce(new Response('', { status: 409 }));
+    vi.stubGlobal('fetch', fetcher);
+    const result = await gm(['qa', 'review-e2e', '--daemon'], {
+      home: host('OGM_QA_SESSION_COOKIE_NAME=s\nOGM_QA_SESSION_COOKIE=v\n'),
+    });
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('QA daemon start returned 409');
+    expect(fetcher.mock.calls.map(([, init]) => init?.method)).toEqual(['POST', 'DELETE']);
+    const [started, stopped] = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(started.lease).toMatch(/^[a-f0-9]{32}$/u);
+    expect(stopped).toEqual(started);
   });
 
   // Two runs at once share the host's one QA game: each clears and seeds its fixtures, so one wiped the other's cards

@@ -17,10 +17,8 @@ export const gameDrafts = {
   create(
     db: Db,
     input: {
-      familyId: string;
       creatorId: string;
       choices: ScopeChoicesType;
-      allowAiGeneratedAssets: boolean;
       at?: Date;
     },
   ): GameDraft {
@@ -29,10 +27,8 @@ export const gameDrafts = {
     db.insert(schema.gameDrafts)
       .values({
         id,
-        familyId: input.familyId,
         creatorId: input.creatorId,
         choices: JSON.stringify(ScopeChoices.parse(input.choices)),
-        allowAiGeneratedAssets: input.allowAiGeneratedAssets,
         status: 'open',
         createdAt: at.toISOString(),
         updatedAt: at.toISOString(),

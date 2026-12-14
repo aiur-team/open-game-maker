@@ -9,8 +9,6 @@ export const LEVEL_LABELS: Record<EnergyLevel, string> = {
   unknown: 'Unknown',
 };
 
-const SERVICE_LABELS = { voice: 'Voice', images: 'Images' } as const;
-
 function Meter({
   label,
   usedPercent,
@@ -59,9 +57,12 @@ export function sourceNote(source: EnergySource, now = Date.now()): string {
   return parts.join(' · ');
 }
 
-// Daily, weekly and monthly windows, then one line per provider reading; per-service lines only where `services` is
-// asked for (the settings breakdown).
-export function EnergyWindows({ view, services = false }: { view: EnergyView; services?: boolean }) {
+function currentUsage(source: EnergySource): number | null {
+  return source.stale || source.basis === 'unknown' ? null : source.usedPercent;
+}
+
+// Daily, weekly and monthly windows, then one line per provider reading.
+export function EnergyWindows({ view }: { view: EnergyView }) {
   const sources = view.sources ?? [];
   const coding = sources.filter((source) => /^(claude|codex):/.test(source.id));
   const gas = sources.filter((source) => source.id === 'fal');
@@ -99,7 +100,7 @@ export function EnergyWindows({ view, services = false }: { view: EnergyView; se
       </li>
       {coding.length ? (
         coding.map((source) => (
-          <Meter key={source.id} label={source.label} usedPercent={source.usedPercent} note={sourceNote(source)} />
+          <Meter key={source.id} label={source.label} usedPercent={currentUsage(source)} note={sourceNote(source)} />
         ))
       ) : (
         <Meter label="Coding-agent usage" usedPercent={null} note="unknown" />
@@ -109,21 +110,16 @@ export function EnergyWindows({ view, services = false }: { view: EnergyView; se
       </li>
       <li>Actual paid API spend: Unknown</li>
       {gas.map((source) => (
-        <Meter key={source.id} label={source.label} usedPercent={source.usedPercent} note={sourceNote(source)} />
+        <Meter key={source.id} label={source.label} usedPercent={currentUsage(source)} note={sourceNote(source)} />
       ))}
       <li>Estimated overall build budget (includes reservations)</li>
       {view.windows.map(({ window, usedPercent }) => (
         <Meter key={window} label={WINDOW_LABELS[window]} usedPercent={usedPercent} note="estimate" />
       ))}
-      {services
-        ? view.services.map(({ service, usedPercent }) => (
-            <Meter key={service} label={SERVICE_LABELS[service]} usedPercent={usedPercent} />
-          ))
-        : null}
       {/* An API from before #1217 sends no sources. */}
       {other.length ? <li>Other provider limits</li> : null}
       {other.map((source) => (
-        <Meter key={source.id} label={source.label} usedPercent={source.usedPercent} note={sourceNote(source)} />
+        <Meter key={source.id} label={source.label} usedPercent={currentUsage(source)} note={sourceNote(source)} />
       ))}
     </ul>
   );

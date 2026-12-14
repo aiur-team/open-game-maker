@@ -10,10 +10,10 @@ const text = (skill: string) => readFileSync(join(skills, skill, 'SKILL.md'), 'u
 /*
  * The vendored Sprite Forge and video-to-game texts route generation through paid providers (fal, provider keys,
  * `--route auto`). A worker reads the gm skill that names a tool, so Kevin's standing policy has to live there:
- * no fal, no provider key, no spending, ask before generating, no paid-pack references, the creator's own clip.
+ * no fal, no provider key, no spending, images only through the broker, rights-checked pack references, the creator's own clip.
  */
 describe('gm wrappers of the vendored tool sets', () => {
-  it('gm-asset-variants names Sprite Forge and keeps generation keyless, asked for and free of paid packs', () => {
+  it('gm-asset-variants names Sprite Forge and sends every image through the broker, keyless and rights-checked', () => {
     const variants = text('gm-asset-variants');
 
     for (const tool of ['generate2dsprite', 'generate2dmap', 'video2dsprite', 'generate2dmedia']) {
@@ -21,28 +21,32 @@ describe('gm wrappers of the vendored tool sets', () => {
       expect(existsSync(join(skills, 'vendor/sprite-forge', tool, 'SKILL.md')), tool).toBe(true);
     }
     expect(existsSync(join(skills, 'vendor/sprite-forge/generate2dsprite/scripts/palette_tool.py'))).toBe(true);
-    expect(variants).toContain('No fal and no provider key: never add, set or ask for one, and never spend.');
-    /* Sprite Forge's own default is "API key first"; master_still.py only forwards --route when given one. */
-    expect(variants).toContain('Every command that generates an image passes `--route codex-cli`');
+    /* Newest creator rule wins (Kevin 2026-11-10 generation authorised; 2026-11-24 broker rights check): images come
+       only through the broker, which checks references and rights; nothing generates video or spends. */
+    /* One home for the generation rules (skill consolidation 2026-12-08): gm-image-mock owns them and
+       gm-asset-variants points there, so the two can never disagree. */
     expect(variants).toContain(
-      "`generate2dmedia`'s `route_media.py image`, `master_still.py generate` and `master_still.py edit`",
+      'are owned by `gm-image-mock` (Generation); they win over the vendored Sprite Forge text',
     );
-    expect(variants).toContain('never leave `--route` out, and skip any other command that would generate');
-    /* sprite_set.py run calls route_media.py video with no --route for every action without a supplied clip. */
-    expect(variants).toContain('never run `route_media.py video` or `sprite_set.py run`');
+    const mock = text('gm-image-mock');
+    expect(mock).toContain('any installed generation skill may run without asking');
+    expect(mock).toContain('Never add or ask for a provider key (it counts as consent to spend)');
+    expect(variants).toContain('never `route_media.py`');
+    expect(mock).toContain(
+      '**Paid packs leave the host only as broker references** whose rights include `style-reference`',
+    );
+    expect(variants).toContain('`master_still.py generate|edit` or `sprite_set.py run`. Video is never generated');
     expect(variants).toContain(
-      'On a clip the creator supplies, `video2dsprite` runs its one-clip pipeline without step 3 (Generate)',
+      'on a clip the creator supplies, `video2dsprite` runs its one-clip pipeline without step 3 (Generate)',
     );
     expect(variants).toContain("a configured key is the owner's consent");
-    expect(variants).toContain('Ask the Executor before any generation');
-    expect(variants).toContain('Never send a paid-pack asset to a cloud model as a reference');
   });
 
   it('the generating Sprite Forge skills point a worker who opens them directly at those rules', () => {
     for (const tool of ['generate2dsprite', 'generate2dmap', 'generate2dmedia', 'video2dsprite']) {
       const body = readFileSync(join(skills, 'vendor/sprite-forge', tool, 'SKILL.md'), 'utf8').split('\n---\n')[1]!;
       expect(body.trimStart().replace(/\s+/g, ' '), tool).toMatch(
-        /^> Game Maker: before generating anything, follow the Sprite Forge rules in `\.claude\/skills\/gm-asset-variants\/SKILL\.md` > \(no provider key, `--route codex-cli` only, ask first\); they win over this text\./,
+        /^> Game Maker: before generating anything, follow the Sprite Forge rules in `\.claude\/skills\/gm-asset-variants\/SKILL\.md` > \(images only through gm-image-mock's `request-mock\.py`, no provider key, no ask needed\); they win over this text\./,
       );
     }
   });
@@ -68,7 +72,7 @@ describe('gm wrappers of the vendored tool sets', () => {
       expect(existsSync(join(skills, 'vendor/video-to-game/scripts', script)), script).toBe(true);
     }
     expect(mock).toContain('the creator supplies the clip; never generate, download or ask a model for one');
-    expect(mock).toContain('No fal and no provider key: never add or ask for one.');
+    expect(mock).toContain('**No keys, no spend, no fal for workers.**');
     expect(mock).toContain("Upstream's fal generation is not vendored");
   });
 
@@ -78,7 +82,7 @@ describe('gm wrappers of the vendored tool sets', () => {
     expect(hud).toContain('`.claude/skills/vendor/frontend-design/frontend-design/SKILL.md`');
     expect(existsSync(join(skills, 'vendor/frontend-design/frontend-design/SKILL.md'))).toBe(true);
     expect(hud).toContain("the game's approved targets");
-    expect(hud).toContain("the app's prototype palette tokens win over its suggestions");
+    expect(hud).toContain("the app's prototype palette tokens win over their suggestions");
   });
 
   it('roles recommend Sprite Forge, video-to-game and frontend-design on the roles the ticket names', () => {
@@ -101,6 +105,7 @@ describe('gm wrappers of the vendored tool sets', () => {
         'frontend-design/frontend-design/SKILL.md',
       ],
       'role:game-design': ['video-to-game/references/study-the-video.md'],
+      'role:sprite': ['sprite-forge/generate2dsprite/SKILL.md', 'sprite-forge/video2dsprite/SKILL.md'],
     };
     for (const [role, paths] of Object.entries(expected)) {
       for (const path of paths) {
@@ -109,7 +114,7 @@ describe('gm wrappers of the vendored tool sets', () => {
       }
     }
     expect(roles.replace(/\s+/g, ' ')).toContain(
-      'ask the Executor before any generation, every generating call passes `--route codex-cli`, no provider key',
+      'generation needs no ask, images go only through the broker (`gm-image-mock`), pack references only when their rights include `style-reference`, no provider key',
     );
   });
 });

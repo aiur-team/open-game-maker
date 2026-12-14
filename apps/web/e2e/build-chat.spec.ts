@@ -2,16 +2,19 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { bridgeState } from './support/visibility';
+import { installComposerVoiceErrorFixtures } from './support/voice-error-fixtures';
 
 const jobId = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
-const imageUrl = 'https://media.example.test/image.svg';
-const clipUrl = 'https://media.example.test/clip.mp4';
+const imageId = `sha256:${'a'.repeat(64)}`;
+const secondId = `sha256:${'b'.repeat(64)}`;
+const clipId = `sha256:${'c'.repeat(64)}`;
+const imageUrl = `/blobs/sha256/${imageId.slice(7)}`;
 
 const job = {
   id: jobId,
   gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
   branchId: 'main',
-  familyId: 'f_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
   creatorId: 'u1',
   kind: 'feature',
   complexity: 3,
@@ -26,12 +29,12 @@ const job = {
     scope: { included: ['door'], excluded: [] },
     tickets: [{ key: 'OGM-TEST', skills: [], dependsOn: [], acceptanceCriteria: ['The door opens.'] }],
   },
-  reservation: { amountMicroUsd: 4_000_000, sizeClass: 'medium', confidence: 'low' },
-  hardCapMicroUsd: 4_000_000,
-  usageMicroUsd: 1_500_000,
+  reservation: { sizeClass: 'medium', confidence: 'low' },
+  reservationUnits: 4,
+  usageUnits: 1.5,
+  reservationUsedPercent: 38,
   aiurRepo: null,
   aiurIssueNumber: 57,
-  aiurSpendCapMicroUsd: null,
   idempotencyKey: null,
   createdAt: '2026-11-01T09:00:00Z',
   updatedAt: '2026-11-01T09:01:00Z',
@@ -42,11 +45,11 @@ const job = {
 };
 
 const messages = [
-  message('m_1', 'image', { text: 'First door sketch', media: media(imageUrl) }),
-  message('m_2', 'image', { text: 'Moonlit door sketch', media: media(`${imageUrl}?second`) }),
+  message('m_1', 'image', { text: 'First door sketch', media: media(imageId) }),
+  message('m_2', 'image', { text: 'Moonlit door sketch', media: media(secondId) }),
   message('m_3', 'clip', {
     text: 'The door swings open',
-    media: { ...media(clipUrl), poster: `${imageUrl}?poster`, duration_ms: 4_000 },
+    media: { ...media(clipId), poster_id: imageId, duration_ms: 4_000 },
   }),
   message('m_4', 'text', { text: 'I added the moonlight.' }),
   message('m_5', 'progress', { actor: 'system', text: 'Door animation wired up' }),
@@ -73,8 +76,25 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await installBuildRoutes(page);
   await page.goto('/all?test');
 
-  await expect(page.locator('.studio-library-volume button')).toHaveAttribute('data-building', 'true');
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveAttribute('data-building', 'true');
   await openBuildChat(page);
+
+  const title = page.locator('.build-chat-chat-head h3');
+  await expect(title).toHaveText('Main version · Add the moonlit door');
+  await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+  const titleBox = await title.boundingBox();
+  const studioControls = await page.locator('.studio-menu-control').boundingBox();
+  expect(titleBox).not.toBeNull();
+  expect(studioControls).not.toBeNull();
+  expect(titleBox!.x + titleBox!.width).toBeLessThan(studioControls!.x);
+  await expect(page.locator('.studio-logo')).toBeHidden();
+  const tabs = page.getByRole('group', { name: 'Conversation' });
+  await expect(tabs).toHaveClass(/ogm-glass-segmented/);
+  const selectedTab = tabs.getByRole('button', { name: 'Chat' });
+  await expect(selectedTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(selectedTab).toHaveCSS('background-color', 'rgb(242, 234, 214)');
+  await expect(selectedTab).toHaveCSS('border-width', '0px');
+  await expect(tabs).toHaveCSS('border-radius', '999px');
 
   const panel = page.locator('.build-chat-panel');
   await expect(panel).toBeVisible();
@@ -86,7 +106,7 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(page.locator('.build-chat-row.media img')).toHaveCount(2);
   const clip = page.locator('.build-chat-row.media video');
   await expect(clip).toHaveCount(1);
-  await expect(clip).toHaveAttribute('poster', `${imageUrl}?poster`);
+  await expect(clip).toHaveAttribute('poster', imageUrl);
   expect(await clip.evaluate((element) => (element as HTMLVideoElement).muted)).toBe(true);
   await expect(page.getByText('Door animation wired up')).toBeVisible();
   await expect(page.getByText('Which door looks right?', { exact: true })).toBeVisible();
@@ -118,6 +138,97 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(page.locator('.build-chat-landscape-list')).toBeVisible();
   await expect(page.locator('.build-chat-chat-layout')).toHaveCSS('display', 'grid');
   await expect(page.locator('.build-chat-panel')).toHaveCSS('height', '390px');
+});
+
+test('model settings reads daemon routes without losing the phone chat', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true });
+  await installBuildRoutes(page);
+  const requests: string[] = [];
+  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, async (route) => {
+    requests.push(route.request().method());
+    await json(route, {
+      configuredRoutes: [
+        { position: 1, backend: 'codex', model: 'gpt-5.4', effort: 'medium' },
+        { position: 2, backend: 'claude', model: 'sonnet', effort: null },
+      ],
+    });
+  });
+  await page.goto('/all?test');
+  await openBuildChat(page);
+
+  const draft = page.locator('aiur-composer textarea');
+  await draft.fill('Keep my draft.');
+  expect(requests).toEqual([]);
+  const trigger = page.getByRole('button', { name: 'Model and effort settings' });
+  await trigger.click();
+  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
+  await expect(settings.getByText('gpt-5.4', { exact: true })).toBeVisible();
+  await expect(settings.getByText('Unavailable', { exact: true })).toHaveCount(2);
+  await expect(settings.getByRole('progressbar', { name: 'Job reservation used' })).toHaveAttribute(
+    'aria-valuenow',
+    '38',
+  );
+  expect(requests).toEqual(['GET']);
+  await page.screenshot({ path: testInfo.outputPath('model-settings-phone.png') });
+
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(draft).toHaveValue('Keep my draft.');
+});
+
+test('model settings remains available beside the native conversation with a legacy daemon', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript(() => {
+    customElements.define('aiur-conversation', class extends HTMLElement {});
+  });
+  await installAuthRoutes(page, { signedIn: true });
+  await installBuildRoutes(page);
+  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, (route) => json(route, { configuredRoutes: null }));
+  await page.goto('/all?test');
+  await openBuildChat(page);
+
+  const native = page.locator('aiur-conversation');
+  await expect(native).toHaveAttribute('data-tickets', '57');
+  const original = await native.elementHandle();
+  const trigger = page.getByRole('button', { name: 'Model and effort settings' });
+  await trigger.click();
+  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
+  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
+  await expect(settings.getByText('Unavailable', { exact: true })).toHaveCount(2);
+  await page.screenshot({ path: testInfo.outputPath('model-settings-native-landscape.png') });
+
+  await settings.getByRole('button', { name: 'Close model settings' }).click();
+  await expect(settings).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
+});
+
+test('model settings follows the editor conversation and keeps its draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await installAuthRoutes(page, { signedIn: true });
+  await installGameApi(page);
+  await page.route('**/api/v1/jobs?gameId=game', (route) => json(route, { jobs: [{ ...job, gameId: 'game' }] }));
+  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, (route) => json(route, { configuredRoutes: null }));
+  await page.goto('/g/game?mode=edit&test');
+
+  const chatToggle = page.getByRole('button', { name: 'Chat', exact: true });
+  await expect(chatToggle).toHaveAttribute('aria-controls', 'edit-chat');
+  await chatToggle.click();
+  const chat = page.locator('#edit-chat');
+  const draft = chat.locator('aiur-composer textarea');
+  await draft.fill('Keep this editor draft.');
+  const trigger = chat.getByRole('button', { name: 'Model and effort settings' });
+  await trigger.click();
+  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
+  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(draft).toHaveValue('Keep this editor draft.');
 });
 
 test('large pasted text becomes a compact attachment on phone and desktop', async ({ page }, testInfo) => {
@@ -183,7 +294,8 @@ test('attaches files with the button and by pasting an image, then sends them wi
 
   const chooser = page.waitForEvent('filechooser');
   const aiurComposer = page.locator('#chat-dock-slot aiur-composer');
-  await aiurComposer.getByRole('button', { name: 'Attach files' }).click();
+  await aiurComposer.getByRole('button', { name: 'Add assets' }).click();
+  await page.getByRole('dialog', { name: 'Add assets' }).getByRole('button', { name: 'Attach files' }).click();
   await (
     await chooser
   ).setFiles([
@@ -193,6 +305,8 @@ test('attaches files with the button and by pasting an image, then sends them wi
   const chips = aiurComposer.locator('.chip');
   await expect(chips).toHaveCount(1);
   await expect(chips.locator('span')).toHaveText(['door-notes.md']);
+  await expect(aiurComposer.getByRole('button', { name: 'Voice', exact: true })).toBeVisible();
+  await expect(aiurComposer.getByRole('button', { name: 'Send' })).toBeVisible();
 
   const textbox = aiurComposer.locator('textarea');
   await textbox.evaluate((element) => {
@@ -228,10 +342,12 @@ test('a broken picker leaves the chat dock mounted', async ({ page }) => {
   await page.goto('/all?test');
 
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-  await expect(page.locator('.studio-library-volume button')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
 });
 
 test('asking for a change with no build running starts an edit job and streams it', async ({ page }) => {
+  // The game frame and its host menu can start slowly on a busy CI runner.
+  test.setTimeout(120_000);
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   const created: Array<Record<string, unknown>> = [];
@@ -258,7 +374,7 @@ test('asking for a change with no build running starts an edit job and streams i
     }
   });
   // Registered after installGameApi, so these win over its catch-all.
-  await page.route('**/api/v1/games', (route) => json(route, { games: [{ id: 'game' }] }));
+  await page.route('**/api/v1/games', (route) => json(route, { games: [{ id: 'game', ownerId: 'u1' }] }));
   await page.route('**/api/v1/jobs?gameId=*', async (route) => {
     await json(route, { jobs: created.length > 0 ? [editJob] : [] });
     jobResponses += 1;
@@ -281,19 +397,21 @@ test('asking for a change with no build running starts an edit job and streams i
     streamed.push(new URL(route.request().url()).pathname);
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
   });
+  await page.route(`**/api/v1/jobs/${editJob.id}/model-settings`, (route) => json(route, { configuredRoutes: null }));
   await page.route('**/api/v1/budget/status', (route) => json(route, { unitLabel: 'coins' }));
   await page.route('**/api/v1/voice/token', (route) => json(route, { error: 'unavailable' }, 503));
 
   await page.clock.install();
   await page.goto('/g/game?test');
   await expect.poll(() => jobResponses).toBeGreaterThan(0);
-  // Waiting for the empty jobs response lets the live game frame start moving the menu controls; this test targets
-  // refresh rather than their registration timing.
-  // Play mode carries no agent context (#1326): asking for a change starts from the editor's menu.
+  // Jobs can load before the game frame. Wait for the host pause menu to register before opening it.
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+  await expect(page.locator('.platform-hud')).toHaveCount(1, { timeout: 60_000 });
+  // Open the editor from the play menu before asking for a change.
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Ask for a change' }).first().click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ask for a change' }).first().click();
   await expect(page.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
 
   // The clock jump triggers a poll; finish it before admission, then keep polling frozen.
@@ -301,6 +419,8 @@ test('asking for a change with no build running starts an edit job and streams i
   await page.clock.pauseAt(Date.now() + 60_000);
   await pendingPoll;
   const composer = page.locator('#chat-dock-slot aiur-composer');
+  const settingsTrigger = page.locator('#chat-dock-slot').getByRole('button', { name: 'Model and effort settings' });
+  await expect(settingsTrigger).toHaveCount(0);
   await composer.locator('textarea').fill('Make the door glow');
   await composer.getByRole('button', { name: 'Send' }).click({ force: true });
 
@@ -310,27 +430,36 @@ test('asking for a change with no build running starts an edit job and streams i
   await expect.poll(() => postAdmissionJobRequests).toBeGreaterThan(0);
   await page.clock.resume();
   await expect(page.getByRole('heading', { name: 'Make the door glow' })).toBeVisible();
+  await settingsTrigger.click();
+  const settings = page.getByRole('dialog', { name: 'Make the door glow model and effort' });
+  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(settingsTrigger).toBeFocused();
   await page.getByRole('button', { name: 'Menu' }).click();
-  // The editor's menu lists the job with its stage (#1326).
+  // The editor's Activity tool lists the job (#1326).
+  await page
+    .getByRole('dialog', { name: 'Menu' })
+    .getByRole('button', { name: /^Activity/ })
+    .click();
+  // An admitted job waits in Build order until it starts (ticket 2041).
+  await page
+    .getByRole('dialog', { name: 'Menu' })
+    .getByRole('button', { name: /^Build order/ })
+    .click();
   await expect(
-    page
-      .getByRole('dialog', { name: 'Paused' })
-      .getByRole('region', { name: 'Work' })
-      .getByText('Waiting for a free slot'),
+    page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: /Make the door glow/ }),
   ).toBeVisible({ timeout: 2_000 });
 });
 
 // #1223: each composer failure names its cause on the phone and reaches the API log.
 test('names a blocked microphone and a refused voice token at 390x844', async ({ page }, testInfo) => {
+  test.slow(); // Capture both error states on the high-DPI phone project.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
-  });
   await installAuthRoutes(page, { signedIn: true });
   await installBuildRoutes(page);
   const reports: unknown[] = [];
-  await page.route('**/api/v1/voice/token', (route) => json(route, { error: 'forbidden' }, 403));
-  await page.route('**/api/v1/voice/dictation-token', (route) => json(route, { error: 'forbidden' }, 403));
+  await installComposerVoiceErrorFixtures(page);
   await page.route('**/api/v1/voice/client-error', async (route) => {
     reports.push(route.request().postDataJSON());
     await route.fulfill({ status: 204 });
@@ -340,14 +469,16 @@ test('names a blocked microphone and a refused voice token at 390x844', async ({
 
   const composer = page.locator('#chat-dock-slot aiur-composer');
   const alert = page.locator('.build-chat-panel [role="alert"]');
-  await composer.getByRole('button', { name: 'Hold to dictate' }).press(' ');
+  const voice = composer.getByRole('button', { name: 'Voice', exact: true });
+  await voice.click();
   await expect(alert).toHaveText(/^Microphone blocked\..*Safari.*\(dictation: mic_denied\)$/);
-  await page.screenshot({ path: testInfo.outputPath('mic-denied.png') });
+  await page.screenshot({ path: testInfo.outputPath('mic-denied.png'), scale: 'css' });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'dictation', code: 'mic_denied' }));
 
-  await composer.getByRole('button', { name: 'Start voice conversation' }).click();
+  await voice.click();
+  await composer.getByRole('button', { name: 'Talk live', exact: true }).click();
   await expect(alert).toHaveText('Voice unavailable. (voice: api_403)');
-  await page.screenshot({ path: testInfo.outputPath('token-403.png') });
+  await page.screenshot({ path: testInfo.outputPath('token-403.png'), scale: 'css' });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'voice', code: 'api_403' }));
 });
 
@@ -375,6 +506,13 @@ test('names a message the build chat could not send at 390x844', async ({ page }
 });
 
 async function installBuildRoutes(page: Page, options: { brokenPicker?: boolean; posts?: unknown[] } = {}) {
+  await page.route('**/blobs/sha256/*', (route) =>
+    route.fulfill({
+      path: route.request().url().endsWith(clipId.slice(7))
+        ? 'e2e/fixtures/tiny.mp4'
+        : 'public/proto/art/goblin-play.webp',
+    }),
+  );
   await page.route('**/api/v1/games', (route) =>
     json(route, {
       games: options.brokenPicker
@@ -382,13 +520,12 @@ async function installBuildRoutes(page: Page, options: { brokenPicker?: boolean;
             {
               id: job.gameId,
               title: { broken: true },
-              familyId: job.familyId,
               ownerId: job.creatorId,
               repo: null,
               createdAt: job.createdAt,
             },
           ]
-        : [{ id: job.gameId, title: 'Moonlit Door' }],
+        : [{ id: job.gameId, title: 'Moonlit Door', ownerId: job.creatorId }],
     }),
   );
   await page.route('**/api/v1/jobs?gameId=*', (route) => json(route, { jobs: [job] }));
@@ -410,25 +547,20 @@ async function installBuildRoutes(page: Page, options: { brokenPicker?: boolean;
       .join('\n');
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `${body}\n` });
   });
-  await page.route('**/media.example.test/**', async (route) => {
-    if (route.request().url().includes('.mp4')) {
-      return route.fulfill({ status: 200, contentType: 'video/mp4', body: '' });
-    }
-    await route.fulfill({
-      status: 200,
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#7b4f9d"/></svg>',
-    });
-  });
+  await page.route('**/media.example.test/**', async (route) =>
+    route.fulfill({ status: 200, contentType: 'video/mp4', body: '' }),
+  );
 }
 
 async function openBuildChat(page: Page) {
   await expect
-    .poll(() =>
-      page.evaluate(() => {
-        type TestWindow = Window & { __ogmHost?: { get(name: string): unknown } };
-        return Boolean((window as TestWindow).__ogmHost?.get('jobs'));
-      }),
+    .poll(
+      () =>
+        page.evaluate(() => {
+          type TestWindow = Window & { __ogmHost?: { get(name: string): unknown } };
+          return Boolean((window as TestWindow).__ogmHost?.get('jobs'));
+        }),
+      { timeout: 30_000 },
     )
     .toBe(true);
   await page.evaluate((id) => {
@@ -449,10 +581,197 @@ function message(id: string, kind: string, overrides: Record<string, unknown>) {
   };
 }
 
-function media(url: string) {
-  return { url, width: 640, height: 360 };
+function media(id: string) {
+  return { id, width: 640, height: 360 };
 }
 
 async function json(route: Route, body: unknown, status = 200) {
   await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
+
+test('build composer fits the shared controls through dictation and live voice', async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  test.skip(testInfo.project.name !== 'phone', 'Phone portrait layout assertion.');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/v1/**', (route) => json(route, { error: 'not_found' }, 404));
+  await installAuthRoutes(page, { signedIn: true });
+  const posts: unknown[] = [];
+  await installBuildRoutes(page, { posts });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      configurable: true,
+      value: async () => {
+        const audio = new AudioContext();
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        const destination = audio.createMediaStreamDestination();
+        gain.gain.value = 0.15;
+        const modulation = audio.createOscillator();
+        const modulationDepth = audio.createGain();
+        modulation.frequency.value = 0.8;
+        modulationDepth.gain.value = 0.08;
+        modulation.connect(modulationDepth).connect(gain.gain);
+        modulation.start();
+        oscillator.connect(gain).connect(destination);
+        oscillator.start();
+        await audio.resume();
+        return destination.stream;
+      },
+    });
+  });
+  await page.route('**/api/v1/voice/dictation-token', (route) =>
+    json(route, { token: 'dictation-token', url: 'wss://dictation.example.test/session' }),
+  );
+  await page.route('**/api/v1/voice/token', (route) =>
+    json(route, { token: 'voice-token', url: 'wss://voice.example.test/session' }),
+  );
+  let dictationSockets = 0;
+  await page.routeWebSocket('wss://dictation.example.test/**', (socket) => {
+    const first = dictationSockets++ === 0;
+    socket.onMessage((message) => {
+      const frame = JSON.parse(String(message)) as { type: string };
+      if (frame.type === 'audio' && first)
+        socket.send(JSON.stringify({ v: 1, type: 'transcript', kind: 'partial', text: 'Make the moonlight warmer' }));
+      if (frame.type === 'commit') {
+        const text = first ? 'Make the moonlight warmer' : '';
+        socket.send(JSON.stringify({ v: 1, type: 'transcript', kind: 'final', text }));
+        socket.send(JSON.stringify({ v: 1, type: 'ended' }));
+      }
+    });
+  });
+  await page.routeWebSocket('wss://voice.example.test/**', (socket) => {
+    let replied = false;
+    socket.onMessage((message) => {
+      const frame = JSON.parse(String(message)) as { type: string };
+      if (frame.type === 'start')
+        socket.send(JSON.stringify({ v: 1, type: 'state', state: 'ready', capabilities: { text: true } }));
+      if (frame.type === 'audio' && !replied) {
+        replied = true;
+        socket.send(JSON.stringify({ v: 1, type: 'transcript', kind: 'final', text: 'Start the run.' }));
+        socket.send(
+          JSON.stringify({ v: 1, type: 'agent_text', turn_id: 'turn-1', text: 'I started the run.', final: true }),
+        );
+      }
+    });
+  });
+  await page.context().grantPermissions(['microphone']);
+  await page.goto('/all?test');
+  await openBuildChat(page);
+  const composer = page.locator('aiur-composer');
+  const card = composer.locator('[part="card"]');
+  const attach = composer.locator('[part="attach"]');
+  const mic = composer.locator('[part="mic"]');
+  const talkLive = composer.getByRole('button', { name: 'Talk live', exact: true });
+  const closeVoice = composer.getByRole('button', { name: 'Close voice', exact: true });
+  const send = composer.locator('[part="send"]');
+  const input = composer.locator('[part="input"]');
+  const caption = composer.locator('[part="voice-caption"]');
+  const waveform = composer.locator('[part="waveform"]');
+  const bars = waveform.locator('i:visible');
+  const waveHeightRange = () =>
+    bars.evaluateAll((nodes) => {
+      const heights = nodes.map((bar) => bar.getBoundingClientRect().height);
+      return Math.max(...heights) - Math.min(...heights);
+    });
+
+  await expect(mic).toBeVisible();
+  await expect(mic).toHaveAccessibleName('Voice');
+  await expect(talkLive).toBeHidden();
+  await expect(send).toBeHidden();
+  const idleMic = await mic.boundingBox();
+  expect(idleMic).not.toBeNull();
+  expect(idleMic!.width).toBe(40);
+  await expect(card).toHaveCSS('border-radius', '26px');
+  await expect
+    .poll(() => card.evaluate((element) => getComputedStyle(element, '::before').backgroundImage))
+    .toContain('gradient(');
+  await expect(attach).toBeVisible();
+
+  await mic.click();
+  await expect(composer).toHaveAttribute('data-recording', '');
+  await expect(mic).toBeVisible();
+  await expect(mic).toHaveAccessibleName('Mute microphone');
+  await expect(talkLive).toBeVisible();
+  await expect(talkLive).toHaveAttribute('aria-pressed', 'false');
+  await expect(send).toBeVisible();
+  await expect(send).toHaveAccessibleName('Send');
+  await expect(caption).toHaveText('Make the moonlight warmer');
+  await expect(caption).toHaveCSS('overflow-wrap', 'anywhere');
+  await expect(waveform).toBeVisible();
+  await expect(closeVoice).toBeVisible();
+  await expect(send).toHaveCSS('background-color', 'rgb(116, 200, 237)');
+  await expect.poll(waveHeightRange, { timeout: 15_000 }).toBeGreaterThan(1);
+  await expect.poll(async () => Math.abs((await send.boundingBox())!.x - idleMic!.x)).toBeLessThanOrEqual(1);
+  const recordingSend = await send.boundingBox();
+  const recordingClose = await closeVoice.boundingBox();
+  const recordingLive = await talkLive.boundingBox();
+  const recordingMic = await mic.boundingBox();
+  const captionBox = await caption.boundingBox();
+  const composerBox = await composer.boundingBox();
+  expect(recordingClose!.x).toBeLessThan(recordingMic!.x);
+  expect(recordingMic!.x).toBeLessThan(recordingLive!.x);
+  expect(recordingLive!.x).toBeLessThan(recordingSend!.x);
+  expect(captionBox!.width).toBeGreaterThan(composerBox!.width * 0.9);
+  expect(captionBox!.y + captionBox!.height).toBeLessThanOrEqual(recordingSend!.y);
+  await page.screenshot({ path: testInfo.outputPath('composer-dictation.png'), scale: 'css' });
+
+  await send.click();
+  await expect.poll(() => posts).toEqual([{ text: 'Make the moonlight warmer' }]);
+  await expect(mic).toHaveAccessibleName('Voice');
+  await mic.click();
+  await expect.poll(() => dictationSockets).toBe(2);
+  await talkLive.click();
+  await page.getByRole('dialog', { name: 'Live voice' }).getByRole('button', { name: 'Back to chat' }).click();
+  await expect(composer).toHaveAttribute('data-live-call', '');
+  await expect(talkLive).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => Math.abs((await talkLive.boundingBox())!.x - idleMic!.x)).toBeLessThanOrEqual(1);
+  await expect(waveform).toBeVisible();
+  await expect(send).toBeHidden();
+  await expect.poll(waveHeightRange, { timeout: 15_000 }).toBeGreaterThan(1);
+  await expect(mic).toBeVisible();
+  await expect(mic).toHaveAttribute('aria-label', 'Mute microphone');
+  await mic.click();
+  await expect(mic).toHaveAttribute('aria-label', 'Unmute microphone');
+  await expect(bars.first()).toHaveCSS('transition-duration', '0s');
+  await mic.click();
+  await expect(mic).toHaveAttribute('aria-label', 'Mute microphone');
+
+  await input.fill('Add stars during the call');
+  const [cardBox, sendBox] = await Promise.all([card.boundingBox(), send.boundingBox()]);
+  expect(sendBox!.x).toBeGreaterThanOrEqual(cardBox!.x);
+  expect(sendBox!.x + sendBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
+  await send.click();
+  await expect
+    .poll(() => posts)
+    .toEqual([{ text: 'Make the moonlight warmer' }, { text: 'Add stars during the call' }]);
+  await expect(composer).toHaveAttribute('data-live-call', '');
+  await expect(send).toBeHidden();
+  const liveConversation = page.getByRole('log', { name: 'Live voice conversation' });
+  await expect(liveConversation.getByText('Start the run.')).toBeVisible();
+  await expect(liveConversation.getByText('I started the run.')).toBeVisible();
+  const userBubble = liveConversation.locator('[aria-label="you"]');
+  const agentBubble = liveConversation.locator('[aria-label="agent"]');
+  await expect(userBubble).toHaveClass(/creator/);
+  await expect(agentBubble).toHaveClass(/agent/);
+  await expect(userBubble).toHaveCSS('overflow-wrap', 'break-word');
+  await expect(userBubble).toHaveCSS('word-break', 'normal');
+  await expect(userBubble).toHaveClass(/ogm-message-self/);
+  await expect(userBubble).toHaveCSS('background-color', 'rgb(116, 200, 237)');
+  await expect(agentBubble).toHaveClass(/ogm-message-agent/);
+  await expect(userBubble).toHaveCSS('max-width', '84%');
+  await expect(userBubble).toHaveCSS('padding', '10px 14px');
+  await expect(userBubble).toHaveCSS('font-size', '15px');
+  await expect(agentBubble).toHaveCSS('align-self', 'flex-start');
+  await expect(userBubble).toHaveCSS('align-self', 'flex-end');
+  const userBubbleBox = await userBubble.boundingBox();
+  const agentBubbleBox = await agentBubble.boundingBox();
+  expect(userBubbleBox!.x).toBeGreaterThan(agentBubbleBox!.x);
+  expect(userBubbleBox!.y).toBeLessThan(agentBubbleBox!.y);
+  expect(userBubbleBox!.y + userBubbleBox!.height).toBeLessThan((await closeVoice.boundingBox())!.y);
+  await page.screenshot({ path: testInfo.outputPath('composer-two-way.png'), scale: 'css' });
+  await talkLive.click({ timeout: 15_000 });
+  await expect(composer).toHaveAttribute('data-recording', '');
+  await expect(talkLive).toHaveAttribute('aria-pressed', 'false');
+  await closeVoice.click();
+  await expect(mic).toHaveAccessibleName('Voice');
+});

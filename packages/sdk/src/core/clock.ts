@@ -34,6 +34,11 @@ export class FixedClock implements Clock {
     return this.isPaused;
   }
 
+  /** How far the clock is into the next fixed step, 0 to 1: draw at `previous + (current - previous) * alpha`. */
+  get alpha(): number {
+    return Math.min(1, Math.max(0, this.accumulatorMs / STEP_MS));
+  }
+
   get elapsedMs(): number {
     return this.currentTick * STEP_MS + this.accumulatorMs;
   }

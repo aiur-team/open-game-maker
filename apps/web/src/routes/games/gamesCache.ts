@@ -1,10 +1,57 @@
 import type { GameSummary } from './types';
 import { preloadDisplayImage } from './DisplayImage';
 
-const prefix = 'ogm.games.v1.';
+const prefix = 'ogm.games.v2.';
+const deniedPrefix = 'ogm.games.denied.';
+type CacheRole = 'creator' | 'player';
+const deniedUsers = new Set<string>();
+const denialEpochs = new Map<string, number>();
+const denialKey = (userId: string, role: CacheRole) => `${deniedPrefix}${role}.${userId}`;
+
+export function gamesDenialEpoch(userId: string | undefined, role: CacheRole = 'creator'): number {
+  return userId ? (denialEpochs.get(denialKey(userId, role)) ?? 0) : 0;
+}
+
+export function denyGames(userId: string | undefined, role: CacheRole = 'creator'): void {
+  if (!userId) return;
+  const key = denialKey(userId, role);
+  deniedUsers.add(key);
+  denialEpochs.set(key, (denialEpochs.get(key) ?? 0) + 1);
+  try {
+    localStorage.removeItem(prefix + userId);
+  } catch {
+    /* Storage may be unavailable. */
+  }
+  try {
+    sessionStorage.setItem(key, '1');
+  } catch {
+    /* The in-memory marker still protects this page. */
+  }
+}
+
+export function gamesDenied(userId: string | undefined, role: CacheRole = 'creator'): boolean {
+  if (!userId) return false;
+  const key = denialKey(userId, role);
+  try {
+    return deniedUsers.has(key) || sessionStorage.getItem(key) === '1';
+  } catch {
+    return deniedUsers.has(key);
+  }
+}
+
+export function clearGamesDenial(userId: string | undefined, role: CacheRole = 'creator'): void {
+  if (!userId) return;
+  const key = denialKey(userId, role);
+  deniedUsers.delete(key);
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    /* Storage may be unavailable. */
+  }
+}
 
 export function readGames(userId: string | undefined): GameSummary[] | undefined {
-  if (!userId) return undefined;
+  if (!userId || gamesDenied(userId)) return undefined;
   try {
     const value: unknown = JSON.parse(localStorage.getItem(prefix + userId) ?? 'null');
     return Array.isArray(value) && value.every(isCachedGame) ? value : undefined;
@@ -45,7 +92,7 @@ function isCachedGame(value: unknown): value is GameSummary {
     if (stats.version != null && typeof stats.version !== 'string') return false;
     if (stats.plays != null && typeof stats.plays !== 'number') return false;
   }
-  if (!['id', 'familyId', 'ownerId', 'title', 'createdAt'].every((key) => typeof game[key] === 'string')) return false;
+  if (!['id', 'ownerId', 'title', 'createdAt'].every((key) => typeof game[key] === 'string')) return false;
   for (const key of ['slug', 'updatedAt', 'lastPlayedAt', 'coverUrl', 'logoUrl', 'trailerUrl', 'tagline']) {
     if (game[key] != null && typeof game[key] !== 'string') return false;
   }

@@ -1,7 +1,7 @@
 import type { ActionFrame, GameInstance, GameManifest, MultiplayerHooksV2 } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { FixedClock } from './clock.js';
+import { FixedClock, STEP_MS } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi } from './host-api.js';
 import { RuntimeImpl } from './runtime.js';
@@ -34,6 +34,7 @@ function harness(manifest: GameManifest) {
     {
       dispatchInput: (frames: ActionFrame[]) => dispatched.push([...frames]),
       settings: { onChange: () => () => undefined },
+      textEntry: { open: async () => null },
     } as unknown as SdkHostApi,
     'draft',
     'play',
@@ -94,6 +95,78 @@ describe('the runtime seam', () => {
     expect(runtime.clock.tick).toBeGreaterThan(0);
   });
 
+  it('sends neutral input during peer text entry and preserves new input after dismissal', () => {
+    const { runtime, controller, sent } = harness(hostManifest);
+    runtime.setLocalPlayerIndex(1);
+    controller.handleMessage('net.role', { role: 'peer' });
+    const step = (move: number) => {
+      runtime.acceptHostFrame({ playerIndex: 1, tick: runtime.clock.tick + 1, source: 'gamepad', actions: { move } });
+      runtime.advance(STEP_MS);
+    };
+    step(1);
+
+    runtime.setLocalInputHeld(true, true);
+    runtime.advance(STEP_MS);
+
+    runtime.setLocalInputHeld(false);
+    step(1);
+    runtime.setLocalInputHeld(true, true);
+    runtime.setLocalInputHeld(false);
+    step(-1);
+
+    expect(sent.filter(({ type }) => type === 'net.input')).toEqual([
+      { type: 'net.input', payload: { f: { seq: 1, tick: 1, axes: [1], buttons: 0 } } },
+      { type: 'net.input', payload: { f: { seq: 2, tick: 2, axes: [0], buttons: 0 } } },
+      { type: 'net.input', payload: { f: { seq: 3, tick: 3, axes: [1], buttons: 0 } } },
+      { type: 'net.input', payload: { f: { seq: 4, tick: 4, axes: [-1], buttons: 0 } } },
+    ]);
+  });
+
+  it('discards queued local input from other seats when text entry opens', () => {
+    const { runtime, dispatched } = harness(hostManifest);
+    const local: ActionFrame = { playerIndex: 1, tick: 0, source: 'gamepad', actions: { move: 1 } };
+    const remote: ActionFrame = { ...local, source: 'network', actions: { move: -1 } };
+    runtime.acceptHostFrame(local);
+    runtime.acceptHostFrame(remote);
+
+    runtime.setLocalInputHeld(true, true);
+    runtime.advance(STEP_MS);
+
+    expect(dispatched).toEqual([[remote]]);
+  });
+
+  it.each([
+    { timing: 'while text entry is open', dismissBeforeSend: false },
+    { timing: 'after text entry closes before the send tick', dismissBeforeSend: true },
+    { timing: 'alongside fresh host input after dismissal', dismissBeforeSend: true, freshMove: -1 },
+  ])('keeps a per-seat release on the wire $timing', ({ dismissBeforeSend, freshMove }) => {
+    const { runtime, controller, sent } = harness(perSeatManifest);
+    runtime.setLocalPlayerIndex(1);
+    controller.handleMessage('net.start', start());
+    runtime.advance(STEP_MS);
+    runtime.acceptHostFrame({ playerIndex: 1, tick: 2, source: 'gamepad', actions: { move: 1 } });
+    runtime.advance(STEP_MS);
+
+    runtime.setLocalInputHeld(true, true);
+    runtime.advance(STEP_MS);
+    if (dismissBeforeSend) runtime.setLocalInputHeld(false);
+    if (freshMove !== undefined) {
+      runtime.acceptHostFrame({ playerIndex: 1, tick: 101, source: 'gamepad', actions: { move: freshMove } });
+    }
+    runtime.advance(STEP_MS);
+
+    expect(sent.filter(({ type }) => type === 'net.inputs').at(-1)?.payload).toEqual({
+      epoch: 'epoch-1',
+      seat: 1,
+      firstTick: 4,
+      frames: [
+        { seq: 3, tick: 4, axes: [freshMove ?? 0], buttons: 0 },
+        { seq: 2, tick: 3, axes: [0], buttons: 0 },
+        { seq: 1, tick: 2, axes: [1], buttons: 0 },
+      ],
+    });
+  });
+
   it('lets every seat simulate in per-seat mode, whichever role it holds', () => {
     const { runtime, controller, dispatched, steps } = harness(perSeatManifest);
     expect(controller.mode).toBe('per-seat');
@@ -122,5 +195,17 @@ describe('the runtime seam', () => {
     expect(steps.length).toBeGreaterThan(0);
     expect(controller.net.started).toBe(true);
     expect(controller.net.tick).toBeGreaterThan(0);
+  });
+});
+
+describe('onFrame', () => {
+  it('passes the interpolation alpha with each drawn frame', () => {
+    const { runtime } = harness(hostManifest);
+    const frames: [number, number][] = [];
+    runtime.onFrame((dt, alpha) => frames.push([dt, alpha]));
+    runtime.advance(STEP_MS * 1.5);
+    expect(frames).toHaveLength(1);
+    expect(frames[0]![0]).toBe(1 / 60);
+    expect(frames[0]![1]).toBeCloseTo(0.5);
   });
 });

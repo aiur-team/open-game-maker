@@ -4,15 +4,14 @@ import { eq } from 'drizzle-orm';
 import { schema, type Db } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
-import { createFamily } from '../accounts/families.js';
 import { normalizeEmail } from '../auth/access.js';
 import type { Auth } from '../auth/auth.js';
 import { createGameRow } from '../games/games.js';
 import { readQaState, writeQaState, type QaState } from './state.js';
 
 // The QA account is created here and nowhere else, so it can never be a person's account: an address that already
-// signs in (or a maintainer's) is refused, and only one QA account exists. It is a maker in a family of its own and
-// owns one private game, so its session reaches that game and nothing of anyone else's.
+// signs in (or a maintainer's) is refused, and only one QA account exists. It is a maker that owns one private game,
+// so its session reaches that game and nothing of anyone else's.
 export async function ensureQaAccount(
   db: Db,
   auth: Auth,
@@ -43,25 +42,21 @@ export async function ensureQaAccount(
     .values({ email, role: 'maker', addedBy: 'qa', addedAt: new Date().toISOString() })
     .run();
   // A step that fails takes the earlier ones with it, so the next run starts clean instead of finding the address
-  // taken. Deleting the user removes its sessions; deleting the family removes its membership.
+  // taken. Deleting the user removes its sessions.
   let userId: string | undefined;
-  let familyId: string | undefined;
   try {
     const ctx = await auth.$context;
     userId = (await ctx.internalAdapter.createUser({ email, name: 'QA', emailVerified: true }, { method: 'admin' })).id;
-    familyId = createFamily(db, { userId, name: 'QA' }).id;
-    const game = createGameRow(db, { familyId, ownerId: userId, title: 'QA Review', repoVisibility: 'private' });
-    const state: QaState = { userId, email, familyId, gameId: game.id, decisions: [], received: [] };
+    const game = createGameRow(db, { ownerId: userId, title: 'QA Review', repoVisibility: 'private' });
+    const state: QaState = { userId, email, gameId: game.id, decisions: [], received: [] };
     writeQaState(db, state);
     return state;
   } catch (error) {
     db.transaction((tx) => {
-      if (familyId) {
-        tx.delete(schema.games).where(eq(schema.games.familyId, familyId)).run();
-        tx.delete(schema.familyMembers).where(eq(schema.familyMembers.familyId, familyId)).run();
-        tx.delete(schema.families).where(eq(schema.families.id, familyId)).run();
+      if (userId) {
+        tx.delete(schema.games).where(eq(schema.games.ownerId, userId)).run();
+        tx.delete(schema.user).where(eq(schema.user.id, userId)).run();
       }
-      if (userId) tx.delete(schema.user).where(eq(schema.user.id, userId)).run();
       tx.delete(schema.allowedUsers).where(eq(schema.allowedUsers.email, email)).run();
     });
     throw error;

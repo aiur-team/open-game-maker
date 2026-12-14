@@ -1,5 +1,7 @@
-import { Hono } from 'hono';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+import { MAX_CHAT_ATTACHMENTS, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
+import { and, eq, inArray, isNull, like } from 'drizzle-orm';
 import { schema } from '@ogm/db';
 import { listGameCommands } from '../commands/list.js';
 import { toGameCommand } from '../commands/aiur.js';
@@ -13,24 +15,57 @@ import {
   reviewAnswerPending,
 } from '../review-rounds/answer-guard.js';
 import { listEditorPreviews, listPreviewHistory, listPreviews } from '../previews/store.js';
-import type { ApiBindings } from '../app/types.js';
+import type { ApiBindings, AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
-import { authorizedGame } from '../games/authorize.js';
+import { authorizedActivityGame, authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
 import { requirePrincipal } from '../app/principal.js';
 import { listWorkers } from './list.js';
 import { logIncomplete, sourceError } from './incomplete-log.js';
 import { recentCompletions } from './completions.js';
 import { belongsToGame, ticketScope } from './scope.js';
-import { isQaGame } from '../qa/state.js';
+import { isQaGame, qaTicketChatKey } from '../qa/state.js';
+import type { GameRow } from '../games/games.js';
 import { qaCompleted, qaWorkers } from '../qa/tickets.js';
 import { AiurHttpError } from '@ogm/aiur-client';
 import type { BlobHash } from '@ogm/blob-store';
 import { reviewMediaUrl } from '../blobs/review-url.js';
 import { ownsTicket, ticketDetailView } from './detail.js';
+import { getChatRow, insertChatRow, listSince, markMirror } from '../build-chat/store.js';
+import {
+  attachmentType,
+  claimAttachments,
+  displayName,
+  getAttachment,
+  messageAttachments,
+  readBlob,
+  storeAttachment,
+  toChatAttachment,
+} from '../build-chat/attachments.js';
+import { readBoundedBody } from '../app/read-body.js';
+import { listTicketReviews } from '../reviews/store.js';
+import { ticketReplies } from './ticket-replies.js';
+
+const AIUR_BODY_BUDGET = 7_500_000;
+const MessageBody = z.object({
+  text: z.string().max(10000),
+  id: z.string().regex(/^[a-zA-Z0-9-]{1,100}$/),
+  attachments: z.array(z.string().min(1).max(100)).max(MAX_CHAT_ATTACHMENTS).optional(),
+});
+const ticketChatKey = (gameId: string, repo: { owner: string; name: string }, ticket: string) =>
+  `ticket:${gameId}:${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}:${ticket}`;
+function orderConversation<T extends { at?: string }>(messages: T[]): Omit<T, 'at'>[] {
+  return messages
+    .sort((a, b) => (Date.parse(a.at ?? '') || 0) - (Date.parse(b.at ?? '') || 0))
+    .map(({ at, ...message }) => {
+      void at;
+      return message;
+    });
+}
 
 export const prefix = '/api/v1';
 const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) => {
-  const game = authorizedGame(c, 'game.edit');
+  const activity = c.req.query('activity') === '1';
+  const game = activity ? authorizedActivityGame(c) : authorizedReviewGame(c);
   const deps = c.get('deps');
   const history = game.slug ? recentCompletions(deps.db, game.slug) : { cursor: 0, completed: [] };
   // The QA game (#859) has no repository and no workers.
@@ -127,7 +162,14 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
     const states = item.labels
       .filter((label) => label.startsWith('agent:') || [...scope.slugs].some((slug) => label.startsWith(`${slug}:`)))
       .map((label) => label.replace(/^[^:]+:/, ''))
-      .filter((state) => ['human-review', 'ci-wait', 'merging'].includes(state));
+      .filter((state) =>
+        [
+          'human-review',
+          'ci-wait',
+          'merging',
+          ...(activity ? ['todo', 'in-progress', 'rework', 'error', 'parked'] : []),
+        ].includes(state),
+      );
     if (states.length !== 1) continue;
     const prior = byTicket.get(item.ticket);
     if (prior?.running && prior.percent !== 100) {
@@ -154,8 +196,7 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
 });
 
 routes.post('/games/:gameId/tickets/:ticket/missing-review', async (c) => {
-  const game = authorizedGame(c, 'game.edit');
-  if (requirePrincipal(c, ['user']).userId !== game.ownerId) throw new HttpError(403, 'forbidden');
+  const game = authorizedCreatorReviewGame(c);
   const deps = c.get('deps');
   const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
   if (!repo || !game.slug || !deps.registry.trackerTickets) throw new HttpError(503, 'ticket_scope_unavailable');
@@ -231,7 +272,7 @@ routes.post('/games/:gameId/tickets/:ticket/missing-review', async (c) => {
 });
 
 routes.get('/games/:gameId/tickets/completed', async (c) => {
-  const game = authorizedGame(c, 'game.edit');
+  const game = authorizedReviewGame(c);
   const deps = c.get('deps');
   if (isQaGame(deps.db, game.id)) return c.json({ tickets: qaCompleted(deps), stale: false });
   const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
@@ -255,24 +296,239 @@ routes.get('/games/:gameId/tickets/completed', async (c) => {
     .sort((a, b) => b.closedAt!.localeCompare(a.closedAt!));
   return c.json({ tickets, stale: snapshot.stale });
 });
-routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
-  const game = authorizedGame(c, 'game.edit');
-  const deps = c.get('deps');
-  const ticketId = c.req.param('ticket');
+// The ticket a creator may chat with, and the key its sent messages and uploads are stored under. A real game's ticket
+// must be one of its own; the QA game's (#1417) must be a running ticket its QA aiur boundary serves.
+async function chatTicket(c: Context<ApiBindings>, game: GameRow) {
+  return gameTicketChat(c.get('deps'), game, c.req.param('ticket') ?? '');
+}
+export async function gameTicketChat(deps: AppDeps, game: GameRow, ticket: string) {
+  if (isQaGame(deps.db, game.id)) {
+    if (!qaWorkers(deps).some((worker) => worker.ticket === ticket)) throw new HttpError(404, 'ticket_not_found');
+    return { ticket, key: qaTicketChatKey(game.id, ticket), repo: null };
+  }
   const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
   if (!repo || !game.slug || !deps.registry.trackerTickets || !deps.registry.ticketConversation)
-    throw new HttpError(503, 'ticket_conversation_unavailable');
+    throw new HttpError(503, 'ticket_scope_unavailable');
+  const read = deps.registry.ticketConversation;
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
-  const owned = await ownsTicket(deps, repo, scope, ticketId).catch(() => {
+  const owned = await ownsTicket(deps, repo, scope, ticket).catch(() => {
     throw new HttpError(503, 'ticket_scope_unavailable');
   });
   if (!owned) throw new HttpError(404, 'ticket_not_found');
-  return c.json({
-    messages: await deps.registry.ticketConversation(repo, ticketId, [...scope.slugs], scope.owned.has(ticketId)),
+  return { ticket, key: ticketChatKey(game.id, repo, ticket), repo: { ...repo, scope, read } };
+}
+
+// The creator's own messages on a ticket, with content IDs for its images.
+async function sentMessages(deps: AppDeps, key: string, gameId: string) {
+  const sign = (hash: BlobHash) => reviewMediaUrl(deps, `game:${gameId}`, hash);
+  return Promise.all(
+    listSince(deps.sqlite, key, 0, 10000).map(async (row) => {
+      const images = await Promise.all(
+        messageAttachments(deps.sqlite, row.id).map(async (file) => {
+          const url = await sign(file.blobHash);
+          return { name: file.name, id: file.blobHash, url };
+        }),
+      );
+      return {
+        text: row.text ?? '',
+        at: row.at,
+        ...(images.length ? { images } : {}),
+        ...(row.mirrorState === 'pending' ? { pending: true, id: row.id } : {}),
+      };
+    }),
+  );
+}
+
+routes.get('/games/:gameId/tickets/:ticket/conversation', async (c) => {
+  const game = authorizedReviewGame(c);
+  const deps = c.get('deps');
+  const { ticket: ticketId, key, repo: real } = await chatTicket(c, game);
+  const ledger = listTicketReviews(deps.db, game.id, ticketId);
+  const reviews = ledger
+    .map((review) => ({
+      text: [
+        ...review.likes.map(({ label, note }) => `Liked ${label}${note ? `: ${note}` : ''}`),
+        ...review.dislikes.map(({ label, reason }) => `Disliked ${label}${reason ? `: ${reason}` : ''}`),
+        review.notes,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      at: review.at,
+      actor: 'creator' as const,
+    }))
+    .filter((review) => review.text);
+  const rounds = deps.db
+    .select()
+    .from(schema.reviewRounds)
+    .where(and(eq(schema.reviewRounds.gameId, game.id), eq(schema.reviewRounds.ticket, ticketId)))
+    .all()
+    .filter(
+      (round) =>
+        round.verdict &&
+        round.verdictAt &&
+        !ledger.some((review) => {
+          try {
+            return (JSON.parse(round.decisionIds) as string[]).includes(review.decision_id);
+          } catch {
+            return false;
+          }
+        }),
+    )
+    .map((round) => ({
+      text: [
+        round.verdict === 'approved' ? 'Looks right' : round.verdict === 'needs_work' ? 'Needs work' : 'Stop',
+        round.notes,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      at: round.verdictAt!,
+      actor: 'creator' as const,
+    }));
+  const sent = await sentMessages(deps, key, game.id);
+  const previews = deps.db
+    .select()
+    .from(schema.appMeta)
+    .where(like(schema.appMeta.key, 'review:preview-verdict:%'))
+    .all()
+    .flatMap((row) => {
+      try {
+        const value = JSON.parse(row.value) as { gameId?: string; ticket?: string; message?: string; at?: string };
+        return value.gameId === game.id && value.ticket === ticketId && value.message
+          ? [{ text: value.message, at: value.at, actor: 'creator' as const }]
+          : [];
+      } catch {
+        return [];
+      }
+    });
+  if (!real)
+    return c.json({
+      messages: orderConversation([...sent, ...reviews, ...rounds, ...previews]),
+      workerUnavailable: false,
+    });
+  const { scope, read, ...repo } = real;
+  const comments = await read(repo, ticketId, [...scope.slugs], scope.owned.has(ticketId));
+  try {
+    const client = await deps.aiurClientForGame(game.id);
+    const [progress, transcript, issue] = await Promise.allSettled([
+      client.progress(ticketId, 20, AbortSignal.timeout(10000)),
+      client.ticketTranscript(ticketId),
+      Promise.resolve().then(() => client.issue(ticketId)),
+    ]);
+    const updates = (progress.status === 'fulfilled' ? progress.value.events : []).flatMap((event) => {
+      const text = [event.label, event.summary].find(
+        (value): value is string => typeof value === 'string' && !!value.trim(),
+      );
+      return text ? [{ text, ...(typeof event.at === 'string' ? { at: event.at } : {}) }] : [];
+    });
+    const replies = ticketReplies(transcript.status === 'fulfilled' ? transcript.value.events : []);
+    return c.json({
+      messages: orderConversation([...comments, ...sent, ...reviews, ...rounds, ...previews, ...updates, ...replies]),
+      workerUnavailable: progress.status === 'rejected' || transcript.status === 'rejected',
+      ...(issue.status === 'fulfilled' ? { workerState: issue.value.status } : {}),
+    });
+  } catch {
+    return c.json({
+      messages: orderConversation([...comments, ...sent, ...reviews, ...rounds, ...previews]),
+      workerUnavailable: true,
+    });
+  }
+});
+// An image the creator attaches to a ticket message (#1417): re-encoded and stored like a build chat upload, then
+// claimed by the message that sends it.
+routes.post('/games/:gameId/tickets/:ticket/conversation/uploads', async (c) => {
+  const game = authorizedCreatorReviewGame(c);
+  const deps = c.get('deps');
+  const { key } = await chatTicket(c, game);
+  if (attachmentType(c.req.header('content-type')) !== 'image') throw new HttpError(415, 'unsupported_attachment_type');
+  const length = c.req.header('content-length');
+  if (length !== undefined && (!/^[0-9]+$/.test(length) || Number(length) > MAX_IMAGE_ATTACHMENT_BYTES))
+    throw new HttpError(413, 'attachment_too_large');
+  const bytes = await readBoundedBody(c.req.raw, MAX_IMAGE_ATTACHMENT_BYTES, 'attachment_too_large');
+  if (bytes.byteLength === 0) throw new HttpError(400, 'empty_attachment');
+  const row = await storeAttachment(deps.sqlite, deps.blobStore, {
+    jobId: key,
+    creatorId: requirePrincipal(c, ['user']).userId,
+    type: 'image',
+    name: displayName(c.req.header('x-file-name'), 'image'),
+    bytes,
   });
+  return c.json(toChatAttachment(row), 201);
+});
+routes.post('/games/:gameId/tickets/:ticket/conversation', async (c) => {
+  const game = authorizedCreatorReviewGame(c);
+  const deps = c.get('deps');
+  const { ticket, key, repo } = await chatTicket(c, game);
+  if (repo)
+    await repo.read(
+      { owner: repo.owner, name: repo.name },
+      ticket,
+      [...repo.scope.slugs],
+      repo.scope.owned.has(ticket),
+    );
+  const body: unknown = await c.req.json().catch(() => null);
+  const parsed = MessageBody.safeParse(body);
+  if (!parsed.success || (!parsed.data.text.trim() && !parsed.data.attachments?.length))
+    throw new HttpError(400, 'invalid_message');
+  const message = parsed.data;
+  const existing = getChatRow(deps.sqlite, message.id);
+  if (existing && (existing.jobId !== key || existing.text !== message.text))
+    throw new HttpError(409, 'message_id_conflict');
+  if (existing?.mirrorState === 'sent') return c.json({ status: 'sent' });
+  // aiur reads a request body of at most 8,000,000 bytes (Phoenix's default) and the files travel inline as base64, so
+  // a message too big to deliver is refused before it is stored.
+  const inline = (message.attachments ?? []).reduce(
+    (total, id) => total + Math.ceil((getAttachment(deps.sqlite, id)?.bytes ?? 0) / 3) * 4,
+    message.text.length,
+  );
+  if (!existing && inline > AIUR_BODY_BUDGET) throw new HttpError(413, 'attachments_too_large');
+  // A retry keeps the files its first attempt claimed; a new message claims its uploads in the insert's transaction.
+  const files = existing
+    ? messageAttachments(deps.sqlite, message.id)
+    : deps.sqlite.transaction(() => {
+        const claimed = message.attachments?.length
+          ? claimAttachments(deps.sqlite, {
+              ids: message.attachments,
+              jobId: key,
+              creatorId: requirePrincipal(c, ['user']).userId,
+              messageId: message.id,
+            })
+          : [];
+        insertChatRow(deps.sqlite, {
+          id: message.id,
+          jobId: key,
+          actor: 'creator',
+          kind: 'text',
+          text: message.text,
+          mirrorState: 'pending',
+        });
+        return claimed;
+      })();
+  // aiur writes each file into the worker's workspace under `.aiur/inbox/` and names it in the message (aiur #8082).
+  const attachments = await Promise.all(
+    files.map(async (file) => {
+      const bytes = await readBlob(deps.blobStore, file.blobHash);
+      if (!bytes) throw new HttpError(500, 'attachment_missing');
+      return {
+        name: file.name.replace(/\.[^.]*$/u, '') + '.webp',
+        mime_type: file.mime,
+        data: bytes.toString('base64'),
+      };
+    }),
+  );
+  const client = await deps.aiurClientForGame(game.id);
+  const receipt = await client.message(
+    ticket,
+    message.text.trim() || 'See attached.',
+    message.id,
+    AbortSignal.timeout(30000),
+    attachments,
+  );
+  if (receipt.warning) throw new HttpError(502, 'message_unconfirmed');
+  markMirror(deps.sqlite, message.id, 'sent');
+  return c.json({ status: 'sent' });
 });
 routes.get('/games/:gameId/tickets/:ticket/detail', async (c) => {
-  const game = authorizedGame(c, 'game.edit');
+  const game = c.req.query('activity') === '1' ? authorizedActivityGame(c) : authorizedReviewGame(c);
   const deps = c.get('deps');
   const ticket = c.req.param('ticket');
   if (!/^[\w-]{1,64}$/u.test(ticket)) throw new HttpError(404, 'ticket_not_found');
@@ -291,7 +547,7 @@ routes.get('/games/:gameId/tickets/:ticket/detail', async (c) => {
     throw new HttpError(503, 'ticket_detail_unavailable');
   });
   // Through the app origin like review media: a phone on the public app cannot load the blob host's own address (#875).
-  const sign = (hash: BlobHash) => reviewMediaUrl(deps.blobStore, deps.config.appOrigin, hash);
+  const sign = (hash: BlobHash) => reviewMediaUrl(deps, `game:${game.id}`, hash);
   return c.json(await ticketDetailView(deps, client, ticket, sign, read));
 });
 export default routes;

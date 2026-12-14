@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""OGM storage retention. Dry run by default; --apply moves selections to a 48 h quarantine.
+
+Rules: review media of tickets closed 14+ days (keeping judged stills, `.keep`, and protected paths),
+monthly package-cache cleanup. Never selected: pack originals, published builds, logs, analytics,
+since no rule reaches them. Every unknown (ticket state, judged list, protect command) keeps the file.
+"""
+import argparse
+import datetime as dt
+import glob
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+
+DAY = 86400
+REVIEW_DAYS = 14
+CACHE_DAYS = 30
+QUARANTINE_HOURS = 48
+TICKET_DIR = re.compile(r'^(\d+)(?:$|[-_.](?!\d))')  # 202-intro, not 2026-11-30
+AUTO_DIR = re.compile(r'^(\d+)-auto$')  # review/<slug>/<n>-auto/<head>/ holds judged stills
+BROWSER_DIR = re.compile(r'^[a-z][a-z_]*-\d+$')  # chromium-1194, chromium_headless_shell-1194, ffmpeg-1011
+NEVER = ('packs', 'sets', 'builds', 'published', 'logs', 'analytics')  # under assets-local
+JUDGED = re.compile(r'^judged(?:skip)?:(\d+)@[0-9a-f]{7,40}$')
+
+p = argparse.ArgumentParser(description=__doc__)
+mode = p.add_mutually_exclusive_group()
+mode.add_argument('--dry-run', action='store_true', help='report only (default)')
+mode.add_argument('--apply', action='store_true', help='quarantine selections and purge expired quarantine')
+p.add_argument('--if-free-below', metavar='GB', type=float,
+               help='exit unless free space on the repo filesystem is below GB')
+args = p.parse_args()
+
+here = os.path.dirname(os.path.realpath(__file__))
+repo = os.environ.get('OGM_REPO') or os.path.dirname(os.path.dirname(here))
+review = os.path.join(repo, 'assets-local', 'review')
+state = os.environ.get('OGM_RETENTION_STATE') or os.path.expanduser('~/.local/state/ogm/purge')
+done_file = os.environ.get('OGM_HOST_STEPS_DONE') or os.path.join(repo, 'ops', 'executor', 'host-steps.done')
+gh_repo = os.environ.get('OGM_RETENTION_GH_REPO', 'its-everdred/open-game-maker')
+protect_cmd = os.environ.get('OGM_RETENTION_PROTECT_CMD', '')
+pw_cache = os.environ.get('PLAYWRIGHT_BROWSERS_PATH') or os.path.expanduser('~/.cache/ms-playwright')
+now = time.time()
+
+
+def under(path, root):
+    return path == root or path.startswith(root + os.sep)
+
+
+# A wrong root would turn a rule loose on unrelated trees: refuse rather than guess.
+if not os.path.isdir(os.path.join(repo, 'ops')) or not os.path.isdir(os.path.join(repo, 'assets-local')):
+    sys.exit(f'ogm-retention: OGM_REPO={repo} is not an OGM checkout (needs ops/ and assets-local/)')
+pw_real = os.path.realpath(pw_cache)
+if any(under(os.path.realpath(a), pw_real)
+       for a in (os.path.expanduser('~'), repo, os.path.join(repo, 'assets-local'))):
+    sys.exit(f'ogm-retention: PLAYWRIGHT_BROWSERS_PATH={pw_cache} contains the home or repo directory')
+stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+
+if args.if_free_below is not None:
+    free = shutil.disk_usage(repo).free / 1e9
+    if free >= args.if_free_below:
+        print(f'free {free:.0f} GB >= {args.if_free_below:.0f} GB: nothing to do')
+        sys.exit(0)
+
+os.makedirs(state, exist_ok=True)
+log = open(os.path.join(state, f'retention-{stamp[:8]}.log'), 'a')
+
+
+def out(line):
+    print(line)
+    log.write(line + '\n')
+
+
+def size(path):
+    if os.path.islink(path) or not os.path.isdir(path):
+        return os.lstat(path).st_size
+    return sum(os.lstat(os.path.join(d, f)).st_size for d, _, fs in os.walk(path) for f in fs)
+
+
+def human(n):
+    for unit in ('B', 'K', 'M', 'G'):
+        if n < 1024:
+            return f'{n:.0f}{unit}'
+        n /= 1024
+    return f'{n:.1f}T'
+
+
+quarantine = os.path.join(state, 'quarantine')
+
+
+def select(path, rule, why):
+    # Only plain paths inside the rule roots move: a symlink never leads a rule into packs or sets.
+    real = os.path.realpath(path)
+    if os.path.islink(path) or not any(under(real, os.path.realpath(r)) for r in (review, pw_cache)) \
+            or any(under(real, os.path.realpath(os.path.join(repo, 'assets-local', n))) for n in NEVER):
+        out(f'REFUSED\t{path}\t-\t{rule}\toutside the rule roots or a symlink')
+        return
+    out(f'{"QUARANTINE" if args.apply else "WOULD"}\t{path}\t{human(size(path))}\t{rule}\t{why}')
+    if args.apply:
+        dest = os.path.join(quarantine, stamp, path.lstrip('/'))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.move(path, dest)
+
+
+def run(cmd, cwd=None):
+    try:
+        return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:  # a missing or hung tool counts as a failed listing
+        return subprocess.CompletedProcess(cmd, 127, '', str(e))
+
+
+out(f'# ogm-retention {"apply" if args.apply else "dry-run"} {stamp} repo={repo}')
+
+# --- review media of closed tickets -------------------------------------------------------------
+def review_rule():
+    if not os.path.isdir(review):
+        out(f'# review: {review} missing, skipped')
+        return
+    try:
+        lines = [l for l in map(str.strip, open(done_file)) if l.startswith('judged')]
+    except OSError as e:
+        out(f'# review: cannot read judged list {done_file} ({e.strerror}), skipped')
+        return
+    bad = [l for l in lines if not JUDGED.match(l)]
+    if bad:
+        out(f'# review: unknown judged line {bad[0]!r}, skipped')
+        return
+    if not lines:  # a truncated or wrong file would drop every judged-still protection
+        out(f'# review: no judged lines in {done_file}, skipped')
+        return
+    judged = {JUDGED.match(l).group(1) for l in lines}
+    protected = set()
+    if protect_cmd:
+        r = run(shlex.split(protect_cmd), cwd=repo)
+        if r.returncode:
+            out(f'# review: protect command failed (exit {r.returncode}), skipped')
+            return
+        protected = {os.path.realpath(os.path.join(repo, l.strip())) for l in r.stdout.splitlines() if l.strip()}
+    elif args.apply:
+        # Open review cards can't be listed without the hook; set it to `true` to protect none.
+        out('# review: OGM_RETENTION_PROTECT_CMD unset, open review cards unknown, skipped')
+        return
+    else:
+        out('# review: OGM_RETENTION_PROTECT_CMD unset; --apply will skip review media')
+
+    def kept(abs_path):
+        real = os.path.realpath(abs_path)
+        return (any((m := AUTO_DIR.match(part)) and m.group(1) in judged for part in abs_path.split(os.sep))
+                or any(under(real, p) or under(p, real) for p in protected))
+
+    dirs = [(m.group(1), e) for e in sorted(os.listdir(review)) if (m := TICKET_DIR.match(e))]
+
+    def ancestors(f, top):
+        d = os.path.dirname(f)
+        while d != top:
+            yield d
+            d = os.path.dirname(d)
+
+    for ticket, rel_dir in dirs:
+        top = os.path.join(review, rel_dir)
+        if os.path.islink(top) or ticket in judged or os.path.exists(os.path.join(top, '.keep')):
+            continue
+        r = run(['gh', 'issue', 'view', ticket, '-R', gh_repo, '--json', 'state,closedAt,labels'])
+        if r.returncode:
+            out(f'# review: #{ticket} state unknown, kept')
+            continue
+        issue = json.loads(r.stdout)
+        if issue['state'] != 'CLOSED' or any(l['name'] == 'keep' for l in issue['labels']):
+            continue
+        closed = dt.datetime.fromisoformat(issue['closedAt'].replace('Z', '+00:00')).timestamp()
+        if now - closed < REVIEW_DAYS * DAY:
+            continue
+        why = f'#{ticket} closed {issue["closedAt"][:10]}'
+        files = [os.path.join(d, f) for d, _, fs in os.walk(top) for f in fs]
+        # An <n>-auto dir no judged line names may be a key mismatch, not an unjudged still: keep the folder.
+        unmatched = {m.group(1) for d, _, _ in os.walk(top) for part in os.path.relpath(d, top).split(os.sep)
+                     if (m := AUTO_DIR.match(part)) and m.group(1) not in judged}
+        if unmatched:
+            out(f'# review: #{ticket} has unjudged {", ".join(sorted(unmatched))}-auto stills, kept')
+            continue
+        keep = [f for f in files if kept(f)
+                or any(os.path.exists(os.path.join(d, '.keep')) for d in ancestors(f, top))]
+        if not keep and not kept(top):
+            select(top, 'review-closed-14d', why)
+            continue
+        for f in sorted(set(files) - set(keep)):
+            select(f, 'review-closed-14d', f'{why}; {len(keep)} judged/protected file(s) kept')
+
+
+review_rule()
+
+# --- package caches, monthly ----------------------------------------------------------------
+cache_stamp = os.path.join(state, 'caches.last')
+# Low space skips the monthly gate: pruning caches is the only rule that frees space before quarantine expires.
+if args.if_free_below is None and os.path.exists(cache_stamp) and now - os.path.getmtime(cache_stamp) < CACHE_DAYS * DAY:
+    out('# caches: cleaned within 30 days, skipped')
+else:
+    # Each package may pin its own playwright; one failed listing keeps every browser.
+    ok = True
+    pkgs = [os.path.dirname(f) for f in glob.glob(os.path.join(repo, '*/*/package.json'))
+            if '"playwright"' in open(f).read() or '"@playwright/test"' in open(f).read()]
+    listings = [run(['pnpm', 'exec', 'playwright', 'install', '--dry-run'], cwd=d) for d in pkgs]
+    wanted = {m for r in listings for m in re.findall(r'Install location:\s*(\S+)', r.stdout)}
+    if not listings or any(r.returncode for r in listings) or not wanted:
+        out('# caches: cannot list lockfile playwright browsers, browsers kept')
+        ok = False
+    elif os.path.isdir(pw_cache):
+        for e in sorted(os.listdir(pw_cache)):
+            path = os.path.join(pw_cache, e)
+            if os.path.isdir(path) and BROWSER_DIR.match(e) and os.path.realpath(path) not in {os.path.realpath(w) for w in wanted} \
+                    and now - os.path.getmtime(path) > CACHE_DAYS * DAY:
+                select(path, 'playwright-unreferenced', 'not in the lockfile playwright install set')
+    for cmd in (['npm', 'cache', 'verify'], ['pnpm', 'store', 'prune']):
+        if not args.apply:
+            out(f'WOULD\t{" ".join(cmd)}\t-\tcache-monthly\ttool-managed garbage collection')
+            continue
+        r = run(cmd, cwd=repo)
+        ok = ok and not r.returncode
+        out(f'RAN\t{" ".join(cmd)}\texit {r.returncode}\tcache-monthly\t{(r.stdout + r.stderr).strip().splitlines()[-1:]}')
+    if args.apply and ok:  # a failed cache command retries next run
+        open(cache_stamp, 'w').close()
+
+# --- expire quarantine ----------------------------------------------------------------------
+if os.path.isdir(quarantine):
+    for e in sorted(os.listdir(quarantine)):
+        path = os.path.join(quarantine, e)
+        try:
+            age = now - dt.datetime.strptime(e, '%Y%m%dT%H%M%SZ').replace(tzinfo=dt.timezone.utc).timestamp()
+        except ValueError:
+            continue
+        if age > QUARANTINE_HOURS * 3600:
+            out(f'{"PURGE" if args.apply else "WOULD PURGE"}\t{path}\t{human(size(path))}\tquarantine-48h\t-')
+            if args.apply:
+                shutil.rmtree(path)

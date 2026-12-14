@@ -6,7 +6,6 @@ const secret = 'job-token-secret-for-tests-0123456789';
 const claims = {
   jobId: 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
   gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01',
-  familyId: 'f_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e02',
 };
 const now = Date.UTC(2026, 10, 1);
 

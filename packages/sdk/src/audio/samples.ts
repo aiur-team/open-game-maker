@@ -3,7 +3,7 @@ import { matchCachedAsset } from '../assets/cache.js';
 
 export interface AudioLoader {
   audio(id: string): Promise<AudioBuffer>;
-  resolve?(id: string): { url: string };
+  resolve?(id: string): { url: string; file?: string };
 }
 
 interface SampleBankOptions {
@@ -70,6 +70,7 @@ export interface PlayOptions {
   rate?: number;
   bus?: BusName;
   at?: number;
+  pan?: number;
 }
 
 export interface AudioHandle {
@@ -123,7 +124,14 @@ export class SamplePlayer {
     source.buffer = buffer;
     source.playbackRate.value = rate * (1 + (this.random() * 2 - 1) * pitch);
     gain.gain.value = vol;
-    source.connect(gain).connect(this.buses[bus]);
+    source.connect(gain);
+    if (options.pan !== undefined) {
+      const panner = this.context.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, options.pan));
+      gain.connect(panner).connect(this.buses[bus]);
+    } else {
+      gain.connect(this.buses[bus]);
+    }
     source.start(at);
     source.addEventListener?.('ended', () => this.handles.delete(handle), { once: true });
     handle.source = source;

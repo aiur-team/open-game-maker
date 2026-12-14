@@ -20,7 +20,7 @@ describe('analytics storage', () => {
         )
         .pluck()
         .all(),
-    ).toEqual(['activity_events_family_ts_idx', 'activity_events_game_ts_idx', 'activity_events_job_ts_idx']);
+    ).toEqual(['activity_events_game_ts_idx', 'activity_events_job_ts_idx', 'activity_events_ts_idx']);
     expect(migrate({ sqlite }).applied).toEqual([]);
     sqlite.close();
   });
@@ -33,15 +33,14 @@ describe('analytics storage', () => {
       sqlite
         .prepare(
           `INSERT INTO activity_events
-            (id, ts, received_at, family_id, game_id, actor, activity, boundary, source, meta_json,
+            (id, ts, received_at, game_id, actor, activity, boundary, source, meta_json,
              principal_kind, principal_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           'i_00000000-0000-4000-8000-000000000001',
           '2026-11-01T00:00:00.000Z',
           '2026-11-01T00:00:00.000Z',
-          'f_00000000-0000-4000-8000-000000000001',
           'g_00000000-0000-4000-8000-000000000001',
           'agent',
           'prompt_dump',

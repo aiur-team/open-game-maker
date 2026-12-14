@@ -86,6 +86,21 @@ const view: EnergyAdminView = {
       state: 'available',
     }),
     resource({
+      id: 'claude/default',
+      label: 'claude',
+      used: 73,
+      left: 27,
+      basis: 'reported',
+      origin: 'aiur.capacity',
+      freshness: 'fresh',
+      state: 'reserved',
+      reason: 'reserve',
+      reservePercent: 30,
+      projectedPercent: 27,
+      openHolds: 2,
+      account: 'default',
+    }),
+    resource({
       id: 'codex/primary',
       label: 'Codex',
       resetsAt: '2026-11-25T16:28:48.000Z',
@@ -234,6 +249,9 @@ describe('EnergyAdmin', () => {
       expect(cells[2]).toBe('Unknown');
     }
     expect(rowOf('Claude')).toHaveTextContent(/^Claude53%47%Nov 27reported2 minavailable$/);
+    expect(
+      within(screen.getByRole('table', { name: 'Resources' })).getByRole('row', { name: /claudereserve/ }),
+    ).toHaveTextContent(/reserved2 open holds30% reserve/);
   });
 
   it('marks every estimate with its range or the word estimate, and calls nothing billed', async () => {
@@ -278,6 +296,14 @@ describe('EnergyAdmin', () => {
     );
   });
 
+  it('builds the limit and cap forms from the UI library (core #2423)', async () => {
+    serve();
+    const form = await screen.findByRole('form', { name: 'Resource caps' });
+    expect(form).toHaveClass('ogm-glass-pane');
+    expect(within(form).getByLabelText(/Netlify credits/)).toHaveClass('ogm-glass-input');
+    expect(within(form).getByRole('button', { name: 'Save' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+  });
+
   it('says Not allowed when the API refuses a non-admin', async () => {
     serve(403);
     expect(await screen.findByText('Not allowed')).toBeVisible();
@@ -317,6 +343,12 @@ describe('EnergyHistory', () => {
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: '30 d' }));
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Claude']);
+  });
+
+  it('picks the window with the library segmented control (core #2423)', () => {
+    draw([]);
+    expect(screen.getByRole('group', { name: 'History' })).toHaveClass('ogm-glass-segmented');
+    expect(screen.getByRole('button', { name: '7 d' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import type { EditorLibrary } from '@ogm/contracts/browser';
@@ -22,8 +22,22 @@ const library: EditorLibrary = {
     { id: 'fences', label: 'Fences' },
     { id: 'nature', label: 'Nature' },
   ],
-  packs: [{ id: 'rural', label: 'Zombie Rural' }],
-  items: [...fences, { id: 't1:rural/tiles/tree-a1@1', label: 'Tree A1', group: 'nature', tag: 'Tree', pack: 'rural' }],
+  packs: [
+    { id: 'fantasy', label: 'Fantasy' },
+    { id: 'rural', label: 'Zombie Rural' },
+  ],
+  items: [
+    ...fences,
+    { id: 't1:rural/tiles/tree-a1@1', label: 'Tree A1', group: 'nature', tag: 'Tree', pack: 'rural', tags: ['forest'] },
+    {
+      id: 't1:fantasy/tiles/pine-a1@1',
+      label: 'Pine A1',
+      group: 'nature',
+      tag: 'Pine',
+      pack: 'fantasy',
+      tags: ['forest', 'medieval'],
+    },
+  ],
 };
 
 /* jsdom lays nothing out: give the grid a phone-sized viewport and the game a box. */
@@ -79,7 +93,7 @@ describe('asset library', { timeout: 15_000 }, () => {
 
   it('narrows to fences with one tap on the closed sheet, and shows only the rows in view', async () => {
     await renderLibrary();
-    expect(screen.getByText('401')).toBeTruthy();
+    expect(screen.getByText('402')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Fence 0' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Fences' }));
@@ -177,5 +191,37 @@ describe('asset library', { timeout: 15_000 }, () => {
     expect(onPlace).toHaveBeenCalledWith('t1:rural/tiles/fence-1@1', { clientX: 180, clientY: 260 });
     /* A drag is not a tap: nothing stays armed. */
     expect(screen.queryByRole('button', { name: /^Place / })).toBeNull();
+  });
+
+  it('browses by set or by tags from the open sheet, and starts each view from every piece again', async () => {
+    await renderLibrary();
+    fireEvent.click(screen.getByRole('button', { name: 'Fences' }));
+    const browseBy = screen.getByRole('group', { name: 'Browse by' });
+    expect(within(browseBy).getByRole('button', { name: 'Type' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Library' })).toHaveClass('ogm-glass-pane');
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveClass('ogm-glass-input');
+    for (const chip of within(screen.getByRole('group', { name: 'Kinds' })).getAllByRole('button')) {
+      expect(chip).toHaveClass('ogm-glass-button', 'ogm-toggle');
+    }
+
+    fireEvent.click(within(browseBy).getByRole('button', { name: 'Set' }));
+    expect(screen.queryByRole('group', { name: 'Kinds' })).toBeNull();
+    expect(screen.getByText('402')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Sets' })).getByRole('button', { name: 'Fantasy' }));
+    expect(screen.getByText('1')).toBeTruthy();
+    expect(item('Pine A1')).toBeTruthy();
+
+    fireEvent.click(within(browseBy).getByRole('button', { name: 'Tags' }));
+    const tags = screen.getByRole('group', { name: 'Tags' });
+    /* Forest is on both trees but not the fences, so it narrows; Medieval is on one tree. */
+    expect(
+      within(tags)
+        .getAllByRole('button')
+        .map((chip) => chip.textContent),
+    ).toEqual(['Forest', 'Medieval']);
+    fireEvent.click(within(tags).getByRole('button', { name: 'Forest' }));
+    expect(screen.getByText('2')).toBeTruthy();
+    expect(item('Tree A1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Fence 0' })).toBeNull();
   });
 });

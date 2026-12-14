@@ -74,7 +74,10 @@ async function cachePlanHost(game: string): Promise<{ url: string; close(): Prom
   };
 }
 
-async function playFixture(via: 'dist' | 'url' | 'cache-plan') {
+async function playFixture(
+  via: 'dist' | 'url' | 'cache-plan',
+  extra: { script?: string; probe?: 'feel'; baseline?: boolean; hostConfirm?: boolean; reviewClip?: boolean } = {},
+) {
   expect(existsSync(runner)).toBe(true);
   const root = mkdtempSync(join(tmpdir(), 'gm-playtest-test-'));
   const game = join(root, 'game');
@@ -82,6 +85,12 @@ async function playFixture(via: 'dist' | 'url' | 'cache-plan') {
   let server: { url: string; close(): Promise<void> } | undefined;
   try {
     cpSync(fixture, game, { recursive: true });
+    if (extra.hostConfirm) {
+      const manifestPath = join(game, 'manifest.json');
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      manifest.inputs = { actions: { confirm: 'button' } };
+      writeFileSync(manifestPath, JSON.stringify(manifest));
+    }
     const html = join(game, 'index.html');
     const source = readFileSync(html, 'utf8');
     const script = source.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
@@ -91,7 +100,10 @@ async function playFixture(via: 'dist' | 'url' | 'cache-plan') {
     if (!script.includes(ready)) throw new Error('bridge fixture ready message changed');
     // The shell keeps its loading layer over a game until it reports a first frame and the end of loading.
     const loaded = `${ready} send('load.frame', {}); send('load.done', { ms: 0, fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0, persisted: null });`;
-    const code = `${script.replace(ready, loaded)}\n${modes}`;
+    const hostInput = extra.hostConfirm
+      ? "if (message.t === 'input.frame' && message.payload.actions.confirm) document.getElementById('good')?.click();"
+      : '';
+    const code = `${script.replace(ready, loaded).replace('fixture.messages.push(message);', `fixture.messages.push(message); ${hostInput}`)}\n${modes}\n${extra.script ?? ''}`;
     let src = 'fixture.js';
     if (via === 'cache-plan') {
       src = `/a/${createHash('sha256').update(code).digest('hex')}.js`;
@@ -111,16 +123,21 @@ async function playFixture(via: 'dist' | 'url' | 'cache-plan') {
     if (via === 'cache-plan') server = await cachePlanHost(game);
     const plan = {
       game: server ? { url: server.url } : { dist: game },
-      modes: [
-        { id: 'good', taps: ['Good'] },
-        { id: 'bad', taps: ['Bad'] },
-      ],
+      modes: extra.hostConfirm
+        ? [{ id: 'good', taps: ['host:confirm'] }]
+        : [
+            { id: 'good', taps: ['Good'] },
+            { id: 'bad', taps: ['Bad'] },
+          ],
       seconds: 1,
       seed: 1,
+      ...(extra.baseline ? { compareBaseline: true } : {}),
       keys: [{ key: 'Space', action: 'hardDrop', drop: true }],
       software: process.env.GM_VERIFY_SOFTWARE_GL === '1',
       board: true,
       fast: true,
+      ...(extra.probe ? { probe: extra.probe } : {}),
+      ...(extra.reviewClip ? { reviewClip: true } : {}),
     };
     await exec(process.execPath, [runner, out, JSON.stringify(plan)], { timeout: 200_000 });
     const runs = JSON.parse(readFileSync(join(out, 'playtest.json'), 'utf8')) as PlaytestRun[];
@@ -130,6 +147,12 @@ async function playFixture(via: 'dist' | 'url' | 'cache-plan') {
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+it('presses the shell confirm control while playing a mode', async () => {
+  const { runs } = await playFixture('dist', { hostConfirm: true });
+  expect(runs[0]?.failures).toEqual([]);
+  expect(runs[0]?.unchecked.filter((line) => !line.startsWith('clip:'))).toEqual([]);
+}, 220_000);
 
 function expectVerdicts(runs: PlaytestRun[]) {
   expect(runs.map((run) => [run.mode, run.viewport])).toEqual([
@@ -154,6 +177,18 @@ it('fails only the broken mode, naming each defect, and leaves a still per mode'
   expect(stills).toEqual([true, true]);
 }, 220_000);
 
+it('runs every mode beside the fixed-seed baseline and attaches candidate comparisons', async () => {
+  const { runs } = await playFixture('dist', { baseline: true });
+  expect(runs.map(({ mode, bot, seed }) => [mode, bot, seed])).toEqual([
+    ['good', 'candidate', 1],
+    ['good', 'baseline', 1],
+    ['bad', 'candidate', 1],
+    ['bad', 'baseline', 1],
+  ]);
+  expect(runs[0]?.baselineComparison).toEqual({ seed: 1, verdict: 'same', differences: [] });
+  expect(runs[2]?.baselineComparison?.verdict).toBe('same');
+}, 220_000);
+
 /* The post-publish run plays the hosted build (ogm-qa passes --url), not a local dist. */
 it('plays a hosted build through --url with the same verdicts', async () => {
   const { runs } = await playFixture('url');
@@ -165,4 +200,38 @@ it('plays a hosted build through --url with the same verdicts', async () => {
 it('plays a hosted cache-plan build, reporting console errors from its shared scripts', async () => {
   const { runs } = await playFixture('cache-plan');
   expectVerdicts(runs);
+}, 220_000);
+
+/* A fixture that freezes 4 ticks on each key and counts swings: --probe feel reads both back from probes(). */
+const feel = `
+let tick = 0, stop = 0, swings = 0;
+addEventListener('keydown', () => { swings += 1; stop = 4; });
+const step = () => { tick += 1; if (stop > 0) stop -= 1; requestAnimationFrame(step); };
+requestAnimationFrame(step);
+window.__gm = { ...(window.__gm ?? {}), probes: () => ({ tick, hitStop: stop, swings }) };
+`;
+
+it('--probe feel reports hit-stop windows and input latency from the game probes', async () => {
+  const { runs } = await playFixture('dist', { script: feel, probe: 'feel' });
+  const good = runs[0]!;
+  expect(good.feel?.hitStops.length).toBeGreaterThan(0);
+  expect(good.feel?.hitStops.every((ticks) => ticks >= 3 && ticks <= 5)).toBe(true);
+  expect(good.feel?.inputLatencyMs.length).toBeGreaterThan(0);
+  expect(good.feel?.medianInputLatencyMs).toBeLessThan(500);
+  expect(good.pacing?.missing).toEqual(['deaths', 'attempt', 'rewards']);
+}, 220_000);
+
+/* A game whose main thread stalls a second on every key, as Goblin Cellar's renderer did under host load (core #2363). */
+const stalled = `
+let progress = 0;
+addEventListener('keydown', () => { progress += 1; const start = performance.now(); while (performance.now() - start < 1200) {} });
+window.__gm = { ...(window.__gm ?? {}), probes: () => ({ progress }) };
+`;
+
+/* Publish's review clip needs 1 s of real play, not 4 moves that each wait out a stalled renderer. */
+it('caps review-clip play at its wall-clock seconds when every input stalls the game', async () => {
+  const bounded = await playFixture('dist', { script: stalled, reviewClip: true });
+  expect(bounded.runs[0]?.metrics?.progress).toBe(1);
+  const full = await playFixture('dist', { script: stalled });
+  expect(full.runs[0]?.metrics?.progress).toBe(4);
 }, 220_000);

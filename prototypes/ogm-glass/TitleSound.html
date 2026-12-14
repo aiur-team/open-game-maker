@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TitleSound</title>
+<link rel="stylesheet" href="./glass.css">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}</style>
+<style>
+/* Tap for sound: a glass pill over the title art until the first tap starts the audio. The blue speaker orb sends out
+   a sound-wave ring and the pill breathes, every 2.4 s; still under reduced motion. */
+.tap-sound{position:absolute;left:50%;translate:-50% -50%;display:inline-flex;align-items:center;gap:12px;min-height:60px;padding:0 26px 0 8px;border-radius:var(--r-pill);
+  font:700 22px/1 var(--display);letter-spacing:.005em;color:var(--ink);text-shadow:0 1px 2px rgba(0,0,0,.5);white-space:nowrap;
+  border:1px solid rgba(255,255,255,.38);background:var(--gloss),rgba(24,22,32,.62);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 12px 30px rgba(0,0,0,.38);animation:tap-breathe 2.4s ease-in-out infinite}
+.tap-sound .wave{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--dark);
+  background:var(--gloss),var(--blue);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 16px -6px var(--blue)}
+.tap-sound .wave::after{content:'';position:absolute;inset:-1px;border-radius:50%;border:2px solid var(--blue);pointer-events:none;animation:tap-ring 2.4s cubic-bezier(.22,1,.36,1) infinite}
+.tap-sound svg{width:24px;height:24px}
+@keyframes tap-breathe{0%,100%{scale:1}50%{scale:1.035}}
+@keyframes tap-ring{0%{opacity:.85;scale:1}75%,100%{opacity:0;scale:1.9}}
+@media (prefers-reduced-motion:reduce){.tap-sound,.tap-sound .wave::after{animation:none}.tap-sound .wave::after{display:none}}
+</style>
+</head>
+<body>
+<div class="g phone">
+<img src="../../assets-local/review/design-ogm-glass/img/town-phone.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+<div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(to bottom,rgba(15,14,22,.0) 55%,rgba(15,14,22,.55) 100%)"></div>
+<div class="top"><div class="sp"></div><button class="orb" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button></div>
+<img src="img/logo.webp" alt="Open Game Maker 2000" style="position:absolute;top:64px;left:50%;translate:-50% 0;width:300px;height:auto;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))">
+<button class="tap-sound" style="top:50%"><span class="wave" aria-hidden="true"><svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M40 100h36l52-44v144l-52-44H40ZM168 100a40 40 0 0 1 0 56M196 76a76 76 0 0 1 0 104"/></svg></span>Tap for sound</button>
+<div style="position:absolute;left:24px;right:24px;bottom:40px">
+<a class="btn go lg block" href="Home.html">Start</a>
+</div>
+</div>
+<script src="fallback.js"></script>
+</body>
+</html>

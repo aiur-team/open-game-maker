@@ -24,6 +24,38 @@ describe('chat stream state', () => {
     expect(reduced.map(({ id }) => id)).toEqual(['m_a', 'm_b']);
   });
 
+  it('reconciles an opening message even after slow admission', () => {
+    const opening = {
+      ...message('optimistic-1', 'Hello'),
+      actor: 'creator' as const,
+      optimistic: true,
+      awaitingAdmission: true,
+    };
+    const stored = { ...message('m_1', 'Hello'), actor: 'creator' as const, at: '2026-11-01T09:00:30Z' };
+    expect(reduceMessages([opening], stored)).toEqual([stored]);
+    const skewedClock = { ...stored, at: '2026-11-01T08:59:00Z' };
+    expect(reduceMessages([opening], skewedClock)).toEqual([skewedClock]);
+    expect(reduceMessages([opening], { ...stored, job_id: 'j_other' })).toHaveLength(2);
+    const long = { ...opening, text: 'x'.repeat(4100) };
+    const truncated = { ...stored, text: 'x'.repeat(4000) };
+    expect(reduceMessages([long], truncated)).toEqual([truncated]);
+    const full = { ...stored, text: long.text };
+    expect(reduceMessages([long], full)).toEqual([full]);
+  });
+
+  it('does not restore an opening row if its stored row arrived before admission returned', () => {
+    const pending = {
+      ...message('optimistic-1', 'Hello'),
+      job_id: 'pending:1',
+      actor: 'creator' as const,
+      optimistic: true,
+      awaitingAdmission: true,
+    };
+    const stored = { ...message('m_1', 'Hello'), actor: 'creator' as const };
+    const beforeRetarget = reduceMessages([pending], stored);
+    expect(reduceMessages(beforeRetarget, { ...pending, job_id: 'j_1' })).toEqual([stored]);
+  });
+
   it('reconnects from the last received SSE sequence', () => {
     vi.useFakeTimers();
     const sources: FakeEventSource[] = [];
@@ -49,25 +81,49 @@ describe('chat stream state', () => {
     expect(makeEventSource).toHaveBeenNthCalledWith(3, chatStreamUrl('j_1', 3));
     stop();
   });
+
+  it('distinguishes replay from new replies using the server boundary, including after reconnect', () => {
+    vi.useFakeTimers();
+    const sources: FakeEventSource[] = [];
+    const received = vi.fn();
+    const stop = subscribeChat('j_1', 0, received, (url) => {
+      const source = new FakeEventSource(url);
+      sources.push(source);
+      return source as unknown as EventSource;
+    });
+    sources[0]!.boundary(4);
+    sources[0]!.message(message('old', 'History'), '4');
+    sources[0]!.message(message('new', 'Fresh'), '5');
+    sources[0]!.onerror?.(new Event('error'));
+    vi.advanceTimersByTime(1000);
+    sources[1]!.boundary(6);
+    sources[1]!.message(message('during-disconnect', 'Fresh too'), '6');
+    expect(received.mock.calls.map((call) => call[2])).toEqual([false, true, true]);
+    stop();
+  });
 });
 
 class FakeEventSource {
   onopen: ((event: Event) => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
   readonly close = vi.fn();
-  private listener?: (event: Event) => void;
+  private listeners = new Map<string, (event: Event) => void>();
 
   constructor(readonly url: string) {}
 
-  addEventListener(_type: string, listener: EventListenerOrEventListenerObject) {
-    this.listener = typeof listener === 'function' ? listener : (event) => listener.handleEvent(event);
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject) {
+    this.listeners.set(type, typeof listener === 'function' ? listener : (event) => listener.handleEvent(event));
+  }
+
+  boundary(sequence: number) {
+    this.listeners.get('replay-boundary')?.(new MessageEvent('replay-boundary', { data: String(sequence) }));
   }
 
   message(value: StreamedChatMessage, lastEventId: string) {
-    this.listener?.(new MessageEvent('message', { data: JSON.stringify(value), lastEventId }));
+    this.listeners.get('message')?.(new MessageEvent('message', { data: JSON.stringify(value), lastEventId }));
   }
 
   messageRaw(data: string, lastEventId: string) {
-    this.listener?.(new MessageEvent('message', { data, lastEventId }));
+    this.listeners.get('message')?.(new MessageEvent('message', { data, lastEventId }));
   }
 }

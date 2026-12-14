@@ -12,14 +12,9 @@ const defaults = { dailyAllowanceMicroUsd: 20_000_000, resetZone: 'America/Los_A
 function seed(state: 'admitted' | 'filed' | 'running' | 'paused_budget' = 'admitted') {
   const deps = makeDeps();
   deps.db
-    .insert(schema.families)
-    .values({ id: 'f_1', name: 'Family', ownerUserId: 'u_1', createdAt: NOW.toISOString() })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: 'g_1',
-      familyId: 'f_1',
       ownerId: 'u_1',
       title: 'Game',
       visibility: 'private',
@@ -33,7 +28,6 @@ function seed(state: 'admitted' | 'filed' | 'running' | 'paused_budget' = 'admit
       id: 'j_1',
       gameId: 'g_1',
       branchId: 'main',
-      familyId: 'f_1',
       creatorId: 'u_1',
       kind: 'feature',
       complexity: 3,
@@ -71,6 +65,12 @@ const lifecycleDeps = (deps: ReturnType<typeof makeDeps>) => ({
 });
 
 describe('job spend cap and lifecycle', () => {
+  it('records completion when a budget-paused worker finishes', () => {
+    const { deps, changed } = seed('paused_budget');
+    markTerminal(lifecycleDeps(deps), 'j_1', 'done', { deferRelease: true });
+    expect(deps.db.select().from(schema.jobs).get()?.state).toBe('done');
+    expect(changed).toEqual(['done']);
+  });
   it('formats integer micro-dollars without float ambiguity', () => {
     expect(toUsdString(9_000_000)).toBe('9.000000');
     expect(toUsdString(1)).toBe('0.000001');
@@ -148,9 +148,9 @@ describe('job spend cap and lifecycle', () => {
     const { deps } = seed('paused_budget');
     deps.db.update(schema.jobs).set({ releasedAt: NOW.toISOString() }).where(eq(schema.jobs.id, 'j_1')).run();
     deps.db
-      .insert(schema.familyBudgetSettings)
+      .insert(schema.budgetSettings)
       .values({
-        familyId: 'f_1',
+        id: 'instance',
         resetZone: defaults.resetZone,
         unitLabel: 'energy',
         microUsdPerUnit: 100_000,

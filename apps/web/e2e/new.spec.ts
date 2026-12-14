@@ -13,48 +13,39 @@ type NewGameTestApi = {
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-test('phone multi-pick announces capacity and shows the prototype limit', async ({ page, isMobile }, testInfo) => {
+test('phone genre picker fills its capacity dots and locks unpicked tiles', async ({ page, isMobile }, testInfo) => {
   testInfo.setTimeout(90_000);
   test.skip(!isMobile, 'phone screenshot acceptance path');
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
   const adventure = await openReadyNewGame(page);
-  const capacity = page.locator('.new-pick-capacity');
+  const capacity = page.locator('footer .ogm-selection-dots');
 
-  await expect(capacity).toBeAttached();
+  await expect(capacity).toBeVisible();
   await expect(capacity).toHaveAccessibleName('0 of 3 picked');
-  await expect(page.getByText('Pick up to 3')).toBeVisible();
+  await expect(page.locator('footer').getByText('Pick up to 3')).toBeVisible();
+  await expect(capacity.locator('span')).toHaveCount(3);
   await attachScreenshot(page, testInfo, 'pick-capacity-0');
 
   await selectOption(page, adventure, 'genre', 'adventure');
   await selectOption(page, page.getByRole('button', { name: 'RPG' }), 'genre', 'rpg');
   await expect(capacity).toHaveAccessibleName('2 of 3 picked');
+  await expect(capacity.locator('.filled')).toHaveCount(2);
   await attachScreenshot(page, testInfo, 'pick-capacity-2');
 
   await selectOption(page, page.getByRole('button', { name: 'Puzzle' }), 'genre', 'puzzle');
   await expect(capacity).toHaveAccessibleName('3 of 3 picked');
+  await expect(capacity.locator('.filled')).toHaveCount(3);
   await attachScreenshot(page, testInfo, 'pick-capacity-3');
 
   const sports = page.getByRole('button', { name: 'Sports' });
-  const overflowFeedback = await sports.evaluate(async (button) => {
-    button.click();
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const selected = Array.from(document.querySelectorAll<HTMLButtonElement>('.new-option[aria-pressed="true"]'));
-
-    return {
-      rejectedPressed: button.getAttribute('aria-pressed'),
-      selectedCount: selected.length,
-      selectedShakeCount: selected.filter((tile) => tile.classList.contains('new-limit-shake')).length,
-      animationName: selected[0] ? getComputedStyle(selected[0]).animationName : '',
-    };
-  });
-
-  expect(overflowFeedback).toEqual({
-    rejectedPressed: 'false',
-    selectedCount: 3,
-    selectedShakeCount: 3,
-    animationName: 'new-limit-pulse-a',
-  });
+  await expect(sports).toBeDisabled();
+  await expect(sports).toHaveCSS('opacity', '0.45');
+  await expect(adventure).toBeEnabled();
+  await adventure.click();
+  await expect(sports).toBeEnabled();
+  await expect(sports).toHaveCSS('opacity', '1');
+  await selectOption(page, sports, 'genre', 'sports');
 });
 
 test('phone creation flow reaches scope admission and queues at reset', async ({ page, isMobile }) => {
@@ -68,6 +59,7 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   expect(tile!.height).toBeGreaterThanOrEqual(64);
   await selectOption(page, adventure, 'genre', 'adventure');
   await activate(page, 'Next');
+  await expect(page.getByRole('heading', { name: 'Vibe' })).toBeVisible();
 
   await activate(page, 'Other');
   await activate(page, 'Type it');
@@ -115,19 +107,52 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await activate(page, 'Select SmallScaleInt');
   await expect.poll(() => newGameState(page).then((state) => state?.picks.family?.picks)).toContain('smallscaleint');
   await activate(page, 'Next');
+  await expect(page.getByRole('heading', { name: 'World' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Step 4 of 11' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Camera' })).toHaveCount(0);
   await selectOption(page, page.getByRole('button', { name: 'Sky islands' }), 'world', 'sky');
   await activate(page, 'Next');
   await selectOption(page, page.getByRole('button', { name: 'Solo' }), 'players', 'single');
   await activate(page, 'Next');
+  await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
+  await activate(page, /^SSI \(SmallScaleInt\),/);
+  await activate(page, /^Characters,/);
+  await activate(page, /^Knight$/);
+  await activate(page, 'Next');
+  await expect(page.getByRole('heading', { name: 'Start with' })).toBeVisible();
+  await expect(page.getByLabel('Sprites: 1')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
+  await activate(page, 'Next');
+  await expect(page.getByRole('heading', { name: 'Fonts' })).toBeVisible();
+  await activate(page, 'Skip');
+  await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
+  await activate(page, 'Skip');
+  await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Logo option 1' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('textbox', { name: 'Describe your logo' }).fill('Draw chunky gold lettering.');
+  await activate(page, 'Send');
+  const replies = page.getByRole('group', { name: 'Generated logos' });
+  await expect(replies).toHaveCount(2);
+  await replies.last().getByRole('button', { name: 'Logo option 2' }).click();
+  await expect(page.getByRole('img', { name: 'Adventure logo' })).toHaveAttribute('src', '/e2e/logo-2-1.svg');
+  await activate(page, 'Next');
 
+  await expect(page.getByRole('img', { name: 'Step 11 of 11' })).toBeVisible();
   await expect(page.getByText('“Moonlit”')).toBeVisible();
   await expect(page.getByText('Three small islands will make a good first version.')).toBeVisible();
-  expect(routes.scopeRequests[0]).toMatchObject({ choices: { family: 'smallscaleint', pov: 'iso' } });
+  expect(routes.logoRequests.at(-1)).toMatchObject({
+    title: 'Adventure',
+    lookId: 'smallscaleint',
+    messages: ['Draw chunky gold lettering.'],
+  });
+  expect(routes.scopeRequests[0]).toMatchObject({
+    choices: { family: 'smallscaleint', pov: 'isometric', title: 'Adventure' },
+  });
   expect(routes.gameCreations).toBe(0);
-  await page.getByRole('textbox', { name: 'Message the builder' }).fill('Keep the first version small.');
+  await page.getByRole('textbox', { name: 'Type or talk' }).fill('Keep the first version small.');
   await activate(page, 'Send');
   await expect(page.getByText('Keep the first version small.')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Finish' })).toBeEnabled({ timeout: 5_000 });
+  await expect(page.getByRole('button', { name: 'Make the plan' })).toBeEnabled({ timeout: 5_000 });
 
   const testApi = await page.evaluate(() => {
     const api = window.__ogmHost?.get('new') as NewGameTestApi;
@@ -138,9 +163,14 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   expect(testApi.sessionId).toBeTruthy();
 
   expect(routes.gameCreations).toBe(0);
-  await activate(page, 'Finish');
+  await activate(page, 'Make the plan');
   await expect(page.getByRole('button', { name: 'Queue for the reset' })).toBeVisible();
   expect(routes.gameCreations).toBe(1);
+  expect(routes.gameRequests[0]).toMatchObject({
+    title: 'Adventure',
+    logo: { requestId: 'logo-batch-2', index: 1 },
+  });
+  expect(routes.allowlistChanges).toEqual([{ method: 'POST', ids: ['e2e:smallscaleint-knight'] }]);
   await activate(page, 'Queue for the reset');
   await expect(page).toHaveURL(/\/all\?spotlight=g_/, { timeout: 5_000 });
   expect(routes.scopeMessages).toEqual(['Keep the first version small.']);
@@ -172,7 +202,7 @@ test('style detail fits its media and navigation into phone and desktop viewport
       await page.goto('/new?test&step=family', { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.__ogmHost?.get('new') !== undefined);
       if (index === 0) {
-        const familyIcons = page.locator('[data-style-family] .new-option-icon svg');
+        const familyIcons = page.locator('[data-style-family] .ogm-option-icon');
         await expect(familyIcons).toHaveCount(5);
         expect(
           await familyIcons.evaluateAll((icons) => icons.every((icon) => icon.getBoundingClientRect().width > 0)),
@@ -180,6 +210,7 @@ test('style detail fits its media and navigation into phone and desktop viewport
       }
       await page.getByRole('button', { name: 'Isometric' }).dispatchEvent('click');
       await page.locator('.new-style-detail').waitFor({ state: 'attached' });
+      await expect(page.locator('.new-game-body')).toHaveCSS('display', 'grid');
       if (viewport.width <= 600)
         await expect
           .poll(() =>
@@ -331,7 +362,7 @@ test('style detail fits its media and navigation into phone and desktop viewport
   });
 });
 
-test('Pixel Art Atlas is badged and the per-game setting filters and restores it', async ({ page }, testInfo) => {
+test('Pixel Art Atlas remains available without AI markers or a filter', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
@@ -352,22 +383,11 @@ test('Pixel Art Atlas is badged and the per-game setting filters and restores it
       await page.waitForFunction(() => window.__ogmHost?.get('new') !== undefined);
       await page.getByRole('button', { name: 'Pixel art' }).dispatchEvent('click');
 
-      const atlas = page.getByRole('button', { name: 'Pixel Art Atlas, AI-generated' });
+      const atlas = page.getByRole('button', { name: 'Pixel Art Atlas' });
       await expect(atlas).toBeVisible();
-      await expect(atlas.getByLabel('AI-generated')).toHaveText('AI');
-      await expect(page.getByRole('button', { name: 'Pixel Town' }).getByLabel('AI-generated')).toHaveCount(0);
+      await expect(page.getByLabel('AI-generated')).toHaveCount(0);
+      await expect(page.getByRole('switch', { name: 'AI-generated assets' })).toHaveCount(0);
       await attachCdpScreenshot(page, testInfo, `pixel-art-atlas-${viewport.width}x${viewport.height}`);
-
-      const setting = page.getByRole('switch', { name: 'AI-generated assets' });
-      await expect(setting).toBeChecked();
-      await setting.dispatchEvent('click');
-      await expect(atlas).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Pixel Town' })).toBeVisible();
-
-      await setting.dispatchEvent('click');
-      await expect(
-        page.getByRole('button', { name: 'Pixel Art Atlas, AI-generated' }).getByLabel('AI-generated'),
-      ).toHaveText('AI');
     });
   }
 });
@@ -390,7 +410,7 @@ const aiStyleCatalog = [
           {
             id: 'pixel-town',
             name: 'Pixel Town',
-            thumbnailUrl: '/e2e/pixel.svg',
+            thumbnailId: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
             aiGenerated: false,
           },
         ],
@@ -405,7 +425,7 @@ const aiStyleCatalog = [
           {
             id: 'angais-pixel-art-atlas',
             name: 'Pixel Art Atlas',
-            thumbnailUrl: '/e2e/pixel.svg',
+            thumbnailId: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
             aiGenerated: true,
           },
         ],
@@ -420,7 +440,7 @@ const aiStyleCatalog = [
           {
             id: 'smallscaleint-knight',
             name: 'Knight',
-            thumbnailUrl: '/e2e/knight.svg',
+            thumbnailId: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
             aiGenerated: false,
           },
         ],
@@ -428,6 +448,94 @@ const aiStyleCatalog = [
     ],
   },
 ];
+
+test('wizard headers follow the viewport layout and clear Back', async ({ page }, testInfo) => {
+  test.setTimeout(600_000);
+  test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport');
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  const header = page.locator('.new-game-screen > header, .new-logo-step > header');
+  const title = header.getByRole('heading', { level: 1 });
+  const back = header.getByRole('button', { name: 'Back', exact: true });
+  for (const step of [
+    'genre',
+    'vibe',
+    'family',
+    'world',
+    'players',
+    'adjust',
+    'summary',
+    'fonts',
+    'sound',
+    'logo',
+    'talk',
+  ]) {
+    await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      (key) => (window.__ogmHost?.get('new') as NewGameTestApi | undefined)?.step === key,
+      step,
+    );
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+      { width: 820, height: 1180 },
+      { width: 1180, height: 820 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(title, step).not.toBeEmpty();
+      const [titleBox, backBox] = await Promise.all([title.boundingBox(), back.boundingBox()]);
+      const textLeft = await title.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().left;
+      });
+
+      const compactSound = step === 'sound' && viewport.width > viewport.height && viewport.height <= 480;
+      const sideHeader = (viewport.width === 844 || viewport.width >= 1024) && ['adjust', 'fonts'].includes(step);
+      if (compactSound) {
+        const search = await page.locator('.new-sound-browser > .catalogue-search').boundingBox();
+        expect(titleBox!.x + titleBox!.width, step).toBeLessThanOrEqual(search!.x);
+        await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeHidden();
+        const next = await page.getByRole('button', { name: 'Next', exact: true }).boundingBox();
+        expect(next!.x).toBeGreaterThan(search!.x + search!.width);
+        expect(Math.abs(next!.y - backBox!.y)).toBeLessThanOrEqual(8);
+      } else if (!sideHeader) {
+        expect(Math.abs(titleBox!.x + titleBox!.width / 2 - viewport.width / 2), step).toBeLessThanOrEqual(1);
+      }
+      if (step === 'sound' && !compactSound) {
+        const footer = page.locator('.new-game-foot');
+        const results = page.locator('.new-sound-browser .asset-browser-body');
+        const [skip, next, list] = await Promise.all([
+          footer.getByRole('button', { name: 'Skip', exact: true }).boundingBox(),
+          footer.getByRole('button', { name: 'Next', exact: true }).boundingBox(),
+          results.boundingBox(),
+        ]);
+        expect(skip!.y).toBe(next!.y);
+        expect(viewport.height - next!.y - next!.height).toBeCloseTo(26, 0);
+        expect(list!.y + list!.height).toBeGreaterThan(next!.y + next!.height);
+        await expect(footer).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(footer).toHaveCSS('background-image', 'none');
+      }
+      expect(textLeft, step).toBeGreaterThanOrEqual(backBox!.x + backBox!.width);
+      await expect(page.locator('.new-ask:visible')).toHaveCount(0);
+      if (viewport.width === 844 && !compactSound && !sideHeader) {
+        await page.evaluate(() => {
+          document.documentElement.style.setProperty('--safe-l', '48px');
+          document.documentElement.style.setProperty('--safe-r', '16px');
+        });
+        const box = await title.boundingBox();
+        expect(
+          Math.abs(box!.x + box!.width / 2 - viewport.width / 2),
+          `${step}: asymmetric safe area`,
+        ).toBeLessThanOrEqual(1);
+        await page.evaluate(() => {
+          document.documentElement.style.removeProperty('--safe-l');
+          document.documentElement.style.removeProperty('--safe-r');
+        });
+      }
+    }
+  }
+});
 
 async function openReadyNewGame(page: Page): Promise<Locator> {
   await page.goto('/new?test&step=genre', { waitUntil: 'domcontentloaded' });
@@ -467,7 +575,5 @@ function newGameState(page: Page): Promise<NewGameTestApi | undefined> {
 }
 
 async function activate(page: Page, name: string | RegExp) {
-  const button = page.getByRole('button', { name });
-  await expect(button).toBeVisible();
-  await button.evaluate((element: HTMLButtonElement) => element.click());
+  await page.getByRole('button', { name, exact: true }).click();
 }

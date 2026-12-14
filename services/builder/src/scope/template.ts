@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { ScopeChoices } from '@ogm/contracts';
 import { audioDirectionText, hasAudioDirection } from '@ogm/contracts';
+import { fontChoiceLines } from './font-choices.js';
 
 export type ScopeTicketInput = {
   jobId: string;
@@ -28,6 +29,7 @@ export function renderScopeTicket(input: ScopeTicketInput): {
     ...(hasAudioDirection(input.choices.audio)
       ? [`- Audio direction: ${plain(audioDirectionText(input.choices.audio))}`]
       : []),
+    ...fontChoiceLines(input.choices.fonts, plain),
     ...(input.choices.other === undefined ? [] : [`- Other: ${plain(input.choices.other)}`]),
   ].join('\n');
   const file = `.gm/scope/${input.sessionId}.json`;

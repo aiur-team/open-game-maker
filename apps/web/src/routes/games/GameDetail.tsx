@@ -1,26 +1,22 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
+import { GlassButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
+import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
 import { Ambient } from './Ambient';
+import { CogGlyph } from './CogGlyph';
+import { CogTools } from '../../features/game-menu/family/GameTools';
+import { GameModerationActions } from './GameModerationActions';
+import type { ModerationScope } from './useModerationDirectory';
 import { GameTrailer } from './GameTrailer';
-import { splatMask } from './splatMask';
-import showcaseRecords from './showcase-data.json';
-import { gameGenres, gameTags, genreIcon, type GameSummary, type JobView } from './types';
-import { jobLabel } from './Tile';
+import { gameGenres, gameTags, genreIcon, tagArtwork, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
-
-// Every game's trailer sits in Goblin Cellar's splatter frame.
-const FRAME_SEED = 'goblin-cellar';
 
 type DetailTag = { key: string; label: string; color: string };
 type DetailStats = { played?: string; rating?: number; version?: string; plays?: string };
-
-const curatedColors = new Map(
-  showcaseRecords.flatMap((record) => record.displayTags.map((tag) => [tag.key, tag.color] as const)),
-);
 
 const genreKeys = new Set(STATIC_STEPS.genre.options.map(({ id }) => id));
 const playModeKeys = new Set(['coop', 'versus', 'online', 'bots', 'pass']);
@@ -28,7 +24,7 @@ const playModeKeys = new Set(['coop', 'versus', 'online', 'bots', 'pass']);
 const tagPalette = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple'].map((name) => `var(--${name}-b)`);
 
 function tagColor(key: string): string {
-  const known = curatedColors.get(key);
+  const known = gameTagColor(key);
   if (known) return known;
   const index = [...key].reduce((value, character) => (value * 31 + character.charCodeAt(0)) % tagPalette.length, 7);
   return tagPalette[index]!;
@@ -46,7 +42,7 @@ export function detailOf(game: GameSummary): { description?: string; tags: Detai
   const publishedTags = gameTags(game);
   const showcaseOnly = game.id.startsWith('showcase:');
   const genres = new Set(gameGenres(game).map((name) => name.trim().toLowerCase()));
-  // Solo and multiplayer lead, then genre, then the other play modes, then style; a tag whose icon is already
+  // Solo and multiplayer lead, then genre, then the other play modes, then style; a tag whose key is already
   // shown is dropped (#1287).
   const rank = ({ key, label }: DetailTag) =>
     key === 'solo'
@@ -93,132 +89,58 @@ export function detailOf(game: GameSummary): { description?: string; tags: Detai
 
 export function GameDetail({
   game,
-  job,
   onPlay,
   onEdit,
+  editLoading = false,
+  canManage = false,
+  moderation,
+  publishedVersion,
   onClose,
   sharedCover,
+  onInitialContentSettled,
+  initialContentKey,
 }: {
   game: GameSummary;
-  job?: JobView;
   sharedCover?: boolean;
-  onPlay(): void;
-  onEdit(): void;
+  onPlay?(): void;
+  onEdit?(): void;
+  /** The editor is loading behind this list: every action waits so none can abandon the hold. */
+  editLoading?: boolean;
+  /** Whether the viewer may open the cog (Activity, Versions, and Access for the owner). */
+  canManage?: boolean;
+  moderation?: ModerationScope;
+  publishedVersion?: string | null;
+  onInitialContentSettled?(): void;
+  initialContentKey?: string;
   onClose(): void;
 }) {
   const close = useRef<HTMLButtonElement>(null);
-  const starId = useId();
-  const [mask, setMask] = useState<string>();
   const { description, tags, stats } = detailOf(game);
-  const hasStats = Object.values(stats).some((value) => value !== undefined);
-  useLayoutEffect(() => close.current?.focus(), [game.id]);
-  useEffect(() => {
-    let active = true;
-    void splatMask(FRAME_SEED).then((value) => {
-      if (active) setMask(value);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const meta = stats.version && `v${stats.version}`;
+  const edit = Boolean(onEdit && game.canEdit !== false);
+  const manageGame = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
+  const moderateGame = !game.id.startsWith('showcase:') ? moderation : undefined;
+  const settings = manageGame || Boolean(moderateGame);
+  const cog = useRef<HTMLButtonElement>(null);
+  const [cogOpen, setCogOpen] = useState(false);
+  useEffect(() => setCogOpen(false), [game.id]);
+  useLayoutEffect(() => close.current?.focus({ preventScroll: true }), [game.id]);
   return (
     <section
       className="games-spotlight"
       aria-live="polite"
       aria-label={`${game.title} spotlight`}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        // A dialog portalled out of a cog tool (rollback, ticket) closes itself; the spotlight stays.
+        if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
           event.preventDefault();
           onClose();
         }
       }}
     >
       <Ambient game={game} />
-      <button ref={close} type="button" className="games-close" aria-label="Close game" onClick={onClose}>
-        <Icon name="close" />
-      </button>
-      <div className="games-spotlight-copy">
-        <h1>{game.title}</h1>
-        {description && <p className="games-tagline">{description}</p>}
-        {job && <p className="games-spotlight-job">{jobLabel(job)}</p>}
-        {!game.id.startsWith('showcase:') && (
-          <CommandsInbox gameId={game.id} slug={game.slug} onOpenJob={openConversation} />
-        )}
-        {tags.length > 0 && (
-          <ul className="games-detail-tags" aria-label="Tags">
-            {tags.map((tag, index) => (
-              <li key={`${tag.key}:${index}`} style={{ '--tag-color': tag.color } as CSSProperties}>
-                <span>
-                  <Icon name={tag.key} />
-                </span>
-                {tag.label}
-              </li>
-            ))}
-          </ul>
-        )}
-        {hasStats && (
-          <dl className="games-detail-stats">
-            {stats.played && (
-              <div>
-                <dt>Time played</dt>
-                <dd>{stats.played}</dd>
-              </div>
-            )}
-            {stats.rating !== undefined && (
-              <div>
-                <dt>Rating</dt>
-                <dd className="games-detail-stars" aria-label={`${stats.rating} out of 5`}>
-                  {Array.from({ length: 5 }, (_, index) => {
-                    const fill = Math.max(0, Math.min(1, stats.rating! - index)) * 100;
-                    const id = `${starId}-${index}`;
-                    return (
-                      <svg key={id} viewBox="0 0 24 24" aria-hidden="true">
-                        <defs>
-                          <linearGradient id={id}>
-                            <stop offset={`${fill}%`} stopColor="var(--yellow-b)" />
-                            <stop offset={`${fill}%`} stopColor="var(--rating-empty)" />
-                          </linearGradient>
-                        </defs>
-                        <path
-                          d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"
-                          fill={`url(#${id})`}
-                        />
-                      </svg>
-                    );
-                  })}
-                  <small>{stats.rating}</small>
-                </dd>
-              </div>
-            )}
-            {stats.version && (
-              <div>
-                <dt>Version</dt>
-                <dd>v{stats.version}</dd>
-              </div>
-            )}
-            {stats.plays && (
-              <div>
-                <dt>Plays</dt>
-                <dd>{stats.plays}</dd>
-              </div>
-            )}
-          </dl>
-        )}
-        <div className="games-spotlight-actions">
-          <button type="button" className="tap-primary games-play" aria-label={`Play ${game.title}`} onClick={onPlay}>
-            ▶
-          </button>
-          <button type="button" className="tap-primary games-edit" aria-label={`Edit ${game.title}`} onClick={onEdit}>
-            <Icon name="pencil" />
-          </button>
-        </div>
-      </div>
-      <div
-        className="games-spotlight-media"
-        data-splat={Boolean(mask)}
-        style={mask ? { maskImage: `url(${mask})`, WebkitMaskImage: `url(${mask})` } : undefined}
-      >
-        <span className="game-cover">
+      <div className="games-spotlight-media">
+        <span className="game-cover" data-coming-soon={game.releaseState === 'coming_soon' || undefined}>
           {sharedCover ? (
             <span data-cover-slot />
           ) : game.trailerUrl ? (
@@ -226,7 +148,7 @@ export function GameDetail({
           ) : (
             <Cover game={game} hero />
           )}
-          {!game.trailerUrl && game.logoUrl && (
+          {!game.trailerUrl && !game.logoInArt && game.logoUrl && (
             <DisplayImage
               className="game-logo"
               src={game.logoUrl}
@@ -236,8 +158,120 @@ export function GameDetail({
               keepShown
             />
           )}
+          {game.delistedAt ? (
+            <span className="game-new-badge">Delisted</span>
+          ) : (
+            game.releaseState === 'coming_soon' && <span className="game-new-badge">Coming soon</span>
+          )}
         </span>
+      </div>
+      <GlassOrb ref={close} className="games-close" aria-label="Close game" onClick={onClose}>
+        <Icon name="close" />
+      </GlassOrb>
+      <div className="games-spotlight-copy">
+        <div className="games-title-row">
+          {(game.trailerUrl || game.logoInArt) && game.logoMeta && game.logoUrl ? (
+            <h1 aria-label={game.title}>
+              <img className="games-detail-logo" src={game.logoUrl} alt="" />
+            </h1>
+          ) : (
+            <h1>{game.title}</h1>
+          )}
+          {stats.plays && (
+            <GlassTag className="games-plays-pill">
+              <Icon name="play" />
+              {stats.plays} plays
+            </GlassTag>
+          )}
+        </div>
+        {game.creatorName && <p className="games-detail-meta">{game.creatorName}</p>}
+        {meta && <p className="games-detail-meta">{meta}</p>}
+        {description && <p className="games-tagline">{description}</p>}
+        {tags.length > 0 && (
+          <ul className="games-detail-tags" aria-label="Tags">
+            {tags.map((tag, index) => (
+              <li key={`${tag.key}:${index}`} style={{ '--tag-color': tag.color } as CSSProperties}>
+                <Icon name={tagArtwork(tag.key)} />
+                <span>{tag.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="games-spotlight-actions">
+          <GlassPlayButton
+            className="games-play"
+            onClick={onPlay}
+            disabled={editLoading || !onPlay || game.canPlay === false}
+          />
+          {edit && (
+            <GlassButton
+              tone="glassy"
+              accent="create"
+              size="sm"
+              className="games-edit"
+              aria-label="Edit"
+              onClick={onEdit}
+              disabled={editLoading}
+              aria-busy={editLoading}
+            >
+              <Icon name="edit" />
+            </GlassButton>
+          )}
+          {settings && (
+            <GlassOrb
+              ref={cog}
+              className="games-settings"
+              aria-label={`${game.title} settings`}
+              aria-expanded={cogOpen}
+              onClick={() => setCogOpen((open) => !open)}
+              disabled={editLoading}
+            >
+              <CogGlyph />
+            </GlassOrb>
+          )}
+        </div>
+        {settings && cogOpen ? (
+          <CogTools
+            key={game.id}
+            game={{
+              id: game.id,
+              ownerId: game.ownerId,
+              version: stats.version,
+              canManageAccess: manageGame && game.canManageAccess,
+            }}
+            managementTools={manageGame}
+            settings={
+              moderateGame ? (
+                <GameModerationActions
+                  key={JSON.stringify(moderateGame)}
+                  game={game}
+                  scope={moderateGame}
+                  publishedVersion={publishedVersion}
+                />
+              ) : undefined
+            }
+            onEscape={() => {
+              setCogOpen(false);
+              cog.current?.focus();
+            }}
+          />
+        ) : null}
+        {/* Decisions sit under the actions so Play and Edit keep their place however many are waiting. */}
+        {!game.delistedAt && !game.id.startsWith('showcase:') && (
+          <CommandsInbox
+            gameId={game.id}
+            slug={game.slug}
+            onOpenJob={openConversation}
+            onInitialSettled={onInitialContentSettled}
+            initialSelectionKey={initialContentKey}
+          />
+        )}
       </div>
     </section>
   );
+}
+
+/** The opened game's ring takes its leading tag's colour. */
+export function gameAccent(game: GameSummary): string {
+  return detailOf(game).tags[0]?.color ?? 'var(--green-b)';
 }

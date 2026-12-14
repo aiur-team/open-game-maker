@@ -1,0 +1,100 @@
+--- og-local-ci.sh
++++ og-local-ci.sh
+@@ -20,15 +20,12 @@
+ r=0; pnpm install --frozen-lockfile > /tmp/og-ci-$P-install.log 2>&1 || { r=1; echo "== install failed"; tail -25 /tmp/og-ci-$P-install.log; }
+-# Selection (Kevin, 2026-11-20): a PR runs only its own games' tests, plus the cross-game checks of anything shared it
+-# changed. Never the full suite: one game's slow or flaky tests must not block or slow another game's PR.
+-#   - games/<g>/** changed      -> typecheck + test + build of <g> only
+-#   - shared files changed       -> (vendor/ core bump, lockfile, root package.json, workspace, tsconfig.base, packages/)
+-#                                  every game is affected: typecheck + test + build of each, one game at a time, each
+-#                                  with its own retry (Kevin: "core changes should run all affected tests")
+-#   - nothing of either (docs, review media, scripts) -> nothing to run
+-# The old "...[base]" filter fell back to every package when it matched nothing, so docs-only PRs ran all three games.
+-changed=$(git diff --name-only "$base" HEAD)
+-mine=$(printf '%s\n' "$changed" | sed -n 's#^games/\([^/]*\)/.*#\1#p' | sort -u | while read -r g; do [ -f "games/$g/package.json" ] && echo "$g"; done)
+-shared=$(printf '%s\n' "$changed" | grep -cE '^(vendor/|pnpm-lock\.yaml$|package\.json$|pnpm-workspace\.yaml$|tsconfig\.base\.json$|packages/)')
+-all=$(for d in games/*/package.json; do basename "$(dirname "$d")"; done)
+-echo "selection: games=[$(echo $mine)] shared_files=$shared"
++# Selection is computed from the exact tree tested and retained for og-merge.
++selection=$(NODE_PATH="$HOME/ogm-stack/packages/gm-cli/node_modules" node "$(dirname "$(readlink -f "$0")")/og-affected-games.ts" "$W" "$base" HEAD) || {
++  echo "selection failed"; cd /; [ -n "${OG_CI_TREE:-}" ] || git -C "$OG" worktree remove --force "$W"
++  echo "exit=2 og-ci $P"; exit 2
++}
++if [ -z "${OG_CI_TREE:-}" ] && ! printf '%s\n' "$selection" > "$(dirname "$(readlink -f "$0")")/.og-ci-$P.selection"; then
++  echo "selection could not be saved"; cd /; git -C "$OG" worktree remove --force "$W"; echo "exit=2 og-ci $P"; exit 2
++fi
++mine=$(printf '%s\n' "$selection" | tail -n +2)
++echo "selection: $selection"
+ run_step(){ # <game> <step>
+@@ -41,6 +38,5 @@
+ if [ $r = 0 ]; then
+-  if [ -z "$mine" ] && [ "$shared" = 0 ]; then echo "no game or shared changes: nothing to run"; fi
+-  for g in $mine; do for s in typecheck test build; do run_step "$g" "$s" || { r=1; break; }; done; done
+-  if [ "$shared" != 0 ]; then for g in $all; do printf '%s\n' $mine | grep -qx "$g" && continue
+-    for s in typecheck test build; do run_step "$g" "$s" || { r=1; break; }; done; done; fi
++  [ -n "$mine" ] || echo "no affected games: nothing to run"
++  for g in $mine; do [ -f "games/$g/package.json" ] || continue
++    for s in typecheck test build; do run_step "$g" "$s" || { r=1; break; }; done; done
+ fi
+--- og-batch.sh
++++ og-batch.sh
+@@ -21,3 +21,2 @@
+ GH=(-c 'credential.helper=!gh auth git-credential'); U=https://github.com/its-everdred/Open-Games
+-SHARED='^(vendor/|pnpm-lock\.yaml$|package\.json$|pnpm-workspace\.yaml$|tsconfig\.base\.json$|packages/)'
+ NET='unable to access|Connection timed out|Could not resolve host|HTTP 5[0-9][0-9]|error connecting|TLS handshake timeout|stale pr ref|died of signal|aiur is not running'
+@@ -52,2 +51,6 @@
+     else plog "$P" "stale pr ref; retry"; fin "$P" 2; fi; continue; fi
++  merge_base=$(git -C "$OG" merge-base "$BASE" "${SHA[$P]}") || { plog "$P" "selection base unavailable; retry"; fin "$P" 2; continue; }
++  if ! NODE_PATH="$HOME/ogm-stack/packages/gm-cli/node_modules" node "$D/og-affected-games.ts" "$OG" "$merge_base" "${SHA[$P]}" > "$T/pr-$P.selection"; then
++    plog "$P" "selection failed; retry"; fin "$P" 2; continue
++  fi
+   if git -C "$W0" -c user.name=ci -c user.email=ci@local merge -q --no-ff --no-edit "${SHA[$P]}" >/dev/null 2>&1; then inb+=("$P"); continue; fi
+@@ -85,2 +88,5 @@
+     git -C "$w" diff --name-only "$BASE" HEAD > "$T/$k2.files" 2>/dev/null
++    if ! NODE_PATH="$HOME/ogm-stack/packages/gm-cli/node_modules" node "$D/og-affected-games.ts" "$w" "$BASE" HEAD > "$T/$k2.selection"; then
++      echo "selection failed; retry set $k2"; rc=2
++    fi
+     [ "$k2" = 0 ] || git -C "$OG" worktree remove --force "$w" 2>/dev/null
+@@ -110,6 +116,7 @@
+ # nor anything chosen touches shared files and their games and files are disjoint (game CI is per game, so they were tested as merged).
+-games(){ sed -n 's#^games/\([^/]*\)/.*#\1#p' "$T/$1.files" | sort -u; }
++games(){ tail -n +2 "$T/$1.selection"; }
+ chosen=(); cg=""; cshared=0; cf=""
+ for g in "${greens[@]}"; do
+-  gs=$(grep -cE "$SHARED" "$T/$g.files"); gg=$(games "$g")
++  gs=$(sed -n '1p' "$T/$g.selection"); gg=$(games "$g")
++  if [ "$gs" != 0 ] && [ "$gs" != 1 ]; then for P in $(cat "$T/$g.set"); do plog "$P" "invalid selection; retry"; fin "$P" 2; done; continue; fi
+   if [ ${#chosen[@]} = 0 ] || { [ "$gs" = 0 ] && [ "$cshared" = 0 ] && [ -z "$(comm -12 <(echo "$cg") <(echo "$gg"))" ] && [ -z "$(comm -12 <(echo "$cf") <(sort -u "$T/$g.files"))" ]; }; then
+@@ -137,7 +144,11 @@
+     [ -n "$t" ] && [ "$(gh issue view "$t" -R $R --json state -q .state)" = OPEN ] && gh issue close "$t" -R $R --comment "Executor: PR #$P merged." >/dev/null && plog "$P" "closed #$t"
+-    pubg=$(printf '%s\n%s\n' "$pubg" "$(gh pr view "$P" -R $R --json files -q '.files[].path' | sed -n 's#^games/\([^/]*\)/.*#\1#p')" | sed '/^$/d' | sort -u)
++
+   done
+ done
+-# A shared change (core bump in vendor/, lockfile, packages/) changes every game: publish all registered games. Bump #997 merged core 2fa2 and published nothing, so the iOS fix sat unshipped (2026-11-24).
+-for P in "${merged[@]}"; do gh pr view "$P" -R $R --json files -q '.files[].path' | grep -qE '^(vendor/|packages/|pnpm-lock\.yaml$)' && { all=$("$D/og-publish-all.sh" "$pubg") || all=$(cut -f1 "$D/shell-games.tsv" | grep -v "^#"); echo "$all" | grep '^publish skipped' | while read -r l; do plog "$P" "$l"; done; pubg=$(printf '%s\n%s\n' "$pubg" "$(echo "$all" | grep -v '^publish skipped')" | sed '/^$/d' | sort -u); }; done
++# Publish the union of tested selections for sets that actually merged.
++for P in "${merged[@]}"; do
++  selected=$(tail -n +2 "$T/pr-$P.selection")
++  pubg=$(printf '%s\n%s\n' "$pubg" "$selected" | sed '/^$/d' | sort -u)
++done
++echo "selection: publish games=[$(echo "$pubg" | xargs)]"
+ # Every touched game publishes, deletions included: #948 (gm.manifest.json +0 -4) left Blobs unpublished for 5 h under select(.additions>0) (2026-11-23).
+--- og-merge.sh
++++ og-merge.sh
+@@ -7,2 +7,8 @@
+ "$D/og-local-ci.sh" "$P"; r=$?
++# Read the tested selection before merging, so an unreadable selection cannot strand a merged PR.
++if [ "$r" = 0 ]; then
++  if [ ! -r "$D/.og-ci-$P.selection" ] || ! grep -qE '^[01]$' <(head -n 1 "$D/.og-ci-$P.selection"); then
++    echo "selection unavailable; merge aborted"; r=2
++  else pg=$(tail -n +2 "$D/.og-ci-$P.selection"); fi
++fi
+ # Merge only the head og-local-ci tested: a push during CI refuses the merge instead of merging untested code (2026-11-13).
+@@ -21,3 +27,5 @@
+ # Merged games go to prod at once (Kevin 2026-11-13: "improving prod along the way"); a publish failure is reported, the merge stands.
+-if [ $r = 0 ]; then pf=$(gh pr view "$P" -R its-everdred/open-games --json files -q '.files[].path'); pg=$(echo "$pf" | sed -n 's#^games/\([^/]*\)/.*#\1#p'); echo "$pf" | grep -qE '^(vendor/|packages/|pnpm-lock\.yaml$)' && { all=$("$D/og-publish-all.sh" "$pg") || all=$(cut -f1 "$D/shell-games.tsv" | grep -v "^#"); echo "$all" | grep '^publish skipped'; pg=$(printf '%s\n%s\n' "$pg" "$(echo "$all" | grep -v '^publish skipped')"); }; for g in $(echo "$pg" | sed '/^$/d' | sort -u); do for try in 1 2 3; do o=$("$D/og-publish.sh" "$g" 2>&1 | tail -3); echo "$o" | tail -2; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done; done; fi   # retry a dropped connection only: on a client timeout the API still finishes (201 after 270-350 s, 2026-11-16) and a retry publishes a second build
++if [ $r = 0 ]; then
++  echo "selection: publish games=[$pg]"
++  for g in $(echo "$pg" | sed '/^$/d' | sort -u); do for try in 1 2 3; do o=$("$D/og-publish.sh" "$g" 2>&1 | tail -3); echo "$o" | tail -2; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done; done; fi   # retry a dropped connection only: on a client timeout the API still finishes (201 after 270-350 s, 2026-11-16) and a retry publishes a second build
+ # A merged round Kevin hasn't approved left its ticket open with no new round for him (#42, #836, 2026-11-22): ask for the review round.

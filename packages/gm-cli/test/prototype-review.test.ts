@@ -43,6 +43,7 @@ describe('prototype review summaries', () => {
   });
 
   it('distinguishes explicitly non-visible changes from missing review sections', () => {
+    expect(parsePrototypeReview('## Prototype review\nnone: core bump').disposition).toBe('none');
     expect(mergePrototypeReviews(['Prototype review: none', 'Prototype review: none']).disposition).toBe('none');
     expect(mergePrototypeReviews(['Prototype review: none', 'creator-visible code change']).disposition).toBe(
       'missing',

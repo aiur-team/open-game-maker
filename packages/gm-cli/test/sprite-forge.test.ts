@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -126,14 +126,18 @@ describe('sprite forge', () => {
   it('promotes only an approved, unchanged round into a searchable shared set', async () => {
     const root = library();
     const dir = round(root);
+    const recipe = makeRecipe();
+    json(join(dir, 'recipe.json'), { ...recipe, derived_from: [] });
     const env = { OGM_ASSETS_ROOT: root };
     const result = await gm(['sprite-forge', 'promote', dir, '--json', '--fields', 'id'], { env });
     expect(result.code, result.err.join('\n')).toBe(0);
     expect(JSON.parse(result.out[0]!)).toEqual({ id: 't1:example-generated/rock@1' });
-    const card = JSON.parse(readFileSync(join(root, 'sets/example-generated/cards/rock.card.json'), 'utf8'));
+    const cardPath = join(root, 'sets/example-generated/cards/rock.card.json');
+    const card = JSON.parse(readFileSync(cardPath, 'utf8'));
     expect(card.generated).toMatchObject({
       made_by: 'ogm',
       verdict_quote: 'Matches',
+      derived_from: recipe.reference_card_ids,
       recipe: { path: 'rock/recipe.json', seed: 3 },
     });
     expect(card.generation.method).toBe('ai');
@@ -146,9 +150,50 @@ describe('sprite forge', () => {
       cwd: game,
     });
     expect(used.code, used.err.join('\n')).toBe(0);
-    const lock = JSON.parse(readFileSync(join(game, 'assets.lock.json'), 'utf8'));
-    expect(lock.assets[0].meta.generated).toMatchObject({ made_by: 'ogm', ticket: 1036 });
+    const lockPath = join(game, 'assets.lock.json');
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
+    expect(lock.assets[0].meta.generated).toMatchObject({
+      made_by: 'ogm',
+      ticket: 1036,
+      derived_from: recipe.reference_card_ids,
+    });
     await expect(gm(['sprite-forge', 'promote', dir], { env })).rejects.toThrow();
+
+    // Simulate a promotion and lock written before reference IDs were recorded on the card.
+    card.generated.derived_from = [];
+    lock.assets[0].meta.generated = card.generated;
+    json(cardPath, card);
+    json(lockPath, lock);
+    const checkExport = () =>
+      gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], { cwd: game, env });
+    expect(await checkExport()).toMatchObject({ code: 0 });
+
+    const sourcePath = join(root, 'packs/kenney-mini-dungeon/cards/character-orc.card.json');
+    const source = JSON.parse(readFileSync(sourcePath, 'utf8'));
+    json(sourcePath, { ...source, status: 'rejected' });
+    const refused = await checkExport();
+    expect(refused.code).toBe(1);
+    expect(refused.out[0]).toContain(`Source ${recipe.reference_card_ids[0]} could not be verified`);
+
+    const recipePath = join(root, 'sets/example-generated/1/extracted/rock/recipe.json');
+    json(recipePath, { ...recipe, output_sha256: '0'.repeat(64), derived_from: [], reference_card_ids: [] });
+    const unrelatedRecipe = await checkExport();
+    expect(unrelatedRecipe.code).toBe(1);
+    expect(unrelatedRecipe.out[0]).toContain('Current sprite recipe sources could not be verified');
+
+    json(recipePath, { ...recipe, derived_from: [] });
+    const { generated: _generated, ...cardWithoutGeneration } = card;
+    json(cardPath, cardWithoutGeneration);
+    const missingMetadata = await checkExport();
+    expect(missingMetadata.code).toBe(1);
+    expect(missingMetadata.out[0]).toContain('Current card is missing the generated provenance recorded in the lock');
+
+    json(cardPath, card);
+    json(sourcePath, source);
+    writeFileSync(recipePath, 'unreadable JSON');
+    const invalidRecipe = await checkExport();
+    expect(invalidRecipe.code).toBe(1);
+    expect(invalidRecipe.out[0]).toContain('Current sprite recipe sources could not be verified');
   }, 120000);
   it('refuses missing approval and modified output', async () => {
     const root = library();
@@ -324,6 +369,102 @@ describe('sprite forge', () => {
     const rerun = await gm(['sprite-forge', 'rerun', join(base, 'recipe.json')]);
     expect(rerun.code).toBe(2);
     expect(rerun.err.join(' ')).toContain('archival and cannot be rerun');
+  }, 30000);
+  it('replays a captured historical round only when its pinned files and approved pixels match', async () => {
+    const root = tempDir();
+    const forge = join(root, 'skills/gm-sprite-forge');
+    mkdirSync(join(forge, 'historical/fake'), { recursive: true });
+    // Stands in for a captured rig: copies the round's input to both archived views.
+    const script = Buffer.from(
+      [
+        'import shutil, sys',
+        'from pathlib import Path',
+        'inputs, out = Path(sys.argv[1]), Path(sys.argv[2])',
+        "for view in 'NE': shutil.copy(inputs / 'source.png', out / f'rebuild_{view}.png')",
+        '',
+      ].join('\n'),
+    );
+    writeFileSync(join(forge, 'historical/fake/replay.py'), script);
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'blender'), '#!/bin/sh\necho "Blender 4.3.2"\n', { mode: 0o755 });
+    const dir = join(root, 'round');
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'rebuild_N.png'), png);
+    writeFileSync(join(dir, 'rebuild_E.png'), png);
+    writeFileSync(join(dir, 'source.png'), png);
+    writeFileSync(join(dir, 'historical.json'), '{}');
+    const recipe = {
+      ...makeRecipe(),
+      scene: 'historical',
+      output: 'rebuild_N.png',
+      views: 'NE',
+      archive: {
+        record: 'historical.json',
+        record_sha256: hash(Buffer.from('{}')),
+        round: 103,
+        files: [{ path: 'rebuild_E.png', sha256: hash(png) }],
+        replay: {
+          id: 'fake',
+          files: [{ path: 'historical/fake/replay.py', sha256: hash(script) }],
+          inputs: [{ path: 'source.png', sha256: hash(png) }],
+        },
+        gm_rerun_supported: true,
+        created_at_basis: 'archive_capture',
+      },
+    };
+    expect(recipeSchema.safeParse({ ...recipe, archive: { ...recipe.archive, replay: undefined } }).success).toBe(
+      false,
+    );
+    expect(
+      recipeSchema.safeParse({
+        ...recipe,
+        archive: { ...recipe.archive, replay: { ...recipe.archive.replay, files: [] } },
+      }).success,
+    ).toBe(false);
+    json(join(dir, 'recipe.json'), recipe);
+    const env = {
+      GM_SKILLS_DIR: join(root, 'skills'),
+      GM_FORGE_PYTHON: 'python3',
+      // eslint-disable-next-line no-restricted-properties -- the fake blender sits in front of the real PATH (python3)
+      PATH: `${bin}:${process.env.PATH}`,
+    };
+    const rerun = (out: string, extra: string[] = []) =>
+      gm(['sprite-forge', 'rerun', join(dir, 'recipe.json'), '--out', join(root, out), ...extra], { env });
+
+    const ok = await rerun('replay');
+    expect(ok.code, ok.err.join('\n')).toBe(0);
+    expect(readFileSync(join(root, 'replay/rebuild_E.png'))).toEqual(png);
+    expect(JSON.parse(readFileSync(join(root, 'replay/replay.json'), 'utf8'))).toMatchObject({
+      replay: 'fake',
+      pixels_match: true,
+    });
+    expect((await rerun('seeded', ['--seed', '4'])).code).toBe(2);
+
+    // A replay whose pixels differ from the approved round installs nothing.
+    const other = await sharp({ create: { width: 1, height: 1, channels: 4, background: '#ff0000' } })
+      .png()
+      .toBuffer();
+    writeFileSync(join(dir, 'source.png'), other);
+    json(join(dir, 'recipe.json'), {
+      ...recipe,
+      archive: {
+        ...recipe.archive,
+        replay: { ...recipe.archive.replay, inputs: [{ path: 'source.png', sha256: hash(other) }] },
+      },
+    });
+    const drift = await rerun('drift');
+    expect(drift.code).not.toBe(0);
+    expect(drift.err.join(' ')).toContain('replayed pixels differ');
+    expect(existsSync(join(root, 'drift'))).toBe(false);
+
+    // An edited replay script no longer matches its pin and never runs.
+    writeFileSync(join(dir, 'source.png'), png);
+    json(join(dir, 'recipe.json'), recipe);
+    writeFileSync(join(forge, 'historical/fake/replay.py'), Buffer.concat([script, Buffer.from('\n')]));
+    const edited = await rerun('edited');
+    expect(edited.code).not.toBe(0);
+    expect(edited.err.join(' ')).toContain('replay file differs');
   }, 30000);
 });
 

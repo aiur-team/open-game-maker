@@ -2,10 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
-    "familyId": {
-      "type": "string",
-      "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
-    },
     "resetZone": {
       "type": "string"
     },
@@ -48,7 +44,6 @@
     }
   },
   "required": [
-    "familyId",
     "resetZone",
     "unitLabel",
     "microUsdPerUnit",

@@ -1,25 +1,53 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import type { GateResult, RunL0Options } from '@ogm/gm-verify';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { command as assetsCommand } from './assets.js';
 import { command as lookCommand } from '../look/check.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameDir, hasRootGame, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
 import { checkLoading } from '../../loading-check.js';
+import { checkDescription } from '../../description-check.js';
+import { checkControls } from '../../controls-check.js';
+import { checkPixelScale, fractionalSetScale } from '../../pixel-scale-check.js';
+import { findControlsGame } from '../../controls-manifest.js';
 import { checkImageSlots } from '../../image-slots-check.js';
 import { checkPlayArea } from '../../play-area-check.js';
 import { findPlayAreaGame } from '../../play-area-config.js';
 import { checkPrReview } from '../../pr-review-check.js';
-import { entriesForTicket, readInventory } from '../../decision-inventory.js';
+import {
+  entriesForTicket,
+  inventoryFile,
+  inventoryGameSlug,
+  readInventory,
+  withSharedEntries,
+} from '../../decision-inventory.js';
 import { reviewScreens } from '../../look/screens.js';
 import { recipeSchema } from '../../sprite-forge.js';
+import {
+  checkInstalledPreferenceSections,
+  checkPreferenceBundle,
+  checkPromptPreferenceSection,
+  checkPreferenceSection,
+  readPreferences,
+  validatePreferences,
+} from '../../preferences.js';
+import {
+  bundledPreferences,
+  fallbackSkill,
+  bundledSkill,
+  preferencePrompt,
+  preferenceSkill,
+  preferencesDirectory,
+} from '../prefs/list.js';
 
 function ticketLabels(body: string): Set<string> {
   return new Set(
-    [...body.matchAll(/(?:^|\s)(lane:[a-z-]+|phase:[a-z-]+)(?=\s|$)/gim)].map((match) => match[1]!.toLowerCase()),
+    [...body.matchAll(/(?:^|\s)(lane:[a-z-]+|phase:[a-z-]+|design:[a-z0-9-]+)(?=\s|$)/gim)].map((match) =>
+      match[1]!.toLowerCase(),
+    ),
   );
 }
 
@@ -37,7 +65,7 @@ function mockRecord(path: string, cwd: string): MockRecord | null {
   }
 }
 
-function mockReferenceProblems(changed: string[], cwd: string): string[] {
+function mockReferenceProblems(changed: string[], cwd: string, designs: string[] = []): string[] {
   const records = changed.flatMap((path) => {
     const record = mockRecord(path, cwd);
     return record ? [{ path, record }] : [];
@@ -53,13 +81,20 @@ function mockReferenceProblems(changed: string[], cwd: string): string[] {
       ? [...new Set(record.refs.filter((ref): ref is string => typeof ref === 'string' && ref.length > 0))]
       : [];
     const packRefs = refs.filter((ref) => /^assets-local\/(?:packs|sets)\//.test(ref));
-    const logoRef = refs.some((ref) => /(?:^|\/)(?:logo\/|[^/]*logo[^/]*\.(?:png|jpe?g|webp)$)/i.test(ref));
+    const isLogoRef = (ref: string) => /(?:^|\/)(?:logo\/|[^/]*logo[^/]*\.(?:png|jpe?g|webp)$)/i.test(ref);
+    const logoRef = refs.some(isLogoRef);
     const logoScreen =
       typeof record.prompt === 'string' && /\b(title|loading|end(?: screen)?|thumbnail)\b/i.test(record.prompt);
-    if (packRefs.length < 2 && !(refs.length === 1 && logoRef && logoScreen))
+    const logoWithReferences = logoRef && logoScreen && packRefs.length > 0;
+    if (packRefs.length < 2 && !(refs.length === 1 && logoRef && logoScreen) && !logoWithReferences)
       problems.push(
         `${path} needs at least two assets-local/packs or assets-local/sets refs (or the game logo for a title/loading/end/thumbnail mock)`,
       );
+    for (const design of designs)
+      if (!refs.some((ref) => ref.split('/').includes(design)))
+        problems.push(
+          `${path} needs a design:${design} reference (an artboard or component still under a ${design}/ folder), or skip the mock and prototype from the approved components (core #1485)`,
+        );
 
     if (typeof record.out !== 'string' || typeof record.file !== 'string') {
       problems.push(`${path} does not identify its generated image`);
@@ -92,7 +127,12 @@ function ticketGate(cwd: string, body: string, base: string, lane?: string, phas
   if (effectiveLabels.has('lane:creative') && effectiveLabels.has('phase:mock')) {
     const source = changed.filter((path) => /^(?:games\/[^/]+\/src|src)\//.test(path));
     if (source.length) problems.push(`phase:mock may not change game source: ${source.join(', ')}`);
-    problems.push(...mockReferenceProblems(changed, cwd));
+    const designs = [...effectiveLabels].filter((label) => label.startsWith('design:')).map((label) => label.slice(7));
+    problems.push(...mockReferenceProblems(changed, cwd, designs));
+  }
+  if (effectiveLabels.has('lane:creative') && effectiveLabels.has('phase:prototype')) {
+    const source = changed.filter((path) => /^(?:games\/[^/]+\/src|src)\//.test(path));
+    if (source.length) problems.push(`phase:prototype may not change game source: ${source.join(', ')}`);
   }
   if (
     effectiveLabels.has('lane:creative') &&
@@ -104,10 +144,13 @@ function ticketGate(cwd: string, body: string, base: string, lane?: string, phas
     try {
       root = workspaceRoot(cwd);
       game = gameDir(cwd, root);
-    } catch {
+    } catch (error) {
+      rethrowAmbiguousGame(error);
       // The ticket gate can run in a bare worktree fixture without a manifest.
     }
-    const slug = basename(game);
+    const slug = inventoryGameSlug(root, game);
+    const rootGame = game === root;
+    const inventory = inventoryFile(root, slug, rootGame);
     const requiredApprovalPhase = effectiveLabels.has('phase:build') ? 'prototype' : 'mock';
     const phaseRank = ['mock', 'prototype', 'build', 'polish'];
     const hasApprovalPhase = (phase: unknown) => {
@@ -126,8 +169,8 @@ function ticketGate(cwd: string, body: string, base: string, lane?: string, phas
     let hasTicketDecision = false;
     if (ticketNumber) {
       try {
-        const inventory = readInventory(join(root, 'docs', slug, 'decisions.json'));
-        hasTicketDecision = entriesForTicket(inventory, ticketNumber).some(
+        const decisions = withSharedEntries(root, slug, readInventory(inventory), rootGame);
+        hasTicketDecision = entriesForTicket(decisions, ticketNumber).some(
           (decision) =>
             decision.status === 'answered' &&
             typeof decision.answer === 'string' &&
@@ -142,7 +185,7 @@ function ticketGate(cwd: string, body: string, base: string, lane?: string, phas
     const recorded = hasApprovedScreen || hasTicketDecision;
     if (!recorded)
       problems.push(
-        `lane:creative ${effectiveLabels.has('phase:build') ? 'phase:build needs an approved prototype' : 'phase:prototype needs an approved mock'} recorded in review/decisions.json or docs/<slug>/decisions.json`,
+        `lane:creative ${effectiveLabels.has('phase:build') ? 'phase:build needs an approved prototype' : 'phase:prototype needs an approved mock'} recorded in ${relative(root, join(game, 'review/decisions.json'))} or ${relative(root, inventory)}`,
       );
   }
   if (effectiveLabels.has('lane:clone')) {
@@ -196,51 +239,118 @@ export function printGate(ctx: GmContext, result: GateResult): number {
   return result.ok ? EXIT.ok : EXIT.failed;
 }
 
+export function checkGameLocation(cwd: string): { checkDir: string; game: string; standalone: boolean } {
+  try {
+    const root = workspaceRoot(cwd, {});
+    const game = gameDir(cwd, root);
+    const standalone = game === root && existsSync(join(root, 'package.json')) && hasRootGame(root);
+    return { checkDir: standalone ? root : cwd, game, standalone };
+  } catch (error) {
+    rethrowAmbiguousGame(error);
+    // Static checks also work outside a git workspace, but a broken worktree must not bypass game selection.
+    let dir = resolve(cwd);
+    while (true) {
+      let hasGit: boolean;
+      try {
+        const dotGit = join(dir, '.git');
+        // A sandbox can mount an empty .git placeholder above a directory with no repository.
+        hasGit = !lstatSync(dotGit).isDirectory() || readdirSync(dotGit).length > 0;
+      } catch (inspection) {
+        if ((inspection as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        hasGit = false;
+      }
+      if (hasGit) throw error;
+      const parent = dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return { checkDir: cwd, game: cwd, standalone: false };
+}
+
 export async function runSelected(ctx: GmContext, checks: RunL0Options): Promise<number> {
+  const { checkDir } = checkGameLocation(ctx.cwd);
   const verify = await import('@ogm/gm-verify');
-  return printGate(ctx, verify.runL0(ctx.cwd, checks));
+  return printGate(ctx, verify.runL0(checkDir, checks));
 }
 
 export const command: GmCommand = {
   name: 'check',
   summary: 'run deterministic static, hook, and asset gates',
-  usage: '[--body <file>] [--base <ref>] [--lane <creative|clone>] [--phase <mock|prototype|build|polish>] [--json]',
+  usage:
+    '[--body <file>] [--base <ref>] [--work-bundle <file>] [--pr <number>] [--lane <creative|clone>] [--phase <mock|prototype|build|polish>] [--json]',
   example: 'check',
   flags: {
     body: { type: 'string', help: 'pull request body markdown for ticket PR gates' },
     base: { type: 'string', help: 'base ref for changed-file detection (default origin/main)' },
     lane: { type: 'string', help: 'ticket lane for ticket PR gates: creative or clone' },
     phase: { type: 'string', help: 'current look rung: mock, prototype, build, or polish' },
+    'work-bundle': { type: 'string', help: 'JSON from gm work search, for same-feature PR overlap detection' },
+    pr: { type: 'number', help: 'current PR number (excluded from overlap detection)' },
   },
   async run(ctx, args, flags) {
     if (args.length > 0) throw new UsageError(`unexpected argument ${args[0]}`, 'gm help check');
+    if (flags['work-bundle'] !== undefined && typeof flags.body !== 'string')
+      throw new UsageError('--work-bundle requires --body', 'gm help check');
+    if (
+      flags.pr !== undefined &&
+      (typeof flags['work-bundle'] !== 'string' || !Number.isInteger(flags.pr) || (flags.pr as number) < 1)
+    )
+      throw new UsageError('--pr requires --work-bundle and a positive PR number', 'gm help check');
     const phase = flags.phase as string | undefined;
     if (phase !== undefined && !['mock', 'prototype', 'build', 'polish'].includes(phase))
       throw new UsageError(`invalid look phase "${phase}"`, 'use --phase mock|prototype|build|polish');
     const lane = flags.lane as string | undefined;
     if (lane !== undefined && !['creative', 'clone'].includes(lane))
       throw new UsageError(`invalid ticket lane "${lane}"`, 'use --lane creative|clone');
+    const { checkDir, game, standalone } = checkGameLocation(ctx.cwd);
     const verify = await import('@ogm/gm-verify');
-    const gate = verify.runL0(ctx.cwd);
+    const gate = verify.runL0(checkDir);
 
     const out: string[] = [];
     const err: string[] = [];
     const assetCode = await assetsCommand.run(
-      { ...ctx, out: (line) => out.push(line), err: (line) => err.push(line) },
+      { ...ctx, cwd: checkDir, out: (line) => out.push(line), err: (line) => err.push(line) },
       [],
       {},
     );
     let lookCode: number = EXIT.ok;
     let lookReport: unknown;
     let loadingErrors: string[] = [];
+    let controlErrors: string[] = [];
+    let pixelScaleErrors: string[] = [];
     let imageErrors: string[] = [];
+    let descriptionErrors: string[] = [];
     let playArea: Awaited<ReturnType<typeof checkPlayArea>> | undefined;
+    const preferenceEntries = readPreferences(preferencesDirectory);
+    const preferenceProblems = validatePreferences(preferenceEntries).errors;
+    if (preferenceProblems.length === 0)
+      preferenceProblems.push(
+        ...checkPreferenceSection(preferenceEntries, preferenceSkill),
+        ...checkPreferenceBundle(preferenceEntries, bundledPreferences, bundledSkill),
+      );
+    if (preferenceProblems.length === 0 && existsSync(preferencePrompt))
+      preferenceProblems.push(...checkPromptPreferenceSection(preferenceEntries, preferencePrompt));
+    if (preferenceProblems.length === 0 && existsSync(fallbackSkill))
+      preferenceProblems.push(
+        ...checkPreferenceSection(preferenceEntries, fallbackSkill).map(
+          () => 'fallback gm-core preference section is stale',
+        ),
+      );
+    let preferenceWarnings: string[] = [];
+    if (!ctx.json) preferenceProblems.forEach(ctx.err);
     const prProblems =
       typeof flags.body === 'string'
         ? [
-            ...checkPrReview(ctx.cwd, flags.body, typeof flags.base === 'string' ? flags.base : 'origin/main'),
-            ...ticketGate(
+            ...checkPrReview(
               ctx.cwd,
+              flags.body,
+              typeof flags.base === 'string' ? flags.base : 'origin/main',
+              typeof flags['work-bundle'] === 'string' ? flags['work-bundle'] : undefined,
+              typeof flags.pr === 'number' ? flags.pr : undefined,
+            ),
+            ...ticketGate(
+              checkDir,
               (() => {
                 try {
                   return readFileSync(resolve(ctx.cwd, flags.body as string), 'utf8');
@@ -255,33 +365,55 @@ export const command: GmCommand = {
           ]
         : [];
     if (!ctx.json) prProblems.forEach(ctx.err);
-    let game = ctx.cwd;
-    try {
-      game = gameDir(ctx.cwd);
-    } catch {
-      // The static gate also works outside a game repository.
-    }
-    const playAreaGame = findPlayAreaGame(ctx.cwd, game);
+    const playAreaGame = findPlayAreaGame(checkDir, game, standalone);
+    const pixelScaleWarnings = fractionalSetScale(game);
+    if (!ctx.json) pixelScaleWarnings.forEach((warning) => ctx.err(`warning: ${warning}`));
+    if (preferenceProblems.length === 0)
+      preferenceWarnings = checkInstalledPreferenceSections(preferenceEntries, ctx.cwd, Boolean(playAreaGame));
+    if (!ctx.json)
+      preferenceWarnings.forEach((warning) =>
+        ctx.err(`warning: ${warning}${warning.startsWith('no installed') ? '' : '; update the CLI and skill pack'}`),
+      );
     if (playAreaGame) {
-      playArea = await checkPlayArea(ctx, playAreaGame);
+      playArea = await checkPlayArea(ctx, playAreaGame, standalone);
       if (!ctx.json) playArea.output.forEach(playArea.ok ? ctx.out : ctx.err);
     }
+    const controlsGame = findControlsGame(checkDir);
+    if (controlsGame) {
+      pixelScaleErrors = checkPixelScale(controlsGame);
+      if (!ctx.json) pixelScaleErrors.forEach(ctx.err);
+      controlErrors = checkControls(controlsGame);
+      if (!ctx.json) controlErrors.forEach(ctx.err);
+      if (
+        !existsSync(join(game, 'gm.manifest.json')) &&
+        (existsSync(join(controlsGame, 'src', 'manifest.ts')) || existsSync(join(controlsGame, 'src', 'game.ts')))
+      ) {
+        descriptionErrors = checkDescription(controlsGame);
+        if (!ctx.json) descriptionErrors.forEach(ctx.err);
+      }
+    }
     if (existsSync(join(game, 'gm.manifest.json'))) {
+      descriptionErrors = checkDescription(game);
+      if (!ctx.json) descriptionErrors.forEach(ctx.err);
       loadingErrors = await checkLoading(game);
       imageErrors = await checkImageSlots(game);
       if (!ctx.json) loadingErrors.forEach(ctx.err);
       if (!ctx.json) imageErrors.forEach(ctx.err);
       const lookOut: string[] = [];
-      lookCode = await lookCommand.run({ ...ctx, json: true, fields: null, out: (line) => lookOut.push(line) }, [], {
-        changed: true,
-        phase,
-      });
+      lookCode = await lookCommand.run(
+        { ...ctx, cwd: checkDir, json: true, fields: null, out: (line) => lookOut.push(line) },
+        [],
+        { changed: true, phase },
+      );
       lookReport = JSON.parse(lookOut.join('\n'));
       if (!ctx.json) {
         const report = lookReport as {
           stills: { status: string; path: string; detail: string }[];
           inherited: { status: string; path: string; detail: string }[];
+          profile?: string;
         };
+        if (report.profile === 'unchecked')
+          ctx.err('unchecked: no control profiles declared in design/look-profiles.json');
         for (const item of report.stills.filter((item) => item.status === 'warning'))
           ctx.err(`warning ${item.path}: ${item.detail}`);
         for (const item of report.stills.filter((item) => item.status !== 'pass'))
@@ -296,18 +428,39 @@ export const command: GmCommand = {
       gate.ok &&
       assetCode === EXIT.ok &&
       lookCode === EXIT.ok &&
+      controlErrors.length === 0 &&
+      pixelScaleErrors.length === 0 &&
       loadingErrors.length === 0 &&
       imageErrors.length === 0 &&
+      descriptionErrors.length === 0 &&
       playArea?.ok !== false &&
-      prProblems.length === 0;
-    if (ctx.json && (lookReport !== undefined || playArea !== undefined || typeof flags.body === 'string'))
+      prProblems.length === 0 &&
+      preferenceProblems.length === 0;
+    if (
+      ctx.json &&
+      (lookReport !== undefined ||
+        playArea !== undefined ||
+        controlErrors.length > 0 ||
+        pixelScaleErrors.length > 0 ||
+        pixelScaleWarnings.length > 0 ||
+        descriptionErrors.length > 0 ||
+        typeof flags.body === 'string' ||
+        preferenceProblems.length > 0 ||
+        preferenceWarnings.length > 0)
+    )
       ctx.out(
         JSON.stringify({
           ...gate,
           ok,
           look: lookReport,
+          controlErrors,
+          pixelScaleErrors,
+          pixelScaleWarnings,
           loadingErrors,
+          preferenceProblems,
+          preferenceWarnings,
           imageErrors,
+          descriptionErrors,
           playArea,
           prototypeReview: typeof flags.body === 'string' ? { problems: prProblems } : undefined,
         }),

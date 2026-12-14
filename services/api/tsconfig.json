@@ -6,18 +6,47 @@
   },
   "include": ["src/**/*.ts"],
   "references": [
-    { "path": "../../packages/aiur-client" },
-    { "path": "../../packages/asset-cards" },
-    { "path": "../../packages/blob-store" },
-    { "path": "../builder" },
-    { "path": "../../packages/config" },
-    { "path": "../../packages/contracts" },
-    { "path": "../../packages/db" },
-    { "path": "../../packages/design-log" },
-    { "path": "../../packages/game-repo-template" },
-    { "path": "../games-host" },
-    { "path": "../../packages/health" },
-    { "path": "../../packages/policy" },
-    { "path": "../../packages/room-protocol" }
+    {
+      "path": "../../packages/aiur-client"
+    },
+    {
+      "path": "../../packages/asset-cards"
+    },
+    {
+      "path": "../../packages/blob-store"
+    },
+    {
+      "path": "../builder"
+    },
+    {
+      "path": "../../packages/config"
+    },
+    {
+      "path": "../../packages/contracts"
+    },
+    {
+      "path": "../../packages/db"
+    },
+    {
+      "path": "../../packages/design-log"
+    },
+    {
+      "path": "../../packages/game-repo-template"
+    },
+    {
+      "path": "../games-host"
+    },
+    {
+      "path": "../../packages/health"
+    },
+    {
+      "path": "../../packages/policy"
+    },
+    {
+      "path": "../../packages/room-protocol"
+    },
+    {
+      "path": "../../packages/gm-verify"
+    }
   ]
 }

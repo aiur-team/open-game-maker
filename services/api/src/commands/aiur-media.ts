@@ -8,12 +8,14 @@ import sharp from 'sharp';
 import type { MediaSigner } from '../build-chat/store.js';
 import type { AppDeps } from '../app/types.js';
 import { pathMedia, type MediaScope } from './path-media.js';
+import { fetchExternalMedia } from './external-media.js';
 
-// A Command no job owns carries its option media in aiur's public projection: a vetted https file is a `url` locator
-// the browser may load as is, and a file on the aiur host is an `attachment` only the supervisor token can read. Such a
-// file is copied once into the blob store and signed exactly like a job Command's media, so the browser never holds
-// an aiur credential. Copies are remembered per instance, decision and attachment. The inbox waits a moment for a
-// copy and then lists the option without media while the copy finishes for the next read; a stalled transfer is
+// A Command no job owns carries its option media in aiur's public projection: an outside https file is a `url` locator
+// (a clip's poster can be one too), and a file on the aiur host is an `attachment` only the supervisor token can read.
+// Every such file is copied once into the blob store and signed exactly like a job Command's media, so the browser never
+// holds an aiur credential and never loads an outside URL a reader without a session could open (#1910; outside files
+// come through external-media.ts, which only reaches public https hosts). Copies are remembered per instance, decision
+// and source. The inbox waits a moment for a copy and then lists the option without media while the copy finishes for the next read; a stalled transfer is
 // aborted, and a failed copy is tried again only after a while so a broken file is not refetched on every poll.
 
 type OptionMedia = NonNullable<CommandOption['media']>;
@@ -27,6 +29,8 @@ export const MAX_AIUR_IMAGE_BYTES = 25 * 1024 * 1024;
 // How long one inbox read waits for a copy, how long a transfer may take, and how long a failure is remembered.
 // Mutable for tests only.
 export const aiurMediaTiming = { inboxWaitMs: 3_000, copyTimeoutMs: 120_000, retryAfterMs: 5 * 60_000 };
+// The outside fetch. Replaceable for tests only.
+export const externalMedia = { fetch: fetchExternalMedia };
 
 const KIND: Record<string, OptionMedia['kind']> = {
   image: 'image',
@@ -55,19 +59,31 @@ export async function* capped(body: ReadableStream<Uint8Array>, limit: number): 
 }
 
 type Source =
-  { kind: 'attachment'; value: string } | { kind: 'path'; value: string; scope: MediaScope; version: number };
+  | { kind: 'attachment'; value: string }
+  | { kind: 'url'; value: string }
+  | { kind: 'path'; value: string; scope: MediaScope; version: number };
+async function openSource(deps: AppDeps, client: AiurClient, decisionId: string, item: DecisionMedia, source: Source) {
+  const signal = AbortSignal.timeout(aiurMediaTiming.copyTimeoutMs);
+  if (source.kind === 'attachment') return client.decisionMedia(decisionId, source.value, signal);
+  if (source.kind === 'url')
+    return externalMedia.fetch(source.value, {
+      accept: [`${KIND[item.kind ?? '']}/`],
+      maxBytes: MAX_AIUR_MEDIA_BYTES,
+      signal,
+    });
+  return pathMedia(
+    deps,
+    source.scope,
+    source.value,
+    item.mime_type ?? 'application/octet-stream',
+    MAX_AIUR_MEDIA_BYTES,
+  );
+}
+
 async function copy(deps: AppDeps, client: AiurClient, decisionId: string, item: DecisionMedia, source: Source) {
-  const file =
-    source.kind === 'attachment'
-      ? await client.decisionMedia(decisionId, source.value, AbortSignal.timeout(aiurMediaTiming.copyTimeoutMs))
-      : await pathMedia(
-          deps,
-          source.scope,
-          source.value,
-          item.mime_type ?? 'application/octet-stream',
-          MAX_AIUR_MEDIA_BYTES,
-        );
-  const mime = item.mime_type ?? file.mime;
+  const file = await openSource(deps, client, decisionId, item, source);
+  // An outside host's type was checked against the item's kind; a worker-declared type could claim anything.
+  const mime = source.kind === 'url' ? file.mime : (item.mime_type ?? file.mime);
   if (KIND[item.kind ?? ''] !== 'image' || (dimension(item.width) && dimension(item.height))) {
     const ref = await deps.blobStore.put(capped(file.body, MAX_AIUR_MEDIA_BYTES), mime);
     return { hash: ref.hash };
@@ -150,30 +166,29 @@ async function resolveItem(
   const kind = KIND[item.kind ?? ''];
   const locator = item.locator;
   if (kind === undefined || !locator) return undefined;
-  let url: string;
-  let measured: { width?: number; height?: number } = {};
-  if (locator.kind === 'url' && locator.value) {
-    url = locator.value;
-  } else if (locator.kind === 'attachment' && locator.attachment_id) {
-    const copied = await withinInboxWait(
-      stored(deps, client, decisionId, item, { kind: 'attachment', value: locator.attachment_id }),
-    );
-    if (copied === undefined) return undefined;
-    url = await sign(copied.hash);
-    measured = copied;
-  } else if (locator.kind === 'path' && locator.value && scope) {
-    const copied = await withinInboxWait(
-      stored(deps, client, decisionId, item, { kind: 'path', value: locator.value, scope, version }),
-    );
-    if (copied === undefined) return undefined;
-    url = await sign(copied.hash);
-    measured = copied;
-  } else {
-    return undefined;
-  }
+  const source: Source | undefined =
+    locator.kind === 'url' && locator.value
+      ? { kind: 'url', value: locator.value }
+      : locator.kind === 'attachment' && locator.attachment_id
+        ? { kind: 'attachment', value: locator.attachment_id }
+        : locator.kind === 'path' && locator.value && scope
+          ? { kind: 'path', value: locator.value, scope, version }
+          : undefined;
+  if (source === undefined) return undefined;
   // A poster on the aiur host is not one of the Command's own items, so aiur's media route does not serve it; only an
-  // https poster is passed on. A clip without one still plays: its `kind` says it is a clip.
-  const poster = kind === 'video' && item.poster?.kind === 'url' ? item.poster.value : undefined;
+  // https poster is copied, beside the clip. A clip without one (or whose poster is still copying) still plays: its
+  // `kind` says it is a clip.
+  const posterUrl = kind === 'video' && item.poster?.kind === 'url' ? item.poster.value : undefined;
+  const posterCopy = posterUrl
+    ? withinInboxWait(stored(deps, client, decisionId, { kind: 'image' }, { kind: 'url', value: posterUrl })).catch(
+        () => undefined,
+      )
+    : undefined;
+  const measured = await withinInboxWait(stored(deps, client, decisionId, item, source));
+  if (measured === undefined) return undefined;
+  const url = await sign(measured.hash);
+  const posterFile = await posterCopy;
+  const poster = posterFile ? await sign(posterFile.hash) : undefined;
   const duration = kind === 'image' ? undefined : item.duration_ms;
   return {
     url,

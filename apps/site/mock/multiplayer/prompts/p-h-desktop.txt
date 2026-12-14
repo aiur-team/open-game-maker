@@ -1,0 +1,10 @@
+USE: a mock-up of one section of the Open Game Maker marketing web page, showing two phones playing Blobs VS Blocks online against each other.
+IMAGES: Image 1 = the marketing page's hero: match its warm yellow #ffbf32 background with faint grid, dark ink type and rounded dark buttons exactly.
+        Image 2 = another section of the same page: match its section layout, numbered dark step tile and type sizes.
+        Image 3 = the real Blobs VS Blocks game screen mid-combo on a phone: put this exact game screen on the LEFT phone (Player 1, blue board).
+        Image 4 = the real Blobs VS Blocks game screen at rest: use it on the RIGHT phone (Player 2), with its board receiving trash.
+CAMERA: desktop browser width, flat front view of a web page section, headline and three lines at the left, the two phones and the goo at the right, no perspective tilt unless the delta says so. Two upright phones of equal size side by side, a gap between them, centred.
+BASELINE: yellow page, dark ink headline "Play together, live" above the phones, three short lines under it: "Rooms for up to 4 players." "Every board in sync." "Drop out, jump back in." Dark rounded phone frames with thin bezels. The game screens look exactly like Images 3 and 4 (glossy round smiley blobs in blue, green, yellow, red; blue P1 frame, red P2 frame).
+MOMENT: P1 has just finished a 5-chain combo. A single glossy liquid goo blob of trash, grey-violet like the game's garbage blobs, has grown large above P1's phone and is now crossing to P2's phone, timed so it enters P2's screen just as grey trash blobs fall onto P2's board.
+DELTA (this option only): Wide stage: the phones sit on a dark low stage strip like the page's conveyor belt; the goo blob rides a curved dashed trajectory line drawn on the page from P1 to P2, with three ghosted earlier positions of the blob along the line.
+AVOID: any text other than the headline and three lines given, watermarks, logos other than the game's own HUD, extra phones or hands, misspelled words, invented game UI not in Images 3-4.

@@ -8,25 +8,23 @@ description: Load when gm.lock.json names the limezu-modern set and the game use
 Confirm `gm.lock.json` has `set: "limezu-modern"`. Use `gm assets search --set limezu-modern`, inspect sheet and
 tile facts with `gm assets info`, compare candidates with `gm assets sheet`, and fetch one focused pattern with
 `gm docs pattern <topic>`.
-
-Before you offer or build an option set, read `design/feedback.json`, the game's creator rejection ledger (#567), and
-keep its rules in front of you. A rejected option never comes back: run `gm options check` on the set first, and record a
-rejection you hear with `gm options reject`.
+Pack doc (measured style, gotchas, learnings; read first, add to it): Open-Games `docs/packs/limezu-modern.md`.
 
 ## Adapter exports
 
 | Export | Use |
 |---|---|
-| `limezuModernConventions` | verified cell, sheet, crop, and layer facts |
-| `limezuModernVocabulary` | canonical action role to sequence |
-| `TopDownMap` | Tiled orthogonal layers and collision categories |
-| `DirectionalSprite` | four-direction sheet binding over plain state |
-| `FarmerCompositor` | creator-piece composition using verified order |
-| `limezuModernPalette` | card-derived editor prefabs |
+| `conventions`, `vocabulary`, `lockedScale` | verified cell, sheet, crop and layer facts; one scale per game |
+| `TopdownMap`, `blobMask`, `paintAutotile` | Tiled orthogonal layers, collision categories, 47-case autotiling |
+| `createSpriteActor4`, `facing4` | four-direction sheet binding over plain state |
+| `composeLayers`, `farmerLayers` | creator-piece composition using verified order |
+| `palette` | card-derived editor prefabs |
+| `scatterProps` | natural dressing as Tiled objects: seeded clusters, denser at boundaries, off avoided cells |
 
 Keep source crops and cell sizes from card metadata; do not infer them at runtime. Preserve the sheet's direction
 order and use a stable previous facing while velocity is zero. Autotile masks describe adjacency only: gameplay
 collision comes from named map categories. Crop stages are presentation states, not growth rules.
+Plan rooms and routes first with `gm-level-design`; paint terrain as categories and let the blob mask pick edge tiles.
 
 ## Cards
 
@@ -37,3 +35,6 @@ collision comes from named map categories. Crop stages are presentation states, 
 | staged crop display | `crop-stages` |
 
 The game still chooses roles, input actions, speed, growth timing, economy, interaction results, UI, and story.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets info`, `gm assets search`, `gm assets sheet`, `gm docs pattern`.

@@ -21,7 +21,6 @@ vi.mock('node:child_process', async (importOriginal) => {
   };
 });
 
-const familyId = 'f_narration';
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
 const now = '2026-11-01T00:00:00.000Z';
 const owner: TestUser = {
@@ -29,7 +28,6 @@ const owner: TestUser = {
   userId: 'u_narration_owner',
   displayName: 'Owner',
   email: 'owner@example.test',
-  familyId,
   platformRole: 'none',
   capability: 'creator',
 };
@@ -38,7 +36,6 @@ const player: TestUser = {
   userId: 'u_narration_player',
   displayName: 'Player',
   email: 'player@example.test',
-  familyId,
   platformRole: 'none',
   capability: 'player',
 };
@@ -78,21 +75,9 @@ describe('narration routes', () => {
     deps.config.voiceInternalSecret = 'voice-internal-test-secret';
     installUsers(deps, [owner, player]);
     deps.db
-      .insert(schema.families)
-      .values({ id: familyId, name: 'Family', ownerUserId: owner.userId, createdAt: now })
-      .run();
-    deps.db
-      .insert(schema.familyMembers)
-      .values([
-        { familyId, userId: owner.userId, role: 'owner', capability: 'creator', joinedAt: now },
-        { familyId, userId: player.userId, role: 'member', capability: 'player', joinedAt: now },
-      ])
-      .run();
-    deps.db
       .insert(schema.games)
       .values({
         id: gameId,
-        familyId,
         ownerId: owner.userId,
         title: 'Narrated Game',
         visibility: 'private',
@@ -109,7 +94,46 @@ describe('narration routes', () => {
       body: JSON.stringify(request),
     });
     expect(created.status).toBe(200);
-    expect(await created.json()).toMatchObject([{ id: 'intro', cached: false }]);
+    const rendered = (await created.json()) as {
+      id: string;
+      cached: boolean;
+      audio_id: string;
+      alignment_id: string;
+      audio_url: string;
+      alignment_url: string;
+    }[];
+    expect(rendered).toMatchObject([
+      { id: 'intro', cached: false, audio_id: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
+    ]);
+    const hex = rendered[0]!.audio_id.slice(7);
+    expect(rendered[0]!.audio_url).toBe(`https://app.example.test/api/v1/games/${gameId}/narration/blobs/${hex}`);
+    expect(rendered[0]!.alignment_url).toBe(
+      `https://app.example.test/api/v1/games/${gameId}/narration/blobs/${rendered[0]!.alignment_id.slice(7)}`,
+    );
+    const asset = `/blobs/sha256/${hex}`;
+    expect((await app.request(asset)).status).toBe(401);
+    expect(
+      (await app.request(asset, { headers: { ...asUser(player.userId), cookie: 'session=test' } })).status,
+    ).not.toBe(200);
+    expect((await app.request(asset, { headers: { ...asUser(owner.userId), cookie: 'session=test' } })).status).toBe(
+      200,
+    );
+    const serviceAsset = `/api/v1/games/${gameId}/narration/blobs/${hex}`;
+    expect((await app.request(serviceAsset)).status).toBe(401);
+    expect(
+      (
+        await app.request(serviceAsset, {
+          headers: { authorization: `Bearer ${INTERNAL_TOKEN}`, 'x-ogm-service': 'builder' },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await app.request(serviceAsset, {
+          headers: { authorization: `Bearer ${INTERNAL_TOKEN}`, 'x-ogm-service': 'rooms' },
+        })
+      ).status,
+    ).toBe(403);
 
     const builder = await app.request(`/api/v1/games/${gameId}/narration/render`, {
       method: 'POST',
@@ -129,7 +153,7 @@ describe('narration routes', () => {
       headers: { ...asUser(player.userId), 'content-type': 'application/json' },
       body: JSON.stringify(request),
     });
-    expect(deniedPlayer.status).toBe(403);
+    expect(deniedPlayer.status).toBe(404);
 
     const deniedService = await app.request(`/api/v1/games/${gameId}/narration/render`, {
       method: 'POST',

@@ -3,12 +3,15 @@ import { useState } from 'react';
 
 import type { GameCommand } from '@ogm/contracts/browser';
 
+import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
+import { GlassButton } from '../../components/glass';
 import { answerCommand } from '../../features/commands-inbox/commands';
 import { markSent } from '../../features/commands-inbox/drafts';
 import { letterOf, withoutLinks } from '../../features/commands-inbox/review';
 
 export function ReviewChoice({ gameId, command }: { gameId: string; command: GameCommand }) {
   const [note, setNote] = useState('');
+  const [reReview, setReReview] = useState(false);
   const [votes, setVotes] = useState<Record<string, 'like' | 'dislike'>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const answer = useMutation({
@@ -27,7 +30,9 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
         gameId,
         command,
         optionId,
-        note.trim() ? { likes: [optionId], dislikes: [], notes: note.trim() } : undefined,
+        note.trim() || reReview
+          ? { likes: [optionId], dislikes: [], ...(note.trim() ? { notes: note.trim() } : {}), reReview }
+          : undefined,
       );
     },
     onSuccess: () => markSent(command),
@@ -43,8 +48,8 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
             <legend>
               {letterOf(command.options, option.id)}: {withoutLinks(option.label)}
             </legend>
-            <button
-              type="button"
+            <GlassButton
+              tone={votes[option.id] === 'like' ? 'go' : 'glass'}
               aria-pressed={votes[option.id] === 'like'}
               disabled={answer.isPending}
               onClick={() =>
@@ -57,9 +62,9 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
               }
             >
               Like
-            </button>
-            <button
-              type="button"
+            </GlassButton>
+            <GlassButton
+              tone={votes[option.id] === 'dislike' ? 'danger' : 'glass'}
               aria-pressed={votes[option.id] === 'dislike'}
               disabled={answer.isPending}
               onClick={() =>
@@ -72,25 +77,22 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
               }
             >
               Dislike
-            </button>
+            </GlassButton>
             {votes[option.id] !== undefined ? (
-              <label>
-                Note for {letterOf(command.options, option.id)} (optional)
-                <textarea
-                  value={reasons[option.id] ?? ''}
-                  maxLength={1000}
-                  onChange={(event) => setReasons((current) => ({ ...current, [option.id]: event.target.value }))}
-                />
-              </label>
+              <ReviewNoteField
+                label={`Note for ${letterOf(command.options, option.id)} (optional)`}
+                value={reasons[option.id] ?? ''}
+                disabled={answer.isPending}
+                maxLength={1000}
+                onChange={(text) => setReasons((current) => ({ ...current, [option.id]: text }))}
+              />
             ) : null}
           </fieldset>
         ))}
-        <label>
-          Note (optional)
-          <textarea value={note} maxLength={2000} onChange={(event) => setNote(event.target.value)} />
-        </label>
-        <button
-          type="button"
+        <ReviewNoteField value={note} disabled={answer.isPending} maxLength={2000} onChange={setNote}>
+          <ReReviewCheckbox checked={reReview} disabled={answer.isPending} onChange={setReReview} />
+        </ReviewNoteField>
+        <GlassButton
           disabled={answer.isPending}
           onClick={() => {
             const likes = command.options.filter(({ id }) => votes[id] === 'like').map(({ id }) => id);
@@ -105,33 +107,32 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
               dislikes,
               ...(liked_notes.length ? { liked_notes } : {}),
               ...(note.trim() ? { notes: note } : {}),
+              reReview,
             };
             answer.mutate({ optionId: selected, review });
           }}
         >
           {likes.length || dislikes.length ? 'Send review' : 'None'}
-        </button>
+        </GlassButton>
         {answer.isError ? <p role="alert">The review did not send. Refresh and try again.</p> : null}
       </div>
     );
   }
   return (
     <div className="review-choice">
-      <label>
-        Note (optional)
-        <textarea value={note} maxLength={2000} onChange={(event) => setNote(event.target.value)} />
-      </label>
+      <ReviewNoteField value={note} disabled={answer.isPending} maxLength={2000} onChange={setNote}>
+        <ReReviewCheckbox checked={reReview} disabled={answer.isPending} onChange={setReReview} />
+      </ReviewNoteField>
       <div className="review-choice-options" aria-label="Choose an option">
         {command.options.map((option) => (
-          <button
+          <GlassButton
             key={option.id}
-            type="button"
             disabled={answer.isPending}
             aria-label={`Choose ${letterOf(command.options, option.id)}: ${withoutLinks(option.label)}`}
             onClick={() => answer.mutate({ optionId: option.id })}
           >
             {letterOf(command.options, option.id)}
-          </button>
+          </GlassButton>
         ))}
       </div>
       {answer.isError ? <p role="alert">The review did not send. Refresh and try again.</p> : null}

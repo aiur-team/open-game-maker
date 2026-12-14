@@ -1,0 +1,298 @@
+{
+  "id": "goblin-cellar",
+  "sdk": "*",
+  "title": "Goblin Cellar",
+  "logo": "media/logo.png",
+  "loading": {
+    "portrait": "media/loading-portrait.png",
+    "landscape": "media/loading-landscape.png"
+  },
+  "loadingMusic": "media/loading-music.mp3",
+  "inputs": {
+    "actions": {
+      "move": "stick",
+      "attack": "button",
+      "use": "button",
+      "confirm": "button",
+      "healthPotion": "button",
+      "firePotion": "button",
+      "block": "button",
+      "potion": "button"
+    },
+    "controls": {
+      "gameplay": {
+        "layout": "stick",
+        "stick": "move",
+        "buttons": [
+          {
+            "action": "attack",
+            "icon": "attack",
+            "label": "Attack",
+            "behavior": "tap"
+          },
+          {
+            "action": "block",
+            "icon": "block",
+            "label": "Block",
+            "behavior": "hold"
+          }
+        ]
+      },
+      "gameplay-potion": {
+        "layout": "stick",
+        "stick": "move",
+        "buttons": [
+          {
+            "action": "attack",
+            "icon": "attack",
+            "label": "Attack",
+            "behavior": "tap"
+          },
+          {
+            "action": "block",
+            "icon": "block",
+            "label": "Block",
+            "behavior": "hold"
+          },
+          {
+            "action": "potion",
+            "icon": "potion",
+            "label": "Potion",
+            "behavior": "tap"
+          }
+        ]
+      },
+      "menu": {
+        "layout": "stick",
+        "stick": "move",
+        "buttons": [
+          {
+            "action": "confirm",
+            "icon": "confirm",
+            "label": "Confirm",
+            "behavior": "tap"
+          }
+        ]
+      }
+    },
+    "icons": {
+      "attack": "attack",
+      "use": "use",
+      "confirm": "confirm",
+      "healthPotion": "potion",
+      "firePotion": "potion",
+      "block": "block",
+      "potion": "potion"
+    }
+  },
+  "presentation": {
+    "orientation": "any",
+    "minLogical": {
+      "w": 360,
+      "h": 640
+    },
+    "fit": "responsive"
+  },
+  "view": "iso",
+  "dimension": "3d",
+  "capabilities": [],
+  "palette": {
+    "categories": [
+      {
+        "id": "walls",
+        "label": "Walls",
+        "kind": "items"
+      },
+      {
+        "id": "monsters",
+        "label": "Monsters",
+        "kind": "items"
+      },
+      {
+        "id": "treasure",
+        "label": "Treasure",
+        "kind": "items"
+      },
+      {
+        "id": "decor",
+        "label": "Decor",
+        "kind": "items"
+      }
+    ],
+    "items": [
+      {
+        "prefab": "wall",
+        "label": "Wall",
+        "category": "walls"
+      },
+      {
+        "prefab": "floor",
+        "label": "Floor",
+        "category": "walls"
+      },
+      {
+        "prefab": "dig",
+        "label": "Dig a hole",
+        "category": "walls"
+      },
+      {
+        "prefab": "stairs",
+        "label": "Start stairs",
+        "category": "walls"
+      },
+      {
+        "prefab": "goblin1",
+        "label": "Goblin Scout",
+        "category": "monsters"
+      },
+      {
+        "prefab": "goblin2",
+        "label": "Goblin Brute",
+        "category": "monsters"
+      },
+      {
+        "prefab": "goblin3",
+        "label": "Goblin Chief",
+        "category": "monsters"
+      },
+      {
+        "prefab": "chest",
+        "label": "Chest",
+        "category": "treasure"
+      },
+      {
+        "prefab": "coin",
+        "label": "Coin",
+        "category": "treasure"
+      },
+      {
+        "prefab": "potion",
+        "label": "Potion",
+        "category": "treasure"
+      },
+      {
+        "prefab": "torch",
+        "label": "Torch",
+        "category": "decor"
+      },
+      {
+        "prefab": "barrel",
+        "label": "Barrel",
+        "category": "decor"
+      },
+      {
+        "prefab": "column",
+        "label": "Pillar",
+        "category": "decor"
+      },
+      {
+        "prefab": "banner",
+        "label": "Banner",
+        "category": "decor"
+      },
+      {
+        "prefab": "rocks",
+        "label": "Rocks",
+        "category": "decor"
+      },
+      {
+        "prefab": "table",
+        "label": "Table",
+        "category": "decor"
+      },
+      {
+        "prefab": "chair",
+        "label": "Chair",
+        "category": "decor"
+      },
+      {
+        "prefab": "pot",
+        "label": "Pot",
+        "category": "decor"
+      }
+    ]
+  },
+  "tools": ["select", "place"],
+  "gizmos": {},
+  "grid": {
+    "size": 1,
+    "units": "m"
+  },
+  "scenarios": [
+    "torch-sound",
+    "collision/crowd",
+    "pursuit/doorway",
+    "movement/wall",
+    "floor-2/arrival",
+    "floor-3/arrival",
+    "floor-2/door",
+    "floor-3/boss",
+    "boss-fight",
+    "ui/potions",
+    "half-heart",
+    "ui/victory",
+    "ui/scoreboard",
+    "score/finish",
+    "ui/defeat"
+  ],
+  "saves": true,
+  "overrides": {
+    "aliases": {},
+    "retired": []
+  },
+  "playArea": {
+    "directToPlay": true
+  },
+  "controls": [
+    {
+      "id": "editor.floors",
+      "label": "Floors",
+      "scope": "global",
+      "path": "/globals/editor.floors",
+      "widget": {
+        "kind": "count",
+        "min": 1,
+        "max": 9,
+        "semantics": "param"
+      },
+      "default": 3
+    },
+    {
+      "id": "editor.floor",
+      "label": "Floor",
+      "scope": "global",
+      "path": "/globals/editor.floor",
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 9,
+        "step": 1
+      },
+      "default": 1
+    }
+  ],
+  "images": {
+    "loading": {
+      "mode": "per-ratio",
+      "variants": {
+        "phone-portrait": "media/loading-portrait.png",
+        "phone-landscape": "media/loading-landscape.png",
+        "tablet-portrait": "media/loading-portrait.png",
+        "tablet-landscape": "media/loading-landscape.png",
+        "desktop": "media/loading-landscape.png"
+      }
+    }
+  },
+  "assetBudgets": {
+    "lazy": {
+      "ambience": {
+        "mobile": 2097152,
+        "desktop": 4194304
+      },
+      "music": {
+        "mobile": 12582912,
+        "desktop": 16777216
+      }
+    }
+  }
+}

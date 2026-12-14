@@ -55,7 +55,12 @@ export async function sendResourceThresholdMail(
           : null;
     if (!kind) continue;
     for (const { email } of admins) {
-      const key = `resource-warning:${encodeURIComponent(resource.id)}:${encodeURIComponent(resource.resetsAt ?? 'no-reset')}:${encodeURIComponent(email)}`;
+      /* Providers report the same reset with different sub-second (or sub-minute) values on each reading, so the
+       * period is the reset rounded down to the hour: one mail per resource, reset period and address. */
+      const period = resource.resetsAt
+        ? new Date(Math.floor(Date.parse(resource.resetsAt) / 3_600_000) * 3_600_000).toISOString()
+        : 'no-reset';
+      const key = `resource-warning:${encodeURIComponent(resource.id)}:${encodeURIComponent(period)}:${encodeURIComponent(email)}`;
       const existing = db.select().from(schema.appMeta).where(eq(schema.appMeta.key, key)).get();
       if (existing?.value.startsWith('pending:') && Date.now() - Number(existing.value.split(':')[1]) > 300_000) {
         db.delete(schema.appMeta)

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
 import type { EnergyAdminView, EnergyHistoryPoint, EnergyResource } from '@ogm/contracts/browser';
+import { GlassPane } from '../../components/glass/Glass';
+import { GlassSegmented } from '../../components/glass/GlassForms';
 
 const DAY_MS = 86_400_000;
 const WIDTH = 300;
@@ -82,19 +84,14 @@ export function EnergyHistory({
     return points.some((point) => point.left !== null) ? [{ resource, points }] : [];
   });
   return (
-    <div className="admin-card energy-history">
-      <div className="admin-toggle-row" role="group" aria-label="History">
-        {([7, 30] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            className="admin-secondary"
-            aria-pressed={days === value}
-            onClick={() => setDays(value)}
-          >
-            {value} d
-          </button>
-        ))}
+    <GlassPane className="admin-card energy-history">
+      <div className="admin-toggle-row">
+        <GlassSegmented
+          label="History"
+          value={String(days)}
+          options={([7, 30] as const).map((value) => ({ value: String(value), label: `${value} d` }))}
+          onValueChange={(value) => setDays(value === '30' ? 30 : 7)}
+        />
       </div>
       <ul>
         {rows.map(({ resource, points }) => (
@@ -104,6 +101,6 @@ export function EnergyHistory({
           </li>
         ))}
       </ul>
-    </div>
+    </GlassPane>
   );
 }

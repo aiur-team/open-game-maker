@@ -1,3 +1,5 @@
+import { gameSourcePrefix } from '@ogm/contracts';
+
 import { normalizeGamePath } from '../paths.js';
 import type { GitHubRequest, Repository } from '../types.js';
 
@@ -11,14 +13,9 @@ export function excludedFromCopy(path: string): boolean {
   return path === '.gm' || path.startsWith('.gm/') || path === 'saves' || path.startsWith('saves/');
 }
 
-/*
- * The folder prefix a game's paths are relative to. An empty `gamePath` means the repository root: a per-game
- * repository kept read-only from before the instance monorepo keeps its game at the top level.
- */
+// The folder prefix a game's paths are relative to; an empty `gamePath` is a standalone game at the repository root.
 function folderPrefix(gamePath: string): string {
-  if (gamePath === '') return '';
-  const normalized = normalizeGamePath(gamePath);
-  return `${normalized}/`;
+  return gameSourcePrefix(normalizeGamePath(gamePath));
 }
 
 /*

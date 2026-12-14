@@ -3,20 +3,36 @@ import { Readable } from 'node:stream';
 
 import { Hono } from 'hono';
 
-import { serveBlob } from '@ogm/blob-store';
+import { serveAuthorizedBlob, type BlobHash } from '@ogm/blob-store';
 
 import type { ApiBindings } from '../app/types.js';
+import { requireBlobSession } from './session.js';
 import { hookSecretFiles } from '../internal/bundle.js';
 import { daemonBlobRoutes } from './daemon.js';
+import { canReadBlob } from './access.js';
+import { isPublicCatalogThumbnail } from './catalog-access.js';
 
 export const prefix = '/blobs';
 
-// Signed GETs (`?exp=&sig=`) resolve on the API's loopback port; no principal needed.
-export default new Hono<ApiBindings>()
-  .get('/sha256/:hex', async (c) => {
-    const { blobStore, config } = c.get('deps');
-    const result = await serveBlob(blobStore, config.blobSigningKey, new URL(c.req.url));
-    const body = result.stream ? (Readable.toWeb(result.stream as Readable) as ReadableStream) : null;
-    return new Response(body, { status: result.status, headers: result.headers });
-  })
-  .route('/daemon', daemonBlobRoutes({ daemonForSecret: hookSecretFiles(homedir()) }));
+// A signature alone must never grant anonymous access to asset bytes.
+export function blobRoutes(catalog: typeof isPublicCatalogThumbnail = isPublicCatalogThumbnail) {
+  return new Hono<ApiBindings>()
+    .use('/sha256/*', async (c, next) => {
+      await next();
+      c.header('Cache-Control', c.res.status === 200 ? 'private, max-age=31536000, immutable' : 'private, no-store');
+    })
+    .get('/sha256/:hex', async (c) => {
+      requireBlobSession(c);
+      const { blobStore } = c.get('deps');
+      const hex = c.req.param('hex');
+      if (!/^[0-9a-f]{64}$/u.test(hex)) return c.notFound();
+      const hash = `sha256:${hex}` as BlobHash;
+      if (!(await canReadBlob(c, hash, catalog))) return c.notFound();
+      const result = await serveAuthorizedBlob(blobStore, hash);
+      const body = result.stream ? (Readable.toWeb(result.stream as Readable) as ReadableStream) : null;
+      return new Response(body, { status: result.status, headers: result.headers });
+    })
+    .route('/daemon', daemonBlobRoutes({ daemonForSecret: hookSecretFiles(homedir()) }));
+}
+
+export default blobRoutes();

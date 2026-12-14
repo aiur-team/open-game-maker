@@ -163,3 +163,21 @@ export const AUDIO_STYLES = [
 export function audioStyle(id: string | undefined): AudioStyle | undefined {
   return AUDIO_STYLES.find((style) => style.id === id);
 }
+
+/**
+ * Cross-style use tags on packs (#1540): what a pack is for, whatever its visual style. Curation lists each tag's packs
+ * in `@ogm/asset-cards` `data/pack-tags.json`; the catalogue and the New Game form filter and sort by them.
+ */
+export const PACK_USE_TAGS = [{ id: 'use:tabletop', label: 'Tabletop assets' }] as const;
+
+export type PackUseTag = (typeof PACK_USE_TAGS)[number]['id'];
+
+/** New Game genre id → the use tags whose packs that genre suggests first. Add a genre's suggestions here. */
+export const GENRE_SUGGESTED_TAGS: Readonly<Partial<Record<string, readonly PackUseTag[]>>> = {
+  tabletop: ['use:tabletop'],
+};
+
+/** The use tags the picked genres suggest, each once, in pick order. */
+export function suggestedTagsFor(genres: readonly string[]): PackUseTag[] {
+  return [...new Set(genres.flatMap((genre) => GENRE_SUGGESTED_TAGS[genre] ?? []))];
+}

@@ -20,6 +20,13 @@ export const denylistRule: BoundaryRule = (input) => {
     if (input.blocklist?.has(file.sha256) === true) {
       reasons.push({ code: 'denylist', path: file.path, detail: 'file matches a non-redistributable asset' });
     }
+    if (file.privateCatalogueTile) {
+      reasons.push({
+        code: 'denylist',
+        path: file.path,
+        detail: 'private catalogue preview cannot enter a game repository',
+      });
+    }
     if (input.visibility === 'public' && agentArtifact(file.path)) {
       reasons.push({ code: 'denylist', path: file.path, detail: 'agent artifact' });
     }

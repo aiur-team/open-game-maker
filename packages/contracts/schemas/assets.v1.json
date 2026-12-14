@@ -24,7 +24,8 @@
         "enum": [
           "desktop",
           "mobile",
-          "low"
+          "low",
+          "mini"
         ]
       }
     },
@@ -91,6 +92,7 @@
                 "desktop",
                 "mobile",
                 "low",
+                "mini",
                 "*"
               ]
             },
@@ -118,6 +120,25 @@
             "items": false,
             "minItems": 3,
             "maxItems": 3
+          },
+          "lod": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "desktop",
+                "mobile",
+                "low",
+                "mini"
+              ]
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           },
           "source": {
             "type": "object",
@@ -1104,6 +1125,11 @@
                         },
                         "root_motion": {
                           "type": "boolean"
+                        },
+                        "thumb": {
+                          "type": "string",
+                          "pattern": "^(?!\\/)(?!\\.\\.(?:\\/|$))(?!.*\\/\\.\\.(?:\\/|$))[^\\\\]+$",
+                          "description": "Private asset-library thumbnail for this clip."
                         }
                       },
                       "required": [

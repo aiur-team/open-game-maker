@@ -1,11 +1,20 @@
 import type { CreateJobRequest } from '@ogm/contracts';
 
+import type { BugCapture, BugReplay } from './BugComposer';
 import { editJobRequest } from '../build-chat/edit';
+import { uploadChatAttachment } from '../build-chat/attachments';
+import { api } from '../../lib/api/client';
 
 type Admit = (
   request: CreateJobRequest,
 ) => Promise<{ kind: 'accepted'; jobId: string } | { kind: 'refused' } | { kind: string }>;
-type Report = (input: { text: string }) => Promise<unknown>;
+type Report = (input: {
+  text: string;
+  skipRepair?: boolean;
+  omitScreenshot?: boolean;
+  requestKey?: string;
+  captures?: BugCapture[];
+}) => Promise<unknown>;
 
 /** The report route caps a report's text; the description comes first so the log is what gets cut. */
 export const REPORT_TEXT_MAX = 2000;
@@ -19,18 +28,90 @@ export const REPORT_TEXT_MAX = 2000;
 export async function fileBug(
   deps: { admit: Admit; report: Report },
   target: { gameId: string; branchId: string; owner: boolean },
-  bug: { text: string; log: string; attempt: string },
+  bug: {
+    text: string;
+    log: string;
+    attempt: string;
+    captures?: BugCapture[];
+    replay?: BugReplay;
+    omitScreenshot?: boolean;
+    signal?: AbortSignal;
+    snapshotLink?: string;
+  },
 ): Promise<{ jobId?: string }> {
+  bug.signal?.throwIfAborted();
+  const snapshot = bug.snapshotLink ? `Snapshot: ${bug.snapshotLink}` : '';
+  if (snapshot.length > REPORT_TEXT_MAX - 2) throw new Error('snapshot_link_too_long');
+  const description = snapshot ? bug.text.slice(0, REPORT_TEXT_MAX - snapshot.length - 2) : bug.text;
+  const log = snapshot ? `${snapshot}\n${bug.log}` : bug.log;
+  const report = await deps.report({
+    text: `${description}\n\n${log}`.slice(0, REPORT_TEXT_MAX),
+    skipRepair: true,
+    ...(bug.omitScreenshot ? { omitScreenshot: true } : {}),
+    requestKey: `bug-${bug.attempt}`,
+    ...(bug.captures?.length ? { captures: bug.captures.slice(0, 3) } : {}),
+  });
+  bug.signal?.throwIfAborted();
+  await attachReportReplay(report, bug.replay);
+  bug.signal?.throwIfAborted();
   if (target.owner) {
-    const request = editJobRequest(target, `Bug: ${bug.text}\n\nLog:\n${bug.log}`, 'now', `edit:bug-${bug.attempt}`);
+    const request = editJobRequest(target, `Bug: ${bug.text}\n\nLog:\n${log}`, 'now', `edit:bug-${bug.attempt}`);
     const line = `Bug: ${bug.text.replace(/\s+/g, ' ').trim()}`;
     const result = await deps.admit({
       ...request,
       plan: { ...request.plan, title: line.length > 120 ? `${line.slice(0, 119)}…` : line },
     });
     if (result.kind !== 'accepted' || !('jobId' in result)) throw new Error('bug_not_admitted');
+    if (bug.replay && !bug.signal?.aborted) {
+      try {
+        await attachReplay(result.jobId, bug.replay, bug.signal);
+      } catch {
+        // Keep the admitted bug conversation available when attachment storage is temporarily unavailable.
+      }
+    }
     return { jobId: result.jobId };
   }
-  await deps.report({ text: `${bug.text}\n\n${bug.log}`.slice(0, REPORT_TEXT_MAX) });
   return {};
+}
+
+async function attachReportReplay(report: unknown, replay: BugReplay | undefined): Promise<void> {
+  if (!replay || !report || typeof report !== 'object' || !('reportId' in report)) return;
+  if (!replay.meta.replayable || new TextEncoder().encode(JSON.stringify(replay)).byteLength > 64 * 1024) {
+    console.warn('Game replay was not attached because it is not replayable or exceeds the report attachment limit.');
+    return;
+  }
+  const reportId = report.reportId;
+  if (typeof reportId !== 'string') return;
+  try {
+    // These reports were filed with skipRepair: the API changes game_repair to stored, and
+    // claimTriage only serves game_repair/editor_hint rows to the RepairBundle parser. The
+    // private report bundle route therefore stores this versioned replay without repair parsing.
+    await api(`/reports/${encodeURIComponent(reportId)}/bundle`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(replay),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    console.warn('Game replay attachment could not be stored with the report.');
+  }
+}
+
+async function attachReplay(jobId: string, replay: BugReplay, signal?: AbortSignal): Promise<void> {
+  const file = new File([JSON.stringify(replay)], 'game-session.replay.json', { type: 'application/json' });
+  if (!replay.meta.replayable || file.size > 64 * 1024) {
+    console.warn('Game replay was not attached because it is not replayable or exceeds the report attachment limit.');
+    return;
+  }
+
+  const timeout = AbortSignal.timeout(10_000);
+  const requestDeadline = signal ? AbortSignal.any([timeout, signal]) : timeout;
+  const uploadDeadline = AbortSignal.any([requestDeadline, AbortSignal.timeout(7_000)]);
+  const attachment = await uploadChatAttachment(jobId, file, file.type, uploadDeadline);
+  requestDeadline.throwIfAborted();
+  await api(`/jobs/${encodeURIComponent(jobId)}/chat`, {
+    method: 'POST',
+    json: { text: 'Game session replay', attachments: [attachment.id] },
+    signal: requestDeadline,
+  });
 }

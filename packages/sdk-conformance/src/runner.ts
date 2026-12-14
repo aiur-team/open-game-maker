@@ -5,8 +5,16 @@ import { fileURLToPath } from 'node:url';
 
 import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
 import type { SaveData } from '@ogm/contracts/game';
-import { acquireSlot, isSoftware, launch, rendererString, serveStatic } from '@ogm/gm-verify';
-import { webkit, type Browser } from 'playwright';
+import {
+  acquireSlot,
+  isSoftware,
+  launch,
+  launchWebkit,
+  pageExceededMemory,
+  rendererString,
+  serveStatic,
+} from '@ogm/gm-verify';
+import { type Browser } from 'playwright';
 
 import { buildKinds, readBundle } from './build.js';
 import { SAFE_INSETS, STILL_VIEWPORTS } from './checks/c07-stills.js';
@@ -34,7 +42,7 @@ const HOST_BUNDLE = fileURLToPath(new URL('./host-page/main.js', import.meta.url
 
 type Closer = () => Promise<void>;
 
-/** Builds, serves and mounts a game, runs C1–C11 and writes `<out>/conformance.json`. */
+/** Builds, serves and mounts a game, runs the registered checks and writes `<out>/conformance.json`. */
 export async function runConformance(options: RunOptions): Promise<ConformanceReport & { outDir: string }> {
   const startedAt = new Date();
   const gameDir = resolve(options.gameDir);
@@ -46,6 +54,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
   let renderer = 'unknown';
   let manifestId = 'unknown';
   let checks: CheckResult[];
+  let scopedBrowser: Browser | undefined;
   try {
     /* Read before this run rewrites `<out>`: `--previous` may be the same directory as `--out`. */
     const previous = options.previousDir ? await loadPrevious(resolve(options.previousDir)) : undefined;
@@ -56,8 +65,8 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
     await writeRunRecord(outDir, game);
     const saveFixture = await readJsonIfPresent<SaveData<unknown>>(join(gameDir, 'tests/fixtures/save.previous.json'));
 
-    const browser: Browser =
-      options.browser === 'webkit' ? await webkit.launch({ headless: true }) : await launch(!!options.softwareGl);
+    const browser: Browser = options.browser === 'webkit' ? await launchWebkit() : await launch(!!options.softwareGl);
+    scopedBrowser = browser;
     closers.push(() => browser.close());
     const probe = await browser.newPage();
     renderer = await rendererString(probe);
@@ -105,6 +114,7 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
   } catch (error) {
     checks = bootFailedResults(message(error));
   } finally {
+    if (scopedBrowser && (await pageExceededMemory(scopedBrowser))) checks = bootFailedResults('page exceeded 4 GB');
     for (const close of closers.reverse()) await close().catch(() => undefined);
   }
 

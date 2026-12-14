@@ -1,0 +1,8 @@
+Image 1 is a contact sheet of eight generated mock-ups (a-h) for ONE section of a marketing web page (not a game screen). Each option shows two phones playing Blobs VS Blocks online while a goo blob of trash, built by Player 1's combo, crosses from Player 1's phone to Player 2's phone. Each option deliberately explores one different way to animate that crossing, and page-level props are allowed when the option's axis calls for them: a = goo arc bridge, b = factory glass pipe (the site's factory theme), c = combo bubble with "5 CHAIN", d = droplet hops, e = phones tilted toward each other, f = goo strand exiting the side of P1's screen into P2's, g = splash impact on arrival, h = phones on the site's conveyor belt with a dashed trajectory. The page copy may be absent in some options (the generator strips page text); that copy is added in code later.
+Images 2-3 are the real game screens; Image 4 is the real marketing page.
+1. Do the phone screens match the real game screens (Images 2-3) closely enough for a mock-up (board, glossy faced blobs, HUD)? Name any option where they clearly do not.
+2. Does each option read, at a glance, as trash crossing from P1's phone to P2's phone? Name any that do not.
+3. Does the page around the phones match Image 4 (yellow, faint grid, dark ink)?
+4. Is any visible text misspelled or false?
+5. Is any pair of options so similar that one should be dropped?
+End with one line: VERDICT: pass if at least six options are usable as mock-ups for a creator to pick a direction from, else VERDICT: fail.

@@ -38,6 +38,8 @@ const KAYKIT = {
 function game(): string {
   const root = tempDir('gm-ledger-replay-');
   execFileSync('git', ['init', '-q'], { cwd: root });
+  mkdirSync(join(root, '.gm', 'context'), { recursive: true });
+  writeFileSync(join(root, '.gm', 'context', 'ticket'), '71');
   mkdirSync(join(root, 'provenance'), { recursive: true });
   writeFileSync(join(root, 'provenance', 'stand-in.json'), JSON.stringify(STAND_IN));
   writeFileSync(join(root, 'provenance', 'kaykit.json'), JSON.stringify(KAYKIT));
@@ -74,7 +76,7 @@ async function mediaFlags(root: string, options: string[]): Promise<string[]> {
 describe('a rejected option never comes back', () => {
   it('withdraws the sibling Command and refuses the same options in a new session', async () => {
     const root = game();
-    const characterMedia = await mediaFlags(root, ['a', 'b']);
+    const characterMedia = await mediaFlags(root, ['a', 'b', 'e', 'f', 'g', 'h', 'i', 'j']);
 
     // Session 1: the characters Command and the A–D look Command are both built on the same stand-ins.
     const characters = await gm(
@@ -89,6 +91,7 @@ describe('a rejected option never comes back', () => {
         'a=Stand-in A',
         '--option',
         'b=Stand-in B',
+        ...['e', 'f', 'g', 'h', 'i', 'j'].flatMap((id) => ['--option', `${id}=Stand-in ${id}`]),
         ...characterMedia,
         '--provenance',
         'a=@provenance/stand-in.json',
@@ -101,7 +104,7 @@ describe('a rejected option never comes back', () => {
     const charactersCommand = requestCommand(root);
     expect(charactersCommand.options[0]).toMatchObject({ id: 'a', provenance: { packs: ['stand-in'] } });
 
-    const lookMedia = await mediaFlags(root, ['a', 'b', 'c', 'd']);
+    const lookMedia = await mediaFlags(root, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
     const look = await gm(
       [
         'command',
@@ -118,6 +121,7 @@ describe('a rejected option never comes back', () => {
         'c=Chunky 3D',
         '--option',
         'd=Flat 3D',
+        ...['e', 'f', 'g', 'h'].flatMap((id) => ['--option', `${id}=Look ${id}`]),
         ...lookMedia,
         '--provenance',
         'a=@provenance/stand-in.json',
@@ -309,7 +313,8 @@ describe('a rejected option never comes back', () => {
     expect(fresh).toMatchObject({ code: 0, err: [] });
     expect(fresh.out[0]).toContain('options ok');
 
-    const reopenedMedia = await mediaFlags(root, ['e', 'f']);
+    const reopenedIds = ['e', 'f', 'k', 'l', 'm', 'n', 'o', 'p'];
+    const reopenedMedia = await mediaFlags(root, reopenedIds);
     const reopened = await gm(
       [
         'command',
@@ -322,15 +327,17 @@ describe('a rejected option never comes back', () => {
         'e=KayKit chunky',
         '--option',
         'f=KayKit flat',
+        ...reopenedIds.slice(2).flatMap((id) => ['--option', `${id}=KayKit ${id}`]),
         ...reopenedMedia,
         '--provenance',
         'e=@provenance/kaykit.json',
         '--provenance',
         'f=@provenance/kaykit.json',
+        ...reopenedIds.slice(2).flatMap((id) => ['--provenance', `${id}=@provenance/kaykit.json`]),
       ],
       { cwd: root },
     );
     expect(reopened).toMatchObject({ code: 0, err: [] });
-    expect(requestCommand(root).options.map((option) => option.id)).toEqual(['e', 'f']);
-  }, 60_000);
+    expect(requestCommand(root).options.map((option) => option.id)).toEqual(reopenedIds);
+  }, 120_000);
 });

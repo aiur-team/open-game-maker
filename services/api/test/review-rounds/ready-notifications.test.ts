@@ -5,7 +5,6 @@ import { answerRound, postRound } from '../../src/review-rounds/store.js';
 import { listNotifications } from '../../src/notify/store.js';
 import {
   DECISION_ID,
-  FAMILY,
   GAME,
   NOW,
   OWNER,
@@ -23,7 +22,6 @@ it('sends one durable notification per creator for each batch of new rounds and 
     .insert(schema.games)
     .values({
       id: secondGame,
-      familyId: FAMILY,
       ownerId: secondOwner,
       title: 'Other',
       visibility: 'private',
@@ -126,7 +124,6 @@ it('keeps same-numbered tickets in separate games on independent cooldowns', asy
     .insert(schema.games)
     .values({
       id: otherGame,
-      familyId: FAMILY,
       ownerId: OWNER,
       title: 'Other',
       visibility: 'private',

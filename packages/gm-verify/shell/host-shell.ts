@@ -5,8 +5,14 @@
  * apps/web, so keep it in step with them.
  */
 import { createGameFrame } from '@gm/host';
+import type { ActionFrame, GmTestHooks } from '@ogm/contracts';
+import { tierSchema } from '@ogm/contracts/assets';
+
+import { shimConformanceShell } from './shim-conformance.js';
 
 import '../../../apps/web/src/tokens.css';
+import '../../../apps/web/src/glass-tokens.css';
+import '../../../apps/web/src/components/glass/glass.css';
 import '../../../apps/web/src/app/chrome.css';
 import '../../../apps/web/src/routes/game/game.css';
 import '../../../apps/web/src/routes/game/game-prototype.css';
@@ -14,16 +20,73 @@ import '../../../apps/web/src/routes/game/game-prototype.css';
 const query = new URLSearchParams(location.search);
 /* The local build's URL: its origin stands in for the games origin and its query goes on to the game. */
 const games = new URL(query.get('games')!);
+const build = query.get('published') === '1' ? 'published' : 'test';
+const tier = tierSchema.safeParse(query.get('tier')).data ?? 'mobile';
+const replayEnabled = games.searchParams.get('replay') === '1';
+const conformance = query.get('shimConformance') === '1' ? shimConformanceShell() : undefined;
 
-createGameFrame({
+type ReplayFrameBridge = {
+  advanceTime(ms: number): Promise<unknown>;
+  inject(frame: ActionFrame): Promise<unknown>;
+  renderAt(ms: number): Promise<unknown>;
+  restore(state: unknown, tick?: number): Promise<unknown>;
+  setSeed(seed: number, state?: { seed: number; state: number }): Promise<unknown>;
+  text(): Promise<ReturnType<GmTestHooks['renderGameToText']>>;
+};
+
+const back = document.querySelector<HTMLButtonElement>('.studio-back-button')!;
+let backEnabled = false;
+let firstFrame = false;
+const updateBack = () => {
+  back.hidden = !firstFrame || !backEnabled;
+};
+const frame = createGameFrame({
   container: document.querySelector<HTMLElement>('#game')!,
   gamesOrigin: games.origin,
   gameId: 'local',
   buildId: 'local',
-  build: 'test',
-  params: { ...Object.fromEntries(games.searchParams), capture: '1', tier: query.get('tier') ?? 'mobile' },
+  build,
+  params: { ...Object.fromEntries(games.searchParams), capture: '1', tier },
+  ...(tier === 'mini' ? { tier } : {}),
   mode: 'play',
   playerIndex: 0,
-  capabilities: [],
+  capabilities: ['host.back', ...(conformance ? ['host.pause', 'host.menuResume'] : [])],
+  ...(conformance ? { startupHold: true, inputMapping: { gamepad: { a: 'south', start: 'start' } } } : {}),
   role: () => 'owner',
+  onReady: (_manifest, _marks, startupHold) => {
+    conformance?.ready(startupHold === true);
+    Reflect.set(window, '__gmBootReady', true);
+    if (!replayEnabled) return;
+    const request = frame.request.bind(frame);
+    const replay: ReplayFrameBridge = {
+      advanceTime: (ms) => request('test.advanceTime', { ms }),
+      inject: (action) => request('test.inject', action),
+      renderAt: (ms) => request('test.renderAt', { ms }),
+      restore: (state, tick) => request('test.restore', { save: { saveSchemaVersion: 1, data: state }, tick }),
+      setSeed: (seed, state) => request('test.setSeed', { seed, ...(state ? { state } : {}) }),
+      text: () => request('test.renderGameToText', {}) as Promise<ReturnType<GmTestHooks['renderGameToText']>>,
+    };
+    Reflect.set(window, '__ogmReplayFrame', replay);
+  },
+  onLoad: (event) => {
+    conformance?.load(event);
+    if (event.t === 'load.frame') {
+      firstFrame = true;
+      updateBack();
+    }
+  },
+  onError: () => {
+    firstFrame = false;
+    updateBack();
+  },
 });
+
+conformance?.attach(frame);
+
+frame.on('host.back', (state) => {
+  backEnabled = state.enabled;
+  updateBack();
+  back.setAttribute('aria-label', state.label ?? 'Back');
+});
+back.addEventListener('click', () => frame.send('navigation.back', {}));
+frame.on('host.root', () => location.reload());

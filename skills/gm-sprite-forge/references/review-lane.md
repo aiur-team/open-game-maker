@@ -2,7 +2,27 @@
 
 Run the renderer locally with Python, Pillow, NumPy, SciPy and ffmpeg (including libx264). It reads the originals without modifying them. Keep pack files local and save review media outside the pack.
 
-For each review round, generate a flat image option through the free Codex route (`request-mock.py` or `image_gen`), attaching the original as reference and asking for the same sprite and style (or the requested variation). Produce a Blender rig render as the 3D pipeline option. Never send paid-pack assets to cloud processing; use a locally made, non-pack reference instead when the original is a paid-pack asset, and note this limitation in the review.
+## What every round contains
+
+For every rebuild or variation review, prepare both an image-gen option and a 3D pipeline option for each original (when the creator asks to compare approaches, one labelled option per skill or tool, each with the minutes it took). Make the image option with gm-image-mock's `request-mock.py` (never a built-in `image_gen`; it is off for workers), attaching the original pack frames as references and asking for the same sprite and style (or the requested variation). The broker accepts a pack ref only when the pack's effective rights (`collection.card.json` `rights.uses`, else `pack.json` `usage_rights`) include `style-reference` (the pack doc says whether it does); `processing: local-only` forbids other cloud processing, not mock references (creator 2026-11-20, broker rule 2026-11-24). When the broker refuses a pack, post the 3D option alone and say why in the round; never substitute a different pack's frames. Never post an image option that was generated without the original attached or that covers fewer directions than the original shows. Generated images are review options, not production sprites. Produce a Blender rig render as the 3D pipeline option.
+
+Every review image ships with a sidecar `recipe.json` (or `<image>.meta.json`) naming kind (pack original, image generation, 3D model render, 3D→2D render), model, cost, skill and arm, tools and time, which the review page prints under it, and every candidate is shown next to its original, as one row per candidate (`Original | 3D | 2D pixel`) when it went through a 3D model (creator, 2026-11-21).
+
+Once the creator has chosen a pipeline, later character rounds show looping walks, original beside ours (`compare.py sheet` GIF/MP4 per row) (creator, 2026-11-21).
+
+## Vegetation review cells
+
+Vegetation gets variations, not replicas: a style rebuild plus a randomized variation set (small batches, rotated, scattered), over detailed ground with varied terrain height and colour (creator, 2026-11-19).
+
+To prepare seven-column vegetation review cells, run:
+
+```sh
+python skills/gm-sprite-forge/scripts/vegetation_matrix_media.py matrix.json review-output/ --recipe recipe.json
+```
+
+The manifest has a `rows` array of 10–16 entries; each entry has an `id` slug, display `name`, `original` PNG path, five `variants` PNG paths and a `mock` PNG path. The tool writes individually labelled media and `options.json`, alongside the supplied recipe. It checks for duplicate variants and requires each finished render's alpha bounding-box width, height, coverage and ground-shadow coverage to be within 15% of the original. Ground-shadow coverage counts visible partial-alpha pixels with near-black RGB (0–3), excluding alpha-1 specks and dark-green foliage. Cells are enlarged 4×. It never submits the review or approves the assets. For a single row, check the five finished render paths with `python skills/gm-sprite-forge/scripts/vegetation_footprint.py original.png v1.png v2.png v3.png v4.png v5.png` before posting.
+
+## Comparison sheets
 
 Render one enlarged review sheet with all directions. For a first round use `--first-round` and three images per view:
 
@@ -34,7 +54,7 @@ python skills/gm-sprite-forge/scripts/compare.py sheet original.png rebuild.png 
 
 The directory contains a GIF and phone-compatible H.264 MP4 per row, `still-8dir.png` with the gate and scores, and `scores.json` with per-frame scores and gate results. The still uses the first frame of each row, original above rebuild. `--zoom` controls pixel enlargement (default 4). Sheet dimensions must match and be divisible by the cell size. Undefined metrics fail their gates; the verdict does not replace visual review.
 
-For a creator rebuild round, first generate a flat image mock with the original attached as reference (always permitted; see SKILL.md). Then use the actual previous round the creator saw:
+For a creator rebuild round, first generate a flat image mock with the original attached as reference ([What every round contains](#what-every-round-contains)). Then use the actual previous round the creator saw:
 
 ```sh
 python skills/gm-sprite-forge/scripts/compare.py review original.png image-gen.png previous.png rebuild.png --cell 64 --out review.png
@@ -50,15 +70,15 @@ Keep every render and score in `round-N/` and append scores to the local `scores
 - the best score improves by the configured margin since the last round Kevin saw; or
 - 10 rounds or 20 minutes have elapsed since the last Command, whichever comes first.
 
-If a verdict includes a note, wait until the first round that changes the part it names. Its question must say which part of the note changed, and its comparison must show the judged round beside the new round. Do not send an unrelated round as the response to the note.
+If a Needs changes verdict has Re-review unchecked and its note is clear, apply it and settle the round with `gm review changed` (see `gm-design-loop`) instead of posting a new round. Otherwise, wait until the first round that changes the part it names. Its question must say which part of the note changed, and its comparison must show the judged round beside the new round. Do not send an unrelated round as the response to the note.
 
-When choosing a direction, put up to three candidates (A/B/C) with their media into one Command. Do not raise a separate Command for each candidate.
+When choosing a direction, put about ten candidates with their media into one Command. Do not raise a separate Command for each candidate.
 
 On a character's stills round, “Matches” approves the static sprite and opens the animation round. On any other “Matches”, record the identified verdict in `calibration.jsonl` as below, apply U9 gate calibration, stop raising Commands for that asset, and finish the PR. Do not continue generating review rounds after acceptance.
 
 ## Review and calibration
 
-At each checkpoint above, post one non-blocking Command on the rebuild ticket. Ask separately whether image gen matches and whether the 3D pipeline matches. The Command schema has one question and at most three suggested responses, so put both questions in that field and use the three outcomes below; when one needs changes, identify that track in the note. Ask for a note on each track needing changes. Include the round sheet, eight-direction still, plus the score JSON and gates in force. Animation waits behind the static sprite: send an automatically looping GIF of the animation only once the creator has approved that character's static eight-direction sprite (creator, 2026-11-21: "we're not ready for animation yet"); until then, render and review stills only. An MP4 may accompany the GIF but does not replace it. In the Command text list each point from Kevin’s last note and what changed for it, one line per point. Inspect the media first and verify that any GIF loops indefinitely. Attach the same media to every option:
+At each checkpoint above, post one non-blocking Command on the rebuild ticket. Ask separately whether image gen matches and whether the 3D pipeline matches. The Command schema has one question and at most three suggested responses, so put both questions in that field and use the three outcomes below; when one needs changes, identify that track in the note. Ask for a note on each track needing changes. Include the round sheet, eight-direction still, plus the score JSON and gates in force. Animation waits behind the static sprite: send a looping H.264 MP4 (yuv420p) of the animation only once the creator has approved that character's static eight-direction sprite (creator, 2026-11-21: "we're not ready for animation yet"); until then, render and review stills only. The review page takes only PNG and MP4: it rejects GIF, so loop the clip several times in the MP4. In the Command text list each point from Kevin’s last note and what changed for it, one line per point. Inspect the media first. Attach the same media to every option:
 
 ```json
 {
@@ -77,7 +97,7 @@ At each checkpoint above, post one non-blocking Command on the rebuild ticket. A
 }
 ```
 
-Add all applicable still and video entries to each option (local paths must be inside the workspace); do not upload pack assets to cloud services. A variant choice uses up to three labeled candidates with their media and scores, alongside the verdict choices. Record only an identified, relayed verdict in `calibration.jsonl`, one JSON object per line: `asset`, `class` (a key in `gates.json`), `round`, `head` (the actual full commit SHA for that round), `scores` (the unmodified `score.py` JSON or `compare.py still` per-view JSON), `verdict` (`matches` or `needs changes`), `note`, and ISO 8601 `date`. Keep missing provenance unresolved rather than guessing it.
+Add all applicable still and video entries to each option (real files inside the workspace: a path through the `assets-local/` symlink resolves outside it and is rejected as `artifact_path_outside_root`, so copy the media to a git-excluded workspace folder first); do not upload pack assets to cloud services. A variant choice offers about ten labeled candidates with their media and scores; keep the verdict separate. Record only an identified, relayed verdict in `calibration.jsonl`, one JSON object per line: `asset`, `class` (a key in `gates.json`), `round`, `head` (the actual full commit SHA for that round), `scores` (the unmodified `score.py` JSON or `compare.py still` per-view JSON), `verdict` (`matches` or `needs changes`), `note`, and ISO 8601 `date`. Keep missing provenance unresolved rather than guessing it.
 
 Use `skills/gm-sprite-forge/scripts/review_checkpoints.py` as the reference checkpoint policy. Its fixture test scripts 30 local rounds and asserts at most four Commands, with at least 10 minutes between them.
 

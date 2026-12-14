@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +13,7 @@ let answerStatus = 200;
 function renderInbox(onOpenJob = vi.fn(), slug?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return {
+    client,
     onOpenJob,
     ...render(
       <QueryClientProvider client={client}>
@@ -66,6 +67,56 @@ afterEach(() => {
 });
 
 describe('CommandsInbox', () => {
+  it('reports initial command loading only once', async () => {
+    const onInitialSettled = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <CommandsInbox gameId="g_1" onOpenJob={vi.fn()} onInitialSettled={onInitialSettled} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(onInitialSettled).toHaveBeenCalledOnce());
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <CommandsInbox gameId="g_1" onOpenJob={vi.fn()} onInitialSettled={onInitialSettled} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(onInitialSettled).toHaveBeenCalledOnce();
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <CommandsInbox
+            gameId="g_1"
+            onOpenJob={vi.fn()}
+            onInitialSettled={onInitialSettled}
+            initialSelectionKey="reopened"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(onInitialSettled).toHaveBeenCalledTimes(2));
+  });
+  it('clears a prior note and checkbox when the same decision gets a new version', async () => {
+    const review = commandFixture({
+      options: [
+        { id: 'approved', label: 'Looks right' },
+        { id: 'needs_work', label: 'Needs changes' },
+      ],
+    });
+    commands = [review];
+    const { client } = renderInbox();
+    fireEvent.change(await screen.findByLabelText('Note (optional)'), { target: { value: 'First note' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
+    act(() =>
+      client.setQueryData(['game-commands', 'g_1'], { commands: [{ ...review, version: review.version + 1 }] }),
+    );
+    await waitFor(() => expect(screen.getByLabelText('Note (optional)')).toHaveValue(''));
+    expect(screen.getByRole('checkbox', { name: 'Re-review' })).not.toBeChecked();
+  });
   it('shows nothing when the game has no open Commands', async () => {
     commands = [];
     renderInbox();
@@ -96,7 +147,11 @@ describe('CommandsInbox', () => {
   it('opens the job conversation for a Command', async () => {
     const { onOpenJob } = renderInbox();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Open Build the moon gate' }));
+    const open = await screen.findByRole('button', { name: 'Open Build the moon gate' });
+    expect(open).toHaveClass('ogm-glass-orb');
+    expect(open.closest('.commands-inbox-item')).toHaveClass('ogm-glass-pane');
+    expect(open.closest('li')).toHaveClass('commands-inbox-entry');
+    fireEvent.click(open);
 
     expect(onOpenJob).toHaveBeenCalledWith('j_1');
   });

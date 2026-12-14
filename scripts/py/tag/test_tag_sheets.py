@@ -353,3 +353,40 @@ def test_directional_search_checks_the_selected_source_and_its_alias_rights(tmp_
     assert not t.eligible_cards(pack, "sprite", include_reviewed=True, required_uses=("vision-input", "in-game"), facing="S")
     (extracted / "east.png").write_bytes(b"tampered")
     assert not t.eligible_cards(pack, "sprite", include_reviewed=True, required_uses=("vision-input", "in-game"), facing="E")
+
+
+def test_expected_sheet_key_restricts_audience_across_shared_source():
+    item = card()
+    public = {"audience": "public", "redistribution": "in-build"}
+    private = {"audience": "private", "redistribution": "in-build"}
+    assert t.expected_sheet_key(item, public, [{"rights": public}]).startswith("previews/")
+    assert t.expected_sheet_key(item, public, [{"rights": private}]).startswith("private/previews/")
+    assert t.expected_sheet_key(item, private, [{"rights": public}]).startswith("private/previews/")
+
+
+def test_eligible_cards_rejects_stale_public_sheet_for_private_shared_source(tmp_path):
+    import hashlib
+    pack = tmp_path / "packs" / "pack"
+    (pack / "cards").mkdir(parents=True)
+    source = pack / "v1/extracted/models/SM_Bld_Prop_Torch_01.glb"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"glb")
+    (pack / "pack.json").write_text(json.dumps({"current": "v1"}))
+    collection = card()
+    collection.update({"id": "t1:pack@v1", "card_type": "collection"})
+    collection["rights"].update(audience="public", redistribution="in-build")
+    (pack / "collection.card.json").write_text(json.dumps(collection))
+    asset = card()
+    asset["source"]["files"][0]["sha256"] = "sha256:" + hashlib.sha256(b"glb").hexdigest()
+    asset["rights"].update(audience="public", redistribution="in-build")
+    private = json.loads(json.dumps(asset))
+    private["rights"]["audience"] = "private"
+    private["status"] = "reviewed"
+    asset["previews"]["sheet"] = t.expected_sheet_key(asset, collection["rights"], [asset])
+    path = pack / "cards/torch.card.json"
+    path.write_text(json.dumps(asset))
+    (pack / "cards/restricted.card.json").write_text(json.dumps(private))
+    assert t.eligible_cards(pack) == []
+    asset["previews"]["sheet"] = t.expected_sheet_key(asset, collection["rights"], [asset, private])
+    path.write_text(json.dumps(asset))
+    assert len(t.eligible_cards(pack)) == 1

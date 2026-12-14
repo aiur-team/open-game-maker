@@ -13,14 +13,9 @@ const releaseId = 'release_01ARZ3NDEKTSV4RRFFQ69G5FAV';
 
 function seedGame(deps: ReturnType<typeof makeDeps>) {
   deps.db
-    .insert(schema.families)
-    .values({ id: 'f-rollup', name: 'Family', ownerUserId: 'u-owner', createdAt: now })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: 'g-rollup',
-      familyId: 'f-rollup',
       ownerId: 'u-owner',
       title: 'Rollup',
       visibility: 'listed',

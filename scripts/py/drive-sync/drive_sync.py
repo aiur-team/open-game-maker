@@ -480,6 +480,84 @@ class _HashWriter:
         return self.out.write(b)
 
 
+# ---------------------------------------------------------------- intake ticket outbox
+
+def file_intake_ticket(cfg, qdir: Path) -> None:
+    """Persist each step so failed dispatches can resume without recreating an issue."""
+    record_path = qdir / "ticket.json"
+    record = json.loads(record_path.read_text())
+    if record.get("dispatched"):
+        return
+    marker = "ogm-drive-intake-" + hashlib.sha256(record["manifest"].encode()).hexdigest()
+    if not record.get("number"):
+        # A failed or interrupted create may have succeeded. Recover the issue by
+        # its unique marker; an absent search result is not proof of failure.
+        if record.get("creating"):
+            found = subprocess.run(["gh", "issue", "list",
+                                    "--state", "all", "--search", marker, "--limit", "100",
+                                    "--json", "number,body"], cwd=REPO, capture_output=True,
+                                   text=True, timeout=120, check=True, stdin=subprocess.DEVNULL)
+            matches = [issue for issue in json.loads(found.stdout)
+                       if f"<!-- {marker} -->" in (issue.get("body") or "")]
+            if len(matches) != 1:
+                log.error("intake ticket creation needs reconciliation for %s (%s)",
+                          record["manifest"], marker)
+                return
+            record["number"] = matches[0]["number"]
+            record["creating"] = False
+            save_state(record_path, record)
+        else:
+            create_intake_ticket(cfg, record_path, record, marker)
+    # A previous dispatch may have succeeded before the process was interrupted.
+    # Do not requeue a ticket that has already reached todo or a later state.
+    issue = subprocess.run(["gh", "issue", "view", str(record["number"]),
+                            "--json", "labels,state"], cwd=REPO, capture_output=True,
+                           text=True, timeout=120, check=True, stdin=subprocess.DEVNULL)
+    details = json.loads(issue.stdout)
+    labels = {label["name"] for label in details["labels"]}
+    if details["state"] != "OPEN" or any(label.startswith("agent:") and label != "agent:queued" for label in labels):
+        record["dispatched"] = True
+        save_state(record_path, record)
+        return
+    aiur = Path.home() / ".local/bin/aiur-main"  # this repo's daemon; the npm `aiur` is a different fork
+    subprocess.run([str(aiur), "--todo", str(record["number"])], cwd=REPO,
+                   capture_output=True, text=True, timeout=120, check=True, stdin=subprocess.DEVNULL)
+    record["dispatched"] = True
+    save_state(record_path, record)
+
+
+def create_intake_ticket(cfg, record_path, record, marker):
+    record["creating"] = True
+    save_state(record_path, record)
+    body = ("Run gm-asset-intake on the queued Drive drop below, including its license and integrity gates. "
+            "Record the outcome and complete the applicable catalog and preprocessing steps.\n\n"
+            f"Manifest: `assets-local/inbox/{record['manifest']}`\n\n<!-- {marker} -->\n")
+    try:
+        result = subprocess.run(["gh", "issue", "create",
+                                 "--title", f"Intake Drive drop: {Path(record['manifest']).parent.name}", "--body", body,
+                                 "--label", "build-lane:assets", "--label", "agent:queued"],
+                                cwd=REPO, capture_output=True,
+                                text=True, timeout=120, check=True, stdin=subprocess.DEVNULL)
+    except FileNotFoundError:
+        # The executable did not start, so no request could have been sent.
+        record["creating"] = False
+        save_state(record_path, record)
+        raise
+    except subprocess.CalledProcessError as exc:
+        # These gh preflight failures happen before its create mutation.
+        error = (exc.stderr or "").lower()
+        if (any(reason in error for reason in ("not logged into any github hosts", "could not resolve to a label"))
+                or ("401" in error and "bad credentials" in error)):
+            record["creating"] = False
+            save_state(record_path, record)
+        raise
+    match = re.search(r"/issues/(\d+)\s*$", result.stdout)
+    if not match:
+        raise ValueError("issue creation returned no issue number")
+    record["number"] = int(match.group(1))
+    record["creating"] = False
+    save_state(record_path, record)
+
 # ---------------------------------------------------------------- the syncer
 
 class Syncer:
@@ -490,9 +568,10 @@ class Syncer:
     A drop is the top-level item under the watch folder (a file, or a subfolder and everything in it).
     """
 
-    def __init__(self, client, cfg, st, notify, now=time.time, dry_run=False, save=lambda: None):
+    def __init__(self, client, cfg, st, notify, now=time.time, dry_run=False, save=lambda: None,
+                 ticket_filer=None):
         self.c, self.cfg, self.st, self.notify, self.now = client, cfg, st, notify, now
-        self.dry, self.save = dry_run, save
+        self.dry, self.save, self.ticket_filer = dry_run, save, ticket_filer
         self.root = cfg["folder_id"]
         if st.get("root_id") not in (None, self.root):
             sys.exit(f"state file belongs to folder {st['root_id']}, config says {self.root}; "
@@ -668,6 +747,22 @@ class Syncer:
         for did in [d for d, v in self.drops.items() if v["status"] == "ready"]:
             self.process(did)
         self.save()
+        if not self.dry and self.ticket_filer:
+            self.file_pending_tickets()
+
+    def file_pending_tickets(self) -> None:
+        queue = self.cfg["inbox"] / "queue.jsonl"
+        if not queue.exists():
+            return
+        for line in queue.read_text().splitlines():
+            entry = json.loads(line)
+            qdir = self.cfg["inbox"] / Path(entry["manifest"]).parent
+            if not (qdir / "ticket.json").exists():
+                continue  # entries predating ticket filing
+            try:
+                self.ticket_filer(self.cfg, qdir)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                log.exception("could not file intake ticket for %s", entry["manifest"])
 
     def verify(self, did: str) -> bool:
         """Second look straight from Drive. True if anything differs from what we recorded."""
@@ -759,6 +854,7 @@ class Syncer:
                  "revision": manifest["revision"], "manifest": f"quarantine/{qname}/manifest.json",
                  "files": len(manifest["files"]), "bytes": manifest["totals"]["bytes"],
                  "integrity_ok": manifest["integrity_ok"], "problems": manifest["problems"]}
+        save_state(qdir / "ticket.json", {"manifest": entry["manifest"]})
         with open(self.cfg["inbox"] / "queue.jsonl", "a") as q:
             q.write(json.dumps(entry) + "\n")
         self.save()
@@ -786,18 +882,26 @@ class Syncer:
                 dest = qdir / "files" / rel
                 self._download_verified(fid, rec, dest)
                 entry.update(downloaded=True, **inspect_file(dest, rec["name"], self.cfg))
-                a = entry.get("archive")
-                if a:
-                    problems += [f"{rel}: {p}" for p in a["problems"]]
-                    licenses += [f"{rel}!/{m}" for m in a.get("license_files", [])]
-                    if a.get("executables"):
-                        warnings.append(f"{rel}: contains executables (never run): {a['executables'][:5]}")
-                    if a.get("nested_archives"):
-                        warnings.append(f"{rel}: nested archives need a second pass: {a['nested_archives'][:5]}")
+                a, note = entry.get("archive"), ""
                 if entry["executable"]:
                     warnings.append(f"{rel}: executable file (never run)")
             else:
-                entry.update(downloaded=False, previous_quarantine=rec.get("quarantine"))
+                prev = rec.get("quarantine")
+                entry.update(downloaded=False, previous_quarantine=prev)
+                # An unchanged file keeps the findings of the revision that downloaded it, so a
+                # corrupt archive can't pass a later revision's integrity check by not being refetched.
+                a, note = self._previous_archive(prev, fid), f" (unchanged since {prev})"
+                if a is False:
+                    a = None
+                    if entry["kind"] == "archive":
+                        warnings.append(f"{rel}: unchanged, but no earlier check found in {prev}")
+            if a:
+                problems += [f"{rel}: {p}{note}" for p in a["problems"]]
+                licenses += [f"{rel}!/{m}" for m in a.get("license_files", [])]
+                if a.get("executables"):
+                    warnings.append(f"{rel}: contains executables (never run): {a['executables'][:5]}")
+                if a.get("nested_archives"):
+                    warnings.append(f"{rel}: nested archives need a second pass: {a['nested_archives'][:5]}")
             if is_license_name(rec["name"]):
                 licenses.append(str(rel))
             entries.append(entry)
@@ -826,6 +930,16 @@ class Syncer:
         out = qdir / "manifest.json"
         out.write_text(json.dumps(manifest, indent=1) + "\n")
         return manifest
+
+    def _previous_archive(self, qname, fid):
+        """The archive report for `fid` from the revision that downloaded it; False if not found
+        (that quarantine may already be cleaned up after intake)."""
+        try:
+            m = json.loads((self.cfg["inbox"] / "quarantine" / qname / "manifest.json").read_text())
+        except (TypeError, OSError, ValueError):
+            return False
+        e = next((e for e in m.get("files", []) if e.get("drive_id") == fid), None)
+        return False if e is None else e.get("archive")
 
     def _download_verified(self, fid, rec, dest: Path) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -870,7 +984,7 @@ def cmd_run(args) -> None:
     save = (lambda: None) if args.dry_run else (lambda: save_state(cfg["state"], st))
     syncer = Syncer(client, cfg, st, make_notifier(cfg) if not args.dry_run else
                     (lambda t, b: log.info("[dry-run] would notify %s: %s", t, b)),
-                    dry_run=args.dry_run, save=save)
+                    dry_run=args.dry_run, save=save, ticket_filer=file_intake_ticket)
     while True:
         try:
             syncer.poll()

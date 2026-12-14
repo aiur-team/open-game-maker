@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { RoundReviews } from './RoundReviews';
+import { rawControls } from '../../test/library-controls';
 
 const send = vi.fn().mockResolvedValue({ status: 'answered' });
 vi.mock('../../lib/api/client', () => ({ api: (...args: unknown[]) => send(...args) }));
@@ -11,6 +12,73 @@ afterEach(() => {
   cleanup();
   send.mockReset().mockResolvedValue({ status: 'answered' });
   queryClient.clear();
+});
+
+it('shows the unchecked state without a Play link or slice', () => {
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <RoundReviews
+          gameId="game"
+          rounds={[
+            { id: 'round', ticket: '42', buildId: 'live-round', playUnchecked: true, question: null, media: [] },
+          ]}
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('Not checked on iPhone')).toBeVisible();
+  expect(screen.queryByRole('link', { name: /^Play\b/ })).toBeNull();
+  expect(screen.queryByTitle('Play the build for ticket 42')).toBeNull();
+});
+
+it('lets the creator play and answer a live gameplay round', async () => {
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <RoundReviews
+          gameId="game"
+          rounds={[
+            {
+              id: 'round',
+              ticket: '42',
+              track: 'gameplay',
+              buildId: 'live-round',
+              playUrl: 'https://app.test/live/demo/42?scenario=yard',
+              question: 'How does it feel?',
+              media: [],
+            },
+          ]}
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  const play = screen.getByRole('link', { name: 'Play' });
+  expect(play).toHaveAttribute('href', '/live/demo/42?scenario=yard');
+  expect(play).not.toHaveTextContent(/\S/);
+  fireEvent.click(screen.getByText('Looks right'));
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith(
+      '/games/game/review-rounds/round/answer',
+      expect.objectContaining({ json: { verdict: 'approved' } }),
+    ),
+  );
+});
+
+it('sends a checked re-review with approval even without a note', async () => {
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RoundReviews gameId="game" rounds={[{ id: 'round', ticket: '42', question: null, media: [] }]} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
+  fireEvent.click(screen.getByText('Looks right'));
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith(
+      '/games/game/review-rounds/round/answer',
+      expect.objectContaining({ json: { verdict: 'approved', reReview: true } }),
+    ),
+  );
 });
 
 it('offers playback for an audio mock', () => {
@@ -38,6 +106,35 @@ it('marks a replacement review round as new while the screen is open', async () 
     </QueryClientProvider>,
   );
   expect(await screen.findByText('New round')).toBeVisible();
+});
+
+it('marks only the newly added round when older rounds remain visible', async () => {
+  const first = { id: 'first', ticket: '42', question: 'Older?', media: [] };
+  const second = { id: 'second', ticket: '42', question: 'Newer?', media: [] };
+  const third = { id: 'third', ticket: '42', question: 'Newest?', media: [] };
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <RoundReviews gameId="game" rounds={[second, first]} />
+    </QueryClientProvider>,
+  );
+  view.rerender(
+    <QueryClientProvider client={queryClient}>
+      <RoundReviews gameId="game" rounds={[second, first]} />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByText('New round')).toBeNull();
+  view.rerender(
+    <QueryClientProvider client={queryClient}>
+      <RoundReviews gameId="game" rounds={[third, second, first]} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findAllByText('New round')).toHaveLength(1);
+  view.rerender(
+    <QueryClientProvider client={queryClient}>
+      <RoundReviews gameId="game" rounds={[third, second, first]} />
+    </QueryClientProvider>,
+  );
+  expect(screen.getAllByText('New round')).toHaveLength(1);
 });
 
 it('shows a named concept target beside the submitted image', () => {
@@ -89,7 +186,8 @@ it('shows the capture and sends the creator notes without trimming', async () =>
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith('/games/game/review-rounds/round/answer', {
       method: 'POST',
-      json: { verdict: 'needs_work', note: '  Keep\nthis.  ' },
+      reauthenticate: true,
+      json: { verdict: 'needs_work', note: '  Keep\nthis.  ', reReview: false },
     }),
   );
 });
@@ -121,7 +219,7 @@ it('shows published prototype details and lets the creator submit a verdict', as
     </MemoryRouter>,
   );
   /* Same-tab, in-app: a target=_blank link throws a home-screen app out to the browser. */
-  const play = screen.getByRole('link', { name: 'Play this build' });
+  const play = screen.getByRole('link', { name: 'Play' });
   expect(play).toHaveAttribute('href', '/g/game?mode=edit&build=build_1&scenario=wave-3');
   expect(play).not.toHaveAttribute('target');
   /* Kevin, #1281: the card plays the reviewed slice in place, on the app's origin, past the title. */
@@ -154,4 +252,19 @@ it('reports that the agent was sent the verdict only after the reconciler confir
   expect(
     await screen.findByText('Saved · sent to agent · New round ready · Next phase: build (ticket 42)'),
   ).toBeVisible();
+});
+
+it('builds the note, Re-review and verdicts from the UI library', () => {
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <RoundReviews gameId="game" rounds={[{ id: 'round', ticket: '42', question: 'Which?', media: [] }]} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  expect(screen.getByLabelText('Note (optional)')).toHaveClass('ogm-glass-input');
+  expect(screen.getByRole('checkbox', { name: 'Re-review' }).parentElement).toHaveClass('ogm-glass-checkbox');
+  expect(screen.getByRole('button', { name: 'Looks right' })).toHaveClass('ogm-glass-button');
+  expect(screen.getByRole('button', { name: 'Needs work' })).toHaveClass('ogm-glass-button');
+  expect(rawControls()).toEqual([]);
 });

@@ -1,0 +1,15 @@
+{
+  "id": "game-description-two-lines",
+  "date": "2026-12-02",
+  "quote": "give description 2 lines. update all games desc to fit that and enforce future descs",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1781#issuecomment-7350540375",
+  "scope": "all",
+  "topic": "game-description-two-lines",
+  "value": "game-descriptions-fit-two-lines",
+  "owner_ticket": 1781,
+  "check": {
+    "kind": "review-only",
+    "reason": "Verify two-line fit visually; packages/gm-cli/test/description-check.test.ts checks the length limit."
+  },
+  "status": "active"
+}

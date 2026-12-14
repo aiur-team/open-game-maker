@@ -1,0 +1,14 @@
+[Unit]
+Description=Check owned asset packs for public updates
+After=network-online.target ogm-api.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm-heavy.slice
+EnvironmentFile=%h/.config/ogm/env/api.env
+EnvironmentFile=%h/.config/ogm/env/asset-watch.env
+ExecStart=/usr/bin/env node @REPO@/scripts/assets/version-watch/run.ts
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=infinity

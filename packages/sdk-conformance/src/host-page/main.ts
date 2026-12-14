@@ -38,6 +38,10 @@ const frame = createGameFrame({
     if (!manifest) failure = `${error.code}: ${error.message}`;
   },
 });
+let back = false;
+frame.on('host.back', ({ enabled }) => {
+  back = enabled;
+});
 frame.on('design.applied', ({ rev, result }) => applied.push({ rev, result }));
 frame.on('editor.picked', ({ targets }) => picked.push(targets));
 frame.on('editor.placement', (placement) => placements.push(placement));
@@ -55,12 +59,22 @@ const api: ConfApi = {
     return failure;
   },
   errors,
+  get back() {
+    return back;
+  },
   saves,
   applied,
   placements,
   request: (type, payload) => frame.request(type as 'test.seed', payload as never),
   send: (type, payload) => {
     frame.send(type as 'lifecycle.pause', payload as never);
+  },
+  async suspend() {
+    const before = saves.length;
+    const started = performance.now();
+    await frame.bridge.suspend();
+    const elapsedMs = performance.now() - started;
+    return { elapsedMs, ...(saves.length > before ? { save: saves.at(-1) } : {}) };
   },
   barrier,
   setViewport(width: number, height: number, safe: Insets) {

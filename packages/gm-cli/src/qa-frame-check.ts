@@ -14,6 +14,7 @@ export type FrameObservation = {
 
 /* Only refusals of a frame: the game's own CSP lines (img-src, connect-src) are not this check's business. */
 const REFUSAL = /frame-ancestors|frame-src|X-Frame-Options|Refused to (?:display|frame)/iu;
+const redact = (text: string) => text.replace(/(\/d\/[^/]+\/[^/]+\/)[^/\s]+/gu, '$1<redacted>');
 
 export function isFrameRefusal(text: string): boolean {
   return REFUSAL.test(text);
@@ -43,6 +44,7 @@ export async function observeFrame(
   app: string,
   frameUrl: string,
   timeoutMs = 30_000,
+  hosted?: { url: string; cookie: { name: string; value: string; url: string }; requireAuthenticated?: boolean },
 ): Promise<FrameObservation> {
   const observation: FrameObservation = { app, landed: null, drew: false, refusals: [] };
   const context = await browser.newContext({
@@ -55,10 +57,40 @@ export async function observeFrame(
     const page = await context.newPage();
     page.on('console', (message) => {
       const text = message.text();
-      if (isFrameRefusal(text)) observation.refusals.push(text.replace(/\s+/gu, ' ').slice(0, 300));
+      if (isFrameRefusal(text)) observation.refusals.push(redact(text.replace(/\s+/gu, ' ').slice(0, 300)));
     });
-    await page.goto(app, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+    const destination = hosted ? new URL(new URL(hosted.url).pathname + new URL(hosted.url).search, app).href : app;
+    await page.goto(destination, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
     observation.landed = new URL(page.url()).origin;
+    if (hosted) {
+      // Never put a QA credential in a context until the tested alias has
+      // actually redirected to the configured app origin.
+      if (observation.landed !== new URL(hosted.url).origin) return observation;
+      await context.addCookies([hosted.cookie]);
+      await page.goto(hosted.url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+      const element = await page.locator('iframe[title="Game"]').first().elementHandle({ timeout: timeoutMs });
+      const game = await element?.contentFrame();
+      if (!game) throw new Error('the app did not mount a game frame');
+      const expected = new URL(frameUrl);
+      const [, , gameId, buildId] = expected.pathname.split('/');
+      const legacyPrefix = `/d/${gameId}/${buildId}/`;
+      await game.waitForURL(
+        (url) =>
+          url.origin === expected.origin &&
+          (url.pathname === `/frame-bootstrap/${gameId}/${buildId}/index.html` ||
+            (!hosted.requireAuthenticated &&
+              url.pathname.startsWith(legacyPrefix) &&
+              /^[A-Za-z0-9_-]{43,2048}\/index\.html$/u.test(url.pathname.slice(legacyPrefix.length)))),
+        { timeout: timeoutMs },
+      );
+      await game.waitForFunction(
+        () => document.contentType === 'text/html' && (document.body?.childElementCount ?? 0) > 0,
+        null,
+        { timeout: timeoutMs },
+      );
+      observation.drew = true;
+      return observation;
+    }
     await page.evaluate(
       ({ src, ms }) =>
         new Promise<void>((done) => {
@@ -82,7 +114,7 @@ export async function observeFrame(
         ])
       : false;
   } catch (error) {
-    observation.error = (error instanceof Error ? error.message.split('\n')[0]! : String(error)).slice(0, 300);
+    observation.error = redact((error instanceof Error ? error.message.split('\n')[0]! : String(error)).slice(0, 300));
   } finally {
     await context.close();
   }

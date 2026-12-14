@@ -1,13 +1,35 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { preloadGames, readGames, saveGames } from './gamesCache';
+import { clearGamesDenial, denyGames, gamesDenied, preloadGames, readGames, saveGames } from './gamesCache';
 import type { DisplayImage, GameSummary } from './types';
 
-const games: GameSummary[] = [
-  { id: 'game', familyId: 'family', ownerId: 'owner', title: 'Game', repo: null, createdAt: '' },
-];
+const games: GameSummary[] = [{ id: 'game', ownerId: 'owner', title: 'Game', repo: null, createdAt: '' }];
 
 describe('games cache', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    clearGamesDenial('one');
+  });
+
+  it('discards and blocks a denied catalogue until successful revalidation', () => {
+    saveGames('one', games);
+    denyGames('one');
+    expect(localStorage.getItem('ogm.games.v2.one')).toBeNull();
+    expect(sessionStorage.getItem('ogm.games.denied.creator.one')).toBe('1');
+    saveGames('one', games);
+    expect(gamesDenied('one')).toBe(true);
+    expect(readGames('one')).toBeUndefined();
+    clearGamesDenial('one');
+    expect(readGames('one')).toEqual(games);
+  });
+
+  it('does not clear a creator denial when the player catalogue is revalidated', () => {
+    denyGames('one', 'creator');
+    denyGames('one', 'player');
+    clearGamesDenial('one', 'player');
+    expect(gamesDenied('one', 'creator')).toBe(true);
+    expect(gamesDenied('one', 'player')).toBe(false);
+  });
 
   it('restores the last list only for the same signed-in user', () => {
     saveGames('one', games);
@@ -16,16 +38,24 @@ describe('games cache', () => {
     expect(readGames(undefined)).toBeUndefined();
   });
 
+  it('does not preload old cached games-host media after the proxy rollout', () => {
+    localStorage.setItem(
+      'ogm.games.v1.one',
+      JSON.stringify([{ ...games[0], coverUrl: 'https://games.example.test/old.png' }]),
+    );
+    expect(readGames('one')).toBeUndefined();
+  });
+
   it('ignores corrupt cached data', () => {
-    localStorage.setItem('ogm.games.v1.one', '{');
+    localStorage.setItem('ogm.games.v2.one', '{');
     expect(readGames('one')).toBeUndefined();
-    localStorage.setItem('ogm.games.v1.one', '[null]');
+    localStorage.setItem('ogm.games.v2.one', '[null]');
     expect(readGames('one')).toBeUndefined();
-    localStorage.setItem('ogm.games.v1.one', JSON.stringify([{ ...games[0], coverImage: { sources: {} } }]));
+    localStorage.setItem('ogm.games.v2.one', JSON.stringify([{ ...games[0], coverImage: { sources: {} } }]));
     expect(readGames('one')).toBeUndefined();
-    localStorage.setItem('ogm.games.v1.one', JSON.stringify([{ ...games[0], showcase: {} }]));
+    localStorage.setItem('ogm.games.v2.one', JSON.stringify([{ ...games[0], showcase: {} }]));
     expect(readGames('one')).toBeUndefined();
-    localStorage.setItem('ogm.games.v1.one', JSON.stringify([{ ...games[0], stats: { version: {} } }]));
+    localStorage.setItem('ogm.games.v2.one', JSON.stringify([{ ...games[0], stats: { version: {} } }]));
     expect(readGames('one')).toBeUndefined();
   });
 
@@ -43,12 +73,12 @@ describe('games cache', () => {
     saveGames('one', withSlots);
     expect(readGames('one')).toEqual(withSlots);
     localStorage.setItem(
-      'ogm.games.v1.one',
+      'ogm.games.v2.one',
       JSON.stringify([{ ...games[0], slotImages: { tile: { mobile: image } } }]),
     );
     expect(readGames('one')).toBeUndefined();
     localStorage.setItem(
-      'ogm.games.v1.one',
+      'ogm.games.v2.one',
       JSON.stringify([{ ...games[0], slotImages: { tile: { 'phone-portrait': { ...image, sources: {} } } } }]),
     );
     expect(readGames('one')).toBeUndefined();

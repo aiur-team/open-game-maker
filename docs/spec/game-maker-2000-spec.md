@@ -1,4 +1,4 @@
-# Uncle Kevin's Game Maker 2000: Product Spec (draft v0.1)
+# Uncle Kevin's Game Maker: Product Spec (draft v0.1)
 
 Draft of 21 October 2026, written by Claude from Kevin's notes and a day of research. Kevin owns every decision in it.
 
@@ -397,7 +397,7 @@ These questions are ordered so the answers that change the product most come fir
 41. **aiur dependencies:** which aiur sub-packages must exist before the first release? Is Game Maker meant to drive their development?
 42. **Hosting and uptime:** where does it run, and what happens if it's down on a Saturday morning?
 43. **Open-sourcing trigger:** what milestone flips the platform repo to public?
-44. **Name:** is "Uncle Kevin's Game Maker 2000" what kids see?
+44. **Name:** is "Uncle Kevin's Game Maker" what kids see?
 
 ## 15. Reference
 

@@ -15,7 +15,14 @@
         "pickerFamilies": [],
         "vendors": ["fixture"],
         "traits": { "polycount_band": "low", "judgment": "fixture" },
-        "packs": [{ "id": "chunky", "name": "Chunky", "thumbnailUrl": "/e2e/chunky.svg", "compatibleWith": [] }]
+        "packs": [
+          {
+            "id": "chunky",
+            "name": "Chunky",
+            "thumbnailId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "compatibleWith": []
+          }
+        ]
       }
     ]
   },
@@ -35,7 +42,14 @@
         "pickerFamilies": [],
         "vendors": ["fixture"],
         "traits": { "pixel_size": "16 px", "judgment": "fixture" },
-        "packs": [{ "id": "pixel-town", "name": "Pixel Town", "thumbnailUrl": "/e2e/pixel.svg", "compatibleWith": [] }]
+        "packs": [
+          {
+            "id": "pixel-town",
+            "name": "Pixel Town",
+            "thumbnailId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "compatibleWith": []
+          }
+        ]
       }
     ]
   },
@@ -67,7 +81,12 @@
         "vendors": ["smallscaleint"],
         "traits": { "perspective": "isometric 2:1", "judgment": "one set" },
         "packs": [
-          { "id": "smallscaleint-knight", "name": "Knight", "thumbnailUrl": "/e2e/knight.svg", "compatibleWith": [] }
+          {
+            "id": "smallscaleint-knight",
+            "name": "Knight",
+            "thumbnailId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "compatibleWith": []
+          }
         ],
         "showcase": {
           "stops": [

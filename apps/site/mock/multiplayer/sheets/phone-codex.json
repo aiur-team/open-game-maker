@@ -1,0 +1,41 @@
+{
+  "id": "a-phone-portrait",
+  "kind": "image",
+  "voice_id": "",
+  "voice_model": "eleven_v3",
+  "stability": "",
+  "style": "",
+  "out": "apps/site/mock/multiplayer/sheets",
+  "refs": [
+    "assets-local/sets/site-1362-two-phone-refs/site-desktop.png",
+    "assets-local/sets/site-1362-two-phone-refs/site-devices-desktop.png",
+    "assets-local/sets/site-1362-two-phone-refs/blobs-portrait-chain.png",
+    "assets-local/sets/site-1362-two-phone-refs/blobs-portrait-idle.png"
+  ],
+  "aspect": "9:16",
+  "model": "codex-cli",
+  "ok": true,
+  "file": "phone-codex.webp",
+  "cost_usd": 0.0,
+  "seconds": 69.5,
+  "model_text": "codex image_gen",
+  "bakeoff": {
+    "file": "a-phone-portrait-nb3.png",
+    "model": "google/gemini-nano-banana-3",
+    "cost_usd": 0.0467535,
+    "seconds": 9.1
+  },
+  "derived_from": [
+    "round1/a-phone-portrait.png",
+    "round1/b-phone-portrait.png",
+    "round1/c-phone-portrait.png",
+    "round1/d-phone-portrait.png",
+    "round1/e-phone-portrait.png",
+    "round1/f-phone-portrait.png",
+    "round1/g-phone-portrait.png",
+    "round1/h-phone-portrait.png"
+  ],
+  "tool": "PIL contact sheet (8 options a-h), WebP q80",
+  "ai_generated": true,
+  "prompts": "apps/site/mock/multiplayer/prompts/p-<option>.txt"
+}

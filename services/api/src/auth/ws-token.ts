@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
-export type WsTokenClaims = { sub: string; familyId: string; exp: number; nonce: string };
+export type WsTokenClaims = { sub: string; exp: number; nonce: string };
 
 const PREFIX = 'ogw1';
 export const WS_TOKEN_TTL_SEC = 5 * 60;
@@ -18,7 +18,7 @@ export function signWsToken(
   nowMs = Date.now(),
 ): { token: string; expiresAt: string } {
   const exp = Math.floor(nowMs / 1000) + ttlSec;
-  const claims: WsTokenClaims = { sub: c.sub, familyId: c.familyId, exp, nonce: randomBytes(12).toString('base64url') };
+  const claims: WsTokenClaims = { sub: c.sub, exp, nonce: randomBytes(12).toString('base64url') };
   const body = `${PREFIX}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}`;
   return { token: `${body}.${mac(secret, body).toString('base64url')}`, expiresAt: new Date(exp * 1000).toISOString() };
 }
@@ -33,9 +33,9 @@ export function verifyWsToken(token: string, secret: string, now = Date.now()): 
 
   try {
     const raw = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as Partial<WsTokenClaims>;
-    if (typeof raw.sub !== 'string' || typeof raw.familyId !== 'string') return null;
+    if (typeof raw.sub !== 'string') return null;
     if (typeof raw.exp !== 'number' || typeof raw.nonce !== 'string' || raw.exp * 1000 <= now) return null;
-    return { sub: raw.sub, familyId: raw.familyId, exp: raw.exp, nonce: raw.nonce };
+    return { sub: raw.sub, exp: raw.exp, nonce: raw.nonce };
   } catch {
     return null;
   }

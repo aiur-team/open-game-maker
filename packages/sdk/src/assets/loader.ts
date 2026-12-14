@@ -1,7 +1,9 @@
 import { assetManifestSchema, cachePlanSchema, type AssetManifest, type Tier } from '@ogm/contracts/assets';
+import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 import {
   Group,
   ImageBitmapLoader,
+  LOD,
   SRGBColorSpace,
   Texture,
   TextureLoader,
@@ -21,6 +23,8 @@ import {
   type LoadSender,
   type PrepareResult,
 } from './cache.js';
+import { withOptionalLock } from './locks.js';
+import { fetchAsset } from './fetch-retry.js';
 import { AssetNotFound, AssetUnavailable } from './errors.js';
 import { createGltf, type GltfHandle } from '../three/gltf.js';
 
@@ -31,6 +35,8 @@ export interface ResolvedAsset {
   file: string;
   mesh?: string;
   bounds?: [number, number, number];
+  /** Coarser model levels after `file`, finest first, from the same tier as `file`. */
+  lod?: string[];
   meta?: AssetEntry['meta'];
   license: AssetEntry['license'];
 }
@@ -51,6 +57,7 @@ const TIER_CHAINS = {
   desktop: ['desktop', '*'],
   mobile: ['mobile', 'desktop', '*'],
   low: ['low', 'mobile', 'desktop', '*'],
+  mini: ['mini', '*'],
 } as const satisfies Record<Tier, readonly (Tier | '*')[]>;
 
 function absoluteUrl(url: string): string {
@@ -60,7 +67,8 @@ function absoluteUrl(url: string): string {
     if (!globalThis.location?.href) {
       throw new TypeError(`Asset manifest URL must be absolute outside a browser: ${url}`);
     }
-    return new URL(url, globalThis.location.href).toString();
+    const base = readOfflineFrameIdentity() ? document.baseURI : globalThis.location.href;
+    return new URL(url, base).toString();
   }
 }
 
@@ -138,21 +146,32 @@ export class AssetLoader {
     if (!entry) throw new AssetNotFound(id);
 
     const tried = TIER_CHAINS[this.tier];
-    const file = tried.map((tier) => entry.file[tier]).find((candidate) => candidate !== undefined);
-    if (!file) throw new AssetUnavailable(id, tried);
+    const fileTier = tried.find((tier) => entry.file[tier] !== undefined);
+    const file = fileTier && entry.file[fileTier];
+    if (!fileTier || !file) throw new AssetUnavailable(id, tried);
+    const lod = fileTier === '*' ? undefined : entry.lod?.[fileTier];
 
     return {
       url: new URL(file, this.#manifestUrl).toString(),
       file,
       ...(entry.mesh ? { mesh: entry.mesh } : {}),
       ...(entry.bounds ? { bounds: entry.bounds } : {}),
+      ...(lod?.length ? { lod } : {}),
       ...(entry.meta ? { meta: entry.meta } : {}),
       license: entry.license,
     };
   }
 
   async preload(ids: string[]): Promise<void> {
-    await Promise.all(ids.map((id) => this.#fetchFile(this.resolve(id).file)));
+    await Promise.all(this.#filesOf(ids).map((file) => this.#fetchFile(file)));
+  }
+
+  /** Every file the ids load on this tier: each primary file and its LOD levels. */
+  #filesOf(ids: string[]): string[] {
+    return ids.flatMap((id) => {
+      const resolved = this.resolve(id);
+      return [resolved.file, ...(resolved.lod ?? [])];
+    });
   }
 
   /** Load a lazy group. Progress is reported in completed files, including cached files. */
@@ -214,8 +233,8 @@ export class AssetLoader {
       .filter(([, asset]) => asset.phase === `lazy:${name}`)
       .map(([id]) => id);
     if (ids.length === 0) throw new Error(`Unknown asset group: ${name}`);
-    const files = new Set(ids.map((id) => this.resolve(id).file));
-    const response = await this.#fetch(this.#planUrl);
+    const files = new Set(this.#filesOf(ids));
+    const response = await fetchAsset(this.#fetch, this.#planUrl);
     if (response.ok && !response.headers.get('content-type')?.toLowerCase().includes('text/html')) {
       const plan = cachePlanSchema.parse(await response.json());
       for (const entry of plan.entries) {
@@ -237,13 +256,13 @@ export class AssetLoader {
         const results = await Promise.allSettled(
           [...files].map(async (file) => {
             const bytes = await this.#fetchFile(file);
-            const storage = isPrivatePreviewUrl(this.#manifestUrl)
-              ? undefined
-              : (this.#cacheStorage ?? globalThis.caches);
-            if (storage) {
+            if (!isPrivatePreviewUrl(this.#manifestUrl)) {
               try {
-                const cache = await storage.open(ASSET_CACHE_NAME);
-                await cache.put(new URL(file, this.#manifestUrl).toString(), new Response(bytes.slice(0)));
+                const storage = this.#cacheStorage ?? globalThis.caches;
+                if (storage) {
+                  const cache = await storage.open(ASSET_CACHE_NAME);
+                  await cache.put(new URL(file, this.#manifestUrl).toString(), new Response(bytes.slice(0)));
+                }
               } catch {
                 // Loading remains usable when browser storage is unavailable or full.
               }
@@ -255,8 +274,7 @@ export class AssetLoader {
         if (failure?.status === 'rejected') throw failure.reason;
       };
       const locks = isPrivatePreviewUrl(this.#manifestUrl) ? undefined : globalThis.navigator?.locks;
-      if (locks) await locks.request(CACHE_LOCK_NAME, { mode: 'shared' }, fetchFiles);
-      else await fetchFiles();
+      await withOptionalLock(locks, CACHE_LOCK_NAME, { mode: 'shared' }, fetchFiles);
       if (this.#groupTokens.get(name) !== token) throw new Error(`Asset group load canceled: ${name}`);
     } finally {
       if (this.#groupTokens.get(name) !== token) for (const file of files) this.#releaseFile(file);
@@ -266,16 +284,37 @@ export class AssetLoader {
   /** Clone a locked model hierarchy for independent placement in a scene. */
   async object(id: string): Promise<Object3D> {
     const resolved = this.resolve(id);
-    const gltf = await this.#gltf(resolved.file);
-    const object = resolved.mesh ? gltf.scene.getObjectByName(resolved.mesh) : gltf.scene;
-    if (!object) throw new Error(`Asset ${id} contains no object named ${resolved.mesh}`);
+    return this.#placed(id, resolved.file, resolved.mesh);
+  }
+
+  async #placed(id: string, file: string, mesh: string | undefined): Promise<Object3D> {
+    const gltf = await this.#gltf(file);
+    const object = mesh ? gltf.scene.getObjectByName(mesh) : gltf.scene;
+    if (!object) throw new Error(`Asset ${id} contains no object named ${mesh}`);
     gltf.scene.updateMatrixWorld(true);
     const clone = object.clone(true);
-    if (resolved.mesh) object.matrixWorld.decompose(clone.position, clone.quaternion, clone.scale);
+    if (mesh) object.matrixWorld.decompose(clone.position, clone.quaternion, clone.scale);
     const placement = new Group();
     placement.name = object.name;
     placement.add(clone);
     return placement;
+  }
+
+  /**
+   * A `THREE.LOD` of the model: the tier's file at distance 0, then each coarser level the build made at the next
+   * distance (metres from the camera, ascending). Levels beyond `distances` are left out; a model without levels
+   * gives a LOD with one level.
+   */
+  async lod(id: string, distances: number[]): Promise<LOD> {
+    const resolved = this.resolve(id);
+    const lod = new LOD();
+    lod.name = id;
+    lod.addLevel(await this.object(id), 0);
+    const levels = (resolved.lod ?? []).slice(0, distances.length);
+    for (const [index, file] of levels.entries()) {
+      lod.addLevel(await this.#placed(id, file, resolved.mesh), distances[index]);
+    }
+    return lod;
   }
 
   async mesh(id: string): Promise<Mesh> {
@@ -328,7 +367,7 @@ export class AssetLoader {
 
   async #loadManifest(): Promise<AssetManifest> {
     try {
-      const response = await this.#fetch(this.#manifestUrl);
+      const response = await fetchAsset(this.#fetch, this.#manifestUrl);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const parsed = assetManifestSchema.parse(await response.json());
       this.#manifest = parsed;
@@ -351,7 +390,7 @@ export class AssetLoader {
     const cached = isPrivatePreviewUrl(url) ? Promise.resolve(undefined) : matchCachedAsset(url, this.#cacheStorage);
     const request = cached
       .then(async (cached) => {
-        const response = cached ?? (await this.#fetch(url));
+        const response = cached ?? (await fetchAsset(this.#fetch, url));
         if (!response.ok) throw new Error(`Failed to fetch asset file ${url}: HTTP ${response.status}`);
         return response.arrayBuffer();
       })

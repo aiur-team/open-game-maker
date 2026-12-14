@@ -4,23 +4,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomSessionSnapshot } from './session';
 import { PAUSE_LIFT_WINDOW_MS, useMenuRoomPause } from './useMenuRoomPause';
 
-type Props = { menuOpen: boolean; mode: 'play' | 'edit'; paused: boolean };
+type Props = {
+  menuOpen: boolean;
+  mode: 'play' | 'edit';
+  paused: boolean;
+  status?: RoomSessionSnapshot['status'];
+  phase?: RoomSessionSnapshot['phase'];
+};
 
 function setup(initial: Props) {
   const send = vi.fn();
   const session = { send } as unknown as NonNullable<Parameters<typeof useMenuRoomPause>[0]['room']['session']>;
-  const snapshot = (paused: boolean): RoomSessionSnapshot =>
+  const snapshot = (paused: boolean, status: Props['status'], phase: Props['phase']): RoomSessionSnapshot =>
     ({
-      status: 'connected',
+      status: status ?? 'connected',
+      phase: phase ?? 'playing',
       members: {},
       ...(paused ? { matchPause: { by: 'u1' } } : {}),
     }) as unknown as RoomSessionSnapshot;
   const hook = renderHook(
-    ({ menuOpen, mode, paused }: Props) =>
-      useMenuRoomPause({ menuOpen, mode, roomId: 'room-1', room: { session, snapshot: snapshot(paused) } }),
+    ({ menuOpen, mode, paused, status, phase }: Props) =>
+      useMenuRoomPause({
+        menuOpen,
+        mode,
+        roomId: 'room-1',
+        room: { session, snapshot: snapshot(paused, status, phase) },
+      }),
     { initialProps: initial },
   );
-  return { send, rerender: hook.rerender };
+  return { send, rerender: hook.rerender, requestPause: hook.result.current };
 }
 
 const resumes = (send: ReturnType<typeof vi.fn>) =>
@@ -31,6 +43,42 @@ afterEach(() => vi.useRealTimers());
 
 // The editor's menu only closes (#1326): unless it lifts the pause it asked for, every other player stays frozen.
 describe('room pause from the game menu', () => {
+  it('deduplicates an immediate away request when the menu subsequently opens', () => {
+    const { send, rerender, requestPause } = setup({ menuOpen: false, mode: 'play', paused: false });
+    requestPause(true);
+    expect(send.mock.calls).toEqual([[{ t: 'match.pause.request' }], [{ t: 'match.pause.request', away: true }]]);
+    rerender({ menuOpen: true, mode: 'play', paused: false });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('upgrades an existing menu pause to an away hold only once', () => {
+    const { send, requestPause } = setup({ menuOpen: true, mode: 'play', paused: false });
+    requestPause(true);
+    requestPause(true);
+    expect(send.mock.calls).toEqual([[{ t: 'match.pause.request' }], [{ t: 'match.pause.request', away: true }]]);
+  });
+
+  it('sends a pending away hold after the room reconnects', () => {
+    const { send, rerender, requestPause } = setup({
+      menuOpen: true,
+      mode: 'play',
+      paused: false,
+      status: 'connecting',
+    });
+    requestPause(true);
+    expect(send).not.toHaveBeenCalled();
+    rerender({ menuOpen: true, mode: 'play', paused: false, status: 'connected' });
+    expect(send).toHaveBeenCalledWith({ t: 'match.pause.request', away: true });
+  });
+
+  it('registers an away hold while the room is still editing', () => {
+    const { send, rerender, requestPause } = setup({ menuOpen: false, mode: 'play', paused: false, phase: 'editing' });
+    requestPause(true);
+    rerender({ menuOpen: true, mode: 'play', paused: false, phase: 'editing' });
+    expect(send).toHaveBeenCalledWith({ t: 'match.pause.request', away: true });
+    rerender({ menuOpen: true, mode: 'play', paused: false, phase: 'playing' });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
   it('lifts the pause the editor menu asked for when the menu closes', () => {
     const { send, rerender } = setup({ menuOpen: true, mode: 'edit', paused: false });
     expect(send).toHaveBeenCalledWith({ t: 'match.pause.request' });

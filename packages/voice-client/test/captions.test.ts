@@ -5,6 +5,13 @@ import { captionsReducer, type Captions } from '../src/captions.js';
 const empty = (): Captions => ({ you: [], builder: [] });
 
 describe('captionsReducer', () => {
+  it('discards an empty final transcript and its partial caption', () => {
+    const partial = captionsReducer(empty(), { v: 1, type: 'transcript', kind: 'partial', text: 'hello' });
+    const result = captionsReducer(partial, { v: 1, type: 'transcript', kind: 'final', text: '  ' });
+    expect(result.you).toEqual([]);
+    expect(captionsReducer(empty(), { v: 1, type: 'transcript', kind: 'final', text: '…' }).you).toEqual([]);
+  });
+
   it('replaces partial user text and closes it on the final transcript', () => {
     let state = empty();
     state = captionsReducer(state, { v: 1, type: 'transcript', kind: 'partial', text: 'make' });

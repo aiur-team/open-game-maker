@@ -101,8 +101,8 @@ describe('narration renderer', () => {
       {
         id: 'intro',
         key: expect.stringMatching(/^[0-9a-f]{64}$/),
-        audio_url: expect.stringContaining('/blobs/sha256/'),
-        alignment_url: expect.stringContaining('/blobs/sha256/'),
+        audio_id: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+        alignment_id: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
         cached: false,
       },
     ]);

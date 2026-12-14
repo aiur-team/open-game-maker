@@ -1,8 +1,8 @@
-import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 
 import type { ResolvedCard } from '@ogm/asset-cards';
+import { collectionParts, libraryRoot } from '@ogm/asset-cards/lock-entry';
 import { blobPath } from '@ogm/blob-store';
 import type { LockEntry } from '@ogm/contracts';
 
@@ -28,25 +28,6 @@ export type Locations = {
 /** Lock entries written before `source` existed hold repo copies. */
 export function entrySource(entry: LockEntry): EntrySource {
   return entry.source ?? 'vendored';
-}
-
-export function collectionParts(id: string): { tier: string; slug: string; version: string } {
-  const match = /^(t[123]):([^/@]+)\/.*@([^@]+)$/.exec(id);
-  if (!match) throw new Error(`asset ${id} has no versioned collection id`);
-  return { tier: match[1]!, slug: match[2]!, version: match[3]! };
-}
-
-/** The extracted folder of an asset's pack inside the library. */
-export function libraryRoot(assetsRoot: string, id: string, collection?: ResolvedCard): string {
-  const { slug, version } = collectionParts(id);
-  const fromManifest = collection?.collection_info?.pack_manifest?.replace(/^assets-local\//, '');
-  const candidates = [
-    ...(fromManifest ? [join(assetsRoot, dirname(fromManifest), version, 'extracted')] : []),
-    join(assetsRoot, 'packs', slug, version, 'extracted'),
-    join(assetsRoot, 'inspiration', slug, version, 'extracted'),
-    join(assetsRoot, 'sets', slug, version, 'extracted'),
-  ];
-  return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0]!;
 }
 
 /**

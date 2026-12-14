@@ -1,7 +1,9 @@
 import { useHostStore } from '../../app/store';
 
-export type Toast = { id: number; text: string };
-export type Update = Toast & { gameId?: string };
+export type Toast = { id: number; text: string; play?: { gameId: string; title: string } };
+export type AssetUpdate = { noticeId: string; text: string; storeUrl: string };
+export const ASSET_UPDATES_READ = 'ogm:asset-updates-read';
+export type Update = Pick<Toast, 'id' | 'text'> & { gameId?: string; asset?: AssetUpdate };
 export type NotifySlice = {
   denied: boolean;
   toasts: Toast[];
@@ -25,11 +27,14 @@ const write = (patch: Partial<NotifySlice>) =>
   }));
 
 let nextId = 1;
+let ownerEpoch = 0;
 export const notifyState = read;
 export const useNotify = <T>(pick: (s: NotifySlice) => T) => useHostStore((s) => pick(s.slices.notify as NotifySlice));
 export const setDenied = (denied: boolean) => write({ denied });
-export function pushToast(text: string): void {
-  write({ toasts: [...read().toasts, { id: nextId++, text }] });
+export function pushToast(text: string, play?: Toast['play']): void {
+  const { toasts } = read();
+  if (play && toasts.some((toast) => toast.play?.gameId === play.gameId)) return;
+  write({ toasts: [...toasts, { id: nextId++, text, ...(play && { play }) }] });
 }
 export function dismissToast(id: number): void {
   write({ toasts: read().toasts.filter((t) => t.id !== id) });
@@ -37,25 +42,67 @@ export function dismissToast(id: number): void {
 
 // A repeated notice ("Reviews are ready" once per batch) shows once, at its latest arrival, and counts once while
 // it is unread.
-export function pushUpdate(text: string, gameId?: string): void {
+export function pushUpdate(text: string, gameId?: string, asset?: AssetUpdate): void {
   const { updates, unreadUpdates } = read();
-  const unreadRepeat = updates
-    .slice(Math.max(0, updates.length - unreadUpdates))
-    .some((update) => update.text === text);
+  const matches = (update: Update) =>
+    asset
+      ? update.asset?.noticeId === asset.noticeId
+      : !update.asset && update.gameId === gameId && update.text === text;
+  const unreadRepeat = updates.slice(Math.max(0, updates.length - unreadUpdates)).some(matches);
+  const nextUnread = unreadRepeat ? unreadUpdates : unreadUpdates + 1;
   write({
     updates: [
-      ...updates.filter((update) => update.text !== text),
-      { id: nextId++, text, ...(gameId ? { gameId } : {}) },
-    ].slice(-100),
-    unreadUpdates: unreadRepeat ? unreadUpdates : unreadUpdates + 1,
+      ...updates.filter((update) => !matches(update)),
+      { id: nextId++, text, ...(gameId ? { gameId } : {}), ...(asset ? { asset } : {}) },
+    ].slice(-Math.max(100, nextUnread)),
+    unreadUpdates: nextUnread,
   });
 }
-export function readUpdates(): void {
-  write({ unreadUpdates: 0 });
+export function readUpdates(gameId?: string): void {
+  const { updates, unreadUpdates } = read();
+  const pending = gameId
+    ? []
+    : updates.slice(Math.max(0, updates.length - unreadUpdates)).filter((update) => update.asset);
+  if (pending.length) {
+    const owner = read().updateOwner;
+    const epoch = ownerEpoch;
+    void Promise.all(
+      pending.map((update) =>
+        fetch(`/api/v1/notifications/${encodeURIComponent(update.asset!.noticeId)}/read`, {
+          method: 'POST',
+          credentials: 'include',
+          signal: AbortSignal.timeout(10_000),
+        })
+          .then((response) => response.ok)
+          .catch(() => false),
+      ),
+    ).then((results) => {
+      if (read().updateOwner !== owner || ownerEpoch !== epoch) return;
+      results.forEach((ok, index) => {
+        const update = pending[index];
+        if (!ok && update?.asset) pushUpdate(update.text, update.gameId, update.asset);
+      });
+      if (results.some(Boolean) && typeof window !== 'undefined') window.dispatchEvent(new Event(ASSET_UPDATES_READ));
+    });
+  }
+  if (!gameId) {
+    write({ updates: updates.slice(-100), unreadUpdates: 0 });
+    return;
+  }
+  const boundary = Math.max(0, updates.length - unreadUpdates);
+  const unread = updates.slice(boundary);
+  const remaining = unread.filter((update) => update.gameId !== gameId);
+  write({
+    updates: [...updates.slice(0, boundary), ...unread.filter((update) => update.gameId === gameId), ...remaining],
+    unreadUpdates: remaining.length,
+  });
 }
 
 export function setUpdateOwner(owner: string | undefined): void {
-  if (read().updateOwner !== owner) write({ updateOwner: owner, updates: [], unreadUpdates: 0 });
+  if (read().updateOwner !== owner) {
+    ownerEpoch++;
+    write({ updateOwner: owner, updates: [], unreadUpdates: 0, toasts: read().toasts.filter((toast) => !toast.play) });
+  }
 }
 
 // The creator's updates, and how many are unread; in a game, only the ones about that game.

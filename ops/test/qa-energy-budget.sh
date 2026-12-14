@@ -25,6 +25,7 @@ createServer((req, res) => {
     if (req.url === '/internal/qa/energy-budget/begin') return res.end(JSON.stringify({ id }));
     if (req.url === '/internal/qa/energy-budget/end') { res.statusCode = 204; return res.end(); }
     if (req.url === '/internal/qa/energy-budget') return res.end(JSON.stringify({ active: { id } }));
+    if (req.headers.cookie !== 'qa=test-cookie') { res.statusCode = 401; return res.end('{}'); }
     if (req.url === '/api/v1/game-drafts' && mode === 'fail') { res.statusCode = 409; return res.end('{}'); }
     if (req.url === '/api/v1/reports') { res.statusCode = 201; return res.end(JSON.stringify({ pendingBudget: true, budgetReason: 'weekly_user', resetsAt: '2026-11-30T08:00:00Z' })); }
     res.statusCode = 402;
@@ -39,8 +40,12 @@ start_server() {
   server_pid=$!
   for _ in $(seq 50); do [[ -s $scratch/port ]] && break; sleep 0.1; done
   printf 'OGM_API_PORT=%s\nOGM_INTERNAL_TOKEN=test-token\n' "$(cat "$scratch/port")" > "$OGM_ENV_DIR/api.env"
-  printf 'OGM_QA_EMAIL=qa@example.test\n' > "$OGM_ENV_DIR/qa.env"
+  printf 'OGM_QA_EMAIL=qa@example.test\nOGM_QA_GAME_ID=g_qa\nOGM_QA_SESSION_COOKIE_NAME=qa\nOGM_QA_SESSION_COOKIE=test-cookie\n' > "$OGM_ENV_DIR/qa.env"
 }
+printf '#!/usr/bin/env bash\nprintf "%%s\n" "$*" > "$OGM_TEST_SESSION_ARGS"\nexit 0\n' > "$scratch/session"
+chmod +x "$scratch/session"
+export OGM_QA_SESSION_CMD=$scratch/session OGM_TEST_SESSION_ARGS=$scratch/session-args
+export OGM_QA_EMAIL=override@example.test
 start_server fail
 set +e
 "$repo/ops/bin/qa-energy-budget" > "$scratch/out" 2> "$scratch/err"
@@ -53,6 +58,8 @@ assert_not_grep 'test-cookie' "$scratch/err"
 kill "$server_pid"
 start_server pass
 "$repo/ops/bin/qa-energy-budget" > "$scratch/out" 2> "$scratch/err"
+assert_not_grep 'POST /internal/qa/session' "$scratch/requests"
+assert_grep '--email override@example.test' "$scratch/session-args"
 assert_grep 'POST /api/v1/game-drafts' "$scratch/requests"
 assert_grep 'POST /api/v1/jobs' "$scratch/requests"
 assert_grep 'POST /api/v1/reports' "$scratch/requests"

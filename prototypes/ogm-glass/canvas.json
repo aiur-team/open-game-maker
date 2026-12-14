@@ -1,0 +1,1624 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-27T03:40:00Z"
+ },
+ "title": "OGM Glass",
+ "launch": {
+  "view": "canvas",
+  "page": "system"
+ },
+ "pages": [
+  {
+   "id": "system",
+   "name": "System"
+  },
+  {
+   "id": "entry",
+   "name": "Entry & account"
+  },
+  {
+   "id": "home",
+   "name": "Home & New Game"
+  },
+  {
+   "id": "make",
+   "name": "Make & play"
+  },
+  {
+   "id": "activity",
+   "name": "Review & activity"
+  },
+  {
+   "id": "settings",
+   "name": "Settings, resources & Admin"
+  },
+  {
+   "id": "future",
+   "name": "Future"
+  },
+  {
+   "id": "layouts",
+   "name": "Landscape & desktop"
+  },
+  {
+   "id": "choices",
+   "name": "Choices for Kevin"
+  },
+  {
+   "id": "devconsole",
+   "name": "Developer console"
+  },
+  {
+   "id": "access",
+   "name": "Game access"
+  },
+  {
+   "id": "catalogue",
+   "name": "Catalogue"
+  },
+  {
+   "id": "newgame",
+   "name": "New Game"
+  },
+  {
+   "id": "approved",
+   "name": "Approved, building"
+  },
+  {
+   "id": "pending",
+   "name": "Pending review"
+  },
+  {
+   "id": "tasks",
+   "name": "Tasks & review scopes"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1700,
+   "title": "Tokens",
+   "page": "system"
+  },
+  "Components.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1700,
+   "title": "Components",
+   "page": "system"
+  },
+  "Title.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Title + Start · existing",
+   "page": "entry",
+   "radius": 38
+  },
+  "SignIn.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Sign in · existing",
+   "page": "entry",
+   "radius": 38
+  },
+  "Join.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Invite / join · Monday",
+   "page": "entry",
+   "radius": 38
+  },
+  "Account.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Account + role switch · Monday",
+   "page": "entry",
+   "radius": 38
+  },
+  "Home.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Home / game selection · existing",
+   "page": "home",
+   "radius": 38
+  },
+  "GameSheet.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Game sheet · existing",
+   "page": "home",
+   "radius": 38
+  },
+  "NewGame.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "New Game steps · existing",
+   "page": "home",
+   "radius": 38
+  },
+  "NewGameChat.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "New Game interview · Monday",
+   "page": "home",
+   "radius": 38
+  },
+  "PlayView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Play view · existing",
+   "page": "make",
+   "radius": 38
+  },
+  "PauseMenu.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Pause menu (play) · existing",
+   "page": "make",
+   "radius": 38
+  },
+  "Editor.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Editor · existing",
+   "page": "make",
+   "radius": 38
+  },
+  "EditMenu.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Edit menu · existing",
+   "page": "make",
+   "radius": 38
+  },
+  "AgentChat.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Agent conversation · Monday",
+   "page": "make",
+   "radius": 38
+  },
+  "VoiceLive.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Two-way voice · Monday",
+   "page": "make",
+   "radius": 38
+  },
+  "BugReport.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Report a bug · Monday",
+   "page": "make",
+   "radius": 38
+  },
+  "Review.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Review question · existing",
+   "page": "activity",
+   "radius": 38
+  },
+  "Activity.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Activity list · Monday",
+   "page": "activity",
+   "radius": 38
+  },
+  "TicketChat.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ticket conversation · Monday",
+   "page": "activity",
+   "radius": 38
+  },
+  "BuildOrder.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Build order (phone) · Monday",
+   "page": "activity",
+   "radius": 38
+  },
+  "Settings.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Settings · existing",
+   "page": "settings",
+   "radius": 38
+  },
+  "Resources.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Minerals + Gas · Monday",
+   "page": "settings",
+   "radius": 38
+  },
+  "LimitReached.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Limit reached · Monday",
+   "page": "settings",
+   "radius": 38
+  },
+  "Publish.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Publish + access · Monday",
+   "page": "settings",
+   "radius": 38
+  },
+  "Admin.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Admin · existing",
+   "page": "settings",
+   "radius": 38
+  },
+  "AdminInvite.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Admin invite + access · Monday",
+   "page": "settings",
+   "radius": 38
+  },
+  "Versions.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Versions + rollback · future",
+   "page": "future",
+   "radius": 38
+  },
+  "Saves.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Cloud saves + snapshots · future",
+   "page": "future",
+   "radius": 38
+  },
+  "Forks.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Forks + contributions · future",
+   "page": "future",
+   "radius": 38
+  },
+  "MapBrowse.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Map builder browse · future",
+   "page": "future",
+   "radius": 38
+  },
+  "ExternalGames.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "External games · future",
+   "page": "future",
+   "radius": 38
+  },
+  "ModelSettings.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Model + effort · future",
+   "page": "future",
+   "radius": 38
+  },
+  "HomeDesktop.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Home · desktop",
+   "page": "layouts"
+  },
+  "EditorDesktop.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Editor + chat · desktop",
+   "page": "layouts"
+  },
+  "BuildOrderDesktop.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Build order · desktop",
+   "page": "layouts"
+  },
+  "EditorLandscape.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 844,
+   "h": 390,
+   "title": "Editor · phone landscape",
+   "page": "layouts",
+   "radius": 30
+  },
+  "PauseLandscape.dc.html": {
+   "x": 2444,
+   "y": 1020,
+   "w": 844,
+   "h": 390,
+   "title": "Pause menu · phone landscape",
+   "page": "layouts",
+   "radius": 30
+  },
+  "HomeLandscape.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 844,
+   "h": 390,
+   "title": "Home · phone landscape",
+   "page": "layouts",
+   "radius": 30
+  },
+  "BannerA.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Activity A: banner pill",
+   "page": "choices",
+   "radius": 38
+  },
+  "BannerB.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Activity B: ring on menu orb",
+   "page": "choices",
+   "radius": 38
+  },
+  "BannerC.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Activity C: bottom dock",
+   "page": "choices",
+   "radius": 38
+  },
+  "ChatA.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Editor chat A: half sheet",
+   "page": "choices",
+   "radius": 38
+  },
+  "ChatB.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Editor chat B: full screen",
+   "page": "choices",
+   "radius": 38
+  },
+  "StartA.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Start A: solid gloss",
+   "page": "choices",
+   "radius": 38
+  },
+  "StartB.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Start B: tinted glass",
+   "page": "choices",
+   "radius": 38
+  },
+  "Arena.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Arena (Dusk Helm) · Monday design, post-Monday build",
+   "page": "devconsole",
+   "radius": 38
+  },
+  "ArenaLandscape.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 844,
+   "h": 390,
+   "title": "Arena · phone landscape",
+   "page": "devconsole",
+   "radius": 30
+  },
+  "Visuals.dc.html": {
+   "x": 1394,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Visuals + compare · Monday design, post-Monday build",
+   "page": "devconsole",
+   "radius": 38
+  },
+  "EditorPicks.dc.html": {
+   "x": 1864,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Editor picks: Map · Monday design, post-Monday build",
+   "page": "devconsole",
+   "radius": 38
+  },
+  "DevPanelKit.dc.html": {
+   "x": 0,
+   "y": 1120,
+   "w": 1440,
+   "h": 720,
+   "title": "Dev panel kit + picks per game",
+   "page": "devconsole"
+  },
+  "PicksTabs.dc.html": {
+   "x": 1520,
+   "y": 1120,
+   "w": 390,
+   "h": 844,
+   "title": "Choice: picks as bottom tabs",
+   "page": "devconsole",
+   "radius": 38
+  },
+  "PanelDrawer.dc.html": {
+   "x": 1990,
+   "y": 1120,
+   "w": 390,
+   "h": 844,
+   "title": "Choice: panel as side drawer",
+   "page": "devconsole",
+   "radius": 38
+  },
+  "AccessEntry.dc.html": {
+   "page": "access",
+   "radius": 38,
+   "w": 390,
+   "h": 844,
+   "y": 0,
+   "x": 0,
+   "title": "Game settings: Versions, Activity, Access · new"
+  },
+  "Access.dc.html": {
+   "page": "access",
+   "radius": 38,
+   "w": 390,
+   "h": 844,
+   "y": 0,
+   "x": 470,
+   "title": "Game access: Hide / Play / Edit · new"
+  },
+  "Users.dc.html": {
+   "page": "access",
+   "radius": 38,
+   "w": 390,
+   "h": 844,
+   "y": 0,
+   "x": 940,
+   "title": "Admin › Users · new"
+  },
+  "UsersInvite.dc.html": {
+   "page": "access",
+   "radius": 38,
+   "w": 390,
+   "h": 844,
+   "y": 0,
+   "x": 1410,
+   "title": "Invite user with type · new"
+  },
+  "UserType.dc.html": {
+   "page": "access",
+   "radius": 38,
+   "w": 390,
+   "h": 844,
+   "y": 0,
+   "x": 1880,
+   "title": "Change user type · new"
+  },
+  "AccessLandscape.dc.html": {
+   "page": "access",
+   "radius": 30,
+   "w": 844,
+   "h": 390,
+   "x": 0,
+   "y": 964,
+   "title": "Game access · phone landscape"
+  },
+  "UsersLandscape.dc.html": {
+   "page": "access",
+   "radius": 30,
+   "w": 844,
+   "h": 390,
+   "x": 924,
+   "y": 964,
+   "title": "Users · phone landscape"
+  },
+  "CatHome.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Catalogue home · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatAnim.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Animation preview · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatAnimCompare.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Animation compare-2 · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatAudio.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Audio preview + A/B · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatModel.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Model turntable · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatMap.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Map preview + zoom · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatFlag.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Useful for a game · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatAllowlist.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Game allowlist + used in · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatAllowAdd.dc.html": {
+   "x": 470,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Allowlist: add from catalogue · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatEditorAnim.dc.html": {
+   "x": 940,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Editor picker: animation · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatEditorMusic.dc.html": {
+   "x": 1410,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Editor picker: music · new",
+   "page": "catalogue",
+   "radius": 38
+  },
+  "CatHomeLandscape.dc.html": {
+   "x": 0,
+   "y": 1928,
+   "w": 844,
+   "h": 390,
+   "title": "Catalogue home · phone landscape",
+   "page": "catalogue",
+   "radius": 30
+  },
+  "CatHomeDesktop.dc.html": {
+   "x": 924,
+   "y": 1928,
+   "w": 1440,
+   "h": 900,
+   "title": "Catalogue home · desktop",
+   "page": "catalogue"
+  },
+  "CatKit.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1140,
+   "title": "Catalogue components",
+   "page": "system"
+  },
+  "NgGenre.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Genre · restyled",
+   "page": "newgame",
+   "radius": 38
+  },
+  "NgLook.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Look · restyled, pre-filters the catalogue",
+   "page": "newgame",
+   "radius": 38
+  },
+  "NgAdjust.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Adjust: sets · new",
+   "page": "newgame",
+   "radius": 38
+  },
+  "NgAdjustPacks.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Adjust: packs in a set · new",
+   "page": "newgame",
+   "radius": 38
+  },
+  "NgAdjustAssets.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Adjust: assets + preview · new",
+   "page": "newgame",
+   "radius": 38
+  },
+  "NgSummary.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Start with: allowlist · new",
+   "page": "newgame",
+   "radius": 38
+  },
+  "NgAdjustLandscape.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 844,
+   "h": 390,
+   "title": "Adjust · phone landscape",
+   "page": "newgame",
+   "radius": 30
+  },
+  "NgAdjustDesktop.dc.html": {
+   "x": 924,
+   "y": 964,
+   "w": 1440,
+   "h": 900,
+   "title": "Adjust · desktop",
+   "page": "newgame"
+  },
+  "NgFonts.dc.html": {
+   "x": 0,
+   "y": 1984,
+   "w": 390,
+   "h": 844,
+   "title": "Fonts: title + game text · new",
+   "page": "newgame",
+   "radius": 38
+  },
+  "NgFontsSearch.dc.html": {
+   "x": 470,
+   "y": 1984,
+   "w": 390,
+   "h": 844,
+   "title": "Fonts: searching · new",
+   "page": "newgame",
+   "radius": 38
+  },
+  "NgFontsPicked.dc.html": {
+   "x": 940,
+   "y": 1984,
+   "w": 390,
+   "h": 844,
+   "title": "Fonts: preview after a new title font · new",
+   "page": "newgame",
+   "radius": 38
+  },
+  "NgFontsLandscape.dc.html": {
+   "x": 1410,
+   "y": 1984,
+   "w": 844,
+   "h": 390,
+   "title": "Fonts · phone landscape",
+   "page": "newgame",
+   "radius": 30
+  },
+  "NgFontsDesktop.dc.html": {
+   "x": 2334,
+   "y": 1984,
+   "w": 1440,
+   "h": 900,
+   "title": "Fonts · desktop",
+   "page": "newgame"
+  },
+  "DsMenufamily01.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Menu family: Play menu, Blobs, sound, light · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsMenufamily02.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 844,
+   "h": 390,
+   "title": "Menu family: Play menu, Goblin Cellar, dark · approved, building",
+   "page": "approved",
+   "radius": 24
+  },
+  "DsMenufamily03.dc.html": {
+   "x": 1394,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Menu family: More controls, Goblin Cellar, dark · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsMenufamily04.dc.html": {
+   "x": 1864,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Menu family: Game select with cog, light · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsMenufamily05.dc.html": {
+   "x": 2334,
+   "y": 0,
+   "w": 844,
+   "h": 390,
+   "title": "Menu family: Edit menu with Versions, light · approved, building",
+   "page": "approved",
+   "radius": 24
+  },
+  "DsMenufamily06.dc.html": {
+   "x": 3258,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Menu family: Screen edges on iOS, dark · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsSettings01.dc.html": {
+   "x": 0,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Settings: Settings, name edit · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsSettings02.dc.html": {
+   "x": 470,
+   "y": 1264,
+   "w": 844,
+   "h": 390,
+   "title": "Settings: Resources · approved, building",
+   "page": "approved",
+   "radius": 24
+  },
+  "DsSettings03.dc.html": {
+   "x": 1394,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Settings: Cog: Versions · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsSettings04.dc.html": {
+   "x": 1864,
+   "y": 1264,
+   "w": 844,
+   "h": 390,
+   "title": "Settings: Versions, roll back · approved, building",
+   "page": "approved",
+   "radius": 24
+  },
+  "DsSettings05.dc.html": {
+   "x": 2788,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Settings: Cog: Access · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsSettings06.dc.html": {
+   "x": 3258,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Settings: Activity, completed · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsSettings07.dc.html": {
+   "x": 3728,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Settings: Activity, error · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsSettings08.dc.html": {
+   "x": 4198,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Settings: Play controls · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsSettings09.dc.html": {
+   "x": 4668,
+   "y": 1264,
+   "w": 844,
+   "h": 390,
+   "title": "Settings: Run start options · approved, building",
+   "page": "approved",
+   "radius": 24
+  },
+  "DsSettings10.dc.html": {
+   "x": 5592,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Settings: Chat voice actions · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsCatalogue01.dc.html": {
+   "x": 0,
+   "y": 2528,
+   "w": 390,
+   "h": 844,
+   "title": "Catalogue: Entry from games · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsCatalogue02.dc.html": {
+   "x": 470,
+   "y": 2528,
+   "w": 390,
+   "h": 844,
+   "title": "Catalogue: Catalogue root · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsCatalogue03.dc.html": {
+   "x": 940,
+   "y": 2528,
+   "w": 390,
+   "h": 844,
+   "title": "Catalogue: Art: 3D styles · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsCatalogue04.dc.html": {
+   "x": 1410,
+   "y": 2528,
+   "w": 390,
+   "h": 844,
+   "title": "Catalogue: KayKit packs · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsCatalogue05.dc.html": {
+   "x": 1880,
+   "y": 2528,
+   "w": 844,
+   "h": 390,
+   "title": "Catalogue: KayKit forest assets · approved, building",
+   "page": "approved",
+   "radius": 24
+  },
+  "DsCatalogue06.dc.html": {
+   "x": 2804,
+   "y": 2528,
+   "w": 390,
+   "h": 844,
+   "title": "Catalogue: Filter: characters, roads · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsCatalogue07.dc.html": {
+   "x": 3274,
+   "y": 2528,
+   "w": 844,
+   "h": 390,
+   "title": "Catalogue: Isometric filters narrowed · approved, building",
+   "page": "approved",
+   "radius": 24
+  },
+  "DsCatalogue08.dc.html": {
+   "x": 4198,
+   "y": 2528,
+   "w": 390,
+   "h": 844,
+   "title": "Catalogue: Audio: sound effects · approved, building",
+   "page": "approved",
+   "radius": 38
+  },
+  "DsUsage01.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Usage: Usage, creator · pending review",
+   "page": "pending",
+   "radius": 38
+  },
+  "DsUsage02.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Usage: Minerals drill-down · pending review",
+   "page": "pending",
+   "radius": 38
+  },
+  "DsUsage03.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Usage: Admin: Gas in dollars · pending review",
+   "page": "pending",
+   "radius": 38
+  },
+  "DsUsage04.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 844,
+   "h": 390,
+   "title": "Usage: Admin: Minerals · pending review",
+   "page": "pending",
+   "radius": 24
+  },
+  "DsUsage05.dc.html": {
+   "x": 2334,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Usage: Edit menu usage entry · pending review",
+   "page": "pending",
+   "radius": 38
+  },
+  "DsUsage06.dc.html": {
+   "x": 2804,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Usage: Chat request workflow · pending review",
+   "page": "pending",
+   "radius": 38
+  },
+  "DsUsage07.dc.html": {
+   "x": 3274,
+   "y": 0,
+   "w": 844,
+   "h": 390,
+   "title": "Usage: aiur dependencies · pending review",
+   "page": "pending",
+   "radius": 24
+  },
+  "DsWorkflowinchat01.dc.html": {
+   "x": 0,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Workflow in chat: Quick fix indicator · pending review",
+   "page": "pending",
+   "radius": 38
+  },
+  "DsWorkflowinchat02.dc.html": {
+   "x": 470,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Workflow in chat: Quick fix open · pending review",
+   "page": "pending",
+   "radius": 38
+  },
+  "DsWorkflowinchat03.dc.html": {
+   "x": 940,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Workflow in chat: Switched to full · pending review",
+   "page": "pending",
+   "radius": 38
+  },
+  "DsWorkflowinchat04.dc.html": {
+   "x": 1410,
+   "y": 1264,
+   "w": 390,
+   "h": 844,
+   "title": "Workflow in chat: Large ask, full, open · pending review",
+   "page": "pending",
+   "radius": 38
+  },
+  "DsWorkflowinchat05.dc.html": {
+   "x": 1880,
+   "y": 1264,
+   "w": 844,
+   "h": 390,
+   "title": "Workflow in chat: Large ask, landscape · pending review",
+   "page": "pending",
+   "radius": 24
+  },
+  "HomeTilt.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Home, card tilts toward the thumb · existing",
+   "page": "home",
+   "radius": 38
+  },
+  "PlayStick.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Play view, stick under the thumb · existing",
+   "page": "make",
+   "radius": 38
+  },
+  "PauseCredits.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Game credits (pause menu) · existing",
+   "page": "make",
+   "radius": 38
+  },
+  "ComponentsShipped.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Components shipped 2026-12-08",
+   "page": "system"
+  },
+  "TitleSound.dc.html": {
+   "x": 0,
+   "y": 924,
+   "w": 390,
+   "h": 844,
+   "title": "Title: Tap for sound until audio starts · Monday",
+   "page": "entry",
+   "radius": 38
+  },
+  "TitleSoundLandscape.dc.html": {
+   "x": 0,
+   "y": 1848,
+   "w": 844,
+   "h": 390,
+   "title": "Title: Tap for sound · landscape · Monday",
+   "page": "entry",
+   "radius": 24
+  },
+  "NgFontsFilter.dc.html": {
+   "x": 0,
+   "y": 2948,
+   "w": 390,
+   "h": 844,
+   "title": "Fonts: a style filter, Bold / Italic on the pick · new",
+   "page": "newgame",
+   "radius": 38
+  },
+  "GamesListOpen.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Games list, one per row: a game opened · pass 2, awaiting review",
+   "page": "home",
+   "radius": 38
+  },
+  "GamesListClosed.dc.html": {
+   "x": 470,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Games list, one per row: closed · pass 2, awaiting review",
+   "page": "home",
+   "radius": 38
+  },
+  "GamesListLandscape.dc.html": {
+   "x": 940,
+   "y": 964,
+   "w": 844,
+   "h": 390,
+   "title": "Games list: phone landscape, a game opened · pass 2, awaiting review",
+   "page": "home",
+   "radius": 24
+  },
+  "GamesListTablet.dc.html": {
+   "x": 1864,
+   "y": 964,
+   "w": 1180,
+   "h": 820,
+   "title": "Games list: tablet landscape, a game opened · pass 2, awaiting review",
+   "page": "home",
+   "radius": 24
+  },
+  "WorkflowProgress.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Workflow progress: stages, lanes, review gates · new, awaiting review",
+   "page": "activity",
+   "radius": 38
+  },
+  "VisualUpdates.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Visual updates with capture time · new, awaiting review",
+   "page": "activity",
+   "radius": 38
+  },
+  "ChatReviews.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Chat with an embedded review · new, awaiting review",
+   "page": "activity",
+   "radius": 38
+  },
+  "TasksGames.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks: game select, menu orb with the open count · layout approved",
+   "page": "tasks",
+   "radius": 38
+  },
+  "TasksMenu.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks: menu, the Tasks row · layout approved",
+   "page": "tasks",
+   "radius": 38
+  },
+  "Tasks.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks: admin list, Executor chat folded to one bar · layout approved",
+   "page": "tasks",
+   "radius": 38
+  },
+  "TasksChat.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks: Executor chat open · layout approved",
+   "page": "tasks",
+   "radius": 38
+  },
+  "TasksPlayer.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks: player, the list only · layout approved",
+   "page": "tasks",
+   "radius": 38
+  },
+  "TasksKit.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks: components · layout approved",
+   "page": "tasks",
+   "radius": 38
+  },
+  "TasksScopeChat.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks scope: this chat, open round and earlier rounds · new, awaiting review",
+   "page": "tasks",
+   "radius": 38
+  },
+  "TasksScopeGame.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks scope: one game, by part of the game · new, awaiting review",
+   "page": "tasks",
+   "radius": 38
+  },
+  "TasksScopeAll.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks scope: all games, by section · new, awaiting review",
+   "page": "tasks",
+   "radius": 38
+  },
+  "ReviewsList.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks list: one card per round · awaiting review",
+   "page": "tasks",
+   "radius": 38
+  },
+  "ReviewsListSwipe.dc.html": {
+   "x": 470,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks list: swiping a card away · awaiting review",
+   "page": "tasks",
+   "radius": 38
+  },
+  "ReviewsListUndo.dc.html": {
+   "x": 940,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Tasks list: dismissed, with undo · awaiting review",
+   "page": "tasks",
+   "radius": 38
+  },
+  "TasksLandscape.dc.html": {
+   "x": 1410,
+   "y": 964,
+   "w": 844,
+   "h": 390,
+   "title": "Tasks: phone landscape, list and chat · layout approved",
+   "page": "tasks",
+   "radius": 24
+  },
+  "ReviewsListDesktop.dc.html": {
+   "x": 0,
+   "y": 1928,
+   "w": 1440,
+   "h": 900,
+   "title": "Tasks list · desktop · awaiting review",
+   "page": "tasks",
+   "radius": 24
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Components.dc.html",
+  "CatKit.dc.html",
+  "Title.dc.html",
+  "TitleSound.dc.html",
+  "TitleSoundLandscape.dc.html",
+  "SignIn.dc.html",
+  "Join.dc.html",
+  "Account.dc.html",
+  "Home.dc.html",
+  "GameSheet.dc.html",
+  "NewGame.dc.html",
+  "NewGameChat.dc.html",
+  "PlayView.dc.html",
+  "PauseMenu.dc.html",
+  "Editor.dc.html",
+  "EditMenu.dc.html",
+  "AgentChat.dc.html",
+  "VoiceLive.dc.html",
+  "BugReport.dc.html",
+  "Review.dc.html",
+  "Activity.dc.html",
+  "TicketChat.dc.html",
+  "BuildOrder.dc.html",
+  "WorkflowProgress.dc.html",
+  "VisualUpdates.dc.html",
+  "ChatReviews.dc.html",
+  "TasksGames.dc.html",
+  "TasksMenu.dc.html",
+  "Tasks.dc.html",
+  "TasksChat.dc.html",
+  "TasksPlayer.dc.html",
+  "TasksKit.dc.html",
+  "TasksScopeChat.dc.html",
+  "TasksScopeGame.dc.html",
+  "TasksScopeAll.dc.html",
+  "ReviewsList.dc.html",
+  "ReviewsListSwipe.dc.html",
+  "ReviewsListUndo.dc.html",
+  "TasksLandscape.dc.html",
+  "ReviewsListDesktop.dc.html",
+  "Settings.dc.html",
+  "Resources.dc.html",
+  "LimitReached.dc.html",
+  "Publish.dc.html",
+  "Admin.dc.html",
+  "AdminInvite.dc.html",
+  "Versions.dc.html",
+  "Saves.dc.html",
+  "Forks.dc.html",
+  "MapBrowse.dc.html",
+  "ExternalGames.dc.html",
+  "ModelSettings.dc.html",
+  "HomeDesktop.dc.html",
+  "EditorDesktop.dc.html",
+  "BuildOrderDesktop.dc.html",
+  "EditorLandscape.dc.html",
+  "PauseLandscape.dc.html",
+  "HomeLandscape.dc.html",
+  "BannerA.dc.html",
+  "BannerB.dc.html",
+  "BannerC.dc.html",
+  "ChatA.dc.html",
+  "ChatB.dc.html",
+  "StartA.dc.html",
+  "StartB.dc.html",
+  "Arena.dc.html",
+  "ArenaLandscape.dc.html",
+  "Visuals.dc.html",
+  "EditorPicks.dc.html",
+  "DevPanelKit.dc.html",
+  "PicksTabs.dc.html",
+  "PanelDrawer.dc.html",
+  "AccessEntry.dc.html",
+  "Access.dc.html",
+  "Users.dc.html",
+  "UsersInvite.dc.html",
+  "UserType.dc.html",
+  "AccessLandscape.dc.html",
+  "UsersLandscape.dc.html",
+  "CatHome.dc.html",
+  "CatAnim.dc.html",
+  "CatAnimCompare.dc.html",
+  "CatAudio.dc.html",
+  "CatModel.dc.html",
+  "CatMap.dc.html",
+  "CatFlag.dc.html",
+  "CatAllowlist.dc.html",
+  "CatAllowAdd.dc.html",
+  "CatEditorAnim.dc.html",
+  "CatEditorMusic.dc.html",
+  "CatHomeLandscape.dc.html",
+  "CatHomeDesktop.dc.html",
+  "NgGenre.dc.html",
+  "NgLook.dc.html",
+  "NgAdjust.dc.html",
+  "NgAdjustPacks.dc.html",
+  "NgAdjustAssets.dc.html",
+  "NgSummary.dc.html",
+  "NgAdjustLandscape.dc.html",
+  "NgAdjustDesktop.dc.html",
+  "NgFonts.dc.html",
+  "NgFontsSearch.dc.html",
+  "NgFontsPicked.dc.html",
+  "NgFontsFilter.dc.html",
+  "NgFontsLandscape.dc.html",
+  "NgFontsDesktop.dc.html",
+  "DsMenufamily01.dc.html",
+  "DsMenufamily02.dc.html",
+  "DsMenufamily03.dc.html",
+  "DsMenufamily04.dc.html",
+  "DsMenufamily05.dc.html",
+  "DsMenufamily06.dc.html",
+  "DsSettings01.dc.html",
+  "DsSettings02.dc.html",
+  "DsSettings03.dc.html",
+  "DsSettings04.dc.html",
+  "DsSettings05.dc.html",
+  "DsSettings06.dc.html",
+  "DsSettings07.dc.html",
+  "DsSettings08.dc.html",
+  "DsSettings09.dc.html",
+  "DsSettings10.dc.html",
+  "DsCatalogue01.dc.html",
+  "DsCatalogue02.dc.html",
+  "DsCatalogue03.dc.html",
+  "DsCatalogue04.dc.html",
+  "DsCatalogue05.dc.html",
+  "DsCatalogue06.dc.html",
+  "DsCatalogue07.dc.html",
+  "DsCatalogue08.dc.html",
+  "DsUsage01.dc.html",
+  "DsUsage02.dc.html",
+  "DsUsage03.dc.html",
+  "DsUsage04.dc.html",
+  "DsUsage05.dc.html",
+  "DsUsage06.dc.html",
+  "DsUsage07.dc.html",
+  "DsWorkflowinchat01.dc.html",
+  "DsWorkflowinchat02.dc.html",
+  "DsWorkflowinchat03.dc.html",
+  "DsWorkflowinchat04.dc.html",
+  "DsWorkflowinchat05.dc.html",
+  "HomeTilt.dc.html",
+  "GamesListOpen.dc.html",
+  "GamesListClosed.dc.html",
+  "GamesListLandscape.dc.html",
+  "GamesListTablet.dc.html",
+  "PlayStick.dc.html",
+  "PauseCredits.dc.html",
+  "ComponentsShipped.dc.html"
+ ],
+ "notes": {
+  "row-dsmenufamily": {
+   "x": 0,
+   "y": -260,
+   "text": "Menu family · approved, building",
+   "kind": "title1",
+   "maxW": 3648,
+   "page": "approved"
+  },
+  "row-dssettings": {
+   "x": 0,
+   "y": 1004,
+   "text": "Settings · approved, building",
+   "kind": "title1",
+   "maxW": 5982,
+   "page": "approved"
+  },
+  "row-dscatalogue": {
+   "x": 0,
+   "y": 2268,
+   "text": "Catalogue · approved, building",
+   "kind": "title1",
+   "maxW": 4588,
+   "page": "approved"
+  },
+  "row-dsusage": {
+   "x": 0,
+   "y": -260,
+   "text": "Usage · pending review",
+   "kind": "title1",
+   "maxW": 4118,
+   "page": "pending"
+  },
+  "row-dsworkflowinchat": {
+   "x": 0,
+   "y": 1004,
+   "text": "Workflow in chat · pending review",
+   "kind": "title1",
+   "maxW": 2724,
+   "page": "pending"
+  }
+ },
+ "designSystems": []
+}

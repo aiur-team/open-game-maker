@@ -17,7 +17,8 @@ test('shows derived versions and disables creation at five active versions', asy
   await expect(page.getByRole('button', { name: 'New version from here' })).toBeEnabled();
   if (testInfo.project.name === 'phone') {
     await expectTarget(page.getByRole('button', { name: 'Switch to main' }), 64);
-    await expectTarget(page.getByRole('button', { name: 'Play main' }), 64);
+    const main = page.getByRole('article', { name: 'main version' });
+    await expectTarget(main.getByRole('button', { name: 'Play', exact: true }), 64);
   }
 
   api.useFiveActiveVersions();
@@ -33,8 +34,7 @@ test('shows derived versions and disables creation at five active versions', asy
   }
 });
 
-test('publishes edited preview text only from main', async ({ page }, testInfo) => {
-  test.slow(); // this case opens a second game shell to prove the branch-specific publish gate
+test('publishes edited preview text from main', async ({ page }, testInfo) => {
   const api = await installVersioningRoutes(page);
   await installAuthRoutes(page, { signedIn: true });
   await page.goto('/g/game/releases?v=main');
@@ -50,9 +50,19 @@ test('publishes edited preview text only from main', async ({ page }, testInfo) 
     .poll(() => api.publishes)
     .toEqual([{ buildId: 'build_main', changelog: { summary: 'A sharper release note', items: [] } }]);
 
-  await page.goto('/g/game/releases?v=ae3', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/g\/game\?v=main$/);
+});
+
+test('does not offer publishing on a derived version', async ({ page }) => {
+  await installVersioningRoutes(page);
+  await installAuthRoutes(page, { signedIn: true });
+  await page.goto('/g/game/releases?v=ae3');
+
+  await expect(page).toHaveURL(/\/g\/game\/releases\?v=ae3$/);
+  await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Published release' })).toContainText('2.1.0');
+  await expect(page.getByText('Loading releases…', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
 });
 
 test('previews affected saves before rollback', async ({ page }) => {
@@ -64,6 +74,29 @@ test('previews affected saves before rollback', async ({ page }) => {
   await expect(page.getByText('3 saves will stop loading until you publish again.')).toBeVisible();
   await page.getByRole('button', { name: 'Roll back to 2.0.0' }).last().click();
   await expect.poll(() => api.rollbacks).toEqual([{ releaseId: 'release_200' }]);
+});
+
+// Kevin 2026-11-26 (core #1453): the live release and the one before it stay playable; older ones are history only.
+test('plays the live and kept releases, older ones are history only', async ({ page }, testInfo) => {
+  await installVersioningRoutes(page);
+  await installAuthRoutes(page, { signedIn: true });
+  await page.goto('/g/game/releases?v=main');
+
+  await expect(page.getByRole('article', { name: '2.1.0 release' })).toContainText('Live');
+  const kept = page.getByRole('article', { name: '2.0.0 release' });
+  const history = page.getByRole('article', { name: '1.9.0 release' });
+  await expect(kept).toContainText('Kept');
+  await expect(history).toContainText('History only');
+  await expect(history.getByRole('button', { name: /^Play\b/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Roll back to 1.9.0' })).toHaveCount(0);
+  const play = kept.getByRole('button', { name: 'Play', exact: true });
+  if (testInfo.project.name === 'phone') await expectTarget(play, 44);
+  await page.screenshot({ path: testInfo.outputPath('releases-live.png') });
+  await history.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('releases-history.png') });
+
+  await play.click();
+  await expect(page).toHaveURL(/\/g\/game\?build=build_old$/);
 });
 
 test('resolves the AE3 conflict, previews, and lands with one target lease', async ({ page }, testInfo) => {
@@ -100,4 +133,79 @@ async function expectTarget(locator: Locator, minimum: number): Promise<void> {
   const box = await locator.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(minimum);
   expect(box?.height).toBeGreaterThanOrEqual(minimum);
+}
+
+for (const viewport of [{ width: 390, height: 844 }]) {
+  test(`wraps publish check hashes at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await installVersioningRoutes(page);
+    await installAuthRoutes(page, { signedIn: true });
+    await page.route('**/api/v1/games/game/publish-checks', (route) =>
+      route.fulfill({
+        json: {
+          records: [
+            {
+              id: 'check',
+              gitSha: 'a'.repeat(40),
+              artifactSha256: 'b'.repeat(64),
+              testArtifactSha256: 'c'.repeat(64),
+              buildId: 'build_main',
+              surface: 'game',
+              sizes: [],
+              checks: [],
+              result: 'passed',
+              publishResult: 'published',
+              createdAt: '2026-11-01T00:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto('/g/game/releases?v=main', { waitUntil: 'domcontentloaded' });
+    const checks = page.getByRole('region', { name: 'Publish checks' });
+    await expect(checks).toContainText('b'.repeat(64));
+    const overflow = await checks.evaluate((element) => element.scrollWidth > element.clientWidth);
+    expect(overflow).toBe(false);
+    const box = (await checks.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  });
+}
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test(`keeps the game Assets header clear of navigation and the browser at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await installVersioningRoutes(page);
+    await installAuthRoutes(page, { signedIn: true });
+    await page.route('**/api/v1/games/game/assets/allowlist', (route) => route.fulfill({ json: { assets: [] } }));
+    await page.route('**/api/catalog/style-families', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/catalog/browser', (route) =>
+      route.fulfill({ json: { trail: [], categories: [], packs: {}, assets: [], nextCursor: null } }),
+    );
+    await page.goto('/g/game/assets', { waitUntil: 'domcontentloaded' });
+    const header = page.locator('.allowlist-head');
+    const back = header.getByRole('button', { name: 'Back' });
+    const heading = header.getByRole('heading', { name: 'Allowed assets' });
+    const scope = header.getByRole('button', { name: 'Asset scope' });
+    const menu = header.getByRole('button', { name: 'Menu' });
+    const assetScope = page.getByRole('group', { name: 'Which assets' });
+    const ordered = [back, heading, scope, menu];
+
+    await expect(page.locator('.studio-logo')).toBeHidden();
+    await expect(page.locator('.studio-menu-control')).toBeHidden();
+    for (const element of [...ordered, assetScope]) await expect(element).toBeVisible();
+
+    const headerBoxes = await Promise.all(ordered.map(async (element) => (await element.boundingBox())!));
+    for (let index = 1; index < headerBoxes.length; index++) {
+      const previous = headerBoxes[index - 1]!;
+      expect(headerBoxes[index]!.x).toBeGreaterThanOrEqual(previous.x + previous.width);
+    }
+    const lowestHeaderEdge = Math.max(...headerBoxes.map((box) => box.y + box.height));
+    expect((await assetScope.boundingBox())!.y).toBeGreaterThanOrEqual(lowestHeaderEdge);
+    expect(await page.locator('.allowlist-screen').boundingBox()).toMatchObject({ x: 0, y: 0, ...viewport });
+  });
 }

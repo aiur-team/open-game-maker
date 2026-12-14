@@ -46,19 +46,31 @@ if (!args.url || !args.shots || !args.out) {
   process.exit(2);
 }
 let chromium;
+let launchScoped;
+let pageExceededMemory;
 try {
-  ({ chromium } = createRequire(join(process.cwd(), 'noop.js'))('playwright'));
+  const require = createRequire(join(process.cwd(), 'noop.js'));
+  ({ chromium } = require('playwright'));
+  let verify;
+  try {
+    verify = require('@ogm/gm-verify');
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    verify = createRequire(require.resolve('@ogm/gm-cli'))('@ogm/gm-verify');
+  }
+  ({ launchScoped, pageExceededMemory } = verify);
 } catch {
-  console.error('playwright is not installed here; run from a workspace that has it (gm-verify depends on it)');
+  console.error('playwright and @ogm/gm-verify are required to run this capture');
   process.exit(2);
 }
 
 const shots = await import(pathToFileURL(resolve(args.shots)).href);
 const [width, height] = args.viewport.split('x').map(Number);
 const mime = args.grab === 'png' ? 'image/png' : 'image/jpeg';
-const browser = await chromium.launch({
+const browser = await launchScoped(chromium, {
   args: args.gpu ? ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
+try {
 const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 })).newPage();
 page.setDefaultTimeout(600000);
 page.on('pageerror', (e) => console.error('pageerror', e.message));
@@ -129,8 +141,10 @@ const cap = {
   },
 };
 
-try {
   await shots.default(cap);
+} catch (error) {
+  if (await pageExceededMemory(browser)) throw new Error('page exceeded 4 GB', { cause: error });
+  throw error;
 } finally {
   await browser.close();
 }

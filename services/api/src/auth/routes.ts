@@ -4,8 +4,8 @@ import type { Context } from 'hono';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseEmailList } from './access.js';
-import { countAllowedUsers, isAllowedEmail, roleForEmail, seedAllowList } from './allow-list.js';
-import { createAuth, type Auth } from './auth.js';
+import { countAllowedUsers, isAllowedEmail, seedAllowList, signInRoleForEmail } from './allow-list.js';
+import { createAuth, parsePreviewOrigins, type Auth } from './auth.js';
 import { loadAuthEnv, type AuthEnv } from './env.js';
 import { selectMailSender } from './mail.js';
 import { sessionResolver } from './principal.js';
@@ -19,6 +19,7 @@ const contexts = new WeakMap<AppDeps, AuthContext>();
 
 export function setup(deps: AppDeps): void {
   const env = loadAuthEnv();
+  deps.config.previewOrigins = parsePreviewOrigins(env.OGM_PREVIEW_ORIGINS);
   const mail = selectMailSender(env, deps.sqlite);
   // The sign-in allow list lives in `allowed_users`. The env lists are the one-time seed of that
   // table; after it, only the admin screen changes who may sign in. Maintainers stay an operator
@@ -43,7 +44,7 @@ export function setup(deps: AppDeps): void {
   };
   deps.registry.userDirectory ??= createUserDirectory(deps.sqlite);
   deps.registry.principalResolvers.push(
-    sessionResolver(auth, deps.sqlite, (email) => roleForEmail(deps.db, email), maintainers),
+    sessionResolver(auth, deps.sqlite, (email) => signInRoleForEmail(deps.db, email), maintainers),
   );
   deps.log({
     event: 'auth-ready',
@@ -86,6 +87,6 @@ export default new Hono<ApiBindings>()
   .post('/ws-token', (c) => {
     const user = requirePrincipal(c, ['user']);
     c.header('cache-control', 'no-store');
-    return c.json(signWsToken({ sub: user.userId, familyId: user.familyId }, context(c).env.OGM_WS_TOKEN_SECRET));
+    return c.json(signWsToken({ sub: user.userId }, context(c).env.OGM_WS_TOKEN_SECRET));
   })
   .on(['GET', 'POST'], '/*', (c) => context(c).auth.handler(c.req.raw));

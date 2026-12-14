@@ -8,8 +8,10 @@ import { authorize, type Actor } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
 
 import { copyCatalog } from '../achievements/catalog.js';
+import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
+import { findVisibleGame, gameCreatorNames, getGameAccess, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
 import type { RightsReason } from '../releases/rights.js';
@@ -57,9 +59,12 @@ function buildResponse(row: BuildRow): Build {
   };
 }
 
-function requireGame(deps: AppDeps, sourceGameId: string) {
+// A delisted game is its owner's and admin's only, so nobody else may fork it.
+function requireGame(deps: AppDeps, sourceGameId: string, actor: Actor) {
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, sourceGameId)).get();
   if (!game) throw new ForkError('game_not_found', 404);
+  if (game.delistedAt !== null && game.ownerId !== actor.userId && actor.platformRole !== 'admin')
+    throw new ForkError('game_not_found', 404);
   return game;
 }
 
@@ -131,11 +136,12 @@ export async function forkGame(
     actor: Actor;
   },
 ): Promise<ForkResult> {
-  const sourceGame = requireGame(deps, input.sourceGameId);
+  const sourceGame = requireGame(deps, input.sourceGameId, input.actor);
   const authorization = authorize(input.actor, 'game.fork', {
-    familyId: sourceGame.familyId,
     ownerId: sourceGame.ownerId,
     visibility: sourceGame.visibility,
+    releaseState: sourceGame.releaseState,
+    gameAccess: getGameAccess(deps.db, sourceGame.id, input.actor.userId),
   });
   if (!authorization.ok) throw new ForkError(authorization.reason, 403);
   if (!sourceGame.forkable) throw new ForkError('not_forkable', 403);
@@ -154,7 +160,6 @@ export async function forkGame(
   const { owner, name } = deps.config.instanceRepo;
   const game: typeof schema.games.$inferInsert = {
     id: gameId,
-    familyId: input.actor.familyId,
     ownerId: input.actor.userId,
     title,
     slug,
@@ -221,5 +226,72 @@ export async function forkGame(
     },
     build: buildResponse(build as BuildRow),
     release: null,
+  };
+}
+
+export type VariantsResult = {
+  /** The game this one was copied from, when the caller may see it. */
+  forkedFrom: { id: string; title: string } | null;
+  /** The release "Make my own version" copies: set only when the caller may fork this game now. */
+  forkReleaseId: string | null;
+  /** Whether the caller may offer a change of this copy back to its original: they made the copy and can see it. */
+  canOffer: boolean;
+  variants: Array<{ id: string; title: string; creatorName: string; published: boolean }>;
+};
+
+/**
+ * The game's variants: copies made from it. Another maker's copy shows once it has a live release that the caller may
+ * play (it is listed, or they were given access); the caller's own copies show from the start, so a maker finds the
+ * one they just made.
+ */
+/** Whether {@link forkGame} could copy this release: its build is present and its snapshot folded. */
+function forkableRelease(deps: AppDeps, gameId: string, releaseId: string): boolean {
+  try {
+    requireRelease(deps, gameId, releaseId);
+    return true;
+  } catch (error) {
+    if (error instanceof ForkError) return false;
+    throw error;
+  }
+}
+
+export function listVariants(deps: AppDeps, gameId: string, actor: Actor): VariantsResult {
+  const game = findVisibleGame(deps.db, gameId, actor);
+  const admin = actor.platformRole === 'admin';
+  const variants = listGames(deps.db, actor).filter(
+    (row) =>
+      row.forkedFromGameId === game.id && (row.publishedReleaseId !== null || row.ownerId === actor.userId || admin),
+  );
+  const names = gameCreatorNames(deps.db, variants);
+  let forkedFrom: VariantsResult['forkedFrom'] = null;
+  if (game.forkedFromGameId !== null) {
+    try {
+      const original = findVisibleGame(deps.db, game.forkedFromGameId, actor);
+      forkedFrom = { id: original.id, title: original.title };
+    } catch (error) {
+      // An original the caller cannot see stays unnamed.
+      if (!(error instanceof HttpError)) throw error;
+    }
+  }
+  const canFork =
+    game.forkable &&
+    game.publishedReleaseId !== null &&
+    forkableRelease(deps, game.id, game.publishedReleaseId) &&
+    authorize(actor, 'game.fork', {
+      ownerId: game.ownerId,
+      visibility: game.visibility,
+      releaseState: game.releaseState,
+      gameAccess: getGameAccess(deps.db, game.id, actor.userId),
+    }).ok;
+  return {
+    forkedFrom,
+    forkReleaseId: canFork ? game.publishedReleaseId : null,
+    canOffer: forkedFrom !== null && game.ownerId === actor.userId,
+    variants: variants.map((row) => ({
+      id: row.id,
+      title: row.title,
+      creatorName: names.get(row.id) ?? 'Player',
+      published: row.publishedReleaseId !== null,
+    })),
   };
 }

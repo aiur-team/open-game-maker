@@ -48,12 +48,15 @@ export function watchForNewDeploy({
   if (!running) return () => undefined;
   let lastCheck = now();
   let waiting: ReturnType<typeof setInterval> | undefined;
-  const gameRunning = () => doc.querySelector('.game-frame iframe') !== null;
+  // A deploy must not replace the library a player just resumed with a cold load.
+  // Wait until they leave it, just as we already wait for a running game.
+  const busy = () => doc.querySelector('.game-screen, .game-frame, .games-screen, .games-loading') !== null;
   const reload = (build: string) => {
-    if (gameRunning()) {
+    if (busy()) {
       waiting ??= setInterval(() => {
-        if (gameRunning()) return;
+        if (busy()) return;
         clearInterval(waiting);
+        waiting = undefined;
         reload(build);
       }, 5_000);
       return;

@@ -1,11 +1,13 @@
 import { resolve } from 'node:path';
 
 import {
+  COLLECTION_MAX,
   SHEET_MAX,
   cardById,
   isAtlasSpriteId,
   loadIndex,
   materializeAtlasSprite,
+  writeCollectionSheets,
   writeSheet,
   type ResolvedCard,
 } from '@ogm/asset-cards';
@@ -16,13 +18,24 @@ import { requireAssetsRoot } from '../../context.js';
 export const command: GmCommand = {
   name: 'assets sheet',
   summary: `labelled PNG grid of the cards' existing previews (up to ${SHEET_MAX})`,
-  usage: '<id...> [--out sheet.png]',
-  example: 'assets sheet t1:kenney-mini-dungeon/character-orc@2.0 --out orc.png',
-  flags: { out: { type: 'string', default: 'sheet.png', help: 'PNG to write' } },
+  usage: '<id...> [--out sheet.png] [--collections [--type <word>]]',
+  example: 'assets sheet <sword ids...> --collections --type swords --out swords.png',
+  flags: {
+    out: { type: 'string', default: 'sheet.png', help: 'PNG to write' },
+    collections: {
+      type: 'boolean',
+      default: false,
+      help: 'one numbered image per pack and type (<out>-<pack>-<type>.png) plus <out>.json mapping numbers to ids',
+    },
+    type: { type: 'string', help: 'with --collections: the type word for every id (default: card subkind or kind)' },
+  },
   async run(ctx, args, flags) {
+    const collections = flags.collections === true;
+    const max = collections ? COLLECTION_MAX : SHEET_MAX;
     if (args.length === 0) throw new UsageError('no card id given', 'gm assets sheet <id...>');
-    if (args.length > SHEET_MAX)
-      throw new UsageError(`at most ${SHEET_MAX} ids per sheet`, `gm assets sheet <up to ${SHEET_MAX} ids>`);
+    if (args.length > max) throw new UsageError(`at most ${max} ids per sheet`, `gm assets sheet <up to ${max} ids>`);
+    if (flags.type !== undefined && !collections)
+      throw new UsageError('--type needs --collections', 'gm assets sheet <id...> --collections --type <word>');
     const root = requireAssetsRoot(ctx);
     const index = await loadIndex(root);
     const found = args.map((id) => cardById(root, index, id) ?? { id, missing: true as const });
@@ -36,6 +49,18 @@ export const command: GmCommand = {
       }),
     );
     const out = resolve(ctx.cwd, flags.out as string);
+    if (collections) {
+      const type = flags.type as string | undefined;
+      const { legend, groups } = await writeCollectionSheets(root, cards, out, type === undefined ? {} : { type });
+      if (ctx.json) ctx.out(JSON.stringify({ legend, groups }));
+      else {
+        for (const group of groups)
+          ctx.out(`wrote ${group.file} (${group.pack} · ${group.type}: ${group.items.length} numbered)`);
+        ctx.out(`wrote ${legend} (number → id)`);
+      }
+      ctx.emit('assets.sheet', { args, out: legend, cells: cards.length });
+      return EXIT.ok;
+    }
     const { cells } = await writeSheet(root, cards, out);
     if (ctx.json) ctx.out(JSON.stringify({ out, cells }));
     else ctx.out(`wrote ${out} (${cells} cells)`);

@@ -1,0 +1,232 @@
+/* Adapted from prototypes/ogm-glass/catalogue.css and CatAnim.html. */
+.ogm-animation-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ogm-ink-ink);
+}
+.ogm-animation-stages {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr;
+}
+.ogm-animation-stages.compare {
+  grid-template-columns: 1fr 1fr;
+}
+.ogm-animation-stage {
+  position: relative;
+  height: 330px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--catalogue-animation-background);
+}
+.compare .ogm-animation-stage {
+  height: 290px;
+}
+.compare .ogm-animation-stage:nth-child(2)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--ogm-role-working);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ogm-animation-stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ogm-animation-badge {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: var(--ogm-role-working);
+  color: var(--ogm-ground-night);
+  font: 800 12px/1 var(--ogm-font-body);
+}
+.ogm-animation-rig {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  padding: 4px;
+  display: flex;
+  gap: 2px;
+  border-radius: 999px;
+}
+.ogm-animation-rig .ogm-glass-button {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+}
+.ogm-animation-rig .ogm-glass-button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ogm-role-working) 24%, transparent);
+}
+.ogm-animation-rig img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.ogm-animation-controls {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ogm-animation-transport,
+.ogm-animation-options {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ogm-animation-options {
+  gap: 6px;
+}
+.ogm-animation-transport input {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-animation-time {
+  color: var(--ogm-ink-muted);
+  font: 700 13px/1 var(--ogm-font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ogm-animation-options .ogm-animation-compare {
+  margin-left: auto;
+}
+.ogm-animation-clips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+}
+.ogm-animation-clip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 8px 6px 6px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: 700 15px/1.2 var(--ogm-font-body);
+}
+.ogm-animation-clip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ogm-role-working) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ogm-role-working) 60%, transparent);
+}
+.ogm-animation-clip img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.ogm-animation-clip-name {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-animation-clip-badge {
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: var(--ogm-role-working);
+  color: var(--ogm-ground-night);
+  font: 800 12px/1 var(--ogm-font-body);
+}
+.ogm-animation-controls .ogm-glass-button.ogm-embedded {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 12px;
+  background: var(--catalogue-control-fill);
+  color: var(--ogm-ink-ink);
+  font: 700 14px/1 var(--ogm-font-body);
+}
+.ogm-animation-controls .ogm-glass-button.ogm-embedded[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ogm-role-working) 24%, transparent);
+}
+.ogm-animation-controls .ogm-animation-transport .ogm-glass-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--ogm-role-working);
+  color: var(--ogm-ground-night);
+}
+.ogm-animation-controls .ogm-glass-slider {
+  height: 44px;
+  --ogm-component-slider-track: var(--catalogue-slider-track);
+}
+.ogm-animation-controls .ogm-glass-slider::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: calc((var(--ogm-component-slider-track-height) - 20px) / 2);
+}
+.ogm-animation-controls .ogm-glass-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+}
+.ogm-animation-clip-name small {
+  display: block;
+  color: var(--ogm-ink-muted);
+  font-size: 12px;
+}
+/* Compact layout from CatEditorAnim.html: 130 px stage beside the clip list, one transport row. */
+.ogm-animation-preview.compact {
+  gap: 10px;
+}
+.compact .ogm-animation-body {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 10px;
+}
+.compact .ogm-animation-stage {
+  height: 150px;
+}
+.compact .ogm-animation-clips {
+  height: 150px;
+}
+.compact .ogm-animation-clip {
+  flex: none;
+  min-height: 52px;
+}
+.compact .ogm-animation-transport {
+  gap: 8px;
+}
+.compact .ogm-animation-transport .ogm-glass-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+  color: var(--ogm-ink-ink);
+}
+.compact .ogm-animation-transport .ogm-glass-button:first-child {
+  width: 44px;
+  height: 44px;
+  background: var(--ogm-role-working);
+  color: var(--ogm-ground-night);
+}
+.compact .ogm-animation-transport .ogm-glass-button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ogm-role-working) 24%, transparent);
+  color: var(--ogm-ink-ink);
+}
+.compact .ogm-glass-slider {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  --ogm-component-slider-track: var(--catalogue-slider-track);
+}
+.compact .ogm-glass-slider::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: calc((var(--ogm-component-slider-track-height) - 20px) / 2);
+}
+.compact .ogm-glass-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+}

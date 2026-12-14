@@ -1,0 +1,16 @@
+{
+  "id": "mockup-options-max-3",
+  "date": "2026-12-09",
+  "quote": "okay this wasted way too many tokens let’s say 3 max for mockups",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1362#issuecomment-7555786133",
+  "scope": "all",
+  "topic": "mockup-option-count",
+  "value": "at-most-3",
+  "owner_ticket": 2258,
+  "check": {
+    "kind": "rule",
+    "id": "mockup-options-max-3"
+  },
+  "status": "active",
+  "compatible_with": ["review-option-count"]
+}

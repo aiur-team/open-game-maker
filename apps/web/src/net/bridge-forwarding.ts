@@ -47,6 +47,16 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
   };
 
   const forwardState = (next: RoomStore, previous?: RoomStore) => {
+    if (next.status === 'ended' || next.status === 'rejected') {
+      if (next.status !== previous?.status) {
+        if (next.status === 'ended') {
+          sendBridge('phase', { phase: 'ended' });
+          sendBridge('lifecycle.pause', {});
+        }
+        sendBridge('net.room.detached', {});
+      }
+      return;
+    }
     if (next.role !== undefined && next.role !== previous?.role) sendBridge('net.role', { role: next.role });
     if (next.phase !== undefined && next.phase !== previous?.phase) {
       sendBridge('phase', { phase: next.phase });

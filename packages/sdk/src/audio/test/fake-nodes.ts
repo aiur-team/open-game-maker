@@ -35,6 +35,15 @@ export class FakeGainNode extends FakeAudioNode {
   readonly gain = new FakeAudioParam();
 }
 
+export class FakeStereoPannerNode extends FakeAudioNode {
+  readonly pan = new FakeAudioParam();
+}
+
+export class FakeBiquadFilterNode extends FakeAudioNode {
+  type: string = 'lowpass';
+  readonly frequency = new FakeAudioParam();
+}
+
 export class FakeAudioBuffer {
   readonly duration: number;
   readonly numberOfChannels: number;

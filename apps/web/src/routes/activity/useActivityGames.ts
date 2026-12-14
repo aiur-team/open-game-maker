@@ -1,0 +1,74 @@
+import type { MemberJob } from '@ogm/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../lib/api/client';
+import { pollWithAccess } from '../../lib/api/poll-access';
+import { useMyJobs } from '../../features/build-chat/jobs';
+import { useAdminReviewGames } from '../../features/worker-builds/useAdminReviewGames';
+import type { WorkerBuild } from '../../features/worker-builds/BuildTracker';
+import { useSession } from '../../lib/api/session';
+import { useAdminMe } from '../admin/api';
+
+/** Whose activity this account may see: its own games, or every game for an administrator. */
+export function useActivityGames() {
+  const { data: session } = useSession();
+  const principal = useAdminMe(Boolean(session));
+  const creatorId =
+    principal.attested && principal.data?.capability === 'creator' && principal.data.platformRole !== 'qa'
+      ? session?.user.id
+      : undefined;
+  const admin = principal.data?.platformRole === 'admin' || principal.data?.platformRole === 'maintainer';
+  const allGames = useAdminReviewGames(creatorId, Boolean(creatorId && admin));
+  const jobs = useMyJobs(Boolean(creatorId));
+  const own = jobs.isError ? [] : jobs.games.filter((game) => game.ownerId === creatorId);
+  const visible: { id: string; title?: string; slug?: string | null; coverUrl?: string | null }[] = creatorId
+    ? admin
+      ? (allGames.data?.games ?? own)
+      : own
+    : [];
+  const games = visible.map(({ id, title, slug, coverUrl }) => ({ id, title: title ?? id, slug, coverUrl }));
+  return { session, creatorId, admin, allGames, jobs, games };
+}
+
+/** The jobs behind that activity: an administrator's come game by game, everyone else's are their own. */
+export function useActivityJobs(
+  games: { id: string }[],
+  { session, creatorId, allGames, jobs }: Omit<ReturnType<typeof useActivityGames>, 'admin' | 'games'>,
+) {
+  const adminJobs = useQuery({
+    queryKey: ['activity-jobs', creatorId, games.map((game) => game.id)],
+    enabled: Boolean(creatorId && allGames.data),
+    queryFn: async () => ({
+      jobs: (
+        await Promise.all(
+          games.map((game) => {
+            const path = `/jobs?gameId=${encodeURIComponent(game.id)}`;
+            return pollWithAccess(session?.session?.id, path, () => api<{ jobs: MemberJob[] }>(path));
+          }),
+        )
+      ).flatMap((page) => page.jobs),
+    }),
+    refetchInterval: 15_000,
+    retry: false,
+  });
+  const list = allGames.data ? (adminJobs.isError ? [] : (adminJobs.data?.jobs ?? [])) : jobs.jobs;
+  return { adminJobs, list };
+}
+
+export type Bucket = 'you' | 'work' | 'next';
+
+export const workerBucket = ({ state }: Pick<WorkerBuild, 'state'>): Bucket =>
+  state === 'human-review' ? 'you' : state === 'todo' || state === 'parked' || state === 'error' ? 'next' : 'work';
+
+export const jobBucket = (job: MemberJob): Bucket =>
+  ['queued', 'admitted', 'filed'].includes(job.state) ||
+  job.stage === 'parked' ||
+  job.stage === 'paused' ||
+  job.stage === 'out_of_budget'
+    ? 'next'
+    : 'work';
+
+export function countLine(buckets: readonly Bucket[]): string {
+  const working = buckets.filter((bucket) => bucket === 'work').length;
+  const you = buckets.filter((bucket) => bucket === 'you').length;
+  return [`${working} working`, you ? `${you} need${you === 1 ? 's' : ''} you` : ''].filter(Boolean).join(' · ');
+}

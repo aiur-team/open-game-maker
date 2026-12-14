@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
-import { families, games } from './accounts.js';
+import { games } from './accounts.js';
 
 export const jobs = sqliteTable(
   'jobs',
@@ -11,9 +11,6 @@ export const jobs = sqliteTable(
       .notNull()
       .references(() => games.id, { onDelete: 'cascade' }),
     branchId: text('branch_id').notNull(),
-    familyId: text('family_id')
-      .notNull()
-      .references(() => families.id, { onDelete: 'cascade' }),
     creatorId: text('creator_id').notNull(),
     kind: text('kind', { enum: ['new_game', 'feature', 'repair', 'scope'] }).notNull(),
     complexity: integer('complexity').notNull(),
@@ -38,9 +35,11 @@ export const jobs = sqliteTable(
     updatedAt: text('updated_at').notNull(),
     terminalAt: text('terminal_at'),
     releasedAt: text('released_at'),
+    /** JSON string array: why a publish job failed, one line per refused item. */
+    failureReasons: text('failure_reasons'),
   },
   (table) => [
-    index('jobs_family_state').on(table.familyId, table.state),
+    index('jobs_state').on(table.state),
     index('jobs_game_created').on(table.gameId, table.createdAt),
     uniqueIndex('jobs_aiur_ticket').on(table.aiurRepo, table.aiurIssueNumber),
     uniqueIndex('jobs_creator_idempotency').on(table.creatorId, table.idempotencyKey),

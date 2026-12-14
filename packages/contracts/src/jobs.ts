@@ -34,6 +34,10 @@ export const JobPlan = z.object({
     .max(12),
 });
 export const Reservation = z.object({ amountMicroUsd: MicroUsd, sizeClass: SizeClass, confidence: Confidence });
+// Members (anyone without admin.budget.set) see the instance's friendly unit, never micro-dollars (core#2323).
+// Admins get the admin shape plus these unit fields, so one web reader serves both audiences.
+export const Units = z.number().nonnegative();
+export const MemberReservation = Reservation.omit({ amountMicroUsd: true });
 export const JobStage = z.enum([
   'queued_ogm',
   'waiting_capacity',
@@ -76,11 +80,17 @@ export const AllowanceExceeded = z.object({
   // energy_limit_reached: the instance Energy window the build doesn't fit (#598).
   window: z.enum(['day', 'week', 'month']).optional(),
 });
+export const MemberCreateJobAccepted = CreateJobAccepted.extend({
+  reservation: MemberReservation,
+  reservationUnits: Units,
+});
+export const MemberAllowanceExceeded = AllowanceExceeded.omit({ remainingMicroUsd: true }).extend({
+  remainingUnits: Units,
+});
 export const Job = z.object({
   id: Id,
   gameId: Id,
   branchId: z.string(),
-  familyId: Id,
   creatorId: Id,
   kind: JobKind,
   complexity: z.number().int(),
@@ -100,12 +110,32 @@ export const Job = z.object({
   createdAt: IsoTime,
   updatedAt: IsoTime,
   terminalAt: IsoTime.nullable(),
+  failureReasons: z.array(z.string()).optional(),
   stage: JobStage.optional(),
   stageText: z.string().optional(),
   phase: z.enum(['brainstorm', 'plan', 'work', 'review']).optional(),
   progressPercent: z.number().int().min(0).max(100).optional(),
   openRequestCount: z.number().int().nonnegative().optional(),
+  position: z.number().int().positive().optional(),
 });
+export const MemberJob = Job.omit({ hardCapMicroUsd: true, usageMicroUsd: true, aiurSpendCapMicroUsd: true }).extend({
+  reservation: MemberReservation,
+  reservationUnits: Units,
+  usageUnits: Units,
+  reservationUsedPercent: z.number().int().nonnegative().nullable().optional(),
+});
+
+/** Daemon configuration visible in an authorized job's settings sheet. */
+export type JobModelSettings = {
+  configuredRoutes:
+    | {
+        position: number;
+        backend: string;
+        model: string | null;
+        effort: string | null;
+      }[]
+    | null;
+};
 // The words OGM-076/079 display verbatim; `paused` reads JOB_WAITING_FOR_ANSWER while aiur holds a decision.
 export const JOB_STAGE_WORDS = {
   queued_ogm: 'Waiting for a free slot',
@@ -123,7 +153,7 @@ export const JOB_STAGE_WORDS = {
   cancelled: 'Stopped',
 } as const satisfies Record<z.infer<typeof JobStage>, string>;
 export const JOB_WAITING_FOR_ANSWER = 'Waiting for your answer';
-export const JobTokenClaims = z.object({ jobId: Id, gameId: Id, familyId: Id, exp: z.number().int() }); // bearer "gmj1.<b64url json>.<b64url hmac>"
+export const JobTokenClaims = z.object({ jobId: Id, gameId: Id, exp: z.number().int() }); // bearer "gmj1.<b64url json>.<b64url hmac>"
 
 export type JobKind = z.infer<typeof JobKind>;
 export type JobState = z.infer<typeof JobState>;
@@ -136,6 +166,10 @@ export type CreateJobRequest = z.infer<typeof CreateJobRequest>;
 export type CreateJobAccepted = z.infer<typeof CreateJobAccepted>;
 export type AllowanceExceeded = z.infer<typeof AllowanceExceeded>;
 export type Job = z.infer<typeof Job>;
+export type MemberReservation = z.infer<typeof MemberReservation>;
+export type MemberCreateJobAccepted = z.infer<typeof MemberCreateJobAccepted>;
+export type MemberAllowanceExceeded = z.infer<typeof MemberAllowanceExceeded>;
+export type MemberJob = z.infer<typeof MemberJob>;
 export type JobStage = z.infer<typeof JobStage>;
 export type JobTokenClaims = z.infer<typeof JobTokenClaims>;
 
@@ -144,5 +178,8 @@ export const jobsSchemas = {
   'jobs.create-job.accepted.v1': CreateJobAccepted,
   'jobs.create-job.402.v1': AllowanceExceeded,
   'jobs.job.v1': Job,
+  'jobs.member-create-job.accepted.v1': MemberCreateJobAccepted,
+  'jobs.member-create-job.402.v1': MemberAllowanceExceeded,
+  'jobs.member-job.v1': MemberJob,
   'jobs.token-claims.v1': JobTokenClaims,
 } satisfies Record<string, z.ZodType>;

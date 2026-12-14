@@ -1,6 +1,12 @@
 # Helpers for deploy.sh: step timings, an input-hash cache for the slow asset builds, the CI typecheck lookup and
 # the post-upload attention line. Sourced, never run.
 
+# Write the public identity used to detect deployments during long QA runs.
+write_build_marker() {
+  [[ $2 =~ ^[0-9a-f]{40}$ ]] || return 1
+  printf '{"sha":"%s"}\n' "$2" > "$1/ogm-build.json"
+}
+
 # Run one step and log its wall time: `timed <name> <command...>`.
 timed() {
   local name="$1" started status=0
@@ -73,14 +79,50 @@ ci_typechecked() {
   [[ "$passed" =~ ^[1-9][0-9]*$ ]]
 }
 
-# Append one line to the Executor's attention file: $OGM_QA_ATTENTION, else the path ogm-qa-review-hook remembered.
-report_attention() {
-  local attention="${OGM_QA_ATTENTION:-}" remembered="${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}/attention-path"
+# The id of the serving deploy for rollback, empty for a new site, or status 2 if publishing is locked.
+netlify_published_deploy() {
+  local id
+  id="$(timeout 60 netlify api getSite --data "{\"site_id\":\"$1\"}" | node -e '
+    const site = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    const id = site?.published_deploy?.id;
+    if (site?.published_deploy?.locked === true) process.exitCode = 2;
+    else if (typeof id === "string" && /^[0-9a-f]{24}$/.test(id)) process.stdout.write(id);
+    else if (typeof site?.id !== "string" || site.published_deploy != null) process.exitCode = 1;
+  ' 2>/dev/null)" || return $?
+  printf '%s' "$id"
+}
+
+# Publish an earlier deploy again; it is already built and uploaded, so nothing is rebuilt.
+netlify_restore_deploy() {
+  [[ "$2" =~ ^[0-9a-f]{24}$ ]] || return 1
+  timeout 120 netlify api restoreSiteDeploy --data "{\"site_id\":\"$1\",\"deploy_id\":\"$2\"}" >/dev/null
+}
+
+web_deploy_attention_path() {
+  local attention="${HS_ATTENTION:-${OGM_QA_ATTENTION:-}}" remembered="${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}/attention-path"
+  if [[ -z "$attention" && -n "${OGM_EXECUTOR_DIR:-}" && -f "$OGM_EXECUTOR_DIR/.attention-file" ]]; then
+    IFS= read -r attention <"$OGM_EXECUTOR_DIR/.attention-file" || :
+  fi
   if [[ -z "$attention" && -f "$remembered" ]]; then
     IFS= read -r attention <"$remembered" || :
   fi
+  printf '%s' "$attention"
+}
+
+# Append one line to the configured or remembered Executor attention file.
+report_attention() {
+  local attention
+  attention=$(web_deploy_attention_path)
   printf 'deploy: %s\n' "$1" >&2
   if [[ -n "$attention" ]]; then
     printf '%s web deploy: %s\n' "$(date -u +%FT%TZ)" "$1" >>"$attention"
   fi
+}
+
+# The commit recorded for a deploy must identify the source actually used for the build.
+source_unchanged() {
+  local root="$1" sha="$2" current dirty
+  current="$(git -C "$root" rev-parse HEAD)" || return 1
+  dirty="$(git -C "$root" status --porcelain --untracked-files=all)" || return 1
+  [[ "$current" == "$sha" && -z "$dirty" ]]
 }

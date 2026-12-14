@@ -12,11 +12,19 @@ const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-gam
 const cli = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 
 it('fails gm check for stretched art and passes the same art as a nine-slice', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'gm-distortion-game-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'gm-distortion-game-'));
+  const root = join(workspace, 'games', 'distortion');
   try {
+    mkdirSync(root, { recursive: true });
     cpSync(fixture, join(root, 'source'), { recursive: true });
     mkdirSync(join(root, 'src'));
-    writeFileSync(join(root, 'gm.manifest.json'), JSON.stringify({ playArea: { disabled: true, tap: 'Play>Next' } }));
+    writeFileSync(
+      join(root, 'gm.manifest.json'),
+      JSON.stringify({
+        playArea: { disabled: true, tap: 'Play>Next' },
+        inputs: { actions: {}, controls: { gameplay: { layout: 'tap', buttons: [] } } },
+      }),
+    );
     writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { build: 'node build.cjs' } }));
     writeFileSync(join(root, 'build.cjs'), "require('node:fs').cpSync('source', 'dist', { recursive: true });");
     writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { noEmit: true }, include: ['src'] }));
@@ -40,23 +48,23 @@ it('fails gm check for stretched art and passes the same art as a nine-slice', a
     const check = () =>
       exec(process.execPath, [cli, 'check', '--json'], {
         cwd: root,
-        env: { ...process.env, GM_VERIFY_SOFTWARE_GL: '1', XDG_RUNTIME_DIR: root },
+        env: { ...process.env, GM_VERIFY_SOFTWARE_GL: '1', XDG_RUNTIME_DIR: workspace },
         timeout: 600_000,
       });
     const writeJourney = (art: string) => {
       writeFileSync(
         htmlPath,
-        html.replace('Bridge fixture</div>', 'Bridge fixture<button id="journey-play">Play</button></div>'),
+        html.replace('Bridge fixture</div>', '<button id="journey-play" style="font-size:16px">Play</button></div>'),
       );
       writeFileSync(
         join(root, 'source/fixture.js'),
-        `${script}\ndocument.querySelector('#journey-play').onclick = () => setTimeout(() => { const panel = document.createElement('div'); panel.innerHTML = ${JSON.stringify(`<button id="journey-next">Next</button>${art}`)}; document.querySelector('#canvas').append(panel); panel.querySelector('#journey-next').onclick = () => panel.remove(); }, 1800);`,
+        `${script}\ndocument.querySelector('#journey-play').onclick = () => setTimeout(() => { const panel = document.createElement('div'); panel.innerHTML = ${JSON.stringify(`<button id="journey-next" style="font-size:16px">Next</button>${art}`)}; document.querySelector('#canvas').append(panel); panel.querySelector('#journey-next').onclick = () => panel.remove(); }, 1800);`,
       );
     };
     writeJourney('<img id="button-art" src="button.png" style="width:30px;height:30px">');
     mkdirSync(join(root, 'dist'));
     writeFileSync(join(root, 'dist/index.html'), 'published sentinel');
-    git('init', '-q');
+    git('init', '-q', workspace);
     git('add', '.');
     git('commit', '-qm', 'fixture');
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -74,6 +82,6 @@ it('fails gm check for stretched art and passes the same art as a nine-slice', a
     expect(JSON.parse(passed.stdout).ok).toBe(true);
     expect(readFileSync(join(root, 'dist/index.html'), 'utf8')).toBe('published sentinel');
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(workspace, { recursive: true, force: true });
   }
 }, 1_300_000);

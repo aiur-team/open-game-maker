@@ -1,0 +1,12 @@
+{
+  "id": "playable-gameplay-reviews",
+  "date": "2026-12-02",
+  "quote": "“playable once prototype lands” means i can’t weigh in on this",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1748",
+  "scope": "all",
+  "topic": "playable-gameplay-reviews",
+  "value": "published-play-link",
+  "owner_ticket": 1748,
+  "check": { "kind": "rule", "id": "playable-gameplay-reviews" },
+  "status": "active"
+}

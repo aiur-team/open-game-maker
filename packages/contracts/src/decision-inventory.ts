@@ -5,11 +5,40 @@ const DecisionOption = z
     label: z.string().trim().min(1),
     media: z.string().trim().min(1).optional(),
     media_needed: z.string().trim().min(1).optional(),
+    playable: z.string().trim().min(1).optional(),
   })
   .strict()
   .refine((option) => Number(option.media !== undefined) + Number(option.media_needed !== undefined) === 1, {
     message: 'each option needs exactly one of media or media_needed',
   });
+
+/**
+ * Parts or regions of an approved screen the creator excused from `gm design parity` (#2144), e.g. "use existing blobs
+ * and faces". `quote` is his own words and must appear in the decision's recorded answer; a region is in CSS pixels at
+ * one viewport size.
+ */
+export const ParityException = z
+  .object({
+    screen: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+    parts: z.array(z.string().trim().min(1)).min(1).optional(),
+    regions: z
+      .array(
+        z
+          .object({
+            size: z.string().regex(/^\d{2,4}x\d{2,4}$/),
+            x: z.number().nonnegative(),
+            y: z.number().nonnegative(),
+            w: z.number().positive(),
+            h: z.number().positive(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .optional(),
+    quote: z.string().trim().min(1),
+  })
+  .strict()
+  .refine((exception) => exception.parts || exception.regions, { message: 'name parts or regions' });
 
 export const CreatorDecision = z
   .object({
@@ -20,16 +49,23 @@ export const CreatorDecision = z
       .nullable()
       .optional(),
     area: z.string().trim().min(1).max(120),
+    kind: z.enum(['media', 'gameplay', 'rules', 'feel', 'controls', 'confirmation', 'verdict']).optional(),
+    play_link: z.string().trim().min(1).optional(),
     question: z.string().trim().min(1).max(120),
     why: z.string().trim().min(1).max(500),
-    options: z.array(DecisionOption).min(2),
+    options: z.array(DecisionOption),
     recommendation: z.string().trim().min(1),
     sources: z.array(z.string().trim().min(1)),
     phase: z.enum(['mock', 'prototype', 'build', 'polish']).optional(),
     ticket: z.number().int().positive().nullable(),
     status: z.enum(['open', 'asked', 'answered', 'defaulted']),
-    answer: z.string().trim().min(1).nullable(),
-    answered_at: z.string().datetime({ offset: true }).nullable(),
+    answer: z.string().trim().min(1).nullable().default(null),
+    answered_at: z
+      .union([z.string().datetime({ offset: true }), z.iso.date()])
+      .nullable()
+      .default(null),
+    /* Where a chat, ticket or voice answer was said (#2151): a link to the creator's message; `answer` holds their words. */
+    answer_source: z.string().trim().min(1).optional(),
     /* What an approved round left to build on (#1311): files, the generator that made them, and how to reuse them. */
     reuse: z
       .object({
@@ -39,12 +75,14 @@ export const CreatorDecision = z
       })
       .strict()
       .optional(),
+    parity_exception: ParityException.optional(),
   })
-  .strict()
+  .passthrough()
   .superRefine((entry, ctx) => {
-    if (!entry.options.some((option) => entry.recommendation.startsWith(`${option.label}:`)))
-      ctx.addIssue({ code: 'custom', path: ['recommendation'], message: 'must name an option and rationale' });
-    if (entry.status === 'asked' && entry.options.some((option) => !option.media))
+    const legacy = typeof entry.mode === 'string';
+    if (!legacy && entry.options.length < (entry.status === 'answered' ? 1 : 2))
+      ctx.addIssue({ code: 'custom', path: ['options'], message: 'decision needs more options' });
+    if (!legacy && entry.status === 'asked' && entry.options.some((option) => !option.media))
       ctx.addIssue({ code: 'custom', path: ['options'], message: 'asked decisions need media on every option' });
     if (entry.status === 'answered' && (!entry.answer || !entry.answered_at))
       ctx.addIssue({ code: 'custom', path: ['answer'], message: 'answered decisions need answer and answered_at' });
@@ -56,6 +94,15 @@ export const CreatorDecision = z
     const noteOnlyAnswer = entry.status === 'answered' && entry.answer !== null && !optionAnswer;
     if (entry.answer && !optionAnswer && !noteOnlyAnswer)
       ctx.addIssue({ code: 'custom', path: ['answer'], message: 'must match an option label' });
+    if (
+      entry.parity_exception &&
+      (entry.status !== 'answered' || !entry.answer?.includes(entry.parity_exception.quote))
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['parity_exception', 'quote'],
+        message: "a parity exception needs the creator's quote in an answered decision",
+      });
   });
 
 export const DecisionInventory = z.array(CreatorDecision).superRefine((inventory, ctx) => {
@@ -67,7 +114,21 @@ export const DecisionInventory = z.array(CreatorDecision).superRefine((inventory
 });
 
 export type CreatorDecision = z.infer<typeof CreatorDecision>;
+export type ParityException = z.infer<typeof ParityException>;
 export type DecisionInventory = z.infer<typeof DecisionInventory>;
+
+/** Questions in one first-playable plan must have one stable owner. */
+export function duplicateDecisionQuestions(inventory: DecisionInventory): { first: string; second: string }[] {
+  const seen = new Map<string, string>();
+  const duplicates: { first: string; second: string }[] = [];
+  for (const entry of inventory) {
+    const key = `${entry.area.trim().toLowerCase()}\u0000${entry.question.trim().toLowerCase()}`;
+    const first = seen.get(key);
+    if (first) duplicates.push({ first, second: entry.id });
+    else seen.set(key, entry.id);
+  }
+  return duplicates;
+}
 
 export const decisioninventorySchemas = {
   'decision-inventory.v1': DecisionInventory,

@@ -1,19 +1,28 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import {
   controlDeclSchema,
   type ControlDecl,
   type EditorCommand,
+  type DesignDoc,
   type GameManifest,
   type PlacementResult,
 } from '@ogm/contracts/browser';
 
+import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
+import { CatalogueIcon, GlassButton, GlassOrb, GlassSheet, type AssetBrowserItem } from '../../components/glass';
 import type { EditorSessionState } from './session';
+import { DevPanelHost, type PanelChange } from './DevPanelHost';
+import type { ArenaControls } from './arena';
 import { HintStrip } from './HintStrip';
-import { Inspector } from './Inspector';
+import { Inspector, controlContext, type ControlContext } from './Inspector';
+import { EditorAssetPicker } from './EditorAssetPicker';
+import { EditorAssetPickerOverlay, useCloseWhenAssetSlotUnavailable } from './EditorAssetPickerOverlay';
+import { editorAssetCatalogueUrl } from './asset-picker-navigation';
 import type { InstanceCountChange } from './instanceCount';
 import { Palette } from './Palette';
+import { usePanelNavigation } from './panel-navigation';
 import { Rail } from './Rail';
 import { loadSnapPrefs, saveSnapPrefs, type SnapPrefs } from './SnapPrefs';
 import { Tools } from './Tools';
@@ -22,10 +31,27 @@ import './editor.css';
 
 type EditorChromeProps = {
   gameId: string;
+  gameName?: string;
+  gameImage?: string;
   manifest: GameManifest;
   session: EditorSessionState;
+  agentEditDisabledReason?: string;
+  designRequestDisabledReason?: string;
+  placementDisabledReason?: string;
   sceneryAssets?: readonly { id: string; sha256: string; url: string }[];
   buildPinnedAssets?: boolean;
+  defaults?: DesignDoc;
+  propertyDefaults?: DesignDoc;
+  baselineReady?: boolean;
+  overrideKeys?: string[];
+  baselineError?: string;
+  onPanelAction?(id: string): void;
+  arena?: ArenaControls;
+  onPanelRevert?(changes: readonly PanelChange[]): void;
+  onPanelSave?(changes: readonly PanelChange[]): void;
+  panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
+  captureLook?(): Promise<string | undefined>;
+  compareRoot?: HTMLElement | null;
   onCommand(command: EditorCommand): void;
   onTool(tool: string): void;
   onUndo(): void;
@@ -35,16 +61,39 @@ type EditorChromeProps = {
   onInstanceCount(change: InstanceCountChange): Promise<PlacementResult>;
   onSelection?(ids: string[]): void;
   onCanvasChange?(value: { prefab?: string; snap: SnapPrefs }): void;
+  onAttachAssets?(assets: readonly AssetBrowserItem[]): void;
   onRequestLight?(preset: 'warm-forest' | 'night' | 'cave'): void;
+  requestedAssetSlot?: { controlId: string; entityId?: string };
+  onAssetSlotRestored?(): void;
+  onCatalogueNavigate?(path: string): void;
+  editorSearch?: string;
+  suspendEditorPortals?: boolean;
 };
 
 export function EditorChrome({
   gameId,
+  gameName,
+  gameImage,
   manifest,
   session,
+  agentEditDisabledReason,
+  designRequestDisabledReason,
+  placementDisabledReason,
   sceneryAssets,
   buildPinnedAssets,
   onCommand,
+  defaults,
+  propertyDefaults,
+  baselineReady = true,
+  overrideKeys,
+  baselineError,
+  onPanelAction,
+  arena,
+  onPanelRevert,
+  onPanelSave,
+  panelState,
+  captureLook,
+  compareRoot,
   onTool,
   onUndo,
   onRedo,
@@ -53,7 +102,13 @@ export function EditorChrome({
   onInstanceCount,
   onSelection,
   onCanvasChange,
+  onAttachAssets,
   onRequestLight,
+  requestedAssetSlot,
+  onAssetSlotRestored,
+  onCatalogueNavigate,
+  editorSearch,
+  suspendEditorPortals = false,
 }: EditorChromeProps) {
   const [category, setCategory] = useState(
     () =>
@@ -64,7 +119,69 @@ export function EditorChrome({
   const [pickedPrefab, setPickedPrefab] = useState<string>();
   const [snap, setSnap] = useState<SnapPrefs>(() => loadSnapPrefs(gameId, manifest.grid?.size ?? 1));
   const [toolsTarget, setToolsTarget] = useState<HTMLElement | null>(null);
-  const controls = useMemo(() => manifestControls(manifest), [manifest]);
+  const [assetSlot, setAssetSlot] = useState<{
+    context: ControlContext;
+    entityId?: string;
+    opener?: HTMLButtonElement;
+  }>();
+  const restoredAssetSlot = useRef<string | undefined>(undefined);
+  const [addingAssets, setAddingAssets] = useState(false);
+  const closeAssetPicker = useCallback(() => {
+    setAddingAssets(false);
+    setAssetSlot(undefined);
+  }, []);
+  useCloseWhenAssetSlotUnavailable(suspendEditorPortals ? undefined : assetSlot?.opener, closeAssetPicker);
+  const { openChat } = usePanelNavigation();
+  const allControls = useMemo(() => manifestControls(manifest), [manifest]);
+  const controls = useMemo(
+    () =>
+      allControls.filter(
+        (control) => !['scenery.lighting', 'scenery.terrain', 'scenery.backdrop'].includes(control.id),
+      ),
+    [allControls],
+  );
+  useEffect(() => {
+    if (!requestedAssetSlot) {
+      restoredAssetSlot.current = undefined;
+      return;
+    }
+    const key = JSON.stringify([requestedAssetSlot.controlId, requestedAssetSlot.entityId]);
+    if (restoredAssetSlot.current === key) return;
+    restoredAssetSlot.current = key;
+    const control = controls.find((candidate) => candidate.id === requestedAssetSlot.controlId);
+    const entity =
+      requestedAssetSlot.entityId && Object.hasOwn(session.doc.entities, requestedAssetSlot.entityId)
+        ? session.doc.entities[requestedAssetSlot.entityId]
+        : undefined;
+    if (!session.readOnly && control?.widget.kind === 'asset') {
+      const context = controlContext(control, session.doc, entity);
+      if (context) {
+        if (entity && control.scope !== 'global') {
+          session.setSelection([entity.id]);
+          onSelection?.([entity.id]);
+        }
+        setAssetSlot((previous) => ({
+          context,
+          entityId: entity?.id,
+          opener:
+            previous?.context.control.id === control.id &&
+            (control.scope === 'global' || previous.entityId === entity?.id)
+              ? previous.opener
+              : undefined,
+        }));
+      }
+    }
+    onAssetSlotRestored?.();
+  }, [requestedAssetSlot, controls, session, onSelection, onAssetSlotRestored]);
+  const assetEntity =
+    assetSlot?.entityId && Object.hasOwn(session.doc.entities, assetSlot.entityId)
+      ? session.doc.entities[assetSlot.entityId]
+      : undefined;
+  useEffect(() => {
+    if (session.readOnly) closeAssetPicker();
+  }, [session.readOnly, closeAssetPicker]);
+  const liveAssetContext = assetSlot && controlContext(assetSlot.context.control, session.doc, assetEntity);
+  const assetOverlayHost = assetSlot?.opener?.closest<HTMLElement>('[data-editor-asset-overlay-host]');
   const palette = useMemo(() => {
     if (!session.doc.globals['scenery.backdrop'] || !sceneryAssets) return manifest.palette;
     const images = sceneryAssets.filter((asset) => /\.(png|jpe?g|webp)(?:\?|$)/i.test(asset.url));
@@ -122,7 +239,18 @@ export function EditorChrome({
       doc={session.doc}
       selectedIds={session.selection}
       controls={controls}
+      editDisabledReason={designRequestDisabledReason}
       onCommand={onCommand}
+      onPickAsset={
+        session.readOnly
+          ? undefined
+          : (context, opener) =>
+              setAssetSlot({
+                context,
+                entityId: session.selection.find((id) => Object.hasOwn(session.doc.entities, id)),
+                opener,
+              })
+      }
       onDelete={onDelete}
       onDuplicate={onDuplicate}
       onInstanceCount={onInstanceCount}
@@ -134,6 +262,125 @@ export function EditorChrome({
   );
   return (
     <div className="editor-chrome">
+      {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext ? (
+        addingAssets ? (
+          createPortal(
+            <div
+              className="editor-asset-browser-overlay"
+              data-editor-asset-overlay
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || event.defaultPrevented) return;
+                event.stopPropagation();
+                setAddingAssets(false);
+              }}
+            >
+              <GlassOrb
+                className="editor-asset-browser-back"
+                aria-label="Back to the editor"
+                autoFocus
+                onClick={() => setAddingAssets(false)}
+              >
+                <CatalogueIcon name="back" size={18} />
+              </GlassOrb>
+              <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label="Add assets">
+                <AssetBrowser
+                  surface="picks"
+                  game={{ id: gameId, name: gameName ?? 'Game', image: gameImage }}
+                  use="in-game"
+                  onAttach={
+                    onAttachAssets && !agentEditDisabledReason
+                      ? (items) => {
+                          onAttachAssets(items);
+                          closeAssetPicker();
+                          openChat?.();
+                        }
+                      : undefined
+                  }
+                />
+              </GlassSheet>
+            </div>,
+            assetOverlayHost ?? document.body,
+          )
+        ) : (
+          <EditorAssetPickerOverlay
+            key={JSON.stringify([
+              liveAssetContext.control.id,
+              liveAssetContext.targets === 'global' ? null : assetSlot.entityId,
+            ])}
+            opener={assetSlot.opener}
+            host={assetOverlayHost ?? document.body}
+            onClose={closeAssetPicker}
+          >
+            <EditorAssetPicker
+              gameId={gameId}
+              context={liveAssetContext}
+              addDisabled={session.ephemeral || session.saved !== 'saved'}
+              onAdd={() => {
+                if (!onCatalogueNavigate) {
+                  setAddingAssets(true);
+                  return;
+                }
+                onCatalogueNavigate(
+                  editorAssetCatalogueUrl(
+                    gameId,
+                    liveAssetContext,
+                    assetSlot.entityId,
+                    editorSearch ?? window.location.search,
+                  ),
+                );
+              }}
+              onUndo={() => {
+                onUndo();
+                closeAssetPicker();
+              }}
+              onSwap={(value) => {
+                onCommand({
+                  op: 'set',
+                  control: liveAssetContext.control.id,
+                  targets: liveAssetContext.targets,
+                  value,
+                });
+                closeAssetPicker();
+              }}
+            />
+          </EditorAssetPickerOverlay>
+        )
+      ) : null}
+      {manifest.editorPanels && defaults && onPanelAction && onPanelRevert && onPanelSave
+        ? createPortal(
+            <div hidden={suspendEditorPortals}>
+              <DevPanelHost
+                panels={manifest.editorPanels}
+                panelState={panelState}
+                controls={allControls}
+                doc={session.doc}
+                shipped={defaults}
+                propertyBaseline={propertyDefaults ?? defaults}
+                overrideKeys={overrideKeys}
+                selectedIds={session.selection}
+                readOnly={session.readOnly}
+                saving={
+                  !baselineReady ||
+                  session.saved === 'saving' ||
+                  session.saved === 'retrying' ||
+                  (!session.ephemeral && session.saved !== 'saved')
+                }
+                saveDisabled={session.ephemeral}
+                agentEditDisabledReason={agentEditDisabledReason}
+                error={session.error ?? baselineError}
+                onCommand={onCommand}
+                onInstanceCount={onInstanceCount}
+                onAction={onPanelAction}
+                arena={arena}
+                onRevert={onPanelRevert}
+                onSave={onPanelSave}
+                captureLook={captureLook}
+                compareRoot={compareRoot}
+              />
+            </div>,
+            document.body,
+          )
+        : null}
       <Rail
         categories={palette.categories}
         items={palette.items}
@@ -151,6 +398,9 @@ export function EditorChrome({
           sceneryAssets={sceneryAssets}
           buildPinnedAssets={buildPinnedAssets}
           onCategory={setCategory}
+          pickDisabledReason={(prefab) =>
+            prefab.startsWith('scenery-backdrop:') ? designRequestDisabledReason : placementDisabledReason
+          }
           onPick={(prefab) => {
             if (prefab.startsWith('scenery-backdrop:')) {
               setPickedPrefab(undefined);
@@ -192,26 +442,27 @@ export function EditorChrome({
               ['cave', 'Cave'],
             ] as const
           ).map(([preset, label]) => (
-            <button
+            <GlassButton
               key={preset}
-              type="button"
-              disabled={session.readOnly && !onRequestLight}
+              size="sm"
+              disabled={Boolean(designRequestDisabledReason) || (session.readOnly && !onRequestLight)}
+              title={designRequestDisabledReason}
               onClick={() =>
                 onRequestLight ? onRequestLight(preset) : void session.submit(sceneryLightIntent(session.doc, preset))
               }
             >
               {label}
-            </button>
+            </GlassButton>
           ))}
         </div>
       ) : null}
       <div className="editor-inspector-stack">
         {toolsTarget ? (
           createPortal(
-            <>
+            <div hidden={suspendEditorPortals}>
               {tools}
               {inspector}
-            </>,
+            </div>,
             toolsTarget,
           )
         ) : (
@@ -229,10 +480,11 @@ export function EditorChrome({
 function manifestControls(manifest: GameManifest): ControlDecl[] {
   const value = (manifest as GameManifest & { controls?: unknown }).controls;
   if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
   return value.flatMap((candidate) => {
     const parsed = controlDeclSchema.safeParse(candidate);
-    return parsed.success && !['scenery.lighting', 'scenery.terrain', 'scenery.backdrop'].includes(parsed.data.id)
-      ? [parsed.data]
-      : [];
+    if (!parsed.success || seen.has(parsed.data.id)) return [];
+    seen.add(parsed.data.id);
+    return [parsed.data];
   });
 }

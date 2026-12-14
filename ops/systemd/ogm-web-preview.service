@@ -1,0 +1,23 @@
+# OGM internal app preview (#1660): the staged app on 127.0.0.1, tailnet-only through ogm-ingress.sh. Installed by
+# ops/bin/ogm-host-setup.sh (replaces @REPO@) but not enabled by it: `systemctl --user enable --now ogm-web-preview`
+# after the first `ogm-web-preview build`. Logs: journalctl --user -u ogm-web-preview -f
+[Unit]
+Description=OGM internal app preview
+After=network-online.target ogm-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Slice=ogm-prod.slice
+CPUWeight=20
+Environment=OGM_REPO=@REPO@
+ExecStart=@REPO@/ops/bin/ogm-web-preview serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+KillMode=mixed
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

@@ -11,3 +11,9 @@ it('tells the shell to hide the Pause control on a game menu and show it again i
     ['host.pause.visible', { visible: true }],
   ]);
 });
+
+it('requests the host pause menu', () => {
+  const send = vi.fn();
+  new SdkHostApi(send, vi.fn()).requestPause();
+  expect(send).toHaveBeenCalledWith('host.pause', {});
+});

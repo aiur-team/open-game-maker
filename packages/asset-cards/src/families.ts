@@ -1,19 +1,20 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { z } from 'zod';
 
-import type { StyleShowcase } from '@ogm/contracts';
+import type { PackUseTag, StyleShowcase } from '@ogm/contracts';
 
 import type { CardIndex, ResolvedCard } from './types.js';
 
 export type { StyleShowcase } from '@ogm/contracts';
 
-/** C3 §4 `style_family` ids that are families (`photoreal` and `any` never are). */
+/** C3 §4 `style_family` ids represented in the family registry. */
 export const STYLE_FAMILY_IDS = [
   'chunky-low-poly',
   'detailed-low-poly',
   'simple-low-poly',
+  'photoreal',
   'pixel-art',
   'flat-cartoon',
   'isometric-2d',
@@ -55,6 +56,7 @@ export type StyleSet = {
   traits: StyleSetTraits;
   packs: StyleSetPack[];
   previews?: StyleSetPreviews;
+  showcase_pack?: string;
 };
 
 export type StyleFamily = {
@@ -79,7 +81,7 @@ export type StyleFamilyApi = {
   views: PovId[];
   creationChoice: boolean;
   coverage: Coverage;
-  packs: { id: string; name: string; thumbnailUrl: string | null; aiGenerated: boolean }[];
+  packs: (CatalogPackApi & { tags: PackUseTag[] })[];
   sets: {
     id: string;
     label: string;
@@ -87,9 +89,19 @@ export type StyleFamilyApi = {
     vendors: string[];
     traits: StyleSetTraits;
     requiresPrivateRepository: boolean;
-    packs: { id: string; name: string; thumbnailUrl: string | null; aiGenerated: boolean; compatibleWith: string[] }[];
+    packs: (CatalogPackApi & { tags: PackUseTag[]; compatibleWith: string[] })[];
     showcase?: StyleShowcase;
+    showcasePack?: string;
   }[];
+};
+
+export type CatalogPackApi = {
+  id: string;
+  name: string;
+  thumbnailId: string | null;
+  aiGenerated: boolean;
+  cameras?: string[];
+  settings?: string[];
 };
 
 const coverageSchema = z.strictObject(
@@ -134,22 +146,28 @@ const styleSetPreviewsSchema = z
       ctx.addIssue({ code: 'custom', message: 'set still and loop previews must name the same worlds' });
   });
 
-const styleSetSchema = z.strictObject({
-  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  label: z.string().min(1),
-  picker_families: z.array(z.enum(STYLE_FAMILY_IDS)).min(1).optional(),
-  vendors: z.array(z.string().min(1)).min(1),
-  traits: styleSetTraitsSchema,
-  packs: z
-    .array(
-      z.strictObject({
-        id: z.string().min(1),
-        compatible_with: z.array(z.string().min(1)).min(1).optional(),
-      }),
-    )
-    .min(1),
-  previews: styleSetPreviewsSchema.optional(),
-});
+const styleSetSchema = z
+  .strictObject({
+    id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    label: z.string().min(1),
+    picker_families: z.array(z.enum(STYLE_FAMILY_IDS)).min(1).optional(),
+    vendors: z.array(z.string().min(1)).min(1),
+    traits: styleSetTraitsSchema,
+    packs: z
+      .array(
+        z.strictObject({
+          id: z.string().min(1),
+          compatible_with: z.array(z.string().min(1)).min(1).optional(),
+        }),
+      )
+      .min(1),
+    previews: styleSetPreviewsSchema.optional(),
+    showcase_pack: z.string().min(1).optional(),
+  })
+  .refine((set) => !set.showcase_pack || set.packs.some((pack) => pack.id === set.showcase_pack), {
+    message: 'showcase pack must belong to the set',
+    path: ['showcase_pack'],
+  });
 
 /** C2 §2: a family is offered at creation only when it has characters, environment and props. */
 export const StyleFamilySchema = z
@@ -170,7 +188,7 @@ export const StyleFamilySchema = z
     path: ['creation_choice'],
   });
 
-/** The file: exactly the seven families, each once, and every pack in at most one family. */
+/** The file: exactly the registered families, each once, and every pack in at most one family. */
 export const StyleFamiliesSchema = z.array(StyleFamilySchema).superRefine((families, ctx) => {
   const ids = families.map((f) => f.id);
   for (const id of STYLE_FAMILY_IDS) {
@@ -221,10 +239,20 @@ export const StyleFamiliesSchema = z.array(StyleFamilySchema).superRefine((famil
 export const FAMILIES_PATH = fileURLToPath(new URL('../data/style-families.json', import.meta.url));
 
 let cached: StyleFamily[] | undefined;
+let cachedVersion: string | undefined;
+/** Changes whenever the curated family file is replaced or edited. */
+export function styleFamiliesRevision(): string {
+  const info = statSync(FAMILIES_PATH);
+  return `${info.ino}:${info.size}:${info.mtimeMs}:${info.ctimeMs}`;
+}
 
 /** The curated `data/style-families.json`, validated (throws on a malformed file). */
 export function loadFamilies(): StyleFamily[] {
-  cached ??= StyleFamiliesSchema.parse(JSON.parse(readFileSync(FAMILIES_PATH, 'utf8')));
+  const version = styleFamiliesRevision();
+  if (!cached || version !== cachedVersion) {
+    cached = StyleFamiliesSchema.parse(JSON.parse(readFileSync(FAMILIES_PATH, 'utf8')));
+    cachedVersion = version;
+  }
   return cached;
 }
 
@@ -232,7 +260,10 @@ export function loadFamilies(): StyleFamily[] {
 export function writeFamilies(families: StyleFamily[], path = FAMILIES_PATH): void {
   const validated = StyleFamiliesSchema.parse(families);
   writeFileSync(path, `${JSON.stringify(validated, null, 2)}\n`);
-  if (path === FAMILIES_PATH) cached = validated;
+  if (path === FAMILIES_PATH) {
+    cached = validated;
+    cachedVersion = styleFamiliesRevision();
+  }
 }
 
 export function familyFor(packId: string): StyleFamilyId | undefined {
@@ -262,7 +293,9 @@ export function isCreationChoice(family: string): boolean {
 /** R55 search default: a game's cards are its family's or style-neutral (`any`). */
 export function inFamily(card: ResolvedCard, family: string): boolean {
   const own = card.resolved.style_family;
-  return own === family || own === 'any';
+  return (
+    own === family || own === 'any' || (!own && family === 'isometric-2d' && card.resolved.set === 'smallscaleint')
+  );
 }
 
 /** `t1:kenney-mini-dungeon/wall@2.0` and `t1:kenney-mini-dungeon@2.0` → `kenney-mini-dungeon`. */

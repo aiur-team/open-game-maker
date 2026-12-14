@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { assetCardMetaDefs, type AssetCard } from './card.generated.js';
 import { assetCreditSchema } from './credits.js';
 
-export const tierSchema = z.enum(['desktop', 'mobile', 'low']);
+export const webTierSchema = z.enum(['desktop', 'mobile', 'low']);
+export type WebTier = z.infer<typeof webTierSchema>;
+export const tierSchema = z.enum([...webTierSchema.options, 'mini']);
 export type Tier = z.infer<typeof tierSchema>;
 
 /**
@@ -15,8 +17,9 @@ export type Tier = z.infer<typeof tierSchema>;
  * 5: lock entries may carry typed asset-generation provenance.
  * 6: lock and manifest entries may name a lazy asset phase.
  * 7: lock and manifest entries may carry Game Maker provenance.
+ * 8: manifest model entries may list coarser `lod` files per tier.
  */
-export const ASSETS_SCHEMA_MINOR = 7;
+export const ASSETS_SCHEMA_MINOR = 8;
 const minorSchema = z.number().int().min(0).optional();
 
 export const loadPhaseSchema = z.enum(['boot', 'ready', 'stream']);
@@ -24,6 +27,15 @@ export type LoadPhase = z.infer<typeof loadPhaseSchema>;
 
 /** Game asset residency, independent of the cache plan's ready/stream scheduling. */
 export const assetPhaseSchema = z.string().regex(/^(?:boot|lazy:[a-z0-9]+(?:[._-][a-z0-9]+)*)$/);
+
+/**
+ * Lazy group for music cards the editor asset picker locks into a game (#2341). A lazy entry stays out of the boot
+ * download and the game fetches it by id when it plays it; its `music` group key makes `gm build assets` treat it as
+ * streamed music and budget it under `assetBudgets.lazy.music` when the game tracks one.
+ */
+export const SLOT_MUSIC_PHASE = 'lazy:music-slots';
+/** Stream budget in bytes recorded for {@link SLOT_MUSIC_PHASE} when a game tracks none: half the stream-only ceiling. */
+export const SLOT_MUSIC_BUDGET = { mobile: 16 * 1024 * 1024, desktop: 32 * 1024 * 1024 } as const;
 
 export const cacheEntryKindSchema = z.enum([
   'code',
@@ -68,31 +80,42 @@ const tierTotalsSchema = z.strictObject({
   desktop: phaseTotalsSchema,
   mobile: phaseTotalsSchema,
   low: phaseTotalsSchema,
+  mini: phaseTotalsSchema.optional(),
 });
 const tierBytesSchema = z.strictObject({
   desktop: z.number().int().min(0),
   mobile: z.number().int().min(0),
   low: z.number().int().min(0),
+  mini: z.number().int().min(0).optional(),
 });
 
-export const cachePlanSchema = z.looseObject({
-  version: z.literal(1),
-  gameId: z.string(),
-  buildId: z.string(),
-  built: z.iso.datetime(),
-  sdkVersion: z.string(),
-  tiers: z.array(tierSchema).min(1),
-  entries: z.array(cachePlanEntrySchema),
-  totals: tierTotalsSchema,
-  lineage: z
-    .strictObject({
-      previousBuildId: z.string().min(1),
-      added: z.array(digestSchema),
-      removed: z.array(digestSchema),
-      addedBytes: tierBytesSchema,
-    })
-    .optional(),
-});
+export const cachePlanSchema = z
+  .looseObject({
+    version: z.literal(1),
+    gameId: z.string(),
+    buildId: z.string(),
+    built: z.iso.datetime(),
+    sdkVersion: z.string(),
+    tiers: z.array(tierSchema).min(1),
+    entries: z.array(cachePlanEntrySchema),
+    totals: tierTotalsSchema,
+    lineage: z
+      .strictObject({
+        previousBuildId: z.string().min(1),
+        added: z.array(digestSchema),
+        removed: z.array(digestSchema),
+        addedBytes: tierBytesSchema,
+      })
+      .optional(),
+  })
+  .refine((plan) => !plan.tiers.includes('mini') || plan.totals.mini !== undefined, {
+    path: ['totals', 'mini'],
+    message: 'cache plans declaring the mini tier require mini totals',
+  })
+  .meta({
+    if: { properties: { tiers: { type: 'array', contains: { const: 'mini' } } } },
+    then: { properties: { totals: { type: 'object', properties: { mini: {} }, required: ['mini'] } } },
+  });
 export type CachePlan = z.infer<typeof cachePlanSchema>;
 
 const fileEntrySchema = z.looseObject({
@@ -146,6 +169,8 @@ const assetEntrySchema = z.looseObject({
   file: z.partialRecord(z.enum([...tierSchema.options, '*']), z.string().min(1)),
   mesh: z.string().optional(),
   bounds: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  /** Coarser levels after the tier's `file`, finest first, for a runtime `THREE.LOD`. */
+  lod: z.partialRecord(tierSchema, z.array(z.string().min(1))).optional(),
   source: z.looseObject({ pack: z.string(), version: z.string(), path: z.string() }).optional(),
   meta: assetMetadataSchema.optional(),
   license: z.looseObject({
@@ -176,12 +201,23 @@ export const assetManifestSchema = z
           });
         }
       }
+      for (const [tier, names] of Object.entries(asset.lod ?? {})) {
+        for (const name of names ?? []) {
+          if (!(name in manifest.files)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['assets', id, 'lod', tier],
+              message: `file ${name} is not listed in files`,
+            });
+          }
+        }
+      }
     }
   });
 export type AssetManifest = z.infer<typeof assetManifestSchema>;
 
 /** C4 §3.2 signals plus a `?tier=` override; implemented by OGM-026. */
-export type PickTier = () => Tier;
+export type PickTier = () => WebTier;
 
 /** Implemented by OGM-026; the engine supplies the concrete mesh and texture types. */
 export interface AssetLoader<Mesh = unknown, Texture = unknown> {
@@ -231,7 +267,7 @@ export function compareLockAssetIds(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-const lockEntrySchema = z.looseObject({
+export const lockEntrySchema = z.looseObject({
   phase: assetPhaseSchema.optional(),
   id: lockAssetIdSchema,
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
@@ -273,6 +309,11 @@ export const AssetsLockSchema = z
     minor: minorSchema,
     family: styleFamilyIdSchema,
     pov: povIdSchema,
+    /**
+     * Who may play the game. `private` is a family or invite-only game whose builds are served only behind login; a
+     * `public` lock may not hold entries whose rights forbid redistribution. Absent means private.
+     */
+    audience: z.enum(['private', 'public']).optional(),
     assets: z.array(lockEntrySchema),
   })
   .superRefine((lock, ctx) => {
@@ -286,11 +327,11 @@ export const AssetsLockSchema = z
         });
       }
       previous = entry.id;
-      if (entry.rights.redistribution === 'none') {
+      if (entry.rights.redistribution === 'none' && lock.audience === 'public') {
         ctx.addIssue({
           code: 'custom',
           path: ['assets', index, 'rights', 'redistribution'],
-          message: 'assets with redistribution none cannot enter the lock',
+          message: `${entry.id}: redistribution none cannot enter a public game's lock (audience public)`,
         });
       }
       if (entry.source === 'library' && entry.id.startsWith('t3:')) {

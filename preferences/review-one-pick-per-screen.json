@@ -1,0 +1,16 @@
+{
+  "id": "review-one-pick-per-screen",
+  "date": "2026-11-18",
+  "quote": "trailer still broken in artifact, first multiple choice set should be per screen, no need to couple screens together, fix skill too",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/885",
+  "scope": "all",
+  "topic": "review-option-count.per-screen",
+  "value": "one-pick-per-screen",
+  "owner_ticket": 1709,
+  "check": {
+    "kind": "review-only",
+    "reason": "A reviewer must check the contents of each screen choice."
+  },
+  "status": "active",
+  "compatible_with": ["review-option-count"]
+}

@@ -1,0 +1,11 @@
+{
+  "jobId": "j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f",
+  "state": "queued",
+  "reservation": {
+    "sizeClass": "medium",
+    "confidence": "low"
+  },
+  "reservationUnits": 30,
+  "slot": "edit",
+  "position": 2
+}

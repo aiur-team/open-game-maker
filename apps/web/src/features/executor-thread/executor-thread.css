@@ -1,23 +1,58 @@
 /* The Executor thread: the job conversation's dialog, filling the phone like the approved mock. */
-.job-conversation-dialog.executor-thread {
-  width: min(560px, 100%);
+.ogm-glass-scrim.executor-thread-backdrop {
+  z-index: calc(var(--ogm-component-overlay-z) + 1);
+}
+
+.ogm-glass-sheet.conversation-dialog.executor-thread {
+  width: min(560px, calc(100% - 2 * max(16px, var(--safe-l), var(--safe-r))));
   height: 100%;
 }
 
 .executor-thread .build-chat-chat {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
   overflow: hidden;
 }
 
-.executor-thread .build-chat-messages {
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.executor-thread-pointed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
 }
 
-.executor-thread .build-chat-row.text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.executor-thread-pointed img {
+  width: 72px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.executor-thread-pointed div {
+  flex: 1;
+  min-width: 0;
+}
+.executor-thread-pointed strong,
+.executor-thread-pointed small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.executor-thread-pointed strong {
+  font: 800 14px var(--ogm-font-body);
+}
+
+.executor-thread-pointed small {
+  font: 700 12px var(--ogm-font-body);
+  color: var(--ogm-ink-muted);
+}
+
+.executor-thread .build-chat-messages {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .executor-thread .build-chat-row[data-waiting] {

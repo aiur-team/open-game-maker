@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "styles": [
+    {
+      "id": "kenney-lowpoly-3d",
+      "label": "Kenney low-poly 3D",
+      "vendor": "kenney",
+      "category": "3d",
+      "note": "Kevin 2026-12-10 (core #2382): Kenney low-poly 3D packs that match Mini Dungeon are one style; Kenney 2D, sprite, pixel and UI packs are not in it."
+    }
+  ]
+}

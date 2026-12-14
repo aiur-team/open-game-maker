@@ -351,6 +351,216 @@
       "when": 1795738870790,
       "tag": "20261127002110_fixed_roughhouse",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1795792991075,
+      "tag": "20261127152311_coming_soon",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "6",
+      "when": 1795842106729,
+      "tag": "20261128050146_publish_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 1795859119421,
+      "tag": "20261128094519_game_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1795941065181,
+      "tag": "20261129083105_ticket_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1795943760866,
+      "tag": "20261129091600_game_demo",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1795950386161,
+      "tag": "20261129110626_review_rereview",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1795981112186,
+      "tag": "20261129193832_game_health_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1796022798656,
+      "tag": "20261130071318_damp_wildside",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1796124151615,
+      "tag": "20261201112231_report_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1796179384889,
+      "tag": "20261201190859_remove_ai_asset_preference",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "6",
+      "when": 1796190255068,
+      "tag": "20261202054415_report_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1796190256000,
+      "tag": "20261202054416_draft_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1796251740746,
+      "tag": "20261202224900_job_failure_reasons",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1796255095089,
+      "tag": "20261202234455_display_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "6",
+      "when": 1796322250596,
+      "tag": "20261203182410_illegal_unicorn",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "6",
+      "when": 1796326851439,
+      "tag": "20261203194051_complete_moira_mactaggert",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "6",
+      "when": 1796331491365,
+      "tag": "20261203205811_parallel_the_phantom",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 1796387503163,
+      "tag": "20261204123143_report_captures",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 1796854761693,
+      "tag": "20261209221921_energy_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1796866562377,
+      "tag": "20261210013602_budget_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "6",
+      "when": 1796866581544,
+      "tag": "20261210013621_budget_per_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1796867244224,
+      "tag": "20261210014724_play_room_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1796870498783,
+      "tag": "20261210024138_drop_family_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1796876088242,
+      "tag": "20261210041448_drop_families",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1796940742992,
+      "tag": "20261210221222_variant_offers",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1796949858343,
+      "tag": "20261211004418_play_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1797078070042,
+      "tag": "20261212122110_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1797127697735,
+      "tag": "20261213020817_snapshot_playable_build",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1797134173745,
+      "tag": "20261213035613_room_share_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "6",
+      "when": 1797175274102,
+      "tag": "20261213152114_new_game_logos",
+      "breakpoints": true
     }
   ]
 }

@@ -6,10 +6,6 @@
       "type": "string",
       "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
     },
-    "familyId": {
-      "type": "string",
-      "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
-    },
     "dailyMicroUsd": {
       "type": "integer",
       "minimum": 0,
@@ -28,7 +24,6 @@
   },
   "required": [
     "userId",
-    "familyId",
     "dailyMicroUsd",
     "remainingMicroUsd",
     "resetsAt"

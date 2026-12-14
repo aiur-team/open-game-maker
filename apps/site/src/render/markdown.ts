@@ -60,7 +60,7 @@ export function renderSetupMarkdown(content: SetupContent): string {
   });
 
   return `${[
-    '# Set up Open Game Maker 2000',
+    '# Set up Open Game Maker',
     generatedNotice,
     'Work through these steps in order. Replace the literal placeholders `<user>`, `<tailnet-host>`, `<app-origin>`, and `<github-owner>` with values for your host.',
     ...steps,

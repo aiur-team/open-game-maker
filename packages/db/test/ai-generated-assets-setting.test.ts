@@ -40,21 +40,8 @@ describe('AI-generated asset game setting migration', () => {
          '{}', '{}', 1, '2026-11-09T00:00:00.000Z', '2026-11-09T00:00:00.000Z');
     `);
 
-    expect(migrate({ sqlite }).applied).toEqual([
-      MIGRATION,
-      '20261114130207_review_rounds.sql',
-      '20261115014643_game_plays.sql',
-      '20261116045852_review_answer_guards.sql',
-      '20261116135518_review_effort.sql',
-      '20261118033354_game_play_sessions.sql',
-      '20261120131223_prototype_review_content.sql',
-      '20261120140217_prototype_review_sweep_state.sql',
-      '20261120220454_game_drafts.sql',
-      '20261123020745_energy_admin.sql',
-      '20261123185739_scene_store.sql',
-      '20261124030313_client_telemetry.sql',
-      '20261127002110_fixed_roughhouse.sql',
-    ]);
+    copyFileSync(join(MIGRATIONS_DIR, MIGRATION), join(dir, MIGRATION));
+    expect(migrate({ sqlite, dir }).applied).toEqual([MIGRATION]);
     expect(sqlite.prepare('SELECT id, allow_ai_generated_assets FROM games').get()).toEqual({
       id: 'g_1',
       allow_ai_generated_assets: 1,

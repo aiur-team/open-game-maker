@@ -1,29 +1,39 @@
 import { createHash } from 'node:crypto';
 
 import { Hono } from 'hono';
+import { withJobDispatchLock } from '@ogm/builder';
 import { z } from 'zod';
 
-import { ScopeChoices } from '@ogm/contracts';
+import { IsoTime, ScopeChoices } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
 
-import { actorFromPrincipal, requireAuthorization } from '../accounts/families.js';
+import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
+import { isCommandOwner } from '../commands/owner.js';
 import { gameDrafts } from '../new-game/drafts.js';
+import { DraftDispatchUnknown, DraftScopeNotDispatched } from '../new-game/draft-assistant.js';
 import { discardGameDraft } from './cleanup.js';
+import { clearPendingDispatch, markPendingDispatch } from './pending-dispatch.js';
 import { weeklyJobs } from '../budget/weekly-jobs.js';
+import { budgetAudience, refusalView } from '../budget/audience.js';
 import { AdmissionRefused } from '../jobs/admission.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
 import { allowScopeStart } from '../scope/rate-limit.js';
+import { sizeClassRow } from '../budget/estimate.js';
+import { getBudgetSettings } from '../budget/settings.js';
+import { allowanceRemaining, platformRemaining } from '../budget/allowance.js';
+import { energySource } from '../energy/source.js';
+import { energyBlock } from '../energy/view.js';
 
 export const prefix = '/api/v1/game-drafts';
 
-const createBody = z.object({ choices: ScopeChoices, allowAiGeneratedAssets: z.boolean().default(true) }).strict();
 const attachGameBody = z.object({ gameId: z.string().min(1) }).strict();
 type UserPrincipal = Extract<ReturnType<typeof requirePrincipal>, { kind: 'user' }>;
 
@@ -32,23 +42,26 @@ function requireOwner(draft: ReturnType<typeof gameDrafts.get>, principal: UserP
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'job.create', {
       gameId: draft.id,
-      familyId: draft.familyId,
       ownerId: draft.creatorId,
     }),
   );
   return draft;
 }
 
+const createBody = z.object({ choices: ScopeChoices }).strict();
+
 const routes = new Hono<ApiBindings>()
   .post('/', async (c) => {
     const principal = requirePrincipal(c, ['user']);
+    requireAuthorization(authorize(actorFromPrincipal(principal), 'game.create', {}));
     const body = await parseBody(c, createBody);
     const deps = c.get('deps');
     const assistant = deps.registry.draftScopeAssistant;
     if (!assistant) throw new HttpError(503, 'draft_scope_unavailable');
     let draft: ReturnType<typeof gameDrafts.create>;
+    let hardCapMicroUsd: number;
     try {
-      draft = deps.sqlite
+      ({ draft, hardCapMicroUsd } = deps.sqlite
         .transaction(() => {
           const now = new Date();
           const weekly = weeklyJobs(deps.db, principal.userId, now, deps.config.resetZoneDefault);
@@ -64,64 +77,151 @@ const routes = new Hono<ApiBindings>()
           }
           if (isEnergyProbe(c, principal.userId)) throw new HttpError(409, 'qa_energy_probe_fenced');
           if (!allowScopeStart(deps, principal.userId)) throw new HttpError(429, 'scope_rate_limited');
-          return gameDrafts.create(deps.db, {
-            familyId: principal.familyId,
+          const defaults = {
+            dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
+            resetZone: deps.config.resetZoneDefault,
+          };
+          const settings = getBudgetSettings(deps.db, defaults);
+          const cap = Math.round(sizeClassRow(deps.db, 'scope', 'small').p80MicroUsd * settings.hardCapMultiplier);
+          const allowance = allowanceRemaining({
+            db: deps.db,
+            userId: principal.userId,
+            now,
+            defaults,
+          });
+          const remaining = Math.min(allowance.remainingMicroUsd, platformRemaining(deps.db, now, defaults));
+          if (!Number.isSafeInteger(cap) || cap <= 0 || cap > remaining) {
+            throw new AdmissionRefused({
+              error: 'allowance_exceeded',
+              remainingMicroUsd: remaining,
+              resetsAt: allowance.resetsAt,
+              offers: ['ask_admin'],
+            });
+          }
+          const block = energyBlock(energySource({ db: deps.db, zone: defaults.resetZone }).snapshot(now), cap);
+          if (block) {
+            throw new AdmissionRefused({
+              error: 'energy_limit_reached',
+              remainingMicroUsd: 0,
+              resetsAt: block.resetsAt,
+              offers: ['ask_admin'],
+              window: block.window,
+            });
+          }
+          const created = gameDrafts.create(deps.db, {
             creatorId: principal.userId,
             choices: body.choices,
-            allowAiGeneratedAssets: body.allowAiGeneratedAssets,
           });
+          deps.db
+            .insert(schema.draftBudget)
+            .values({
+              draftId: created.id,
+              userId: principal.userId,
+              capMicroUsd: cap,
+              startedAt: now.toISOString(),
+            })
+            .run();
+          return { draft: created, hardCapMicroUsd: cap };
         })
-        .immediate();
+        .immediate());
     } catch (error) {
-      if (error instanceof AdmissionRefused) return c.json(error.body, 402);
+      if (error instanceof AdmissionRefused) return c.json(refusalView(budgetAudience(c), error.body), 402);
       throw error;
     }
     const repo = `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`;
-    gameDrafts.attachTicket(deps.db, draft.id, repo, null);
-    try {
-      const ticket = await assistant.create({ draftId: draft.id, choices: body.choices });
-      gameDrafts.attachTicket(deps.db, draft.id, ticket.repo, Number(ticket.ticket));
-      return c.json({ draftId: draft.id, jobId: `draft:${draft.id}`, status: 'open' }, 201);
-    } catch (error) {
-      let closed = false;
+    return withJobDispatchLock(`draft:${draft.id}`, async () => {
+      if (!gameDrafts.attachTicket(deps.db, draft.id, repo, null)) throw new HttpError(409, 'draft_not_open');
+      markPendingDispatch(deps.db, draft.id, repo);
       try {
-        await assistant.close({ repo, draftId: draft.id });
-        closed = true;
-      } catch (closeError) {
-        deps.log({ event: 'draft-scope-orphan-close-failed', draftId: draft.id, error: (closeError as Error).name });
+        const ticket = await assistant.create({
+          draftId: draft.id,
+          choices: body.choices,
+          hardCapMicroUsd,
+          ...(isCommandOwner(deps, principal) ? { offerQuickReplies: true } : {}),
+          beforeDispatch: () => markPendingDispatch(deps.db, draft.id, repo, undefined, true),
+        });
+        if (!gameDrafts.attachTicket(deps.db, draft.id, ticket.repo, Number(ticket.ticket))) {
+          throw new DraftDispatchUnknown(ticket.ticket, new Error('draft_scope_attach_failed'));
+        }
+        clearPendingDispatch(deps.db, draft.id);
+        return c.json({ draftId: draft.id, jobId: `draft:${draft.id}`, status: 'open' }, 201);
+      } catch (error) {
+        if (error instanceof DraftDispatchUnknown) markPendingDispatch(deps.db, draft.id, repo, error.ticket, true);
+        let closed = error instanceof DraftScopeNotDispatched;
+        try {
+          if (!closed) {
+            await assistant.close({
+              repo,
+              draftId: draft.id,
+              ...(error instanceof DraftDispatchUnknown ? { ticket: error.ticket } : {}),
+            });
+            closed = true;
+          }
+        } catch (closeError) {
+          deps.log({ event: 'draft-scope-orphan-close-failed', draftId: draft.id, error: (closeError as Error).name });
+        }
+        if (closed) {
+          clearPendingDispatch(deps.db, draft.id);
+          if (error instanceof DraftScopeNotDispatched) {
+            deps.db.delete(schema.draftBudget).where(eq(schema.draftBudget.draftId, draft.id)).run();
+          } else {
+            deps.db
+              .update(schema.draftBudget)
+              .set({ settledAt: new Date().toISOString() })
+              .where(eq(schema.draftBudget.draftId, draft.id))
+              .run();
+          }
+          gameDrafts.delete(deps.db, draft.id);
+        }
+        const cause = (error as Error).cause;
+        deps.log({
+          event: 'draft-scope-create-failed',
+          draftId: draft.id,
+          error: (error as Error).name,
+          reason: (error as Error).message.slice(0, 200),
+          ...(cause instanceof Error ? { cause: cause.name, causeReason: cause.message.slice(0, 200) } : {}),
+        });
+        throw new HttpError(503, 'draft_scope_unavailable');
       }
-      if (closed) {
-        gameDrafts.delete(deps.db, draft.id);
-      }
-      deps.log({ event: 'draft-scope-create-failed', draftId: draft.id, error: (error as Error).name });
-      throw new HttpError(503, 'draft_scope_unavailable');
-    }
+    });
   })
   .get('/:id', async (c) => {
     const principal = requirePrincipal(c, ['user']);
     const deps = c.get('deps');
     const draft = requireOwner(gameDrafts.get(deps.db, c.req.param('id')), principal);
-    if (draft.status === 'open' && draft.ticketNumber !== null) {
+    if (draft.status === 'open' && draft.ticketRepo !== null && draft.ticketNumber !== null) {
       try {
-        const transcript = await deps.registry.draftScopeAssistant?.transcript({ ticket: String(draft.ticketNumber) });
-        for (const [index, event] of (transcript ?? []).entries()) {
-          const id = `m_${createHash('sha256')
-            .update(`${draft.id}\0${event.turn_id ?? index}\0${event.body}`)
+        const transcript = await deps.registry.draftScopeAssistant?.transcript({
+          repo: draft.ticketRepo,
+          ticket: String(draft.ticketNumber),
+        });
+        const replies = (transcript ?? []).filter((event) => event.role === 'assistant');
+        const jobId = `draft:${draft.id}`;
+        let insertedTranscript = false;
+        // Aiur returns the newest reply first. Append chat rows in conversation order.
+        for (const event of [...replies].reverse()) {
+          const hex = createHash('sha256')
+            .update(`${draft.id}\0${event.turn_id ?? event.timestamp ?? ''}\0${event.body}`)
             .digest('hex')
-            .slice(0, 32)}`;
+            .slice(0, 32);
+          const id = `m_${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
           const displayText = event.body.replace(/```ogm-scope[\s\S]*?```/u, '').trim();
           if (displayText) {
-            insertChatRow(deps.sqlite, {
+            const at = IsoTime.safeParse(event.timestamp);
+            const { inserted } = insertChatRow(deps.sqlite, {
               id,
-              jobId: `draft:${draft.id}`,
+              jobId,
+              ...(at.success ? { at: at.data } : {}),
               actor: 'agent',
               kind: 'text',
               text: displayText,
               aiur: { ticket: String(draft.ticketNumber) },
             });
+            insertedTranscript ||= inserted;
           }
         }
-        for (const event of [...(transcript ?? [])].reverse()) {
+        if (insertedTranscript) getChatRuntime(deps).hub.publish(jobId);
+        for (const event of replies) {
           const match = /```ogm-scope\s*([\s\S]*?)```/u.exec(event.body);
           if (!match) continue;
           try {
@@ -135,7 +235,7 @@ const routes = new Hono<ApiBindings>()
         deps.log({ event: 'draft-scope-transcript-failed', draftId: draft.id, error: (error as Error).name });
       }
     }
-    const latest = gameDrafts.get(deps.db, draft.id)!;
+    const latest = requireOwner(gameDrafts.get(deps.db, draft.id), principal);
     return c.json({
       sessionId: latest.id,
       status: latest.status,
@@ -160,7 +260,7 @@ const routes = new Hono<ApiBindings>()
     const draft = requireOwner(gameDrafts.get(deps.db, c.req.param('id')), principal);
     const { gameId } = await parseBody(c, attachGameBody);
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-    if (!game || game.familyId !== draft.familyId || game.ownerId !== draft.creatorId) {
+    if (!game || game.ownerId !== draft.creatorId) {
       throw new HttpError(404, 'game_not_found');
     }
     if (draft.status !== 'agreed' || !gameDrafts.attachGame(deps.db, draft.id, gameId)) {

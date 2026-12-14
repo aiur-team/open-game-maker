@@ -9,7 +9,10 @@ this repository checks without opening a browser:
 - is the triangle count inside a detail budget (``low`` 20k, ``medium`` 100k, ``high`` 200k);
 - are the textures at or below the cap (2K by default);
 - is there a LOD1 beside it, at roughly a quarter of the triangles;
-- does the whole set line up to scale, with a scale bar, for the lineup still.
+- does the whole set line up to scale, with a scale bar, for the lineup still;
+- with ``--rig``: at most 4 influences per vertex, weights summing to 1, no unweighted vertex, one skeleton root, an
+  unscaled and unrotated armature, named clips, and the clip-metadata file (contact and cancel frames) against the clips;
+- with ``--texel``: the texel density of each textured primitive in px/m (``--texel-min`` fails one below it).
 
 The technique is adapted from AnyKit's ``kit/tools/normalize.py`` and ``present.py`` (MIT, see
 https://github.com/apekshik/anykit and ``docs/research/anykit-lessons-2026-11.md`` for what was adopted and why).
@@ -20,6 +23,8 @@ Run:
         [--height 0.32] [--require-lod1] item.glb [item.glb ...]
     python3 -I scripts/assets/check_glb.py --jobs ../scenes/kit/prep.json [--items out/items]
     python3 -I scripts/assets/check_glb.py --lineup item.glb [item.glb ...]
+    python3 -I scripts/assets/check_glb.py --rig [--clips hero.clips.json] hero.glb
+    python3 -I scripts/assets/check_glb.py --texel [--texel-min 256] item.glb
 
 The first form exits 1 when any gate fails and prints one JSON report. ``--jobs`` prints what a batch prep still has
 to do, so a rebuild never redoes an item whose ``stats.json`` is newer than its GLB and than the jobs file. ``--lineup``
@@ -47,6 +52,10 @@ CENTRE_TOLERANCE_M = 0.01
 HEIGHT_TOLERANCE = 0.05  # 5%: a looked-up real height is a judgement, not a measurement
 LOD1_MIN, LOD1_MAX = 0.15, 0.40  # "about a quarter of the triangles"
 NICE_BAR_LENGTHS_M = (0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0)
+WEIGHT_SUM_TOLERANCE = 0.01
+COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+COMPONENT_FORMATS = {5120: "b", 5121: "B", 5122: "h", 5123: "H", 5125: "I", 5126: "f"}
+NORMALISED_MAX = {5120: 127.0, 5121: 255.0, 5122: 32767.0, 5123: 65535.0}
 
 
 class GlbError(Exception):
@@ -159,55 +168,57 @@ def _corners(lo: list[float], hi: list[float]) -> list[list[float]]:
     return [[lo[0] if i & 1 else hi[0], lo[1] if i & 2 else hi[1], lo[2] if i & 4 else hi[2]] for i in range(8)]
 
 
+def walk_nodes(doc: dict):
+    """Yield ``(index, node, world_matrix, parent_index)`` for every node reachable from the first scene."""
+    nodes = doc.get("nodes") or []
+    children = {c for node in nodes for c in (node.get("children") or [])}
+    roots = [i for i in (doc.get("scenes") or [{}])[0].get("nodes", []) if isinstance(i, int)] or range(len(nodes))
+    roots = [i for i in roots if i not in children]
+    stack = [(i, _identity(), None) for i in reversed(roots) if 0 <= i < len(nodes)]
+    while stack:
+        index, parent, parent_index = stack.pop()
+        world = _multiply(parent, _trs(nodes[index]))
+        yield index, nodes[index], world, parent_index
+        for child in reversed(nodes[index].get("children") or []):
+            if isinstance(child, int) and 0 <= child < len(nodes):
+                stack.append((child, world, index))
+
+
 def geometry(doc: dict) -> dict:
     """World bounds, triangle count and texture sizes for a parsed glTF document."""
     meshes = doc.get("meshes") or []
     accessors = doc.get("accessors") or []
-    nodes = doc.get("nodes") or []
     lo = [float("inf")] * 3
     hi = [float("-inf")] * 3
     tris = 0
     placed = 0
 
-    def visit(index: int, parent: list[float]) -> None:
-        nonlocal tris, placed, lo, hi
-        node = nodes[index]
-        world = _multiply(parent, _trs(node))
+    for _, node, world, _ in walk_nodes(doc):
         mesh_index = node.get("mesh")
-        if isinstance(mesh_index, int) and 0 <= mesh_index < len(meshes):
-            placed += 1
-            for primitive in meshes[mesh_index].get("primitives") or []:
-                mode = primitive.get("mode", 4)
-                position = (primitive.get("attributes") or {}).get("POSITION")
-                if not isinstance(position, int) or position >= len(accessors):
-                    continue
-                accessor = accessors[position]
-                bounds = accessor.get("min"), accessor.get("max")
-                if isinstance(bounds[0], list) and isinstance(bounds[1], list):
-                    for corner in _corners([float(v) for v in bounds[0][:3]], [float(v) for v in bounds[1][:3]]):
-                        point = _apply(world, corner)
-                        for axis in range(3):
-                            lo[axis] = min(lo[axis], point[axis])
-                            hi[axis] = max(hi[axis], point[axis])
-                count = 0
-                indices = primitive.get("indices")
-                if isinstance(indices, int) and indices < len(accessors):
-                    count = int(accessors[indices].get("count") or 0)
-                elif not isinstance(indices, int):
-                    count = int(accessor.get("count") or 0)
-                if mode in TRIANGLE_MODES:
-                    tris += count // 3
-        for child in node.get("children") or []:
-            if isinstance(child, int) and 0 <= child < len(nodes):
-                visit(child, world)
-
-    roots = [i for i in (doc.get("scenes") or [{}])[0].get("nodes", []) if isinstance(i, int)]
-    if not roots:
-        roots = list(range(len(nodes)))
-    children = {c for node in nodes for c in (node.get("children") or [])}
-    roots = [i for i in roots if i not in children]
-    for root in roots:
-        visit(root, _identity())
+        if not (isinstance(mesh_index, int) and 0 <= mesh_index < len(meshes)):
+            continue
+        placed += 1
+        for primitive in meshes[mesh_index].get("primitives") or []:
+            mode = primitive.get("mode", 4)
+            position = (primitive.get("attributes") or {}).get("POSITION")
+            if not isinstance(position, int) or position >= len(accessors):
+                continue
+            accessor = accessors[position]
+            bounds = accessor.get("min"), accessor.get("max")
+            if isinstance(bounds[0], list) and isinstance(bounds[1], list):
+                for corner in _corners([float(v) for v in bounds[0][:3]], [float(v) for v in bounds[1][:3]]):
+                    point = _apply(world, corner)
+                    for axis in range(3):
+                        lo[axis] = min(lo[axis], point[axis])
+                        hi[axis] = max(hi[axis], point[axis])
+            count = 0
+            indices = primitive.get("indices")
+            if isinstance(indices, int) and indices < len(accessors):
+                count = int(accessors[indices].get("count") or 0)
+            elif not isinstance(indices, int):
+                count = int(accessor.get("count") or 0)
+            if mode in TRIANGLE_MODES:
+                tris += count // 3
 
     textures: list[dict] = []
     for image in doc.get("images") or []:
@@ -243,6 +254,221 @@ def texture_sizes(doc: dict, binary: bytes) -> list[dict]:
     return sizes
 
 
+def read_accessor(doc: dict, binary: bytes, index: int) -> list[tuple]:
+    """Decode one accessor into tuples, normalised integers as floats. Sparse and compressed data is not supported."""
+    accessor = (doc.get("accessors") or [])[index]
+    if "KHR_draco_mesh_compression" in (doc.get("extensionsUsed") or []):
+        raise GlbError("Draco-compressed geometry; check the uncompressed source GLB")
+    if "sparse" in accessor:
+        raise GlbError(f"accessor {index} is sparse; this gate reads only plain accessors")
+    width = COMPONENTS[accessor["type"]]
+    component = accessor["componentType"]
+    fmt = COMPONENT_FORMATS[component]
+    count = int(accessor["count"])
+    if "bufferView" not in accessor:
+        return [tuple([0.0] * width)] * count
+    view = (doc.get("bufferViews") or [])[accessor["bufferView"]]
+    if view.get("extensions"):
+        raise GlbError(f"accessor {index} is compressed ({', '.join(view['extensions'])}); check the source GLB")
+    size = struct.calcsize("<" + fmt)
+    stride = int(view.get("byteStride") or size * width)
+    start = int(view.get("byteOffset") or 0) + int(accessor.get("byteOffset") or 0)
+    if start + stride * (count - 1) + size * width > len(binary):
+        raise GlbError(f"accessor {index} runs past the end of the binary chunk")
+    unpack = struct.Struct("<" + fmt * width).unpack_from
+    scale = NORMALISED_MAX.get(component) if accessor.get("normalized") else None
+    rows = [unpack(binary, start + stride * i) for i in range(count)]
+    return [tuple(v / scale for v in row) for row in rows] if scale else rows
+
+
+def _triangles(doc: dict, binary: bytes, primitive: dict, vertex_count: int) -> list[tuple[int, int, int]]:
+    if primitive.get("mode", 4) != 4:
+        return []
+    indices = primitive.get("indices")
+    flat = [row[0] for row in read_accessor(doc, binary, indices)] if isinstance(indices, int) else range(vertex_count)
+    flat = list(flat)
+    return [(int(flat[i]), int(flat[i + 1]), int(flat[i + 2])) for i in range(0, len(flat) - 2, 3)]
+
+
+def _clip_lengths(doc: dict, binary: bytes) -> list[dict]:
+    clips = []
+    for number, animation in enumerate(doc.get("animations") or []):
+        length = 0.0
+        for sampler in animation.get("samplers") or []:
+            accessor = (doc.get("accessors") or [])[sampler["input"]]
+            top = accessor.get("max")
+            if isinstance(top, list) and top:
+                length = max(length, float(top[0]))
+            else:
+                length = max([length, *(row[0] for row in read_accessor(doc, binary, sampler["input"]))])
+        clips.append({"index": number, "name": animation.get("name") or "", "seconds": round(length, 4)})
+    return clips
+
+
+def check_clip_metadata(clips: list[dict], metadata: dict) -> list[str]:
+    """Contact and cancel frames must name real clips and fall inside them; an attack clip must mark its contact."""
+    failures = []
+    fps = metadata.get("fps")
+    if not isinstance(fps, (int, float)) or fps <= 0:
+        return ["clip metadata has no positive fps"]
+    lengths = {clip["name"]: clip["seconds"] for clip in clips}
+    entries = metadata.get("clips")
+    if not isinstance(entries, dict):
+        return ["clip metadata has no clips object"]
+    for name, entry in entries.items():
+        if not isinstance(entry, dict):
+            failures.append(f"clip metadata for {name!r} must be an object")
+            continue
+        if name not in lengths:
+            failures.append(f"clip metadata names {name!r}, which is not a clip in the GLB")
+            continue
+        last = round(lengths[name] * fps)
+        frames = {"contact": entry.get("contact", []), "cancel": entry.get("cancel")}
+        contact = frames["contact"] if isinstance(frames["contact"], list) else [frames["contact"]]
+        for kind, values in (("contact", contact), ("cancel", [] if frames["cancel"] is None else [frames["cancel"]])):
+            for frame in values:
+                if not isinstance(frame, int) or isinstance(frame, bool) or not 0 <= frame <= last:
+                    failures.append(f"{name}: {kind} frame {frame!r} is outside 0-{last} at {fps:g} fps")
+        whole = [f for f in contact if isinstance(f, int)]
+        if whole and isinstance(frames["cancel"], int) and frames["cancel"] < min(whole):
+            failures.append(f"{name}: cancel frame {frames['cancel']} comes before the first contact frame")
+    for name in lengths:
+        entry = entries.get(name)
+        if name.lower().startswith("attack") and not (isinstance(entry, dict) and entry.get("contact")):
+            failures.append(f"{name}: an attack clip needs a measured contact frame in the clip metadata")
+    return failures
+
+
+def check_rig(doc: dict, binary: bytes, clip_metadata: dict | None = None) -> dict:
+    """Skinning, skeleton and clip gates. Returns ``{failures, ...facts}``."""
+    failures: list[str] = []
+    nodes = doc.get("nodes") or []
+    parents = {child: index for index, node in enumerate(nodes) for child in (node.get("children") or [])}
+    skins = []
+    for number, skin in enumerate(doc.get("skins") or []):
+        joints = [j for j in skin.get("joints") or [] if isinstance(j, int) and 0 <= j < len(nodes)]
+        joint_set = set(joints)
+        roots = [j for j in joints if parents.get(j) not in joint_set]
+        names = [nodes[j].get("name") or f"node{j}" for j in joints]
+        skins.append({"index": number, "bones": names, "roots": [nodes[j].get("name") or f"node{j}" for j in roots]})
+        if len(roots) != 1:
+            failures.append(f"skin {number} has {len(roots)} root bones ({', '.join(skins[-1]['roots'])}), expected 1")
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            failures.append(f"skin {number} repeats bone names: {', '.join(duplicates)}")
+        for root in roots[:1]:
+            ancestor = parents.get(root)
+            while ancestor is not None:
+                node = nodes[ancestor]
+                scale = node.get("scale") or [1.0, 1.0, 1.0]
+                rotation = node.get("rotation") or [0.0, 0.0, 0.0, 1.0]
+                if "matrix" in node or any(abs(v - 1) > 1e-4 for v in scale) or any(
+                    abs(v - w) > 1e-4 for v, w in zip(rotation, (0.0, 0.0, 0.0, 1.0))
+                ):
+                    failures.append(
+                        f"armature node {node.get('name') or ancestor!r} is scaled or rotated; apply it to the bones"
+                    )
+                    break
+                ancestor = parents.get(ancestor)
+    if not skins:
+        failures.append("no skin: nothing is rigged")
+    meshes = doc.get("meshes") or []
+    vertices = unweighted = off_sum = 0
+    most = 0
+    for _, node, _, _ in walk_nodes(doc):
+        if not isinstance(node.get("mesh"), int) or not isinstance(node.get("skin"), int):
+            continue
+        for primitive in meshes[node["mesh"]].get("primitives") or []:
+            attributes = primitive.get("attributes") or {}
+            if "JOINTS_1" in attributes or "WEIGHTS_1" in attributes:
+                failures.append(f"mesh {node.get('name')!r} carries a second weight set: more than 4 influences")
+            if "WEIGHTS_0" not in attributes or "JOINTS_0" not in attributes:
+                failures.append(f"mesh {node.get('name')!r} is bound to a skin but has no JOINTS_0/WEIGHTS_0")
+                continue
+            for row in read_accessor(doc, binary, attributes["WEIGHTS_0"]):
+                vertices += 1
+                total = sum(row)
+                most = max(most, sum(1 for w in row if w > 0))
+                if total <= 0:
+                    unweighted += 1
+                elif abs(total - 1) > WEIGHT_SUM_TOLERANCE:
+                    off_sum += 1
+    if unweighted:
+        failures.append(f"{unweighted} of {vertices} skinned vertices have no weight; they collapse to the origin")
+    if off_sum:
+        failures.append(f"{off_sum} of {vertices} skinned vertices have weights that do not sum to 1.0")
+    if skins and not vertices:
+        failures.append("a skin exists but no mesh is bound to it")
+    clips = _clip_lengths(doc, binary)
+    names = [clip["name"] for clip in clips]
+    for clip in clips:
+        if not clip["name"]:
+            failures.append(f"clip {clip['index']} has no name")
+    repeated = sorted({name for name in names if name and names.count(name) > 1})
+    if repeated:
+        failures.append(f"clip names repeat: {', '.join(repeated)}")
+    if clip_metadata is not None:
+        failures.extend(check_clip_metadata(clips, clip_metadata))
+    else:
+        for name in names:
+            if name.lower().startswith("attack"):
+                failures.append(f"{name}: an attack clip needs <name>.clips.json with a measured contact frame")
+    return {
+        "failures": failures,
+        "skins": skins,
+        "skinned_vertices": vertices,
+        "max_influences": most,
+        "clips": clips,
+        "clip_metadata": "checked" if clip_metadata is not None else "none",
+    }
+
+
+def texel_density(doc: dict, binary: bytes) -> list[dict]:
+    """px/m per textured primitive: sqrt(texture px x UV area share / world surface area)."""
+    textures = doc.get("textures") or []
+    materials = doc.get("materials") or []
+    meshes = doc.get("meshes") or []
+    sizes = texture_sizes(doc, binary)
+    rows = []
+    for _, node, world, _ in walk_nodes(doc):
+        if not isinstance(node.get("mesh"), int):
+            continue
+        for number, primitive in enumerate(meshes[node["mesh"]].get("primitives") or []):
+            attributes = primitive.get("attributes") or {}
+            material = materials[primitive["material"]] if isinstance(primitive.get("material"), int) else {}
+            base = (material.get("pbrMetallicRoughness") or {}).get("baseColorTexture") or {}
+            texture = textures[base["index"]] if isinstance(base.get("index"), int) else {}
+            if not base or "POSITION" not in attributes:
+                continue
+            image = texture.get("source")
+            uv_set = f"TEXCOORD_{base.get('texCoord', 0)}"
+            size = sizes[image] if isinstance(image, int) and image < len(sizes) else {}
+            label = {"mesh": node.get("name") or meshes[node["mesh"]].get("name") or "", "primitive": number}
+            if uv_set not in attributes or not size.get("width"):
+                note = f"no {uv_set}" if uv_set not in attributes else "texture not measured (PNG and JPEG only)"
+                rows.append({**label, "px_per_m": None, "note": note})
+                continue
+            positions = [_apply(world, list(p)) for p in read_accessor(doc, binary, attributes["POSITION"])]
+            uvs = read_accessor(doc, binary, attributes[uv_set])
+            surface = uv_area = 0.0
+            for a, b, c in _triangles(doc, binary, primitive, len(positions)):
+                pa, pb, pc = positions[a], positions[b], positions[c]
+                u = [pb[i] - pa[i] for i in range(3)]
+                v = [pc[i] - pa[i] for i in range(3)]
+                cross = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+                surface += 0.5 * sum(x * x for x in cross) ** 0.5
+                ta, tb, tc = uvs[a], uvs[b], uvs[c]
+                uv_area += 0.5 * abs((tb[0] - ta[0]) * (tc[1] - ta[1]) - (tc[0] - ta[0]) * (tb[1] - ta[1]))
+            if surface <= 0:
+                rows.append({**label, "px_per_m": None, "note": "no surface area"})
+                continue
+            density = (uv_area * size["width"] * size["height"] / surface) ** 0.5
+            rows.append(
+                {**label, "texture": size["name"], "px_per_m": round(density, 1), "surface_m2": round(surface, 4)}
+            )
+    return rows
+
+
 def check_model(
     path: Path,
     *,
@@ -250,6 +476,10 @@ def check_model(
     texture_cap: int = 2048,
     height: float | None = None,
     require_lod1: bool = False,
+    rig: bool = False,
+    clips: Path | None = None,
+    texel: bool = False,
+    texel_min: float | None = None,
 ) -> dict:
     """Gate one exported item. Returns a report whose ``failures`` list is empty when the item may ship."""
     failures: list[str] = []
@@ -313,6 +543,37 @@ def check_model(
                         f"LOD1 is {ratio * 100:.0f}% of LOD0 ({lod_shape['tris']} of {shape['tris']} tris),"
                         f" expected about a quarter ({LOD1_MIN * 100:.0f}-{LOD1_MAX * 100:.0f}%)"
                     )
+    if rig:
+        metadata_path = clips or path.with_name(f"{path.stem}.clips.json")
+        metadata = None
+        if metadata_path.exists():
+            try:
+                metadata = json.loads(metadata_path.read_text())
+            except json.JSONDecodeError as error:
+                failures.append(f"{metadata_path.name}: not JSON ({error})")
+        elif clips is not None:
+            failures.append(f"missing clip metadata: {clips}")
+        try:
+            rig_report = check_rig(doc, binary, metadata)
+        except (GlbError, KeyError, IndexError, struct.error) as error:
+            failures.append(f"rig: cannot read skin data ({error})")
+        else:
+            failures.extend(rig_report.pop("failures"))
+            report["rig"] = rig_report
+    if texel or texel_min is not None:
+        try:
+            densities = texel_density(doc, binary)
+        except (GlbError, KeyError, IndexError, struct.error) as error:
+            failures.append(f"texel: cannot read UVs ({error})")
+        else:
+            report["texel"] = densities
+            for row in densities:
+                if texel_min is not None and row["px_per_m"] is None:
+                    failures.append(f"{row['mesh']} primitive {row['primitive']}: {row['note']}, so --texel-min cannot pass it")
+                elif texel_min is not None and row["px_per_m"] < texel_min:
+                    failures.append(
+                        f"{row['mesh']} primitive {row['primitive']} is {row['px_per_m']} px/m, under {texel_min:g}"
+                    )
     return report
 
 
@@ -371,6 +632,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--jobs", type=Path, default=None, help="prep jobs JSON: report what still needs doing")
     parser.add_argument("--items", type=Path, default=Path("out/items"), help="batch output directory")
     parser.add_argument("--lineup", action="store_true", help="print the to-scale lineup layout and scale bar")
+    parser.add_argument("--rig", action="store_true", help="gate skin weights, skeleton roots and clips")
+    parser.add_argument("--clips", type=Path, default=None, help="clip metadata JSON (default <name>.clips.json)")
+    parser.add_argument("--texel", action="store_true", help="report texel density (px/m) per textured primitive")
+    parser.add_argument("--texel-min", type=float, default=None, help="fail a textured primitive under this px/m")
     args = parser.parse_args(argv)
 
     if args.jobs:
@@ -390,6 +655,10 @@ def main(argv: list[str]) -> int:
                 texture_cap=args.texture_cap,
                 height=args.height,
                 require_lod1=args.require_lod1,
+                rig=args.rig,
+                clips=args.clips,
+                texel=args.texel,
+                texel_min=args.texel_min,
             )
         )
     failed = [report for report in reports if report["failures"]]

@@ -1,10 +1,14 @@
+import { AdminError } from './AdminError';
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 
 import { formatUnits } from '../../features/build-chat/units';
 import { adminKeys, adminRequest, invalidateAdmin, useAdminBudget, useAdminSettings } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
-import type { AdminBudget, AdminMember, AdminSettings } from './types';
+import { UserBudgetSettings } from './UserBudgetSettings';
+import type { AdminBudget, AdminBudgetAccount, AdminSettings } from './types';
+import { GlassButton, GlassInput, GlassPane } from '../../components/glass/Glass';
+import { GlassSelect } from '../../components/glass/GlassForms';
 
 export function parseUnits(text: string, microUsdPerUnit: number): number | null {
   const value = text.trim();
@@ -68,7 +72,7 @@ export function Budgets() {
   const settings = useAdminSettings();
   const budget = useAdminBudget();
   if (settings.isPending || budget.isPending) return <p className="admin-state">Loading budgets…</p>;
-  if (settings.isError || budget.isError) return <p className="admin-state">Not allowed</p>;
+  if (settings.isError || budget.isError) return <AdminError errors={[settings.error, budget.error]} />;
   return <BudgetContent budget={budget.data} settings={settings.data} />;
 }
 
@@ -111,7 +115,7 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
   const saveAllowance = useMutation({
     mutationFn: ({ userId, dailyMicroUsd }: { userId: string; dailyMicroUsd: number }) =>
       adminRequest(`/admin/allowances/${encodeURIComponent(userId)}`, { method: 'PUT', json: { dailyMicroUsd } }),
-    onSuccess: () => invalidateAdmin(adminKeys.members(), adminKeys.settings(), adminKeys.budget()),
+    onSuccess: () => invalidateAdmin(adminKeys.settings(), adminKeys.budget()),
   });
   const settingsValid = settingsPatch !== null;
   const zones = [settings.resetZone, 'UTC', ...Intl.supportedValuesOf('timeZone')].filter(
@@ -120,24 +124,31 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
 
   return (
     <section>
-      <p className="admin-kicker">Family</p>
+      <p className="admin-kicker">Instance</p>
       <h2>Budgets</h2>
-      <div className="admin-card admin-settings-grid">
+      <UserBudgetSettings />
+      <GlassPane className="admin-card admin-settings-grid">
         <label>
           Reset zone
-          <select value={resetZone} onChange={(event) => setResetZone(event.target.value)}>
+          <GlassSelect value={resetZone} onChange={(event) => setResetZone(event.target.value)}>
             {zones.map((zone) => (
               <option key={zone}>{zone}</option>
             ))}
-          </select>
+          </GlassSelect>
         </label>
         <label>
           Creation slots
-          <input max="8" min="0" type="number" value={newSlots} onChange={(event) => setNewSlots(event.target.value)} />
+          <GlassInput
+            max="8"
+            min="0"
+            type="number"
+            value={newSlots}
+            onChange={(event) => setNewSlots(event.target.value)}
+          />
         </label>
         <label>
           Edit slots
-          <input
+          <GlassInput
             max="8"
             min="0"
             type="number"
@@ -147,7 +158,7 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
         </label>
         <label>
           Platform cap ({settings.unitLabel})
-          <input
+          <GlassInput
             inputMode="decimal"
             value={cap}
             onChange={(event) => {
@@ -160,30 +171,30 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
           In use: {budget.inUse.new_game} creation · {budget.inUse.edit} edit
         </p>
         <p>Resets {new Date(budget.resetsAt).toLocaleString()}</p>
-        <button
-          className="admin-primary tap-primary"
+        <GlassButton
+          tone="go"
+          size="lg"
           disabled={!settingsValid || saveSettings.isPending}
-          type="button"
           onClick={() => {
             saveSettings.reset();
             setConfirmSettings(true);
           }}
         >
           Save settings
-        </button>
-      </div>
+        </GlassButton>
+      </GlassPane>
       <div className="admin-table-wrap">
         <table className="admin-table">
           <thead>
             <tr>
-              <th scope="col">Member</th>
+              <th scope="col">Account</th>
               <th scope="col">Daily allowance</th>
               <th scope="col">Remaining today</th>
               <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {budget.members.map((member) => (
+            {budget.accounts.map((member) => (
               <BudgetMemberRow
                 key={member.userId}
                 busy={saveAllowance.isPending}
@@ -201,7 +212,7 @@ function BudgetContent({ settings, budget }: { settings: AdminSettings; budget: 
         <ConfirmDialog
           busy={saveSettings.isPending}
           error={saveSettings.isError ? 'Change could not be saved. Try again.' : undefined}
-          title="Save family budget settings?"
+          title="Save budget settings?"
           onCancel={() => setConfirmSettings(false)}
           onConfirm={() => saveSettings.mutate()}
         >
@@ -224,7 +235,7 @@ function BudgetMemberRow({
 }: {
   busy: boolean;
   error: boolean;
-  member: AdminMember;
+  member: AdminBudgetAccount;
   settings: AdminSettings;
   onSave(value: number): Promise<unknown>;
   onPrepare(): void;
@@ -234,9 +245,9 @@ function BudgetMemberRow({
   const parsed = parseUnits(value, settings.microUsdPerUnit);
   return (
     <tr>
-      <td data-label="Member">{member.email}</td>
+      <td data-label="Account">{member.email}</td>
       <td data-label="Daily allowance">
-        <input
+        <GlassInput
           aria-label={`Daily allowance for ${member.email}`}
           inputMode="decimal"
           value={value}
@@ -247,17 +258,16 @@ function BudgetMemberRow({
         {formatUnits(member.remainingMicroUsd, settings.unitLabel, settings.microUsdPerUnit)}
       </td>
       <td data-label="Actions">
-        <button
-          className="admin-secondary tap-secondary"
+        <GlassButton
+          size="sm"
           disabled={parsed === null || busy}
-          type="button"
           onClick={() => {
             onPrepare();
             setConfirm(true);
           }}
         >
           Save
-        </button>
+        </GlassButton>
         {confirm && parsed !== null ? (
           <ConfirmDialog
             busy={busy}

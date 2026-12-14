@@ -29,9 +29,9 @@ class StarterEffects(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_writes_the_four_starter_effects(self):
+    def test_writes_the_starter_effects(self):
         self.assertEqual([p.name for p in self.written],
-                         ['campfire.efkproj', 'cast.efkproj', 'legendary.efkproj', 'torch.efkproj'])
+                         ['campfire.efkproj', 'cast.efkproj', 'hit-spark.efkproj', 'legendary.efkproj', 'torch.efkproj'])
 
     def test_textures_land_beside_the_projects(self):
         # The export and the runtime load textures relative to the effect: a missing one draws nothing, with no error.
@@ -54,6 +54,30 @@ class StarterEffects(unittest.TestCase):
         _, torch = emitters(self.out / 'torch.efkproj')
         size = lambda nodes: float(nodes[0].find('ScalingValues/Easing/Start/X/Max').text)
         self.assertLess(size(torch), size(fire))
+
+    def test_hit_spark_is_directional_one_shot_and_tier_scaled(self):
+        _, nodes = emitters(self.out / 'hit-spark.efkproj')
+        self.assertEqual(len(nodes), 2)
+        root = ET.parse(self.out / 'hit-spark.efkproj').getroot()
+        self.assertEqual(root.find('IsLoop').text, 'False')
+        small = effects.hit_spark(Generator(), direction=(1, 0), tier='small')
+        medium = effects.hit_spark(Generator(), direction=(1, 0), tier='medium')
+        large = effects.hit_spark(Generator(), direction=(1, 0), tier='large')
+        small_start = float(small[0].find('ScalingValues/Easing/Start/X/Center').text)
+        medium_start = float(medium[0].find('ScalingValues/Easing/Start/X/Center').text)
+        large_start = float(large[0].find('ScalingValues/Easing/Start/X/Center').text)
+        self.assertLess(small_start, medium_start)
+        self.assertLess(medium_start, large_start)
+        self.assertLess(float(small[1].find('ScalingValues/PVA/Scale/X/Center').text),
+                        float(large[1].find('ScalingValues/PVA/Scale/X/Center').text))
+        left = effects.hit_spark(Generator(), direction=(-1, 0), tier='medium')
+        right = effects.hit_spark(Generator(), direction=(1, 0), tier='medium')
+        self.assertNotEqual(
+            left[1].find('LocationValues/PVA/Velocity/X/Center').text,
+            right[1].find('LocationValues/PVA/Velocity/X/Center').text,
+        )
+        with self.assertRaises(ValueError):
+            effects.hit_spark(Generator(), direction=(0, 0))
 
 
 class Generator_(unittest.TestCase):

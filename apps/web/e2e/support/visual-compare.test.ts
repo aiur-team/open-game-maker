@@ -7,7 +7,7 @@ const viewports = [
   { width: 390, height: 844 },
   { width: 1280, height: 800 },
 ];
-const states = ['title', 'games', 'creation-option', 'creation-talk', 'editor'] as const;
+const states = ['title', 'games', 'creation-option', 'editor'] as const;
 
 describe('visual comparison', () => {
   for (const state of states) {

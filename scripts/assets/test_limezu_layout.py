@@ -203,6 +203,32 @@ class CardGeneration(unittest.TestCase):
 
 
 class GifMetadata(unittest.TestCase):
+    def test_source_card_marks_character_folder_as_character(self):
+        import limezu_source_cards
+        from test_smallscaleint import png
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'Characters_32x32' / 'Hero.png'
+            path.parent.mkdir()
+            path.write_bytes(png(1, 1))
+            collection = {'id': 't1:limezu-modern-interiors@1', 'schema': 'ogm.asset-card/1.0',
+                          'vocab': '2026-10-27'}
+            card, = limezu_source_cards.build_cards(root, collection)
+            self.assertEqual(card['subkind'], 'character')
+
+    def test_source_card_includes_gif_content_hash(self):
+        import limezu_source_cards
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'Fire.gif').write_bytes(bytes.fromhex(
+                '47494638396101000100800000000000ffffff21f904000a0000002c00000000010001000002024401003b'))
+            collection = {'id': 't1:limezu-modern-exteriors@1', 'schema': 'ogm.asset-card/1.0',
+                          'vocab': '2026-10-27'}
+            card, = limezu_source_cards.build_cards(root, collection)
+            self.assertEqual(card['source']['files'][0]['path'], 'Fire.gif')
+            self.assertEqual(card['image']['width_px'], 1)
+            self.assertEqual(card['source']['content_hash'], card['source']['files'][0]['sha256'])
+
     def test_reads_frames_and_delays_without_decoding_pixels(self):
         import limezu_gif
         # Two 1x1 frames with 100 ms delays and one global color table.

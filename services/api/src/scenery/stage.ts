@@ -6,7 +6,6 @@ import type { ChatRow } from '../build-chat/store.js';
 export function selectStageMedia(
   commands: readonly ChatRow[],
   findMedia: (id: string) => ChatRow | null,
-  allowAi: boolean,
   reviewTimes: ReadonlyMap<string, string> = new Map(),
 ): ChatRow | undefined {
   const time = (row: ChatRow) => {
@@ -56,7 +55,7 @@ export function selectStageMedia(
             (a, b) => Number(b.id === parsed.data.recommend) - Number(a.id === parsed.data.recommend),
           );
     for (const option of options) {
-      if (!option.media_id || (!allowAi && option.aiGenerated)) continue;
+      if (!option.media_id) continue;
       if (option.provenance?.aspect && !['scene', 'look'].includes(option.provenance.aspect)) continue;
       if (option.provenance?.view && option.provenance.view !== 'player') continue;
       const media = findMedia(option.media_id);

@@ -23,7 +23,7 @@ function readLockFile(cwd: string): AssetsLock {
  * needs.
  */
 describe("the game's asset list", () => {
-  it('records the curated set an entry belongs to, and none for a pack outside every set', async () => {
+  it('records the curated set each entry belongs to', async () => {
     const cwd = tempDir();
     const root = preparedLibrary();
     await useOrc(cwd, root);
@@ -33,9 +33,10 @@ describe("the game's asset list", () => {
     });
     expect(added.code).toBe(0);
     const lock = readLockFile(cwd);
-    expect(lock.minor).toBe(7);
+    expect(lock.minor).toBe(8);
     expect(lock.assets.find((entry) => entry.id === SYNTY)).toMatchObject({ set: 'synty-polygon' });
-    expect(lock.assets.find((entry) => entry.id === ORC)).not.toHaveProperty('set');
+    // Mini Dungeon joined the Kenney colormap set (core #2393). Every fixture pack with usable files is now in a set.
+    expect(lock.assets.find((entry) => entry.id === ORC)).toMatchObject({ set: 'kenney-colormap' });
   });
 
   it('fails the build naming an asset the code uses after its entry is removed', async () => {

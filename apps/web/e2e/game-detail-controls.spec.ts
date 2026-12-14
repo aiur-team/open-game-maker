@@ -57,10 +57,10 @@ for (const size of sizes) {
     await page.setViewportSize(size);
     const release = await openWhileLoading(page);
     await page.goto('/all?test&spotlight=g_1', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: 'Play Midnight Crumbs' })).toBeVisible({ timeout: 90_000 });
-    await expect(
-      page.getByRole('region', { name: 'Midnight Crumbs spotlight' }).getByText('Building 40%'),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByRole('region', { name: 'Midnight Crumbs spotlight' }).getByText('Building 40%')).toHaveCount(
+      0,
+    );
     // Scroll each control into view before checking its centre and inset edges.
     const covered = async () => {
       const controls = page.locator(
@@ -105,7 +105,7 @@ for (const size of sizes) {
 }
 
 for (const size of sizes) {
-  test(`round icon buttons share one size with a centred glyph at ${size.width}x${size.height}`, async ({
+  test(`round icon buttons centre their glyph and the top controls share one size at ${size.width}x${size.height}`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'each case sets its own viewport');
@@ -135,15 +135,17 @@ for (const size of sizes) {
         };
       }),
     );
-    expect(buttons.length, JSON.stringify(size)).toBeGreaterThanOrEqual(2);
-    const [first] = buttons;
+    expect(buttons.length, JSON.stringify(size)).toBeGreaterThanOrEqual(1);
+    // The opened game's X sits on its cover at the approved design's size (#1639); the top controls match each other.
+    const top = buttons.filter((button) => button.name !== 'Close game');
     for (const button of buttons) {
-      expect({ name: button.name, size, width: button.width, height: button.height }).toMatchObject({
-        width: first!.width,
-        height: first!.height,
-      });
-      expect(Math.abs(button.dx)).toBeLessThanOrEqual(1);
-      expect(Math.abs(button.dy)).toBeLessThanOrEqual(1);
+      if (button.name !== 'Close game')
+        expect({ name: button.name, size, width: button.width, height: button.height }).toMatchObject({
+          width: top[0]!.width,
+          height: top[0]!.height,
+        });
+      expect(Math.abs(button.dx), JSON.stringify(button)).toBeLessThanOrEqual(1);
+      expect(Math.abs(button.dy), JSON.stringify(button)).toBeLessThanOrEqual(1);
     }
   });
 }
@@ -172,14 +174,12 @@ for (const size of [
     );
     await page.goto('/all?test&spotlight=g_restorebound', { waitUntil: 'domcontentloaded' });
     const detail = page.getByRole('region', { name: 'RestoreBound spotlight' });
-    await expect(detail).toBeVisible();
+    await expect(detail).toBeVisible({ timeout: 90_000 });
     const geometry = await detail.evaluate((element) => {
       const copy = element.querySelector('.games-spotlight-copy')!.getBoundingClientRect();
       const heading = element.querySelector('h1')!.getBoundingClientRect();
       const close = element.querySelector('.games-close')!.getBoundingClientRect();
-      const stats = [...element.querySelectorAll('.games-detail-stats dt, .games-detail-stats dd')].map((item) =>
-        item.getBoundingClientRect(),
-      );
+      const stats = [...element.querySelectorAll('.games-detail-meta')].map((item) => item.getBoundingClientRect());
       // A one-word title must never split mid-word; it shrinks to its column instead.
       const titleRange = document.createRange();
       titleRange.selectNodeContents(element.querySelector('h1')!);
@@ -194,8 +194,8 @@ for (const size of [
       };
     });
     expect(geometry).toEqual({ titleLines: 1, titleOverlapsClose: false, clippedStats: false });
-    for (const name of ['Play RestoreBound', 'Edit RestoreBound']) {
-      const button = page.getByRole('button', { name });
+    for (const name of ['Play', 'Edit']) {
+      const button = page.getByRole('button', { name, exact: true });
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeInViewport({ ratio: 0.99 });
       expect(

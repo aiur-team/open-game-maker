@@ -47,7 +47,8 @@
       "enum": [
         "desktop",
         "mobile",
-        "low"
+        "low",
+        "mini"
       ]
     },
     "rig": {
@@ -100,6 +101,11 @@
       "pattern": "^(?!\\/)(?![A-Za-z]:[\\\\/])(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[^\\\\]+$"
     },
     "clip": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!\\/)(?![A-Za-z]:[\\\\/])(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[^\\\\]+$"
+    },
+    "probeTrace": {
       "type": "string",
       "minLength": 1,
       "pattern": "^(?!\\/)(?![A-Za-z]:[\\\\/])(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[^\\\\]+$"
@@ -240,6 +246,11 @@
         "textureBytes"
       ],
       "additionalProperties": false
+    },
+    "lazyBytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
     },
     "probes": {
       "type": "object",

@@ -1,9 +1,10 @@
 import type { AssetLoader } from '@gm/sdk/assets';
+import { SpriteActor as SpriteActorTiming } from '@gm/sdk/phaser/sprite-actor';
 import type Phaser from 'phaser';
 import { z } from 'zod';
 
 import { DIRECTIONS4, conventions, type Direction4 } from './conventions.js';
-import { mvFrame, type Role4 } from './vocabulary.js';
+import { mvFrame, vocabulary, type Role4 } from './vocabulary.js';
 
 const mv = conventions.rpgMakerMv.value;
 
@@ -13,12 +14,15 @@ export interface SpriteActor4State {
   y: number;
   facing: Direction4;
   role: Role4;
-  /** Seconds since the role started. */
-  t: number;
+  /** Seconds since the action started, for absolute-time callers. */
+  t?: number;
 }
 
 export interface SpriteActor4 {
   readonly sprite: Phaser.GameObjects.Sprite;
+  update(ticks?: number): void;
+  freeze(ms: number): void;
+  advanceFreeze(ms: number): void;
   sync(state: SpriteActor4State): void;
 }
 
@@ -56,7 +60,11 @@ export async function createSpriteActor4(
   scene: Phaser.Scene,
   loader: AssetLoader,
   id: string,
-  options: { fps: number; character?: number },
+  options: {
+    fps: number;
+    character?: number;
+    durationsTicks?: Partial<Record<Role4, readonly number[]>>;
+  },
 ): Promise<SpriteActor4> {
   if (!(options.fps > 0)) throw new RangeError(`fps must be positive, got ${options.fps}`);
   const resolved = loader.resolve(id);
@@ -83,19 +91,38 @@ export async function createSpriteActor4(
     await loadSheet(scene, texture);
   }
 
-  const frameOf = (role: Role4, facing: Direction4, t: number) => {
-    const local = mvFrame(role, facing, Math.floor(Math.max(0, t) * options.fps));
+  const frameOf = (role: Role4, facing: Direction4, step: number) => {
+    const local = mvFrame(role, facing, step);
     const row = blockRow + Math.floor(local / mv.cols);
     const col = blockCol + (local % mv.cols);
     return row * sheet.cols + col;
   };
 
-  const object = scene.add.sprite(0, 0, texture, frameOf('idle', 'down', 0));
+  const object = scene.add.sprite(0, 0, texture, 0);
   object.setOrigin(0.5, 1);
+  const timing = new SpriteActorTiming(object);
   return {
     sprite: object,
+    update(ticks) {
+      timing.update(ticks);
+    },
+    freeze(ms) {
+      timing.freeze(ms);
+    },
+    advanceFreeze(ms) {
+      timing.advanceFreeze(ms);
+    },
     sync({ x, y, facing, role, t }) {
-      object.setFrame(frameOf(role, facing, t));
+      const cycle = vocabulary.character[role].cols;
+      const frames = cycle.map((_, step) => frameOf(role, facing, step));
+      const durationsTicks =
+        options.durationsTicks?.[role] ?? Array<number>(frames.length).fill(Math.max(1, Math.round(60 / options.fps)));
+      const key = `${character}:${role}`;
+      const loop = vocabulary.character[role].loop;
+      if (t === undefined) timing.play(key, frames, durationsTicks, loop);
+      else if (options.durationsTicks?.[role])
+        timing.seek(key, frames, durationsTicks, loop, Math.max(0, Math.round(t * 60)));
+      else timing.seekFrame(key, frames, durationsTicks, loop, Math.max(0, Math.floor(t * options.fps)));
       object.setPosition(x, y);
       object.setDepth(y);
     },

@@ -49,6 +49,11 @@
   display: none;
 }
 
+/* The voice dialog blurs the game while the conversation stays mounted behind it. */
+body:has(> .ogm-voice-scrim) .edit-workspace-chat {
+  visibility: hidden;
+}
+
 .edit-workspace-chat-handle {
   flex: none;
   height: 22px;
@@ -67,25 +72,14 @@
 }
 
 /* Lifted above the host's touch controls in its column (EditWorkspace measures them), or above the open sheet. */
-.edit-workspace-chat-bubble {
+.edit-workspace .edit-workspace-chat-bubble {
   position: absolute;
   z-index: 5;
   right: calc(var(--safe-r) + var(--edit-bubble-gap));
   bottom: min(var(--safe-b) + var(--edit-bubble-gap) + var(--edit-chat-rise, 0px), var(--edit-bubble-ceiling));
-  display: grid;
-  width: 50px;
-  height: 50px;
-  padding: 13px;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: var(--green-b);
-  background-image: var(--button-sheen);
-  color: var(--dark);
-  box-shadow: var(--pop-sm);
 }
 
-.edit-workspace-chat-bubble[aria-expanded='true'] {
+.edit-workspace .edit-workspace-chat-bubble[aria-expanded='true'] {
   bottom: calc(var(--edit-chat-sheet) + 12px);
 }
 
@@ -94,17 +88,6 @@
   display: block;
   width: 24px;
   height: 24px;
-}
-
-.edit-workspace-chat-badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--green-b);
-  border-radius: 50%;
-  background: var(--red);
 }
 
 /* Not positioned: the editor's chrome anchors to the workspace, not to this button. */
@@ -173,9 +156,9 @@
 }
 
 .edit-workspace-chat aiur-composer::part(send):disabled {
-  opacity: 1;
-  background: var(--border);
-  color: var(--text-muted);
+  opacity: 0.75;
+  background: var(--blue-b);
+  color: var(--surface-deep);
 }
 
 .edit-workspace-chat .build-chat-messages {

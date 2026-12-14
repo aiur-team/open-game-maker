@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MergePlan } from '@ogm/contracts/browser';
 
 import { useDock } from '../../../features/build-chat/dock';
+import { rawControls } from '../../../test/library-controls';
 
 const editor = vi.hoisted(() => ({
   acquireLease: vi.fn(),
@@ -71,6 +72,18 @@ afterEach(() => {
 });
 
 describe('MergeScreen', () => {
+  // core#2340: an offer's source version lives in the variant, so its side is read from this game's target version.
+  it("shows a variant's offered change against this game's own version, never the variant's", async () => {
+    plan = { ...plan, sourceGameId: 'copy', sourceBranchId: 'copy_main' };
+    stubMergeApi();
+    renderMerge();
+
+    expect(await screen.findByText(/Mine false Theirs true/)).toBeVisible();
+    expect(editor.getDesignSnapshot).toHaveBeenCalledWith('game', 'target');
+    expect(editor.getDesignSnapshot).not.toHaveBeenCalledWith('game', 'copy_main');
+    expect(editor.getDesignSnapshot).not.toHaveBeenCalledWith('copy', 'copy_main');
+  });
+
   it('resolves all mine, previews, and lands through a released target lease', async () => {
     const fetchMock = stubMergeApi();
     renderMerge();
@@ -239,3 +252,21 @@ function stubMergeApi(landStatus = 200, abandonResponse?: Promise<Response>) {
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
+
+// Core #2423: the merge screen, its action bar and the abandon dialog come from the UI library.
+it('builds the merge screen and its abandon dialog from the UI library', async () => {
+  stubMergeApi();
+  renderMerge();
+
+  expect(await screen.findByText(/Mine false Theirs true/)).toBeVisible();
+  const land = screen.getByRole('button', { name: 'Land' });
+  expect(land).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+  expect(land.parentElement).toHaveClass('ogm-glass-pane', 'merge-actions');
+  expect(screen.getByText('Conflict 1 of 1')).toHaveClass('ogm-glass-tag');
+  expect(screen.getByText('resolving')).toHaveClass('ogm-glass-tag');
+  expect(rawControls()).toEqual([]);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Abandon' }));
+  expect(screen.getByRole('dialog', { name: 'Abandon merge?' })).toHaveClass('ogm-dialog');
+  expect(rawControls()).toEqual([]);
+});

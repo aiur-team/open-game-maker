@@ -1,9 +1,7 @@
 import { startCapture, type CaptureHandle } from './audio/capture.js';
 
-export interface DictationTranscript {
-  kind: 'partial' | 'final';
-  text: string;
-}
+export type DictationTranscript =
+  { kind: 'partial'; text: string; settled?: string; interim?: string } | { kind: 'final'; text: string };
 
 export interface DictationError {
   code: string;
@@ -22,9 +20,12 @@ export interface DictationOptions {
 type DictationEventMap = {
   transcript: DictationTranscript;
   error: DictationError;
+  level: number;
 };
 
 const MAX_BUFFERED_BASE64_BYTES = 640_000;
+// Scribe throttles a commit of less than about 0.3 s of 16 kHz PCM16 audio and reports it as a rate limit.
+const MIN_COMMIT_AUDIO_BYTES = 9_600;
 
 export class Dictation {
   static readonly vendorNote = 'ElevenLabs Scribe transcription uses provider credits while the microphone is active.';
@@ -42,11 +43,15 @@ export class Dictation {
   private socket: WebSocket | undefined;
   private pendingChunks: string[] = [];
   private pendingBytes = 0;
+  private sentAudioBytes = 0;
   private generation = 0;
+  private muted = false;
   private started = false;
   private released = false;
   private committed = false;
   private finished = false;
+  private settled: string[] = [];
+  private partial = '';
 
   constructor(private readonly options: DictationOptions) {}
 
@@ -77,6 +82,15 @@ export class Dictation {
     this.commitIfReady();
   }
 
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (muted) {
+      this.pendingChunks = [];
+      this.pendingBytes = 0;
+    }
+    this.capture?.setMuted(muted);
+  }
+
   cancel(): void {
     if (!this.started || this.finished) return;
     if (this.socket?.readyState === WebSocket.OPEN) this.send({ v: 1, type: 'stop' });
@@ -87,20 +101,34 @@ export class Dictation {
     this.generation += 1;
     this.pendingChunks = [];
     this.pendingBytes = 0;
+    this.sentAudioBytes = 0;
     this.started = true;
+    this.muted = false;
     this.released = false;
     this.committed = false;
     this.finished = false;
+    this.settled = [];
+    this.partial = '';
     return this.generation;
   }
 
   private async beginCapture(generation: number): Promise<void> {
     try {
-      const capture = await startCapture((chunk) => this.sendAudio(generation, chunk));
+      const capture = await startCapture(
+        (chunk) => this.sendAudio(generation, chunk),
+        (level) => this.emit('level', level),
+        undefined,
+        () => {
+          if (generation === this.generation && !this.finished) {
+            this.fail({ code: 'mic_lost', message: 'Microphone disconnected. Try again.' });
+          }
+        },
+      );
       if (generation !== this.generation || this.finished || this.released) {
         capture.stop();
       } else {
         this.capture = capture;
+        if (this.muted) capture.setMuted(true);
       }
     } catch (error) {
       if (generation !== this.generation || this.finished) return;
@@ -124,7 +152,7 @@ export class Dictation {
 
       socket.addEventListener('open', () => {
         if (socket !== this.socket || this.finished) return;
-        for (const chunk of this.pendingChunks) this.send({ v: 1, type: 'audio', data_b64: chunk });
+        for (const chunk of this.pendingChunks) this.sendChunk(chunk);
         this.pendingChunks = [];
         this.pendingBytes = 0;
         this.commitIfReady();
@@ -135,9 +163,13 @@ export class Dictation {
           this.fail({ code: 'socket_error', message: 'Dictation connection failed.' });
         }
       });
-      socket.addEventListener('close', () => {
+      socket.addEventListener('close', (event) => {
         if (socket === this.socket && !this.finished) {
-          this.fail({ code: 'socket_error', message: 'Dictation connection closed before transcription finished.' });
+          this.fail(
+            event.code === 4401
+              ? { code: 'socket_unauthorized', message: 'Dictation authorization was rejected. Try again.' }
+              : { code: 'socket_error', message: 'Dictation connection closed before transcription finished.' },
+          );
         }
       });
     } catch (error) {
@@ -148,9 +180,9 @@ export class Dictation {
   }
 
   private sendAudio(generation: number, chunk: string): void {
-    if (generation !== this.generation || this.finished || this.released) return;
+    if (generation !== this.generation || this.finished || this.released || this.muted) return;
     if (this.socket?.readyState === WebSocket.OPEN) {
-      this.send({ v: 1, type: 'audio', data_b64: chunk });
+      this.sendChunk(chunk);
       return;
     }
 
@@ -165,7 +197,19 @@ export class Dictation {
   private commitIfReady(): void {
     if (!this.released || this.committed || this.socket?.readyState !== WebSocket.OPEN) return;
     this.committed = true;
+    // A tap too short to hold speech has nothing to transcribe; committing it would fail as a provider rate limit.
+    if (this.sentAudioBytes < MIN_COMMIT_AUDIO_BYTES && !this.partial) {
+      this.send({ v: 1, type: 'stop' });
+      this.emit('transcript', { kind: 'final', text: this.transcript() });
+      this.finish();
+      return;
+    }
     this.send({ v: 1, type: 'commit' });
+  }
+
+  private sendChunk(chunk: string): void {
+    this.sentAudioBytes += Math.floor((chunk.length * 3) / 4);
+    this.send({ v: 1, type: 'audio', data_b64: chunk });
   }
 
   private receive(socket: WebSocket, event: MessageEvent): void {
@@ -184,8 +228,18 @@ export class Dictation {
     }
 
     if (isTranscript(frame)) {
-      this.emit('transcript', { kind: frame.kind, text: frame.text });
-      if (frame.kind === 'final') this.finish();
+      if (frame.kind === 'final') {
+        if (frame.text.trim()) this.settled.push(frame.text.trim());
+        this.partial = '';
+      } else {
+        this.partial = frame.text.trim();
+      }
+      this.emit('transcript', {
+        kind: 'partial',
+        text: this.transcript(),
+        settled: this.settled.join(' '),
+        interim: this.partial,
+      });
       return;
     }
     if (isError(frame)) {
@@ -193,10 +247,19 @@ export class Dictation {
       return;
     }
     if (isEnded(frame)) {
+      if (this.partial) {
+        this.fail({ code: 'incomplete_transcript', message: 'Dictation ended before the final words were confirmed.' });
+        return;
+      }
+      this.emit('transcript', { kind: 'final', text: this.transcript() });
       this.finish();
       return;
     }
     this.fail({ code: 'invalid_frame', message: 'Dictation returned an invalid response.' });
+  }
+
+  private transcript(): string {
+    return [...this.settled, this.partial].filter(Boolean).join(' ');
   }
 
   private fail(error: DictationError): void {
@@ -227,7 +290,9 @@ export class Dictation {
   }
 
   private readonly handleVisibility = () => {
-    if (document.visibilityState === 'hidden') this.cancel();
+    if (document.visibilityState !== 'hidden' || !this.started) return;
+    this.cancel();
+    this.emit('error', { code: 'dictation_interrupted', message: 'Dictation stopped when the page was hidden.' });
   };
 
   private watchVisibility(): void {

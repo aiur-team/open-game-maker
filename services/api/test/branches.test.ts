@@ -8,7 +8,6 @@ import { asUser, installUsers, INTERNAL_TOKEN, makeApp, makeDeps, type TestUser 
 
 const now = '2026-11-01T16:00:00.000Z';
 const ids = {
-  family: 'f_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   game: 'g_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   creator: 'u_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   other: 'u_01BX5ZZKBKACTAV9WEVGEMMVRZ',
@@ -19,7 +18,6 @@ const creator: TestUser = {
   kind: 'user',
   userId: ids.creator,
   email: 'creator@example.test',
-  familyId: ids.family,
   platformRole: 'none',
   capability: 'creator',
 };
@@ -27,7 +25,6 @@ const other: TestUser = {
   kind: 'user',
   userId: ids.other,
   email: 'other@example.test',
-  familyId: ids.family,
   platformRole: 'none',
   capability: 'creator',
 };
@@ -36,21 +33,9 @@ async function setup() {
   const deps = makeDeps();
   installUsers(deps, [creator, other]);
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.creator, createdAt: now })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values([
-      { familyId: ids.family, userId: ids.creator, role: 'owner', capability: 'creator', joinedAt: now },
-      { familyId: ids.family, userId: ids.other, role: 'member', capability: 'creator', joinedAt: now },
-    ])
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.creator,
       title: 'Branches test',
       visibility: 'listed',

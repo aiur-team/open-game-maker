@@ -1,0 +1,179 @@
+import type { ComponentProps, ReactNode } from 'react';
+import { Icon } from '../Icon';
+import { useFocusable } from '../../lib/input/focus';
+import { GlassProgress, GlassRow } from './Glass';
+import { GlassMenuItem } from './GlassChrome';
+import './glass-work-card.css';
+
+type Props = {
+  title: string;
+  detail?: string;
+  image?: string | null;
+  fallbackKey?: string;
+  metrics?: ReactNode;
+  variant?:
+    | 'game'
+    | 'activity'
+    | 'board'
+    | 'build-order'
+    | 'timeline'
+    | 'thumbnail'
+    | 'table-action'
+    | 'build-order-wave'
+    | 'build-order-path';
+  progress?: number | null;
+  progressTone?: 'work' | 'you' | 'done';
+  compact?: boolean;
+  leading?: ReactNode;
+  selected?: boolean;
+  blocked?: boolean;
+  critical?: boolean;
+  status?: ReactNode;
+  className?: string;
+  'aria-label'?: string;
+  spatialFocus?: boolean;
+  onSelect?(): void;
+  disclosure?: { expanded: boolean; controls: string; toggle(): void };
+};
+
+/** A readable title and metrics over an optional, decorative cover from the work itself. */
+export function GlassWorkCard({
+  title,
+  detail,
+  image,
+  fallbackKey,
+  metrics,
+  variant,
+  progress,
+  progressTone,
+  compact,
+  leading,
+  selected,
+  blocked,
+  critical,
+  status,
+  className,
+  'aria-label': ariaLabel,
+  spatialFocus,
+  onSelect,
+  disclosure,
+}: Props) {
+  const wave = variant === 'build-order-wave';
+  const percentAtBottom = variant === 'board' || wave;
+  const ticketCard =
+    variant === 'activity' ||
+    variant === 'board' ||
+    wave ||
+    variant === 'build-order-path' ||
+    variant === 'build-order';
+  const illustrated = image || fallbackKey != null;
+  const cardClass = [
+    'ogm-work-card',
+    ticketCard && 'ogm-card-surface',
+    illustrated && 'ogm-work-card-illustrated',
+    variant && `ogm-work-card-${variant}`,
+    compact && 'ogm-work-card-compact',
+    selected && 'ogm-work-card-selected',
+    blocked && 'ogm-work-card-blocked',
+    critical && 'ogm-work-card-critical',
+    progressTone === 'you' && 'ogm-work-card-attention',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  let fallbackIndex = 0;
+  if (!image && fallbackKey != null) {
+    for (let index = 0; index < fallbackKey.length; index += 1) {
+      fallbackIndex = (fallbackIndex * 31 + fallbackKey.charCodeAt(index)) % 997;
+    }
+  }
+  const cover = image ? (
+    <img className="ogm-work-card-media" src={image} alt="" loading="lazy" />
+  ) : fallbackKey != null ? (
+    <span className="ogm-work-card-media" data-fallback={fallbackIndex % 6} aria-hidden="true" />
+  ) : null;
+  if (variant === 'thumbnail')
+    return (
+      <span className={cardClass} aria-hidden="true">
+        {cover}
+      </span>
+    );
+  if (variant === 'timeline') {
+    return (
+      <span className={cardClass} title={title}>
+        {cover}
+        <span className="ogm-work-card-title">{title}</span>
+      </span>
+    );
+  }
+
+  const percent = progress != null && Number.isFinite(progress) ? Math.max(0, Math.min(100, progress)) : null;
+  const progressLabel = ticketCard ? `${title} progress` : 'Minerals share';
+  const percentLabel =
+    ticketCard && !compact && percent != null ? (
+      <span className="ogm-work-card-percent" data-tone={progressTone}>
+        {Math.round(percent)}%
+      </span>
+    ) : null;
+  const contents = (
+    <>
+      {cover}
+      {leading && (
+        <span className="ogm-work-card-leading" aria-hidden="true">
+          {leading}
+        </span>
+      )}
+      <span className="ogm-work-card-copy">
+        <span className="ogm-work-card-heading">
+          <span className="ogm-work-card-title">{title}</span>
+          {!percentAtBottom && percentLabel}
+        </span>
+        {!ticketCard && detail && <small>{detail}</small>}
+        {!compact && percent != null && (
+          <GlassProgress
+            as="span"
+            className="ogm-work-card-progress"
+            tone={progressTone ?? (ticketCard ? 'work' : 'minerals')}
+            label={progressLabel}
+            value={percent}
+            aria-hidden="true"
+          />
+        )}
+        {percentAtBottom && percentLabel}
+        {wave && status && <span className="ogm-work-card-wave-state">{status}</span>}
+        {!compact && ((!wave && status) || (ticketCard && detail)) && (
+          <span className="ogm-work-card-status-line">
+            {!wave && status}
+            {ticketCard && detail && <small>{detail}</small>}
+          </span>
+        )}
+      </span>
+      {compact && status}
+      {metrics != null && <span className="ogm-work-card-metrics">{metrics}</span>}
+      {disclosure && <Icon name={disclosure.expanded ? 'caretUp' : 'caretRight'} />}
+    </>
+  );
+
+  const interact = disclosure?.toggle ?? onSelect;
+  const Button = spatialFocus ? SpatialWorkCardButton : GlassMenuItem;
+  return interact ? (
+    <Button
+      className={cardClass}
+      aria-label={ariaLabel}
+      aria-expanded={disclosure?.expanded}
+      aria-controls={disclosure?.controls}
+      aria-pressed={disclosure ? undefined : selected}
+      aria-description={blocked ? 'Blocked by a dependency' : undefined}
+      onClick={interact}
+    >
+      {contents}
+    </Button>
+  ) : (
+    <GlassRow className={cardClass}>{contents}</GlassRow>
+  );
+}
+
+function SpatialWorkCardButton(props: ComponentProps<typeof GlassMenuItem>) {
+  const { ref, focusSelf } = useFocusable();
+  return <GlassMenuItem {...props} ref={ref} onFocus={() => focusSelf()} />;
+}

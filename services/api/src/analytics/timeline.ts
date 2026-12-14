@@ -17,7 +17,6 @@ export type ActivityRow = {
   ts: string;
   jobId: string | null;
   gameId: string;
-  familyId: string;
   principalKind: 'job' | 'user';
   principalId: string;
   actor: 'agent' | 'human';
@@ -71,14 +70,8 @@ export function pairActivities(rows: readonly ActivityRow[]): PairedActivity[] {
   );
 }
 
-function eventFamily(sqlite: Sqlite, jobId: string): string | null {
-  const rows = sqlite
-    .prepare<[string], { family_id: string }>(
-      'SELECT DISTINCT family_id FROM activity_events WHERE job_id = ? ORDER BY family_id LIMIT 2',
-    )
-    .all(jobId);
-  if (rows.length > 1) throw new HttpError(403, 'forbidden');
-  return rows[0]?.family_id ?? null;
+function hasEvents(sqlite: Sqlite, jobId: string): boolean {
+  return Boolean(sqlite.prepare<[string]>('SELECT 1 FROM activity_events WHERE job_id = ? LIMIT 1').get(jobId));
 }
 
 export function buildTimeline(input: {
@@ -89,18 +82,16 @@ export function buildTimeline(input: {
 }): BuildTimelineValue {
   requireAnalyticsAdmin(input.principal);
   const job = findOptionalJob(input.sqlite, input.jobId);
-  const familyId = job?.familyId ?? eventFamily(input.sqlite, input.jobId);
-  if (!familyId) throw new HttpError(404, 'not_found');
-  requireAnalyticsAdmin(input.principal, familyId);
+  if (!job && !hasEvents(input.sqlite, input.jobId)) throw new HttpError(404, 'not_found');
 
   const eventRows = input.sqlite
-    .prepare<[string, string], ActivityRow>(
-      `SELECT id, ts, job_id AS jobId, game_id AS gameId, family_id AS familyId,
+    .prepare<[string], ActivityRow>(
+      `SELECT id, ts, job_id AS jobId, game_id AS gameId,
               principal_kind AS principalKind, principal_id AS principalId, actor, activity,
               boundary, source, meta_json AS metaJson
-       FROM activity_events WHERE job_id = ? AND family_id = ? ORDER BY ts, id`,
+       FROM activity_events WHERE job_id = ? ORDER BY ts, id`,
     )
-    .all(input.jobId, familyId);
+    .all(input.jobId);
   const phases = input.sqlite
     .prepare<
       [string],

@@ -1,9 +1,12 @@
+import { AdminError } from '../AdminError';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
+import { budgetPauseLabel } from '../../../features/build-chat/job-status';
 import { formatUnits } from '../../../features/build-chat/units';
 import { useAdminBuilds, useAdminSettings } from '../api';
 import { Rollups } from './Rollups';
+import { GlassSelect } from '../../../components/glass/GlassForms';
 
 export function BuildsList() {
   const data = useAdminBuilds();
@@ -11,7 +14,7 @@ export function BuildsList() {
   const [gameId, setGameId] = useState('');
   const [memberId, setMemberId] = useState('');
   if (data.isPending || settings.isPending) return <p className="admin-state">Loading builds…</p>;
-  if (data.isError || settings.isError) return <p className="admin-state">Not allowed</p>;
+  if (data.isError || settings.isError) return <AdminError errors={[data.error, settings.error]} />;
   const builds = data.data.builds.filter(
     ({ game, member }) => (!gameId || game.id === gameId) && (!memberId || member.userId === memberId),
   );
@@ -22,25 +25,25 @@ export function BuildsList() {
       <div className="admin-filters">
         <label>
           Game
-          <select value={gameId} onChange={(event) => setGameId(event.target.value)}>
+          <GlassSelect value={gameId} onChange={(event) => setGameId(event.target.value)}>
             <option value="">All games</option>
             {data.data.games.map((game) => (
               <option key={game.id} value={game.id}>
                 {game.title}
               </option>
             ))}
-          </select>
+          </GlassSelect>
         </label>
         <label>
-          Member
-          <select value={memberId} onChange={(event) => setMemberId(event.target.value)}>
-            <option value="">All members</option>
-            {data.data.members.map((member) => (
-              <option key={member.userId} value={member.userId}>
-                {member.email}
+          Account
+          <GlassSelect value={memberId} onChange={(event) => setMemberId(event.target.value)}>
+            <option value="">All accounts</option>
+            {data.data.accounts.map((account) => (
+              <option key={account.userId} value={account.userId}>
+                {account.email}
               </option>
             ))}
-          </select>
+          </GlassSelect>
         </label>
       </div>
       <div className="admin-table-wrap">
@@ -64,7 +67,7 @@ export function BuildsList() {
                 </td>
                 <td data-label="Member">{member.email ?? 'Unknown'}</td>
                 <td data-label="Kind">{job.kind}</td>
-                <td data-label="State">{job.state}</td>
+                <td data-label="State">{budgetPauseLabel(job) ?? job.state}</td>
                 <td data-label="Cost">
                   {formatUnits(job.usageMicroUsd, settings.data.unitLabel, settings.data.microUsdPerUnit)}
                 </td>
@@ -75,7 +78,7 @@ export function BuildsList() {
           </tbody>
         </table>
       </div>
-      <Rollups games={data.data.games} members={data.data.members} />
+      <Rollups games={data.data.games} members={data.data.accounts} />
     </section>
   );
 }

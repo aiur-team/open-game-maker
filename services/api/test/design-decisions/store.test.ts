@@ -134,7 +134,6 @@ describe('recordDesignDecision', () => {
       .insert(schema.games)
       .values({
         id: other,
-        familyId: 'f_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e02',
         ownerId: 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e03',
         title: 'Other Game',
         visibility: 'private',
@@ -149,7 +148,6 @@ describe('recordDesignDecision', () => {
         id: otherJob,
         gameId: other,
         branchId: 'main',
-        familyId: 'f_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e02',
         creatorId: 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e03',
         kind: 'scope',
         complexity: 1,

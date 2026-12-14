@@ -1,0 +1,15 @@
+{
+  "id": "parity-advise-only",
+  "date": "2026-12-08",
+  "quote": "Advise only: Like. merge asap",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2154#issuecomment-7520311326",
+  "scope": "all",
+  "topic": "design-parity-enforcement",
+  "value": "advise-never-block",
+  "owner_ticket": 2154,
+  "check": {
+    "kind": "review-only",
+    "reason": "Covered by tests rather than a registered rule: ops/test/design-parity.sh, packages/gm-cli/test/parity-scope.test.ts and tools/review-page/src/parity-round.test.ts assert that a failing parity report blocks nothing."
+  },
+  "status": "active"
+}

@@ -1,9 +1,10 @@
-import type { BlobHash, BlobStore } from '@ogm/blob-store';
+import type { BlobHash } from '@ogm/blob-store';
+import type { AppDeps } from '../app/types.js';
 
-// Review media must use the app's public origin: browsers block requests from that public origin to a private API IP.
-export async function reviewMediaUrl(store: BlobStore, appOrigin: string, hash: BlobHash): Promise<string> {
-  const signed = new URL((await store.signedGet(hash, new Date(Date.now() + 3_600_000))).url);
-  const proxy = new URL(`/api/v1/blobs/sha256/${hash.slice('sha256:'.length)}`, appOrigin);
-  proxy.search = signed.search;
-  return proxy.toString();
+/** Record the owning scope before exposing a stable URL; the route rechecks access on every request. */
+export async function reviewMediaUrl(deps: AppDeps, scope: `game:${string}` | 'core', hash: BlobHash): Promise<string> {
+  deps.sqlite
+    .prepare('INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)')
+    .run(`review-blob:${hash}:${scope}`, scope);
+  return new URL(`/blobs/sha256/${hash.slice(7)}`, deps.config.appOrigin).toString();
 }

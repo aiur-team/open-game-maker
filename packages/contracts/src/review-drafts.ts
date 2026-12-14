@@ -12,6 +12,10 @@ export const ReviewDraftKey = z.string().regex(/^[A-Za-z0-9_.:-]{1,240}$/);
 
 export const ReviewDraftDeck = z
   .object({
+    reReview: z.boolean().optional(),
+    note: ReviewReason.optional(),
+    // A tentative picture selection is saved independently of the deck's votes.
+    picture: OptionId.optional(),
     // The cards judged so far, oldest first: undo takes the last one back.
     cards: z
       .array(

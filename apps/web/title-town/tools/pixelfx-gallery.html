@@ -21,11 +21,12 @@ for (const c of categories) {
   for (const id of ids) {
     const mod = effects[id], m = mod.meta || {}, [w, h] = m.size || [96, 96], [ox, oy] = m.origin || [w / 2, h];
     const fig = document.createElement('figure'); if (PICK.has(id)) fig.className = 'pick';
-    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; fig.append(cv);
+    fig.dataset.effect = id;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.dataset.effect = id; fig.append(cv);
     fig.insertAdjacentHTML('beforeend', `<figcaption><b>${m.name || id}</b><small>${id}${m.loop ? ' · loop' : ''}</small></figcaption>`);
     sec.querySelector('.grid').append(fig);
     const it = { mod, m, w, h, ox, oy, cv, ctx: cv.getContext('2d'), img: new ImageData(w, h), frame: createFrame(w, h, -ox, -oy), bg: backdrop(m.bg || 'dark', w, h, oy), fx: null, t: 0 };
-    items.push(it); io.observe(cv); cv._it = it;
+    it.id = id; items.push(it); io.observe(cv); cv._it = it;
   }
 }
 function start(it) { it.fx = createFx(it.mod, { x: 0, y: 0 }); it.t = 0; }
@@ -45,4 +46,42 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
+// Used by pixelfx-previews.mjs to make per-effect phone-review media from the same live renderer.
+const recording = new Set();
+window.__recordPixelfx = async (id, seconds = null) => {
+  const it = items.find(item => item.id === id), canvas = it?.cv;
+  if (!canvas || !canvas.isConnected) throw new Error(`unknown pixelfx effect: ${id}`);
+  if (recording.has(it)) throw new Error(`pixelfx effect is already recording: ${id}`);
+  recording.add(it);
+  const duration = seconds ?? (it.m.duration || 1) + (it.m.loop ? 0 : 0.7);
+  let stream, recorder, stopTimer;
+  try {
+    canvas.closest('figure').scrollIntoView({ block: 'center' });
+    await new Promise(resolve => setTimeout(resolve, 120));
+    start(it);
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+    stream = canvas.captureStream(24);
+    recorder = new MediaRecorder(stream, { mimeType: mime });
+    const chunks = [];
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    const stopped = new Promise((resolve, reject) => { recorder.onerror = () => reject(recorder.error); recorder.onstop = resolve; });
+    recorder.start();
+    stopTimer = setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, duration * 1000);
+    await stopped;
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    return await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result.split(',')[1]); reader.onerror = () => reject(reader.error); reader.readAsDataURL(blob); });
+  } finally {
+    clearTimeout(stopTimer);
+    try {
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+    } finally {
+      try {
+        stream?.getTracks().forEach(track => track.stop());
+      } finally {
+        recording.delete(it);
+      }
+    }
+  }
+};
+window.__pixelfxIds = () => [...document.querySelectorAll('canvas[data-effect]')].map(canvas => canvas.dataset.effect);
 </script></body></html>

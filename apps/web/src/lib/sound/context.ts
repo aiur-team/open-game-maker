@@ -1,6 +1,9 @@
 // One Web Audio context for the whole app (a port of prototypes/studio-v0/sound.js). Browsers only start audio after a
 // tap or key press; iOS only on touchend/pointerup, not pointerdown, and only keeps playing on the silent ringer with
 // navigator.audioSession.type = 'playback'.
+import { loadSettings } from '../../features/editor/hud/settings';
+import { isStudioMuted, setStudioMuted } from './mute-state';
+
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
@@ -21,14 +24,30 @@ export function ramp(g: GainNode, v: number, s: number): void {
   g.gain.setTargetAtTime(v, ctx.currentTime, s / 4);
 }
 
-let muted = readStored(MUTE_KEY) === 'off';
+let muted = isStudioMuted();
 let volume = Number(readStored(VOLUME_KEY) ?? 1);
 if (!Number.isFinite(volume)) volume = 1;
 
 export const master = node(ctx.destination, muted ? 0 : volume);
-export const musicBus = node(master, 0.5);
+const mix = readMix();
+export const musicBus = node(master, 0.5 * mix.music);
 export const trailerBus = node(master, 1);
-export const sfxBus = node(master, 0.6);
+export const sfxBus = node(master, 0.6 * mix.effects);
+
+function readMix(): { music: number; effects: number } {
+  try {
+    const value = loadSettings();
+    return { music: value.musicVolume ?? value.volume, effects: value.volume };
+  } catch {
+    return { music: 1, effects: 1 };
+  }
+}
+
+window.addEventListener('ogm:player-settings', (event) => {
+  const value = (event as CustomEvent<{ musicVolume?: number; volume: number }>).detail;
+  ramp(musicBus, 0.5 * (value.musicVolume ?? value.volume), 0.05);
+  ramp(sfxBus, 0.6 * value.volume, 0.05);
+});
 
 export type SoundStatus = 'off' | 'on' | 'tap';
 const listeners = new Set<(s: SoundStatus) => void>();
@@ -40,6 +59,11 @@ export const onChange = (f: (s: SoundStatus) => void): (() => void) => {
   return () => listeners.delete(f);
 };
 export const notify = () => listeners.forEach((f) => f(status()));
+window.addEventListener('ogm:studio-muted', (event) => {
+  muted = (event as CustomEvent<boolean>).detail;
+  ramp(master, muted ? 0 : volume, 0.2);
+  notify();
+});
 
 export function unlock(): void {
   try {
@@ -59,11 +83,9 @@ export function unlock(): void {
 }
 
 export function setMuted(m: boolean): void {
-  muted = m;
-  ramp(master, m ? 0 : volume, 0.2);
+  setStudioMuted(m);
   writeStored(MUTE_KEY, m ? 'off' : 'on');
   if (!m) unlock();
-  notify();
 }
 
 export const getVolume = () => volume;

@@ -1,5 +1,7 @@
 import { DecisionInventory } from '@ogm/contracts';
 
+import { inventoryCandidates } from './decision-inventory.js';
+import { QaGitHubError } from './qa-new-game-gh-request.js';
 import type { GitHubRequest } from './qa-new-game-folder-github.js';
 
 type ObjectValue = Record<string, unknown>;
@@ -41,8 +43,17 @@ export function decisionInventoryFailure(value: unknown): string | null {
 export async function readNewGameDecisionInventory(repo: string, slug: string, request: GitHubRequest): Promise<void> {
   if (!/^[A-Za-z0-9][\w.-]*\/[A-Za-z0-9][\w.-]*$/u.test(repo) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug))
     throw new Error('invalid New Game decision inventory target');
-  const path = `/repos/${repo}/contents/docs/${slug}/decisions.json?ref=${encodeURIComponent(`game/${slug}`)}`;
-  const response = object(await request('GET', path));
+  let response: ObjectValue | undefined;
+  for (const candidate of inventoryCandidates(slug)) {
+    const path = `/repos/${repo}/contents/${candidate}?ref=${encodeURIComponent(`game/${slug}`)}`;
+    try {
+      response = object(await request('GET', path));
+      break;
+    } catch (error) {
+      if (!(error instanceof QaGitHubError) || error.status !== 404) throw error;
+    }
+  }
+  if (!response) throw new Error('New Game decision inventory is missing from its game branch');
   if (response.encoding !== 'base64' || typeof response.content !== 'string' || !response.content.trim())
     throw new Error('New Game decision inventory is missing from its game branch');
   let inventory: unknown;

@@ -1,7 +1,7 @@
 import type { ActionFrame, GmTestHooks, ViewId } from '@ogm/contracts';
 import type { Frame, Page } from 'playwright';
 
-type Probe = { renderAt: boolean; advanceTime: boolean; frameAlias: boolean };
+type Probe = { renderAt: boolean; advanceTime: boolean; frameAlias: boolean; replayBridge: boolean };
 
 type GameText = ReturnType<GmTestHooks['renderGameToText']>;
 export type RenderInfo = Partial<ReturnType<GmTestHooks['renderInfo']>>;
@@ -30,14 +30,19 @@ export class HookDriver {
 
   static async attach(page: Page, rig?: ViewId, game: Page | Frame = page): Promise<HookDriver> {
     const probe = await game.evaluate((): Probe => {
-      const w = window as unknown as { __gm?: Record<string, unknown>; __frame?: unknown };
+      const w = window as unknown as {
+        __gm?: Record<string, unknown>;
+        __frame?: unknown;
+        __ogmReplayFrame?: { advanceTime?: unknown };
+      };
       return {
         renderAt: typeof w.__gm?.renderAt === 'function',
         advanceTime: typeof w.__gm?.advanceTime === 'function',
         frameAlias: typeof w.__frame === 'function',
+        replayBridge: typeof w.__ogmReplayFrame?.advanceTime === 'function',
       };
     });
-    if (!probe.renderAt && !probe.advanceTime && !probe.frameAlias)
+    if (!probe.renderAt && !probe.advanceTime && !probe.frameAlias && !probe.replayBridge)
       throw new Error('page exposes no window.__gm.renderAt, advanceTime or __frame hook');
     return new HookDriver(page, game, probe, rig);
   }
@@ -51,7 +56,13 @@ export class HookDriver {
   async renderAt(ms: number): Promise<void> {
     for (let i = 0; i < this.passes; i += 1) {
       if (this.probe.renderAt) await this.game.evaluate((t) => (window as unknown as GmWindow).__gm.renderAt(t), ms);
-      else if (this.probe.advanceTime) {
+      else if (this.probe.replayBridge) {
+        await this.game.evaluate((t) => {
+          const replay = (window as unknown as ReplayWindow).__ogmReplayFrame;
+          if (!replay) throw new Error('page has no OGM replay bridge');
+          return replay.renderAt(t);
+        }, ms);
+      } else if (this.probe.advanceTime) {
         if (ms > this.clockMs) await this.advanceTime(ms - this.clockMs);
       } else await this.game.evaluate((t) => (window as unknown as GmWindow).__frame(t / 1000), ms);
     }
@@ -59,29 +70,74 @@ export class HookDriver {
   }
 
   async advanceTime(ms: number): Promise<void> {
-    await this.game.evaluate((t) => (window as unknown as GmWindow).__gm.advanceTime(t), ms);
+    if (this.probe.replayBridge)
+      await this.game.evaluate((t) => {
+        const replay = (window as unknown as ReplayWindow).__ogmReplayFrame;
+        if (!replay) throw new Error('page has no OGM replay bridge');
+        return replay.advanceTime(t);
+      }, ms);
+    else await this.game.evaluate((t) => (window as unknown as GmWindow).__gm.advanceTime(t), ms);
     this.clockMs += ms;
   }
 
   async inject(frame: ActionFrame): Promise<void> {
-    await this.game.evaluate((f) => (window as unknown as GmWindow).__gm.inject(f), frame);
+    if (this.probe.replayBridge)
+      await this.game.evaluate((f) => {
+        const replay = (window as unknown as ReplayWindow).__ogmReplayFrame;
+        if (!replay) throw new Error('page has no OGM replay bridge');
+        return replay.inject(f);
+      }, frame);
+    else await this.game.evaluate((f) => (window as unknown as GmWindow).__gm.inject(f), frame);
   }
 
-  async setSeed(seed: number): Promise<void> {
-    await this.game.evaluate((value) => (window as unknown as GmWindow).__gm.setSeed(value), seed);
+  async setSeed(seed: number, state?: { seed: number; state: number }): Promise<void> {
+    if (this.probe.replayBridge)
+      await this.game.evaluate(
+        ({ value, rngState }) => {
+          const replay = (window as unknown as ReplayWindow).__ogmReplayFrame;
+          if (!replay) throw new Error('page has no OGM replay bridge');
+          return replay.setSeed(value, rngState);
+        },
+        { value: seed, rngState: state },
+      );
+    else
+      await this.game.evaluate(({ value, rngState }) => (window as unknown as GmWindow).__gm.setSeed(value, rngState), {
+        value: seed,
+        rngState: state,
+      });
   }
 
-  async restore(state: unknown): Promise<void> {
-    const restored = await this.game.evaluate((value) => {
-      const gm = (window as unknown as { __gm?: { restore?: (save: unknown) => void } }).__gm;
-      if (typeof gm?.restore !== 'function') return false;
-      gm.restore({ saveSchemaVersion: 1, data: value });
-      return true;
-    }, state);
+  async restore(state: unknown, tick?: number): Promise<void> {
+    if (this.probe.replayBridge) {
+      await this.game.evaluate(
+        ({ value, targetTick }) => {
+          const replay = (window as unknown as ReplayWindow).__ogmReplayFrame;
+          if (!replay) throw new Error('page has no OGM replay bridge');
+          return replay.restore(value, targetTick);
+        },
+        { value: state, targetTick: tick },
+      );
+      return;
+    }
+    const restored = await this.game.evaluate(
+      ({ value, targetTick }) => {
+        const gm = (window as unknown as { __gm?: { restore?: (save: unknown, tick?: number) => void } }).__gm;
+        if (typeof gm?.restore !== 'function') return false;
+        gm.restore({ saveSchemaVersion: 1, data: value }, targetTick);
+        return true;
+      },
+      { value: state, targetTick: tick },
+    );
     if (!restored) throw new Error('page exposes no window.__gm.restore hook');
   }
 
   async text(): Promise<GameText | null> {
+    if (this.probe.replayBridge)
+      return this.game.evaluate(() => {
+        const replay = (window as unknown as ReplayWindow).__ogmReplayFrame;
+        if (!replay) throw new Error('page has no OGM replay bridge');
+        return replay.text();
+      });
     return this.game.evaluate(() => {
       const gm = (window as unknown as Partial<GmWindow>).__gm;
       return typeof gm?.renderGameToText === 'function' ? gm.renderGameToText() : null;
@@ -113,3 +169,13 @@ export class HookDriver {
 }
 
 type GmWindow = { __gm: GmTestHooks; __frame(t: number): void };
+type ReplayWindow = {
+  __ogmReplayFrame?: {
+    advanceTime(ms: number): Promise<unknown>;
+    inject(frame: ActionFrame): Promise<unknown>;
+    renderAt(ms: number): Promise<unknown>;
+    restore(state: unknown, tick?: number): Promise<unknown>;
+    setSeed(seed: number, state?: { seed: number; state: number }): Promise<unknown>;
+    text(): Promise<GameText>;
+  };
+};

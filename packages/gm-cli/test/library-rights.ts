@@ -7,6 +7,7 @@ import { library } from './helpers.js';
 export const ANNUAL = 'inspiration/profantasy-cartographers-annual';
 export const SOURCE_CARD = 't1:profantasy-cartographers-annual/example-dungeon-01@illustrative';
 export const EXAMPLE_SPEC = 'layout:profantasy-cartographers-annual/example-dungeon-01@illustrative#1';
+const CRYPT_HASH = `sha256:${'1'.repeat(64)}`;
 /** A redistribution:none pack laid out as packs/<id>/<version>/{originals,extracted}. */
 export const SIDETRAX = 'packs/sidetrax-pack-60-battle/v1';
 export const MANIFEST = 'private/hash-manifests/profantasy-cartographers-annual-illustrative.txt';
@@ -76,7 +77,7 @@ function smallCrypt(example: Json, cardId: string): Json {
     [x, y + 4],
   ];
   spec.id = 'layout:cc0-dungeon-maps/small-crypt@v1#1';
-  spec.source = { card_id: cardId, content_hash: example.source.content_hash, required_use: 'derive-layout' };
+  spec.source = { card_id: cardId, content_hash: CRYPT_HASH, required_use: 'derive-layout' };
   spec.rooms = ['r1', 'r2', 'r3', 'r4'].map((id, i) => ({
     id,
     polygon: square((i % 2) * 6, Math.floor(i / 2) * 6),
@@ -129,13 +130,13 @@ function mapCard(collection: string): Json {
       files: [
         {
           path: 'maps/roads-of-the-old-crypt.png',
-          sha256: `sha256:${'1'.repeat(64)}`,
+          sha256: CRYPT_HASH,
           bytes: 0,
           format: 'png',
           role: 'primary',
         },
       ],
-      content_hash: `sha256:${'1'.repeat(64)}`,
+      content_hash: CRYPT_HASH,
     },
     previews: { thumb: 'private/previews/11/1111111111111111-thumb.webp' },
     describe: {

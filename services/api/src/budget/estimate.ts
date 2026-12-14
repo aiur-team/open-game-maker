@@ -5,8 +5,9 @@ import { and, eq, gt } from 'drizzle-orm';
 import type { AppEvents } from '../app/events.js';
 import { HttpError } from '../app/errors.js';
 import { sizeFor } from '../jobs/admission.js';
-import { allowanceRemaining } from './allowance.js';
-import { hasExplicitAllowance, type BudgetDefaults } from './settings.js';
+import { allowanceRemaining, remainingAllowancePercent } from './allowance.js';
+import { getBudgetSettings, hasExplicitAllowance, type BudgetDefaults } from './settings.js';
+import { toUnits } from './units.js';
 import { weeklyJobs } from './weekly-jobs.js';
 
 type RowKind = Exclude<JobKind, 'scope'>;
@@ -48,31 +49,43 @@ export type EstimateDeps = { db: Db; defaults: BudgetDefaults; now?: () => Date 
 
 export function estimate(
   deps: EstimateDeps,
-  input: { familyId: string; creatorId: string; gameId: string; summary: string; kind?: JobKind; complexity?: number },
+  input: { creatorId: string; gameId: string; summary: string; kind?: JobKind; complexity?: number },
 ): Estimate {
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, input.gameId)).get();
-  if (!game || game.familyId !== input.familyId) throw new HttpError(404, 'game_not_found');
+  if (!game) throw new HttpError(404, 'game_not_found');
   const kind = input.kind ?? 'feature';
   const sizeClass = classify(input.summary, kind, input.complexity);
   const row = sizeClassRow(deps.db, kind, sizeClass);
   const now = (deps.now ?? (() => new Date()))();
-  const { remainingMicroUsd } = allowanceRemaining({
-    db: deps.db,
-    familyId: input.familyId,
-    userId: input.creatorId,
-    now,
-    defaults: deps.defaults,
-  });
+  const settings = getBudgetSettings(deps.db, deps.defaults);
+  const balance = allowanceRemaining({ db: deps.db, userId: input.creatorId, now, defaults: deps.defaults }, settings);
   const weekly = weeklyJobs(deps.db, input.creatorId, now, deps.defaults.resetZone);
   const remaining = kind === 'new_game' || kind === 'scope' ? weekly.remaining.newGames : weekly.remaining.edits;
+  const dailyLimitActive = deps.defaults.defaultAllowanceConfigured || hasExplicitAllowance(deps.db, input.creatorId);
+  const overBalance = dailyLimitActive && row.p80MicroUsd > balance.remainingMicroUsd;
+  let rangePercent: NonNullable<Estimate['allowance']>['rangePercent'] = null;
+  const dailyUnits = toUnits(balance.dailyMicroUsd, settings).units;
+  if (dailyLimitActive && dailyUnits > 0) {
+    // Fall back to budget units when rounding either amount would change the whole-percent quote.
+    const displayPercent = (microUsd: number) => {
+      const unitPercent = Math.round((toUnits(microUsd, settings).units / dailyUnits) * 100);
+      const rawPercent = Math.round((microUsd / balance.dailyMicroUsd) * 100);
+      return unitPercent === rawPercent ? unitPercent : null;
+    };
+    const low = displayPercent(row.p50MicroUsd);
+    const high = displayPercent(row.p80MicroUsd);
+    if (low !== null && high !== null) rangePercent = [low, high];
+  }
   return {
     sizeClass,
     rangeMicroUsd: [row.p50MicroUsd, row.p80MicroUsd],
     confidence: confidenceFor(row.samples),
-    fits:
-      remaining !== 0 &&
-      ((!deps.defaults.defaultAllowanceConfigured && !hasExplicitAllowance(deps.db, input.familyId, input.creatorId)) ||
-        row.p80MicroUsd <= remainingMicroUsd),
+    fits: remaining !== 0 && !overBalance,
+    allowance: {
+      rangePercent,
+      remainingPercent: dailyLimitActive ? remainingAllowancePercent(balance) : 0,
+      overBalance,
+    },
   };
 }
 

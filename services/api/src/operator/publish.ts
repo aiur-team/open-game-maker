@@ -4,7 +4,7 @@ import type { JobPlan, Reservation } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
-import { budgetDefaults } from '../admin/family.js';
+import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
 import { type PublishOutcome, publishStaged, stageArtifact } from '../builds/publish.js';
 import { BadArchive } from '../builds/untar.js';
@@ -17,7 +17,7 @@ export const PUBLISH_ACTOR = 'u_00000000-0000-4000-8000-000000000000';
 
 export type PublishResult =
   | { state: 'done'; jobId: string; buildId: string }
-  | { state: 'failed'; jobId: string; reason: string }
+  | { state: 'failed'; jobId: string; reason: string; errors?: string[] }
   | { state: 'refused'; jobId: string; reason: string };
 
 // A registered game whose own tickets are not Game Maker jobs never stages a build through the daemon's
@@ -26,7 +26,7 @@ export type PublishResult =
 // the build lands in the same release history as a merged agent build.
 //
 // The row is written `filed` with `releasedAt` set: the publisher needs a job that has not finished, while the
-// instance must not count an operator action against a family's job slot or its daemon's concurrency. A publish that
+// instance must not count an operator action against a creator's job slot or its daemon's concurrency. A publish that
 // throws before the publisher settles the row is settled here instead, so a refused archive leaves nothing behind.
 export function createPublishJob(deps: AppDeps, game: GameRow, gitSha: string, jobId?: string): string {
   const at = new Date().toISOString();
@@ -51,7 +51,6 @@ export function createPublishJob(deps: AppDeps, game: GameRow, gitSha: string, j
       id,
       gameId: game.id,
       branchId: 'main',
-      familyId: game.familyId,
       creatorId: PUBLISH_ACTOR,
       kind: 'feature',
       complexity: 1,
@@ -77,11 +76,18 @@ export async function publishArchive(
   gitSha: string,
   archive: Buffer,
   requestId?: string,
+  checkId?: string,
 ): Promise<PublishResult> {
   const jobId = createPublishJob(deps, game, gitSha, requestId);
   try {
-    await stageArtifact(deps, jobId, gitSha, archive);
+    await stageArtifact(deps, jobId, gitSha, archive, checkId);
   } catch (error) {
+    if (checkId)
+      deps.db
+        .update(schema.publishChecks)
+        .set({ publishResult: 'failed' })
+        .where(eq(schema.publishChecks.id, checkId))
+        .run();
     settle(deps, jobId);
     if (error instanceof BadArchive) return { state: 'refused', jobId, reason: error.message };
     throw error;
@@ -101,7 +107,7 @@ export async function publishArchive(
   }
   return outcome.state === 'done'
     ? { state: 'done', jobId, buildId: outcome.buildId }
-    : { state: 'failed', jobId, reason: outcome.reason };
+    : { state: 'failed', jobId, reason: outcome.reason, ...(outcome.errors ? { errors: outcome.errors } : {}) };
 }
 
 // The publisher's own failure path already settles the row; this covers the paths that never reach it.

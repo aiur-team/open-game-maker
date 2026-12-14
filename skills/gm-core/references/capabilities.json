@@ -1,0 +1,182 @@
+{
+  "v": 1,
+  "kinds": [
+    {
+      "kind": "design-source",
+      "labels": ["role:ui", "role:design"],
+      "match": [
+        "design source",
+        "claude design",
+        "artboard",
+        "approved design",
+        "design export",
+        "from the design",
+        "match the mock",
+        "copy the mock",
+        "mock exactly",
+        "parity"
+      ],
+      "why": "gm-design-implement copies the exported source part for part with a parity side-by-side each round; free-hand UI skills drift from the approved look.",
+      "evidence": "Game UI rounds shipped uglier than their mocks (docs/research/2026-12-05-mock-vs-prototype). Which worker copies a source best is the open bake-off, core #2061 (docs/meta/game-ui-bakeoff.md)."
+    },
+    {
+      "kind": "game-ui",
+      "labels": ["role:ui"],
+      "match": [
+        "hud",
+        "menu",
+        "pause screen",
+        "title screen",
+        "loading screen",
+        "start screen",
+        "game over screen",
+        "on-screen control",
+        "touch control",
+        "joystick",
+        "health bar",
+        "score display",
+        "toast",
+        "dialog",
+        "tooltip",
+        "icon",
+        "font",
+        "readable text",
+        "ui"
+      ],
+      "why": "gm-ui-hud owns layout, anchors and safe areas; impeccable critiques the result; gm-design-loop keeps the build at the approved mock's fidelity.",
+      "evidence": "open-games #1182 shipped a plain UI because nobody added role:ui (Kevin 2026-11-29); impeccable and gm-design-loop were hand-added to the live role:ui mapping (core #1633, 2026-12-05)."
+    },
+    {
+      "kind": "app-ui",
+      "labels": ["build-lane:web", "role:ui"],
+      "match": [
+        "app screen",
+        "games list",
+        "account screen",
+        "settings sheet",
+        "editor panel",
+        "review deck",
+        "chat panel",
+        "sign-in screen",
+        "new game form"
+      ],
+      "why": "OGM's own screens are built from the OGM Glass library (gm-glass); a new component is never drawn free-hand.",
+      "evidence": "Kevin 2026-12-08: agents always use the design library for UI work (gm-glass on role:ui and build-lane:web in the core mapping)."
+    },
+    {
+      "kind": "look",
+      "labels": ["role:visual"],
+      "match": [
+        "art style",
+        "colour",
+        "color",
+        "palette",
+        "background",
+        "backdrop",
+        "thumbnail",
+        "logo",
+        "glossy",
+        "outline",
+        "visual"
+      ],
+      "why": "gm-pixel-art and gm-dream-loop hold a look against its target; impeccable judges screens.",
+      "evidence": "impeccable hand-added to the live role:visual mapping (Kevin 2026-11-17)."
+    },
+    {
+      "kind": "concept",
+      "labels": ["role:concept"],
+      "match": ["mock", "mockup", "concept", "art direction", "variation", "options to pick"],
+      "why": "Image mocks go through gm-image-mock's broker with real pack references; gm-design-mock runs the round.",
+      "evidence": "Creative-lane mocks must be built from the scene's real pack assets (CLAUDE.md, Kevin 2026-11-21)."
+    },
+    {
+      "kind": "sprite",
+      "labels": ["role:sprite"],
+      "match": ["sprite", "sprite sheet", "frames", "pixel art", "walk cycle", "idle animation"]
+    },
+    {
+      "kind": "3d",
+      "labels": ["role:3d"],
+      "match": ["3d", "3d model", "mesh", "rig", "glb", "camera", "animation clip"]
+    },
+    {
+      "kind": "setting",
+      "labels": ["role:setting"],
+      "match": [
+        "map",
+        "level",
+        "dungeon",
+        "cave",
+        "town",
+        "settlement",
+        "forest",
+        "terrain",
+        "tile",
+        "room",
+        "floor",
+        "stairs",
+        "lighting"
+      ],
+      "why": "Settings start from the CC3+ layout library (gm maps search) before designing.",
+      "evidence": "Kevin 2026-11-24: agents were not using the map library; role:setting loads gm-map-inspiration."
+    },
+    {
+      "kind": "audio",
+      "labels": ["role:audio"],
+      "match": ["sound", "sfx", "music", "song", "voice", "audio", "jingle", "soundtrack"]
+    },
+    {
+      "kind": "vfx",
+      "labels": ["role:vfx"],
+      "match": [
+        "effect",
+        "particle",
+        "shader",
+        "glow",
+        "flash",
+        "explosion",
+        "splinter",
+        "flame",
+        "bloom",
+        "post-processing",
+        "frame rate",
+        "fps"
+      ]
+    },
+    {
+      "kind": "combat",
+      "labels": ["role:combat"],
+      "match": ["attack", "enemy", "enemies", "damage", "boss", "shield", "sword", "slash", "hit", "defend", "defence"]
+    },
+    {
+      "kind": "gameplay",
+      "labels": ["role:gameplay"],
+      "match": ["controls", "movement", "jump", "rules", "stick", "drag", "physics", "combo", "chest"]
+    },
+    {
+      "kind": "progression",
+      "labels": ["role:progression"],
+      "match": ["unlock", "save", "economy", "wave", "difficulty", "onboarding", "tutorial", "reward", "high score"]
+    },
+    {
+      "kind": "multiplayer",
+      "labels": ["role:multiplayer"],
+      "match": ["multiplayer", "online", "versus", "netcode", "two players", "two-player", "up to 4 players"]
+    },
+    {
+      "kind": "qa",
+      "labels": ["role:qa"],
+      "match": ["playtest", "qa", "journey", "regression"]
+    },
+    {
+      "kind": "assets",
+      "labels": ["role:assets"],
+      "match": ["pack", "asset", "variant", "showcase", "adapter"]
+    },
+    {
+      "kind": "game-design",
+      "labels": ["role:game-design"],
+      "match": ["new game", "scope", "game plan", "game flow", "core loop"]
+    }
+  ]
+}

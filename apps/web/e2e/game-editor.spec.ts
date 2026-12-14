@@ -44,7 +44,7 @@ test('fits a tall palette thumbnail within landscape cards', async ({ page }, te
       const cardRect = element.getBoundingClientRect();
       const image = element.querySelector('img')!;
       const imageRect = image.getBoundingClientRect();
-      const labelRect = element.querySelector('span:not(.ai-badge)')!.getBoundingClientRect();
+      const labelRect = element.querySelector('span')!.getBoundingClientRect();
       return {
         cardTop: cardRect.top,
         imageTop: imageRect.top,
@@ -83,9 +83,10 @@ test('runs the cross-origin editor transaction, undo, and mode flow', async ({ p
   await expect.poll(() => gameState(page).then((state) => state?.saved)).toBe('saved');
 
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Close menu' }).click();
   await expect.poll(() => api.transactions.length).toBe(2);
   expect(api.transactions[1]?.label).toContain('Undo');
 
@@ -128,21 +129,81 @@ test('replays one conflict and becomes read-only on lease loss', async ({ page }
   await expect.poll(() => gameState(page).then((state) => state?.readOnly)).toBe(true);
 });
 
+test('keeps the tray on screen to place a second piece', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'the phone tray is the one that left the screen (#2345)');
+  await installAuthRoutes(page, { signedIn: true });
+  const api = await installGameApi(page);
+  await openReadyEditor(page, api);
+  const canvas = page.getByLabel('Editor canvas');
+  await canvas.click({ force: true, position: { x: 180, y: 120 } });
+  await expect.poll(() => api.transactions.length).toBe(1);
+  const tray = (await page.locator('.editor-palette').boundingBox())!;
+  expect(tray.y).toBeGreaterThanOrEqual(0);
+  expect(tray.y + tray.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.getByRole('button', { name: 'Skeleton' }).click();
+  await canvas.click({ force: true, position: { x: 220, y: 160 } });
+  await expect.poll(() => api.transactions.length).toBe(2);
+});
+
+test.describe('carrying a palette piece onto the game with a finger', () => {
+  /* A phone has only the finger: the creator presses a piece in the tray, drags it up and lets go over the game
+     (ticket 1363). Real touches stay with the piece they started on, which jsdom cannot show. */
+  type Point = { x: number; y: number };
+  type Box = Point & { width: number; height: number };
+
+  async function dragSkeleton(page: Page, to: Array<(canvas: Box) => Point>) {
+    const card = (await page.getByRole('button', { name: 'Skeleton' }).boundingBox())!;
+    const canvas = (await page.getByLabel('Editor canvas').boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    let last = { x: card.x + card.width / 2, y: card.y + card.height / 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [last] });
+    for (const target of to.map((step) => step(canvas))) {
+      for (let i = 1; i <= 6; i += 1) {
+        const point = { x: last.x + ((target.x - last.x) * i) / 6, y: last.y + ((target.y - last.y) * i) / 6 };
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
+      }
+      last = target;
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  const overGame = (canvas: Box): Point => ({ x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height * 0.3 });
+  const offGame = (canvas: Box): Point => ({ x: canvas.x + 20, y: canvas.y / 2 });
+
+  test('places the piece where the finger lets go over the game', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'touch drags need the phone project');
+    await installAuthRoutes(page, { signedIn: true });
+    const api = await installGameApi(page);
+    await openReadyEditor(page, api);
+    await dragSkeleton(page, [overGame]);
+    await expect.poll(() => api.transactions.length).toBe(1);
+  });
+
+  test('puts the piece back when the finger leaves the game before letting go', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'touch drags need the phone project');
+    await installAuthRoutes(page, { signedIn: true });
+    const api = await installGameApi(page);
+    await openReadyEditor(page, api);
+    await dragSkeleton(page, [overGame, offGame]);
+    await page.waitForTimeout(1_000);
+    expect(api.transactions).toHaveLength(0);
+  });
+});
+
 async function openReadyEditor(page: Page, api: GameApiFixture): Promise<void> {
   await page.goto('/g/game?mode=edit&test');
   await page.getByLabel('Game editor').click();
   await page.getByRole('button', { name: 'Skeleton' }).click();
   await Promise.all([api.transactionStreamReady, page.getByLabel('Editor canvas').waitFor()]);
-  await page.getByLabel('Game editor').click();
 }
 
 async function selectSkeleton(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Skeleton' }).click({ force: true });
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'More' }).click();
   await expect(page.getByRole('button', { name: 'place', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Place a skeleton', { exact: true })).toBeAttached();
-  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Close menu' }).click();
 }
 
 function gameState(page: Page): Promise<GameHook | undefined> {
@@ -150,7 +211,7 @@ function gameState(page: Page): Promise<GameHook | undefined> {
 }
 
 async function playFrameState(page: Page): Promise<{ attached: boolean; bridgeState?: string; mode?: string }> {
-  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/g/`));
+  const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
   if (!frame || frame.isDetached()) return { attached: false };
 
   try {

@@ -1,7 +1,7 @@
 import type { ActionFrame } from '@ogm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FixedClock } from './clock.js';
+import { FixedClock, STEP_MS } from './clock.js';
 
 const frame: ActionFrame = {
   playerIndex: 0,
@@ -57,6 +57,15 @@ describe('FixedClock', () => {
 
     expect(onStep).toHaveBeenNthCalledWith(1, 1 / 60, [frame]);
     expect(onStep).toHaveBeenNthCalledWith(2, 1 / 60, []);
+  });
+
+  it('reports how far it is into the next step as alpha', () => {
+    const clock = new FixedClock();
+
+    clock.advance(STEP_MS * 1.25);
+    expect(clock.alpha).toBeCloseTo(0.25);
+    clock.advance(STEP_MS * 0.5);
+    expect(clock.alpha).toBeCloseTo(0.75);
   });
 
   it('rejects invalid durations', () => {

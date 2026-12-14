@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
 import type { StreamedChatMessage } from '../stream';
+import { GlassChatMessage } from '../../../components/glass';
+import { blobUrl } from '../../../lib/blob-url';
 
 export function MediaRow({ message }: { message: StreamedChatMessage }) {
   const [failed, setFailed] = useState(false);
@@ -19,13 +21,13 @@ export function MediaRow({ message }: { message: StreamedChatMessage }) {
             controls
             muted
             playsInline
-            poster={media.poster}
+            poster={blobUrl(media.poster_id)}
             preload="metadata"
-            src={media.url}
+            src={blobUrl(media.id)}
             onError={() => setFailed(true)}
           />
         ) : (
-          <img alt={label} src={media.url} onError={() => setFailed(true)} />
+          <img alt={label} src={blobUrl(media.id)} onError={() => setFailed(true)} />
         )}
       </div>
       <figcaption>{label}</figcaption>
@@ -34,5 +36,9 @@ export function MediaRow({ message }: { message: StreamedChatMessage }) {
 }
 
 function TextFallback({ message }: { message: StreamedChatMessage }) {
-  return message.text ? <p className="build-chat-row text agent">{message.text}</p> : null;
+  return message.text ? (
+    <GlassChatMessage tone="agent" className="build-chat-row text agent">
+      {message.text}
+    </GlassChatMessage>
+  ) : null;
 }

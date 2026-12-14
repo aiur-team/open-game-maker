@@ -1,6 +1,6 @@
 # `@ogm/blob-store`
 
-Filesystem-backed, content-addressed blob storage for Open Game Maker 2000.
+Filesystem-backed, content-addressed blob storage for Open Game Maker.
 Bytes are stored under `blobs/sha256/<hex>` with immutable metadata sidecars.
 The package also signs and verifies day-rounded GET URLs, serves verified blobs
 through a framework-neutral handler, and garbage-collects only old blobs absent

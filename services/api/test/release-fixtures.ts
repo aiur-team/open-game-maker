@@ -1,6 +1,8 @@
 import type { CommitOp, CommitResult, DesignDoc } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { vi } from 'vitest';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { MemoryBaseDocSource } from '../src/design/base-doc.js';
 import { ensureMainBranch } from '../src/design/store.js';
@@ -8,7 +10,6 @@ import { setReleaseRuntime, type ReleaseRuntime } from '../src/releases/routes.j
 import { asUser, installUsers, INTERNAL_TOKEN, makeApp, makeDeps } from './helpers.js';
 
 export const ids = {
-  family: 'f_00000000-0000-4000-8000-000000000001',
   user: 'u_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   game: 'g_00000000-0000-4000-8000-000000000002',
   main: 'b_01ARZ3NDEKTSV4RRFFQ69G5FAV',
@@ -32,18 +33,9 @@ export function designDoc(): DesignDoc {
 export function setup(overrides: Partial<ReleaseRuntime> = {}) {
   const deps = makeDeps();
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.user, createdAt: now })
-    .run();
-  deps.db
-    .insert(schema.familyMembers)
-    .values({ familyId: ids.family, userId: ids.user, role: 'owner', capability: 'creator', joinedAt: now })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.user,
       title: 'Game',
       slug: 'castle-game',
@@ -59,7 +51,6 @@ export function setup(overrides: Partial<ReleaseRuntime> = {}) {
       kind: 'user',
       userId: ids.user,
       displayName: 'Creator',
-      familyId: ids.family,
       platformRole: 'none',
       capability: 'creator',
       email: 'creator@example.test',
@@ -95,6 +86,10 @@ export function insertBuild(
 ) {
   const id = input.id ?? ids.build;
   const branchId = input.branchId ?? ids.main;
+  const artifactPath = join(deps.config.gamesRoot, ids.game, id);
+  mkdirSync(artifactPath, { recursive: true });
+  writeFileSync(join(artifactPath, '.complete'), 'complete');
+  writeFileSync(join(artifactPath, 'index.html'), '<h1>fixture</h1>');
   deps.db
     .insert(schema.builds)
     .values({
@@ -107,7 +102,7 @@ export function insertBuild(
       achievementCatalogHash: hash,
       status: input.status ?? 'tested',
       artifact: 'present',
-      artifactPath: `/artifacts/${id}`,
+      artifactPath,
       createdAt: input.createdAt ?? now,
     })
     .run();
@@ -117,14 +112,14 @@ export function insertBuild(
 
 export function insertManualTransaction(
   deps: ReturnType<typeof makeDeps>,
-  input: { id: string; rev: number; label: string; buildId?: string },
+  input: { id: string; rev: number; label: string; buildId?: string; commands?: unknown[] },
 ) {
   deps.sqlite
     .prepare(
       `INSERT INTO design_transactions
         (id, game_id, branch_id, rev, base_rev, lease_token, actor, kind, label, base_build_id,
          commands_json, patches_json, inverse_json, created_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?, 'manual', ?, ?, '[]', '[]', '[]', ?)`,
+       VALUES (?, ?, ?, ?, ?, 1, ?, 'manual', ?, ?, ?, '[]', '[]', ?)`,
     )
     .run(
       input.id,
@@ -135,6 +130,7 @@ export function insertManualTransaction(
       ids.user,
       input.label,
       input.buildId ?? ids.build,
+      JSON.stringify(input.commands ?? []),
       now,
     );
 }

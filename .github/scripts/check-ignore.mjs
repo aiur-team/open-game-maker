@@ -3,6 +3,9 @@ import { spawnSync } from 'node:child_process';
 
 const mustIgnore = [
   'assets-local/x',
+  'assets-local',
+  'prototypes/ui-v0/site/assets',
+  'scripts/py/audio/.venv',
   'prototypes/ui-v0/tools/_pf.mjs',
   '.claude/worktrees/x',
   'node_modules/x',

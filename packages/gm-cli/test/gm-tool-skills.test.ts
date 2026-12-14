@@ -30,7 +30,8 @@ describe('local media and 3D skills', () => {
   it('keeps gm-voiceover pinned, consented, local, and script-led', () => {
     const { lines, text } = skill('gm-voiceover');
 
-    expect(lines.length).toBeLessThanOrEqual(90);
+    /* 2026-12-02: gm-voiceover became the one home for voice samples (moved out of gm-image-mock). */
+    expect(lines.length).toBeLessThanOrEqual(100);
     expect(text).toContain('chatterbox-tts==0.1.7');
     expect(text).toContain('torch==2.6.0');
     expect(text).toContain('torchaudio==2.6.0');
@@ -50,11 +51,15 @@ describe('local media and 3D skills', () => {
   it('keeps gm-3d on deterministic CLI authoring and existing runtime guidance', () => {
     const { lines, text } = skill('gm-3d');
 
-    expect(lines.length).toBeLessThanOrEqual(80);
-    expect(text).toContain('blender --background --python-exit-code 1 --python scene.py');
+    /* 2026-12-02 overhaul: gm-3d owns budgets, the rig and clip contract and the export gates, so it is a router of
+       ~150 lines with the detail in references/; headless Blender must still fail loud and run in the heavy slice. */
+    expect(lines.length).toBeLessThanOrEqual(150);
+    expect(text).toContain('--python-exit-code 1');
+    expect(text).toContain('ogm-heavy.slice');
+    expect(text).toContain('check_glb.py');
+    expect(text).toContain('gm-reference-qa');
     expect(text).toContain('vendor/threejs');
-    expect(text).toContain('asset provenance');
-    expect(text).toContain('MCP configuration');
+    expect(text).toContain('MCP');
     expect(text).toContain('assets-local/sets/examples/gm-3d/turntable.mp4');
   });
 });

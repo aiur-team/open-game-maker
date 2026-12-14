@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon } from '../../../components/Icon';
+import { GlassButton, GlassOrb, GlassPane, GlassSegmented, GlassSlider, GlassSwitch } from '../../../components/glass';
 import type { Hd2dReport } from '../frame';
 import {
   anyWeather,
@@ -32,12 +33,14 @@ export function Hd2dPanel({
   report,
   apply,
   onSave,
+  saveDisabledReason,
 }: {
   /** What the running scene renders, as the game last reported it. */
   report?: Hd2dReport;
   apply?: (doc: Hd2dDoc, weather?: string) => void;
   /** Keeps the tuned document; `false` when it could not be sent, so Reset still returns to the last kept look. */
   onSave?: (doc: Hd2dDoc) => Promise<boolean>;
+  saveDisabledReason?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<TabId>('shafts');
@@ -102,57 +105,55 @@ export function Hd2dPanel({
 
   return (
     <div className="hd2d-layer">
-      <button
+      <GlassOrb
         className="hd2d-toggle"
-        type="button"
         aria-label="Lighting"
-        aria-pressed={open}
+        pressed={open}
         aria-controls="hd2d-panel"
         onClick={() => setOpen((was) => !was)}
       >
         <Icon name="sun" />
-      </button>
-      <section id="hd2d-panel" className="hd2d-panel" hidden={!open} aria-label="Lighting">
+      </GlassOrb>
+      <GlassPane strong role="region" id="hd2d-panel" className="hd2d-panel" hidden={!open} aria-label="Lighting">
         <div className="hd2d-tabs">
-          <div className="hd2d-tablist" role="tablist" aria-label="Lighting controls">
-            {TABS.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                role="tab"
-                aria-label={entry.label}
-                aria-selected={tab === entry.id}
-                onClick={() => setTab(entry.id)}
-              >
-                <Icon name={entry.icon} />
-              </button>
-            ))}
+          <div className="hd2d-tablist">
+            <GlassSegmented
+              label="Lighting controls"
+              value={tab}
+              options={TABS.map((entry) => ({
+                value: entry.id,
+                label: <Icon name={entry.icon} />,
+                ariaLabel: entry.label,
+              }))}
+              onValueChange={(value) => setTab(value as TabId)}
+            />
           </div>
-          <button
+          <GlassOrb
+            size="sm"
             className="hd2d-reset"
-            type="button"
             aria-label="Reset lighting"
             disabled={kept === undefined || sameDoc(kept, draft)}
             onClick={() => kept && push(kept)}
           >
             <Icon name="replay" />
-          </button>
+          </GlassOrb>
           {onSave && (
-            <button
+            <GlassOrb
+              size="sm"
               className="hd2d-save"
-              type="button"
               aria-label="Save lighting"
-              disabled={kept !== undefined && sameDoc(kept, draft)}
+              disabled={Boolean(saveDisabledReason) || (kept !== undefined && sameDoc(kept, draft))}
+              title={saveDisabledReason}
               onClick={() => {
                 const saved = draft;
                 void onSave(saved).then((sent) => sent && setKept(saved));
               }}
             >
               <Icon name="check" />
-            </button>
+            </GlassOrb>
           )}
         </div>
-        <div className="hd2d-body" role="tabpanel" aria-label={TABS.find((entry) => entry.id === tab)!.label}>
+        <div className="hd2d-body" role="group" aria-label={TABS.find((entry) => entry.id === tab)!.label}>
           {tab === 'shafts' && (
             <Switch
               label="Sun shafts"
@@ -216,7 +217,7 @@ export function Hd2dPanel({
             <Range key={control.id} control={control} onChange={(value) => push(control.set(draft, value))} />
           ))}
         </div>
-      </section>
+      </GlassPane>
     </div>
   );
 }
@@ -226,9 +227,8 @@ function Range({ control, onChange }: { control: Slider; onChange(value: number)
     <label className="hd2d-range">
       <span>{control.label}</span>
       <output>{control.shown}</output>
-      <input
+      <GlassSlider
         aria-label={control.label}
-        type="range"
         min={control.min}
         max={control.max}
         step={control.step}
@@ -241,10 +241,10 @@ function Range({ control, onChange }: { control: Slider; onChange(value: number)
 
 function Switch({ label, on, onChange }: { label: string; on: boolean; onChange(on: boolean): void }) {
   return (
-    <button className="hd2d-switch" type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+    <label className="hd2d-switch">
       <span>{label}</span>
-      <span className="hd2d-switch-track" aria-hidden="true" />
-    </button>
+      <GlassSwitch aria-label={label} checked={on} onCheckedChange={onChange} />
+    </label>
   );
 }
 
@@ -259,8 +259,8 @@ function Chips({ label, children }: { label: string; children: ReactNode }) {
 
 function Chip({ label, pressed, onPress }: { label: string; pressed: boolean; onPress(): void }) {
   return (
-    <button className="hd2d-chip" type="button" aria-pressed={pressed} onClick={onPress}>
+    <GlassButton size="sm" className="hd2d-chip" pressed={pressed} onClick={onPress}>
       {label}
-    </button>
+    </GlassButton>
   );
 }

@@ -1,12 +1,7 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
-import { schema } from '@ogm/db';
 
-import { authorize } from '@ogm/policy';
-
-import { actorFromPrincipal, requireAuthorization } from '../accounts/families.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
@@ -14,7 +9,8 @@ import { parseBody } from '../app/validate.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { BranchArchived, BranchNotFound } from '../design/store.js';
 import { LeaseMismatch } from '../design/lease.js';
-import { findGameForFamily, hasGameGrant, type GameRow } from '../games/games.js';
+import { authorizedGame as authorizeGame } from '../games/authorize.js';
+import type { GameRow } from '../games/games.js';
 import { InvalidResolution, PatchTooLargeError, UnresolvedConflict } from '@ogm/design-log';
 import {
   InvalidBranchPair,
@@ -42,8 +38,8 @@ import {
   listBranches,
   renameBranch,
 } from './service.js';
+import { forkGitShaFor } from './fork-sha.js';
 import { createVersionCounts } from './version-counts.js';
-import { resolveSceneryCommit } from '../scenery/source.js';
 
 export const prefix = '/api/v1';
 
@@ -65,22 +61,7 @@ function routeParam(c: Context<ApiBindings>, name: string): string {
 
 function authorizedGame(c: Context<ApiBindings>, action: 'game.edit' | 'game.play'): { game: GameRow; userId: string } {
   const principal = requirePrincipal(c, ['user']);
-  const game = findGameForFamily(c.get('deps').db, routeParam(c, 'gameId'), principal.familyId);
-  requireAuthorization(
-    authorize(
-      actorFromPrincipal(principal),
-      action,
-      action === 'game.edit'
-        ? { familyId: game.familyId, ownerId: game.ownerId }
-        : {
-            familyId: game.familyId,
-            ownerId: game.ownerId,
-            visibility: game.visibility,
-            granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),
-          },
-    ),
-  );
-  return { game, userId: principal.userId };
+  return { game: authorizeGame(c, action), userId: principal.userId };
 }
 
 function branchError(c: Context<ApiBindings>, error: unknown): Response {
@@ -120,27 +101,7 @@ const routes = new Hono<ApiBindings>()
     try {
       const deps = c.get('deps');
       const parent = getBranch(deps.sqlite, game.id, body.fromBranchId ?? 'main');
-      const daemon = game.slug
-        ? deps.db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get()
-        : undefined;
-      let forkGitSha: string | undefined;
-      if (game.githubPath && !daemon) throw new HttpError(503, 'branch_source_unavailable');
-      if (daemon && game.githubPath) {
-        const ref = parent.name === 'main' ? 'HEAD' : parent.gitRef;
-        try {
-          forkGitSha = await resolveSceneryCommit(daemon.checkoutPath, game.githubPath, ref);
-        } catch (error) {
-          const fallback = parent.forkPoint?.gitSha;
-          const stderr = (error as { stderr?: Buffer | string }).stderr;
-          if (!fallback || !stderr || !String(stderr).includes('Needed a single revision'))
-            throw new HttpError(503, 'branch_source_unavailable');
-          try {
-            forkGitSha = await resolveSceneryCommit(daemon.checkoutPath, game.githubPath, fallback);
-          } catch {
-            throw new HttpError(503, 'branch_source_unavailable');
-          }
-        }
-      }
+      const forkGitSha = await forkGitShaFor(deps, game, parent);
       return c.json(
         createBranch(c.get('deps').sqlite, {
           gameId: game.id,

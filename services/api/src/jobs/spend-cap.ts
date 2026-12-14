@@ -52,7 +52,6 @@ function emitState(deps: LifecycleDeps, job: ReturnType<typeof findJobRow>): voi
   deps.events.emit('job.changed', {
     jobId: job.id,
     gameId: job.gameId,
-    familyId: job.familyId,
     state: job.state,
   });
 }
@@ -108,7 +107,9 @@ export async function markFiled(
 export function markRunning(deps: LifecycleDeps, jobId: string): Job {
   const row = findJobRow(deps.db, jobId);
   if (row.state === 'running') return findJob(deps.db, jobId);
-  const state = transition(row.state, row.state === 'paused_budget' ? 'resume' : 'run');
+  const stagedPlanner =
+    row.state === 'admitted' && row.aiurIssueNumber !== null && (row.idempotencyKey ?? '').startsWith('planner:');
+  const state = stagedPlanner ? 'running' : transition(row.state, row.state === 'paused_budget' ? 'resume' : 'run');
   deps.db
     .update(schema.jobs)
     .set({ state, pausedReason: null, updatedAt: nowFor(deps).toISOString() })
@@ -155,7 +156,9 @@ export function markTerminal(
     .transaction(() => {
       if (changed) {
         const event = terminal === 'done' ? 'finish' : terminal === 'failed' ? 'fail' : 'cancel';
-        const state = transition(row.state, event);
+        const stagedPlanner =
+          row.state === 'admitted' && row.aiurIssueNumber !== null && (row.idempotencyKey ?? '').startsWith('planner:');
+        const state = stagedPlanner && terminal === 'done' ? 'done' : transition(row.state, event);
         deps.db
           .update(schema.jobs)
           .set({ state, terminalAt: at.toISOString(), updatedAt: at.toISOString() })
@@ -163,7 +166,7 @@ export function markTerminal(
           .run();
       }
       if (!options.deferRelease) {
-        const settings = getBudgetSettings(deps.db, row.familyId, deps.defaults);
+        const settings = getBudgetSettings(deps.db, deps.defaults);
         const release = deps.db
           .update(schema.jobs)
           .set({ releasedAt: at.toISOString(), updatedAt: at.toISOString() })
@@ -191,7 +194,7 @@ export async function raiseCap(
     }
     if (!['filed', 'running', 'paused_budget'].includes(row.state)) throw new HttpError(409, 'job_not_active');
     if (row.aiurIssueNumber === null) throw new HttpError(409, 'job_not_filed');
-    const settings = getBudgetSettings(deps.db, row.familyId, deps.defaults);
+    const settings = getBudgetSettings(deps.db, deps.defaults);
     let slotClaimed = false;
     let committed = false;
     capRaisesInProgress.add(jobId);
@@ -205,7 +208,6 @@ export async function raiseCap(
               .from(schema.jobs)
               .where(
                 and(
-                  eq(schema.jobs.familyId, row.familyId),
                   eq(schema.jobs.slot, row.slot),
                   inArray(schema.jobs.state, SLOT_STATES),
                   isNull(schema.jobs.releasedAt),
@@ -268,7 +270,7 @@ export async function raiseCap(
       committed = true;
       const stored = findJobRow(deps.db, jobId);
       if (stored.state !== row.state) emitState(deps, stored);
-      deps.events.emit('budget.changed', { familyId: stored.familyId, userId: stored.creatorId });
+      deps.events.emit('budget.changed', { userId: stored.creatorId });
       return findJob(deps.db, jobId);
     } finally {
       if (slotClaimed && !committed) {

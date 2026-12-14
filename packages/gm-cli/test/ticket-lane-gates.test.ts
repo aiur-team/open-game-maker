@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -66,6 +66,21 @@ describe('gm check ticket lanes', () => {
     expect(result.err.join('\n')).toContain('phase:mock may not change game source');
   });
 
+  it('blocks engine source changes on a creative prototype rung', async () => {
+    const { cwd, git } = repo();
+    mkdirSync(join(cwd, 'games/demo/src'), { recursive: true });
+    writeFileSync(join(cwd, 'games/demo/src/main.ts'), 'export {};');
+    git('add', '-A');
+    git('commit', '-qm', 'change engine source');
+    writeFileSync(join(cwd, 'pr.md'), 'Labels: lane:creative phase:prototype');
+    const result = await gm(
+      ['check', '--body', 'pr.md', '--base', 'origin/main', '--lane', 'creative', '--phase', 'prototype'],
+      { cwd },
+    );
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('phase:prototype may not change game source');
+  });
+
   it('requires approved look decisions before prototype and build work', async () => {
     const { cwd, git } = repo();
     mkdirSync(join(cwd, 'src'), { recursive: true });
@@ -79,6 +94,131 @@ describe('gm check ticket lanes', () => {
     );
     expect(result.code).toBe(1);
     expect(result.err.join('\n')).toContain('phase:build needs an approved prototype');
+  });
+
+  it('accepts a scoped standalone approval from the registered slug inventory', async () => {
+    const { cwd, git } = repo();
+    const slug = 'registered-game';
+    const token = `${Buffer.from(JSON.stringify({ game: slug })).toString('base64url')}.signature`;
+    rmSync(join(cwd, 'gm.manifest.json'));
+    writeFileSync(join(cwd, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+    writeFileSync(join(cwd, 'package.json'), '{}');
+    mkdirSync(join(cwd, 'docs', slug), { recursive: true });
+    writeFileSync(
+      join(cwd, 'docs', slug, 'decisions.json'),
+      JSON.stringify([
+        {
+          id: 'look-hero',
+          area: 'look',
+          question: 'Which hero?',
+          why: 'The hero is on screen all game.',
+          options: [{ label: 'Knight', media: 'review/knight.png' }],
+          recommendation: 'Knight',
+          sources: ['#7'],
+          phase: 'prototype',
+          ticket: 7,
+          status: 'answered',
+          answer: 'Knight',
+          answered_at: '2026-12-01',
+        },
+      ]),
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'add standalone approval');
+    mkdirSync(join(cwd, '.gm/context'), { recursive: true });
+    writeFileSync(join(cwd, '.gm/context/preview.json'), JSON.stringify({ token }));
+    writeFileSync(
+      join(cwd, 'pr.md'),
+      'Closes #7\nLabels: lane:creative phase:build\n\n## Creator decisions\n- look-hero\n\n## Related work\nReused: the existing hero.\nOverlap: none found.\nVerdict: build.',
+    );
+    const result = await gm(
+      ['check', '--body', 'pr.md', '--base', 'origin/main', '--lane', 'creative', '--phase', 'build', '--json'],
+      { cwd },
+    );
+    expect(JSON.parse(result.out.join('\n')).prototypeReview.problems).toEqual([]);
+  });
+
+  it('accepts an answered prototype decision from the game-local inventory over a stale root one', async () => {
+    const { cwd, git } = repo();
+    mkdirSync(join(cwd, 'games/demo/src'), { recursive: true });
+    mkdirSync(join(cwd, 'games/demo/docs'), { recursive: true });
+    mkdirSync(join(cwd, 'docs/demo'), { recursive: true });
+    writeFileSync(join(cwd, 'games/demo/gm.manifest.json'), '{}');
+    writeFileSync(join(cwd, 'games/demo/src/scene.ts'), 'export {};');
+    writeFileSync(join(cwd, 'docs/demo/decisions.json'), '[]');
+    writeFileSync(
+      join(cwd, 'games/demo/docs/decisions.json'),
+      JSON.stringify([
+        {
+          id: 'look-hero',
+          command_id: 'cp_01ARZ3NDEKTSV4RRFFQ69G5FAV',
+          area: 'look',
+          question: 'Which hero?',
+          why: 'The hero is on screen all game.',
+          options: [{ label: 'Knight', media: 'review/knight.png' }],
+          recommendation: 'Knight',
+          sources: ['#7'],
+          phase: 'prototype',
+          ticket: 7,
+          status: 'answered',
+          answer: 'Knight',
+          answered_at: '2026-12-01',
+        },
+      ]),
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'build the hero');
+    writeFileSync(join(cwd, 'games/demo/pr.md'), 'Closes #7\nLabels: lane:creative phase:build');
+    const result = await gm(
+      ['check', '--body', 'pr.md', '--base', 'origin/main', '--lane', 'creative', '--phase', 'build'],
+      { cwd: join(cwd, 'games/demo') },
+    );
+    expect(result.err.join('\n')).not.toContain('phase:build needs an approved prototype');
+
+    rmSync(join(cwd, 'games/demo/docs/decisions.json'));
+    const rootOnly = await gm(
+      ['check', '--body', 'pr.md', '--base', 'origin/main', '--lane', 'creative', '--phase', 'build'],
+      { cwd: join(cwd, 'games/demo') },
+    );
+    expect(rootOnly.err.join('\n')).toContain('phase:build needs an approved prototype');
+    expect(rootOnly.err.join('\n')).toContain('games/demo/review/decisions.json or docs/demo/decisions.json');
+  });
+
+  it('accepts an approval recorded only in the root file when the game has its own inventory (#2194)', async () => {
+    const { cwd, git } = repo();
+    mkdirSync(join(cwd, 'games/demo/src'), { recursive: true });
+    mkdirSync(join(cwd, 'games/demo/docs'), { recursive: true });
+    mkdirSync(join(cwd, 'docs/demo'), { recursive: true });
+    writeFileSync(join(cwd, 'games/demo/gm.manifest.json'), '{}');
+    writeFileSync(join(cwd, 'games/demo/src/scene.ts'), 'export {};');
+    writeFileSync(join(cwd, 'games/demo/docs/decisions.json'), '[]');
+    writeFileSync(
+      join(cwd, 'docs/demo/decisions.json'),
+      JSON.stringify([
+        {
+          id: 'look-hero',
+          area: 'look',
+          question: 'Which hero?',
+          why: 'The hero is on screen all game.',
+          options: [{ label: 'Knight', media: 'review/knight.png' }],
+          recommendation: 'Knight',
+          sources: ['#7'],
+          phase: 'prototype',
+          ticket: 7,
+          status: 'answered',
+          answer: 'Knight',
+          answered_at: '2026-12-01',
+        },
+      ]),
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'build the hero');
+    writeFileSync(join(cwd, 'games/demo/pr.md'), 'Closes #7\nLabels: lane:creative phase:build');
+    const result = await gm(
+      ['check', '--body', 'pr.md', '--base', 'origin/main', '--lane', 'creative', '--phase', 'build'],
+      { cwd: join(cwd, 'games/demo') },
+    );
+    expect(result.err.join('\n')).not.toContain('phase:build needs an approved prototype');
   });
 
   it('requires a prototype-level review target before build work', async () => {
@@ -175,6 +315,36 @@ describe('gm check ticket lanes', () => {
     expect(rejected.err.join('\n')).toContain('needs at least two assets-local/packs or assets-local/sets refs');
   });
 
+  it('requires the approved design as a reference on a design-labelled UI mock (#1485)', async () => {
+    // Kevin 2026-11-27: mocks that ignored the approved glass design were rejected; a UI mock must carry it.
+    const { cwd, git } = repo();
+    mkdirSync(join(cwd, 'review/mocks'), { recursive: true });
+    writeFileSync(join(cwd, 'review/mocks/mock.png'), 'mock');
+    const record = (refs: string[]) =>
+      writeFileSync(
+        join(cwd, 'review/mocks/request.json'),
+        JSON.stringify({ kind: 'image', out: 'review/mocks', file: 'mock.png', refs, prompt: 'Review screen' }),
+      );
+    const packs = ['assets-local/packs/kit/frame.png', 'assets-local/sets/town/render.png'];
+    record(packs);
+    git('add', '-A');
+    git('commit', '-qm', 'add UI mock');
+    writeFileSync(join(cwd, 'pr.md'), 'Labels: lane:creative phase:mock design:ogm-glass');
+
+    const offDesign = await gm(['check', '--body', 'pr.md', '--base', 'origin/main'], { cwd });
+    expect(offDesign.code).toBe(1);
+    expect(offDesign.err.join('\n')).toContain('needs a design:ogm-glass reference');
+
+    record([...packs, 'assets-local/review/ogm-glass/home-artboard.png']);
+    const onDesign = await gm(['check', '--body', 'pr.md', '--base', 'origin/main'], { cwd });
+    expect(onDesign.err.join('\n')).not.toContain('design:ogm-glass reference');
+
+    writeFileSync(join(cwd, 'pr.md'), 'Labels: lane:creative phase:mock');
+    record(packs);
+    const noDesignLabel = await gm(['check', '--body', 'pr.md', '--base', 'origin/main'], { cwd });
+    expect(noDesignLabel.err.join('\n')).not.toContain('design:');
+  });
+
   it('accepts one game logo reference for a logo-derived title mock', async () => {
     const { cwd, git } = repo();
     mkdirSync(join(cwd, 'review/mocks'), { recursive: true });
@@ -209,6 +379,29 @@ describe('gm check ticket lanes', () => {
     );
     const rejected = await gm(['check', '--body', 'pr.md', '--base', 'origin/main'], { cwd });
     expect(rejected.err.join('\n')).toContain('needs at least two assets-local/packs or assets-local/sets refs');
+  });
+
+  it('accepts the game logo alongside other references for a title mock', async () => {
+    const { cwd, git } = repo();
+    mkdirSync(join(cwd, 'review/mocks'), { recursive: true });
+    writeFileSync(join(cwd, 'review/mocks/title.png'), 'mock');
+    writeFileSync(
+      join(cwd, 'review/mocks/request.json'),
+      JSON.stringify({
+        kind: 'image',
+        out: 'review/mocks',
+        file: 'title.png',
+        refs: ['assets-local/logo/game-logo.png', 'assets-local/packs/kit/frame.png'],
+        prompt: 'Title screen using the provided game logo',
+      }),
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'add logo mock with references');
+    writeFileSync(join(cwd, 'pr.md'), 'Labels: lane:creative phase:mock');
+
+    const result = await gm(['check', '--body', 'pr.md', '--base', 'origin/main'], { cwd });
+
+    expect(result.err.join('\n')).not.toContain('needs at least two assets-local/packs or assets-local/sets refs');
   });
 
   it('requires a matching request-mock record for changed image files', async () => {

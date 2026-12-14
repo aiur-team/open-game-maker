@@ -19,9 +19,20 @@ describe('Netlify static configuration', () => {
       'https://ogm2000.netlify.app/*  https://makeopen.games/:splat  301!',
       'https://bare.example/*  https://makeopen.games/:splat  301!',
       '/api/*  https://api.example:8443/api/:splat  200',
+      '/blobs/sha256/*  https://api.example:8443/blobs/sha256/:splat  200',
       '/auth/*  https://api.example:8443/auth/:splat  200',
       '/proto  /proto/  301',
       '/proto/*  /proto/:splat  200',
+      '/assets/*  /404  404',
+      '/new  https://api.example:8443/api/v1/web-shell/new  200!',
+      '/new/  https://api.example:8443/api/v1/web-shell/new/  200!',
+      '/g/*  https://api.example:8443/api/v1/web-shell/g/:splat  200!',
+      '/game/*  https://api.example:8443/api/v1/web-shell/game/:splat  200!',
+      '/:slug/review/*  https://api.example:8443/api/v1/web-shell/:slug/review/:splat  200!',
+      '/:slug/review  https://api.example:8443/api/v1/web-shell/:slug/review  200!',
+      '/:slug/edit  https://api.example:8443/api/v1/web-shell/:slug/edit  200!',
+      '/:slug/*  https://api.example:8443/api/v1/web-shell/:slug/:splat  200',
+      '/:slug  https://api.example:8443/api/v1/web-shell/:slug  200',
       '/*  /index.html  200',
     ]);
   });
@@ -130,7 +141,7 @@ describe('Netlify static configuration', () => {
     expect(deploy).toContain(`grep ' msg town-ready$' "$load_log"`);
     expect(deploy).toContain('if [[ -z "$town_ready" ]]; then');
     expect(deploy).toContain('deploy: load check failed; refusing to deploy');
-    expect(deploy).toContain('timed load-check load_check || report_attention');
+    expect(deploy).toContain("report_attention 'the load check on the uploaded payload failed");
   });
 
   // An app domain the games host would not frame showed Try again in every game on an iPhone (#1297).
@@ -139,11 +150,19 @@ describe('Netlify static configuration', () => {
 
     const upload = deploy.indexOf('timed upload netlify deploy');
     const frames = deploy.indexOf(
-      'timed frame-check env OGM_QA_ATTENTION= "$ROOT/ops/bin/ogm-qa-game-play" --frames-only --repo "$ROOT" ||',
+      'timed frame-check env OGM_QA_ATTENTION= "$ROOT/ops/bin/ogm-qa-game-play" --frames-only --repo "$ROOT"; then',
     );
     expect(upload).toBeGreaterThan(-1);
     expect(frames).toBeGreaterThan(upload);
-    expect(deploy.slice(frames)).toMatch(/^[^\n]*\|\|\n\s+report_attention/u);
+    expect(deploy.slice(frames)).toContain("report_attention 'the frame check on the app domains failed");
+  });
+
+  it('runs real game health after the upload', () => {
+    const deploy = readFileSync(resolve(process.cwd(), 'tools/deploy.sh'), 'utf8');
+    expect(deploy.indexOf('timed game-health "$ROOT/ops/bin/ogm-qa-game-health"')).toBeGreaterThan(
+      deploy.indexOf('timed upload netlify deploy'),
+    );
+    expect(deploy).toContain("report_attention 'P0 game health check failed after web deploy");
   });
 
   it('gives the load check a configurable 240-second readiness window', () => {

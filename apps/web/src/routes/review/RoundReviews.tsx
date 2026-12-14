@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
 
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
+import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
+import { GlassButton, GlassPlayButton } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
 import { RoundMedia } from './RoundMedia';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
@@ -18,12 +19,20 @@ export type Round = {
   sourceTickets?: string[];
   clipStatus?: 'captured' | 'unchecked' | null;
   playUrl?: string | null;
+  playUnchecked?: boolean;
   /** The reviewed build started in its scenario, which the card plays in place (#1281). */
   sliceUrl?: string | null;
   id: string;
+  round?: number;
+  superseded?: boolean;
+  postedAt?: string;
+  verdict?: 'approved' | 'needs_work' | 'kill' | 'dismissed' | null;
+  verdictAt?: string | null;
+  reReview?: boolean | null;
+  changedPerNotesSha?: string | null;
   ticket: string;
   question: string | null;
-  media: { kind: 'still' | 'clip' | 'audio'; url: string; role?: 'target'; meta?: MediaMetaValue }[];
+  media: { kind: 'still' | 'clip' | 'audio'; id?: string; url?: string; role?: 'target'; meta?: MediaMetaValue }[];
 };
 const key = (gameId: string) => ['game-review-rounds', gameId] as const;
 
@@ -37,12 +46,17 @@ export function useReviewRounds(gameId: string) {
 }
 
 export function RoundReviews({ gameId, rounds }: { gameId: string; rounds: Round[] }) {
-  const previous = useRef(new Map<string, string>());
+  const previous = useRef(new Map<string, Set<string>>());
   const [newRounds, setNewRounds] = useState<Set<string>>(() => new Set());
   useEffect(() => {
-    const next = new Map(rounds.map((round) => [round.ticket, round.id]));
+    const next = new Map<string, Set<string>>();
+    for (const round of rounds) {
+      const ids = next.get(round.ticket) ?? new Set<string>();
+      ids.add(round.id);
+      next.set(round.ticket, ids);
+    }
     const replaced = rounds
-      .filter((round) => previous.current.has(round.ticket) && previous.current.get(round.ticket) !== round.id)
+      .filter((round) => previous.current.has(round.ticket) && !previous.current.get(round.ticket)?.has(round.id))
       .map((round) => round.id);
     if (replaced.length) setNewRounds((current) => new Set([...current, ...replaced]));
     previous.current = next;
@@ -64,6 +78,7 @@ export function RoundCard({
   onPendingChange,
   onPlay,
   isNew = false,
+  readOnly = false,
 }: {
   gameId: string;
   round: Round;
@@ -72,15 +87,36 @@ export function RoundCard({
   onPendingChange?(pending: boolean): void;
   onPlay?(): void;
   isNew?: boolean;
+  readOnly?: boolean;
 }) {
   const [note, setNote] = useState('');
+  const [reReview, setReReview] = useState(false);
   const answer = useMutation({
-    mutationFn: ({ verdict, note: answerNote }: { verdict: 'approved' | 'needs_work'; note: string }) =>
+    mutationFn: ({
+      verdict,
+      note: answerNote,
+      reReview: requested,
+    }: {
+      verdict: 'approved' | 'needs_work';
+      note: string;
+      reReview?: boolean;
+    }) =>
       api(`/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(round.id)}/answer`, {
         method: 'POST',
-        json: { verdict, ...(answerNote.trim() ? { note: answerNote } : {}) },
+        reauthenticate: true,
+        json: {
+          verdict,
+          ...(verdict === 'needs_work' || answerNote.trim() || requested === true
+            ? { reReview: requested ?? false }
+            : {}),
+          ...(answerNote.trim() ? { note: answerNote } : {}),
+        },
       }),
     onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['game-commands', gameId] }),
+        queryClient.invalidateQueries({ queryKey: ['creator-commands'] }),
+      ]);
       await queryClient.invalidateQueries({ queryKey: key(gameId) });
       onAnswered?.();
     },
@@ -95,6 +131,8 @@ export function RoundCard({
     refetchInterval: 5000,
     retry: false,
   });
+  const needsPreview =
+    Boolean(round.buildId) && round.track !== 'prototype-publish' && round.buildId !== `live-${round.id}`;
   const media = (
     <>
       <RoundMedia media={round.media} />
@@ -113,12 +151,14 @@ export function RoundCard({
       {round.playUrl ? (
         <p>
           {/* The build opens in the game's editor inside the app; a new tab would take a home-screen app to the browser. */}
-          <Link to={inAppPath(round.playUrl)} onClick={onPlay}>
-            Play this build
-          </Link>
+          <GlassPlayButton to={inAppPath(round.playUrl)} onClick={onPlay} />
         </p>
       ) : null}
-      {round.buildId && !round.playUrl && <p role="alert">The playable review is unavailable. Try again later.</p>}
+      {round.playUnchecked ? (
+        <p role="status">Not checked on iPhone</p>
+      ) : (
+        round.buildId && !round.playUrl && <p role="alert">The playable review is unavailable. Try again later.</p>
+      )}
       {round.clipStatus === 'unchecked' ? <p>Clip: unchecked</p> : null}
       {round.works?.length ? (
         <p>
@@ -144,14 +184,14 @@ export function RoundCard({
           New round
         </p>
       ) : null}
-      {swipe ? (
+      {readOnly ? (
+        media
+      ) : swipe ? (
         <SwipeVerdict
-          disabled={
-            answer.isPending || answer.isSuccess || (Boolean(round.buildId) && round.track !== 'prototype-publish')
-          }
+          disabled={answer.isPending || answer.isSuccess || needsPreview}
           onPendingChange={onPendingChange}
-          onSend={async (verdict, answerNote) => {
-            await answer.mutateAsync({ verdict, note: answerNote });
+          onSend={async (verdict, answerNote, requested) => {
+            await answer.mutateAsync({ verdict, note: answerNote, reReview: requested });
           }}
         >
           {media}
@@ -159,34 +199,31 @@ export function RoundCard({
       ) : (
         <>
           {media}
-          <label>
-            Note (optional)
-            <textarea
-              disabled={Boolean(round.buildId) && round.track !== 'prototype-publish'}
-              value={note}
-              maxLength={3900}
-              onChange={(event) => setNote(event.target.value)}
+          <ReviewNoteField
+            disabled={answer.isPending || answer.isSuccess || needsPreview}
+            value={note}
+            maxLength={3900}
+            onChange={setNote}
+          >
+            <ReReviewCheckbox
+              checked={reReview}
+              disabled={answer.isPending || answer.isSuccess || needsPreview}
+              onChange={setReReview}
             />
-          </label>
+          </ReviewNoteField>
           <div className="review-deck-actions">
-            <button
-              type="button"
-              disabled={
-                answer.isPending || answer.isSuccess || (Boolean(round.buildId) && round.track !== 'prototype-publish')
-              }
-              onClick={() => answer.mutate({ verdict: 'approved', note })}
+            <GlassButton
+              disabled={answer.isPending || answer.isSuccess || needsPreview}
+              onClick={() => answer.mutate({ verdict: 'approved', note, reReview })}
             >
               Looks right
-            </button>
-            <button
-              type="button"
-              disabled={
-                answer.isPending || answer.isSuccess || (Boolean(round.buildId) && round.track !== 'prototype-publish')
-              }
-              onClick={() => answer.mutate({ verdict: 'needs_work', note })}
+            </GlassButton>
+            <GlassButton
+              disabled={answer.isPending || answer.isSuccess || needsPreview}
+              onClick={() => answer.mutate({ verdict: 'needs_work', note, reReview })}
             >
               Needs work
-            </button>
+            </GlassButton>
           </div>
         </>
       )}

@@ -54,9 +54,9 @@ describe('local resource-policy source', () => {
     const deps = worked();
     // Kiritimati is a day ahead: its family's reservation made now is keyed Nov 1, while Los Angeles is on Oct 31.
     deps.db
-      .insert(schema.familyBudgetSettings)
+      .insert(schema.budgetSettings)
       .values({
-        familyId: ids.family,
+        id: 'instance',
         resetZone: 'Pacific/Kiritimati',
         unitLabel: 'energy',
         microUsdPerUnit: 100_000,
@@ -197,7 +197,6 @@ describe('admission against Energy', () => {
   });
   const actor = {
     userId: ids.creator,
-    familyId: ids.family,
     platformRole: 'none' as const,
     capability: 'creator' as const,
   };
@@ -205,7 +204,7 @@ describe('admission against Energy', () => {
   function run(limits: Partial<EnergyLimits>, overrides: Partial<CreateJobRequest> = {}, dailyMicroUsd = 1e9) {
     const deps = worked();
     // Room in the member allowance and family cap by default, so only Energy can refuse.
-    deps.db.insert(schema.allowances).values({ familyId: ids.family, userId: ids.creator, dailyMicroUsd }).run();
+    deps.db.insert(schema.allowances).values({ userId: ids.creator, dailyMicroUsd }).run();
     writeLimits(deps.db, { ...NONE, ...limits }, NOW);
     return admit(
       {
@@ -213,7 +212,7 @@ describe('admission against Energy', () => {
         sqlite: deps.sqlite,
         events: deps.events,
         now: () => NOW,
-        defaults: { dailyAllowanceMicroUsd: 1e9, resetZone: ZONE },
+        defaults: { dailyAllowanceMicroUsd: 1e9, resetZone: ZONE, creatorJobLimit: 0 },
       },
       request(overrides),
       actor,

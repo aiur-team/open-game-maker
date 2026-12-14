@@ -10,10 +10,13 @@ export type Redistribution = 'free' | 'in-build' | 'none' | string | undefined;
 export function previewKey(
   sourceHash: string,
   kind: string,
-  redistribution: Redistribution,
+  rights: { audience?: string; redistribution?: Redistribution } | undefined,
   parameters: Record<string, string | number | boolean> = {},
 ): string {
-  const prefix = redistribution === 'free' || redistribution === 'in-build' ? 'previews' : 'private/previews';
+  const prefix =
+    rights?.audience === 'public' && (rights.redistribution === 'free' || rights.redistribution === 'in-build')
+      ? 'previews'
+      : 'private/previews';
   const stableParameters = Object.fromEntries(
     Object.entries(parameters).sort(([left], [right]) => left.localeCompare(right)),
   );

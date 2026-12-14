@@ -74,7 +74,9 @@ def test_compatibility_sets_require_tempo_key_and_timbre_and_are_stable():
 
 def test_private_preview_prefix_comes_from_effective_rights():
     assert p.preview_prefix({"redistribution": "none"}) == "private/previews"
-    assert p.preview_prefix({"redistribution": "in-build"}) == "previews"
+    assert p.preview_prefix({"audience": "private", "redistribution": "in-build"}) == "private/previews"
+    assert p.preview_prefix({"redistribution": "in-build"}) == "private/previews"
+    assert p.preview_prefix({"audience": "public", "redistribution": "in-build"}) == "previews"
 
 
 def test_waveform_spectrogram_tiles_compose_into_a_labeled_pack_sheet(tmp_path):

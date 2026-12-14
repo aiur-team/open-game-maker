@@ -3,6 +3,7 @@ import io
 import json
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -36,6 +37,27 @@ FAMILIES = [
 
 
 class Planning(unittest.TestCase):
+    def test_engine_exports_choose_vendor_model_over_old_conversion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("Exports/FBX (Unity)/Imp.fbx", "Exports/GLB (Godot-Unreal)/Imp.glb",
+                         "glb/exports/fbx-unity/imp.glb"):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            [plan] = three_d.plan_pack({"id": "quaternius-test", "current": "1"}, root)
+            self.assertEqual(plan.key, "exports/imp")
+            self.assertEqual(plan.source.as_posix(), "Exports/GLB (Godot-Unreal)/Imp.glb")
+            self.assertFalse(plan.needs_conversion)
+
+    def test_engine_folder_keys_preserve_kaykit_and_distinct_names(self):
+        path = Path("Models/FBX (Unity)/Imp.fbx")
+        self.assertEqual(three_d.model_key(path, "kaykit-test"), "fbx-unity/imp")
+        self.assertEqual(three_d.model_key(path, "other"), "imp")
+        self.assertEqual(three_d.model_key(Path("Godot - UE/Imp.gltf"), "other"), "imp")
+        self.assertEqual(three_d.model_key(Path("Unity/Unity.glb"), "other"), "unity")
+        self.assertEqual(three_d.model_key(Path("Unity Village/Imp.glb"), "other"), "unity-village/imp")
+
     def test_style_index_is_3d_only_and_keeps_set_compat_and_family_level_packs(self):
         index = three_d.style_index(FAMILIES)
         self.assertEqual(list(index), ["kenney-a", "kenney-b", "kaykit-x", "synty-y"])
@@ -71,6 +93,29 @@ class Planning(unittest.TestCase):
         self.assertEqual(plan.source.as_posix(), "gltf/Barrel.gltf")
         self.assertEqual([path.as_posix() for path in plan.alternates], ["fbx/Barrel.fbx"])
 
+    def test_unity_generated_glb_is_rebuilt_once_but_vendor_glb_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            version = Path(tmp)
+            root = version / "extracted"
+            (root / "glb").mkdir(parents=True)
+            (version / "originals").mkdir()
+            (version / "originals" / "pack.unitypackage").touch()
+            (root / "Barrel.fbx").touch()
+            output = root / "glb" / "barrel.glb"
+            output.touch()
+            manifest = {"id": "p", "current": "1"}
+            plan = three_d.plan_pack(manifest, root)[0]
+            self.assertTrue(plan.needs_conversion)
+            self.assertNotEqual(plan.target, output.relative_to(root))
+            managed = root / plan.target
+            managed.parent.mkdir()
+            managed.touch()
+            managed.with_suffix(".glb.bound").write_text(three_d.unity_fingerprint(root))
+            self.assertEqual(three_d.plan_pack(manifest, root)[0].source, plan.target)
+            (root / "texture.png").write_bytes(b"new texture")
+            self.assertTrue(three_d.plan_pack(manifest, root)[0].needs_conversion)
+            self.assertTrue(output.exists())
+
     def test_names_two_sources_that_collapse_to_one_key_instead_of_picking_one(self):
         with tempfile.TemporaryDirectory() as tmp:
             extracted = Path(tmp)
@@ -89,8 +134,18 @@ class Planning(unittest.TestCase):
         self.assertEqual(argv[:5], ["blender", "--background", "--factory-startup",
                                     "--python-exit-code", "1"])
         self.assertLess(argv.index("--python-exit-code"), argv.index("--python"))
+        self.assertLess(argv.index("--python-use-system-env"), argv.index("--python"))
         self.assertIn("--normalize", argv)
         self.assertEqual(argv[argv.index("--scale") + 1], "0.01")
+
+    def test_helper_models_are_excluded_from_planning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("helper.fbx", "cube01.fbx", "UCX_wall.fbx", "wall_LOD1.fbx",
+                         "blockout.fbx", "SM_Cobwebs01.fbx", "SM_Cube01.fbx", "skybox.fbx", "camera.fbx", "wall.fbx"):
+                (root / name).write_bytes(b"fbx")
+            plans = three_d.plan_pack({"id": "p", "current": "1"}, root)
+            self.assertEqual([plan.key for plan in plans], ["wall"])
 
     def test_footprint_cells_rounds_up_to_whole_cells(self):
         bounds = {"min": [-0.6, 0.0, -0.4], "max": [0.6, 2.0, 0.4]}
@@ -124,6 +179,9 @@ class Planning(unittest.TestCase):
 
 class Pipeline(unittest.TestCase):
     def setUp(self):
+        patcher = mock.patch.object(pipe, "blender_purelib", return_value="/managed/site-packages")
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
@@ -188,10 +246,63 @@ class Pipeline(unittest.TestCase):
             failures = pipe.convert(*self.plans(), blender="/opt/blender", scale=0.01, normalize=True)
         self.assertEqual(failures, [])
         argv = run.call_args.args[0]
+        self.assertEqual(run.call_args.kwargs["env"]["PYTHONPATH"], "/managed/site-packages")
         self.assertEqual(argv[0], "/opt/blender")
         self.assertEqual(argv[argv.index("--python") + 1], str(pipe.BLENDER_SCRIPT))
         self.assertTrue((self.root / "packs" / "kaykit-x" / "1.0" / "extracted" / "glb"
                          / "chest.glb").is_file())
+
+    def test_parallel_report_names_do_not_collide_or_grow_with_keys(self):
+        first = pipe.conversion_report_path(Path("reports"), "pack/a/b")
+        second = pipe.conversion_report_path(Path("reports"), "pack/a_b")
+        long = pipe.conversion_report_path(Path("reports"), "pack/" + "x" * 1000)
+        self.assertNotEqual(first, second)
+        self.assertLess(len(long.name), 100)
+
+    def test_conversions_run_concurrently(self):
+        plans, roots = self.plans()
+        root = roots["kaykit-x"]
+        source = root / "second.fbx"
+        source.write_bytes(b"fbx")
+        plans.append(three_d.SourcePlan("kaykit-x", "1.0", "second", Path("second.fbx"), Path("glb/second.glb")))
+        rendezvous = threading.Barrier(2, timeout=5)
+
+        def fake_run(argv, **_kwargs):
+            rendezvous.wait()
+            target = Path(argv[argv.index("--output") + 1])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"glb")
+            return subprocess_completed(0)
+
+        with mock.patch.object(pipe.os, "cpu_count", return_value=2), \
+                mock.patch.object(pipe.subprocess, "run", side_effect=fake_run):
+            self.assertEqual(pipe.convert(plans, roots, "blender", 1.0, True), [])
+
+    def test_unbound_unity_output_is_retried_when_bindings_arrive(self):
+        plans, roots = self.plans()
+        root = roots["kaykit-x"]
+        originals = root.parent / "originals"
+        originals.mkdir()
+        (originals / "pack.unitypackage").touch()
+        manifest = {"id": "kaykit-x", "current": "1"}
+        unity_plans = three_d.plan_pack(manifest, root)
+        plan = next(p for p in unity_plans if p.needs_conversion)
+
+        def fake_run(argv, **_kwargs):
+            target = Path(argv[argv.index("--output") + 1])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"glb")
+            if "--report" in argv:
+                Path(argv[argv.index("--report") + 1]).write_text('{"bound_materials": 1}')
+            return subprocess_completed(0)
+
+        with mock.patch.object(pipe.subprocess, "run", side_effect=fake_run), \
+                mock.patch.object(pipe.unity_materials, "build_map", side_effect=[{}, {"chest": "texture.png"}]):
+            self.assertEqual(pipe.convert([plan], roots, "blender", 1.0, True), [])
+            self.assertFalse((root / plan.target).with_suffix(".glb.bound").exists())
+            retry = next(p for p in three_d.plan_pack(manifest, root) if p.needs_conversion)
+            self.assertEqual(pipe.convert([retry], roots, "blender", 1.0, True), [])
+            self.assertTrue((root / plan.target).with_suffix(".glb.bound").exists())
 
     def test_a_target_newer_than_its_source_is_not_converted_again(self):
         plans, roots = self.plans()
@@ -199,8 +310,8 @@ class Pipeline(unittest.TestCase):
         target.parent.mkdir(parents=True)
         target.write_bytes(b"already converted")
         source = roots["kaykit-x"] / "Models" / "FBX" / "Chest.fbx"
-        target.touch()
         source.touch()
+        target.touch()
         with mock.patch.object(pipe.subprocess, "run") as run:
             failures = pipe.convert(plans, roots, blender="/opt/blender", scale=1.0, normalize=True)
         self.assertEqual(failures, [])
@@ -292,6 +403,19 @@ class Pipeline(unittest.TestCase):
         self.assertIn("`kaykit-x/chest` (Models/FBX/Chest.fbx): boom", report)
         self.assertIn("over the mobile budget", report)
         self.assertIn("chunky-low-poly/None", report)
+
+    def test_a_gltf_with_a_missing_texture_is_skipped_and_reported_not_fatal(self):
+        # Quaternius Universal Base Characters ships glTFs naming T_Eye_Normal_png.png, a file the pack lacks; one
+        # broken vendor model aborted the whole 5-pack run (core #1503), so it must cost only that model.
+        broken = {"images": [{"uri": "T_Missing.png"}]}
+        self.pack("kenney-b", {"Models": {"Hero.gltf": json.dumps(broken).encode(), "Crate.glb": b"glb"}})
+        chosen = pipe.selected(self.root, three_d.style_index(FAMILIES), [], ["kenney-b"])
+        plans, roots = pipe.plan_all(chosen)
+        failures = []
+        models = pipe.models_for(chosen, roots, failures)
+        self.assertEqual([model.key for model in models], ["crate"])
+        self.assertEqual(failures, [{"uid": "kenney-b/hero", "source": "Models/Hero.gltf",
+                                     "error": "glTF resource is missing: T_Missing.png"}])
 
     def plans(self):
         chosen = pipe.selected(self.root, three_d.style_index(FAMILIES), [], [])

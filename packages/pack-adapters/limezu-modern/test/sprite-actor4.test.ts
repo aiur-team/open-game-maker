@@ -99,7 +99,8 @@ describe('createSpriteActor4', () => {
     const actor = await createSpriteActor4(scene, loader(SINGLE), 'a', { fps: 4 });
     for (const facing of DIRECTIONS4) {
       const cols = [0, 1, 2, 3, 4].map((step) => {
-        actor.sync({ x: 10, y: 20, facing, role: 'walk', t: step / 4 });
+        actor.sync({ x: 10, y: 20, facing, role: 'walk' });
+        if (step > 0) actor.update(15);
         return numberedCell(sprite.frame, 3);
       });
       expect(cols, facing).toEqual([0, 1, 2, 1, 0].map((c) => ROW[facing] * 100 + c));
@@ -109,9 +110,41 @@ describe('createSpriteActor4', () => {
   it('holds the standing column for idle and sets position, feet origin and depth from y', async () => {
     const { scene, sprite } = fakeScene(new Set(['https://game.test/a.png']));
     const actor = await createSpriteActor4(scene, loader(SINGLE), 'a', { fps: 6 });
-    actor.sync({ x: 5, y: 70, facing: 'up', role: 'idle', t: 3.3 });
+    actor.sync({ x: 5, y: 70, facing: 'up', role: 'idle' });
     expect(numberedCell(sprite.frame, 3)).toBe(301);
     expect(sprite).toMatchObject({ x: 5, y: 70, depth: 70, origin: [0.5, 1] });
+  });
+
+  it('uses per-role frame durations and exposes hit-stop on the pack actor', async () => {
+    const { scene, sprite } = fakeScene(new Set(['https://game.test/a.png']));
+    const actor = await createSpriteActor4(scene, loader(SINGLE), 'a', {
+      fps: 4,
+      durationsTicks: { walk: [2, 1, 1, 1] },
+    });
+    actor.sync({ x: 0, y: 0, facing: 'right', role: 'walk' });
+    actor.update(1);
+    expect(numberedCell(sprite.frame, 3) % 100).toBe(0);
+    actor.update(1);
+    expect(numberedCell(sprite.frame, 3) % 100).toBe(1);
+    actor.freeze(30);
+    actor.update(1);
+    expect(numberedCell(sprite.frame, 3) % 100).toBe(1);
+    actor.advanceFreeze(30);
+    actor.update(1);
+    expect(numberedCell(sprite.frame, 3) % 100).toBe(2);
+  });
+
+  it('preserves the current walk step when facing changes and supports absolute-time sync', async () => {
+    const { scene, sprite } = fakeScene(new Set(['https://game.test/a.png']));
+    const actor = await createSpriteActor4(scene, loader(SINGLE), 'a', { fps: 4 });
+    actor.sync({ x: 0, y: 0, facing: 'right', role: 'walk' });
+    actor.update(15);
+    actor.sync({ x: 0, y: 0, facing: 'down', role: 'walk' });
+    expect(numberedCell(sprite.frame, 3)).toBe(1);
+    actor.sync({ x: 0, y: 0, facing: 'down', role: 'walk', t: 0.5 });
+    expect(numberedCell(sprite.frame, 3)).toBe(2);
+    actor.sync({ x: 0, y: 0, facing: 'down', role: 'walk', t: 0.125 });
+    expect(numberedCell(sprite.frame, 3)).toBe(0);
   });
 
   it('picks one character out of an 8-character sheet (4 x 2 blocks)', async () => {
@@ -120,7 +153,8 @@ describe('createSpriteActor4', () => {
       fps: 1,
       character: 5,
     });
-    actor.sync({ x: 0, y: 0, facing: 'right', role: 'walk', t: 2 });
+    actor.sync({ x: 0, y: 0, facing: 'right', role: 'walk' });
+    actor.update(120);
     // Character 5 is block column 1, block row 1: sheet row 4 + 2 (right), sheet column 3 + 2.
     expect(numberedCell(sprite.frame, 12)).toBe(600 + 5);
   });

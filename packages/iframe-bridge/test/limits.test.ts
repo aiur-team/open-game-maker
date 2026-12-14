@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BridgeError } from '../src/errors.js';
 import { TokenBucket } from '../src/limits.js';
-import { attachPort } from '../src/port.js';
+import { attachPort, LARGE_SCENE_MAX_CHARS } from '../src/port.js';
 import { closePorts, message, nextData, ports, validate } from './helpers.js';
 
 const opened: MessagePort[] = [];
@@ -51,6 +51,104 @@ describe('bridge limits', () => {
       new BridgeError('too_large'),
     );
     expect(bridge.stats().sent).toBe(0);
+  });
+
+  it('allows a large scene request only on an opted-in receiver', async () => {
+    const [local, peer] = ports();
+    opened.push(local, peer);
+    const hostMessage = vi.fn();
+    const gameMessage = vi.fn();
+    const host = attachPort(local, { validate, onMessage: hostMessage });
+    const game = attachPort(peer, { validate, onMessage: gameMessage, allowLargeScene: true });
+    const scene = { ...message('scene'), t: 'editor.scene.load', payload: 'x'.repeat(BRIDGE_MAX_BYTES) };
+
+    host.send(scene);
+    await vi.waitFor(() => expect(gameMessage).toHaveBeenCalledWith(scene));
+    game.send(scene);
+    await vi.waitFor(() => expect(host.stats().dropped.tooLarge).toBe(1));
+    expect(hostMessage).not.toHaveBeenCalledWith(scene);
+
+    local.postMessage(JSON.stringify({ ...scene, t: 'other' }));
+    local.postMessage(JSON.stringify({ ...scene, replyTo: 'unrelated' }));
+    await vi.waitFor(() => expect(game.stats().dropped.tooLarge).toBe(2));
+    expect(gameMessage.mock.calls.filter(([envelope]) => envelope.t === 'editor.scene.load')).toEqual([[scene]]);
+
+    expect(() => host.send({ ...scene, payload: 'x'.repeat(LARGE_SCENE_MAX_CHARS) })).toThrowError(
+      new BridgeError('too_large'),
+    );
+  });
+
+  it('accepts a large frame only as the reply to a pending still request', async () => {
+    const [local, peer] = ports();
+    opened.push(local, peer);
+    const onMessage = vi.fn();
+    const bridge = attachPort(local, { validate, onMessage });
+    const image = 'x'.repeat(BRIDGE_MAX_BYTES);
+    peer.postMessage(JSON.stringify({ v: 1, id: 'unsolicited', t: 'capture.frame', payload: { image } }));
+    await vi.waitFor(() => expect(bridge.stats().dropped.tooLarge).toBe(1));
+    const result = bridge.request({ v: 1, id: 'still', t: 'capture.still', payload: {} });
+    peer.postMessage(JSON.stringify({ v: 1, id: 'wrong', t: 'other', replyTo: 'still', payload: { image } }));
+    await vi.waitFor(() => expect(bridge.stats().dropped.tooLarge).toBe(2));
+    peer.postMessage(JSON.stringify({ v: 1, id: 'frame', t: 'capture.frame', replyTo: 'still', payload: { image } }));
+    await expect(result).resolves.toMatchObject({ id: 'frame' });
+    expect(onMessage).not.toHaveBeenCalled();
+  });
+
+  it('sends a large capture reply without increasing other message limits', async () => {
+    const [local, peer] = ports();
+    opened.push(local, peer);
+    const bridge = attachPort(local, { validate, onMessage: vi.fn() });
+    const reply = nextData(peer);
+    bridge.send({
+      v: 1,
+      id: 'frame',
+      t: 'capture.frame',
+      replyTo: 'still',
+      payload: { image: 'x'.repeat(BRIDGE_MAX_BYTES) },
+    });
+    expect(JSON.parse((await reply) as string)).toMatchObject({ t: 'capture.frame', replyTo: 'still' });
+    expect(() =>
+      bridge.send({ v: 1, id: 'frame', t: 'capture.frame', payload: { image: 'x'.repeat(BRIDGE_MAX_BYTES) } }),
+    ).toThrowError(new BridgeError('too_large'));
+  });
+
+  it('rate-limits oversized invalid replies before parsing', async () => {
+    const [local, peer] = ports();
+    opened.push(local, peer);
+    const bridge = attachPort(local, { validate, onMessage: vi.fn(), now: () => 0 });
+    const pending = bridge.request({ v: 1, id: 'still', t: 'capture.still', payload: {} }, 20_000);
+    const invalid = JSON.stringify({
+      v: 1,
+      id: 'wrong',
+      t: 'other',
+      replyTo: 'still',
+      payload: 'x'.repeat(BRIDGE_MAX_BYTES),
+    });
+    for (let i = 0; i < 7; i++) peer.postMessage(invalid);
+    await vi.waitFor(() => expect(bridge.stats().dropped.rateLimited).toBe(1));
+    expect(bridge.stats().dropped.tooLarge).toBe(6);
+    bridge.close();
+    await expect(pending).rejects.toThrow('closed');
+  });
+
+  it('accepts two consecutive three-frame capture batches', async () => {
+    const [local, peer] = ports();
+    opened.push(local, peer);
+    const bridge = attachPort(local, { validate, onMessage: vi.fn(), now: () => 0 });
+    const image = 'x'.repeat(BRIDGE_MAX_BYTES);
+    for (let batch = 0; batch < 2; batch++) {
+      const responses = Array.from({ length: 3 }, (_, index) => {
+        const id = `still-${batch}-${index}`;
+        const pending = bridge.request({ v: 1, id, t: 'capture.still', payload: {} });
+        peer.postMessage(
+          JSON.stringify({ v: 1, id: `frame-${batch}-${index}`, t: 'capture.frame', replyTo: id, payload: { image } }),
+        );
+        return pending;
+      });
+      await expect(Promise.all(responses)).resolves.toHaveLength(3);
+    }
+    expect(bridge.stats().dropped.rateLimited).toBe(0);
+    bridge.close();
   });
 
   it('emits no more than one drop error per second', async () => {

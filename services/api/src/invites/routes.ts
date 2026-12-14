@@ -2,10 +2,9 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@ogm/db';
-import { authorize } from '@ogm/policy';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
-import { actorFromPrincipal, requireAuthorization } from '../accounts/families.js';
+import { actorFromPrincipal } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
@@ -14,13 +13,8 @@ import { acceptInvitation, createInvitation, invitationResponse } from './invite
 
 export const prefix = '/api/v1';
 
-const createBody = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('member'), email: z.email(), capability: z.enum(['creator', 'player']) }).strict(),
-  z.object({ kind: z.literal('play'), email: z.email(), gameId: z.string().min(1) }).strict(),
-  z
-    .object({ kind: z.literal('room'), email: z.email(), gameId: z.string().min(1), roomId: z.string().min(1) })
-    .strict(),
-]);
+// Play invitations only: a room invitation comes from POST /rooms/:roomId/invites, which checks the room's host.
+const createBody = z.object({ kind: z.literal('play'), email: z.email(), gameId: z.string().min(1) }).strict();
 
 const routes = new Hono<ApiBindings>()
   .post('/invites', async (c) => {
@@ -32,12 +26,11 @@ const routes = new Hono<ApiBindings>()
   .get('/invites', (c) => {
     const principal = requirePrincipal(c, ['user']);
     const actor = actorFromPrincipal(principal);
-    requireAuthorization(authorize(actor, 'member.invite', { familyId: actor.familyId, inviteKind: 'play' }));
-    const family = eq(schema.invitations.familyId, actor.familyId);
-    const where = actor.platformRole === 'admin' ? family : and(family, eq(schema.invitations.inviterId, actor.userId));
-    return c.json({
-      invitations: c.get('deps').db.select().from(schema.invitations).where(where).all().map(invitationResponse),
-    });
+    // Each account sees the invitations it sent; an admin sees every one.
+    const query = c.get('deps').db.select().from(schema.invitations);
+    const rows =
+      actor.platformRole === 'admin' ? query.all() : query.where(eq(schema.invitations.inviterId, actor.userId)).all();
+    return c.json({ invitations: rows.map(invitationResponse) });
   })
   .post('/invites/:token/accept', async (c) => {
     const principal = requirePrincipal(c, ['user']);
@@ -50,14 +43,11 @@ const routes = new Hono<ApiBindings>()
       .get('deps')
       .db.select()
       .from(schema.invitations)
-      .where(and(eq(schema.invitations.id, c.req.param('id')), eq(schema.invitations.familyId, actor.familyId)))
+      .where(eq(schema.invitations.id, c.req.param('id')))
       .get();
-    if (!invitation) throw new HttpError(404, 'invite_not_found');
-    requireAuthorization(
-      authorize(actor, 'member.invite', { familyId: invitation.familyId, inviteKind: invitation.kind }),
-    );
-    if (actor.platformRole !== 'admin' && invitation.inviterId !== actor.userId) {
-      throw new HttpError(403, 'not_inviter');
+    // Another account's invitation is not found, so its id is not confirmed to exist.
+    if (!invitation || (actor.platformRole !== 'admin' && invitation.inviterId !== actor.userId)) {
+      throw new HttpError(404, 'invite_not_found');
     }
     c.get('deps')
       .db.update(schema.invitations)

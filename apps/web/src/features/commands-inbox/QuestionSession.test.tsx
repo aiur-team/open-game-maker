@@ -21,6 +21,8 @@ describe('a quick question session', () => {
     );
 
     expect(screen.getByRole('dialog', { name: 'Castle' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Castle' })).toHaveClass('ogm-glass-sheet', 'conversation-dialog');
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-orb');
     expect(voice.mock.calls[0]![0]).toMatchObject({
       target: { kind: 'questions', game_id: 'g_castle', creator_id: 'u_1' },
       autoStart: true,

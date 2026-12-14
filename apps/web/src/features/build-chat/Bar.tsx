@@ -1,6 +1,8 @@
-import type { Job } from '@ogm/contracts';
+import type { MemberJob } from '@ogm/contracts';
 
-export function Bar({ jobs, expanded, onToggle }: { jobs: Job[]; expanded: boolean; onToggle(): void }) {
+import { GlassMenuItem, GlassProgress } from '../../components/glass';
+
+export function Bar({ jobs, expanded, onToggle }: { jobs: MemberJob[]; expanded: boolean; onToggle(): void }) {
   const active = jobs.filter((job) => !['done', 'failed', 'cancelled'].includes(job.state));
   const progress = combinedProgress(jobs);
   const label = active.length
@@ -8,22 +10,21 @@ export function Bar({ jobs, expanded, onToggle }: { jobs: Job[]; expanded: boole
     : 'All builds done';
 
   return (
-    <button className="build-chat-summary" type="button" aria-expanded={expanded} onClick={onToggle}>
+    <GlassMenuItem className="build-chat-summary" aria-expanded={expanded} onClick={onToggle}>
       <span className="build-chat-summary-label">{label}</span>
       <span className="build-chat-summary-percent">{Math.round(progress * 100)}%</span>
-      <span className="build-chat-bar" aria-hidden="true">
-        <span style={{ width: `${progress * 100}%` }} />
-      </span>
+      <GlassProgress className="build-chat-bar" aria-hidden="true" label="Builds" value={progress * 100} />
       <span className="build-chat-chevron">{expanded ? 'Hide builds ▴' : 'Show each build ▾'}</span>
-    </button>
+    </GlassMenuItem>
   );
 }
 
-function combinedProgress(jobs: Job[]): number {
+function combinedProgress(jobs: MemberJob[]): number {
   const active = jobs.filter((job) => !['done', 'failed', 'cancelled'].includes(job.state));
-  const total = active.reduce((sum, job) => sum + job.reservation.amountMicroUsd, 0);
-  if (total === 0) return active.length === 0 && jobs.length > 0 ? 1 : 0;
-  return (
-    active.reduce((sum, job) => sum + job.reservation.amountMicroUsd * ((job.progressPercent ?? 0) / 100), 0) / total
-  );
+  const total = active.reduce((sum, job) => sum + job.reservationUnits, 0);
+  if (total === 0) {
+    if (active.length === 0) return jobs.length > 0 ? 1 : 0;
+    return active.reduce((sum, job) => sum + (job.progressPercent ?? 0), 0) / active.length / 100;
+  }
+  return active.reduce((sum, job) => sum + job.reservationUnits * ((job.progressPercent ?? 0) / 100), 0) / total;
 }

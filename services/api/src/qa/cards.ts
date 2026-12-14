@@ -10,7 +10,7 @@ import { gameMedia } from '../games/media.js';
  * these in the QA session's list, so it sees the real games' thumbnails and logos. QA games are left out, as the play
  * check leaves them out.
  */
-export async function cardGames(deps: AppDeps) {
+export async function cardGames(deps: AppDeps, headers: Headers) {
   const games = deps.db
     .select()
     .from(schema.games)
@@ -19,6 +19,8 @@ export async function cardGames(deps: AppDeps) {
   const media = await gameMedia(
     deps,
     games.map((game) => game.id),
+    undefined,
+    headers,
   );
   return games.map((game) => ({ ...gameResponse(game), ...media.get(game.id) }));
 }

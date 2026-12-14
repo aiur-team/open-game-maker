@@ -194,6 +194,15 @@ function removeCoreWorkspaceReferences(gameDir: string): void {
   writeFileSync(tsconfigPath, `${JSON.stringify(tsconfig, null, 2)}\n`);
 }
 
+/** Pack camera tags use descriptive names; game locks use the SDK point-of-view IDs. */
+const PACK_CAMERA_POV = new Map<string, string>([
+  ['isometric', 'iso'],
+  ['top-down', 'topdown'],
+  ['third-person', 'follow'],
+  ['first-person', 'fps'],
+  ['3d', 'follow'],
+]);
+
 export const command: GmCommand = {
   name: 'new',
   summary: 'add a scaffold-only game to the instance repository',
@@ -226,7 +235,8 @@ export const command: GmCommand = {
     }
     const family = typeof flags.family === 'string' ? flags.family : undefined;
     const set = typeof flags.set === 'string' ? flags.set : undefined;
-    const pov = typeof flags.pov === 'string' ? flags.pov : undefined;
+    const camera = typeof flags.pov === 'string' ? flags.pov : undefined;
+    const pov = camera && camera !== 'undetermined' ? (PACK_CAMERA_POV.get(camera) ?? camera) : undefined;
     validateStyle(family, set);
     if (set && !existsSync(join(locateSkillPack(ctx.cwd, ctx.skillsDir), `gm-set-${set}`, 'SKILL.md'))) {
       throw new UsageError(

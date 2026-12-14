@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Usage: og-merge.sh <pr>. Runs og-local-ci.sh and merges the Open-Games PR on exit 0.
+# Last line is always "exit=<n> og-merge <pr>" (the marker a waiter greps for). Run detached: setsid nohup og-merge.sh N > log 2>&1 &
+P=$1; D=$(dirname "$(readlink -f "$0")")
+# One run at a time: later runs wait here (no pgrep -f checks, which match the caller's own shell; 2026-11-13).
+exec 9>"$D/.og-merge.lock"; flock 9
+"$D/og-local-ci.sh" "$P"; r=$?
+# Merge only the head og-local-ci tested: a push during CI refuses the merge instead of merging untested code (2026-11-13).
+if [ $r = 0 ]; then gh pr merge "$P" --merge --match-head-commit "$(cat "$D/.og-ci-$P.sha")" -R its-everdred/open-games || r=5; fi
+# A PR body without "Closes #<n>" left its ticket open after merge (#328/#327, 2026-11-13): close the aiur/<n> branch's ticket.
+# A ticket that owns a review phase closes only once Kevin approved it (core #786: `gm review close-check`, fails closed on API errors; reopens one a 'Closes #n' merge closed; 2026-11-14).
+cc(){ g=$(gh pr view "$P" -R its-everdred/open-games --json files -q '.files[].path' | sed -n 's#^games/\([^/]*\)/.*#\1#p' | sort -u | head -1); s=$(gh pr view "$P" -R its-everdred/open-games --json mergeCommit -q .mergeCommit.oid)
+  [ -n "$g" ] && [ -n "$s" ] || return 0
+  git -C "$HOME/games/open-games" fetch -q origin 2>/dev/null   # the API rev-parses the merge sha in this checkout and 500s until it is fetched (#276/#413/#410, 2026-11-14)
+  for i in 1 2 3 4 5 6; do v=$(cd "$HOME/ogm-stack" && node packages/gm-cli/dist/index.js review close-check "$g" "$1" "$s" 2>>"$D/og-merge-$P.closecheck.log" | tail -1); [ -n "$v" ] && break; sleep 30; done; echo "$v"; }   # errors right after a merge for ~1 min (#276, #413: the API has not seen the merge commit yet; 2026-11-14)   # a transient API error at merge time kept #276 open (2026-11-14)
+if [ $r = 0 ]; then t=$(gh pr view "$P" -R its-everdred/open-games --json headRefName -q .headRefName | sed -n 's#^aiur/\([0-9][0-9]*\).*#\1#p'); [ -n "$t" ] && gh pr view "$P" -R its-everdred/open-games --json body -q .body | grep -qiE "^(refs|part of|towards) #$t\b" && ! gh pr view "$P" -R its-everdred/open-games --json body -q .body | grep -qiE "(closes|fixes|resolves) #$t\b" && { echo "PR #$P only refs #$t; ticket stays open"; rt=$t; t=""; }   # #440 closed with no trailer made when its PR said 'Refs #440' (2026-11-15)
+  [ -n "$t" ] && { v=$(cc "$t"); [ "$v" = allowed ] || { echo "review close-check for #$t: ${v:-error}; ticket stays open"; rt=$t; gh issue reopen "$t" -R its-everdred/open-games >/dev/null 2>&1; t=""; }; }; [ -n "$t" ] && [ "$(gh issue view "$t" -R its-everdred/open-games --json state -q .state)" = OPEN ] && gh issue close "$t" -R its-everdred/open-games --comment "Executor: PR #$P merged." >/dev/null && echo "closed #$t"; fi
+# Publishing needs no merge lock (og-publish.sh queues on .og-publish.lock and builds in its own worktree): a core bump held it
+# ~70 min publishing every game, and game PR merges waited behind it (#1338 waited 3 h, 2026-12-02). Release it once merged.
+exec 9>&-; [ $r = 0 ] && echo "$(date -u +%FT%TZ) og-merge $P: merged; merge lock released before publishing"
+# Merged games go to prod at once (Kevin 2026-11-13: "improving prod along the way"); a publish failure is reported, the merge stands.
+if [ $r = 0 ]; then pf=$(gh pr view "$P" -R its-everdred/open-games --json files -q '.files[].path'); pg=$(echo "$pf" | sed -n 's#^games/\([^/]*\)/.*#\1#p'); echo "$pf" | grep -qE '^(vendor/|packages/|pnpm-lock\.yaml$)' && { all=$("$D/og-publish-all.sh" "$pg") || all=$(cut -f1 "$D/shell-games.tsv" | grep -v "^#"); echo "$all" | grep '^publish skipped'; pg=$(printf '%s\n%s\n' "$pg" "$(echo "$all" | grep -v '^publish skipped')"); }; for g in $(echo "$pg" | sed '/^$/d' | sort -u); do for try in 1 2 3; do o=$("$D/og-publish.sh" "$g" 2>&1 | tail -3); echo "$o" | tail -2; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done; done; fi   # retry a dropped connection only: on a client timeout the API still finishes (201 after 270-350 s, 2026-11-16) and a retry publishes a second build
+# A merged round Kevin hasn't approved left its ticket open with no new round for him (#42, #836, 2026-11-22): ask for the review round.
+[ $r = 0 ] && [ -n "$rt" ] && ! gh issue view "$rt" -R its-everdred/open-games --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked")' | grep -q true && "$D/decide.sh" og "$rt" "Executor: PR #$P merged and published. Post the review round for Kevin now from the live build: phone clip or stills, one line on what changed, known limitations, 3-6 decisions (only an Approve / Needs changes confirmation if Kevin supplied the asset himself). If a round for this head is already on his page, do nothing. Stay open for his verdict." 2>&1 | tail -1
+echo "exit=$r og-merge $P"; exit $r

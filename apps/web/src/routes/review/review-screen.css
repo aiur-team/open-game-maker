@@ -7,7 +7,7 @@
   --paper-2: var(--review-paper);
   --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--executor-chat-clearance, 0px);
   z-index: 40;
   display: flex;
   flex-direction: column;
@@ -27,8 +27,8 @@
   z-index: 50;
 }
 
-/* The review is the whole screen: the app's logo, menu and chat dock never float over the deck. */
-.app-chrome:has(.review-screen) :is(.studio-logo, .studio-menu-control, #chat-dock-slot) {
+/* Keep the review deck clear of the logo and chat dock. */
+.app-chrome:has(.review-screen) :is(.studio-menu-control, .studio-logo, #chat-dock-slot) {
   display: none;
 }
 
@@ -55,7 +55,6 @@
   white-space: nowrap;
 }
 
-.review-screen-close,
 .review-screen-step {
   display: grid;
   flex: none;
@@ -70,8 +69,6 @@
   cursor: pointer;
 }
 
-.review-screen-close .icon,
-.review-screen-close .icon svg,
 .review-screen-step .icon,
 .review-screen-step .icon svg {
   display: block;
@@ -159,17 +156,6 @@
   color: var(--night-2);
 }
 
-.review-screen-change {
-  min-height: var(--tap-secondary);
-  padding: 0 20px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--paper-2);
-  color: var(--ink);
-  font: 700 15px/1 var(--display);
-  cursor: pointer;
-}
-
 .review-screen-steps {
   display: flex;
   justify-content: center;
@@ -234,58 +220,10 @@
   inset: 0;
 }
 
-.review-screen-body > .review-deck label {
-  display: grid;
-  gap: 6px;
-  font: 600 16px var(--display);
-}
-
-.review-screen-body > .review-deck textarea {
-  min-height: 64px;
-  padding: 12px;
-  border: 1.5px solid var(--rule);
-  border-radius: 20px;
-  background: var(--review-input);
-  color: var(--ink);
-  font: inherit;
-  resize: vertical;
-}
-
-.review-screen-body > .review-deck .review-deck-actions button {
-  min-height: 48px;
-  padding: 10px 20px;
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  background: var(--review-button);
-  color: var(--review-button-text);
-  font: 600 17px var(--display);
-  cursor: pointer;
-}
-
-.review-screen-body > .review-deck .review-deck-actions button + button {
-  background: var(--review-button-alternate);
-}
-
 .review-choice {
   display: grid;
   gap: 8px;
   padding: 10px;
-}
-
-.review-choice label {
-  display: grid;
-  gap: 4px;
-  font: 600 14px var(--display);
-}
-
-.review-choice textarea {
-  min-height: 48px;
-  padding: 10px;
-  border: 1.5px solid var(--rule);
-  border-radius: 16px;
-  background: var(--review-input);
-  color: var(--ink);
-  font: inherit;
 }
 
 .review-choice-options {
@@ -294,13 +232,6 @@
   gap: 8px;
 }
 
-.review-choice-options button {
-  min-width: 48px;
-  min-height: 48px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--review-button);
-  color: var(--review-button-text);
-  font: 600 17px var(--display);
-  cursor: pointer;
+.app-chrome:has(.review-screen) .studio-menu-control {
+  z-index: 51;
 }

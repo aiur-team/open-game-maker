@@ -1,3 +1,5 @@
+import { gameSourcePath } from '@ogm/contracts';
+
 import { GitHubRequestError } from '../github-request.js';
 import { refused } from '../result.js';
 import type { CommitResult } from '../types.js';
@@ -56,13 +58,13 @@ export async function restoreGame(
     });
     const current = await readGameFolder({ request: github.request, repository, sha: base, gamePath: folder });
     const removals: TreeEntry[] = current.entries.map((entry) => ({
-      path: `${folder}/${entry.path}`,
+      path: gameSourcePath(folder, entry.path),
       mode: entry.mode,
       type: 'blob',
       sha: null,
     }));
     const added: TreeEntry[] = restored.entries.map((entry) => ({
-      path: `${folder}/${entry.path}`,
+      path: gameSourcePath(folder, entry.path),
       mode: entry.mode,
       type: 'blob',
       sha: entry.sha,

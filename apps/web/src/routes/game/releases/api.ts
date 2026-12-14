@@ -4,6 +4,7 @@ import type { ChangeNote, Release } from '@ogm/contracts/browser';
 
 import { queryClient } from '../../../app/query';
 import { api } from '../../../lib/api/client';
+import { adminKeys } from '../../admin/api';
 import { versionKeys } from '../versions/api';
 
 export type PublishPreview = {
@@ -12,6 +13,19 @@ export type PublishPreview = {
 };
 
 export type RollbackPreview = { affectedSaves: number | null };
+export type PublishCheckRecord = {
+  id: string;
+  gitSha: string;
+  artifactSha256: string | null;
+  testArtifactSha256: string | null;
+  buildId: string | null;
+  surface: 'game' | 'app';
+  sizes: string[];
+  checks: { name: string; result: 'passed' | 'failed' }[];
+  result: 'passed' | 'failed';
+  publishResult: 'pending' | 'published' | 'skipped' | 'failed';
+  createdAt: string;
+};
 
 export const releaseKeys = {
   releases: (gameId: string) => ['game', gameId, 'releases'] as const,
@@ -24,6 +38,15 @@ export function useReleases(gameId: string) {
   return useQuery({
     queryKey: releaseKeys.releases(gameId),
     queryFn: () => listReleases(gameId),
+    enabled: gameId !== '',
+  });
+}
+
+export function usePublishChecks(gameId: string) {
+  return useQuery({
+    queryKey: ['game', gameId, 'publish-checks'],
+    queryFn: async () =>
+      (await api<{ records: PublishCheckRecord[] }>(`/games/${segment(gameId)}/publish-checks`)).records,
     enabled: gameId !== '',
   });
 }
@@ -80,7 +103,11 @@ export async function rollbackRelease(gameId: string, releaseId: string): Promis
 }
 
 export async function refreshReleaseData(gameId: string): Promise<void> {
+  const staffGames = { queryKey: adminKeys.games() };
+  // An initial fetch with no cached data is reused by invalidation unless cancelled first.
+  await queryClient.cancelQueries(staffGames);
   await Promise.all([
+    queryClient.invalidateQueries(staffGames),
     queryClient.invalidateQueries({ queryKey: releaseKeys.releases(gameId) }),
     queryClient.invalidateQueries({ queryKey: releaseKeys.published(gameId) }),
     queryClient.invalidateQueries({ queryKey: versionKeys.branches(gameId) }),

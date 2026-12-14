@@ -7,19 +7,13 @@ import { award, progress } from '../src/achievements/store.js';
 import { makeDeps } from './helpers.js';
 
 const now = '2026-11-01T00:00:00.000Z';
-const familyId = 'f-achievements';
 
 function seedGames(deps: ReturnType<typeof makeDeps>) {
-  deps.db
-    .insert(schema.families)
-    .values({ id: familyId, name: 'Family', ownerUserId: 'u-owner', createdAt: now })
-    .run();
   deps.db
     .insert(schema.games)
     .values([
       {
         id: 'g-source',
-        familyId,
         ownerId: 'u-owner',
         title: 'Source',
         visibility: 'listed',
@@ -28,7 +22,6 @@ function seedGames(deps: ReturnType<typeof makeDeps>) {
       },
       {
         id: 'g-fork',
-        familyId,
         ownerId: 'u-owner',
         title: 'Fork',
         visibility: 'private',

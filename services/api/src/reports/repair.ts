@@ -1,7 +1,7 @@
 import type { CreateJobAccepted, CreateJobRequest, JobPlan } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import type { Actor } from '@ogm/policy';
-import { and, eq, like, ne, or } from 'drizzle-orm';
+import { and, eq, like, ne, or, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { AdmissionRefused, admit, type AdmissionDeps } from '../jobs/admission.js';
@@ -11,7 +11,6 @@ import { REPAIR_ATTEMPTS, REPAIR_COMPLEXITY } from './policy.js';
 export type RepairInput = {
   gameId: string;
   ownerId: string;
-  familyId: string;
   reportId: string;
   releaseId?: string | null;
   signature: string;
@@ -58,13 +57,15 @@ export function repairPlan(input: Pick<RepairInput, 'reportId' | 'releaseId' | '
 }
 
 function ownerActor(deps: AdmissionDeps, input: RepairInput): Actor {
-  const member = deps.db
-    .select({ capability: schema.familyMembers.capability })
-    .from(schema.familyMembers)
-    .where(and(eq(schema.familyMembers.familyId, input.familyId), eq(schema.familyMembers.userId, input.ownerId)))
+  // The owner's account type comes from the allow list (core#2272: no families).
+  const owner = deps.db
+    .select({ role: schema.allowedUsers.role })
+    .from(schema.user)
+    .innerJoin(schema.allowedUsers, sql`lower(${schema.user.email}) = ${schema.allowedUsers.email}`)
+    .where(eq(schema.user.id, input.ownerId))
     .get();
-  if (!member) throw new HttpError(409, 'owner_not_member');
-  return { userId: input.ownerId, familyId: input.familyId, platformRole: 'none', capability: member.capability };
+  if (!owner) throw new HttpError(409, 'owner_not_account');
+  return { userId: input.ownerId, platformRole: 'none', capability: owner.role === 'player' ? 'player' : 'creator' };
 }
 
 // Earlier repair jobs for this crash signature on this game, other than the one `key` names.

@@ -9,7 +9,6 @@ import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 // another device keeps the votes, and the deck answers the Command once every card has one.
 
 const ids = {
-  family: 'f_63100000-0000-4000-8000-000000000001',
   owner: 'u_63100000-0000-4000-8000-000000000001',
   other: 'u_63100000-0000-4000-8000-000000000002',
   game: 'g_63100000-0000-4000-8000-000000000001',
@@ -19,27 +18,11 @@ const KEY = 'dec_blobs_voices:1';
 
 async function setup() {
   const deps = makeDeps();
-  deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.owner, createdAt: AT })
-    .run();
-  for (const userId of [ids.owner, ids.other]) {
-    deps.db
-      .insert(schema.familyMembers)
-      .values({
-        familyId: ids.family,
-        userId,
-        role: userId === ids.owner ? 'owner' : 'member',
-        capability: 'creator',
-        joinedAt: AT,
-      })
-      .run();
-  }
+  deps.config.instanceOwnerId = ids.owner;
   deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.owner,
       title: 'Blobs',
       visibility: 'private',
@@ -52,7 +35,6 @@ async function setup() {
     [ids.owner, ids.other].map((userId, index) => ({
       kind: 'user' as const,
       userId,
-      familyId: ids.family,
       platformRole: 'none' as const,
       capability: 'creator' as const,
       email: `creator${index}@example.test`,
@@ -89,6 +71,14 @@ describe('review deck drafts', () => {
     expect((await put(ids.owner, twoVotes)).status).toBe(204);
 
     expect(await list(ids.owner)).toEqual([{ key: KEY, deck: twoVotes, updated_at: expect.any(String) }]);
+  });
+
+  it('stores a picture choice without changing the existing votes', async () => {
+    const { put, list } = await setup();
+    const draft = { ...twoVotes, picture: 'mo', note: 'Keep the torch readable', reReview: true };
+
+    expect((await put(ids.owner, draft)).status).toBe(204);
+    expect(await list(ids.owner)).toEqual([{ key: KEY, deck: draft, updated_at: expect.any(String) }]);
   });
 
   it('keeps each creator’s votes their own', async () => {

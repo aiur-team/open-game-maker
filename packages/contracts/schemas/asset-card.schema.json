@@ -39,8 +39,9 @@
     "font": { "$ref": "#/$defs/font" },
     "vfx": { "$ref": "#/$defs/vfx" },
     "map": { "$ref": "#/$defs/map" },
+    "tool": { "$ref": "#/$defs/tool" },
     "collection_info": { "$ref": "#/$defs/collectionInfo" },
-    "style_family": { "enum": ["chunky-low-poly", "detailed-low-poly", "simple-low-poly", "pixel-art", "flat-cartoon", "isometric-2d", "sketch"] },
+    "style_family": { "enum": ["chunky-low-poly", "detailed-low-poly", "simple-low-poly", "pixel-art", "flat-cartoon", "isometric-2d", "sketch", "photoreal"] },
     "cameras": { "type": "array", "items": { "enum": ["isometric", "top-down", "third-person", "first-person", "side"] }, "uniqueItems": true },
     "settings": { "$ref": "#/$defs/packSettings" },
     "scenes": { "type": "array", "items": { "$ref": "#/$defs/packScene" } },
@@ -71,7 +72,7 @@
           "id": { "$ref": "#/$defs/collectionId" },
           "collection": false,
           "geometry": false, "rig": false, "anim": false, "kit": false, "image": false, "sprite": false,
-          "texture": false, "audio": false, "font": false, "vfx": false, "map": false
+          "texture": false, "audio": false, "font": false, "vfx": false, "map": false, "tool": false
         }
       }
     },
@@ -357,8 +358,8 @@
       },
       "direction": { "enum": ["E", "N", "NE", "NW", "S", "SE", "SW", "W"] },
       "kind": {
-        "enum": ["model", "anim", "sprite", "texture", "vfx", "audio", "ui", "inspiration"],
-        "description": "B11 §4.7 taxonomy plus `inspiration` (C2 §9)."
+        "enum": ["model", "anim", "sprite", "texture", "vfx", "audio", "ui", "inspiration", "tool"],
+        "description": "B11 §4.7 taxonomy plus `inspiration` (C2 §9) and `tool`: a code library, shader set, editor or technique agents can use instead of building from scratch (#1617)."
       },
       "subkind": {
         "model": { "enum": ["character", "creature", "prop", "vehicle", "building", "nature", "kit", "weapon", "food"] },
@@ -368,7 +369,8 @@
         "vfx": { "enum": ["particle", "flipbook", "trail"] },
         "audio": { "enum": ["sfx/ui", "sfx/impact", "sfx/footstep", "sfx/pickup", "sfx/explosion", "sfx/magic", "sfx/vehicle", "sfx/creature", "sfx/weapon", "sfx/foley", "sfx/other", "ambience", "music/loop", "music/track", "music/stinger", "voice"] },
         "ui": { "enum": ["icon", "font", "panel", "button", "cursor", "hud", "input-prompt"] },
-        "inspiration": { "enum": ["map"] }
+        "inspiration": { "enum": ["map"] },
+        "tool": { "enum": ["library", "shader", "generator", "editor", "ui-kit", "technique"] }
       },
       "use": {
         "enum": ["in-game", "placeholder", "derive-layout", "style-reference", "vision-input", "edit-audio", "derive-audio"],
@@ -428,6 +430,7 @@
       "edge": { "enum": ["n", "e", "s", "w", "top", "bottom"] },
       "textureMap": { "enum": ["albedo", "normal", "roughness", "metallic", "ao", "height", "emissive", "opacity", "orm"] },
       "glyphRange": { "enum": ["basic-latin", "latin-1", "latin-ext-a", "latin-ext-b", "greek", "cyrillic", "symbols", "cjk"] },
+      "fontCategory": { "enum": ["pixel", "handwritten", "serif", "sans", "display", "monospace", "blackletter", "condensed"] },
       "mapType": { "enum": ["dungeon", "cave", "castle", "keep", "temple", "crypt", "building", "tavern", "town", "city", "ship", "sewer", "mine", "wilderness", "battlemap", "region"] }
     },
     "subkindByKind": {
@@ -439,7 +442,8 @@
         { "if": { "properties": { "kind": { "const": "vfx" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/vfx" } } } },
         { "if": { "properties": { "kind": { "const": "audio" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/audio" } } } },
         { "if": { "properties": { "kind": { "const": "ui" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/ui" } } } },
-        { "if": { "properties": { "kind": { "const": "inspiration" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/inspiration" } } } }
+        { "if": { "properties": { "kind": { "const": "inspiration" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/inspiration" } } } },
+        { "if": { "properties": { "kind": { "const": "tool" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/tool" } } } }
       ]
     },
     "blocksByKind": {
@@ -454,7 +458,8 @@
         { "if": { "properties": { "card_type": { "const": "asset" }, "kind": { "const": "audio" } }, "required": ["card_type", "kind"] }, "then": { "required": ["audio"] } },
         { "if": { "properties": { "card_type": { "const": "asset" }, "kind": { "const": "ui" }, "subkind": { "const": "font" } }, "required": ["card_type", "kind", "subkind"] }, "then": { "required": ["font"] } },
         { "if": { "properties": { "card_type": { "const": "asset" }, "kind": { "const": "ui" }, "subkind": { "not": { "const": "font" } } }, "required": ["card_type", "kind", "subkind"] }, "then": { "required": ["image"] } },
-        { "if": { "properties": { "card_type": { "const": "asset" }, "kind": { "const": "inspiration" } }, "required": ["card_type", "kind"] }, "then": { "required": ["image", "map"] } }
+        { "if": { "properties": { "card_type": { "const": "asset" }, "kind": { "const": "inspiration" } }, "required": ["card_type", "kind"] }, "then": { "required": ["image", "map"] } },
+        { "if": { "properties": { "card_type": { "const": "asset" }, "kind": { "const": "tool" } }, "required": ["card_type", "kind"] }, "then": { "required": ["tool"] } }
       ]
     },
     "rights": {
@@ -468,6 +473,41 @@
         "attribution": { "type": ["string", "null"], "maxLength": 300, "description": "Required credit text, or null when none is required." },
         "processing": { "enum": ["local-only", "any"], "description": "Where model processing of the bytes may happen. local-only is the default for every LicenseRef-* licence and every quarantined collection: the bytes never leave this machine." },
         "basis": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/rightsBasis" } }
+      },
+      "additionalProperties": false
+    },
+    "tool": {
+      "type": "object",
+      "description": "A tool card's facts (#1617): what it can do, where it runs and how to call it. `capabilities` are dotted lowercase words (weather.snow, vfx.dissolve, procgen.tilemap) and are also searchable.",
+      "required": ["url", "capabilities", "runtime"],
+      "properties": {
+        "url": { "type": "string", "pattern": "^https://[^\\s]+$", "maxLength": 300, "description": "The repo or home page." },
+        "demo": { "type": "string", "pattern": "^https://[^\\s]+$", "maxLength": 300 },
+        "capabilities": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$", "maxLength": 60 } },
+        "styles": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/vocab/styleFamily" }, "description": "Style families the tool's output fits." },
+        "packs": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }, "description": "Pack ids it is known to work with." },
+        "runtime": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["browser", "node", "webgl2", "webgpu", "three", "phaser", "react", "web-components", "godot", "unity", "csharp", "python", "desktop-app", "none"] } },
+        "maturity": {
+          "type": "object",
+          "properties": {
+            "stars": { "type": "integer", "minimum": 0 },
+            "pushed": { "type": "string", "format": "date" },
+            "checked": { "type": "string", "format": "date" },
+            "tests": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "integration": {
+          "type": "object",
+          "properties": {
+            "npm": { "type": "string", "maxLength": 120 },
+            "entry": { "type": "string", "maxLength": 200 },
+            "call": { "type": "string", "maxLength": 300, "description": "The smallest working call or the steps to port it." }
+          },
+          "additionalProperties": false
+        },
+        "note": { "type": "string", "maxLength": 300, "description": "Why it is interesting, in the creator's words when he gave them." },
+        "adopted": { "type": "boolean", "description": "True once a game uses it; false while it is only catalogued." }
       },
       "additionalProperties": false
     },
@@ -559,6 +599,7 @@
         "sheet": { "$ref": "#/$defs/bucketKey" },
         "waveform": { "$ref": "#/$defs/bucketKey" },
         "clip": { "$ref": "#/$defs/bucketKey" },
+        "phone": { "$ref": "#/$defs/bucketKey" },
         "specimen": { "$ref": "#/$defs/bucketKey" },
         "diorama": { "$ref": "#/$defs/bucketKey" },
         "loop": { "$ref": "#/$defs/bucketKey" },
@@ -677,7 +718,8 @@
         "duration_s": { "type": "number", "minimum": 0 },
         "canonical": { "$ref": "#/$defs/vocab/canonicalClip", "description": "Mapped by code from the name (synonym table), so agents can ask for 'die' whatever the vendor calls it." },
         "loop": { "type": "boolean" },
-        "root_motion": { "type": "boolean" }
+        "root_motion": { "type": "boolean" },
+        "thumb": { "$ref": "#/$defs/assetPath", "description": "Private asset-library thumbnail for this clip." }
       },
       "additionalProperties": false
     },
@@ -869,6 +911,9 @@
         "family": { "type": "string" },
         "style": { "type": "string" },
         "weight": { "type": "integer", "minimum": 100, "maximum": 900 },
+        "weight_range": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 1000 }, "minItems": 2, "maxItems": 2, "description": "A variable font's wght axis [min, max]; it can draw any weight in it." },
+        "italic": { "type": "boolean", "description": "This face is italic or oblique." },
+        "categories": { "type": "array", "items": { "$ref": "#/$defs/vocab/fontCategory" }, "uniqueItems": true, "description": "Style filters read from the font itself (OS/2 class and PANOSE, outlines, names) at measure time." },
         "glyph_ranges": { "type": "array", "items": { "$ref": "#/$defs/vocab/glyphRange" }, "uniqueItems": true },
         "glyph_count": { "type": "integer", "minimum": 0 },
         "monospace": { "type": "boolean" },
@@ -964,6 +1009,7 @@
         "bundle": { "type": "string" },
         "requires": { "type": "array", "items": { "$ref": "#/$defs/collectionId" } },
         "counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "Items by kind or kind/subkind." },
+        "drawn_view": { "enum": ["iso", "topdown", "side"], "description": "A shared drawn view when every applicable sprite in the collection has that view; individual sprite metadata takes precedence." },
         "family_coverage": {
           "type": "object",
           "description": "Curation: what this collection supplies toward a complete style family (C2 §2).",
@@ -977,7 +1023,8 @@
         "pack_manifest": { "type": "string", "description": "Path to the existing pack.json this card was built from." },
         "hash_manifest": { "$ref": "#/$defs/bucketKey", "description": "Bucket key of a list of sha256 hashes for every file in the collection, carded or not (e.g. symbol bitmaps that are never tagged). The repo commit check blocks all of them when the collection's redistribution is none." },
         "search_summary": { "type": "string", "minLength": 3, "maxLength": 200, "description": "One line describing what this library is good for, built by code from its cards (what it holds, and the moods and genres it covers most). The answer to 'which pack has feet on gravel' before any file is opened." },
-        "files_total": { "type": "integer", "minimum": 0, "description": "All files in the collection, including those without cards." }
+        "files_total": { "type": "integer", "minimum": 0, "description": "All files in the collection, including those without cards." },
+        "ref_height": { "type": "number", "exclusiveMinimum": 0, "description": "3D packs: world height (model units, unnormalized) of the pack's standard character, or a declared reference for packs without characters, measured at intake. Sets the one pixel scale for every model in the pack (gm-sprite-forge pixel-scale contract, #2337)." }
       },
       "additionalProperties": false
     },

@@ -1,22 +1,10 @@
 @import '../auth.css';
 
 .signin-form,
-.signin-form label,
 .auth-methods,
 .passkey-offer {
   display: grid;
   gap: 12px;
-}
-
-.signin-form label {
-  color: var(--ink-2);
-  font-weight: 800;
-}
-
-.auth-method {
-  border-color: var(--rule);
-  background: var(--paper-2);
-  backdrop-filter: var(--glass);
 }
 
 .auth-divider {
@@ -33,15 +21,6 @@
   height: 1px;
   background: var(--rule);
   content: '';
-}
-
-.auth-skip {
-  min-height: var(--tap-secondary);
-  border: 0;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
-  font-weight: 800;
 }
 
 .passkey-offer p {

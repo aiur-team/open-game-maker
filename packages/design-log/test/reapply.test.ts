@@ -311,6 +311,45 @@ describe('reapply', () => {
     expect(apply(switched, result.switchInverse)).toEqual(target);
   });
 
+  // og#1641: Blobs' fold wrote five editor placements into scenery.json; the next build carried them and the creates.
+  it('drops a creator placement the new build carries from its scenery file, and keeps a later edit of it', () => {
+    const pose = { position: [85, 0, 581] };
+    const placed = {
+      kind: 'create' as const,
+      entityId: createdEntity,
+      parent: 'main',
+      prefab: 'scenery:grass',
+      props: { pose },
+      txId: ids.tx,
+    };
+    const folded = {
+      id: ids.entity,
+      prefab: 'scenery:grass',
+      level: 'main',
+      origin: 'build' as const,
+      props: { pose: { ...pose, rotationY: 0 }, layer: 'mid', sceneryItemId: createdEntity },
+    };
+    const target = doc({}, { [ids.entity]: folded });
+    const same = run({ entries: [], toDoc: target, toControls: [], entityOps: { [createdEntity]: placed } });
+    expect(same.rebased.entityOps).toEqual({});
+    expect(Object.keys(apply(target, same.switchPatches).entities)).toEqual([ids.entity]);
+
+    const moved = { position: [90, 0, 500] };
+    const edited = run({
+      entries: [],
+      toDoc: target,
+      toControls: [],
+      entityOps: { [createdEntity]: { ...placed, props: { pose: moved } } },
+    });
+    const switched = apply(target, edited.switchPatches);
+    expect(Object.keys(switched.entities)).toEqual([ids.entity]);
+    expect(switched.entities[ids.entity]?.props).toEqual({
+      pose: { ...moved, rotationY: 0 },
+      layer: 'mid',
+      sceneryItemId: createdEntity,
+    });
+  });
+
   it('makes switch patches equivalent to applying the rebased working set', () => {
     fc.assert(
       fc.property(

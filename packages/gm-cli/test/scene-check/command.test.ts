@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 import { assetFacts, smallScaleIntFacts } from '../../src/scene-check/facts.js';
@@ -39,11 +40,20 @@ describe('gm verify scene', () => {
     const report = JSON.parse(readFileSync(`${out}.json`, 'utf8')) as { findings: { id: string; rank: number }[] };
     expect(report.findings[0]).toMatchObject({ id: 'no-overlap/actor-in-solid', rank: 1 });
     expect(readFileSync(`${out}.md`, 'utf8')).toContain('### Scene structure: yard — FAIL');
-    const allow = ['--allow', 'no-overlap/actor-in-solid', '--allow', 'facing', '--allow', 'facts/unmeasured-edge'];
+    const allow = [
+      '--allow',
+      'no-overlap/actor-in-solid',
+      '--allow',
+      'facing',
+      '--allow',
+      'facts/unmeasured-edge',
+      '--allow',
+      'facts/unsupported-layer',
+    ];
     const known = await gm(['verify', 'scene', dir, 'yard', ...frame, ...allow], {
       cwd: dir,
     });
-    expect(known.code).toBe(0);
+    expect(known.code, known.out.join('\n')).toBe(0);
     expect(known.out.join('\n')).toContain('high (known limitation)');
     expect(known.out.join('\n')).toContain('facing/unshipped');
   }, 60_000);
@@ -90,4 +100,31 @@ describe('gm verify scene frame', () => {
     const { code } = await gm(['verify', 'scene', dir, 'yard', '--view', '0x844'], { cwd: dir });
     expect(code).toBe(2);
   }, 60_000);
+
+  it('reads a render at the camera aspect for the lighting checks and refuses one of another shape', async () => {
+    const dir = game(false);
+    const png = (width: number, height: number) =>
+      sharp({ create: { width, height, channels: 4, background: { r: 30, g: 30, b: 30, alpha: 1 } } })
+        .png()
+        .toBuffer();
+    writeFileSync(join(dir, 'wide.png'), await png(600, 300));
+    const view = [
+      '--view',
+      '300x300',
+      '--center',
+      '6,6',
+      '--allow',
+      'no-overlap',
+      '--allow',
+      'facts',
+      '--allow',
+      'facing',
+    ];
+    const refused = await gm(['verify', 'scene', dir, 'yard', ...view, '--frame', 'wide.png'], { cwd: dir });
+    expect(refused.code).toBe(2);
+    // A 2x device-pixel render of the same 300x300 view is accepted.
+    writeFileSync(join(dir, 'frame.png'), await png(600, 600));
+    const ok = await gm(['verify', 'scene', dir, 'yard', ...view, '--frame', 'frame.png'], { cwd: dir });
+    expect(ok.code, ok.out.join('\n')).toBe(0);
+  }, 120_000);
 });

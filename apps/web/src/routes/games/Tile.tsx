@@ -1,62 +1,68 @@
 import { DisplayImage } from './DisplayImage';
 import type { CSSProperties } from 'react';
-import records from './showcase-data.json';
 import { Icon } from '../../components/Icon';
-import { Cover } from './Cover';
-import { gameGenres, genreIcon, type GameSummary, type JobView } from './types';
+import { GlassTag } from '../../components/glass';
+import { gameTagColor } from '../../components/glass/game-tag-colors';
+import { Cover, hasCoverTitle } from './Cover';
+import { tiltHandlers } from './tilt';
+import { gameGenres, genreIcon, isGameSetupIncomplete, tagArtwork, type GameSummary, type JobView } from './types';
 
-const colors = new Map(records.flatMap((record) => record.displayTags.map((tag) => [tag.key, tag.color] as const)));
-const playerTags = new Set([
-  'solo',
-  'multiplayer',
-  ...records.flatMap((record) =>
-    record.displayTags.filter((tag) => tag.kind === 'players').flatMap((tag) => [tag.key, tag.label.toLowerCase()]),
-  ),
-]);
+const playerTags = new Set(['solo', 'multiplayer', 'coop', 'co-op 2', 'versus', 'versus 2', 'online']);
 
 type TileProps = {
   game: GameSummary;
   sharedCover?: boolean;
   /** On the first screen: its art loads first. */
   eager?: boolean;
-  job?: JobView;
+  canModerate?: boolean;
   selected: boolean;
   tabIndex: number;
   onClick(): void;
   onFocus(): void;
 };
 
-export function Tile({ game, job, selected, tabIndex, onClick, onFocus, sharedCover, eager }: TileProps) {
-  const unavailable = game.creationStatus === 'creating' || game.creationStatus === 'failed';
+export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, eager, canModerate }: TileProps) {
+  const unavailable = !game.delistedAt && isGameSetupIncomplete(game);
+  const comingSoon = game.releaseState === 'coming_soon';
+  const disabled = unavailable && !comingSoon && !canModerate;
+  const badge = game.delistedAt ? 'Delisted' : comingSoon ? 'Coming soon' : undefined;
   const statusLabel = game.creationStatus === 'creating' ? 'Creating' : 'Setup failed';
-  const accessibleName = unavailable
-    ? `${game.title}: ${statusLabel}`
-    : game.tagline
-      ? `${game.title}: ${game.tagline}`
-      : game.title;
+  const accessibleName = badge
+    ? `${game.title}: ${badge}`
+    : unavailable
+      ? `${game.title}: ${statusLabel}`
+      : game.tagline
+        ? `${game.title}: ${game.tagline}`
+        : game.title;
   if (game.showcase) {
     const tags = game.showcase.displayTags.filter((tag) => tag.kind === 'genre' || tag.kind === 'vibe').slice(0, 4);
     return (
       <button
         type="button"
+        data-parallax-card
         className="game-tile showcase-tile"
-        aria-label={unavailable ? accessibleName : `${game.title}: ${game.showcase.tagline}`}
+        aria-label={`${unavailable || badge ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}`}
         aria-pressed={selected}
-        disabled={unavailable}
+        disabled={disabled}
         tabIndex={tabIndex}
         onClick={onClick}
         onFocus={onFocus}
+        {...tiltHandlers}
       >
-        <span className="game-cover">
+        <span className="game-cover" data-coming-soon={comingSoon || undefined}>
+          {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
           {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
-          {job && <span className="game-building-chip">{jobLabel(job)}</span>}
           {unavailable && (
             <span className="game-building-chip">
               {game.creationStatus === 'creating' ? 'Creating…' : 'Setup failed'}
             </span>
           )}
-          {game.showcase.badge && <span className="game-new-badge">{game.showcase.badge}</span>}
-          {game.logoUrl && (
+          {badge ? (
+            <span className="game-new-badge">{badge}</span>
+          ) : (
+            game.showcase.badge && <span className="game-new-badge">{game.showcase.badge}</span>
+          )}
+          {!game.logoInArt && game.logoUrl && (
             <DisplayImage
               className="game-logo"
               src={game.logoUrl}
@@ -67,7 +73,7 @@ export function Tile({ game, job, selected, tabIndex, onClick, onFocus, sharedCo
             />
           )}
           <span className="game-tile-meta">
-            {!game.logoUrl && (
+            {hasCoverTitle(game) && (
               <strong style={{ fontFamily: `'${game.showcase.font}', var(--display)`, color: game.showcase.color }}>
                 {game.title}
               </strong>
@@ -76,7 +82,7 @@ export function Tile({ game, job, selected, tabIndex, onClick, onFocus, sharedCo
               <span className="game-tag-icons" aria-label={tags.map((tag) => tag.label).join(', ')}>
                 {tags.map((tag) => (
                   <span key={tag.key} style={{ '--tag-color': tag.color } as CSSProperties}>
-                    <Icon name={tag.key} />
+                    <Icon name={tagArtwork(tag.key)} />
                   </span>
                 ))}
               </span>
@@ -97,28 +103,36 @@ export function Tile({ game, job, selected, tabIndex, onClick, onFocus, sharedCo
     ).values(),
   ].slice(0, 4);
   const label = accessibleName;
+  const rating = game.stats?.rating;
 
   return (
     <button
       type="button"
+      data-parallax-card
       className="game-tile"
-      aria-label={label}
+      aria-label={`${label}${game.demo ? ', Demo' : ''}`}
+      aria-description={badge ? undefined : typeof rating === 'number' ? `Rating ${rating}` : 'New'}
       aria-pressed={selected}
-      disabled={unavailable}
+      disabled={disabled}
       tabIndex={tabIndex}
       onClick={onClick}
       onFocus={onFocus}
+      {...tiltHandlers}
     >
-      <span className="game-cover">
+      <span className="game-cover" data-coming-soon={comingSoon || undefined}>
+        {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
         {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
-        {job && <span className="game-building-chip">{jobLabel(job)}</span>}
         {unavailable && (
           <span className="game-building-chip">
             {game.creationStatus === 'creating' ? 'Creating…' : 'Setup failed'}
           </span>
         )}
-        {!game.publishedReleaseId && <span className="game-new-badge">New</span>}
-        {game.logoUrl && (
+        {badge ? (
+          <span className="game-new-badge">{badge}</span>
+        ) : (
+          <span className="game-new-badge">{typeof rating === 'number' ? `★ ${rating}` : 'New'}</span>
+        )}
+        {!game.logoInArt && game.logoUrl && (
           <DisplayImage
             className="game-logo"
             src={game.logoUrl}
@@ -129,15 +143,15 @@ export function Tile({ game, job, selected, tabIndex, onClick, onFocus, sharedCo
           />
         )}
         <span className="game-tile-meta">
-          {!game.logoUrl && <strong>{game.title}</strong>}
+          {hasCoverTitle(game) && game.coverUrl && <strong>{game.title}</strong>}
           {tags.length > 0 && (
             <span className="game-tag-icons" aria-label={tags.join(', ')}>
               {tags.map((tag) => (
                 <span
                   key={tag}
-                  style={{ '--tag-color': colors.get(genreIcon(tag)) ?? 'var(--aqua-b)' } as CSSProperties}
+                  style={{ '--tag-color': gameTagColor(genreIcon(tag)) ?? 'var(--aqua-b)' } as CSSProperties}
                 >
-                  <Icon name={genreIcon(tag)} />
+                  <Icon name={tagArtwork(genreIcon(tag))} />
                 </span>
               ))}
             </span>

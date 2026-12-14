@@ -18,18 +18,15 @@ it('lists every game but QA and delisted ones with its card media, only for the 
       userId: 'u1',
       displayName: 'Creator',
       email: 'creator@example.com',
-      familyId: 'f1',
       platformRole: 'none',
       capability: 'creator',
     },
   ]);
-  deps.db.insert(schema.families).values({ id: 'f1', name: 'Family', ownerUserId: 'u1', createdAt: now }).run();
   const game = (id: string, slug: string | null, extra: Partial<typeof schema.games.$inferInsert> = {}) =>
     deps.db
       .insert(schema.games)
       .values({
         id,
-        familyId: 'f1',
         ownerId: 'u1',
         title: id,
         slug,
@@ -56,6 +53,22 @@ it('lists every game but QA and delisted ones with its card media, only for the 
       createdAt: now,
     })
     .run();
+  deps.db
+    .insert(schema.builds)
+    .values({
+      id: 'build1',
+      gameId: 'g_art',
+      branchId: 'b1',
+      gitSha: 'abc',
+      sdkVersion: '1',
+      saveSchemaVersion: 1,
+      achievementCatalogHash: 'hash',
+      status: 'tested',
+      artifact: 'present',
+      artifactPath: 'build1',
+      createdAt: now,
+    })
+    .run();
   const build = join(deps.config.gamesRoot, 'g_art', 'build1');
   mkdirSync(join(build, 'media'), { recursive: true });
   for (const file of ['thumbnail.png', 'logo.png']) writeFileSync(join(build, 'media', file), file);
@@ -67,9 +80,10 @@ it('lists every game but QA and delisted ones with its card media, only for the 
   expect(response.headers.get('cache-control')).toBe('no-store');
   const { games } = (await response.json()) as { games: Array<Record<string, unknown>> };
   expect(games.map((item) => item.id).sort()).toEqual(['g_art', 'g_plain']);
-  expect(games.find((item) => item.id === 'g_art')).toMatchObject({
-    title: 'g_art',
-    coverUrl: 'https://games.example.test/g/g_art/build1/media/thumbnail.png',
-    logoUrl: 'https://games.example.test/g/g_art/build1/media/logo.png',
-  });
+  const art = games.find((item) => item.id === 'g_art')!;
+  const cover = new URL(art.coverUrl as string, 'https://app.example');
+  const logo = new URL(art.logoUrl as string, 'https://app.example');
+  expect(cover.pathname).toBe('/api/v1/artifacts/media/d/g_art/build1/media/thumbnail.png');
+  expect(logo.pathname).toBe(cover.pathname.replace('thumbnail.png', 'logo.png'));
+  expect(cover.href).not.toContain(INTERNAL_TOKEN);
 });

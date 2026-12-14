@@ -43,7 +43,6 @@ export function mountStagePreview(
   onState: (state: GameFrameState) => void,
 ): GameFrameController {
   const media = document.createElement(stage.kind === 'clip' ? 'video' : 'img');
-  media.src = stage.url;
   if (media instanceof HTMLVideoElement) {
     media.autoplay = true;
     media.loop = true;
@@ -61,7 +60,33 @@ export function mountStagePreview(
     manifest,
     load: { phase: 'ready', loaded: 1, total: 1, done: true },
   };
-  onState(state);
+  let disposed = false;
+  let failed = false;
+  const timeout = setTimeout(() => {
+    if (!disposed) {
+      failed = true;
+      onState({ bridgeState: 'error', dropped: 0 });
+    }
+  }, 30_000);
+  const ready = () => {
+    if (disposed || failed) return;
+    clearTimeout(timeout);
+    state.firstFrame = true;
+    onState({ ...state });
+  };
+  media.addEventListener(stage.kind === 'clip' ? 'loadeddata' : 'load', ready, { once: true });
+  media.addEventListener(
+    'error',
+    () => {
+      clearTimeout(timeout);
+      if (!disposed && !failed) {
+        failed = true;
+        onState({ bridgeState: 'error', dropped: 0 });
+      }
+    },
+    { once: true },
+  );
+  media.src = stage.url;
   const noop = () => {};
   return {
     state: () => state,
@@ -87,6 +112,11 @@ export function mountStagePreview(
     onSaveWrite: () => noop,
     onEvent: () => noop,
     netInfo: async () => undefined,
-    dispose: () => media.remove(),
+    captureStill: async () => undefined,
+    dispose: () => {
+      disposed = true;
+      clearTimeout(timeout);
+      media.remove();
+    },
   };
 }

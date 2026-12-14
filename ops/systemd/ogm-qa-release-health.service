@@ -1,0 +1,13 @@
+[Unit]
+Description=Check newly published and rolled-back games
+After=network-online.target ogm-api.service ogm-games.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm.slice
+EnvironmentFile=-%h/.config/ogm/env/qa-hook.env
+ExecStart=@REPO@/ops/bin/ogm-qa-release-health --repo @REPO@
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=infinity

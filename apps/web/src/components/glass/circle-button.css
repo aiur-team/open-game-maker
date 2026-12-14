@@ -1,0 +1,53 @@
+/*
+ * Icons are centred in circle buttons by construction: the button centres its child, the icon box is a square from the
+ * token and the drawing fills it (the icon sets keep their artwork centred). No per-icon or per-screen nudges.
+ * GlassOrb is the component for a new circle button; the other names are the older circles that share this rule.
+ * Zero specificity, so a screen may still choose its icon size. Checked by e2e/icon-centring.test.ts.
+ */
+:where(
+  .ogm-glass-orb,
+  .menu-circle,
+  .games-close,
+  .game-access-back,
+  .new-style-icon-button,
+  .new-mini,
+  .edit-workspace-editor > summary,
+  .job-conversation-close,
+  .review-screen-close,
+  .review-screen-step,
+  .review-screen-voice,
+  .review-deck-thumb,
+  .review-deck-undo
+):where(:not([hidden])) {
+  display: grid;
+  place-content: center;
+  place-items: center;
+  padding: 0;
+
+  & > :where(.icon) {
+    display: grid;
+    place-content: center;
+    place-items: center;
+    width: var(--ogm-orb-icon);
+    height: var(--ogm-orb-icon);
+  }
+
+  & > :where(.icon) > :where(svg) {
+    width: 100%;
+    height: 100%;
+  }
+
+  & > :where(svg),
+  & > :where(.icon) > :where(svg) {
+    display: block;
+  }
+}
+
+/*
+ * Every icon-only control (it carries aria-label), whatever its class: its drawing is a centred block, so a screen that
+ * sizes only the drawing gets no text-baseline offset.
+ */
+:where(button[aria-label], a[aria-label]) > :where(.icon) > :where(svg) {
+  display: block;
+  margin-inline: auto;
+}

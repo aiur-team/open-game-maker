@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { pickerFamilies, setsForFamily, styleChoices, type CatalogFamily } from './catalog';
+import {
+  adjustStyleChoices,
+  pickerFamilies,
+  setsForFamily,
+  styleChoices,
+  thumbnailBlobUrl,
+  type CatalogFamily,
+} from './catalog';
+
+it('constructs a stable blob path only from a valid thumbnail ID', () => {
+  const hash = 'a'.repeat(64);
+  expect(thumbnailBlobUrl(`sha256:${hash}`)).toBe(`/blobs/sha256/${hash}`);
+  expect(thumbnailBlobUrl('https://example.test/image.png')).toBeNull();
+  expect(thumbnailBlobUrl(null)).toBeNull();
+});
 
 const family: CatalogFamily = {
   id: 'isometric-2d',
@@ -33,6 +47,18 @@ const family: CatalogFamily = {
 };
 
 describe('styleChoices', () => {
+  it('keeps family packs that are not part of a set available in Adjust', () => {
+    const direct = { id: 'direct', name: 'Direct', thumbnailUrl: null, aiGenerated: false };
+    const mixed = { ...family, packs: [...family.sets[0]!.packs, direct] };
+    const choices = adjustStyleChoices([mixed]);
+    expect(choices.find((choice) => choice.id === `family:${family.id}`)?.packs).toEqual([direct]);
+    expect(choices.some((choice) => choice.id === family.sets[0]!.id)).toBe(true);
+  });
+  it('includes all packs from non-creation families in Adjust', () => {
+    const nonCreation = { ...family, creationChoice: false };
+    expect(styleChoices([nonCreation])).toEqual([]);
+    expect(adjustStyleChoices([nonCreation])[0]?.packs.map((pack) => pack.id)).toEqual(['authored', 'generated']);
+  });
   it('uses each catalog set as one creation choice', () => {
     expect(styleChoices([family])).toEqual([
       expect.objectContaining({ id: 'public-set', familyId: 'isometric-2d' }),
@@ -57,15 +83,64 @@ describe('styleChoices', () => {
     expect(pickerFamilies([{ ...family, creationChoice: false }])).toEqual([]);
   });
 
-  it('removes generated packs and choices when the game setting is off', () => {
-    const choices = setsForFamily([family], 'isometric-2d', false);
+  it('keeps generated packs and their showcase available', () => {
+    const choices = setsForFamily([family], 'isometric-2d');
+    expect(choices[0]?.packs).toHaveLength(2);
+  });
+});
 
-    expect(choices.map(({ id }) => id)).toEqual(['public-set', 'licensed-set']);
-    expect(choices[0]?.packs).toEqual([
-      { id: 'authored', name: 'Authored', thumbnailUrl: '/authored.png', aiGenerated: false },
+describe('genre suggestions (#1540)', () => {
+  const dice = { id: 'dice', name: 'Dice', thumbnailUrl: '/dice.png', aiGenerated: false, tags: ['use:tabletop'] };
+  const trees = { id: 'trees', name: 'Trees', thumbnailUrl: '/trees.png', aiGenerated: false, tags: [] };
+  const cards = { id: 'cards', name: 'Cards', thumbnailUrl: '/cards.png', aiGenerated: false, tags: ['use:tabletop'] };
+  const pixel: CatalogFamily = {
+    id: 'pixel-art',
+    label: 'Pixel art',
+    views: ['side'],
+    creationChoice: true,
+    packs: [trees],
+    sets: [],
+  };
+  const lowPoly: CatalogFamily = {
+    id: 'chunky-low-poly',
+    label: 'Chunky low poly',
+    views: ['iso'],
+    creationChoice: true,
+    packs: [],
+    sets: [
+      { id: 'forest', label: 'Forest', pickerFamilies: [], vendors: ['a'], traits: {}, packs: [trees] },
+      { id: 'tabletop', label: 'Tabletop', pickerFamilies: [], vendors: ['b'], traits: {}, packs: [trees, dice] },
+    ],
+  };
+  const flat: CatalogFamily = {
+    id: 'flat-cartoon',
+    label: 'Flat cartoon',
+    views: ['side'],
+    creationChoice: true,
+    packs: [trees, cards],
+    sets: [],
+  };
+  const all = [pixel, lowPoly, flat];
+
+  it('leads with every style that holds tabletop packs, whatever its look', () => {
+    expect(pickerFamilies(all, ['use:tabletop']).map(({ id }) => id)).toEqual([
+      'chunky-low-poly',
+      'flat-cartoon',
+      'pixel-art',
     ]);
-    expect(setsForFamily([family], 'isometric-2d', true)[0]?.packs).toHaveLength(2);
-    expect(choices[0]?.showcase).toBeUndefined();
-    expect(setsForFamily([family], 'isometric-2d', true)[0]?.showcase).toBeUndefined();
+    expect(pickerFamilies(all, ['use:tabletop']).map(({ suggested }) => suggested)).toEqual([true, true, false]);
+  });
+
+  it('puts tabletop sets and their tabletop packs first, so the preview shows them', () => {
+    const sets = setsForFamily(all, 'chunky-low-poly', ['use:tabletop']);
+    expect(sets.map(({ id }) => id)).toEqual(['tabletop', 'forest']);
+    expect(sets[0]?.packs.map(({ id }) => id)).toEqual(['dice', 'trees']);
+    expect(setsForFamily(all, 'flat-cartoon', ['use:tabletop'])[0]?.packs[0]?.id).toBe('cards');
+  });
+
+  it('keeps the curated order when the genre suggests nothing', () => {
+    expect(pickerFamilies(all).map(({ id }) => id)).toEqual(['pixel-art', 'chunky-low-poly', 'flat-cartoon']);
+    expect(pickerFamilies(all).some(({ suggested }) => suggested)).toBe(false);
+    expect(setsForFamily(all, 'chunky-low-poly').map(({ id }) => id)).toEqual(['forest', 'tabletop']);
   });
 });

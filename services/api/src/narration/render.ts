@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import type { BlobStore } from '@ogm/blob-store';
+import type { BlobHash, BlobStore } from '@ogm/blob-store';
 import type { Sqlite } from '@ogm/db';
 import { z } from 'zod';
 
@@ -13,7 +13,6 @@ import { NarrationCache, type NarrationCacheEntry } from './cache.js';
 import { narrationKey, type NarrationEngine } from './key.js';
 
 const run = promisify(execFile);
-const signedUrlTtlMs = 60 * 60 * 1_000;
 const hostHealthTimeoutMs = 2_000;
 const renderTimeoutMs = 65_000;
 
@@ -30,8 +29,8 @@ export type NarrationLineInput = z.infer<typeof NarrationLine>;
 export type NarrationSuccess = {
   id: string;
   key: string;
-  audio_url: string;
-  alignment_url: string;
+  audio_id: BlobHash;
+  alignment_id: BlobHash;
   cached: boolean;
 };
 export type NarrationFailure = { id: string; status: 'unsupported' | 'failed'; reason: string };
@@ -196,12 +195,7 @@ export class NarrationRenderer {
     entry: NarrationCacheEntry,
     cached: boolean,
   ): Promise<NarrationSuccess> {
-    const expires = new Date(Date.now() + signedUrlTtlMs);
-    const [audio, alignment] = await Promise.all([
-      this.options.blobStore.signedGet(entry.audioHash, expires),
-      this.options.blobStore.signedGet(entry.alignmentHash, expires),
-    ]);
-    return { id, key, audio_url: audio.url, alignment_url: alignment.url, cached };
+    return { id, key, audio_id: entry.audioHash, alignment_id: entry.alignmentHash, cached };
   }
 
   private async discoverEngine(): Promise<NarrationEngine> {

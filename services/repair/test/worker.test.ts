@@ -12,12 +12,12 @@ const claim: TriageClaim = {
   gameId: 'g_10000000-0000-4000-8000-000000000001',
   buildHash: 'a'.repeat(64),
   route: 'game_repair',
-  bundleUrl: 'https://private.example.test/bundle?token=SECRET',
 };
 
 function api(): RepairApi & { complete: ReturnType<typeof vi.fn> } {
   return {
     claim: vi.fn(async () => claim),
+    fetchBundle: vi.fn(async () => new Response()),
     uploadDiagnostics: vi.fn(async () => 'sha256:' + 'b'.repeat(64)),
     findOpen: vi.fn(async () => null),
     complete: vi.fn(async (_reportId, value) => value),
@@ -28,19 +28,18 @@ describe('repair worker', () => {
   it('stores an oversized bundle without replaying or filing work', async () => {
     const current = api();
     const runReplay = vi.fn();
-    const fetch = vi.fn(async () => new Response(new Uint8Array(200 * 1024 + 1)));
+    vi.mocked(current.fetchBundle).mockResolvedValue(new Response(new Uint8Array(200 * 1024 + 1)));
     const worker = createWorker({
       api: current,
       config: { attempts: 2, reservationFraction: 0.333, wallClockMinutes: 10, pollMs: 5000 },
       gamesRoot: '/games',
-      fetch,
       replay: runReplay,
       log: vi.fn(),
     });
 
     await expect(worker.runOnce()).resolves.toBe(true);
     expect(runReplay).not.toHaveBeenCalled();
-    expect(fetch).toHaveBeenCalledWith(claim.bundleUrl, { signal: expect.any(AbortSignal) });
+    expect(current.fetchBundle).toHaveBeenCalledWith(claim.reportId, expect.any(AbortSignal));
     expect(current.complete).toHaveBeenCalledWith(claim.reportId, {
       status: 'stored',
       reason: 'bundle_too_large',
@@ -50,13 +49,11 @@ describe('repair worker', () => {
   it('survives a fetch failure without logging its signed URL or payload', async () => {
     const current = api();
     const log = vi.fn();
+    vi.mocked(current.fetchBundle).mockRejectedValue(new Error('request failed for token=SECRET'));
     const worker = createWorker({
       api: current,
       config: { attempts: 2, reservationFraction: 0.333, wallClockMinutes: 10, pollMs: 5000 },
       gamesRoot: '/games',
-      fetch: vi.fn(async () => {
-        throw new Error('request failed for token=SECRET');
-      }),
       replay: vi.fn(),
       log,
     });
@@ -67,7 +64,6 @@ describe('repair worker', () => {
       reason: 'bundle_fetch_failed',
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain('SECRET');
-    expect(JSON.stringify(log.mock.calls)).not.toContain(claim.bundleUrl);
   });
 
   it('allows only one claim at a time', async () => {
@@ -76,11 +72,11 @@ describe('repair worker', () => {
     const held = new Promise<Response>((resolve) => {
       release = () => resolve(new Response(new Uint8Array(200 * 1024 + 1)));
     });
+    vi.mocked(current.fetchBundle).mockImplementation(async () => held);
     const worker = createWorker({
       api: current,
       config: { attempts: 2, reservationFraction: 0.333, wallClockMinutes: 10, pollMs: 5000 },
       gamesRoot: '/games',
-      fetch: vi.fn(async () => held),
       replay: vi.fn(),
       log: vi.fn(),
     });
@@ -110,11 +106,11 @@ describe('repair worker', () => {
       scriptPath: `${options.outDir}/replay.json`,
       durationMs: 22,
     }));
+    vi.mocked(current.fetchBundle).mockResolvedValue(new Response(JSON.stringify(bundle)));
     const worker = createWorker({
       api: current,
       config: { attempts: 2, reservationFraction: 0.333, wallClockMinutes: 10, pollMs: 5000 },
       gamesRoot: '/games',
-      fetch: vi.fn(async () => new Response(JSON.stringify(bundle))),
       replay: runReplay,
       log: vi.fn(),
     });
@@ -150,7 +146,6 @@ describe('repair worker', () => {
       api: current,
       config: { attempts: 2, reservationFraction: 0.333, wallClockMinutes: 10, pollMs: 5000 },
       gamesRoot: '/games',
-      fetch: vi.fn(),
       replay: vi.fn(),
       log,
     });

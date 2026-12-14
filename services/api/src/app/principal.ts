@@ -6,9 +6,21 @@ import { HttpError } from './errors.js';
 import { sameSecret } from './internal-auth.js';
 import { verifyJobToken } from './job-token.js';
 import type { ApiBindings } from './types.js';
+import { isAgentRoute } from './agent-routes.js';
+import { legacyDrafts } from '../game-drafts/cleanup.js';
+import { requireMeteredDispatch } from '../gameplay/policy.js';
+import { requireCommandOwner } from '../commands/owner.js';
 
 type ServiceName = Extract<Principal, { kind: 'service' }>['service'];
-const SERVICES: readonly ServiceName[] = ['intake', 'voice-host', 'commit', 'builder', 'rooms', 'repair'];
+const SERVICES: readonly ServiceName[] = [
+  'intake',
+  'voice-host',
+  'commit',
+  'builder',
+  'rooms',
+  'repair',
+  'asset-watch',
+];
 
 function bearer(c: Context): string | null {
   const match = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '');
@@ -19,6 +31,8 @@ function bearer(c: Context): string | null {
 // registered resolver in order; anything else is anonymous (fail closed).
 export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
   return async (c, next) => {
+    c.set('agentAuthenticated', false);
+    c.set('sessionId', undefined);
     const deps = c.get('deps');
     const token = bearer(c);
     let principal: Principal | null = null;
@@ -29,7 +43,7 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
       principal = { kind: 'service', service };
     } else if (token?.startsWith('gmj1.')) {
       const claims = verifyJobToken(token, deps.config.jobTokenSecret);
-      if (claims) principal = { kind: 'job', jobId: claims.jobId, gameId: claims.gameId, familyId: claims.familyId };
+      if (claims) principal = { kind: 'job', jobId: claims.jobId, gameId: claims.gameId };
     }
 
     for (const resolve of deps.registry.principalResolvers) {
@@ -38,7 +52,41 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
     }
 
     c.set('principal', principal ?? { kind: 'anonymous' });
+    if (c.req.method === 'POST' && /^\/api\/v1\/voice\/(?:token|dictation-token)$/u.test(c.req.path)) {
+      requireMeteredDispatch(c);
+    }
+    if (c.req.method !== 'OPTIONS' && isAgentRoute(c.req.path, c.req.method)) {
+      if (!principal || principal.kind === 'anonymous') throw new HttpError(401, 'unauthenticated');
+      if (principal.kind !== 'user' || principal.capability !== 'creator' || principal.platformRole === 'qa')
+        throw new HttpError(403, 'forbidden');
+      // This endpoint checks ownership before proof in requireCommandOwner.
+      const ownerGuardedCommands = c.req.method === 'GET' && c.req.path === '/api/v1/me/commands';
+      if (ownerGuardedCommands) requireCommandOwner(c);
+      else if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
+      if (legacyDrafts(deps).length > 0) throw new HttpError(503, 'legacy_draft_cleanup_pending');
+    }
+    if (principal?.kind === 'user' && principal.platformRole === 'qa') {
+      if (/^\/api\/v1\/games\/[^/]+\/branches\/[^/]+\/reapply\/[^/]+$/u.test(c.req.path))
+        throw new HttpError(403, 'qa_read_only');
+      const read = c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS';
+      const grant =
+        c.req.method === 'POST' &&
+        (c.req.path === '/api/v1/artifacts/access' ||
+          c.req.path === '/api/v1/artifacts/frame-bindings' ||
+          c.req.path === '/api/v1/artifacts/frame-bindings/renew' ||
+          (deps.config.allowLegacyFrameAssets === true && c.req.path === '/api/v1/artifacts/grant'));
+      // Catalogue browse uses a POST body for its read-only filters.
+      const catalogueBrowse = c.req.method === 'POST' && c.req.path === '/api/catalog/browser';
+      const snapshot = c.req.method === 'POST' && /^\/api\/v1\/games\/[^/]+\/snapshots$/u.test(c.req.path);
+      const ownName = c.req.method === 'PATCH' && c.req.path === '/api/v1/me/name';
+      if (!read && !grant && !catalogueBrowse && !snapshot && !ownName) throw new HttpError(403, 'qa_read_only');
+    }
     await next();
+    if (principal?.kind === 'user') {
+      c.header('x-ogm-user-id', principal.userId);
+      c.header('x-ogm-capability', principal.capability);
+      c.header('x-ogm-platform-role', principal.platformRole);
+    }
   };
 }
 

@@ -3,6 +3,7 @@ import { WebGLRenderer, type Camera, type Scene } from 'three';
 
 import { DPR_CAP } from '../assets/tier.js';
 import type { RenderInfo } from '../core/runtime.js';
+import { notifyThreeRender } from './render-events.js';
 
 export { DPR_CAP };
 
@@ -45,6 +46,7 @@ export function createRenderer(canvas: HTMLCanvasElement, options: RendererOptio
     const before = performance.now();
     render(scene, camera);
     frameMs = Math.max(0, performance.now() - before);
+    notifyThreeRender();
   };
 
   const onContextLost = (event: Event) => {

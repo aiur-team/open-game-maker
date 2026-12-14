@@ -1,6 +1,8 @@
 import type { BoundaryVerdict, CommitOp, CommitResult } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { signJobToken } from '../src/app/job-token.js';
@@ -16,9 +18,143 @@ import {
   sha,
 } from './release-fixtures.js';
 import { insertBranch } from '../src/design/store.js';
-import { asUser, JOB_SECRET, makeApp } from './helpers.js';
+import { X } from './admin-fixture.js';
+import { asUser, installUsers, JOB_SECRET, makeApp } from './helpers.js';
 
 describe('release routes', () => {
+  it('includes the live release and version in admin oversight after publishing', async () => {
+    const { deps, source } = setup();
+    insertBuild(deps, source);
+    deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(ids.build, ids.main);
+    installUsers(deps, [X.admin]);
+    const { app } = await makeApp(deps);
+    const adminGames = async () => {
+      const response = await app.request('/api/v1/admin/games?includeDelisted=1', {
+        headers: asUser(X.admin.userId),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+
+    expect(await adminGames()).toMatchObject({
+      games: [{ id: ids.game, publishedReleaseId: null, publishedVersion: null }],
+    });
+
+    const response = await publish(app);
+    expect(response.status).toBe(201);
+    const release = (await response.json()) as { id: string; version: string };
+    expect(release).toMatchObject({ id: expect.any(String), version: expect.any(String) });
+    expect(await adminGames()).toMatchObject({
+      games: [{ id: ids.game, publishedReleaseId: release.id, publishedVersion: release.version }],
+    });
+  });
+
+  it('lets another account retrieve the published build but not an unpublished design', async () => {
+    const { deps, source } = setup();
+    insertBuild(deps, source);
+    deps.sqlite
+      .prepare(
+        `INSERT INTO design_transactions
+        (id, game_id, branch_id, rev, base_rev, lease_token, actor, kind, label, base_build_id,
+         commands_json, patches_json, inverse_json, created_at)
+        VALUES (?, ?, ?, 1, 0, 1, ?, 'manual', 'Change gravity', ?, ?, ?, '[]', ?)`,
+      )
+      .run(
+        ids.tx1,
+        ids.game,
+        ids.main,
+        ids.user,
+        ids.build,
+        JSON.stringify([{ op: 'set', control: 'world.gravity', targets: 'global', value: 3 }]),
+        JSON.stringify([{ op: 'replace', path: ['globals', 'world.gravity'], value: 3 }]),
+        now,
+      );
+    deps.sqlite.prepare('UPDATE branches SET head_rev = 1, latest_build_id = ? WHERE id = ?').run(ids.build, ids.main);
+    installUsers(deps, [
+      {
+        kind: 'user',
+        userId: 'u-player',
+        platformRole: 'none',
+        capability: 'player',
+        email: 'player@example.test',
+      },
+    ]);
+    const { app } = await makeApp(deps);
+    deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
+    expect((await app.request(`/api/v1/games/${ids.game}/published`, { headers: asUser('u-player') })).status).toBe(
+      404,
+    );
+    expect((await publish(app)).status).toBe(201);
+    const published = await app.request(`/api/v1/games/${ids.game}/published`, { headers: asUser('u-player') });
+    expect(published.status).toBe(200);
+    expect(await published.json()).toMatchObject({ buildId: ids.build });
+    const designDirectory = join(deps.config.gamesRoot, ids.game, ids.build, 'design');
+    mkdirSync(designDirectory, { recursive: true });
+    writeFileSync(
+      join(designDirectory, 'design.json'),
+      JSON.stringify({ schemaVersion: 1, globals: { 'world.gravity': 9.8 }, entities: {} }),
+    );
+    const design = await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design`, {
+      headers: asUser('u-player'),
+    });
+    expect(design.status).toBe(200);
+    expect(await design.json()).toMatchObject({
+      buildId: ids.build,
+      branchId: ids.main,
+      doc: { globals: { 'world.gravity': 3 } },
+    });
+    const legacy = await app.request(`/api/v1/games/${ids.game}/branches/main/design`, { headers: asUser('u-player') });
+    expect(legacy.status).toBe(200);
+    expect(await legacy.json()).toMatchObject({ rev: 1, buildId: ids.build, doc: { globals: { 'world.gravity': 3 } } });
+    deps.config.artifactReleaseGate = true;
+    const gated = await app.request(`/api/v1/games/${ids.game}/branches/main/design`, { headers: asUser('u-player') });
+    expect(gated.status).toBe(200);
+    expect(await gated.json()).toMatchObject({ buildId: ids.build, doc: { globals: { 'world.gravity': 3 } } });
+    deps.config.artifactReleaseGate = false;
+    const draft = await app.request(`/api/v1/games/${ids.game}/builds/${ids.build2}/design`, {
+      headers: asUser('u-player'),
+    });
+    expect(draft.status).toBe(404);
+  });
+  it('tells a family reader which commit its playable build came from, but not an unplayable build', async () => {
+    /* `gm design parity --build` signs in as a QA account that plays the game without owning it (core #2110). */
+    const { deps, source } = setup();
+    insertBuild(deps, source);
+    insertBuild(deps, source, { id: ids.build2 });
+    deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(ids.build, ids.main);
+    installUsers(deps, [
+      {
+        kind: 'user',
+        userId: 'u-reader',
+        platformRole: 'none',
+        capability: 'creator',
+        email: 'reader@example.test',
+      },
+    ]);
+    deps.db.insert(schema.gameEarlyAccess).values({ gameId: ids.game, userId: 'u-reader' }).run();
+    const { app } = await makeApp(deps);
+    const provenance = (user: string, build: string) =>
+      app.request(`/api/v1/games/${ids.game}/builds/${build}/provenance`, { headers: asUser(user) });
+    expect((await app.request(`/api/v1/games/${ids.game}/builds`, { headers: asUser('u-reader') })).status).toBe(403);
+    const playable = await provenance('u-reader', ids.build);
+    expect(playable.status).toBe(200);
+    expect(await playable.json()).toEqual({ id: ids.build, gitSha: sha, status: 'tested' });
+    expect((await provenance('u-reader', ids.build2)).status).toBe(404);
+    expect((await provenance(ids.user, ids.build2)).status).toBe(200);
+    expect((await provenance(ids.user, 'build_missing')).status).toBe(404);
+  });
+  it('refuses to publish a tested record whose build files are missing', async () => {
+    const { deps, source, operations } = setup();
+    insertBuild(deps, source);
+    unlinkSync(join(deps.config.gamesRoot, ids.game, ids.build, 'index.html'));
+    const { app } = await makeApp(deps);
+    const response = await publish(app);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: 'artifact_missing' });
+    expect(deps.db.select().from(schema.releases).all()).toEqual([]);
+    expect(deps.db.select().from(schema.gameHealthReleaseEvents).all()).toEqual([]);
+    expect(operations).toEqual([]);
+  });
   it('registers builds for the builder and advances main when testing completes', async () => {
     const { deps, runtime } = setup();
     const { app } = await makeApp(deps);
@@ -80,7 +216,16 @@ describe('release routes', () => {
     expect(unauthenticated.status).toBe(401);
   });
 
-  it('publishes a tested main build through fold then release and moves the pointer', async () => {
+  it('does not enqueue a player health check when a coming-soon game publishes', async () => {
+    const { deps, source } = setup();
+    deps.db.update(schema.games).set({ releaseState: 'coming_soon' }).where(eq(schema.games.id, ids.game)).run();
+    insertBuild(deps, source);
+    const { app } = await makeApp(deps);
+    expect((await publish(app)).status).toBe(201);
+    expect(deps.db.select().from(schema.gameHealthReleaseEvents).all()).toEqual([]);
+  });
+
+  it('publishes a tested main build without folding an unchanged design', async () => {
     const { deps, source, operations } = setup();
     insertBuild(deps, source);
     const { app } = await makeApp(deps);
@@ -90,11 +235,13 @@ describe('release routes', () => {
     expect(response.status).toBe(201);
     const release = await response.json();
     expect(release).toMatchObject({ gameId: ids.game, seq: 1, version: '1.0.0', kind: 'publish' });
-    expect(operations.map((op) => op.kind)).toEqual(['fold_design', 'release']);
-    expect(operations[1]).toMatchObject({ kind: 'release', semver: '1.0.0' });
+    expect(operations).toEqual([expect.objectContaining({ kind: 'release', semver: '1.0.0', sha })]);
     expect(release).toMatchObject({ gitTag: 'castle-game/v1.0.0' });
     expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBe((release as { id: string }).id);
     expect(deps.db.select().from(schema.releases).all()).toHaveLength(1);
+    expect(deps.db.select().from(schema.gameHealthReleaseEvents).all()).toMatchObject([
+      { gameId: ids.game, releaseId: (release as { id: string }).id },
+    ]);
     const snapshot = deps.db.select().from(schema.overrideSnapshots).get()!;
     expect(JSON.parse(snapshot.entriesJson)).toEqual([]);
     expect(JSON.parse(snapshot.entityOpsJson)).toEqual([]);
@@ -218,7 +365,7 @@ describe('release routes', () => {
     expect((await publish(app)).status).toBe(403);
     expect((await publish(app)).status).toBe(201);
 
-    expect(commit.mock.calls.map(([op]) => op.kind)).toEqual(['fold_design', 'release', 'release']);
+    expect(commit.mock.calls.map(([op]) => op.kind)).toEqual(['release', 'release']);
     expect(deps.db.select().from(schema.overrideSnapshots).all()).toHaveLength(1);
   });
 
@@ -382,6 +529,7 @@ describe('release routes', () => {
 
   it('returns the published release with an ETag and honors If-None-Match', async () => {
     const { deps, source } = setup();
+    deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
     insertBuild(deps, source);
     const { app } = await makeApp(deps);
     expect((await app.request(`/api/v1/games/${ids.game}/published`)).status).toBe(401);
@@ -395,7 +543,8 @@ describe('release routes', () => {
     expect(await current.json()).toMatchObject({
       releaseId: release.id,
       version: '1.0.0',
-      buildUrl: `https://games.example.test/g/${ids.game}/${ids.build}/`,
+      buildId: ids.build,
+      buildUrl: new URL(`/g/${ids.game}?build=${ids.build}&mode=play&slice=1`, deps.config.appOrigin).href,
     });
     const unchanged = await app.request(`/api/v1/games/${ids.game}/published`, {
       headers: { ...asUser(ids.user), 'if-none-match': `"${release.id}"` },
@@ -409,7 +558,7 @@ describe('release routes', () => {
   it('accepts change notes only from the job named by its token', async () => {
     const { deps } = setup();
     const { app } = await makeApp(deps);
-    const token = signJobToken({ jobId: ids.job, gameId: ids.game, familyId: ids.family }, JOB_SECRET);
+    const token = signJobToken({ jobId: ids.job, gameId: ids.game }, JOB_SECRET);
     const response = await app.request(`/api/v1/games/${ids.game}/change-notes`, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
@@ -425,7 +574,7 @@ describe('release routes', () => {
     });
 
     const wrongGameToken = signJobToken(
-      { jobId: ids.job, gameId: 'g_00000000-0000-4000-8000-000000000099', familyId: ids.family },
+      { jobId: ids.job, gameId: 'g_00000000-0000-4000-8000-000000000099' },
       JOB_SECRET,
     );
     const forbidden = await app.request(`/api/v1/games/${ids.game}/change-notes`, {

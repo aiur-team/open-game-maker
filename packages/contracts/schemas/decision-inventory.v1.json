@@ -25,6 +25,22 @@
         "minLength": 1,
         "maxLength": 120
       },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "media",
+          "gameplay",
+          "rules",
+          "feel",
+          "controls",
+          "confirmation",
+          "verdict"
+        ]
+      },
+      "play_link": {
+        "type": "string",
+        "minLength": 1
+      },
       "question": {
         "type": "string",
         "minLength": 1,
@@ -36,7 +52,6 @@
         "maxLength": 500
       },
       "options": {
-        "minItems": 2,
         "type": "array",
         "items": {
           "type": "object",
@@ -50,6 +65,10 @@
               "minLength": 1
             },
             "media_needed": {
+              "type": "string",
+              "minLength": 1
+            },
+            "playable": {
               "type": "string",
               "minLength": 1
             }
@@ -102,6 +121,7 @@
         ]
       },
       "answer": {
+        "default": null,
         "anyOf": [
           {
             "type": "string",
@@ -113,16 +133,30 @@
         ]
       },
       "answered_at": {
+        "default": null,
         "anyOf": [
           {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            ]
           },
           {
             "type": "null"
           }
         ]
+      },
+      "answer_source": {
+        "type": "string",
+        "minLength": 1
       },
       "reuse": {
         "type": "object",
@@ -149,6 +183,69 @@
           "paths"
         ],
         "additionalProperties": false
+      },
+      "parity_exception": {
+        "type": "object",
+        "properties": {
+          "screen": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "parts": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "regions": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "string",
+                  "pattern": "^\\d{2,4}x\\d{2,4}$"
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "h": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "size",
+                "x",
+                "y",
+                "w",
+                "h"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "screen",
+          "quote"
+        ],
+        "additionalProperties": false
       }
     },
     "required": [
@@ -160,11 +257,51 @@
       "recommendation",
       "sources",
       "ticket",
-      "status",
-      "answer",
-      "answered_at"
+      "status"
     ],
-    "additionalProperties": false
+    "additionalProperties": {},
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string"
+            }
+          }
+        },
+        "else": {
+          "if": {
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "const": "answered"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "options": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "options": {
+                "type": "array",
+                "minItems": 2
+              }
+            }
+          }
+        }
+      }
+    ]
   },
   "$id": "https://open-game-maker-2000.local/schemas/decision-inventory.v1.json"
 }

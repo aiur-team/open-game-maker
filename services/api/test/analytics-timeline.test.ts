@@ -7,62 +7,41 @@ import { recordAiurPhase } from '../src/analytics/phases.js';
 import { makeApp } from './helpers.js';
 
 const ids = {
-  family: 'f_10000000-0000-4000-8000-000000000001',
-  otherFamily: 'f_20000000-0000-4000-8000-000000000001',
   user: 'u_10000000-0000-4000-8000-000000000001',
   game: 'g_10000000-0000-4000-8000-000000000001',
   job: 'j_10000000-0000-4000-8000-000000000001',
 };
 
 function registerUser(deps: AppDeps, role: 'admin' | 'maintainer' | 'none' = 'admin') {
-  deps.registry.principalResolvers.push(async (c) =>
-    c.req.header('x-test-user')
-      ? {
-          kind: 'user',
-          userId: ids.user,
-          displayName: 'Test User',
-          familyId: ids.family,
-          platformRole: role,
-          capability: 'creator',
-        }
-      : null,
-  );
+  deps.registry.principalResolvers.push(async (c) => {
+    if (!c.req.header('x-test-user')) return null;
+    c.set('agentAuthenticated', true);
+    return {
+      kind: 'user',
+      userId: ids.user,
+      displayName: 'Test User',
+      platformRole: role,
+      capability: 'creator',
+    };
+  });
 }
 
-function insertEvent(
-  deps: AppDeps,
-  input: { id: string; ts: string; boundary: string; familyId?: string; activity?: string },
-) {
+function insertEvent(deps: AppDeps, input: { id: string; ts: string; boundary: string; activity?: string }) {
   deps.sqlite
     .prepare(
       `INSERT INTO activity_events
-       (id, ts, received_at, family_id, game_id, job_id, actor, activity, boundary, source, meta_json,
+       (id, ts, received_at, game_id, job_id, actor, activity, boundary, source, meta_json,
         principal_kind, principal_id)
-       VALUES (?, ?, ?, ?, ?, ?, 'agent', ?, ?, 'skill', '{}', 'job', ?)`,
+       VALUES (?, ?, ?, ?, ?, 'agent', ?, ?, 'skill', '{}', 'job', ?)`,
     )
-    .run(
-      input.id,
-      input.ts,
-      input.ts,
-      input.familyId ?? ids.family,
-      ids.game,
-      ids.job,
-      input.activity ?? 'playtesting',
-      input.boundary,
-      ids.job,
-    );
+    .run(input.id, input.ts, input.ts, ids.game, ids.job, input.activity ?? 'playtesting', input.boundary, ids.job);
 }
 
 function insertJob(deps: AppDeps, usageMicroUsd: number): void {
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.user, createdAt: '2026-11-01T00:00:00.000Z' })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.user,
       title: 'Game',
       visibility: 'private',
@@ -76,7 +55,6 @@ function insertJob(deps: AppDeps, usageMicroUsd: number): void {
       id: ids.job,
       gameId: ids.game,
       branchId: 'main',
-      familyId: ids.family,
       creatorId: ids.user,
       kind: 'feature',
       complexity: 1,
@@ -155,7 +133,7 @@ describe('analytics timelines', () => {
     deps.sqlite.close();
   });
 
-  it('requires an admin in the build family', async () => {
+  it('requires an admin', async () => {
     const { app, deps } = await makeApp();
     registerUser(deps, 'none');
     insertEvent(deps, {
@@ -169,10 +147,10 @@ describe('analytics timelines', () => {
 
     deps.registry.principalResolvers.splice(0);
     registerUser(deps, 'admin');
-    deps.sqlite.prepare('UPDATE activity_events SET family_id = ?').run(ids.otherFamily);
+    // An admin reads every build's timeline (Kevin 2026-12-09: admin sees everything).
     expect(
       (await app.request(`/api/v1/analytics/builds/${ids.job}/timeline`, { headers: { 'x-test-user': '1' } })).status,
-    ).toBe(403);
+    ).toBe(200);
 
     expect(
       (
@@ -195,10 +173,6 @@ describe('analytics timelines', () => {
     const read = () => app.request(`/api/v1/analytics/builds/${ids.job}/timeline`, { headers: { 'x-test-user': '1' } });
     expect((await read()).status).toBe(200);
 
-    deps.sqlite.prepare('UPDATE activity_events SET family_id = ?').run(ids.otherFamily);
-    const crossFamily = await read();
-    expect(crossFamily.status).toBe(403);
-    expect(await crossFamily.json()).toEqual({ error: 'cross_family' });
     deps.sqlite.close();
   });
 });

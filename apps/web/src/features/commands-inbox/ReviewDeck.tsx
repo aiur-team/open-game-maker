@@ -1,13 +1,15 @@
+import { CheckedPlayLink } from './review-play-gate';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import type { GameCommand } from '@ogm/contracts';
 
-import { AiBadge, withAiGeneratedLabel } from '../../components/AiBadge';
-import { Dialog } from '../../components/Dialog';
+import { GlassButton, GlassDialog, GlassNoteField, GlassOrb, GlassTextarea } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { answerCommand } from './commands';
 import { markSent, saveDraft, useDeckDraft, useServerDrafts } from './drafts';
 import { answerOf, clipLength, deckCards, deckFinished, letterOf, mediaKindOf, withoutLinks } from './review';
+import { ReReviewCheckbox } from '../worker-builds/ReReviewCheckbox';
 import { PlayableCard } from './playable';
 import './review-deck.css';
 import './review-glass.css';
@@ -25,10 +27,12 @@ export function ReviewDeck({
   gameId,
   command,
   onAnswered,
+  voice,
 }: {
   gameId: string;
   command: GameCommand;
   onAnswered?(): void;
+  voice?: ReactNode;
 }) {
   useServerDrafts(gameId);
   const [state, dispatch] = useDeckDraft(command);
@@ -49,7 +53,7 @@ export function ReviewDeck({
 
   // Each vote, reason and undo is saved as it happens, so leaving midway keeps the votes.
   useEffect(() => {
-    saveDraft(gameId, command, state);
+    saveDraft(gameId, command);
   }, [command, gameId, state]);
 
   // The card's voice starts when it appears. A browser that wants a gesture first refuses this play; the vote that
@@ -132,6 +136,7 @@ export function ReviewDeck({
         }}
       >
         {sound.element}
+        {command.play_url ? <CheckedPlayLink gameId={gameId} url={command.play_url} /> : null}
         <div className="review-deck-stage">
           {card === undefined ? null : (
             <DeckCard
@@ -150,11 +155,26 @@ export function ReviewDeck({
             />
           )}
         </div>
+        <GlassNoteField
+          label="Note (optional)"
+          disabled={state.sending || leaving !== null}
+          placeholder="Add a note"
+          value={state.note}
+          maxLength={1000}
+          onChange={(event) => dispatch({ type: 'set-note', text: event.target.value })}
+        >
+          <ReReviewCheckbox
+            checked={state.reReview}
+            disabled={state.sending || leaving !== null}
+            onChange={(checked) => dispatch({ type: 'set-re-review', checked })}
+          />
+          {voice}
+        </GlassNoteField>
         <div className="review-deck-side">
           <div className="review-deck-actions">
-            <button
+            <GlassOrb
               aria-label="Undo the last swipe"
-              className="review-deck-undo tap-secondary"
+              className="review-deck-vote-undo"
               disabled={state.cards.length === 0 || state.sending || leaving !== null}
               onClick={() => {
                 const back = state.cards.at(-1);
@@ -165,28 +185,27 @@ export function ReviewDeck({
                 tried.current = null;
                 dispatch({ type: 'undo' });
               }}
-              type="button"
             >
               <Icon name="rollback" />
-            </button>
-            <button
+            </GlassOrb>
+            <GlassOrb
               aria-label="Dislike"
-              className="review-deck-thumb tap-secondary"
+              className="review-deck-vote"
+              size="fab"
               disabled={card === undefined || state.sending}
               onClick={() => vote('dislike')}
-              type="button"
             >
               <Icon name="thumbsDown" />
-            </button>
-            <button
+            </GlassOrb>
+            <GlassOrb
               aria-label="Like"
-              className="review-deck-thumb tap-secondary"
+              className="review-deck-vote"
+              size="fab"
               disabled={card === undefined || state.sending}
               onClick={() => vote('like')}
-              type="button"
             >
               <Icon name="thumbsUp" />
-            </button>
+            </GlassOrb>
           </div>
           <p aria-live="polite" className="review-deck-progress">
             {Math.min(state.cards.length + 1, cards.length)} of {cards.length}
@@ -421,12 +440,12 @@ function DeckCard({
       {card.playable !== undefined ? (
         <PlayableCard key={card.id} gameId={gameId} card={card} options={cards} />
       ) : media === undefined ? null : kind === 'audio' ? (
-        <div aria-label={withAiGeneratedLabel(card.label, card.aiGenerated)} className="review-deck-audio" role="img">
+        <div aria-label={card.label} className="review-deck-audio" role="img">
           <Icon name={playing ? 'soundOn' : 'soundOff'} />
         </div>
       ) : kind === 'video' ? (
         <video
-          aria-label={withAiGeneratedLabel(card.label, card.aiGenerated)}
+          aria-label={card.label}
           className="review-deck-media"
           muted
           playsInline
@@ -435,14 +454,9 @@ function DeckCard({
           src={media.url}
         />
       ) : (
-        <img
-          alt={withAiGeneratedLabel(card.label, card.aiGenerated)}
-          className="review-deck-media"
-          draggable={false}
-          src={media.url}
-        />
+        <img alt={card.label} className="review-deck-media" draggable={false} src={media.url} />
       )}
-      {card.aiGenerated ? <AiBadge /> : null}
+
       {/* Few words on a card: its letter, with the option's own label as the media's accessible name. A card
           with no media is its words, so it shows them. */}
       <p className="review-deck-label" aria-hidden={media === undefined ? undefined : 'true'}>
@@ -475,30 +489,23 @@ function MediaFullscreen({ card, onClose }: { card: Card; onClose(): void }) {
   const media = card.media;
   if (media === undefined || mediaKindOf(media) === 'audio') return null;
   return (
-    <Dialog
+    <GlassDialog
       title={withoutLinks(card.label)}
-      className="review-deck-fullscreen"
+      className="review-deck-media-sheet"
       backdropClassName="review-deck-fullscreen-backdrop"
       onClose={onClose}
     >
       <div className="review-deck-fullscreen-media">
         {mediaKindOf(media) === 'video' ? (
-          <video
-            aria-label={withAiGeneratedLabel(card.label, card.aiGenerated)}
-            controls
-            playsInline
-            poster={media.poster}
-            src={media.url}
-          />
+          <video aria-label={card.label} controls playsInline poster={media.poster} src={media.url} />
         ) : (
-          <img alt={withAiGeneratedLabel(card.label, card.aiGenerated)} src={media.url} />
+          <img alt={card.label} src={media.url} />
         )}
-        {card.aiGenerated ? <AiBadge /> : null}
       </div>
-      <button aria-label="Close" className="review-deck-fullscreen-close tap-secondary" onClick={onClose} type="button">
+      <GlassButton aria-label="Close" className="review-deck-media-sheet-close" onClick={onClose}>
         Close
-      </button>
-    </Dialog>
+      </GlassButton>
+    </GlassDialog>
   );
 }
 
@@ -526,13 +533,13 @@ function ReasonSheet({
 }) {
   const [notice, setNotice] = useState<string>();
   return (
-    <Dialog
+    <GlassDialog
       title={`Why did you dislike “${label}”?`}
-      className="review-deck-reason"
+      className="review-deck-reason-sheet"
       backdropClassName="review-deck-reason-backdrop"
       onClose={onClose}
     >
-      <textarea
+      <GlassTextarea
         aria-label={`Reason for disliking ${label}`}
         maxLength={1000}
         onChange={(event) => onChange(event.target.value)}
@@ -541,21 +548,18 @@ function ReasonSheet({
         value={text}
       />
       {notice === undefined ? null : <p role="status">{notice}</p>}
-      <div className="review-deck-reason-actions">
-        <button className="tap-secondary" onClick={onClose} type="button">
-          Skip
-        </button>
-        <button
-          className="review-deck-reason-save"
+      <div className="review-deck-reason-sheet-actions">
+        <GlassButton onClick={onClose}>Skip</GlassButton>
+        <GlassButton
+          tone="go"
           onClick={() => {
             if (text.trim() === '') setNotice('A reason needs a few words, or skip it.');
             else onClose();
           }}
-          type="button"
         >
           Add the reason
-        </button>
+        </GlassButton>
       </div>
-    </Dialog>
+    </GlassDialog>
   );
 }

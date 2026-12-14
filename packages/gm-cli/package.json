@@ -18,11 +18,12 @@
     }
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && node scripts/build-command-index.mjs",
     "pretypecheck": "pnpm --filter @ogm/contracts --filter @ogm/design-log --filter @ogm/config --filter @ogm/asset-cards --filter @ogm/asset-measure --filter @ogm/asset-previews --filter @ogm/blob-store --filter @ogm/game-repo-template --filter @ogm/gm-verify --filter @gm/pack-smallscaleint build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm --filter @ogm/contracts --filter @ogm/design-log --filter @ogm/iframe-bridge --filter @gm/sdk --filter @ogm/config --filter @ogm/asset-cards --filter @ogm/asset-measure --filter @ogm/asset-previews --filter @ogm/blob-store --filter @ogm/game-repo-template --filter @ogm/gm-verify --filter @gm/pack-smallscaleint build",
     "test": "vitest run",
+    "pretest:browser": "if [ -n \"$CI\" ]; then pnpm --filter @ogm/gm-verify exec playwright install --with-deps webkit; fi",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "lint": "eslint src"
   },
@@ -32,6 +33,7 @@
     "@gltf-transform/functions": "4.5.1",
     "@gm/pack-smallscaleint": "workspace:*",
     "@gm/sdk": "workspace:*",
+    "@gm/host": "workspace:*",
     "@ogm/aiur-client": "workspace:*",
     "@ogm/asset-cards": "workspace:*",
     "@ogm/asset-measure": "workspace:*",
@@ -44,10 +46,12 @@
     "@ogm/gm-verify": "workspace:*",
     "adm-zip": "0.6.1",
     "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10",
     "meshoptimizer": "1.3.0",
     "sharp": "0.35.5",
     "tar": "7.5.22",
     "three": "0.186.1",
+    "typescript": "6.0.3",
     "ulid": "3.0.2",
     "yaml": "2.9.1",
     "yauzl": "3.2.0",
@@ -55,6 +59,7 @@
   },
   "devDependencies": {
     "@types/three": "0.186.0",
-    "@types/yauzl": "2.10.3"
+    "@types/yauzl": "2.10.3",
+    "opentype.js": "2.0.0"
   }
 }

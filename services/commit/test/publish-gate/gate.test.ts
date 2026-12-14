@@ -43,17 +43,19 @@ function dependencies(request: GitHubRequest): { app: GitHubApp; api: BoundaryAp
 
 function treeRequest(lockfile: AssetsLock): GitHubRequest {
   const lockBody = JSON.stringify(lockfile);
+  // Git blob shas name their bytes, and release checks cache blob facts by sha.
+  const lockSha = createHash('sha1').update(lockBody).digest('hex');
   return fakeRequest((call) => {
     if (call.route.endsWith('/git/ref/{ref}')) return { object: { sha: 'main-sha' } };
     if (call.route.endsWith('/git/commits/{commit_sha}')) return { tree: { sha: 'tree-sha' } };
     if (call.route.endsWith('/git/trees/{tree_sha}')) {
       return {
         truncated: false,
-        tree: [{ path: 'assets.lock.json', mode: '100644', type: 'blob', sha: 'lock-sha', size: lockBody.length }],
+        tree: [{ path: 'assets.lock.json', mode: '100644', type: 'blob', sha: lockSha, size: lockBody.length }],
       };
     }
     if (call.route.endsWith('/git/blobs/{file_sha}')) {
-      return call.parameters.file_sha === 'lock-sha' ? encoded(lockBody) : encoded('x');
+      return call.parameters.file_sha === lockSha ? encoded(lockBody) : encoded('x');
     }
     throw new Error(`unexpected route ${call.route}`);
   }).request;
@@ -195,6 +197,48 @@ describe('RealBoundaryGate', () => {
     });
 
     expect(verdict).toMatchObject({ allowed: false, reasons: [expect.objectContaining({ code: 'secret' })] });
+  });
+
+  it('checks inline allowlist content against the diff rules', async () => {
+    const request = fakeRequest((call) => {
+      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
+      throw new Error(`unexpected route ${call.route}`);
+    }).request;
+    const gate = new RealBoundaryGate(dependencies(request));
+    const verdict = await gate.evaluate({
+      kind: 'update_asset_allowlist',
+      gameId: 'game-1',
+      repository,
+      sha: 'base-sha',
+      files: [{ path: 'docs/sample/assets.allow.json', content: 'ghp_abcdefghijklmnopqrstuvwxyz123456' }],
+    });
+    expect(verdict).toMatchObject({ allowed: false, reasons: [expect.objectContaining({ code: 'secret' })] });
+  });
+
+  it('checks a slot asset lock against the diff rules and the game folder', async () => {
+    const request = fakeRequest((call) => {
+      if (call.route.endsWith('/contents/{path}')) return encoded(JSON.stringify(lock()));
+      throw new Error(`unexpected route ${call.route}`);
+    }).request;
+    const gate = new RealBoundaryGate(dependencies(request));
+    const verdict = await gate.evaluate({
+      kind: 'lock_slot_assets',
+      gameId: 'game-1',
+      repository,
+      sha: 'base-sha',
+      gamePath: 'games/sample',
+      files: [
+        { path: 'games/sample/CREDITS.md', content: 'ghp_abcdefghijklmnopqrstuvwxyz123456' },
+        { path: 'games/other/assets.lock.json', content: '{}' },
+      ],
+    });
+    expect(verdict).toMatchObject({
+      allowed: false,
+      reasons: expect.arrayContaining([
+        expect.objectContaining({ code: 'secret' }),
+        expect.objectContaining({ code: 'path', path: 'games/other/assets.lock.json' }),
+      ]),
+    });
   });
 
   it('fails closed without leaking an I/O error message', async () => {

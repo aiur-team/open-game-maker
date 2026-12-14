@@ -11,12 +11,17 @@ import { gameDir, workspaceRoot } from '../../outbox.js';
 
 export const command: GmCommand = {
   name: 'trailer',
-  summary: 'capture the 16:9 gameplay trailer with game audio, or check it against the trailer standard',
-  usage: '<game> --script scenarios.json --out directory | <game> --check [--dir directory]',
+  summary: 'capture the 16:9 gameplay trailer (or a 9:16 phone cut) with game audio, or check the trailer',
+  usage: '<game> --script scenarios.json --out directory [--portrait] | <game> --check [--dir directory]',
   example: 'trailer blobs --script trailer.json --out public/media/',
   flags: {
     script: { type: 'string', help: 'JSON array of named scenarios, durations and timed inputs' },
     out: { type: 'string', help: 'output directory for the trailer and its frame record' },
+    portrait: {
+      type: 'boolean',
+      default: false,
+      help: '9:16 phone review cut (trailer-portrait.mp4); keep it out of public/media',
+    },
     check: { type: 'boolean', default: false, help: 'check the published trailer instead of capturing one' },
     dir: { type: 'string', help: "media directory to check (default: the game's public/media)" },
     fps: { type: 'number', default: 30, help: 'output frame rate from 1 to 60' },
@@ -26,7 +31,7 @@ export const command: GmCommand = {
     const [name] = args;
     if (args.length !== 1 || !name || !/^[a-z0-9][a-z0-9_-]*$/.test(name))
       throw new UsageError('a game id is required', 'gm trailer <game> --script scenarios.json --out media/');
-    if (flags.check === true && (flags.script !== undefined || flags.out !== undefined))
+    if (flags.check === true && (flags.script !== undefined || flags.out !== undefined || flags.portrait === true))
       throw new UsageError('--check does not capture', 'gm trailer <game> --check --dir public/media/');
     if (flags.check !== true && flags.dir !== undefined)
       throw new UsageError('--dir only applies to --check', 'gm trailer <game> --check --dir public/media/');
@@ -65,6 +70,11 @@ export const command: GmCommand = {
     }
     if (typeof flags.script !== 'string' || typeof flags.out !== 'string')
       throw new UsageError('--script and --out are required', 'gm trailer <game> --script scenarios.json --out media/');
+    if (flags.portrait === true && resolve(ctx.cwd, flags.out) === join(game, 'public', 'media'))
+      throw new UsageError(
+        'the portrait cut is for review, not public/media',
+        'gm trailer <game> --script scenarios.json --out review/ --portrait',
+      );
     if (typeof flags.fps !== 'number' || !Number.isInteger(flags.fps) || flags.fps < 1 || flags.fps > 60)
       throw new UsageError(
         '--fps must be an integer from 1 to 60',
@@ -95,6 +105,7 @@ export const command: GmCommand = {
         script,
         menus,
         software: flags.gpu !== true,
+        portrait: flags.portrait === true,
         slots: { runtimeDir: ctx.config.runtimeDir },
       });
       if (ctx.json) printJson(ctx, { paths });

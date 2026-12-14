@@ -3,7 +3,7 @@
 ## Why trailers come out flat
 
 - **Snippets instead of shots.** Each `gm trailer` scenario starts a fresh game and runs for seconds, so the cut is a
-  handful of long, calm openings. Blobs round 3 had four shots averaging 3.5 s and a "left out" list longer than its
+  handful of long, calm openings. One rejected round had four shots averaging 3.5 s and a "left out" list longer than its
   shot list.
 - **The easy footage, not the game.** Shots were picked by which scenarios existed. Start from the inventory and
   build the entry points the shots need.

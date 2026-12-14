@@ -1,10 +1,10 @@
 import { Mesh, type MeshBasicMaterial } from 'three';
 import type Phaser from 'phaser';
-import { createLighting, DEFAULT_FOREST_LIGHTING, type LightingSprite } from '../lighting/index.js';
+import { createLighting, type LightingSprite } from '../lighting/index.js';
 import type { Mount } from './mount.js';
-import { FIXTURE_SKY } from './sky-preset.js';
+import { FIXTURE_SKY, FIXTURE_WASH } from './sky-preset.js';
 
-/** The forest preset (or, with `sky=1`, short beams and clouds) plus one flickering lantern; the hero gets its normal map. */
+/** The wash preset (or, with `sky=1`, short beams and clouds) plus one flickering lantern; the hero gets its normal map. */
 const mountLighting: Mount = (ctx) => {
   const three = ctx.three;
   // Lights are in world units: Phaser is y-down screen pixels, the three.js fixture is y-up.
@@ -12,7 +12,7 @@ const mountLighting: Mount = (ctx) => {
   const params = new URLSearchParams(location.search);
   const sky = params.get('sky') === '1';
   const preset = {
-    ...(sky ? FIXTURE_SKY : DEFAULT_FOREST_LIGHTING),
+    ...(sky ? FIXTURE_SKY : FIXTURE_WASH),
     // Seed 2 swings from dim at 0 ms to bright at 500 ms, which the browser spec checks.
     lights: [{ ...lantern, flicker: { amount: 0.55, rate: 6, seed: 2 } }],
   };

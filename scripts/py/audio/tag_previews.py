@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+import audio_rights
 
 TILE_WIDTH = 800
 TILE_HEIGHT = 180
@@ -44,7 +45,7 @@ def music_evidence(subkind: str | None, hints: list[str]) -> bool:
 
 
 def preview_prefix(rights: dict | None) -> str:
-    return "previews" if (rights or {}).get("redistribution") in ("free", "in-build") else "private/previews"
+    return "previews" if audio_rights.public_preview(rights) else "private/previews"
 
 
 def derivative_key(prefix: str, source_hash: str, kind: str, extension: str, **parameters) -> str:

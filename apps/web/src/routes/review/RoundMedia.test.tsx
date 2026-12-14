@@ -16,3 +16,9 @@ it('shows how each still and clip was made under it', () => {
   expect(screen.getByText('pack original · free')).toBeVisible();
   expect(screen.getByText('in-game capture · playwright')).toBeVisible();
 });
+
+it('constructs the image URL from its content ID', () => {
+  const hash = 'a'.repeat(64);
+  render(<RoundMedia media={[{ kind: 'still', id: `sha256:${hash}` }]} />);
+  expect(screen.getByRole('img')).toHaveAttribute('src', `/blobs/sha256/${hash}`);
+});

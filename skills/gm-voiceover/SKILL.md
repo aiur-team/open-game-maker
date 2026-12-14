@@ -1,20 +1,56 @@
 ---
 name: gm-voiceover
-description: Sample expressive character voices through the media broker and make captioned local draft voiceovers.
+description: Load for any ticket that adds spoken lines to a game (announcer callouts, character barks, townsfolk, narration, trailer reads) or offers the creator voice options. Owns voice casting samples through the media broker, the sample-before-mint rule, line and cooldown rules, captions, the local Chatterbox draft path and how to verify a voice line.
 ---
 
 # Game Maker voiceover
 
-Use this for a short NPC line, trailer read, or accessibility draft. Keep the written script as the caption source of
-truth. Transcription supplies draft timestamps and an intelligibility check; it never rewrites approved words.
+The written script is the caption source of truth. Generation supplies audio; transcription supplies draft timestamps
+and an intelligibility check, never words. Playback, buses and ducking are `gm-audio`'s.
 
-## Voice samples for creator picks
+## Who speaks
 
-Use the same media-broker route as `gm-image-mock`: `request-mock.py --kind voices --out <dir>` lists voices;
-`--kind voice --voice-id <id> --prompt-file <line.txt> --out <dir>` generates a short sample. Offer six expressive
-voices per character, each saying the same two lines, with `--voice-model eleven_v3 --stability 0.0` and emotion tags.
-Attach audio to every option before raising a non-blocking pick. Build the recommendation while waiting; silence is
-not approval. Generate no full set until the creator picks. Do not send private or unconsented reference audio.
+Read the game's decision inventory (`gm decisions next`, `docs/<slug>/decisions.json` in open-games) before writing
+lines: which characters are voiced, the announcer, and any "no voice" decision (for example townsfolk voiced, the player
+character never). A new game's stage 1 offers an announcer (short callouts such as "Nice one!") and character voices
+(`gm-new-game` planning, "Always audio from stage 1"). Voices are expressive, never monotone: character or animation
+voices, not narrators reading a list.
+
+## Voice samples for creator picks (sample before you mint)
+
+Samples go through the media broker, the same route as image mocks:
+`python3 <gm-image-mock>/scripts/request-mock.py --kind voices --out <dir>` lists the voices;
+`--kind voice --voice-id <id> --prompt-file <line.txt> --out <dir>` makes one sample (one line, under 300 characters).
+
+- Offer about ten voices per character choice (preference `review-option-count`), each saying the same two lines in
+  character, recommendation first.
+- Use `--voice-model eleven_v3 --stability 0.0` and emotion tags in the line (`[excited] Nice one!`, `[laughs]`,
+  `[shouting]`, `[whispers]`). One line should be the character's calm voice and one its loudest moment.
+- Equalise the samples' loudness before posting (ffmpeg `loudnorm=I=-16:TP=-1.5`) so the louder voice does not win.
+- Raise one non-blocking pick with audio on every option: `gm decide --audio <id>=<file>` per option. Build the
+  recommendation meanwhile; silence is a provisional default, never approval. Record the answer with
+  `gm decisions answer`.
+- Generate no full set until the creator picks. Then generate every line with the same voice id, model and settings,
+  one broker call per line, and keep the broker record beside each file. Store each line with its text and voice
+  settings; regenerate it only when its text or voice changes (spec v0.4).
+- Mark every generated line AI-generated in its metadata, and register it with `gm assets register` so it reaches the
+  lock and the build. Never send private or unconsented reference audio to the broker.
+
+## Writing lines
+
+- Announcer and barks: 1–4 words, under 1.5 s spoken, capped near 2 s. Four to six variants per trigger so a
+  repeat is rare.
+- Cooldowns stop chatter: per character about 4 s, per trigger about 8 s; at most
+  one line at a time, a new line only interrupts for a higher priority (win, boss, death).
+- Only the local player's character speaks aloud in multiplayer by default; others are captions.
+- Duck music under every line (`gm-audio`, mix-levels: -6 dB, 150 ms down, 400–600 ms back) for exactly the clip's
+  measured length (ffprobe).
+
+## Captions
+
+Captions are on by default; every generated line shows matching on-screen text (spec v0.4; the app's spoken replies: gm-glass). At most 40 characters per line and two lines (Xbox Accessibility Guideline 104), the
+speaker named when it changes, timed from the approved script. Use the SDK's `SpokenText` runtime for text plus audio
+plus word timings rather than a custom caption clock. Captions are HUD text: their look belongs to the UI ticket.
 
 ## Local draft rights and size gate
 
@@ -37,19 +73,24 @@ For caption timing, pin `faster-whisper==1.2.1`, its working media boundary `av=
 an unpinned name to fetch a newer model during generation. Newer PyAV 19 removes an argument that faster-whisper
 1.2.1 still passes, so leaving `av>=11` unconstrained is not reproducible.
 
-## Make and verify the line
-
 Normalize the consented reference to mono PCM WAV and keep at least six clean seconds because Nano rejects shorter
 prompts. Generate one short scripted line, save PCM WAV, then transcribe it locally. Write SRT timings around the
 approved script text, using the transcription only to place and check the words.
 
-Use FFprobe to require a non-empty audio stream, expected duration, and PCM sample format. Listen when the current
-environment has audible playback; otherwise record the listening step as a post-deploy check and do not claim it ran.
-Reject unexpected speech, a materially different script, clipping, or a voice whose permission is unclear.
+The worked example uses Chatterbox Nano's bundled synthetic conditionals on CPU to say “Local tools keep every game
+voice private.” It writes `assets-local/sets/examples/gm-voiceover/voiceover.wav` and a script-led `captions.srt`. The
+reference, output, and model cache remain ignored local evidence.
 
-## Worked example
+## Verify a line
 
-The local example uses Chatterbox Nano's bundled synthetic conditionals on CPU to say “Local tools keep every game
-voice private.” It writes
-`assets-local/sets/examples/gm-voiceover/voiceover.wav` and a script-led `captions.srt`. The reference, output, and model
-cache remain ignored local evidence.
+- FFprobe: a non-empty audio stream, the expected duration (± 20 %), mono or stereo PCM or MP3 as expected.
+- Transcribe locally and compare with the script: reject a different word, a missing word, unexpected speech or a
+  clipped start or end. Trim leading silence to under 50 ms so the line lands on its event.
+- Peak below -1 dBFS; the build normalises loudness (`gm-audio`, mix-levels).
+- Hear it in the game's review clip under music and effects (`gm-audio` verify-and-review): it must stay intelligible
+  at the busiest moment.
+- Listen when the environment has audible playback; otherwise record listening as a post-deploy check and list sound as
+  unchecked. Reject a voice whose permission is unclear.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets register`, `gm decide`, `gm decisions answer`, `gm decisions next`.

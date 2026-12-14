@@ -1,0 +1,126 @@
+/* prototypes/ogm-glass/LimitReached.html: the scrim leaves the top bar clear; the pane sits 12 px in from the edges.
+   The sheet is a GlassDialog; these rules only place it and lay out its content. */
+.ogm-glass-scrim.limit-reached-scrim {
+  top: 76px;
+}
+.ogm-glass-sheet.limit-reached {
+  position: absolute;
+  top: auto;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-height: calc(100% - 24px);
+  padding: 26px 20px 20px;
+  overflow-y: auto;
+  border-radius: var(--ogm-radius-xl);
+  color: var(--ogm-ink-ink);
+  text-align: center;
+}
+.ogm-dialog.limit-reached > h2 {
+  margin: 0;
+  padding: 0;
+}
+.limit-reached-art {
+  order: -1;
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  filter: grayscale(0.85) brightness(0.8);
+}
+.limit-reached-when {
+  margin: 0;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.4 var(--ogm-font-body);
+}
+.limit-reached-saved {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--ogm-component-row-edge);
+  border-radius: var(--ogm-radius-md);
+  background: var(--ogm-component-tag-fill);
+  color: var(--ogm-ink-muted);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  text-align: left;
+}
+.limit-reached-saved > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.limit-reached-saved > svg {
+  flex: none;
+}
+.limit-reached-error {
+  margin: 0;
+  font: var(--ogm-component-field-font);
+}
+.limit-reached-actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+.limit-reached-actions > .ogm-glass-button {
+  flex: 1;
+}
+
+/* screens.md: tablet and desktop sheets become centred 560 px panes. */
+@media (min-width: 768px) and (min-height: 541px) {
+  .ogm-glass-sheet.limit-reached {
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: 560px;
+    box-sizing: border-box;
+    translate: -50% -50%;
+  }
+}
+
+/* screens.md: phone landscape (≤540 px tall) uses two columns under a 60 px top bar. */
+@media (max-height: 540px) and (orientation: landscape) {
+  .ogm-glass-scrim.limit-reached-scrim {
+    top: 60px;
+  }
+  .ogm-glass-sheet.limit-reached {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'art saved'
+      'title saved'
+      'when actions';
+    align-items: center;
+    column-gap: 20px;
+    row-gap: 10px;
+    padding: 18px 20px;
+  }
+  .ogm-dialog.limit-reached > h2 {
+    grid-area: title;
+  }
+  .limit-reached-art {
+    grid-area: art;
+    justify-self: center;
+    width: 64px;
+    height: 64px;
+  }
+  .limit-reached-when {
+    grid-area: when;
+  }
+  .limit-reached-saved {
+    grid-area: saved;
+    align-self: end;
+  }
+  .limit-reached-error {
+    grid-area: saved;
+    align-self: start;
+  }
+  .limit-reached-actions {
+    grid-area: actions;
+  }
+}

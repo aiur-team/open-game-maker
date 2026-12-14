@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { GlassButton } from '../../../components/glass';
 
 import { VersioningDialog } from './VersioningDialog';
 
@@ -50,3 +51,16 @@ function DialogHarness() {
     </>
   );
 }
+
+// Core #2423: a GlassDialog whose scrim keeps the studio menu's boundary class.
+it('is the library dialog over a scrim the studio menu treats as inside', () => {
+  render(
+    <VersioningDialog title="Archive blue?" error="Could not archive" onClose={() => undefined}>
+      <GlassButton>Cancel</GlassButton>
+    </VersioningDialog>,
+  );
+  const dialog = screen.getByRole('dialog', { name: 'Archive blue?' });
+  expect(dialog).toHaveClass('ogm-glass-pane', 'ogm-dialog');
+  expect(dialog.parentElement).toHaveClass('ogm-glass-scrim', 'versioning-dialog-backdrop');
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not archive');
+});

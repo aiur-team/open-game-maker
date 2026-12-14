@@ -1,0 +1,73 @@
+# Music: states, transitions, stingers
+
+## Pick one track per state
+
+List the game's music states first: title, explore (per biome or area), combat, combat-high, boss, victory, defeat,
+pause. Search each with the direction plus the situation and read `game_fit` on the card:
+
+```sh
+gm assets search --kind audio/music --mood tense --genre chiptune combat
+gm assets info <id> --json   # tempo_bpm, meter, key, loop_points, loopable, cuts, game_fit, rights
+```
+
+Prefer tracks with `loopable: true` or `loop_points`, and states that share `tempo_bpm` and key (often one composer's
+pack), so transitions are musical. A track with `cuts` gives you its own stinger and short loop.
+
+## Switch at the bar line
+
+The SDK plays one state track at a time; `GmAudio.music(nextId, { fade })` crossfades. Make the switch land on a bar:
+
+```ts
+const bar = (60 / card.tempo_bpm) * (card.meter ?? 4);       // seconds per bar
+const startedAt = musicStartedAt;                             // audio.context.currentTime when music() was called
+const elapsed = audio.context.currentTime - startedAt;
+const waitS = bar - (elapsed % bar);                          // time to the next bar line
+pending = { id: nextId, at: audio.context.currentTime + waitS }; // checked each frame; call music() when reached
+```
+
+Beat trackers often report half or double tempo: check `tempo_alternatives` and listen once. When the card has no
+`tempo_bpm`, crossfade without quantising.
+
+| Change | When | Fade |
+|---|---|---|
+| Explore to combat | next beat or bar (under ~0.5 s) | 0.3–0.5 s, the threat must be heard at once |
+| Combat to explore | after 3–5 s with no enemy engaged (hysteresis), then the next bar | 2–4 s |
+| Into boss | on the boss reveal, with a stinger | 0.5 s |
+| Victory or defeat | immediately; the stinger replaces the bed | stop bed with 0.3 s fade |
+| Pause | instantly to the pause track, or duck × 0.3 | 0.2 s |
+
+Never restart the same state's track when the state re-enters within ~10 s; `music()` with the current id is a no-op.
+
+## Loops
+
+Pass the card's points: `GmAudio.music(id, { fade: 1.2, vol: 0.45, loop: [start_s, end_s] })`; the intro plays once
+and later loops start at `start_s`. Listen to the seam: an MP3 loop without points can click on Safari. Note that
+trailer capture refuses loop points today (a wanted capture fix), so a game that needs them gets its review clip
+after that fix or from a capture build that omits them.
+
+## Vertical layering
+
+Layering stems (drums in at combo tier 2, strings at the boss's half health) needs several looping samples started
+together with per-layer gain. The SDK's `play()` has no loop option and its song handle has no per-track gain, so
+packed-stem layering is not available yet (wanted SDK change). Until then, express intensity horizontally (combat and
+combat-high tracks of one piece, cut at the bar) and with one-shot drum layers on hits (feedback-recipes.md). For
+code-composed music, `song.json` tracks can carry the layers as separate songs swapped at the bar.
+
+## Music as data
+
+`song.json` (validated with `sdk.audio.songSchema`): `bpm` 40–240, `loopBars`, up to 16 tracks (synth, fm, membrane,
+pluck, sampler with self-hosted samples), up to 2,048 notes. Good for chiptune or minimal scores where the packs have
+nothing in the direction. Keep motifs short (2–4 bars) and memorable, in the rhythm of play (Koji Kondo's approach).
+
+## Stingers
+
+Use the track's own `cuts` with `role: stinger` first, then jingle packs (`kenney-music-jingles`). Keep stingers in
+the bed's key when the card's `key_strength` is above 0.5. Play on the sfx bus with the bed ducked 6 dB for the
+stinger's length (mix-levels.md).
+
+## Offering music to the creator
+
+At planning stage 1 the game gets music style options (`gm-new-game` planning). Each option is a 20–30 s excerpt cut
+from the track's strongest section (use a card `cut-30` when present, else ffmpeg `-ss <s> -t 25` with 0.5 s fades),
+sent with `gm decide --audio <id>=<file>`, about ten options per pick (preference `review-option-count`, which
+supersedes older 3–4 counts). Ship your recommendation while the pick is open.

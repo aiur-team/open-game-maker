@@ -1,0 +1,57 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { COMMANDS_DIR, checkSkill, loadCommands } from '@ogm/gm-cli';
+import type { ActionFrame, GmTestHooks, HostApi, PlayerSettings } from '@ogm/contracts';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const SKILL = join(ROOT, 'SKILL.md');
+const SKILLS = resolve(ROOT, '..');
+
+/* Every capitalised API the skill names must exist in the contracts, so a rename fails here, not in a worker. */
+const sdkExports = {
+  ActionFrame: {} as Record<keyof ActionFrame, 1>,
+  FixedClock: 1,
+  GmTestHooks: { probes: 1, advanceTime: 1 } satisfies Pick<Record<keyof GmTestHooks, 1>, 'probes' | 'advanceTime'>,
+  HostApi: { haptics: 1, settings: 1 } satisfies Pick<Record<keyof HostApi, 1>, 'haptics' | 'settings'>,
+  PlayerSettings: { reduceMotion: 1 } satisfies Pick<Record<keyof PlayerSettings, 1>, 'reduceMotion'>,
+};
+
+function linkedFiles(markdown: string, from: string): string[] {
+  return [...markdown.matchAll(/\]\(([^)#]+\.md)\)/g)].map((match) => resolve(from, match[1]!));
+}
+
+describe('gm-game-feel skill', () => {
+  it('stays short, names only real gm commands and contracts, and links only files that exist', async () => {
+    const text = readFileSync(SKILL, 'utf8');
+    const commands = new Set((await loadCommands(COMMANDS_DIR)).keys());
+    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(150);
+    expect(text).toMatch(/^---\nname: gm-game-feel\ndescription: Load when /);
+    expect(checkSkill(SKILL, { commands, sdkExports })).toEqual({ commands: [], sdk: [] });
+    for (const file of linkedFiles(text, ROOT)) expect(existsSync(file), file).toBe(true);
+  }, 300_000);
+
+  it('keeps one rule in one place: combat rules live in gm-combat, platformer cards stay in the platformer route', () => {
+    const text = readFileSync(SKILL, 'utf8');
+    expect(text).toContain('`gm-combat`');
+    expect(existsSync(join(SKILLS, 'gm-genre-platformer/references/cards/jump-buffer-coyote.md'))).toBe(true);
+    expect(existsSync(join(SKILLS, 'gm-genre-platformer/references/cards/hit-feedback-tiers.md'))).toBe(false);
+  });
+
+  it('cites the standing creator preferences it relies on by their registry ids', () => {
+    const text = readFileSync(SKILL, 'utf8');
+    const ids = readdirSync(resolve(SKILLS, '../preferences')).filter((name) => name.endsWith('.json'));
+    for (const id of ['controller-layer', 'preserve-functional-controls']) {
+      expect(ids).toContain(`${id}.json`);
+      expect(text).toContain(`\`${id}\``);
+    }
+  });
+
+  it('states feel in frames so a worker can measure it', () => {
+    const tiers = readFileSync(join(ROOT, 'references/feedback-tiers.md'), 'utf8');
+    expect(tiers).toMatch(/\| Hit-stop \(both fighters\) \| 2-3 f \|/);
+    expect(readFileSync(SKILL, 'utf8')).toContain('--record-fps 60');
+  });
+});

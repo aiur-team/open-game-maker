@@ -14,5 +14,8 @@ The repository's `docs/`, `shared/`, `src/`, `tests/` and `tools/` are not vendo
 of the shared scripts).
 
 Run the scripts with the Forge venv (`~/.local/share/ogm/forge-venv/bin/python`). Game Maker's rules for using them
-(no provider keys, Codex CLI route only, ask before any generation, no paid-pack references) live in the gm skills
+(no provider keys, images only through the mock broker, pack references only with `style-reference` rights) live in the gm skills
 that name them, not here.
+
+2026-12-02: the rules pointer now names the broker-only rule (generation is authorised; no ask needed), matching
+`gm-asset-variants` (Generation).

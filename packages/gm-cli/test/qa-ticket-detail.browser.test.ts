@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { decodeQaMedia } from '../src/qa-review-media.js';
 import { settleMedia } from '../src/qa-review-checks.js';
 import { detailFailures, summary } from '../src/qa-ticket-detail-e2e.js';
 
@@ -63,6 +64,35 @@ async function withDetail<T>(shape: Shape, check: (dialog: Locator) => Promise<T
     await context.close();
   }
 }
+
+it('decodes real review media and rejects corrupt responses with plausible content types', async () => {
+  const context = await browser.newContext();
+  try {
+    await context.route(`${ORIGIN}/**`, (route) => {
+      const file = new URL(route.request().url()).pathname.slice(1);
+      if (file === 'index.html') return route.fulfill({ contentType: 'text/html', body: '<body></body>' });
+      const original = file.replace('bad-', '');
+      if (TYPES[original])
+        return route.fulfill({
+          contentType: TYPES[original],
+          body: file.startsWith('bad-') ? 'corrupt' : readFileSync(new URL(original, MEDIA)),
+        });
+      return route.fulfill({ status: 404, body: '' });
+    });
+    const page = await context.newPage();
+    await page.goto(`${ORIGIN}/index.html`);
+    for (const [mediaKind, file] of [
+      ['still', 'still.png'],
+      ['clip', 'clip.mp4'],
+      ['audio', 'sound.mp3'],
+    ] as const) {
+      expect(await page.evaluate(decodeQaMedia, { mediaKind, mediaUrl: `${ORIGIN}/${file}` })).toBe(true);
+      expect(await page.evaluate(decodeQaMedia, { mediaKind, mediaUrl: `${ORIGIN}/bad-${file}` })).toBe(false);
+    }
+  } finally {
+    await context.close();
+  }
+}, 60_000);
 
 describe('the ticket detail check', () => {
   it('passes a detail with its summary, loaded media and the verdict quote', async () => {

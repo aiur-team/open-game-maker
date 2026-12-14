@@ -1,0 +1,9 @@
+
+== 2026-12-10T10:00:01Z og-batch 20261210T100000Z: PR #102 at bbbbbbbbb, batch [101 102]
+-- CI set 0 [101 102]: exit 1
+== blobs test FAILED
+exit=1 og-ci 20261210T100000Z-0
+-- CI set 2 [102]: exit 1
+== goblin-cellar test FAILED
+exit=1 og-ci 20261210T100000Z-2
+exit=1 og-merge 102

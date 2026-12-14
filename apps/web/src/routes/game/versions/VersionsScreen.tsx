@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
+import { GlassButton, GlassTag } from '../../../components/glass';
 import { archiveVersion, useBuilds, useVersionBranches } from './api';
 import { NewVersionDialog, versionError } from './NewVersionDialog';
+import { PublishSection } from './PublishSection';
 import { VersioningDialog } from './VersioningDialog';
 import { VersionRow } from './VersionRow';
 import { canCreateVersion, type VersionBranch } from './rules';
 import './versioning.css';
 
 export function VersionsScreen() {
+  const readOnly = useOutletContext<{ readOnly?: boolean } | undefined>()?.readOnly === true;
   const { gameId = '' } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -51,33 +54,33 @@ export function VersionsScreen() {
   return (
     <section className="versioning-screen" aria-labelledby="versions-title">
       <header className="versioning-head">
-        <button
-          className="back tap-primary"
-          type="button"
+        <GlassButton
+          size="lg"
           onClick={() => navigate(current ? `${gamePath}?v=${encodeURIComponent(current.id)}` : gamePath)}
         >
           Back
-        </button>
+        </GlassButton>
         <h1 id="versions-title">Versions</h1>
-        <span>{activeCount} of 5</span>
-        <button
-          className="tap-primary version-new"
-          type="button"
-          disabled={!canCreateVersion(rows) || current?.status !== 'active'}
+        <GlassTag>{activeCount} of 5</GlassTag>
+        <GlassButton
+          size="lg"
+          className="version-new"
+          disabled={readOnly || !canCreateVersion(rows) || current?.status !== 'active'}
           onClick={() => setCreating(true)}
         >
           New version from here
-        </button>
+        </GlassButton>
       </header>
 
       <div className="versioning-body">
+        <PublishSection gameId={gameId} main={main} builds={builds.data ?? []} readOnly={readOnly} />
         {branches.isPending || builds.isPending ? <p className="versioning-state">Loading versions…</p> : null}
         {branches.isError || builds.isError ? (
           <p className="versioning-state" role="alert">
             Versions unavailable.{' '}
-            <button type="button" onClick={() => void Promise.all([branches.refetch(), builds.refetch()])}>
+            <GlassButton size="sm" onClick={() => void Promise.all([branches.refetch(), builds.refetch()])}>
               Try again
-            </button>
+            </GlassButton>
           </p>
         ) : null}
         {!branches.isPending && !branches.isError && rows.length === 0 ? (
@@ -92,6 +95,7 @@ export function VersionsScreen() {
                 build={builds.data?.find(({ id }) => id === branch.latestBuildId)}
                 buildStatusUnavailable={builds.isError}
                 current={branch.id === current?.id}
+                readOnly={readOnly}
                 mainBranchId={main?.id}
                 onOpen={open}
                 onArchive={(candidate) => {
@@ -129,17 +133,12 @@ export function VersionsScreen() {
         >
           <p>The version stays in history.</p>
           <div className="versioning-dialog-actions">
-            <button
-              className="tap-secondary"
-              type="button"
-              disabled={archiveBusy}
-              onClick={() => setArchiving(undefined)}
-            >
+            <GlassButton disabled={archiveBusy} onClick={() => setArchiving(undefined)}>
               Cancel
-            </button>
-            <button className="tap-primary" type="button" disabled={archiveBusy} onClick={() => void confirmArchive()}>
+            </GlassButton>
+            <GlassButton tone="go" size="lg" disabled={archiveBusy} onClick={() => void confirmArchive()}>
               {archiveBusy ? 'Archiving…' : 'Archive version'}
-            </button>
+            </GlassButton>
           </div>
         </VersioningDialog>
       ) : null}

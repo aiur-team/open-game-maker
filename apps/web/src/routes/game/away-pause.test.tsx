@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveData } from '@ogm/contracts/browser';
 
 import type { GameFrameController } from '../../features/editor/frame';
-import { FOCUS_POLL_MS, useAwayPause, useEarlyAwayHold } from './away-pause';
+import { FOCUS_POLL_MS, readAway, useAwayPause, useEarlyAwayHold } from './away-pause';
 
 function fakeFrame() {
   const saveListeners = new Set<(save: SaveData<unknown>) => void>();
@@ -57,11 +57,12 @@ describe('useAwayPause (#874)', () => {
   });
 
   it('opens the pause menu when the page hides and keeps the game save for a reload', () => {
-    const { controller, write } = fakeFrame();
+    const { frame, controller, write } = fakeFrame();
     const { openMenu } = mount({ frame: controller });
     write({ saveSchemaVersion: 1, data: { counter: 4 }, reason: 'interval' });
 
     act(() => setVisibility('hidden'));
+    expect(frame.pause).toHaveBeenCalledOnce();
     // The SDK writes its own save as the page hides; that later state is the one a reload restores.
     write({ saveSchemaVersion: 1, data: { counter: 7 }, reason: 'hidden' });
 
@@ -79,6 +80,19 @@ describe('useAwayPause (#874)', () => {
     rerender({ ...initial, captureSaves: true });
     expect(frame.observeSaveWrite).toHaveBeenCalledOnce();
     expect(frame.onSaveWrite).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unconfirmed cloud save available only to the player who loaded it', () => {
+    const { controller } = fakeFrame();
+    const save = { saveSchemaVersion: 1, data: { checkpoint: 'loaded' } };
+    const owner = mount({ frame: controller, playerId: 'owner' });
+    act(() => owner.result.current.onSaveSnapshot(save));
+    owner.unmount();
+
+    expect(readAway('game', 'b1', 'owner')?.save).toEqual(save);
+    expect(readAway('game', 'b1', 'other')).toBeUndefined();
+    const other = mount({ frame: controller, playerId: 'other' });
+    expect(other.openMenu).not.toHaveBeenCalled();
   });
 
   it('opens the menu if the document is already hidden when tracking starts', () => {
@@ -139,6 +153,15 @@ describe('useAwayPause (#874)', () => {
     });
     expect(openMenu).toHaveBeenCalledOnce();
     expect(sessionStorage.getItem('ogm.away.game')).not.toBeNull();
+  });
+
+  it('requests a room pause synchronously when the page hides', () => {
+    const { frame, controller } = fakeFrame();
+    const requestRoomPause = vi.fn();
+    mount({ frame: controller, solo: false, requestRoomPause });
+    act(() => setVisibility('hidden'));
+    expect(requestRoomPause).toHaveBeenCalledOnce();
+    expect(frame.pause).toHaveBeenCalledOnce();
   });
 
   it('pauses when the app loses focus with the game frame focused, but not for a page that never had focus', () => {

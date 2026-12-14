@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { DesignDocSchema, gameManifestSchema } from '@ogm/contracts';
+import { builtGameManifestSchema, DesignDocSchema, gameDescriptionSchema } from '@ogm/contracts';
 
 import { checkPublishDist } from '../../dist-validation.js';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
@@ -10,7 +10,7 @@ import { touchIconWarnings } from '../../touch-icons-check.js';
 
 /* The publisher (#283) copies dist/ into the games host; the API reads these two files with these schemas. */
 const ARTIFACTS = [
-  { file: 'manifest.json', schema: gameManifestSchema },
+  { file: 'manifest.json', schema: builtGameManifestSchema },
   { file: 'design/design.json', schema: DesignDocSchema },
 ] as const;
 
@@ -40,6 +40,15 @@ export function checkBuildDir(dir: string): string[] {
       problems.push(
         `dist/${file} is invalid at /${issue?.path.join('/') ?? ''}: ${issue?.message ?? 'schema mismatch'}`,
       );
+    } else if (
+      file === 'manifest.json' &&
+      typeof value === 'object' &&
+      value !== null &&
+      'description' in value &&
+      value.description !== undefined &&
+      !gameDescriptionSchema.safeParse(value.description).success
+    ) {
+      problems.push('dist/manifest.json is invalid at /description: description exceeds the games-list limit');
     }
   }
   return problems;
@@ -75,7 +84,7 @@ export const command: GmCommand = {
     }
 
     const problems = [...checkBuildDir(dist), ...checkPublishDist(dist)];
-    const manifest = gameManifestSchema.safeParse(readJson(join(dist, 'manifest.json')));
+    const manifest = builtGameManifestSchema.safeParse(readJson(join(dist, 'manifest.json')));
     const warnings = manifest.success ? touchIconWarnings(manifest.data) : [];
     if (ctx.json) ctx.out(JSON.stringify({ ok: problems.length === 0, problems, warnings }));
     else if (problems.length === 0) ctx.out('dist/ ok: manifest.json, design/design.json');

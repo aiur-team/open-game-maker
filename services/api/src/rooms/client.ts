@@ -7,6 +7,7 @@ type CreateRelayRoom = {
   buildId: string;
   ownerId: string;
   maxPlayers: number;
+  initialPhase?: 'playing' | 'editing';
   protocol?: 1 | 2;
   teams?: 'none' | 'alternate';
   spectators?: 'off' | 'on';
@@ -16,6 +17,10 @@ type CreateRelayRoom = {
 };
 
 type RevokeRelayRoom = { jti?: string; userId?: string };
+
+/* The relay answers a lookup of a room it no longer has only after about 2 s (its remote room call timeout), so a
+   2 s budget turned that 404 into an abort (core #2370). The app's proxy allows 26 s. */
+export const ROOMS_REQUEST_TIMEOUT_MS = 10_000;
 
 async function request(
   deps: AppDeps,
@@ -31,7 +36,7 @@ async function request(
         'content-type': 'application/json',
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(2_000),
+      signal: AbortSignal.timeout(ROOMS_REQUEST_TIMEOUT_MS),
     });
   } catch {
     throw new HttpError(503, 'rooms_unavailable');
@@ -52,6 +57,65 @@ export async function createRelayRoom(
   return { roomId: result.roomId };
 }
 
+/** The relay's options for a live room, or null when the relay no longer has it (disposed, or lost in a restart). */
+export async function relayRoomOptions(
+  deps: AppDeps,
+  roomId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{
+  protocol: number;
+  mode: string;
+  teams: string;
+  spectators: string;
+  pauseOnDisconnect: boolean;
+  rulesetHash: string;
+  ownerCanRejoin: boolean;
+} | null> {
+  let response: Response;
+  try {
+    response = await fetchImpl(
+      `${deps.config.roomsInternalUrl.replace(/\/$/, '')}/internal/rooms/${encodeURIComponent(roomId)}/options`,
+      {
+        headers: { authorization: `Bearer ${deps.config.roomsInternalSecret}` },
+        signal: AbortSignal.timeout(ROOMS_REQUEST_TIMEOUT_MS),
+      },
+    );
+  } catch {
+    throw new HttpError(503, 'rooms_unavailable');
+  }
+  if (response.status === 404) return null;
+  if (!response.ok) throw new HttpError(503, 'rooms_unavailable');
+  const value = (await response.json().catch(() => null)) as {
+    protocol?: unknown;
+    mode?: unknown;
+    teams?: unknown;
+    spectators?: unknown;
+    pauseOnDisconnect?: unknown;
+    rulesetHash?: unknown;
+    ownerCanRejoin?: unknown;
+  } | null;
+  if (
+    !value ||
+    typeof value.protocol !== 'number' ||
+    typeof value.mode !== 'string' ||
+    typeof value.teams !== 'string' ||
+    typeof value.spectators !== 'string' ||
+    typeof value.pauseOnDisconnect !== 'boolean' ||
+    typeof value.rulesetHash !== 'string' ||
+    (value.ownerCanRejoin !== undefined && typeof value.ownerCanRejoin !== 'boolean')
+  )
+    throw new HttpError(502, 'rooms_invalid_response');
+  return {
+    protocol: value.protocol,
+    mode: value.mode,
+    teams: value.teams,
+    spectators: value.spectators,
+    pauseOnDisconnect: value.pauseOnDisconnect,
+    rulesetHash: value.rulesetHash,
+    ownerCanRejoin: value.ownerCanRejoin ?? true,
+  };
+}
+
 export async function revokeRelayRoom(
   deps: AppDeps,
   roomId: string,
@@ -60,5 +124,20 @@ export async function revokeRelayRoom(
 ): Promise<void> {
   const response = await request(deps, `/internal/rooms/${encodeURIComponent(roomId)}/revoke`, body, fetchImpl);
   if (response.status === 404) throw new HttpError(404, 'room_not_found');
+  if (!response.ok) throw new HttpError(503, 'rooms_unavailable');
+}
+
+export async function invalidateRelayRoomUser(
+  deps: AppDeps,
+  roomId: string,
+  userId: string,
+  fetchImpl: typeof fetch,
+): Promise<void> {
+  const response = await request(
+    deps,
+    `/internal/rooms/${encodeURIComponent(roomId)}/invalidate-user`,
+    { userId },
+    fetchImpl,
+  );
   if (!response.ok) throw new HttpError(503, 'rooms_unavailable');
 }

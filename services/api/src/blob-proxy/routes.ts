@@ -1,18 +1,26 @@
-import { Readable } from 'node:stream';
 import { Hono } from 'hono';
-import { serveBlob, type BlobHash } from '@ogm/blob-store';
+import type { BlobHash } from '@ogm/blob-store';
 import type { ApiBindings } from '../app/types.js';
+import { requireBlobSession } from '../blobs/session.js';
+import { isPublicCatalogThumbnail } from '../blobs/catalog-access.js';
+import { canReadBlob } from '../blobs/access.js';
 
 export const prefix = '/api/v1/blobs';
 
-// Preserve the original signed query; serveBlob remains the authority for signature, expiry and content type.
-export default new Hono<ApiBindings>().get('/sha256/:hex', async (c) => {
-  const hex = c.req.param('hex');
-  if (!/^[0-9a-f]{64}$/u.test(hex)) return c.notFound();
-  const { blobStore, config } = c.get('deps');
-  const canonical = new URL((await blobStore.signedGet(`sha256:${hex}` as BlobHash, new Date())).url);
-  canonical.search = new URL(c.req.url).search;
-  const result = await serveBlob(blobStore, config.blobSigningKey, canonical);
-  const body = result.stream ? (Readable.toWeb(result.stream as Readable) as ReadableStream) : null;
-  return new Response(body, { status: result.status, headers: result.headers });
-});
+export function blobProxyRoutes(allowCatalog: typeof isPublicCatalogThumbnail = isPublicCatalogThumbnail) {
+  return new Hono<ApiBindings>()
+    .use('/sha256/*', async (c, next) => {
+      await next();
+      c.header('Cache-Control', 'private, no-store');
+    })
+    .get('/sha256/:hex', async (c) => {
+      requireBlobSession(c);
+      const hex = c.req.param('hex');
+      if (!/^[0-9a-f]{64}$/u.test(hex)) return c.notFound();
+      const hash = `sha256:${hex}` as BlobHash;
+      if (!(await canReadBlob(c, hash, allowCatalog))) return c.notFound();
+      return c.redirect(`/blobs/sha256/${hex}`, 302);
+    });
+}
+
+export default blobProxyRoutes();

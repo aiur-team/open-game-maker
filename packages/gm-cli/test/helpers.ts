@@ -1,14 +1,14 @@
-import { cpSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { run, type RunOptions } from '../src/cli.js';
+import { testTempDir } from '../../../scripts/test/temp-directories.js';
 
 const FIXTURE = fileURLToPath(new URL('../../asset-cards/test/fixtures/library', import.meta.url));
 
 export function tempDir(prefix = 'gm-cli-'): string {
-  return mkdtempSync(join(tmpdir(), prefix));
+  return testTempDir(prefix);
 }
 
 /** A writable copy of the asset-cards fixture library. */

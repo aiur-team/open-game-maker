@@ -82,7 +82,7 @@ class GpuRigTest(unittest.TestCase):
                                '    return [bpy.context.object]\n')
             subprocess.run(['blender', '-b', '--factory-startup', '--python-exit-code', '1', '--python',
                             str(SCRIPTS / 'gpu_bake_rig.py'), '--', t, str(builder), 'samples=1', 'supersample=1',
-                            'height_px=100'], check=True, stdout=subprocess.DEVNULL)
+                            'fit=1', 'height_px=100'], check=True, stdout=subprocess.DEVNULL)
             meta = json.loads(Path(t, 'render.json').read_text())
             south = np.asarray(Image.open(Path(t, 'raw_S.png')))
         self.assertIn(meta['backend'], ('OPTIX', 'CUDA'))

@@ -1,7 +1,7 @@
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { launch } from '../src/browser.js';
+import { launch, launchWebkit } from '../src/browser.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -13,4 +13,17 @@ it('uses software compositing only for the L1 software browser', async () => {
   expect(start.mock.calls[0]?.[0]?.args).toContain('--disable-gpu-compositing');
   expect(start.mock.calls[1]?.[0]?.args).not.toContain('--disable-gpu-compositing');
   expect(start.mock.calls[2]?.[0]?.args).not.toContain('--disable-gpu-compositing');
+});
+
+// Kevin (2026-12-07): the automatic check browsers on the NUC must not play game audio out loud (#2149).
+it('mutes every check browser it launches', async () => {
+  const start = vi.spyOn(chromium, 'launch').mockResolvedValue({} as never);
+  const startWebkit = vi.spyOn(webkit, 'launch').mockResolvedValue({} as never);
+  await launch(true);
+  await launch(false, false, true, ['--host-resolver-rules=MAP x 127.0.0.1']);
+  await launchWebkit();
+  for (const call of start.mock.calls) expect(call[0]?.args).toContain('--mute-audio');
+  const env = startWebkit.mock.calls[0]?.[0]?.env;
+  expect(env).toMatchObject({ PULSE_SERVER: 'unix:/nonexistent', PIPEWIRE_REMOTE: 'none' });
+  expect(env?.PATH).toBe(process.env.PATH);
 });

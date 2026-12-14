@@ -1,0 +1,15 @@
+{
+  "id": "badges-overlay-static-art",
+  "date": "2026-12-02",
+  "quote": "NEW pill moves logo down, don't do that",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1781#issuecomment-7350540375",
+  "scope": "all",
+  "topic": "badges-overlay-static-art",
+  "value": "pills-and-badges-overlay-without-shifting-art-or-layout",
+  "owner_ticket": 1781,
+  "check": {
+    "kind": "review-only",
+    "reason": "Visual parity review checks the follow-up: logo is static centered behind pills."
+  },
+  "status": "active"
+}

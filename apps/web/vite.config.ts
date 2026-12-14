@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 
 import react from '@vitejs/plugin-react';
+import { crossOriginIsolationHeaders, requestsIsolatedGameShell } from '@ogm/contracts';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 
 // OGM_API_PORT is a local developer override; production requests stay same-origin.
@@ -50,13 +51,30 @@ function rawTownGzip(): Plugin {
   };
 }
 
+function isolatedGameShell(): Plugin {
+  const serve: Connect.NextHandleFunction = (req, res, next) => {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (requestsIsolatedGameShell(url.pathname, url.searchParams)) {
+      Object.entries(crossOriginIsolationHeaders).forEach(([name, value]) => res.setHeader(name, value));
+      res.setHeader('Cache-Control', 'no-store');
+    }
+    next();
+  };
+  return {
+    name: 'ogm-isolated-game-shell',
+    configureServer: (server) => void server.middlewares.use(serve),
+    configurePreviewServer: (server) => void server.middlewares.use(serve),
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), rawTownGzip(), showcaseScenes()],
+  plugins: [react(), rawTownGzip(), showcaseScenes(), isolatedGameShell()],
   server: {
     host: '127.0.0.1',
     port: 5173,
     proxy: {
       '/api': apiTarget,
+      '/blobs/sha256/': apiTarget,
       '/auth': apiTarget,
     },
   },

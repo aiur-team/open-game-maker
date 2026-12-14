@@ -1,6 +1,6 @@
 # Multiplayer game template
 
-Grey-box Phaser 4 scaffold for games created by Open Game Maker 2000, shaped for rooms from the first commit. It starts
+Grey-box Phaser 4 scaffold for games created by Open Game Maker, shaped for rooms from the first commit. It starts
 from `templates/game-2d` at commit `89a6683a05955fc21aca4f4bb6db44d59a4201c2`; all implementation in this directory is
 original.
 

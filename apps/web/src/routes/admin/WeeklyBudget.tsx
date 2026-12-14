@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { AdminAllowedUser } from './types';
+import { GlassButton, GlassInput } from '../../components/glass/Glass';
 
 export function WeeklyBudget({
   user,
@@ -25,7 +26,7 @@ export function WeeklyBudget({
     >
       <label>
         Interim new-game limit{' '}
-        <input
+        <GlassInput
           aria-label={`Weekly new games for ${user.email}`}
           type="number"
           placeholder="Unlimited"
@@ -37,7 +38,7 @@ export function WeeklyBudget({
       </label>
       <label>
         Interim edit limit{' '}
-        <input
+        <GlassInput
           aria-label={`Weekly edits for ${user.email}`}
           type="number"
           placeholder="Unlimited"
@@ -47,9 +48,9 @@ export function WeeklyBudget({
           onChange={(event) => setEdits(event.target.value)}
         />
       </label>
-      <button type="submit" disabled={busy}>
+      <GlassButton size="sm" type="submit" disabled={busy}>
         Save
-      </button>
+      </GlassButton>
     </form>
   );
 }

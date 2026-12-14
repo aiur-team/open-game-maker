@@ -1,10 +1,16 @@
+import { MAX_COMMAND_OPTIONS } from '@ogm/contracts';
+
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { checkOptions, readLedger, type OptionUnderCheck, type OptionViolation } from '../../ledger/index.js';
 import { OPTION_ID, pair, provenancePairs, strings } from '../../ledger/provenance.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 
 export const optionsFlags = {
-  option: { type: 'string', multiple: true, help: 'candidate id and label; repeat 2-5 times' },
+  option: {
+    type: 'string',
+    multiple: true,
+    help: `candidate id and label; repeat about ten times (2-${MAX_COMMAND_OPTIONS})`,
+  },
   provenance: {
     type: 'string',
     multiple: true,

@@ -11,7 +11,6 @@ const kevin: TestUser = {
   userId: 'u-kevin',
   displayName: 'Kevin',
   email: 'kevin@example.test',
-  familyId: 'f-telemetry',
   platformRole: 'admin',
   capability: 'creator',
 };

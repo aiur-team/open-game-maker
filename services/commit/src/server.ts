@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { CommitOp as CommitOpSchema } from '@ogm/contracts';
+import { CommitOp as CommitOpSchema, PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 
@@ -48,6 +48,11 @@ function isLoopback(address: string | undefined): boolean {
 function gameIdOf(op: CommitOp): string {
   if (op.kind === 'file_issue') return op.gameId ?? 'platform';
   return op.gameId;
+}
+
+function describeFailure(error: unknown): string {
+  const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  return text.length > 500 ? `${text.slice(0, 500)}…` : text;
 }
 
 async function repoNameFor(op: CommitOp, context: OperationContext): Promise<string> {
@@ -100,6 +105,12 @@ export function createCommitApp(dependencies: ServerDependencies): Hono {
     }
     return undefined;
   };
+
+  app.get('/internal/catalogue/capabilities', (context) => {
+    const refused = refuseCaller(context);
+    if (refused !== undefined) return refused;
+    return context.json({ privateTileMarker: PRIVATE_CATALOGUE_TILE_MARKER });
+  });
 
   app.post('/internal/qa/create-fence/:id', async (context) => {
     const refused = refuseCaller(context);
@@ -244,6 +255,7 @@ export function createCommitApp(dependencies: ServerDependencies): Hono {
         result: failure === undefined ? (result?.ok === true ? 'allowed' : 'refused') : 'error',
         ...(result?.ok === true ? { sha: result.sha } : {}),
         ...(result?.ok === false ? { verdict: result.verdict } : {}),
+        ...(failure === undefined ? {} : { error: describeFailure(failure) }),
         actor: 'api',
       };
       await dependencies.audit.append(entry);

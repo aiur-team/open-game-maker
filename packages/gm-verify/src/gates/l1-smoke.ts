@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Browser } from 'playwright';
 
 import { launch, openGame, type OpenedGame } from '../browser.js';
+import { pageExceededMemory } from '../browser-scope.js';
 import { playtesting, type ActivityContext } from '../events.js';
 import { toFrame, type InputScript } from '../inputs.js';
 import {
@@ -363,12 +364,21 @@ export async function runL1(root: string, options: RunL1Options = {}): Promise<G
       }
     }
   } catch (error) {
-    hardError = error instanceof Error ? error.message : String(error);
+    hardError =
+      browser && (await pageExceededMemory(browser))
+        ? 'page exceeded 4 GB'
+        : error instanceof Error
+          ? error.message
+          : String(error);
     if (hardError.startsWith('stalled at tick')) await writeStallDiagnostic(outDir, game, hardError).catch(() => {});
     checks.push({ id: 'boot', ok: false, detail: hardError });
     for (const id of ['ticks', 'round-trip', 'hud-still'] as const)
       checks.push({ id, ok: false, detail: 'unavailable: boot failed' });
   } finally {
+    if (browser && (await pageExceededMemory(browser)) && hardError !== 'page exceeded 4 GB') {
+      hardError = 'page exceeded 4 GB';
+      checks.push({ id: 'boot', ok: false, detail: hardError });
+    }
     if (hardError) slot?.release();
     let probes: Record<string, number | string | boolean> = {};
     if (game && !hardError) {
@@ -439,7 +449,7 @@ export async function runL1(root: string, options: RunL1Options = {}): Promise<G
         clients: 1,
         seats: [],
         unchecked: [...ALWAYS_UNCHECKED, 'text contrast'],
-        verdict: hardError ? 'error' : ok ? 'pass' : 'fail',
+        verdict: hardError === 'page exceeded 4 GB' ? 'fail' : hardError ? 'error' : ok ? 'pass' : 'fail',
         ...(hardError ? { error: hardError } : {}),
         startedAt,
         endedAt: new Date().toISOString(),

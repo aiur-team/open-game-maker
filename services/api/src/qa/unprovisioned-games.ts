@@ -12,9 +12,7 @@ export function listNewQaGames(db: Db) {
   return db
     .select({ id: schema.games.id })
     .from(schema.games)
-    .where(
-      and(eq(schema.games.familyId, qa.familyId), eq(schema.games.ownerId, qa.userId), ne(schema.games.id, qa.gameId)),
-    )
+    .where(and(eq(schema.games.ownerId, qa.userId), ne(schema.games.id, qa.gameId)))
     .all();
 }
 
@@ -22,7 +20,7 @@ export function listNewQaGames(db: Db) {
 export function newGameQaReport(db: Db, id: string) {
   const qa = readQaState(db);
   const game = db.select().from(schema.games).where(eq(schema.games.id, id)).get();
-  if (!qa || !game || game.id === qa.gameId || game.ownerId !== qa.userId || game.familyId !== qa.familyId)
+  if (!qa || !game || game.id === qa.gameId || game.ownerId !== qa.userId)
     throw new HttpError(404, 'qa_game_not_found');
   const jobs = db
     .select({
@@ -105,12 +103,7 @@ export function deleteQaNewGame(
     const game = tx.select().from(schema.games).where(eq(schema.games.id, id)).get();
     if (!qa || !game) throw new HttpError(404, 'qa_game_not_found');
     const repo = game.githubOwner && game.githubRepo ? `${game.githubOwner}/${game.githubRepo}` : instanceRepo;
-    if (
-      id === qa.gameId ||
-      game.ownerId !== qa.userId ||
-      game.familyId !== qa.familyId ||
-      game.githubPath !== expected.folder
-    )
+    if (id === qa.gameId || game.ownerId !== qa.userId || game.githubPath !== expected.folder)
       throw new HttpError(409, 'qa_game_cleanup_mismatch');
     if (game.slug === null) throw new HttpError(409, 'qa_game_slug_missing');
     if (repo.toLowerCase() !== expected.repo.toLowerCase()) throw new HttpError(409, 'qa_game_cleanup_mismatch');

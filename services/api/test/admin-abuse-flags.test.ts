@@ -9,7 +9,6 @@ const maintainer: TestUser = {
   userId: 'u-maintainer',
   displayName: 'Maintainer',
   email: 'maintainer@example.com',
-  familyId: X.family,
   platformRole: 'maintainer',
   capability: 'creator',
 };
@@ -34,7 +33,6 @@ describe('admin game abuse flags', () => {
       {
         id: body.flag.id,
         gameId: X.game,
-        familyId: X.family,
         flaggedBy: X.admin.userId,
         reason: 'harmful',
         createdAt: body.flag.createdAt,
@@ -42,24 +40,17 @@ describe('admin game abuse flags', () => {
     ]);
   });
 
-  it('admits a maintainer but rejects an ordinary member and another family', async () => {
+  it("admits a maintainer and another family's platform admin but rejects an ordinary member", async () => {
     const { deps, call } = await seededApp();
     installUsers(deps, [maintainer]);
-    deps.db
-      .insert(schema.familyMembers)
-      .values({
-        familyId: X.family,
-        userId: maintainer.userId,
-        role: 'member',
-        capability: maintainer.capability,
-        joinedAt: new Date().toISOString(),
-      })
-      .run();
 
     expect((await call(maintainer, 'POST', `/games/${X.game}/flag-abuse`, { reason: 'spam' })).status).toBe(201);
     expect((await call(X.player, 'POST', `/games/${X.game}/flag-abuse`, { reason: 'spam' })).status).toBe(403);
-    expect((await call(Y.admin, 'POST', `/games/${X.game}/flag-abuse`, { reason: 'spam' })).status).toBe(404);
-    expect(deps.db.select().from(schema.gameAbuseFlags).all()).toHaveLength(1);
+    /* Admin > Games lists every game to a platform admin, so another admin's flag reaches X's game. */
+    expect((await call(Y.admin, 'POST', `/games/${X.game}/flag-abuse`, { reason: 'spam' })).status).toBe(201);
+    const flags = deps.db.select().from(schema.gameAbuseFlags).all();
+    expect(flags).toHaveLength(2);
+    expect(flags.every((flag) => flag.gameId === X.game)).toBe(true);
   });
 
   it('rejects unknown reasons and arbitrary client fields', async () => {

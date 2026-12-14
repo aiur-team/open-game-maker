@@ -79,7 +79,7 @@ class FloorScene extends Phaser.Scene {
     (window as unknown as { floor: Phaser.Tilemaps.TilemapLayer | undefined }).floor = rendered.floor;
     const actor = await createSpriteActor(this, actorLoader, 'hero', { variant: 'shadow' });
     const point = isoToWorld(1, 1);
-    actor.sync({ x: 3 * 64 + point.x, y: 64 + point.y, facing: 'E', action: 'idle', t: 0 });
+    actor.sync({ x: 3 * 64 + point.x, y: 64 + point.y, facing: 'E', action: 'idle' });
     this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
       (window as unknown as { floorReady: boolean }).floorReady = true;
     });

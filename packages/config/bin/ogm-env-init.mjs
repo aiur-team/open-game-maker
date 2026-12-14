@@ -102,7 +102,7 @@ function pathIsInside(parent, child) {
   );
 }
 
-function readExistingValues(directory) {
+function readExistingValues(directory, unit) {
   const values = new Map();
   if (!existsSync(directory)) return values;
 
@@ -114,6 +114,12 @@ function readExistingValues(directory) {
       if (separator <= 0) continue;
       const name = line.slice(0, separator);
       const value = line.slice(separator + 1);
+      if (name === 'OGM_ARTIFACT_PROOF_SECRET') {
+        if (!['api.env', 'games.env'].includes(entry.name)) continue;
+        const existing = values.get(name);
+        if (value && existing && existing !== value && (unit === 'api' || unit === 'games'))
+          fail('artifact proof secrets in api.env and games.env do not match');
+      }
       if (value.length > 0 && !values.has(name)) values.set(name, value);
     }
   }
@@ -186,9 +192,14 @@ if (repositoryRoot && pathIsInside(repositoryRoot, resolvedDirectory)) {
 mkdirSync(resolvedDirectory, { recursive: true, mode: 0o700 });
 
 const target = join(resolvedDirectory, `${unit}.env`);
-const existingValues = readExistingValues(resolvedDirectory);
+const existingValues = readExistingValues(resolvedDirectory, unit);
 // web.env feeds a static build, so it gets its own deploy settings and never the shared secrets.
-const rows = OGM_ENV_NAMES.filter(({ unit: owner }) => owner === unit || (owner === 'shared' && unit !== 'web'));
+const rows = OGM_ENV_NAMES.filter(
+  ({ name, unit: owner }) =>
+    owner === unit ||
+    (owner === 'shared' && unit !== 'web') ||
+    (unit === 'games' && name === 'OGM_ARTIFACT_PROOF_SECRET'),
+);
 let generated = 0;
 const lines = rows.map(({ name, kind, initial }) => {
   if (kind !== 'secret') return `${name}=${initial ?? ''}`;

@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { Icon } from '../../components/Icon';
 import { MenuRing } from '../../components/MenuCircle';
+import { GlassButton, GlassOrb, GlassTextarea } from '../../components/glass/Glass';
+import { LimitReachedSheet } from '../energy/LimitReached';
 import { sendReport } from './send';
 import './bug.css';
 
 export function BugButton({ open, onToggle }: { open: boolean; onToggle(): void }) {
   return (
-    <button
-      type="button"
+    <GlassOrb
       className="menu-circle"
       aria-label="Report a problem"
       aria-expanded={open}
@@ -17,7 +18,7 @@ export function BugButton({ open, onToggle }: { open: boolean; onToggle(): void 
     >
       <MenuRing />
       <Icon name="bug" />
-    </button>
+    </GlassOrb>
   );
 }
 
@@ -28,11 +29,12 @@ export function useBugDraft() {
   const [text, setText] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle');
   const [energyReset, setEnergyReset] = useState<string>();
-  return { text, setText, state, setState, energyReset, setEnergyReset };
+  const [savedReport, setSavedReport] = useState('');
+  return { text, setText, state, setState, energyReset, setEnergyReset, savedReport, setSavedReport };
 }
 
 export function BugSheet({ draft, close }: { draft: BugDraft; close(): void }) {
-  const { text, setText, state, setState, energyReset, setEnergyReset } = draft;
+  const { text, setText, state, setState, energyReset, setEnergyReset, savedReport, setSavedReport } = draft;
   const resetRef = useRef(energyReset);
   resetRef.current = energyReset;
   useEffect(
@@ -45,10 +47,12 @@ export function BugSheet({ draft, close }: { draft: BugDraft; close(): void }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setState('sending');
+    const sent = text.trim();
     try {
-      const result = await sendReport({ text: text.trim() || undefined });
+      const result = await sendReport({ text: sent || undefined });
       setText('');
       if ('pendingBudget' in result && result.pendingBudget) {
+        setSavedReport(sent);
         setEnergyReset(result.resetsAt ?? '');
         setState('idle');
         return;
@@ -61,17 +65,34 @@ export function BugSheet({ draft, close }: { draft: BugDraft; close(): void }) {
     }
   };
 
+  // Out of Minerals: the report is kept and its fix starts after the reset (#2255).
+  const game = /^\/g\/([^/]+)/u.exec(window.location.pathname)?.[1];
+  const editUrl = game ? `/g/${game}?mode=edit` : undefined;
+  const limitSheet = energyReset ? (
+    <LimitReachedSheet
+      resetsAt={energyReset}
+      request={savedReport || undefined}
+      onEditByHand={
+        editUrl
+          ? () => {
+              setEnergyReset(undefined);
+              close();
+              if (`${window.location.pathname}${window.location.search}` !== editUrl) window.location.assign(editUrl);
+            }
+          : undefined
+      }
+      onClose={() => {
+        setEnergyReset(undefined);
+        close();
+      }}
+    />
+  ) : null;
+
   return (
     <form id="bug-sheet" className="bug-sheet" aria-label="Report a problem" onSubmit={submit}>
-      {energyReset !== undefined ? (
-        <p role="status">
-          Report saved. The interim edit limit is exhausted.
-          {energyReset
-            ? ` The limit resets ${new Date(energyReset).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`
-            : ''}
-        </p>
-      ) : null}
-      <textarea
+      {limitSheet}
+      {energyReset === '' ? <p role="status">Report saved. The interim edit limit is exhausted.</p> : null}
+      <GlassTextarea
         aria-label="What went wrong?"
         aria-invalid={state === 'failed'}
         value={text}
@@ -83,12 +104,12 @@ export function BugSheet({ draft, close }: { draft: BugDraft; close(): void }) {
         autoFocus
       />
       <div className="bug-actions">
-        <button type="button" className="bug-close" aria-label="Close" onClick={close}>
+        <GlassOrb size="sm" aria-label="Close" onClick={close}>
           <Icon name="close" />
-        </button>
-        <button type="submit" className="bug-send" disabled={state === 'sending'}>
+        </GlassOrb>
+        <GlassButton tone="go" type="submit" disabled={state === 'sending'}>
           Send
-        </button>
+        </GlassButton>
       </div>
     </form>
   );

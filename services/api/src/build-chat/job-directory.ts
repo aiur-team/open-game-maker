@@ -3,14 +3,13 @@ import { schema, type Db } from '@ogm/db';
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 
 import type { ChatJob, ChatJobDirectory } from '../app/registry.js';
-import { daemonRowForGame } from '../jobs/daemons.js';
+import { daemonRowForGame, daemonRowForRepo } from '../jobs/daemons.js';
 
 const ACTIVE_CHAT_STATES: JobState[] = ['filed', 'running', 'paused_budget'];
 
 type ChatJobRow = {
   jobId: string;
   gameId: string;
-  familyId: string;
   ownerId: string;
   kind: JobKind;
   state: JobState;
@@ -22,7 +21,6 @@ function toChatJob(row: ChatJobRow): ChatJob {
   return {
     jobId: row.jobId,
     gameId: row.gameId,
-    familyId: row.familyId,
     ownerId: row.ownerId,
     kind: row.kind,
     state: row.state,
@@ -39,7 +37,6 @@ export function createChatJobDirectory(db: Db): ChatJobDirectory {
   const selection = {
     jobId: schema.jobs.id,
     gameId: schema.jobs.gameId,
-    familyId: schema.jobs.familyId,
     ownerId: schema.jobs.creatorId,
     kind: schema.jobs.kind,
     state: schema.jobs.state,
@@ -64,11 +61,13 @@ export function createChatJobDirectory(db: Db): ChatJobDirectory {
       return {
         jobId,
         gameId: draft.id,
-        familyId: draft.familyId,
         ownerId: draft.creatorId,
         kind: 'scope',
         state: 'running',
-        aiur: { daemonSlug: 'core', ticket: String(draft.ticketNumber) },
+        aiur:
+          draft.ticketRepo && daemonRowForRepo(db, draft.ticketRepo)
+            ? { daemonSlug: daemonRowForRepo(db, draft.ticketRepo)!.slug, ticket: String(draft.ticketNumber) }
+            : null,
       };
     },
     async active() {
@@ -94,11 +93,13 @@ export function createChatJobDirectory(db: Db): ChatJobDirectory {
                 {
                   jobId: `draft:${draft.id}`,
                   gameId: draft.id,
-                  familyId: draft.familyId,
                   ownerId: draft.creatorId,
                   kind: 'scope',
                   state: 'running',
-                  aiur: { daemonSlug: 'core', ticket: String(draft.ticketNumber) },
+                  aiur:
+                    draft.ticketRepo && daemonRowForRepo(db, draft.ticketRepo)
+                      ? { daemonSlug: daemonRowForRepo(db, draft.ticketRepo)!.slug, ticket: String(draft.ticketNumber) }
+                      : null,
                 },
               ],
         );

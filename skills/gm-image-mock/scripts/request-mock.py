@@ -17,19 +17,27 @@ ap.add_argument('--voice-model', default='eleven_v3', help='eleven_v3 (expressiv
 ap.add_argument('--stability', default='', help='v3: 0.0 creative, 0.5 natural, 1.0 robust')
 ap.add_argument('--style', default='', help='v2 only: 0.0-1.0 style exaggeration')
 ap.add_argument('--out', required=True, help='workspace-relative output directory')
-ap.add_argument('--ref', action='append', default=[], help='workspace-relative reference image (free-licence only)')
-ap.add_argument('--aspect', default='9:16')
+ap.add_argument('--ref', action='append', default=[], help='workspace-relative reference image; a pack file passes only when the pack rights include style-reference (references/broker.md)')
+ap.add_argument('--aspect', default='9:16', choices=['9:16', '2:3', '16:9', '3:2', '1:1'], help='the Codex route renders 1024x1536, 1536x1024 or 1024x1024; other ratios silently fell back to portrait')
+ap.add_argument('--game', default=None, help='game slug whose asset scope (docs/<slug>/assets.scope.json) limits pack refs; default: the games/<slug> folder you run from')
+ap.add_argument('--any-scope', default='', metavar='REASON', help='send pack refs outside the game\'s asset scope; the broker logs the reason')
 ap.add_argument('--model', default=None, help='image model id (default: the broker\'s)')
 ap.add_argument('--name', default=None, help='file stem for the image (default: a random id)')
 ap.add_argument('--no-look-log', action='store_true', help='do not update the still look gate')
 ap.add_argument('--wait', type=int, default=600, help='seconds to wait for the broker')
 a = ap.parse_args()
+if len(a.ref) > 8:
+    sys.exit('the broker sends at most 8 references; pick the 8 that matter (got %d)' % len(a.ref))
 
 root = os.getcwd()
 while root != '/' and not os.path.isdir(os.path.join(root, '.git')):
     root = os.path.dirname(root)
 if root == '/':
     sys.exit('run inside the workspace')
+game = a.game
+if game is None:
+    rel = os.path.relpath(os.getcwd(), root).split(os.sep)
+    game = rel[1] if len(rel) > 1 and rel[0] == 'games' else ''
 rid = a.name or uuid.uuid4().hex[:12]
 if a.kind == 'look':
     # Every look gets its own id (so its own done and answer files): a reused --name can never pick up an earlier
@@ -48,6 +56,8 @@ req = {
     'refs': [os.path.relpath(os.path.abspath(r), root) for r in a.ref],
     'aspect': a.aspect,
     'model': a.model,
+    'game': game,
+    'any_scope': a.any_scope,
 }
 # The git blob id of each ref as sent, so `gm look check` can tell which version of a still a look judged.
 blobs = []

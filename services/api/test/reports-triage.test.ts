@@ -13,10 +13,10 @@ const service = (name = 'repair') => ({
 
 async function withBundle() {
   const harness = await reportsApp();
-  const created = (await (await harness.post(crash())).json()) as { reportId: string; jobId: string };
+  const created = (await (await harness.post(crash(), ids.owner)).json()) as { reportId: string; jobId: string };
   const uploaded = await harness.app.request(`/api/v1/reports/${created.reportId}/bundle`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-test-user': ids.player },
+    headers: { 'content-type': 'application/json', 'x-test-user': ids.owner },
     body: JSON.stringify({ seed: 7, actions: [{}] }),
   });
   expect(uploaded.status).toBe(201);
@@ -36,7 +36,13 @@ describe('internal report triage', () => {
     expect((await claim(service('builder'), '2026-11-01T18:00:00.000Z', '2026-11-01T17:50:00.000Z')).status).toBe(403);
     const first = await claim(service(), '2026-11-01T18:00:00.000Z', '2026-11-01T17:50:00.000Z');
     expect(first.status).toBe(200);
-    expect(await first.json()).toMatchObject({ reportId, route: 'game_repair', bundleUrl: expect.any(String) });
+    expect(await first.json()).toMatchObject({ reportId, route: 'game_repair' });
+    const bundle = `/api/v1/reports/triage/${reportId}/bundle`;
+    expect((await app.request(bundle)).status).toBe(401);
+    expect((await app.request(bundle, { headers: service('builder') })).status).toBe(403);
+    const fetched = await app.request(bundle, { headers: service() });
+    expect(fetched.status).toBe(200);
+    expect(await fetched.json()).toMatchObject({ seed: 7 });
     expect(await (await claim(service(), '2026-11-01T18:01:00.000Z', '2026-11-01T17:50:00.000Z')).json()).toEqual({
       report: null,
     });
@@ -124,15 +130,18 @@ describe('internal report triage', () => {
     const harness = await reportsApp();
     const create = async (type: string, gameId = ids.game) =>
       (await (
-        await harness.post({
-          ...crash(gameId),
-          error: { ...crash(gameId).error, type },
-        })
+        await harness.post(
+          {
+            ...crash(gameId),
+            error: { ...crash(gameId).error, type },
+          },
+          ids.owner,
+        )
       ).json()) as { reportId: string; jobId: string };
     const upload = (reportId: string) =>
       harness.app.request(`/api/v1/reports/${reportId}/bundle`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-test-user': ids.player },
+        headers: { 'content-type': 'application/json', 'x-test-user': ids.owner },
         body: '{}',
       });
     const claim = () =>

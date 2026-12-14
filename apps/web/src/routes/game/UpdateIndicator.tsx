@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { PublishedCapability } from '../../features/editor/api';
+import { GlassButton } from '../../components/glass';
+import type { PublishedCapability, PublishedRelease } from '../../features/editor/api';
 import { getOptionalPublished } from '../../features/editor/api';
 
 export type PublishedApi = (gameId: string, etag?: string) => Promise<PublishedCapability>;
@@ -9,44 +10,58 @@ export function UpdateIndicator({
   api = getOptionalPublished,
   currentBuildId,
   gameId,
+  initialResult,
   onError,
-  onPublishedBuild,
+  onPublishedRelease,
   onUpdate,
 }: {
   api?: PublishedApi;
   currentBuildId: string;
   gameId: string;
+  initialResult?: PublishedCapability;
   onError?(error: unknown): void;
-  onPublishedBuild?(buildId: string | undefined): void;
+  onPublishedRelease?(release: PublishedRelease | undefined): void;
   onUpdate(): void;
 }) {
   const etagRef = useRef<string | undefined>(undefined);
   const baselineBuildRef = useRef<string | undefined>(undefined);
   const initializedRef = useRef(false);
   const [updateBuildId, setUpdateBuildId] = useState<string | undefined>(undefined);
-  const poll = useCallback(async () => {
-    const result = await api(gameId, etagRef.current);
-    if (!result.available) {
-      initializedRef.current = false;
-      baselineBuildRef.current = undefined;
-      setUpdateBuildId(undefined);
-      onPublishedBuild?.(undefined);
-      return;
-    }
-    if (result.etag !== undefined) etagRef.current = result.etag;
-    if (result.modified) {
-      if (initializedRef.current && baselineBuildRef.current !== result.value.buildId) {
-        setUpdateBuildId(result.value.buildId);
+  const initialRef = useRef(initialResult);
+  const startedRef = useRef(false);
+  const apply = useCallback(
+    (result: PublishedCapability) => {
+      if (!result.available) {
+        initializedRef.current = false;
+        baselineBuildRef.current = undefined;
+        setUpdateBuildId(undefined);
+        onPublishedRelease?.(undefined);
+        return;
       }
-      baselineBuildRef.current = result.value.buildId;
-      initializedRef.current = true;
-      onPublishedBuild?.(result.value.buildId);
-    }
-  }, [api, gameId, onPublishedBuild]);
+      if (result.etag !== undefined) etagRef.current = result.etag;
+      if (result.modified) {
+        const { buildId } = result.value;
+        if (initializedRef.current && baselineBuildRef.current !== buildId) {
+          setUpdateBuildId(buildId);
+        }
+        baselineBuildRef.current = buildId;
+        initializedRef.current = true;
+        onPublishedRelease?.(result.value);
+      }
+    },
+    [onPublishedRelease],
+  );
+  const poll = useCallback(async () => {
+    apply(await api(gameId, etagRef.current));
+  }, [api, gameId, apply]);
 
   useEffect(() => {
     const run = () => void poll().catch((error: unknown) => onError?.(error));
-    run();
+    if (!startedRef.current) {
+      startedRef.current = true;
+      if (initialRef.current) apply(initialRef.current);
+      else run();
+    }
     const interval = setInterval(run, 60_000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') run();
@@ -56,11 +71,11 @@ export function UpdateIndicator({
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [onError, poll]);
+  }, [onError, poll, apply]);
 
   return updateBuildId !== undefined && updateBuildId !== currentBuildId ? (
-    <button className="update-indicator tap-secondary" type="button" onClick={onUpdate}>
+    <GlassButton tone="go" className="update-indicator" onClick={onUpdate}>
       Update available
-    </button>
+    </GlassButton>
   ) : null;
 }

@@ -14,7 +14,6 @@ const claim: TriageClaim = {
   gameId: 'g_10000000-0000-4000-8000-000000000001',
   buildHash: 'a'.repeat(64),
   route: 'game_repair',
-  bundleUrl: 'https://private.example.test/signed?secret=nope',
 };
 const control: ControlDecl = {
   id: 'enemySpeed',

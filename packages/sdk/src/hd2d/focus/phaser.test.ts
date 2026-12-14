@@ -8,6 +8,8 @@ import { DEFAULT_FOCUS } from './schema.js';
 interface FakeFilter {
   active: boolean;
   x?: number;
+  steps?: number;
+  quality?: number;
   colorMatrix?: { set(values: number[]): void };
 }
 
@@ -40,6 +42,33 @@ function scene(...objects: object[]) {
 }
 
 describe('Phaser focus backend', () => {
+  it('uses lower shader quality on low without dropping the depth blur', () => {
+    const far = layer(0);
+    const hero = layer(50);
+    const low = createFocus(
+      { phaser: { scene: scene(far.object, hero.object), hero: hero.object as never } },
+      { ...DEFAULT_FOCUS, quality: 'low' },
+    );
+    low.update(0);
+    const lowBlur = far.list.find((filter) => filter.x !== undefined)!;
+
+    const highFar = layer(0);
+    const highHero = layer(50);
+    const high = createFocus(
+      { phaser: { scene: scene(highFar.object, highHero.object), hero: highHero.object as never } },
+      { ...DEFAULT_FOCUS, quality: 'high' },
+    );
+    high.update(0);
+    const highBlur = highFar.list.find((filter) => filter.x !== undefined)!;
+
+    expect(lowBlur.steps).toBe(1);
+    expect(highBlur.steps).toBe(1);
+    expect(lowBlur.quality).toBe(0);
+    expect(highBlur.quality).toBe(1);
+    low.dispose();
+    high.dispose();
+  });
+
   it('blurs far layers, never the hero, and bypasses and cleans up', () => {
     const far = layer(0);
     const hero = layer(50);

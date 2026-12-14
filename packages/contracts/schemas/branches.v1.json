@@ -294,12 +294,32 @@
           "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
         },
         "gameId": {
-          "type": "string",
-          "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+            }
+          ]
         },
         "sourceBranchId": {
           "type": "string",
           "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "sourceGameId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+            }
+          ]
         },
         "targetBranchId": {
           "type": "string",

@@ -1,11 +1,21 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import AdmZip from 'adm-zip';
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { blobPath, FsBlobStore } from '@ogm/blob-store';
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
@@ -520,6 +530,34 @@ describe('zip writer and reader', () => {
     expect(Buffer.concat(chunks).toString()).toBe('hello '.repeat(100));
   });
 
+  it('preserves optional executable modes while keeping the default archive bytes', async () => {
+    const dir = tempDir();
+    const executable = join(dir, 'ogmrt');
+    writeFileSync(executable, Buffer.from('arm binary'));
+    const path = join(dir, 'handheld.zip');
+    const zip = await ZipWriter.create(path);
+    await zip.addBuffer('launch.sh', Buffer.from('#!/bin/sh\n'), 0o100755);
+    await zip.addFile('bin/ogmrt', executable, 0o100755);
+    await zip.addBuffer('config.json', Buffer.from('{}'));
+    await zip.close();
+
+    const reader = await ZipReader.open(path);
+    try {
+      expect(reader.entries.map(({ mode }) => mode)).toEqual([0o100755, 0o100755, 0o100644]);
+    } finally {
+      await reader.close();
+    }
+
+    for (const mode of [undefined, 0o100644]) {
+      const writer = await ZipWriter.create(join(dir, `default-${mode}.zip`));
+      await writer.addBuffer('config.json', Buffer.from('{}'), mode);
+      await writer.close();
+    }
+    expect(readFileSync(join(dir, 'default-undefined.zip'))).toEqual(
+      readFileSync(join(dir, `default-${0o100644}.zip`)),
+    );
+  });
+
   it('refuses entry names that escape the target directory', async () => {
     const zip = await ZipWriter.create(join(tempDir(), 'bad.zip'));
     await expect(zip.addBuffer('library/../../etc/passwd', Buffer.from('x'))).rejects.toThrow('unsafe zip entry name');
@@ -735,4 +773,368 @@ describe('gm assets import refusals', () => {
     expect(result.code).toBe(2);
     expect(result.err[0]).toContain('the zip holds blobs but OGM_BLOB_ROOT is unset');
   });
+});
+
+it('stages only the rights-checked files pinned by this game for publish', async () => {
+  const { stagePublishAssets, legacyBlobGrants } = await import('../src/publish-assets.js');
+  const world = await instance();
+  const staged = join(tempDir('publish-assets-'), 'library');
+  const { readLock } = await import('../src/lock.js');
+  const { loadIndex, cardById } = await import('@ogm/asset-cards');
+  const { rightsForCard } = await import('@ogm/asset-cards/lock-entry');
+  const lock = (await readLock(world.gameB))!;
+  const index = await loadIndex(world.assetsRoot);
+  const card = cardById(world.assetsRoot, index, LOOP)!;
+  lock.assets[0]!.rights = rightsForCard(card, index.collections);
+  lock.assets[0]!.license = card.resolved.license;
+  await writeLock(world.gameB, lock);
+  await stagePublishAssets(world.gameB, staged, world.assetsRoot, world.blobRoot);
+  expect(readFileSync(join(staged, LOOP_FILE), 'utf8')).toBe('loop-bytes');
+  const stagedIndex = await loadIndex(staged);
+  expect(cardById(staged, stagedIndex, LOOP)?.id).toBe(LOOP);
+  expect(stagedIndex.cards.some((item) => item.id === ORC)).toBe(false);
+  expect(existsSync(join(staged, 'packs/kenney-mini-dungeon/2.0/extracted/Models/GLB format/character-orc.glb'))).toBe(
+    false,
+  );
+  expect(existsSync(join(staged, 'blobs', world.unpinned))).toBe(false);
+  const privateLock = (await readLock(world.gameA))!;
+  privateLock.assets = privateLock.assets.filter((item) => item.id === SYNTY);
+  const privateCard = cardById(world.assetsRoot, index, SYNTY)!;
+  privateLock.assets[0]!.rights = rightsForCard(privateCard, index.collections);
+  privateLock.assets[0]!.license = privateCard.resolved.license;
+  await writeLock(world.gameA, privateLock);
+  await expect(
+    stagePublishAssets(world.gameA, join(staged, 'public'), world.assetsRoot, world.blobRoot),
+  ).rejects.toThrow('private-in-public');
+  await stagePublishAssets(world.gameA, join(staged, 'private'), world.assetsRoot, world.blobRoot, 'private');
+  const blobLock = (await readLock(world.gameA))!;
+  blobLock.assets = [entry('t3:game-a/hero-edit', 'made-bytes')];
+  await writeLock(world.gameA, blobLock);
+  await expect(
+    stagePublishAssets(world.gameA, join(staged, 'blob-game'), world.assetsRoot, world.blobRoot, 'private'),
+  ).rejects.toThrow('has no trusted per-game authorization');
+  const allowedStage = join(staged, 'allowed-blob');
+  const grant = { license: blobLock.assets[0]!.license, rights: blobLock.assets[0]!.rights };
+  const authorized = await legacyBlobGrants(world.gameA);
+  expect(authorized.get(world.made)).toEqual(grant);
+  await stagePublishAssets(world.gameA, allowedStage, world.assetsRoot, world.blobRoot, 'private', authorized);
+  const stagedBlobs = new FsBlobStore({
+    root: join(allowedStage, 'blob-store'),
+    signingKey: 'unused',
+    publicOrigin: 'http://127.0.0.1',
+  });
+  expect(await stagedBlobs.head(`sha256:${world.made}`)).toMatchObject({ mime: 'image/png', bytes: 10 });
+  expect(await stagedBlobs.head(`sha256:${world.unpinned}`)).toBeNull();
+  rmSync(`${blobPath(world.blobRoot, `sha256:${world.made}`)}.json`);
+  const legacyStage = join(staged, 'legacy-blob');
+  await stagePublishAssets(world.gameA, legacyStage, world.assetsRoot, world.blobRoot, 'private', authorized);
+  const legacyBlobs = new FsBlobStore({
+    root: join(legacyStage, 'blob-store'),
+    signingKey: 'unused',
+    publicOrigin: 'http://127.0.0.1',
+  });
+  expect(await legacyBlobs.head(`sha256:${world.made}`)).toMatchObject({ mime: 'image/png', bytes: 10 });
+  blobLock.assets[0]!.files = [{ path: 'image/other.webp', sha256: world.unpinned }];
+  await writeLock(world.gameA, blobLock);
+  await expect(
+    stagePublishAssets(
+      world.gameA,
+      join(staged, 'companion-denied'),
+      world.assetsRoot,
+      world.blobRoot,
+      'private',
+      authorized,
+    ),
+  ).rejects.toThrow('has no trusted per-game authorization');
+});
+
+it('refuses shared blobs from standalone hook builds while retaining folder staging', async () => {
+  const world = await instance();
+  const gameDir = await game(join(world.gamesDir, 'fork'), 'fork', [entry('t3:fork/hero-edit', 'made-bytes')]);
+  const staged = tempDir('publish-hook-assets-');
+  const args = process.argv;
+  const runStager = async (directory: string, destination: string, blobRoot: string, flags: string[]) => {
+    // The trusted host invokes this module as an executable.
+    vi.resetModules();
+    process.argv = [...args.slice(0, 2), directory, destination, world.assetsRoot, blobRoot, 'public', ...flags];
+    await import('../src/publish-assets-helper.js');
+  };
+  const storeOf = (directory: string) =>
+    new FsBlobStore({
+      root: join(staged, directory, 'blob-store'),
+      signingKey: 'unused',
+      publicOrigin: 'http://127.0.0.1',
+    });
+  vi.stubEnv('HOME', staged);
+  try {
+    const plain = join(staged, 'plain');
+    mkdirSync(plain);
+    await runStager(plain, join(staged, 'asset-free'), '', ['--standalone']);
+    expect(existsSync(join(staged, 'asset-free/packs'))).toBe(true);
+    await expect(runStager(gameDir, join(staged, 'root'), '', ['--standalone'])).rejects.toThrow(
+      'has no trusted per-game authorization',
+    );
+    expect(await storeOf('root').head(`sha256:${world.made}`)).toBeNull();
+    await expect(runStager(gameDir, join(staged, 'root'), world.blobRoot, ['--standalone'])).rejects.toThrow(
+      'publish asset staging needs',
+    );
+    await runStager(gameDir, join(staged, 'folder'), world.blobRoot, []);
+    expect(await storeOf('folder').head(`sha256:${world.made}`)).toMatchObject({ mime: 'image/png', bytes: 10 });
+  } finally {
+    process.argv = args;
+    vi.unstubAllEnvs();
+  }
+});
+
+it('can plan pinned files without scanning pack metadata for publish', async () => {
+  const { planUsed } = await import('../src/assets-export/plan.js');
+  const { loadIndex } = await import('@ogm/asset-cards');
+  const { readLock } = await import('../src/lock.js');
+  const world = await instance();
+  const lock = (await readLock(world.gameB))!;
+  const index = await loadIndex(world.assetsRoot);
+  const game = { id: 'game-b', dir: world.gameB, lock };
+  const normal = await planUsed([game], world.assetsRoot, world.blobRoot, index, true);
+  const publish = await planUsed([game], world.assetsRoot, world.blobRoot, index, true, false);
+  expect(normal.files.some((file) => file.ids.length === 0)).toBe(true);
+  expect(publish.files).toEqual(normal.files.filter((file) => file.ids.length > 0));
+  expect(publish.missing).toEqual(normal.missing);
+});
+
+it('caches locked cards only while retaining global duplicate collection freshness', async () => {
+  const { cardFiles, loadIndex } = await import('@ogm/asset-cards');
+  const { loadPublishIndex } = await import('../src/publish-index-cache.js');
+  const { rightsForCard } = await import('@ogm/asset-cards/lock-entry');
+  const world = await instance();
+  for (const file of await cardFiles(world.assetsRoot)) utimesSync(file, new Date(0), new Date(0));
+  const full = await loadIndex(world.assetsRoot);
+  const cache = tempDir('publish-index-cache-');
+  await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+  await vi.waitFor(() => expect(readdirSync(cache).filter((name) => name.endsWith('.json'))).toHaveLength(1), {
+    timeout: 30_000,
+  });
+  const selected = await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+  expect(selected.cards.map((card) => card.id)).toEqual(
+    full.cards.filter((card) => card.id === ORC).map((card) => card.id),
+  );
+  expect(selected.cards.length).toBeLessThan(full.cards.length);
+  await loadPublishIndex(world.assetsRoot, [SHEET], cache, 'game-a');
+  await vi.waitFor(
+    () => {
+      const file = readdirSync(cache).find((name) => name.endsWith('.json'))!;
+      expect(JSON.parse(readFileSync(join(cache, file), 'utf8')).ids).toEqual([SHEET]);
+    },
+    { timeout: 30_000 },
+  );
+  expect(readdirSync(cache).filter((name) => name.endsWith('.json'))).toHaveLength(1);
+  await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+  await vi.waitFor(
+    () => {
+      const file = readdirSync(cache).find((name) => name.endsWith('.json'))!;
+      expect(JSON.parse(readFileSync(join(cache, file), 'utf8')).ids).toEqual([ORC]);
+    },
+    { timeout: 30_000 },
+  );
+  const indexPath = join(world.assetsRoot, 'index/cards.index.json');
+  const reordered = JSON.parse(readFileSync(indexPath, 'utf8'));
+  reordered.inputs.reverse();
+  writeFileSync(indexPath, JSON.stringify(reordered));
+  const rebuilt = await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+  expect(rebuilt.cards.length).toBe(full.cards.length);
+  expect(JSON.parse(readFileSync(indexPath, 'utf8')).inputs).toEqual(full.inputs);
+  await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+  const collection = JSON.parse(
+    readFileSync(join(world.assetsRoot, 'packs/kenney-mini-dungeon/collection.card.json'), 'utf8'),
+  );
+  collection.title = 'Duplicate collection';
+  collection.rights.audience = 'private';
+  collection.rights.basis[0].audience = 'private';
+  // Changing an existing unrelated card does not update its directory mtime.
+  const duplicate = (await cardFiles(world.assetsRoot)).find((file) =>
+    file.includes('/synty-polygon-goblin-war-camp/cards/'),
+  )!;
+  expect(duplicate).toBeTruthy();
+  writeFileSync(duplicate, JSON.stringify(collection));
+  const future = new Date(Date.now() + 10_000);
+  utimesSync(duplicate, future, future);
+  const refreshed = await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+  expect(refreshed.collections[collection.id]?.title).toBe('Duplicate collection');
+  const card = refreshed.cards.find((item) => item.id === ORC)!;
+  expect(rightsForCard(card, refreshed.collections).audience).toBe('private');
+});
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'does not cache an in-memory rebuild when the index directory is read-only (requires non-root POSIX permissions)',
+  async () => {
+    const { cardFiles, loadIndex } = await import('@ogm/asset-cards');
+    const { loadPublishIndex } = await import('../src/publish-index-cache.js');
+    const world = await instance();
+    for (const file of await cardFiles(world.assetsRoot)) utimesSync(file, new Date(0), new Date(0));
+    await loadIndex(world.assetsRoot);
+    const cache = tempDir('publish-index-readonly-');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+    await vi.waitFor(() => expect(readdirSync(cache).filter((name) => name.endsWith('.json'))).toHaveLength(1), {
+      timeout: 30_000,
+    });
+    const cached = join(
+      cache,
+      readdirSync(cache).find((name) => name.endsWith('.json'))!,
+    );
+    const before = readFileSync(cached, 'utf8');
+    const indexDir = join(world.assetsRoot, 'index');
+    const indexPath = join(indexDir, 'cards.index.json');
+    writeFileSync(indexPath, '{broken');
+    const future = new Date(Date.now() + 60_000);
+    utimesSync(indexPath, future, future);
+    chmodSync(indexDir, 0o500);
+    try {
+      await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+      expect(readFileSync(cached, 'utf8')).toBe(before);
+    } finally {
+      chmodSync(indexDir, 0o700);
+    }
+  },
+);
+
+it('does not reuse a cache when a nested cards directory contains a symlink', async () => {
+  const { cardFiles, loadIndex } = await import('@ogm/asset-cards');
+  const { loadPublishIndex } = await import('../src/publish-index-cache.js');
+  const { rightsForCard } = await import('@ogm/asset-cards/lock-entry');
+  const world = await instance();
+  const target = tempDir('publish-linked-cards-');
+  const nested = join(world.assetsRoot, 'packs/synty-polygon-goblin-war-camp/cards/nested');
+  mkdirSync(nested, { recursive: true });
+  symlinkSync(target, join(nested, 'linked'), 'dir');
+  for (const file of await cardFiles(world.assetsRoot)) utimesSync(file, new Date(0), new Date(0));
+  await loadIndex(world.assetsRoot);
+  const cache = tempDir('publish-index-link-');
+  await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+  expect(readdirSync(cache)).toEqual([]);
+  const collection = JSON.parse(
+    readFileSync(join(world.assetsRoot, 'packs/kenney-mini-dungeon/collection.card.json'), 'utf8'),
+  );
+  collection.rights.audience = 'private';
+  collection.rights.basis[0].audience = 'private';
+  const duplicate = join(target, 'restricted.card.json');
+  writeFileSync(duplicate, JSON.stringify(collection));
+  const future = new Date(Date.now() + 10_000);
+  utimesSync(duplicate, future, future);
+  const refreshed = await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+  expect(
+    rightsForCard(
+      refreshed.cards.find((item) => item.id === ORC)!,
+      refreshed.collections,
+    ).audience,
+  ).toBe('private');
+});
+
+it('rejects cached inputs when a nested directory has a card filename', async () => {
+  const { cardFiles, loadIndex } = await import('@ogm/asset-cards');
+  const { loadPublishIndex } = await import('../src/publish-index-cache.js');
+  const world = await instance();
+  const nested = join(world.assetsRoot, 'packs/synty-polygon-goblin-war-camp/cards/nested');
+  mkdirSync(nested, { recursive: true });
+  for (const file of await cardFiles(world.assetsRoot)) utimesSync(file, new Date(0), new Date(0));
+  await loadIndex(world.assetsRoot);
+  const cache = tempDir('publish-index-directory-');
+  await loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a');
+  await vi.waitFor(() => expect(readdirSync(cache).filter((name) => name.endsWith('.json'))).toHaveLength(1), {
+    timeout: 30_000,
+  });
+  expect(readdirSync(cache)).toHaveLength(1);
+  mkdirSync(join(nested, 'bad.card.json'));
+  await expect(loadPublishIndex(world.assetsRoot, [ORC], cache, 'game-a')).rejects.toThrow();
+});
+
+it('stages the host loading art from loading-assets.json, which the game build copies from the blob store', async () => {
+  const { stagePublishAssets, legacyBlobGrants } = await import('../src/publish-assets.js');
+  const world = await instance();
+  const { readLock } = await import('../src/lock.js');
+  const lock = (await readLock(world.gameA))!;
+  lock.assets = [];
+  await writeLock(world.gameA, lock);
+  /* Blobs and Dusk Helm keep loading art out of the lock so their texture budgets skip it (2026-11-29 publish failure). */
+  const loading = { ...entry('t3:game-a/loading/portrait', 'made-bytes'), path: 'source-assets/loading/portrait.png' };
+  writeFileSync(join(world.gameA, 'loading-assets.json'), JSON.stringify({ assets: [{ phase: 'boot', ...loading }] }));
+  const stage = join(tempDir('publish-loading-'), 'library');
+  await stagePublishAssets(
+    world.gameA,
+    stage,
+    world.assetsRoot,
+    world.blobRoot,
+    'private',
+    await legacyBlobGrants(world.gameA),
+  );
+  expect(readFileSync(join(stage, 'blob-store/blobs/sha256', world.made), 'utf8')).toBe('made-bytes');
+
+  writeFileSync(
+    join(world.gameA, 'loading-assets.json'),
+    JSON.stringify({ assets: [{ ...loading, rights: { ...loading.rights, uses: ['placeholder'] } }] }),
+  );
+  await expect(
+    stagePublishAssets(
+      world.gameA,
+      join(stage, 'placeholder'),
+      world.assetsRoot,
+      world.blobRoot,
+      'private',
+      await legacyBlobGrants(world.gameA),
+    ),
+  ).rejects.toThrow('cannot be used in a published build');
+});
+
+it('stages host-media lock blobs with the same authorization and rights checks', async () => {
+  const { stagePublishAssets, legacyBlobGrants } = await import('../src/publish-assets.js');
+  const world = await instance();
+  const { readLock } = await import('../src/lock.js');
+  const lock = (await readLock(world.gameA))!;
+  lock.assets = [];
+  await writeLock(world.gameA, lock);
+  const media = entry('t3:game-a/logo', 'made-bytes');
+  mkdirSync(join(world.gameA, 'host-media'));
+  const inventory = join(world.gameA, 'host-media/assets.lock.json');
+  writeFileSync(inventory, JSON.stringify({ assets: [media] }));
+  const stage = join(tempDir('publish-media-'), 'library');
+  await expect(stagePublishAssets(world.gameA, stage, world.assetsRoot, world.blobRoot)).rejects.toThrow(
+    'has no trusted per-game authorization',
+  );
+  await stagePublishAssets(
+    world.gameA,
+    stage,
+    world.assetsRoot,
+    world.blobRoot,
+    'private',
+    await legacyBlobGrants(world.gameA),
+  );
+  expect(readFileSync(join(stage, 'blob-store/blobs/sha256', world.made), 'utf8')).toBe('made-bytes');
+  writeFileSync(join(world.gameA, 'loading-assets.json'), JSON.stringify({ assets: [{ ...media, phase: 'boot' }] }));
+  await expect(legacyBlobGrants(world.gameA)).resolves.toHaveProperty('size', 1);
+  writeFileSync(
+    inventory,
+    JSON.stringify({ assets: [{ ...media, rights: { ...media.rights, uses: ['placeholder'] } }] }),
+  );
+  await expect(legacyBlobGrants(world.gameA)).rejects.toThrow('conflicting inventory entry');
+  rmSync(join(world.gameA, 'loading-assets.json'));
+  await expect(
+    stagePublishAssets(
+      world.gameA,
+      stage,
+      world.assetsRoot,
+      world.blobRoot,
+      'private',
+      await legacyBlobGrants(world.gameA),
+    ),
+  ).rejects.toThrow('cannot be used in a published build');
+});
+
+it('refuses a symlinked game lock before reading host files', async () => {
+  const { stagePublishAssets } = await import('../src/publish-assets.js');
+  const gameDir = tempDir('publish-lock-');
+  const outside = join(tempDir('publish-lock-outside-'), 'assets.lock.json');
+  writeFileSync(outside, '{}');
+  symlinkSync(outside, join(gameDir, 'assets.lock.json'));
+  await expect(stagePublishAssets(gameDir, join(gameDir, 'stage'), null, null)).rejects.toThrow(
+    'assets.lock.json must be a regular file',
+  );
 });

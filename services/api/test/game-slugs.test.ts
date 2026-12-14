@@ -1,13 +1,10 @@
-import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
 import { NullRepoProvisioner } from '../src/games/repo-provisioner.js';
 import { slugify } from '../src/games/slug.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
-const now = '2026-11-05T00:00:00.000Z';
-
-function user(overrides: Partial<TestUser> & Pick<TestUser, 'userId' | 'familyId'>): TestUser {
+function user(overrides: Partial<TestUser> & Pick<TestUser, 'userId'>): TestUser {
   return {
     kind: 'user',
     displayName: overrides.userId,
@@ -18,27 +15,12 @@ function user(overrides: Partial<TestUser> & Pick<TestUser, 'userId' | 'familyId
   };
 }
 
-const owner = user({ userId: 'u-owner', familyId: 'f-house' });
-const sibling = user({ userId: 'u-sibling', familyId: 'f-house' });
-const stranger = user({ userId: 'u-stranger', familyId: 'f-other' });
+const owner = user({ userId: 'u-owner' });
+const sibling = user({ userId: 'u-sibling' });
+const stranger = user({ userId: 'u-stranger' });
 
 function seed(app: { deps: ReturnType<typeof makeDeps> }) {
   installUsers(app.deps, [owner, sibling, stranger]);
-  app.deps.db
-    .insert(schema.families)
-    .values([
-      { id: 'f-house', name: 'House', ownerUserId: owner.userId, createdAt: now },
-      { id: 'f-other', name: 'Other', ownerUserId: stranger.userId, createdAt: now },
-    ])
-    .run();
-  app.deps.db
-    .insert(schema.familyMembers)
-    .values([
-      { familyId: 'f-house', userId: owner.userId, role: 'owner', capability: 'creator', joinedAt: now },
-      { familyId: 'f-house', userId: sibling.userId, role: 'member', capability: 'player', joinedAt: now },
-      { familyId: 'f-other', userId: stranger.userId, role: 'owner', capability: 'creator', joinedAt: now },
-    ])
-    .run();
 }
 
 async function setup() {
@@ -124,9 +106,10 @@ describe('game slugs', () => {
       await createGame(app, 'Play'),
       await createGame(app, 'Docs'),
       await createGame(app, 'Setup'),
+      await createGame(app, 'Live'),
     ];
 
-    expect(games.map((game) => game.slug)).toEqual(['new-2', 'settings-2', 'play-2', 'docs-2', 'setup-2']);
+    expect(games.map((game) => game.slug)).toEqual(['new-2', 'settings-2', 'play-2', 'docs-2', 'setup-2', 'live-2']);
   });
 
   it('skips a reserved slug on rename too', async () => {
@@ -181,14 +164,14 @@ describe('game slugs', () => {
     expect(await response.json()).toEqual({ error: 'game_not_found' });
   });
 
-  it('answers 403 rather than 404 when the game exists outside the caller’s household', async () => {
+  it('answers 403 rather than 404 for an existing private game of another maker', async () => {
     const { app } = await setup();
     const game = await createGame(app, 'Castle Game');
 
     const response = await resolve(app, 'castle-game', stranger.userId);
 
     expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ error: 'cross_family' });
+    expect(await response.json()).toEqual({ error: 'private_game' });
     expect(game.id).toBeDefined();
   });
 

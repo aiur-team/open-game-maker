@@ -47,6 +47,9 @@
       "minLength": 1,
       "maxLength": 2000
     },
+    "reReview": {
+      "type": "boolean"
+    },
     "advance": {
       "type": "string",
       "enum": [

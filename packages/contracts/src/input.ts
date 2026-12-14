@@ -1,8 +1,17 @@
 import { z } from 'zod';
 
+import { HOST_BUTTONS } from './host-buttons.js';
+
+export { HOST_BUTTONS, type HostButton } from './host-buttons.js';
+
 /** Room ceiling is 8 players (D-ROOMS), so indexes run 0..7. */
 export const MAX_PLAYERS = 8;
 export const MAX_ACTIONS_PER_FRAME = 32;
+
+export const hostButtonSchema = z.enum(HOST_BUTTONS);
+export const HOST_STICK_BINDINGS = ['leftStick', 'rightStick', 'dpad', 'faceDiamond'] as const;
+export const hostBindingSchema = z.union([hostButtonSchema, z.enum(HOST_STICK_BINDINGS)]);
+export type HostBinding = z.infer<typeof hostBindingSchema>;
 
 export const vec3Schema = z.tuple([z.number(), z.number(), z.number()]);
 export type Vec3 = z.infer<typeof vec3Schema>;
@@ -15,6 +24,10 @@ export const insetsSchema = z.looseObject({
 });
 export type Insets = z.infer<typeof insetsSchema>;
 
+/**
+ * A held button, an axis, or a stick. Sticks are screen space for every source (keyboard, touch stick, d-pad,
+ * gamepad): +x is right and +y is down, so pushing up gives `{ x: 0, y: -1 }`.
+ */
 export const actionValueSchema = z.union([z.boolean(), z.number(), z.looseObject({ x: z.number(), y: z.number() })]);
 export type ActionValue = z.infer<typeof actionValueSchema>;
 
@@ -26,6 +39,17 @@ export const actionFrameSchema = z.looseObject({
     .max(MAX_PLAYERS - 1),
   tick: z.number().int().min(0),
   source: z.enum(['keyboard', 'pointer', 'touch', 'gamepad', 'network']),
+  /** Identifies the browser pad and its physical bindings when both frames can read the same device. */
+  browserGamepad: z
+    .strictObject({
+      deviceIndex: z.number().int().nonnegative(),
+      bindings: z.record(z.string(), z.string()),
+      /** Monotonic sample time in milliseconds, translated to a shared origin. */
+      sampledAt: z.number().nonnegative().optional(),
+    })
+    .optional(),
+  /** Release pending input when the host changes or hides a control set. */
+  cancelPending: z.boolean().optional(),
   actions: z
     .record(z.string().min(1).max(32), actionValueSchema)
     .refine((actions) => Object.keys(actions).length <= MAX_ACTIONS_PER_FRAME, {
@@ -41,28 +65,31 @@ export type ViewId = z.infer<typeof viewIdSchema>;
 export const rigInputMappingSchema = z.looseObject({
   keyboard: z.record(z.string(), z.string()),
   touch: z.enum(['stick', 'two-stick', 'tap']),
-  gamepad: z.record(z.string(), z.string()),
+  gamepad: z.record(z.string(), hostBindingSchema),
   pointerLock: z.boolean(),
   pointer: z.object({ buttons: z.record(z.string(), z.string()) }).optional(),
 });
 export type RigInputMapping = z.infer<typeof rigInputMappingSchema>;
 
 /**
- * Which host touch controls a screen needs: `gameplay` (all, the default), `menu` (the first stick, A and B, what
- * `@gm/sdk/menu` reads) or `none` (title art, cutscenes, dialogue the game drives itself).
+ * Named host control set for the current screen or context. `none` hides controls and `gameplay` is the default.
  */
-export const controlsLayoutSchema = z.enum(['none', 'menu', 'gameplay']);
+export const controlsLayoutSchema = z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u);
 export type ControlsLayout = z.infer<typeof controlsLayoutSchema>;
 
 /** The shared icons the host touch overlay draws on its buttons; a manifest maps button actions to them. */
 export const touchIconSchema = z.enum([
   'attack',
+  'talk',
+  'run',
   'heavy-attack',
   'block',
   'roll',
   'use',
   'cast',
   'potion',
+  'heart',
+  'flame',
   'map',
   'inventory',
   'jump',
@@ -79,6 +106,109 @@ export const touchIconSchema = z.enum([
   'action',
 ]);
 export type TouchIcon = z.infer<typeof touchIconSchema>;
+
+/**
+ * The host's read of a declared icon: a name this web app predates (a game built on a newer core) draws the neutral
+ * `action` icon instead of failing the whole set (#2395, like unknown keys in core #2352). Still a string.
+ */
+export const hostTouchIconSchema = z.string().min(1).max(32).pipe(touchIconSchema.catch('action'));
+/* Emitted JSON Schema states the input the host accepts, not the enum the fallback yields. */
+hostTouchIconSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
+
+/** Where a button sits instead of the cluster: `bottom-center`, or vertically centred at the left or right edge. */
+export const buttonPositionSchema = z.enum(['bottom-center', 'mid-left', 'mid-right']);
+
+/** The host's read of a button position: one this web app predates leaves the button in its cluster (#2395). */
+export const hostButtonPositionSchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .transform((position) => buttonPositionSchema.safeParse(position).data);
+hostButtonPositionSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
+
+/** One host touch button in a control set. */
+const controlButtonShape = {
+  action: z.string().min(1).max(32),
+  icon: touchIconSchema,
+  label: z.string().min(1).max(80),
+  behavior: z.enum(['tap', 'hold']),
+  /** The screen edge for this button in a `tap` set; sided buttons line up at their edge in display order. */
+  side: z.enum(['left', 'right']).optional(),
+  /**
+   * `bottom-center` pins the button at the bottom middle of the screen instead of the button cluster; `mid-left` and
+   * `mid-right` stand it at that edge, about halfway up, clear of the sticks (mirrored for left hands).
+   */
+  position: buttonPositionSchema.optional(),
+  /** A stick action a drag from this button steers while it is held (turn while blocking). */
+  dragStick: z.string().min(1).max(32).optional(),
+};
+
+const controlSetShape = {
+  layout: z.enum(['stick', 'two-stick', 'dpad', 'tap']),
+  stick: z.string().min(1).max(32).optional(),
+  secondStick: z.string().min(1).max(32).optional(),
+  /** `floating` (the default) re-centres the first stick under the thumb anywhere in its zone; `fixed` keeps it put. */
+  stickMode: z.enum(['floating', 'fixed']).optional(),
+  /** The floating stick's zone, as fractions of the screen from its lower corner; defaults to half by half. */
+  stickZone: z.strictObject({ width: z.number().min(0.2).max(0.5), height: z.number().min(0.2).max(1) }).optional(),
+  /** `floating` re-centres the second stick under the thumb anywhere in its zone (lower right); `fixed` (the default) keeps it put. */
+  secondStickMode: z.enum(['floating', 'fixed']).optional(),
+  /** The floating second stick's zone, as fractions of the screen from its lower corner; defaults to half by half. */
+  secondStickZone: z
+    .strictObject({ width: z.number().min(0.2).max(0.5), height: z.number().min(0.2).max(1) })
+    .optional(),
+  /** A button action a quick tap on the floating second stick fires (little travel, short press); a drag still aims. */
+  secondStickTap: z.string().min(1).max(32).optional(),
+};
+
+/**
+ * A named set describes the controls the host presents on one game screen or context. Strict, so a build catches a
+ * misspelt key; the host reads published manifests with `hostControlSetSchema`.
+ */
+export const controlSetSchema = z.strictObject({
+  ...controlSetShape,
+  buttons: z.array(z.strictObject(controlButtonShape)).max(5),
+});
+export type ControlSet = z.infer<typeof controlSetSchema>;
+
+/**
+ * The host's read of a control set: keys it does not know (a game built on a newer core than the deployed web app)
+ * pass through and are ignored, so the game plays with today's controls; known keys keep their types (core #2352).
+ */
+export const hostControlSetSchema = z.looseObject({
+  ...controlSetShape,
+  buttons: z
+    .array(
+      z.looseObject({
+        ...controlButtonShape,
+        icon: hostTouchIconSchema,
+        position: hostButtonPositionSchema.optional(),
+      }),
+    )
+    .max(5),
+});
+export type HostControlSet = z.infer<typeof hostControlSetSchema>;
+
+const knownSetKeys = new Set([...Object.keys(controlSetShape), 'buttons']);
+const knownButtonKeys = new Set(Object.keys(controlButtonShape));
+
+/** Paths of control set and button keys the host does not know, such as `gameplay.buttons[1].dragStick`. */
+export function unknownControlKeys(controls: Record<string, unknown> | undefined): string[] {
+  const unknown: string[] = [];
+  for (const [name, set] of Object.entries(controls ?? {})) {
+    if (!set || typeof set !== 'object') continue;
+    for (const key of Object.keys(set)) if (!knownSetKeys.has(key)) unknown.push(`${name}.${key}`);
+    const buttons = (set as { buttons?: unknown }).buttons;
+    if (!Array.isArray(buttons)) continue;
+    buttons.forEach((button: unknown, index) => {
+      if (!button || typeof button !== 'object') return;
+      for (const key of Object.keys(button)) {
+        if (!knownButtonKeys.has(key)) unknown.push(`${name}.buttons[${index}].${key}`);
+      }
+    });
+  }
+  return unknown;
+}
 
 /** One instance per local player; implemented by OGM-025. */
 export interface CameraRig {

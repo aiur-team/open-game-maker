@@ -1,0 +1,186 @@
+body .game-access {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: var(--access-art-6);
+  color: var(--access-art-9);
+  font:
+    600 15px/1.35 Nunito,
+    sans-serif;
+}
+.game-access * {
+  box-sizing: border-box;
+}
+.game-access-glows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.game-access-glows i {
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  filter: blur(8px);
+}
+.game-access-glows i:nth-child(1) {
+  top: 10%;
+  left: 10%;
+  background: var(--access-art-43);
+}
+.game-access-glows i:nth-child(2) {
+  top: 16%;
+  left: 92%;
+  background: var(--access-art-44);
+}
+.game-access-glows i:nth-child(3) {
+  top: 92%;
+  left: 30%;
+  background: var(--access-art-45);
+}
+.game-access-glows i:nth-child(4) {
+  top: 86%;
+  left: 88%;
+  background: var(--access-art-46);
+}
+.game-access-top {
+  position: absolute;
+  inset: 16px 14px auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.game-access-top h1 {
+  margin: 0;
+  font:
+    700 26px/40px Fredoka,
+    Nunito,
+    sans-serif;
+}
+.game-access-back {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  color: inherit;
+  border: 1px solid;
+  border-color: var(--access-art-42) var(--access-art-47);
+  background: var(--access-art-48);
+  box-shadow: 0 6px 18px -6px var(--access-art-49);
+}
+.game-access-body {
+  position: absolute;
+  inset: 76px 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+}
+.game-access-card {
+  border-radius: 20px;
+  background: var(--access-art-50);
+  backdrop-filter: blur(22px) saturate(1.4);
+  overflow: hidden;
+  border: 1px solid;
+  border-color: var(--access-art-42) var(--access-art-47);
+  box-shadow: 0 6px 18px -6px var(--access-art-49);
+}
+.game-access-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 10px 10px 14px;
+}
+.game-access-row + .game-access-row {
+  box-shadow: inset 0 1px 0 var(--access-art-51);
+}
+.game-access-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font:
+    700 17px Fredoka,
+    sans-serif;
+  flex: none;
+  background: var(--access-art-40), var(--access-art-52);
+}
+.game-access-name {
+  flex: 1;
+  min-width: 0;
+}
+.game-access-name div {
+  font:
+    600 17px/1.2 Fredoka,
+    Nunito,
+    sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.game-access-name small {
+  display: block;
+  font:
+    700 13px/1.3 Nunito,
+    sans-serif;
+  color: var(--access-art-11);
+}
+.game-access-caption {
+  margin-bottom: 8px;
+  font:
+    800 11px/1 Nunito,
+    sans-serif;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--access-art-11);
+}
+.game-access-segment {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--access-art-41);
+  flex: none;
+}
+.game-access-segment button {
+  height: 36px;
+  min-width: 54px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--access-art-11);
+  font:
+    700 14px Nunito,
+    sans-serif;
+}
+.game-access-segment button[aria-pressed='true'] {
+  background: var(--access-art-40), var(--access-art-20);
+  color: var(--access-art-14);
+}
+.game-access-segment button:disabled {
+  opacity: 0.3;
+}
+.game-access-caption span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: var(--access-art-13);
+  letter-spacing: 0;
+}
+.game-access .game-access-top {
+  height: 40px;
+  padding: 0;
+}

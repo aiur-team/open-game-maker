@@ -6,6 +6,11 @@
       "type": "string",
       "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
     },
+    "capturesStored": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
     "signature": {
       "type": "string",
       "minLength": 64,

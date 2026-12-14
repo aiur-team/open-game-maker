@@ -194,7 +194,7 @@ export const NetClientMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('net.start.request'), force: z.boolean().optional() }),
   z.strictObject({ t: z.literal('net.end.request'), epoch: epochId }),
   z.strictObject({ t: z.literal('net.seat.request'), seat: seatIndex }),
-  z.strictObject({ t: z.literal('match.pause.request') }),
+  z.strictObject({ t: z.literal('match.pause.request'), away: z.boolean().optional() }),
   z.strictObject({ t: z.literal('match.resume.request') }),
   z.strictObject({ t: z.literal('net.pause.ack'), epoch: epochId, tick }),
   z.strictObject({ t: z.literal('net.pause.late'), epoch: epochId, tick }),

@@ -12,60 +12,14 @@
   color: var(--yellow-b);
 }
 
-.build-chat-option {
-  position: relative;
-  width: 100%;
-  background: transparent;
-  color: var(--ink);
-  text-align: center;
+.command-option-group {
+  min-width: 0;
 }
 
-button.build-chat-option {
-  cursor: pointer;
-}
-
-button.build-chat-option:disabled {
-  cursor: default;
-  opacity: 0.52;
-}
-
-.build-chat-option[aria-pressed='true'] {
-  border-color: var(--aqua-b);
-  background: color-mix(in srgb, var(--aqua-b) 14%, transparent);
-  opacity: 1;
-}
-
-.command-option-media {
-  position: relative;
+.command-option-group audio {
   display: block;
   width: 100%;
-  overflow: hidden;
-  aspect-ratio: 16 / 10;
-  background: var(--night);
-}
-
-.build-chat-option .command-option-media {
-  padding: 0;
-}
-
-.command-option-media img,
-.command-option-media video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.command-option-label {
-  display: block;
-  font: 700 15px/1.15 var(--display);
-}
-
-.command-recommended {
-  display: block;
-  color: var(--aqua-b);
-  font-size: 11px;
-  font-weight: 800;
+  min-width: 0;
 }
 
 @media (max-width: 600px) {

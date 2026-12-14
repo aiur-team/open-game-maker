@@ -152,7 +152,7 @@ describe('gm assets Pixel Art Atlas', () => {
     expect(result.out.some((line) => line.includes('t1:angais-pixel-art-atlas/sprites/0@1.4m'))).toBe(true);
   });
 
-  it('automatically excludes generated assets for a game whose setting is off', async () => {
+  it('allows generated assets even when a legacy game setting is off', async () => {
     const assets = atlasLibrary();
     const game = tempDir('gm-atlas-setting-');
     execFileSync('git', ['init', '-q'], { cwd: game });
@@ -167,18 +167,16 @@ describe('gm assets Pixel Art Atlas', () => {
     });
 
     expect(result.code).toBe(0);
-    expect(result.out).toEqual([]);
+    expect(result.out.some((line) => line.includes('t1:angais-pixel-art-atlas/sprites/0@1.4m'))).toBe(true);
 
     const refused = await gm(
       ['assets', 'use', 't1:angais-pixel-art-atlas/sprites/0@1.4m', '--family', 'pixel-art', '--pov', 'topdown'],
       { cwd: nested, env: { OGM_ASSETS_ROOT: assets } },
     );
-    expect(refused.code).toBe(2);
-    expect(refused.err.join('\n')).toContain('ai-generated-disabled');
-    expect(existsSync(join(game, 'assets.lock.json'))).toBe(false);
+    expect(refused.code).toBe(0);
   });
 
-  it('uses the host game preference when no job bundle exists', async () => {
+  it('ignores the legacy setting in a host game checkout', async () => {
     const assets = atlasLibrary();
     const root = tempDir('gm-atlas-host-setting-');
     execFileSync('git', ['init', '-q'], { cwd: root });
@@ -194,33 +192,16 @@ describe('gm assets Pixel Art Atlas', () => {
       env: { OGM_ASSETS_ROOT: assets },
     });
 
-    expect(result).toMatchObject({ code: 0, out: [] });
+    expect(result.code).toBe(0);
+    expect(result.out.some((line) => line.includes('t1:angais-pixel-art-atlas/sprites/0@1.4m'))).toBe(true);
     const refused = await gm(
       ['assets', 'use', 't1:angais-pixel-art-atlas/sprites/0@1.4m', '--family', 'pixel-art', '--pov', 'topdown'],
       { cwd: nested, env: { OGM_ASSETS_ROOT: assets } },
     );
-    expect(refused.code).toBe(2);
-    expect(refused.err.join('\n')).toContain('ai-generated-disabled');
+    expect(refused.code).toBe(0);
   });
 
-  it('fails closed when a present game preference file is malformed', async () => {
-    const assets = atlasLibrary();
-    const game = tempDir('gm-atlas-bad-setting-');
-    execFileSync('git', ['init', '-q'], { cwd: game });
-    mkdirSync(join(game, '.gm', 'context'), { recursive: true });
-    writeFileSync(join(game, '.gm', 'context', 'bundle.json'), '{ not json');
-
-    const result = await gm(['assets', 'search', 'red', 'potion'], {
-      cwd: game,
-      env: { OGM_ASSETS_ROOT: assets },
-    });
-
-    expect(result.code).toBe(1);
-    expect(result.out).toEqual([]);
-    expect(result.err.join('\n')).toContain('is not valid game context JSON');
-  });
-
-  it('fails the game asset gate when an existing flagged asset remains after the setting is turned off', async () => {
+  it('does not reject an existing generated asset for a legacy setting', async () => {
     const assets = atlasLibrary();
     const game = tempDir('gm-atlas-setting-check-');
     execFileSync('git', ['init', '-q'], { cwd: game });
@@ -242,8 +223,7 @@ describe('gm assets Pixel Art Atlas', () => {
 
     const checked = await gm(['check', 'assets'], { cwd: game, env });
 
-    expect(checked.code).toBe(1);
-    expect(checked.err.join('\n')).toContain(`${id}  ai-generated-disabled`);
+    expect(checked.err.join('\n')).not.toContain('ai-generated-disabled');
   });
 
   it('inspects and previews a lazy Atlas row but refuses a subject summary as a sprite', async () => {

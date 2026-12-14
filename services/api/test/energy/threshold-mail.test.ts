@@ -76,6 +76,22 @@ describe('resource threshold email', () => {
     sqlite.close();
   });
 
+  // Kevin got 28 "Minerals is 95% used" mails in a day: aiur reports one reset with new milliseconds on every reading.
+  it('sends one mail per reset period when the reported reset time jitters between readings', async () => {
+    const { db, sqlite } = openDb(':memory:');
+    migrate({ sqlite });
+    db.insert(schema.allowedUsers)
+      .values([{ email: 'admin@example.com', role: 'admin', addedBy: 'env', addedAt: '2026-01-01' }])
+      .run();
+    const send = vi.fn().mockResolvedValue({ id: 'mail' });
+    for (const resetsAt of ['2026-12-04T01:00:00.009Z', '2026-12-04T01:00:00.330Z', '2026-12-04T01:00:41.818Z']) {
+      await sendResourceThresholdMail(db, { send }, [resource({ resetsAt })]);
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+    await sendResourceThresholdMail(db, { send }, [resource({ resetsAt: '2026-12-11T01:00:00.120Z' })]);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it('continues to other admins and resources when one address fails, then retries only the failed mail', async () => {
     const { db, sqlite } = openDb(':memory:');
     migrate({ sqlite });

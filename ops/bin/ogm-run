@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'usage: ogm-run <api|review-watchdog|rooms|games|commit|voice-host|intake|drive-sync|aiur|backup|core-bump> [slug]\n' >&2
+  printf 'usage: ogm-run <api|review-watchdog|rooms|games|commit|voice-host|intake|drive-sync|mock-broker|aiur|backup|core-bump> [slug]\n' >&2
   exit 64
 }
 
@@ -85,6 +85,11 @@ case "$name" in
       placeholder drive-sync 'waiting for Drive setup'
     fi
     exec "$worker_dir/.venv/bin/python" -I "$worker_dir/drive_sync.py" run
+    ;;
+  mock-broker)
+    [[ -n ${MOCK_LIBRARY:-} && -d $MOCK_LIBRARY/packs ]] && command -v python3 >/dev/null 2>&1 ||
+      placeholder mock-broker 'waiting for MOCK_LIBRARY (~/.config/ogm/env/mock-broker.env)'
+    exec python3 -I "$OGM_REPO/services/mock-broker/mock_broker.py"
     ;;
   aiur)
     [[ $# -eq 1 && -n ${1:-} ]] || usage

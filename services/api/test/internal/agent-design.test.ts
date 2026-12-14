@@ -12,14 +12,9 @@ describe('agent design snapshot', () => {
     const deps = makeDeps();
     const now = new Date('2026-11-01T00:00:00Z');
     deps.db
-      .insert(schema.families)
-      .values({ id: ids.family, name: 'F', ownerUserId: ids.creator, createdAt: now.toISOString() })
-      .run();
-    deps.db
       .insert(schema.games)
       .values({
         id: ids.game,
-        familyId: ids.family,
         ownerId: ids.creator,
         slug: 'castle',
         title: 'Castle',

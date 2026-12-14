@@ -43,6 +43,12 @@ const issues = {
     body: 'The inventory grid and item menus, in the game UI kit.',
     labels: labels('game:dusk', 'role:visual', 'feature:dusk'),
   },
+  80: {
+    number: 80,
+    title: 'Cave ambience loop',
+    body: 'Dripping water and wind for the cave.',
+    labels: labels('game:dusk', 'role:audio'),
+  },
   70: { number: 70, title: 'Loose ticket', body: 'No game label.', labels: labels('role:visual') },
 };
 const comments = {
@@ -79,6 +85,7 @@ const comments = {
     },
   ],
   60: [],
+  80: [],
 };
 const REPO = 'https://api.github.com/repos/owner/games';
 const pulls = [
@@ -144,11 +151,15 @@ const decisions = [
   },
 ];
 
-function fixture() {
+function fixture(inventory: 'root' | 'game' = 'root') {
   const root = tempDir('gm-context-');
   execFileSync('git', ['init', '-q'], { cwd: root });
   mkdirSync(join(root, 'docs', 'dusk'), { recursive: true });
-  writeFileSync(join(root, 'docs', 'dusk', 'decisions.json'), JSON.stringify(decisions));
+  mkdirSync(join(root, 'games', 'dusk', 'docs'), { recursive: true });
+  /* #1964: a game-local inventory wins over a stale root one. */
+  writeFileSync(join(root, 'docs', 'dusk', 'decisions.json'), inventory === 'root' ? JSON.stringify(decisions) : '[]');
+  if (inventory === 'game')
+    writeFileSync(join(root, 'games', 'dusk', 'docs', 'decisions.json'), JSON.stringify(decisions));
   mkdirSync(join(root, 'games', 'dusk', 'review', '40', 'kit'), { recursive: true });
   writeFileSync(join(root, 'games', 'dusk', 'review', '40', 'kit', 'compose.py'), '');
   writeFileSync(join(root, 'games', 'dusk', 'review', '40', 'kit', 'ground.png'), '');
@@ -227,6 +238,13 @@ describe('gm context', () => {
     expect(text).not.toContain('swatch-a.png');
   });
 
+  it('reads an answered decision from the game-local inventory before the root one', async () => {
+    const { root, env } = fixture('game');
+    const result = await gm(['context', '60'], { cwd: root, env });
+    expect(result.code).toBe(0);
+    expect(result.out.join('\n')).toContain('Decision `ui-kit` (#16): Which UI kit? → "Leather journal"');
+  });
+
   it('writes the block into the workspace gm-core skill once, so the dispatched prompt inlines it', async () => {
     const { root, env } = fixture();
     const skill = join(root, '.claude', 'skills', 'gm-core', 'SKILL.md');
@@ -281,6 +299,77 @@ describe('gm context', () => {
     expect(text).not.toContain('#40 Biome direction');
     expect((await gm(['context', '70', '--inject', '.claude/skills'], { cwd: root, env })).code).toBe(2);
     expect(readFileSync(skill, 'utf8')).toBe('# Game Maker core\n');
+  });
+
+  /*
+   * Core #1476: UI tickets rebuilt buttons and panels the game already had (Blobs' gem-button, Goblin Cellar's states
+   * sheet). A game's declared UI library must reach every UI-building worker's prompt, and only theirs.
+   */
+  const library = (root: string, value: unknown) => {
+    mkdirSync(join(root, 'games', 'dusk', 'design'), { recursive: true });
+    writeFileSync(join(root, 'games', 'dusk', 'design', 'ui-library.json'), JSON.stringify(value));
+  };
+
+  it("gives a UI ticket the game's UI library with its gallery, sources and components", async () => {
+    const { root, env } = fixture();
+    library(root, {
+      gallery: 'design/ui/States.dc.html',
+      sources: ['src/ui/kit.css', 7],
+      components: ['button', 'panel'],
+    });
+    const result = await gm(['context', '60'], { cwd: root, env });
+    expect(result.code).toBe(0);
+    const text = result.out.join('\n');
+    expect(text).toContain('## Game UI library');
+    expect(text).toContain('`games/dusk/design/ui-library.json`');
+    expect(text).toContain('- Gallery: games/dusk/design/ui/States.dc.html');
+    expect(text).toContain('- Sources: games/dusk/src/ui/kit.css\n');
+    expect(text).toContain('- Components: button, panel');
+    /* The related work still comes first. */
+    expect(text.indexOf('Decision `ui-kit`')).toBeLessThan(text.indexOf('## Game UI library'));
+
+    const json = await gm(['context', '60', '--json'], { cwd: root, env });
+    const lines = json.out.map((line) => JSON.parse(line) as { kind: string; gallery?: string });
+    expect(lines.at(-1)).toMatchObject({ kind: 'ui-library', gallery: 'games/dusk/design/ui/States.dc.html' });
+  });
+
+  it('injects the UI library even when no approved work relates, and leaves it out of a non-UI ticket', async () => {
+    const { root, env } = fixture();
+    library(root, { gallery: 'design/ui/States.dc.html' });
+    const skill = join(root, '.claude', 'skills', 'gm-core', 'SKILL.md');
+    mkdirSync(join(skill, '..'), { recursive: true });
+    writeFileSync(skill, '# Game Maker core\n');
+    const ui = {
+      ...issues[60],
+      number: 81,
+      title: 'Settings sheet',
+      body: 'A quiet settings sheet.',
+      labels: labels('game:dusk', 'role:ui', 'feature:dusk'),
+    };
+    writeFileSync(
+      join(root, 'gh.json'),
+      JSON.stringify({ issues: { ...issues, 81: ui }, comments: { ...comments, 81: [] }, pulls, repo: REPO }),
+    );
+    expect((await gm(['context', '81', '--inject', '.claude/skills'], { cwd: root, env })).code).toBe(0);
+    expect(readFileSync(skill, 'utf8')).toContain('- Gallery: games/dusk/design/ui/States.dc.html');
+    expect(readFileSync(skill, 'utf8')).toContain('## UI review');
+    expect(readFileSync(skill, 'utf8')).toContain('Impeccable:');
+
+    const audio = await gm(['context', '80'], { cwd: root, env });
+    expect(audio.code).toBe(0);
+    expect(audio.out.join('\n')).not.toContain('UI library');
+  });
+
+  it('skips a UI library without a gallery and still lists the related work', async () => {
+    const { root, env } = fixture();
+    library(root, { components: ['button'] });
+    const result = await gm(['context', '60'], { cwd: root, env });
+    expect(result.code).toBe(0);
+    expect(result.err.join('\n')).toContain(
+      'skipped games/dusk/design/ui-library.json: it needs to be JSON with a "gallery" path',
+    );
+    expect(result.out.join('\n')).not.toContain('UI library');
+    expect(result.out.join('\n')).toContain('Decision `ui-kit` (#16)');
   });
 
   it('refuses a ticket that belongs to no game', async () => {
@@ -347,6 +436,37 @@ describe('related work helpers', () => {
       }).map((item) => (item.kind === 'decision' ? item.id : item.kind));
     expect(ids(['game:dusk', 'role:visual'])).toEqual(['ui-kit']);
     expect(ids(['game:dusk', 'role:audio'])).toEqual([]);
+  });
+
+  it('leaves out a decision that shares one word or only the game name (core #2224: music picks in a shield ticket)', () => {
+    const pick = (id: string, question: string) => ({
+      id,
+      question,
+      options: [{ label: 'A' }],
+      status: 'answered',
+      answer: 'A',
+      answered_at: '2026-12-01T00:00:00Z',
+    });
+    const ids = rank({
+      target: {
+        number: 1525,
+        title: 'Goblin Cellar: player shield with hold-to-block',
+        body: 'Hold to raise the shield in combat; blocked hits push the goblin back.',
+        labels: ['game:goblin-cellar'],
+      },
+      candidates: [],
+      history: new Map(),
+      decisions: [
+        pick('audio-combat-music-cut', 'How should the fight music sound?'),
+        pick('goblin-cellar-title', 'Which goblin cellar title?'),
+        pick('shield-block-hold', 'How long is the shield hold?'),
+      ],
+      screens: [{ name: 'combat-hud', target: 'review/9/hud.png' }],
+      folders: () => ({ media: [], generators: [] }),
+      gamePrefix: '',
+      limit: 5,
+    }).map((item) => (item.kind === 'decision' ? item.id : item.kind));
+    expect(ids).toEqual(['shield-block-hold']);
   });
 
   it('removes the block when nothing relates', () => {

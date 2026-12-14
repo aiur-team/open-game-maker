@@ -69,9 +69,25 @@ window.__gm = {
     draw();
   },
   probes() {
-    return { tick: Math.round(t / stepMs), alive: true, ...(lastAction ? { lastAction } : {}) };
+    return {
+      tick: Math.round(t / stepMs),
+      alive: true,
+      ...(lastAction ? { lastAction } : {}),
+      /* A pacing slice: one death a second, a reward every half second, the run's seed. */
+      ...(q.has('scenario')
+        ? {
+            scenario: q.get('scenario'),
+            seed: Number(q.get('seed')),
+            deaths: Math.floor(t / 1000),
+            rewards: Math.floor(t / 500),
+            t: Math.round(t),
+          }
+        : {}),
+    };
   },
 };
 if (q.has('noRestore')) delete window.__gm.restore;
+/* As the SDK does: the scenario that started, null when the build declares none by that name. */
+if (q.has('scenario')) window.__gmScenario = q.get('scenario') === 'missing' ? null : q.get('scenario');
 draw();
 postMessage('stub-ready', '*');

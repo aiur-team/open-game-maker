@@ -9,10 +9,12 @@ spec: {"mesh": glb, "rotz": deg, "motion": {"kind": "kaykit"|"bvh"|"handkey"|"no
        "frames": [f0, f1] | "auto", "loop": true, "foot_ik": true, "clip": "walk"|"attack"},
        "weapon": {"path": glb, "bone": "hand.R", "length": 0.3, "spin": deg, "pitch": deg, "roll": deg}}
        With "rigged" (rigged.py) the body arrives rigged: no fit, no retarget.py, no stance, no IK.
-keys: rows=1,2 (sheet rows E=0 SE=1 S=2 ...)  frames=15  cell=128  height_px=43  origin_row=88  engine=cycles|workbench
+keys: rows=1,2 (sheet rows E=0 SE=1 S=2 ...)  frames=15  cell=128  height_px=43 (hero_px)  ref_height=<the pack's;
+      required, ../pixel_scale.py>  fit=0 (1: fit the rest pose to height_px instead; recorded)
+      origin_row=88  engine=cycles|workbench
       samples=32 supersample=1 threads=6 filter=1.5 (Cycles pixel filter width; 0.01: no anti-aliasing, finish C)
 Camera, light and scale match gpu_bake_rig.py: orthographic, 60 deg from vertical, yaw 45; the rig's rest pose in the
-S view is scaled to height_px. Writes raw_<row>_<col>.png, feet.json (screen px of each foot's heel and ball per
+S view is scaled so the pack's ref_height stands height_px tall (fit=1: the rig itself does). Writes raw_<row>_<col>.png, feet.json (screen px of each foot's heel and ball per
 frame, scored by score_cell.py), fit.json (landmarks, skinning report, retarget report) and render.json.
 """
 import json
@@ -31,10 +33,12 @@ import fit_rig  # noqa: E402
 import retarget  # noqa: E402
 import rigged  # noqa: E402
 import albedo_frames  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pixel_scale import pack_scale  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, SPEC = argv[0], json.load(open(argv[1]))
-P = {'rows': '1,2', 'frames': 15, 'cell': 128, 'height_px': 43.0, 'origin_row': 88.0, 'engine': 'cycles',
+P = {'rows': '1,2', 'frames': 15, 'cell': 128, 'height_px': 43.0, 'ref_height': 0.0, 'fit': 0.0, 'origin_row': 88.0, 'engine': 'cycles',
      'samples': 32, 'supersample': 1, 'threads': 6, 'filter': 1.5, 'sun_elev': 55.0, 'sun_az': -60.0, 'sun_energy': 4.0, 'sky': 0.35,
      'mask': 0.0, 'mask_only': 0.0, 'albedo': 0.0, 'blade_only': 0.0, 'mask_s': 0.16, 'mask_v': 0.5}
 for kv in argv[2:]:
@@ -317,7 +321,8 @@ def main():
         me = ev.to_mesh()
         ys += [world_to_camera_view(sc, sc.camera, ev.matrix_world @ v.co).y for v in me.vertices if o is ob]
         ev.to_mesh_clear()
-    s = P['height_px'] / ((max(ys) - min(ys)) * CELL)
+    fit = P['fit'] or (P['blade_only'] and not P['ref_height'])  # blade.py measures direction only: no pack scale needed
+    s = P['height_px'] / ((max(ys) - min(ys)) * CELL) if fit else pack_scale(P['height_px'], P['ref_height'], UNIT_PX)
     root.scale = (s, s, s)
     rig.data.pose_position = 'POSE'
     os.makedirs(OUT, exist_ok=True)

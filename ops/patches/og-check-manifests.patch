@@ -1,0 +1,7 @@
+--- og-local-ci.sh
++++ og-local-ci.sh
+@@ -47,1 +47,4 @@
++# Staged-manifest gate (core #2028): every asset manifest gm publish stages must parse, offline, with the stack gm that ogm-publish runs. Fails closed if that gm lacks the check.
++GM_STACK="$HOME/ogm-stack/packages/gm-cli/dist/index.js"
++if [ $r = 0 ]; then if [ ! -f "${GM_STACK%/index.js}/commands/check/manifests.js" ]; then echo "== manifests: $GM_STACK has no check manifests; rebuild the stack"; r=1; else for g in "$W"/games/*/; do [ -f "$g/package.json" ] || continue; echo "== manifests $(basename "$g")"; (cd "$g" && node "$GM_STACK" check manifests) > /tmp/og-ci-$P-manifests.log 2>&1 || r=1; tail -8 /tmp/og-ci-$P-manifests.log; done; fi; fi
+ # Blank-build gate (core #776/#779): every game whose build made a dist must boot to a non-blank, ready frame. Skipped until the vendored gm has `check boot`.

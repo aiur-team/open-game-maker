@@ -10,66 +10,6 @@
   color: var(--games-hi);
 }
 
-.games-spotlight {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(340px, 3.6fr) minmax(0, 8.4fr);
-  align-items: center;
-  gap: 40px;
-  min-height: 0;
-  padding: 84px max(12px, var(--safe-r)) 56px max(96px, calc(var(--safe-l) + 80px));
-  overflow: hidden;
-}
-
-.games-spotlight::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: transparent;
-  content: '';
-  pointer-events: none;
-}
-
-.games-spotlight-copy {
-  display: grid;
-  min-width: 0;
-  container-type: inline-size;
-  gap: 16px;
-  align-content: center;
-}
-
-.games-spotlight h1 {
-  position: relative;
-  max-width: 14ch;
-  padding-bottom: 16px;
-  margin: 0;
-  color: var(--games-hi);
-  font: 700 clamp(36px, min(4.4vw, 13cqi), 64px) / 1.05 var(--display);
-  overflow-wrap: anywhere;
-  text-shadow: 0 4px 24px var(--shadow-color);
-}
-
-.games-spotlight h1::after {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: min(80%, 420px);
-  height: 6px;
-  border-radius: 99px 0 0 99px;
-  background: var(--yellow-b);
-  clip-path: polygon(0 0, 100% 45%, 100% 55%, 0 100%);
-  content: '';
-}
-
-.games-tagline {
-  max-width: 46ch;
-  margin: 0;
-  color: var(--games-hi);
-  font: 600 20px/28px var(--display);
-  text-wrap: pretty;
-}
-
 .games-tags,
 .games-versions ul {
   display: flex;
@@ -100,129 +40,6 @@
   border-color: var(--aqua-b);
   color: var(--action-primary-text);
   background: var(--aqua-b);
-}
-
-.games-spotlight-job {
-  margin: 0;
-  color: var(--yellow-b);
-  font-weight: 800;
-}
-
-.games-spotlight-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.games-spotlight-actions button,
-.games-close,
-.games-new,
-.games-retry button {
-  border: 1.5px solid transparent;
-  color: var(--dark);
-  font-family: var(--display);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.games-spotlight-actions button {
-  min-width: 140px;
-  padding: 12px 24px;
-  border-radius: 999px;
-  font-size: 22px;
-  transition:
-    transform 0.3s var(--games-ease),
-    box-shadow 0.3s var(--games-ease);
-}
-
-.games-play,
-.games-new {
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-  box-shadow: var(--pop-sm);
-}
-
-.games-spotlight-actions .games-edit {
-  border-color: var(--border);
-  background: var(--yellow-b);
-  color: var(--dark);
-  box-shadow: var(--pop-sm);
-}
-
-.games-spotlight-actions button:disabled {
-  cursor: not-allowed;
-  filter: grayscale(0.7);
-  opacity: 0.42;
-  box-shadow: none;
-}
-
-.games-close {
-  position: absolute;
-  z-index: 3;
-  top: 88px;
-  left: max(16px, var(--safe-l));
-  display: grid;
-  width: 50px;
-  height: 50px;
-  padding: 0;
-  place-items: center;
-  border-radius: 50%;
-  border-color: var(--border);
-  background: var(--action-secondary);
-  color: var(--games-hi);
-  transition: transform 0.3s var(--games-ease);
-}
-
-.games-close .icon {
-  display: grid;
-  width: 24px;
-  height: 24px;
-}
-
-.games-close .icon svg {
-  width: 100%;
-  height: 100%;
-}
-
-.games-close:hover {
-  transform: rotate(90deg) scale(1.06);
-}
-
-.games-spotlight-media {
-  position: relative;
-  width: min(100%, calc((80svh - 120px) * 16 / 9));
-  max-height: calc(80svh - 120px);
-  aspect-ratio: 16 / 9;
-  justify-self: center;
-  overflow: hidden;
-  clip-path: polygon(
-    1% 7%,
-    5% 2%,
-    19% 4%,
-    31% 1%,
-    45% 3%,
-    57% 0,
-    72% 4%,
-    87% 1%,
-    99% 5%,
-    97% 22%,
-    100% 36%,
-    97% 53%,
-    100% 69%,
-    97% 86%,
-    99% 97%,
-    82% 99%,
-    67% 96%,
-    49% 100%,
-    34% 97%,
-    16% 100%,
-    2% 96%,
-    4% 78%,
-    0 62%,
-    3% 45%,
-    0 27%
-  );
-  filter: drop-shadow(0 26px 34px var(--shadow-color));
 }
 
 .game-trailer-layer {
@@ -309,13 +126,13 @@
   background: transparent;
 }
 
-.game-cell-exiting .games-spotlight::before {
-  background: transparent;
-}
-
 .game-cell-exiting {
   z-index: 6;
   animation: game-cell-fade-out 300ms var(--games-ease) both;
+}
+
+.game-cell-exiting[data-waiting] {
+  animation-play-state: paused;
 }
 
 @keyframes game-cell-fade-out {
@@ -338,11 +155,48 @@
   color: var(--games-hi);
   text-align: left;
   cursor: pointer;
+  touch-action: pan-y pinch-zoom;
   transition:
     opacity 0.3s var(--games-ease),
     filter 0.3s var(--games-ease),
     box-shadow 0.5s var(--games-ease),
     transform 0.5s var(--games-ease);
+}
+
+/* Ticket 2161: the card leans toward the touch (tilt.ts) and lifts on a deeper shadow. */
+.game-tile.is-tilting {
+  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition:
+    opacity 0.3s var(--games-ease),
+    filter 0.3s var(--games-ease),
+    box-shadow 0.5s var(--games-ease),
+    transform 0.12s ease-out;
+}
+
+.games-screen .game-tile.is-tilting {
+  box-shadow:
+    0 0 0 0.5px var(--control-outline),
+    0 24px 64px -8px var(--shadow-color);
+}
+
+/* Ticket 2282: instead of a zoom, the logo floats toward the pointer over the still cover and eases back on release. */
+.game-tile .game-logo {
+  transition: translate 0.5s var(--games-ease);
+}
+
+.game-tile.is-tilting .game-logo {
+  translate: var(--logo-x) var(--logo-y);
+  transition: translate 0.12s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-tile.is-tilting {
+    transform: none;
+  }
+
+  .game-tile.is-tilting .game-logo {
+    translate: none;
+  }
 }
 
 .game-display-picture {
@@ -480,11 +334,6 @@
 .showcase-tile:has(.game-building-chip) .game-tile-meta strong {
   max-width: 100%;
 }
-.game-cover:has(.game-logo):has(.game-building-chip) .game-logo {
-  top: 40%;
-  max-height: 30%;
-}
-
 @media (orientation: landscape) and (max-height: 540px) {
   .showcase-tile:has(.game-building-chip) .game-tile-meta {
     bottom: 48px;
@@ -495,10 +344,6 @@
   .game-tile:has(.game-building-chip) .game-tag-icons > span {
     width: 24px;
     height: 24px;
-  }
-  .game-cover:has(.game-logo):has(.game-building-chip) .game-logo {
-    top: 24%;
-    max-height: 20%;
   }
 }
 
@@ -539,25 +384,14 @@
   position: fixed;
   z-index: 20;
   right: max(16px, calc(var(--safe-r) + 16px));
-  bottom: max(24px, calc(var(--safe-b) + 16px));
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  min-width: 0;
-  padding: 0;
-  align-items: center;
-  background: var(--yellow-b);
-  border-radius: 999px;
-  font-size: 18px;
-  box-shadow: none;
+  bottom: max(24px, calc(var(--safe-b) + 16px), var(--executor-chat-clearance, 0px));
   transition: transform 0.5s var(--games-ease);
 }
 
 .games-new .plus {
   display: grid;
   width: 16px;
-  height: 1em;
+  height: 18px;
   flex: none;
   place-items: center;
   color: inherit;
@@ -582,13 +416,8 @@
   text-align: center;
 }
 
-.games-retry button {
-  min-height: 44px;
-  padding-inline: 16px;
+.games-retry .ogm-glass-button {
   margin-left: 8px;
-  border-radius: 999px;
-  background: var(--paper-2);
-  color: var(--games-hi);
 }
 .games-ai-switch {
   display: flex;
@@ -614,88 +443,6 @@
 }
 .game-showcase-canvas[data-painted='true'] {
   opacity: 1;
-}
-
-/* One row only: tags past the first row fall into zero-height rows and are clipped (ticket 1287). */
-.games-detail-tags {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 64px);
-  grid-auto-rows: 0;
-  grid-template-rows: auto;
-  gap: 0 12px;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-}
-.games-detail-tags li {
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-  font: 700 12px/16px var(--body);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.games-detail-tags li > span {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  color: var(--tag-color);
-  background: color-mix(in srgb, var(--tag-color) 16%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tag-color) 45%, transparent);
-}
-.games-detail-tags .icon {
-  width: 58%;
-  height: 58%;
-}
-.games-detail-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  min-width: 0;
-  gap: 8px 32px;
-  margin: 0;
-  padding: 16px 0;
-  border-block: 1px solid var(--rule);
-}
-.games-detail-stats dt {
-  color: var(--text-muted);
-  font: 700 12px/16px var(--body);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.games-detail-stats dd {
-  margin: 4px 0 0;
-  font: 700 20px/28px var(--display);
-  white-space: nowrap;
-}
-.games-detail-stats dd span {
-  color: var(--yellow-b);
-}
-@media (max-width: 600px) {
-  .games-detail-tags {
-    grid-template-columns: repeat(auto-fill, 60px);
-    column-gap: 4px;
-  }
-  .games-detail-tags li {
-    font-size: 10px;
-  }
-  .games-detail-tags li > span {
-    width: 36px;
-    height: 36px;
-  }
-  .games-detail-stats {
-    gap: 8px 14px;
-  }
-  .games-detail-stats dt {
-    font-size: 9px;
-  }
-  .games-detail-stats dd {
-    font-size: 14px;
-  }
 }
 
 .showcase-tile .game-tile-meta {
@@ -734,25 +481,7 @@
 .showcase-tile .game-cover::after {
   background: var(--showcase-shade);
 }
-.games-detail-stars {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.games-detail-stars svg {
-  width: 20px;
-  height: 20px;
-}
-.games-detail-stars small {
-  margin-left: 8px;
-  color: var(--text-muted);
-  font: 700 14px var(--display);
-}
-.games-spotlight-media[data-splat='true'] {
-  clip-path: none;
-  mask-size: 100% 100%;
-  mask-repeat: no-repeat;
-}
+
 .games-spotlight-media .game-cover::after {
   display: none;
 }
@@ -800,24 +529,22 @@
   object-fit: cover;
 }
 
-/* A declared logo replaces the title and stays clear of the navigation. */
+/* Reserve the card's tag and metadata bands for controls at every aspect ratio. */
 .game-logo {
   position: absolute;
   z-index: 4;
   left: 50%;
-  top: 50%;
-  width: min(78%, 560px);
-  max-height: 80%;
+  top: 8px;
+  width: min(68%, 440px);
+  height: max(0px, calc(100% - 80px));
   object-fit: contain;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
-.games-edit .icon {
-  display: inline-block;
-  width: 22px;
-  height: 22px;
-  vertical-align: middle;
+/* Building cards lift their metadata above the bottom chip. */
+.game-cover:has(.game-building-chip) .game-logo {
+  height: max(0px, calc(100% - 90px));
 }
 
 .games-loading {
@@ -852,4 +579,11 @@
   .games-loading span {
     animation: none;
   }
+}
+
+.game-demo-pill {
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  bottom: 12px;
 }

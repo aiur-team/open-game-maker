@@ -81,6 +81,12 @@ function addSmallScaleCard(root: string, pack: string, title: string, action?: s
 }
 
 describe('gm assets search in a game repo (R55 family default)', () => {
+  it('does not let all-use searches bypass a game lock', async () => {
+    const context = game('pixel-art');
+    const result = await gm(['assets', 'search', 'orc', '--use', 'all'], context);
+    expect(result.code).not.toBe(0);
+    expect(result.err.join(' ')).toContain('--use all requires an ordinary catalogue search');
+  });
   it("hides another family's cards, keeps style-neutral ones, and logs nothing", async () => {
     const { cwd, env, events } = game('pixel-art');
     const orc = await gm(['assets', 'search', 'orc'], { cwd, env });

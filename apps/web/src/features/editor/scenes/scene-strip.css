@@ -7,34 +7,14 @@
   display: contents;
 }
 
-.scene-strip-toggle {
+.scene-strip-layer > .scene-strip-toggle {
   position: absolute;
   z-index: 3;
   top: calc(var(--safe-t) + 12px);
   left: 12px;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border: 1px solid var(--ink);
-  border-radius: 8px;
-  background: var(--editor-card);
-  color: var(--ink);
 }
 
-.scene-strip-toggle[aria-pressed='true'] {
-  background: var(--action-primary);
-  color: var(--action-primary-text);
-}
-
-.scene-strip-toggle .icon,
-.scene-strip-add .icon {
-  display: grid;
-  width: 24px;
-  height: 24px;
-}
-
-.scene-strip {
+.scene-strip-layer > .scene-strip {
   --chip-w: 76px;
   --chip-h: 64px;
   /* Dark glass over the game, as in the approved strip; the edit page's light theme remaps --ink and --paper-2. */
@@ -57,12 +37,7 @@
   overflow-x: auto;
   scrollbar-width: none;
   scroll-snap-type: x mandatory;
-  border: 1px solid var(--rule);
   border-radius: 24px;
-  background: color-mix(in srgb, var(--night) 82%, transparent);
-  box-shadow: var(--pop);
-  -webkit-backdrop-filter: var(--glass);
-  backdrop-filter: var(--glass);
   transition:
     transform 0.25s,
     opacity 0.25s;
@@ -83,20 +58,8 @@
   scroll-snap-align: start;
 }
 
-.scene-strip-add:disabled {
-  opacity: 0.4;
-}
-
-.scene-strip-add {
-  display: grid;
-  place-items: center;
+.scene-strip > .scene-strip-add {
   align-self: center;
-  width: 48px;
-  height: 48px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--paper-2);
-  color: var(--ink);
 }
 
 .scene-chip {
@@ -179,7 +142,7 @@
 }
 
 @media (max-height: 500px) {
-  .scene-strip {
+  .scene-strip-layer > .scene-strip {
     --chip-w: 64px;
     --chip-h: 44px;
   }
@@ -193,8 +156,6 @@
   }
 }
 
-.scene-strip-toggle .icon svg,
-.scene-strip-add .icon svg,
 .scene-chip-who .icon svg {
   width: 100%;
   height: 100%;

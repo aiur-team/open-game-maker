@@ -17,7 +17,7 @@ vi.mock('../../src/review-rounds/tracks.js', () => ({
   ],
 }));
 
-it('does not close a shared ticket until every committed first phase is approved', async () => {
+it('leaves a shared ticket open after all committed first phases are approved', async () => {
   const deps = makeDeps();
   seedDesignGame(deps);
   deps.db
@@ -54,6 +54,7 @@ it('does not close a shared ticket until every committed first phase is approved
     answerRound(deps.db, GAME, id, { verdict: 'approved', notes: null, source: 'command', at: '2026-01-01T01:00:00Z' });
   };
   const issues = {
+    held: vi.fn().mockResolvedValue(false),
     legacyStarted: vi.fn(),
     integrated: vi.fn(),
     setFidelity: vi.fn(),
@@ -70,5 +71,5 @@ it('does not close a shared ticket until every committed first phase is approved
   expect(issues.close).not.toHaveBeenCalled();
   add('sound-round', 'sound', 'cue', 'sound');
   await sync();
-  expect(issues.close).toHaveBeenCalledOnce();
+  expect(issues.close).not.toHaveBeenCalled();
 });

@@ -1,18 +1,21 @@
 import { extname, dirname } from 'node:path';
 
+import { collectionParts } from '@ogm/asset-cards/lock-entry';
 import type { AssetsLock, CacheEntryKind, Tier } from '@ogm/contracts';
 
-import { collectionParts, entrySource, resolveEntry, type Locations } from '../../../resolve.js';
+import { MODEL_EXTENSIONS } from '../../../packs/identify.js';
+import { entrySource, resolveEntry, type Locations } from '../../../resolve.js';
 import { inspectGltf } from './gltf.js';
 import { slugFromId } from './files.js';
 import type { BuildFailure, BuildItem, BuildJob } from './types.js';
 
-const MODEL = new Set(['.glb']);
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const AUDIO = new Set(['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.aac']);
 const FONT = new Set(['.ttf', '.otf', '.woff', '.woff2']);
 
 function recipe(kind: BuildJob['kind'], tiers: Tier[], items: BuildItem[]): Record<string, unknown> {
+  // Mini resolves sprite sheets by lock path even when the primary is the only input file.
+  const miniImage = kind === 'image' && tiers.includes('mini');
   return {
     version: 2,
     kind,
@@ -21,9 +24,17 @@ function recipe(kind: BuildJob['kind'], tiers: Tier[], items: BuildItem[]): Reco
       id: item.entry.id,
       license: item.entry.license,
       rights: item.entry.rights,
+      ...(miniImage ? { path: item.entry.path } : {}),
       ...(item.meta === undefined ? {} : { meta: item.meta }),
     })),
     tools: { gltfTransform: '4.5.1', meshoptimizer: '1.3.0', sharp: '0.35.5', ffmpeg: 'libmp3lame-q4' },
+    ...(kind === 'audio'
+      ? {
+          audioNormalization: items.some((item) => cacheKind(kind, item) === 'sfx')
+            ? { algorithm: 'peak-v1', targetDbfs: -1.5, maxBoostDb: 24 }
+            : { algorithm: 'loudnorm', targetLufs: -16, truePeakDb: -1.5 },
+        }
+      : {}),
   };
 }
 
@@ -37,6 +48,8 @@ function cacheKind(kind: BuildJob['kind'], item: BuildItem): CacheEntryKind {
       : 'texture';
   }
   if (/(?:^|[/_-])(?:voice|dialogue)(?:$|[/_.-])/.test(hint)) return 'voice';
+  /* A lock entry in a `music` lazy group is music whatever its file is named: an editor-picked card (#2341) streams. */
+  if (/^lazy:music(?:$|-)/.test(item.entry.phase ?? '')) return 'music';
   if (/(?:^|[/_-])(?:music|loop|loops|soundtrack)(?:$|[/_.-])/.test(hint)) return 'music';
   return 'sfx';
 }
@@ -56,22 +69,25 @@ export async function planBuild(
   tiers: Tier[],
   cacheDir: string | null,
   locations: Locations,
+  options: { lod?: boolean } = {},
 ): Promise<{ jobs: BuildJob[]; failures: BuildFailure[] }> {
   const jobs: BuildJob[] = [];
   const failures: BuildFailure[] = [];
   const modelItems: BuildItem[] = [];
+  const modelTiers = tiers.filter((tier) => tier !== 'mini');
 
   for (const entry of lock.assets) {
+    const extension = extname(entry.path).toLowerCase();
+    if (modelTiers.length === 0 && MODEL_EXTENSIONS.has(extension.slice(1))) continue;
     const resolution = await resolveEntry(entry, locations);
     if (!resolution.ok) {
       failures.push({ id: entry.id, message: `${resolution.detail}. Try: ${resolution.fix}` });
       continue;
     }
     const source = resolution.primary;
-    const extension = extname(entry.path).toLowerCase();
     const meta = entry.meta;
     const item: BuildItem = { entry, source, ...(meta === undefined ? {} : { meta }) };
-    if (MODEL.has(extension)) {
+    if (extension === '.glb') {
       try {
         const inspected = await inspectGltf(source, cacheDir);
         modelItems.push({ ...item, facts: inspected.facts, sourceHash: inspected.sourceHash });
@@ -114,8 +130,10 @@ export async function planBuild(
         cacheKind: 'model',
         slug: slugFromId(item.entry.id),
         items: [item],
-        tiers,
-        recipe: recipe('model', tiers, [item]),
+        tiers: modelTiers,
+        /* `lod` changes the cache key so a build cached without LOD files is not reused for --lod. */
+        recipe: { ...recipe('model', modelTiers, [item]), ...(options.lod ? { lod: true } : {}) },
+        ...(options.lod ? { lod: true } : {}),
       });
       continue;
     }
@@ -132,8 +150,8 @@ export async function planBuild(
       cacheKind: 'model',
       slug: kitFolder(items[0]!).split('/').at(-1) ?? 'kit',
       items: sortedItems,
-      tiers,
-      recipe: recipe('kit', tiers, sortedItems),
+      tiers: modelTiers,
+      recipe: recipe('kit', modelTiers, sortedItems),
     });
   }
 

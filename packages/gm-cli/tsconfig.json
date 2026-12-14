@@ -9,6 +9,7 @@
     { "path": "../config" },
     { "path": "../aiur-client" },
     { "path": "../sdk" },
+    { "path": "../host" },
     { "path": "../contracts" },
     { "path": "../design-log" },
     { "path": "../asset-cards" },

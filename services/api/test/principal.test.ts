@@ -10,7 +10,6 @@ import { INTERNAL_TOKEN, JOB_SECRET, makeDeps } from './helpers.js';
 const ids = {
   jobId: 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
   gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01',
-  familyId: 'f_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e02',
 };
 
 function setup() {
@@ -62,7 +61,6 @@ describe('principal seam', () => {
       kind: 'user',
       userId: 'u1',
       displayName: 'User One',
-      familyId: 'f1',
       platformRole: 'none',
       capability: 'creator',
     } as const;

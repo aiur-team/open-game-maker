@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Versions</title>
+<link rel="stylesheet" href="./glass.css">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+.v{flex-direction:column;align-items:stretch;gap:10px;padding:10px}
+.v .hd{display:flex;align-items:center;gap:12px}
+.v img{width:84px;height:56px;border-radius:12px;object-fit:cover;flex:none}
+.v .acts{display:flex;gap:8px}
+/* Publish lives inside Versions (core #1639, Kevin 2026-11-29): who can play and the home card on top, then each
+   version with its own Publish, Unpublish or Roll back. */
+.grp{display:flex;flex-direction:column;gap:2px}
+.grp .row{border-radius:4px}.grp .row:first-child{border-radius:18px 18px 4px 4px}.grp .row:last-child{border-radius:4px 4px 18px 18px}</style>
+</head>
+<body>
+<div class="g phone">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top">
+<a class="orb sm" href="AccessEntry.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="h1" style="font-size:26px;line-height:40px">Versions</h1>
+</div>
+<div style="position:absolute;inset:76px 14px 0;display:flex;flex-direction:column;gap:16px;overflow:hidden">
+<div class="sec"><div class="cap">Publish</div>
+<div class="seg" role="group" aria-label="Who can play"><button aria-pressed="false">Only me</button><button aria-pressed="true">Invited</button><button aria-pressed="false">Everyone</button></div>
+<div class="grp">
+<div class="row"><span class="pill soon">Coming soon</span><span class="t grow" style="font-size:16px">Card on home</span><button class="switch" role="switch" aria-checked="false" aria-label="Coming soon card"></button></div>
+<div class="row"><span class="t grow" style="font-size:16px">Publish after QA passes</span><button class="switch" role="switch" aria-checked="true" aria-label="Publish after QA passes"></button></div>
+</div></div>
+<div class="sec"><div class="cap">Versions</div>
+<div class="row v"><div class="hd"><img src="../../assets-local/review/design-ogm-glass/img/land-bg.jpg" alt=""><div class="grow"><div class="t">v15</div><div class="s">Forest road, warmer torches</div></div><span class="pill work">Testing</span></div><div class="acts"><a class="btn go sm" href="PlayView.html" style="flex:1">Play</a><button class="btn info sm" style="flex:1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"></path></svg>Publish</button></div></div>
+<div class="row v" style="border-color:rgba(148,215,66,.5)"><div class="hd"><img src="../../assets-local/review/design-ogm-glass/img/play-bg.jpg" alt=""><div class="grow"><div class="t">v14</div><div class="s">makeopen.games/blobs · Mon 10:12</div></div><span class="pill done">Live</span></div><div class="acts"><a class="btn go sm" href="PlayView.html" style="flex:1">Play</a><button class="btn ghost sm" style="flex:1">Unpublish</button></div></div>
+<div class="row v"><div class="hd"><img src="../../assets-local/review/design-ogm-glass/img/dusk.jpg" alt=""><div class="grow"><div class="t">v13</div><div class="s">Three caves</div></div><span class="pill wait">Kept</span></div><div class="acts"><a class="btn go sm" href="PlayView.html" style="flex:1">Play</a><button class="btn sm" style="flex:1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg>Roll back</button></div></div>
+<div class="row"><span class="t grow" style="font-size:16px">v12 · v11 · v10</span><span class="s">History only</span></div>
+</div>
+</div>
+</div>
+<script src="fallback.js"></script>
+</body>
+</html>

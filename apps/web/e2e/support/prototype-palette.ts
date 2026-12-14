@@ -57,13 +57,6 @@ export const prototypePaletteNormalizationCss = `
   .new-summary {
     background: rgba(255, 255, 255, 0.05) !important;
   }
-  .talk-host .vs {
-    background: rgba(14, 13, 20, 0.7) !important;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4) !important;
-  }
-  .talk-host .caption {
-    background: var(--night-2) !important;
-  }
   .scope-offers button {
     background: rgba(255, 255, 255, 0.06) !important;
   }

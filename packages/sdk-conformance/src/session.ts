@@ -2,7 +2,7 @@ import type { Patch } from '@ogm/contracts/bridge';
 import type { GameManifest, SaveData } from '@ogm/contracts/game';
 import type { Browser, BrowserContext, Frame, Page } from 'playwright';
 
-import type { GameText, OpenOptions, Session, TargetHit } from './types.js';
+import type { GameText, OpenOptions, Session, SuspendObservation, TargetHit } from './types.js';
 
 export const READY_TIMEOUT_MS = 60_000;
 const GLOBAL_NAMES = ['__gm', 'render_game_to_text', 'advanceTime', '__frame', '__ready', '__marks'];
@@ -74,6 +74,25 @@ export class BrowserSession implements Session {
     }
   }
 
+  async tap(step: string): Promise<void> {
+    const at = /^@([\d.]+),([\d.]+)$/u.exec(step);
+    if (at) {
+      const canvas = this.game.locator('canvas').first();
+      const box = await canvas.boundingBox({ timeout: 15_000 });
+      if (!box) throw new Error('game canvas is not visible');
+      await canvas.click({ position: { x: box.width * Number(at[1]), y: box.height * Number(at[2]) } });
+    } else
+      await this.game.getByText(step, { exact: true }).filter({ visible: true }).first().click({ timeout: 15_000 });
+    await this.idle(500);
+  }
+
+  async backShown(): Promise<boolean> {
+    return this.page.evaluate(async () => {
+      await window.__conf.barrier();
+      return window.__conf.back;
+    });
+  }
+
   async advanceTime(ms: number): Promise<void> {
     await this.request('test.advanceTime', { ms });
   }
@@ -110,6 +129,10 @@ export class BrowserSession implements Session {
 
   async pause(): Promise<void> {
     await this.sendAndSettle('lifecycle.pause', {});
+  }
+
+  async suspend(): Promise<SuspendObservation> {
+    return this.page.evaluate(() => window.__conf.suspend());
   }
 
   async resume(): Promise<void> {

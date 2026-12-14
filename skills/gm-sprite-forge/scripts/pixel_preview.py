@@ -1,11 +1,11 @@
 """Preview 3D models through the pack camera and a pixel finish (B, or C): raw | pixel, side by side.
 
-Usage: pixel_preview.py <model|dir> [...] --out <dir> [--dirs S,SE] [--colours 14] [--anim rig.glb] [--ref-height H]
-                        [--group category|none] [--title "Pack"] [--finish B|C [--variant C1|C2|C3|C4] [--ssi ref.png ...]
+Usage: pixel_preview.py <model|dir> [...] --out <dir> [--dirs S,SE,SW] [--colours 14] [--anim rig.glb]
+                        (--pack-card collection.card.json | --ref-height H | --fit) [--hero-px 43] [--group category|none] [--title "Pack"] [--finish B|C [--variant C1|C2|C3|C4] [--ssi ref.png ...]
                         [--cloth-split]]
 Renders every .glb/.gltf/.fbx/.obj (directories recursively; one file per model name, glb > gltf > fbx > obj) with
-pixel_preview_rig.py in one Blender run at pack scale (a character stands 43 px, as the hero bodies; props, weapons
-and tiles at the same world scale). Finish B uses hard alpha (finish.py) and pixel_finish.py with
+pixel_preview_rig.py in one Blender run at pack scale (pixel_scale.py: a character of the pack's ref_height stands
+--hero-px tall; props, weapons and tiles at the same world scale; no ref_height and no --fit is an error). Finish B uses hard alpha (finish.py) and pixel_finish.py with
 14 colours, smoothed, one palette across its directions (B is 8 + 6 cloth colours; with no cloth mask the 14 share one
 palette). Writes raw/ and pixel/ PNGs at 1x, one contact sheet per group (<out>/<group>.png, zoomed, nearest
 neighbour), sheets.json and recipe.json. Never writes into the inputs.
@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from finish import finish  # noqa: E402
 from pixel_finish import pixel_finish  # noqa: E402
 from pixel_finish_c import PRESET, finish_c, load_preset, needs_ssi  # noqa: E402
+from pixel_scale import HERO_PX, MISSING  # noqa: E402
 
 RIG = Path(__file__).with_name('pixel_preview_rig.py')
 EXT = {'.glb': 0, '.gltf': 1, '.fbx': 2, '.obj': 3}
@@ -40,7 +41,7 @@ BG = (54, 58, 62)
 RULES = [
     ('armor', r'helm|armou?r|cape|cloak|boot|glove|gauntlet|pauldron|bracer|hood|hat\b|_hat|mask|belt|chestplate'),
     ('weapons-shields', r'shield'),
-    ('weapons-bows', r'crossbow|bow|arrow|quiver'),
+    ('weapons-bows', r'crossbow|quiver|(?<![a-z])(bows?|arrows?)(?![a-z])'),
     ('weapons-axes', r'axe(?!l)|halberd'),
     ('weapons-hammers', r'hammer|mace|club|maul|flail|fistweapon'),
     ('weapons-swords', r'sword|blade|dagger|knife|sabre|saber|katana|cutlass'),
@@ -153,11 +154,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('inputs', nargs='+', type=Path)
     ap.add_argument('--out', type=Path, required=True)
-    ap.add_argument('--dirs', default='S,SE')
+    ap.add_argument('--dirs', default='S,SE,SW')
     ap.add_argument('--colours', type=int, default=14, help='finish B: 14 (8 + 6 cloth, one palette without a mask)')
     ap.add_argument('--anim', type=Path, help='glb whose idle action poses rigged characters that have none')
+    ap.add_argument('--pack-card', type=Path, help="the pack's collection card: its collection_info.ref_height sets the scale")
     ap.add_argument('--ref-height', type=float, default=0,
-                    help="a character's height in the pack's world units (default: median of the run's characters)")
+                    help="the pack's standard character height in world units, declared (instead of --pack-card)")
+    ap.add_argument('--fit', action='store_true', help='no pack ref_height: fit the run to its own median height')
+    ap.add_argument('--hero-px', type=float, default=HERO_PX, help="the game's gm.lock.json pixel.hero_px")
     ap.add_argument('--group', choices=['category', 'none'], default='category')
     ap.add_argument('--title', help='sheet title prefix (default: the first input folder name)')
     ap.add_argument('--zoom', type=int, default=3)
@@ -171,6 +175,12 @@ def main():
     ap.add_argument('--ssi', nargs='*', type=Path, default=[], help='finish C: pack sprites of the same kind (ssi_tone)')
     ap.add_argument('--cloth-split', action='store_true', help='finish C: white undergarments are their own material')
     a = ap.parse_args()
+    ref_source = 'fit' if a.fit else 'declared' if a.ref_height else None
+    if a.pack_card and not a.fit and not a.ref_height:
+        a.ref_height = json.loads(a.pack_card.read_text()).get('collection_info', {}).get('ref_height', 0)
+        ref_source = str(a.pack_card.resolve())
+    if not a.fit and not a.ref_height > 0:
+        ap.error(MISSING)
     crisp = a.finish == 'C'
     SS = 4
     P = load_preset(a.preset, a.variant) | ({'cloth_split': True} if a.cloth_split else {}) if crisp else None
@@ -192,7 +202,8 @@ def main():
         with open(a.out / 'blender.log', 'w') as log:
             res = subprocess.run(['nice', '-n', '10', a.blender, '-b', '--factory-startup', '--python-use-system-env', '--threads', str(a.threads),
                                   '--python-exit-code', '1', '--python', str(RIG), '--', str(renders), str(jobs),
-                                  f'dirs={a.dirs}', f'ref_height={a.ref_height}', f'samples={a.samples}',
+                                  f'dirs={a.dirs}', f'ref_height={a.ref_height}', f'fit={int(a.fit)}',
+                                  f'height_px={a.hero_px}', f'samples={a.samples}',
                                   f'threads={a.threads}'] + ([f'ss={SS}', 'passes=1'] if crisp else []), stdout=log, stderr=subprocess.STDOUT, env=env)
         if res.returncode:
             sys.exit(f"blender failed (exit {res.returncode}); see {a.out / 'blender.log'}")
@@ -244,7 +255,8 @@ def main():
                    'ssi': [str(p) for p in a.ssi]} if crisp else
                   {'name': 'B', 'colours': a.colours, 'smooth': True, 'hard_alpha': True},
         'camera': 'pack iso (60 deg from vertical, yaw 45), 45.25 px per world unit before scale',
-        'height_px': 43, 'ref_height': render['ref_height'], 'scale': render['scale'], 'dirs': dirs,
+        'hero_px': a.hero_px, 'height_px': a.hero_px, 'ref_height': render['ref_height'], 'ref_height_source': ref_source,
+        'scale': render['scale'], 'dirs': dirs,
         'blender': render['blender'], 'minutes': round((time.time() - t0) / 60, 2),
         'inputs': [str(p.resolve()) for p in a.inputs],
         'skipped': {r['name']: r['error'] for r in recs if 'error' in r},

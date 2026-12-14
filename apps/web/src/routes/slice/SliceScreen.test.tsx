@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MountGameFrameOptions } from '../../features/editor/frame';
@@ -24,6 +24,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       requests.push(String(input));
+      if (String(input).includes('/artifacts/access')) return Response.json({ allowed: true });
       return new Response(JSON.stringify({ rev: 3, buildId: 'build_reviewed', doc: { entities: [] } }), {
         headers: { 'content-type': 'application/json' },
       });
@@ -35,12 +36,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(path: string) {
+function open(path: string, onPlay?: () => void) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[path]}>
+        <Link to="/g/g_blobs/play?build=other">Another build</Link>
         <Routes>
-          <Route path="/g/:gameId/play" element={<SliceScreen />} />
+          <Route path="/g/:gameId/play" element={<SliceScreen onPlay={onPlay} />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -48,6 +50,47 @@ function open(path: string) {
 }
 
 describe('SliceScreen', () => {
+  it.each(['design', 'grant'] as const)(
+    'shows Coming soon for a denied %s request',
+    async (stage) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const grant = String(input).includes('/artifacts/access');
+          if ((stage === 'grant') !== grant) {
+            return Response.json({ rev: 3, buildId: 'build_reviewed', doc: { entities: [] } });
+          }
+          return Response.json({ error: 'coming_soon' }, { status: 403 });
+        }),
+      );
+      open('/g/g_blobs/play');
+      if (stage === 'grant') {
+        const play = await screen.findByRole('button', { name: 'Play' });
+        await waitFor(() => expect(play).toBeEnabled(), { timeout: 10000 });
+        fireEvent.click(play);
+      }
+      expect(await screen.findByRole('status')).toHaveTextContent('Coming soon');
+      expect(mounts).toHaveLength(0);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ error: 'server_error' }, { status: 500 })),
+      );
+      fireEvent.click(screen.getByRole('link', { name: 'Another build' }));
+      expect(await screen.findByRole('status')).toHaveTextContent('The game did not load.');
+    },
+    15000,
+  );
+
+  it('hands the play gesture to the host without mounting a duplicate frame', async () => {
+    const onPlay = vi.fn();
+    open('/g/g_blobs/play?scenario=endless', onPlay);
+    const play = await screen.findByRole('button', { name: 'Play' });
+    expect(play).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
+    await waitFor(() => expect(play).toBeEnabled());
+    fireEvent.click(play);
+    expect(onPlay).toHaveBeenCalledOnce();
+    expect(mounts).toEqual([]);
+  });
   it('plays the linked build in its scenario after one tap', async () => {
     open('/g/g_blobs/play?build=build_reviewed&scenario=endless%2Fwave-3&seed=7');
     const play = await screen.findByRole('button', { name: 'Play' });
@@ -60,6 +103,7 @@ describe('SliceScreen', () => {
     expect(mounts[0]).toMatchObject({
       gameId: 'g_blobs',
       buildId: 'build_reviewed',
+      authenticatedAssets: true,
       mode: 'play',
       params: { scenario: 'endless/wave-3', seed: '7' },
     });

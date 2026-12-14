@@ -3,7 +3,7 @@ import type { DesignDecision } from '@ogm/contracts';
 import type { FeedbackLedger } from '../ledger/index.js';
 
 /**
- * The premise sweep (`skills/gm-new-game-plan/references/answer-routing.md`): every ticket names what it was written
+ * The premise sweep (`skills/gm-new-game/references/answer-routing.md`): every ticket names what it was written
  * from, and a ticket whose premise moved is flagged so the Executor refreshes, closes or reopens it before dispatch.
  * Everything here is deterministic; only the rewrite of a flagged ticket needs a model.
  */

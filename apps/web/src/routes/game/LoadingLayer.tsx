@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
+import { VIEWPORTS, type ViewportId } from '@ogm/contracts/browser';
 
+import { GlassProgress } from '../../components/glass';
 import type { GameFrameState } from '../../features/editor/frame';
 import { Cover } from '../games/Cover';
 import { DisplayImage as ResponsiveImage } from '../games/DisplayImage';
-import type { DisplayImage } from '../games/types';
+import type { DisplayImage, GameSummary } from '../games/types';
 
 type LoadingGame = {
-  familyId: string;
   title: string;
   coverUrl?: string | null;
   logoUrl?: string | null;
-  loadingUrls?: { portrait: string; landscape: string };
-  loadingImages?: { portrait: DisplayImage; landscape: DisplayImage };
+  logoInArt?: boolean;
+  logoStatus?: GameSummary['logoStatus'];
+  loadingUrls?: { portrait?: string; landscape: string };
+  loadingImages?: { portrait?: DisplayImage; landscape: DisplayImage };
+  slotImages?: { loading?: Partial<Record<ViewportId, DisplayImage>> };
   coverImage?: DisplayImage | null;
   logoImage?: DisplayImage | null;
 };
@@ -21,16 +25,35 @@ const FADE_MS = 220;
 
 export function LoadingLayer({
   game,
+  gameId,
+  buildId,
   load,
   firstFrame,
+  metadataReady = true,
 }: {
   game: LoadingGame;
+  gameId?: string;
+  buildId?: string;
   load?: GameFrameState['load'];
   firstFrame?: boolean;
+  metadataReady?: boolean;
 }) {
   const done = load?.done === true && firstFrame === true;
   const [phase, setPhase] = useState<LayerPhase>('visible');
   const [painted, setPainted] = useState(false);
+  const [artStatus, setArtStatus] = useState<'pending' | 'ready' | 'error'>('pending');
+  const art = loadingArt(game);
+  const artKey = Object.entries(art)
+    .map(([viewport, entry]) => `${viewport}:${entry.url ?? entry.image?.sources.webp[0]?.path ?? ''}`)
+    .join('|');
+  const [currentArtKey, setCurrentArtKey] = useState(artKey);
+  if (currentArtKey !== artKey) {
+    setCurrentArtKey(artKey);
+    setArtStatus('pending');
+  }
+  /* Art with the title painted in is shown whole; a separate logo lets every shape crop the art edge to edge. */
+  const cover = !game.logoInArt && fillsBothOrientations(art);
+  const neutral = !metadataReady || (artKey !== '' && (currentArtKey !== artKey || artStatus === 'pending'));
 
   useEffect(() => {
     if (!done) {
@@ -63,38 +86,31 @@ export function LoadingLayer({
   const percent =
     load === undefined || load.total <= 0 ? 0 : Math.round(Math.min(1, Math.max(0, load.loaded / load.total)) * 100);
   return (
-    <div className={`game-loading-layer${done && phase === 'leaving' ? ' is-done' : ''}`}>
+    <div
+      className={`game-loading-layer${cover ? ' is-cover' : ''}${neutral ? ' is-neutral' : ''}${done && phase === 'leaving' ? ' is-done' : ''}`}
+    >
       <div className="game-loading-cover">
         <Cover game={game} />
       </div>
-      {game.loadingUrls && game.loadingImages ? (
-        <ResponsiveLoadingArt urls={game.loadingUrls} images={game.loadingImages} />
-      ) : game.loadingUrls ? (
-        <picture className="game-loading-art">
-          <source media="(orientation: landscape)" srcSet={game.loadingUrls.landscape} />
-          <img src={game.loadingUrls.portrait} alt="" fetchPriority="high" />
-        </picture>
-      ) : null}
+      {artKey !== '' && (
+        <>
+          {cover ? null : <ResponsiveLoadingArt art={art} gameId={gameId} buildId={buildId} fill />}
+          <ResponsiveLoadingArt art={art} gameId={gameId} buildId={buildId} onStatus={setArtStatus} />
+        </>
+      )}
       <div className="game-loading-glass">
-        {game.logoUrl ? (
-          <ResponsiveImage
-            className="game-loading-logo"
-            src={game.logoUrl}
-            image={game.logoImage}
-            sizes="(max-width: 600px) 80vw, 560px"
-            priority
-          />
+        {!game.logoInArt && game.logoUrl ? (
+          <div className="game-loading-logo-area">
+            <ResponsiveImage
+              className="game-loading-logo"
+              src={game.logoUrl}
+              image={game.logoImage}
+              sizes="(max-width: 600px) 80vw, 560px"
+              priority
+            />
+          </div>
         ) : null}
-        <div
-          className="game-loading-progress"
-          role="progressbar"
-          aria-label="Loading"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-        >
-          <span style={{ width: `${percent}%` }} />
-        </div>
+        <GlassProgress className="game-loading-progress" label="Loading" value={percent} />
       </div>
     </div>
   );
@@ -104,37 +120,128 @@ function prefersReducedMotion(): boolean {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }
 
+// Older builds can have only the original, multi-megabyte PNG. The authenticated media proxy bounds that fallback.
+function fallbackUrl(path: string, gameId?: string, buildId?: string): string | undefined {
+  try {
+    const url = new URL(path, window.location.origin);
+    if (
+      url.origin === window.location.origin &&
+      url.pathname.startsWith('/api/v1/artifacts/media/d/') &&
+      /\.(png|webp|avif)$/u.test(url.pathname)
+    ) {
+      if (url.pathname.endsWith('.png')) url.searchParams.set('loadingPreview', '1');
+      return `${url.pathname}${url.search}`;
+    }
+    const gamesOrigin = new URL(import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000').origin;
+    if (url.origin !== gamesOrigin) return undefined;
+    const scoped =
+      /^\/(?:g\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)|d\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/[A-Za-z0-9_-]+)\/((?:media\/[A-Za-z0-9_./-]+|a\/[a-f0-9]{64})\.(?:png|webp|avif))$/u.exec(
+        url.pathname,
+      );
+    const shared = /^\/a\/([a-f0-9]{64}\.(?:png|webp|avif))$/u.exec(url.pathname);
+    const game = scoped?.[1] ?? scoped?.[3] ?? (shared ? gameId : undefined);
+    const build = scoped?.[2] ?? scoped?.[4] ?? (shared ? buildId : undefined);
+    const file = scoped?.[5] ?? (shared ? `a/${shared[1]}` : undefined);
+    if (!game || !build || !file || file.split('/').some((part) => part === '.' || part === '..')) return undefined;
+    return `/api/v1/artifacts/media/d/${encodeURIComponent(game)}/${encodeURIComponent(build)}/${file}${file.endsWith('.png') ? '?loadingPreview=1' : ''}`;
+  } catch {
+    return undefined;
+  }
+}
+
+const EMPTY_ART = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+
+type LoadingArt = Partial<Record<ViewportId, { image?: DisplayImage; url?: string }>>;
+
+// Staged aspect variants win; an older build's portrait/landscape pair fills the shapes a build did not stage.
+function loadingArt(game: LoadingGame): LoadingArt {
+  const urls = game.loadingUrls;
+  const legacy: LoadingArt = urls
+    ? {
+        ...(urls.portrait ? { 'phone-portrait': { image: game.loadingImages?.portrait, url: urls.portrait } } : {}),
+        desktop: { image: game.loadingImages?.landscape, url: urls.landscape },
+      }
+    : {};
+  const staged = Object.entries(game.slotImages?.loading ?? {}).flatMap(([viewport, image]) =>
+    image ? [[viewport, { image }] as const] : [],
+  );
+  return { ...legacy, ...Object.fromEntries(staged) };
+}
+
+// First match wins, and the last bucket has no query, so every screen lands in exactly one shape.
+const LOADING_BUCKETS: ReadonlyArray<readonly [ViewportId, string | undefined]> = [
+  ['phone-portrait', '(max-width: 600px) and (orientation: portrait)'],
+  ['tablet-portrait', '(orientation: portrait)'],
+  ['desktop', '(min-width: 1440px)'],
+  ['phone-landscape', '(max-width: 1000px)'],
+  ['tablet-landscape', undefined],
+];
+
+const portraitShape = (id: ViewportId) => VIEWPORTS[id].height > VIEWPORTS[id].width;
+
+/** Every screen shape then gets art of its own orientation, so cropping it to cover never loses half the picture. */
+function fillsBothOrientations(art: LoadingArt): boolean {
+  const staged = Object.keys(art) as ViewportId[];
+  return staged.some(portraitShape) && staged.some((id) => !portraitShape(id));
+}
+
+/** The staged variant nearest a screen shape: same orientation first, then the closest reference size. */
+export function closestLoadingVariant(target: ViewportId, staged: readonly ViewportId[]): ViewportId | undefined {
+  const distance = (id: ViewportId) =>
+    (portraitShape(id) === portraitShape(target) ? 0 : 100) +
+    Math.abs(Math.log(VIEWPORTS[id].width / VIEWPORTS[target].width)) +
+    Math.abs(Math.log(VIEWPORTS[id].height / VIEWPORTS[target].height));
+  return [...staged].sort((a, b) => distance(a) - distance(b))[0];
+}
+
 function ResponsiveLoadingArt({
-  urls,
-  images,
+  art,
+  gameId,
+  buildId,
+  onStatus,
+  fill = false,
 }: {
-  urls: NonNullable<LoadingGame['loadingUrls']>;
-  images: NonNullable<LoadingGame['loadingImages']>;
+  art: LoadingArt;
+  gameId?: string;
+  buildId?: string;
+  onStatus?: (status: 'ready' | 'error') => void;
+  fill?: boolean;
 }) {
+  const staged = Object.keys(art) as ViewportId[];
   const set = (image: DisplayImage, format: 'avif' | 'webp' | 'png') =>
     image.sources[format].map(({ path, width }) => `${path} ${width}w`).join(', ');
+  const portrait = art[closestLoadingVariant('phone-portrait', staged)!]!;
+  const fallback =
+    (portrait.url ? fallbackUrl(portrait.url, gameId, buildId) : portrait.image?.sources.png[0]?.path) ?? EMPTY_ART;
   return (
-    <picture className="game-loading-art">
-      {(['avif', 'webp', 'png'] as const).map((format) => (
-        <source
-          key={`l-${format}`}
-          media="(orientation: landscape)"
-          type={`image/${format}`}
-          srcSet={set(images.landscape, format)}
-          sizes="100vw"
-        />
-      ))}
-      {(['avif', 'webp'] as const).map((format) => (
-        <source key={`p-${format}`} type={`image/${format}`} srcSet={set(images.portrait, format)} sizes="100vw" />
-      ))}
+    <picture className={fill ? 'game-loading-art-fill' : 'game-loading-art'} aria-hidden="true">
+      {LOADING_BUCKETS.flatMap(([viewport, media]) => {
+        const { image, url } = art[closestLoadingVariant(viewport, staged)!]!;
+        const png = url ? fallbackUrl(url, gameId, buildId) : image && set(image, 'png');
+        const type = url?.match(/\.(webp|avif)(?:\?|$)/u)?.[1] ?? 'png';
+        return [
+          ...(image
+            ? (['avif', 'webp'] as const).map((format) => (
+                <source
+                  key={`${viewport}-${format}`}
+                  media={media}
+                  type={`image/${format}`}
+                  srcSet={set(image, format)}
+                  sizes="100vw"
+                />
+              ))
+            : []),
+          ...(png
+            ? [<source key={`${viewport}-png`} media={media} type={`image/${type}`} srcSet={png} sizes="100vw" />]
+            : []),
+        ];
+      })}
       <img
-        src={urls.portrait}
-        srcSet={set(images.portrait, 'png')}
-        sizes="100vw"
-        width={images.portrait.width}
-        height={images.portrait.height}
+        src={fallback}
         alt=""
-        fetchPriority="high"
+        fetchPriority={fill ? undefined : 'high'}
+        onLoad={() => onStatus?.('ready')}
+        onError={() => onStatus?.('error')}
       />
     </picture>
   );

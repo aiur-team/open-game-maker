@@ -5,6 +5,10 @@
   "type": "module",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./font": {
+      "types": "./dist/font.d.ts",
+      "default": "./dist/font.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

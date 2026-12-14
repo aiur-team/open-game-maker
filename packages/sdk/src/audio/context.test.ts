@@ -12,13 +12,15 @@ describe('createAudio context', () => {
       AudioContextCtor: contextConstructor(context),
     });
 
-    expect(context.gains).toHaveLength(7);
+    expect(context.gains).toHaveLength(8);
     expect(Object.keys(audio.buses)).toEqual(['music', 'sfx', 'amb', 'voice']);
     expect(Object.values(audio.buses).map((bus) => bus.gain.value)).toEqual([0.45, 0.8, 0.6, 1]);
     expect((audio.buses.music as unknown as { connections: unknown[] }).connections[0]).toBe(context.gains[2]);
     expect((audio.buses.sfx as unknown as { connections: unknown[] }).connections[0]).toBe(context.gains[1]);
     expect(context.gains[1]!.connections).toEqual([context.gains[0]]);
-    expect(context.gains[2]!.connections).toEqual([context.gains[0]]);
+    expect(context.gains[2]!.connections).toEqual([context.filters[0]]);
+    expect(context.filters[0]!.connections).toEqual([context.gains[3]]);
+    expect(context.gains[3]!.connections).toEqual([context.gains[0]]);
     expect(context.gains[0]!.connections).toEqual([context.destination]);
     expect(audio.context).toBe(context);
   });

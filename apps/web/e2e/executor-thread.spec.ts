@@ -129,7 +129,6 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
         games: [
           {
             id: blobs,
-            familyId: 'family-1',
             ownerId: 'u1',
             title: 'Blobs',
             repo: null,
@@ -138,7 +137,6 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
           },
           {
             id: cellar,
-            familyId: 'family-1',
             ownerId: 'u1',
             title: 'Goblin Cellar',
             repo: null,
@@ -153,13 +151,17 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
     if (url.pathname.endsWith('/review-rounds')) return json(route, { rounds: [] });
     if (url.pathname.endsWith('/previews')) return json(route, { previews: [] });
     if (/^\/api\/v1\/games\/[^/]+\/commands$/u.test(url.pathname)) return json(route, { commands: [] });
-    if (url.pathname === '/api/v1/me') return json(route, { platformRole: 'none' });
+    if (url.pathname === '/api/v1/me')
+      return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
     return json(route, { error: 'not_mocked', path: url.pathname }, 404);
   });
 
-  await page.goto('/all');
+  // #1787: once the games load, an open game's Close button takes focus (a one-row library opens the first game by
+  // itself). A Shift+F10 sent before then lands on Close and the menu never opens, so open Blobs and wait for it.
+  await page.goto(`/all?spotlight=${blobs}`);
+  await expect(page.getByRole('button', { name: 'Close game' })).toBeFocused();
   await openMenu(page);
-  await page.getByRole('button', { name: 'Ask' }).click();
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
   const thread = page.getByRole('dialog', { name: 'Executor' });
   await expect(thread.getByText('Live: Endless at Normal speed.')).toBeVisible();
   // Review: the Command waiting on the creator sits in the thread.
@@ -192,21 +194,38 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
   await page.keyboard.press('Escape');
 
   await openMenu(page);
-  await page.getByRole('button', { name: 'Status' }).click();
+  await page.getByRole('button', { name: 'Activity' }).click();
   const status = page.getByRole('list', { name: 'Build progress' });
   await expect(status.getByRole('group', { name: 'Blobs builds' })).toContainText('Which menu?Waiting on you');
   await expect(
     status.getByRole('group', { name: 'Goblin Cellar builds' }).getByRole('link', { name: 'Live' }),
   ).toBeVisible();
-  const sheet = (await page.locator('.studio-menu-sheet').boundingBox())!;
+  const sheet = (await page.locator('.studio-library-sheet').boundingBox())!;
   expect(sheet.x).toBeGreaterThanOrEqual(0);
   expect(sheet.x + sheet.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await capture(page, testInfo, 'status');
+
+  // #2197: Reviews is Tasks. The owner's chat sits folded under the list as one bar with the newest message; the bar
+  // opens the thread over the list, and closing the thread returns to the list.
+  await page.keyboard.press('Escape');
+  await openMenu(page);
+  await page.getByRole('button', { name: /^Tasks, \d+ open$/ }).click();
+  const tasks = page.getByRole('dialog', { name: 'Tasks' });
+  const bar = tasks.getByRole('button', { name: 'Open the Executor chat' });
+  await expect(bar).toContainText('Versus CPU now ends on a results screen');
+  await capture(page, testInfo, 'tasks');
+  await bar.click();
+  await expect(page.getByRole('dialog', { name: 'Executor' })).toBeVisible();
+  await capture(page, testInfo, 'tasks-chat');
+  await page.keyboard.press('Escape');
+  await expect(tasks).toBeVisible();
+  await expect(bar).toBeFocused();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await capture(page, testInfo, 'tasks-landscape');
 });
 
-// On the library the menu opens from the sound control (long press, or Shift+F10).
 async function openMenu(page: Page) {
-  await page.locator('.studio-library-volume button').press('Shift+F10');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
 }
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {

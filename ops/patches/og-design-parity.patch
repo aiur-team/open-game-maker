@@ -1,0 +1,6 @@
+--- og-local-ci.sh
++++ og-local-ci.sh
+@@ -43,1 +43,3 @@
++# Design-parity advice (core #2064, #2154): a screen with an approved design source that this PR touches is compared with its design; differences are logged. PRs that touch none run nothing extra.
++if [ $r = 0 ]; then bash "$(dirname "$(readlink -f "$0")")/og-design-parity.sh" "$W" "$base" "$P" $mine || r=1; fi
+ # Blank-build gate (core #776/#779): every game whose build made a dist must boot to a non-blank, ready frame. Skipped until the vendored gm has `check boot`.

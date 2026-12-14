@@ -17,7 +17,6 @@ const kevin: TestUser = {
   userId: 'u-kevin',
   displayName: 'Kevin',
   email: 'kevin@example.test',
-  familyId: 'f-telemetry',
   platformRole: 'admin',
   capability: 'creator',
 };
@@ -54,14 +53,9 @@ describe('crash telemetry to the Executor', () => {
       .run(kevin.userId, kevin.displayName, kevin.email);
     const createdAt = new Date().toISOString();
     deps.db
-      .insert(schema.families)
-      .values({ id: kevin.familyId, name: 'Family', ownerUserId: kevin.userId, createdAt })
-      .run();
-    deps.db
       .insert(schema.games)
       .values({
         id: 'g_proof',
-        familyId: kevin.familyId,
         ownerId: kevin.userId,
         title: 'Proof',
         slug: 'proof',

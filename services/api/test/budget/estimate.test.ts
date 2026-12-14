@@ -36,16 +36,19 @@ describe('classify', () => {
 describe('estimate', () => {
   it('answers the worked estimate from the seeded table', () => {
     const deps = worked();
-    deps.db
-      .insert(schema.allowances)
-      .values({ familyId: ids.family, userId: ids.creator, dailyMicroUsd: 5_000_000 })
-      .run();
+    deps.db.insert(schema.allowances).values({ userId: ids.creator, dailyMicroUsd: 5_000_000 }).run();
     expect(
       estimate(
         { db: deps.db, defaults, now: () => NOW },
-        { familyId: ids.family, creatorId: ids.creator, gameId: ids.game, summary: 'add three new enemies and a boss' },
+        { creatorId: ids.creator, gameId: ids.game, summary: 'add three new enemies and a boss' },
       ),
-    ).toEqual({ sizeClass: 'large', rangeMicroUsd: [4_000_000, 9_000_000], confidence: 'low', fits: false });
+    ).toEqual({
+      sizeClass: 'large',
+      rangeMicroUsd: [4_000_000, 9_000_000],
+      confidence: 'low',
+      fits: false,
+      allowance: { rangePercent: [80, 180], remainingPercent: 40, overBalance: true },
+    });
   });
 
   it('fits when p80 is within what is left today', () => {
@@ -53,7 +56,7 @@ describe('estimate', () => {
     expect(
       estimate(
         { db: deps.db, defaults, now: () => NOW },
-        { familyId: ids.family, creatorId: ids.creator, gameId: ids.game, summary: 'fix the jump' },
+        { creatorId: ids.creator, gameId: ids.game, summary: 'fix the jump' },
       ).fits,
     ).toBe(true);
   });
@@ -144,7 +147,7 @@ describe('startEstimateRefinement', () => {
     expect(refined()).toBe(1);
 
     const changed = (state: 'running' | 'done') =>
-      deps.events.emit('job.changed', { jobId: 'j_large-0', gameId: ids.game, familyId: ids.family, state });
+      deps.events.emit('job.changed', { jobId: 'j_large-0', gameId: ids.game, state });
     changed('running');
     vi.advanceTimersByTime(61_000);
     expect(refined()).toBe(1);

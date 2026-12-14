@@ -1,4 +1,10 @@
-import { AiurHttpError, AiurUnavailableError, type AiurClient } from '@ogm/aiur-client';
+import {
+  AiurHttpError,
+  AiurUnavailableError,
+  hasCompleteTicketUsage,
+  type AiurClient,
+  type TicketUsage,
+} from '@ogm/aiur-client';
 import { Reservation, type JobStage } from '@ogm/contracts';
 import { schema, type Db, type Sqlite } from '@ogm/db';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
@@ -33,14 +39,27 @@ export type UsageReconcilerDeps = {
 const ACTIVE_STATES = ['filed', 'running', 'paused_budget'] as const;
 const RECONCILE_STATES = [...ACTIVE_STATES, 'done', 'failed', 'cancelled'] as const;
 const TERMINAL_STAGES = new Set<JobStage>(['done', 'failed', 'cancelled', 'out_of_budget']);
-const RETRYABLE_SKIPS = new Set(['daemon_unavailable', 'usage_unavailable']);
+const RETRYABLE_SKIPS = new Set(['daemon_unavailable', 'usage_unavailable', 'usage_ticket_mismatch', 'usage_stale']);
+const UNRESOLVABLE_RETRY_MS = 5 * 60_000;
 
 function nowFor(deps: UsageReconcilerDeps): Date {
   return (deps.now ?? (() => new Date()))();
 }
 
+// aiur's per-ticket usage prices tokens at API rates; it is not what the provider billed (core#1414).
+function usageNote(coverageStatus: string): string {
+  return `estimate: aiur api_equivalent, coverage ${coverageStatus}`;
+}
+
 function money(value: string | undefined): number {
-  return safeMicro(usdToMicro(value ?? '0'));
+  // Aiur preserves decimal precision beyond the integer micro-dollars the ledger can store.
+  return safeMicro(usdToMicro((value ?? '0').replace(/(\.\d{6})\d+$/, '$1')));
+}
+
+function ticketCoverage(usage: TicketUsage, hasUnattributedUsage: boolean): string {
+  if (!hasUnattributedUsage && hasCompleteTicketUsage(usage)) return 'complete';
+  const status = usage.totals.api_equivalent.coverage.status;
+  return status === 'known' || status === 'complete' ? 'partial' : status;
 }
 
 export function createApplyUsage(deps: LifecycleDeps): ApplyUsage {
@@ -62,95 +81,123 @@ export async function reconcileJob(
   const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
   if (!job) return { skipped: 'job_not_found' };
   if (job.aiurRepo === null || job.aiurIssueNumber === null) return { skipped: 'job_not_filed' };
+  const { aiurRepo, aiurIssueNumber } = job;
+  const ticketNumber = String(aiurIssueNumber);
   const client = await deps.daemonFor(job.gameId);
   if (client === null) return { skipped: 'daemon_unavailable' };
 
-  let usage: Awaited<ReturnType<AiurClient['usage']>>;
+  let usage: TicketUsage;
   try {
-    usage = await client.usage(String(job.aiurIssueNumber));
+    usage = await client.usage(ticketNumber);
   } catch (error) {
-    if (error instanceof AiurHttpError && ['usage_unavailable', 'usage_not_found'].includes(error.code)) {
+    if (
+      error instanceof AiurHttpError &&
+      ['usage_unavailable', 'usage_not_found', 'usage_unresolvable'].includes(error.code)
+    ) {
       return { skipped: error.code };
     }
     if (error instanceof AiurUnavailableError) return { skipped: 'daemon_unavailable' };
     throw error;
   }
 
-  const observedAt = nowFor(deps);
-  const settings = getBudgetSettings(deps.db, job.familyId, deps.defaults);
-  const previousSamples = new Map(
-    deps.db
-      .select({ runId: schema.usageSamples.runId, apiEquivalentMicro: schema.usageSamples.apiEquivalentMicro })
-      .from(schema.usageSamples)
-      .where(eq(schema.usageSamples.jobId, job.id))
-      .all()
-      .map((sample) => [sample.runId, sample.apiEquivalentMicro] as const),
-  );
-  for (const session of usage.sessions) {
-    const apiEquivalentMicro = money(session.api_equivalent.amount.USD);
-    const providerReportedMicro = money(session.provider_reported.USD);
-    const previous = previousSamples.get(session.run_id);
-    // The ledger write comes first: a crash can repeat it safely, while a sample written first could hide missing usage.
-    if (previous === undefined || apiEquivalentMicro > previous) {
-      recordUsage({
-        db: deps.db,
-        jobId: job.id,
-        microUsd: apiEquivalentMicro,
-        runId: session.run_id,
-        at: observedAt,
-        zone: settings.resetZone,
-      });
-    }
-    deps.db
-      .insert(schema.usageSamples)
-      .values({
-        jobId: job.id,
-        runId: session.run_id,
-        repo: job.aiurRepo,
-        issue: job.aiurIssueNumber,
-        providerReportedMicro,
-        apiEquivalentMicro,
-        coverageStatus: session.api_equivalent.coverage.status,
-        observedAt: observedAt.toISOString(),
-      })
-      .onConflictDoUpdate({
-        target: [schema.usageSamples.jobId, schema.usageSamples.runId],
-        set: {
-          repo: job.aiurRepo,
-          issue: job.aiurIssueNumber,
+  const { owner, repository, identifier } = usage.ticket;
+  // Aiur resolves the number in its configured repository, which can differ from the job's repository.
+  if (identifier !== ticketNumber || `${owner}/${repository}`.toLowerCase() !== aiurRepo.toLowerCase()) {
+    deps.log?.({ event: 'usage-reconcile-ticket-mismatch', jobId });
+    return { skipped: 'usage_ticket_mismatch' };
+  }
+  // A terminal job stops polling after release, so wait for the projection to catch up first.
+  if (usage.state === 'stale' || usage.freshness.status === 'stale') return { skipped: 'usage_stale' };
+
+  const { usageMicroUsd, coverage, pessimisticMicroUsd } = deps.sqlite.transaction(() => {
+    const observedAt = nowFor(deps);
+    const settings = getBudgetSettings(deps.db, deps.defaults);
+    const previousSamples = new Map(
+      deps.db
+        .select({ runId: schema.usageSamples.runId, apiEquivalentMicro: schema.usageSamples.apiEquivalentMicro })
+        .from(schema.usageSamples)
+        .where(eq(schema.usageSamples.jobId, job.id))
+        .all()
+        .map((sample) => [sample.runId, sample.apiEquivalentMicro] as const),
+    );
+    let latestRunId = job.aiurRunId;
+    let hasUnattributedUsage = false;
+    for (const session of usage.sessions) {
+      const runId = session.run_id;
+      if (runId === null) {
+        hasUnattributedUsage = true;
+        continue;
+      }
+      latestRunId = runId;
+      const apiEquivalentMicro = money(session.api_equivalent.amount.USD);
+      const providerReportedMicro = money(session.provider_reported.USD);
+      const previous = previousSamples.get(runId);
+      // The ledger write comes first: a crash can repeat it safely, while a sample written first could hide missing usage.
+      if (previous === undefined || apiEquivalentMicro > previous) {
+        recordUsage({
+          db: deps.db,
+          jobId: job.id,
+          microUsd: apiEquivalentMicro,
+          runId,
+          at: observedAt,
+          zone: settings.resetZone,
+          note: usageNote(session.api_equivalent.coverage.status),
+        });
+      }
+      deps.db
+        .insert(schema.usageSamples)
+        .values({
+          jobId: job.id,
+          runId,
+          repo: aiurRepo,
+          issue: aiurIssueNumber,
           providerReportedMicro,
           apiEquivalentMicro,
           coverageStatus: session.api_equivalent.coverage.status,
           observedAt: observedAt.toISOString(),
-        },
-      })
-      .run();
-  }
+        })
+        .onConflictDoUpdate({
+          target: [schema.usageSamples.jobId, schema.usageSamples.runId],
+          set: {
+            repo: aiurRepo,
+            issue: aiurIssueNumber,
+            providerReportedMicro,
+            apiEquivalentMicro,
+            coverageStatus: session.api_equivalent.coverage.status,
+            observedAt: observedAt.toISOString(),
+          },
+        })
+        .run();
+    }
 
-  const total = money(usage.totals.api_equivalent.amount.USD);
-  const coverage = usage.totals.api_equivalent.coverage.status;
-  const latestRunId = usage.sessions.at(-1)?.run_id ?? job.aiurRunId;
-  const current = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!;
-  const usageMicroUsd = Math.max(current.usageMicroUsd, total);
-  if (
-    usageMicroUsd !== current.usageMicroUsd ||
-    coverage !== current.usageCoverage ||
-    latestRunId !== current.aiurRunId
-  ) {
-    deps.db
-      .update(schema.jobs)
-      .set({
-        usageMicroUsd,
-        usageCoverage: coverage,
-        aiurRunId: latestRunId,
-        updatedAt: observedAt.toISOString(),
-      })
-      .where(eq(schema.jobs.id, job.id))
-      .run();
-  }
+    const total = money(usage.totals.api_equivalent.amount.USD);
+    const coverage = ticketCoverage(usage, hasUnattributedUsage);
+    const current = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!;
+    const usageMicroUsd = Math.max(current.usageMicroUsd, total);
+    if (
+      usageMicroUsd !== current.usageMicroUsd ||
+      coverage !== current.usageCoverage ||
+      latestRunId !== current.aiurRunId
+    ) {
+      deps.db
+        .update(schema.jobs)
+        .set({
+          usageMicroUsd,
+          usageCoverage: coverage,
+          aiurRunId: latestRunId,
+          updatedAt: observedAt.toISOString(),
+        })
+        .where(eq(schema.jobs.id, job.id))
+        .run();
+    }
 
-  const reservation = Reservation.parse(JSON.parse(job.reservation)).amountMicroUsd;
-  const pessimisticMicroUsd = coverage === 'complete' ? usageMicroUsd : Math.max(usageMicroUsd, reservation);
+    const reservation = Reservation.parse(JSON.parse(job.reservation)).amountMicroUsd;
+    const pessimisticMicroUsd = coverage === 'complete' ? usageMicroUsd : Math.max(usageMicroUsd, reservation);
+    if (current.releasedAt !== null) {
+      releaseReservation({ db: deps.db, jobId: job.id, at: observedAt, zone: settings.resetZone });
+    }
+    return { usageMicroUsd, coverage, pessimisticMicroUsd };
+  })();
   await deps.applyUsage(deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!, {
     usageMicroUsd,
     pessimisticMicroUsd,
@@ -159,13 +206,18 @@ export async function reconcileJob(
   return { usageMicroUsd, coverage };
 }
 
-export function releaseTerminal(deps: UsageReconcilerDeps, jobId: string, stage: JobStage): boolean {
+export function releaseTerminal(
+  deps: UsageReconcilerDeps,
+  jobId: string,
+  stage: JobStage,
+  unresolvable = false,
+): boolean {
   if (!TERMINAL_STAGES.has(stage)) return false;
   const row = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
   if (!row) return false;
   if (stage === 'out_of_budget' && (row.state !== 'paused_budget' || isCapRaiseInProgress(jobId))) return false;
   const at = nowFor(deps);
-  const settings = getBudgetSettings(deps.db, row.familyId, deps.defaults);
+  const settings = getBudgetSettings(deps.db, deps.defaults);
   return deps.sqlite
     .transaction(() => {
       const claimed = deps.db
@@ -174,7 +226,15 @@ export function releaseTerminal(deps: UsageReconcilerDeps, jobId: string, stage:
         .where(and(eq(schema.jobs.id, jobId), isNull(schema.jobs.releasedAt)))
         .run();
       if (claimed.changes === 0) return false;
-      releaseReservation({ db: deps.db, jobId, at, zone: settings.resetZone });
+      const hasSample =
+        deps.db
+          .select({ runId: schema.usageSamples.runId })
+          .from(schema.usageSamples)
+          .where(eq(schema.usageSamples.jobId, jobId))
+          .get() !== undefined;
+      // With no recorded usage or sample, retain the whole reservation as a pessimistic charge.
+      if (!unresolvable || row.usageMicroUsd > 0 || hasSample)
+        releaseReservation({ db: deps.db, jobId, at, zone: settings.resetZone });
       return true;
     })
     .immediate();
@@ -183,22 +243,49 @@ export function releaseTerminal(deps: UsageReconcilerDeps, jobId: string, stage:
 export function startUsageReconciler(deps: UsageReconcilerDeps, intervalMs = 60_000) {
   const tails = new Map<string, Promise<void>>();
   const pending = new Set<Promise<void>>();
+  const retryAfter = new Map<string, number>();
 
-  const schedule = (jobId: string, terminal?: JobStage) => {
+  const schedule = (jobId: string, terminal?: JobStage, usageEvent = false) => {
     const previous = tails.get(jobId) ?? Promise.resolve();
     const operation = previous
       .catch(() => undefined)
       .then(async () => {
         if (terminal === undefined) {
-          await reconcileJob(deps, jobId);
+          if ((retryAfter.get(jobId) ?? 0) > nowFor(deps).getTime()) {
+            const released =
+              usageEvent &&
+              deps.db
+                .select({ releasedAt: schema.jobs.releasedAt })
+                .from(schema.jobs)
+                .where(eq(schema.jobs.id, jobId))
+                .get()?.releasedAt;
+            if (!released) return;
+          }
+          const result = await reconcileJob(deps, jobId);
+          if ('skipped' in result && result.skipped === 'usage_unresolvable') {
+            retryAfter.set(jobId, nowFor(deps).getTime() + UNRESOLVABLE_RETRY_MS);
+          } else {
+            retryAfter.delete(jobId);
+          }
           return;
         }
+        if (terminal === 'out_of_budget' && (retryAfter.get(jobId) ?? 0) > nowFor(deps).getTime()) return;
+        retryAfter.delete(jobId);
         const result = await reconcileJob(deps, jobId);
         if ('skipped' in result && RETRYABLE_SKIPS.has(result.skipped)) return;
-        releaseTerminal(deps, jobId, terminal);
+        const unresolvable = 'skipped' in result && result.skipped === 'usage_unresolvable';
+        if (unresolvable) {
+          retryAfter.set(jobId, nowFor(deps).getTime() + UNRESOLVABLE_RETRY_MS);
+        }
+        releaseTerminal(deps, jobId, terminal, unresolvable);
       })
       .catch((error: unknown) => {
-        deps.log?.({ event: 'usage-reconcile-error', jobId, error: (error as Error).name });
+        deps.log?.({
+          event: 'usage-reconcile-error',
+          jobId,
+          error: (error as Error).name,
+          ...(error instanceof AiurHttpError ? { code: error.code, status: error.status } : {}),
+        });
       });
     const tracked = operation.finally(() => {
       pending.delete(tracked);
@@ -222,7 +309,7 @@ export function startUsageReconciler(deps: UsageReconcilerDeps, intervalMs = 60_
     }
   };
 
-  const offUsage = deps.events.on('job.usage.changed', ({ jobId }) => schedule(jobId));
+  const offUsage = deps.events.on('job.usage.changed', ({ jobId }) => schedule(jobId, undefined, true));
   const offJob = deps.events.on('job.changed', ({ jobId, state }) => {
     if (state === 'done' || state === 'failed' || state === 'cancelled') schedule(jobId, state);
   });

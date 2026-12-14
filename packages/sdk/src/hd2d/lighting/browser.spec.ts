@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sampleShaftIntensity } from './dapple.js';
 import { renderLightField } from './field.js';
-import { DEFAULT_FOREST_LIGHTING } from './schema.js';
-import { FIXTURE_SKY } from '../fixture/sky-preset.js';
+import { FIXTURE_SKY, FIXTURE_WASH } from '../fixture/sky-preset.js';
 
 const WIDTH = 640;
 const HEIGHT = 360;
@@ -14,7 +13,7 @@ interface Box {
   y: number;
 }
 
-/** The upper-band boxes where the forest preset's shafts are strongest and weakest at `timeMs`. */
+/** The upper-band boxes where the wash preset's shafts are strongest and weakest at `timeMs`. */
 function shaftBoxes(timeMs: number): { shaft: Box; shadow: Box } {
   const boxes: Array<Box & { value: number }> = [];
   for (let y = 20; y <= 120 - BOX; y += 8)
@@ -22,7 +21,7 @@ function shaftBoxes(timeMs: number): { shaft: Box; shadow: Box } {
       let value = 0;
       for (let sy = 0; sy < BOX; sy += 4)
         for (let sx = 0; sx < BOX; sx += 4)
-          value += sampleShaftIntensity(DEFAULT_FOREST_LIGHTING, (x + sx) / WIDTH, (y + sy) / HEIGHT, timeMs);
+          value += sampleShaftIntensity(FIXTURE_WASH, (x + sx) / WIDTH, (y + sy) / HEIGHT, timeMs);
       boxes.push({ x, y, value });
     }
   boxes.sort((a, b) => b.value - a.value);

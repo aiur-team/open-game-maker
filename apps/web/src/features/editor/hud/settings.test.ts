@@ -20,6 +20,9 @@ describe('player settings', () => {
       haptics: true,
       textScale: 1,
       reduceMotion: true,
+      reduceFlash: false,
+      shakeStrength: 1,
+      effectIntensity: 1,
     });
   });
 
@@ -33,6 +36,9 @@ describe('player settings', () => {
       haptics: true,
       textScale: 0.75,
       reduceMotion: false,
+      reduceFlash: false,
+      shakeStrength: 1,
+      effectIntensity: 1,
     });
   });
 
@@ -50,7 +56,22 @@ describe('player settings', () => {
       haptics: true,
       textScale: 0.75,
       reduceMotion: false,
+      reduceFlash: false,
+      shakeStrength: 1,
+      effectIntensity: 1,
     });
+  });
+  it('persists the flash, shake and effect settings within bounds', () => {
+    saveSettings({
+      mute: false,
+      volume: 1,
+      textScale: 1,
+      reduceMotion: false,
+      reduceFlash: true,
+      shakeStrength: 3,
+      effectIntensity: 0.4,
+    });
+    expect(loadSettings()).toMatchObject({ reduceFlash: true, shakeStrength: 1, effectIntensity: 0.4 });
   });
   it('persists a separate music level and upgrades older preferences', () => {
     localStorage.setItem(

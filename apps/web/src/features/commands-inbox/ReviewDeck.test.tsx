@@ -7,6 +7,11 @@ import type { GameCommand, ReviewDraftsPage } from '@ogm/contracts';
 import { hydrateDrafts, resetReviewDrafts, useIsSent } from './drafts';
 import { ReviewDeck } from './ReviewDeck';
 
+vi.mock('./review-play-gate', () => ({
+  useReviewPlayGate: () => ({ checked: true }),
+  CheckedPlayLink: ({ url }: { url: string }) => <a href={url}>Play</a>,
+}));
+
 const calls: Array<{ url: string; method: string; body: unknown }> = [];
 let answerStatus = 200;
 let serverDrafts: ReviewDraftsPage['drafts'] = [];
@@ -117,14 +122,22 @@ function vote(name: 'Like' | 'Dislike') {
 }
 
 describe('ReviewDeck', () => {
-  it('badges a generated asset card', () => {
+  it('offers the published build to play', () => {
+    renderDeck(deckCommand({ play_url: 'https://example.test/play/demo?scenario=test' }));
+    expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute(
+      'href',
+      'https://example.test/play/demo?scenario=test',
+    );
+  });
+
+  it('shows a generated asset card without a marker', () => {
     const command = characterCommand();
     command.options[0] = { ...command.options[0]!, aiGenerated: true };
 
     renderDeck(command);
 
-    expect(screen.getByLabelText('AI-generated')).toHaveTextContent('AI');
-    expect(screen.getByAltText('pip voice, AI-generated')).toBeVisible();
+    expect(screen.queryByLabelText('AI-generated')).not.toBeInTheDocument();
+    expect(screen.getByAltText('pip voice')).toBeVisible();
   });
 
   it('shows one card at a time and moves on when the creator likes it', () => {
@@ -150,9 +163,24 @@ describe('ReviewDeck', () => {
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Undo the last swipe', 'Dislike', 'Like']);
+    for (const name of ['Undo the last swipe', 'Dislike', 'Like'])
+      expect(within(deck).getByRole('button', { name })).toHaveClass('ogm-glass-orb');
   });
 
   // The deck answers the Command itself once every card has a vote, with the whole map, and marks it sent.
+  it('keeps the checked re-review choice in the draft and sends it', async () => {
+    renderDeck();
+    expect(screen.getByRole('textbox', { name: 'Note (optional)' }).closest('.ogm-glass-note-field')).toContainElement(
+      screen.getByRole('checkbox', { name: 'Re-review' }),
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
+    await waitFor(() => expect(draftSaves().at(-1)?.body).toMatchObject({ deck: { reReview: true } }));
+    vote('Like');
+    vote('Like');
+    vote('Like');
+    await waitFor(() => expect(answers()[0]?.body).toMatchObject({ review: { reReview: true } }));
+  });
+
   it('answers the Command once every card has a vote, and not before', async () => {
     const { onAnswered } = renderDeck();
 
@@ -166,7 +194,7 @@ describe('ReviewDeck', () => {
       {
         url: '/api/v1/jobs/j_1/commands/cp_1/answer',
         method: 'POST',
-        body: { option_id: 'v1', review: { likes: ['v1', 'v3'], dislikes: [{ option_id: 'v2' }] } },
+        body: { option_id: 'v1', review: { likes: ['v1', 'v3'], dislikes: [{ option_id: 'v2' }], reReview: false } },
       },
     ]);
     // The rows and the arrows read the sent mark from the drafts, so the question shows as sent everywhere.
@@ -180,6 +208,14 @@ describe('ReviewDeck', () => {
     vote('Like');
     fireEvent.click(screen.getByRole('button', { name: 'Dislike' }));
     const reason = await screen.findByRole('textbox', { name: 'Reason for disliking Voice three' });
+    expect(reason).toHaveClass('ogm-glass-input');
+    expect(screen.getByRole('dialog', { name: 'Why did you dislike “Voice three”?' })).toHaveClass(
+      'ogm-glass-sheet',
+      'review-deck-reason-sheet',
+    );
+    expect(reason.closest('.ogm-glass-scrim')).toHaveClass('review-deck-reason-backdrop');
+    expect(screen.getByRole('button', { name: 'Skip' })).toHaveClass('ogm-glass-button');
+    expect(screen.getByRole('button', { name: 'Add the reason' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
     expect(answers()).toEqual([]);
     fireEvent.change(reason, { target: { value: 'too robotic' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add the reason' }));
@@ -187,7 +223,7 @@ describe('ReviewDeck', () => {
     await waitFor(() =>
       expect(answers()[0]?.body).toEqual({
         option_id: 'v1',
-        review: { likes: ['v1', 'v2'], dislikes: [{ option_id: 'v3', reason: 'too robotic' }] },
+        review: { likes: ['v1', 'v2'], dislikes: [{ option_id: 'v3', reason: 'too robotic' }], reReview: false },
       }),
     );
   });
@@ -204,7 +240,7 @@ describe('ReviewDeck', () => {
         {
           url: '/api/v1/games/g_1/commands/d_blobs/answer',
           method: 'POST',
-          body: { option_id: 'pip', version: 1, review: { likes: ['pip', 'mo'], dislikes: [] } },
+          body: { option_id: 'pip', version: 1, review: { likes: ['pip', 'mo'], dislikes: [], reReview: false } },
         },
       ]),
     );
@@ -225,6 +261,7 @@ describe('ReviewDeck', () => {
     ]);
     expect(draftSaves().at(-1)!.body).toEqual({
       deck: {
+        reReview: false,
         cards: [
           { option_id: 'v1', verdict: 'like' },
           { option_id: 'v2', verdict: 'dislike' },
@@ -438,6 +475,9 @@ describe('ReviewDeck', () => {
 
     const viewer = screen.getByRole('dialog', { name: 'Mock one' });
     expect(viewer).toBeVisible();
+    expect(viewer).toHaveClass('ogm-glass-sheet', 'review-deck-media-sheet');
+    expect(viewer.closest('.ogm-glass-scrim')).toHaveClass('review-deck-fullscreen-backdrop');
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-button');
     expect(viewer.querySelector('img')).toHaveAttribute('src', 'https://media.example.test/m1.png');
     expect(screen.getByText('1 of 3')).toBeVisible();
 

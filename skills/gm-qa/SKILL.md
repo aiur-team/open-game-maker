@@ -1,6 +1,6 @@
 ---
 name: gm-qa
-description: Use to QA a hosted game build like a player before calling it done, after a publish, or when a creator says something "doesn't work on my phone" or "online is broken": boot it on phone and desktop, play journeys with real input, play a room across devices, look, and report pass or fail per step.
+description: Use to QA a game build like a player before calling it done, after a publish, or when a creator says something "doesn't work on my phone" or "online is broken": boot it on phone and desktop, play journeys with real input, play every mode with the seeded bot, play a room across devices, open the published game from the owner's tile on iPhone WebKit, look, and report pass or fail per step.
 ---
 
 # QA a hosted build
@@ -17,7 +17,9 @@ into one run directory (`--out`, default `shots/qa`) so `gm qa look` sees the wh
 2. `gm qa drive --url <build> --journey games/<name>/qa/journeys/<j>.json`: plays one solo journey and records
    `journey.mp4` and `journey.gif`. A missing expect fails the journey and stops it there, with a `fail-<n>.png`; a
    console error while it plays fails it too.
-3. `gm qa room --url <build> --journey <room>.json --clients 2-4`: seat 0 (desktop) creates the room, the others
+3. `gm qa room --url <build> --journey <room>.json --clients 2 --storage-states <host-state>,<guest-state>`:
+   provide one Playwright storage state per client, each signed in as a distinct authorized user; keep these files outside
+   the repository. Seat 0 (desktop) creates the room, the others
    (phone, desktop, phone) join with what it read. Checks seats, the countdown within `countdownSpreadMs` on every
    client, seat 0's move seen by the others, and the last seat dropping and rejoining. Writes `room.png` (tiled) and
    `room.mp4` (stacked). `gm qa room --local` runs this game's local build through the seeded network simulator
@@ -32,7 +34,38 @@ into one run directory (`--out`, default `shots/qa`) so `gm qa look` sees the wh
    look was answered yes; an unanswered look, a look whose still changed since it was answered, or a missing clip
    reports `unchecked` (exit 1), not pass.
 
-The Executor runs all four against a game's newest build with `ops/bin/ogm-qa <slug>` on the host.
+The Executor runs all four against a game's newest build with
+`ops/bin/ogm-qa <slug> --storage-states <host-state>,<guest-state>` on the host.
+
+## Every mode: `gm qa playtest`
+
+`gm qa playtest <game dir> --all-modes --seed 1` plays each mode in `gm.manifest.json` `modes[]` (its `tap` path from
+the title) in the app shell at the four review sizes, with a seeded bot pressing the keys in `controlBindings` (or
+tapping the board when there are none) for `--seconds` (15) per mode and size; `--url <build>` plays a hosted build
+instead of `dist`. It fails a run on a load stall, a tap path it cannot follow, a console error, no board or more
+than one (`[data-gm-play-area]`, unless `playArea: false`), text a long press selects, no
+`-webkit-touch-callout: none`, a missing clip, and any `ok: false` from the game's `qa.invariants()`. A game with no
+`modes` or no invariants reports `unchecked`, not pass: list its modes and return state rules from `qa.invariants()`
+(one board, pieces inside it, no negative currency, a draft hand of distinct options; progression rules:
+`gm-progression`). Read `playtest.json` and each mode's stills; replay a failure with the same `--seed` after the fix.
+When to run it in a round: `gm-playtest`.
+
+## The real path
+
+"Working" means it boots on iPhone Safari (WebKit) through the signed-in prod app, as the owner and as a player
+(Kevin, 2026-11-29); Chromium QA alone never counts. After a publish, on the host:
+
+- `gm qa health-check <game id> <build id> --role owner --device iphone --expect-build --out <dir>` opens the game
+  from its real signed-in tile in iPhone WebKit with the owner's provisioned session
+  (`~/.config/ogm/env/qa-health-owner.env`) and fails on HTTP errors, console errors or no ready frame. A failure
+  across an API restart is `inconclusive-host` (exit 75), never a game failure: check again a minute later. Run
+  `--role player` or `family` too for a game they can open. A private game needs its play invite first.
+- `gm qa play-check <game id> <build id> --out <dir>` plays the published build in the production app shell at phone
+  portrait and landscape. Exit 75 is a host problem (the internal API stayed down through 2 s, 5 s and 15 s retries),
+  never a game failure: play it again later.
+
+Both are WebKit or Chromium on the host, not a physical phone: report iPhone Safari on a real device, and sound, as
+unchecked until the creator or a device run confirms them.
 
 To play a local `dist` in the real signed-in app shell, run from the game directory:
 `gm qa drive --app https://<app>/play/<slug> --journey qa/journeys/<j>.json --viewport phone --out shots/qa`.
@@ -54,6 +87,11 @@ A journey is JSON in `games/<name>/qa/journeys/`. It follows a path of edges in 
 (`design/flow/flow.md`), and the journeys together cover every edge. Points and regions are viewport fractions, so one journey fits both
 sizes. `{name}` is a value a `read` step saved; room journeys also have `{clients}` and `{seat}`.
 
+A handheld solo journey sets `"profile": "miyoo-mini-flip"` or another input profile ID from
+`packages/host/src/profiles/`. The profile sets the screen size and the available buttons and sticks. Use positional
+button names such as `"east"`, `"up"`, and `"menu"` so a journey works with the device's printed labels. Press a
+button in the first pad step after navigating to claim the fake controller on the host page.
+
 | Step | Does |
 | --- | --- |
 | `{"do":"click","text":"Play"}` / `"selector"` | mouse click on visible text or a CSS selector |
@@ -70,15 +108,27 @@ sizes. `{name}` is a value a `read` step saved; room journeys also have `{client
 `timeoutMs`: a hosted build loads its assets first. A `look` is a player-facing question about that moment ("Did the
 piece land where the buttons sent it?"), answered from its still.
 
+Journeys cover the session and meta loops too, not only menus. Where the game has them, one journey plays a run to
+its first reward choice and picks with real input (`look`: "Did the pick apply without stopping play for long?"),
+one waits through a wave into its breather, and one dies and retries (`look`: "Was it clear what killed you, and
+were you playing again at once?"). A `goto` to the build URL plus `?scenario=<name>&seed=<n>` reaches a late moment;
+a scenario keeps no saves, so the journey that proves an unlock survives a reload boots normally in the `--app` run.
+
 Blobs' journeys (`solo-cpu`, `online-2p`, `phone-touch`, `laptop-keys`, `hud-clear`) are in `journeys/blobs/` beside
 this skill: the examples to copy, and the set to keep in `games/blobs/qa/journeys/`. `laptop-keys` and `phone-touch`
-exercise gm-input devices and `hud-clear` proves gm-ui-hud's clear corners. The gamepad is injected, not a physical device.
+exercise gm-input devices and `hud-clear` proves gm-ui-hud's clear corners (the lower control corners, the top-right
+Menu-orb zone, and the top-left Back zone when the game enables Back). The gamepad is injected, not a physical device.
+A local scenario in WebKit: `gm perf --frames --scenario <name> --browser webkit` (gm-performance).
 
 ## Before reporting
 
-- Name the worst visible defect first, from the stills and the clip, not from the step list.
+- Name the worst visible defect first, from the stills and the clip, not from the step list. Use gm-playtest's
+  playtest-notes block, so hosted QA and the local playtest share one report format.
 - A room run proves rooms between browsers on one host. List WAN latency and a real phone as unchecked.
 - `unchecked` in the report (no ffmpeg, an unanswered look) is not green: say what was not checked.
 - After a publish that changes what the creator can do or see, the build's prototype review must be raised with
   this hosted build's play link and the run's clip, and its works and limitation lines must hold on the hosted
   build (`../gm-core/references/decision-inventory.md`). None raised is a fail line: raise it, or tell the Executor.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build assets`, `gm look sheet`, `gm qa drive`, `gm qa health-check`, `gm qa look`, `gm qa open`, `gm qa play-check`, `gm qa playtest`, `gm qa room`, `gm run`.

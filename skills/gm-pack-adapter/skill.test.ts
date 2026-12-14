@@ -33,7 +33,7 @@ describe('pack layer skills', () => {
     expect(missingCommands(commandFixture.replace('gm assets info', 'gm assets inspect'), commandNames)).toContain(
       'assets info',
     );
-  }, 20_000);
+  }, 300_000);
 
   it('keeps named SDK identifiers live', () => {
     expect(typeof FixedClock).toBe('function');

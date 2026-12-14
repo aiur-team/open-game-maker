@@ -1,3 +1,6 @@
+import { withOptionalLock } from './locks.js';
+import { fetchAsset } from './fetch-retry.js';
+
 import { cachePlanSchema, type CachePlan, type CachePlanEntry, type Tier } from '@ogm/contracts/assets';
 import type { GameToHost } from '@ogm/contracts/bridge';
 import { openDB, type DBSchema } from 'idb';
@@ -105,7 +108,9 @@ const activePersistRequests = new WeakSet<object>();
 
 export function isPrivatePreviewUrl(url: string): boolean {
   try {
-    return /^\/p\/[^/]+\/pv-[^/]+\//u.test(new URL(url).pathname);
+    return /^\/(?:p\/[^/]+\/pv-[^/]+|d\/[^/]+\/[^/]+\/[^/]+|frame-bootstrap\/[^/]+\/[^/]+)\//u.test(
+      new URL(url).pathname,
+    );
   } catch {
     return false;
   }
@@ -117,8 +122,12 @@ export async function prepare(
 ): Promise<PrepareResult | undefined> {
   const planUrl = absoluteUrl(options.plan);
   const privatePreview = isPrivatePreviewUrl(planUrl);
+  // The opaque frame's channel deliberately does not persist these bytes. A
+  // warm-up read would discard every response and the loader would fetch it
+  // again when the game actually needs it.
+  const authenticatedFrame = /^\/frame-bootstrap\/[^/]+\/[^/]+\//u.test(new URL(planUrl).pathname);
   const fetcher = dependencies.fetcher ?? globalThis.fetch;
-  const response = await fetcher(planUrl);
+  const response = await fetchAsset(fetcher, planUrl);
   if (response.status === 404) return undefined;
   if (!response.ok) throw new Error(`Failed to load cache plan ${planUrl}: HTTP ${response.status}`);
   if (response.headers.get('content-type')?.toLowerCase().includes('text/html')) return undefined;
@@ -129,14 +138,16 @@ export async function prepare(
       (entry.assetPhasesByTier?.[options.tier]?.includes('boot') ?? true),
   );
   const run = async () => {
-    const ready = await fetchPhase(
-      selected.filter((entry) => entry.phase === 'ready'),
-      'ready',
-      planUrl,
-      options.send,
-      dependencies,
-      privatePreview,
-    );
+    const ready = authenticatedFrame
+      ? { fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0 }
+      : await fetchPhase(
+          selected.filter((entry) => entry.phase === 'ready'),
+          'ready',
+          planUrl,
+          options.send,
+          dependencies,
+          privatePreview,
+        );
     const storage = dependencies.storage ?? defaultStorageManager();
     const persisted = (await storage?.persisted?.().catch(() => null)) ?? null;
     const estimate = await storage?.estimate?.().catch(() => undefined);
@@ -160,7 +171,7 @@ export async function prepare(
   };
 
   const locks = privatePreview ? undefined : (dependencies.locks ?? defaultLockManager());
-  const result = await (locks ? locks.request(CACHE_LOCK_NAME, { mode: 'shared' }, run) : run());
+  const result = await withOptionalLock(locks, CACHE_LOCK_NAME, { mode: 'shared' }, run);
   const stream = () =>
     fetchPhase(
       selected.filter((entry) => entry.phase === 'stream'),
@@ -170,7 +181,8 @@ export async function prepare(
       dependencies,
       privatePreview,
     );
-  void (locks ? locks.request(CACHE_LOCK_NAME, { mode: 'shared' }, stream) : stream()).catch(() => undefined);
+  if (!authenticatedFrame)
+    void withOptionalLock(locks, CACHE_LOCK_NAME, { mode: 'shared' }, stream).catch(() => undefined);
   return result;
 }
 
@@ -211,7 +223,14 @@ async function fetchPhase(
   try {
     await concurrent(misses, FETCH_CONCURRENCY, async ({ entry, url }) => {
       const fetcher = dependencies.fetcher ?? globalThis.fetch;
-      const response = await fetcher(url, { priority: phase === 'ready' ? 'high' : 'low' } as RequestInit);
+      const response = await fetchAsset(
+        fetcher,
+        url,
+        { priority: phase === 'ready' ? 'high' : 'low' } as RequestInit,
+        () => {
+          send('load.progress', { phase, loaded: Math.min(total, cachedBytes + fetchedBytes), total, cachedBytes });
+        },
+      );
       if (!response.ok) throw new Error(`Failed to fetch cache asset ${url}: HTTP ${response.status}`);
       const cacheWrite = cache ? putAsset(cache, url, response.clone()) : Promise.resolve();
       const byteCount = countResponseBytes(response, (chunkBytes) => {

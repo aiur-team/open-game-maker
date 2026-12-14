@@ -10,6 +10,7 @@ import { startBoundaryPoller } from './boundary/poller.js';
 import { loadCommitConfig } from './config.js';
 import { RealBoundaryGate } from './publish-gate/gate.js';
 import { repoResolverForApi } from './repo-resolver.js';
+import { verifiedBoundaryCheck, verifiedRepositoryResolver } from './repo-visibility.js';
 import { createCommitApp } from './server.js';
 import { QaCreateFence } from './qa-create-fence.js';
 import { DefaultTemplateSource, withGameTemplates } from './template-source.js';
@@ -39,9 +40,10 @@ async function main(): Promise<void> {
   const runBoundaryCheck = async (request: Parameters<BoundaryChecker['check']>[0]) => {
     await checker.check(request);
   };
+  const verifiedCheck = verifiedBoundaryCheck(runBoundaryCheck, github);
   const app = createCommitApp({
     serviceToken: config.serviceToken,
-    repos: repoResolverForApi(config),
+    repos: verifiedRepositoryResolver(repoResolverForApi(config), github),
     audit: new JsonlAuditWriter(config.dataDirectory),
     qaCreateFence: new QaCreateFence(config.dataDirectory),
     installations: github,
@@ -63,13 +65,13 @@ async function main(): Promise<void> {
             repository.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
         );
       },
-      run: runBoundaryCheck,
+      run: verifiedCheck,
       onError(error) {
         log({ event: 'boundary-webhook-error', error: error instanceof Error ? error.name : 'UnknownError' });
       },
     },
   });
-  const poller = startBoundaryPoller({ api, app: github, check: runBoundaryCheck, log });
+  const poller = startBoundaryPoller({ api, app: github, check: verifiedCheck, log });
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: config.port });
   process.once('SIGTERM', () => {
     poller.stop();

@@ -29,15 +29,10 @@ function rotationDueFrom(deps: ReturnType<typeof makeDeps>, gameId: string): str
 
 function seedGames(deps: ReturnType<typeof makeDeps>) {
   deps.db
-    .insert(schema.families)
-    .values({ id: 'f-analytics', name: 'Family', ownerUserId: 'u-owner', createdAt: now })
-    .run();
-  deps.db
     .insert(schema.games)
     .values([
       {
         id: 'g-one',
-        familyId: 'f-analytics',
         ownerId: 'u-owner',
         title: 'One',
         visibility: 'listed',
@@ -46,7 +41,6 @@ function seedGames(deps: ReturnType<typeof makeDeps>) {
       },
       {
         id: 'g-two',
-        familyId: 'f-analytics',
         ownerId: 'u-owner',
         title: 'Two',
         visibility: 'listed',

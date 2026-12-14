@@ -1,15 +1,21 @@
-import {
-  AUDIO_STYLES,
-  audioStyle,
-  hasAudioDirection,
-  type AudioDirection,
-  type ScopeChoices,
-} from '@ogm/contracts/browser';
+import { AUDIO_STYLES, ScopeChoices, audioStyle, hasAudioDirection, type AudioDirection } from '@ogm/contracts/browser';
 
-export const STEP_ORDER = ['genre', 'vibe', 'family', 'sound', 'world', 'players', 'view', 'talk'] as const;
+export const STEP_ORDER = [
+  'genre',
+  'vibe',
+  'family',
+  'world',
+  'players',
+  'adjust',
+  'summary',
+  'fonts',
+  'sound',
+  'logo',
+  'talk',
+] as const;
 export type StepKey = (typeof STEP_ORDER)[number];
-export type ChoiceKey = Exclude<StepKey, 'talk'>;
-export type Option = { id: string; label: string };
+export type ChoiceKey = Exclude<StepKey, 'adjust' | 'summary' | 'fonts' | 'logo' | 'talk'>;
+export type Option = { id: string; label: string; disabled?: boolean; image?: string | null };
 export type StepDefinition = {
   key: ChoiceKey;
   title: string;
@@ -22,6 +28,31 @@ export type StepChoice = { picks: string[]; other?: string };
 export type NewGameChoices = Partial<Record<ChoiceKey, StepChoice>>;
 
 const option = (id: string, label: string): Option => ({ id, label });
+
+/** The World step's options (#1351 approved mock), each with the pack `settings` it covers (tagged and pack-card vocabularies). */
+export const WORLD_OPTIONS: (Option & { settings: string[] })[] = [
+  {
+    ...option('fantasy', 'Fantasy'),
+    settings: [
+      'fantasy',
+      'medieval',
+      'medieval-village',
+      'tavern',
+      'castle',
+      'crypt',
+      'cave',
+      'dungeon',
+      'ruins',
+      'forest',
+      'desert',
+    ],
+  },
+  { ...option('sci-fi', 'Sci-fi'), settings: ['sci-fi'] },
+  { ...option('modern', 'Modern'), settings: ['modern', 'modern-city'] },
+  { ...option('western', 'Western'), settings: ['western'] },
+  { ...option('pirate', 'Pirate'), settings: ['pirate'] },
+  { ...option('horror', 'Horror'), settings: ['horror', 'crypt'] },
+];
 
 export const STATIC_STEPS = {
   genre: {
@@ -45,6 +76,7 @@ export const STATIC_STEPS = {
       option('craft', 'Craft'),
       option('tcg', 'TCG'),
       option('rhythm', 'Rhythm'),
+      option('tabletop', 'Tabletop'),
     ],
   },
   vibe: {
@@ -97,29 +129,37 @@ export const STATIC_STEPS = {
   },
 } satisfies Record<'genre' | 'vibe' | 'world' | 'players', StepDefinition>;
 
-const GENRE_VIEWS: Partial<Record<string, string[]>> = {
-  platformer: ['side', 'follow'],
-  shooter: ['fps', 'topdown', 'side'],
-  racing: ['follow', 'topdown'],
-  strategy: ['iso', 'topdown', 'fixed'],
-};
-
-export function viewsFor(familyViews: string[], genres: string[]): string[] {
-  const defaults = new Set(genres.flatMap((genre) => GENRE_VIEWS[genre] ?? []));
-  if (defaults.size === 0) return familyViews;
-  const filtered = familyViews.filter((view) => defaults.has(view));
-  return filtered.length > 0 ? filtered : familyViews;
-}
-
 function labelsFor(key: 'genre' | 'vibe' | 'world', picks: string[]): string[] {
-  const labels = new Map(STATIC_STEPS[key].options.map(({ id, label }) => [id, label]));
+  const options = key === 'world' ? [...STATIC_STEPS.world.options, ...WORLD_OPTIONS] : STATIC_STEPS[key].options;
+  const labels = new Map(options.map(({ id, label }) => [id, label]));
   return picks.map((pick) => labels.get(pick) ?? pick);
 }
 
-export function scopeChoicesFrom(choices: NewGameChoices, familyViews: string[] = []): ScopeChoices {
-  const other = (Object.entries(choices) as [ChoiceKey, StepChoice | undefined][])
-    .flatMap(([key, value]) => (key !== 'sound' && value?.other ? [`${key}: ${value.other}`] : []))
+function customScopeAnswers(choices: NewGameChoices, except?: ChoiceKey): string {
+  return (Object.entries(choices) as [ChoiceKey, StepChoice | undefined][])
+    .flatMap(([key, value]) => (key !== 'sound' && key !== except && value?.other ? [`${key}: ${value.other}`] : []))
     .join('\n');
+}
+
+export function customScopeAnswerLimit(
+  choices: NewGameChoices,
+  key: ChoiceKey,
+  soundNotes: readonly string[] = [],
+): number | undefined {
+  const maxLength = ScopeChoices.shape.other.unwrap().maxLength;
+  if (maxLength === null) return undefined;
+  const otherAnswers = [customScopeAnswers(choices, key), ...soundNotes].filter(Boolean).join('\n');
+  const prefix = `${otherAnswers ? '\n' : ''}${key}: `;
+  return Math.max(0, maxLength - otherAnswers.length - prefix.length);
+}
+
+export function scopeChoicesFrom(
+  choices: NewGameChoices,
+  camera?: string,
+  fonts?: ScopeChoices['fonts'],
+  title?: string,
+): ScopeChoices {
+  const other = customScopeAnswers(choices);
   const audio = audioDirectionFrom(choices);
   return {
     genre: labelsFor('genre', choices.genre?.picks ?? []).join(', ') || 'Open-ended',
@@ -127,8 +167,10 @@ export function scopeChoicesFrom(choices: NewGameChoices, familyViews: string[] 
     family: choices.family?.picks[0] ?? 'any',
     world: labelsFor('world', choices.world?.picks ?? []).join(', ') || 'Open-ended',
     players: choices.players?.picks.includes('multi') ? 'multi' : 'single',
-    pov: choices.view?.picks[0] ?? viewsFor(familyViews, choices.genre?.picks ?? [])[0] ?? 'fixed',
+    pov: camera ?? 'undetermined',
+    ...(title ? { title } : {}),
     ...(audio ? { audio } : {}),
+    ...(fonts ? { fonts } : {}),
     ...(other ? { other } : {}),
   };
 }
@@ -151,9 +193,19 @@ export function audioDirectionFrom(choices: NewGameChoices): AudioDirection | un
 export function choiceLabels(key: ChoiceKey, choice: StepChoice | undefined): string[] {
   if (!choice) return [];
   if (key === 'genre' || key === 'vibe' || key === 'world') return labelsFor(key, choice.picks);
+  if (key === 'players') {
+    return choice.picks.map((pick) => STATIC_STEPS.players.options.find(({ id }) => id === pick)?.label ?? pick);
+  }
   if (key === 'sound') {
     const labels = new Map<string, string>(AUDIO_STYLES.map(({ id, label }) => [id, label]));
     return choice.picks.map((pick) => labels.get(pick) ?? pick);
   }
   return choice.picks;
+}
+
+export function suggestedGameTitle(choices: NewGameChoices): string {
+  return (
+    [choiceLabels('vibe', choices.vibe)[0], choiceLabels('genre', choices.genre)[0]].filter(Boolean).join(' ') ||
+    'New game'
+  );
 }

@@ -1,8 +1,11 @@
-import { AiurEventFeedError, subscribeEvents } from '@ogm/aiur-client';
+import { randomUUID } from 'node:crypto';
+
+import { AiurEventFeedError, AiurHttpError, subscribeEvents } from '@ogm/aiur-client';
 import { schema, type Db } from '@ogm/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { FEED_PATTERNS, type FeedDeps, type RunningDaemon } from './types.js';
+import { terminalSnapshot } from './terminal-snapshot.js';
 
 type Consumer = { controller: AbortController; done: Promise<void> };
 
@@ -19,6 +22,17 @@ export function writeCursor(db: Db, slug: string, lastSeq: number, epoch: string
     .run();
 }
 
+// Moves the cursor forward only: a heartbeat position never rewinds past a record the projection already stored.
+export function advanceCursor(db: Db, slug: string, lastSeq: number, now: Date): void {
+  db.insert(schema.aiurCursors)
+    .values({ daemonSlug: slug, lastSeq, updatedAt: now.toISOString() })
+    .onConflictDoUpdate({
+      target: schema.aiurCursors.daemonSlug,
+      set: { lastSeq: sql`max(${schema.aiurCursors.lastSeq}, ${lastSeq})`, updatedAt: now.toISOString() },
+    })
+    .run();
+}
+
 // One events:feed subscription per running daemon, resumed from the persisted cursor.
 export function createConsumers(deps: FeedDeps) {
   const subscribe = deps.subscribe ?? subscribeEvents;
@@ -31,8 +45,23 @@ export function createConsumers(deps: FeedDeps) {
   async function resync(daemon: RunningDaemon): Promise<void> {
     for (const job of await deps.activeJobs(daemon.slug)) {
       try {
-        deps.apply.issue(daemon.slug, job.ticket, await daemon.client.issue(job.ticket));
+        const issue = await daemon.client.issue(job.ticket);
+        deps.apply.issue(daemon.slug, job.ticket, issue);
+        if (terminalSnapshot(issue)) await deps.onMissingIssue?.(daemon.slug, job.ticket);
       } catch (error) {
+        if (error instanceof AiurHttpError && error.status === 404 && deps.onMissingIssue) {
+          try {
+            await deps.onMissingIssue(daemon.slug, job.ticket);
+          } catch (recoveryError) {
+            log({
+              event: 'aiur-issue-recovery-failed',
+              daemon: daemon.slug,
+              ticket: job.ticket,
+              error: String(recoveryError),
+            });
+          }
+          continue;
+        }
         log({ event: 'aiur-issue-read-failed', daemon: daemon.slug, ticket: job.ticket, error: String(error) });
       }
     }
@@ -40,6 +69,8 @@ export function createConsumers(deps: FeedDeps) {
 
   function start(daemon: RunningDaemon): void {
     const controller = new AbortController();
+    // After a failed apply, heartbeat positions stop moving the cursor, so the failed record replays on restart.
+    let applyFailed = false;
     const done = subscribe(daemon.client, {
       after: readCursor(deps.db, daemon.slug),
       patterns: FEED_PATTERNS,
@@ -49,12 +80,25 @@ export function createConsumers(deps: FeedDeps) {
         try {
           deps.apply.record(daemon.slug, record);
         } catch (error) {
+          applyFailed = true;
           log({ event: 'aiur-record-apply-failed', daemon: daemon.slug, seq: record.seq, error: String(error) });
         }
       },
+      // Keeps a cursor on rarely matching topics near head, so a rejoin or restart replays seconds, not the journal.
+      onPosition: (seq) => {
+        if (applyFailed) return;
+        try {
+          advanceCursor(deps.db, daemon.slug, seq, now());
+        } catch (error) {
+          log({ event: 'aiur-cursor-write-failed', daemon: daemon.slug, seq, error: String(error) });
+        }
+      },
       onReset: (reset) => {
-        const epoch = typeof reset.epoch === 'string' ? reset.epoch : null;
-        writeCursor(deps.db, daemon.slug, Number(reset.head_seq), epoch, now());
+        const epoch = typeof reset.epoch === 'string' ? reset.epoch : `local-reset:${randomUUID()}`;
+        deps.db.transaction(() => {
+          writeCursor(deps.db, daemon.slug, Number(reset.head_seq), epoch, now());
+          deps.onFeedReset?.(daemon.slug);
+        });
         void resync(daemon);
       },
       onError: (error) => {

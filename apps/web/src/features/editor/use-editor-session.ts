@@ -6,6 +6,7 @@ import {
   heartbeatLease,
   NO_BUILD_ID,
   postTransaction,
+  resetInstanceCount,
   releaseLease,
   type DesignSnapshot,
   type ScenerySource,
@@ -13,6 +14,7 @@ import {
 import type { GameFrameController } from './frame';
 import { LeaseController } from './lease';
 import { bootstrapScenery } from './scenery-bootstrap';
+import { editorSfx } from './sfx';
 import { createEditorSession, type EditorSessionState } from './session';
 import { connectTransactionStream } from './stream';
 import { toTransactionBody } from './transactions';
@@ -55,7 +57,7 @@ export function useEditorSession({
         if (!active) return;
         const initial = intent ? { ...requestOnlySnapshot, doc: intent.doc } : requestOnlySnapshot;
         if (source) frameRef.current?.applyDesign(initial.rev, initial.doc, []);
-        const editor = createSession(gameId, branch, 'preview', 0, initial, frameRef, previewOnly);
+        const editor = createSession(gameId, branch, 'preview', 0, initial, frameRef, previewOnly, () => active);
         if (!previewOnly) editor.setState({ readOnly: true });
         setSessionStore(editor);
       })().catch(() => {
@@ -138,7 +140,7 @@ export function useEditorSession({
         }
         if (!active) return;
         frameRef.current?.applyDesign(initial.rev, initial.doc, []);
-        editor = createSession(gameId, branch, sessionId, result.lease.token, initial, frameRef);
+        editor = createSession(gameId, branch, sessionId, result.lease.token, initial, frameRef, false, () => active);
         setSessionStore(editor);
         setEditStartup(undefined);
         stream = connectTransactionStream({
@@ -181,6 +183,7 @@ function createSession(
   snapshot: DesignSnapshot,
   frameRef: RefObject<GameFrameController | undefined>,
   previewOnly = false,
+  isActive?: () => boolean,
 ) {
   let previewRev = snapshot.rev;
   return createEditorSession({
@@ -188,11 +191,18 @@ function createSession(
     leaseToken,
     snapshot,
     ephemeral: previewOnly,
+    isActive,
     api: {
-      postTransaction: (body) =>
-        previewOnly ? Promise.resolve({ ok: true as const, rev: ++previewRev }) : postTransaction(gameId, branch, body),
-      getSnapshot: () => getDesignSnapshot(gameId, branch),
+      postTransaction: (body, signal) =>
+        previewOnly
+          ? Promise.resolve({ ok: true as const, rev: ++previewRev })
+          : postTransaction(gameId, branch, body, signal),
+      getSnapshot: (signal) => getDesignSnapshot(gameId, branch, signal),
+      resetInstances: previewOnly ? undefined : (body) => resetInstanceCount(gameId, branch, body),
     },
-    applyDesign: (doc, patches, rev) => frameRef.current?.applyDesign(rev, doc, patches),
+    applyDesign: (doc, patches, rev) => {
+      if (isActive?.() !== false) frameRef.current?.applyDesign(rev, doc, patches);
+    },
+    sound: editorSfx,
   });
 }

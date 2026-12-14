@@ -3,7 +3,7 @@
   display: contents;
 }
 
-.asset-library {
+.asset-library-layer > .asset-library {
   /* Dark glass, as in the approved mock; the edit page's light theme remaps --ink and --paper-2. */
   --ink: var(--cream);
   --muted: var(--scene-chip-ink);
@@ -20,17 +20,11 @@
   width: min(880px, 100%);
   margin: 0 auto;
   padding: 10px 12px calc(12px + var(--safe-b));
-  border: 1px solid var(--rule);
-  border-bottom: 0;
   border-radius: 26px 26px 0 0;
   color: var(--ink);
-  background: color-mix(in srgb, var(--night) 82%, transparent);
-  box-shadow: var(--pop);
-  -webkit-backdrop-filter: var(--glass);
-  backdrop-filter: var(--glass);
 }
 
-.asset-library.is-open {
+.asset-library-layer > .asset-library.is-open {
   height: min(60%, 640px);
 }
 
@@ -55,33 +49,27 @@
 }
 
 .asset-library-search {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--paper-2);
   color: var(--muted);
 }
 
+/* The search icon and the count sit inside the field, at its ends. */
 .asset-library-search .icon {
+  position: absolute;
+  left: 14px;
   display: grid;
   width: 20px;
   height: 20px;
+  pointer-events: none;
 }
 
-.asset-library-search input {
+.asset-library-search .ogm-glass-input {
   flex: 1;
   min-width: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 700;
+  padding-inline: 42px 64px;
 }
 
 .asset-library-search input::-webkit-search-cancel-button {
@@ -89,9 +77,12 @@
 }
 
 .asset-library-count {
+  position: absolute;
+  right: 14px;
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .asset-library-chips {
@@ -108,17 +99,6 @@
 
 .asset-library-chip {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--paper-2);
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -126,20 +106,6 @@
   display: grid;
   width: 18px;
   height: 18px;
-}
-
-/* Packs and sizes are outlined, family words filled, as in the approved mock. */
-.asset-library-chip.is-pack,
-.asset-library-chip.is-size {
-  background: none;
-  outline: 1px solid var(--rule);
-  outline-offset: -1px;
-}
-
-.asset-library-chip[aria-pressed='true'] {
-  background: var(--yellow-b);
-  color: var(--night);
-  outline: 0;
 }
 
 .asset-library-grid {

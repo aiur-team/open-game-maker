@@ -1,0 +1,31 @@
+--- og-publish.sh
++++ og-publish.sh
+@@ -9 +9,2 @@
+-exec 8>"$D/.og-publish.lock"; flock 8
++. "$D/og-publish-scope.sh"
++. "$D/og-publish-slots.sh"
+@@ -35 +36,2 @@
+ echo "exit=$r og-publish $S"
++exit "$r"
+--- og-merge.sh
++++ og-merge.sh
+@@ -30 +30,5 @@
+-  for g in $(echo "$pg" | sed '/^$/d' | sort -u); do for try in 1 2 3; do pl="$D/og-publish-$g-$(date -u +%Y%m%dT%H%M%SZ).log"; "$D/og-publish.sh" "$g" > "$pl" 2>&1; o=$(tail -3 "$pl"); echo "$o" | tail -2; echo "$o" | grep -q "exit=0 og-publish" || echo "publish failed: full log $pl"; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done; done; fi   # retry a dropped connection only: on a client timeout the API still finishes (201 after 270-350 s, 2026-11-16) and a retry publishes a second build
++  . "$D/og-publish-parallel.sh"
++  og_publish_one() { local g=$1 try pl o; for try in 1 2 3; do pl=$(mktemp "$D/og-publish-$g-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.log"); "$D/og-publish.sh" "$g" > "$pl" 2>&1; o=$(tail -3 "$pl"); echo "$o" | tail -2; echo "$o" | grep -q "exit=0 og-publish" || echo "publish failed: full log $pl"; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done; }
++  mapfile -t publish_games < <(echo "$pg" | sed '/^$/d' | sort -u)
++  og_publish_parallel "${publish_games[@]}"
++fi
+--- og-batch.sh
++++ og-batch.sh
+@@ -163,2 +163,8 @@
+-for g in $pubg; do for try in 1 2 3; do pl="$D/og-publish-$g-$(date -u +%Y%m%dT%H%M%SZ).log"; "$D/og-publish.sh" "$g" > "$pl" 2>&1; o=$(tail -3 "$pl"); echo "$o" | tail -2; echo "$o" | grep -q "exit=0 og-publish" || echo "publish failed: full log $pl"; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done   # retry a dropped connection only (2026-11-16; enforced 2026-11-29)
+-  for P in "${merged[@]}"; do echo "publish $g: $(echo "$o" | tail -1 | sed 's/^exit=/rc=/') (og-merge-batch-$ID.log)" >> "$D/og-merge-$P.log"; done; done
++. "$D/og-publish-parallel.sh"
++og_publish_one() {
++  local g=$1 try pl o P
++  for try in 1 2 3; do pl=$(mktemp "$D/og-publish-$g-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.log"); "$D/og-publish.sh" "$g" > "$pl" 2>&1; o=$(tail -3 "$pl"); echo "$o" | tail -2; echo "$o" | grep -q "exit=0 og-publish" || echo "publish failed: full log $pl"; echo "$o" | grep -qE "exit=0 og-publish|aborted due to timeout" && break; echo "$o" | grep -qiE "ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|fetch failed|HTTP 50[234]" || break; sleep 120; done
++  for P in "${merged[@]}"; do echo "publish $g: $(echo "$o" | tail -1 | sed 's/^exit=/rc=/') (og-merge-batch-$ID.log)" >> "$D/og-merge-$P.log"; done
++}
++read -r -a publish_games <<< "$(echo "$pubg" | xargs)"
++og_publish_parallel "${publish_games[@]}"

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 import type { Db } from '@ogm/db';
 import { schema } from '@ogm/db';
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
@@ -10,8 +11,35 @@ import { gameFolder } from '@ogm/contracts';
 import { assignSlug } from './slug.js';
 import { GitHubRateLimitError, ProvisioningOutcomeUnknownError } from './repo-provisioner.js';
 import { readQaState } from '../qa/state.js';
+import { installStarterBuild } from './starter-build.js';
+import type { Actor } from '@ogm/policy';
+import { sessionDisplayName } from '../auth/principal.js';
+import { gameAccesses } from './access-batch.js';
 
 export type GameRow = typeof schema.games.$inferSelect;
+
+export function gameCreatorName(db: Db, game: GameRow): string {
+  if (game.creatorName) return game.creatorName;
+  const owner = db
+    .select({ name: schema.user.name, email: schema.user.email })
+    .from(schema.user)
+    .where(eq(schema.user.id, game.ownerId))
+    .get();
+  return owner ? sessionDisplayName(owner.name, owner.email) : 'Player';
+}
+
+export function gameCreatorNames(db: Db, games: GameRow[]): Map<string, string> {
+  const ownerIds = [...new Set(games.filter((game) => !game.creatorName).map((game) => game.ownerId))];
+  const owners = ownerIds.length
+    ? db
+        .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email })
+        .from(schema.user)
+        .where(inArray(schema.user.id, ownerIds))
+        .all()
+    : [];
+  const names = new Map(owners.map((owner) => [owner.id, sessionDisplayName(owner.name, owner.email)]));
+  return new Map(games.map((game) => [game.id, game.creatorName || names.get(game.ownerId) || 'Player']));
+}
 
 export class GameProvisioningOutcomeUnknown extends HttpError {
   constructor(gameId: string) {
@@ -22,11 +50,11 @@ export class GameProvisioningOutcomeUnknown extends HttpError {
 export function gameResponse(game: GameRow) {
   return {
     id: game.id,
-    familyId: game.familyId,
     ownerId: game.ownerId,
     title: game.title,
     slug: game.slug,
     visibility: game.visibility,
+    releaseState: game.releaseState,
     repoVisibility: game.repoVisibility,
     repo:
       game.githubOwner && game.githubRepo && game.repoUrl
@@ -34,7 +62,7 @@ export function gameResponse(game: GameRow) {
         : null,
     createdAt: game.createdAt,
     delistedAt: game.delistedAt,
-    allowAiGeneratedAssets: game.allowAiGeneratedAssets,
+    demo: game.demo,
     creationStatus: isGameProvisioning(game.id) ? 'creating' : game.repoUrl === null ? 'failed' : 'ready',
   };
 }
@@ -52,48 +80,101 @@ export function gameSlugFor(db: Db, gameId: string): string | null {
   return row?.slug ?? null;
 }
 
-export function findGameForFamily(db: Db, id: string, familyId: string): GameRow {
-  const game = db
-    .select()
-    .from(schema.games)
-    .where(and(eq(schema.games.id, id), eq(schema.games.familyId, familyId)))
-    .get();
-  if (!game) throw new HttpError(404, 'game_not_found');
-  return game;
+const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
+
+// The game as the caller may reach it: every account reaches a listed game; a private one needs ownership, admin or
+// per-game access; a delisted one only its owner and admin. There is no family scope (core#2270). A game the caller
+// cannot reach answers 404; a listed coming soon card is reachable and play stays gated by policy.
+export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
+  const game = findGame(db, id);
+  if (actor.platformRole === 'qa' && game.delistedAt === null) return game;
+  if (game.ownerId === actor.userId || isAdmin(actor)) return game;
+  const access = getGameAccess(db, id, actor.userId);
+  if (access === 'hide') throw new HttpError(403, 'game_hidden');
+  if (game.delistedAt !== null) throw new HttpError(404, 'game_not_found');
+  if (game.visibility === 'listed' || access === 'play' || access === 'edit' || hasGameGrant(db, id, actor.userId))
+    return game;
+  throw new HttpError(404, 'game_not_found');
 }
 
-export function listGames(db: Db, familyId: string, userId: string): GameRow[] {
+export function requireGameVisibility(game: GameRow, actor: Actor): void {
+  if (game.delistedAt !== null && game.ownerId !== actor.userId && !isAdmin(actor))
+    throw new HttpError(404, 'game_not_found');
+}
+
+// The games list for any account: every listed game (coming soon cards included), the caller's own games and games they
+// were given access to; an admin sees every game. Delisted games and games hidden from the caller are left out.
+export function listGames(db: Db, actor: Actor): GameRow[] {
+  const access = gameAccesses(db, actor.userId);
+  const visibleIds = [...access].filter(([, value]) => value !== 'hide').map(([id]) => id);
   return db
     .select()
     .from(schema.games)
     .where(
       and(
-        eq(schema.games.familyId, familyId),
         isNull(schema.games.delistedAt),
-        or(eq(schema.games.visibility, 'listed'), eq(schema.games.ownerId, userId)),
+        isAdmin(actor)
+          ? undefined
+          : or(
+              eq(schema.games.visibility, 'listed'),
+              eq(schema.games.ownerId, actor.userId),
+              inArray(schema.games.id, visibleIds),
+              inArray(
+                schema.games.id,
+                db
+                  .select({ id: schema.gameEarlyAccess.gameId })
+                  .from(schema.gameEarlyAccess)
+                  .where(eq(schema.gameEarlyAccess.userId, actor.userId)),
+              ),
+              inArray(
+                schema.games.id,
+                db
+                  .select({ id: schema.gameGrants.gameId })
+                  .from(schema.gameGrants)
+                  .where(eq(schema.gameGrants.userId, actor.userId)),
+              ),
+            ),
       ),
     )
-    .all();
+    .all()
+    .filter((game) => game.ownerId === actor.userId || isAdmin(actor) || access.get(game.id) !== 'hide');
 }
 
 export function hasGameGrant(db: Db, gameId: string, userId: string): boolean {
-  return Boolean(
-    db
-      .select({ gameId: schema.gameGrants.gameId })
-      .from(schema.gameGrants)
-      .where(and(eq(schema.gameGrants.gameId, gameId), eq(schema.gameGrants.userId, userId)))
-      .get(),
+  return (
+    Boolean(
+      db
+        .select({ gameId: schema.gameGrants.gameId })
+        .from(schema.gameGrants)
+        .where(and(eq(schema.gameGrants.gameId, gameId), eq(schema.gameGrants.userId, userId)))
+        .get(),
+    ) ||
+    Boolean(
+      db
+        .select({ gameId: schema.gameEarlyAccess.gameId })
+        .from(schema.gameEarlyAccess)
+        .where(and(eq(schema.gameEarlyAccess.gameId, gameId), eq(schema.gameEarlyAccess.userId, userId)))
+        .get(),
+    )
   );
+}
+
+export function getGameAccess(db: Db, gameId: string, userId: string): 'hide' | 'play' | 'edit' | undefined {
+  return db
+    .select({ access: schema.gameAccess.access })
+    .from(schema.gameAccess)
+    .innerJoin(schema.user, sql`lower(${schema.user.email}) = ${schema.gameAccess.email}`)
+    .where(and(eq(schema.gameAccess.gameId, gameId), eq(schema.user.id, userId)))
+    .get()?.access;
 }
 
 export function createGameRow(
   db: Db,
   input: {
-    familyId: string;
     ownerId: string;
     title: string;
+    newGameLogo?: NonNullable<GameRow['newGameLogo']>;
     repoVisibility: 'public' | 'private';
-    allowAiGeneratedAssets?: boolean;
     repository?: { owner: string; name: string };
   },
 ): GameRow {
@@ -101,9 +182,9 @@ export function createGameRow(
   const slug = assignSlug(db, input.title);
   const row: typeof schema.games.$inferInsert = {
     id,
-    familyId: input.familyId,
     ownerId: input.ownerId,
     title: input.title,
+    newGameLogo: input.newGameLogo,
     slug,
     // The registry records the folder the game's files live in. It stays fixed when the title (and slug) changes, so a
     // rename never moves the game's history.
@@ -112,10 +193,16 @@ export function createGameRow(
     githubRepo: input.repository?.name,
     visibility: 'private',
     repoVisibility: input.repoVisibility,
-    allowAiGeneratedAssets: input.allowAiGeneratedAssets ?? true,
     createdAt: new Date().toISOString(),
   };
-  db.insert(schema.games).values(row).run();
+  db.transaction((tx) => {
+    tx.insert(schema.games).values(row).run();
+    // An invitation shown as hidden must stay hidden when the recipient signs in,
+    // including when this game was created after the invitation.
+    tx.run(sql`INSERT OR IGNORE INTO game_access (game_id, email, access, updated_by, updated_at)
+      SELECT ${id}, a.email, 'hide', 'system', ${row.createdAt} FROM allowed_users a
+      WHERE a.role != 'player' AND NOT EXISTS (SELECT 1 FROM user u WHERE lower(u.email) = a.email)`);
+  });
   return findGame(db, row.id);
 }
 
@@ -128,7 +215,7 @@ export function isGameProvisioning(id: string): boolean {
 export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameRow> {
   if (game.repoUrl) return game;
   const qa = readQaState(deps.db);
-  const isQaCreator = qa?.userId === game.ownerId && qa.familyId === game.familyId;
+  const isQaCreator = qa?.userId === game.ownerId;
   if (isQaCreator) {
     const repo = game.githubOwner && game.githubRepo ? `${game.githubOwner}/${game.githubRepo}`.toLowerCase() : '';
     const instance = `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`.toLowerCase();
@@ -158,11 +245,20 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
         .set({ githubOwner: repo.owner, githubRepo: repo.repo, githubPath: repo.path, repoUrl: repo.url })
         .where(eq(schema.games.id, game.id))
         .run();
-      return findGame(deps.db, game.id);
     } catch (error) {
       deps.log({ event: 'repo-provision-record-failed', gameId: game.id, error: (error as Error).name });
       throw new GameProvisioningOutcomeUnknown(game.id);
     }
+    // The starter only makes the game playable sooner; the first agent build replaces it, so a failure never fails create.
+    try {
+      const template = /^game-(2d|3d|multiplayer)@1$/.exec(deps.config.gameTemplateRef);
+      if (!template) throw new Error('starter_template_unknown');
+      const source = fileURLToPath(new URL(`../../../../templates/game-${template[1]}/starter/dist/`, import.meta.url));
+      await installStarterBuild(deps, game.id, repo.sha, source);
+    } catch (error) {
+      deps.log({ event: 'starter-build-failed', gameId: game.id, error: (error as Error).message });
+    }
+    return findGame(deps.db, game.id);
   } catch (error) {
     if (error instanceof HttpError) throw error;
     if (error instanceof GitHubRateLimitError) {

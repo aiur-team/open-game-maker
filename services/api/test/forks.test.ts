@@ -7,7 +7,9 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { registerCatalog } from '../src/achievements/catalog.js';
+import { appendTransaction, resolveBranch } from '../src/design/store.js';
 import { CommitUnavailable } from '../src/releases/commit-client.js';
+import { publish } from '../src/releases/service.js';
 import { asUser, installUsers, makeApp, type TestUser } from './helpers.js';
 import { designDoc, ids, insertBuild, insertManualTransaction, now, setup } from './release-fixtures.js';
 
@@ -169,6 +171,68 @@ function seedRuntimeRows(context: Awaited<ReturnType<typeof world>>): void {
 }
 
 describe('game forks', () => {
+  it('rejects a listed-game fork when the creator is explicitly hidden', async () => {
+    const context = await world();
+    const creator: TestUser = {
+      kind: 'user',
+      userId: 'u_hidden_creator',
+      displayName: 'Creator',
+      email: 'creator@example.test',
+      platformRole: 'none',
+      capability: 'creator',
+    };
+    installUsers(context.deps, [creator]);
+    context.deps.db
+      .insert(schema.user)
+      .values({
+        id: creator.userId,
+        email: creator.email,
+        name: creator.displayName,
+        emailVerified: true,
+        createdAt: new Date(now),
+        updatedAt: new Date(now),
+      })
+      .run();
+    context.deps.db
+      .insert(schema.gameAccess)
+      .values({ gameId: ids.game, email: creator.email, access: 'hide', updatedBy: ids.user, updatedAt: now })
+      .run();
+    const response = await fork(context.app, {}, creator.userId);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: 'game_hidden' });
+    expect(context.runtime.checkRights).not.toHaveBeenCalled();
+  });
+  it('refuses a fork of a delisted game to anyone but its owner and admin', async () => {
+    const context = await world();
+    const maker: TestUser = {
+      kind: 'user',
+      userId: 'u_other_maker',
+      displayName: 'Maker',
+      email: 'maker@example.test',
+      platformRole: 'none',
+      capability: 'creator',
+    };
+    installUsers(context.deps, [maker]);
+    context.deps.db.update(schema.games).set({ delistedAt: now }).where(eq(schema.games.id, ids.game)).run();
+    const response = await fork(context.app, {}, maker.userId);
+    expect(response.status).toBe(404);
+    expect(context.runtime.checkRights).not.toHaveBeenCalled();
+  });
+
+  it('publishes the complete tested build of a fork', async () => {
+    const context = await world();
+    await writeFile(join(context.artifactPath, 'index.html'), '<h1>Fork</h1>');
+    const response = await fork(context.app);
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as { game: { id: string }; build: { id: string } };
+    context.source.set(body.game.id, body.build.id, context.doc);
+    const release = await publish(context.deps, context.runtime, {
+      gameId: body.game.id,
+      buildId: body.build.id,
+      actor: ids.user,
+    });
+    expect(release.buildId).toBe(body.build.id);
+  });
   it('forks the exact release and copies no runtime or working data', async () => {
     const context = await world();
     seedRuntimeRows(context);
@@ -315,7 +379,6 @@ describe('game forks', () => {
       .insert(schema.games)
       .values({
         id: 'g_other',
-        familyId: ids.family,
         ownerId: ids.user,
         title: 'Other',
         visibility: 'listed',
@@ -346,14 +409,9 @@ describe('game forks', () => {
       userId: 'u_player',
       displayName: 'Player',
       email: 'player@example.test',
-      familyId: ids.family,
       platformRole: 'none',
       capability: 'player',
     };
-    context.deps.db
-      .insert(schema.familyMembers)
-      .values({ familyId: ids.family, userId: player.userId, role: 'member', capability: 'player', joinedAt: now })
-      .run();
     installUsers(context.deps, [player]);
     expect((await fork(context.app, {}, player.userId)).status).toBe(403);
     expect((await fork(context.app, { releaseId: 'missing' }, player.userId)).status).toBe(403);
@@ -361,5 +419,295 @@ describe('game forks', () => {
     context.deps.db.update(schema.games).set({ forkable: false }).where(eq(schema.games.id, ids.game)).run();
     expect((await fork(context.app)).status).toBe(403);
     expect(context.operations).toEqual([]);
+  });
+
+  describe('variants', () => {
+    const makers: TestUser[] = ['a', 'b'].map((key) => ({
+      kind: 'user',
+      userId: `u_maker_${key}`,
+      displayName: `Maker ${key}`,
+      email: `maker-${key}@example.test`,
+      platformRole: 'none',
+      capability: 'creator',
+    }));
+    const [forker, viewer] = makers as [TestUser, TestUser];
+
+    async function variants(app: Awaited<ReturnType<typeof makeApp>>['app'], gameId: string, userId: string) {
+      const response = await app.request(`/api/v1/games/${gameId}/variants`, { headers: asUser(userId) });
+      expect(response.status).toBe(200);
+      return (await response.json()) as {
+        forkedFrom: { id: string; title: string } | null;
+        forkReleaseId: string | null;
+        variants: Array<{ id: string; title: string; published: boolean }>;
+      };
+    }
+
+    async function forkedWorld() {
+      const context = await world();
+      installUsers(context.deps, makers);
+      context.deps.db
+        .update(schema.games)
+        .set({ publishedReleaseId: releaseId })
+        .where(eq(schema.games.id, ids.game))
+        .run();
+      const response = await fork(context.app, { visibility: 'private', name: 'Spooky night' }, forker.userId);
+      expect(response.status).toBe(201);
+      const forkId = ((await response.json()) as { game: { id: string } }).game.id;
+      return { ...context, forkId };
+    }
+
+    it('shows a copy to its maker at once and to everyone else only once it is published', async () => {
+      const context = await forkedWorld();
+
+      expect((await variants(context.app, ids.game, forker.userId)).variants).toEqual([
+        expect.objectContaining({ id: context.forkId, title: 'Spooky night', published: false }),
+      ]);
+      expect((await variants(context.app, ids.game, viewer.userId)).variants).toEqual([]);
+
+      // Published but private: nobody else can play it, so it stays hidden.
+      context.deps.db
+        .update(schema.games)
+        .set({ publishedReleaseId: 'rel_fork' })
+        .where(eq(schema.games.id, context.forkId))
+        .run();
+      expect((await variants(context.app, ids.game, viewer.userId)).variants).toEqual([]);
+
+      // Listed but never published stays hidden too: a variant is visible once it is published.
+      context.deps.db
+        .update(schema.games)
+        .set({ publishedReleaseId: null })
+        .where(eq(schema.games.id, context.forkId))
+        .run();
+      context.deps.db
+        .update(schema.games)
+        .set({ visibility: 'listed' })
+        .where(eq(schema.games.id, context.forkId))
+        .run();
+      expect((await variants(context.app, ids.game, viewer.userId)).variants).toEqual([]);
+
+      context.deps.db
+        .update(schema.games)
+        .set({ publishedReleaseId: 'rel_fork' })
+        .where(eq(schema.games.id, context.forkId))
+        .run();
+      expect((await variants(context.app, ids.game, viewer.userId)).variants).toEqual([
+        expect.objectContaining({ id: context.forkId, published: true }),
+      ]);
+    });
+
+    it('names the original from the copy', async () => {
+      const context = await forkedWorld();
+      expect(await variants(context.app, context.forkId, forker.userId)).toMatchObject({
+        forkedFrom: { id: ids.game, title: 'Spooky Castle' },
+        variants: [],
+      });
+    });
+
+    it('offers the published release to copy only while the original allows copies', async () => {
+      const context = await forkedWorld();
+      expect((await variants(context.app, ids.game, viewer.userId)).forkReleaseId).toBe(releaseId);
+
+      context.deps.db.update(schema.games).set({ forkable: false }).where(eq(schema.games.id, ids.game)).run();
+      expect((await variants(context.app, ids.game, viewer.userId)).forkReleaseId).toBeNull();
+    });
+
+    it('offers no copy of a release whose build is gone', async () => {
+      const context = await forkedWorld();
+      context.deps.db.update(schema.builds).set({ artifact: 'gc' }).where(eq(schema.builds.id, ids.build)).run();
+      expect((await variants(context.app, ids.game, viewer.userId)).forkReleaseId).toBeNull();
+    });
+
+    // core#2340: the copy's maker offers a change back; the original's owner takes it into a new version or declines.
+    describe('offered back', () => {
+      const owner = asUser(ids.user);
+      const json = { 'content-type': 'application/json' };
+
+      async function offeredWorld() {
+        const context = await forkedWorld();
+        const { deps } = context;
+        // The original has no checkout here, so a new version needs no git fork point.
+        deps.db.update(schema.games).set({ githubPath: null }).where(eq(schema.games.id, ids.game)).run();
+        deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(ids.build, ids.main);
+        await writeFile(join(context.artifactPath, 'manifest.json'), JSON.stringify(manifest()));
+        const copyMain = resolveBranch(deps.sqlite, context.forkId, 'main');
+        const gravity = (rev: number, value: number, gameId = context.forkId, branchId = copyMain.id) =>
+          appendTransaction(deps.sqlite, {
+            gameId,
+            branchId,
+            baseRev: rev - 1,
+            leaseToken: 0,
+            actor: ids.user,
+            kind: 'system',
+            label: `Gravity ${value}`,
+            baseBuildId: resolveBranch(deps.sqlite, gameId, branchId).latestBuildId!,
+            commands: [],
+            patches: [{ op: 'replace', path: ['globals', 'world.gravity'], value }],
+            inverse: [{ op: 'replace', path: ['globals', 'world.gravity'], value: 9.8 }],
+          });
+        gravity(1, 4);
+        const offer = (body: object = { title: 'Lighter gravity' }, userId = forker.userId) =>
+          context.app.request(`/api/v1/games/${context.forkId}/offers`, {
+            method: 'POST',
+            headers: { ...asUser(userId), ...json },
+            body: JSON.stringify(body),
+          });
+        const decide = (offerId: string, verb: 'take' | 'decline', headers = owner) =>
+          context.app.request(`/api/v1/games/${ids.game}/offers/${offerId}/${verb}`, { method: 'POST', headers });
+        const offersOf = async (userId: string) => {
+          const response = await context.app.request(`/api/v1/games/${ids.game}/variants`, { headers: asUser(userId) });
+          return ((await response.json()) as { offers: Array<{ id: string; title: string }> }).offers;
+        };
+        return { ...context, gravity, offer, decide, offersOf };
+      }
+
+      function manifest() {
+        return {
+          id: 'fixture',
+          sdk: '^1.0.0',
+          title: 'Fixture',
+          inputs: { actions: {} },
+          presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
+          view: 'topdown',
+          dimension: '2d',
+          capabilities: [],
+          palette: { categories: [], items: [] },
+          tools: [],
+          gizmos: {},
+          saves: false,
+          controls: [],
+          overrides: { aliases: {}, retired: [] },
+        };
+      }
+
+      it("shows a maker's offer on the original's Variants, and taking it plans it into a new version", async () => {
+        const context = await offeredWorld();
+        expect((await variants(context.app, context.forkId, forker.userId)) as object).toMatchObject({
+          canOffer: true,
+        });
+        expect((await variants(context.app, ids.game, forker.userId)) as object).toMatchObject({ canOffer: false });
+        // Only the copy's maker offers from it; the original's owner cannot even see this private copy.
+        expect((await context.offer({ title: 'Lighter gravity' }, ids.user)).status).toBe(404);
+
+        const created = await context.offer();
+        expect(created.status).toBe(201);
+        const offer = (await created.json()) as { id: string };
+        expect(offer).toMatchObject({
+          title: 'Lighter gravity',
+          from: { id: context.forkId, title: 'Spooky night' },
+          status: 'offered',
+        });
+        // Offering the same change again returns the same offer.
+        expect(await (await context.offer()).json()).toMatchObject({ id: offer.id });
+        expect(await context.offersOf(ids.user)).toEqual([expect.objectContaining({ id: offer.id })]);
+        expect(await context.offersOf(forker.userId)).toEqual([]);
+        expect(await context.offersOf(viewer.userId)).toEqual([]);
+
+        expect((await context.decide(offer.id, 'take', asUser(forker.userId))).status).toBe(403);
+        const taken = await context.decide(offer.id, 'take');
+        expect(taken.status).toBe(201);
+        const { plan } = (await taken.json()) as {
+          plan: { id: string; targetBranchId: string; sourceGameId: string; status: string; auto: unknown[] };
+        };
+        expect(plan).toMatchObject({
+          sourceGameId: context.forkId,
+          status: 'planned',
+          auto: [{ op: 'replace', path: ['globals', 'world.gravity'], value: 4 }],
+          conflicts: [],
+        });
+        const version = resolveBranch(context.deps.sqlite, ids.game, plan.targetBranchId);
+        expect(version).toMatchObject({ name: 'Lighter gravity', status: 'active' });
+        expect(resolveBranch(context.deps.sqlite, ids.game, 'main').headRev).toBe(0);
+
+        // The merge screen's routes read the plan and preview it against the new version, never main.
+        const path = `/api/v1/games/${ids.game}/branches/${version.id}/merges/${plan.id}`;
+        expect((await context.app.request(path, { headers: owner })).status).toBe(200);
+        const previewed = await context.app.request(`${path}/preview`, { method: 'POST', headers: owner });
+        expect(previewed.status).toBe(200);
+        expect(await previewed.json()).toMatchObject({ doc: { globals: { 'world.gravity': 4 } } });
+        const lease = await context.app.request(`/api/v1/games/${ids.game}/branches/${version.id}/lease`, {
+          method: 'POST',
+          headers: { ...owner, ...json },
+          body: JSON.stringify({ sessionId: 'merge-screen' }),
+        });
+        const { token } = (await lease.json()) as { token: number };
+        const landed = await context.app.request(`${path}/land`, {
+          method: 'POST',
+          headers: { ...owner, ...json },
+          body: JSON.stringify({ sessionId: 'merge-screen', token }),
+        });
+        expect(landed.status).toBe(200);
+        expect(resolveBranch(context.deps.sqlite, ids.game, version.id).headRev).toBe(1);
+        expect(resolveBranch(context.deps.sqlite, ids.game, 'main').headRev).toBe(0);
+
+        expect(await context.offersOf(ids.user)).toEqual([]);
+        expect((await context.decide(offer.id, 'take')).status).toBe(409);
+      });
+
+      it('raises a conflict card where the original changed the same thing since the copy', async () => {
+        const context = await offeredWorld();
+        context.gravity(1, 12, ids.game, ids.main);
+        const offer = (await (await context.offer()).json()) as { id: string };
+        const taken = await context.decide(offer.id, 'take');
+        expect(taken.status).toBe(201);
+        expect(await taken.json()).toMatchObject({
+          plan: {
+            status: 'resolving',
+            auto: [],
+            conflicts: [
+              {
+                kind: 'both_changed',
+                path: '/globals/world.gravity',
+                ours: { after: 4 },
+                theirs: { after: 12 },
+              },
+            ],
+          },
+        });
+      });
+
+      it('declines an offer, which then leaves the list and cannot be taken', async () => {
+        const context = await offeredWorld();
+        const offer = (await (await context.offer()).json()) as { id: string };
+        const declined = await context.decide(offer.id, 'decline');
+        expect(declined.status).toBe(200);
+        expect(await declined.json()).toMatchObject({ status: 'declined' });
+        expect(await context.offersOf(ids.user)).toEqual([]);
+        expect((await context.decide(offer.id, 'take')).status).toBe(409);
+        expect(
+          context.deps.db.select().from(schema.branches).where(eq(schema.branches.gameId, ids.game)).all(),
+        ).toHaveLength(1);
+      });
+
+      it("refuses an offer whose assets the original's audience may not have, when offered and when taken", async () => {
+        const context = await offeredWorld();
+        const reason = { code: 'rights' as const, path: 'assets/door.fbx', detail: 'Synty redistribution: none' };
+        let refuse = true;
+        context.runtime.checkRights = vi.fn(async (_path, visibility) =>
+          refuse && visibility === 'public' ? [reason] : [],
+        );
+
+        const refused = await context.offer();
+        expect(refused.status).toBe(422);
+        expect(await refused.json()).toEqual({ rights: [reason] });
+        expect(context.deps.db.select().from(schema.variantOffers).all()).toEqual([]);
+
+        refuse = false;
+        const offer = (await (await context.offer()).json()) as { id: string };
+        refuse = true;
+        const notTaken = await context.decide(offer.id, 'take');
+        expect(notTaken.status).toBe(422);
+        expect(await notTaken.json()).toEqual({ rights: [reason] });
+        expect(
+          context.deps.db.select().from(schema.branches).where(eq(schema.branches.gameId, ids.game)).all(),
+        ).toHaveLength(1);
+        expect(await context.offersOf(ids.user)).toEqual([expect.objectContaining({ id: offer.id })]);
+      });
+
+      it('refuses an offer with no change in it', async () => {
+        const context = await offeredWorld();
+        expect((await context.offer({ fromRev: 2 })).status).toBe(422);
+        expect((await context.offer({ fromRev: 1, toRev: 5 })).status).toBe(422);
+      });
+    });
   });
 });

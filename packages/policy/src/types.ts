@@ -23,19 +23,18 @@ export type Action = (typeof ACTIONS)[number];
 
 export type Actor = {
   userId: string;
-  platformRole: 'maintainer' | 'admin' | 'none';
+  platformRole: 'maintainer' | 'admin' | 'qa' | 'none';
   capability: 'creator' | 'player';
-  familyId: string;
 };
 
 export type Resource = {
   gameId?: string;
   ownerId?: string;
-  familyId?: string;
   visibility?: 'listed' | 'private';
-  inviteKind?: 'member' | 'play' | 'room';
-  targetRole?: 'owner' | 'admin' | 'member';
+  releaseState?: 'released' | 'coming_soon';
+  inviteKind?: 'play' | 'room';
   granted?: boolean;
+  gameAccess?: 'hide' | 'play' | 'edit';
   audit?: boolean;
 };
 

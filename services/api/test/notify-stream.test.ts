@@ -10,7 +10,6 @@ const user = {
   kind: 'user',
   userId: 'u_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e03',
   displayName: 'One',
-  familyId: 'f_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e02',
   platformRole: 'none',
   capability: 'creator',
 } as const satisfies Principal;

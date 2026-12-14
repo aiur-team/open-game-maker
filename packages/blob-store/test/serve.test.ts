@@ -5,7 +5,15 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
-import { FsBlobStore, parseBlobRequest, roundExpiry, serveBlob, signBlobUrl, type BlobHash } from '../src/index.js';
+import {
+  FsBlobStore,
+  parseBlobRequest,
+  roundExpiry,
+  serveAuthorizedBlob,
+  serveBlob,
+  signBlobUrl,
+  type BlobHash,
+} from '../src/index.js';
 
 const signingKey = 'serve-test-signing-key-with-32-bytes-or-more';
 let root: string;
@@ -45,6 +53,17 @@ describe('parseBlobRequest', () => {
 });
 
 describe('serveBlob', () => {
+  test('serves a previously authorized hash without a signature and prevents shared caches storing it', async () => {
+    const bytes = new TextEncoder().encode('private asset');
+    const ref = await store.put(bytes, 'text/plain');
+    const response = await serveAuthorizedBlob(store, ref.hash);
+    expect(response.status).toBe(200);
+    expect(response.headers['Cache-Control']).toBe('private, no-store');
+    expect(response.headers['X-Content-Type-Options']).toBe('nosniff');
+    expect(await readStream(response.stream!)).toEqual(Buffer.from(bytes));
+    const missing = `sha256:${'0'.repeat(64)}` as BlobHash;
+    expect((await serveAuthorizedBlob(store, missing)).status).toBe(404);
+  });
   test('serves stored bytes with immutable and sniff-safe headers', async () => {
     const bytes = new TextEncoder().encode('served bytes');
     const ref = await store.put(bytes, 'text/plain');

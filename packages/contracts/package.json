@@ -14,9 +14,18 @@
       "default": "./dist/browser.js"
     },
     "./assets": "./dist/assets.js",
+    "./credits": "./dist/credits.js",
+    "./vocabulary": "./dist/vocabulary.js",
     "./bridge": "./dist/bridge.js",
     "./game": "./dist/game.js",
+    "./owned-data": "./dist/owned-data.js",
+    "./game-source": "./dist/game-source.js",
     "./input": "./dist/input.js",
+    "./host-buttons": "./dist/host-buttons.js",
+    "./handheld": "./dist/handheld.js",
+    "./devices": "./dist/devices.js",
+    "./input-profile": "./dist/input-profile.js",
+    "./touch-icons": "./dist/touch-icons.js",
     "./transport": {
       "types": "./dist/transport.d.ts",
       "default": "./dist/transport.js"
@@ -40,6 +49,7 @@
   "dependencies": {
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
+    "typescript": "6.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

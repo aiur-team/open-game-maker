@@ -1,0 +1,259 @@
+{
+  "editorPanels": [
+    {
+      "id": "tuning",
+      "controls": [
+        "tuning.difficulty",
+        "tuning.startfloor",
+        "tuning.autoaim",
+        "tuning.godmode",
+        "tuning.maxstats",
+        "tuning.bossesonly",
+        "tuning.music",
+        "tuning.sfx"
+      ],
+      "actions": [
+        {
+          "id": "tuning.newrun",
+          "label": "New run"
+        },
+        {
+          "id": "tuning.clearsave",
+          "label": "Clear save"
+        }
+      ]
+    }
+  ],
+  "id": "house-of-loki",
+  "sdk": "*",
+  "title": "The House of Loki",
+  "genres": ["Adventure"],
+  "description": "A GBA adventure by Adam.",
+  "tags": ["Single player"],
+  "logoInArt": true,
+  "loading": {
+    "portrait": "media/loading-portrait.png",
+    "landscape": "media/loading-landscape.png"
+  },
+  "inputs": {
+    "actions": {
+      "a": "button",
+      "b": "button",
+      "l": "button",
+      "r": "button",
+      "start": "button",
+      "select": "button",
+      "up": "button",
+      "down": "button",
+      "left": "button",
+      "right": "button",
+      "move": "stick"
+    },
+    "controls": {
+      "gameplay": {
+        "layout": "stick",
+        "stick": "move",
+        "buttons": [
+          {
+            "action": "a",
+            "icon": "attack",
+            "label": "Shoot",
+            "behavior": "hold"
+          },
+          {
+            "action": "b",
+            "icon": "potion",
+            "label": "Bomb",
+            "behavior": "tap"
+          },
+          {
+            "action": "l",
+            "icon": "run",
+            "label": "Dash",
+            "behavior": "hold"
+          },
+          {
+            "action": "r",
+            "icon": "rotate-cw",
+            "label": "Respin",
+            "behavior": "tap"
+          }
+        ]
+      },
+      "menu": {
+        "layout": "dpad",
+        "stick": "move",
+        "buttons": [
+          {
+            "action": "a",
+            "icon": "confirm",
+            "label": "Confirm",
+            "behavior": "tap"
+          },
+          {
+            "action": "b",
+            "icon": "back",
+            "label": "Back",
+            "behavior": "tap"
+          }
+        ]
+      }
+    },
+    "touchGroups": {
+      "left": ["left", "right"],
+      "right": ["a", "b"]
+    }
+  },
+  "presentation": {
+    "orientation": "landscape",
+    "minLogical": {
+      "w": 240,
+      "h": 160
+    },
+    "fit": "fixed"
+  },
+  "view": "topdown",
+  "dimension": "2d",
+  "capabilities": [],
+  "palette": {
+    "categories": [],
+    "items": []
+  },
+  "tools": [],
+  "gizmos": {},
+  "controlBindings": {
+    "ArrowUp": "up",
+    "ArrowDown": "down",
+    "ArrowLeft": "left",
+    "ArrowRight": "right",
+    "KeyX": "a",
+    "KeyZ": "b",
+    "KeyA": "l",
+    "KeyS": "r",
+    "Enter": "start",
+    "Backspace": "select"
+  },
+  "saves": true,
+  "overrides": {
+    "aliases": {},
+    "retired": []
+  },
+  "playArea": false,
+  "controls": [
+    {
+      "id": "tuning.difficulty",
+      "label": "Difficulty",
+      "scope": "global",
+      "path": "/globals/tuning/difficulty",
+      "widget": {
+        "kind": "choice",
+        "options": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "ragnarok",
+            "label": "Ragnarok"
+          }
+        ]
+      },
+      "default": "normal"
+    },
+    {
+      "id": "tuning.startfloor",
+      "label": "Start floor",
+      "scope": "global",
+      "path": "/globals/tuning/startFloor",
+      "widget": {
+        "kind": "slider",
+        "min": 1,
+        "max": 6,
+        "step": 1
+      },
+      "default": 1
+    },
+    {
+      "id": "tuning.autoaim",
+      "label": "Auto-aim",
+      "scope": "global",
+      "path": "/globals/tuning/autoAim",
+      "widget": {
+        "kind": "choice",
+        "options": [
+          {
+            "value": "off",
+            "label": "Off"
+          },
+          {
+            "value": "homing",
+            "label": "Homing"
+          },
+          {
+            "value": "auto-orient",
+            "label": "Auto-orient"
+          }
+        ]
+      },
+      "default": "off"
+    },
+    {
+      "id": "tuning.godmode",
+      "label": "God mode",
+      "scope": "global",
+      "path": "/globals/tuning/godMode",
+      "widget": {
+        "kind": "toggle"
+      },
+      "default": false
+    },
+    {
+      "id": "tuning.maxstats",
+      "label": "Max stats",
+      "scope": "global",
+      "path": "/globals/tuning/maxStats",
+      "widget": {
+        "kind": "toggle"
+      },
+      "default": false
+    },
+    {
+      "id": "tuning.bossesonly",
+      "label": "Bosses only",
+      "scope": "global",
+      "path": "/globals/tuning/bossesOnly",
+      "widget": {
+        "kind": "toggle"
+      },
+      "default": false
+    },
+    {
+      "id": "tuning.music",
+      "label": "Music",
+      "scope": "global",
+      "path": "/globals/tuning/musicPercent",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "unit": "%"
+      },
+      "default": 45
+    },
+    {
+      "id": "tuning.sfx",
+      "label": "Sound effects",
+      "scope": "global",
+      "path": "/globals/tuning/sfxPercent",
+      "widget": {
+        "kind": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "unit": "%"
+      },
+      "default": 70
+    }
+  ]
+}

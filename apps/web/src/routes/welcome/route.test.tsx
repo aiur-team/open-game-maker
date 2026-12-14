@@ -12,6 +12,21 @@ afterEach(() => {
 });
 
 describe('first run', { timeout: 20_000 }, () => {
+  it('opens the game after the emailed play invitation is accepted', async () => {
+    vi.mocked(api).mockResolvedValueOnce({ kind: 'play', gameId: 'g-private' });
+    render(
+      <MemoryRouter initialEntries={['/welcome?invite=play-token']}>
+        <Routes>
+          <Route path="/welcome" element={<WelcomeScreen />} />
+          <Route path="/" element={<h1>Title screen</h1>} />
+          <Route path="/g/g-private" element={<h1>Private game</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('heading', { name: 'Private game' })).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith('/invites/play-token/accept', { method: 'POST' });
+  });
+
   it('accepts the invitation before returning to the title', async () => {
     vi.mocked(api).mockResolvedValueOnce({ kind: 'member' });
     render(
@@ -60,6 +75,7 @@ describe('first run', { timeout: 20_000 }, () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be accepted');
-    expect(screen.queryByRole('link', { name: 'Play Blobs' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

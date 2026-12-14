@@ -1,0 +1,15 @@
+{
+  "id": "ai-asset-controls",
+  "date": "2026-12-01",
+  "quote": "remove all buttons or toggles for AI generated assets",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1717",
+  "scope": "role:ui",
+  "topic": "ai-asset-controls",
+  "value": "remove-controls",
+  "owner_ticket": 1717,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review all app screens for controls that filter or disable AI-generated assets."
+  },
+  "status": "active"
+}

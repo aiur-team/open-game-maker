@@ -1,0 +1,35 @@
+import { useQuery } from '@tanstack/react-query';
+import { GlassPlayButton } from '../../components/glass';
+import { api } from '../../lib/api/client';
+import { useSession } from '../../lib/api/session';
+
+type Status = { state: 'unchecked' | 'checking' | 'fail' | 'pass'; generation?: string; url?: string };
+
+/** Never reuse one session's Play verdict for a different signed-in user. */
+export function useReviewPlayGate(gameId: string, url: string | undefined) {
+  const session = useSession();
+  const sessionId = session.data?.session?.id;
+  const query = useQuery({
+    queryKey: ['review-play-check', gameId, url, sessionId],
+    queryFn: () =>
+      api<Status>(`/games/${encodeURIComponent(gameId)}/review-play-check?url=${encodeURIComponent(url!)}`),
+    enabled: Boolean(gameId && url && sessionId),
+    refetchInterval: 5000,
+    retry: false,
+  });
+  const pending =
+    Boolean(url) && (session.isPending || Boolean(sessionId && (query.isPending || query.data?.state === 'checking')));
+  const failed = query.isError || query.data?.state === 'fail';
+  if (!url || !sessionId || failed || query.data?.state !== 'pass') return { checked: false as const, pending, failed };
+  const target = new URL(query.data.url ?? url, window.location.origin);
+  if (target.pathname.startsWith('/live/')) {
+    if (!query.data.generation) return { checked: false as const, pending: false, failed: false };
+    target.searchParams.set('generation', query.data.generation);
+  }
+  return { checked: true as const, pending: false, failed: false, url: target.href };
+}
+
+export function CheckedPlayLink({ gameId, url }: { gameId: string; url: string }) {
+  const gate = useReviewPlayGate(gameId, url);
+  return gate.checked ? <GlassPlayButton href={gate.url} /> : <p role="status">Not checked on iPhone</p>;
+}

@@ -33,7 +33,7 @@ function card(id: string, title: string, extra: Extra = {}): ResolvedCard {
 
 const rural = (name: string, title: string, extra?: Extra) => card(`t1:rural-tiles/tiles/${name}@1`, title, extra);
 
-function build(cards: ResolvedCard[], packs: string[] = [], allowAiGenerated = true) {
+function build(cards: ResolvedCard[], packs: string[] = []) {
   return editorLibrary(
     {
       cards,
@@ -43,7 +43,7 @@ function build(cards: ResolvedCard[], packs: string[] = [], allowAiGenerated = t
         }),
       },
     },
-    { set: 'iso-set', packs, allowAiGenerated },
+    { set: 'iso-set', packs },
   );
 }
 
@@ -141,10 +141,9 @@ describe('editorLibrary', () => {
     });
   });
 
-  it('keeps AI-made pieces out of games that do not allow them', () => {
+  it('keeps AI-made pieces in the library', () => {
     const ai = rural('ai-tree', 'Tree Z1', { generation: { method: 'ai' } } as Extra);
-    expect(build([ai], [], false).library.items).toEqual([]);
-    expect(build([ai], [], true).library.items).toHaveLength(1);
+    expect(build([ai]).library.items.map((item) => item.id)).toContain(ai.id);
   });
 
   it('buckets model footprints by size, and gives flat sprites none', () => {
@@ -183,5 +182,18 @@ describe('tagOf and packLabel', () => {
     expect(packLabel('2D HD Zombie Rural Tileset (Smallscaleint)')).toBe('Zombie Rural');
     expect(packLabel('Fantasy tileset - 2D Isometric V1.1 (Smallscaleint)')).toBe('Fantasy');
     expect(packLabel('Modern Farm (Limezu)')).toBe('Modern Farm');
+  });
+
+  it('carries the environments and settings a piece shares across packs as tags, without "neutral"', () => {
+    const { library } = build([
+      rural('fence-a1', 'Fence A1', {
+        describe: { environments: ['farm'] },
+        resolved: { environments: ['farm', 'neutral'], settings: ['modern'] },
+      }),
+      rural('wall-b2', 'Wall B2'),
+    ]);
+
+    expect(library.items.find((item) => item.label === 'Fence A1')?.tags).toEqual(['farm', 'modern']);
+    expect(library.items.find((item) => item.label === 'Wall B2')).not.toHaveProperty('tags');
   });
 });

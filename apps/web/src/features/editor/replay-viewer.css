@@ -1,0 +1,45 @@
+.replay-viewer-toggle {
+  position: absolute;
+  z-index: 44;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+}
+
+.replay-viewer.ogm-glass-pane {
+  position: fixed;
+  z-index: 45;
+  top: max(72px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: grid;
+  gap: 10px;
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(55vh, 420px);
+  overflow: auto;
+  padding: 14px;
+}
+
+.replay-viewer-header,
+.replay-viewer-events {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.replay-viewer-header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.replay-viewer-file input {
+  display: block;
+  max-width: 100%;
+  margin-top: 6px;
+}
+
+.replay-viewer-events {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-height: 120px;
+  overflow: auto;
+}

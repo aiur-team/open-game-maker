@@ -22,10 +22,14 @@ token=tok-$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 secret=int-$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 
 mkdir -p "$scratch/env"
-export OGM_ENV_DIR=$scratch/env OGM_VOICE_LOG=$scratch/voice.log
+export OGM_ENV_DIR=$scratch/env OGM_VOICE_LOG=$scratch/voice.log OGM_VOICE_STATE=$scratch/state
+# The stand-in reports the live session count written here and marks a drain call that carried the internal secret.
+export TEST_SESSIONS=$scratch/sessions TEST_DRAINED=$scratch/drained
+echo 0 > "$TEST_SESSIONS"
 vh() { "$repo/ops/bin/ogm-voice-host" "$@" --repo "$scratch/stack"; }
 
-# A release stand-in: answers /healthz with the provider it was started with, as the real host does.
+# A release stand-in: answers /healthz with the provider it was started with and its live sessions, as the real host
+# does, and POST /internal/drain with the internal secret.
 rel=$scratch/stack/services/voice-host/_build/prod/rel/voice_host/bin
 mkdir -p "$rel"
 cat > "$rel/voice_host" << 'EOF'
@@ -33,8 +37,15 @@ cat > "$rel/voice_host" << 'EOF'
 [[ $1 == start ]] || exit 2
 # The real release's command line names voice_host; this stand-in carries it as an argument.
 exec node -e '
-  require("http").createServer((q, s) => s.end(JSON.stringify({ service: "voice-host", provider: process.env.OGM_VOICE_PROVIDER })))
-    .listen(Number(process.env.OGM_VOICE_INTERNAL_PORT), "127.0.0.1");' voice_host
+  const fs = require("fs");
+  require("http").createServer((q, s) => {
+    if (q.method === "POST" && q.url === "/internal/drain") {
+      if (q.headers.authorization !== "Bearer " + process.env.OGM_VOICE_INTERNAL_SECRET) return s.writeHead(401).end("{}");
+      fs.writeFileSync(process.env.TEST_DRAINED, "yes");
+    }
+    const sessions = Number(fs.readFileSync(process.env.TEST_SESSIONS, "utf8"));
+    s.end(JSON.stringify({ service: "voice-host", provider: process.env.OGM_VOICE_PROVIDER, sessions }));
+  }).listen(Number(process.env.OGM_VOICE_INTERNAL_PORT), "127.0.0.1");' voice_host
 EOF
 chmod +x "$rel/voice_host"
 
@@ -147,6 +158,57 @@ assert_eq 1 "$status" 'health should fail once the host is down'
 vh ensure > "$scratch/ensure.out"
 assert_grep 'down; restarting' "$scratch/ensure.out"
 vh health > /dev/null || fail 'ensure should bring the host back'
+
+# A deploy (#2285) restarts the host only when the deployed checkout changed a voice path or voice-host.env changed
+# since the host started, and then drains its live sessions first, up to a cap.
+listener() { ss -ltnpH "sport = :$internal" | grep -oE 'pid=[0-9]+' | head -n 1 | cut -d= -f2; }
+stack=$scratch/stack
+printf '_build/\n' > "$stack/.gitignore"
+mkdir -p "$stack/ops"
+printf 'services/voice-host/\nops/voice-paths\n' > "$stack/ops/voice-paths"
+commit() { git -C "$stack" add -A && git -C "$stack" -c user.name=t -c user.email=t@example.invalid commit -qm "$1"; }
+git -C "$stack" init -q
+commit base
+vh restart > /dev/null
+pid=$(listener)
+
+vh deploy > "$scratch/deploy1.out"
+assert_grep 'unchanged since' "$scratch/deploy1.out"
+assert_eq "$pid" "$(listener)" 'a deploy with nothing new keeps the host'
+
+echo docs > "$stack/README.md"
+commit 'docs only'
+vh deploy > "$scratch/deploy2.out"
+assert_grep 'not restarting' "$scratch/deploy2.out"
+assert_eq "$pid" "$(listener)" 'a deploy that changes no voice path keeps the host and its calls'
+[[ ! -e $TEST_DRAINED ]] || fail 'a kept host must not be drained'
+
+echo 1 > "$TEST_SESSIONS"
+echo change > "$stack/services/voice-host/lib.ex"
+commit 'voice change'
+(sleep 1.5 && echo 0 > "$TEST_SESSIONS") &
+OGM_VOICE_DRAIN_POLL=1 vh deploy > "$scratch/deploy3.out"
+wait
+assert_grep 'voice paths changed since' "$scratch/deploy3.out"
+assert_grep 'draining: 1 live session(s)' "$scratch/deploy3.out"
+assert_grep 'drained' "$scratch/deploy3.out"
+assert_eq yes "$(cat "$TEST_DRAINED")" 'the deploy asks the host to drain with the internal secret'
+[[ $(listener) != "$pid" ]] || fail 'a voice change restarts the host once it drained'
+pid=$(listener)
+
+# A call that never ends: the deploy restarts at the cap rather than waiting forever.
+rm -f "$TEST_DRAINED"
+echo 1 > "$TEST_SESSIONS"
+echo '# rotated' >> "$OGM_ENV_DIR/voice-host.env"
+OGM_VOICE_DRAIN_SEC=2 OGM_VOICE_DRAIN_POLL=1 vh deploy > "$scratch/deploy4.out"
+assert_grep 'voice-host.env changed' "$scratch/deploy4.out"
+assert_grep 'restarting anyway' "$scratch/deploy4.out"
+[[ $(listener) != "$pid" ]] || fail 'an env change restarts the host after the drain cap'
+echo 0 > "$TEST_SESSIONS"
+for value in key-must-not-print "$token" "$secret"; do
+  assert_not_grep "$value" "$scratch/deploy3.out"
+  assert_not_grep "$value" "$scratch/deploy4.out"
+done
 
 # Another service on the internal port: it does not pass for the voice host, and stop leaves it running.
 vh stop > /dev/null

@@ -1,0 +1,185 @@
+.game-access.glass-users {
+  bottom: var(--executor-chat-clearance, 0px);
+}
+.glass-users {
+  display: flex;
+  flex-direction: column;
+}
+.glass-users-layout {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 20px max(14px, var(--safe-r)) max(24px, var(--safe-b)) max(14px, var(--safe-l));
+}
+.admin-content .glass-users-layout {
+  padding: 0;
+}
+.glass-users-directory {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow: auto;
+}
+.glass-users-directory .game-access-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0 6px;
+  font: var(--ogm-type-cap);
+}
+.glass-users-directory .glass-users-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 0;
+  border-radius: var(--ogm-radius-pill);
+  color: var(--ogm-ink-ink);
+  background: var(--access-art-13);
+  font: var(--ogm-component-status-font);
+  letter-spacing: 0;
+}
+.glass-users-agents {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+.glass-users-agents .icon {
+  flex: none;
+  color: var(--ogm-role-agents);
+}
+.glass-users-agents .icon,
+.glass-users-agents .icon svg {
+  width: 18px;
+  height: 18px;
+}
+.glass-users-agents > strong {
+  flex: 1;
+}
+.glass-users-energy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.glass-users-energy .glass-users-meter {
+  width: 42px;
+  height: 5px;
+}
+.glass-users-form:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+}
+@media (min-height: 550px) {
+  .glass-users-form:not([hidden]) {
+    overflow: visible;
+  }
+}
+.glass-users-form > .glass-users-invite-pane {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 10px;
+}
+.glass-users-input {
+  position: relative;
+  display: block;
+}
+.glass-users-input > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.glass-users-input .ogm-glass-input {
+  height: 52px;
+  padding-inline-start: 44px;
+}
+.glass-users-form > .glass-users-primary {
+  margin-top: auto;
+}
+.glass-users-overlay {
+  position: fixed;
+  z-index: var(--ogm-component-overlay-z);
+  inset: 0;
+}
+.glass-users-overlay .glass-users-sheet {
+  max-width: 80rem;
+  margin-inline: auto;
+}
+.ogm-glass-scrim.glass-users-scrim {
+  z-index: 6;
+}
+/* The sheet is a GlassSheet; this places it at the bottom and lays out its content. */
+.glass-users .glass-users-sheet {
+  top: auto;
+  right: max(10px, var(--safe-r));
+  bottom: max(10px, var(--safe-b));
+  left: max(10px, var(--safe-l));
+  z-index: 7;
+  max-height: calc(100% - 20px - var(--safe-t) - var(--safe-b));
+  padding: 24px 16px 16px;
+  align-items: center;
+  gap: 16px;
+}
+.glass-users .glass-users-sheet h2 {
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font:
+    600 24px/1.15 Fredoka,
+    Nunito,
+    sans-serif;
+}
+.glass-users-large {
+  width: 64px;
+  height: 64px;
+  font-size: 28px;
+}
+.glass-users-sheet-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.glass-users-done {
+  grid-column: 2;
+}
+.glass-users[data-landscape] .glass-users-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 8px;
+  padding-top: 10px;
+  padding-bottom: max(10px, var(--safe-b));
+}
+.glass-users[data-landscape] .glass-users-tabs {
+  grid-column: 1 / -1;
+}
+.glass-users[data-landscape] .glass-users-active-heading {
+  display: none;
+}
+.glass-users[data-landscape] .glass-users-form {
+  gap: 12px;
+}
+.glass-users-form .game-access-caption {
+  padding: 0 6px;
+  margin-bottom: 0;
+}
+.glass-users[data-landscape] .glass-users-form > .glass-users-primary {
+  margin-top: 0;
+}
+.glass-users[data-landscape] .glass-users-sheet {
+  left: 25%;
+  right: 25%;
+}

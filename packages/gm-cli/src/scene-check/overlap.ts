@@ -9,10 +9,16 @@ export const OVERLAP_LIMIT = 0.25;
 export function screenBox(scene: Scene, piece: Piece): [number, number, number, number] | undefined {
   if (!piece.alpha || !piece.size) return undefined;
   const [tw, th] = scene.tile;
-  const px = ((piece.x - piece.y) * tw) / 2 - piece.size[0] / 2;
-  const py = ((piece.x + piece.y) * th) / 2 - scene.anchorY - piece.elevation * th;
+  const px = ((piece.x - piece.y) * tw) / 2;
+  const py = ((piece.x + piece.y) * th) / 2 - piece.elevation * th;
+  const scale = piece.scale ?? 1;
   const [l, t, r, b] = piece.alpha;
-  return [px + l, py + t, px + r + 1, py + b + 1];
+  return [
+    px + (l - piece.size[0] / 2) * scale,
+    py + (t - scene.anchorY) * scale,
+    px + (r + 1 - piece.size[0] / 2) * scale,
+    py + (b + 1 - scene.anchorY) * scale,
+  ];
 }
 
 /** Props never share a cell or interpenetrate on screen, and characters never start inside a solid. */
@@ -31,6 +37,22 @@ export function noOverlap(grid: Grid): Finding[] {
       objects: props.map((piece) => piece.key),
     });
   }
+  for (const [key, pieces] of grid.byCell) {
+    const fences = pieces.filter((piece) => piece.role === 'fence');
+    const graves = pieces.filter((piece) => DRESSING.has(piece.role) && /grave|tombstone|headstone/i.test(piece.asset));
+    if (!fences.length || !graves.length) continue;
+    const [x, y] = key.split(',').map(Number);
+    findings.push({
+      check: 'no-overlap',
+      id: 'no-overlap/fence-gravestone',
+      severity: 'high',
+      message: `${graves.map((piece) => piece.asset).join(', ')} share occupied cell (${x},${y}) with ${fences
+        .map((piece) => piece.asset)
+        .join(', ')}`,
+      cells: [{ x: x!, y: y! }],
+      objects: [...fences, ...graves].map((piece) => piece.key),
+    });
+  }
   const standing = grid.scene.pieces.filter((piece) => !FLAT.has(piece.role));
   const boxed = standing
     .map((piece) => ({ piece, box: screenBox(grid.scene, piece) }))
@@ -46,11 +68,19 @@ export function noOverlap(grid: Grid): Finding[] {
       objects: unboxed,
     });
   }
+  const layerBias: Record<string, number> = { floor: 0, wall: 0.1, decor: 0.2, roof: 0.3 };
+  const depth = (piece: Piece) =>
+    (piece.x + piece.y) * (grid.scene.tile[1] / 2) +
+    (layerBias[piece.layer.split('#')[0]!] ?? 0) +
+    (piece.depthOffset ?? 0);
   for (let i = 0; i < boxed.length; i++) {
     for (let j = i + 1; j < boxed.length; j++) {
       const a = boxed[i]!;
       const b = boxed[j]!;
-      if (a.piece.x + a.piece.y !== b.piece.x + b.piece.y || cellKey(a.piece) === cellKey(b.piece)) continue;
+      // Layer biases are tie breakers within a quarter-pixel band; retain those comparisons while honoring offsets.
+      const sameDiagonal = a.piece.x + a.piece.y === b.piece.x + b.piece.y;
+      if ((!sameDiagonal && Math.abs(depth(a.piece) - depth(b.piece)) > 0.25) || cellKey(a.piece) === cellKey(b.piece))
+        continue;
       if (RUN.has(a.piece.role) && RUN.has(b.piece.role)) continue; // run pieces are drawn to overlap at joints
       const w = Math.min(a.box[2], b.box[2]) - Math.max(a.box[0], b.box[0]);
       const h = Math.min(a.box[3], b.box[3]) - Math.max(a.box[1], b.box[1]);

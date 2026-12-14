@@ -2,18 +2,20 @@ import { createHash } from 'node:crypto';
 import { lstat, readFile, unlink } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-import { loadIndex } from '@ogm/asset-cards';
-import type { AssetCredit, LockEntry } from '@ogm/contracts';
+import { creditForCard, rightsForCard } from '@ogm/asset-cards/lock-entry';
+import { loadIdIndex } from '@ogm/asset-cards/id-lookup';
+import type { AssetCredit } from '@ogm/contracts/credits';
+import type { LockEntry } from '@ogm/contracts/assets';
 import { assetPhaseSchema } from '@ogm/contracts/assets';
 
 import { putBlob } from '../../blobs.js';
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { requireAssetsRoot, resolveContainedPath } from '../../context.js';
-import { renderCredits } from '../../credits.js';
-import { creditForCard, derivedCredit } from '../../license-metadata.js';
+import { renderGameCredits } from '../../credits.js';
+import { derivedCredit } from '../../license-metadata.js';
 import { readLock, upsertLock, writeGeneratedText, writeLock } from '../../lock.js';
-import { intersectLockRights, rightsForCard } from '../../rules.js';
-import { MIME } from '../packs/index.js';
+import { intersectLockRights } from '../../rules.js';
+import { MIME } from '../../packs/mime.js';
 
 export function repeated(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string');
@@ -101,7 +103,7 @@ export async function registerFile(
   const sourceCredits: AssetCredit[] = [];
   let sourceLicenses: string[] = [];
   if (sourceIds.length > 0) {
-    const index = await loadIndex(requireAssetsRoot(ctx));
+    const index = await loadIdIndex(requireAssetsRoot(ctx), sourceIds);
     const byId = new Map(index.cards.map((card) => [card.id, card]));
     for (const id of sourceIds) {
       const card = byId.get(id);
@@ -149,7 +151,7 @@ export async function registerFile(
     added: new Date().toISOString().slice(0, 10),
   });
   /* The lock is the commit point, so it is written last: a failed credits write leaves nothing registered. */
-  await writeGeneratedText(join(ctx.cwd, 'CREDITS.md'), renderCredits(lock));
+  await writeGeneratedText(join(ctx.cwd, 'CREDITS.md'), renderGameCredits(ctx.cwd, lock));
   await writeLock(ctx.cwd, lock);
   await unlink(file.absolute);
   ctx.emit('assets.register', { id, derived_from: sourceIds });

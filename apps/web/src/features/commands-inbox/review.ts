@@ -11,6 +11,8 @@ export type DeckState = {
   cards: DeckCard[];
   // The dislike whose reason sheet is open, with the words typed so far.
   reason: { optionId: string; text: string } | null;
+  reReview: boolean;
+  note: string;
   sending: boolean;
 };
 
@@ -19,11 +21,13 @@ export type DeckAction =
   | { type: 'undo' }
   | { type: 'set-reason'; text: string }
   | { type: 'close-reason' }
+  | { type: 'set-re-review'; checked: boolean }
+  | { type: 'set-note'; text: string }
   | { type: 'sending' }
   | { type: 'sent' };
 
 export function initialDeck(): DeckState {
-  return { cards: [], reason: null, sending: false };
+  return { cards: [], reason: null, reReview: false, note: '', sending: false };
 }
 
 // A dislike opens its reason sheet in the same tap that records the verdict, so the creator can explain it without
@@ -55,6 +59,10 @@ export function deckReducer(state: DeckState, action: DeckAction): DeckState {
       );
       return { ...state, cards, reason: null };
     }
+    case 'set-note':
+      return { ...state, note: action.text };
+    case 'set-re-review':
+      return { ...state, reReview: action.checked };
     case 'sending':
       return { ...state, sending: true };
     case 'sent':
@@ -87,6 +95,8 @@ export function shortlist(state: DeckState): string[] {
 // The like/dislike map the answer carries. A dislike's reason travels only when the creator gave one.
 export function reviewOf(state: DeckState): CommandReview {
   return {
+    reReview: state.reReview,
+    ...(state.note.trim() ? { notes: state.note.trim() } : {}),
     likes: state.cards.filter(({ verdict }) => verdict === 'like').map(({ optionId }) => optionId),
     dislikes: state.cards.flatMap((card) =>
       card.verdict === 'dislike'
@@ -100,6 +110,10 @@ export function reviewOf(state: DeckState): CommandReview {
 // they liked nothing). The whole map travels beside it, and is the answer itself for a Command no job owns.
 export function answerOf(command: GameCommand, state: DeckState): { option_id: string; review: CommandReview } {
   const review = reviewOf(state);
+  if (!review.notes && command.options.some((option) => option.id === 'needs_work') && review.likes.length === 0) {
+    const notes = review.dislikes.flatMap((item) => (item.reason?.trim() ? [item.reason.trim()] : [])).join('\n');
+    if (notes) review.notes = notes;
+  }
   return { option_id: review.likes[0] ?? command.recommend ?? command.options[0]!.id, review };
 }
 

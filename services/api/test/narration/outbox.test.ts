@@ -25,8 +25,20 @@ describe('narration outbox handler', () => {
     const deps = makeDeps();
     const publish = vi.fn();
     const renderNarration = vi.fn(async () => [
-      { id: 'intro', key: 'a'.repeat(64), audio_url: 'https://a', alignment_url: 'https://j', cached: false },
-      { id: 'win', key: 'b'.repeat(64), audio_url: 'https://b', alignment_url: 'https://k', cached: true },
+      {
+        id: 'intro',
+        key: 'a'.repeat(64),
+        audio_id: `sha256:${'c'.repeat(64)}` as const,
+        alignment_id: `sha256:${'d'.repeat(64)}` as const,
+        cached: false,
+      },
+      {
+        id: 'win',
+        key: 'b'.repeat(64),
+        audio_id: `sha256:${'e'.repeat(64)}` as const,
+        alignment_id: `sha256:${'f'.repeat(64)}` as const,
+        cached: true,
+      },
     ]);
 
     await handle(line, {

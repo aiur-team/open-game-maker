@@ -37,6 +37,11 @@ describe('recommended vendored skills', () => {
       'role:gameplay': ['gamedev/game-feel', 'gamedev/input-systems', 'phaser/input-keyboard-mouse-touch'],
       'role:audio': ['gamedev/audio-design', 'phaser/audio-and-sound'],
       'role:game-design': ['gamedev/prototype-fast', 'gamedev/level-design'],
+      'role:combat': ['gamedev/game-feel', 'gamedev/physics-tuning', 'phaser/physics-arcade'],
+      'role:progression': ['gamedev/save-systems', 'gamedev/procedural-gen'],
+      'role:setting': ['gamedev/level-design', 'phaser/tilemaps'],
+      'role:ui': ['gamedev/game-ui-ux', 'gamedev/input-systems'],
+      'role:vfx': ['threejs/threejs-performance', 'phaser/particles'],
     };
     for (const [role, skills] of Object.entries(expected)) {
       const refs = exactRefs(roleSection(roles, role));

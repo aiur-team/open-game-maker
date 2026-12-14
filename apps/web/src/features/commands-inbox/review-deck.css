@@ -122,20 +122,6 @@
   transform: rotate(14deg);
 }
 
-.review-deck-replay {
-  display: grid;
-  place-items: center;
-  width: var(--tap-primary);
-  height: var(--tap-primary);
-  padding: 0;
-  border-radius: 50%;
-}
-
-.review-deck-replay .icon svg {
-  width: 26px;
-  height: 26px;
-}
-
 .review-deck-label {
   margin: 0;
   padding: 12px 14px;
@@ -383,4 +369,87 @@
 .review-deck-playable-ended .icon svg {
   width: 26px;
   height: 26px;
+}
+
+/* The deck uses GlassOrb votes, GlassPlayButton replay, and GlassDialog sheets. */
+.review-deck-vote .icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.review-deck-vote-undo {
+  width: var(--tap-secondary);
+  height: var(--tap-secondary);
+}
+
+.review-deck-vote-undo .icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.review-deck-slice-replay .icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.ogm-glass-sheet.review-deck-reason-sheet {
+  inset: 0;
+  display: grid;
+  gap: 12px;
+  width: min(420px, calc(100% - 32px));
+  height: fit-content;
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 18px;
+}
+
+.review-deck-reason-sheet > h2 {
+  padding: 0;
+}
+
+.review-deck-reason-sheet textarea {
+  min-height: calc(var(--tap-secondary) * 2);
+  resize: vertical;
+}
+
+.review-deck-reason-sheet [role='status'] {
+  margin: 0;
+  color: var(--text-danger);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.review-deck-reason-sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ogm-glass-sheet.review-deck-media-sheet {
+  inset: 0;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: min(calc(100% - 24px), 1100px);
+  height: fit-content;
+  max-height: calc(100% - 24px);
+  margin: auto;
+}
+
+.review-deck-media-sheet > h2 {
+  padding: 12px 12px 0;
+  text-align: center;
+}
+
+.review-deck-media-sheet img,
+.review-deck-media-sheet video {
+  display: block;
+  width: 100%;
+  max-height: calc(100svh - 140px);
+  object-fit: contain;
+}
+
+.review-deck-media-sheet-close {
+  justify-self: center;
+  margin-bottom: 12px;
 }

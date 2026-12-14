@@ -1,5 +1,8 @@
 import type { Lease, LeaseResult } from './api';
 
+const INITIAL_ACQUIRE_RETRIES = 2;
+const INITIAL_ACQUIRE_RETRY_MS = 250;
+
 type LeaseApi = {
   acquire(): Promise<LeaseResult>;
   heartbeat(token: number): Promise<LeaseResult>;
@@ -31,7 +34,13 @@ export class LeaseController {
     if (!this.stopped) await this.stop();
     this.stopped = false;
     const generation = ++this.generation;
-    const result = await this.options.api.acquire();
+    let result = await this.options.api.acquire();
+    for (let attempt = 0; !result.ok && result.kind === 'retryable' && attempt < INITIAL_ACQUIRE_RETRIES; attempt++) {
+      this.report(result);
+      await new Promise((resolve) => setTimeout(resolve, INITIAL_ACQUIRE_RETRY_MS * 2 ** attempt));
+      if (this.stopped || generation !== this.generation) return result;
+      result = await this.options.api.acquire();
+    }
     if (this.stopped || generation !== this.generation) {
       if (result.ok) await this.options.api.release(result.lease.token);
       return result;

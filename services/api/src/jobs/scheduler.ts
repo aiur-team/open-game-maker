@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { AppEvents } from '../app/events.js';
 import { getBudgetSettings, type BudgetDefaults } from '../budget/settings.js';
 import { SLOT_STATES, transition } from './state.js';
+import { creatorHoldsSlot } from './creator-slot.js';
 
 export type SchedulerDeps = {
   db: Db;
@@ -14,10 +15,24 @@ export type SchedulerDeps = {
   log?: (line: Record<string, unknown>) => void;
 };
 
-type Started = { jobId: string; gameId: string; familyId: string; creatorId: string };
+type Started = { jobId: string; gameId: string; creatorId: string };
+
+function hasPlannerBase(plan: string): boolean {
+  try {
+    const base = (JSON.parse(plan) as { _plannerBase?: { branch?: unknown; sha?: unknown } })._plannerBase;
+    return (
+      typeof base?.branch === 'string' &&
+      base.branch.length > 0 &&
+      typeof base.sha === 'string' &&
+      /^[a-f0-9]{40}$/.test(base.sha)
+    );
+  } catch {
+    return false;
+  }
+}
 
 export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))()): string[] {
-  const started = deps.sqlite
+  const outcome = deps.sqlite
     .transaction((): Started[] => {
       const queued = deps.db
         .select()
@@ -31,24 +46,41 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
         .orderBy(asc(schema.jobs.createdAt), sql`rowid`)
         .all();
       const accepted: Started[] = [];
-      const settingsByFamily = new Map<string, ReturnType<typeof getBudgetSettings>>();
+      const settings = getBudgetSettings(deps.db, deps.defaults);
 
       for (const row of queued) {
-        const settings = settingsByFamily.get(row.familyId) ?? getBudgetSettings(deps.db, row.familyId, deps.defaults);
-        settingsByFamily.set(row.familyId, settings);
+        const parentMatch = /^planner:(j_[A-Za-z0-9-]+):[A-Za-z0-9_-]{1,60}$/.exec(row.idempotencyKey ?? '');
+        if (parentMatch) {
+          const parent = deps.db
+            .select({ state: schema.jobs.state })
+            .from(schema.jobs)
+            .where(eq(schema.jobs.id, parentMatch[1]!))
+            .get();
+          if (
+            !parent ||
+            parent.state === 'failed' ||
+            parent.state === 'cancelled' ||
+            row.aiurIssueNumber === null ||
+            !hasPlannerBase(row.plan)
+          )
+            continue;
+        }
         const held = deps.db
           .select({ id: schema.jobs.id })
           .from(schema.jobs)
           .where(
             and(
-              eq(schema.jobs.familyId, row.familyId),
               eq(schema.jobs.slot, row.slot),
               inArray(schema.jobs.state, SLOT_STATES),
               isNull(schema.jobs.releasedAt),
             ),
           )
           .all().length;
-        if (held >= settings.slots[row.slot]) continue;
+        if (
+          held >= settings.slots[row.slot] ||
+          creatorHoldsSlot(deps.db, row.creatorId, deps.defaults.creatorJobLimit ?? 1, parentMatch?.[1])
+        )
+          continue;
         const state = transition(row.state, 'admit');
         const changed = deps.db
           .update(schema.jobs)
@@ -56,28 +88,26 @@ export function tick(deps: SchedulerDeps, now = (deps.now ?? (() => new Date()))
           .where(and(eq(schema.jobs.id, row.id), eq(schema.jobs.state, 'queued')))
           .run();
         if (changed.changes === 1) {
-          accepted.push({ jobId: row.id, gameId: row.gameId, familyId: row.familyId, creatorId: row.creatorId });
+          accepted.push({ jobId: row.id, gameId: row.gameId, creatorId: row.creatorId });
         }
       }
       return accepted;
     })
     .immediate();
 
-  for (const job of started) {
+  for (const job of outcome) {
     deps.events.emit('job.changed', {
       jobId: job.jobId,
       gameId: job.gameId,
-      familyId: job.familyId,
       state: 'admitted',
     });
     deps.events.emit('job.started', {
       jobId: job.jobId,
       gameId: job.gameId,
-      familyId: job.familyId,
       userIds: [job.creatorId],
     });
   }
-  return started.map(({ jobId }) => jobId);
+  return outcome.map(({ jobId }) => jobId);
 }
 
 export function startScheduler(deps: SchedulerDeps, intervalMs = 60_000): () => void {

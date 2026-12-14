@@ -1,4 +1,5 @@
 import type { Notification } from '@ogm/contracts';
+import { AiurHttpError } from '@ogm/aiur-client';
 
 import type { AppDeps } from '../app/types.js';
 import { insertNotification } from '../notify/store.js';
@@ -14,6 +15,10 @@ const PAGE = 100;
 const MAX_AGE_MS = 60 * 60 * 1000;
 // How far back a fresh process looks, so a notice published while it restarted still arrives.
 const LOOKBACK = 200;
+const RETRY_UNAVAILABLE_MS = 10 * 60 * 1000;
+// A read slower than this means the daemon is struggling; the next pass waits this long instead of 30 s.
+const SLOW_READ_MS = 5_000;
+const SLOW_BACKOFF_MS = 5 * 60 * 1000;
 
 function text(value: unknown, max: number): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
@@ -35,20 +40,33 @@ export function createExecutorNotifier(
 ) {
   let after: number | undefined;
   let running = false;
+  let retryAt = 0;
+  let unavailableCode: string | undefined;
   return async () => {
     const client = deps.registry.coreAiurClient;
     const owner = deps.config.instanceOwnerId;
-    if (!client || !owner || running) return;
+    if (!client || !owner || running || (options.now?.() ?? new Date()).getTime() < retryAt) return;
     running = true;
     try {
+      const clock = () => (options.now?.() ?? new Date()).getTime();
+      let readMs = 0;
+      const read = async (from: number | undefined, limit: number) => {
+        const started = clock();
+        try {
+          return await client.events(from, limit, [EXECUTOR_NOTIFY_TOPIC]);
+        } finally {
+          readMs += clock() - started;
+        }
+      };
       if (after === undefined) {
-        const head = await client.events(0, 1, [EXECUTOR_NOTIFY_TOPIC]);
+        // No `after` reads at the head; `after: 0` would make the daemon replay its whole journal.
+        const head = await read(undefined, 1);
         after = Math.max(0, head.head_seq - LOOKBACK);
       }
       const now = options.now?.() ?? new Date();
       for (;;) {
         const from: number = after;
-        const page = await client.events(from, PAGE, [EXECUTOR_NOTIFY_TOPIC]);
+        const page = await read(from, PAGE);
         for (const record of page.records) {
           if (record.type === 'reset') {
             after = record.head_seq;
@@ -93,8 +111,26 @@ export function createExecutorNotifier(
             deps.log({ event: 'executor_notify_delivery_error', error: (error as Error).name });
           }
         }
-        if (page.records.length < PAGE || after <= from) break;
+        if (page.records.length < PAGE) {
+          // A short page scanned the journal through head_seq: start there next time, not at the last notice, or a
+          // rare topic makes every pass rescan everything since it last fired.
+          if (!page.records.some((record) => record.type === 'reset')) after = Math.max(after, page.head_seq);
+          break;
+        }
+        if (after <= from) break;
       }
+      unavailableCode = undefined;
+      retryAt = readMs > SLOW_READ_MS ? clock() + SLOW_BACKOFF_MS : 0;
+    } catch (error) {
+      if (error instanceof AiurHttpError && ['topic_not_exported', 'feature_disabled'].includes(error.code)) {
+        if (unavailableCode !== error.code) {
+          deps.log({ event: 'executor_notify_error', error: error.name, status: error.status, code: error.code });
+        }
+        unavailableCode = error.code;
+        retryAt = (options.now?.() ?? new Date()).getTime() + RETRY_UNAVAILABLE_MS;
+        return;
+      }
+      throw error;
     } finally {
       running = false;
     }

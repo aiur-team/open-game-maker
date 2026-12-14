@@ -1,8 +1,8 @@
 defmodule OgmVoice.HTTP.Router do
   @moduledoc """
-  Loopback-only internal HTTP: `GET /healthz`, `POST /internal/briefing`, and
-  `POST /internal/narration` (requires
-  `Authorization: Bearer <OGM_VOICE_INTERNAL_SECRET>` or the legacy `X-OGM-Internal`
+  Loopback-only internal HTTP: `GET /healthz` (with the live session count and whether the host
+  drains), `POST /internal/briefing`, `POST /internal/narration` and `POST /internal/drain` (these
+  require `Authorization: Bearer <OGM_VOICE_INTERNAL_SECRET>` or the legacy `X-OGM-Internal`
   form). Everything else is 404.
   """
   @behaviour Plug
@@ -16,7 +16,19 @@ defmodule OgmVoice.HTTP.Router do
 
   @impl true
   def call(%{method: "GET", path_info: ["healthz"]} = conn, opts) do
-    json(conn, 200, %{ok: true, service: "voice-host", provider: opts[:provider]})
+    json(conn, 200, Map.merge(%{ok: true, service: "voice-host", provider: opts[:provider]}, sessions(opts)))
+  end
+
+  # A deploy calls this, then waits for `sessions` on /healthz to reach 0 before it restarts the host (#2285).
+  def call(%{method: "POST", path_info: ["internal", "drain"]} = conn, opts) do
+    with :ok <- authorize(conn, opts[:secret]),
+         sessions when sessions != nil <- opts[:sessions],
+         :ok <- OgmVoice.Sessions.drain(sessions) do
+      json(conn, 200, sessions(opts))
+    else
+      :unauthorized -> json(conn, 401, %{error: "unauthorized"})
+      nil -> json(conn, 404, %{error: "not_found"})
+    end
   end
 
   def call(%{method: "POST", path_info: ["internal", "briefing"]} = conn, opts) do
@@ -46,6 +58,13 @@ defmodule OgmVoice.HTTP.Router do
   end
 
   def call(conn, _opts), do: json(conn, 404, %{error: "not_found"})
+
+  defp sessions(opts) do
+    case opts[:sessions] do
+      nil -> %{}
+      sessions -> OgmVoice.Sessions.status(sessions)
+    end
+  end
 
   defp authorize(conn, secret) do
     expected = secret.()

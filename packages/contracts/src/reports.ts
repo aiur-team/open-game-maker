@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 import { Id, IsoTime } from './api.js';
 
+/** A report frame stays below the bridge message limit, including its envelope. */
+export const REPORT_CAPTURE_MAX_CHARS = 3_145_728;
+export const REPORT_CAPTURE_MAX_DIMENSION = 3072;
+
 export const ReportFrame = z.object({
   file: z.string().max(300),
   line: z.number().int(),
@@ -13,17 +17,44 @@ export const ReportError = z.object({
   message: z.string().max(1000),
   frames: z.array(ReportFrame).max(50),
 });
-export const CreateReport = z.object({
+const reportFields = z.object({
   gameId: Id,
+  liveTicket: z
+    .string()
+    .regex(/^[1-9]\d{0,15}$/u)
+    .optional(),
   releaseId: Id.optional(),
-  buildHash: z.string().regex(/^[0-9a-f]{64}$/),
+  buildHash: z.string().regex(/^[A-Za-z0-9:_-]{1,200}$/),
   text: z.string().max(2000).optional(),
   error: ReportError.optional(),
+  screenshot: z
+    .string()
+    .max(32768)
+    .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/u)
+    .optional(),
+  captures: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(32),
+        fallback: z.boolean().optional(),
+        image: z
+          .string()
+          .max(REPORT_CAPTURE_MAX_CHARS)
+          .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/u),
+      }),
+    )
+    .max(3)
+    .optional(),
   bundleKey: z.string().max(200).optional(),
 });
+export const CreateReport = z.union([
+  reportFields.extend({ requestKey: z.never().optional(), skipRepair: z.boolean().optional() }),
+  reportFields.extend({ requestKey: z.string().regex(/^[A-Za-z0-9:_-]{1,100}$/), skipRepair: z.literal(true) }),
+]);
 export const ReportRoute = z.enum(['game_repair', 'platform', 'editor_hint', 'stored']);
 export const CreateReportResponse = z.object({
   reportId: Id,
+  capturesStored: z.number().int().min(0).max(3).optional(),
   signature: z.string().length(64),
   route: ReportRoute,
   jobId: Id.optional(),
@@ -32,7 +63,14 @@ export const CreateReportResponse = z.object({
   resetsAt: IsoTime.optional(),
 });
 export interface IssueWriter {
-  file(input: { title: string; body: string; labels: string[] }): Promise<{ ref: string }>;
+  file(input: {
+    title: string;
+    body: string;
+    labels: string[];
+    gameId?: string;
+    idempotencyKey?: string;
+    reconcile?: boolean;
+  }): Promise<{ ref: string }>;
 } // never carries agent:todo
 
 export const ReplayClass = z.enum(['reproduces_with_error', 'reproduces_no_error', 'not_reproducible']);
@@ -96,17 +134,23 @@ export const TriageResult = z
       context.addIssue({ code: 'custom', message: 'editor hints cannot carry repair work' });
     }
   });
-export const TriageClaim = z.strictObject({
-  reportId: Id,
-  gameId: Id,
-  releaseId: Id.optional(),
-  buildHash: z.string().regex(/^[0-9a-f]{64}$/),
-  route: z.enum(['game_repair', 'editor_hint']),
-  jobId: Id.optional(),
-  text: z.string().max(2000).optional(),
-  error: ReportError.optional(),
-  bundleUrl: z.string().url(),
-});
+export const TriageClaim = z
+  .strictObject({
+    reportId: Id,
+    gameId: Id,
+    releaseId: Id.optional(),
+    buildHash: z.string().regex(/^[A-Za-z0-9:_-]{1,200}$/),
+    route: z.enum(['game_repair', 'editor_hint']),
+    jobId: Id.optional(),
+    text: z.string().max(2000).optional(),
+    error: ReportError.optional(),
+    // Old API versions included a signed URL; consumers discard it and fetch by report ID.
+    bundleUrl: z.string().url().optional(),
+  })
+  .transform(({ bundleUrl: legacy, ...claim }) => {
+    void legacy;
+    return claim;
+  });
 export const CompleteTriage = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('triaged'), result: TriageResult }),
   z.strictObject({

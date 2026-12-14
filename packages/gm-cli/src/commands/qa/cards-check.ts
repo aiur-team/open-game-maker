@@ -45,31 +45,27 @@ export const command: GmCommand = {
     // The QA session cookie goes only to the configured app.
     if (!matchesConfiguredOrigin(app, api.OGM_APP_ORIGIN))
       throw new UsageError('--app must match OGM_APP_ORIGIN in api.env', 'gm help qa cards-check');
-    // Without a file, every game's real card comes from the host's API (the internal QA route).
+    const qa = readEnvFile(join(envDir, 'qa.env'));
+    if (!(qa.OGM_QA_SESSION_COOKIE_NAME && qa.OGM_QA_SESSION_COOKIE)) {
+      ctx.err(`qa cards-check: missing the QA session in ${envDir}/qa.env; run ops/bin/ogm-qa-session`);
+      return EXIT.failed;
+    }
+    /* Without a file, use the QA account's own list with authenticated app-origin card media. */
     let body: string;
     if (args[0]) body = readFileSync(resolve(ctx.cwd, args[0]), 'utf8');
     else {
-      if (!(api.OGM_INTERNAL_TOKEN && api.OGM_API_PORT)) {
-        ctx.err(`qa cards-check: OGM_INTERNAL_TOKEN and OGM_API_PORT must be set in ${envDir}/api.env`);
-        return EXIT.failed;
-      }
-      const response = await fetch(`http://127.0.0.1:${api.OGM_API_PORT}/internal/qa/cards`, {
-        headers: { 'x-ogm-internal': api.OGM_INTERNAL_TOKEN },
+      const response = await fetch(`${app}/api/v1/games`, {
+        headers: { cookie: `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}` },
         signal: AbortSignal.timeout(30_000),
       });
       if (!response.ok) {
-        ctx.err(`qa cards-check: the API answered ${response.status} for the cards`);
+        ctx.err(`qa cards-check: the app answered ${response.status} for the QA account's games`);
         return EXIT.failed;
       }
       body = await response.text();
     }
     const games = cardList(JSON.parse(body) as unknown);
     const expected = expectedParts(games);
-    const qa = readEnvFile(join(envDir, 'qa.env'));
-    if (!(qa.OGM_QA_SESSION_COOKIE_NAME && qa.OGM_QA_SESSION_COOKIE)) {
-      ctx.err(`qa cards-check: missing the QA session in ${envDir}/qa.env; run ops/bin/ogm-qa-session`);
-      return EXIT.failed;
-    }
     const out = resolve(ctx.cwd, flags.out);
     mkdirSync(out, { recursive: true });
 
@@ -88,8 +84,8 @@ export const command: GmCommand = {
       await context.addCookies([{ name: qa.OGM_QA_SESSION_COOKIE_NAME, value: qa.OGM_QA_SESSION_COOKIE, url: app }]);
       const page = await context.newPage();
       page.on('pageerror', (error) => errors.push(error.message.slice(0, 300)));
-      // The QA account owns no creator's games: its list shows the given cards instead. The first visit lists them
-      // as cached before their variants existed; the reload then shows that cached list until the live one arrives.
+      // The first visit lists the cards as cached before their variants existed; the reload then shows that cached list
+      // until the live one arrives.
       let served = JSON.stringify(staleCards(games));
       let held: Promise<void> = Promise.resolve();
       let release = () => {};

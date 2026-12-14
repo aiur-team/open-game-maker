@@ -1,9 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 
 import type { VoiceClient, VoiceClientOptions } from '@ogm/voice-client';
 
-import { DecisionVoice, DUCKED_VOLUME, speakingClock, useDucking, type DecisionVoiceTarget } from './decision-voice';
+import {
+  DecisionVoice,
+  DecisionVoiceControl,
+  useDecisionVoice,
+  DUCKED_VOLUME,
+  speakingClock,
+  useDucking,
+  type DecisionVoiceTarget,
+} from './decision-voice';
 
 const target: DecisionVoiceTarget = {
   kind: 'build',
@@ -41,6 +50,45 @@ function fakeClient() {
 const oneSecond = btoa('\0'.repeat(32_000));
 
 describe('voice inside a decision', () => {
+  it('keeps the call alive when the control moves between review and saved views', async () => {
+    const { client } = fakeClient();
+    const create = vi.fn(() => client);
+    function Screen() {
+      const [saved, setSaved] = useState(false);
+      const controller = useDecisionVoice({
+        target,
+        onLive: vi.fn(),
+        onSpeaking: vi.fn(),
+        onHeard: vi.fn(),
+        probe: available,
+        createVoiceClient: create,
+      });
+      return (
+        <>
+          <button onClick={() => setSaved(!saved)}>Switch</button>
+          {saved ? (
+            <header>
+              <DecisionVoiceControl controller={controller} />
+            </header>
+          ) : (
+            <main>
+              <DecisionVoiceControl controller={controller} />
+            </main>
+          )}
+        </>
+      );
+    }
+    const view = render(<Screen />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Talk about this decision' }));
+    await screen.findByRole('button', { name: 'End voice' });
+    fireEvent.click(screen.getByRole('button', { name: 'Switch' }));
+    expect(screen.getByRole('button', { name: 'End voice' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Switch' }));
+    expect(client.end).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(client.end).toHaveBeenCalledTimes(1);
+  });
   // Kevin (#597): the voice agent gets the question, its options and the media context. The target names the decision,
   // which is what the API briefs the agent on first.
   it('opens a call about this decision and reports it live', async () => {
@@ -64,12 +112,36 @@ describe('voice inside a decision', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Talk about this decision' }));
 
     await screen.findByRole('button', { name: 'End voice' });
-    expect(created).toEqual([{ url: 'wss://voice.example.test', token: 'vct1.token', target }]);
+    expect(created).toEqual([
+      { url: 'wss://voice.example.test', token: 'vct1.token', target, reconnectToken: expect.any(Function) },
+    ]);
+    // A dropped call reconnects with a fresh token for the same decision (#2285).
+    await expect(created[0]!.reconnectToken!()).resolves.toBe('vct1.token');
     expect(onLive).toHaveBeenLastCalledWith(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'End voice' }));
     expect(client.end).toHaveBeenCalled();
     expect(onLive).toHaveBeenLastCalledWith(false);
+  });
+
+  // The setting is gone, but someone who had turned live talk off must not find the microphone opening by itself.
+  it('does not start on its own after live talk was turned off', async () => {
+    localStorage.setItem('ogm.voice-preferences', JSON.stringify({ talkLive: false }));
+    const createVoiceClient = vi.fn(() => fakeClient().client);
+    render(
+      <DecisionVoice
+        target={{ kind: 'questions', game_id: 'g_1', creator_id: 'u_1' }}
+        autoStart
+        onLive={vi.fn()}
+        onSpeaking={vi.fn()}
+        onHeard={vi.fn()}
+        probe={available}
+        createVoiceClient={createVoiceClient}
+      />,
+    );
+    await screen.findByRole('button', { name: 'Start quick voice chat' });
+    expect(createVoiceClient).not.toHaveBeenCalled();
+    localStorage.clear();
   });
 
   // Kevin (#612): opening a quick question session starts the two-way chat; ending it does not start another.
@@ -127,6 +199,48 @@ describe('voice inside a decision', () => {
     expect(createVoiceClient).not.toHaveBeenCalled();
   });
 
+  it('cancels a pending call when the conversation closes while the review stays open', async () => {
+    let resolvePress: (value: unknown) => void = () => undefined;
+    const probe = vi
+      .fn()
+      .mockImplementationOnce(available)
+      .mockImplementationOnce(() => new Promise((resolve) => (resolvePress = resolve)));
+    const createVoiceClient = vi.fn();
+    function Review() {
+      const [conversation, setConversation] = useState(true);
+      const controller = useDecisionVoice({
+        target,
+        onLive: vi.fn(),
+        onSpeaking: vi.fn(),
+        onHeard: vi.fn(),
+        probe,
+        createVoiceClient,
+      });
+      return conversation ? (
+        <>
+          <DecisionVoiceControl controller={controller} />
+          <button
+            onClick={() => {
+              controller.end();
+              setConversation(false);
+            }}
+          >
+            Close conversation
+          </button>
+        </>
+      ) : (
+        <p>Review</p>
+      );
+    }
+    render(<Review />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Talk about this decision' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close conversation' }));
+    await act(async () => resolvePress(await available()));
+
+    expect(screen.getByText('Review')).toBeVisible();
+    expect(createVoiceClient).not.toHaveBeenCalled();
+  });
+
   // The button is optional: where voice is not configured there is no dead control over the decision.
   it('shows no button where voice is unavailable', async () => {
     const probe = vi.fn().mockResolvedValue({ available: false });
@@ -134,6 +248,32 @@ describe('voice inside a decision', () => {
 
     await waitFor(() => expect(probe).toHaveBeenCalled());
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('releases the picture review voice slot when the availability probe stalls', async () => {
+    vi.useFakeTimers();
+    const probe = vi.fn(() => new Promise<never>(() => {}));
+    function ReviewVoice() {
+      const controller = useDecisionVoice({
+        target,
+        onLive: vi.fn(),
+        onSpeaking: vi.fn(),
+        onHeard: vi.fn(),
+        probe,
+      });
+      return <p>{controller.checkingAvailability ? 'Checking voice' : 'Use ticket voice'}</p>;
+    }
+
+    try {
+      render(<ReviewVoice />);
+      expect(screen.getByText('Checking voice')).toBeVisible();
+
+      await act(async () => vi.advanceTimersByTimeAsync(10_001));
+
+      expect(screen.getByText('Use ticket voice')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // A spoken choice is saved by the agent; the screen learns of it by reading the Commands again after each turn.

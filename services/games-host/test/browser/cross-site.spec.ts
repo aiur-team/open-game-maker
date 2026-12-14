@@ -19,6 +19,42 @@ test.describe('games origin browser boundary', () => {
   let outsideServer: TestServer;
   let root: string;
 
+  test('loads nested legacy imports and runtime assets without exposing the draft grant', async ({ page }) => {
+    const build = join(root, 'nested', 'b2');
+    await mkdir(join(build, 'assets'), { recursive: true });
+    await writeFile(
+      join(build, 'index.html'),
+      '<body><script type=module src=/g/nested/b2/assets/main.js></script></body>',
+    );
+    await writeFile(
+      join(build, 'assets/main.js'),
+      "import { value } from '/g/nested/b2/module.js'; fetch('/g/nested/b2/data.json').then(r => r.text()).then(data => { document.body.dataset.result = value + data; });",
+    );
+    await writeFile(join(build, 'module.js'), "export const value = 'module:';");
+    await writeFile(join(build, 'data.json'), 'asset');
+    const phases = () => ({
+      boot: { bytes: 0, files: 0 },
+      ready: { bytes: 0, files: 0 },
+      stream: { bytes: 0, files: 0 },
+    });
+    await writeFile(
+      join(build, 'assets/cache-plan.json'),
+      JSON.stringify({
+        version: 1,
+        gameId: 'nested',
+        buildId: 'b2',
+        built: '2026-11-01T00:00:00.000Z',
+        sdkVersion: '1',
+        tiers: ['desktop'],
+        entries: [],
+        totals: { desktop: phases(), mobile: phases(), low: phases() },
+      }),
+    );
+    await markComplete(build);
+    await page.goto(`${gamesOrigin}/d/nested/b2/${'a'.repeat(43)}/`);
+    await expect(page.locator('body')).toHaveAttribute('data-result', 'module:asset');
+  });
+
   test.beforeAll(async () => {
     root = await mkdtemp(join(tmpdir(), 'ogm-games-browser-'));
     const build = join(root, 'demo', 'b1');
@@ -61,6 +97,8 @@ test.describe('games origin browser boundary', () => {
       appOrigin: allowedParent.origin,
       version: 'browser-test',
       workerScript: fileURLToPath(new URL('./fixtures/game-cache.js', import.meta.url)),
+      authorize: async () => true,
+      resolvePreview: async (_game, accessId) => accessId,
     });
     gamesServer = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
     if (!gamesServer.listening) {
@@ -125,6 +163,34 @@ test.describe('games origin browser boundary', () => {
     });
     await gameFrame.evaluate(() => window.dispatchEvent(new Event('gm-frame-ready')));
     await expect.poll(() => page.evaluate(() => Reflect.get(window, '__frameOrigin'))).toBe(gamesOrigin);
+  });
+
+  test('releases the native audio gate from the cross-origin parent', async ({ page }) => {
+    await page.goto(allowedParent.origin);
+    await page.locator('#game').evaluate((iframe: HTMLIFrameElement, origin) => {
+      iframe.src = `${origin}/g/demo/b1/index.html?frameObserver=2&entryAudio=hold`;
+    }, gamesOrigin);
+    await expect.poll(() => page.frames().some((frame) => frame.url().includes('entryAudio=hold'))).toBe(true);
+    const frame = page.frames().find((candidate) => candidate.url().includes('entryAudio=hold'))!;
+    await expect(frame.locator('#ready')).toHaveText('ready');
+    const initial = await frame.evaluate(() => {
+      const context = new AudioContext();
+      const original = context.createGain.bind(context);
+      let gate: GainNode | undefined;
+      context.createGain = () => (gate = original());
+      context.createOscillator().connect(context.destination);
+      const schedule = gate!.gain.setTargetAtTime.bind(gate!.gain);
+      gate!.gain.setTargetAtTime = (value, time, constant) => {
+        Reflect.set(window, '__entryTarget', value);
+        return schedule(value, time, constant);
+      };
+      return gate?.gain.value;
+    });
+    expect(initial).toBe(0);
+    await page.locator('#game').evaluate((iframe: HTMLIFrameElement) => {
+      iframe.contentWindow!.postMessage({ type: 'ogm.entry-audio.release.v1', volume: 0.5 }, '*');
+    });
+    await expect.poll(() => frame.evaluate(() => Reflect.get(window, '__entryTarget')), { timeout: 5000 }).toBe(0.5);
   });
 
   test('recognizes the first visible legacy canvas draw without a ready event', async ({ page }) => {

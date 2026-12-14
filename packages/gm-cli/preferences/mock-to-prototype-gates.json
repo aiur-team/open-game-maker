@@ -1,0 +1,15 @@
+{
+  "id": "mock-to-prototype-gates",
+  "date": "2026-12-05",
+  "quote": "this mock -> prototype should be codified, not just in a skill. should be part of the actual process so agents don't have a choice",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2064",
+  "scope": "all",
+  "topic": "mock-to-prototype-enforcement",
+  "value": "enforce-design-copy-with-gates-not-skill-text",
+  "owner_ticket": 2064,
+  "check": {
+    "kind": "review-only",
+    "reason": "Enforced by gm design gate (dispatch), og-design-parity.sh in og-local-ci (merge) and the round card gate (#2059); they are commands and host scripts, not registered rules. Design parity at merge and on the card advises only since parity-advise-only (2026-12-08)."
+  },
+  "status": "active"
+}

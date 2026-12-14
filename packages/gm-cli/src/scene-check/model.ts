@@ -22,9 +22,15 @@ export interface Piece {
   facing: Facing;
   solid: boolean;
   role: Role;
-  /** Free-form tile tags: `ruin`, `formal`, `gate`, `exit`. */
+  /** Free-form tile tags: `ruin`, `formal`, `gate`, `exit`, `landmark`. */
   tags: ReadonlySet<string>;
   elevation: number;
+  /** Uniform scale about the pack's image anchor. */
+  scale?: number;
+  /** Adjustment to the projected draw-order key, in screen pixels. */
+  depthOffset?: number;
+  /** Measured terminal offset for this exact scaled post placement. */
+  postSocket?: Cell & { fenceAsset: string; fenceEdge: CellEdge };
   /** Drawn by a map beneath the scene (a surround): it closes the frame but is not the scene's own dressing. */
   under: boolean;
   /** The grid edge this piece draws, when its pack measured it. */
@@ -72,7 +78,10 @@ export type CheckId =
   | 'facing'
   | 'traversable'
   | 'natural-placement'
+  | 'landmarks'
+  | 'lighting'
   | 'framing'
+  | 'variety'
   | 'facts';
 
 export const CHECK_ORDER: readonly CheckId[] = [
@@ -82,7 +91,10 @@ export const CHECK_ORDER: readonly CheckId[] = [
   'facing',
   'traversable',
   'natural-placement',
+  'landmarks',
+  'lighting',
   'framing',
+  'variety',
   'facts',
 ];
 

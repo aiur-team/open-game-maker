@@ -1,4 +1,5 @@
 import type { AssetLoader } from '@gm/sdk/assets';
+import { SpriteActor as SpriteActorTiming } from '@gm/sdk/phaser/sprite-actor';
 import type Phaser from 'phaser';
 import { z } from 'zod';
 
@@ -13,14 +14,17 @@ export interface SpriteActorState {
   facing: Direction;
   /** A role (`walk`, `attack.melee.1`) or one of the set's action names (`Idle2`). */
   action: string;
-  /** Seconds since the action started. */
-  t: number;
+  /** Seconds since the action started, for absolute-time callers. */
+  t?: number;
 }
 
 export interface SpriteActor {
   readonly sprite: Phaser.GameObjects.Sprite;
   /** The Phaser animation key for an action (role or set name) facing one direction. */
   animationKey(action: string, facing: Direction): string;
+  update(ticks?: number): void;
+  freeze(ms: number): void;
+  advanceFreeze(ms: number): void;
   sync(state: SpriteActorState): void;
 }
 
@@ -41,9 +45,11 @@ const spriteSchema = z.object({
 
 interface Action {
   texture: string;
-  fps: number;
   /** Frames per direction row. */
   cols: number;
+  fps: number;
+  durationsTicks: readonly number[];
+  customDurations: boolean;
 }
 
 function basename(path: string): string {
@@ -77,7 +83,7 @@ export async function createSpriteActor(
   scene: Phaser.Scene,
   loader: AssetLoader,
   id: string,
-  options: { variant: Variant },
+  options: { variant: Variant; durationsTicks?: Partial<Record<string, readonly number[]>> },
 ): Promise<SpriteActor> {
   const resolved = loader.resolve(id);
   const sprite = spriteSchema.safeParse(resolved.meta?.sprite);
@@ -94,7 +100,15 @@ export async function createSpriteActor(
       sheets.find((candidate) => candidate.variant === undefined);
     if (!sheet) continue;
     const texture = `${id}:${animation.name}:${options.variant}`;
-    actions.set(animation.name.toLowerCase(), { texture, fps: animation.fps, cols: sheet.cols });
+    actions.set(animation.name.toLowerCase(), {
+      texture,
+      cols: sheet.cols,
+      fps: animation.fps,
+      customDurations: options.durationsTicks?.[animation.name.toLowerCase()] !== undefined,
+      durationsTicks:
+        options.durationsTicks?.[animation.name.toLowerCase()] ??
+        Array<number>(sheet.cols).fill(Math.max(1, Math.round(60 / animation.fps))),
+    });
     if (!scene.textures.exists(texture)) {
       const url = new URL(basename(sheet.path), resolved.url).toString();
       scene.load.spritesheet(texture, url, { frameWidth: sheet.frame_w, frameHeight: sheet.frame_h });
@@ -132,15 +146,34 @@ export async function createSpriteActor(
 
   const first = actions.values().next().value!;
   const object = scene.add.sprite(0, 0, first.texture, 0);
+  let activeTexture = first.texture;
+  const timing = new SpriteActorTiming(object);
 
   return {
     sprite: object,
     animationKey,
+    update(ticks) {
+      timing.update(ticks);
+    },
+    freeze(ms) {
+      timing.freeze(ms);
+    },
+    advanceFreeze(ms) {
+      timing.advanceFreeze(ms);
+    },
     sync({ x, y, facing, action, t }) {
-      const { texture, fps, cols } = lookup(action);
-      const step = Math.max(0, Math.floor(t * fps));
-      const frame = loops(action) ? step % cols : Math.min(step, cols - 1);
-      object.setTexture(texture, rowOf(facing) * cols + frame);
+      const { texture, cols, durationsTicks, fps, customDurations } = lookup(action);
+      const key = `${texture}:${action.toLowerCase()}`;
+      const start = rowOf(facing) * cols;
+      if (activeTexture !== texture) {
+        object.setTexture(texture);
+        activeTexture = texture;
+      }
+      const frames = Array.from({ length: cols }, (_, index) => start + index);
+      if (t === undefined) timing.play(key, frames, durationsTicks, loops(action));
+      else if (customDurations)
+        timing.seek(key, frames, durationsTicks, loops(action), Math.max(0, Math.round(t * 60)));
+      else timing.seekFrame(key, frames, durationsTicks, loops(action), Math.max(0, Math.floor(t * fps)));
       object.setPosition(x, y);
       object.setDepth(y);
     },

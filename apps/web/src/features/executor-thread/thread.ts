@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
+import { pollWithAccess } from '../../lib/api/poll-access';
+import { codedError } from '../build-chat/composer-errors';
 
 // The creator's conversation with the Executor, through the API's owner-only proxy of aiur's thread
 // (aiur-team/aiur#8034). The thread is one conversation for the whole instance, so it lives in one store that the
@@ -19,9 +21,13 @@ export type ThreadMessage = {
   delivery?: 'queued' | 'delivered' | 'outcome_unknown' | null;
   // A message this device sent that aiur has not listed yet.
   local?: 'sending' | 'sent';
+  confirmedAppSend?: boolean;
 };
 type Page = { messages: ThreadMessage[]; next_after: number; queued: ThreadMessage[] };
-export type ThreadContext = { game_id?: string; screen?: string };
+export type ThreadContext = { game_id?: string; screen?: string; element?: PointedContext };
+// An element the owner pointed at from the chat bar (#2490). The crop goes with the next send as a screenshot.
+export type PointedContext = { component: string; label?: string; viewport: string; build: string };
+export type Pointed = PointedContext & { route: string; crop?: Blob };
 export type ThreadAttachment = {
   upload_id: string;
   kind: 'image' | 'audio' | 'video' | 'screenshot';
@@ -41,6 +47,7 @@ type ThreadStore = {
   after: number;
   loaded: boolean;
   open: boolean;
+  pointed: Pointed | undefined;
   setOpen(open: boolean): void;
 };
 
@@ -52,6 +59,7 @@ export const useThreadStore = create<ThreadStore>()((set) => ({
   after: 0,
   loaded: false,
   open: false,
+  pointed: undefined,
   setOpen: (open) => set({ open }),
 }));
 
@@ -63,54 +71,80 @@ export function closeThread(): void {
   useThreadStore.getState().setOpen(false);
 }
 
+// Opens the thread with what the owner pointed at waiting to go with the next message.
+export function openThreadPointing(pointed: Pointed): void {
+  useThreadStore.setState({ pointed, open: true });
+}
+
+export function clearPointed(): void {
+  useThreadStore.setState({ pointed: undefined });
+}
+
 // Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, and 503 when
 // the instance has no core daemon. A 502 is the owner with the daemon briefly unreachable, so the thread stays offered.
 // Asked once per creator per page load.
 const access = new Map<string, Promise<boolean>>();
 
-export function useThreadAccess(creatorId: string | undefined): boolean {
-  const [allowed, setAllowed] = useState<{ creatorId: string; ok: boolean }>();
+export function useThreadAccess(creatorId: string | undefined, sessionId?: string): boolean {
+  const [allowed, setAllowed] = useState<{ key: string; ok: boolean }>();
   useEffect(() => {
     if (!creatorId) return;
     let current = true;
-    let check = access.get(creatorId);
+    const key = JSON.stringify([creatorId, sessionId]);
+    let check = access.get(key);
     if (!check) {
-      check = api('/me/executor/thread').then(
+      check = pollWithAccess(sessionId, '/me/executor/thread', () => api('/me/executor/thread')).then(
         () => true,
         (error: unknown) => error instanceof ApiError && error.status === 502,
       );
-      access.set(creatorId, check);
+      access.set(key, check);
     }
     void check.then((ok) => {
-      if (current) setAllowed({ creatorId, ok });
+      if (current) setAllowed({ key, ok });
     });
     return () => {
       current = false;
     };
-  }, [creatorId]);
-  return creatorId !== undefined && allowed?.creatorId === creatorId && allowed.ok;
+  }, [creatorId, sessionId]);
+  return creatorId !== undefined && allowed?.key === JSON.stringify([creatorId, sessionId]) && allowed.ok;
 }
 
 // The store holds one creator's thread; another account signed in on this device starts empty.
 function own(creatorId: string): void {
   if (useThreadStore.getState().owner !== creatorId)
-    useThreadStore.setState({ owner: creatorId, journal: [], queued: [], local: [], after: 0, loaded: false });
+    useThreadStore.setState({
+      owner: creatorId,
+      journal: [],
+      queued: [],
+      local: [],
+      after: 0,
+      loaded: false,
+      pointed: undefined,
+    });
 }
 
 // Reads every page after the last position seen. A page shorter than the limit is the end.
-export async function pull(creatorId: string): Promise<void> {
+export async function pull(creatorId: string, sessionId?: string): Promise<void> {
   const store = useThreadStore;
   own(creatorId);
   for (;;) {
     const after = store.getState().after;
-    const page = await api<Page>(`/me/executor/thread/messages?after=${after}`);
+    const page = await pollWithAccess(sessionId, '/me/executor/thread', () =>
+      api<Page>(`/me/executor/thread/messages?after=${after}`),
+    );
     if (store.getState().owner !== creatorId) return;
     store.setState((state) => ({
-      journal: merge(state.journal, page.messages),
+      journal: merge(
+        state.journal,
+        page.messages.map((item) => ({
+          ...item,
+          confirmedAppSend: [...state.local, ...state.queued].some((message) => matchesSend(message, item)),
+        })),
+      ),
       queued: page.queued,
       local: state.local.filter((message) => !listed(message, page)),
       after: Math.max(state.after, page.next_after),
-      loaded: true,
+      loaded: state.loaded || page.messages.length < PAGE_LIMIT || page.next_after <= after,
     }));
     if (page.messages.length < PAGE_LIMIT || page.next_after <= after) break;
   }
@@ -118,26 +152,32 @@ export async function pull(creatorId: string): Promise<void> {
 
 function merge(current: ThreadMessage[], incoming: ThreadMessage[]): ThreadMessage[] {
   const byId = new Map(current.map((message) => [message.id, message]));
-  for (const message of incoming) byId.set(message.id, message);
+  for (const message of incoming)
+    byId.set(message.id, {
+      ...message,
+      confirmedAppSend: message.confirmedAppSend || byId.get(message.id)?.confirmedAppSend,
+    });
   return [...byId.values()].sort((left, right) => (left.pos ?? 0) - (right.pos ?? 0));
 }
 
 // A sent message is listed once aiur reports it, queued or delivered, under the request id the send returned.
 function listed(message: ThreadMessage, page: Page): boolean {
-  if (message.request_id == null) return false;
-  return [...page.messages, ...page.queued].some(
-    (item) =>
-      item.request_id === message.request_id ||
-      /* A journal entry aiur lists without its request id still matches by what was written. */
-      (message.local === 'sent' &&
-        item.request_id == null &&
-        item.role === 'operator' &&
-        shownText(item) === message.text),
+  return [...page.messages, ...page.queued].some((item) => matchesSend(message, item));
+}
+
+function matchesSend(message: ThreadMessage, item: ThreadMessage): boolean {
+  if (message.request_id == null || item.role !== 'operator') return false;
+  return (
+    item.request_id === message.request_id ||
+    /* A sent or queued message can be listed in the journal without its request id. */
+    (item.request_id == null &&
+      (message.local === 'sent' || message.delivery === 'queued') &&
+      shownText(item) === message.text)
   );
 }
 
 // Polls the thread for the signed-in owner: often while it is open, rarely otherwise (enough for the badge).
-export function useThreadPolling(creatorId: string | undefined, enabled: boolean): void {
+export function useThreadPolling(creatorId: string | undefined, enabled: boolean, sessionId?: string): void {
   const open = useThreadStore((state) => state.open);
   useEffect(() => {
     if (!creatorId || !enabled) return;
@@ -145,8 +185,9 @@ export function useThreadPolling(creatorId: string | undefined, enabled: boolean
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       try {
-        await pull(creatorId);
-      } catch {
+        await pull(creatorId, sessionId);
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return;
         // The next tick tries again; the thread keeps what it has.
       }
       if (!stopped) timer = setTimeout(() => void tick(), open ? OPEN_POLL_MS : CLOSED_POLL_MS);
@@ -156,7 +197,7 @@ export function useThreadPolling(creatorId: string | undefined, enabled: boolean
       stopped = true;
       clearTimeout(timer);
     };
-  }, [creatorId, enabled, open]);
+  }, [creatorId, enabled, open, sessionId]);
 }
 
 // What the thread shows: aiur's journal in order, then operator messages still queued for a session, then this
@@ -168,7 +209,23 @@ export function threadMessages(state: Pick<ThreadStore, 'journal' | 'queued' | '
   const local = state.local.filter(
     (message) => message.request_id == null || (!delivered.has(message.request_id) && !pending.has(message.request_id)),
   );
-  return [...state.journal, ...queued, ...local];
+  return [...state.journal, ...queued, ...local].filter((message) => !isHarnessTurn(message));
+}
+
+// Harness injections are journalled as operator turns by older daemons. Never render their payloads or attachments.
+function isHarnessTurn(message: ThreadMessage): boolean {
+  if (message.role === 'system') return true;
+  if (
+    message.role !== 'operator' ||
+    message.local ||
+    message.confirmedAppSend ||
+    message.request_id != null ||
+    /\n*\[Sent from Open Game Maker: [^\]\n]*\]\s*$/u.test(message.text)
+  )
+    return false;
+  return /^\s*<(?:task-notification|system-reminder|command-[\w-]+|local-command-[\w-]+|tool-result|hook-output)(?:\s|>)/iu.test(
+    message.text,
+  );
 }
 
 function seenKey(creatorId: string): string {
@@ -217,6 +274,7 @@ export function useUnreadReplies(creatorId: string | undefined): number {
 export async function uploadThreadFile(file: File, type: string): Promise<{ upload_id: string }> {
   return api<{ upload_id: string }>('/me/executor/thread/uploads', {
     method: 'POST',
+    reauthenticate: true,
     headers: { 'content-type': type, 'x-file-name': encodeURIComponent(file.name) },
     body: file,
   });
@@ -229,7 +287,7 @@ export async function sendThreadMessage(
   context: ThreadContext,
   attachments: ThreadAttachment[],
   clientRequestId: string = crypto.randomUUID(),
-): Promise<void> {
+): Promise<ThreadMessage> {
   const local: ThreadMessage = {
     id: `local-${clientRequestId}`,
     role: 'operator',
@@ -243,6 +301,7 @@ export async function sendThreadMessage(
   try {
     const { message } = await api<{ message: ThreadMessage }>('/me/executor/thread/messages', {
       method: 'POST',
+      reauthenticate: true,
       json: {
         text,
         client_request_id: clientRequestId,
@@ -250,6 +309,10 @@ export async function sendThreadMessage(
         ...(attachments.length > 0 ? { attachments } : {}),
       },
     });
+    if (message.delivery === 'outcome_unknown') {
+      void pull(creatorId).catch(() => undefined);
+      throw codedError('executor_delivery_unknown', 'The Executor did not confirm delivery.');
+    }
     useThreadStore.setState((state) => ({
       local: state.local.map((item) =>
         item.id === local.id
@@ -257,11 +320,12 @@ export async function sendThreadMessage(
           : item,
       ),
     }));
+    void pull(creatorId).catch(() => undefined);
+    return message;
   } catch (error) {
     useThreadStore.setState((state) => ({ local: state.local.filter((item) => item.id !== local.id) }));
     throw error;
   }
-  void pull(creatorId).catch(() => undefined);
 }
 
 // The note a send carries about where the creator was is for the Executor; the thread shows only what they wrote.
@@ -269,4 +333,14 @@ export function shownText(message: ThreadMessage): string {
   return message.role === 'operator'
     ? message.text.replace(/\n*\[Sent from Open Game Maker: [^\]\n]*\]\s*$/u, '')
     : message.text;
+}
+
+// The thread's newest message as shown, for the Tasks page's folded chat bar (core #2197). Another account's thread
+// left in the store on this device shows nothing.
+export function useNewestThreadText(creatorId: string | undefined): string | undefined {
+  return useThreadStore((state) => {
+    if (creatorId === undefined || state.owner !== creatorId) return undefined;
+    const newest = threadMessages(state).at(-1);
+    return newest ? shownText(newest) || undefined : undefined;
+  });
 }

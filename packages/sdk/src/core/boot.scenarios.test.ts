@@ -54,6 +54,7 @@ describe('boot scenarios', () => {
   it('mounts straight into the named scenario with the same seed every time', async () => {
     const first = await bootAt('?scenario=wave-3');
     expect(first.starts).toEqual([{ name: 'wave-3', seed: scenarioSeed('wave-3') }]);
+    expect((window as unknown as { __gmScenario?: string | null }).__gmScenario).toBe('wave-3');
     expect(first.runtime.instance.serialize().data.counter).toBe(scenarioSeed('wave-3'));
     first.runtime.dispose();
 
@@ -79,6 +80,13 @@ describe('boot scenarios', () => {
     expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' }));
     runtime.dispose();
   });
+
+  it('seeds the runtime RNG from the host query seed even without a named scenario', async () => {
+    const { runtime } = await bootAt('?seed=42');
+
+    expect(runtime.hooks.seed()).toBe(42);
+    runtime.dispose();
+  });
 });
 
 /* A key the host's manifest schema rejects would fail the whole ready message, and the game would never connect. */
@@ -101,6 +109,36 @@ describe('declared scenario names', () => {
     expect(ready.payload).toMatchObject({ manifest: { scenarios: ['wave-3'] } });
     expect(error).toHaveBeenCalledWith(expect.stringContaining('bossFight'));
     error.mockRestore();
+    runtime.dispose();
+  });
+
+  /* Over-cap names still play by link, so an error here failed prod game health on a healthy game (Goblin Cellar, 80 scenarios). */
+  it('lists the first 64 and only warns about the rest, which still play by link', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.history.replaceState(null, '', '/?scenario=wave-70');
+    const { module } = createCounterGame();
+    module.scenarios = Object.fromEntries(
+      Array.from({ length: 70 }, (_, i) => [
+        `wave-${i + 1}`,
+        () => ({ saveSchemaVersion: 1, data: { counter: i + 1, entities: {}, players: [] } }),
+      ]),
+    );
+    bridge.send.mockReset();
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(hello);
+    const runtime = await pending;
+    const ready = bridge.send.mock.calls
+      .map(([envelope]) => envelope as Envelope<string, { manifest: { scenarios: string[] } }>)
+      .find((envelope) => envelope.t === 'ready')!;
+    expect(gameToHostSchema.safeParse(ready).success).toBe(true);
+    expect(ready.payload.manifest.scenarios).toHaveLength(64);
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('wave-70'));
+    expect(runtime.instance.serialize().data.counter).toBe(70);
+    error.mockRestore();
+    warn.mockRestore();
     runtime.dispose();
   });
 });

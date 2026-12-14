@@ -94,6 +94,16 @@ export function listReviews(db: Db, gameId: string): CommandReviewEntry[] {
     .map(toEntry);
 }
 
+export function listTicketReviews(db: Db, gameId: string, ticket: string): CommandReviewEntry[] {
+  return db
+    .select()
+    .from(schema.commandReviews)
+    .where(and(eq(schema.commandReviews.gameId, gameId), eq(schema.commandReviews.ticket, ticket)))
+    .orderBy(desc(schema.commandReviews.at), desc(sql`rowid`))
+    .all()
+    .map(toEntry);
+}
+
 function card(command: GameCommand, id: string) {
   const option = command.options.find(({ id: candidate }) => candidate === id);
   if (option === undefined) throw new Error(`review card ${id} is not an option of Command ${command.command_id}`);

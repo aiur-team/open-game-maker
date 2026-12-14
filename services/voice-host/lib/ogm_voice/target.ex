@@ -26,6 +26,22 @@ defmodule OgmVoice.Target do
              session != "",
       do: {:ok, "edit:" <> game <> ":" <> creator <> ":" <> session}
 
+  # A ticket's Conversation (#2275): `game_id` is the game, or "core" with an optional "pc" daemon.
+  def key(%{"kind" => "ticket", "game_id" => game, "ticket" => ticket, "creator_id" => creator} = target)
+      when is_binary(game) and game != "" and is_binary(ticket) and ticket != "" and is_binary(creator) and
+             creator != "" do
+    case Map.get(target, "daemon") do
+      nil -> {:ok, "ticket:" <> game <> ":" <> ticket}
+      "pc" -> {:ok, "ticket:" <> game <> ":pc:" <> ticket}
+      _daemon -> :error
+    end
+  end
+
+  # The instance owner's thread with the Executor (#2490): one per owner, so the key names only the owner.
+  def key(%{"kind" => "executor", "game_id" => "core", "creator_id" => creator})
+      when is_binary(creator) and creator != "",
+      do: {:ok, "executor:" <> creator}
+
   def key(_target), do: :error
 
   @spec creator(term()) :: String.t() | nil

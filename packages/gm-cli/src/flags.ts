@@ -28,6 +28,9 @@ export function parseFlags(
         ] as const,
     ),
   );
+  /* `--no-<flag>` turns a boolean off; parseArgs' allowNegative would also swallow declared flags such as --no-cache. */
+  const negatable = Object.keys(all).filter((flag) => all[flag]!.type === 'boolean' && !(`no-${flag}` in all));
+  for (const flag of negatable) options[`no-${flag}`] = { type: 'boolean', multiple: false };
   let parsed: ReturnType<typeof parseArgs>;
   try {
     parsed = parseArgs({ args: argv, options, allowPositionals: true, strict: true });
@@ -50,5 +53,6 @@ export function parseFlags(
       flags[flag] = def.multiple ? numbers : numbers[0];
     } else flags[flag] = raw;
   }
+  for (const flag of negatable) if (parsed.values[`no-${flag}`] === true) flags[flag] = false;
   return { args: parsed.positionals, flags };
 }

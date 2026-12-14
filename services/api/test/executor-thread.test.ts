@@ -6,7 +6,6 @@ import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
 // The core daemon is mocked with aiur#8034's shapes until the thread API ships.
 const ids = {
-  family: 'f_85400000-0000-4000-8000-000000000001',
   owner: 'u_85400000-0000-4000-8000-000000000001',
   creator: 'u_85400000-0000-4000-8000-000000000002',
   game: 'g_85400000-0000-4000-8000-000000000001',
@@ -16,14 +15,9 @@ const AT = '2026-11-18T05:00:00.000Z';
 async function setup(client: Partial<AiurClient>) {
   const deps = makeDeps();
   deps.db
-    .insert(schema.families)
-    .values({ id: ids.family, name: 'Family', ownerUserId: ids.owner, createdAt: AT })
-    .run();
-  deps.db
     .insert(schema.games)
     .values({
       id: ids.game,
-      familyId: ids.family,
       ownerId: ids.owner,
       title: 'Blobs',
       slug: 'blobs',
@@ -49,7 +43,6 @@ async function setup(client: Partial<AiurClient>) {
     {
       kind: 'user',
       userId: ids.owner,
-      familyId: ids.family,
       platformRole: 'none',
       capability: 'creator',
       email: 'o@example.test',
@@ -57,7 +50,6 @@ async function setup(client: Partial<AiurClient>) {
     {
       kind: 'user',
       userId: ids.creator,
-      familyId: ids.family,
       platformRole: 'none',
       capability: 'creator',
       email: 'c@example.test',
@@ -139,6 +131,47 @@ describe('executor thread', () => {
       expect.any(AbortSignal),
     );
     expect((await response.json()).message.delivery).toBe('queued');
+  });
+
+  // Point-at-it (#2490): the Executor files a ticket from the note alone, so it must name the library component, the
+  // screen, the size it was seen at and the web build, beside the crop sent as a screenshot.
+  it('sends a pointed element with its component, viewport and web build', async () => {
+    const sendExecutorThreadMessage = vi.fn().mockResolvedValue({ ...reply, role: 'operator', delivery: 'queued' });
+    const { app } = await setup({ sendExecutorThreadMessage });
+    const response = await app.request('/api/v1/me/executor/thread/messages', {
+      method: 'POST',
+      headers: { ...asUser(ids.owner), 'content-type': 'application/json' },
+      body: JSON.stringify({
+        text: 'Make this bigger',
+        client_request_id: 'c3',
+        context: {
+          screen: '/all',
+          element: { component: 'GlassButton', label: 'New "game"', viewport: '390x844@3x', build: 'Bx9_a' },
+        },
+        attachments: [{ upload_id: 'up_2', kind: 'screenshot', mime_type: 'image/webp' }],
+      }),
+    });
+    expect(response.status).toBe(202);
+    expect(sendExecutorThreadMessage.mock.calls[0]![0].text).toBe(
+      `Make this bigger\n\n[Sent from Open Game Maker: screen /all, element GlassButton "New 'game'", viewport 390x844@3x, web build Bx9_a]`,
+    );
+  });
+
+  // A bracket or newline would end the note early and leak the rest into what the thread shows the owner.
+  it('refuses an element note that would break its bracketed line', async () => {
+    const sendExecutorThreadMessage = vi.fn();
+    const { app } = await setup({ sendExecutorThreadMessage });
+    const response = await app.request('/api/v1/me/executor/thread/messages', {
+      method: 'POST',
+      headers: { ...asUser(ids.owner), 'content-type': 'application/json' },
+      body: JSON.stringify({
+        text: 'x',
+        client_request_id: 'c4',
+        context: { element: { component: 'GlassButton', label: 'a]b', viewport: '390x844@3x', build: 'b' } },
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(sendExecutorThreadMessage).not.toHaveBeenCalled();
   });
 
   it('reports a thread aiur cannot queue to as a conflict, not a crash', async () => {

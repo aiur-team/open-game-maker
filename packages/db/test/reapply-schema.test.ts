@@ -9,13 +9,10 @@ describe('reapply report schema', () => {
     const { sqlite, db } = openDb(':memory:');
     migrate({ sqlite });
     sqlite
-      .prepare(`INSERT INTO families (id, name, owner_user_id, created_at) VALUES ('f_1', 'Family', 'u_1', 'now')`)
-      .run();
-    sqlite
       .prepare(
         `INSERT INTO games
-           (id, family_id, owner_id, title, visibility, repo_visibility, created_at)
-         VALUES ('g_1', 'f_1', 'u_1', 'Game', 'private', 'private', 'now')`,
+           (id, owner_id, title, visibility, repo_visibility, created_at)
+         VALUES ('g_1', 'u_1', 'Game', 'private', 'private', 'now')`,
       )
       .run();
     sqlite

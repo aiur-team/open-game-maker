@@ -1,3 +1,5 @@
+import { publishedPlayLink } from './published-play-link.ts';
+
 export interface Media {
   kind: 'img' | 'video' | 'audio';
   src: string;
@@ -33,7 +35,16 @@ export interface Card {
   groups?: { id: string; label: string; media: Media[]; options: Option[] }[];
   rows?: { label: string; cells: (Option & { orig: boolean })[] }[];
   link?: string;
+  appPreview?: string;
   play?: string;
+  playUnchecked?: boolean;
+  requiresPlay?: boolean;
+  /** Internal precedence marker, removed before cards are published. */
+  playSource?: 'preview' | 'command';
+  /** Internal path to the round's `gm design parity` report, removed before cards are published. */
+  parity?: string;
+  /** Internal review round key (`gm-decision-key` marker), removed once cards are merged per round. */
+  round?: string;
   take?: string;
   top?: number;
   big?: number;
@@ -44,11 +55,15 @@ export interface Card {
 
 export interface Command {
   decision_id: string;
+  version?: number;
   question: string;
   created_at: string;
   ticket: { identifier: string | number };
   authority?: string;
-  context?: { authority_basis?: string };
+  audience?: string;
+  route?: string;
+  kind?: string;
+  context?: { authority_basis?: string; route?: string; long_context_markdown?: string };
   media?: unknown[];
   options?: { id: string; label: string; media?: unknown[] }[];
 }
@@ -67,7 +82,62 @@ export function commandCard(repo: string, command: Command, resolveMedia: (items
     });
     shared.length = 0;
   }
+  if (
+    command.context?.long_context_markdown?.includes('<!-- gm-choice-kind:audio -->') ||
+    options.some((option) => option.media.some((item) => item.kind === 'audio'))
+  ) {
+    if (
+      Date.parse(command.created_at) >= Date.parse('2026-12-01T03:01:05Z') &&
+      options.some((option) =>
+        option.media.some((item) => item.kind === 'audio' && item.src.toLowerCase().startsWith('https://')),
+      )
+    )
+      throw new Error(`Command ${command.decision_id} has remote audio that cannot be verified; use a workspace file`);
+    const missing = options.filter((option) => !option.media.some((item) => item.kind === 'audio' && item.src));
+    if (missing.length)
+      throw new Error(
+        `Command ${command.decision_id} has no playable audio for: ${missing.map((option) => option.id).join(', ')}`,
+      );
+  }
   const distinct = new Set(options.map((option) => JSON.stringify(option.media))).size > 1;
+  const choiceKind = command.context?.long_context_markdown?.match(/<!-- gm-choice-kind:([a-z]+) -->/i)?.[1];
+  const requiresPlay = [choiceKind, command.kind].some((kind) =>
+    ['gameplay', 'rules', 'feel', 'controls'].includes(kind?.toLowerCase() ?? ''),
+  );
+  const play = publishedPlayLink(
+    command.context?.long_context_markdown?.match(/<!-- gm-play-link:([^\s<>]+) -->/)?.[1] ?? '',
+  );
+  const parity = command.context?.long_context_markdown?.match(/<!-- gm-parity:([^\s<>]+) -->/)?.[1];
+  const round = command.context?.long_context_markdown?.match(/<!-- gm-decision-key:(\S+) -->/)?.[1];
+  const perOption =
+    distinct ||
+    choiceKind === 'audio' ||
+    (choiceKind !== 'confirmation' &&
+      choiceKind !== 'verdict' &&
+      !requiresPlay &&
+      options.length > 1 &&
+      options.every((option) => option.media.some((item) => item.kind === 'audio')));
+  if (distinct && options.some((option) => option.media.length === 0))
+    throw new Error(
+      `Command ${command.decision_id} has no media for: ${options
+        .filter((option) => !option.media.length)
+        .map((option) => option.id)
+        .join(', ')}`,
+    );
+  // Existing decisions remain reviewable; this preference applies to new media picks after Kevin's note.
+  if (
+    Date.parse(command.created_at) >= Date.parse('2026-12-01T03:01:05Z') &&
+    options.length >= 2 &&
+    options.length < 8 &&
+    (choiceKind === 'media' ||
+      choiceKind === 'audio' ||
+      (!requiresPlay &&
+        choiceKind !== 'confirmation' &&
+        choiceKind !== 'verdict' &&
+        distinct &&
+        options.every((option) => option.media.length > 0)))
+  )
+    throw new Error(`Command ${command.decision_id} has fewer than eight media options`);
   const card: Card = {
     key: command.decision_id,
     repo,
@@ -75,9 +145,13 @@ export function commandCard(repo: string, command: Command, resolveMedia: (items
     decision: command.decision_id,
     title: command.question,
     at: command.created_at,
-    mode: distinct ? 'multi' : 'review',
+    mode: perOption ? 'multi' : 'review',
     shared,
     options,
+    ...(requiresPlay ? { requiresPlay: true } : {}),
+    ...(play ? { play, playSource: 'command' as const } : {}),
+    ...(parity ? { parity } : {}),
+    ...(round ? { round } : {}),
   };
   if (distinct && options.filter((option) => option.label.includes(' / ')).length >= 4) {
     const rows = new Map<string, (Option & { orig: boolean })[]>();
@@ -95,7 +169,7 @@ export function commandCard(repo: string, command: Command, resolveMedia: (items
     }));
     return card;
   }
-  if (distinct) {
+  if (perOption) {
     card.groups = options.map((option) => ({
       id: option.id,
       label: option.label,

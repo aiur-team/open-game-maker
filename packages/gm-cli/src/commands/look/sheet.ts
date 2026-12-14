@@ -4,7 +4,7 @@ import { dirname, relative, resolve } from 'node:path';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { reviewScreens, SCREEN, sheetPath } from '../../look/screens.js';
+import { retiredTargets, reviewScreens, SCREEN, sheetPath, targetPath } from '../../look/screens.js';
 import { gameDir } from '../../outbox.js';
 
 export const command: GmCommand = {
@@ -24,8 +24,15 @@ export const command: GmCommand = {
       throw new UsageError('--still is required', 'gm look sheet select --still <png>');
     const game = gameDir(ctx.cwd);
     let target: string | undefined;
-    if (typeof flags.target === 'string') target = resolve(ctx.cwd, flags.target);
-    else {
+    if (typeof flags.target === 'string') {
+      target = resolve(ctx.cwd, flags.target);
+      try {
+        if (retiredTargets(game).includes(targetPath(game, target)))
+          throw new Error(`target "${flags.target}" is retired`);
+      } catch (error) {
+        throw new UsageError(error instanceof Error ? error.message : String(error), 'fix review/decisions.json');
+      }
+    } else {
       let screens;
       try {
         screens = reviewScreens(game);
@@ -40,8 +47,8 @@ export const command: GmCommand = {
         );
       if (!found.target)
         throw new UsageError(
-          `review/decisions.json has no approved target for provisional screen "${screen}"`,
-          `replace the provisional scope with an approved target before running gm look sheet ${screen}`,
+          `review/decisions.json has no approved target for ${found.pending ? 'pending' : 'provisional'} screen "${screen}"`,
+          `record an approved target before running gm look sheet ${screen}`,
         );
       target = resolve(game, found.target);
     }

@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 
 import { gm, tempDir } from './helpers.js';
 
-const captured = vi.hoisted(() => ({ build: '', fps: 0, seconds: 0, menus: {} as unknown }));
+const captured = vi.hoisted(() => ({ build: '', fps: 0, seconds: 0, menus: {} as unknown, portrait: false }));
 vi.mock('@ogm/gm-verify', async (original) => {
   const real = await original<typeof import('@ogm/gm-verify')>();
   return {
@@ -16,6 +16,7 @@ vi.mock('@ogm/gm-verify', async (original) => {
       captured.fps = options.fps ?? 30;
       captured.seconds = options.script[0]!.seconds;
       captured.menus = options.menus;
+      captured.portrait = options.portrait === true;
       expect(readFileSync(join(options.serveDir, 'a', 'asset.txt'), 'utf8')).toBe('fresh');
       return [join(options.outDir, 'trailer-landscape.mp4'), join(options.outDir, 'trailer-landscape.frames.json')];
     },
@@ -52,7 +53,19 @@ it('builds the named game in test mode with staged assets before recording', asy
   });
   expect(result.code).toBe(0);
   expect(result.out.join('\n')).toContain('trailer-landscape.mp4');
-  expect(captured).toMatchObject({ fps: 15, seconds: 15, menus: { selectors: ["[data-screen='title']"], routes: [] } });
+  expect(captured).toMatchObject({
+    fps: 15,
+    seconds: 15,
+    menus: { selectors: ["[data-screen='title']"], routes: [] },
+    portrait: false,
+  });
+  await gm(['trailer', 'demo', '--script', 'scenes.json', '--out', 'media', '--portrait'], { cwd: root });
+  expect(captured.portrait).toBe(true);
+  const published = await gm(['trailer', 'demo', '--script', 'scenes.json', '--out', 'public/media/', '--portrait'], {
+    cwd: root,
+  });
+  expect(published.code).toBe(2);
+  expect(published.err.join('\n')).toContain('not public/media');
   expect(existsSync(captured.build)).toBe(false);
   const json = await gm(['trailer', 'demo', '--script', 'scenes.json', '--out', 'media', '--json'], { cwd: root });
   expect(json.code).toBe(0);
@@ -79,6 +92,9 @@ it('checks the game media against the trailer standard and fails on a second cut
   });
   const capture = await gm(['trailer', 'demo', '--check', '--out', 'media'], { cwd: root });
   expect(capture.code).toBe(2);
+  const portrait = await gm(['trailer', 'demo', '--check', '--portrait'], { cwd: root });
+  expect(portrait.code).toBe(2);
+  expect(portrait.err.join('\n')).toContain('--check does not capture');
 });
 
 it('refuses a manifest whose menu markers are malformed', async () => {

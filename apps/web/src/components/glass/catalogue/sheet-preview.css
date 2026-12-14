@@ -1,0 +1,31 @@
+.ogm-sheet-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ogm-sheet-frame {
+  width: 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.ogm-sheet-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.ogm-sheet-strip button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.ogm-sheet-strip img {
+  width: 96px;
+  height: 72px;
+  object-fit: contain;
+}
+.ogm-sheet-lightbox {
+  display: block;
+  max-width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+}

@@ -1,0 +1,42 @@
+--- auto-update.sh
++++ auto-update.sh
+@@ -83,0 +84,23 @@
++  # Hold the API on its current version until the deployed web bundle can handle its auth error.
++  local app_origin release_gate required_web web_already_deployed=0
++  if [ "$(git -C "$STACK" rev-parse HEAD 2>/dev/null)" != "$want" ]; then
++    log "ogm: main moved during fetch; services left on ${have:0:9}"
++    return
++  fi
++  app_origin=$(set -a; . "$EN/web.env"; printf '%s' "${OGM_PUBLIC_APP_ORIGIN:-}")
++  release_gate="$STACK/ops/bin/ogm-web-release-gate"
++  required_web=ef770a6f2b312f83d97e8b6becfb4966e1d55e03
++  # Treat an unreadable diff as changed: the current web must contain the API release.
++  if ! git -C "$STACK" diff --quiet "$have" "$want" -- services packages pnpm-lock.yaml pnpm-workspace.yaml; then
++    required_web=$want
++  fi
++  web_release_ok() {
++    if "$release_gate" "$STACK" "$app_origin" "$required_web" >> "$LOG" 2>&1; then return 0; fi
++    if [ ! -e "$E/.web-release-hold" ]; then
++      printf '%s web release gate held API update; deploy web and retry\n' "$(date -u +%FT%TZ)" >> "$(cat "$E/.attention-file" 2>/dev/null || echo "$E/attention.log")"
++    fi
++    touch "$E/.web-release-hold"
++    log "ogm: web release gate failed; services left on ${have:0:9}; deploy web before retrying"
++    return 1
++  }
++  web_release_ok || return
+@@ -85,0 +109,11 @@
++  # Recheck after the build in case the deployed web changed while it was running.
++  web_release_ok || return
++  if [ -f "$E/.web-release-hold" ]; then
++    if [ "$required_web" = "$want" ] || "$release_gate" "$STACK" "$app_origin" "$want" >> "$LOG" 2>&1; then
++      web_already_deployed=1
++      rm -f "$E/.pending-web-deploy"
++    else
++      web_release_ok || return
++    fi
++  fi
++  rm -f "$E/.web-release-hold"
+@@ -90 +124,2 @@
+-  if [ ! -f "$E/.pending-web-deploy" ] && git -C "$STACK" diff --quiet "${have}" "${want}" -- apps/web prototypes 2>/dev/null; then :;
++  if [ "$web_already_deployed" = 1 ]; then :;
++  elif [ ! -f "$E/.pending-web-deploy" ] && git -C "$STACK" diff --quiet "${have}" "${want}" -- apps/web prototypes 2>/dev/null; then :;

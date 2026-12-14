@@ -14,15 +14,13 @@ export async function checkLoading(game: string): Promise<string[]> {
   if (typeof manifest !== 'object' || manifest === null || !('loading' in manifest)) return [];
   const loading = manifest.loading;
   if (typeof loading !== 'object' || loading === null || Array.isArray(loading))
-    return ['gm.manifest.json: loading must contain portrait and landscape paths'];
+    return ['gm.manifest.json: loading must contain a landscape path'];
   const errors: string[] = [];
-  for (const [orientation, minWidth, minHeight] of [
-    ['portrait', 1440, 2560],
-    ['landscape', 2560, 1440],
-  ] as const) {
+  for (const orientation of ['portrait', 'landscape'] as const) {
     const path = (loading as Record<string, unknown>)[orientation];
-    if (typeof path !== 'string' || isAbsolute(path) || !/^media\/[a-zA-Z0-9_-]+\.png$/u.test(path)) {
-      errors.push(`gm.manifest.json: loading.${orientation} must be a PNG path directly under media/`);
+    if (orientation === 'portrait' && path === undefined) continue;
+    if (typeof path !== 'string' || isAbsolute(path) || !/^media\/[a-zA-Z0-9_-]+\.(?:png|webp|avif)$/u.test(path)) {
+      errors.push(`gm.manifest.json: loading.${orientation} must be a PNG, WebP or AVIF path directly under media/`);
       continue;
     }
     const root = resolve(game, 'public');
@@ -38,11 +36,14 @@ export async function checkLoading(game: string): Promise<string[]> {
         errors.push(`${path}: loading image must be inside public`);
         continue;
       }
-      const { width = 0, height = 0, format } = await sharp(realFile).metadata();
-      if (format !== 'png' || width < minWidth || height < minHeight || width * minHeight !== height * minWidth)
-        errors.push(
-          `${path}: loading ${orientation} must be at least ${minWidth}x${minHeight} and ${minWidth / 160}:${minHeight / 160}`,
-        );
+      const metadata = await sharp(realFile).metadata();
+      const expected = path.split('.').pop();
+      // Sharp identifies AVIF as HEIF, with the compression reported separately.
+      if (
+        metadata.format !== (expected === 'avif' ? 'heif' : expected) ||
+        (expected === 'avif' && metadata.compression !== 'av1')
+      )
+        errors.push(`${path}: loading ${orientation} must match its image format`);
     } catch {
       errors.push(`${path}: loading image is missing or unreadable`);
     }

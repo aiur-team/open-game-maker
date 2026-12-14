@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const envDir = process.env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
+const values = Object.fromEntries(
+  readFileSync(join(envDir, 'api.env'), 'utf8')
+    .split(/\r?\n/u)
+    .flatMap((line) => {
+      const match = /^([A-Z][A-Z0-9_]*)=(.*)$/u.exec(line);
+      return match ? [[match[1], match[2].replace(/^"(.*)"$/u, '$1')]] : [];
+    }),
+);
+const { OGM_INTERNAL_TOKEN: token, OGM_API_PORT: port, OGM_APP_ORIGIN: origin } = values;
+if (!token || !port || !origin) throw new Error('api.env needs internal token, API port and app origin');
+if (!/^\d{1,5}$/u.test(port) || Number(port) > 65535) throw new Error('invalid API port');
+const host = new URL(origin).hostname;
+mkdirSync(envDir, { recursive: true, mode: 0o700 });
+const renew = process.argv.includes('--renew');
+// Renewal only re-signs session files an operator already provisioned.
+function due(path) {
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+  return !(Date.parse(/^OGM_QA_SESSION_EXPIRES=(.*)$/mu.exec(text)?.[1]) - Date.now() > 86_400_000);
+}
+async function save(role) {
+  const name = role === 'qa' ? 'owner' : role;
+  const path = join(envDir, `qa-health-${name}.env`);
+  if (renew && !due(path)) return;
+  const email = `qa-health-${role}@${host}`;
+  const response = await fetch(`http://127.0.0.1:${port}/internal/qa/health-session`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(30_000),
+    headers: { 'content-type': 'application/json', 'x-ogm-internal': token },
+    body: JSON.stringify({ email, role }),
+  });
+  if (!response.ok) throw new Error(`health session ${role} failed (HTTP ${response.status})`);
+  const session = await response.json();
+  const tmp = `${path}.tmp-${process.pid}`;
+  const body = `OGM_QA_SESSION_COOKIE_NAME=${session.cookie.name}\nOGM_QA_SESSION_COOKIE=${session.cookie.value}\nOGM_QA_SESSION_EXPIRES=${session.expiresAt}\n`;
+  writeFileSync(tmp, body, { mode: 0o600 });
+  chmodSync(tmp, 0o600);
+  renameSync(tmp, path);
+  console.log(`Provisioned ${name}`);
+}
+let failed = false;
+async function attempt(role) {
+  try {
+    await save(role);
+  } catch (error) {
+    failed = true;
+    const status = /\(HTTP \d{3}\)/u.exec(error instanceof Error ? error.message : '')?.[0] ?? '(request failed)';
+    console.error(`Could not provision ${role} ${status}`);
+  }
+}
+// One account of each type (Kevin 2026-12-09: player, maker, admin; no families), plus the QA owner.
+for (const role of ['qa', 'player', 'maker', 'admin']) await attempt(role);
+if (failed) process.exitCode = 1;

@@ -1,9 +1,10 @@
-import { JOB_STAGE_WORDS, type EnergyView, type Job } from '@ogm/contracts/browser';
+import { type EnergyView, type MemberJob } from '@ogm/contracts/browser';
 
 import { isTerminal } from '../build-chat/jobs';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
+import { blobUrl } from '../../lib/blob-url';
 
 // What the edit menu lists (#1326): ready reviews first, then the game's work with its progress, then Energy.
 
@@ -20,7 +21,6 @@ export type WorkRow = {
   title: string;
   percent: number | null;
   state: WorkState;
-  last?: string;
   /** The app job that owns the ticket: its chat is the agent conversation. */
   jobId?: string;
   gameId: string;
@@ -32,13 +32,12 @@ const RANK: Record<WorkState, number> = { wait: 0, work: 1, done: 2 };
 /** A finished job stays in the list this long, so the creator sees it land. */
 export const DONE_VISIBLE_MS = 5 * 60 * 1000;
 
-function reviewTicket(review: WorkerReview): string {
-  return review.kind === 'standalone-preview' ? review.preview.ticket : review.round.ticket;
-}
-
-function still(review: WorkerReview): string | undefined {
+function reviewMedia(review: WorkerReview): string | undefined {
   if (review.kind === 'standalone-preview') return undefined;
-  return review.round.media.find((media) => media.kind === 'still')?.url;
+  const media = review.round.media.find(
+    (item) => item.role !== 'target' && (item.kind === 'still' || item.kind === 'clip'),
+  );
+  return media?.id ? blobUrl(media.id) : media?.url;
 }
 
 function commandImage(command: ReviewCommand): string | undefined {
@@ -51,47 +50,60 @@ function commandImage(command: ReviewCommand): string | undefined {
   return undefined;
 }
 
-/** "#969 · 2 options" under a decision's title. */
+/** Option count under a decision's title. */
 export function decisionSub(command: { ticket: string | null; options: readonly unknown[] }): string {
-  return [command.ticket ? `#${command.ticket}` : undefined, `${command.options.length} options`]
-    .filter(Boolean)
-    .join(' · ');
+  return `${command.options.length} options`;
+}
+
+export function firstQuestion(value: string | null | undefined, fallback: string): string {
+  const text = value?.trim();
+  if (!text) return fallback;
+  const end = text.indexOf('?');
+  return end < 0 ? text : text.slice(0, end + 1);
 }
 
 export function reviewCards(
   reviews: readonly WorkerReview[],
   commands: readonly ReviewCommand[],
   targets: readonly ReviewTarget[],
-  workers: readonly WorkerBuild[],
 ): ReviewCard[] {
-  const titleOf = (gameId: string, ticket: string) =>
-    workers.find((worker) => worker.ticket === `${gameId}:${ticket}`)?.title;
   return [
     ...reviews.map((review): ReviewCard => {
-      const ticket = reviewTicket(review);
       const title =
-        titleOf(review.gameId, ticket) ??
-        (review.kind === 'standalone-preview'
-          ? (review.preview.title ?? `Build #${ticket}`)
-          : review.round.question || `Build #${ticket}`);
+        review.kind === 'standalone-preview'
+          ? firstQuestion(review.preview.question, 'Review this build')
+          : firstQuestion(review.round.question, 'Review this round');
       const sub =
-        review.kind === 'standalone-preview' || review.round.category === 'gameplay' || review.round.sliceUrl
-          ? `#${ticket} · play`
-          : `#${ticket}`;
+        review.kind !== 'standalone-preview' && review.round.round
+          ? `Round ${review.round.round}`
+          : review.kind === 'standalone-preview' || review.round.category === 'gameplay' || review.round.sliceUrl
+            ? 'Play'
+            : 'Review';
       const id = review.kind === 'standalone-preview' ? review.preview.buildId : review.round.id;
-      return { key: `${review.gameId}:${review.kind}:${id}`, title, sub, image: still(review), review };
+      return { key: `${review.gameId}:${review.kind}:${id}`, title, sub, image: reviewMedia(review), review };
     }),
-    ...commands.map((command): ReviewCard => ({
-      key: `${commandSource(command)}:${command.decision_id}`,
-      title: command.summary || command.title,
-      sub: decisionSub(command),
-      image: commandImage(command),
-      command,
-    })),
+    ...commands
+      .filter(
+        (command) =>
+          !reviews.some(
+            (review) =>
+              review.kind !== 'standalone-preview' &&
+              review.gameId === commandSource(command) &&
+              review.round.ticket === command.ticket &&
+              command.review_round_id === review.round.id,
+          ),
+      )
+      .map((command): ReviewCard => ({
+        key: `${commandSource(command)}:${command.decision_id}`,
+        title: firstQuestion(command.question, 'Review this question'),
+        sub: decisionSub(command),
+        image: commandImage(command),
+        command,
+      })),
     ...targets.map((target): ReviewCard => ({
       key: `${'source' in target ? 'core' : target.gameId}:${target.ticket}`,
       title: target.title,
-      sub: `#${target.ticket}`,
+      sub: 'Review',
       target,
     })),
   ];
@@ -105,7 +117,7 @@ export function reviewCards(
 export function workRows(
   gameId: string,
   workers: readonly WorkerBuild[],
-  jobs: readonly Job[],
+  jobs: readonly MemberJob[],
   waiting: ReadonlySet<string>,
   now = Date.now(),
 ): WorkRow[] {
@@ -128,7 +140,6 @@ export function workRows(
       title: worker.title,
       percent: worker.percent,
       state: waiting.has(ticket) || (job?.openRequestCount ?? 0) > 0 ? 'wait' : 'work',
-      last: worker.last ?? (job && jobLast(job)),
       jobId: job?.id,
       gameId,
     });
@@ -151,17 +162,11 @@ export function workRows(
         : (ticket !== undefined && waiting.has(ticket)) || (job.openRequestCount ?? 0) > 0
           ? 'wait'
           : 'work',
-      last: jobLast(job),
       jobId: job.id,
       gameId,
     });
   }
   return rows.sort((a, b) => RANK[a.state] - RANK[b.state] || (b.percent ?? -1) - (a.percent ?? -1));
-}
-
-// The job's own words, else the words for its stage ("Waiting for a free slot").
-function jobLast(job: Job): string | undefined {
-  return job.stageText ?? (job.stage ? JOB_STAGE_WORDS[job.stage] : undefined);
 }
 
 /** Only readings representing coding-agent usage or metered API spending. */
