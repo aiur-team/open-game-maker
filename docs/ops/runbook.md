@@ -1205,3 +1205,29 @@ a normal update completes.
 After a web or API deployment, an operator with a signed-in admin account opens `/admin/users` and confirms the user list loads.
 If the session predates agent proof, sign in again and confirm the browser returns to Users. Do not invite users or
 change roles during the check.
+
+### Published screenshot evidence
+
+`apps/site/screenshots.json` lists each marketing-site image that shows a published game, with its hash and the build
+it was captured from (`null` when unknown). After a game publish, run the check from the repository root:
+
+```
+gm qa screenshot-check --ledger <publish-ledger.ndjson>
+```
+
+It fails for every listed image that is older than the latest build in its game's ledger lines, has no recorded build, or
+changed without an inventory update. A logged build can still be waiting on or have skipped its release, so confirm it is
+live before recapturing.
+
+To capture the exact hosted build into a private host directory:
+
+```
+gm qa screenshot-capture <slug> <build-id> <full-sha> --out <private-screenshot-root>
+```
+
+The capture opens phone portrait first, then phone landscape, both tablet orientations and desktop. It keeps the previous
+complete set if a capture fails, and resolves a temporary access grant that is not retained with the images. When you
+replace a site image, update its hash and build in the inventory. Never copy private game captures to the public site.
+
+Game tiles, covers and loading art come from each published build's own media, so a game changes them in its repository.
+The check does not cover them or a build's trailer.
