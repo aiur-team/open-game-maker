@@ -1,5 +1,7 @@
 # B11: Asset pack library
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 - **Source requirement:** Kevin, 2026-10-25. Agents should get standardized access to resource packs (art, models, textures, VFX, SFX, music) instead of making every asset themselves. The engine repo is open source and Kevin's game repos are closed. The full library is never hosted on GitHub; a game repo holds only the assets that game uses. The library lives in object storage, and that hosting choice becomes the default the engine repo is designed around.
 - **Builds on:** B5 (art and audio toolchain; its "library rung"), B6 (S3-compatible bucket, hash keys, signed URLs, license records), and the v0.5 decision "Bucket: Railway".
 - **Evidence labels:** **[V]** verified against a primary source; **[I]** inferred; **[U]** unverified or assumed.

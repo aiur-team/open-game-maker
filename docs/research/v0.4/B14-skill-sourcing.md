@@ -1,5 +1,7 @@
 # B14: Sourcing agent skills from existing game-dev skill libraries
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 - **Source requirement:** Kevin, 2026-10-25: "building skills feel the highest leverage". Source from high-quality existing skills instead of writing them all ourselves.
 - **Builds on:** B11 §4.8 (the planned `gm-*` skills list), v0.3 A1 (mining Claude Code Game Studios).
 - **Detailed reports** (one per research pass, 2026-10-24/25):

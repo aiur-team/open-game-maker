@@ -1,5 +1,7 @@
 # A2 — Expertise spike: gameplay design (S04), game feel (S06), level design & balancing (S07), art direction (S08)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 **Spec requirements:** v0.3 §11.2 (S04, S06, S07, S08 priority), §5.3 (art options and difficulty calibration), §5.6 (agent-defined editor and tunables manifest), §7.1 (dynamic specialists), §7.2 (delivery contract), §7.3 (playtest/QA).
 **Access date for all sources:** 2026-10-21. **Out of scope:** Donchitos/Claude-Code-Game-Studios, which another agent is mining.
 **Status labels:** *Verified* means checked this session through `gh api`, a clone, or a fetch. *Recalled* means taken from well-known canonical material that I did not re-fetch. *Proposal* means my recommendation.

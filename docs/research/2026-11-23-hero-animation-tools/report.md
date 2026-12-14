@@ -8,6 +8,8 @@ status: research done; bake-off filed held as core #1282 (awaits Kevin's approva
 
 # Hero animation tools: research spike
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 ## Problems observed
 
 - **What Kevin saw.** #1202's round showed a walk plus one attack per class. It was rendered from the 6 approved base bodies (TRELLIS meshes) through finish B. Kevin's verdict: "none move like humans at all".

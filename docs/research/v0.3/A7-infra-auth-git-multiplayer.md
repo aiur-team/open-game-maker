@@ -1,5 +1,7 @@
 # A7 — Infrastructure, accounts, Git storage, and multiplayer (R05, R04, R07, R12)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Research agent A7 · spec v0.3 · all sources accessed **2026-10-21** · nothing deployed, signed up for, or purchased; no project or child data sent anywhere.
 
 Legend: **[V]** verified against a primary source today · **[C]** community/staff forum or vendor blog, not official docs · **[U]** unverified or inferred · **[M]** from prior knowledge, not re-checked today.

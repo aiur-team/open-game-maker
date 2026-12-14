@@ -1,5 +1,7 @@
 # C4: Mobile-friendly 3D assets and fast phone loads
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Kevin, 2026-10-31: "any asset used effectively has mobile-friendly alternatives and processing built into usage of the
 asset." This file is the research spike (sections 0-5 below, written by a research agent with measurements on copies of
 the title town) plus what was applied to the title town the same day.

@@ -1,5 +1,7 @@
 # A4 — Engine SDK, agent-defined editor, cross-device input, extensible game architecture
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 **Spikes:** R01 (SDK boundaries and game contract), R02 (agent-defined editor and natural-language control execution), R13 (cross-device presentation and input), S01 (software engineering), S11 (extensible game architecture).
 **Access date for all sources:** 2026-10-21.
 **Status:** Research proposal. All interfaces below are **illustrative**, not selected APIs. Saves, releases, achievements, analytics and rewind are covered by a sibling report. This report defines only the **hook points** those systems plug into.

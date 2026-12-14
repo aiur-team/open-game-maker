@@ -1,5 +1,7 @@
 # Tool trials: today vs tool (2026-11-24)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 | Tool | Verdict | Licence | Integration effort |
 |---|---|---|---|
 | [Effekseer](https://github.com/effekseer/Effekseer), web runtime [EffekseerForWebGL](https://github.com/effekseer/EffekseerForWebGL) | Maybe, leaning adopt for fire and casts | MIT; sample textures CC0 | 1–2 tickets |

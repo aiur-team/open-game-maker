@@ -1,5 +1,7 @@
 # Sprite pipeline research: rebuilding SmallScaleInt sprites
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 2026-11-19. Scope: how the SmallScaleInt packs that Dusk Helm uses were made, a measured style spec, candidate pipelines, a recommended design, and a small rebuild proof. Plan: `docs/plans/sprite-pipeline/plan.md`. Requirements: `requirements.md` (beside this file).
 
 All measurements come from the scripts in `scripts/` (run with `~/.local/share/ogm/forge-venv/bin/python -I`). Raw numbers are in `style-measurements.json`. Pack files were only read, never written or sent anywhere. Proof outputs are in `assets-local/experiments/sprite-pipeline/` (not committed).

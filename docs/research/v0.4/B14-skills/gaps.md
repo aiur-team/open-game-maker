@@ -1,5 +1,7 @@
 # Agent skills for the gap areas: report
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Date: 2026-10-24. Scope: skills outside the repos other researchers already cover (CloudAI-X, majidmanzarpour, Phaser official, pixijs, gamedev-skills/awesome-gamedev-agent-skills, godogen, openai/skills, anthropics/skills).
 
 > **Version scope (2026-10-25):** V1 skills, except that Colyseus networking in gm-multiplayer-ready is V2 (V1 keeps only the multiplayer-ready rules); see `docs/spec/release-plan.md`.

@@ -1,5 +1,7 @@
 # Engine layering: core, pack adapters, games (2026-11-01)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Kevin's ask: implementation agents should build so that the next game on the same asset pack is easier for the
 next agent, sharing as much code as possible across games without making every game on one pack the same, and
 without over-engineering. Three layers: engine code that survives engines and packs; code true for any game on a

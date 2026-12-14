@@ -8,6 +8,8 @@ deepened: 2026-10-27
 
 # feat: Pre-process the Sidetrax music library for agents
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 ## Overview
 
 Kevin bought the Humble "Complete Works" bundle on 2026-10-27: 128 products, about 75 GB of human-made royalty-free music by Sidetrax (sidetrax.co.uk), in WAV, MP3 and AAC.

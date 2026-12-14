@@ -1,5 +1,7 @@
 # Web-engine agent skills: evaluation for Open Game Maker 2000
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Date: 2026-10-24. Target stack: TypeScript, Three.js r186 (+ Rapier, postprocessing), Phaser 4.2.
 
 > **Version scope (2026-10-25):** V1 skills; gm-multiplayer-ready is V1 rules only, with gameplay in V2; see `docs/spec/release-plan.md`.

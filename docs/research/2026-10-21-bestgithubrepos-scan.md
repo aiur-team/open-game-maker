@@ -1,5 +1,7 @@
 # r/BestGitHubRepos scan + OpenPencil evaluation
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Date: 2026-10-21 · Status: **awaiting owner review** (no decisions made)
 
 Stats verified with `gh api` on 2026-10-21. Verdicts are based on GitHub metadata and READMEs only; nothing was installed or run.

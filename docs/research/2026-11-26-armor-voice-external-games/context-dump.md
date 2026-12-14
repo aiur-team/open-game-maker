@@ -1,3 +1,5 @@
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 read and pull out and prioritize tickets for codex:
 
 Open Game Maker / aiur — November 26 context dump for Claude Executor

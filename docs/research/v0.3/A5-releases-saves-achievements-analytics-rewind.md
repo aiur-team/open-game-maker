@@ -1,5 +1,7 @@
 # A5: releases, saves, achievements, analytics and rewind (R08, R09, R10, R11, R14)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 **Status:** Research report. Everything here is **Proposed** unless the spec already marks it Decided. Accessed 2026-10-21.
 **Scope:** This report covers platform capabilities that plug into the Engine SDK. The SDK and editor contract itself belongs to A4. Where a capability needs something from the SDK, it is marked **[SDK hook]** and not designed further here.
 **Spec anchors:** §5.12–5.17, §7.6, §9.4, §11.4 (R08/R09/R10/R11/R14), §15.4.

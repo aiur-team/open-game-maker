@@ -1,5 +1,7 @@
 # External patterns for a one-host agent fleet
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Failure classes used below:
 
 - **F1 stale code:** long-running loops keep old script copies, releases not swapped, deploys lag main.

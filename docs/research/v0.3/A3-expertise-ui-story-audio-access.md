@@ -1,5 +1,7 @@
 # A3 — Expertise spike: UI, story/narrative/dialogue, music/audio, child accessibility
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 **Areas:** S02 visual/UI design · S03 storytelling · S12 narrative design · S13 dialogue · S05 music and audio · S09 player accessibility (children aged 5 and 7)
 **Spec basis:** v0.3 §1.2, §5.10, §5.11, §6, §11.1, §11.2, §12; R03, R18
 **Access date for all sources:** 2026-10-21 (GitHub numbers come from `gh api repos/...` on that date)

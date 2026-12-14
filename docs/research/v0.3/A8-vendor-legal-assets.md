@@ -1,5 +1,7 @@
 # A8 — Vendor, legal, licensing and policy feasibility (R19), plus assets, creative inputs, retention and provenance (R16)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Research agent A8, v0.3 research pass. Access date for all sources: **2026-10-21**, unless a row says otherwise.
 
 > **Version scope (2026-10-25):** Read through `docs/spec/release-plan.md`. V1 is adults only (18+), so each vendor's ordinary adult terms apply and no minors' rules bind V1. V1: §0 items 1 and 5, the credentials route (§8), the asset licence table (§7), IP guidance (§6), adult rows of the retention map (§5) and the leakage checklist. V2 (teens): the under-18 vendor clauses in §2–3. V3 (child accounts): COPPA (§4), parental consent, child-voice and child-upload rules.

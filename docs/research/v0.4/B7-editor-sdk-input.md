@@ -1,5 +1,7 @@
 # B7: Engine SDK and editor contract, delta after v0.4 (input, overrides, handoff)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 **Updates:** A4 (R01, R02, R13), A5 §2.9. **Spec inputs:** v0.4 §§4.2, 5.7–5.9, 5.12, 5.15–5.17, 7.4–7.5, 9.2, 10.7, and §14.2 U10, U11, U17, U18.
 **Access date for all sources:** 2026-10-21. **Tags:** [V] verified against a primary source or the registry today; [I] inferred; [U] unverified, needs a device test or a decision.
 **Status:** Research proposal. All shapes are illustrative. Nothing was purchased, deployed, or sent to vendors. The mockups in `docs/reference/editor-mockups/` were used only to test what the contract can express. They are not a design spec.

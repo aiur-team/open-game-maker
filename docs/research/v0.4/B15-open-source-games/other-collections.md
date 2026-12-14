@@ -1,5 +1,7 @@
 # B15: Other open-source game collections (web and TypeScript focus)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Date: 2026-10-24. Stack: Three.js r186 + Rapier, Phaser 4.2, Tone.js, ZzFX, TypeScript.
 
 Evidence labels: **[V]** means checked in a primary source (GitHub API, the repo, or the site's own API). **[S]** means secondary (search summary, blog, or a third party).

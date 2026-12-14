@@ -1,5 +1,7 @@
 # B15: Reference builds and the risk of generic games
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Date: 2026-10-24. Question from Kevin: would it help to give build agents reference builds (existing open-source games)? Will agents pointed at references make the same generic games?
 
 - **Builds on:** B14 (skill plan, §5 skill-creator evals), B11 §4.7 (`gm` CLI) and §4.8 (skills list).

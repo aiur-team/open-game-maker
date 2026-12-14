@@ -1,5 +1,7 @@
 # B15: Mining open-source games for libraries, assets, docs and schemas
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 - **Question:** what from the games in `bobeff/open-source-games` (and the well-known free asset sets) is worth taking for Open Game Maker 2000?
 - **Builds on:** B11 §4.6 (tier 2 sources, mirror vs live adapters, "drop assets without a machine-readable license"), B14 (skill sourcing: link and paraphrase, vendor only permissive skills).
 - **Method:** `gh api` reads of READMEs, LICENSE/COPYING files, credits files and repo trees, plus three wiki pages fetched on the web. No repo was cloned, built or run. Date: 2026-10-24.

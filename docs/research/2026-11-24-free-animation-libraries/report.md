@@ -1,5 +1,7 @@
 # Free and open animation libraries for the hero bodies (2026-11-24)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 Kevin, 2026-11-24 ~00:20Z: "find free and open source animation packs, there has to be some libraries of resources". Every source below has a link. Where a preview exists, it is linked too; "no preview found" means none was found this pass.
 
 Earlier reports: `docs/research/2026-11-23-hero-animation-tools/report.md` and `docs/research/2026-11-23-animation-packs/report.md`.

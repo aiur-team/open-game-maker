@@ -1,5 +1,7 @@
 # B5 — V1 generative toolchain: 2D sprites, low-poly 3D, music, SFX, image upload (U05 / R16)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 > **Scope note (2026-10-22):** Open Game Maker 2000 is a general, all-ages game maker. Parental controls apply only to child accounts, and under-18 vendor routing applies to teens. Where this report applies a child rule product-wide, B9 (legal) and B10 (product, incl. §8) rescope it. The version scope note below now governs.
 
 Research spike B5, v0.4 pass. All sources accessed **2026-10-21**. Markers: **[V]** = the claim was read today on the primary page, license file or `gh api`. **[I]** = inferred from verified facts. **[U]** = unverified (secondary source, page not reachable, or recalled). This is research, not legal advice, and it authorizes no spending.

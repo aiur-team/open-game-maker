@@ -1,5 +1,7 @@
 # C2: V1 scope additions from the prototype review (2026-10-26)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 > **Version scope:** items 1–3 are **V1** (Kevin, 2026-10-26: "Include all of these in our scoping as part of V1"). Item 4, point of view, was asked for later the same day. It is placed in V1 on the assumption that it sits with the other creation-time choices. Item 5, budget-aware voice, is also placed in V1, because voice and spending limits are both V1. Item 6, multiplayer, is **V1 by Kevin's direction** (2026-10-26: "a very robust first class feature from day one, or from V1"). It supersedes the release plan's earlier "V1 reserves interfaces only, gameplay in V2". Item 7, the Drive watch folder, is **V1 by Kevin's direction** (2026-10-26). Item 8, branching, is something Kevin is considering ("I wonder if we should fully embrace support for branching"). The recommendation is a branch-aware data model in V1, with a basic branching UI. Item 9, map inspiration, is in scope by Kevin's direction (2026-10-26). It is placed in V1 alongside the Drive intake it depends on. Item 10, asset tagging, is part of the V1 asset pipeline by Kevin's direction (2026-10-26). This note exists so they become tickets when tickets are made. It is not a ticket list or a build order.
 
 Evidence tags: [M] measured in this repo, [V] verified in source, [I] inferred, [O] opinion.

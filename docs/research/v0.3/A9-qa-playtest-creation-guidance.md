@@ -1,5 +1,7 @@
 # A9: Automated playtesting, quality gates, the bug-repair loop, and creation guidance
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 **Spikes:** S10 and R17 (testing, reproducibility, performance evidence), R18 (creation guidance, the first-build wait, learning validation), and the §5.7 bug button.
 **Spec baseline:** v0.3, §1.3, §5.3–5.5, §5.7, §6, §7.3, §7.7, §11.2 S10, §11.4 R17/R18, §13.
 **Access date for all sources:** 2026-10-21.

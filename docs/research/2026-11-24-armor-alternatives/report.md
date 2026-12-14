@@ -1,5 +1,7 @@
 # Armor alternatives for the hero bodies (2026-11-24)
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 The best free route is Quaternius's CC0 outfits refitted onto our own bodies, with KayKit parts and MakeHuman robes filling the gaps.
 
 - **Report not written:** the harness blocked `docs/research/2026-11-24-armor-alternatives/report.md`, so its full text is below.

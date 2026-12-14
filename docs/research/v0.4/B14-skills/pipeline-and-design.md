@@ -1,5 +1,7 @@
 # Sourcing agent skills for Open Game Maker 2000: pipeline, verification, design
 
+> Tools named here are consolidated, with their verdicts, in the one external resources list: core main `skills/gm-core/references/external-resources.md` (2026-12-14). Add new tools there.
+
 **Date:** 2026-10-24. **Method:** shallow clones (sparse for the two big repos) under
 `scratchpad/skills-src/`, plus `gh api` for metadata and for files that were deleted upstream. Nothing was
 installed or executed. Labels: **[V]** = verified by reading the file or the API response; **[U]** =
