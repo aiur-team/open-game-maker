@@ -1,4 +1,3 @@
-import { signIn } from '../auth-helpers.js';
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +8,7 @@ import { createQaAiurClient, withQaAiur } from '../../src/qa/aiur.js';
 import { readQaState, updateQaState } from '../../src/qa/state.js';
 import { INTERNAL_TOKEN, makeApp, makeDeps } from '../helpers.js';
 
-const QA_EMAIL = 'qa@example.test';
+const QA_EMAIL = 'qa-health-maker@app.example.test';
 const VOICE_SECRET = 'ogm-test-voice-secret-0123456789abcdef';
 
 // The prod voice E2E (#879) tests build and New Game chat on QA-owned, dispatchless fixtures. The QA creator must get
@@ -30,15 +29,10 @@ async function voiceApp() {
   const session = (await (
     await internal('/internal/qa/session', { method: 'POST', body: JSON.stringify({ email: QA_EMAIL }) })
   ).json()) as { userId: string; gameId: string; cookie: { name: string; value: string } };
-  const fresh = await signIn(
-    app,
-    () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[],
-    QA_EMAIL,
-  );
   const asQa = (path: string, body: unknown) =>
     app.request(path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', cookie: fresh.session },
+      headers: { 'content-type': 'application/json', cookie: `${session.cookie.name}=${session.cookie.value}` },
       body: JSON.stringify(body),
     });
   return { app, deps, internal, session, asQa };

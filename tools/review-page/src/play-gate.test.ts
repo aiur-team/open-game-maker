@@ -10,7 +10,6 @@ const pass = {
   url,
   browser: 'webkit',
   verdict: 'pass',
-  sessionRole: 'qa',
   sessionVerified: true,
   durationMs: 60_000,
   viewport: { width: 390, height: 844, deviceScaleFactor: 3, hasTouch: true },
@@ -22,7 +21,7 @@ it('accepts only a passing iPhone WebKit check for the exact URL', () => {
   expect(checkedPlay(url, config)).toBe(true);
   expect(exec).toHaveBeenCalledWith(
     config.command,
-    ['qa', 'review-play', url, '--json', '--require-qa', '--storage-state', config.storageState],
+    ['qa', 'review-play', url, '--json', '--require-session', '--storage-state', config.storageState],
     expect.any(Object),
   );
   for (const bad of [
@@ -30,7 +29,7 @@ it('accepts only a passing iPhone WebKit check for the exact URL', () => {
     { ...pass, url: url.replace('one', 'two') },
     { ...pass, durationMs: 59_999 },
     { ...pass, verdict: 'fail' },
-    { ...pass, sessionRole: 'none' },
+    { ...pass, sessionVerified: false },
     { ...pass, viewport: { ...pass.viewport, deviceScaleFactor: 2 } },
   ]) {
     exec.mockReturnValue(JSON.stringify(bad));
@@ -72,7 +71,6 @@ it('requires a live generation before enabling a live review', () => {
   exec.mockReturnValue(
     JSON.stringify({
       ...pass,
-      sessionRole: undefined,
       url: liveUrl,
       generation: '00000000-0000-0000-0000-000000000000',
     }),

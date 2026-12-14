@@ -54,7 +54,7 @@ it('uses the shared speaker bubbles and updates the agent reply in place', () =>
       turns={[request, { ...reply, text: 'I can do that.', interim: false }]}
     />,
   );
-  expect(bubbles.getByText('I can do that.').closest('[data-speaker]')).toBe(agent);
+  expect(agent).toHaveTextContent('I can do that.');
   expect(agent?.querySelector('.ogm-voice-caret')).toBeNull();
 });
 

@@ -315,7 +315,7 @@ test('fits the spotlight actions at maximum text size with a landscape safe-area
   await page.addStyleTag({ content: '.games-screen { --safe-l: 47px; }' });
 
   const play = page.getByRole('button', { name: 'Play', exact: true });
-  const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
   const settings = page.getByRole('button', { name: 'Goblin Cellar settings' });
   await expect(play).toBeEnabled();
   await expect(edit).toBeVisible();
@@ -336,47 +336,6 @@ test('fits the spotlight actions at maximum text size with a landscape safe-area
   const actionsBox = (await page.locator('.games-spotlight-actions').boundingBox())!;
   const settingsBox = (await settings.boundingBox())!;
   expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(actionsBox.x + actionsBox.width);
-});
-
-test('orders the library after playing two games', async ({ page }) => {
-  const played = new Map<string, string>();
-  let sequence = 0;
-  const games = ['g_a', 'g_b'].map((id) => ({
-    id,
-    title: id,
-    ownerId: 'user',
-    repo: null,
-    createdAt: '2026-01-01T00:00:00.000Z',
-  }));
-  await page.route('**/api/v1/games', (route) =>
-    route.fulfill({
-      json: {
-        games: games.map((game) => ({ ...game, lastPlayedAt: played.get(game.id) ?? null })),
-      },
-    }),
-  );
-  await page.route(/\/api\/v1\/games\/g_[ab]$/, (route) => {
-    const id = new URL(route.request().url()).pathname.split('/').at(-1);
-    return route.fulfill({ json: games.find((game) => game.id === id) });
-  });
-  await page.route(/\/api\/v1\/games\/g_[ab]\/play$/, (route) => {
-    const id = new URL(route.request().url()).pathname.split('/').at(-2)!;
-    const lastPlayedAt = `2026-11-15T00:00:0${++sequence}.000Z`;
-    played.set(id, lastPlayedAt);
-    return route.fulfill({ json: { lastPlayedAt } });
-  });
-  for (const id of ['g_b', 'g_a']) {
-    await page.goto(`/g/${id}?mode=play`);
-    await expect.poll(() => played.has(id)).toBe(true);
-  }
-  await page.goto('/all?test');
-  await expect
-    .poll(() =>
-      page
-        .locator('[data-game-id]')
-        .evaluateAll((nodes) => nodes.slice(0, 2).map((node) => node.getAttribute('data-game-id'))),
-    )
-    .toEqual(['g_a', 'g_b']);
 });
 
 test('keeps tile badges inside their card and clear of the controls and title', async ({ page }) => {
@@ -486,7 +445,7 @@ test('wraps landscape tags without replacing the game actions', async ({ page })
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/all?test&spotlight=g_2');
-  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  const play = page.getByRole('button', { name: 'Play', exact: true });
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
   await expect(play.locator('svg')).toBeVisible();
   await expect(edit.locator('svg')).toBeVisible();

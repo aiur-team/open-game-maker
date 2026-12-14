@@ -144,7 +144,7 @@ test('keeps the landscape game Play button clear of the pinned Executor chat', a
   await page.setViewportSize(landscapes.iPad);
   await page.goto('/all?spotlight=g_2', { waitUntil: 'domcontentloaded' });
   const bar = page.locator('.executor-chat-bar');
-  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  const play = page.getByRole('button', { name: 'Play', exact: true });
   await expect(bar).toBeVisible();
   for (const viewport of [landscapes.iPad, { width: 1280, height: 800 }, landscapes['844 phone']]) {
     await page.setViewportSize(viewport);

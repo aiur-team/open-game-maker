@@ -8,6 +8,7 @@ import type { GameRow } from '../games/games.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { routeRepair } from './routes.js';
 import { scheduleReportCaptures } from './capture-delivery.js';
+import { hiddenReporters } from './qa-reporters.js';
 import { findReport, setReportRoute, signatureRow } from './store.js';
 
 // A report from someone without Edit on its game reaches no agent until the game's owner approves it (#1530). The
@@ -45,6 +46,7 @@ function screenshotMedia(deps: AppDeps, report: { id: string; screenshot: string
 /** The owner's approval cards for a game's pending reports, oldest first, numbered like every review card. */
 export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: string): GameCommand[] {
   if (game.ownerId !== userId) return [];
+  const hidden = hiddenReporters(deps.db, game.ownerId);
   const reports = deps.db
     .select()
     .from(schema.reports)
@@ -52,6 +54,7 @@ export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: str
     .orderBy(asc(schema.reports.createdAt))
     .limit(50)
     .all()
+    .filter((report) => !hidden.has(report.reporterId))
     .map((report) => {
       const media = screenshotMedia(deps, report);
       const reporter = report.reporterType === 'creator' ? 'an Editor' : 'a Player';
