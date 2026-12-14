@@ -151,7 +151,10 @@ it('installs a pinned standalone build, keeps the last good release on failure, 
         const current = await app.request(`${gameUrl}/published`, player);
         const release = (await current.json()) as { releaseId: string; buildId: string; buildUrl: string };
         expect(current.status, JSON.stringify(release)).toBe(200);
-        expect(release.buildUrl).toBe(new URL(`/g/${gameId}`, deps.config.appOrigin).href);
+        /* The play link pins the release's build, so a later release never changes what this link opens. */
+        expect(release.buildUrl).toBe(
+          new URL(`/g/${gameId}?build=${release.buildId}&mode=play&slice=1`, deps.config.appOrigin).href,
+        );
         const baseHeaders = { cookie: session, 'sec-fetch-site': 'same-origin', 'x-ogm-artifact-request': '1' };
         const registration = await app.request('/api/v1/artifacts/frame-bindings', {
           method: 'POST',
