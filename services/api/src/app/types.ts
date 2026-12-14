@@ -15,11 +15,7 @@ export interface AppDeps {
   qaReviewDaemon?: import('../qa/daemon.js').QaReviewDaemon;
   qaReviewDaemonLease?: string;
   /** Runs review Play checks asynchronously; missing means not checked. */
-  reviewPlayGate?: (
-    url: string,
-    cookie: string | undefined,
-    userId: string,
-  ) => import('../review-rounds/play-gate.js').ReviewPlayStatus;
+  reviewPlayGate?: (url: string, userId: string) => import('../review-rounds/play-gate.js').ReviewPlayStatus;
   reviewLiveVersion?: (game: import('../games/games.js').GameRow, ticket: string) => Promise<string>;
   config: {
     internalToken: string;

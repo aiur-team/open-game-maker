@@ -63,7 +63,7 @@ export default new Hono<ApiBindings>()
       if (!version || (target.searchParams.has('generation') && target.searchParams.get('generation') !== version))
         return c.json({ state: 'unchecked' });
       target.searchParams.set('generation', version);
-      const result = deps.reviewPlayGate?.(target.href, c.req.header('cookie'), requirePrincipal(c, ['user']).userId);
+      const result = deps.reviewPlayGate?.(target.href, requirePrincipal(c, ['user']).userId);
       return c.json(
         result?.state === 'pass' && result.generation !== version
           ? { state: 'unchecked' }
@@ -78,7 +78,7 @@ export default new Hono<ApiBindings>()
       if (!build) return c.json({ state: 'unchecked' });
       target.searchParams.set('build', build);
     }
-    const result = deps.reviewPlayGate?.(target.href, c.req.header('cookie'), requirePrincipal(c, ['user']).userId) ?? {
+    const result = deps.reviewPlayGate?.(target.href, requirePrincipal(c, ['user']).userId) ?? {
       state: 'unchecked' as const,
     };
     return c.json(result.state === 'pass' ? { ...result, url: target.href } : result);
@@ -190,10 +190,10 @@ export default new Hono<ApiBindings>()
           : null;
         const checkPlay =
           candidatePlay && (!liveUrl || liveVersion)
-            ? deps.reviewPlayGate?.(candidatePlay, c.req.header('cookie'), requirePrincipal(c, ['user']).userId)
+            ? deps.reviewPlayGate?.(candidatePlay, requirePrincipal(c, ['user']).userId)
             : undefined;
         const checkSlice = candidateSlice
-          ? deps.reviewPlayGate?.(candidateSlice, c.req.header('cookie'), requirePrincipal(c, ['user']).userId)
+          ? deps.reviewPlayGate?.(candidateSlice, requirePrincipal(c, ['user']).userId)
           : undefined;
         let checkedPlay = checkPlay?.state === 'pass' ? candidatePlay : null;
         if (checkedPlay && liveUrl) {

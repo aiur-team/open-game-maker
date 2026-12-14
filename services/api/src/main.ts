@@ -376,7 +376,7 @@ const feed = startFeedConsumers({
   log,
 });
 
-deps.reviewPlayGate = (url, cookie, userId) => reviewPlayGate(deps, url, cookie, userId);
+deps.reviewPlayGate = (url, userId) => reviewPlayGate(deps, url, userId);
 deps.reviewLiveVersion = (game, ticket) => currentLiveVersion(deps, game, ticket);
 const app = createApp(deps);
 for (const { prefix, file } of (await scanRoutes(app, { deps })).mounted) log({ event: 'mounted', prefix, file });
