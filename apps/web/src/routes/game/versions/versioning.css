@@ -133,7 +133,7 @@
     width: 100%;
   }
 
-  .version-row-actions > button {
+  .version-row-actions > .ogm-glass-button {
     width: 100%;
   }
 }

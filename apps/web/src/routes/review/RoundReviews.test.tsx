@@ -28,7 +28,7 @@ it('shows the unchecked state without a Play link or slice', () => {
     </MemoryRouter>,
   );
   expect(screen.getByText('Not checked on iPhone')).toBeVisible();
-  expect(screen.queryByText('Play this build')).toBeNull();
+  expect(screen.queryByRole('link', { name: /^Play\b/ })).toBeNull();
   expect(screen.queryByTitle('Play the build for ticket 42')).toBeNull();
 });
 
@@ -53,7 +53,9 @@ it('lets the creator play and answer a live gameplay round', async () => {
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  expect(screen.getByText('Play this build')).toHaveAttribute('href', '/live/demo/42?scenario=yard');
+  const play = screen.getByRole('link', { name: 'Play' });
+  expect(play).toHaveAttribute('href', '/live/demo/42?scenario=yard');
+  expect(play).not.toHaveTextContent(/\S/);
   fireEvent.click(screen.getByText('Looks right'));
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith(
@@ -217,7 +219,7 @@ it('shows published prototype details and lets the creator submit a verdict', as
     </MemoryRouter>,
   );
   /* Same-tab, in-app: a target=_blank link throws a home-screen app out to the browser. */
-  const play = screen.getByRole('link', { name: 'Play this build' });
+  const play = screen.getByRole('link', { name: 'Play' });
   expect(play).toHaveAttribute('href', '/g/game?mode=edit&build=build_1&scenario=wave-3');
   expect(play).not.toHaveAttribute('target');
   /* Kevin, #1281: the card plays the reviewed slice in place, on the app's origin, past the title. */

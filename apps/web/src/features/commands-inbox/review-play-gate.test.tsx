@@ -56,6 +56,8 @@ it('withholds Play until the exact link has a passing WebKit check', async () =>
   expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
   resolve({ state: 'pass', generation: '00000000-0000-0000-0000-000000000000' });
   const link = await screen.findByRole('link', { name: 'Play' });
+  expect(link).toHaveAttribute('aria-label', 'Play');
+  expect(link).not.toHaveTextContent(/\S/);
   expect(link).toHaveAttribute('href', `${url}&generation=00000000-0000-0000-0000-000000000000`);
   expect(fetchStatus).toHaveBeenCalledWith(`/games/game/review-play-check?url=${encodeURIComponent(url)}`);
 });

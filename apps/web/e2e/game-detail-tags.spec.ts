@@ -80,6 +80,8 @@ function shownTags(page: Page) {
           label: item.textContent,
           top: Math.round(rect.top),
           clipped: rect.bottom > box.bottom + 1,
+          horizontallyClipped:
+            rect.left < Math.max(0, box.left) - 1 || rect.right > Math.min(window.innerWidth, box.right) + 1,
           icon: item.querySelector('.icon')!.innerHTML,
         },
       ];
@@ -87,20 +89,20 @@ function shownTags(page: Page) {
   });
 }
 
-for (const size of [
-  { width: 390, height: 844 },
-  { width: 844, height: 390 },
+for (const { width, height, wraps } of [
+  { width: 390, height: 844, wraps: false },
+  { width: 844, height: 390, wraps: true },
 ]) {
   for (const game of games) {
-    test(`${game.title} fits distinct tag icons at ${size.width}x${size.height}`, async ({ page }, testInfo) => {
+    test(`${game.title} fits distinct tag icons at ${width}x${height}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop', 'each case sets its own viewport');
       test.setTimeout(120_000);
-      await page.setViewportSize(size);
+      await page.setViewportSize({ width, height });
       await openDetail(page, game.id);
       const tags = await shownTags(page);
       expect(tags.length).toBeGreaterThan(0);
       const rows = new Set(tags.map(({ top }) => top)).size;
-      if (size.width < size.height) {
+      if (!wraps) {
         expect(rows, JSON.stringify(tags)).toBe(1);
       } else {
         const list = page.getByRole('list', { name: 'Tags' });

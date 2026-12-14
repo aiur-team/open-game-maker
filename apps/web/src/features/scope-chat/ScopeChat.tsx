@@ -16,16 +16,20 @@ import { admitNewGame, type AdmissionResult, type SupportedOffer } from './admit
 import { energyRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
 import { Offers } from './Offers';
+import { ScopeQuickReply } from './ScopeQuickReply';
 import { useScopeSession } from './useScopeSession';
+import './scope-chat.css';
 
 export function ScopeChat({
   gameId,
   choices,
+  canAnswerCommands = false,
   onSession,
   onFinish,
 }: {
   gameId: string;
   choices: ScopeChoices;
+  canAnswerCommands?: boolean;
   onSession?(sessionId: string): void;
   onFinish?(input: {
     gameId: string;
@@ -142,7 +146,8 @@ export function ScopeChat({
         voiceTarget: scopeSession.jobId ? voiceTarget : undefined,
         voicePending: !failed && !scopeSession.jobId,
         dictationTarget,
-        placeholder: 'Message the builder',
+        publishedChat: scopeSession.messages,
+        placeholder: 'Type or talk',
         attachmentsEnabled: Boolean(scopeSession.jobId),
         assetDraftKey: newGameAssetDraftKey,
         assetGame: gameId === 'new-draft' ? undefined : { id: gameId, name: gameId },
@@ -150,12 +155,22 @@ export function ScopeChat({
         onOptimistic: scopeSession.jobId ? scopeSession.addMessage : undefined,
       }}
     >
-      {scopeSession.turns.map(({ id, text, who }) => (
-        <GlassChatMessage key={id} tone={who === 'you' ? 'self' : 'agent'} className="build-chat-row text">
-          {text}
-        </GlassChatMessage>
-      ))}
-      {scopeSession.status === 'connecting' ? <p className="talk-status">Connecting…</p> : null}
+      {scopeSession.turns.map(({ id, text, who, quickReply }) =>
+        quickReply ? (
+          <ScopeQuickReply
+            key={id}
+            id={id}
+            canAnswer={canAnswerCommands}
+            onAnswer={scopeSession.confirmQuickReply}
+            {...quickReply}
+          />
+        ) : (
+          <GlassChatMessage className="talk-message" key={id} tone={who === 'you' ? 'self' : 'agent'}>
+            {text}
+          </GlassChatMessage>
+        ),
+      )}
+      {scopeSession.status === 'connecting' ? <GlassChatMessage tone="system">Connecting…</GlassChatMessage> : null}
       {failed ? (
         <p className="scope-error" role="alert">
           {scopeSession.status === 'reauthenticate' ? (
@@ -225,14 +240,13 @@ export function ScopeChat({
           </p>
         ) : null}
         <footer className="scope-controls">
-          <span className="grow" />
           <GlassButton
-            className="scope-finish"
-            tone="go"
+            tone="create"
+            block
             disabled={!scopeSession.scope || submitting || Boolean(refusal) || waitingForAdmin}
             onClick={() => void admit('now')}
           >
-            {submitting ? 'Starting…' : 'Finish'}
+            {submitting ? 'Starting…' : 'Make the plan'}
           </GlassButton>
         </footer>
       </section>

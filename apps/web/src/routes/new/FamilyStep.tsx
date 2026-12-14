@@ -1,6 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
+
 import { Icon } from '../../components/Icon';
-import { GlassOption } from '../../components/glass';
-import type { PickerFamily } from './catalog';
+import { GlassOption, UsedInBadge } from '../../components/glass';
+import { setsForFamily, type CatalogFamily, type PickerFamily, type StyleChoice } from './catalog';
+import { fetchAdjustUsage } from './adjust-catalog';
 import type { Option } from './options';
 import { SuggestedBadge } from './SuggestedBadge';
 
@@ -14,25 +17,78 @@ const FAMILY_ICONS: Record<string, string> = {
 
 export function FamilyStep({
   families,
+  catalog,
+  selected,
+  selectedPickerFamilyId,
+  suggestedTags,
   suggestedBy,
   onOpen,
 }: {
   families: PickerFamily[];
+  catalog: CatalogFamily[];
+  selected?: string;
+  selectedPickerFamilyId?: string;
+  suggestedTags: readonly string[];
   suggestedBy?: Option;
   onOpen(id: string): void;
 }) {
-  return families.map((family) => (
+  const familyOrder = ['isometric-2d', 'pixel-art', 'chunky-low-poly', 'flat-cartoon', 'sketch'];
+  const rank = (id: string) => (familyOrder.indexOf(id) === -1 ? familyOrder.length : familyOrder.indexOf(id));
+  return [...families]
+    .sort((a, b) => Number(b.suggested) - Number(a.suggested) || rank(a.id) - rank(b.id))
+    .map((family) => (
+      <LookChoice
+        key={family.id}
+        family={family}
+        sets={setsForFamily(catalog, family.id, suggestedTags)}
+        selected={selected}
+        selectedPickerFamilyId={selectedPickerFamilyId}
+        suggestedBy={suggestedBy}
+        onOpen={() => onOpen(family.id)}
+      />
+    ));
+}
+
+function LookChoice({
+  family,
+  sets,
+  selected,
+  selectedPickerFamilyId,
+  suggestedBy,
+  onOpen,
+}: {
+  family: PickerFamily;
+  sets: StyleChoice[];
+  selected?: string;
+  selectedPickerFamilyId?: string;
+  suggestedBy?: Option;
+  onOpen(): void;
+}) {
+  const packIds = [...new Set(sets.flatMap(({ packs }) => packs.map(({ id }) => id)))].sort();
+  const usage = useQuery({
+    queryKey: ['adjust-usage', packIds, true],
+    queryFn: ({ signal }) => fetchAdjustUsage(packIds, true, signal),
+    enabled: packIds.length > 0,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const image = sets.flatMap(({ packs }) => packs).find(({ thumbnailUrl }) => thumbnailUrl)?.thumbnailUrl;
+  return (
     <GlassOption
-      className="new-glass-option"
       data-style-family={family.id}
       label={family.label}
-      icon={<Icon name={FAMILY_ICONS[family.id] ?? 'other'} />}
-      selected={false}
+      aria-label={family.label}
+      icon={image ? <img src={image} alt="" /> : <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />}
+      selected={sets.some((set) => set.id === selected && (selectedPickerFamilyId ?? set.familyId) === family.id)}
       accent="info"
-      material="catalogue"
-      badge={suggestedBy && family.suggested ? <SuggestedBadge genre={suggestedBy} /> : null}
-      onClick={() => onOpen(family.id)}
-      key={family.id}
+      material="look"
+      badge={
+        <>
+          {suggestedBy && family.suggested && <SuggestedBadge genre={suggestedBy} />}
+          {usage.data !== undefined && <UsedInBadge count={usage.data} />}
+        </>
+      }
+      onClick={onOpen}
     />
-  ));
+  );
 }

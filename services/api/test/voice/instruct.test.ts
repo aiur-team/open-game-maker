@@ -3,6 +3,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createBranch } from '../../src/branches/service.js';
 import { listSince } from '../../src/build-chat/store.js';
 import { createChatJobDirectory } from '../../src/build-chat/job-directory.js';
 import { writeLimits } from '../../src/energy/store.js';
@@ -69,6 +70,26 @@ describe('POST /internal/voice/instruct', () => {
     expect(await response.json()).toMatchObject({ status: 'needs_choice' });
     expect(deps.db.select().from(schema.jobs).all()).toHaveLength(before);
   }, 120_000);
+  it('rejects a voice version instruction without creating a main job or writing to its chat', async () => {
+    const { deps, message, request } = await setup();
+    const branch = createBranch(deps.sqlite, { gameId: ids.game, name: 'Version', userId: ids.creator });
+    const target = {
+      kind: 'edit' as const,
+      game_id: ids.game,
+      creator_id: ids.creator,
+      session_id: '29000000-0000-4000-8000-000000000003',
+      branch_id: branch.id,
+    };
+
+    const fresh = await request(target, 'Make the door red');
+    const attached = { ...target, job_id: ids.running };
+    const followUp = await request(attached, 'Make the door red', 'voice-two');
+    expect(fresh.status).toBe(400);
+    expect(followUp.status).toBe(400);
+    expect(deps.db.select({ branchId: schema.jobs.branchId }).from(schema.jobs).all()).toEqual([{ branchId: 'main' }]);
+    expect(listSince(deps.sqlite, ids.running, 0)).toEqual([]);
+    expect(message).not.toHaveBeenCalled();
+  });
   it('refuses a voice instruction after the account is demoted to Player', async () => {
     const { deps, message, request } = await setup();
     deps.db

@@ -5,14 +5,14 @@ import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../admin/api';
 import { NewGameScreen } from './NewGameScreen';
 
-function MakerWizard({ waiting }: { waiting: boolean }) {
+function MakerWizard({ waiting, canAnswerCommands }: { waiting: boolean; canAnswerCommands: boolean }) {
   const [opened, setOpened] = useState(!waiting);
   if (!waiting && !opened) setOpened(true);
   if (!opened) return null;
   // Keep the active Talk draft alive while a renewed session is being checked.
   return (
     <div hidden={waiting} style={{ display: waiting ? 'none' : 'contents' }}>
-      <NewGameScreen visible={!waiting} />
+      <NewGameScreen visible={!waiting} canAnswerCommands={canAnswerCommands} />
     </div>
   );
 }
@@ -26,7 +26,7 @@ function MakerScreen() {
   if (!userId) return null;
   if (!waiting && (me.data?.user?.id !== userId || me.data?.capability !== 'creator'))
     return <Navigate to="/all" replace />;
-  return <MakerWizard key={userId} waiting={waiting} />;
+  return <MakerWizard key={userId} waiting={waiting} canAnswerCommands={me.data?.commandOwner === true} />;
 }
 
 export const route: ScreenRoute = {

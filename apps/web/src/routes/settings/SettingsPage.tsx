@@ -1,5 +1,6 @@
 import { useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { StudioPageHeader } from '../../app/StudioChrome';
 import { Icon } from '../../components/Icon';
 import { GlassOrb } from '../../components/glass';
 import { useControllerNavigation } from '../../lib/input/controller-navigation';
@@ -10,11 +11,13 @@ import './settings.css';
 export function SettingsPage({
   title,
   back,
+  alignWithMenu,
   layout,
   children,
 }: {
   title: string;
   back: string | (() => void);
+  alignWithMenu?: boolean;
   layout?: 'admin-tool';
   children: ReactNode;
 }) {
@@ -33,12 +36,16 @@ export function SettingsPage({
         <i />
         <i />
       </div>
-      <header className="settings-glass-header">
-        <GlassOrb size="sm" aria-label="Back" onClick={goBack}>
-          <Icon name="caretLeft" />
-        </GlassOrb>
-        <h1>{title}</h1>
-      </header>
+      {alignWithMenu ? (
+        <StudioPageHeader title={title} onBack={goBack} />
+      ) : (
+        <header className="settings-glass-header">
+          <GlassOrb size="sm" aria-label="Back" onClick={goBack}>
+            <Icon name="caretLeft" />
+          </GlassOrb>
+          <h1>{title}</h1>
+        </header>
+      )}
       <div className="settings-glass-content">{children}</div>
     </div>
   );

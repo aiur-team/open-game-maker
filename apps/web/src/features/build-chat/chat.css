@@ -163,6 +163,10 @@
   min-width: 0;
 }
 
+.build-chat-show-voice {
+  justify-self: end;
+}
+
 .build-chat-voice .build-chat-row {
   flex: none;
   overflow-wrap: break-word;

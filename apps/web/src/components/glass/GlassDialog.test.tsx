@@ -118,3 +118,29 @@ it('adds layout and hook classes to the sheet and scrim without dropping the lib
     'conversation-dialog',
   );
 }, 30_000);
+
+it('keeps portalled live voice keyboard and pointer events inside the call', () => {
+  const outerClick = vi.fn();
+  const outerPointerDown = vi.fn();
+  const toggleMute = vi.fn();
+  render(
+    <GlassDialog title="Conversation" onClose={() => undefined}>
+      <button>Outer action</button>
+      <div onClick={outerClick} onPointerDown={outerPointerDown}>
+        <GlassDialog variant="live-voice" title="Live voice" onClose={() => undefined}>
+          <button onClick={toggleMute}>Mute</button>
+          <button>Back to chat</button>
+        </GlassDialog>
+      </div>
+    </GlassDialog>,
+  );
+  const mute = screen.getByRole('button', { name: 'Mute' });
+  mute.focus();
+  expect(fireEvent.keyDown(mute, { key: 'Tab' })).toBe(true);
+  expect(mute).toHaveFocus();
+  fireEvent.pointerDown(mute);
+  fireEvent.click(mute);
+  expect(outerClick).not.toHaveBeenCalled();
+  expect(outerPointerDown).not.toHaveBeenCalled();
+  expect(toggleMute).toHaveBeenCalledOnce();
+}, 30_000);

@@ -116,14 +116,17 @@ describe('ReleasesScreen', () => {
 
     const live = await screen.findByRole('article', { name: '1.3.0 release' });
     expect(live).toHaveTextContent('Live');
-    expect(screen.getByRole('article', { name: '1.2.0 release' })).toHaveTextContent('Kept');
+    const kept = screen.getByRole('article', { name: '1.2.0 release' });
+    expect(kept).toHaveTextContent('Kept');
     expect(screen.getByRole('button', { name: 'Roll back to 1.2.0' })).toBeEnabled();
     const old = screen.getByRole('article', { name: '1.1.0 release' });
     expect(old).toHaveTextContent('History only');
-    expect(screen.queryByRole('button', { name: 'Play 1.1.0' })).not.toBeInTheDocument();
+    expect(within(old).queryByRole('button', { name: /^Play\b/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Roll back to 1.1.0' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play 1.2.0' }));
+    const play = within(kept).getByRole('button', { name: 'Play' });
+    expect(play).not.toHaveTextContent(/\S/);
+    fireEvent.click(play);
     expect(await screen.findByText('Game ?build=build_2')).toBeVisible();
   });
 
@@ -131,7 +134,8 @@ describe('ReleasesScreen', () => {
     stubReleaseApi([main], [tested], { releases: [release(1, 'build_1'), release(2, 'build_2')] });
     renderScreen('/g/game/releases?v=branch_main', true);
 
-    expect(await screen.findByRole('button', { name: 'Play 1.1.0' })).toBeEnabled();
+    const kept = await screen.findByRole('article', { name: '1.1.0 release' });
+    expect(within(kept).getByRole('button', { name: 'Play' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Roll back to 1.1.0' })).toBeDisabled();
   });
 });

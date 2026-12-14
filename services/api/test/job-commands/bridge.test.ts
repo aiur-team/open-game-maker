@@ -14,11 +14,13 @@ import { statusOf } from '../../src/job-commands/correlate.js';
 import { createInboxWriter } from '../../src/job-commands/inbox.js';
 import { handle as handleCommand } from '../../src/job-commands/outbox.js';
 import { createCommandPoller } from '../../src/job-commands/poller.js';
-import { as, chatJob, jobTable, JOB_ID, makeChatApp, makeChatDeps, OTHER_JOB_ID } from '../build-chat/setup.js';
+import { as, chatJob, jobTable, JOB_ID, makeChatApp, makeChatDeps, OTHER_JOB_ID, users } from '../build-chat/setup.js';
 
 const CP_ID = 'cp_01JBX2R1A2B3C4D5E6F7G8H9JK';
 const LINE_ID = '01JBX2R1A2B3C4D5E6F7G8H9JK';
 const DECISION_ID = 'decision-1';
+const DRAFT_ID = 'd_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
+const DRAFT_JOB_ID = `draft:${DRAFT_ID}`;
 const json = { 'content-type': 'application/json' };
 
 function decision(overrides: Partial<Decision> = {}): Decision {
@@ -460,6 +462,258 @@ describe('command routes and inbox', () => {
       reReview: true,
       notes: 'Change it',
     });
+  });
+
+  it.each([
+    { result: 'accepted', state: 'answered', decisionStatus: 'decided', selected: 'iron', status: 'answered' },
+    {
+      result: 'accepted before enrichment',
+      state: 'answered',
+      decisionStatus: 'decided',
+      selected: 'iron',
+      status: 'answered',
+    },
+    {
+      result: 'answered elsewhere',
+      state: 'conflict',
+      decisionStatus: 'decided',
+      selected: 'wood',
+      status: 'answered',
+    },
+    {
+      result: 'answered elsewhere after relabeling',
+      state: 'conflict',
+      decisionStatus: 'decided',
+      selected: 'iron',
+      status: 'answered',
+    },
+    {
+      result: 'answered elsewhere at a newer revision',
+      state: 'conflict',
+      decisionStatus: 'decided',
+      selected: 'iron',
+      status: 'answered',
+    },
+    { result: 'stale', state: 'conflict', decisionStatus: 'open', selected: undefined, status: 'open' },
+    { result: 'withdrawn', state: 'expired', decisionStatus: 'dismissed', selected: undefined, status: 'moot' },
+  ] as const)('reconciles a scoped draft answer when Aiur reports $result', async (example) => {
+    const open = decision({
+      kind: 'native_question',
+      authority: 'human_required',
+      context: { long_context_markdown: CREATOR_AUDIENCE_MARKER },
+      questions: [],
+    });
+    const revisedOptions = [
+      { id: 'wood', label: 'Oak' },
+      { id: 'glass', label: 'Glass' },
+    ];
+    const relabeled = example.result === 'answered elsewhere after relabeling';
+    const enriched = example.result === 'accepted before enrichment';
+    const acceptedAtNewRevision = example.result === 'answered elsewhere at a newer revision';
+    const acceptsAnswer = example.state === 'answered';
+    const updated = {
+      ...open,
+      version: example.result === 'accepted' ? open.version : 3,
+      decision_status: example.decisionStatus,
+      ...(example.result === 'stale' || enriched ? { options: revisedOptions, recommendation: null } : {}),
+      ...(relabeled
+        ? {
+            options: [
+              { id: 'wood', label: 'Wooden' },
+              { id: 'iron', label: 'Cast iron' },
+            ],
+          }
+        : {}),
+      ...(example.selected === undefined
+        ? {}
+        : {
+            answer: {
+              selected_option_id: example.selected,
+              ...(enriched ? { decision_version: open.version } : {}),
+              ...(acceptedAtNewRevision ? { decision_version: 3 } : {}),
+            },
+          }),
+    };
+    let listed = open;
+    let polledCommand: ReturnType<typeof parseCommand> = null;
+    const requests: { path: string; token: string | null; body: unknown }[] = [];
+    const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      const token = new Headers(init?.headers).get('authorization');
+      const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
+      requests.push({ path, token, body });
+      if (path === '/api/v1/decisions') return Response.json({ decisions: [listed] });
+      if (path === '/api/v1/commands/scope') return Response.json({ token: 'scoped' });
+      if (path === `/api/v1/commands/${DECISION_ID}/answer`) {
+        if (enriched) {
+          listed = updated;
+          await poller.tick();
+          polledCommand = parseCommand(listSince(deps.sqlite, DRAFT_JOB_ID, 0)[0]!);
+        }
+        return Response.json({ command: { state: example.state } });
+      }
+      if (path === `/api/v1/decisions/${DECISION_ID}`) return Response.json(updated);
+      return Response.json({ error: 'human_required' }, { status: 403 });
+    });
+    const client = createAiurClient(
+      { baseUrl: 'http://127.0.0.1:4101', token: 'client-token', supervisorToken: 'supervisor-token' },
+      fetchImpl,
+    );
+    const jobs = jobTable(chatJob({ jobId: DRAFT_JOB_ID, gameId: DRAFT_ID, kind: 'scope' }));
+    const { app, deps } = await makeChatApp(jobs, client, false);
+    const workspace = mkdtempSync(join(tmpdir(), 'ogm-draft-answer-'));
+    registerWorkspace(deps.sqlite, DRAFT_JOB_ID, workspace);
+    const poller = createCommandPoller({
+      db: deps.db,
+      sqlite: deps.sqlite,
+      jobs: () => jobs.directory,
+      clientFor: () => deps.registry.aiurClientFor,
+      inbox: createInboxWriter({ sqlite: deps.sqlite, log: deps.log }),
+      publish: vi.fn(),
+      log: deps.log,
+    });
+    await poller.tick();
+    const rows = listSince(deps.sqlite, DRAFT_JOB_ID, 0);
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
+
+    const answer = (optionId: string, expectedVersion?: number) =>
+      app.request(`/api/v1/jobs/${encodeURIComponent(DRAFT_JOB_ID)}/commands/${row!.id}/answer`, {
+        method: 'POST',
+        headers: { ...json, ...as('owner') },
+        body: JSON.stringify({ option_id: optionId, expected_version: expectedVersion }),
+      });
+    const response = await answer('iron', open.version);
+
+    if (acceptsAnswer) {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: 'answered', option_id: 'iron' });
+    } else {
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ status: example.status === 'open' ? 'open' : 'answered', by: 'other' });
+    }
+    expect(requests.find(({ path }) => path === '/api/v1/commands/scope')?.body).toMatchObject({
+      tickets: ['142'],
+      principal: users.owner.userId,
+    });
+    expect(requests.find(({ path }) => path === `/api/v1/commands/${DECISION_ID}/answer`)).toMatchObject({
+      token: 'Bearer scoped',
+      body: { option_id: 'iron', expected_version: 2 },
+    });
+    expect(requests.some(({ path }) => path.endsWith('/decide'))).toBe(false);
+    const command = parseCommand(listSince(deps.sqlite, DRAFT_JOB_ID, 0)[0]!);
+    expect(command).toMatchObject({ status: example.status, version: updated.version });
+    expect(command?.option_id).toBe(example.selected);
+    if (example.result === 'stale') {
+      expect(command?.options).toEqual(revisedOptions);
+      expect(command?.recommend).toBeUndefined();
+    }
+    if (relabeled) expect(command?.options).toEqual(updated.options);
+    if (enriched) {
+      const acceptedChoice = { options: open.options, answer_version: open.version, option_id: 'iron' };
+      expect(polledCommand).toMatchObject(acceptedChoice);
+      expect(command).toMatchObject(acceptedChoice);
+    }
+    if (example.result === 'accepted') {
+      const callsAfterAnswer = requests.length;
+      expect((await answer('iron', open.version)).status).toBe(200);
+      const competing = await answer('wood', open.version);
+      expect(competing.status).toBe(409);
+      expect(await competing.json()).toEqual({ status: 'answered', by: 'other' });
+      expect(requests).toHaveLength(callsAfterAnswer);
+      listed = {
+        ...updated,
+        version: open.version + 1,
+        question: 'Which doorway?',
+        options: revisedOptions,
+        recommendation: { option_id: 'glass' },
+        context: { long_context_markdown: `${CREATOR_AUDIENCE_MARKER}\n<!-- gm-choice-kind:media -->` },
+      };
+      await poller.tick();
+      const afterEnrichment = parseCommand(listSince(deps.sqlite, DRAFT_JOB_ID, 0)[0]!);
+      expect(afterEnrichment).toMatchObject({
+        status: 'answered',
+        option_id: 'iron',
+        version: listed.version,
+        question: open.question,
+        options: open.options,
+        recommend: 'iron',
+      });
+      expect(afterEnrichment?.choice_kind).toBeUndefined();
+      expect(afterEnrichment?.corrected_option_id).toBeUndefined();
+      const callsAfterEnrichment = requests.length;
+      expect((await answer('iron', open.version)).status).toBe(200);
+      expect((await answer('iron', open.version - 1)).status).toBe(409);
+      expect((await answer('wood', open.version)).status).toBe(409);
+      expect(requests).toHaveLength(callsAfterEnrichment);
+    }
+    const inbox = join(workspace, '.gm/inbox/commands', `${DECISION_ID}.json`);
+    if (example.status === 'open') {
+      expect(() => readFileSync(inbox, 'utf8')).toThrow(/ENOENT/);
+    } else {
+      const record = JSON.parse(readFileSync(inbox, 'utf8'));
+      expect(record.status).toBe(example.status);
+      expect(record.option_id).toBe(example.selected);
+    }
+  });
+
+  it('publishes revised native draft options and rejects an answer from the old card', async () => {
+    const open = decision({
+      version: 1,
+      kind: 'native_question',
+      authority: 'human_required',
+      context: { long_context_markdown: CREATOR_AUDIENCE_MARKER },
+      questions: [],
+    });
+    const revised = {
+      ...open,
+      version: 2,
+      question: 'Which door material?',
+      options: [
+        { id: 'wood', label: 'Oak' },
+        { id: 'iron', label: 'Cast iron' },
+      ],
+      recommendation: { option_id: 'wood' },
+    };
+    const decisions = vi.fn().mockResolvedValueOnce([open]).mockResolvedValue([revised]);
+    const answerAsCreator = vi.fn();
+    const client = { decisions, answerAsCreator } as unknown as AiurClient;
+    const jobs = jobTable(chatJob({ jobId: DRAFT_JOB_ID, gameId: DRAFT_ID, kind: 'scope' }));
+    const { app, deps } = await makeChatApp(jobs, client, false);
+    const publish = vi.fn();
+    const poller = createCommandPoller({
+      db: deps.db,
+      sqlite: deps.sqlite,
+      jobs: () => jobs.directory,
+      clientFor: () => deps.registry.aiurClientFor,
+      inbox: createInboxWriter({ sqlite: deps.sqlite, log: deps.log }),
+      publish,
+      log: deps.log,
+    });
+    const jobPath = `/api/v1/jobs/${encodeURIComponent(DRAFT_JOB_ID)}`;
+    await poller.tick();
+    const [first] = listSince(deps.sqlite, DRAFT_JOB_ID, 0);
+    await poller.tick();
+    const history = await app.request(`${jobPath}/chat/messages`, { headers: as('owner') });
+    expect(await history.json()).toMatchObject({
+      messages: [
+        {
+          id: first!.id,
+          command: { version: 2, question: revised.question, options: revised.options, recommend: 'wood' },
+        },
+      ],
+    });
+    await poller.tick();
+    expect(publish).toHaveBeenCalledTimes(2);
+
+    const answer = await app.request(`${jobPath}/commands/${first!.id}/answer`, {
+      method: 'POST',
+      headers: { ...json, ...as('owner') },
+      body: JSON.stringify({ option_id: 'iron', expected_version: 1 }),
+    });
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toEqual({ status: 'open', by: 'other' });
+    expect(answerAsCreator).not.toHaveBeenCalled();
   });
 
   it('refreshes a 409 winner without making a second decide request', async () => {

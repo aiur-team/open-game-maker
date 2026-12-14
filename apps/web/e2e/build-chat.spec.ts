@@ -79,7 +79,7 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await openBuildChat(page);
 
   const title = page.locator('.build-chat-chat-head h3');
-  await expect(title).toHaveText('Add the moonlit door');
+  await expect(title).toHaveText('Main version · Add the moonlit door');
   await expect(title).toHaveCSS('text-overflow', 'ellipsis');
   const titleBox = await title.boundingBox();
   const studioControls = await page.locator('.studio-menu-control').boundingBox();
@@ -416,7 +416,7 @@ test('asking for a change with no build running starts an edit job and streams i
   await expect(page.locator('.platform-hud')).toHaveCount(1, { timeout: 60_000 });
   // Open the editor from the play menu before asking for a change.
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ask for a change' }).first().click();
   await expect(page.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
@@ -728,6 +728,7 @@ test('build composer fits the shared controls through dictation and live voice',
   await mic.click();
   await expect.poll(() => dictationSockets).toBe(2);
   await talkLive.click();
+  await page.getByRole('dialog', { name: 'Live voice' }).getByRole('button', { name: 'Back to chat' }).click();
   await expect(composer).toHaveAttribute('data-live-call', '');
   await expect(talkLive).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => Math.abs((await talkLive.boundingBox())!.x - idleMic!.x)).toBeLessThanOrEqual(1);

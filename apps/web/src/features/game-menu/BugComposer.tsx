@@ -17,6 +17,7 @@ export type FileBug = (
   attempt: string,
   captures?: BugCapture[],
   replay?: BugReplay,
+  play?: { signal: AbortSignal },
 ) => Promise<{ jobId?: string }>;
 
 type Sent = { text: string; jobId?: string };

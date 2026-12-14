@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SaveSlot } from '@ogm/contracts/browser';
 
 import { GameMenuProvider, useGameMenuControls } from '../../app/GameMenu';
-import { enterComposerText } from '../../features/build-chat/composer.testing';
 import type { GameFrameController } from '../../features/editor/frame';
 import { PlatformHud } from './PlatformHud';
 import { rawControls } from '../../features/game-menu/raw-controls.testing';
@@ -390,10 +389,18 @@ describe('PlatformHud pause panel', () => {
     renderPaused({ onFileBug, bugLog: () => 'game game' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-    const page = screen.getByRole('dialog', { name: 'File a bug' });
-    fireEvent.click(enterComposerText('Frozen goblin', page));
+    const page = screen.getByRole('dialog', { name: 'Report a bug' });
+    expect(within(page).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    fireEvent.change(within(page).getByRole('textbox', { name: 'Describe the issue' }), {
+      target: { value: 'Frozen goblin' },
+    });
+    fireEvent.click(within(page).getByRole('button', { name: 'Send' }));
 
-    await waitFor(() => expect(onFileBug).toHaveBeenCalledWith('Frozen goblin', 'game game', expect.any(String), []));
+    await waitFor(() =>
+      expect(onFileBug).toHaveBeenCalledWith('Frozen goblin', 'game game', expect.any(String), [], undefined, {
+        signal: expect.any(AbortSignal),
+      }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     expect(screen.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   });

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { CatalogueIcon, GlassButton, GlassPane, GlassSummaryRow } from '../../components/glass';
+import { CatalogueIcon, GlassAssetCount, GlassButton, GlassSummaryRow } from '../../components/glass';
 import type { StyleChoice } from './catalog';
 import { loadAdjustInventory } from './adjust-inventory';
 import { fetchAdjustPage, fetchAdjustUsage } from './adjust-catalog';
@@ -14,8 +14,8 @@ const groups = [
   ['Maps', 'map', ['map']],
   ['Animations', 'animation', ['animation']],
   ['Models', 'model', ['model']],
-  ['Effects', 'effect', ['effect']],
-  ['Audio', 'music', ['music', 'sfx', 'voice']],
+  ['Music', 'music', ['music']],
+  ['SFX', 'sfx', ['sfx']],
 ] as const;
 
 export function AdjustSummary({
@@ -73,15 +73,23 @@ export function AdjustSummary({
   const sets = new Map(styles.map((style) => [style.id, style]));
   const packs = new Map(styles.flatMap((style) => style.packs.map((pack) => [pack.id, pack] as const)));
   const assets = new Map(inventory.data.map((asset) => [asset.id, asset]));
+  const packSizes = new Map<string, number>();
+  for (const asset of inventory.data) packSizes.set(asset.packId, (packSizes.get(asset.packId) ?? 0) + 1);
   const rows = (['set', 'pack', 'asset'] as const).flatMap((level) =>
     Object.entries(selection[level]).map(([id, choice]) => {
       const style = level === 'set' ? sets.get(id) : undefined;
       const pack = level === 'pack' ? packs.get(id) : undefined;
       const asset = level === 'asset' ? assets.get(id) : undefined;
+      const packSize = pack?.id === ATLAS_PACK && atlasChoice === 'want' ? atlasCount : packSizes.get(id);
       return {
         key: `${level}:${id}`,
         title: style?.label ?? pack?.name ?? asset?.title ?? 'Unavailable asset',
-        detail: style ? `${style.packs.length} ${style.packs.length === 1 ? 'pack' : 'packs'}` : undefined,
+        detail: style
+          ? `${style.packs.length} ${style.packs.length === 1 ? 'pack' : 'packs'}`
+          : packSize === undefined
+            ? undefined
+            : `${packSize} ${packSize === 1 ? 'asset' : 'assets'}`,
+        image: style?.packs.find((item) => item.thumbnailUrl)?.thumbnailUrl ?? pack?.thumbnailUrl ?? asset?.thumbnail,
         packIds: style ? style.packs.map((item) => item.id) : pack ? [pack.id] : [],
         usedInCount: asset?.usedInCount,
         choice,
@@ -95,19 +103,27 @@ export function AdjustSummary({
           const count =
             chosen.filter((asset) => asset.kind && (kinds as readonly string[]).includes(asset.kind)).length +
             (label === 'Sprites' ? atlasCount : 0);
-          return (
-            <GlassPane key={label} role="listitem" aria-label={`${label}: ${count}`}>
-              <CatalogueIcon name={icon} size={18} />
-              <b>{count}</b>
-            </GlassPane>
-          );
+          return <GlassAssetCount key={label} label={label} icon={icon} count={count} />;
         })}
       </div>
-      <div className="adjust-summary-rows">
+      <div className="adjust-summary-picks">
         {rows.length === 0 && <p>No asset choices yet.</p>}
-        {rows.map((row) => (
-          <SummaryRow key={row.key} row={row} allowAiGenerated={allowAiGenerated} onEdit={onEdit} />
-        ))}
+        {(['want', 'avoid'] as const).map((choice) => {
+          const groupRows = rows.filter((row) => row.choice === choice);
+          if (!groupRows.length) return null;
+          const label = choice === 'want' ? 'Wanted' : 'Not wanted';
+          return (
+            <section key={choice} className="adjust-summary-rows" aria-label={label}>
+              <h2 className="adjust-summary-count" aria-label={`${groupRows.length} ${label.toLowerCase()}`}>
+                <CatalogueIcon name={choice === 'want' ? 'like' : 'dislike'} size={14} />
+                {groupRows.length}
+              </h2>
+              {groupRows.map((row) => (
+                <SummaryRow key={row.key} row={row} allowAiGenerated={allowAiGenerated} onEdit={onEdit} />
+              ))}
+            </section>
+          );
+        })}
       </div>
     </section>
   );
@@ -118,7 +134,14 @@ function SummaryRow({
   allowAiGenerated,
   onEdit,
 }: {
-  row: { title: string; detail?: string; packIds: string[]; usedInCount?: number; choice: 'want' | 'avoid' };
+  row: {
+    title: string;
+    detail?: string;
+    image?: string;
+    packIds: string[];
+    usedInCount?: number;
+    choice: 'want' | 'avoid';
+  };
   allowAiGenerated: boolean;
   onEdit(): void;
 }) {
@@ -131,9 +154,9 @@ function SummaryRow({
   });
   return (
     <GlassSummaryRow
-      appearance="new-game"
       title={row.title}
       detail={row.detail}
+      image={row.image}
       usedInCount={row.usedInCount ?? usage.data}
       choice={row.choice}
       onEdit={onEdit}

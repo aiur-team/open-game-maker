@@ -178,13 +178,16 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
           onLeave={() => void navigate('/all')}
           bugLog={() => `game ${live.gameId}\nbuild live-${ticket}\nmode play\nbridge ${frame.state().bridgeState}`}
           captureBugStills={game.data?.owner ? captureBugStills : undefined}
-          onFileBug={async (text, log, attempt, captures) => {
+          onFileBug={async (text, log, attempt, captures, _replay, play) => {
             setBugContext({ gameId: live.gameId, buildHash: `live-${ticket}` });
             if (game.data?.owner) {
               const result = await fileBug(
-                { admit: admitJob, report: (input) => sendReport({ ...input, omitError: true }) },
+                {
+                  admit: admitJob,
+                  report: (input) => sendReport({ ...input, omitError: true, requireDelivery: true }),
+                },
                 { gameId: live.gameId, branchId: 'main', owner: true },
-                { text, log, attempt, captures },
+                { text, log, attempt, captures, signal: play?.signal },
               );
               if (result.jobId) {
                 void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(live.gameId) });

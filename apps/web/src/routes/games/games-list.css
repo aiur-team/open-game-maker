@@ -327,38 +327,25 @@
   height: 100%;
 }
 
-/* Play and Edit take half each of what's left; the cog is a fixed circle at the right. */
+/* Keep the targets square and leave room for the Edit label at larger text sizes. */
 .games-screen .games-spotlight-actions {
-  --h: 50px;
+  --minimum-action-size: 50px;
+  --action-size: max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1)));
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, var(--action-size));
+  justify-content: start;
   gap: 10px;
 }
 
-.games-screen .games-spotlight-actions[data-buttons='2'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.games-screen .games-spotlight-actions[data-buttons='3'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--h);
-}
-
-.games-screen .games-play,
-.games-screen .games-edit {
+.games-screen .games-spotlight-actions > * {
   width: 100%;
-  min-width: 0;
-  min-height: var(--h);
-  padding: 0 10px;
+  height: var(--action-size);
+  padding: 0;
 }
 
 .games-screen .games-edit > .icon > svg {
   width: 26px;
   height: 26px;
-}
-
-.games-screen .games-settings {
-  width: var(--h);
-  height: var(--h);
 }
 
 /* A review notice would sit on the opened game's X; it moves to the top left while a game is open. */
@@ -517,7 +504,7 @@
   }
 
   .games-screen .games-spotlight-actions {
-    --h: 56px;
+    --minimum-action-size: 56px;
   }
 
   .games-screen .games-close {
@@ -590,7 +577,7 @@
   }
 
   .games-screen .games-spotlight-actions {
-    --h: 46px;
+    --minimum-action-size: 46px;
     gap: 8px;
   }
 }

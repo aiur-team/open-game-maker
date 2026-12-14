@@ -104,12 +104,14 @@ Every skill links here and to the index below; `gm help <command>` prints flags.
 | gm-audio | Music, sound effects, the mix and loudness, hit and combo sound recipes. |
 | gm-multiplayer-ready | Structuring player state or building multiplayer. |
 | gm-image-mock | Making any one generated image: broker, art brief, aspect sets, critique. |
+| gm-design-pixel-sprite | A new pixel-art character sheet with walk cycle from words, no pack to clone: one pipeline over gm-pixel-art, gm-sprite-animation and gm-sprite-forge. |
 | gm-scope-options | Redirect only (split 2026-12-08): New Game → gm-new-game; an edit → gm-editor. |
 | gm-design-loop | Any look request (from gm-new-game or gm-editor): the mock → prototype → implement wrapper; see [gm-design-loop](../gm-design-loop/SKILL.md). |
 | gm-design-review | Any creator round or decision: when, what it shows, posting, never blocking, verdicts. |
 | gm-design-mock | `phase:mock`: what a mock round delivers, in what order, and its gates; writes the game's art direction. |
 | gm-design-prototype | Executor only: `phase:prototype` Claude Design work (variations on a canvas, exported source); a worker asks with `Executor:` in the workpad. |
 | gm-design-implement | `phase:build` / `phase:polish`, building UI from exported design source, or rebuilding an approved scene mock in the engine (`references/scene-clone.md`). |
+| gm-design-pixelart | A new pixel-art character sheet (4-direction walk) by image generation from a style master plus a pose-mannequin card; grid-exact extraction and a pilot gate. |
 | gm-editor-tuning | The code contract for `src/tunables.ts`, editor panels, and arena placement and playtests. |
 | gm-repair | Repairing a failed build or verification gate. |
 | gm-set-<set> | Using a set's adapter named by `gm.lock.json`; its pack doc holds the learnings. |
@@ -161,6 +163,7 @@ Apply all-game entries and entries matching the ticket game, role or lane. Run `
 - [parity-gate-scope](https://github.com/its-everdred/open-game-maker/issues/2059#issuecomment-7441096731) (2026-12-05, all; owner #2059; review only: Review gate applicability across dispatch, merge and review cards; tools/review-page/src/parity-round.test.ts covers the review-card bypass only.): “make sure these new gates don't slow down or block unrelated tickets, only prototypes that have mocks already”
 - [pixel-finish](https://github.com/its-everdred/open-game-maker/issues/1338) (2026-11-24, role:visual; owner #1338; review only: The visual match to the original sprites requires comparing rendered art.): “the outfit screenshots do look fuzzy from our pixel art mask. the original sprites have sharper edges and sharper shade/color transitions. clear lines separating clothing from skin etc”
 - [pixel-integer-scale](https://github.com/its-everdred/open-game-maker/issues/1970) (2026-12-04, all; owner #1970; review only: Static detection and capture measurements supplement visual verification of each pixel-art game.): “ensure this never happens in any pixel art games”
+- [play-triangle](https://github.com/its-everdred/open-game-maker/issues/2821) (2026-12-12, role:ui; owner #2821; review only: Rendered app tests require an icon-only Play action with the accessible name Play. Review new game launch surfaces for GlassPlayButton use.): “replace every 'Play' button with the black triangle across the app.”
 - [playable-gameplay-reviews](https://github.com/its-everdred/open-game-maker/issues/1748) (2026-12-02, all; owner #1748; gm command request and gm decisions raise: playable-gameplay-reviews): ““playable once prototype lands” means i can’t weigh in on this”
 - [playable-review-rounds](https://github.com/its-everdred/open-games/issues/1316) (2026-12-02, all; owner #1844; review only: A reviewer must confirm every review round includes a playable prototype link.): “again should be prototype link to play”
 - [preference-conflicts](https://github.com/its-everdred/open-game-maker/issues/1395#issuecomment-7189008304) (2026-11-26, all; owner #1395; review only: Whether an ambiguous conflict was presented to the creator requires reviewing the resulting decision.): “make sure if preferences ever conflict agent either takes the newest or surfaces conflict to me”

@@ -62,6 +62,22 @@ describe('UI library catalogue', () => {
     expect(document.querySelectorAll('.ui-specimen')).toHaveLength(demos.length);
   });
 
+  it('demos Play as an icon-only action in enabled and disabled states', () => {
+    render(
+      <MemoryRouter>
+        <UiLibrary />
+      </MemoryRouter>,
+    );
+    const specimen = within(screen.getByTestId('specimen-glass-play-button'));
+    const controls = specimen.getAllByRole('button', { name: 'Play' });
+    expect(controls).toHaveLength(3);
+    const [enabled, disabled] = controls.filter((control) => control.classList.contains('ogm-glass-orb'));
+    expect(enabled).toBeEnabled();
+    expect(disabled).toBeDisabled();
+    expect(controls.find((control) => control.classList.contains('ogm-glass-button'))).toBeEnabled();
+    expect(screen.queryByText('Play', { selector: 'button, a, button *, a *' })).not.toBeInTheDocument();
+  });
+
   it('switches every specimen to the chosen backdrop and width', () => {
     render(
       <MemoryRouter>

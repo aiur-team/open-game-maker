@@ -168,7 +168,6 @@ export function SignInScreen() {
               tone="go"
               size="lg"
               block
-
               disabled={pending !== null}
               onClick={() =>
                 void run('google', () =>

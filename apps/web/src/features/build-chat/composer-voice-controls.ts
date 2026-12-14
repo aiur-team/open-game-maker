@@ -144,6 +144,7 @@ export function bindComposerVoiceControls(
   return {
     sync,
     setCaption,
+    toggleMicrophone,
     dispose() {
       observer.disconnect();
       element.removeEventListener('pointerdown', microphonePress, true);

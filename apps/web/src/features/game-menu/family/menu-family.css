@@ -439,23 +439,6 @@
   margin: 0;
   font: 600 21px / 1.1 var(--m-display);
 }
-.mf-who {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--blue-b);
-  color: var(--night);
-  font: 700 15px / 1 var(--m-display);
-  text-shadow: none;
-}
-.mf-seg {
-  flex: none;
-  width: 140px;
-}
-.mf-seg .ogm-glass-segmented > button,
 .mf-vis .ogm-glass-segmented > button {
   display: flex;
   align-items: center;

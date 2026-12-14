@@ -134,6 +134,7 @@
   );
   --ogm-component-save-shot-label-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 12px rgba(15, 14, 22, 0.85);
   --ogm-component-field-fill: rgba(15, 14, 22, 0.45);
+  --ogm-component-field-flat-fill: rgba(15, 14, 22, 0.42);
   --ogm-component-placeholder: rgba(242, 234, 214, 0.45);
   --ogm-component-switch-fill: rgba(57, 54, 67, 0.8);
   --ogm-component-switch-knob: #d9d2c2;
@@ -166,6 +167,27 @@
   --ogm-component-mask-gradient: linear-gradient(#ffffff 0 0);
   --ogm-component-tint-mix: 14%;
   --ogm-component-live-fill: color-mix(in srgb, #d795e4 70%, #2a2140);
+  --ogm-component-voice-scrim-fill: radial-gradient(
+    70% 55% at 50% 38%,
+    rgba(70, 40, 90, 0.25),
+    rgba(15, 14, 22, 0.78) 75%
+  );
+  --ogm-component-voice-core-fill: radial-gradient(
+    circle at 38% 30%,
+    #f3d9fa,
+    var(--ogm-role-agents) 38%,
+    #7a3d92 78%,
+    #3a1d4a
+  );
+  --ogm-component-voice-core-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -14px 30px rgba(40, 10, 60, 0.55),
+    0 20px 60px -10px rgba(215, 149, 228, 0.75);
+  --ogm-component-voice-core-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent);
+  --ogm-component-voice-muted-core-fill: radial-gradient(circle at 38% 30%, #d9d2c2, #7d7689 45%, #3a3644);
+  --ogm-component-voice-muted-core-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 16px 40px -14px rgba(0, 0, 0, 0.6);
+  --ogm-component-voice-transcript-mask: linear-gradient(180deg, transparent, var(--ogm-component-white) 34%);
+  --ogm-component-voice-card-fill: rgba(14, 13, 20, 0.58);
+  --ogm-component-voice-end-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 14px 34px -10px var(--ogm-role-danger);
   --ogm-component-button-font-sm: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-button-font-lg: 600 calc(24px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-dev-tint-warm: #ffb36b;
@@ -345,6 +367,10 @@
     rgba(11, 10, 7, 0.92),
     rgba(11, 10, 7, 0.35) 38%,
     transparent 62%
+  );
+  --ogm-component-title-backdrop: linear-gradient(
+    transparent 55%,
+    color-mix(in srgb, var(--ogm-ground-night) 55%, transparent)
   );
   --ogm-component-cover-name-font: 700 calc(22px * var(--ogm-text-scale, 1))/1.05 var(--ogm-font-display);
   --ogm-component-cover-name-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);

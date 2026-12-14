@@ -9,6 +9,7 @@ type DevPanelActionsProps = {
   onSave(): void;
   revertDisabled?: boolean;
   saveDisabled?: boolean;
+  saveDisabledReason?: string;
   revertLabel?: string;
   saveLabel?: string;
 };
@@ -18,6 +19,7 @@ export function GlassDevPanelActions({
   onSave,
   revertDisabled,
   saveDisabled,
+  saveDisabledReason,
   revertLabel = 'Revert',
   saveLabel = 'Save as default',
 }: DevPanelActionsProps) {
@@ -26,7 +28,13 @@ export function GlassDevPanelActions({
       <GlassButton tone="ghost" size="sm" onClick={onRevert} disabled={revertDisabled}>
         {revertLabel}
       </GlassButton>
-      <GlassButton tone="go" size="sm" onClick={onSave} disabled={saveDisabled}>
+      <GlassButton
+        tone="go"
+        size="sm"
+        onClick={onSave}
+        disabled={saveDisabled || Boolean(saveDisabledReason)}
+        title={saveDisabledReason}
+      >
         {saveLabel}
       </GlassButton>
     </footer>

@@ -538,9 +538,9 @@ for (const viewport of [
         )
         .toBe('ready');
       await page.getByRole('button', { name: 'Menu', exact: true }).tap({ timeout: 120_000 });
-      const menu = page.getByRole('dialog', { name: /^(Paused|Game menu|File a bug)$/ });
+      const menu = page.getByRole('dialog', { name: /^(Paused|Game menu)$/ });
       await menu.getByRole('button', { name: 'Report a bug' }).tap();
-      const bug = menu;
+      const bug = page.getByRole('dialog', { name: 'Report a bug' });
       await bug.getByRole('textbox', { name: 'Describe the issue' }).fill('The lantern vanished');
       await bug.getByRole('button', { name: 'Send', exact: true }).tap();
       await expect
