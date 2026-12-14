@@ -46,12 +46,6 @@ beforeEach(() => {
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('/commands/')) {
-        return new Response(JSON.stringify(answerStatus === 200 ? { status: 'answered' } : { error: 'no' }), {
-          status: answerStatus,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
       // A Command with no job answers through the game's own route, which calls aiur's Decision API.
       if (url.includes('/commands/')) {
         return new Response(JSON.stringify(answerStatus === 200 ? { status: 'answered' } : { error: 'no' }), {
@@ -115,11 +109,8 @@ describe('CommandsInbox', () => {
     const { client } = renderInbox();
     fireEvent.change(await screen.findByLabelText('Note (optional)'), { target: { value: 'First note' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
-    act(() =>
-      client.setQueryData(['game-commands', 'g_1', 'u_1', 's_1'], {
-        commands: [{ ...review, version: review.version + 1 }],
-      }),
-    );
+    const next = { commands: [{ ...review, version: review.version + 1 }] };
+    act(() => client.setQueryData(['game-commands', 'g_1', 'u_1', 's_1'], next));
     await waitFor(() => expect(screen.getByLabelText('Note (optional)')).toHaveValue(''));
     expect(screen.getByRole('checkbox', { name: 'Re-review' })).not.toBeChecked();
   });

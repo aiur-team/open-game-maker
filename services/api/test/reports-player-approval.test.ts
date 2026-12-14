@@ -107,8 +107,7 @@ describe('player report approval', () => {
     const reportId = await fileWithBundle();
     const [card, ...rest] = (await cards()) as Card[];
     expect(rest).toEqual([]);
-    expect(card).toMatchObject({ decision_id: `report:${reportId}`, ticket: null });
-    expect(card!.question).toBe('The jump is too slow');
+    expect(card).toMatchObject({ decision_id: `report:${reportId}`, ticket: null, question: 'The jump is too slow' });
     expect(card!.report).toMatchObject({ reporter: { role: 'player' }, text: 'The jump is too slow' });
     expect(card!.report!.diagnostics).toContainEqual({ key: 'build', value: BUILD_HASH });
     expect(card!.options.map((option) => option.id)).toEqual(['approve', 'decline', 'needs_info']);

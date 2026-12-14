@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
 
@@ -109,13 +109,10 @@ function renderAt(entry: string) {
   return Object.assign(router, { client });
 }
 
-beforeEach(() => {
-  mockedApi.mockReset();
-});
-
 afterEach(() => {
   cleanup();
   resetReviewDrafts();
+  mockedApi.mockReset();
 });
 
 describe('short game links', () => {

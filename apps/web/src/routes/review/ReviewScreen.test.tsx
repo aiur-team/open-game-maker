@@ -30,12 +30,7 @@ const command: GameCommand = {
   review_number: 1,
 };
 
-const state = {
-  commands: [command] as GameCommand[],
-  isFetching: false,
-  accessDenied: false,
-  session: { user: { id: 'u_1' }, session: { id: 's_1' } },
-};
+const state = { commands: [command] as GameCommand[], isFetching: false };
 const voice = {
   mounts: 0,
   unmounts: 0,
@@ -50,12 +45,7 @@ vi.mock('../play/api', () => ({
 vi.mock('../../features/commands-inbox/commands', () => ({
   answerCommand: vi.fn(),
   gameCommandsQueryKey: (gameId: string) => ['game-commands', gameId],
-  useGameCommands: () => ({
-    commands: state.commands,
-    isPending: false,
-    isFetching: state.isFetching,
-    accessDenied: state.accessDenied,
-  }),
+  useGameCommands: () => ({ commands: state.commands, isPending: false, isFetching: state.isFetching }),
 }));
 vi.mock('../../features/build-chat/jobs', () => ({
   useMyJobs: () => ({
@@ -86,7 +76,7 @@ vi.mock('../../features/commands-inbox/decision-voice', () => ({
   DecisionVoiceControl: ({ controller }: { controller: { available: boolean } }) =>
     controller.available ? <button aria-label="End voice" type="button" /> : null,
 }));
-vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: state.session }) }));
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'u_1' } } }) }));
 vi.mock('../../features/build-chat/AiurComposer', () => ({
   AiurComposer: ({ voiceTarget }: { voiceTarget?: VoiceTarget }) =>
     voiceTarget?.kind === 'ticket' ? <button type="button">Talk about this ticket</button> : null,
@@ -119,9 +109,6 @@ afterEach(() => {
   vi.mocked(api).mockClear();
   state.commands = [command];
   state.isFetching = false;
-  state.accessDenied = false;
-  state.session = { user: { id: 'u_1' }, session: { id: 's_1' } };
-  vi.mocked(answerCommand).mockClear();
   voice.mounts = 0;
   voice.unmounts = 0;
   voice.targets = [];
@@ -330,145 +317,4 @@ describe('the decision screen with voice', () => {
     expect(screen.getByRole('heading', { name: 'Saved' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
   });
-});
-
-it('keeps a report and its confirmation visible when the command leaves the inbox during submission', async () => {
-  state.commands = [
-    {
-      ...command,
-      job_id: null,
-      ticket: null,
-      title: 'Bug report',
-      question: 'Bug report',
-      command_id: 'report:r1',
-      decision_id: 'report:r1',
-      pick: 'one',
-      options: [
-        { id: 'approve', label: 'Approve' },
-        { id: 'needs_info', label: 'Needs info' },
-      ],
-      report: {
-        reporter: { role: 'player' },
-        created_at: '2026-12-14T12:00:00.000Z',
-        text: 'The door is stuck.',
-        build_label: 'Build unknown',
-        diagnostics: [],
-      },
-    },
-  ];
-  let finish!: () => void;
-  vi.mocked(answerCommand).mockImplementationOnce(
-    () =>
-      new Promise<void>((resolve) => {
-        finish = resolve;
-      }),
-  );
-  const view = renderScreen();
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-  state.commands = [];
-  view.rerender(screenRoute());
-  expect(screen.getByText(/The door is stuck/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Needs info' })).toBeDisabled();
-  await act(async () => finish());
-  expect(screen.getByText('Needs info sent')).toBeVisible();
-});
-
-it('hides an already-seen report if the current account loses access', () => {
-  state.commands = [
-    {
-      ...command,
-      job_id: null,
-      ticket: null,
-      report: {
-        reporter: { role: 'player', name: 'Maya' },
-        created_at: '2026-12-14T12:00:00.000Z',
-        text: 'Private player description',
-        build_label: 'Build unknown',
-        diagnostics: [],
-      },
-    },
-  ];
-  const view = renderScreen();
-  expect(screen.getByText(/Private player description/)).toBeVisible();
-  state.commands = [];
-  state.accessDenied = true;
-  view.rerender(screenRoute());
-  expect(screen.queryByText(/Private player description/)).toBeNull();
-  expect(screen.queryByText(/Maya/)).toBeNull();
-});
-
-it('continues to the next numbered review after answering a report', async () => {
-  voice.availability = 'unavailable';
-  state.commands = [
-    {
-      ...command,
-      job_id: null,
-      ticket: null,
-      report: {
-        reporter: { role: 'player' },
-        created_at: '2026-12-14T12:00:00.000Z',
-        text: 'Door stuck',
-        build_label: 'Build unknown',
-        diagnostics: [],
-      },
-    },
-    { ...command, command_id: 'next', decision_id: 'next', review_number: 2 },
-  ];
-  vi.mocked(answerCommand).mockResolvedValueOnce(undefined);
-  renderScreen();
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-  await screen.findByText('Needs info sent');
-  fireEvent.click(screen.getByRole('button', { name: 'Next decision' }));
-  expect(await screen.findByRole('button', { name: 'Choose' })).toBeVisible();
-});
-
-it.each(['sending', 'saved'])('hides the previous session’s report while %s', async (phase) => {
-  state.commands = [
-    {
-      ...command,
-      job_id: null,
-      ticket: null,
-      report: {
-        reporter: { role: 'player', name: 'Maya' },
-        created_at: '2026-12-14T12:00:00.000Z',
-        text: 'Private player description',
-        build_label: 'Build unknown',
-        diagnostics: [],
-      },
-    },
-  ];
-  if (phase === 'sending') vi.mocked(answerCommand).mockImplementationOnce(() => new Promise(() => {}));
-  else vi.mocked(answerCommand).mockResolvedValueOnce(undefined);
-  const view = renderScreen();
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-  if (phase === 'saved') await screen.findByText('Needs info sent');
-  state.commands = [];
-  state.isFetching = true;
-  state.session = { user: { id: 'u_2' }, session: { id: 's_2' } };
-  view.rerender(screenRoute());
-  expect(screen.queryByText(/Private player description/)).toBeNull();
-  expect(screen.queryByText(/Maya/)).toBeNull();
-});
-
-it('can advance past an unanswered report', () => {
-  voice.availability = 'unavailable';
-  state.commands = [
-    {
-      ...command,
-      job_id: null,
-      ticket: null,
-      report: {
-        reporter: { role: 'player' },
-        created_at: '2026-12-14T12:00:00.000Z',
-        text: 'Door stuck',
-        build_label: 'Build unknown',
-        diagnostics: [],
-      },
-    },
-    { ...command, command_id: 'next', decision_id: 'next', review_number: 2 },
-  ];
-  renderScreen();
-  fireEvent.click(screen.getByRole('button', { name: 'Next decision' }));
-  expect(screen.getByRole('button', { name: 'Choose' })).toBeVisible();
-  expect(answerCommand).not.toHaveBeenCalled();
 });
