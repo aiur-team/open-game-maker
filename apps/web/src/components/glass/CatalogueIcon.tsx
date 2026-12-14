@@ -88,9 +88,17 @@ const paths: Record<string, ReactNode> = {
       <path d="M16 16l4.5 4.5" />
     </>
   ),
+  forward: <path d="M5 12h14M13 6l6 6-6 6" strokeWidth={2.4} />,
   back: <path d="M15 5l-7 7 7 7" />,
   next: <path d="M5 12h14M13 6l6 6-6 6" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  adjust: (
+    <>
+      <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="10" cy="17" r="2" />
+    </>
+  ),
   filter: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />,
   art: (
     <>
@@ -114,6 +122,8 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   font: <path d="M4 20l6-16h1l6 16M7 14h7M19 13v7M17 15.5a2.5 2.5 0 0 1 4 0" />,
+  fontTitle: <path d="M5 6V4h14v2M12 4v16M9 20h6" />,
+  fontText: <path d="M4 6h16M4 10h16M4 14h16M4 18h10" />,
   pack: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   plus: <path d="M12 5v14M5 12h14" />,

@@ -221,10 +221,12 @@ export function AudioAssetTile({
 export function CatalogueChip({
   children,
   selected,
+  outlined,
   className,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   selected?: boolean;
+  outlined?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -232,6 +234,7 @@ export function CatalogueChip({
       type="button"
       {...props}
       className={`catalogue-chip${className ? ` ${className}` : ''}`}
+      data-outlined={outlined || undefined}
       aria-pressed={selected}
     >
       {children}

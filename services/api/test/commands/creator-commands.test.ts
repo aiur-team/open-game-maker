@@ -3,7 +3,7 @@ import { CREATOR_AUDIENCE_MARKER, reviewMetaMarker } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
-import { insertChatRow } from '../../src/build-chat/store.js';
+import { insertChatRow, listCommands, parseCommand, updateCommand } from '../../src/build-chat/store.js';
 import { AIUR_LIST_TIMEOUT_MS } from '../../src/commands/aiur.js';
 import { createInboxWriter } from '../../src/job-commands/inbox.js';
 import { createCommandPoller } from '../../src/job-commands/poller.js';
@@ -539,7 +539,16 @@ describe('a job’s Commands in the decision inbox', () => {
 
     await poller.tick();
     // Only the creator's decision is mirrored (#595), so only it reaches the menu.
-    expect(deps.sqlite.prepare(`SELECT id FROM build_chat_messages WHERE kind = 'command'`).all()).toHaveLength(1);
+    const rows = listCommands(deps.sqlite, ids.job);
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
+    expect(parseCommand(row!)).toMatchObject({ choice_kind: 'media' });
+
+    // Rows from older versions omitted the media kind unless the decision supplied a marker.
+    updateCommand(deps.sqlite, row!.id, { choice_kind: undefined });
+    await poller.tick();
+    expect(parseCommand(listCommands(deps.sqlite, ids.job)[0]!)).toMatchObject({ choice_kind: 'media' });
+
     const body = (await (await read(deps, '/me/commands')).json()) as { commands: Array<Record<string, unknown>> };
 
     expect(body.commands).toEqual([]);

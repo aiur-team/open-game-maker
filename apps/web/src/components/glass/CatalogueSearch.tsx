@@ -8,12 +8,15 @@ export function CatalogueSearch({
   onChange,
   searchLabel = 'Search the catalogue',
   dictateLabel = 'Dictate',
+  clearLabel,
 }: {
   value: string;
   onChange(value: string): void;
   searchLabel?: string;
   dictateLabel?: string;
+  clearLabel?: string;
 }) {
+  const input = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
   const acceptFinal = useRef(false);
   const pending = useRef(false);
@@ -33,69 +36,87 @@ export function CatalogueSearch({
       off();
     };
   }, [dictation]);
+  const changeValue = (next: string) => {
+    acceptFinal.current = false;
+    dictation?.pressEnd();
+    onChange(next);
+  };
   return (
     <div className="catalogue-search">
       <CatalogueIcon name="search" size={20} />
       <input
+        ref={input}
         aria-label={searchLabel}
         placeholder="Search"
         value={value}
         maxLength={200}
-        onChange={(event) => {
-          acceptFinal.current = false;
-          dictation?.pressEnd();
-          onChange(event.target.value);
-        }}
+        onChange={(event) => changeValue(event.target.value)}
       />
-      <button
-        type="button"
-        className="catalogue-dictate"
-        aria-label={dictateLabel}
-        disabled={!dictation}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          if (pending.current) return;
-          pending.current = true;
-          acceptFinal.current = true;
-          dictation?.pressStart();
-        }}
-        onKeyDown={(event) => {
-          if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) {
-            event.preventDefault();
+      {clearLabel && value ? (
+        <button
+          key="clear"
+          type="button"
+          className="catalogue-dictate"
+          aria-label={clearLabel}
+          onClick={() => {
+            changeValue('');
+            input.current?.focus();
+          }}
+        >
+          <CatalogueIcon name="close" size={18} />
+        </button>
+      ) : (
+        <button
+          key="dictate"
+          type="button"
+          className="catalogue-dictate"
+          aria-label={dictateLabel}
+          disabled={!dictation}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
             if (pending.current) return;
             pending.current = true;
             acceptFinal.current = true;
             dictation?.pressStart();
-          }
-        }}
-        onKeyUp={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
+          }}
+          onKeyDown={(event) => {
+            if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) {
+              event.preventDefault();
+              if (pending.current) return;
+              pending.current = true;
+              acceptFinal.current = true;
+              dictation?.pressStart();
+            }
+          }}
+          onKeyUp={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              dictation?.pressEnd();
+            }
+          }}
+          onPointerUp={() => dictation?.pressEnd()}
+          onPointerCancel={() => {
+            acceptFinal.current = false;
             dictation?.pressEnd();
-          }
-        }}
-        onPointerUp={() => dictation?.pressEnd()}
-        onPointerCancel={() => {
-          acceptFinal.current = false;
-          dictation?.pressEnd();
-        }}
-        onBlur={() => dictation?.pressEnd()}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+          }}
+          onBlur={() => dictation?.pressEnd()}
         >
-          <rect x="9" y="3" width="6" height="11" rx="3" />
-          <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-        </svg>
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

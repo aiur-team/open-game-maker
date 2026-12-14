@@ -41,6 +41,7 @@ export type StyleChoice = {
   id: string;
   label: string;
   familyId: string;
+  familyLabel?: string;
   views: string[];
   packs: CatalogPack[];
   showcase?: CatalogShowcase;
@@ -85,9 +86,13 @@ export function pickerFamilies(families: CatalogFamily[], suggestedTags: readonl
     .sort((a, b) => Number(suggested(b.id)) - Number(suggested(a.id)))
     .map((family) => ({
       id: family.id,
-      label: family.id === 'isometric-2d' ? 'Isometric' : family.label,
+      label: familyLabel(family),
       suggested: suggested(family.id),
     }));
+}
+
+function familyLabel(family: CatalogFamily): string {
+  return family.id === 'isometric-2d' ? 'Isometric' : family.label;
 }
 
 export function setsForFamily(
@@ -127,6 +132,7 @@ function choiceForFamily(family: CatalogFamily): StyleChoice {
     id: family.id,
     label: family.label,
     familyId: family.id,
+    familyLabel: familyLabel(family),
     views: family.views,
     packs: family.packs,
     ...(family.dimension === '3d' ? { perspective: '3d' } : {}),
@@ -138,6 +144,7 @@ function choiceFor(family: CatalogFamily, set: CatalogSet): StyleChoice {
     id: set.id,
     label: set.label,
     familyId: family.id,
+    familyLabel: familyLabel(family),
     views: family.views,
     packs: set.packs,
     ...(set.showcase
