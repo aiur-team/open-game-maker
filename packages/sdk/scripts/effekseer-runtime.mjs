@@ -21,9 +21,10 @@ export const IMPLICIT_GLOBALS = ['exports', 'moduleOrPromise', 'setImmediate', '
 export const effekseerRuntime = {
   name: 'effekseer-runtime',
   setup(build) {
-    build.onResolve({ filter: /^effekseer-runtime$/ }, () => ({ path: resolve(vendored, 'effekseer.min.js'), namespace: 'effekseer' }));
+    // The id is written into the output and its sourcemap, so it names the file without the builder's path.
+    build.onResolve({ filter: /^effekseer-runtime$/ }, () => ({ path: 'effekseer.min.js', namespace: 'effekseer' }));
     build.onLoad({ filter: /.*/, namespace: 'effekseer' }, ({ path }) => ({
-      contents: `const effekseer = (() => {\nlet require, module, ${IMPLICIT_GLOBALS.join(', ')};\n${readFileSync(path, 'utf8')}\nreturn effekseer;\n})();\nexport default effekseer;\n`,
+      contents: `const effekseer = (() => {\nlet require, module, ${IMPLICIT_GLOBALS.join(', ')};\n${readFileSync(resolve(vendored, path), 'utf8')}\nreturn effekseer;\n})();\nexport default effekseer;\n`,
       loader: 'js',
     }));
   },

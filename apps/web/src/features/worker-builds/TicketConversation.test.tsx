@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-control';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { TicketConversation } from './TicketConversation';
 
@@ -379,4 +380,5 @@ it("gives the composer two-way voice with the ticket's Conversation", async () =
   });
   const element = await composer();
   expect(element.adapters.voice).toBeDefined();
+  expectNoStandingSoundControl();
 });

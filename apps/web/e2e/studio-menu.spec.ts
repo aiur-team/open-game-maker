@@ -1,6 +1,5 @@
-import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test';
-import { Buffer } from 'node:buffer';
-import { readFile, writeFile } from 'node:fs/promises';
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import {
@@ -12,7 +11,8 @@ import {
 import { swipeReviewMedia } from '../../../packages/gm-cli/src/qa-review-touch';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installNewRoutes } from './fixtures/new-routes';
-import { installGameApi } from './support/mock-game-api';
+import { capturePhone } from './support/capture-phone';
+import { buildId, installGameApi } from './support/mock-game-api';
 
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const runningJob = {
@@ -375,6 +375,10 @@ test('opens the play route from a build toast', async ({ page, hasTouch }) => {
   await page.route('**/api/v1/games/resolve/g_forest', (route) => json(route, { game: forest }));
   await page.route('**/api/v1/games/g_forest', (route) => json(route, forest));
   await page.route('**/api/v1/games/g_forest/play', (route) => json(route, { played: true }));
+  /* Play is recorded once the play document has a design snapshot to load. */
+  await page.route('**/api/v1/games/g_forest/branches/main/design', (route) =>
+    json(route, { rev: 1, buildId, doc: { globals: {} } }),
+  );
   await page.route('**/api/v1/notifications/stream', (route) =>
     route.fulfill({
       contentType: 'text/event-stream',
@@ -686,21 +690,6 @@ async function stubTown(page: Page) {
 async function stubBrandArt(page: Page) {
   const logo = await readFile(new URL('../../site/public/hero/logo.webp', import.meta.url));
   await page.route(/\/art\/logo\.webp$/, (route) => route.fulfill({ contentType: 'image/webp', body: logo }));
-}
-
-async function capturePhone(page: Page, testInfo: TestInfo, name: string) {
-  if (testInfo.project.name !== 'phone') return;
-  await page.waitForTimeout(200);
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const path = testInfo.outputPath(`${name}.png`);
-  const session = await page.context().newCDPSession(page);
-  try {
-    const { data } = await session.send('Page.captureScreenshot', { format: 'png', fromSurface: true });
-    await writeFile(path, Buffer.from(data, 'base64'));
-  } finally {
-    await session.detach();
-  }
-  await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
 async function json(route: Route, body: unknown, status = 200) {

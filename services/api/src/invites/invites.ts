@@ -7,6 +7,7 @@ import { and, eq, gte } from 'drizzle-orm';
 import { requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { refuseQaActor } from '../auth/qa-accounts.js';
 import { getGameAccess } from '../games/games.js';
 import { hashOf, mint } from './tokens.js';
 
@@ -44,6 +45,7 @@ export async function createInvitation(
 ): Promise<{ id: string; expiresAt: string; token: string }> {
   const { nowMs = Date.now(), ttlMs = INVITE_TTL_MS, delivery = 'email' } = options;
   requireAuthorization(authorize(actor, 'member.invite', { inviteKind: input.kind }));
+  refuseQaActor(deps.db, actor.userId);
 
   const game = deps.db
     .select({ id: schema.games.id, ownerId: schema.games.ownerId })

@@ -1703,7 +1703,7 @@ export function GameScreen({
           text,
           log: report.log,
           attempt,
-          captures: report.captures,
+          captures: report.captures && captures,
           replay: report.replay,
           ...(moment ? { snapshotLink: moment } : {}),
           omitScreenshot: Boolean(play),

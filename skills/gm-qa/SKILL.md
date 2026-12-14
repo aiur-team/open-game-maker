@@ -75,7 +75,7 @@ stills and clip as above. Text and selector steps target the game frame; coordin
 viewport, while pixel expectation regions are fractions of the game frame.
 Use `--viewport phone-landscape` for landscape, or `tablet` and `tablet-landscape` for tablet sizes.
 Review `journey-result.json` and the stills. An absent or expired session is a failure: on the host,
-refresh it through the normal magic-link flow with `ops/bin/ogm-qa-signin`. The session file is a credential; keep it
+refresh it on the host with `ops/bin/ogm-qa-signin` (QA accounts have no other sign-in). The session file is a credential; keep it
 private and outside the repository. This run does not test the deployed build or a physical phone.
 
 A milestone gate (`qa/gate`) fails without a `gm look sheet` per approved screen for the build under test; capture
