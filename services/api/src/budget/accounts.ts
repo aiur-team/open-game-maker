@@ -2,6 +2,7 @@ import { schema } from '@ogm/db';
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { qaEmails } from '../auth/qa-accounts.js';
 import type { BudgetAccountRow, BudgetOverview } from '../admin/shapes.js';
 import { SLOT_STATES } from '../jobs/state.js';
 import { allowanceRemaining, platformDayTotal } from './allowance.js';
@@ -16,12 +17,14 @@ export const budgetDefaults = (deps: AppDeps): BudgetDefaults => ({
 
 // Budgets are per account (core#2272): every allow-list account that has signed up.
 export function budgetAccounts(deps: AppDeps, now: Date): BudgetAccountRow[] {
+  const qa = qaEmails(deps.db);
   return deps.db
     .select({ userId: schema.user.id, email: schema.allowedUsers.email, role: schema.allowedUsers.role })
     .from(schema.allowedUsers)
     .innerJoin(schema.user, sql`lower(${schema.user.email}) = ${schema.allowedUsers.email}`)
     .orderBy(asc(schema.allowedUsers.addedAt), asc(schema.allowedUsers.email))
     .all()
+    .filter((account) => !qa.has(account.email))
     .map((account) => {
       const { dailyMicroUsd, remainingMicroUsd } = allowanceRemaining({
         db: deps.db,
