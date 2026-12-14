@@ -12,6 +12,11 @@ Read first:
 
 Page: the CURRENT login's review page, listed in executor/handoff.md "Review pages" (its.everdred = WiRKthQCQCPJoUYVsSfD45). Relayed keys are in `~/.local/state/ogm/review/review-all-relayed.txt`.
 
+Standing rules from Kevin (repeated 11-18, 11-23, 12-14 — they must survive every compaction; they live here and in the gm skill):
+- **Every choice for Kevin is a card.** Any decision anyone (Executor, relay, agents, design passes) wants from him goes on this page as a card with media on every option, never as a question in chat. When the Executor or an agent reports "Kevin has N choices", card each one in that same pass.
+- **Answered = delegated, then gone.** The moment he presses an option, deliver it to the agent that owns the work (the ticket's worker via decide.sh / operator-relay-answer, or the Executor/PC for initiative cards); once delivered, the card leaves the page at the next rebuild. Nothing answered stays visible, except a "Request changes" pick with no words yet (it waits for his note).
+- **No outdated cards.** Each rebuild, retire any card whose question is moot: ticket closed or merged, decision superseded by a later pick or by his words, PR closed, round replaced by a newer one. Log each retirement with its reason in the successor notes.
+
 Loop:
 1. Poll the picks collection about every 60 s. For each key not yet relayed, wait for the pick's final version, then deliver it:
    - write it to `~/.local/state/ogm/review/picks-in/picks/<key>.json` (rloop3 reads that folder);
@@ -24,6 +29,7 @@ Loop:
      - `shared-init-*`: both.
      PC-Aiur updates its cards by resending `key/title/body/media/options` in GM: update its `aiur-init-*` entry, rebuild, publish.
 2. Every Kevin-facing round needs a card. Compare tickets in agent:human-review with open cards, and raise the missing ones with a Play link that passes QA.
+   - A UI, flow, controls or feel round with no working clickable link is held, never published. A screen in the app or a game is never a "look" round, even if card.json says `round: look`; only mock images or art with no PR are. The link can be a gated Play link, or a card.json `play` and `links` on https://weaver.makeopen.games, each opened at phone size first. review-all-build.py prints UNCLICKABLE and writes relay-reports.txt, then tell its worker or lane to add the link. Only pure look and sound picks are exempt (card.json `round: look|sound|mock`, or audio-only media). 12-09, Kevin: "another review that should have been a prototype that i could click".
 3. Every ~10 min, run `aiur-main commands --filter open` in both repos, with </dev/null.
    - An Executor-addressed question older than 15 min gets answered from Kevin's standing words, using executor/decide.sh plus operator-relay-answer.
    - A question that needs Kevin's taste gets a card.
@@ -37,3 +43,4 @@ Loop:
 The Executor starts the next relay as soon as you end.
 
 Rules: CLAUDE.md standing rules. Before filing any ticket, search open issues in that repo and comment on the existing one instead (12-03: core #1928 duplicated #1926 and two workers built the same fix); never use priority:0, use priority:1. Never print tokens or env files. No sharing or visibility changes.
+Waiting on the builder: never `pgrep -f`/`pkill -f` (the waiting shell matches itself; 12-12 the relay sat 27 min on a builder that had finished); wait on its pid (`while kill -0 $PID`) or `executor/procs.sh '^python3 .*review-all-build\.py'`.
