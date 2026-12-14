@@ -104,6 +104,7 @@ describe('migrate', () => {
         '20261213020817_snapshot_playable_build.sql',
         '20261213035613_room_share_codes.sql',
         '20261213152114_new_game_logos.sql',
+        '20261214000000_game_test_flag.sql',
       ],
     });
     expect(migrate({ sqlite })).toEqual({ applied: [] });
@@ -194,6 +195,7 @@ describe('migrate', () => {
       'migration:20261213020817_snapshot_playable_build.sql',
       'migration:20261213035613_room_share_codes.sql',
       'migration:20261213152114_new_game_logos.sql',
+      'migration:20261214000000_game_test_flag.sql',
     ]);
     sqlite.close();
   });

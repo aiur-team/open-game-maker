@@ -19,7 +19,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { markOpened } from '../auth/mail-admin-inbox.js';
 import { allowanceRemaining } from '../budget/allowance.js';
 import { BUDGET_SETTINGS_ID, getBudgetSettings } from '../budget/settings.js';
-import { findGame, findVisibleGame, gameResponse } from '../games/games.js';
+import { findGame, findVisibleGame, gameResponse, listsGame } from '../games/games.js';
 import { registerExistingGame } from '../games/register.js';
 import { invitationResponse } from '../invites/invites.js';
 import { budgetAccount, budgetAccounts, budgetDefaults, budgetOverview } from '../budget/accounts.js';
@@ -179,12 +179,15 @@ const routes = new Hono<ApiBindings>()
       .where(query.includeDelisted === '1' ? undefined : isNull(schema.games.delistedAt))
       .orderBy(desc(schema.games.createdAt))
       .all();
+    const listed = listsGame(actorFromPrincipal(requirePrincipal(c, ['user'])));
     return c.json({
-      games: games.map(({ game, publishedReleaseId, publishedVersion }) => ({
-        ...gameResponse(game),
-        publishedReleaseId,
-        publishedVersion,
-      })),
+      games: games
+        .filter(({ game }) => listed(game))
+        .map(({ game, publishedReleaseId, publishedVersion }) => ({
+          ...gameResponse(game),
+          publishedReleaseId,
+          publishedVersion,
+        })),
     });
   })
   .get('/games/:id/early-access', (c) => {

@@ -591,7 +591,7 @@ It runs two parts and never creates or deletes a game on prod:
   edit menu specs. The hosted Blobs tests need a built Blobs dist: `--blobs-dist <dir>` or `OGM_BLOBS_DIST`, default
   `~/games/open-games/games/blobs/dist`.
 - **Prod:** the QA session, `ogm-qa-signin`, `gm qa voice-e2e`, `gm qa review-e2e`, `gm qa ticket-chat`,
-  `qa-energy-budget`, `ogm-qa-paid-apis`, `ogm-qa-game-boot`, `ogm-qa-game-play` and `ogm-qa-coming-soon`.
+  `qa-energy-budget`, `ogm-qa-paid-apis`, `ogm-qa-test-games`, `ogm-qa-game-boot`, `ogm-qa-game-play` and `ogm-qa-coming-soon`.
 
 The dedicated QA creator signs in through a fresh magic link. The full review and ticket-chat owner verdict checks
 still require an instance-owner session with access to the QA game; without one the launch report remains NO-GO.
