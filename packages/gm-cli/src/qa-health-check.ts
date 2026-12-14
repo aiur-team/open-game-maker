@@ -138,7 +138,7 @@ export function expectedHealthHttpError(
     const url = new URL(raw);
     return (
       url.origin === new URL(app).origin &&
-      (((role === 'maker' || role === 'admin') &&
+      ((role !== 'player' &&
         actualRole === role &&
         method === 'GET' &&
         status === 401 &&
@@ -176,7 +176,13 @@ export function healthRoleMatches(
   game: { ownerId?: string },
 ): boolean {
   if (!me.user?.id || !game.ownerId) return false;
-  if (role === 'owner') return me.platformRole === 'qa' || (me.capability === 'creator' && me.user.id === game.ownerId);
+  // The owner leg's session is the QA admin's (#2953), unless the account is the game's own owner.
+  if (role === 'owner')
+    return (
+      me.platformRole === 'qa' ||
+      me.platformRole === 'admin' ||
+      (me.capability === 'creator' && me.user.id === game.ownerId)
+    );
   if (me.platformRole === 'qa' || me.user.id === game.ownerId) return false;
   if (role === 'player') return me.capability === 'player' && me.platformRole === 'none';
   if (role === 'maker') return me.capability === 'creator' && me.platformRole === 'none';

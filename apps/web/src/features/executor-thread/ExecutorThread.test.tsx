@@ -127,7 +127,6 @@ describe('executor thread', () => {
     expect(sent?.body).not.toHaveProperty('context.game_id');
     expect(useThreadStore.getState().pointed).toBeUndefined();
   });
-
   it('keeps the point and send locked while uploading even if the dialog reopens', async () => {
     vi.stubGlobal(
       'URL',

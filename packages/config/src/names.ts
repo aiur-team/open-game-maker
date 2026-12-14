@@ -324,7 +324,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_QA_EMAILS',
     unit: 'api',
     kind: 'string',
-    doc: 'QA accounts whose mail stays in the admin inbox, for ops/bin/ogm-qa-signin (optional)',
+    doc: 'Addresses whose mail stays in the admin inbox and whose wins never unblock tickets (optional)',
   },
   {
     name: 'OGM_PREVIEW_ORIGINS',
