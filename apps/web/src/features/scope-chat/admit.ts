@@ -6,6 +6,7 @@ import type {
   JobPlan,
 } from '@ogm/contracts';
 
+import { queryClient } from '../../app/query';
 import { api, ApiError, type ApiInit } from '../../lib/api/client';
 
 export type AdmissionInput = {
@@ -54,7 +55,11 @@ export async function admitNewGame(
     },
     deps.request,
   );
-  if (result.kind === 'accepted') deps.navigate(`/games?spotlight=${encodeURIComponent(input.gameId)}`);
+  if (result.kind === 'accepted') {
+    // The library cached before the game existed may still be fresh; the spotlight must find the new game.
+    void queryClient.invalidateQueries({ queryKey: ['games'] });
+    deps.navigate(`/games?spotlight=${encodeURIComponent(input.gameId)}`);
+  }
   return result;
 }
 
