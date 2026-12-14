@@ -7,7 +7,6 @@ import {
   AssetTile,
   AudioAssetTile,
   CatalogueChip,
-  CatalogueIcon,
   CatalogueScopeTile,
   CatalogueSearch,
   GlassActivityBanner,
