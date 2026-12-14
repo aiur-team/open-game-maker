@@ -226,3 +226,32 @@ Filed on core with `priority:1`:
 - core #3001: trailers and media off the Netlify proxy, cacheable, `preload="metadata"` (fix 3)
 - core #3002: cut proxied polling (fix 4)
 - core #3003: immutable caching for town bake and art files; no source maps on Netlify (fix 5)
+
+## Follow-up 12-14 (evening): every caller moved off Netlify
+
+Kevin 12-14: "fully adjust our flow to QA test against local builds. if we do any 'prod' check, it should be the tailnet
+preview build, never netlify, and we should treat our preview as the pre-prod staging environment."
+
+The tailnet preview (`https://applekid.tailee0e71.ts.net:8444`, unit `ogm-web-preview`) is now pre-prod staging. The
+QA session works there as-is: `/api/v1/me` returns the QA user. The bytes per run below are measured on the preview,
+which serves files uncompressed. Netlify sent gzip, so it moved about half as many bytes.
+
+| Caller | How often | Bytes per run | Before | Now |
+|---|---|---|---|---|
+| `ogm-qa-game-health` (timer → `gm qa health-check`, every game × role × device, plus retry) | hourly | ~5–10 MB per app open, about 40–50 opens a pass | weaver | preview via `qaAppOrigin` (PR #3014); timer stopped until that is live in `~/ogm-stack` |
+| `ogm-qa-game-play` (play-check per game, 2 orientations, cards-check, frame-check) | each game publish and web deploy | ~10 MB per play | weaver + every alias domain | preview only; no public-domain frame check (PR #3014) |
+| `qa-hook-once.sh` → `ogm-qa-review-hook` (review, new-game, voice, voice-webkit, ticket-chat, phone-performance, app-routes, catalogue, games-cache) | each core deploy (dozens a day) | ~5–10 MB per suite | weaver | preview (PR #3014) |
+| `apps/web/tools/deploy.sh` post-deploy checks (frame, game-health, review hook) | each Netlify deploy (held) | as above | weaver | preview (same scripts); deploys stay held by `executor/.netlify-hold` |
+| `gm qa open/drive/room` (qa-hosted), `gm run --frame app`, `gm design parity` published capture | workers, on demand | ~5–10 MB | weaver | preview (PR #3014) |
+| `ogm-qa-session` / `ogm-qa-signin` (QA cookies) | each QA run | API on 127.0.0.1 | cookie for weaver | cookie for the preview; addresses fixed (#2953) |
+| `ogm-qa-catalogue-identity`, `-coming-soon`, `-rooms`, `-phone-performance` | per hook | small to ~10 MB | weaver | preview (PR #3014) |
+| Review builder Play links (`<scratch>/review-all-build.py`) | each build | none (links) | weaver | preview; worker links on weaver are rewritten |
+| Review builder play gate (`play_gate.py` → `playtest/playtest.cjs`, `appshot-c76.cjs`, `livecheck.cjs`) | new or 2-hour-stale links, 1–3 a build | ~9–11 MB first run, ~5 MB repeat | weaver | preview; cached Chromium profile per account, Netlify hosts blocked at DNS, hosts logged to `~/.local/state/ogm/qa/hosts.log` |
+| `gm publish` "play" line | each publish | none | weaver | preview link (PR #3014) |
+| Automation on Kevin's account (Playwright iPhone, Dusk Helm, about every 35 s) | 14:00–20:33Z today | ~3–5 MB per open | weaver | not found yet; none since 20:33Z (core #3000, worker on it) |
+| `auto-update.sh` web deploy, `apps/site/tools/deploy.sh` | held / by hand | deploy | Netlify | held (`.netlify-hold`) |
+| App runtime API base (`/api` relative) | every app request | – | Netlify 200-proxy on weaver | the preview proxies to the local API; Netlify path cut by #3001/#3002 |
+| Card media and trailers, games host links | each view | ~9.5 MB per trailer | `/api/v1/artifacts/media` via Netlify | #3001 (queued); the games host (:10000) never went through Netlify |
+| `ogm-qa-health-sessions` | renewals | API on 127.0.0.1 | uses the weaver host only in the fixed addresses | unchanged (no traffic) |
+| GitHub workflows (core, open-games) | CI | – | none reference Netlify hosts | – |
+| Scratch one-offs (`cNNwatch.sh`, `prodcap.cjs`, `recap.cjs`, `trailer-check.cjs`, `gen-rounds.py`, `style-probe*.sh`; open-games `games/blobs/review/1389/prod/shell.mjs`) | not scheduled | – | weaver | left as they are; nothing runs them |
