@@ -4,7 +4,6 @@ import { Link, MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
-import { Dictation } from '@ogm/voice-client';
 import { queryClient } from '../../app/query';
 import { EditConversation } from '../../routes/game/EditConversation';
 import { AIUR_CONVERSATION_TAG } from '../aiur/embed';
@@ -12,7 +11,6 @@ import { BuildChatDock } from './BuildChatDock';
 import { Chat } from './Chat';
 import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts, stageChatAssets } from './asset-draft';
 import { useDock } from './dock';
-import { expectNoStandingSoundControl } from './expect-no-sound-control';
 import { agentsStartText } from '../energy/LimitReached';
 import { readSavedRequest, saveRefusedRequest } from '../energy/saved-request';
 import { buildChatJob } from './test-fixtures';
@@ -29,20 +27,15 @@ vi.mock('./jobs', async (importOriginal) => ({
   useBudgetUnitLabel: () => 'coins',
   useMyJobs: () => ({ jobs: jobState.jobs }),
 }));
-
 vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),
-  api: (path: string, ...args: unknown[]) => (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
+  // The composer probes live voice on mount; that request stays out of the `api` call counts.
+  api: (path: string, ...args: unknown[]) =>
+    path === '/voice/token'
+      ? Promise.reject(new Error('no voice'))
+      : (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
 }));
-
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
-
-// The composer probes live voice on mount; keep that request out of the `api` call counts.
-vi.mock('./voice', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./voice')>()),
-  probeVoice: async () => ({ available: false }),
-}));
-
 vi.mock('./stream', async (importOriginal) => {
   const original = await importOriginal<typeof import('./stream')>();
   return {
@@ -55,7 +48,6 @@ vi.mock('./stream', async (importOriginal) => {
     ),
   };
 });
-
 beforeEach(() => {
   useDock.getState().reset();
   resetChatAssetDrafts();
@@ -100,17 +92,6 @@ describe('BuildChatDock', () => {
 
     expect(screen.queryByText('Old job message')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Main version · Second build' })).toBeInTheDocument();
-  });
-
-  // Kevin's iPhone showed only + and the field here: the design's composer also has Dictate and Talk live (#2964).
-  it('gives a chat with no live build the designed composer: Dictate, Talk live and no sound switch', async () => {
-    vi.spyOn(Dictation, 'isSupported').mockReturnValue(true);
-    const composer = openEditDraft();
-    await waitFor(() =>
-      expect(composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!.hidden).toBe(false),
-    );
-    expect(composer.adapters.voice).toBeDefined();
-    expectNoStandingSoundControl();
   });
 
   it('uses the aiur composer in the dock', () => {

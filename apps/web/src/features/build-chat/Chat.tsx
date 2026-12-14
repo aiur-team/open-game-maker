@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
@@ -7,7 +7,6 @@ import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts'
 import { queryClient } from '../../app/query';
 import { GlassButton, GlassComposerCost, GlassSegmented } from '../../components/glass';
 import { api } from '../../lib/api/client';
-import { useSession } from '../../lib/api/session';
 import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
 import { energyRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
@@ -15,6 +14,7 @@ import { clearSavedRequest, readSavedRequest, saveRefusedRequest, type SavedRequ
 import { Offers } from '../scope-chat/Offers';
 import { AllowanceStatus } from '../scope-chat/ScopeChat';
 import { Conversation } from './Conversation';
+import { useChatVoiceTarget } from './useChatVoiceTarget';
 import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
 import { editJobRequest } from './edit';
@@ -128,41 +128,12 @@ export function Chat({
 
   const addMessage = (message: StreamedChatMessage) => setMessages((current) => reduceMessages(current, message));
   const removeMessage = (messageId: string) => setMessages((current) => current.filter(({ id }) => id !== messageId));
-  const creatorId = useSession().data?.user?.id;
-  // A new session per build, so a later spoken request never dedupes into a finished one.
-  const voiceSession = useMemo(() => crypto.randomUUID(), [job?.id]);
-  // The dock passes no target: a chat with no live build talks about the game itself, so the mic is always there.
-  const gameTarget = useMemo<Extract<VoiceTarget, { kind: 'edit' }> | undefined>(
-    () =>
-      creatorId && target.gameId && !(job && canPost)
-        ? { kind: 'edit', game_id: target.gameId, creator_id: creatorId, session_id: voiceSession }
-        : undefined,
-    [creatorId, target.gameId, job, canPost, voiceSession],
-  );
-  const editTarget = conversationVoiceTarget ?? gameTarget;
-  // A queued job has no ticket yet; its conversation still takes voice as an edit target bound to the job (#2096).
-  const voiceTarget = useMemo<VoiceTarget | undefined>(
-    () =>
-      conversationVoiceTarget ??
-      (job && canPost
-        ? job.aiurIssueNumber === null
-          ? {
-              kind: 'edit',
-              game_id: job.gameId,
-              creator_id: job.creatorId,
-              session_id: voiceSession,
-              job_id: job.id,
-            }
-          : {
-              kind: 'build',
-              game_id: job.gameId,
-              job_id: job.id,
-              ticket: String(job.aiurIssueNumber),
-              creator_id: job.creatorId,
-            }
-        : gameTarget),
-    [canPost, job, conversationVoiceTarget, gameTarget, voiceSession],
-  );
+  const { voiceTarget, editTarget } = useChatVoiceTarget({
+    job,
+    canPost,
+    gameId: target.gameId,
+    conversationVoiceTarget,
+  });
 
   const admit = async (
     text: string,

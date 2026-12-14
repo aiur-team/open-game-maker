@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-control';
-
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { VoiceClient } from '@ogm/voice-client';
@@ -79,7 +78,6 @@ afterEach(() => {
   resetChatAssetDrafts();
   vi.unstubAllGlobals();
 });
-
 describe('executor thread', () => {
   it('sends the original point and crop even after the current game changes', async () => {
     const crop = new Blob(['image'], { type: 'image/webp' });

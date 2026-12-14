@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-control';
 import { MemoryRouter } from 'react-router';
-
 import type { AgreedScope, MemberAllowanceExceeded } from '@ogm/contracts';
 
 const mocks = vi.hoisted(() => ({
