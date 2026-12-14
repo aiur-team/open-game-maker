@@ -5,7 +5,7 @@ import { VoiceClient, type VoiceClientOptions } from '@ogm/voice-client';
 
 import { Icon } from '../../components/Icon';
 import { withDeadline } from '../../lib/api/deadline';
-import { probeVoice, voiceReconnectToken, type VoiceAvailability } from '../build-chat/voice';
+import { probeVoice, voiceReconnectToken } from '../build-chat/voice';
 import { beginLiveVoice } from '../voice-preferences/live';
 import { loadVoicePreferences } from '../voice-preferences/settings';
 
