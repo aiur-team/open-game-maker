@@ -77,12 +77,14 @@ export class PcmPlayer {
 
   /**
    * Progress through the audio since replies last fell silent; wire turn ids don't reliably match audio to captions.
-   * Undefined when nothing has been playing or the context cannot play.
+   * Undefined when nothing has been playing, or the context never got to play it. An interrupted context holds its place.
    */
   progress(): PlaybackProgress | undefined {
-    if (!this.run || this.context?.state !== 'running' || this.runEnded()) return undefined;
+    if (!this.run || !this.context || this.runEnded()) return undefined;
     const current = this.current ? this.context.currentTime - this.run.startedAt : 0;
-    return { played: this.run.played + current, received: this.run.received };
+    const played = this.run.played + current;
+    if (this.context.state !== 'running' && played === 0) return undefined;
+    return { played, received: this.run.received };
   }
 
   stop(): void {

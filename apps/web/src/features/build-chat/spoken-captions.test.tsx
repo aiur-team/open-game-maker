@@ -80,3 +80,28 @@ it('shows earlier replies in full when the view reopens', () => {
   render(view([reply], () => undefined));
   expect(unheard()).toBe('');
 });
+
+it('leaves a reply that follows closely on another dim until its own audio plays', () => {
+  let audio: ReturnType<ReplyPlayback> = { played: 6, received: 6 };
+  const playback: ReplyPlayback = () => audio;
+  const { rerender } = render(view([], playback));
+  rerender(view([reply], playback));
+  expect(unheard()).toBe(text);
+
+  audio = { played: 8, received: 10 };
+  tick();
+  expect(unheard()).toBe('now flickers.');
+});
+
+it('lights the last words shortly after faster speech finishes, and dims them again for late audio', () => {
+  let audio: ReturnType<ReplyPlayback> = { played: 1, received: 1 };
+  const playback: ReplyPlayback = () => audio;
+  render(view([reply], playback));
+  expect(unheard()).not.toBe('');
+  tick(600);
+  expect(unheard()).toBe('');
+
+  audio = { played: 1, received: 4 };
+  tick();
+  expect(unheard()).not.toBe('');
+});

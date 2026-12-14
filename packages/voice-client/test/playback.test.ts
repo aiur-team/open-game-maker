@@ -60,6 +60,9 @@ describe('reply playback', () => {
     context.state = 'suspended';
     expect(player.progress()).toBeUndefined();
     context.state = 'running';
+    context.currentTime = 0.5;
+    context.state = 'interrupted';
+    expect(player.progress()).toEqual({ played: 0.5, received: 1 });
     player.stop();
     expect(player.progress()).toBeUndefined();
   });
