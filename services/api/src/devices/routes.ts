@@ -15,6 +15,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { isQaUser } from '../auth/qa-accounts.js';
 import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
 import { claimDevice, mintClaimToken } from './pairing.js';
@@ -56,6 +57,8 @@ export default new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     const deps = c.get('deps');
     if (!limits.get(deps)!.mint(principal.userId)) throw new HttpError(429, 'rate_limited');
+    // A paired device outlives a session, so a QA account never gets one (#2953).
+    if (isQaUser(deps.db, principal.userId)) throw new HttpError(403, 'forbidden');
     const request = await parseBody(c, PairTokenRequestSchema);
     const actor = actorFromPrincipal(principal);
     for (const gameId of new Set(request.gameIds)) requirePlayableGame(deps, actor, gameId);
