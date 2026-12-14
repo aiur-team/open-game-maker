@@ -11,6 +11,11 @@ export function isDeviceRevoked(grant: RoomGrant): boolean {
   return grant.deviceId !== undefined && (grant.iat ?? 0) <= (revokedAtSec.get(grant.deviceId) ?? -1);
 }
 
+/** Whether a session belongs to a paired device: the named one, or any when none is named. */
+export function heldByDevice(grant: RoomGrant, deviceId?: string): boolean {
+  return grant.deviceId !== undefined && (deviceId === undefined || grant.deviceId === deviceId);
+}
+
 /** A paired device plays protocol-2 matches only, on exactly the build its grant names (#2690). */
 export function deviceRefusal(
   grant: RoomGrant,

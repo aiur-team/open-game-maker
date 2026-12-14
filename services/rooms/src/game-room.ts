@@ -16,7 +16,7 @@ import {
 } from '@ogm/contracts';
 import { RateTable, validateDesignTx, validateInputFrame, verifyGrant, zeroPrivatePresence } from '@ogm/room-protocol';
 
-import { deviceRefusal, isDeviceRevoked, markDeviceRevoked } from './device-grant.js';
+import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from './device-grant.js';
 import { canStart, mintEpoch, pauseAt, privateSeedFor, resumeAt, tickAt } from './epoch.js';
 import { type EndReason, postEnded, roomTimings, type RoomTimings } from './lifecycle.js';
 import { normalizePayload, payloadOf, restamp, withoutType } from './messages.js';
@@ -416,9 +416,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   /* No forced leave: the seat is the account's, so it gets the ordinary rejoin window instead of a forfeit. */
   evictDevices(deviceId?: string): void {
-    for (const client of [...this.clients]) {
-      const held = clientGrant(client).deviceId;
-      if (held === undefined || (deviceId !== undefined && held !== deviceId)) continue;
+    for (const client of this.clients.filter((each) => heldByDevice(clientGrant(each), deviceId))) {
       client.send('ended', { reason: 'revoked' });
       client.leave(4001);
     }
