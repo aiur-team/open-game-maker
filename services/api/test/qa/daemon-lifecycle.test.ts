@@ -12,7 +12,7 @@ function setup() {
   deps.config.qaAiurReleaseDir = '/qa-release';
   writeQaState(deps.db, {
     userId: 'qa-user',
-    email: 'qa@example.test',
+    email: 'qa-health-maker@app.example.test',
     gameId: 'qa-game',
     decisions: [],
     received: [],

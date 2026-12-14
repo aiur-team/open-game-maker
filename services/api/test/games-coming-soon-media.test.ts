@@ -8,7 +8,8 @@ import { createApp as createGamesHost } from '../../games-host/src/server.js';
 import { setAllowedRole } from '../src/auth/allow-list.js';
 import { testedTrailerBuilds } from '../src/games/public-card.js';
 import { signIn } from './auth-helpers.js';
-import { INTERNAL_TOKEN, makeApp } from './helpers.js';
+import { makeApp } from './helpers.js';
+import { readOnlyQaCookie } from './qa/read-only-session.js';
 import { ids, insertBuild, now, setup } from './release-fixtures.js';
 
 afterEach(() => {
@@ -89,14 +90,7 @@ it.each([
     const stranger = await signIn(app, outbox, 'sam@example.com');
     const ownerId = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kevin@example.com')).get()!.id;
     const playerId = deps.db.select().from(schema.user).where(eq(schema.user.email, 'kim@example.com')).get()!.id;
-    const qaResponse = await app.request('/internal/qa/health-session', {
-      method: 'POST',
-      headers: { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'qa@example.test', role: 'qa' }),
-    });
-    expect(qaResponse.status).toBe(200);
-    const { cookie } = (await qaResponse.json()) as { cookie: { name: string; value: string } };
-    const qa = `${cookie.name}=${cookie.value}`;
+    const qa = await readOnlyQaCookie(deps);
     deps.db
       .update(schema.games)
       .set({ ownerId, visibility: 'listed', releaseState: 'coming_soon', publishedReleaseId: 'release_soon' })
