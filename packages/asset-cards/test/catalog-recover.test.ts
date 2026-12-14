@@ -244,7 +244,7 @@ it('keeps recovered tool capabilities and style restrictions in memory and snaps
     expect(facets['flat-cartoon']).toBe(1);
     expect(facets.any).toBeUndefined();
     expect(searchCatalog(index, { words: 'snow', style: 'any' }).map((asset) => asset.id)).not.toContain(card.id);
-    writeCatalogSnapshot(root, index, cards, started);
+    await writeCatalogSnapshot(root, index, cards, started);
     const hit = (await searchCatalogue(root, matching, 10)).find(({ asset }) => asset.id === card.id);
     expect(hit).toMatchObject({
       recoveredToolPreview: card.previews.thumb,
@@ -293,7 +293,7 @@ it('keeps recovered tool capabilities and style restrictions in memory and snaps
     const unknown = await loadCatalog(root, unknownCards);
     expect(searchCatalog(unknown, { words: 'snow' }).map((asset) => asset.id)).toContain(card.id);
     expect(searchCatalog(unknown, matching).map((asset) => asset.id)).not.toContain(card.id);
-    writeCatalogSnapshot(root, unknown, unknownCards, unknownStarted);
+    await writeCatalogSnapshot(root, unknown, unknownCards, unknownStarted);
     expect((await searchCatalogue(root, matching, 10)).map(({ asset }) => asset.id)).not.toContain(card.id);
     const scalarStyle = await searchCatalogue(root, { words: 'snow', style: 'pixel-art' }, 10);
     expect(scalarStyle.map(({ asset }) => asset.id)).toContain(card.id);
@@ -321,7 +321,7 @@ it('refreshes an older snapshot that omitted every recoverable tool', async () =
     const started = Date.now();
     const index = await loadCatalog(root, cards);
     const withoutTools = { ...index, assets: index.assets.filter(({ kind }) => kind !== 'tool') };
-    writeCatalogSnapshot(root, withoutTools, cards, started);
+    await writeCatalogSnapshot(root, withoutTools, cards, started);
     const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
     try {
       db.prepare('DELETE FROM meta WHERE key = ?').run('toolProjection');
@@ -359,7 +359,7 @@ it('refreshes scoped search after in-place edits quarantine and restore a recove
     const cards = await loadIndex(root);
     const started = Date.now();
     const index = await loadCatalog(root, cards);
-    writeCatalogSnapshot(root, index, cards, started);
+    await writeCatalogSnapshot(root, index, cards, started);
 
     const query = { words: 'snow', kind: 'tool', gameFamily: 'pixel-art', use: 'in-game' } as const;
     expect(await searchCatalogue(root, query, 10)).toMatchObject([{ asset: { id: card.id } }]);
@@ -411,7 +411,7 @@ it('refreshes scoped search when an in-place edit makes a validated tool compati
     expect(cards.cards.find(({ id }) => id === card.id)?.tool?.styles).toEqual(['flat-cartoon']);
     const started = Date.now();
     const index = await loadCatalog(root, cards);
-    writeCatalogSnapshot(root, index, cards, started);
+    await writeCatalogSnapshot(root, index, cards, started);
 
     const query = { words: 'snow', kind: 'tool', gameFamily: 'pixel-art' } as const;
     expect(await searchCatalogue(root, query, 10)).toEqual([]);

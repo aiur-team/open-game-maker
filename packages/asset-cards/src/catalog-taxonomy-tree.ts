@@ -5,7 +5,7 @@ import { catalogTaxonomy } from './catalog-taxonomy.js';
 import { atlasTaxonomy, taxonomyAtlas, taxonomyPackSets } from './catalog-taxonomy-data.js';
 import { taxonomyScope } from './catalog-taxonomy-scope.js';
 import { taxonomyAssetIndex } from './catalog-taxonomy-index.js';
-import type { CatalogIndex } from './catalog.js';
+import type { CatalogSource, PublishedCatalog } from './catalog-snapshot.js';
 import { catalogAssetVisible } from './catalog-state.js';
 import { taxonomyTreeBuilder, type TaxonomyFilter } from './taxonomy.js';
 
@@ -19,7 +19,7 @@ export type CatalogTaxonomyOptions = Omit<TaxonomyFilter, 'allowedIds'> & {
 };
 
 /** Count individual catalogue assets, including the separately stored lazy atlas, without loading its rows. */
-export async function catalogTaxonomyTree(index: CatalogIndex, options: CatalogTaxonomyOptions = {}) {
+export async function catalogTaxonomyTree(index: CatalogSource, options: CatalogTaxonomyOptions = {}) {
   const { allowedIds, allowedPacks, excludedIds, dislikedIds, all, state, ...filters } = options;
   const scope = taxonomyScope({ allowedIds, allowedPacks, excludedIds, dislikedIds, all, state });
   const packSets = taxonomyPackSets();
@@ -28,9 +28,9 @@ export async function catalogTaxonomyTree(index: CatalogIndex, options: CatalogT
   if (scoped && ((!allowedIds?.length && !allowedPacks?.length) || (state && state !== 'allowed')))
     return builder.result();
   let candidates = index.assets;
-  if (scoped) {
+  if (scoped && !index.snapshot) {
     const lookup = await taxonomyAssetIndex(index.assets);
-    const selected = new Set<CatalogIndex['assets'][number]>();
+    const selected = new Set<CatalogSource['assets'][number]>();
     for (const id of allowedIds ?? []) {
       const asset = lookup.byId.get(id);
       if (asset) selected.add(asset);
@@ -45,9 +45,12 @@ export async function catalogTaxonomyTree(index: CatalogIndex, options: CatalogT
     candidates = [...selected];
   }
   const atlas = taxonomyAtlas(index);
-  for (let offset = 0; offset < candidates.length; offset++) {
-    if (offset % 512 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
-    const asset = candidates[offset]!;
+  const ordinary = index.snapshot
+    ? publishedCandidates(index.snapshot, scoped ? (allowedPacks ?? []) : undefined, allowedIds)
+    : candidates;
+  let offset = 0;
+  for (const asset of ordinary) {
+    if (offset++ % 512 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
     if (asset.cardType === 'collection' || !catalogAssetVisible(asset)) continue;
     if (atlas && isAtlasSpriteId(asset.id)) continue;
     if (!scope.includes(asset.id, asset.pack.id)) continue;
@@ -85,4 +88,21 @@ export async function catalogTaxonomyTree(index: CatalogIndex, options: CatalogT
     }
   }
   return builder.result();
+}
+
+function* publishedCandidates(
+  snapshot: PublishedCatalog['snapshot'],
+  packs: readonly string[] | undefined,
+  ids: readonly string[] | undefined,
+) {
+  if (!packs) {
+    for (const { asset } of snapshot.rows()) yield asset;
+    return;
+  }
+  const selected = new Set(packs);
+  for (const id of new Set(ids)) {
+    const asset = snapshot.asset(id);
+    if (asset && !selected.has(asset.pack.id)) yield asset;
+  }
+  for (const pack of selected) for (const { asset } of snapshot.rows(pack)) yield asset;
 }

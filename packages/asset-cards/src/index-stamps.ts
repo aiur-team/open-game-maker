@@ -69,7 +69,7 @@ export async function captureStamps(root: string): Promise<LibraryStamps> {
   return { tops, packs };
 }
 
-async function packChanged(root: string, key: string, stamp: PackStamp): Promise<boolean> {
+export async function packChanged(root: string, key: string, stamp: PackStamp): Promise<boolean> {
   const collection = await stampOf(join(root, key, 'collection.card.json'));
   if (collection[0] !== stamp.collection[0] || collection[1] !== stamp.collection[1]) return true;
   for (const [path, mtime] of stamp.dirs) if ((await stampOf(join(root, path)))[0] !== mtime) return true;

@@ -146,3 +146,7 @@ export {
   type TaxonomyThumbnail,
   type TaxonomyThumbnailManifest,
 } from './taxonomy-thumbnail-store.js';
+
+export { openPublishedCatalog, type CatalogSource, type PublishedCatalog } from './catalog-snapshot.js';
+export { catalogScopeDetails } from './catalog-scope.js';
+export { warmAtlasCounts } from './atlas-counts.js';
