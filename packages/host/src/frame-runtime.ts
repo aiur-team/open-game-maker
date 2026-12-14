@@ -13,7 +13,7 @@ import { installAssetHtml } from './asset-html.js';
 import { installAssetReadyState } from './asset-ready-state.js';
 import { installAssetStylesheets } from './asset-stylesheet.js';
 import { installAssetCssValues } from './asset-css-values.js';
-import { waitForHostAfterClassics } from './asset-host-ready.js';
+import { restoreMedia, waitForHostAfterClassics } from './asset-host-ready.js';
 
 const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 const MAX_CLASSIC_BYTES = 16 * 1024 * 1024;
@@ -327,16 +327,7 @@ export async function startFrameRuntime(options: {
     });
     media = installAssetMedia(root.href, options.gameId, options.buildId, client);
     cssValues = installAssetCssValues(root.href, client);
-    const eagerImages: Promise<void>[] = [];
-    for (const resource of mediaResources) {
-      resource.element.setAttribute(resource.attribute, resource.src);
-      if (
-        resource.kind === 'image' &&
-        resource.element instanceof HTMLImageElement &&
-        resource.element.getAttribute('loading')?.toLowerCase() !== 'lazy'
-      )
-        eagerImages.push(resource.element.decode().catch(() => undefined));
-    }
+    const eagerImages = restoreMedia(mediaResources);
     scripts = installAssetScripts(root.href, client);
     if (typeof globalThis.Worker === 'function') workers = installAssetWorkers(root.href, client);
     const stylesheetLoads = stylesheets.map(

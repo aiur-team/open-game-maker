@@ -2,6 +2,7 @@ import { parse, serialize, type DefaultTreeAdapterTypes as Html } from 'parse5';
 import { ident, parse as parseCss, tokenize, tokenTypes, walk as walkCss } from 'css-tree';
 import { checkSvgElement, SVG_NAMESPACE } from './asset-svg.js';
 
+const DROPPED_LINK_RELS = /^(?:preload|mask-icon|(?:shortcut )?icon|apple-touch-icon(?:-precomposed)?)$/u;
 const MAX_INLINE_CSS = 128 * 1024;
 const MAX_TOTAL_INLINE_CSS = 512 * 1024;
 const MAX_INLINE_CSS_TOKENS = 32_768;
@@ -426,16 +427,7 @@ export function prepareAssetDocument(
         const attrs = new Map(node.attrs.map((attr) => [attr.name, attr.value]));
         const rel = (attrs.get('rel') ?? '').trim().toLowerCase().replace(/\s+/gu, ' ');
         // Assets load through their consumers. A frame has no browser-tab icon.
-        if (
-          [
-            'preload',
-            'icon',
-            'shortcut icon',
-            'apple-touch-icon',
-            'apple-touch-icon-precomposed',
-            'mask-icon',
-          ].includes(rel)
-        ) {
+        if (DROPPED_LINK_RELS.test(rel)) {
           parent.childNodes.splice(i--, 1);
           continue;
         }

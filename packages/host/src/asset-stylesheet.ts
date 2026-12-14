@@ -1,4 +1,5 @@
 import type { RewrittenCss } from './asset-css.js';
+import { holdHint, isDirectHint, restoreMethod } from './asset-link-hints.js';
 
 const MAX_STYLESHEETS = 256;
 
@@ -29,16 +30,9 @@ export function installAssetStylesheets(
   };
   const assign = (link: HTMLLinkElement, value: string) => {
     clear(link);
-    // A preload hint would fetch the file directly. Its consumer loads it through the transport.
-    if (/(?:^|\s)(?:modulepreload|preload|prefetch)(?:\s|$)/iu.test(link.rel) && !/^(?:blob|data):/iu.test(value)) {
+    if (isDirectHint(link.rel, value)) {
       removeAttribute.call(link, 'href');
-      // Keep the address: a page may turn the hint into a stylesheet once it "loads".
-      const hint = { value, request: new AbortController() };
-      sources.set(link, hint);
-      queueMicrotask(() => {
-        if (!disposed && sources.get(link) === hint) link.dispatchEvent(new Event('load'));
-      });
-      return;
+      return holdHint(link, value, sources, () => !disposed);
     }
     if (!isStylesheet(link.rel) || !value || /^(?:blob|data):/iu.test(value)) {
       href.set!.call(link, value);
@@ -130,14 +124,8 @@ export function installAssetStylesheets(
       if (Object.getOwnPropertyDescriptor(proto, 'href')?.set === setHref) Object.defineProperty(proto, 'href', href);
       if (Object.getOwnPropertyDescriptor(proto, 'rel')?.set === setRelProperty)
         Object.defineProperty(proto, 'rel', rel);
-      if (proto.setAttribute === set) {
-        if (oldSet) Object.defineProperty(proto, 'setAttribute', oldSet);
-        else Reflect.deleteProperty(proto, 'setAttribute');
-      }
-      if (proto.removeAttribute === remove) {
-        if (oldRemove) Object.defineProperty(proto, 'removeAttribute', oldRemove);
-        else Reflect.deleteProperty(proto, 'removeAttribute');
-      }
+      restoreMethod(proto, 'setAttribute', set, oldSet);
+      restoreMethod(proto, 'removeAttribute', remove, oldRemove);
     },
   };
 }
