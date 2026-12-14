@@ -95,3 +95,22 @@ These are interesting tools only. Nothing here is approved for use, purchase or 
   2. Its laws as review checks: whole-pixel motion, no lone pixels, a light-only debug view, and a palette that holds lit colours. These could feed gm-verify or style-check.
   3. Its timed look-round discipline (`round.mjs`) for gm-design-loop.
 - Not adopted. Too young; review again in a few weeks.
+
+## Codex "design studio" list (2026-12-14)
+- **Source:** a 20-repo list on X (0xclayo, 2026-12-14). Stars and licences were checked on GitHub the same day. Nothing is adopted and no tickets were filed.
+- **Shortlist for OGM:**
+  - **Departure Mono** (MIT, 3.7k stars): a pixel mono font, a candidate for the HUDs and menus of the pixel games. https://github.com/rektdeckard/departure-mono
+  - **motion-skills** (MIT, 3.1k): 56 agent skills for motion graphics and video, for the per-game trailer and thumbnail tickets. https://github.com/iart-ai/motion-skills
+  - **animate** (MIT, 3.0k): procedural animation timed to the beats of a music track, for trailers. https://github.com/cth9191/animate
+  - **app-store-screenshots** (MIT, 8.3k): builds store screenshots end to end, for game thumbnails and store and marketing shots. https://github.com/ParthJadhav/app-store-screenshots
+  - **Morphicons** (MIT, 3.3k): morphs one icon into another with spring physics, for controller and button icon changes in the OGM-owned control layer. https://github.com/guillermolg00/morphicons
+  - **Spectral.js** (MIT, 1.3k): mixes colours the way real paint mixes, for Blobs goo colour blends and palette work. https://github.com/rvanwijnen/spectral.js
+  - **3dviz-pro-max** (MIT, 1.8k): turns an idea into a Three.js or Blender scene, for render-studio scene setup. https://github.com/viettranx/3dviz-pro-max
+  - **CozyClay** (AGPL-3.0, 1.8k): blocks out scenes, poses characters and plans camera moves in the browser. Reference only, because of its AGPL licence. https://github.com/HaD0Yun/CozyClay
+- **Skipped, with why:**
+  - **The general web UI kits** (uilayouts, SmoothUI, Canvas UI, ThreeUI, scroll-craft, Pattern Craft): the app keeps the prototype glass design.
+  - **Flexoki and Mona Sans:** the app already has its palette and type.
+  - **Superdesign:** design work goes through Claude Design.
+  - **FigmaToCode:** GPL, and we don't use Figma.
+  - **Maple Mono:** a code font, with no game use.
+  - **Fluent Emoji:** no current need.
