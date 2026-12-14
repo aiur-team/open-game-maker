@@ -292,7 +292,7 @@ it('refreshes tile parallax when the open game changes grid height without scrol
 
   tileRect.mockReturnValue(new DOMRect(0, window.innerHeight, 360, 200));
   act(() => resizeGrid!());
-  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('-3.00deg'));
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('3.00deg'));
 });
 
 it('refreshes tile parallax when the retry line moves the grid without resizing it', async () => {
@@ -311,7 +311,7 @@ it('refreshes tile parallax when the retry line moves the grid without resizing 
   tileRect.mockReturnValue(new DOMRect(0, height, 360, height));
   await act(() => client.refetchQueries({ queryKey, exact: true }));
   await screen.findByRole('button', { name: 'Try again' });
-  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('-1.50deg'));
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('1.50deg'));
 
   branchesStatus = 200;
   tileRect.mockReturnValue(new DOMRect(0, height / 2, 360, height));

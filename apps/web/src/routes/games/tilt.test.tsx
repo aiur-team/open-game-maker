@@ -86,9 +86,9 @@ it('still selects on a tap but not after a sideways slide', () => {
 it('follows the mouse on hover with a gentler lean and leaves the opened game still', () => {
   const { tile } = renderTile();
   fireEvent.pointerMove(tile, { pointerType: 'mouse', clientX: 0, clientY: 100 });
-  // A hovering mouse leans at most 4 degrees; a touch keeps the full 10.
-  expect(tile.style.getPropertyValue('--tilt-x')).toBe('-4.00deg');
-  expect(tile.style.getPropertyValue('--tilt-y')).toBe('-4.00deg');
+  // A hovering mouse leans at most 1.5 degrees; a touch keeps the full 10.
+  expect(tile.style.getPropertyValue('--tilt-x')).toBe('-1.50deg');
+  expect(tile.style.getPropertyValue('--tilt-y')).toBe('-1.50deg');
   fireEvent.pointerLeave(tile, { pointerType: 'mouse' });
   expect(tile).not.toHaveClass('is-tilting');
   cleanup();

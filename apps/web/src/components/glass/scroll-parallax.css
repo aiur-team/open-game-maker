@@ -8,29 +8,13 @@
     rotate: x var(--scroll-tilt, 0deg);
   }
 
-  [data-scroll-parallax] [data-parallax-art] {
-    translate: 0 var(--scroll-art-shift, 0px);
-    scale: var(--scroll-art-scale, 1);
-  }
-
   [data-scroll-parallax][data-parallax-resuming] > [data-parallax-card] {
     animation: ogm-parallax-resume-tilt 160ms ease-out;
-  }
-
-  [data-scroll-parallax][data-parallax-resuming] [data-parallax-art] {
-    animation: ogm-parallax-resume-art 160ms ease-out;
   }
 
   @keyframes ogm-parallax-resume-tilt {
     from {
       rotate: x 0deg;
-    }
-  }
-
-  @keyframes ogm-parallax-resume-art {
-    from {
-      translate: 0 0;
-      scale: 1;
     }
   }
 }
