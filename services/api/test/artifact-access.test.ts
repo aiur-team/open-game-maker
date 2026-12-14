@@ -11,7 +11,7 @@ import { issueSessionGrant } from '../src/artifacts/session-grants.js';
 import { setAllowedRole } from '../src/auth/allow-list.js';
 import { signIn } from './auth-helpers.js';
 import { createArtifactProofVerifier } from '@ogm/games-host/artifact-proof';
-import { INTERNAL_TOKEN, makeApp } from './helpers.js';
+import { makeApp } from './helpers.js';
 import { readOnlyQaCookie } from './qa/read-only-session.js';
 import { registerExistingGame } from '../src/games/register.js';
 import { gameMedia } from '../src/games/media.js';

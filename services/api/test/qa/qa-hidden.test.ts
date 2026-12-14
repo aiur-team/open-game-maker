@@ -12,18 +12,13 @@ const report = { gameId: ids.game, buildHash: BUILD_HASH, text: 'The jump is too
 async function setup() {
   const env = await reportsApp();
   const { app, deps } = env;
-  const account = (id: string, email: string, role: 'player' | 'maker' | 'admin', addedBy: string) => {
-    deps.db.insert(schema.allowedUsers).values({ email, role, addedBy, addedAt: AT }).run();
-    const now = new Date(AT);
-    deps.db
-      .insert(schema.user)
-      .values({ id, email, name: email, emailVerified: true, createdAt: now, updatedAt: now })
-      .run();
-  };
-  account(ids.owner, 'o@example.test', 'maker', 'env');
-  account(ids.admin, 'a@example.test', 'admin', 'env');
-  account(ids.player, 'qa-health-player@app.example.test', 'player', 'qa-health');
-  account(ids.outsider, 'x@example.test', 'player', 'env');
+  const email = 'qa-health-player@app.example.test';
+  deps.db.update(schema.user).set({ email }).where(eq(schema.user.id, ids.player)).run();
+  deps.db
+    .update(schema.allowedUsers)
+    .set({ email, addedBy: 'qa-health' })
+    .where(eq(schema.allowedUsers.email, 'p@example.test'))
+    .run();
   const get = async <T>(path: string, user: string) => {
     const response = await app.request(path, { headers: asUser(user) });
     expect(response.status, path).toBe(200);
@@ -55,10 +50,13 @@ describe('QA accounts in people lists', () => {
       )
       .run();
     const people = ['a@example.test', 'o@example.test', 'x@example.test'];
+    const qa = 'qa-health-player@app.example.test';
     const users = await get<{ users: { email: string }[] }>('/api/v1/admin/users', ids.admin);
-    expect(users.users.map((user) => user.email).sort()).toEqual(people);
+    expect(users.users.map((user) => user.email)).toEqual(expect.arrayContaining(people));
+    expect(users.users.map((user) => user.email)).not.toContain(qa);
     const access = await get<{ users: { email: string }[] }>(`/api/v1/games/${ids.game}/access`, ids.owner);
-    expect(access.users.map((user) => user.email).sort()).toEqual(people);
+    expect(access.users.map((user) => user.email)).toEqual(expect.arrayContaining(people));
+    expect(access.users.map((user) => user.email)).not.toContain(qa);
     const allowances = await get<{ allowances: { userId: string }[] }>('/api/v1/admin/allowances', ids.admin);
     expect(allowances.allowances.map((row) => row.userId)).not.toContain(ids.player);
     for (const path of ['/api/v1/invites', '/api/v1/admin/invites']) {

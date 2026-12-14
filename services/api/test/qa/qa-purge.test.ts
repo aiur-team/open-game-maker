@@ -33,7 +33,9 @@ function seededHost() {
     ['g_real', 'u_owner'],
     ['g_qa', 'u_old'],
   ] as const)
-    db.insert(schema.games).values({ id, ownerId, title: id, repoVisibility: 'private', createdAt: AT }).run();
+    db.insert(schema.games)
+      .values({ id, ownerId, title: id, visibility: 'private', repoVisibility: 'private', createdAt: AT })
+      .run();
   db.insert(schema.reports)
     .values({
       id: 'r_1',
@@ -68,7 +70,7 @@ function seededHost() {
       .all()
       .map((row) => row.id);
   const run = (...args: string[]) =>
-    execFileSync(process.execPath, [script, ...args], { env: { ...process.env, OGM_ENV_DIR: dir }, encoding: 'utf8' });
+    execFileSync(process.execPath, [script, ...args], { env: { OGM_ENV_DIR: dir }, encoding: 'utf8' });
   const state = () => ({
     users: db
       .select()

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
+import { recordAgentProof } from '../../src/auth/agent-proof.js';
 import { APP_ORIGIN, followLink, requestMagicLink, signIn } from '../auth-helpers.js';
 import { INTERNAL_TOKEN, makeApp, makeDeps } from '../helpers.js';
 
@@ -91,7 +92,12 @@ describe('QA account hardening', () => {
   it('lets a QA account add or invite no one, and gives it no passkey or paired device', async () => {
     const { app, deps, cookieFor, post } = await hardenedApp();
     const admin = await cookieFor('admin');
-    const added = await post('/api/v1/admin/users', admin, { email: 'new@example.com', role: 'player' });
+    const newAccount = { email: 'new@example.com', role: 'player' };
+    // The host's mint carries no agent proof, so people changes stop there; the QA guard holds even with proof.
+    expect((await post('/api/v1/admin/users', admin, newAccount)).status).toBe(401);
+    const session = deps.db.select().from(schema.session).get()!;
+    recordAgentProof(deps.db, session.id, session.userId);
+    const added = await post('/api/v1/admin/users', admin, newAccount);
     expect(added.status).toBe(403);
     expect(
       deps.db.select().from(schema.allowedUsers).where(eq(schema.allowedUsers.email, 'new@example.com')).all(),

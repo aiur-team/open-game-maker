@@ -210,7 +210,7 @@ describe('QA review fixtures (#859)', () => {
     };
     const { app, deps, internal, sync, qa } = await qaApp(undefined, daemon);
     const { body } = await session(internal);
-    await authorizeCreatorFixture(app, deps, body);
+    deps.config.instanceOwnerId = body.userId;
     const cookie = { cookie: `${body.cookie.name}=${body.cookie.value}` };
     const seeded = await internal('/internal/qa/review-fixtures', {
       method: 'POST',
@@ -333,7 +333,7 @@ describe('QA review fixtures (#859)', () => {
       (await app.request('/api/v1/me/commands', { headers: { cookie: `${body.cookie.name}=${body.cookie.value}` } }))
         .status,
     ).toBe(403);
-    await authorizeCreatorFixture(app, deps, body);
+    deps.config.instanceOwnerId = body.userId;
     const cookie = { cookie: `${body.cookie.name}=${body.cookie.value}` };
     const json = { ...cookie, 'content-type': 'application/json' };
 
@@ -411,7 +411,7 @@ describe('QA review fixtures (#859)', () => {
   it('clears every run, so a run that died midway leaves nothing ahead of the next', async () => {
     const { app, deps, internal } = await qaApp();
     const { body } = await session(internal);
-    await authorizeCreatorFixture(app, deps, body);
+    deps.config.instanceOwnerId = body.userId;
     const cookie = { cookie: `${body.cookie.name}=${body.cookie.value}` };
     for (const run of ['run-1', 'run-2'])
       await internal('/internal/qa/review-fixtures', { method: 'POST', body: JSON.stringify({ run, media: MEDIA }) });
@@ -428,7 +428,7 @@ describe('QA review fixtures (#859)', () => {
   it("keeps the deck's worker and ticket reads empty, not failed, for the repository-less QA game", async () => {
     const { app, deps, internal } = await qaApp();
     const { body } = await session(internal);
-    await authorizeCreatorFixture(app, deps, body);
+    deps.config.instanceOwnerId = body.userId;
     const cookie = { cookie: `${body.cookie.name}=${body.cookie.value}` };
     const workers = await app.request(`/api/v1/games/${body.gameId}/workers`, { headers: cookie });
     expect(workers.status).toBe(200);
@@ -462,7 +462,7 @@ describe('QA Energy budget probe', () => {
   it('exercises real admission routes, fences side effects and restores the QA budget', async () => {
     const { app, deps, internal } = await qaApp();
     const { body: qa } = await session(internal);
-    await authorizeCreatorFixture(app, deps, qa);
+    deps.config.instanceOwnerId = qa.userId;
     const assistantCreate = vi.fn().mockResolvedValue({ repo: 'qa/test', ticket: '1' });
     deps.registry.draftScopeAssistant = { create: assistantCreate, close: vi.fn(), transcript: vi.fn() };
     deps.db.insert(schema.weeklyJobBudgets).values({ email: QA_EMAIL, newGames: 3, edits: 4 }).run();

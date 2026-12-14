@@ -8,7 +8,7 @@ import { createApp as createGamesHost } from '../../games-host/src/server.js';
 import { setAllowedRole } from '../src/auth/allow-list.js';
 import { testedTrailerBuilds } from '../src/games/public-card.js';
 import { signIn } from './auth-helpers.js';
-import { INTERNAL_TOKEN, makeApp } from './helpers.js';
+import { makeApp } from './helpers.js';
 import { readOnlyQaCookie } from './qa/read-only-session.js';
 import { ids, insertBuild, now, setup } from './release-fixtures.js';
 
