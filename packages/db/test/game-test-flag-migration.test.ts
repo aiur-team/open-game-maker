@@ -39,11 +39,12 @@ it('flags the games QA accounts already own, and every one they make later', () 
     account('health', 'maker', 'qa-health');
     account('marked', 'player', 'u-admin');
     account('person', 'admin', 'env');
+    account('invited', 'player', 'u-admin:qa:run1');
     sqlite.prepare("INSERT INTO qa_users (email) VALUES ('marked@example.com')").run();
     // The stored QA creator stays one even if its allow-list row is re-added by an admin.
     account('stored', 'maker', 'u-admin');
     sqlite.prepare(`INSERT INTO app_meta (key, value) VALUES ('qa:review', '{"userId":"stored"}')`).run();
-    for (const owner of ['creator', 'health', 'marked', 'person', 'stored']) game(`old-${owner}`, owner);
+    for (const owner of ['creator', 'health', 'invited', 'marked', 'person', 'stored']) game(`old-${owner}`, owner);
 
     migrate({ sqlite });
     for (const owner of ['creator', 'person', 'stored']) game(`new-${owner}`, owner);
@@ -53,6 +54,7 @@ it('flags the games QA accounts already own, and every one they make later', () 
       'new-stored',
       'old-creator',
       'old-health',
+      'old-invited',
       'old-marked',
       'old-stored',
     ]);
