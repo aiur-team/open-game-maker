@@ -173,6 +173,7 @@ export function createGameRow(
   input: {
     ownerId: string;
     title: string;
+    newGameLogo?: NonNullable<GameRow['newGameLogo']>;
     repoVisibility: 'public' | 'private';
     repository?: { owner: string; name: string };
   },
@@ -183,6 +184,7 @@ export function createGameRow(
     id,
     ownerId: input.ownerId,
     title: input.title,
+    newGameLogo: input.newGameLogo,
     slug,
     // The registry records the folder the game's files live in. It stays fixed when the title (and slug) changes, so a
     // rename never moves the game's history.

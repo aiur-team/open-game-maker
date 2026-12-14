@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { StreamedChatMessage } from '../stream';
+import { GlassChatMessage } from '../../../components/glass';
 import { blobUrl } from '../../../lib/blob-url';
 
 export function MediaRow({ message }: { message: StreamedChatMessage }) {
@@ -35,5 +36,9 @@ export function MediaRow({ message }: { message: StreamedChatMessage }) {
 }
 
 function TextFallback({ message }: { message: StreamedChatMessage }) {
-  return message.text ? <p className="build-chat-row text agent">{message.text}</p> : null;
+  return message.text ? (
+    <GlassChatMessage tone="agent" className="build-chat-row text agent">
+      {message.text}
+    </GlassChatMessage>
+  ) : null;
 }

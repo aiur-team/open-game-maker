@@ -38,6 +38,52 @@ it('refreshes the shared projection after a card changes', async () => {
   }
 }, 30_000);
 
+it('refreshes when a tools pack omitted from catalog.json gets a valid manifest', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'catalog-cache-tools-'));
+  try {
+    cpSync(fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url)), root, {
+      recursive: true,
+    });
+    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon' }] }));
+    const source = join(root, 'packs', 'kenney-mini-dungeon');
+    const tools = join(root, 'packs', 'ogm-tools');
+    mkdirSync(join(tools, 'cards'), { recursive: true });
+    const collection = JSON.parse(readFileSync(join(source, 'collection.card.json'), 'utf8'));
+    collection.id = 't1:ogm-tools@2.0';
+    writeFileSync(join(tools, 'collection.card.json'), JSON.stringify(collection));
+    const card = JSON.parse(readFileSync(join(source, 'cards', 'character-orc.card.json'), 'utf8'));
+    Object.assign(card, {
+      id: 't1:ogm-tools/snow@2.0',
+      collection: collection.id,
+      kind: 'tool',
+      subkind: 'library',
+      legacy_metadata: true,
+    });
+    writeFileSync(join(tools, 'cards', 'snow.card.json'), JSON.stringify(card));
+    const manifest = join(tools, 'pack.json');
+    writeFileSync(manifest, 'null');
+
+    let clock = 0;
+    const now = vi.fn(() => clock);
+    const load = catalogCache(root, now);
+    expect((await load())?.packs.map(({ id }) => id)).not.toContain('ogm-tools');
+    clock = 6000;
+    await load();
+    await vi.waitFor(() => expect(now).toHaveBeenCalledTimes(3));
+
+    writeFileSync(manifest, JSON.stringify({ id: 'ogm-tools' }));
+    await vi.waitFor(
+      async () => {
+        clock += 6000;
+        expect((await load())?.assets.find(({ id }) => id === card.id)?.kind).toBe('tool');
+      },
+      { timeout: 10_000 },
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it('reports an unavailable catalogue when the configured library cannot be loaded', async () => {
   const root = mkdtempSync(join(tmpdir(), 'catalog-unavailable-'));
   try {

@@ -32,3 +32,18 @@ describe('ticket voice target', () => {
     );
   });
 });
+
+describe('executor voice target', () => {
+  // The Executor thread is the instance's one conversation: a target for any game would let voice reach it from a game.
+  it('names only the owner of the core thread', () => {
+    expect(VoiceTarget.parse({ kind: 'executor', game_id: 'core', creator_id: 'u' })).toEqual({
+      kind: 'executor',
+      game_id: 'core',
+      creator_id: 'u',
+    });
+    expect(VoiceTarget.safeParse({ kind: 'executor', game_id: 'g1', creator_id: 'u' }).success).toBe(false);
+    expect(BriefingPush.safeParse({ target_key: 'executor:u', observed_at: '2026-12-11T00:00:00.000Z' }).success).toBe(
+      true,
+    );
+  });
+});

@@ -73,6 +73,7 @@ function release(
       snapshotId: `snap_${seq}`,
       gitTag: `castle-game/v1.0.${seq}`,
       kind,
+      predecessorReleaseId: seq > 1 ? `rel_${seq - 1}` : null,
       changelogJson: '{}',
       publishedBy: ids.user,
       publishedAt,

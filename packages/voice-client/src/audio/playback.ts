@@ -37,7 +37,12 @@ export class PcmPlayer {
   private current: AudioBufferSourceNode | undefined;
   private readonly queue: PcmFrame[] = [];
 
-  constructor(private readonly contextFactory: ContextFactory = () => new AudioContext()) {}
+  constructor(
+    private readonly contextFactory: ContextFactory = () => new AudioContext(),
+    preparedContext?: AudioContext,
+  ) {
+    this.context = preparedContext;
+  }
 
   async unlock(): Promise<void> {
     preferPlaybackSession();

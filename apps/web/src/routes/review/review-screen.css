@@ -7,7 +7,7 @@
   --paper-2: var(--review-paper);
   --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--executor-chat-clearance, 0px);
   z-index: 40;
   display: flex;
   flex-direction: column;

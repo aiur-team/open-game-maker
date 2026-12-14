@@ -57,6 +57,8 @@ export async function captureSnapshot(input: {
   gameId: string;
   buildId: string;
   name: string;
+  omitThumbnail?: boolean;
+  signal?: AbortSignal;
   capture(): Promise<SaveData<unknown>>;
   sourceSnapshotId?: string;
   editorDesign?: DesignSnapshot;
@@ -64,7 +66,9 @@ export async function captureSnapshot(input: {
   snapshotPermit?: string;
   origin?: string;
 }): Promise<string> {
-  const save = await input.capture();
+  const save = { ...(await input.capture()) };
+  input.signal?.throwIfAborted();
+  if (input.omitThumbnail) delete save.thumbnail;
   const snapshot = await createPlaySnapshot(input.gameId, {
     buildId: input.buildId,
     name: input.name.trim().slice(0, 80) || 'Snapshot',

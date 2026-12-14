@@ -8,7 +8,7 @@ import { PcmPlayer } from '../src/audio/playback.js';
 // on Kevin's iPhone (#1325).
 function safariNavigator(type: string) {
   const audioSession = { type };
-  const tracks = [Object.assign(new EventTarget(), { enabled: true, stop: vi.fn(), readyState: 'live' })];
+  const tracks = [Object.assign(new EventTarget(), { enabled: true, muted: false, stop: vi.fn(), readyState: 'live' })];
   const getUserMedia = vi.fn(async () => {
     if (audioSession.type !== 'auto' && audioSession.type !== 'play-and-record') {
       throw new DOMException('AudioSession category is not compatible with audio capture.', 'InvalidStateError');
@@ -86,10 +86,38 @@ describe('capture audio session', () => {
   it('keeps recording while the voice reply plays, so the conversation can go on', async () => {
     const capture = await startCapture(() => undefined);
 
-    await new PcmPlayer(() => new FakeContext() as unknown as AudioContext).unlock();
+    const prepared = new FakeContext();
+    const contextFactory = vi.fn(() => new FakeContext() as unknown as AudioContext);
+    const player = new PcmPlayer(contextFactory, prepared as unknown as AudioContext);
+    await player.unlock();
 
     expect(nav.audioSession.type).toBe('play-and-record');
+    expect(contextFactory).not.toHaveBeenCalled();
+    player.close();
+    expect(prepared.close).toHaveBeenCalledOnce();
     capture.stop();
+  });
+
+  it('replaces an interrupted source after a reply while preserving the audio context and selected mute', async () => {
+    const capture = await startCapture(() => undefined);
+    const context = FakeContext.latest!;
+    await capture.recoverSource();
+    expect(nav.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+
+    nav.tracks[0]!.muted = true;
+    capture.setMuted(true);
+    const replacement = safariNavigator('play-and-record');
+    nav.mediaDevices.getUserMedia.mockImplementationOnce(replacement.mediaDevices.getUserMedia);
+    await capture.recoverSource();
+    expect(nav.mediaDevices.getUserMedia).toHaveBeenCalledTimes(2);
+    expect(nav.tracks[0]!.stop).toHaveBeenCalledOnce();
+    expect(replacement.tracks[0]!.enabled).toBe(false);
+    expect(FakeContext.latest).toBe(context);
+
+    capture.setMuted(false);
+    expect(replacement.tracks[0]!.enabled).toBe(true);
+    capture.stop();
+    expect(replacement.tracks[0]!.stop).toHaveBeenCalledOnce();
   });
 
   it('mutes the microphone track without ending the audio session', async () => {

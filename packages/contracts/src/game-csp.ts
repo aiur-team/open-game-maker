@@ -32,7 +32,7 @@ const LOADS: Record<string, string> = {
 };
 const LOADING_LINKS = /\b(?:stylesheet|preload|modulepreload|icon|manifest)\b/iu;
 
-function attributes(source: string): Map<string, string> {
+export function htmlAttributes(source: string): Map<string, string> {
   const result = new Map<string, string>();
   for (const [, name, raw] of source.matchAll(ATTRIBUTE)) {
     const value = raw === undefined ? '' : raw.replace(/^["']|["']$/gu, '');
@@ -56,8 +56,8 @@ export function cspProblemsInHtml(html: string, options: LoadOptions & { checkIn
   const bodiless = text.replace(
     /<(script|style)\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/\1\s*>/giu,
     (_match, tag: string, attrs: string, body: string) => {
-      const type = (attributes(attrs).get('type') ?? '').trim().toLowerCase();
-      if (tag.toLowerCase() === 'script' && !attributes(attrs).has('src') && JS_TYPES.has(type) && body.trim())
+      const type = (htmlAttributes(attrs).get('type') ?? '').trim().toLowerCase();
+      if (tag.toLowerCase() === 'script' && !htmlAttributes(attrs).has('src') && JS_TYPES.has(type) && body.trim())
         problems.push('an inline <script>');
       if (options.checkInlineStyles && tag.toLowerCase() === 'style') problems.push(...cspProblemsInCss(body, options));
       return `<${tag}${attrs}>`;
@@ -65,7 +65,7 @@ export function cspProblemsInHtml(html: string, options: LoadOptions & { checkIn
   );
   for (const [, rawTag, rawAttrs] of bodiless.matchAll(TAG)) {
     const tag = rawTag!.toLowerCase();
-    const attrs = attributes(rawAttrs!);
+    const attrs = htmlAttributes(rawAttrs!);
     const inlineStyle = attrs.get('style');
     if (options.checkInlineStyles && inlineStyle) {
       const css = inlineStyle.replace(/&(?:quot|#0*34|#x0*22);/giu, '"').replace(/&(?:apos|#0*39|#x0*27);/giu, "'");

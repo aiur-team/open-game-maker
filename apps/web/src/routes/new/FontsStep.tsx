@@ -2,7 +2,16 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ScopeChoices } from '@ogm/contracts';
 
-import { CatalogueSearch, GlassButton, GlassFontPreview, GlassFontTile } from '../../components/glass';
+import {
+  CatalogueChip,
+  CatalogueIcon,
+  CatalogueSearch,
+  GlassButton,
+  GlassFontPreview,
+  GlassFontStyles,
+  GlassFontTile,
+  GlassSegmented,
+} from '../../components/glass';
 import { assetLicence } from '../catalogue/licence';
 import {
   changeFontStyle,
@@ -19,6 +28,10 @@ import './fonts-step.css';
 
 type FontChoices = NonNullable<ScopeChoices['fonts']>;
 type Slot = 'title' | 'gameText';
+const fontSlots = [
+  { value: 'title', label: 'Title' },
+  { value: 'gameText', label: 'Game text' },
+] as const;
 const categories = ['serif', 'sans', 'display', 'pixel', 'handwritten', 'blackletter', 'monospace'];
 
 export function FontsStep({
@@ -38,6 +51,7 @@ export function FontsStep({
   onChange(value: FontChoices): void;
   onFontProvenance?(asset: FontAsset): void;
 }) {
+  const [activeSlot, setActiveSlot] = useState<Slot>('title');
   const fonts = useQuery({
     queryKey: ['catalog', 'fonts', allowAiGenerated],
     queryFn: ({ signal }) => fetchFontAssets(signal, allowAiGenerated),
@@ -53,7 +67,6 @@ export function FontsStep({
   return (
     <div className="new-fonts">
       <GlassFontPreview
-        appearance="new-game"
         title={title}
         subtitle={subtitle}
         image={background}
@@ -61,29 +74,41 @@ export function FontsStep({
         subtitleStyle={fontStyle(textFamily, value.gameText)}
       />
       {fonts.isPending ? (
-        <p>Loading fonts…</p>
+        <p role="status">Loading fonts…</p>
       ) : fonts.isError ? (
         <p role="alert">
           Fonts are unavailable. <GlassButton onClick={() => void fonts.refetch()}>Retry</GlassButton>
         </p>
       ) : groups.length === 0 ? (
-        <p>No usable fonts are available.</p>
+        <p role="status">No usable fonts are available.</p>
       ) : (
-        <div className="new-font-sections">
-          {(['title', 'gameText'] as const).map((slot) => (
-            <FontSection
-              key={slot}
-              slot={slot}
-              sample={slot === 'title' ? title : subtitle}
-              groups={groups}
-              value={value[slot]}
-              onChange={(choice) => {
-                const face = fonts.data?.find(({ id }) => id === choice.assetId);
-                if (face) onFontProvenance?.(face);
-                onChange({ ...value, [slot]: choice });
-              }}
+        <div className="new-font-browser">
+          <div className="new-font-slot-control">
+            <GlassSegmented
+              label="Font to edit"
+              value={activeSlot}
+              options={fontSlots}
+              onValueChange={(slot) => setActiveSlot(slot === 'gameText' ? 'gameText' : 'title')}
             />
-          ))}
+          </div>
+          <div className="new-font-sections">
+            {fontSlots.map(({ value: slot, label }) => (
+              <FontSection
+                key={slot}
+                slot={slot}
+                label={label}
+                active={slot === activeSlot}
+                sample={slot === 'title' ? title : subtitle}
+                groups={groups}
+                value={value[slot]}
+                onChange={(choice) => {
+                  const face = fonts.data?.find(({ id }) => id === choice.assetId);
+                  if (face) onFontProvenance?.(face);
+                  onChange({ ...value, [slot]: choice });
+                }}
+              />
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -92,12 +117,16 @@ export function FontsStep({
 
 function FontSection({
   slot,
+  label,
+  active,
   sample,
   groups,
   value,
   onChange,
 }: {
   slot: Slot;
+  label: string;
+  active: boolean;
   sample: string;
   groups: FontGroup[];
   value?: FontSelection;
@@ -105,40 +134,39 @@ function FontSection({
 }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>();
-  const label = slot === 'title' ? 'Title' : 'Game text';
   const group = groups.find(({ faces }) => faces.some(({ id }) => id === value?.assetId));
-  const setStyle = (patch: Partial<Pick<FontSelection, 'bold' | 'italic'>>) => {
-    if (!group || !value) return;
-    const next = changeFontStyle(group, value, patch);
-    if (next) onChange(next);
-  };
+  const boldChoice = group && value && changeFontStyle(group, value, { bold: !value.bold });
+  const italicChoice = group && value && changeFontStyle(group, value, { italic: !value.italic });
   const filtered = filterFontGroups(groups, query, category);
+  const showBold =
+    slot === 'gameText' || !value || Boolean(group && filtered.includes(group) && (value.bold || boldChoice));
   return (
-    <section className="new-font-section" aria-label={`${label} font`}>
-      <div className="new-font-label">
-        {label}
-        <span className="new-font-styles" role="group" aria-label={`${label} font style`}>
-          <GlassButton
-            aria-label={`Bold ${label}`}
-            aria-pressed={value?.bold ?? false}
-            disabled={!group || !value || !changeFontStyle(group, value, { bold: !value.bold })}
-            onClick={() => setStyle({ bold: !value?.bold })}
-          >
-            <b>B</b>
-          </GlassButton>
-          {slot === 'gameText' && (
-            <GlassButton
-              aria-label={`Italic ${label}`}
-              aria-pressed={value?.italic ?? false}
-              disabled={!group || !value || !changeFontStyle(group, value, { italic: !value.italic })}
-              onClick={() => setStyle({ italic: !value?.italic })}
-            >
-              <i>I</i>
-            </GlassButton>
-          )}
+    <section className="new-font-section" data-active={active} aria-label={`${label} font`}>
+      <div className="new-font-label" data-has-styles={showBold}>
+        <span className="new-font-label-text">
+          <CatalogueIcon name={slot === 'title' ? 'fontTitle' : 'fontText'} size={14} />
+          {label}
         </span>
+        {showBold && (
+          <GlassFontStyles
+            label={label}
+            bold={{
+              pressed: value?.bold ?? false,
+              onClick: boldChoice && (() => onChange(boldChoice)),
+            }}
+            italic={
+              slot === 'gameText'
+                ? {
+                    pressed: value?.italic ?? false,
+                    onClick: italicChoice && (() => onChange(italicChoice)),
+                  }
+                : undefined
+            }
+          />
+        )}
       </div>
       <CatalogueSearch
+        clearLabel={`Clear ${label.toLowerCase()} font search`}
         searchLabel={`Search ${label.toLowerCase()} fonts`}
         dictateLabel={`Dictate ${label.toLowerCase()} font search`}
         value={query}
@@ -146,13 +174,14 @@ function FontSection({
       />
       <div className="new-font-categories" role="group" aria-label={`Filter ${label.toLowerCase()} fonts`}>
         {categories.map((item) => (
-          <GlassButton
+          <CatalogueChip
             key={item}
-            aria-pressed={category === item}
+            selected={category === item}
+            outlined
             onClick={() => setCategory(category === item ? undefined : item)}
           >
-            {item}
-          </GlassButton>
+            {capitalize(item)}
+          </CatalogueChip>
         ))}
       </div>
       {filtered.length ? (
@@ -162,16 +191,13 @@ function FontSection({
               key={item.key}
               group={item}
               sample={sample}
-              selected={group?.key === item.key}
-              onSelect={() => {
-                const choice = selectFontGroup(item);
-                if (choice) onChange(choice);
-              }}
+              selection={group?.key === item.key ? value : undefined}
+              onSelect={onChange}
             />
           ))}
         </div>
       ) : (
-        <p>No fonts match this search.</p>
+        <p role="status">No fonts match this search.</p>
       )}
     </section>
   );
@@ -180,30 +206,37 @@ function FontSection({
 function FontTile({
   group,
   sample,
-  selected,
+  selection,
   onSelect,
 }: {
   group: FontGroup;
   sample: string;
-  selected: boolean;
-  onSelect(): void;
+  selection?: FontSelection;
+  onSelect(choice: FontSelection): void;
 }) {
-  const choice = selectFontGroup(group);
+  const choice = selection ?? selectFontGroup(group);
   const face: FontAsset | undefined = group.faces.find(({ id }) => id === choice?.assetId);
   const family = useFontPreview(face?.previews.source, fontWeightRange(face), fontFaceStyle(face));
+  const licence = face && assetLicence(face);
+  const openFontLicense = face && /^(?:SIL-)?OFL(?:-|$)/i.test(face.license);
   return (
     <GlassFontTile
-      appearance="new-game"
       name={group.family}
       sample={sample}
       sampleStyle={fontStyle(family, choice)}
-      detail={group.categories[0] ?? group.pack.title}
-      licence={face && assetLicence(face)}
-      openFontLicense={face && /^(?:SIL-)?OFL(?:-|$)/i.test(face.license)}
-      selected={selected}
-      onSelect={onSelect}
+      detail={group.categories[0] ? capitalize(group.categories[0]) : group.pack.title}
+      licence={licence === 'In-game' && openFontLicense ? 'OFL' : licence}
+      openFontLicense={openFontLicense}
+      selected={Boolean(selection)}
+      onSelect={() => {
+        if (choice) onSelect(choice);
+      }}
     />
   );
+}
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 function fontWeightRange(face: FontAsset | undefined): string {

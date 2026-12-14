@@ -142,19 +142,6 @@
   font: 800 20px var(--display);
 }
 
-.room-invite-control output {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 12;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  padding: 4px 8px;
-  background: var(--paper);
-  color: var(--ink);
-  font: 700 12px var(--body);
-}
-
 .room-badge-wrap .members-popover {
   inset: calc(100% + 8px) 0 auto auto;
   z-index: 12;
@@ -253,6 +240,27 @@
 .room-phase-card h2 {
   margin-top: 0;
   font-family: var(--display);
+}
+
+.room-lobby {
+  align-items: safe center;
+  overflow-y: auto;
+}
+
+.room-lobby-players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.room-lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .game-frame {

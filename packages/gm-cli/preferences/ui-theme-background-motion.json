@@ -1,0 +1,16 @@
+{
+  "id": "ui-theme-background-motion",
+  "date": "2026-12-11",
+  "quote": "id like both dark and light background colors to slowly animate, move around, and change color over time between different beautiful gradients. dark may already a little.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2489#issuecomment-7636919332",
+  "scope": "role:ui",
+  "topic": "ui-theme-background-motion",
+  "value": "slow-gradient-drift-and-crossfade",
+  "owner_ticket": 2489,
+  "compatible_with": ["ui-theme-backgrounds"],
+  "check": {
+    "kind": "review-only",
+    "reason": "A browser test checks gradient animation and reduced motion. A reviewer must judge the colours and pacing."
+  },
+  "status": "active"
+}

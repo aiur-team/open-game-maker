@@ -9,7 +9,7 @@ import { notifyExecutor } from '../design-decisions/notify.js';
 import { isDesignJob, latestForCommand, tryRecordDesignDecision } from '../design-decisions/store.js';
 import { reviewDecisionFields, reviewProblem } from '../reviews/review-answer.js';
 import { jobTitle, tryRecordReview } from '../reviews/store.js';
-import { answeredOption, statusOf } from './correlate.js';
+import { answeredOption, answeredVersion, nativeDraftChoicePatch, statusOf } from './correlate.js';
 import { correctAnswer } from './correction.js';
 import { commandRuntime } from './runtime.js';
 
@@ -31,6 +31,7 @@ export type AnswerInput = {
   job: ChatJob;
   row: ChatRow;
   optionId: string;
+  expectedVersion?: number;
   source: AnswerSource;
   // A review deck's like/dislike map, when the Command's options carry media. Validated against the Command before
   // anything is answered, so a client cannot name a card the Command does not have.
@@ -42,10 +43,11 @@ export type AnswerInput = {
   now?: () => Date;
 };
 
-function winnerPatch(decision: Decision) {
+function winnerPatch(decision: Decision, row: ChatRow, command: StoredCommand) {
   const status = statusOf(decision);
   const optionId = answeredOption(decision);
   return {
+    ...nativeDraftChoicePatch(decision, row, command),
     version: decision.version,
     status,
     ...(optionId === undefined ? {} : { option_id: optionId }),
@@ -64,12 +66,19 @@ function rationale(
   return review === undefined ? chose : `${chose}. ${review}`;
 }
 
-async function writeInbox(deps: AppDeps, job: ChatJob, command: StoredCommand, row: ChatRow, optionId: string) {
+async function writeInbox(
+  deps: AppDeps,
+  job: ChatJob,
+  command: StoredCommand,
+  row: ChatRow,
+  optionId: string | undefined,
+  status: 'answered' | 'moot' = 'answered',
+) {
   await commandRuntime(deps).inbox.write(job.jobId, {
     command_id: command.command_id ?? row.id,
     decision_id: command.decision_id,
-    option_id: optionId,
-    status: 'answered',
+    ...(optionId === undefined ? {} : { option_id: optionId }),
+    status,
     at: new Date().toISOString(),
   });
 }
@@ -179,6 +188,11 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
   if (command === null || command.decision_id === '' || command.version === undefined || job.aiur === null) {
     return { kind: 'not_linked' };
   }
+  const draft = job.jobId.startsWith('draft:');
+  const answerVersion = draft && command.status === 'answered' ? command.answer_version : undefined;
+  if (input.expectedVersion !== undefined && input.expectedVersion !== (answerVersion ?? command.version)) {
+    return { kind: 'conflict', status: command.status === 'open' ? 'open' : 'answered' };
+  }
   const option = command.options.find(({ id }) => id === optionId);
   if (!option) return { kind: 'invalid_option' };
   const review = input.review;
@@ -193,9 +207,9 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
   if (command.status === 'answered') {
     // The same answer again — a double click or a retry — is the answer already standing, not a conflict. A corrected
     // answer stands in place of aiur's.
-    const standing = command.corrected_option_id ?? command.option_id;
+    const standing = draft ? command.option_id : (command.corrected_option_id ?? command.option_id);
     if (standing === optionId) return { kind: 'answered', decisionId: command.decision_id, optionId };
-    if (command.option_id === undefined) return { kind: 'conflict', status: 'answered' };
+    if (draft || command.option_id === undefined) return { kind: 'conflict', status: 'answered' };
     if (!design) {
       const job = input.job as typeof input.job & { aiur: NonNullable<typeof input.job.aiur> };
       if (!(await correctAnswer(deps, job, row, command, optionId))) return { kind: 'client_unavailable' };
@@ -225,8 +239,9 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
 
   try {
     let decided: Decision;
-    // A verdict review (it carries Re-review) must be the creator's own answer, or the round's verdict sync ignores it.
-    if (review?.reReview !== undefined && input.creatorId && job.aiur.ticket) {
+    let confirmedDraftRevision = false;
+    // Draft choices and verdict reviews use the creator grant so Aiur can accept decisions that require a human.
+    if (input.creatorId && job.aiur.ticket) {
       if (!client.answerAsCreator) return { kind: 'client_unavailable' };
       await client.answerAsCreator(command.decision_id, {
         ticket: job.aiur.ticket,
@@ -237,6 +252,26 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
         ...(fields ? { response: fields.response } : { option: optionId }),
       });
       decided = await client.decision(command.decision_id);
+      const winner = winnerPatch(decided, row, command);
+      const acceptedVersion = draft && fields === undefined ? answeredVersion(decided) : undefined;
+      confirmedDraftRevision = acceptedVersion === (input.expectedVersion ?? command.version);
+      const visibleChoiceChanged =
+        input.expectedVersion !== undefined &&
+        (decided.question !== command.question ||
+          decided.options.find(({ id }) => id === optionId)?.label !== option.label);
+      // The scoped API can return HTTP 200 for stale, withdrawn or already answered commands.
+      // A plain choice must match the stored answer. Custom reviews carry their choice in the review payload.
+      if (
+        fields === undefined &&
+        (winner.status !== 'answered' ||
+          winner.option_id !== optionId ||
+          (acceptedVersion === undefined ? visibleChoiceChanged : !confirmedDraftRevision))
+      ) {
+        if (winner.status !== 'open') await writeInbox(deps, job, command, row, winner.option_id, winner.status);
+        updateCommand(deps.sqlite, row.id, winner);
+        getChatRuntime(deps).hub.publish(job.jobId);
+        return { kind: 'conflict', status: winner.status === 'open' ? 'open' : 'answered' };
+      }
     } else {
       decided = await client.decide(command.decision_id, {
         option: optionId,
@@ -257,10 +292,20 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
     }
 
     const patch = {
-      ...winnerPatch(decided),
+      ...winnerPatch(decided, row, command),
+      // A poll may have refreshed the row after submission. Retain the options the creator actually answered.
+      ...(confirmedDraftRevision
+        ? {
+            question: command.question,
+            options: command.options,
+            recommend: command.recommend,
+            choice_kind: command.choice_kind,
+          }
+        : {}),
       status: 'answered' as const,
       option_id: optionId,
       answer_origin: input.source,
+      ...(draft ? { answer_version: command.version } : {}),
       ...(review === undefined ? {} : { review }),
     };
     await writeInbox(deps, job, command, row, optionId);
@@ -272,13 +317,13 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
   } catch (error) {
     if (!(error instanceof AiurHttpError) || error.status !== 409) throw error;
     const winner = await client.decision(command.decision_id);
-    const patch = winnerPatch(winner);
+    const patch = winnerPatch(winner, row, command);
     if (patch.status === 'open') {
       updateCommand(deps.sqlite, row.id, patch);
       getChatRuntime(deps).hub.publish(job.jobId);
       return { kind: 'conflict', status: 'open' };
     }
-    await writeInbox(deps, job, { ...command, option_id: patch.option_id ?? '' }, row, patch.option_id ?? '');
+    await writeInbox(deps, job, command, row, patch.option_id, patch.status);
     updateCommand(deps.sqlite, row.id, patch);
     getChatRuntime(deps).hub.publish(job.jobId);
     // Someone answered first. Their answer stands, unless this is a design decision the player answered after the

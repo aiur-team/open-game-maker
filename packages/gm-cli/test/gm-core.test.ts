@@ -22,7 +22,7 @@ describe('gm skill pack', () => {
       .replace(/<!-- preferences:start -->[\s\S]*?<!-- preferences:end -->/, '')
       .trimEnd()
       .split('\n');
-    expect(routing.length).toBeLessThanOrEqual(120);
+    expect(routing.length).toBeLessThanOrEqual(122); /* 12-14: +2 rows for the pixel bake-off skills Kevin kept */
     for (const name of firstParty) expect(text).toContain(`| ${name} |`);
     for (const activity of [
       'asset_pipeline',

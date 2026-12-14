@@ -26,6 +26,8 @@ export const apiEnvSpec = {
   OGM_BLOB_PUT_MAX_BYTES: { kind: 'int', default: '67108864' },
   OGM_DATA_DIR: { kind: 'path' },
   OGM_GAMES_ROOT: { kind: 'path', required: false },
+  OGM_NEW_GAME_LOGO_WORKSPACE: { kind: 'path', required: false },
+  OGM_ASSETS_ROOT: { kind: 'path', required: false },
   OGM_GAMES_ORIGIN: { kind: 'url' },
   OGM_INTERNAL_TOKEN: { kind: 'secret' },
   OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret', required: false },

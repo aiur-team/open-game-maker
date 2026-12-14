@@ -116,6 +116,10 @@
             "job_id": {
               "type": "string",
               "minLength": 1
+            },
+            "branch_id": {
+              "type": "string",
+              "const": "main"
             }
           },
           "required": [
@@ -157,8 +161,119 @@
             "creator_id"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "executor"
+            },
+            "game_id": {
+              "type": "string",
+              "const": "core"
+            },
+            "creator_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "session_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "kind",
+            "game_id",
+            "creator_id"
+          ],
+          "additionalProperties": false
         }
       ]
+    },
+    "executor_point": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "type": "object",
+          "properties": {
+            "screen": {
+              "type": "string",
+              "maxLength": 300,
+              "pattern": "^\\/[^[\\]\\r\\n]*$"
+            },
+            "element": {
+              "type": "object",
+              "properties": {
+                "component": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[^[\\]\\r\\n]+$"
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^[^[\\]\\r\\n]+$"
+                },
+                "viewport": {
+                  "type": "string",
+                  "pattern": "^\\d{2,5}x\\d{2,5}@\\d(?:\\.\\d{1,2})?x$"
+                },
+                "build": {
+                  "type": "string",
+                  "pattern": "^[\\w.-]{1,64}$"
+                }
+              },
+              "required": [
+                "component",
+                "viewport",
+                "build"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "screen",
+            "element"
+          ],
+          "additionalProperties": false
+        },
+        "attachment": {
+          "type": "object",
+          "properties": {
+            "upload_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "kind": {
+              "type": "string",
+              "const": "screenshot"
+            },
+            "mime_type": {
+              "type": "string",
+              "enum": [
+                "image/webp",
+                "image/png"
+              ]
+            }
+          },
+          "required": [
+            "upload_id",
+            "kind",
+            "mime_type"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "context"
+      ],
+      "additionalProperties": false
+    },
+    "executor_resume": {
+      "type": "boolean",
+      "const": true
     }
   },
   "required": [

@@ -1,0 +1,15 @@
+{
+  "id": "chat-microphone-modes",
+  "date": "2026-12-11",
+  "quote": "the two way chat should be a selection once the user clicks mic, so remove the chat bubble.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2490#issuecomment-7636796586",
+  "scope": "role:ui",
+  "topic": "chat-microphone-modes",
+  "value": "choose-voice-mode-from-mic",
+  "owner_ticket": 2490,
+  "check": {
+    "kind": "review-only",
+    "reason": "The shared AiurComposer tests cover the microphone choice. Review new app conversations for use of the shared composer."
+  },
+  "status": "active"
+}

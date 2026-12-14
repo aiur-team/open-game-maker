@@ -18,6 +18,8 @@ export function rejectionAction(rejection: JoinRejection): RejectionAction {
       return { message: 'The game was updated', label: 'Reload', reload: true };
     case 'SEAT_TAKEN':
       return { message: 'That seat is taken', label: 'Back to games', reload: false };
+    case 'ROOM_ENDED':
+      return { message: 'Room ended', label: 'Back to games', reload: false };
     case 'GRANT_INVALID':
     case 'GRANT_EXPIRED':
     case 'GRANT_REVOKED':

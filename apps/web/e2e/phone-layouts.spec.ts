@@ -98,7 +98,7 @@ for (const [device, viewport] of Object.entries(landscapes)) {
         return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
       }),
     ).toBe(true);
-    await expect(spotlight.getByRole('button', { name: 'Play Goblin Cellar' })).toBeInViewport({ ratio: 1 });
+    await expect(spotlight.getByRole('button', { name: 'Play', exact: true })).toBeInViewport({ ratio: 1 });
     if (viewport.height < 600) {
       // Kevin, approved 2026-12-01: on a phone held sideways the opened game fills the screen, details on the left,
       // cover on the right. The menu stays reachable over it ("make menu accessible from game select").
@@ -132,6 +132,26 @@ for (const [device, viewport] of Object.entries(landscapes)) {
     await expect(page.getByRole('button', { name: /^Which character voices/ })).toBeVisible();
   });
 }
+
+test('keeps the landscape game Play button clear of the pinned Executor chat', async ({ page }) => {
+  await mockGamesRoutes(page);
+  await page.route('**/api/v1/me/executor/thread', (route) =>
+    route.fulfill({ json: { conversation_id: 'conv', can_send: true } }),
+  );
+  await page.route('**/api/v1/me/executor/thread/messages?**', (route) =>
+    route.fulfill({ json: { messages: [], next_after: 0, queued: [] } }),
+  );
+  await page.setViewportSize(landscapes.iPad);
+  await page.goto('/all?spotlight=g_2', { waitUntil: 'domcontentloaded' });
+  const bar = page.locator('.executor-chat-bar');
+  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  await expect(bar).toBeVisible();
+  for (const viewport of [landscapes.iPad, { width: 1280, height: 800 }, landscapes['844 phone']]) {
+    await page.setViewportSize(viewport);
+    await play.click({ trial: true });
+    await expectApart(play, bar);
+  }
+});
 
 async function expectApart(a: Locator, b: Locator) {
   const [x, y] = [(await a.boundingBox())!, (await b.boundingBox())!];

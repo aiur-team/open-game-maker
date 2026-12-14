@@ -75,7 +75,7 @@ describe('shared design tokens', () => {
       /\.versioning-dialog-error\s*{[^}]*color: var\(--text-danger\)/,
     );
     expect(readFileSync(resolve(sourceRoot, 'routes/title/TitleScreen.tsx'), 'utf8')).toMatch(
-      /<GlassButton ref=\{ref\} tone="go" size="lg" block className=\{className\}/,
+      /<GlassButton\b[^>]*\btone="go"[^>]*\bcompactLandscape\b/,
     );
     expect(readFileSync(resolve(process.cwd(), 'title-town/index.html'), 'utf8')).toContain('background:#1d2021');
     expect(JSON.parse(readFileSync(resolve(process.cwd(), 'public/site.webmanifest'), 'utf8'))).toMatchObject({
@@ -88,8 +88,10 @@ describe('shared design tokens', () => {
     expect(stripTypeScriptComments('fixture.tsx', source)).not.toContain('#000');
   }, 60_000);
 
-  it('meets WCAG AA for the shared text and primary-action pairs', () => {
-    const tokens = parseColors(readFileSync(tokenPath, 'utf8'));
+  it('meets WCAG AA for the base theme’s shared text and primary-action pairs', () => {
+    const base = readFileSync(tokenPath, 'utf8').match(/^:root\s*\{([^}]+)\}/)?.[1];
+    expect(base).toBeDefined();
+    const tokens = parseColors(base!);
 
     expect(tokens.get('--action-primary')).toBe('#94d742');
     expectContrast(tokens, '--text', '--surface-page');

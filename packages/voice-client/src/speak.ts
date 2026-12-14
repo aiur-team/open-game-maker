@@ -5,6 +5,7 @@ export interface SpeakOptions {
   rate?: number;
   onSentence?: (index: number, sentence: string) => void;
   onEnd?: () => void;
+  onError?: (code: string) => void;
 }
 
 export interface SpeakHandle {
@@ -18,6 +19,18 @@ export function isSpeechSupported(): boolean {
 }
 
 export const isSupported = isSpeechSupported;
+
+/** On iOS the first invocation must run inside the tap that starts voice. */
+export function unlockSpeech(): void {
+  if (!isSpeechSupported()) return;
+  try {
+    const utterance = new SpeechSynthesisUtterance('.');
+    utterance.volume = 0;
+    speechSynthesis.speak(utterance);
+  } catch {
+    // A browser without an available voice can still show the conversation.
+  }
+}
 
 export function speak(text: string, options: SpeakOptions = {}): SpeakHandle {
   const sentences = splitSentences(text);
@@ -40,7 +53,9 @@ export function speak(text: string, options: SpeakOptions = {}): SpeakHandle {
       index += 1;
       next();
     };
-    utterance.onerror = () => {
+    utterance.onerror = ({ error }) => {
+      if (cancelled) return;
+      options.onError?.(error);
       index += 1;
       next();
     };
@@ -51,7 +66,9 @@ export function speak(text: string, options: SpeakOptions = {}): SpeakHandle {
     next();
   } else {
     queueMicrotask(() => {
-      if (!cancelled) options.onEnd?.();
+      if (cancelled) return;
+      if (sentences.length > 0) options.onError?.('unsupported');
+      options.onEnd?.();
     });
   }
 

@@ -421,7 +421,7 @@ test('a prototype card shows the play link, the clip, works now, limitations and
   const api = await install(page);
   const dialog = await openReviewDeck(page, 20_000, 'Moon gate prototype');
   const card = dialog.getByRole('region', { name: 'Review for ticket 215' });
-  await expect(card.getByRole('link', { name: 'Play this build' })).toHaveAttribute(
+  await expect(card.getByRole('link', { name: 'Play', exact: true })).toHaveAttribute(
     'href',
     `/g/${gameId}?mode=edit&build=b_proto`,
   );
@@ -461,7 +461,7 @@ test("Play this build opens that build in the game's editor without leaving the 
   const dialog = await openReviewDeck(page, 20_000, 'Moon gate prototype');
   const card = dialog.getByRole('region', { name: 'Review for ticket 215' });
   const appOrigin = new URL(page.url()).origin;
-  await card.getByRole('link', { name: 'Play this build' }).tap();
+  await card.getByRole('link', { name: 'Play', exact: true }).tap();
   await expect(page).toHaveURL(`${appOrigin}/g/${gameId}?mode=edit&build=b_proto`);
   await expect(page.getByRole('dialog', { name: 'Needs Review' })).toHaveCount(0);
   expect(context.pages()).toHaveLength(1);

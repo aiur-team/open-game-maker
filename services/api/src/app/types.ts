@@ -44,6 +44,8 @@ export interface AppDeps {
     pcCoreRepo?: { owner: string; name: string };
     instanceOwnerId?: string;
     gamesRoot: string;
+    newGameLogoWorkspace?: string;
+    assetsRoot?: string;
     // Off until #1505 ships private releases and their backfill: the game's tested main build is its playable build.
     artifactReleaseGate?: boolean;
     gameReleaseCheck?: boolean;

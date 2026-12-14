@@ -1,3 +1,7 @@
+.composer-asset-drawer-scrim.ogm-glass-scrim {
+  z-index: calc(var(--ogm-component-overlay-z) + 1);
+}
+
 .composer-asset-drawer.ogm-bottom {
   width: min(100%, 720px);
   height: min(690px, calc(100dvh - 20px));

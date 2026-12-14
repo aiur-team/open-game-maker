@@ -7,9 +7,9 @@ import { jobBucket, workerBucket } from '../../../routes/activity/useActivityGam
 import { workRows, type WorkState } from '../model';
 
 /** The game's work, one row per ticket; a ticket waiting for review needs the creator. */
-export function useActivity(gameId: string) {
+export function useActivity(gameId: string, enabled = true) {
   const session = useSession().data;
-  const creatorId = session?.user.id;
+  const creatorId = enabled ? session?.user.id : undefined;
   const { commands } = useCreatorCommands(creatorId, session?.session?.id);
   const waiting = new Set(
     commands
@@ -17,7 +17,7 @@ export function useActivity(gameId: string) {
       .flatMap((command) => (command.ticket ? [command.ticket] : [])),
   );
   const { workers, loading, error } = useWorkers([{ id: gameId }], undefined, creatorId);
-  const { jobs } = useMyJobs();
+  const { jobs } = useMyJobs(enabled);
   const review = workers.filter((worker) => worker.state === 'human-review');
   const rows = [
     ...review.map((worker) => ({

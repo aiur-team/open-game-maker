@@ -33,7 +33,8 @@ it('mounts the checked build with every playable scenario parameter', async () =
   mocks.api.mockResolvedValue({ buildId: 'build-1', rev: 2, doc: {} });
   open('build=build-1&branch=main&rev=2&p.scenario=town%2Flantern-dusk&p.speed=slow&p.lead_in=start');
   const play = await screen.findByRole('button', { name: 'Play' });
-  expect(play).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+  expect(play).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
+  expect(play).not.toHaveTextContent(/\S/);
   await waitFor(() => expect(play).toBeEnabled());
   fireEvent.click(play);
   await waitFor(() =>

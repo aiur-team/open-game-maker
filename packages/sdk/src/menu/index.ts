@@ -5,7 +5,9 @@ import { createCanvasRenderer } from './canvas.js';
 import { createDomItemsRenderer, createDomRenderer, installDomFocusStyle } from './dom.js';
 import {
   hasMenuControlInputs,
+  menuInputHeld,
   onMenuFrame,
+  onMenuInputHold,
   setBackScreen,
   type ActionKinds,
   type MenuBindings,
@@ -257,7 +259,7 @@ function apply(key: string, next: Edge, act: boolean, ignore?: (press: MenuPress
   const previous = edges.get(key) ?? { confirm: false, back: false, direction: null };
   edges.set(key, next);
   const menu = stack.at(-1);
-  if (!menu || !act) return;
+  if (!menu || !act || menuInputHeld()) return;
   // One action per sample: a press may close this menu or open another, which must not take the rest.
   let press: MenuPress | undefined;
   if (next.confirm && !previous.confirm && !ignore?.('confirm')) press = 'confirm';
@@ -377,7 +379,7 @@ function pollPads(act: boolean): void {
   while (index >= 0 && !stack[index]?.dom) index--;
   const browserLayer = stack[index];
   if (browserLayer) getGamepads = browserLayer.options.getGamepads ?? readBrowserGamepads;
-  const focused = document.hasFocus();
+  const focused = document.hasFocus() && !menuInputHeld();
   // Pads are unreadable without focus; the first read after gaining it only notes what is already held.
   if (!padsFocused) act = false;
   padsFocused = focused;
@@ -446,6 +448,11 @@ const KEY_DIRECTIONS: Record<string, MenuDirection> = {
   ArrowLeft: 'left',
   ArrowRight: 'right',
 };
+const directionKeysDown = new Set<string>();
+const resetInputFocus = () => {
+  directionKeysDown.clear();
+  padsFocused = false;
+};
 
 function typing(target: EventTarget | null): boolean {
   return (
@@ -456,6 +463,12 @@ function typing(target: EventTarget | null): boolean {
 function onKeyDown(event: KeyboardEvent): void {
   const menu = stack.at(-1);
   if (!menu) return;
+  const confirm = event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space';
+  const direction = KEY_DIRECTIONS[event.code];
+  if (menuInputHeld()) {
+    if (confirm || direction || event.code === 'Escape') event.preventDefault();
+    return;
+  }
   if (event.code === 'Escape') {
     if (!menu.dom || !menu.options.onBack) return;
     event.preventDefault();
@@ -463,11 +476,12 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
   if (typing(event.target)) return;
-  const direction = KEY_DIRECTIONS[event.code];
   if (direction && menu.dom) {
     event.preventDefault();
+    if (event.repeat && !directionKeysDown.has(event.code)) return;
+    directionKeysDown.add(event.code);
     menu.move(direction);
-  } else if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {
+  } else if (confirm) {
     // Stop the native click, including on a legacy DOM button still focused under a Canvas menu.
     event.preventDefault();
     if (menu.dom && !event.repeat) menu.confirm();
@@ -475,11 +489,14 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function onKeyUp(event: KeyboardEvent): void {
+  directionKeysDown.delete(event.code);
   if (stack.length && event.code === 'Space' && !typing(event.target)) event.preventDefault();
 }
 
 function installDomInput(): void {
   installDomFocusStyle();
+  window.addEventListener('blur', resetInputFocus);
+  const stopInputHold = onMenuInputHold(resetInputFocus);
   // Pads are only read while a menu is open: take their held state first, so a held A does not press this menu.
   padsFocused = false;
   pollPads(false);
@@ -497,6 +514,9 @@ function installDomInput(): void {
     running = false;
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
+    window.removeEventListener('blur', resetInputFocus);
+    stopInputHold();
+    resetInputFocus();
     cancelAnimationFrame(handle);
     getGamepads = readBrowserGamepads;
     browserPadConnected = false;

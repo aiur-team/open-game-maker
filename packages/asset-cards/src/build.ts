@@ -1,5 +1,5 @@
-import { mkdir, readFile, readdir, realpath, rename, stat, unlink, utimes } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { readFile, readdir, realpath, rename, stat, unlink, utimes } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
 import { join, relative } from 'node:path';
 import process from 'node:process';
 
@@ -20,7 +20,7 @@ import { refreshIndex } from './index-refresh.js';
 import { captureStamps, type LibraryStamps } from './index-stamps.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
 import { newerEquivalent } from './index-equivalent.js';
-import { lockIndex } from './index-lock.js';
+import { ensureIndexDirectory, lockIndex } from './index-lock.js';
 import { resolve } from './resolve.js';
 import { SoundSetCardSchema, type SoundSetCard } from './sound-set.js';
 import type { CardIndex, IndexError, ResolvedCard } from './types.js';
@@ -93,12 +93,18 @@ type Parsed = {
   soundSetPacks: string[];
 };
 
+export type CardSource = { path: string; sha256: string };
+
 function packKey(path: string): string {
   return path.split(/[\\/]/).slice(0, 2).join('/');
 }
 
 /** Parse and validate card files in order, without resolving them against their collections. */
-export async function parseCardFiles(root: string, files: readonly string[]): Promise<Parsed> {
+export async function parseCardFiles(
+  root: string,
+  files: readonly string[],
+  sourceDigests?: WeakMap<AssetCard, string>,
+): Promise<Parsed> {
   const parsed: Parsed = {
     valid: [],
     soundSets: [],
@@ -136,6 +142,7 @@ export async function parseCardFiles(root: string, files: readonly string[]): Pr
       parsed.valid.push(result.card);
       parsed.roots.set(result.card, packKey(path));
       parsed.sources.set(result.card, path);
+      sourceDigests?.set(result.card, createHash('sha256').update(contents).digest('hex'));
     } else parsed.errors.push({ path, errors: result.errors });
   }
   return parsed;
@@ -158,11 +165,23 @@ export function packFacts(parsed: Parsed): BuildInfo['packs'] {
   return packs;
 }
 
-async function buildFromFiles(root: string, files: readonly string[], stamps?: LibraryStamps): Promise<CardIndex> {
-  const parsed = await parseCardFiles(root, files);
+async function buildFromFiles(
+  root: string,
+  files: readonly string[],
+  stamps?: LibraryStamps,
+  sources?: Map<ResolvedCard, CardSource>,
+): Promise<CardIndex> {
+  const digests = sources && new WeakMap<AssetCard, string>();
+  const parsed = await parseCardFiles(root, files, digests);
   const { errors } = parsed;
   const readErrors = errors.length;
   const { cards, collections, vocab, resolved, failed } = await resolveIndexCards(parsed.valid, parsed.roots, errors);
+  if (sources && digests) {
+    cards.forEach((card, index) => {
+      const raw = resolved[index]!;
+      sources.set(card, { path: parsed.sources.get(raw)!, sha256: digests.get(raw)! });
+    });
+  }
   const index: CardIndex = {
     version: CARD_INDEX_VERSION,
     built: new Date().toISOString(),
@@ -231,14 +250,17 @@ export async function buildIndex(root: string): Promise<CardIndex> {
 export async function buildPackIndex(
   root: string,
   packIds: readonly string[],
-  { includeInspiration = false } = {},
+  {
+    includeInspiration = false,
+    sources,
+  }: { includeInspiration?: boolean; sources?: Map<ResolvedCard, CardSource> } = {},
 ): Promise<CardIndex> {
   const files: string[] = [];
   const tops = includeInspiration ? TOPS : ['packs', 'sets'];
   for (const id of [...new Set(packIds)].filter((candidate) => PACK_ID.test(candidate)).sort()) {
     for (const top of tops) files.push(...(await cardFilesFor(root, top, id)));
   }
-  return buildFromFiles(root, files);
+  return buildFromFiles(root, files, undefined, sources);
 }
 
 /** Find the source document and freshly resolved rights for an inspiration card that will be edited. */
@@ -279,9 +301,8 @@ export async function writeIndex(
   sampledAt?: number,
 ): Promise<string> {
   const path = join(root, INDEX_PATH);
-  const directory = join(root, 'index');
+  const directory = ensureIndexDirectory(root);
   const temporary = join(directory, `.cards.index.${process.pid}.${randomUUID()}.tmp`);
-  await mkdir(directory, { recursive: true });
   try {
     if (started !== undefined && (await newerEquivalent(path, temporary, index, started))) {
       await unlink(temporary);

@@ -289,18 +289,18 @@
   list-style: none;
 }
 /* Library rows (GlassRow, GlassMenuItem) and folds bring their own surface; the rest join into one grouped card. */
-.mf-rows:has(> :is(.ogm-glass-row, .mf-fold)) {
+.mf-rows:has(> :is(.ogm-glass-row, .mf-fold):not(.mf-row)) {
   gap: 6px;
 }
-.mf-rows > :not(.ogm-glass-row, .mf-fold) {
+.mf-rows > :is(.mf-row, :not(.ogm-glass-row, .mf-fold)) {
   border-radius: 6px;
   background: var(--m-fill-2);
 }
-.mf-rows > :not(.ogm-glass-row, .mf-fold):first-child {
+.mf-rows > :is(.mf-row, :not(.ogm-glass-row, .mf-fold)):first-child {
   border-top-left-radius: 18px;
   border-top-right-radius: 18px;
 }
-.mf-rows > :not(.ogm-glass-row, .mf-fold):last-child {
+.mf-rows > :is(.mf-row, :not(.ogm-glass-row, .mf-fold)):last-child {
   border-bottom-right-radius: 18px;
   border-bottom-left-radius: 18px;
 }
@@ -410,16 +410,6 @@
   border-color: var(--action-primary);
   color: var(--action-primary);
 }
-.mf-slot img {
-  width: 56px;
-  height: 36px;
-  border-radius: 8px;
-  object-fit: cover;
-}
-.mf .mf-slot[aria-pressed='true'] {
-  background: var(--m-fill-on);
-}
-
 .mf-pill {
   margin-left: 6px;
 }
@@ -449,23 +439,6 @@
   margin: 0;
   font: 600 21px / 1.1 var(--m-display);
 }
-.mf-who {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--blue-b);
-  color: var(--night);
-  font: 700 15px / 1 var(--m-display);
-  text-shadow: none;
-}
-.mf-seg {
-  flex: none;
-  width: 140px;
-}
-.mf-seg .ogm-glass-segmented > button,
 .mf-vis .ogm-glass-segmented > button {
   display: flex;
   align-items: center;

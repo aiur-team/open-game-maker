@@ -197,12 +197,19 @@ it('serves the last release while a broken build is checked, then restores it if
   });
   expect(await live()).toEqual(first);
   expect(await authorizePublic(second.buildId)).toEqual({ allowed: false });
+  expect(recentlySupersededBuild(deps, ids.game, third.buildId, Date.parse(now))).toBe(false);
   const healthEvents = deps.db.select().from(schema.gameHealthReleaseEvents).orderBy(schema.gameHealthReleaseEvents.id);
   expect(healthEvents.all().slice(-2)).toMatchObject([
     { releaseId: fourth.releaseId, buildId: fourth.buildId },
     { releaseId: first.releaseId, buildId: first.buildId },
   ]);
   expect(operations.map((operation) => operation.kind)).toEqual(['release', 'release', 'release', 'release']);
+
+  // The next healthy publish replaces the restored release and does not give a skipped release a new grace window.
+  const replacement = await upload('7'.repeat(40));
+  expect(await (await verdict(replacement.buildId, 'passed')).json()).toMatchObject({ publishResult: 'published' });
+  expect(recentlySupersededBuild(deps, ids.game, first.buildId, Date.parse(now))).toBe(true);
+  expect(recentlySupersededBuild(deps, ids.game, third.buildId, Date.parse(now))).toBe(false);
 });
 
 it('backfills changed design on the same build and rehearses the effective player snapshot', async () => {
@@ -270,8 +277,8 @@ it('backfills changed design on the same build and rehearses the effective playe
   deps.config.gameReleaseCheck = true;
   edit(ids.tx2, 2, 6);
   expect(await (await publish(app)).json()).toEqual({ error: 'release_check_required' });
-  const releaseCheck = `${game}/builds/${ids.build}/release-check`;
-  const report = (body: object) => app.request(releaseCheck, { method: 'POST', headers, body: JSON.stringify(body) });
+  const report = (body: object, buildId: string = ids.build) =>
+    app.request(`${game}/builds/${buildId}/release-check`, { method: 'POST', headers, body: JSON.stringify(body) });
   expect(await (await report({ result: 'passed', designRev: 2 })).json()).toMatchObject({ publishResult: 'skipped' });
   const release = (await (await publish(app)).json()) as { id: string };
   expect(await current()).toMatchObject({ rev: 2, doc: { globals: { 'world.gravity': 6 } } });
@@ -279,6 +286,17 @@ it('backfills changed design on the same build and rehearses the effective playe
   expect(await rollback.json()).toMatchObject({ publishResult: 'failed', rolledBack: true });
   expect(await current()).toEqual(before);
   expect(await (await publish(app)).json()).toEqual({ error: 'release_check_failed' });
+
+  insertBuild(deps, source, { id: ids.build2 });
+  deps.db.update(schema.branches).set({ latestBuildId: ids.build2 }).where(eq(schema.branches.id, ids.main)).run();
+  const { headRev } = deps.db.select().from(schema.branches).where(eq(schema.branches.id, ids.main)).get()!;
+  expect(await (await publish(app, ids.build2)).json()).toEqual({ error: 'release_check_required' });
+  expect(await (await report({ result: 'passed', designRev: headRev }, ids.build2)).json()).toMatchObject({
+    publishResult: 'skipped',
+  });
+  const replacement = await publish(app, ids.build2);
+  expect(replacement.status, await replacement.text()).toBe(201);
+  expect(recentlySupersededBuild(deps, ids.game, ids.build, Date.parse(now))).toBe(true);
 });
 
 it('backfills the current playable build for a private coming-soon game without changing access', async () => {

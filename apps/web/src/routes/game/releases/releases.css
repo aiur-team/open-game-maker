@@ -53,7 +53,7 @@
   gap: 8px;
 }
 
-.release-actions > * {
+.release-actions > .ogm-glass-button {
   flex: 1;
 }
 

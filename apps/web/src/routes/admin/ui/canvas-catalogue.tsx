@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import {
   GlassAdjustTile,
+  GlassAdjustPackRow,
+  GlassAssetCount,
   GlassButton,
   GlassChatStep,
   GlassDevAction,
@@ -14,13 +16,23 @@ import {
   GlassEditorPicks,
   GlassEmptyState,
   GlassFontPreview,
+  GlassFontStyles,
   GlassFontTile,
+  GlassLogoOption,
+  GlassLogoPreview,
+  GlassLogoFontChip,
   GlassSegmented,
   GlassSlider,
+  GlassPickCapacity,
   GlassStepDots,
   GlassSummaryRow,
   GlassSwitch,
+  GlassUserList,
+  GlassUserRow,
+  GlassTimelineSpan,
   GlassWantButtons,
+  GlassWorkCard,
+  GlassStatus,
 } from '../../../components/glass';
 import type { Collection, Entry } from './catalogue';
 
@@ -44,6 +56,23 @@ const fonts = [
   { name: 'Press Start 2P', detail: 'Pixel', style: { fontFamily: '"Press Start 2P", monospace', fontSize: 9 } },
 ];
 
+export function BoardPageDemo() {
+  const [value, setValue] = useState('0');
+  return (
+    <GlassSegmented
+      appearance="dots"
+      label="Board columns"
+      value={value}
+      onValueChange={setValue}
+      options={[
+        { value: '0', ariaLabel: 'Backlog and Todo', label: null },
+        { value: '1', ariaLabel: 'In progress and In review', label: null },
+        { value: '2', ariaLabel: 'Done', label: null },
+      ]}
+    />
+  );
+}
+
 function entry(
   id: string,
   exports: [string, ...string[]],
@@ -63,6 +92,23 @@ function entry(
     demo,
   };
 }
+
+export const USER_LIST_ENTRY = entry(
+  'glass-user-list',
+  ['GlassUserList', 'GlassUserRow'],
+  'Users, members and invitations use divided glass lists with role-coloured avatars.',
+  'glass',
+  () => (
+    <GlassUserList label="Example user list">
+      <GlassUserRow name="Alexis" role="owner" detail="Owner" />
+      <GlassUserRow name="Kevin" role="admin" detail="Admin" />
+      <GlassUserRow name="Kim" role="maker" detail="Maker" />
+      <GlassUserRow name="Remy" role="player" detail="Player" />
+      <GlassUserRow name="new@example.test" role="invited" detail="Invited · Maker" />
+    </GlassUserList>
+  ),
+  'preferred',
+);
 
 function WantDemo() {
   const [neutral, setNeutral] = useState<'want' | 'avoid'>();
@@ -147,6 +193,25 @@ function SummaryDemo() {
   );
 }
 
+function AdjustPackDemo() {
+  const [choice, setChoice] = useState<'want' | 'avoid' | undefined>('want');
+  const [opened, setOpened] = useState(false);
+  return (
+    <div className="ui-demo-summary">
+      <GlassAdjustPackRow
+        title="SSI Isometric"
+        detail="112 assets"
+        image={sampleAssets.landscape}
+        usedInCount={2}
+        value={choice}
+        onOpen={() => setOpened(true)}
+        onChange={(value) => setChoice(choice === value ? undefined : value)}
+      />
+      {opened && <span role="status">Opened SSI Isometric</span>}
+    </div>
+  );
+}
+
 function FontTilesDemo() {
   const [selected, setSelected] = useState(fonts[0]?.name);
   return (
@@ -164,6 +229,18 @@ function FontTilesDemo() {
         />
       ))}
     </div>
+  );
+}
+
+function FontStylesDemo() {
+  const [bold, setBold] = useState(false);
+  const [italic, setItalic] = useState(true);
+  return (
+    <GlassFontStyles
+      label="Game text"
+      bold={{ pressed: bold, onClick: () => setBold(!bold) }}
+      italic={{ pressed: italic, onClick: () => setItalic(!italic) }}
+    />
   );
 }
 
@@ -417,6 +494,27 @@ export const NEW_GAME_COLLECTION: Collection = {
       'glass',
       () => <GlassDrillTally wanted={4} unwanted={2} />,
     ),
+    entry(
+      'glass-adjust-pack-row',
+      ['GlassAdjustPackRow'],
+      'Open a pack from a desktop detail pane and record a preference for that pack.',
+      'flat',
+      () => <AdjustPackDemo />,
+    ),
+    entry(
+      'glass-asset-count',
+      ['GlassAssetCount'],
+      'Show the total wanted assets of one type on the Summary screen.',
+      'flat',
+      () => (
+        <div role="list" aria-label="Assets by type">
+          <GlassAssetCount label="Sprites" icon="sprite" count={412} />
+        </div>
+      ),
+    ),
+    entry('glass-pick-capacity', ['GlassPickCapacity'], 'Show how many choices the reader can pick.', 'flat', () => (
+      <GlassPickCapacity count={2} capacity={3} />
+    )),
     entry('glass-step-dots', ['GlassStepDots'], 'Show the current and completed steps in a sequence.', 'flat', () => (
       <GlassStepDots step={6} total={9} />
     )),
@@ -445,6 +543,26 @@ export const NEW_GAME_COLLECTION: Collection = {
     entry('glass-font-tile', ['GlassFontTile'], 'Compare font samples and choose a face.', 'flat', () => (
       <FontTilesDemo />
     )),
+    entry('glass-font-styles', ['GlassFontStyles'], 'Toggle bold and italic for a font slot.', 'glass', () => (
+      <FontStylesDemo />
+    )),
+    entry(
+      'glass-logo-preview',
+      ['GlassLogoPreview'],
+      'Preview the selected logo on a transparency grid.',
+      'flat',
+      () => <GlassLogoPreview title={title} logo="/brand/logo.webp" style={{ aspectRatio: '16 / 9' }} />,
+    ),
+    entry('glass-logo-option', ['GlassLogoOption'], 'Choose an image from a logo chat reply.', 'flat', () => (
+      <GlassLogoOption label="Logo option 1" logo="/brand/logo.webp" selected onSelect={() => undefined} />
+    )),
+    entry(
+      'glass-logo-font-chip',
+      ['GlassLogoFontChip'],
+      'Show font feedback attached to a logo chat message.',
+      'flat',
+      () => <GlassLogoFontChip preference="like" font="Lilita One" />,
+    ),
   ],
 };
 
@@ -478,6 +596,39 @@ export const EDITOR_COLLECTION: Collection = {
   ],
 };
 
+export const WORK_CARD_ENTRY = entry(
+  'glass-work-card',
+  ['GlassWorkCard'],
+  'Show a screenshot or a stable ticket gradient in a work card, timeline title or table preview.',
+  'glass',
+  () => (
+    <div className="ui-demo-stack">
+      <GlassWorkCard
+        variant="activity"
+        title="Combat feel pass"
+        detail="Tuning hit-stop"
+        image={sampleAssets.demons}
+        progress={72}
+      />
+      <GlassWorkCard variant="timeline" title="Village lighting" image={sampleAssets.village} />
+      <GlassWorkCard variant="board" title="Town hall" image={sampleAssets.village} progress={41} />
+      <GlassWorkCard variant="board" title="Road lighting" fallbackKey="92" progress={41} />
+      <GlassWorkCard variant="thumbnail" title="Road lighting" fallbackKey="92" />
+      <GlassWorkCard variant="table-action" title="Road lighting" onSelect={() => {}} />
+      <GlassWorkCard
+        variant="build-order-wave"
+        title="Forest pass"
+        fallbackKey="41"
+        detail="~4 h"
+        critical
+        progress={55}
+        status={<GlassStatus tone="work">Working</GlassStatus>}
+      />
+      <GlassWorkCard variant="build-order-path" title="Forest pass" fallbackKey="41" compact onSelect={() => {}} />
+    </div>
+  ),
+);
+
 export const CHAT_STEP_ENTRY = entry(
   'glass-chat-step',
   ['GlassChatStep'],
@@ -497,4 +648,17 @@ export const EMPTY_STATE_ENTRY = entry(
   'Show an empty view and its next action when available.',
   'glass',
   () => <EmptyDemo />,
+);
+
+export const TIMELINE_SPAN_ENTRY = entry(
+  'timeline-span',
+  ['GlassTimelineSpan'],
+  'Show progress and dependency state within a scheduled interval.',
+  'flat',
+  () => (
+    <>
+      <GlassTimelineSpan start={14} width={62} progress={55} tone="work" />
+      <GlassTimelineSpan start={46} width={42} blocked />
+    </>
+  ),
 );

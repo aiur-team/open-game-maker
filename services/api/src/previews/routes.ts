@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { Hono, type Context } from 'hono';
 import { eq } from 'drizzle-orm';
+import { wasmRuntimeSchema } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { z } from 'zod';
 
@@ -202,10 +203,15 @@ export default new Hono<ApiBindings>()
       (item) => item.ticket === c.req.param('ticket') && item.buildId === c.req.query('buildId'),
     );
     if (!preview) throw new HttpError(404, 'preview_not_found');
-    const doc = JSON.parse(
-      await readFile(join(previewDirectory(deps, game.id, preview.buildId), 'design', 'design.json'), 'utf8'),
-    ) as unknown;
-    return c.json({ rev: 0, doc });
+    const directory = previewDirectory(deps, game.id, preview.buildId);
+    const [rawDesign, manifest] = await Promise.all([
+      readFile(join(directory, 'design', 'design.json'), 'utf8'),
+      readFile(join(directory, 'manifest.json'), 'utf8')
+        .then((value) => JSON.parse(value) as { wasmRuntime?: unknown } | null)
+        .catch(() => undefined),
+    ]);
+    const wasmRuntime = wasmRuntimeSchema.safeParse(manifest?.wasmRuntime).data;
+    return c.json({ rev: 0, doc: JSON.parse(rawDesign) as unknown, ...(wasmRuntime ? { wasmRuntime } : {}) });
   })
   .post('/games/:gameId/previews/:ticket/:buildId/dismiss', async (c) => {
     requireCommandOwner(c);

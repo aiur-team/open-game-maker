@@ -2,8 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router';
 
-import { Icon } from '../../components/Icon';
-import { GlassOrb } from '../../components/glass';
+import { GlassPlayButton } from '../../components/glass';
 import { getBuildDesign, getDesignSnapshot, requestArtifactAccess } from '../../features/editor/api';
 import { mountGameFrame, type GameFrameState } from '../../features/editor/frame';
 import { playLinkDenial } from '../play/api';
@@ -81,15 +80,11 @@ function SliceGame({ gameId, onPlay }: { gameId: string; onPlay?: () => void }) 
         </p>
       ) : started ? null : (
         <div className="review-deck-playable-ended">
-          <GlassOrb
-            aria-label="Play"
-            tone="go"
+          <GlassPlayButton
             size="fab"
             disabled={snapshot === undefined}
             onClick={() => (onPlay ? onPlay() : setStarted(true))}
-          >
-            <Icon name="play" className="review-deck-play-icon" />
-          </GlassOrb>
+          />
         </div>
       )}
     </main>

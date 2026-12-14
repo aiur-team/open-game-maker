@@ -57,7 +57,7 @@ for (const size of sizes) {
     await page.setViewportSize(size);
     const release = await openWhileLoading(page);
     await page.goto('/all?test&spotlight=g_1', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: 'Play Midnight Crumbs' })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 90_000 });
     await expect(page.getByRole('region', { name: 'Midnight Crumbs spotlight' }).getByText('Building 40%')).toHaveCount(
       0,
     );
@@ -194,8 +194,8 @@ for (const size of [
       };
     });
     expect(geometry).toEqual({ titleLines: 1, titleOverlapsClose: false, clippedStats: false });
-    const actions = [detail.locator('.games-play'), detail.getByRole('button', { name: 'Edit', exact: true })];
-    for (const button of actions) {
+    for (const name of ['Play', 'Edit']) {
+      const button = page.getByRole('button', { name, exact: true });
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeInViewport({ ratio: 0.99 });
       expect(

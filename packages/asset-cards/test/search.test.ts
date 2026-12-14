@@ -221,6 +221,27 @@ describe('search', () => {
     expect(ids({ words: [], use: 'vision-input', family: 'any' })).not.toContain(ORC);
   });
 
+  it('discovers a tool with unspecified compatibility regardless of its scalar family', () => {
+    const base = index.cards.find((card) => card.id === ORC)!;
+    const tool = {
+      ...base,
+      id: 't1:kenney-mini-dungeon/snow@2.0',
+      kind: 'tool' as const,
+      subkind: 'library',
+      tool: {
+        url: 'https://example.test/tool',
+        capabilities: ['weather.snow'] as [string],
+        runtime: ['browser'] as ['browser'],
+      },
+      resolved: { ...base.resolved, style_family: 'flat-cartoon' },
+    };
+    const only = { ...index, cards: [tool] };
+    const query = { kind: 'tool', subkind: 'library', gameFamily: 'pixel-art', gameSets: ['kenney-pixel-platformer'] };
+    expect(search(only, query).map((card) => card.id)).toEqual([tool.id]);
+    expect(search(only, { ...query, family: 'pixel-art' })).toEqual([]);
+    expect(search(only, { ...query, family: 'flat-cartoon' }).map((card) => card.id)).toEqual([tool.id]);
+  });
+
   it('treats a locked compatibility set as one pack without widening through loose matches', () => {
     const tile = 't1:kenney-tiny-dungeon/tiles/tile-0097@1.0';
     expect(ids({ words: ['knight'], gameFamily: 'pixel-art', gameSets: ['kenney-tiny'] })).toContain(tile);

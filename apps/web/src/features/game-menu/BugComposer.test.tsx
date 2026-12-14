@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { composerControls, enterComposerText } from '../build-chat/composer.testing';
 import { BugComposer } from './BugComposer';
 import { rawControls } from './raw-controls.testing';
 
@@ -13,8 +14,7 @@ afterEach(() => {
 });
 
 function describeIssue(text: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), { target: { value: text } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(enterComposerText(text));
 }
 
 describe('File a bug (#1326)', () => {
@@ -89,15 +89,14 @@ describe('File a bug (#1326)', () => {
     const fileBug = vi.fn().mockResolvedValue({});
     render(<BugComposer log="game g1" fileBug={fileBug} captureStills={captureStills} onBack={vi.fn()} />);
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
-      target: { value: 'The door is stuck' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const send = enterComposerText('The door is stuck');
+    expect(send).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(send);
     expect(fileBug).not.toHaveBeenCalled();
 
     await act(async () => finishCapture([capture]));
     expect(screen.getByRole('img', { name: 'Game screenshot Now' })).toHaveAttribute('src', capture.image);
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Send' })));
+    await act(async () => fireEvent.click(send));
     expect(fileBug).toHaveBeenCalledWith('The door is stuck', 'game g1', expect.any(String), [capture]);
   });
 
@@ -133,8 +132,10 @@ describe('File a bug (#1326)', () => {
   it('builds every control from the UI library', async () => {
     const fileBug = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ jobId: 'job-1' });
     const { container } = render(<BugComposer log="log" fileBug={fileBug} onBack={vi.fn()} />);
-    expect(screen.getByRole('textbox', { name: 'Describe the issue' })).toHaveClass('ogm-glass-input');
-    expect(screen.getByRole('button', { name: 'Send' })).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
+    const { input, send } = composerControls(container);
+    expect(input).toHaveAttribute('aria-label', 'Describe the issue');
+    expect(input).toHaveAttribute('maxlength', '2000');
+    expect(send).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
     expect(container.querySelector('.ogm-glass-tag')).toHaveTextContent('game.log');
     expect(rawControls(container)).toEqual([]);
@@ -151,7 +152,7 @@ describe('File a bug (#1326)', () => {
   it('does not send an empty description', () => {
     const fileBug = vi.fn();
     render(<BugComposer log="" fileBug={fileBug} onBack={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(composerControls().send).toBeDisabled();
     expect(fileBug).not.toHaveBeenCalled();
   });
 });

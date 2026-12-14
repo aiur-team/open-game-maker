@@ -12,8 +12,10 @@ const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-gam
 const cli = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 
 it('fails gm check for stretched art and passes the same art as a nine-slice', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'gm-distortion-game-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'gm-distortion-game-'));
+  const root = join(workspace, 'games', 'distortion');
   try {
+    mkdirSync(root, { recursive: true });
     cpSync(fixture, join(root, 'source'), { recursive: true });
     mkdirSync(join(root, 'src'));
     writeFileSync(
@@ -46,7 +48,7 @@ it('fails gm check for stretched art and passes the same art as a nine-slice', a
     const check = () =>
       exec(process.execPath, [cli, 'check', '--json'], {
         cwd: root,
-        env: { ...process.env, GM_VERIFY_SOFTWARE_GL: '1', XDG_RUNTIME_DIR: root },
+        env: { ...process.env, GM_VERIFY_SOFTWARE_GL: '1', XDG_RUNTIME_DIR: workspace },
         timeout: 600_000,
       });
     const writeJourney = (art: string) => {
@@ -62,7 +64,7 @@ it('fails gm check for stretched art and passes the same art as a nine-slice', a
     writeJourney('<img id="button-art" src="button.png" style="width:30px;height:30px">');
     mkdirSync(join(root, 'dist'));
     writeFileSync(join(root, 'dist/index.html'), 'published sentinel');
-    git('init', '-q');
+    git('init', '-q', workspace);
     git('add', '.');
     git('commit', '-qm', 'fixture');
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -80,6 +82,6 @@ it('fails gm check for stretched art and passes the same art as a nine-slice', a
     expect(JSON.parse(passed.stdout).ok).toBe(true);
     expect(readFileSync(join(root, 'dist/index.html'), 'utf8')).toBe('published sentinel');
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(workspace, { recursive: true, force: true });
   }
 }, 1_300_000);

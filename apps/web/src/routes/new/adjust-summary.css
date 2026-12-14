@@ -1,22 +1,48 @@
 .adjust-summary {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+}
+.new-game-screen:has(.adjust-summary) {
+  height: calc(100dvh - max(16px, var(--safe-t)) - max(16px, var(--safe-b)));
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.new-game-body:has(.adjust-summary) {
+  align-self: stretch;
+  min-height: 0;
 }
 .adjust-summary-counts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-.adjust-summary-counts .ogm-glass-pane {
+.adjust-summary-picks {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 .adjust-summary-rows {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.adjust-summary-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 4px 2px;
+  color: var(--ogm-ink-muted);
+  font: 800 11px/1 var(--ogm-font-body);
+  letter-spacing: 0.08em;
+}
+.adjust-summary-rows + .adjust-summary-rows .adjust-summary-count {
+  padding-top: 10px;
 }

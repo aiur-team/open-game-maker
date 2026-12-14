@@ -27,7 +27,7 @@ vi.mock('../src/audio/playback.js', () => ({
   },
 }));
 
-import { VoiceClient } from '../src/client.js';
+import { VoiceClient, VoiceClientError } from '../src/client.js';
 
 type Listener = (event: Record<string, unknown>) => void;
 
@@ -140,6 +140,39 @@ describe('VoiceClient', () => {
     expect(JSON.parse(socket.sent[1]!)).toEqual({ v: 1, type: 'audio', data_b64: 'AA==' });
   });
 
+  it('keeps microphone capture in the opening gesture while minting a session token', async () => {
+    let resolveToken: (token: string) => void = () => {};
+    const token = new Promise<string>((resolve) => {
+      resolveToken = resolve;
+    });
+    let speaking = false;
+    const client = new VoiceClient({
+      url: 'ws://127.0.0.1:4567/voice',
+      token: () => token,
+      target: { kind: 'executor' },
+      playAgentAudio: false,
+      shouldSendAudio: () => !speaking,
+    });
+    const started = client.startFromGesture();
+    expect(audio.startCapture).toHaveBeenCalledOnce();
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    resolveToken('session token');
+    await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
+    const socket = FakeWebSocket.instances[0]!;
+    socket.open();
+    await started;
+    expect(String(socket.url)).toContain('token=session+token');
+    socket.message({ v: 1, type: 'agent_audio', format: 'pcm_24000', turn_id: 't1', data_b64: 'AA==' });
+    expect(audio.players[0]!.enqueue).not.toHaveBeenCalled();
+    speaking = true;
+    audio.onChunk?.('AA==');
+    speaking = false;
+    audio.onChunk?.('AQ==');
+    expect(socket.sent.map((frame) => JSON.parse(frame)).filter((frame) => frame.type === 'audio')).toEqual([
+      { v: 1, type: 'audio', data_b64: 'AQ==' },
+    ]);
+  });
+
   it('ends the conversation when the microphone disconnects', async () => {
     const { client, socket } = await startedClient();
     const errors: string[] = [];
@@ -148,6 +181,40 @@ describe('VoiceClient', () => {
     expect(errors).toEqual(['mic_lost']);
     expect(socket.sent.map((frame) => JSON.parse(frame))).toContainEqual({ v: 1, type: 'end' });
     expect(audio.captureStop).toHaveBeenCalledOnce();
+  });
+
+  it('rejects startup if the microphone disconnects while minting the session token', async () => {
+    let resolveToken: (token: string) => void = () => {};
+    const token = vi.fn(() => new Promise<string>((resolve) => (resolveToken = resolve)));
+    const client = new VoiceClient({ url: 'ws://127.0.0.1/voice', token, target: { kind: 'executor' } });
+    const started = client.startFromGesture();
+    await vi.waitFor(() => expect(token).toHaveBeenCalledOnce());
+
+    audio.onFailure!();
+    resolveToken('session token');
+
+    await expect(started).rejects.toMatchObject({ code: 'mic_lost' });
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    expect(audio.captureStop).toHaveBeenCalledOnce();
+  });
+
+  it('stops capture if the page is hidden before the session token arrives', async () => {
+    let resolveToken: (token: string) => void = () => {};
+    const token = vi.fn(() => new Promise<string>((resolve) => (resolveToken = resolve)));
+    const client = new VoiceClient({ url: 'ws://127.0.0.1/voice', token, target: { kind: 'executor' } });
+    const onEnded = vi.fn();
+    client.on('ended', onEnded);
+    const started = client.startFromGesture();
+    await vi.waitFor(() => expect(token).toHaveBeenCalledOnce());
+
+    visibility.visibilityState = 'hidden';
+    visibility.dispatchEvent(new Event('visibilitychange'));
+    expect(audio.captureStop).toHaveBeenCalledOnce();
+    expect(onEnded).toHaveBeenCalledOnce();
+
+    resolveToken('session token');
+    await started;
+    expect(FakeWebSocket.instances).toHaveLength(0);
   });
 
   it('rejects startup if the microphone disconnects while the socket is connecting', async () => {
@@ -413,6 +480,27 @@ describe('VoiceClient', () => {
     socket.closeWith(4401);
     expect(ended).toEqual(['transport_lost']);
     expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
+  it('ends a dropped call promptly once its resumable binding has expired', async () => {
+    const reconnectToken = vi.fn().mockRejectedValue(new VoiceClientError('session_expired', 'Start another call.'));
+    const client = new VoiceClient({ url: 'ws://127.0.0.1/voice', token: 'first', target: {}, reconnectToken });
+    const onError = vi.fn();
+    const onEnded = vi.fn();
+    client.on('error', onError);
+    client.on('ended', onEnded);
+    const started = client.startFromGesture();
+    await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
+    FakeWebSocket.instances[0]!.open();
+    await started;
+    FakeWebSocket.instances[0]!.closeWith(1006);
+
+    await vi.waitFor(() =>
+      expect(onEnded).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ reason: 'transport_lost' })),
+    );
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: 'session_expired' }));
+    expect(reconnectToken).toHaveBeenCalledOnce();
+    expect(audio.captureStop).toHaveBeenCalledOnce();
   });
 
   it('does not reconnect a call the host ended', async () => {
