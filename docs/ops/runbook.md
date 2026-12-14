@@ -1230,6 +1230,8 @@ phone portrait first, then phone landscape, both tablet orientations and desktop
 a capture fails. Open each image before using it: a published build has no ready signal, so a still can show its
 loading screen. When you
 replace a site image, update its hash and build in the inventory. Never copy private game captures to the public site.
+The Dusk Helm screenshots already on the public front page stay there (creator, 2026-12-14, `dec_615bed258b865f55`:
+"Keep Dusk Helm: Like.").
 
 Game tiles, covers and loading art come from each published build's own media, so a game changes them in its repository.
 The check does not cover them or a build's trailer.
