@@ -16,6 +16,7 @@ Activity implementation can start once Kevin signs off on the updated Activity p
   2. Host-chosen Board columns. The package has Backlog, To do, In progress and Done; the design adds In review.
   3. More than one repository in a mount, for "All my games".
   4. Host rows with no ticket, for OGM jobs.
+  5. A grant that does not travel in one request header. The token names every member, so OGM caps a game at about 300 tickets, fewer for longer repository names.
 
 ## Aiur issue handoff for the PC session
 

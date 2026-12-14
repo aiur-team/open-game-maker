@@ -14,8 +14,10 @@ import { gameBuildOrderTickets } from '../build-order/scope.js';
 export const prefix = '/api/v1';
 const routes = new Hono<ApiBindings>();
 
-// Aiur refuses a larger grant.
+// Aiur refuses a larger grant. Its token also names every member and travels in one request header, which Aiur's server
+// caps at 10,000 bytes, so the qualified names are capped well under that.
 const MAX_MEMBERS = 500;
+const MAX_MEMBER_BYTES = 6_000;
 
 const Member = z.object({
   identity: z.object({ repository: z.string(), id: z.string(), kind: z.literal('ticket') }),
@@ -84,6 +86,15 @@ function requireScope(
     throw new HttpError(503, 'build_activity_unavailable');
 }
 
+// Newest first, so a game past the grant limits keeps its current work.
+function grantMembers(repository: string, tickets: { ticket: string }[]) {
+  let bytes = 0;
+  return [...new Set(tickets.map((ticket) => ticket.ticket))]
+    .sort((a, b) => Number(b) - Number(a))
+    .slice(0, MAX_MEMBERS)
+    .filter((id) => (bytes += `"${repository}#${id}",`.length) <= MAX_MEMBER_BYTES);
+}
+
 async function read(c: Context<ApiBindings>, request: BuildActivityRead) {
   const principal = requirePrincipal(c, ['user']);
   if (principal.capability !== 'creator' || principal.platformRole === 'qa') throw new HttpError(403, 'forbidden');
@@ -93,10 +104,7 @@ async function read(c: Context<ApiBindings>, request: BuildActivityRead) {
   c.header('Cache-Control', 'no-store');
   const tickets = await gameBuildOrderTickets(deps, game);
   const repository = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
-  // Newest first, so a game past the grant limit keeps its current work.
-  const members = [...new Set(tickets.map((ticket) => ticket.ticket))]
-    .sort((a, b) => Number(b) - Number(a))
-    .slice(0, MAX_MEMBERS);
+  const members = grantMembers(repository, tickets);
   if (members.length === 0) return c.json(emptyDocument(request.resource, repository));
   const client = (await deps.aiurClientForGame(game.id)) as Partial<AiurBuildActivityClient>;
   if (!client.buildActivity) throw new HttpError(503, 'build_activity_unavailable');

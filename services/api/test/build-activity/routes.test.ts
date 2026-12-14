@@ -7,6 +7,7 @@ import activityRoutes, { prefix } from '../../src/build-activity/routes.js';
 
 const owner = 'u_60000000-0000-4000-8000-000000000001';
 const player = 'u_60000000-0000-4000-8000-000000000002';
+const editor = 'u_60000000-0000-4000-8000-000000000003';
 const game = 'g_60000000-0000-4000-8000-000000000001';
 const at = '2026-11-01T00:00:00.000Z';
 const url = `/api/v1/games/${game}/build-activity`;
@@ -48,6 +49,7 @@ async function setup(
   installUsers(deps, [
     { kind: 'user', userId: owner, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
     { kind: 'user', userId: player, platformRole: 'none', capability: 'player', email: 'player@example.test' },
+    { kind: 'user', userId: editor, platformRole: 'none', capability: 'creator', email: 'editor@example.test' },
   ]);
   deps.registry.trackerTickets = async (_repo, state) => ({
     stale: false,
@@ -61,6 +63,7 @@ async function setup(
   const { app } = await makeApp(deps);
   return {
     app,
+    deps,
     buildActivity,
     get: (path: string, user = owner) => app.request(url + path, { headers: asUser(user) }),
   };
@@ -126,12 +129,76 @@ describe('build activity routes', () => {
     expect(buildActivity).not.toHaveBeenCalled();
   });
 
-  it('keeps the newest tickets when a game passes Aiur’s grant limit', async () => {
+  it('keeps the newest tickets that fit in the one header Aiur reads the grant from', async () => {
     const many = Array.from({ length: 501 }, (_, i) => ({ ticket: String(i + 1), labels: ['game:forest'] }));
     const { get, buildActivity } = await setup(many);
     await get('/snapshot');
-    const { members } = buildActivity.mock.calls[0]![1] as { members: string[] };
-    expect(members).toHaveLength(500);
+    const { repository, members } = buildActivity.mock.calls[0]![1] as { repository: string; members: string[] };
+    // Base64 of the grant adds a third; Aiur's server refuses a header past 10,000 bytes.
+    expect(JSON.stringify(members.map((id) => `${repository}#${id}`)).length).toBeLessThanOrEqual(6_001);
+    expect(members[0]).toBe('501');
+    expect(members.length).toBeGreaterThan(300);
     expect(members).not.toContain('1');
+  });
+
+  it('passes history and Build Order reads through with their query', async () => {
+    const { get, buildActivity } = await setup();
+    const page = { version: 'v', rows: [row('10')], history: { total: 1, next_cursor: null } };
+    buildActivity.mockResolvedValueOnce(page);
+    expect(await (await get('/history?cursor=next&limit=10')).json()).toEqual(page);
+    const graph = {
+      contract: 'aiur.build_order',
+      contract_version: 1,
+      repository: 'owner/repo',
+      tickets: [{ activity_identity: row('10').identity }],
+    };
+    buildActivity.mockResolvedValueOnce(graph);
+    expect(await (await get('/build-order?root=10')).json()).toEqual(graph);
+    expect(buildActivity.mock.calls.map((call) => call[2])).toEqual([
+      { resource: 'history', cursor: 'next', limit: '10' },
+      { resource: 'build-order', root: '10' },
+    ]);
+  });
+
+  it('refuses a creator with Edit access who does not own the game', async () => {
+    const { get, buildActivity, deps } = await setup();
+    const now = new Date();
+    deps.db
+      .insert(schema.user)
+      .values({
+        id: editor,
+        email: 'editor@example.test',
+        name: 'E',
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    deps.db
+      .insert(schema.gameAccess)
+      .values({ gameId: game, email: 'editor@example.test', access: 'edit', updatedBy: owner, updatedAt: at })
+      .run();
+    expect((await get('/snapshot', editor)).status).toBe(403);
+    expect(buildActivity).not.toHaveBeenCalled();
+  });
+
+  it.each(['/snapshot?limit=101', '/history', '/history?cursor=x&limit=0', '/build-order?root=abc'])(
+    'refuses %s without asking Aiur',
+    async (path) => {
+      const { get, buildActivity } = await setup();
+      expect((await get(path)).status).toBe(422);
+      expect(buildActivity).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [new AiurHttpError(422, 'invalid_cursor', 'bad', 'aiur'), 422, 'invalid_cursor'],
+    [new AiurHttpError(500, 'boom', 'secret detail', 'aiur'), 503, 'build_activity_unavailable'],
+  ])('maps an Aiur failure (%#)', async (failure, status, code) => {
+    const { get, buildActivity } = await setup();
+    buildActivity.mockRejectedValueOnce(failure);
+    const response = await get('/history?cursor=old');
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error: code });
   });
 });
