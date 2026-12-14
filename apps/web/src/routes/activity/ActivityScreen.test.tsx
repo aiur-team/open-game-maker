@@ -682,7 +682,9 @@ describe('Activity', () => {
         <ActivityScreen />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
+    const play = screen.getByRole('link', { name: /^Play / });
+    expect(play).toHaveAttribute('href', '/g/own');
+    expect(play).not.toHaveTextContent(/\S/);
     state.completed = false;
   });
 

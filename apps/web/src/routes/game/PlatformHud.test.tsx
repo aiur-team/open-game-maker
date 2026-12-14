@@ -176,7 +176,9 @@ describe('PlatformHud', () => {
       ),
     );
     expect(close).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    const play = screen.getByRole('button', { name: 'Play' });
+    expect(play).not.toHaveTextContent(/\S/);
+    fireEvent.click(play);
     expect(close).toHaveBeenCalledWith(true);
     expect(JSON.parse(localStorage.getItem('ogm.game-options.game') ?? '{}')).toMatchObject({ 'starting-level': 2 });
     localStorage.clear();

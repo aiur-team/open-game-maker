@@ -7,6 +7,7 @@ import {
   GlassOption,
   GlassOrb,
   GlassPictureChoice,
+  GlassPlayButton,
   GlassStatus,
 } from '../../../components/glass';
 import type { Collection } from './catalogue';
@@ -87,7 +88,7 @@ function PictureChoiceDemo() {
 export const BUTTONS_COLLECTION: Collection = {
   id: 'buttons',
   title: 'Buttons',
-  rule: 'Use GlassButton for pills and GlassOrb for circles. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
+  rule: 'Use GlassButton for pills and GlassOrb for circles. Use GlassPlayButton to launch a game. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
   entries: [
     {
       id: 'glass-button',
@@ -146,6 +147,22 @@ export const BUTTONS_COLLECTION: Collection = {
             </GlassButton>
           </div>
         </>
+      ),
+    },
+    {
+      id: 'glass-play-button',
+      name: 'GlassPlayButton',
+      status: 'preferred',
+      rule: 'Starts a game or playable build. The filled triangle has the accessible name Play. Use to or href for navigation.',
+      importLine: lib('GlassPlayButton'),
+      exports: ['GlassPlayButton'],
+      material: 'glass',
+      demo: () => (
+        <div className="ui-demo-row">
+          <GlassPlayButton />
+          <GlassPlayButton size="lg" disabled />
+          <GlassPlayButton wide />
+        </div>
       ),
     },
     {
