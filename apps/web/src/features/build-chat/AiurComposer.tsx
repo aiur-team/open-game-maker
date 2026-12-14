@@ -819,6 +819,7 @@ export function AiurComposer({
           onMute={() => toggleComposerMicrophone.current?.()}
           onEnd={() => void stopVoiceRef.current?.()}
           onChat={() => setVoiceFullScreen(false)}
+          playback={() => voiceRef.current?.playbackProgress()}
         />
       )}
     </>
