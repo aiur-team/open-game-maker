@@ -28,7 +28,14 @@ export async function captureScreenshots(
   const staging = mkdtempSync(join(game, '.capture-'));
   try {
     const result = await capture(staging, [...SCREENSHOT_VIEWS]);
-    if (result.verdict !== 'pass') throw new Error('hosted build capture failed');
+    if (result.verdict !== 'pass') {
+      /* URLs are stripped: the hosted build's access URL is a capability. */
+      const why = result.viewports
+        .flatMap((item) => item.failures.map((failure) => `${item.viewport}: ${failure}`))
+        .join('; ')
+        .replace(/\b(?:https?|wss?):\/\/\S+/g, '<url>');
+      throw new Error(`hosted build capture failed: ${why}`);
+    }
     const images: Record<string, string> = {};
     for (const view of SCREENSHOT_VIEWS) {
       const entry = result.viewports.find((item) => item.viewport === view);
