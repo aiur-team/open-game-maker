@@ -218,3 +218,8 @@
 .ui-demo-picks {
   justify-self: start;
 }
+
+.ui-demo-voice-orb {
+  width: 112px;
+  margin: 12px auto 20px;
+}

@@ -95,6 +95,13 @@
   font: var(--ogm-component-button-font-lg);
   padding: 0 32px;
 }
+@media (orientation: landscape) and (max-height: 500px) {
+  .ogm-glass-button.ogm-size-lg.ogm-landscape-compact {
+    min-height: var(--ogm-pill-md);
+    font: var(--ogm-component-button-font);
+    padding: 0 22px;
+  }
+}
 .ogm-glass-button.ogm-size-sheet {
   min-height: var(--ogm-pill-lg);
   padding: 0 32px;

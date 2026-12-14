@@ -2,28 +2,27 @@ import { useCallback, useRef } from 'react';
 
 import { api, ApiError } from '../../lib/api/client';
 import { getRepoVisibilityDefault } from '../../lib/api/auth';
-import { choiceLabels, type NewGameChoices } from './options';
+import type { LogoSelection } from './new-game-logo';
+import { suggestedGameTitle, type NewGameChoices } from './options';
 
 type GameResponse = { id: string };
+type GameDetails = { title: string; logo?: LogoSelection };
 
 export function useCreateGame() {
   const game = useRef<{
     id?: string;
     provisioningId?: string;
     promise?: Promise<string>;
-    desiredTitle?: string;
-    syncedTitle?: string;
+    desired?: GameDetails;
+    synced?: GameDetails;
     recoveringTitle?: boolean;
   }>({});
-  return useCallback((choices: NewGameChoices) => {
+  return useCallback((choices: NewGameChoices, details?: GameDetails) => {
     const state = game.current;
-    const titleParts = [choiceLabels('vibe', choices.vibe).at(0), choiceLabels('genre', choices.genre).at(0)].filter(
-      (part): part is string => Boolean(part),
-    );
-    state.desiredTitle = titleParts.join(' ') || 'New game';
+    state.desired = details ?? { title: suggestedGameTitle(choices) };
     if (state.promise === undefined) {
       if (state.provisioningId === undefined) {
-        state.syncedTitle = state.desiredTitle;
+        state.synced = state.desired;
       }
       const path =
         state.provisioningId === undefined ? '/games' : `/games/${encodeURIComponent(state.provisioningId)}/provision`;
@@ -33,7 +32,7 @@ export function useCreateGame() {
         ...(state.provisioningId === undefined
           ? {
               json: {
-                title: state.desiredTitle,
+                ...state.desired,
                 repoVisibility: getRepoVisibilityDefault(),
               },
             }
@@ -46,13 +45,20 @@ export function useCreateGame() {
     }
 
     const synced = state.promise.then(async (id) => {
-      while (state.recoveringTitle && state.syncedTitle !== state.desiredTitle) {
-        const next = state.desiredTitle!;
+      while (state.recoveringTitle || state.desired?.logo) {
+        const next = state.desired!;
+        const titleChanged = state.synced?.title !== next.title;
+        const logoChanged =
+          next.logo && (titleChanged || JSON.stringify(state.synced?.logo) !== JSON.stringify(next.logo));
+        if (!titleChanged && !logoChanged) break;
         await api<GameResponse>(`/games/${encodeURIComponent(id)}`, {
           method: 'PATCH',
-          json: { title: next, preserveSlug: true },
+          json: {
+            ...(titleChanged ? { title: next.title, preserveSlug: true } : {}),
+            ...(logoChanged ? { logo: next.logo } : {}),
+          },
         });
-        state.syncedTitle = next;
+        state.synced = next;
       }
       return id;
     });

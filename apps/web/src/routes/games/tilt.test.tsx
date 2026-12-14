@@ -12,6 +12,8 @@ const game = {
   publishedReleaseId: 'r',
 };
 
+const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
+
 function stubMotion(reduce: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: reduce && query === '(prefers-reduced-motion: reduce)',
@@ -127,7 +129,6 @@ it('floats the logo up to 8px toward the pointer for touch and mouse alike', () 
 });
 
 it('lifts the hovered card on its shadow without zooming the card or its cover', () => {
-  const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
   const hover = read('./games-responsive.css');
   expect(hover).not.toMatch(/scale\(/);
   expect(hover).toMatch(/\.game-tile:hover\s*{[^}]*box-shadow/);
@@ -135,4 +136,20 @@ it('lifts the hovered card on its shadow without zooming the card or its cover',
   expect(read('./games.css')).toMatch(
     /\.game-tile\.is-tilting \.game-logo\s*{[^}]*translate: var\(--logo-x\) var\(--logo-y\)/,
   );
+});
+
+it('raises the parallax wrapper above adjacent cards on hover or keyboard focus', () => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(read('./games-responsive.css'));
+  const finePointer = [...sheet.cssRules].find(
+    (rule): rule is CSSMediaRule =>
+      rule instanceof CSSMediaRule && rule.conditionText === '(hover: hover) and (pointer: fine)',
+  );
+  const wrapper = [...finePointer!.cssRules].find(
+    (rule): rule is CSSStyleRule =>
+      rule instanceof CSSStyleRule &&
+      rule.selectorText === '.game-cell-tile[data-scroll-parallax]:has(> .game-tile:is(:hover, :focus-visible))',
+  );
+  expect(wrapper?.style.getPropertyValue('position')).toBe('relative');
+  expect(wrapper?.style.getPropertyValue('z-index')).toBe('5');
 });

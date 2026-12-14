@@ -232,6 +232,14 @@
   min-width: 0;
 }
 
+.games-screen .games-detail-logo {
+  display: block;
+  width: min(100%, 12rem);
+  height: 3rem;
+  object-fit: contain;
+  object-position: left center;
+}
+
 .games-screen .games-plays-pill {
   flex: none;
   gap: 4px;

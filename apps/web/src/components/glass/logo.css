@@ -1,0 +1,74 @@
+.ogm-logo-preview,
+.ogm-logo-option.ogm-glass-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--ogm-component-logo-checkerboard) 0 0 / var(--ogm-logo-checker-size) var(--ogm-logo-checker-size);
+}
+
+.ogm-logo-preview {
+  --ogm-logo-checker-size: 22px;
+  --ogm-logo-image-inset: 12px;
+  border-radius: var(--ogm-logo-preview-radius, 22px);
+}
+
+.ogm-logo-artwork {
+  position: absolute;
+  inset: var(--ogm-logo-image-inset);
+  display: block;
+  width: calc(100% - 2 * var(--ogm-logo-image-inset));
+  height: calc(100% - 2 * var(--ogm-logo-image-inset));
+  object-fit: contain;
+}
+
+.ogm-logo-option.ogm-glass-button {
+  --ogm-logo-checker-size: 14px;
+  --ogm-logo-image-inset: 6px;
+  width: 100%;
+  height: var(--ogm-logo-option-height, 96px);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.ogm-logo-option.ogm-glass-button::before {
+  display: none;
+}
+
+.ogm-logo-option.ogm-glass-button[aria-pressed='true']::after {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--ogm-role-chat);
+  border-radius: inherit;
+  content: '';
+  pointer-events: none;
+}
+
+.ogm-logo-skip.ogm-glass-button {
+  padding-inline: 22px;
+  font: var(--ogm-component-option-catalogue-font);
+}
+
+.ogm-logo-font-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding-inline: 10px;
+  border-radius: var(--ogm-radius-pill);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.ogm-logo-font-chip > svg {
+  flex: none;
+}
+
+.ogm-logo-advance.ogm-glass-button {
+  min-width: 0;
+  padding-inline: 0;
+}

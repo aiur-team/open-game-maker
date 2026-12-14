@@ -77,7 +77,7 @@ export function GlassCover({
 }: CoverProps) {
   return (
     <div {...props} className={classes('ogm-glass-cover', `ogm-cover-${aspect}`, className)}>
-      <img src={image} alt={logoInArt ? title : imageAlt} />
+      <img src={image} alt={logoInArt ? title : imageAlt} data-parallax-art />
       {logo && !logoInArt && <img className="ogm-cover-logo" src={logo} alt={title} />}
       {!logo && !logoInArt && (
         <>

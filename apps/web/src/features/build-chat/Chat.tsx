@@ -304,6 +304,7 @@ export function Chat({
           <AiurComposer
             readAloud
             reading={composerReading}
+            publishedChat={messages}
             placeholder={draft ? 'Ask for a change' : undefined}
             initialDraft={savedReady ? savedRequest?.text : undefined}
             dictationTarget={dictationTarget}
