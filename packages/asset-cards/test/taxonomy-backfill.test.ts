@@ -43,6 +43,10 @@ it('backfills a fresh catalogue by asset id without rewriting its inputs or repl
       subjects: ['potion', 'goblin'],
       storageFiles: [{ path: 'tokens.npy', sha256: `sha256:${'a'.repeat(64)}`, bytes: 1, format: 'npy' }],
     });
+    // Like the real atlas, a WAL database: closed cleanly, its first reader creates the -wal and -shm files.
+    const wal = new DatabaseSync(atlasDatabasePath(root));
+    wal.exec('PRAGMA journal_mode = WAL');
+    wal.close();
     const uncarded = join(root, 'packs/uncarded/1/extracted/unowned');
     mkdirSync(uncarded, { recursive: true });
     writeFileSync(join(uncarded, 'bonus.png'), 'fixture image');

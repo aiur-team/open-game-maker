@@ -50,6 +50,13 @@ const temporary = `${output}.${randomUUID()}.tmp`;
 closeSync(openSync(temporary, 'wx', 0o600));
 
 try {
+  // The first reader of a WAL atlas creates its -wal and -shm files, so read it before the first fingerprint.
+  const atlasPath = atlasDatabasePath(root);
+  if (existsSync(atlasPath)) {
+    const reader = new DatabaseSync(atlasPath, { readOnly: true });
+    reader.prepare('SELECT 1 FROM sqlite_schema').get();
+    reader.close();
+  }
   // A fresh, read-only build includes recent cards without rewriting the shared card index.
   console.error('taxonomy backfill: checking library inputs');
   const stamps = await captureStamps(root);
