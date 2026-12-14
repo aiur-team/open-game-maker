@@ -30,85 +30,140 @@ async function badPin() {
   }
 }
 
+/** Everything the host and the game do, as the kit observes it. */
+function createRig() {
+  const inputs = new Set<(dt: number, frames: ActionFrame[]) => void>();
+  const ticks = new Set<() => void>();
+  const volumes = new Set<(settings: PlayerSettings) => void>();
+  const order: ShimObservation['order'][number][] = [];
+  const counts = { completions: 0, progress: 0, renderedFrames: 0, inputDowns: 0, inputUps: 0, hostPauses: 0 };
+  let registrations = 0;
+  let startupHold = true;
+  let paused = true;
+  let pauseRequested = false;
+  let tick = 0;
+
+  function subscribe<T>(set: Set<T>, callback: T): () => void {
+    set.add(callback);
+    registrations += 1;
+    return () => {
+      if (set.delete(callback)) registrations -= 1;
+    };
+  }
+
+  return { inputs, ticks, volumes, order, counts, subscribe, registrations: () => registrations };
+}
+
+type Rig = ReturnType<typeof createRig>;
+
+function createHost({ inputs, volumes, order, counts, subscribe }: Rig) {
+  return createShimHostV1<number[]>(
+    {
+      onStep: (callback) => subscribe(inputs, callback),
+      send: (event: string) => {
+        if (event === 'load.progress') counts.progress += 1;
+        if (event === 'load.done') {
+          counts.completions += 1;
+          order.push('complete');
+        }
+      },
+      host: {
+        capabilities: new Set(),
+        viewport: {
+          current: () => ({
+            w: 320,
+            h: 180,
+            dpr: 1,
+            orientation: 'landscape',
+            safe: { top: 0, right: 0, bottom: 0, left: 0 },
+          }),
+          onChange: () => () => undefined,
+        },
+        settings: { onChange: (callback) => subscribe(volumes, callback) },
+      },
+      hooks: { ready: false },
+    },
+    {
+      loadReport: () => ({
+        ms: 0,
+        fetchedBytes: 0,
+        cachedBytes: 0,
+        fetchedFiles: 0,
+        cachedFiles: 0,
+        persisted: null,
+      }),
+    },
+  );
+}
+
+/** The game under test, over an engine that reports what reaches it. */
+function createCountedGame({ order, counts }: Rig) {
+  const engine = createEngine();
+  let held = false;
+  const game = createGame({ saves: true } as GameManifest, {
+    ...engine,
+    start() {
+      order.push('engine-read');
+      engine.start();
+    },
+    write(bytes) {
+      engine.write(bytes);
+      order.push('restore');
+    },
+    hold(next) {
+      if (next !== held) counts[next ? 'inputDowns' : 'inputUps'] += 1;
+      held = next;
+      engine.hold(next);
+    },
+  });
+  return { engine, game };
+}
+
+function saveFixture(
+  instance: Awaited<ReturnType<ReturnType<typeof createGame>['module']['mount']>>,
+  shim: ReturnType<ReturnType<typeof createGame>['boot']>,
+): NonNullable<Awaited<ReturnType<ShimConformanceFixture['open']>>['save']> {
+  return {
+    restore(save) {
+      try {
+        instance.restore({ saveSchemaVersion: save.format, data: [...save.bytes] });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    async capture() {
+      const save = await shim.captureSave();
+      return { format: save.saveSchemaVersion, bytes: save.data, slot: sample.slot };
+    },
+    async reopen(save) {
+      const fresh = await fixture.open();
+      try {
+        await fresh.save!.restore(save);
+        await fresh.releaseStartup();
+        await fresh.advance(1);
+        return await fresh.save!.capture();
+      } finally {
+        await fresh.close();
+      }
+    },
+  };
+}
+
 const fixture: ShimConformanceFixture = {
   name: 'standalone',
   saved: sample,
   stages: true,
   async open() {
-    const inputs = new Set<(dt: number, frames: ActionFrame[]) => void>();
-    const ticks = new Set<() => void>();
-    const volumes = new Set<(settings: PlayerSettings) => void>();
-    const order: ShimObservation['order'][number][] = [];
-    const counts = { completions: 0, progress: 0, renderedFrames: 0, inputDowns: 0, inputUps: 0, hostPauses: 0 };
-    let registrations = 0;
+    const rig = createRig();
+    const { inputs, ticks, volumes, order, counts, subscribe } = rig;
     let startupHold = true;
     let paused = true;
     let pauseRequested = false;
-    let held = false;
     let tick = 0;
 
-    function subscribe<T>(set: Set<T>, callback: T): () => void {
-      set.add(callback);
-      registrations += 1;
-      return () => {
-        if (set.delete(callback)) registrations -= 1;
-      };
-    }
-
-    const engine = createEngine();
-    const host = createShimHostV1<number[]>(
-      {
-        onStep: (callback) => subscribe(inputs, callback),
-        send: (event: string) => {
-          if (event === 'load.progress') counts.progress += 1;
-          if (event === 'load.done') {
-            counts.completions += 1;
-            order.push('complete');
-          }
-        },
-        host: {
-          capabilities: new Set(),
-          viewport: {
-            current: () => ({
-              w: 320,
-              h: 180,
-              dpr: 1,
-              orientation: 'landscape',
-              safe: { top: 0, right: 0, bottom: 0, left: 0 },
-            }),
-            onChange: () => () => undefined,
-          },
-          settings: { onChange: (callback) => subscribe(volumes, callback) },
-        },
-        hooks: { ready: false },
-      },
-      {
-        loadReport: () => ({
-          ms: 0,
-          fetchedBytes: 0,
-          cachedBytes: 0,
-          fetchedFiles: 0,
-          cachedFiles: 0,
-          persisted: null,
-        }),
-      },
-    );
-    const game = createGame({ saves: true } as GameManifest, {
-      ...engine,
-      start() {
-        order.push('engine-read');
-        engine.start();
-      },
-      write(bytes) {
-        engine.write(bytes);
-        order.push('restore');
-      },
-      hold(next) {
-        if (next !== held) counts[next ? 'inputDowns' : 'inputUps'] += 1;
-        held = next;
-        engine.hold(next);
-      },
-    });
+    const host = createHost(rig);
+    const { engine, game } = createCountedGame(rig);
     // The SDK mounts the module and holds it paused before the adapter boots.
     const instance = await game.module.mount({} as HostApi, undefined);
     instance.pause();
@@ -152,7 +207,7 @@ const fixture: ShimConformanceFixture = {
           audioTicks: state.audioTicks,
           nativeInputs: 0,
           nativePauses: 0,
-          registrations,
+          registrations: rig.registrations(),
         };
       },
       releaseStartup() {
@@ -185,31 +240,7 @@ const fixture: ShimConformanceFixture = {
         instance.dispose();
         host.dispose();
       },
-      save: {
-        restore(save) {
-          try {
-            instance.restore({ saveSchemaVersion: save.format, data: [...save.bytes] });
-            return true;
-          } catch {
-            return false;
-          }
-        },
-        async capture() {
-          const save = await shim.captureSave();
-          return { format: save.saveSchemaVersion, bytes: save.data, slot: sample.slot };
-        },
-        async reopen(save) {
-          const fresh = await fixture.open();
-          try {
-            await fresh.save!.restore(save);
-            await fresh.releaseStartup();
-            await fresh.advance(1);
-            return await fresh.save!.capture();
-          } finally {
-            await fresh.close();
-          }
-        },
-      },
+      save: saveFixture(instance, shim),
       stage: { rejectInvalidInput: badPin },
     };
   },

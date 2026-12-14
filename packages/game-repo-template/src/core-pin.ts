@@ -80,6 +80,10 @@ export async function assembleCorePin(input: {
   const declared = SECTIONS.flatMap((section) => Object.keys(input.manifest[section] ?? {}));
   const workspace = await loadWorkspace(coreRoot, run);
   const order = releaseOrder(workspace, [...ROOTS, ...declared.filter(isCorePackageName)]);
+  // These paths are vendored under `sha`'s name, so none of them may differ from the commit.
+  const sources = [...order.map((pkg) => pkg.dir), 'third_party', KIT, UPSTREAM];
+  const dirty = await must(run, 'git', ['status', '--porcelain', '--', ...sources], coreRoot);
+  if (dirty.trim() !== '') throw new Error(`the core checkout has local changes:\n${dirty}`);
   // Stale `dist/` output would be vendored under this commit's name.
   const filters = order.flatMap((pkg) => ['--filter', pkg.name]);
   await must(run, 'pnpm', [...filters, 'run', 'build'], coreRoot);

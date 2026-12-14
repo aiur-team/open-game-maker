@@ -112,7 +112,8 @@ const STANDALONE_FILES = [
 const UPSTREAM = 'upstream/engine.ts';
 const LOCK_FIELDS = 'phase id sha256 path source files license rights credit meta derived_from set added'.split(' ');
 // The lock is committed, so it carries no host path and no signed URL.
-const PRIVATE_VALUE = /\/home\/|\/Users\/|https?:\/\/[^"]*\?/;
+// Matched against the JSON text: a home path anywhere, a string that is an absolute path, a signed or credentialed URL.
+const PRIVATE_VALUE = /\/home\/|\/Users\/|"(?:[/~]|\\\\|[A-Za-z]:[\\/]|file:)|https?:\/\/(?:[^"]*\?|[^"/]*@)/;
 const CORE_REPOSITORY = 'https://github.com/its-everdred/open-game-maker';
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');

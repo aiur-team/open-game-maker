@@ -107,6 +107,10 @@ describe('renderStandaloneTemplate', () => {
     { receiptPath: 'receipt' },
     { credit: { ...blob.credit, source: { label: 'Fixture', url: 'https://example.test/pack?signature=x' } } },
     { license: '/home/someone/receipt' },
+    { license: '/root/receipt' },
+    { license: 'file:///tmp/receipt' },
+    { license: 'C:\\receipt' },
+    { credit: { ...blob.credit, source: { label: 'Fixture', url: 'https://user@example.test/pack' } } },
   ])('refuses an asset entry carrying private data: %j', (field) => {
     expect(() => renderStandaloneTemplate({ ...ctx, assets: [{ ...blob, ...field } as typeof blob] })).toThrow(
       /private data/,
