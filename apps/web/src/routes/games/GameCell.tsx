@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { GlassScrollParallax } from '../../components/glass';
 import { preloadDisplayImage } from './DisplayImage';
@@ -6,6 +6,8 @@ import { Cover } from './Cover';
 import { holdCoverStill } from './coverStill';
 import { GameTrailer } from './GameTrailer';
 import type { GameSummary } from './types';
+
+export const GameSpotlightActive = createContext(true);
 
 // The cover stays mounted while its slot moves between the tile and the spotlight.
 export function GameCell({
@@ -161,7 +163,7 @@ export function GameCell({
           aria-hidden={!selected || undefined}
           inert={!selected}
         >
-          {selected ? spotlight : lastSpotlight.current}
+          <GameSpotlightActive value={selected}>{selected ? spotlight : lastSpotlight.current}</GameSpotlightActive>
         </div>
       )}
       {createPortal(

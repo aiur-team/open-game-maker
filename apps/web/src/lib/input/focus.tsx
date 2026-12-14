@@ -1,4 +1,4 @@
-import { FocusContext, init, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { FocusContext, init, setFocus, setKeyMap, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, type ReactNode } from 'react';
 
 import { ZONE_EVENT } from './gamepad';
@@ -13,6 +13,8 @@ export function initFocus(): void {
   window.addEventListener('keydown', () => setFocusInput('keyboard'), true);
   window.addEventListener('pointerdown', () => setFocusInput('pointer'), true);
   init({ shouldFocusDOMNode: true });
+  // Spatial navigation moves focus. Native controls and the gamepad bridge handle Enter.
+  setKeyMap({ enter: [] });
   window.addEventListener(ZONE_EVENT, (e) => cycleZone((e as CustomEvent<'prev' | 'next'>).detail));
 }
 

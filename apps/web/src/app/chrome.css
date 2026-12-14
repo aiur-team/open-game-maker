@@ -1,4 +1,8 @@
 .app-chrome {
+  --studio-orb-top: calc(var(--safe-t) + 12px);
+  --studio-orb-left: max(16px, var(--safe-l));
+  --studio-orb-right: max(16px, var(--safe-r));
+  --studio-orb-size: 50px;
   position: relative;
   min-height: 100svh;
   padding: max(16px, var(--safe-t)) max(16px, var(--safe-r)) max(16px, var(--safe-b)) max(16px, var(--safe-l));
@@ -63,8 +67,81 @@
 }
 
 .app-chrome.is-game-playing .studio-logo,
-.app-chrome:has(.game-screen.is-editing) .studio-logo {
+.app-chrome:has(.game-screen.is-editing) .studio-logo,
+.app-chrome:has(.studio-page-header) .studio-logo {
   display: none;
+}
+
+.app-chrome:has(.studio-page-header) {
+  --studio-header-shift: var(--ogm-space-2);
+  --studio-orb-top: calc(var(--safe-t) + 12px + var(--studio-header-shift));
+  --studio-orb-left: max(14px, var(--safe-l));
+  --studio-orb-right: max(14px, var(--safe-r));
+  --studio-orb-size: var(--ogm-pill-sm);
+  padding-block-start: 0;
+  padding-inline: 0;
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .app-chrome:has(.studio-page-header) {
+    --studio-header-shift: 1px;
+  }
+}
+
+.app-chrome:has(.studio-page-header) > main {
+  width: 100%;
+}
+
+.studio-page-header {
+  --title-gap: clamp(var(--ogm-space-1), calc(var(--ogm-space-2) * (2 - var(--ogm-text-scale, 1))), var(--ogm-space-2));
+  --title-clearance: calc(
+    max(var(--studio-orb-left), var(--studio-orb-right)) + var(--studio-orb-size) + var(--title-gap) +
+      var(--title-action-clearance, 0px)
+  );
+  position: relative;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: var(--studio-orb-size);
+  align-items: center;
+  padding-top: var(--studio-orb-top);
+  margin-block-end: calc(-1 * var(--studio-header-shift));
+}
+
+@media (min-width: 390px) {
+  .studio-page-header:has(.studio-page-action) {
+    --title-action-clearance: calc(var(--ogm-orb-sm) + var(--title-gap));
+  }
+}
+
+.studio-page-header > .ogm-glass-orb {
+  justify-self: start;
+  margin-left: var(--studio-orb-left);
+}
+
+.studio-page-header h1 {
+  max-width: max(0px, calc(100vw - 2 * var(--title-clearance)));
+  margin: 0;
+  overflow: hidden;
+  color: var(--ogm-ink-ink);
+  font: var(--ogm-component-screen-title-font);
+  line-height: var(--studio-orb-size);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-page-action {
+  justify-self: end;
+  margin-right: calc(var(--studio-orb-right) + var(--studio-orb-size) + var(--title-gap));
+}
+
+@media (width < 390px) {
+  .studio-page-action {
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: var(--ogm-space-2);
+    margin-right: var(--studio-orb-right);
+  }
 }
 
 button.studio-activity-banner {
@@ -81,10 +158,10 @@ body:has(> .studio-activity-banner) .games-screen {
 .studio-menu-control {
   position: fixed;
   z-index: 50;
-  top: calc(var(--safe-t) + 12px);
-  right: max(16px, var(--safe-r));
-  width: 50px;
-  height: 50px;
+  top: var(--studio-orb-top, calc(var(--safe-t) + 12px));
+  right: var(--studio-orb-right, max(16px, var(--safe-r)));
+  width: var(--studio-orb-size, 50px);
+  height: var(--studio-orb-size, 50px);
 }
 
 .studio-menu-control[data-play-view],
@@ -116,9 +193,9 @@ body:has(> .studio-activity-banner) .games-screen {
 
 .studio-menu-control:not([data-play-view]) > .studio-menu-button,
 .studio-back-button:not([data-play-view]) {
-  /* Retain the 50 px chrome outside Play. */
-  width: 50px;
-  height: 50px;
+  /* The games list matches its 50px sound orb. Page headers use the compact size. */
+  width: var(--studio-orb-size, 50px);
+  height: var(--studio-orb-size, 50px);
 }
 
 .studio-menu-control:not([data-play-view]) > .studio-menu-button[data-game-play='true'],

@@ -15,6 +15,7 @@ export function Dialog({
   gameOverlay,
   renderHeading,
   onClose,
+  returnFocus,
   heading,
   inline,
   part,
@@ -30,6 +31,7 @@ export function Dialog({
   backdropClassName: string;
   gameOverlay?: boolean;
   onClose(): void;
+  returnFocus?(invoker: HTMLElement | null): void;
   /** Custom dialog heading. Put the provided id on its title for the accessible name. */
   heading?(titleId: string): ReactNode;
   /** Keep a dialog inside its overlay host's stacking context. */
@@ -45,6 +47,7 @@ export function Dialog({
   const titleId = useId();
   const dialogRef = useRef<HTMLElement>(null);
   const invokerRef = useRef<HTMLElement | null>(document.activeElement as HTMLElement | null);
+  const returnFocusRef = useRef(returnFocus);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -53,7 +56,10 @@ export function Dialog({
       ? invokerRef.current
       : (document.activeElement as HTMLElement | null);
     (dialog?.querySelector<HTMLElement>(FOCUSABLE) ?? dialog)?.focus();
-    return () => invoker?.focus();
+    return () => {
+      if (returnFocusRef.current) returnFocusRef.current(invoker);
+      else invoker?.focus();
+    };
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {

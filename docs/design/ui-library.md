@@ -32,7 +32,7 @@ example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
 - Fields: `GlassField` + `GlassInput`/`GlassTextarea`; 2–4 choices `GlassSegmented`, more `GlassSelect`; a live setting
   `GlassSwitch`, items saved later `GlassCheckbox`; a range `GlassSlider`.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
-- Lists: `GlassRow`; sections of one screen: `GlassSegmented`.
+- Lists: `GlassRow`; members and invitations: `GlassUserList` + `GlassUserRow`; sections of one screen: `GlassSegmented`.
 - Use `Icon name="edit"` for every pencil. See `/admin/ui#edit-icon`.
 - **Glass or flat.** Chrome is glass (controls, navigation, the composer, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.

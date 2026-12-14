@@ -149,13 +149,8 @@
     "backdrop-filter": 3,
     "box-shadow": 2
   },
-  "apps/web/src/routes/admin/glass-users.css": {
-    "backdrop-filter": 1
-  },
   "apps/web/src/routes/admin/ui/catalogue.tsx": {
-    "own-button": 1,
-    "own-chip-tag": 1,
-    "own-toast": 1
+    "own-chip-tag": 1
   },
   "apps/web/src/routes/admin/ui/ui-library.css": {
     "backdrop-filter": 2

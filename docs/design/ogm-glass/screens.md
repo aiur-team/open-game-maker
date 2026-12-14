@@ -65,9 +65,21 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Editor desktop / landscape | [EditorDesktop](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-EditorDesktop), [EditorLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-EditorLandscape) | existing + Monday chat | EditWorkspace | #1420, #1450 |
 | Pause landscape | [PauseLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseLandscape) | existing | game-menu/family | #1420, #2155 |
 
-Instance users have a Player, Editor, or Admin type. An owner sets Hide, Play, or Edit for each user on each game;
-Player users cannot receive Edit access. Editor type permits creating games but does not itself grant access to
+Instance users have a Player, Maker, or Admin type. An owner sets Hide, Play, or Edit for each user on each game;
+Player users cannot receive Edit access. Maker type permits creating games but does not itself grant access to
 another owner's game.
+
+**2026-12-12 (#2583, wave 4).** Settings, Admin, Users and Invite share the compact phone header, with Back and Menu on
+either side of the centred title. Admin opens on People. Admin, Users and game Access share the divided user list and
+role-coloured avatars. Invitations have their own list. Admin and Users open the same invite form, shown beside the
+users list on short landscape screens. Rotation preserves the email and type. The account name and invite email use
+flat fields inside their glass cards. The User Type sheet pairs a full-width selector with a red Remove user button at
+the lower left and Done at the lower right.
+
+People links to All agents, Mail and Import a game. Mail and Import open full-width pages with Back to People.
+
+Admins and maintainers use the game cog's Settings for release, early access and moderation. They can reopen Settings
+for a game marked Delisted in their Games library.
 
 ## Layout rules for screens without their own landscape or desktop artboard
 

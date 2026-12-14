@@ -9,6 +9,8 @@ const line = (body: string) =>
 /** A 24-unit line icon drawn on the 256 grid (16 / 10.667 keeps the stroke weight). */
 const mock = (body: string, stroke = 1.5) => line(`<g transform="scale(10.667)" stroke-width="${stroke}">${body}</g>`);
 const newGame = (body: string) => mock(body, 2);
+const touchButtons = (cx: number) =>
+  newGame(`<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="${cx}" cy="12" r="2.5" fill="currentColor"/>`);
 
 const duo = (fill: string, body: string) =>
   svg(
@@ -130,6 +132,8 @@ const artwork: Record<string, string> = {
   settings: line(
     '<circle cx="128" cy="128" r="32"/><path d="M128 32v24M128 200v24M32 128h24M200 128h24M60 60l17 17M179 179l17 17M60 196l17-17M179 77l17-17"/>',
   ),
+  touchButtonsLeft: touchButtons(7.5),
+  touchButtonsRight: touchButtons(16.5),
   more: line('<path d="M64 128h.01M128 128h.01M192 128h.01" stroke-width="28"/>'),
   compare: line('<path d="M176 144l32 32-32 32M48 176h160M80 112 48 80l32-32M208 80H48"/>'),
   rpg: svg(

@@ -12,6 +12,7 @@ export function GlassDialog({
   inert,
   title,
   onClose,
+  returnFocus,
   className,
   backdropClassName,
   gameOverlay,
@@ -28,6 +29,7 @@ export function GlassDialog({
   inert?: boolean;
   title: ReactNode;
   onClose(): void;
+  returnFocus?(invoker: HTMLElement | null): void;
   className?: string;
   backdropClassName?: string;
   gameOverlay?: boolean;
@@ -46,6 +48,7 @@ export function GlassDialog({
       inert={inert}
       title={title}
       onClose={onClose}
+      returnFocus={returnFocus}
       className={[
         variant === 'live-voice' ? 'ogm-voice-dialog' : 'ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog',
         variant === 'sheet' && placement === 'bottom' && 'ogm-bottom',

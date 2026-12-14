@@ -22,6 +22,8 @@ export function GlassSegmented({
   options,
   onValueChange,
   disabled = false,
+  tone,
+  block,
   rim = 'line',
   appearance = 'default',
   spatialFocus,
@@ -32,15 +34,26 @@ export function GlassSegmented({
   options: readonly Segment[];
   onValueChange(value: string): void;
   disabled?: boolean;
+  tone?: 'info';
+  block?: boolean;
   rim?: 'line' | 'glass';
   appearance?: 'default' | 'glossy' | 'icons' | 'dots';
   spatialFocus?: 'enabled' | 'initial';
-  variant?: 'catalogue';
+  variant?: 'flat' | 'catalogue';
 }) {
   const initialOption = spatialFocus === 'initial' ? options.find((option) => !option.disabled) : undefined;
   return (
     <div
-      className={`ogm-glass-segmented ogm-segment-${appearance}${rim === 'glass' ? ' ogm-segment-glass-rim' : ''}`}
+      className={[
+        'ogm-glass-segmented',
+        `ogm-segment-${appearance}`,
+        block && 'ogm-block',
+        variant === 'flat' && 'ogm-segment-flat',
+        rim === 'glass' && 'ogm-segment-glass-rim',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      data-tone={tone}
       data-variant={variant}
       role="group"
       aria-label={label}

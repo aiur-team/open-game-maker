@@ -23,6 +23,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   /** Size a large button like the default pill on short landscape screens. */
   compactLandscape?: boolean;
   block?: boolean;
+  /** Set false to keep the fill without the coloured action shadow. */
+  glow?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   /** Use the selected tone's border and elevation instead of the default glass rim. */
@@ -38,6 +40,7 @@ export function GlassButton({
   size = 'md',
   compactLandscape,
   block,
+  glow,
   embedded,
   accent,
   rim = 'glass',
@@ -61,9 +64,10 @@ export function GlassButton({
         `ogm-size-${size}`,
         compactLandscape && 'ogm-landscape-compact',
         block && 'ogm-block',
+        glow === false && 'ogm-no-action-glow',
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
-        tone === 'glassy' && accent && `ogm-accent-${accent}`,
+        (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         rim === 'tone' && 'ogm-rim-tone',
         labelStyle === 'body' && 'ogm-button-label-body',
         pressed !== undefined && 'ogm-toggle',
@@ -79,6 +83,8 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   tone?: 'glass' | 'go' | 'create' | 'info' | 'danger' | 'live';
   size?: Size | 'fab';
   badge?: ReactNode;
+  /** Set false to keep the fill without the coloured action shadow. */
+  glow?: boolean;
   /** A deeper translucent fill keeps glass orbs readable over game artwork. */
   overArtwork?: boolean;
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
@@ -92,6 +98,7 @@ export function GlassOrb({
   tone = 'glass',
   size = 'md',
   badge,
+  glow,
   overArtwork,
   pressed,
   className,
@@ -110,7 +117,12 @@ export function GlassOrb({
       className={orbClasses(
         tone,
         size,
-        classes(overArtwork && 'ogm-orb-over-artwork', pressed !== undefined && 'ogm-toggle', className),
+        classes(
+          glow === false && 'ogm-no-action-glow',
+          overArtwork && 'ogm-orb-over-artwork',
+          pressed !== undefined && 'ogm-toggle',
+          className,
+        ),
       )}
     >
       {children}
@@ -198,6 +210,7 @@ export function GlassSheet({
   ...props
 }: ComponentPropsWithRef<'div'> & {
   placement?: 'inset' | 'bottom';
+  surface?: PaneProps['surface'];
   /** Mark a sheet with its own keyboard navigation as modal, using the visible title. */
   modalTitleId?: string;
 }) {
@@ -271,8 +284,10 @@ export function GlassSwitch({ checked, onCheckedChange, className, type = 'butto
   );
 }
 
-export function GlassInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={classes('ogm-glass-input', className)} />;
+type GlassInputProps = InputHTMLAttributes<HTMLInputElement> & { variant?: 'glass' | 'flat' };
+
+export function GlassInput({ variant = 'glass', className, ...props }: GlassInputProps) {
+  return <input {...props} className={classes('ogm-glass-input', variant === 'flat' && 'ogm-input-flat', className)} />;
 }
 
 export function GlassTextarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {

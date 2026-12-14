@@ -11,7 +11,7 @@ export function SettingsResources() {
     return value === null ? [] : [`${value}% ${resource}`];
   });
   return (
-    <Link className="ogm-glass-row settings-row" to="/settings/energy">
+    <Link className="ogm-glass-row ogm-surface-card settings-row" to="/settings/energy">
       <span className="settings-icon settings-icon-resources">
         <Icon name="energy" />
       </span>
