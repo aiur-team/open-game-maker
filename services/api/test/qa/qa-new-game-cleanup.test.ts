@@ -35,7 +35,7 @@ describe('QA New Game cleanup', () => {
     await app.request('/internal/qa/session', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ email: 'qa@example.test' }),
+      body: JSON.stringify({ email: 'qa-health-maker@app.example.test' }),
     });
     const qa = readQaState(deps.db)!;
     const game = createGameRow(deps.db, {

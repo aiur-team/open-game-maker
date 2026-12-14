@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { LIMITS, RoomGrantSchema, type Role, type RoomGrant } from '@ogm/contracts';
+import { LIMITS, RoomGrantSchema, type Role, type RoomGrant } from '@ogm/contracts/room';
 import { errors, jwtVerify, SignJWT } from 'jose';
 
 /** Clock skew `verifyGrant` tolerates, and no more. */

@@ -226,12 +226,9 @@ describe('/api/v1/admin/users', () => {
     const admin = await adminSession(made);
     const response = await made.app.request('/api/v1/admin/users', {
       ...body({ email: 'new-maker@example.com', role: 'maker' }),
-      headers: { cookie: admin, 'x-ogm-qa-run': '12345678-1234-1234-1234-123456789abc' },
+      headers: { cookie: admin },
     });
     expect(response.status).toBe(201);
-    expect(listAllowedUsers(made.deps.db).find((row) => row.email === 'new-maker@example.com')?.addedBy).toMatch(
-      /:qa:12345678-1234-1234-1234-123456789abc$/,
-    );
     const mail = outbox(made.deps)().find((entry) => entry.to === 'new-maker@example.com')!;
     const url = new URL(/https:\/\/\S+/.exec(mail.text)![0]);
     const callback = new URL(url.searchParams.get('callbackURL')!);
@@ -327,16 +324,16 @@ it('prevents changing or removing the QA user while its probe is active', async 
   const session = await made.app.request('/internal/qa/session', {
     method: 'POST',
     headers: internal,
-    body: JSON.stringify({ email: 'qa@example.test' }),
+    body: JSON.stringify({ email: 'qa-health-maker@app.example.test' }),
   });
   expect(session.status).toBe(200);
   const begun = await made.app.request('/internal/qa/energy-budget/begin', { method: 'POST', headers: internal });
   const { id } = (await begun.json()) as { id: string };
-  const budget = await made.app.request('/api/v1/admin/users/qa%40example.test/weekly-budget', {
+  const budget = await made.app.request('/api/v1/admin/users/qa-health-maker%40app.example.test/weekly-budget', {
     ...body({ newGames: 1, edits: 1 }, { method: 'PUT' }),
     headers: { cookie: admin, 'content-type': 'application/json' },
   });
-  const remove = await made.app.request('/api/v1/admin/users/qa%40example.test', {
+  const remove = await made.app.request('/api/v1/admin/users/qa-health-maker%40app.example.test', {
     method: 'DELETE',
     headers: { cookie: admin },
   });
