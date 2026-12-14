@@ -16,17 +16,20 @@ Where the canvas and the brainstorm differ, the canvas wins: it carries Kevin's 
 
 ## Tickets
 
-| Id  | Ticket                                                         | Waits on                 | Wave |
-| --- | -------------------------------------------------------------- | ------------------------ | ---- |
-| E1  | Manifest: per-game editor category declarations                | —                        | 1    |
-| E2  | Editor shell: nav slots, category tiles, collapse, pinned chat | E1                       | 2    |
-| E3  | Standard tool nav: Select, Hand, Trash, Edit                   | E2                       | 3    |
-| E4  | Catalogue drawer with drag-and-drop placement                  | E2                       | 3    |
-| E5  | Per-category Settings and entity properties                    | E2                       | 3    |
-| E6  | Sound category: Music and Effects slots                        | E2                       | 3    |
-| E7  | Arena test panel for enemies and bosses                        | E2                       | 3    |
-| E8  | Map scenes into the dungeon pool                               | E4, E5, open-games #1800 | 4    |
-| G1  | open-games: the five games declare their categories            | E1                       | 2–3  |
+All are filed with `needs-triage` and `agent:parked`; none dispatches until the operator releases it. Dependencies are
+written in each ticket body, not yet as GitHub dependency links.
+
+| Id       | Ticket                                                         | Waits on                 | Wave |
+| -------- | -------------------------------------------------------------- | ------------------------ | ---- |
+| E1 #3012 | Manifest: per-game editor category declarations                | —                        | 1    |
+| E2 #3013 | Editor shell: nav slots, category tiles, collapse, pinned chat | E1                       | 2    |
+| E3 #3015 | Standard tool nav: Select, Hand, Trash, Edit                   | E2                       | 3    |
+| E4 #3016 | Catalogue drawer with drag-and-drop placement                  | E2                       | 3    |
+| E5 #3017 | Per-category Settings and entity properties                    | E2                       | 3    |
+| E6 #3018 | Sound category: Music and Effects slots                        | E2                       | 3    |
+| E7 #3019 | Arena test panel for enemies and bosses                        | E2                       | 3    |
+| E8 #3020 | Map scenes into the dungeon pool                               | E4, E5, open-games #1800 | 4    |
+| G1 #3021 | open-games: the five games declare their categories            | E1                       | 2–3  |
 
 Critical path: E1 → E2 → E4 → E8.
 
