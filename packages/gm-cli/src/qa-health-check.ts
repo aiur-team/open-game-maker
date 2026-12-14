@@ -176,7 +176,8 @@ export function healthRoleMatches(
   game: { ownerId?: string },
 ): boolean {
   if (!me.user?.id || !game.ownerId) return false;
-  if (role === 'owner') return me.platformRole === 'qa' || (me.capability === 'creator' && me.user.id === game.ownerId);
+  if (role === 'owner')
+    return me.platformRole === 'admin' || (me.capability === 'creator' && me.user.id === game.ownerId);
   if (me.platformRole === 'qa' || me.user.id === game.ownerId) return false;
   if (role === 'player') return me.capability === 'player' && me.platformRole === 'none';
   if (role === 'maker') return me.capability === 'creator' && me.platformRole === 'none';

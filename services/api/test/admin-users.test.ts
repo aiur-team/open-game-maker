@@ -327,7 +327,7 @@ it('prevents changing or removing the QA user while its probe is active', async 
   const session = await made.app.request('/internal/qa/session', {
     method: 'POST',
     headers: internal,
-    body: JSON.stringify({ email: 'qa@example.test' }),
+    body: JSON.stringify({ email: 'qa-health-maker@app.example.test' }),
   });
   expect(session.status).toBe(200);
   const begun = await made.app.request('/internal/qa/energy-budget/begin', { method: 'POST', headers: internal });

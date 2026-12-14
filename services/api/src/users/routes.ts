@@ -12,6 +12,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { normalizeEmail } from '../auth/access.js';
+import { isQaUser, qaEmails } from '../auth/qa-accounts.js';
 import {
   addAllowedUser,
   listAllowedUsers,
@@ -80,8 +81,11 @@ const routes = new Hono<ApiBindings>()
   .get('/', (c) => {
     admin(c);
     const db = c.get('deps').db;
+    const qa = qaEmails(db);
     return c.json({
-      users: listAllowedUsers(db).map((user) => ({ ...user, weeklyBudget: weeklyLimits(db, user.email, user.role) })),
+      users: listAllowedUsers(db)
+        .filter((user) => !qa.has(user.email))
+        .map((user) => ({ ...user, weeklyBudget: weeklyLimits(db, user.email, user.role) })),
     });
   })
   .post('/', async (c) => {
@@ -89,9 +93,9 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const body = await parseBody(c, AddUserBody);
     if (body.gameId) requireGame(deps, body.gameId);
-    const qaRun = c.req.header('x-ogm-qa-run');
-    const addedBy = qaRun && /^[a-f0-9-]{36}$/.test(qaRun) ? `${actor.userId}:qa:${qaRun}` : actor.userId;
-    const added = addAllowedUser(deps.db, { email: body.email, role: body.role, addedBy });
+    // A QA admin looks at accounts but never makes one (#2953).
+    if (isQaUser(deps.db, actor.userId)) throw new HttpError(403, 'qa_read_only');
+    const added = addAllowedUser(deps.db, { email: body.email, role: body.role, addedBy: actor.userId });
     if (!added) throw new HttpError(409, 'email_already_listed');
     try {
       await sendInvite(deps, added.email, body.gameId);
