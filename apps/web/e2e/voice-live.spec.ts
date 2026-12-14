@@ -97,10 +97,10 @@ test('VoiceLive lights the reply as its audio plays', async ({ page }, testInfo)
   const unheard = voice.locator('.ogm-voice-interim');
 
   send({ type: 'transcript', kind: 'final', text: 'Can the torches flicker a bit more, like a real flame?' });
-  // Six seconds of 24 kHz silence, as the provider streams it: audio and the complete caption share a turn id.
+  // Six seconds of 24 kHz silence. ElevenLabs can tag a reply's audio and caption with different ids.
   const second = Buffer.alloc(48_000).toString('base64');
   for (let index = 0; index < 6; index += 1)
-    send({ type: 'agent_audio', turn_id: 'builder-1', format: 'pcm_24000', data_b64: second });
+    send({ type: 'agent_audio', turn_id: '7', format: 'pcm_24000', data_b64: second });
   const reply = "Sure. I'll add a soft flicker to every torch and send you a clip.";
   send({ type: 'agent_text', turn_id: 'builder-1', text: reply, final: true });
 

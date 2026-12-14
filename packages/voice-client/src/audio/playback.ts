@@ -3,16 +3,18 @@ import { isRecordingSession } from './session.js';
 export interface PcmFrame {
   format: string;
   data_b64: string;
-  turn_id?: string;
 }
 
-/** Seconds of one reply turn's audio that have played, out of the seconds received so far. */
-export interface TurnPlayback {
+/** Seconds of the current run of reply audio that have played, out of the seconds received so far. */
+export interface PlaybackProgress {
   played: number;
   received: number;
 }
 
 type ContextFactory = () => AudioContext;
+
+// A shorter silence is a late frame in the same reply, not the end of it.
+const RUN_GAP_SECONDS = 1.5;
 
 const PCM_RATES = new Map([
   ['pcm_16000', 16_000],
@@ -43,9 +45,7 @@ export class PcmPlayer {
   private context: AudioContext | undefined;
   private current: AudioBufferSourceNode | undefined;
   private readonly queue: PcmFrame[] = [];
-  /** Turns with audio still to play; a turn is forgotten once nothing of it is left. */
-  private readonly turns = new Map<string, TurnPlayback>();
-  private playing: { turnId: string; startedAt: number } | undefined;
+  private run: (PlaybackProgress & { startedAt: number; idleSince?: number }) | undefined;
 
   constructor(
     private readonly contextFactory: ContextFactory = () => new AudioContext(),
@@ -67,27 +67,27 @@ export class PcmPlayer {
   enqueue(frame: PcmFrame): void {
     const rate = PCM_RATES.get(frame.format);
     if (!rate) return;
-    const turnId = frame.turn_id ?? '';
-    const turn = this.turns.get(turnId) ?? { played: 0, received: 0 };
+    if (this.runEnded()) this.run = undefined;
+    this.run ??= { played: 0, received: 0, startedAt: 0 };
     const padding = frame.data_b64.endsWith('==') ? 2 : frame.data_b64.endsWith('=') ? 1 : 0;
-    turn.received += ((frame.data_b64.length * 3) / 4 - padding) / 2 / rate;
-    this.turns.set(turnId, turn);
+    this.run.received += ((frame.data_b64.length * 3) / 4 - padding) / 2 / rate;
     this.queue.push(frame);
     if (!this.current) this.playNext();
   }
 
-  /** Undefined when none of the turn's audio is waiting to be heard, or the context cannot play it. */
-  playback(turnId: string): TurnPlayback | undefined {
-    const turn = this.turns.get(turnId);
-    if (!turn || this.context?.state !== 'running') return undefined;
-    const current = this.playing?.turnId === turnId ? this.context.currentTime - this.playing.startedAt : 0;
-    return { played: turn.played + current, received: turn.received };
+  /**
+   * Progress through the audio since replies last fell silent; wire turn ids don't reliably match audio to captions.
+   * Undefined when nothing has been playing or the context cannot play.
+   */
+  progress(): PlaybackProgress | undefined {
+    if (!this.run || this.context?.state !== 'running' || this.runEnded()) return undefined;
+    const current = this.current ? this.context.currentTime - this.run.startedAt : 0;
+    return { played: this.run.played + current, received: this.run.received };
   }
 
   stop(): void {
     this.queue.length = 0;
-    this.turns.clear();
-    this.playing = undefined;
+    this.run = undefined;
     if (this.current) {
       try {
         this.current.stop();
@@ -141,24 +141,24 @@ export class PcmPlayer {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(context.destination);
-    const turnId = frame.turn_id ?? '';
     source.onended = () => {
       if (this.current === source) {
         this.current = undefined;
-        this.finishFrame(turnId, buffer.duration);
+        if (this.run) this.run.played += buffer.duration;
         this.playNext();
+        if (!this.current && this.run) this.run.idleSince = context.currentTime;
       }
     };
     this.current = source;
-    this.playing = { turnId, startedAt: context.currentTime };
+    if (this.run) {
+      this.run.startedAt = context.currentTime;
+      delete this.run.idleSince;
+    }
     source.start();
   }
 
-  private finishFrame(turnId: string, seconds: number): void {
-    this.playing = undefined;
-    const turn = this.turns.get(turnId);
-    if (!turn) return;
-    turn.played += seconds;
-    if (!this.queue.some((frame) => (frame.turn_id ?? '') === turnId)) this.turns.delete(turnId);
+  private runEnded(): boolean {
+    const idleSince = this.run?.idleSince;
+    return idleSince !== undefined && this.getContext().currentTime - idleSince > RUN_GAP_SECONDS;
   }
 }

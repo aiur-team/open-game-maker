@@ -21,39 +21,46 @@ function fakeContext() {
   return { context, sources, player: new PcmPlayer(undefined, context as unknown as AudioContext) };
 }
 
-/** `seconds` of silent 16 kHz PCM16, tagged with the reply turn it belongs to. */
-function frame(turn_id: string, seconds: number) {
-  return { turn_id, format: 'pcm_16000', data_b64: Buffer.alloc(seconds * 32_000).toString('base64') };
+/** `seconds` of silent 16 kHz PCM16. */
+function frame(seconds: number) {
+  return { format: 'pcm_16000', data_b64: Buffer.alloc(seconds * 32_000).toString('base64') };
 }
 
 describe('reply playback', () => {
-  it('follows the audio clock through one turn while a later turn waits', () => {
+  it('follows the audio clock across frames and a short gap, then starts over after silence', () => {
     const { context, sources, player } = fakeContext();
-    player.enqueue(frame('first', 1));
-    player.enqueue(frame('first', 2));
-    player.enqueue(frame('second', 1));
+    player.enqueue(frame(1));
+    player.enqueue(frame(2));
     context.currentTime = 0.5;
-    expect(player.playback('first')).toEqual({ played: 0.5, received: 3 });
-    expect(player.playback('second')).toEqual({ played: 0, received: 1 });
+    expect(player.progress()).toEqual({ played: 0.5, received: 3 });
 
     context.currentTime = 1;
     sources[0]!.onended!();
     context.currentTime = 1.25;
-    expect(player.playback('first')).toEqual({ played: 1.25, received: 3 });
+    expect(player.progress()).toEqual({ played: 1.25, received: 3 });
 
     context.currentTime = 3;
     sources[1]!.onended!();
-    expect(player.playback('first')).toBeUndefined();
-    expect(player.playback('second')).toEqual({ played: 0, received: 1 });
+    context.currentTime = 4;
+    expect(player.progress()).toEqual({ played: 3, received: 3 });
+    player.enqueue(frame(1));
+    expect(player.progress()).toEqual({ played: 3, received: 4 });
+
+    context.currentTime = 5;
+    sources[2]!.onended!();
+    context.currentTime = 7;
+    expect(player.progress()).toBeUndefined();
+    player.enqueue(frame(1));
+    expect(player.progress()).toEqual({ played: 0, received: 1 });
   });
 
   it('reports nothing once replies are cut off or the context cannot play', () => {
     const { context, player } = fakeContext();
-    player.enqueue(frame('turn', 1));
+    player.enqueue(frame(1));
     context.state = 'suspended';
-    expect(player.playback('turn')).toBeUndefined();
+    expect(player.progress()).toBeUndefined();
     context.state = 'running';
     player.stop();
-    expect(player.playback('turn')).toBeUndefined();
+    expect(player.progress()).toBeUndefined();
   });
 });

@@ -6,7 +6,7 @@ import {
   GlassVoiceOrb,
   GlassVoiceTimer,
 } from '../../components/glass';
-import { useSpokenCaptions, type ReplyPlayback } from './spoken-captions';
+import { useSpokenCaption, type ReplyPlayback } from './spoken-captions';
 import './voice-live.css';
 
 const VOICE_STATUS = {
@@ -36,7 +36,7 @@ export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onCh
   const [now, setNow] = useState(Date.now);
   const transcript = useRef<HTMLDivElement>(null);
   const followTranscript = useRef(true);
-  const spoken = useSpokenCaptions(turns, playback);
+  const spoken = useSpokenCaption(turns, playback);
 
   useEffect(() => {
     if (startedAt === undefined) return;
@@ -86,14 +86,13 @@ export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onCh
           <div className="voice-live-messages">
             {turns.map((turn) => {
               const self = turn.speaker === 'user';
-              const unspokenFrom = self
-                ? undefined
-                : (spoken.get(turn.id) ?? (turn.interim ? (turn.interimFrom ?? 0) : undefined));
+              const heard = spoken?.id === turn.id ? spoken.offset : undefined;
+              const unspokenFrom = self ? undefined : (heard ?? (turn.interim ? (turn.interimFrom ?? 0) : undefined));
               return (
                 <GlassChatMessage key={turn.id} tone={self ? 'self' : 'agent'} data-speaker={turn.speaker}>
                   <span className="voice-live-speaker">{self ? 'You: ' : 'Agent: '}</span>
                   <span>
-                    {unspokenFrom === undefined ? turn.text : captionWords(turn.text, unspokenFrom)}
+                    {self ? turn.text : captionWords(turn.text, unspokenFrom ?? turn.text.length)}
                     {unspokenFrom !== undefined && <i className="ogm-voice-caret" aria-hidden="true" />}
                   </span>
                 </GlassChatMessage>
@@ -106,7 +105,7 @@ export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onCh
   );
 }
 
-// One span per word: speech only changes classes, so the live region doesn't announce the caption again.
+// Agent captions keep one span per word: speech only changes classes, so the live region doesn't repeat them.
 function captionWords(text: string, unspokenFrom: number) {
   let start = 0;
   return text.split(/(?<=\s)/).map((word) => {

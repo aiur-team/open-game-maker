@@ -63,7 +63,7 @@ vi.mock('@ogm/voice-client', async (importOriginal) => {
       end = fake.end;
       sendText = fake.sendText;
       setMuted = fake.voiceMuted;
-      playback = () => undefined;
+      playbackProgress = () => undefined;
     },
   };
 });
