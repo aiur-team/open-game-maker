@@ -49,6 +49,11 @@
   display: none;
 }
 
+/* The voice dialog blurs the game while the conversation stays mounted behind it. */
+body:has(> .ogm-voice-scrim) .edit-workspace-chat {
+  visibility: hidden;
+}
+
 .edit-workspace-chat-handle {
   flex: none;
   height: 22px;

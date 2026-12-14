@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { Icon } from '../../components/Icon';
 import { GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
-import { Cover } from './Cover';
+import { Cover, hasCoverTitle } from './Cover';
 import { tiltHandlers } from './tilt';
 import { gameGenres, genreIcon, tagArtwork, type GameSummary, type JobView } from './types';
 
@@ -36,6 +36,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
     return (
       <button
         type="button"
+        data-parallax-card
         className="game-tile showcase-tile"
         aria-label={`${unavailable || comingSoon ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}`}
         aria-pressed={selected}
@@ -69,7 +70,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
             />
           )}
           <span className="game-tile-meta">
-            {!game.logoInArt && !game.logoUrl && (
+            {hasCoverTitle(game) && (
               <strong style={{ fontFamily: `'${game.showcase.font}', var(--display)`, color: game.showcase.color }}>
                 {game.title}
               </strong>
@@ -104,6 +105,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
   return (
     <button
       type="button"
+      data-parallax-card
       className="game-tile"
       aria-label={`${label}${game.demo ? ', Demo' : ''}`}
       aria-description={comingSoon ? undefined : typeof rating === 'number' ? `Rating ${rating}` : 'New'}
@@ -138,7 +140,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
           />
         )}
         <span className="game-tile-meta">
-          {!game.logoInArt && !game.logoUrl && game.coverUrl && <strong>{game.title}</strong>}
+          {hasCoverTitle(game) && game.coverUrl && <strong>{game.title}</strong>}
           {tags.length > 0 && (
             <span className="game-tag-icons" aria-label={tags.join(', ')}>
               {tags.map((tag) => (

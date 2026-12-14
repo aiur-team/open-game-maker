@@ -413,7 +413,7 @@ test('asking for a change with no build running starts an edit job and streams i
   await expect(page.locator('.platform-hud')).toHaveCount(1, { timeout: 60_000 });
   // Open the editor from the play menu before asking for a change.
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ask for a change' }).first().click();
   await expect(page.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
@@ -783,7 +783,7 @@ test('build composer keeps voice controls at the right through dictation and liv
   await mic.click();
   await expect(mic).toHaveAttribute('aria-label', 'Mute microphone');
   await composer.locator('[part="voice"]').click();
-  await expect(composer).toHaveAttribute('data-voice-live', '');
+  await page.getByRole('dialog', { name: 'Live voice' }).getByRole('button', { name: 'Back to chat' }).click();
   await expect(voice).toHaveAttribute('aria-pressed', 'true');
   await expect(composer.locator('[part="voice"] svg path').first()).toHaveAttribute('stroke-width', '1.5');
   await expect(composer.locator('[part="voice"] svg path').first()).toHaveAttribute('fill', 'var(--blue-b)');

@@ -75,6 +75,7 @@ describe('first run', { timeout: 20_000 }, () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be accepted');
-    expect(screen.queryByRole('link', { name: 'Play Blobs' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassTag } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
@@ -158,7 +158,13 @@ export function GameDetail({
       </GlassOrb>
       <div className="games-spotlight-copy">
         <div className="games-title-row">
-          <h1>{game.title}</h1>
+          {(game.trailerUrl || game.logoInArt) && game.logoMeta && game.logoUrl ? (
+            <h1 aria-label={game.title}>
+              <img className="games-detail-logo" src={game.logoUrl} alt="" />
+            </h1>
+          ) : (
+            <h1>{game.title}</h1>
+          )}
           {stats.plays && (
             <GlassTag className="games-plays-pill">
               <Icon name="play" />
@@ -179,24 +185,13 @@ export function GameDetail({
             ))}
           </ul>
         )}
-        <div className="games-spotlight-actions" data-buttons={1 + Number(edit) + Number(settings)}>
-          <GlassButton
-            tone="go"
-            size="lg"
-            className="games-play"
-            aria-label={`Play ${game.title}`}
-            onClick={onPlay}
-            disabled={editLoading || game.canPlay === false}
-          >
-            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-              <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
-            </svg>
-          </GlassButton>
+        <div className="games-spotlight-actions">
+          <GlassPlayButton className="games-play" onClick={onPlay} disabled={editLoading || game.canPlay === false} />
           {edit && (
             <GlassButton
               tone="glassy"
               accent="create"
-              size="lg"
+              size="sm"
               className="games-edit"
               aria-label="Edit"
               onClick={onEdit}

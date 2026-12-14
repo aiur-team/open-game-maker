@@ -153,6 +153,7 @@ export const ChatCommandOption = z.object({
 // takes the likes and dislikes as the answer. Absent means 'one', which is what every older Command is.
 export const ChatCommand = z.object({
   decision_id: z.string(),
+  version: z.number().int().positive().optional(),
   question: z.string(),
   options: z
     .array(ChatCommandOption)

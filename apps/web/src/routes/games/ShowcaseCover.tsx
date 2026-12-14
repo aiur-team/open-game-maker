@@ -111,7 +111,13 @@ export function ShowcaseCover({ id, title, hero }: { id: string; title: string; 
           <span>{title}</span>
         </div>
       )}
-      <canvas ref={canvas} className="game-showcase-canvas" data-painted={painted} aria-hidden="true" />
+      <canvas
+        ref={canvas}
+        className="game-showcase-canvas"
+        data-painted={painted}
+        data-parallax-art
+        aria-hidden="true"
+      />
     </>
   );
 }

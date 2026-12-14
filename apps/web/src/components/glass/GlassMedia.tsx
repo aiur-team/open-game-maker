@@ -11,7 +11,8 @@ type OptionProps = Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-pres
   icon: ReactNode;
   selected?: boolean;
   accent: Accent;
-  material?: 'catalogue' | 'device';
+  material?: 'catalogue' | 'look' | 'device';
+  catalogueSize?: 'tall';
   glossy?: boolean;
   /** A marker the caller places over the tile, such as a suggestion badge. */
   badge?: ReactNode;
@@ -23,6 +24,7 @@ export function GlassOption({
   selected,
   accent,
   material,
+  catalogueSize,
   glossy,
   badge,
   className,
@@ -35,6 +37,7 @@ export function GlassOption({
       {...props}
       type={type}
       aria-pressed={selected}
+      data-catalogue-size={catalogueSize}
       onClick={glassActivation(props['aria-disabled'], onClick)}
       className={classes(
         'ogm-glass-option',
@@ -44,11 +47,12 @@ export function GlassOption({
         className,
       )}
     >
-      <span className="ogm-option-icon" aria-hidden="true">
+      <span className="ogm-option-icon" aria-hidden={material !== 'look' || undefined}>
         {icon}
+        {material === 'look' && badge}
       </span>
-      {badge}
-      <span>{label}</span>
+      {material !== 'look' && badge}
+      <span className="ogm-option-label">{label}</span>
     </button>
   );
 }
@@ -77,7 +81,7 @@ export function GlassCover({
 }: CoverProps) {
   return (
     <div {...props} className={classes('ogm-glass-cover', `ogm-cover-${aspect}`, className)}>
-      <img src={image} alt={logoInArt ? title : imageAlt} />
+      <img src={image} alt={logoInArt ? title : imageAlt} data-parallax-art />
       {logo && !logoInArt && <img className="ogm-cover-logo" src={logo} alt={title} />}
       {!logo && !logoInArt && (
         <>

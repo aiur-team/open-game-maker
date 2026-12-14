@@ -3,6 +3,7 @@ export {
   GlassInput,
   GlassOrb,
   GlassPane,
+  GlassPlayButton,
   GlassProgress,
   GlassRow,
   GlassSheet,
@@ -24,6 +25,7 @@ export {
   GlassToast,
 } from './GlassChrome';
 export { GlassDialog } from './GlassDialog';
+export { GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from './GlassVoice';
 export { GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from './GlassSaveSlots';
 export { GlassComposerCost } from './GlassComposerCost';
 export { GlassSelectionDots } from './GlassSelectionDots';
@@ -44,15 +46,21 @@ export { ModelPreview } from './catalogue/ModelPreview';
 export { SheetPreview } from './catalogue/SheetPreview';
 export { GlassAssetFlag } from './GlassAssetFlag';
 export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
+export { GlassScrollParallax } from './GlassScrollParallax';
 export {
   GlassAdjustTile,
+  GlassAdjustPackRow,
+  GlassAssetCount,
   GlassDrillTally,
   GlassFontPreview,
+  GlassFontStyles,
   GlassFontTile,
+  GlassPickCapacity,
   GlassStepDots,
   GlassSummaryRow,
   GlassWantButtons,
 } from './GlassNewGame';
+export { GlassLogoFontChip, GlassLogoOption, GlassLogoPreview } from './GlassLogo';
 export {
   GlassDevAction,
   GlassDevControl,

@@ -21,7 +21,8 @@ it('preserves old snapshot saves without inventing design provenance during migr
       INSERT INTO play_snapshots (id, game_id, build_id, save_schema_version, payload, name, author_id, created_at)
         VALUES ('snap_1', 'g1', 'build_1', 2, '{"room":4}', 'Boss door', 'u1', 't');
     `);
-    expect(migrate({ sqlite }).applied).toEqual([migration]);
+    copyFileSync(join(MIGRATIONS_DIR, migration), join(dir, migration));
+    expect(migrate({ sqlite, dir }).applied).toEqual([migration]);
     expect(
       sqlite.prepare('SELECT payload, playable_design, playable_release_id, playable_public FROM play_snapshots').get(),
     ).toEqual({ payload: '{"room":4}', playable_design: null, playable_release_id: null, playable_public: 0 });

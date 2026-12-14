@@ -10,17 +10,35 @@ export type StreamedChatMessage = Omit<BuildChatMessage, 'id' | 'kind'> & {
 type EventSourceFactory = (url: string) => EventSource;
 
 export function reduceMessages(messages: StreamedChatMessage[], incoming: StreamedChatMessage): StreamedChatMessage[] {
-  const withoutDuplicate = messages.filter((message) => message.id !== incoming.id);
+  return reconcileMessages(messages, incoming, 'id');
+}
+
+export function reduceMessagesInArrivalOrder(
+  messages: StreamedChatMessage[],
+  incoming: StreamedChatMessage,
+): StreamedChatMessage[] {
+  return reconcileMessages(messages, incoming, 'arrival');
+}
+
+function reconcileMessages(
+  messages: StreamedChatMessage[],
+  incoming: StreamedChatMessage,
+  order: 'id' | 'arrival',
+): StreamedChatMessage[] {
   if (
     incoming.optimistic &&
     incoming.awaitingAdmission &&
-    withoutDuplicate.some((row) => matchesOptimistic(incoming, row))
+    messages.some((row) => row.id !== incoming.id && matchesOptimistic(incoming, row))
   )
-    return withoutDuplicate;
-  const reconciled = incoming.optimistic
-    ? withoutDuplicate
-    : withoutDuplicate.filter((message) => !matchesOptimistic(message, incoming));
-  return [...reconciled, incoming].sort((left, right) => left.id.localeCompare(right.id));
+    return messages.filter((message) => message.id !== incoming.id);
+  const next = messages.filter((message) => {
+    if (message.id === incoming.id) return order === 'arrival';
+    return incoming.optimistic || !matchesOptimistic(message, incoming);
+  });
+  const index = order === 'arrival' ? next.findIndex((message) => message.id === incoming.id) : -1;
+  if (index === -1) next.push(incoming);
+  else next[index] = incoming;
+  return order === 'arrival' ? next : next.sort((left, right) => left.id.localeCompare(right.id));
 }
 
 export function chatStreamUrl(jobId: string, since: number): string {

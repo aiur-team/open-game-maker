@@ -1,10 +1,12 @@
 import { AgreedScope, ScopeChoices, type DesignDecision } from '@ogm/contracts';
-import { schema, type Db, type Sqlite } from '@ogm/db';
+import { schema, type Db } from '@ogm/db';
 import { and, asc, desc, eq, inArray, lte } from 'drizzle-orm';
 
-import { jobAttachments, type AttachmentRow } from '../build-chat/attachments.js';
+import type { AppDeps } from '../app/types.js';
+import { getAttachment, jobAttachments, readBlob, type AttachmentRow } from '../build-chat/attachments.js';
 import { listSince, type ChatRow } from '../build-chat/store.js';
 import { listDesignDecisions } from '../design-decisions/store.js';
+import { gameLogoSelection } from './logos.js';
 
 // A New Game request's private context. The store is the app's own private storage — the jobs and scope-session rows,
 // the append-only chat table (voice transcripts land there as text), the scope revision history and the blob store —
@@ -17,6 +19,8 @@ export type NewGameContext = {
   spec: AgreedScope | null;
   revisions: { revision: number; agreedAt: string }[];
   designDecisions: DesignDecision[];
+  logo?: { id: string; name: string; mime: 'image/png'; aiGenerated: true; source: string };
+  logoStatus?: 'pending' | 'failed';
   messages: {
     id: string;
     at: string;
@@ -51,10 +55,20 @@ export function findRequest(db: Db, requestId: string): { job: RequestRow; game:
   return { job, game };
 }
 
-export function newGameContext(db: Db, sqlite: Sqlite, requestId: string): NewGameContext | null {
+export async function newGameContext(deps: AppDeps, requestId: string) {
+  const { db, sqlite, blobStore } = deps;
   const found = findRequest(db, requestId);
   if (!found) return null;
   const { job, game } = found;
+  const selection = await gameLogoSelection(deps, game);
+  const selected = selection?.status === 'ready' ? selection : undefined;
+  const logo: NewGameContext['logo'] = selected && {
+    id: `game-logo-${selected.requestId}-${selected.index}`,
+    name: 'game-logo.png',
+    mime: 'image/png',
+    aiGenerated: true,
+    source: selected.source,
+  };
   const parent = db
     .select({ repo: schema.jobTickets.repo, number: schema.jobTickets.issueNumber })
     .from(schema.jobTickets)
@@ -95,7 +109,7 @@ export function newGameContext(db: Db, sqlite: Sqlite, requestId: string): NewGa
     messageId: row.messageId,
   }));
 
-  return {
+  const context: NewGameContext = {
     request: job.id,
     game: { id: game.id, title: game.title, slug: game.slug ?? null },
     choices: session === null ? null : session.choices,
@@ -103,6 +117,8 @@ export function newGameContext(db: Db, sqlite: Sqlite, requestId: string): NewGa
     spec: session?.scope ?? null,
     revisions: session?.revisions ?? [],
     designDecisions: listDesignDecisions(db, game.id),
+    ...(logo ? { logo } : {}),
+    ...(selection && selection.status !== 'ready' ? { logoStatus: selection.status } : {}),
     messages,
     attachments,
     parent:
@@ -110,6 +126,20 @@ export function newGameContext(db: Db, sqlite: Sqlite, requestId: string): NewGa
       (job.aiurRepo === null || job.aiurIssueNumber === null
         ? null
         : { repo: job.aiurRepo, number: job.aiurIssueNumber }),
+  };
+  return {
+    context,
+    readAttachment: async (id: string): Promise<{ bytes: Buffer; mime: string } | null> => {
+      if (logo?.id === id && selected) {
+        const bytes = await readBlob(blobStore, selected.hash);
+        return bytes ? { bytes, mime: logo.mime } : null;
+      }
+      const attachment = attachments.find((item) => item.id === id);
+      if (!attachment) return null;
+      const row = getAttachment(sqlite, id);
+      const bytes = row && (await readBlob(blobStore, row.blobHash));
+      return bytes ? { bytes, mime: attachment.mime } : null;
+    },
   };
 }
 

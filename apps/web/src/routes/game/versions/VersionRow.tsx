@@ -1,6 +1,7 @@
 import type { Build } from '@ogm/contracts/browser';
+import { useId } from 'react';
 
-import { GlassButton, GlassPane, GlassTag } from '../../../components/glass';
+import { GlassButton, GlassPane, GlassPlayButton, GlassTag } from '../../../components/glass';
 import { AGENT_EDITS_REQUIRE_MAIN } from '../../../features/build-chat/edit';
 import type { VersionBranch } from './rules';
 
@@ -25,6 +26,7 @@ export function VersionRow({
   onArchive(branch: VersionBranch): void;
   onMerge(sourceBranchId: string, targetBranchId: string): void;
 }) {
+  const titleId = useId();
   const active = branch.status === 'active';
   const main = branch.name === 'main';
   return (
@@ -37,7 +39,7 @@ export function VersionRow({
     >
       <header>
         <div>
-          <h2>{branch.name}</h2>
+          <h2 id={titleId}>{branch.name}</h2>
           <p className="version-number">{branch.version}</p>
         </div>
         <div className="version-row-badges">
@@ -52,9 +54,7 @@ export function VersionRow({
           <GlassButton size="lg" onClick={() => onOpen(branch.id)}>
             Switch to {branch.name}
           </GlassButton>
-          <GlassButton size="lg" onClick={() => onOpen(branch.id, 'play')}>
-            Play {branch.name}
-          </GlassButton>
+          <GlassPlayButton size="fab" aria-describedby={titleId} onClick={() => onOpen(branch.id, 'play')} />
           <GlassButton size="lg" disabled={readOnly} onClick={() => onOpen(branch.id, 'edit')}>
             Edit {branch.name}
           </GlassButton>

@@ -1,0 +1,21 @@
+{
+  "id": "play-triangle",
+  "date": "2026-12-12",
+  "quote": "replace every 'Play' button with the black triangle across the app.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2821",
+  "scope": "role:ui",
+  "topic": "ui-library-only.play-button",
+  "value": "play-triangle",
+  "owner_ticket": 2821,
+  "compatible_with": [
+    "ui-library-only",
+    "canvas-library-parity",
+    "circle-button-icon-centring",
+    "approved-design-parity"
+  ],
+  "check": {
+    "kind": "review-only",
+    "reason": "Rendered app tests require an icon-only Play action with the accessible name Play. Review new game launch surfaces for GlassPlayButton use."
+  },
+  "status": "active"
+}

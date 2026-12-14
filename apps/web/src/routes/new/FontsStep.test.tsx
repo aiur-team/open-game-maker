@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ScopeChoices } from '@ogm/contracts';
@@ -9,13 +9,13 @@ vi.mock('./useFontPreview', () => ({ useFontPreview: () => 'preview' }));
 afterEach(() => vi.unstubAllGlobals());
 
 it('searches owned fonts and selects separate title and game text faces', async () => {
-  const face = (id: string, family: string, weight: number) => ({
+  const face = (id: string, family: string, weight: number, category = 'serif') => ({
     id,
     title: family,
     pack: { id: 'pack', title: 'Pack' },
     license: 'OFL',
     rights: { uses: ['in-game'] },
-    font: { family, style: id, weight, italic: false, categories: ['serif'] },
+    font: { family, style: id, weight, italic: false, categories: [category] },
     previews: { source: `/api/catalog/${id}` },
   });
   vi.stubGlobal(
@@ -23,7 +23,7 @@ it('searches owned fonts and selects separate title and game text faces', async 
     vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          assets: [face('regular', 'Atlas', 400), face('bold', 'Atlas', 700), face('other', 'Beryl', 400)],
+          assets: [face('regular', 'Atlas', 400), face('bold', 'Atlas', 700), face('other', 'Beryl', 400, 'sans')],
           nextCursor: null,
         }),
       ),
@@ -44,11 +44,18 @@ it('searches owned fonts and selects separate title and game text faces', async 
     </QueryClientProvider>,
   );
   const title = await screen.findByRole('region', { name: 'Title font' });
-  const { within } = await import('@testing-library/react');
   expect(within(title).getByRole('button', { name: 'Dictate title font search' })).toBeInTheDocument();
   expect(within(title).getAllByLabelText('No AI reference or vision input').length).toBeGreaterThan(0);
   expect(within(title).getAllByLabelText('SIL Open Font License, free to use').length).toBeGreaterThan(0);
   fireEvent.change(within(title).getByLabelText('Search title fonts'), { target: { value: 'Atlas' } });
+  expect(within(title).queryByRole('button', { name: 'Beryl' })).toBeNull();
+  const titleSearch = within(title).getByRole('textbox', { name: 'Search title fonts' });
+  fireEvent.click(within(title).getByRole('button', { name: 'Clear title font search' }));
+  expect(titleSearch).toHaveValue('');
+  expect(titleSearch).toHaveFocus();
+  const serif = within(title).getByRole('button', { name: 'Serif' });
+  fireEvent.click(serif);
+  expect(serif).toHaveAttribute('aria-pressed', 'true');
   expect(within(title).queryByRole('button', { name: 'Beryl' })).toBeNull();
   fireEvent.click(within(title).getByRole('button', { name: 'Atlas' }));
   expect(screen.getByTestId('choices').textContent).toContain('regular');

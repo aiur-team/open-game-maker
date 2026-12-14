@@ -1,25 +1,20 @@
-import {
-  AUDIO_STYLES,
-  audioStyle,
-  hasAudioDirection,
-  type AudioDirection,
-  type ScopeChoices,
-} from '@ogm/contracts/browser';
+import { AUDIO_STYLES, ScopeChoices, audioStyle, hasAudioDirection, type AudioDirection } from '@ogm/contracts/browser';
 
 export const STEP_ORDER = [
   'genre',
   'vibe',
   'family',
-  'sound',
   'world',
   'players',
   'adjust',
   'summary',
   'fonts',
+  'sound',
+  'logo',
   'talk',
 ] as const;
 export type StepKey = (typeof STEP_ORDER)[number];
-export type ChoiceKey = Exclude<StepKey, 'adjust' | 'summary' | 'fonts' | 'talk'>;
+export type ChoiceKey = Exclude<StepKey, 'adjust' | 'summary' | 'fonts' | 'logo' | 'talk'>;
 export type Option = { id: string; label: string; disabled?: boolean; image?: string | null };
 export type StepDefinition = {
   key: ChoiceKey;
@@ -140,14 +135,31 @@ function labelsFor(key: 'genre' | 'vibe' | 'world', picks: string[]): string[] {
   return picks.map((pick) => labels.get(pick) ?? pick);
 }
 
+function customScopeAnswers(choices: NewGameChoices, except?: ChoiceKey): string {
+  return (Object.entries(choices) as [ChoiceKey, StepChoice | undefined][])
+    .flatMap(([key, value]) => (key !== 'sound' && key !== except && value?.other ? [`${key}: ${value.other}`] : []))
+    .join('\n');
+}
+
+export function customScopeAnswerLimit(
+  choices: NewGameChoices,
+  key: ChoiceKey,
+  soundNotes: readonly string[] = [],
+): number | undefined {
+  const maxLength = ScopeChoices.shape.other.unwrap().maxLength;
+  if (maxLength === null) return undefined;
+  const otherAnswers = [customScopeAnswers(choices, key), ...soundNotes].filter(Boolean).join('\n');
+  const prefix = `${otherAnswers ? '\n' : ''}${key}: `;
+  return Math.max(0, maxLength - otherAnswers.length - prefix.length);
+}
+
 export function scopeChoicesFrom(
   choices: NewGameChoices,
   camera?: string,
   fonts?: ScopeChoices['fonts'],
+  title?: string,
 ): ScopeChoices {
-  const other = (Object.entries(choices) as [ChoiceKey, StepChoice | undefined][])
-    .flatMap(([key, value]) => (key !== 'sound' && value?.other ? [`${key}: ${value.other}`] : []))
-    .join('\n');
+  const other = customScopeAnswers(choices);
   const audio = audioDirectionFrom(choices);
   return {
     genre: labelsFor('genre', choices.genre?.picks ?? []).join(', ') || 'Open-ended',
@@ -156,6 +168,7 @@ export function scopeChoicesFrom(
     world: labelsFor('world', choices.world?.picks ?? []).join(', ') || 'Open-ended',
     players: choices.players?.picks.includes('multi') ? 'multi' : 'single',
     pov: camera ?? 'undetermined',
+    ...(title ? { title } : {}),
     ...(audio ? { audio } : {}),
     ...(fonts ? { fonts } : {}),
     ...(other ? { other } : {}),
@@ -180,9 +193,19 @@ export function audioDirectionFrom(choices: NewGameChoices): AudioDirection | un
 export function choiceLabels(key: ChoiceKey, choice: StepChoice | undefined): string[] {
   if (!choice) return [];
   if (key === 'genre' || key === 'vibe' || key === 'world') return labelsFor(key, choice.picks);
+  if (key === 'players') {
+    return choice.picks.map((pick) => STATIC_STEPS.players.options.find(({ id }) => id === pick)?.label ?? pick);
+  }
   if (key === 'sound') {
     const labels = new Map<string, string>(AUDIO_STYLES.map(({ id, label }) => [id, label]));
     return choice.picks.map((pick) => labels.get(pick) ?? pick);
   }
   return choice.picks;
+}
+
+export function suggestedGameTitle(choices: NewGameChoices): string {
+  return (
+    [choiceLabels('vibe', choices.vibe)[0], choiceLabels('genre', choices.genre)[0]].filter(Boolean).join(' ') ||
+    'New game'
+  );
 }

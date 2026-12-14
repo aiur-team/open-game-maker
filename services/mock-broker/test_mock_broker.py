@@ -3,6 +3,7 @@ rights is refused, and an image mock needs 2+ pack/set refs or the game logo. Th
 ban AI reference use (Leartes/Cosmos, Fab NoAI, Hivemind) out of image generation."""
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -436,6 +437,136 @@ assert error and 'pack ok-card is outside cellar' in error, error
         done = json.loads((WS / '.gm-mock/done/cutover-probe-guard.json').read_text())
         self.assertEqual(done['error'], 'scope probe was not refused')
         self.assertFalse(self.marker.exists())
+
+
+class NewGameLogo(unittest.TestCase):
+    def snapshot(self, *files):
+        return [{'path': str(file.relative_to(LIB)), 'sha256': hashlib.sha256(file.read_bytes()).hexdigest()}
+                for file in files]
+
+    def test_preserves_title_joiners_and_passes_only_visual_chat_direction_to_image_generation(self):
+        title = 'نیم\u200cفاصله 👩\u200d🚀'
+        thread_id = '4477c442-767c-4506-846b-c6692b7cb11d'
+        direction = {'look': 'Pixel art', 'messages': ['Warm colors', 'Use gold instead'],
+                     'fonts': {'like': {'family': 'Rounded'}, 'dislike': {'family': 'Thin'}}}
+
+        def render(command, *, input, cwd, **kwargs):
+            self.assertEqual(command[command.index('--enable') + 1], 'image_generation')
+            disabled = {command[i + 1] for i, argument in enumerate(command) if argument == '--disable'}
+            self.assertTrue({'apps', 'plugins', 'hooks', 'computer_use', 'browser_use', 'browser_use_external',
+                             'in_app_browser', 'multi_agent', 'multi_agent_v2', 'shell_tool', 'unified_exec',
+                             'view_image'} <= disabled)
+            self.assertIn('transparent_background=true', input)
+            self.assertIn('exactly two distinct', input)
+            self.assertIn(json.dumps(direction, ensure_ascii=False), input)
+            self.assertTrue(input.endswith(json.dumps(title, ensure_ascii=False)))
+            write(Path(cwd) / 'generated_images' / thread_id / 'logo.png', PNG)
+            return subprocess.CompletedProcess(command, 0, stdout=json.dumps({'thread_id': thread_id}, separators=(',', ':')))
+
+        with tempfile.TemporaryDirectory(dir=ROOT) as codex_home:
+            write(Path(codex_home) / 'auth.json', {'tokens': {'example': 'test'}})
+            with (mock.patch.object(mb, 'CODEX_HOME', codex_home),
+                  mock.patch.object(mb.os.path, 'expanduser', return_value=str(ROOT)),
+                  mock.patch.object(mb.subprocess, 'run', side_effect=render)):
+                self.assertEqual(mb.generate_logo_sheet({'title': title, 'direction': direction}, [], 30)[0], PNG)
+                with self.assertRaisesRegex(RuntimeError, 'invalid logo title'):
+                    mb.generate_logo_sheet({'title': '\u200c \u200d'}, [], 30)
+
+    def test_refuses_logo_when_a_queued_card_has_since_changed(self):
+        request_id = 'c1019cc5-db21-4491-84c1-7e8fa7e867de'
+        pack('logo-card', card_uses=['style-reference'])
+        directory = LIB / 'packs' / 'logo-card'
+        card = write(directory / 'cards' / 'tile.card.json', {'rights': {'processing': 'any'}})
+        collection = directory / 'collection.card.json'
+        cards = self.snapshot(card, collection)
+        base = WS / '.gm-mock'
+        path = base / 'requests' / (request_id + '.json')
+        write(Path(str(path) + '.taken'), {
+            'id': request_id, 'kind': 'new-game-logo', 'title': 'Lantern Bay', 'out': 'previews',
+            'refs': [str(directory / 'tiles' / name) for name in ('a.png', 'b.png')], 'referenceCards': cards,
+        })
+        write(card, {'rights': {'processing': 'local-only'}})
+        with (mock.patch.object(mb, 'LOGO_WORKSPACE', str(WS)),
+              mock.patch.object(mb, 'generate_logo_sheet', return_value=(PNG, 0, 'codex-cli', '')) as logo):
+            mb.handle(str(WS), str(path))
+            logo.assert_not_called()
+        receipt = json.loads((base / 'done' / (request_id + '.json')).read_text())
+        self.assertFalse(receipt['ok'])
+
+    def test_private_logo_queue_uses_only_the_free_renderer_for_rights_checked_pack_refs(self):
+        request_id = '4cc67cc1-4a49-4fbc-af20-82755a408c69'
+        base = WS / '.gm-mock'
+        path = base / 'requests' / (request_id + '.json')
+        receipt = base / 'done' / (request_id + '.json')
+        req = {'id': request_id, 'kind': 'new-game-logo', 'title': 'Lantern Bay', 'aspect': '1:1',
+               'refs': [os.path.realpath(WS / ref('ok-card', name)) for name in ('a.png', 'b.png')], 'out': 'previews',
+               'referenceCards': self.snapshot(LIB / 'packs' / 'ok-card' / 'collection.card.json')}
+        write(Path(str(path) + '.taken'), req)
+        with (mock.patch.object(mb, 'LOGO_WORKSPACE', str(WS)),
+              mock.patch.object(mb, 'generate_logo_sheet', return_value=(PNG, 0, 'codex-cli', '')) as logo,
+              mock.patch.object(mb, 'bakeoff') as paid):
+            mb.handle(str(WS), str(path))
+            self.assertEqual(json.loads(receipt.read_text())['model'], 'codex-cli')
+            logo.assert_called_once()
+            paid.assert_not_called()
+            req['expiresAt'] = int((time.time() - 1) * 1000)
+            write(Path(str(path) + '.taken'), req)
+            mb.handle(str(WS), str(path))
+            self.assertEqual(json.loads(receipt.read_text())['error'], 'queued logo request expired')
+            logo.assert_called_once()
+            req.pop('expiresAt')
+            req.pop('referenceCards')
+            write(Path(str(path) + '.taken'), req)
+            mb.handle(str(WS), str(path))
+            self.assertEqual(json.loads(receipt.read_text())['error'], 'missing logo reference cards')
+            logo.assert_called_once()
+            req['refs'][0] = ref('noai-card')
+            write(Path(str(path) + '.taken'), req)
+            mb.handle(str(WS), str(path))
+            self.assertIn('does not allow AI reference use', json.loads(receipt.read_text())['error'])
+            logo.assert_called_once()
+            expired = time.time() - mb.LOGO_MAX_AGE_SECONDS - 1
+            write(Path(str(path) + '.taken'), req)
+            os.utime(str(path) + '.taken', (expired, expired))
+            mb.handle(str(WS), str(path))
+            self.assertEqual(json.loads(receipt.read_text())['error'], 'queued logo request expired')
+            logo.assert_called_once()
+
+    def test_logo_queue_generates_from_text_when_no_pack_reference_is_available(self):
+        request_id = '916227df-54a9-4524-8961-4c5eb5062342'
+        base = WS / '.gm-mock'
+        path = base / 'requests' / (request_id + '.json')
+        req = {'id': request_id, 'kind': 'new-game-logo', 'title': 'Lantern Bay', 'out': 'previews',
+               'direction': {'messages': ['Make it look like warm copper']}, 'refs': [], 'referenceCards': []}
+        claim = write(Path(str(path) + '.taken'), req)
+        with (mock.patch.object(mb, 'LOGO_WORKSPACE', str(WS)),
+              mock.patch.object(mb, 'generate_logo_sheet', return_value=(PNG, 0, 'codex-cli', '')) as logo,
+              mock.patch.object(mb, 'bakeoff') as paid):
+            mb.handle(str(WS), str(path))
+            self.assertTrue(json.loads((base / 'done' / (request_id + '.json')).read_text())['ok'])
+            self.assertEqual(logo.call_args.args[:2], (req, []))
+            paid.assert_not_called()
+            self.assertFalse(claim.exists())
+            write(claim, req)
+            logo.side_effect = RuntimeError('render failed')
+            mb.handle(str(WS), str(path))
+            self.assertFalse(json.loads((base / 'done' / (request_id + '.json')).read_text())['ok'])
+            self.assertFalse(claim.exists())
+
+    def test_logo_queue_recovery_removes_terminal_and_expired_claims(self):
+        base = WS / '.gm-mock'
+        terminal = write(base / 'requests' / 'logo-terminal.json.taken', {'direction': {'messages': ['private']}})
+        abandoned = write(base / 'requests' / 'logo-abandoned.json.taken', {'direction': {'messages': ['private']}})
+        pending = write(base / 'requests' / 'logo-pending.json.taken', {'direction': {'messages': ['private']}})
+        write(base / 'done' / 'logo-terminal.json', {'ok': True})
+        expired = time.time() - 3601
+        os.utime(abandoned, (expired, expired))
+        with mock.patch.object(mb, 'LOGO_WORKSPACE', str(WS)):
+            mb.requeue_orphans()
+        self.assertFalse(terminal.exists())
+        self.assertFalse(abandoned.exists())
+        self.assertFalse(pending.exists())
+        self.assertTrue((base / 'requests' / 'logo-pending.json').exists())
 
 
 if __name__ == '__main__':

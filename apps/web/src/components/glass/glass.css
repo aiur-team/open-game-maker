@@ -95,6 +95,13 @@
   font: var(--ogm-component-button-font-lg);
   padding: 0 32px;
 }
+@media (orientation: landscape) and (max-height: 500px) {
+  .ogm-glass-button.ogm-size-lg.ogm-landscape-compact {
+    min-height: var(--ogm-pill-md);
+    font: var(--ogm-component-button-font);
+    padding: 0 22px;
+  }
+}
 .ogm-glass-button.ogm-size-sheet {
   min-height: var(--ogm-pill-lg);
   padding: 0 32px;
@@ -244,6 +251,9 @@
 .ogm-glass-orb.ogm-size-lg {
   width: var(--ogm-orb-lg);
   height: var(--ogm-orb-lg);
+}
+.ogm-glass-play {
+  text-decoration: none;
 }
 /* The light pill and active glass toggles use the same ink fill as the active segment. */
 .ogm-glass-button.ogm-tone-light,
