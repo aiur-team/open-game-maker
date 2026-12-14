@@ -7,7 +7,15 @@ import type { TicketDetailView } from '../../features/worker-builds/TicketDetail
 import type { Round } from '../review/RoundReviews';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassEmptyState, GlassOrb, GlassPane, GlassSegmented, GlassSelect } from '../../components/glass';
+import {
+  GlassButton,
+  GlassEmptyState,
+  GlassOrb,
+  GlassPane,
+  GlassPinnedNav,
+  GlassSegmented,
+  GlassSelect,
+} from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { isTerminal } from '../../features/build-chat/jobs';
 import { openConversation } from '../../features/build-chat/conversation';
@@ -315,7 +323,7 @@ export function ActivityScreen() {
   return (
     <div className="activity-screen" data-view={view} onKeyDown={activateGlassOnEnter}>
       <GlowBackdrop presentation="canvas" />
-      <header className="activity-header">
+      <GlassPinnedNav className="activity-header">
         <GlassOrb
           aria-label="Back"
           onClick={() =>
@@ -359,7 +367,7 @@ export function ActivityScreen() {
             />
           </div>
         )}
-      </header>
+      </GlassPinnedNav>
       {creatorId && (
         <div className="activity-content">
           {loading && <p role="status">Loading activity…</p>}

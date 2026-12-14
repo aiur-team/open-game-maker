@@ -70,6 +70,30 @@ const messages = [
 
 test.use({ serviceWorkers: 'block' });
 
+test('a paused build reason stays above scrolling messages', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true });
+  await installBuildRoutes(page);
+  await page.route('**/api/v1/jobs?gameId=*', (route) =>
+    json(route, {
+      jobs: [{ ...job, state: 'paused_budget', pausedReason: 'budget_exhausted' }],
+    }),
+  );
+  await page.goto('/all?test');
+  await openBuildChat(page);
+  await expect(page.locator('.build-chat-chat-head')).toHaveClass(/ogm-pinned-nav/);
+  const status = page.locator('.build-chat-paused');
+  await expect(status).toHaveText('Paused: budget used up');
+  await expect(status).toBeVisible();
+  await page.getByRole('log').evaluate((el) => (el.scrollTop = 140));
+  expect(
+    await status.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + 5, box.y + box.height / 2));
+    }),
+  ).toBe(true);
+});
+
 test('phone build dock opens the streamed chat and posts text once', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true });
@@ -79,6 +103,20 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveAttribute('data-building', 'true');
   await openBuildChat(page);
 
+  const nav = page.locator('.build-chat-chat-head');
+  await expect(nav).toHaveClass(/ogm-pinned-nav/);
+  expect(await nav.evaluate((el) => getComputedStyle(el, '::before').pointerEvents)).toBe('none');
+  const log = page.getByRole('log');
+  await log.evaluate((el) => (el.scrollTop = 140));
+  expect(
+    await log.evaluate((el) => {
+      const nav = document.querySelector('.build-chat-chat-head')!.getBoundingClientRect();
+      return [...el.querySelectorAll('.build-chat-row')].some((message) => {
+        const row = message.getBoundingClientRect();
+        return row.top < nav.bottom && row.bottom > nav.top;
+      });
+    }),
+  ).toBe(true);
   const title = page.locator('.build-chat-chat-head h3');
   await expect(title).toHaveText('Main version · Add the moonlit door');
   await expect(title).toHaveCSS('text-overflow', 'ellipsis');
@@ -133,6 +171,13 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
       ),
     )
     .toEqual({ dockState: 'chat', jobs: 1, messages: 7 });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const [panelBox, composerBox] = [await panel.boundingBox(), await composer.boundingBox()];
+  expect(panelBox).not.toBeNull();
+  expect(composerBox).not.toBeNull();
+  expect(composerBox!.y + composerBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height);
+  await expect(composer).toBeInViewport();
 
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.locator('.build-chat-landscape-list')).toBeVisible();

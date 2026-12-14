@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { GlassButton, GlassPane, GlassTag } from '../../../components/glass';
+import { Icon } from '../../../components/Icon';
+import { GlassButton, GlassOrb, GlassPane, GlassPinnedNav, GlassTag } from '../../../components/glass';
 import { acquireLease, getDesignSnapshot, listJobs, releaseLease } from '../../../features/editor/api';
 import { useDock } from '../../../features/build-chat/dock';
 import { ApiError } from '../../../lib/api/client';
@@ -198,18 +199,19 @@ export function MergeScreen() {
 
   return (
     <section className="versioning-screen merge-screen" aria-labelledby="merge-title">
-      <header className="versioning-head">
-        <GlassButton
-          size="lg"
+      <GlassPinnedNav className="versioning-head">
+        <GlassOrb
+          size="sm"
+          aria-label="Back"
           onClick={() => navigate(`${gamePath}/versions?v=${encodeURIComponent(plan.targetBranchId)}`)}
         >
-          Back
-        </GlassButton>
+          <Icon name="caretLeft" />
+        </GlassOrb>
         <h1 id="merge-title">Merge versions</h1>
-        <GlassTag>{plan.status}</GlassTag>
-      </header>
+      </GlassPinnedNav>
       <div className="versioning-body merge-body">
         <section className="merge-summary" aria-label="Merge summary">
+          <GlassTag>{plan.status}</GlassTag>
           <GlassTag>{plan.auto.length} automatic changes</GlassTag>
           <GlassTag>{plan.conflicts.length} conflicts</GlassTag>
           <GlassTag>{codeJobId === undefined ? `Code ${plan.code}` : 'Code needs work'}</GlassTag>

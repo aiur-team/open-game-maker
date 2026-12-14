@@ -66,8 +66,33 @@ test('opens a build conversation through the voice check path', async ({ page, b
   testInfo.setTimeout(180_000);
   await installAuthRoutes(page, { signedIn: true });
   await installApi(page);
+  await page.route('**/api/v1/jobs/j_12/chat*', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body:
+        Array.from(
+          { length: 20 },
+          (_, index) =>
+            `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify({ id: `m_${index}`, job_id: 'j_12', at: '2026-11-01T09:12:30Z', actor: 'agent', kind: 'text', text: `Build message ${index}` })}\n`,
+        ).join('\n') + '\n',
+    }),
+  );
   await openChat(page, baseURL!, 'Forest backdrop');
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
+  const header = conversation.locator('.conversation-dialog-head');
+  await expect(header).toHaveClass(/ogm-pinned-nav/);
+  await expect(conversation.getByText('Build message 19')).toBeVisible();
+  const log = conversation.getByRole('log');
+  await log.evaluate((el) => (el.scrollTop = 150));
+  expect(
+    await log.evaluate((el) => {
+      const nav = document.querySelector('.job-conversation-models .conversation-dialog-head')!.getBoundingClientRect();
+      return [...el.querySelectorAll('.build-chat-row')].some((message) => {
+        const row = message.getBoundingClientRect();
+        return row.top < nav.bottom && row.bottom > nav.top;
+      });
+    }),
+  ).toBe(true);
   await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
   await expect(conversation.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await expect(page.locator('.ticket-detail-dialog')).toHaveCount(0);

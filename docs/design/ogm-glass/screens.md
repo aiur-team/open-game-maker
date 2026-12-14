@@ -82,6 +82,9 @@ People links to All agents, Mail and Import a game. Mail and Import open full-wi
 Admins and maintainers use the game cog's Settings for release, early access and moderation. They can reopen Settings
 for a game marked Delisted in their Games library.
 
+**2026-12-14 (#2974).** Top navigation floats in place while lists scroll underneath. Use the shared pinned navigation
+and its transparent, click-through scroll edge on Games, Settings, Activity, Catalogue, Versions, menus and chat.
+
 ## Layout rules for screens without their own landscape or desktop artboard
 
 - Phone landscape (≤540 px tall): two columns; list or detail left, media or chat right; top bar 60 px; orbs 40 px.

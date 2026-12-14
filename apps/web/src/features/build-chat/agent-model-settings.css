@@ -82,14 +82,18 @@
 
 .job-conversation-actions {
   position: absolute;
+  z-index: 2;
   top: 14px;
   right: 14px;
   display: flex;
   gap: 8px;
 }
 
-.job-conversation-models > h2 {
+.job-conversation-models .conversation-dialog-head > h2 {
+  overflow: hidden;
   padding-inline-end: 92px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .edit-conversation-settings-boundary {

@@ -1,5 +1,5 @@
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -2192,6 +2192,7 @@ export function GameScreen({
         />
       )}
       <div className="game-stage" ref={setStageElement}>
+        {mode === 'edit' && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
         {mode === 'edit' && frameController?.seekReplay ? (
           <GlassButton
             className="replay-viewer-toggle"
