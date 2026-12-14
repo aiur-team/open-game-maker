@@ -62,6 +62,22 @@ describe('Netlify static configuration', () => {
     expect(headers).toContain('/assets/*\n  Cache-Control: public, max-age=31536000, immutable');
   });
 
+  // #3003: content-addressed bake files never revalidate; art is not versioned, so it gets a day and revalidates behind.
+  it('serves the hashed town bake immutable, art for a day, and never ships source maps', () => {
+    const headers = publicFile('_headers');
+    const deploy = readFileSync(resolve(process.cwd(), 'tools/deploy.sh'), 'utf8');
+    const town = readFileSync(resolve(process.cwd(), 'tools/town.sh'), 'utf8');
+    const vite = readFileSync(resolve(process.cwd(), 'vite.config.ts'), 'utf8');
+
+    expect(headers).toContain('/town-bake/*\n  Cache-Control: public, max-age=31536000, immutable');
+    expect(headers).toContain('/art/*\n  Cache-Control: public, max-age=86400, stale-while-revalidate=604800');
+    expect(town).toContain('mkdir -p "$BAKE/$BAKE_HASH"');
+    expect(town).toContain('/town-bake/$BAKE_HASH/');
+    expect(deploy).toContain('"$ROOT/apps/web/public/town-bake"');
+    expect(deploy).toContain('find "$DEPLOY_DIR" -type f -name \'*.map\' -delete');
+    expect(vite).toContain("sourcemap: 'hidden'");
+  });
+
   it('keeps load evidence outside the temporary deploy payload', () => {
     const deploy = readFileSync(resolve(process.cwd(), 'tools/deploy.sh'), 'utf8');
 
