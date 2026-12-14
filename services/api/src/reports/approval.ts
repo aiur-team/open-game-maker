@@ -8,6 +8,7 @@ import type { GameRow } from '../games/games.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { routeRepair } from './routes.js';
 import { scheduleReportCaptures } from './capture-delivery.js';
+import { hiddenReporters } from './qa-reporters.js';
 import { findReport, setReportRoute, signatureRow } from './store.js';
 import { reportDescription, reportDevice } from './report-display.js';
 import { insertNotification } from '../notify/store.js';
@@ -49,13 +50,15 @@ function screenshotMedia(deps: AppDeps, report: { id: string; screenshot: string
 /** The owner's approval cards for a game's pending reports, oldest first, numbered like every review card. */
 export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: string): GameCommand[] {
   if (game.ownerId !== userId) return [];
+  const hidden = hiddenReporters(deps.db, game.ownerId);
   const rows = deps.db
     .select()
     .from(schema.reports)
     .where(and(eq(schema.reports.gameId, game.id), eq(schema.reports.approval, 'pending')))
     .orderBy(asc(schema.reports.createdAt))
     .limit(50)
-    .all();
+    .all()
+    .filter((report) => !hidden.has(report.reporterId));
   if (!rows.length) return [];
   const latest = deps.db
     .select({ id: schema.branches.latestBuildId, sha: schema.builds.gitSha })

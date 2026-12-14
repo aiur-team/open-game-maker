@@ -1,5 +1,6 @@
 @import '../../glass-tokens.css';
 @import './circle-button.css';
+@import './glassy-button.css';
 @import './chat-composer.css';
 
 :is(
@@ -763,9 +764,6 @@ textarea.ogm-glass-input {
 .ogm-glass-tag.ogm-tag-danger {
   border-color: var(--ogm-role-danger);
   color: var(--ogm-role-danger-ink);
-}
-.ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded)::before {
-  content: none;
 }
 .ogm-glass-scrim {
   position: fixed;

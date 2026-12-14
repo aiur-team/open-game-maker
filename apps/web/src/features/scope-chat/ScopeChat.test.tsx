@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-control';
 import { MemoryRouter } from 'react-router';
-
 import type { AgreedScope, MemberAllowanceExceeded } from '@ogm/contracts';
 
 const mocks = vi.hoisted(() => ({
@@ -523,7 +523,7 @@ describe('ScopeChat offers', () => {
     await waitFor(() =>
       expect(composer.shadowRoot?.querySelector<HTMLButtonElement>('[part="mic"]')?.hidden).toBe(false),
     );
-    expect(screen.queryByRole('button', { name: /read replies aloud/i })).toBeNull();
+    expectNoStandingSoundControl();
     // Switching to two-way voice before the builder joins says so instead of hiding the switch.
     const voice = composer.adapters.voice;
     expect(voice).toBeDefined();
