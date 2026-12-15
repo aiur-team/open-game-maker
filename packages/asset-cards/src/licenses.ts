@@ -172,6 +172,15 @@ export const LICENSES: LicenseRow[] = [
     confirmed: { by: 'kevin', on: '2026-11-28' },
   },
   {
+    id: 'LicenseRef-pixelfrog-warfare',
+    aliases: [],
+    ceiling: { uses: ALL_USES, audience: 'private', redistribution: 'none', attribution: null },
+    processing: 'local-only',
+    ref: 'Pixel Frog Tiny Swords: Warfare product page, license section',
+    note: 'Owned Warfare expansion: standing family-only use; standalone redistribution is prohibited.',
+    confirmed: { by: 'kevin', on: '2026-10-30' },
+  },
+  {
     id: 'LicenseRef-Pixabay-Content-License',
     aliases: [],
     ceiling: { uses: ['in-game'], audience: 'private', redistribution: 'in-build', attribution: null },

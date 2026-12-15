@@ -95,6 +95,16 @@ describe('licence table', () => {
     });
   });
 
+  it('keeps the owned Warfare expansion private and available for local game use', () => {
+    const license = licenseFor('LicenseRef-pixelfrog-warfare');
+    expect(license).toMatchObject({
+      processing: 'local-only',
+      ceiling: { audience: 'private', redistribution: 'none', attribution: null },
+      confirmed: { by: 'kevin', on: '2026-10-30' },
+    });
+    expect(license?.ceiling.uses).toContain('in-game');
+  });
+
   it('has unconfirmed Creative Commons rows for the Black Friday packs, with credit and no derivatives under ND', () => {
     const all = ['in-game', 'placeholder', 'derive-layout', 'style-reference', 'vision-input'];
     for (const [id, uses] of [
