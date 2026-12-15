@@ -29,6 +29,9 @@ export const command: GmCommand = {
     const shots = readScreenshotInventory(inventory);
     const targets = await screenshotBuilds(ctx, shots, shots.captureGames);
     const failures = checkLiveScreenshots(inventory, listedScreenshotBuilds(targets));
+    for (const slug of shots.captureGames ?? []) {
+      if (!targets.has(slug)) failures.push(`${slug}: no serving build for private screenshot capture`);
+    }
     for (const failure of failures) ctx.err(failure);
     let failed = failures.length > 0;
     for (const [slug, { build, gameId, listed }] of targets) {

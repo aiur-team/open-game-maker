@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { savesListPath, savesPath, type DesignDoc } from '@ogm/contracts/browser';
 
 import {
-  getBuildDesign,
   getOptionalPublished,
   getDesignSnapshot,
   getPlaySnapshot,
@@ -354,16 +353,6 @@ describe('editor API classifications', () => {
       modified: true,
       value: { gameId, buildId, id: 'release-2', version: '1.0.0' },
     });
-  });
-
-  it('requests a release design when two releases share a build', async () => {
-    const fetch = vi.fn().mockResolvedValue(response(200, { buildId }));
-    vi.stubGlobal('fetch', fetch);
-    await getBuildDesign(gameId, { gameId, buildId, id: 'release-2' });
-    expect(fetch).toHaveBeenCalledWith(
-      `/api/v1/games/${gameId}/builds/${buildId}/design?release=release-2`,
-      expect.anything(),
-    );
   });
 
   it('uses a conditional published request and preserves the ETag on 304', async () => {

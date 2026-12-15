@@ -160,20 +160,7 @@ export function getEditorBaseline(
   return api(branchPath(gameId, branch, '/editor/baseline'));
 }
 
-/** One build's design or the design captured by the selected release or save snapshot. */
-export function getBuildDesign(
-  gameId: string,
-  build: string | PublishedRelease,
-  snapshotId?: string,
-): Promise<DesignSnapshot> {
-  const buildId = typeof build === 'string' ? build : build.buildId;
-  const releaseId = typeof build === 'string' ? undefined : build.id;
-  const query = new URLSearchParams(
-    snapshotId ? [['snapshot', snapshotId]] : releaseId ? [['release', releaseId]] : [],
-  );
-  const suffix = query.size ? `?${query}` : '';
-  return api(`/games/${segment(gameId)}/builds/${segment(buildId)}/design${suffix}`);
-}
+export { getBuildDesign } from './build-design';
 
 export function getScenerySource(gameId: string, branch = 'main', buildId?: string): Promise<ScenerySource> {
   return api(

@@ -35,12 +35,13 @@ it('recaptures only eligible games whose private evidence is stale and flags an 
   writeFileSync(
     join(root, 'screenshots.json'),
     JSON.stringify({
-      captureGames: ['house-of-loki'],
+      captureGames: ['house-of-loki', 'unavailable-game'],
       images: { 'site.png': { sha256, builds: { blobs: 'old', private: null } } },
     }),
   );
   transport.request.mockImplementation(async (url: string) => {
     const slug = url.split('/').at(-1);
+    if (slug === 'unavailable-game') return { status: 404, body: '' };
     return {
       status: 200,
       body: JSON.stringify({
@@ -73,6 +74,7 @@ it('recaptures only eligible games whose private evidence is stale and flags an 
   const flags = { out: 'private-captures', inventory: 'screenshots.json' };
   expect(await command.run(ctx, [], flags)).toBe(1);
   expect(ctx.err).toHaveBeenCalledWith('site.png: does not match the serving blobs build');
+  expect(ctx.err).toHaveBeenCalledWith('unavailable-game: no serving build for private screenshot capture');
   expect(transport.capture).toHaveBeenCalledWith(
     ctx,
     join(root, flags.out),
