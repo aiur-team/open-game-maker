@@ -80,7 +80,8 @@ async function stop(server: Server): Promise<void> {
 async function buildFixture(directory: string): Promise<string> {
   const path = join(directory, 'bridge-game');
   await cp(fixture, path, { recursive: true });
-  await mkdir(join(path, 'media'));
+  await mkdir(join(path, 'assets'), { recursive: true });
+  await mkdir(join(path, 'media'), { recursive: true });
   await writeFile(join(path, 'media', 'thumbnail.png'), pixelPng);
   return path;
 }
