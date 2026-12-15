@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { UNSAFE_LocationContext, useNavigate, useParams } from 'react-router';
 import type { ScreenRoute } from '../../app/screen';
 import { useSession } from '../../lib/api/session';
+import { GamesBackdrop } from '../games/GamesBackdrop';
 import { GamesScreen } from '../games/GamesScreen';
 import { clearEditTransition, readEditTransition } from '../games/edit-transition';
 import { GameScreen } from './GameScreen';
@@ -73,6 +74,7 @@ function GameEntryForLocation() {
           }}
         >
           <div>
+            <GamesBackdrop paused />
             <GamesScreen
               editLoading
               editSnapshot={snapshot}
