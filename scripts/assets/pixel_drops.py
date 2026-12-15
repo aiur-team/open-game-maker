@@ -63,6 +63,9 @@ PACKS = {
     'chierit-boss-minotaur-free': ('side', 'character'),
     'chierit-boss-demon-slime-free': ('side', 'character'),
     'maxparata-monogon-isometric-dungeon-sample': ('iso', 'prop'),
+    'ansimuz-gothicvania-legacy': ('side', 'prop'),
+    'hattap-ufo-asset-pack': ('side', 'character'),
+    'pixelfrog-tiny-swords-enemy': ('topdown', 'character'),
 }
 
 # Kenney 2D: judgment per pack (pack name and folders, store previews where the name was unclear, 2026-12-11).
@@ -242,7 +245,10 @@ def build_cards(root: Path, collection: dict) -> list[dict]:
         others = sorted({path for path, _ in members} - {primary}, key=lambda path: path.relative_to(root).as_posix())
         files = [source(root, primary, True), *(source(root, path) for path in others)]
         subkind = subkind_of(rel_words, default_subkind)
-        sprite = {'drawn_view': view}
+        item_view = view
+        if pack_id == 'ansimuz-gothicvania-legacy' and 'TinyRPG' in primary.relative_to(root).parts:
+            item_view = 'topdown'
+        sprite = {'drawn_view': item_view}
         if animation:
             sprite['animations'] = [animation]
         title = re.sub(r'[_\-]+', ' ', name).strip() or ident

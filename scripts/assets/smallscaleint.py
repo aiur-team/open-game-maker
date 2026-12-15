@@ -45,10 +45,10 @@ FACING = re.compile(r"^(.*)_(NE|NW|SE|SW|E|N|S|W)$", re.IGNORECASE)
 PACKS = (
     "smallscaleint-2d-animals-mega-pack-1", "smallscaleint-2d-character-knight",
     "smallscaleint-2d-character-pack-1", "smallscaleint-2d-character-pack-2",
-    "smallscaleint-2d-demons-topdown-assetpack", "smallscaleint-2d-desert-fantasy-tileset",
+    "smallscaleint-2d-demons-topdown-assetpack", "smallscaleint-2d-desert-fantasy-tileset", "smallscaleint-2d-dinosaurs-pack-1",
     "smallscaleint-2d-hd-barbarian-pack-1", "smallscaleint-2d-hd-character-knight",
     "smallscaleint-2d-hd-character-pack-1", "smallscaleint-2d-hd-enemy-pack-1",
-    "smallscaleint-2d-hd-undead-pack-1", "smallscaleint-2d-hd-zombie-individual-sprites",
+    "smallscaleint-2d-hd-undead-pack-1", "smallscaleint-2d-hd-zombie-city-tileset", "smallscaleint-2d-hd-zombie-individual-sprites",
     "smallscaleint-2d-hd-zombie-interior-tiles", "smallscaleint-2d-hd-zombie-pack-1",
     "smallscaleint-2d-hd-zombie-rural-tileset", "smallscaleint-2d-orcs-and-goblins-topdown",
     "smallscaleint-2d-projectiles-character-pack-1", "smallscaleint-2d-projectiles-character-pack-2",
@@ -56,15 +56,16 @@ PACKS = (
     "smallscaleint-fantasy-tileset-2d-isometric", "smallscaleint-free-character-16-bit-thug-outlined",
     "smallscaleint-free-character-hd-survivor-w-bike", "smallscaleint-knight-demo-character",
     "smallscaleint-projectiles-2d-hd-character-pack-1", "smallscaleint-projectiles-barbarian-pack-hd",
-    "smallscaleint-character-creator-fantasy",
+    "smallscaleint-character-creator-fantasy", "smallscaleint-character-creator-modern",
 )
 MODERN = {
     "smallscaleint-2d-hd-enemy-pack-1", "smallscaleint-2d-hd-zombie-individual-sprites",
     "smallscaleint-2d-hd-zombie-interior-tiles", "smallscaleint-2d-hd-zombie-pack-1",
     "smallscaleint-2d-hd-zombie-rural-tileset", "smallscaleint-2d-zombie-pack-2-top-down",
     "smallscaleint-free-character-16-bit-thug-outlined", "smallscaleint-free-character-hd-survivor-w-bike",
+    "smallscaleint-2d-hd-zombie-city-tileset", "smallscaleint-character-creator-modern",
 }
-CREATURES = {"smallscaleint-2d-animals-mega-pack-1"}
+CREATURES = {"smallscaleint-2d-animals-mega-pack-1", "smallscaleint-2d-dinosaurs-pack-1"}
 def world_for(pack_id: str) -> str:
     if pack_id in CREATURES:
         return "creatures"

@@ -29,11 +29,12 @@ import smallscaleint_thumbnails
 import limezu_layout
 import limezu_source_cards
 from collection_views import collection_view
+from collection_describe import MERGE_TOOL, describe_from_row, status_for
 import tinyrpg_layout
 import ansimuz_fx
 import caseportman_sfx
 import pixel_drops
-
+from sonniss_rights import PACK_RIGHTS_REF, sonniss_pack_basis
 REPO = Path(__file__).resolve().parents[2]
 TAGS = Path(__file__).parent / "data" / "collection_tags.jsonl"
 LICENSES_JSON = REPO / "packages" / "asset-cards" / "data" / "licenses.json"
@@ -149,10 +150,6 @@ def processing_for(row: dict, status: str) -> str:
     return "local-only" if status == "quarantined" else row["processing"]
 
 
-def status_for(describe: dict) -> str:
-    return "tagged" if all(describe.get(k) for k in ("description", "objects", "roles")) else "draft"
-
-
 def counts(ext_dir: Path, category):
     """Files by C3 kind, from extensions. Images in icon/UI packs count as ui, textures folders as texture."""
     c = Counter()
@@ -229,8 +226,8 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     same_licence = old is not None and table.get(str(old.get("license", "")).lower(), {}).get("id") == row["id"]
     old_rights = (old or {}).get("rights", {})
     old_basis = old_rights.get("basis", [])
-    kept = [b for b in old_basis
-            if b["type"] == "decision" or (b["type"] == "interpretation" and same_licence)]
+    kept = [b for b in old_basis if b.get("ref") != PACK_RIGHTS_REF
+            and (b["type"] == "decision" or (b["type"] == "interpretation" and same_licence))]
     basis = basis_from_row(row, ref, day)
     intake_credit_confirmed = False
     # A pack-level confirmation remains valid only for the same evidence and
@@ -259,13 +256,18 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
         if confirmed:
             basis = [copy.deepcopy(confirmed)]
             intake_credit_confirmed = intake_credit
-    basis += kept
+    basis.extend(sonniss_pack_basis(m, basis[0]) + kept)
     if intake_credit_confirmed and len(basis) == len(old_basis):
         # The matching licence and retained entries account for the entire intake record.
         basis = copy.deepcopy(old_basis)
     t = tags.get(pid)
-    # An importer's card (Sidetrax) keeps its describe and collection info; a tags row or this tool's own card is rebuilt.
-    keep_old = old is not None and t is None and not old["provenance"]["*"].get("tool", "").startswith("build_collection_cards")
+    preserve_backfill = False
+    if (t or {}).get("merge_only"):
+        preserve_backfill = (same_licence and old.get("id") == f"t1:{pid}@{ver}" and any(
+            entry.get("tool") == MERGE_TOOL for entry in old["provenance"].values()))
+        t = None  # Intake backfill rows are applied only by merge_collection_tags.py.
+    keep_old = old is not None and t is None and (
+        preserve_backfill or not old["provenance"]["*"].get("tool", "").startswith("build_collection_cards"))
     confirmation = next((b for b in basis if b.get('type') == 'license' and b.get('confirmed_by')), None)
     confirmation_note = (f", confirmed {confirmation['date']}" + ('' if row.get('confirmed') else ' (prior collection)')) if confirmation else ', unconfirmed'
     prov = {"*": {"by": "code", "tool": TOOL, "at": NOW, "input": "pack.json + extracted file extensions"},
@@ -277,12 +279,8 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
         prov = {**old.get("provenance", {}), "rights": prov["rights"]}
     else:
         if t:
-            describe = {"description": t["d"], "objects": t["o"], "environments": t["e"], "settings": t["s"], "roles": t["r"]}
-            if t.get("sf"):
-                describe["style_family"] = t["sf"]
-            if t["pov"]:
-                describe["pov_fit"] = t["pov"]
-            prov["describe"] = {"by": "model", "model": "claude-opus-5-5", "tool": "gm-tag-collection@0.1", "at": NOW, "confidence": 0.7,
+            describe = describe_from_row(t)
+            prov["describe"] = {"by": "model", "model": t.get("model", "claude-opus-5-5"), "tool": "gm-tag-collection@0.1", "at": NOW, "confidence": 0.7,
                                 "input": "pack title, top folders and filename words; no images seen"}
         elif intake_credit_confirmed:
             # Intake's tags may only exist on the prior card. Keep them while updating file counts.
@@ -309,7 +307,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                                          "input": "packages/asset-cards/data/style-families.json"}
         prov["describe.set"] = {"by": "code", "tool": TOOL, "at": NOW,
                                 "input": "packages/asset-cards/data/style-families.json"}
-    else:
+    elif not preserve_backfill:
         describe.pop("set", None)
         prov.pop("describe.set", None)
     old_info = (old or {}).get("collection_info", {})

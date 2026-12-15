@@ -146,10 +146,16 @@ class Reader(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid store media manifest"):
             ssi.decorate_collection(collection(self.pack.name), self.pack.name, self.pack)
 
-    def test_all_27_imported_packs_have_one_of_the_three_worlds(self):
-        self.assertEqual(len(ssi.PACKS), 27)
+    def test_supported_packs_have_one_of_the_three_worlds(self):
+        self.assertEqual(len(ssi.PACKS), len(set(ssi.PACKS)))
+        for pack, world in (
+            ('smallscaleint-2d-dinosaurs-pack-1', 'creatures'),
+            ('smallscaleint-2d-hd-zombie-city-tileset', 'modern-zombie'),
+            ('smallscaleint-character-creator-modern', 'modern-zombie'),
+        ):
+            self.assertIn(pack, ssi.PACKS)
+            self.assertEqual(ssi.world_for(pack), world)
         self.assertEqual({ssi.world_for(pack) for pack in ssi.PACKS}, {"fantasy", "modern-zombie", "creatures"})
-        self.assertEqual(sum(ssi.world_for(pack) == "creatures" for pack in ssi.PACKS), 1)
 
     def test_character_actions_use_measured_sheet_order_and_merge_shadow_variants(self):
         for action, frames in (("Attack", 2), ("Idle", 1)):
