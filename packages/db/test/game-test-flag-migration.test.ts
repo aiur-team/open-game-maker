@@ -12,7 +12,7 @@ afterEach(() => {
 
 // Prod already holds QA games (#2950): the QA creator is a `maker` the tooling added, with no QA marker.
 it('flags the games QA accounts already own, and every one they make later', () => {
-  const migration = '20261214000000_game_test_flag.sql';
+  const migration = '20261215000000_game_test_flag.sql';
   const dir = mkdtempSync(join(tmpdir(), 'ogm-test-flag-'));
   dirs.push(dir);
   for (const file of readdirSync(MIGRATIONS_DIR).filter((file) => file.endsWith('.sql') && file < migration)) {

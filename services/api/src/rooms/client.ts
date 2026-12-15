@@ -141,3 +141,8 @@ export async function invalidateRelayRoomUser(
   );
   if (!response.ok) throw new HttpError(503, 'rooms_unavailable');
 }
+
+export async function revokeRelayDevice(deps: AppDeps, deviceId: string, fetchImpl: typeof fetch): Promise<void> {
+  const response = await request(deps, `/internal/devices/${encodeURIComponent(deviceId)}/revoke`, {}, fetchImpl);
+  if (!response.ok) throw new HttpError(503, 'rooms_unavailable');
+}

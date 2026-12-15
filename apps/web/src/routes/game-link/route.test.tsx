@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
 
@@ -16,6 +16,9 @@ vi.mock('../../lib/api/client', async (original) => {
   const actual = await original<typeof import('../../lib/api/client')>();
   return { ...actual, api: vi.fn() };
 });
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'u_owner' }, session: { id: 'session_1' } } }),
+}));
 vi.mock('../../features/commands-inbox/ReviewDeck', async () => {
   const { markSent } = await import('../../features/commands-inbox/drafts');
   return {
@@ -106,13 +109,10 @@ function renderAt(entry: string) {
   return Object.assign(router, { client });
 }
 
-beforeEach(() => {
-  mockedApi.mockReset();
-});
-
 afterEach(() => {
   cleanup();
   resetReviewDrafts();
+  mockedApi.mockReset();
 });
 
 describe('short game links', () => {

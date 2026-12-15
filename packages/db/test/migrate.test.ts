@@ -22,7 +22,7 @@ afterEach(() => {
 describe('migrate', () => {
   it('applies the shipped migrations once and records them', () => {
     const { sqlite, db } = openDb(join(tempDir(), 'ogm.sqlite3'));
-    const shipped = [
+    const migrations = [
       '20261101000000_app_meta.sql',
       '20261101114708_game_daemons.sql',
       '20261101122027_accounts.sql',
@@ -103,9 +103,10 @@ describe('migrate', () => {
       '20261213020817_snapshot_playable_build.sql',
       '20261213035613_room_share_codes.sql',
       '20261213152114_new_game_logos.sql',
-      '20261214000000_game_test_flag.sql',
+      '20261214154816_fork_offers.sql',
+      '20261215000000_game_test_flag.sql',
     ];
-    expect(migrate({ sqlite })).toEqual({ applied: shipped });
+    expect(migrate({ sqlite })).toEqual({ applied: migrations });
     expect(migrate({ sqlite })).toEqual({ applied: [] });
     expect(
       db
@@ -113,7 +114,7 @@ describe('migrate', () => {
         .from(appMeta)
         .all()
         .map(({ key }) => key),
-    ).toEqual(shipped.map((file) => `migration:${file}`));
+    ).toEqual(migrations.map((file) => `migration:${file}`));
     sqlite.close();
   });
 

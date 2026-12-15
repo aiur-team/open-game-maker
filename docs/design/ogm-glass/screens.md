@@ -150,4 +150,4 @@ In New Game, Genre shows “Pick up to 3” and three selection dots above Next.
 
 Sign In uses a light passkey button with dark text. In Games detail, the triangle opens Play and the pencil opens Edit. Tags wrap in landscape. A game cover uses the logo supplied by the game, including artwork with its logo baked in.
 
-Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Variants and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.
+Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Forks and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.

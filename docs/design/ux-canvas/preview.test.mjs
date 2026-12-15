@@ -42,6 +42,24 @@ function preview(file, props = {}, connectedDoc) {
   return doc.querySelector('x-dc');
 }
 
+it('labels the game menu and the copies artboard as Forks', () => {
+  const menu = preview('EditMenu.dc.html');
+  const fork = Array.from(menu.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Forks');
+  expect(fork).toBeDefined();
+  const destination = { href: '' };
+  const interactions = readFileSync(resolve(project, 'menu-preview.js'), 'utf8');
+  new Function('document', 'location', interactions)(menu.ownerDocument, destination);
+  fork?.click();
+  expect(destination.href).toBe('Forks.dc.html');
+  const settings = preview('AccessEntry.dc.html');
+  expect(settings.querySelector('a[href="Forks.dc.html"] .t')?.textContent.trim()).toBe('Forks');
+  const exportSettings = preview('ExportMore.dc.html');
+  expect(exportSettings.querySelector('a[href="Forks.dc.html"] .t')?.textContent.trim()).toBe('Forks');
+  const forks = preview('Forks.dc.html');
+  expect(forks.querySelector('.sec .cap')?.textContent.trim()).toBe('Forks 2');
+  expect(forks.querySelector('button.btn.new')?.textContent.trim()).toBe('Fork this game');
+});
+
 it.each([
   ['ExportDeviceLandscape', 'Miyoo Mini Flip', 'ExportCheckLandscape'],
   ['ExportCheckLandscape', 'Download · 1.8 MB', 'ExportDoneLandscape'],

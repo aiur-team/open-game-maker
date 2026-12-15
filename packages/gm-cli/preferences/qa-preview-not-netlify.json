@@ -1,0 +1,15 @@
+{
+  "id": "qa-preview-not-netlify",
+  "date": "2026-12-14",
+  "quote": "fully adjust our flow to QA test against local builds. if we do any 'prod' check, it should be the tailnet preview build, never netlify, and we should treat our preview as the pre-prod staging environment. ensure e2e we aren't hitting netlify needlessly anywhere for any reason. ensure we optimize around bandwidth.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2999",
+  "scope": "all",
+  "topic": "qa-target-origin",
+  "value": "automated checks run against local builds or the tailnet preview (pre-prod staging); no automated path opens weaver.makeopen.games, makeopen.games or *.netlify.app; repeat runs reuse a browser cache",
+  "owner_ticket": 2999,
+  "check": {
+    "kind": "review-only",
+    "reason": "gm-cli qa-origin.ts and ops/bin/qa-app-origin.ts refuse public origins in every QA command (tested); host scripts outside the repo are reviewed by the hourly pass."
+  },
+  "status": "active"
+}
