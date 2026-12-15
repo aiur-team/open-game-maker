@@ -4,6 +4,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { inspectGrant, validPreview } from './grants.js';
 import { publishedBuilds } from './published.js';
 import { mediaProxy } from './media-proxy.js';
+import { allowsCardMedia } from './card-media.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { artifactBytes, liveBytes, previewBytes } from './artifact-bytes.js';
 import { createFrameBinding, renewFrameBinding } from './frame-bindings.js';
@@ -16,6 +17,13 @@ type ArtifactAccessRequest = { gameId?: unknown; buildId?: unknown; snapshotId?:
 async function allows(deps: AppDeps, body: unknown): Promise<{ allowed: boolean; cacheable?: boolean }> {
   if (!body || typeof body !== 'object') return { allowed: false };
   const request = body as { gameId?: unknown; buildId?: unknown; blob?: unknown; grant?: unknown; preview?: unknown };
+  const { media, file } = body as { media?: unknown; file?: unknown };
+  if (media !== undefined) {
+    const { gameId, buildId } = request;
+    if (typeof gameId !== 'string' || typeof buildId !== 'string') return { allowed: false };
+    if (typeof media !== 'string' || typeof file !== 'string') return { allowed: false };
+    return { allowed: await allowsCardMedia(deps, { gameId, buildId, media, file }) };
+  }
   if (typeof request.gameId === 'string' && typeof request.buildId === 'string' && typeof request.grant === 'string') {
     if (deps.config.allowLegacyFrameAssets !== true) return { allowed: false };
     const grant = await inspectGrant(deps, request.grant, request.gameId, request.buildId);

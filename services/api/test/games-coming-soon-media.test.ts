@@ -10,7 +10,7 @@ import { testedTrailerBuilds } from '../src/games/public-card.js';
 import { signIn } from './auth-helpers.js';
 import { makeApp } from './helpers.js';
 import { readOnlyQaCookie } from './qa/read-only-session.js';
-import { ids, insertBuild, now, setup } from './release-fixtures.js';
+import { ids, insertBuild, now, proxiedTrailer, setup } from './release-fixtures.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -125,7 +125,7 @@ it.each([
       const response = await app.request(path, { headers: { cookie: session } });
       expect(response.status).toBe(200);
       const body = (await response.json()) as { games?: Array<Record<string, unknown>> } & Record<string, unknown>;
-      return route === 'list' ? body.games!.find((game) => game.id === ids.game)! : body;
+      return proxiedTrailer(route === 'list' ? body.games!.find((game) => game.id === ids.game)! : body);
     };
 
     for (const session of [owner.session, qa, player.session]) {
@@ -205,7 +205,7 @@ it.each([
     const partial = await app.request(expectedUrl, { headers: { cookie: player.session, range: 'bytes=0-6' } });
     expect(partial.status).toBe(206);
     expect(partial.headers.get('content-range')).toBe('bytes 0-6/13');
-    expect(partial.headers.get('cache-control')).toBe('no-store');
+    expect(partial.headers.get('cache-control')).toContain('immutable');
     expect(await partial.text()).toBe('trailer');
     expect(fetchFromHost).toHaveBeenCalledTimes(legacy ? 0 : 1);
     if (!legacy)

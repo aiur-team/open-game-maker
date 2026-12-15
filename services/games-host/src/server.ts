@@ -16,6 +16,7 @@ import { bootstrapPreviewHtml, PREVIEW_BOOTSTRAP, PREVIEW_BOOTSTRAP_FILE } from 
 import { artifactBlobIndex } from './blob-index.js';
 import { isVerifiedAsset } from './verified-asset.js';
 import { AUDIO_DIAG_HTML, AUDIO_DIAG_JS } from './audio-diag.js';
+import { mountCardMedia } from './card-media.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
 import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
 import { rewriteRootReferences } from './root-references.js';
@@ -165,10 +166,9 @@ export function createApp(options: GamesHostOptions): Hono {
           crossOriginIsolationHeaders['Cross-Origin-Embedder-Policy'],
         );
     }
-    /* /a/ too: a sandboxed draft frame has an opaque origin, and a game that builds a shared-blob URL at runtime
-     * (Goblin Cellar's asset manifest) fetches it cross-origin from there. */
+    /* /a/ too: an opaque-origin draft frame fetches shared-blob URLs it builds at runtime (Goblin Cellar's manifest). */
     if (/^\/a\//u.test(url.pathname)) context.res.headers.set('Access-Control-Allow-Origin', '*');
-    /* A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668). */
+    // A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668).
     if (/^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname))
       context.res.headers.set('Access-Control-Allow-Origin', '*');
     if (/^\/(?:p|d|l)\/|^\/diag\/audio\/sandboxed\.html$/u.test(url.pathname)) {
@@ -224,6 +224,7 @@ export function createApp(options: GamesHostOptions): Hono {
     ['sandboxed.html', 'open.html'].includes(c.req.param('mode')) ? c.html(AUDIO_DIAG_HTML) : c.text('Not Found', 404),
   );
 
+  mountCardMedia(app, options, serveFile);
   // The rollout never reopens public build or pack URLs.
   app.use('/g/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));
   app.use('/a/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));
@@ -413,8 +414,7 @@ export function createApp(options: GamesHostOptions): Hono {
       );
     }
 
-    // resolveFile returns a real path, which may be inside a fork's source
-    // directory. URL resolution must instead follow the requested build path.
+    // resolveFile returns a real path, maybe in a fork's source directory; URLs must follow the requested build path.
     const decodedPath = decodeURIComponent(urlPath);
     const relativePath = !decodedPath || decodedPath.endsWith('/') ? `${decodedPath}index.html` : decodedPath;
     const markHashedAsset = async () => {

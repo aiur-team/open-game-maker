@@ -148,3 +148,10 @@ export async function publish(app: Awaited<ReturnType<typeof makeApp>>['app'], b
     body: JSON.stringify({ buildId }),
   });
 }
+
+/** A card's direct games-origin trailer URL, as the /api proxy path naming the same file. */
+export function proxiedTrailer(card: Record<string, unknown>): Record<string, unknown> {
+  if (typeof card.trailerUrl !== 'string') return card;
+  const trailerUrl = card.trailerUrl.replace(/^.*\/m\/([^/]+)\/([^/]+)\/[^/]+\//u, '/api/v1/artifacts/media/d/$1/$2/');
+  return { ...card, trailerUrl };
+}

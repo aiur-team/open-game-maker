@@ -142,6 +142,35 @@ export function readOperatorGrant(deps: AppDeps, token: string, game: string, bu
   }
 }
 
+type MediaPayload = { kind: 'media'; session: string; user: string; game: string; build: string };
+
+/* The credential in a card art or trailer URL on the games origin. It carries no expiry, so the URL (and the browser's
+ * immutable copy) stays the same for one sign-in session; signing out ends it, and the caller rechecks access. */
+export function issueMediaGrant(deps: AppDeps, session: string, user: string, game: string, build: string): string {
+  return seal(deps, { kind: 'media', session, user, game, build } satisfies MediaPayload);
+}
+
+export function readMediaGrant(
+  deps: AppDeps,
+  token: string,
+  game: string,
+  build: string,
+): { userId: string; headers: Headers } | null {
+  try {
+    const payload = unseal(deps, token) as Partial<MediaPayload> | null;
+    if (payload?.kind !== 'media' || payload.game !== game || payload.build !== build) return null;
+    const session = deps.db
+      .select()
+      .from(schema.session)
+      .where(and(eq(schema.session.id, payload.session!), eq(schema.session.userId, payload.user!)))
+      .get();
+    if (!session || session.expiresAt.getTime() <= Date.now()) return null;
+    return { userId: session.userId, headers: new Headers({ authorization: `Bearer ${session.token}` }) };
+  } catch {
+    return null;
+  }
+}
+
 export function readSessionGrant(
   deps: AppDeps,
   token: string,

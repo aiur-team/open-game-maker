@@ -1,0 +1,177 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { schema } from '@ogm/db';
+import { blobPath } from '@ogm/games-host/layout';
+import { eq } from 'drizzle-orm';
+import { expect, it } from 'vitest';
+
+import { createApp as createGamesHost } from '../../games-host/src/server.js';
+import { setAllowedRole } from '../src/auth/allow-list.js';
+import { signIn } from './auth-helpers.js';
+import { makeApp } from './helpers.js';
+import { ids, insertBuild, setup } from './release-fixtures.js';
+
+async function fixture(releaseState: 'coming_soon' | 'released') {
+  const { deps, source } = setup();
+  deps.config.artifactReleaseGate = true;
+  const buildId = insertBuild(deps, source);
+  const directory = join(deps.config.gamesRoot, ids.game, buildId);
+  mkdirSync(join(directory, 'media'), { recursive: true });
+  writeFileSync(join(directory, 'media/thumbnail.png'), 'card image');
+  writeFileSync(join(directory, 'media/trailer-landscape.mp4'), 'trailer bytes');
+  writeFileSync(join(directory, 'game.js'), 'game code');
+  deps.db.update(schema.branches).set({ latestBuildId: buildId }).where(eq(schema.branches.id, ids.main)).run();
+  const { app } = await makeApp(deps);
+  expect(setAllowedRole(deps.db, 'kim@example.com', 'player')).toBe(true);
+  const outbox = () =>
+    deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[];
+  const owner = await signIn(app, outbox, 'kevin@example.com');
+  const player = await signIn(app, outbox, 'kim@example.com');
+  const userId = (email: string) => deps.db.select().from(schema.user).where(eq(schema.user.email, email)).get()!.id;
+  deps.db
+    .update(schema.games)
+    .set({ ownerId: userId('kevin@example.com'), visibility: 'listed', releaseState })
+    .where(eq(schema.games.id, ids.game))
+    .run();
+  deps.db
+    .insert(schema.gameEarlyAccess)
+    .values({ gameId: ids.game, userId: userId('kim@example.com') })
+    .run();
+  // The production shape that closes /g/: only the API's answer opens a file.
+  const host = createGamesHost({
+    root: deps.config.gamesRoot,
+    appOrigin: deps.config.appOrigin,
+    version: 'test',
+    workerScript: join(directory, 'unused'),
+    releaseGate: true,
+    requireGameGrants: true,
+    allowLegacyFrameAssets: false,
+    authorize: async (request) => {
+      const response = await app.request('/api/v1/artifacts/authorize', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(request),
+      });
+      return (await response.json()) as { allowed: boolean };
+    },
+  });
+  const card = async (cookie: string, route: 'list' | 'detail' = 'list') => {
+    const response = await app.request(route === 'list' ? '/api/v1/games' : `/api/v1/games/${ids.game}`, {
+      headers: { cookie },
+    });
+    const body = (await response.json()) as { games?: Array<Record<string, unknown>> } & Record<string, unknown>;
+    const found = route === 'list' ? body.games!.find((game) => game.id === ids.game)! : body;
+    return found as { trailerUrl?: string; coverUrl?: string };
+  };
+  const gamesOrigin = new URL(deps.config.gamesOrigin).origin;
+  const read = (url: string, init?: RequestInit) => host.request(new URL(url).pathname, init);
+  return { deps, app, host, buildId, owner, player, userId, card, read, gamesOrigin };
+}
+
+it('serves a gated trailer from the games origin, cacheable under one URL per session', async () => {
+  const { buildId, player, card, read, gamesOrigin, host } = await fixture('coming_soon');
+  const url = (await card(player.session)).trailerUrl!;
+  expect(url.startsWith(`${gamesOrigin}/m/${ids.game}/${buildId}/`)).toBe(true);
+  expect(url.endsWith('/media/trailer-landscape.mp4')).toBe(true);
+  expect((await card(player.session)).trailerUrl).toBe(url);
+  expect((await card(player.session, 'detail')).trailerUrl).toBe(url);
+
+  const full = await read(url);
+  expect(full.status).toBe(200);
+  expect(await full.text()).toBe('trailer bytes');
+  expect(full.headers.get('content-type')).toBe('video/mp4');
+  expect(full.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+  expect(full.headers.get('access-control-allow-origin')).toBe('*');
+  expect(full.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+  const partial = await read(url, { headers: { range: 'bytes=0-6' } });
+  expect(partial.status).toBe(206);
+  expect(partial.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+  expect(await partial.text()).toBe('trailer');
+
+  // The early-access credential opens the card trailer only, and nothing but media is ever served.
+  for (const other of [
+    url.replace('trailer-landscape.mp4', 'thumbnail.png'),
+    url.replace('media/trailer-landscape.mp4', 'game.js'),
+    url.replace('media/trailer-landscape.mp4', 'media/..%2Fgame.js'),
+    url.replace(buildId, 'other-build'),
+    url.replace(/\/[^/]{43,}\//u, `/${'x'.repeat(64)}/`),
+  ]) {
+    const response = await read(other);
+    expect(response.status).toBe(404);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  }
+  expect((await host.request(`/g/${ids.game}/${buildId}/media/trailer-landscape.mp4`)).status).toBe(404);
+});
+
+it('ends a card URL with lost access and with the sign-in session', async () => {
+  const { deps, player, userId, card, read } = await fixture('coming_soon');
+  const url = (await card(player.session)).trailerUrl!;
+  expect((await read(url)).status).toBe(200);
+  const access = deps.db.select().from(schema.gameEarlyAccess).all();
+  deps.db.delete(schema.gameEarlyAccess).run();
+  expect((await read(url)).status).toBe(404);
+  deps.db.insert(schema.gameEarlyAccess).values(access).run();
+  expect((await read(url)).status).toBe(200);
+  deps.db
+    .delete(schema.session)
+    .where(eq(schema.session.userId, userId('kim@example.com')))
+    .run();
+  expect((await read(url)).status).toBe(404);
+});
+
+it('serves a cover held in the shared blob store, only when the build names it', async () => {
+  const { deps, buildId, owner, card, read } = await fixture('released');
+  const bytes = 'shared cover';
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const directory = join(deps.config.gamesRoot, ids.game, buildId);
+  mkdirSync(join(deps.config.gamesRoot, '_a'), { recursive: true });
+  writeFileSync(blobPath(deps.config.gamesRoot, `${sha256}.png`), bytes);
+  const phases = () => ({
+    boot: { bytes: 0, files: 0 },
+    ready: { bytes: 0, files: 0 },
+    stream: { bytes: 0, files: 0 },
+  });
+  mkdirSync(join(directory, 'assets'), { recursive: true });
+  writeFileSync(
+    join(directory, 'assets/cache-plan.json'),
+    JSON.stringify({
+      version: 1,
+      gameId: ids.game,
+      buildId,
+      built: '2026-11-01T00:00:00.000Z',
+      sdkVersion: '1',
+      tiers: ['desktop'],
+      entries: [
+        {
+          sha256,
+          url: `/a/${sha256}.png`,
+          sourcePath: 'media/thumbnail.png',
+          bytes: bytes.length,
+          kind: 'sprite',
+          phase: 'boot',
+          tiers: ['*'],
+        },
+      ],
+      totals: { desktop: phases(), mobile: phases(), low: phases() },
+    }),
+  );
+  writeFileSync(
+    join(directory, '.ogm-display.json'),
+    JSON.stringify({ sharedUrls: { 'media/thumbnail.png': `/a/${sha256}.png` } }),
+  );
+  const coverUrl = (await card(owner.session)).coverUrl!;
+  expect(coverUrl.endsWith(`/a/${sha256}.png`)).toBe(true);
+  expect(await (await read(coverUrl)).text()).toBe(bytes);
+  expect((await read(coverUrl.replace(sha256, 'f'.repeat(64)))).status).toBe(404);
+});
+
+it('moves a card cover off the proxy too', async () => {
+  const { buildId, owner, card, read, gamesOrigin } = await fixture('released');
+  const { coverUrl } = await card(owner.session);
+  expect(coverUrl!.startsWith(`${gamesOrigin}/m/${ids.game}/${buildId}/`)).toBe(true);
+  const response = await read(coverUrl!);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toBe('image/png');
+  expect(await response.text()).toBe('card image');
+});

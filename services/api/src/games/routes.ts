@@ -30,6 +30,7 @@ import {
 } from './games.js';
 import { gameMedia, withWizardLogo } from './media.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
+import { directCardJson, directCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
 import { gameStats } from './stats.js';
 import { assertGameListable } from './listing.js';
@@ -177,7 +178,7 @@ const routes = new Hono<ApiBindings>()
     c.header('Content-Type', image.type);
     c.header('Content-Security-Policy', "default-src 'none'; sandbox");
     c.header('X-Content-Type-Options', 'nosniff');
-    c.header('Cache-Control', 'no-store');
+    c.header('Cache-Control', 'private, max-age=31536000, immutable'); // The token names one build's file.
     return c.body(new Uint8Array(image.bytes));
   })
   .get('/games/:id/new-game-logo/:file', async (c) => {
@@ -266,8 +267,7 @@ const routes = new Hono<ApiBindings>()
       games.map((game) => game.id),
       { principal, headers: c.req.raw.headers },
     );
-    /* A coming soon card shows the same artwork to everyone, so it is read without the viewer's build access, as the
-       card-image route checks it. */
+    // Coming soon cards show everyone the same art, so read it without the viewer's build access, as card-image does.
     const cardMedia = await gameMedia(
       c.get('deps'),
       games.filter((game) => game.releaseState === 'coming_soon').map((game) => game.id),
@@ -330,7 +330,7 @@ const routes = new Hono<ApiBindings>()
           game.releaseState === 'coming_soon'
             ? { ...publicCardMedia(game.id, card), ...editorGallery(viewerMedia) }
             : viewerMedia;
-        return {
+        return directCardMedia(c, {
           ...gameResponse(game),
           creatorName: creatorNames.get(game.id),
           ...(canPlay ? {} : { repo: null, ownerId: '' }),
@@ -352,7 +352,7 @@ const routes = new Hono<ApiBindings>()
           stats: stats.get(game.id),
           lastPlayedAt: playedAt.get(game.id) ?? null,
           live: live.has(game.id),
-        };
+        });
       }),
     );
     return c.json({ games: responseGames });
@@ -387,8 +387,7 @@ const routes = new Hono<ApiBindings>()
       game.releaseState === 'coming_soon'
         ? { ...publicCardMedia(game.id, card), ...editorGallery(viewerMedia) }
         : viewerMedia;
-    const stats = gameStats(c.get('deps').db, [game]);
-    return c.json({
+    return directCardJson(c, {
       ...gameResponse(game),
       creatorName: gameCreatorName(c.get('deps').db, game),
       canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
@@ -402,7 +401,7 @@ const routes = new Hono<ApiBindings>()
           game.ownerId === principal.userId),
       ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game)),
       ...(trailerUrl ? { trailerUrl } : {}),
-      stats: stats.get(game.id),
+      stats: gameStats(c.get('deps').db, [game]).get(game.id),
     });
   })
   // Every shareable `/play/<ref>` link lands here: the current slug, a slug the game has outgrown, or its id.
