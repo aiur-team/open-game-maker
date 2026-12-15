@@ -81,10 +81,10 @@ what OGM puts in it.
    `hasAudio`) or `file:<path>` for a local PNG, JPEG or MP4; copy shared media into the workspace first.
    A still composited from generated art first runs `gm images record <composite> --from <image-record.json>`;
    game art in a still passes `gm look readability <image>` (every score at least 7) before it is posted.
-3. **A playable round** runs `gm live-build` after each change and carries a build item with `"ref": "live"`, its
-   scenario, a `question`, and a non-empty `notes` array of concise playtest observations, with
-   `https://<app-host>/live/<slug>/<ticket>?scenario=<name>` as `preview_url`. The creator plays it at once; CI and
-   merges never hold a review.
+3. **A playable round** runs `gm live-build` after each change. Include a build item with `"ref": "live"`, its
+   scenario, and a non-empty `notes` array of concise playtest observations. Give the submission a `question`.
+   On the relay card, set `preview_url` to `https://<app-host>/live/<slug>/<ticket>?scenario=<name>`. The card can
+   offer Play while the PR is open, once the workspace preview passes the Play gate.
 4. **The prototype review section** goes in the round and the PR body:
 
    ```md
@@ -96,9 +96,11 @@ what OGM puts in it.
    ```
 
    Works now and Known limitations come from the `gm-playtest` pass on this build, and its playtest notes go with the
-   round. Play opens the build in the reviewed slice (`/live/…?scenario=` or `<app>/g/<gameId>?mode=edit&build=<id>&scenario=<name>`
-   for an owner), never the games-host build URL. Works now and Known limitations are checked in that build; a
-   limitation hit in the first minute is always listed. Weigh in on names 3–6 inventory ids, each raised as its own
+   round. Before publication, Play opens the reviewed slice at `/live/…?scenario=<name>`. Once the round’s PR has
+   merged and its change is in the current published release, the relay uses `https://<app-host>/g/<gameId>/play?scenario=<name>`.
+   The published card gets one Play link, with `scenario=` and no `build=` or `preview_url` destination. Confirm the
+   reviewed scenario exists in that release and run the WebKit Play gate on the exact published URL. Verify Works now
+   and Known limitations in that build and list every limitation a player hits in the first minute. Weigh in on names 3–6 inventory ids, each raised as its own
    decision. `gm check` fails a Play link with no scenario, and `gm review post` a build item without one.
 5. **Ship each round that beats prod:** mark the PR ready with `Refs #<ticket>` so it merges and publishes, and keep
    iterating on a new branch; after three stills rounds on one step, ship the best. The ticket stays open until the last step is approved.

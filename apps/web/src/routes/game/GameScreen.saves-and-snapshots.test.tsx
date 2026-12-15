@@ -1,6 +1,44 @@
+import { QueryClient } from '@tanstack/react-query';
 import { editorApi, host, renderGame, readyPlayFrame, mockPublishedBuild } from './GameScreen.test.fixture';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+
+it('opens an unpinned review scenario from the published build for the owner', async () => {
+  editorApi.getOptionalPublished.mockResolvedValue({
+    available: true,
+    modified: true,
+    value: { gameId: 'game', buildId: 'published', id: 'release' },
+  });
+  editorApi.getBuildDesign.mockResolvedValue({
+    rev: 0,
+    buildId: 'published',
+    doc: { schemaVersion: 1, globals: {}, entities: {} },
+  });
+  renderGame('/g/game?scenario=combat-chain&mode=play&slice=1');
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+  expect(host.mountGameFrame.mock.lastCall?.[0]).toMatchObject({
+    buildId: 'published',
+    params: { scenario: 'combat-chain' },
+  });
+  expect(editorApi.getDesignSnapshot).not.toHaveBeenCalled();
+});
+
+it('does not open editor design from an unpinned review link after unpublishing', async () => {
+  editorApi.getOptionalPublished.mockResolvedValue({ available: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
+  const key = ['design', 'game', 'main', 'owner', undefined, true, false];
+  const snapshot = { rev: 0, buildId: 'draft', doc: { schemaVersion: 1, globals: {}, entities: {} } };
+  client.setQueryData([...key, 'public-play'], { snapshot, release: { available: false } });
+  client.setQueryData([...key, 'published-scenario'], {
+    snapshot: { ...snapshot, buildId: 'published' },
+    release: { available: true, modified: true, value: { gameId: 'game', buildId: 'published', id: 'release' } },
+  });
+  renderGame('/g/game?scenario=combat-chain&mode=play&slice=1', client);
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+  expect(editorApi.getOptionalPublished).toHaveBeenCalled();
+  expect(editorApi.getDesignSnapshot).not.toHaveBeenCalled();
+  expect(host.mountGameFrame).not.toHaveBeenCalled();
+});
 
 it('leaves the solo away snapshot intact when a scenario closes', async () => {
   const stored = JSON.stringify({
