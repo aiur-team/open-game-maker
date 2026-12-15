@@ -130,7 +130,8 @@ export function GamesScreen({
       me.data?.user?.id === session?.user?.id &&
       me.data?.capability === 'creator');
   const attestedAccount = me.attested && me.data?.user?.id === userId && !libraryDenied ? me.data : undefined;
-  const canManage = !creatorRevoked && attestedAccount?.capability === 'creator';
+  const canManage =
+    !creatorRevoked && attestedAccount?.capability === 'creator' && attestedAccount.platformRole !== 'qa';
   const moderation =
     !creatorRevoked && userId && requireAdmin(attestedAccount ?? null) === 'ok' ? { userId, sessionId } : undefined;
   const jobsQuery = useActiveJobs();
@@ -196,7 +197,6 @@ export function GamesScreen({
     };
   }, [selectedId]);
   const branch = branches.find((item) => item.name === 'main') ?? branches[0];
-
   const captureTransition = () => {
     pendingRects.current = measureTiles(gridRef.current);
     pendingCovers.current = measureCovers(gridRef.current);
@@ -461,7 +461,7 @@ export function GamesScreen({
                               : undefined
                           }
                           editLoading={editLoading}
-                          canManage={canManage}
+                          canManage={canManage && (selected.ownerId === userId || Boolean(moderation))}
                           canViewForks={Boolean(
                             attestedAccount && (!creatorRevoked || attestedAccount.capability === 'player'),
                           )}

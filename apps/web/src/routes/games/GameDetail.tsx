@@ -124,12 +124,11 @@ export function GameDetail({
   const edit = Boolean(onEdit && game.canEdit !== false);
   const manageGame = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
   const moderateGame = !game.id.startsWith('showcase:') ? moderation : undefined;
-  const canModerate = Boolean(moderateGame);
   const showForks = canViewForks && !game.id.startsWith('showcase:') && game.canPlay !== false;
   const settings = manageGame || Boolean(moderateGame) || showForks;
   const cog = useRef<HTMLButtonElement>(null);
   const [cogOpen, setCogOpen] = useState(false);
-  useLayoutEffect(() => setCogOpen(false), [game.id, manageGame, canViewForks, canModerate]);
+  useLayoutEffect(() => setCogOpen(false), [game.id, game.ownerId, canManage, canViewForks]);
   useLayoutEffect(() => close.current?.focus({ preventScroll: true }), [game.id]);
   return (
     <section
