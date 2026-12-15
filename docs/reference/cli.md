@@ -33,6 +33,11 @@ set in `gm.lock.json` and pins the exact `@gm/pack-<set>` version.
 
 ## Import an external game
 
+`gm games import <github-url> --slug <slug> --dry-run --json` inspects the pinned source and saves a local plan. On the
+Executor host, `gm games import --apply <plan-id> --rights <file> --host <file>` starts the reviewed private draft.
+Use `gm games import --resume <run-id> --host <file>` to continue and `gm games import-status --run <run-id> --json`
+to read the progress and receipts. See the [private import and host setup steps](external-game-import.md).
+
 `gm games import --recipe <file> --owner <github-owner> --checkout <new-path>` forks a pinned external repository.
 `gm games supported [<game-id>] --catalog <file>` lists or inspects supported releases from an authenticated catalog
 export. Add `--catalog <file> --entry <game-id> --release <version>` to `gm games import` to check the selected
