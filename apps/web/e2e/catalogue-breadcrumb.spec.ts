@@ -31,9 +31,11 @@ async function installCatalogue(page: Page) {
         ? [{ id: 'medium-category', label: 'A Medium Category' }]
         : path[0] === 'long-category'
           ? [{ id: 'long-category', label: 'SIDEKICK Goblin Fighters' }]
-          : path.includes('long-characters')
-            ? longTrail
-            : trail;
+          : path[0] === 'long-shallow-category'
+            ? [{ id: 'long-shallow-category', label: longCurrent }]
+            : path.includes('long-characters')
+              ? longTrail
+              : trail;
     return route.fulfill({
       json: {
         trail: labels.slice(0, path.length),
@@ -81,6 +83,27 @@ async function expectArrowKeysAtBoundaries(page: Page) {
     return seen;
   });
   expect(boundaryKeys).toEqual(['ArrowLeft', 'ArrowRight']);
+}
+
+async function expectLongShallowBreadcrumbIsKeyboardScrollable(page: Page, nav: Locator) {
+  await page.goto('/all/catalogue?browse=long-shallow-category');
+  const longShallow = nav.getByRole('button', { name: longCurrent, exact: true });
+  await expect(longShallow).toBeVisible();
+  await page.keyboard.press('Tab');
+  await longShallow.focus();
+  await expect
+    .poll(() =>
+      longShallow
+        .locator('span')
+        .last()
+        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    )
+    .toBe(true);
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  await nav.evaluate((element) => (element.scrollLeft = 0));
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => nav.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await expectArrowKeysAtBoundaries(page);
 }
 
 for (const width of [320, 390]) {
@@ -140,6 +163,8 @@ for (const width of [320, 390]) {
     await expect(nav.getByRole('button', { name: 'SIDEKICK Goblin Fighters', exact: true })).toBeVisible();
     await expectBreadcrumbsInView(nav, ['Assets', 'SIDEKICK Goblin Fighters']);
 
+    await expectLongShallowBreadcrumbIsKeyboardScrollable(page, nav);
+
     await page.goto(`/all/catalogue?${longTrail.map(({ id }) => `browse=${id}`).join('&')}`);
     const longCrumb = nav.getByRole('button', { name: longCurrent, exact: true });
     await expect(longCrumb).toBeVisible();
@@ -160,6 +185,14 @@ for (const width of [320, 390]) {
       const label = page.getByRole('button', { name: 'A Medium Category', exact: true }).locator('span').last();
       await expect(label).toBeVisible();
       expect(await label.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await nav.evaluate((element) => {
+        for (const button of element.querySelectorAll('button')) {
+          button.style.fontFamily = 'monospace';
+          button.style.letterSpacing = '1px';
+        }
+      });
+      expect(await label.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expectBreadcrumbsInView(nav, ['Assets', 'A Medium Category']);
       await page.setViewportSize({ width: 900, height: 844 });
       await page.goto(`/all/catalogue?${trail.map(({ id }) => `browse=${id}`).join('&')}`);
       await expect(packCrumb).toBeVisible();

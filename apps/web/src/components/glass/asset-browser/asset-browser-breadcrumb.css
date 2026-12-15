@@ -52,8 +52,18 @@
     flex-shrink: 3;
     min-width: 56px;
   }
+  /* Reserve the 16px icon, 6px button gap, 16px padding and 2px nav gap. */
+  .asset-browser-crumb-step:first-child:nth-last-child(2) {
+    flex: 0 1 auto;
+    min-width: 38px;
+  }
+  .asset-browser-crumb-step:nth-child(2):last-child {
+    flex: 0 0 auto;
+    max-width: calc(100% - 40px);
+  }
   .asset-browser-crumbs .asset-browser-crumb-step:has(.asset-browser-crumb:focus-visible) {
     flex: none;
+    max-width: none;
   }
   .asset-browser-crumbs .asset-browser-crumb {
     flex: 0 1 auto;
