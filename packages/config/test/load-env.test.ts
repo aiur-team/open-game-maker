@@ -111,6 +111,7 @@ describe('loadEnv', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(ConfigError);
       expect(String(error)).toContain('OGM_API_PORT');
+      expect(String(error)).toContain('~/.config/ogm/env/api.env');
       expect(String(error)).not.toContain(secret);
     }
   });

@@ -379,7 +379,7 @@ Writes: `~/.config/ogm/env/api.env`, `~/.config/ogm/env/ogm-commit.env`
 
 Check: grep -l '^OGM_INTERNAL_TOKEN=' ~/.config/ogm/env/*.env lists both files
 
-### 4.5 Set the same independently generated OGM_ARTIFACT_PROOF_SECRET in api.env and games.env to enable authenticated asset byte requests.
+### 4.5 Before starting the API and games host, make sure api.env and games.env contain the same independently generated OGM_ARTIFACT_PROOF_SECRET.
 
 Command:
 

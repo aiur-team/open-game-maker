@@ -30,7 +30,7 @@ export const apiEnvSpec = {
   OGM_ASSETS_ROOT: { kind: 'path', required: false },
   OGM_GAMES_ORIGIN: { kind: 'url' },
   OGM_INTERNAL_TOKEN: { kind: 'secret' },
-  OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret', required: false },
+  OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret' },
   OGM_ASSET_WATCH_TOKEN: { kind: 'secret', required: false },
   OGM_JOB_TOKEN_SECRET: { kind: 'secret' },
   OGM_BLOB_ROOT: { kind: 'path' },
@@ -84,9 +84,6 @@ export const apiEnvSpec = {
 
 export function loadApiEnv(source?: Record<string, string | undefined>) {
   const env = loadEnv('api', apiEnvSpec, source);
-  if (env.OGM_ENFORCE_FRAME_ASSET_AUTH && !env.OGM_ARTIFACT_PROOF_SECRET) {
-    throw new ConfigError('api', ['OGM_ARTIFACT_PROOF_SECRET'], []);
-  }
   if (env.OGM_PUBLIC_API_PORT === env.OGM_API_PORT) {
     throw new ConfigError('api', [], [{ name: 'OGM_PUBLIC_API_PORT', reason: 'must differ from OGM_API_PORT' }]);
   }

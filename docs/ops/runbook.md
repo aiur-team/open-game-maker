@@ -142,9 +142,10 @@ The commit file must also set the shared `OGM_INTERNAL_TOKEN` so boundary checks
 creator PII terms. The Aiur Executor's unit needs the same `OGM_INTERNAL_TOKEN`: it reads a New Game request's private
 context through the API's `/internal/new-game` routes, can mint a scoped one-hour token for the worker it starts, and
 puts neither credential in the parent issue ([New Game request parent issue](../reference/new-game-request.md)).
-For authenticated asset byte requests, generate a separate `OGM_ARTIFACT_PROOF_SECRET` and set the same value in
-`api.env` and `games.env` (mode `0600`). Build the games host with the frame runtime. Frame setup fails if either
-service lacks the secret or the values differ. Restart both services after changing it.
+Before starting the API and games host, generate a separate `OGM_ARTIFACT_PROOF_SECRET` and set the same value in
+`api.env` and `games.env` (mode `0600`). Each service exits at startup if its key is missing or invalid and names
+its env file in the error. The key is required even while the legacy routes are enabled. Build the games host with
+the frame runtime. Restart both services after changing the key, then verify signed-in play to confirm the values agree.
 
 The service rollout preserves existing signed-in draft, preview and live links while the current web shell is deployed.
 Keep `OGM_REQUIRE_GAME_GRANTS` enabled throughout. After the services update, verify signed-in play in an authorized

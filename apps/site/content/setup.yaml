@@ -230,7 +230,7 @@ steps:
         check: grep -l '^OGM_INTERNAL_TOKEN=' ~/.config/ogm/env/*.env lists both files
         cites: [docs/ops/runbook.md, .env.example]
       - kind: run
-        text: Set the same independently generated OGM_ARTIFACT_PROOF_SECRET in api.env and games.env to enable authenticated asset byte requests.
+        text: Before starting the API and games host, make sure api.env and games.env contain the same independently generated OGM_ARTIFACT_PROOF_SECRET.
         command: |-
           node <<'NODE'
           const { readFileSync, lstatSync, writeFileSync, chmodSync } = require('node:fs');
