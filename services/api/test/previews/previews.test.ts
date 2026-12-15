@@ -956,7 +956,7 @@ describe('review round previews', () => {
       headers: asUser(ids.user),
     });
     expect(await allowed.json()).toEqual({ state: 'checking' });
-    expect(gate).toHaveBeenCalledWith(target, undefined, ids.user);
+    expect(gate).toHaveBeenCalledWith(target, ids.user);
   });
   it('pins a live check to the current generation before scheduling it', async () => {
     const { app, deps } = setup(true);
@@ -969,7 +969,7 @@ describe('review round previews', () => {
       { headers: asUser(ids.user) },
     );
     expect(await response.json()).toEqual({ state: 'checking' });
-    expect(gate).toHaveBeenCalledWith(`${target}&generation=11111111-1111-1111-1111-111111111111`, undefined, ids.user);
+    expect(gate).toHaveBeenCalledWith(`${target}&generation=11111111-1111-1111-1111-111111111111`, ids.user);
   });
   it('records a verdict against the posted build and retains the prior build', async () => {
     const { deps, app, upload, answer, message, publishLog } = setup();
