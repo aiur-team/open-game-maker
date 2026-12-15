@@ -60,7 +60,6 @@ for (const viewport of viewports) {
       path: testInfo.outputPath(`play-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
-
     const frame = page.frames().find((candidate) => candidate.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
     if (!frame) throw new Error('Bridge fixture frame is missing');
     await frame.evaluate(() => (window as Window & { __fixture: FixtureHook }).__fixture.send('host.pause', {}));

@@ -155,7 +155,6 @@ test('model settings reads daemon routes without losing the phone chat', async (
   );
   expect(requests).toEqual(['GET']);
   await artifactShot(page, { path: testInfo.outputPath('model-settings-phone.png') });
-
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
   await expect(trigger).toBeFocused();
