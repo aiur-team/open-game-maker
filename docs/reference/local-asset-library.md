@@ -190,6 +190,9 @@ assets-local/packs/<pack-id>/
   not made here — `gm build assets` (OGM-063) produces them from the polycount the card records.
 - Output is deterministic apart from `provenance.*.at`; re-running with unchanged sources rewrites no
   card. Locked human fields (`provenance` entries with `"locked": true`) survive a re-run.
+- On a shared library, pass `--skip-rebuild` when carding packs in batches. After the last batch, rebuild the
+  catalog and card index on the asset host.
+- A skeleton-only export with measured clips produces an animation card with its target rig ID.
 
 ## Scripts (`scripts/assets/`)
 
@@ -202,6 +205,9 @@ assets-local/packs/<pack-id>/
   Modern Farm uses 32 px originals as primary files and records matching sizes as companions; GIF timing comes from
   the GIF. Curated compatible packs are recorded as `pairs-with` collection
   relations when their manifests are installed.
+- `merge_collection_tags.py --only <pack-id-or-glob>` previews validated tag updates to existing collection cards.
+  Repeat `--only` to select more packs and pass `--write` to apply the updates. Existing rights, style sets, previews
+  and locked fields are preserved. Use this command to apply tag rows marked `merge_only`.
 - `limezu_sheets.py <pack-directory>` writes private Modern Farm contact pages. Run
   `node packages/asset-cards/scripts/farm-animal-frames.mjs <pack-directory>` first for measured lineup frames, and
   `node packages/asset-cards/scripts/farm-composites.mjs <pack-directory>` for example farmer sheets and layer order.

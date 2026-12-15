@@ -93,6 +93,29 @@ class Planning(unittest.TestCase):
         self.assertEqual(plan.source.as_posix(), "gltf/Barrel.gltf")
         self.assertEqual([path.as_posix() for path in plan.alternates], ["fbx/Barrel.fbx"])
 
+    def test_kenney_dae_format_companions_do_not_create_duplicate_models(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            extracted = Path(tmp)
+            paths = [Path("Models/GLTF format/Chair.glb"), Path("Models/DAE format/Chair.dae")]
+            for path in paths:
+                (extracted / path).parent.mkdir(parents=True, exist_ok=True)
+                (extracted / path).touch()
+            [plan] = three_d.plan_pack({"id": "kenney-furniture-kit", "current": "1"}, extracted)
+        self.assertEqual(plan.source, paths[0])
+        self.assertEqual(plan.alternates, (paths[1],))
+
+    def test_uses_fbx_when_synty_ships_matching_obj_and_fbx_exports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            extracted = Path(tmp)
+            paths = [Path("Shops/FBX/Awning.fbx"), Path("Shops/OBJ/Awning.obj")]
+            for path in paths:
+                (extracted / path).parent.mkdir(parents=True, exist_ok=True)
+                (extracted / path).touch()
+            [plan] = three_d.plan_pack({"id": "synty-polygon-shops", "current": "1"}, extracted)
+        self.assertEqual(plan.source, paths[0])
+        self.assertEqual(plan.alternates, (paths[1],))
+        self.assertTrue(plan.needs_conversion)
+
     def test_unity_generated_glb_is_rebuilt_once_but_vendor_glb_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             version = Path(tmp)
@@ -121,12 +144,22 @@ class Planning(unittest.TestCase):
             extracted = Path(tmp)
             (extracted / "models").mkdir()
             (extracted / "models" / "Barrel.fbx").write_bytes(b"fbx")
-            (extracted / "models" / "Barrel.obj").write_bytes(b"obj")
+            (extracted / "models" / "Barrel!.obj").write_bytes(b"other obj")
             [plan] = three_d.plan_pack({"id": "kenney-a", "current": "1.0"}, extracted)
         self.assertFalse(plan.needs_conversion)
         self.assertIn("barrel", plan.error)
         self.assertIn("Barrel.fbx", plan.error)
-        self.assertIn("Barrel.obj", plan.error)
+        self.assertIn("Barrel!.obj", plan.error)
+
+    def test_reports_colliding_parent_names_even_when_model_stems_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("Assets/Cave+Rocks/FBX/Arch.fbx", "Assets/Cave-Rocks/OBJ/Arch.obj"):
+                path = root / name
+                path.parent.mkdir(parents=True)
+                path.touch()
+            [plan] = three_d.plan_pack({"id": "p", "current": "1"}, root)
+        self.assertIsNotNone(plan.error)
 
     def test_conversion_argv_sets_the_exit_code_before_python_and_forwards_scale(self):
         argv = three_d.conversion_argv(Path("convert.py"), Path("in.fbx"), Path("out.glb"),
@@ -187,11 +220,8 @@ class Pipeline(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.families = self.root / "style-families.json"
         self.families.write_text(json.dumps(FAMILIES))
-        self.patch = mock.patch.object(pipe, "FAMILIES", self.families)
-        self.patch.start()
-        self.addCleanup(self.patch.stop)
-        glb_pack = self.pack("kenney-a", {"Models": {"Barrel.glb": b"glb"}})
-        self.assertIsNotNone(glb_pack)
+        self.enterContext(mock.patch.object(pipe, "FAMILIES", self.families))
+        self.pack("kenney-a", {"Models": {"Barrel.glb": b"glb"}})
         self.pack("kaykit-x", {"Models": {"FBX": {"Chest.fbx": b"fbx"}}})
 
     def pack(self, pack_id, tree):
@@ -233,6 +263,15 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(plan["models"], 2)
         self.assertEqual(plan["to_convert"], 1)
         self.assertEqual(plan["already_gltf"], 1)
+        run.assert_not_called()
+
+    def test_reports_plan_collisions_without_rebuilding_indexes(self):
+        self.pack("kenney-b", {"Barrel.glb": b"first", "Barrel!.glb": b"second", "Crate.glb": b"ok"})
+        qa = self.root / "qa.md"
+        with mock.patch.object(pipe.subprocess, "run") as run:
+            code, _ = self.run_main("--pack", "kenney-b", "--skip-render", "--skip-rebuild", "--qa", str(qa))
+        self.assertEqual(code, 1)
+        self.assertIn("canonical model key kenney-b/'barrel' is shared", qa.read_text())
         run.assert_not_called()
 
     def test_conversion_writes_the_glb_through_the_blender_script(self):
@@ -343,6 +382,24 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(card["flags"], ["oversized-for-mobile"])
         self.assertEqual(card["source"]["files"][0]["role"], "primary")
 
+    def test_meshless_rigged_clip_becomes_an_animation_card(self):
+        model = self.models()["kenney-a"]
+        style = three_d.style_index(FAMILIES)["kenney-a"]
+        rig_id = "rig:0123456789ab"
+        analysis = {"triangles": 0, "vertices": 0, "bounds": {"min": [0, 0, 0], "max": [1, 2, 1]},
+                    "pivot": "base-center", "materials": [],
+                    "rig": {"rig_type": "humanoid", "rig_id": rig_id, "joint_count": 2},
+                    "clips": [{"name": "Run", "duration": 1.0}]}
+        card = pipe.build_card(model, style, analysis, "2026-11-06T00:00:00+00:00", 1.0)
+        self.assertEqual((card["kind"], card["subkind"]), ("anim", "humanoid"))
+        self.assertEqual(card["anim"]["target_rig_id"], rig_id)
+        self.assertEqual(card["anim"]["clips"][0]["canonical"], "run")
+        original = pipe.build_card(model, style, analysis | {"triangles": 1}, "2026-11-05T00:00:00+00:00", 1.0)
+        self.assertNotIn("geometry", pipe.carry_forward(original, card))
+        for field in ("*", "kind", "subkind", "geometry.triangles", "rig.clips", "anim"):
+            locked = original | {"provenance": {field: {"by": "human", "locked": True}}}
+            self.assertEqual(pipe.carry_forward(locked, card), locked, field)
+
     def test_a_pack_inside_a_curated_set_records_its_set(self):
         model = self.models()["kaykit-x"]
         style = three_d.style_index(FAMILIES)["kaykit-x"]
@@ -403,6 +460,13 @@ class Pipeline(unittest.TestCase):
         self.assertIn("`kaykit-x/chest` (Models/FBX/Chest.fbx): boom", report)
         self.assertIn("over the mobile budget", report)
         self.assertIn("chunky-low-poly/None", report)
+
+    def test_qa_report_lists_set_members_and_standalone_packs_in_the_same_family(self):
+        models = self.models()
+        report = pipe.qa_markdown({}, {pack: [model] for pack, model in models.items()},
+                                  three_d.style_index(FAMILIES), [], "2026-11-06T00:00:00+00:00")
+        self.assertIn("chunky-low-poly/None", report)
+        self.assertIn("chunky-low-poly/kaykit", report)
 
     def test_a_gltf_with_a_missing_texture_is_skipped_and_reported_not_fatal(self):
         # Quaternius Universal Base Characters ships glTFs naming T_Eye_Normal_png.png, a file the pack lacks; one

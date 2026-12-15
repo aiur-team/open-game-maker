@@ -167,6 +167,31 @@ def item_card(card_id, collection, source, extracted, records, now):
     }
 
 
+def source_stem(relative: Path) -> str:
+    return kebab(relative.with_suffix("").as_posix())
+
+
+def missing_sources(sources, extracted, existing):
+    grouped = {}
+    for source in sources:
+        relative = source.relative_to(extracted)
+        cards = audio_rights.cards_for_stem(existing, relative.as_posix())
+        grouped.setdefault(source_stem(relative), []).append((source, cards))
+
+    for group in grouped.values():
+        missing = [source for source, cards in group if not cards]
+        if not missing or len(group) == 1:
+            yield from missing
+            continue
+        digests = {"sha256:" + sha256(source) for source, _ in group}
+        if len(digests) > 1:
+            yield from missing  # the normal ID guard rejects a distinct source
+            continue
+        # Keep the established card and source path when punctuation aliases name the same bytes.
+        if not any(card.get("source", {}).get("content_hash") in digests for _, cards in group for card in cards):
+            yield missing[0]
+
+
 def discover(pack):
     if pack.is_symlink() or (pack / "pack.json").is_symlink() or (pack / "collection.card.json").is_symlink():
         raise ValueError(f"pack metadata aliases are not allowed: {pack.name}")
@@ -196,10 +221,9 @@ def discover(pack):
             part.casefold() for part in relative.parent.parts
         }:
             continue
-        if not audio_rights.cards_for_stem(existing, relative.as_posix()):
-            sources.append(source)
+        sources.append(source)
     existing_ids = {card["id"] for cards in existing.values() for card in cards}
-    return collection["id"], extracted, sources, existing_ids
+    return collection["id"], extracted, list(missing_sources(sources, extracted, existing)), existing_ids
 
 
 def new_cards(pack, collection, extracted, sources, existing_ids):
@@ -211,7 +235,7 @@ def new_cards(pack, collection, extracted, sources, existing_ids):
         raise ValueError(f"Filelist aliases are not allowed: {pack.name}")
     records = read_filelist(tables[0]) if tables else {}
     now = datetime.now().astimezone().isoformat(timespec="seconds")
-    stems = [kebab(source.relative_to(extracted).with_suffix("").as_posix()) for source in sources]
+    stems = [source_stem(source.relative_to(extracted)) for source in sources]
     collection_prefix, version = collection.rsplit("@", 1)
     new_ids = [f"{collection_prefix}/{stem}@{version}" for stem in stems]
     collisions = sorted(stem for stem, count in Counter(stems).items()

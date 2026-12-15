@@ -80,11 +80,21 @@ class PixelDrops(unittest.TestCase):
         self.assertEqual(card['image']['width_px'], 64)
         self.assertEqual(len(card['source']['files']), 3)
 
+    def test_gothicvania_keeps_the_topdown_tiny_rpg_art_separate(self):
+        cards = self.cards('ansimuz-gothicvania-legacy', {
+            'Gothicvania/TinyRPG/Objects/chest.png': png(32, 32),
+            'Gothicvania/Cemetery/Objects/grave.png': png(32, 32),
+        })
+        views = {card['source']['files'][0]['path']: card['sprite']['drawn_view'] for card in cards.values()}
+        self.assertEqual(views, {
+            'Gothicvania/TinyRPG/Objects/chest.png': 'topdown',
+            'Gothicvania/Cemetery/Objects/grave.png': 'side',
+        })
+
     def test_numbered_files_that_are_not_animation_frames_stay_separate_items(self):
         # Same-size avatars and full effect sheets share a number pattern with frames but are different items.
         cards = self.cards('bdragon1727-1050-rpg-effects-free', {
-            'UI/Human Avatars/Avatars_01.png': png(64, 64),
-            'UI/Human Avatars/Avatars_02.png': png(64, 64),
+            'UI/Human Avatars/Avatars_01.png': png(64, 64), 'UI/Human Avatars/Avatars_02.png': png(64, 64),
             'Free/Part 17/825.png': png(640, 576),
             'Free/Part 17/826.png': png(640, 576),
         })
@@ -120,15 +130,12 @@ class PixelDrops(unittest.TestCase):
         self.assertEqual(len(written), 1)
         self.assertTrue((pack / 'sheets' / 'contact.html').is_file())
 
-
     def test_kenney_scale_folders_are_one_item_and_vector_atlas_exports_and_store_shots_are_skipped(self):
         # Kenney ships each sprite at Default and Double scale, again as vector/atlas exports and with a store preview;
         # an agent searching for a button needs one card per button, not four, and never the preview.
         cards = self.cards('kenney-ui-pack-adventure', {
-            'PNG/Default/button_brown.png': png(48, 24),
-            'PNG/Double/button_brown.png': png(96, 48),
-            'Vector/button_brown.png': png(48, 24),
-            'Spritesheet/spritesheet-default.png': png(512, 512),
+            'PNG/Default/button_brown.png': png(48, 24), 'PNG/Double/button_brown.png': png(96, 48),
+            'Vector/button_brown.png': png(48, 24), 'Spritesheet/spritesheet-default.png': png(512, 512),
             'Preview.png': png(800, 600),
         })
         self.assertEqual(list(cards), ['button brown'])
