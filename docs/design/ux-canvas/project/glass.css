@@ -102,10 +102,11 @@
 .sec{display:flex;flex-direction:column;gap:var(--lgap);--lgap:8px}
 .sec>.cap{display:flex;align-items:center;gap:8px;padding:0 6px}
 /* card lists (Kevin 2026-12-12): rows that follow each other are one list, one card with divided rows, never separate
-   gapped cards. Automatic in a .sec; add .rows to another column of rows (set --lgap to that column's gap). */
-.sec>.row:has(+.row),.rows>.row:has(+.row){border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent}
-.sec>.row+.row,.rows>.row+.row{margin-top:calc(-1 * var(--lgap,8px));border-top-left-radius:0;border-top-right-radius:0;border-top-color:rgba(242,234,214,.08)}
-.rim .sec>.row+.row,.rim .rows>.row+.row{background:var(--card-fill)}
+   gapped cards. Automatic in a .sec; add .rows to another column that mixes rows with other things, or .list to a
+   column of list items alone (set --lgap to that column's gap). */
+.sec>.row:has(+.row),.rows>.row:has(+.row),.list:where(:not(.gl .list))>:has(+*){border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent}
+.sec>.row+.row,.rows>.row+.row,.list:where(:not(.gl .list))>*+*{margin-top:calc(-1 * var(--lgap,8px));border-top-left-radius:0;border-top-right-radius:0;border-top-color:rgba(242,234,214,.08)}
+.rim .sec>.row+.row,.rim .rows>.row+.row,.rim .list:where(:not(.gl .list))>*+*{background:var(--card-fill)}
 .rim :is(.sec,.rows)>.row:has(+.row)::after{clip-path:inset(0 0 1px)}
 .rim :is(.sec,.rows)>.row+.row::after{clip-path:inset(1px 0 0)}
 .rim :is(.sec,.rows)>.row+.row:has(+.row)::after{clip-path:inset(1px 0)}
