@@ -61,13 +61,13 @@ export function identifyRepository(input: StageInput, env: Environment) {
   return { repository: expected, id: target.id, visibility: 'private' as const };
 }
 
-export function createRepository(input: StageInput, env: Environment) {
+export async function createRepository(input: StageInput, env: Environment) {
   const existing = identifyRepository(input, env);
   if (existing) throw new ImportBlocked('repository_collision');
   const [owner, name] = input.plan.target.repository.split('/') as [string, string];
   const account = z.object({ login: z.string() }).parse(github(env, 'user'));
   if (account.login.toLowerCase() !== owner) throw new ImportBlocked('host_required');
-  input.beginWrite();
+  await input.beginWrite();
   try {
     github(env, 'user/repos', 'POST', [
       '-f',
@@ -96,12 +96,14 @@ export function targetHead(input: StageInput, env: Environment) {
   return response === undefined ? undefined : branch.parse(response).commit.sha;
 }
 
-export function disableImportActions(input: StageInput, env: Environment) {
+export async function disableImportActions(input: StageInput, env: Environment) {
   if (!identifyRepository(input, env)) throw new ImportBlocked('repository_collision');
   const path = `repos/${input.plan.target.repository}/actions/permissions`;
+  const disabled = z.object({ enabled: z.literal(false) });
+  if (disabled.safeParse(github(env, path)).success) return;
+  await input.beforeSideEffect();
   github(env, path, 'PUT', ['-F', 'enabled=false']);
-  if (!z.object({ enabled: z.literal(false) }).safeParse(github(env, path)).success)
-    throw new Error('cannot verify isolated import repository');
+  if (!disabled.safeParse(github(env, path)).success) throw new Error('cannot verify isolated import repository');
 }
 
 /** Isolate candidate plumbing and allow credentials only on GitHub transport commands. */

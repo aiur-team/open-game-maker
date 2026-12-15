@@ -108,13 +108,19 @@ export class FileImportStore implements ImportStore {
   }
 
   read(id: string): ImportRecord {
+    const record = this.find(id);
+    if (!record) throw new CommandError('import run does not exist');
+    return record;
+  }
+
+  find(id: string): ImportRecord | undefined {
     const path = this.path(id, '.json');
     try {
       assertPrivateDirectory(this.directory);
       return readRecord(path, id);
     } catch (error) {
       if (error instanceof CommandError) throw error;
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new CommandError('import run does not exist');
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
       throw new CommandError('cannot read valid import state');
     }
   }
@@ -132,12 +138,15 @@ export class FileImportStore implements ImportStore {
     }
   }
 
-  async lock<T>(id: string, work: () => Promise<T>): Promise<T> {
+  async lock<T>(id: string, work: () => Promise<T>, initialize = false): Promise<T> {
     const path = this.path(id, '.lock');
     let fd: number;
     try {
-      assertPrivateDirectory(this.directory);
-      lstatSync(this.path(id, '.json'));
+      if (initialize) prepareDirectory(this.directory);
+      else {
+        assertPrivateDirectory(this.directory);
+        lstatSync(this.path(id, '.json'));
+      }
       fd = openSync(path, constants.O_CREAT | constants.O_RDWR | NO_LINK_OR_BLOCK, 0o600);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new CommandError('import run does not exist');

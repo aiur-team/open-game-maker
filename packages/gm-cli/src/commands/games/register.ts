@@ -60,7 +60,7 @@ export async function runRegistration(
   ctx: GmContext,
   args: string[],
   flags: Record<string, unknown>,
-  beforeWrite?: () => void,
+  beforeWrite?: () => void | Promise<void>,
 ) {
   const repo = typeof flags.repo === 'string' ? /^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)$/.exec(flags.repo) : null;
   if (args.length !== 1 || !repo || typeof flags.folder !== 'string' || typeof flags.title !== 'string')
@@ -108,7 +108,7 @@ export async function runRegistration(
     typeof flags.api === 'string' ? flags.api : env.OGM_API_PORT ? `http://127.0.0.1:${env.OGM_API_PORT}` : ''
   ).replace(/\/+$/, '');
   if (!api) throw new UsageError('no API port', 'set OGM_API_PORT in api.env or pass --api');
-  beforeWrite?.();
+  await beforeWrite?.();
   const response = await request(`${api}/internal/operator/games`, {
     method: 'POST',
     headers: { 'x-ogm-internal': env.OGM_INTERNAL_TOKEN, 'content-type': 'application/json' },

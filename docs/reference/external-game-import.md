@@ -13,6 +13,26 @@ gm games import --resume <run-id> --host <host.json> --json
 gm games import-status --run <run-id> --json
 ```
 
+For a run admitted by the [admin import API](../research/2621.md), use its ID on the isolated Executor host.
+
+```sh
+gm games import --resume <run-id> --from-api --json
+gm games import --resume <run-id> --from-api --rights <rights.json> --host <host.json> --json
+```
+
+The command uses the existing loopback API port and internal credential from the Executor's API environment. It
+claims the current run revision, saves the inspected plan privately, and posts stage receipts as work proceeds.
+Read the plan evidence in the protected `api/<run-id>.json` record under the import state directory. Reuse that
+directory on each resume so the worker can reconcile a previous write and reuse its verified receipts.
+
+A local status read for an API-admitted run uses
+`gm games import-status --run <run-id> --state-dir <import-state-dir>/api --json`. The default import state
+directory is `~/.local/state/ogm/imports`.
+
+A cancellation request fences new progress. The current stage can stop or reconcile its result before a worker
+acknowledges cancellation. A lease or revision conflict stops the worker at its next checkpoint. Keep the local
+record and any completed artifacts for reconciliation. The admin API returns the sanitized status and game ID.
+
 Planning reads the advertised Git SHA and bounded tracked metadata. It saves a private local record under
 `~/.local/state/ogm/imports`. Use `--state-dir <directory>` consistently to select another operator-only state
 directory. The dry run reports the install and build commands, artifact path, plan digest, evidence and blockers. It
@@ -62,7 +82,8 @@ operator-owned `0600` file. Add sections as the host becomes ready. Use absolute
   Resume to register a private draft. Registration uses the root path and create-only mode. Check Play signed in as
   the authorized owner. Then add `play` with the registered `gameId`, GitHub `repositoryId`, candidate `revision`,
   `artifactDigest`, `visibility: "private"`, `outcome: "passed"` and `evidenceDigest` from the private Play check.
-  Copy the artifact digest from the build entry in `receipts` in `import-status --run <run-id> --json`.
+  Copy the artifact digest from the build entry in `receipts`. Use the run's status command above or the admin
+  progress endpoint for an API-admitted run.
   Resume once more to finish the run.
 
 A lost write response leaves its intent in the run record. Resume reads the private repository, candidate branch or

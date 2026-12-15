@@ -93,7 +93,7 @@ function setup(input: StageInput, file: string | undefined) {
   }
 }
 
-function operator(ctx: GmContext) {
+export function importOperatorConnection(ctx: GmContext) {
   const { OGM_INTERNAL_TOKEN: token, OGM_API_PORT: apiPort } = hostEnv(ctx, ctx.home ?? homedir());
   if (!token || !apiPort) throw new ImportBlocked('host_required');
   return { token, api: `http://127.0.0.1:${apiPort}` };
@@ -138,7 +138,7 @@ const registeredFacts = z.object({
 });
 
 async function findRegistration(input: StageInput, ctx: GmContext, checkout: string, daemonPort: number) {
-  const { api, token } = operator(ctx);
+  const { api, token } = importOperatorConnection(ctx);
   const { slug } = input.plan.request;
   const answer = await request(`${api}/internal/operator/games/${slug}`, {
     headers: { 'x-ogm-internal': token },
@@ -241,7 +241,7 @@ export function createImportPorts(ctx: GmContext, file?: string, stateDirectory?
     provision: {
       async run(input) {
         verifyCandidateSetup(setup(input, file).candidate, env);
-        operator(ctx);
+        importOperatorConnection(ctx);
         return createRepository(input, env);
       },
       async reconcile(input) {
@@ -263,7 +263,12 @@ export function createImportPorts(ctx: GmContext, file?: string, stateDirectory?
         const host = setup(input, file);
         if (!host.build) throw new ImportBlocked('host_required');
         const { checkout, source, recipe } = candidate(input, ctx, host.checkout);
-        const result = await buildStandaloneImport(checkout, source, recipe, env, { ...host.build, ...protection });
+        await input.beforeSideEffect();
+        const result = await buildStandaloneImport(checkout, source, recipe, env, {
+          ...host.build,
+          ...protection,
+          beforeArtifactPromotion: input.beforeSideEffect,
+        });
         return { sourceRevision: result.sourceRevision, artifactDigest: result.artifact.sha256 };
       },
     },
@@ -272,6 +277,7 @@ export function createImportPorts(ctx: GmContext, file?: string, stateDirectory?
         const host = setup(input, file);
         if (!host.build || !host.conformance) throw new ImportBlocked('host_required');
         const { checkout, source, recipe } = candidate(input, ctx, host.checkout);
+        await input.beforeSideEffect();
         const report = await runStandaloneConformance(
           checkout,
           source,
