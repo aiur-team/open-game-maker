@@ -8,7 +8,6 @@ import {
   AudioAssetTile,
   CatalogueChip,
   CatalogueScopeTile,
-  CatalogueSearch,
   GlassActivityBanner,
   GlassActivityRow,
   GlassAssetBrowser,
@@ -58,6 +57,8 @@ import {
 } from './canvas-catalogue';
 import { EditorPickerDemo } from './EditorPickerDemo';
 import { VOICE_LIVE_ENTRY } from './voice-catalogue';
+import { POINTER_ENTRY } from './pointer-catalogue';
+import { CatalogueSearchDemo } from './search-catalogue';
 import { SaveSheetDemo } from './SaveSheetDemo';
 
 /*
@@ -87,11 +88,6 @@ const gas = <img src="/resources/gas.svg" alt="" width={16} height={16} />;
 
 function Row({ children }: { children: ReactNode }) {
   return <div className="ui-demo-row">{children}</div>;
-}
-
-function CatalogueSearchDemo() {
-  const [query, setQuery] = useState('Serif');
-  return <CatalogueSearch value={query} onChange={setQuery} clearLabel="Clear font search" />;
 }
 
 function AssetBrowserDemo() {
@@ -813,6 +809,7 @@ export const COLLECTIONS: Collection[] = [
           </div>
         ),
       },
+      POINTER_ENTRY,
     ],
   },
   {

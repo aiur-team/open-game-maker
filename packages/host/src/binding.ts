@@ -11,7 +11,7 @@ export type PortablePad = Extract<NonNullable<GameManifest['portable']>, { pad?:
 
 function explicitBindings(
   actions: ActionKinds,
-  explicit: Partial<GamepadMapping> | undefined,
+  explicit: Partial<Record<string, HostBinding>> | undefined,
   portablePad: PortablePad,
 ) {
   const portable = Object.entries(portablePad ?? {}).filter(
