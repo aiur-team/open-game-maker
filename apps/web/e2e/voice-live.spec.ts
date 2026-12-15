@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { installEditVoiceFixture } from './support/edit-voice-fixture';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.skip(({ isMobile }) => !isMobile, 'Exercises the Edit chat on the phone project');
@@ -106,7 +107,7 @@ test('VoiceLive lights the reply as its audio plays', async ({ page }, testInfo)
 
   await expect.poll(() => unheard.count()).toBeGreaterThan(8);
   await expect.poll(async () => (await unheard.count()) < 8, { timeout: 10_000 }).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath('voice-live-speaking.png') });
+  await artifactShot(page, { path: testInfo.outputPath('voice-live-speaking.png') });
   await expect(unheard).toHaveCount(0, { timeout: 10_000 });
   await expect(voice.locator('[data-speaker="assistant"]')).toContainText(reply);
 });

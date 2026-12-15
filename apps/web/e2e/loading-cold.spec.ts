@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180_000);
@@ -73,7 +74,7 @@ for (const viewport of [
     release();
     await expect(layer).not.toHaveClass(/is-neutral/);
     await expect(layer.locator('.game-loading-art img')).toHaveJSProperty('naturalWidth', 100);
-    await page.screenshot({ path: testInfo.outputPath('art-loaded.png') });
+    await artifactShot(page, { path: testInfo.outputPath('art-loaded.png') });
     releaseDesign();
   });
 }

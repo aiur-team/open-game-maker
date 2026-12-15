@@ -5,6 +5,7 @@ import { installGameApi } from './support/mock-game-api';
 import { bridgeState } from './support/visibility';
 import { installComposerVoiceErrorFixtures } from './support/voice-error-fixtures';
 import { imageUrl, installBuildRoutes, job, jobId, json, openBuildChat } from './support/build-chat-fixtures';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -153,7 +154,7 @@ test('model settings reads daemon routes without losing the phone chat', async (
     '38',
   );
   expect(requests).toEqual(['GET']);
-  await page.screenshot({ path: testInfo.outputPath('model-settings-phone.png') });
+  await artifactShot(page, { path: testInfo.outputPath('model-settings-phone.png') });
 
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
@@ -182,7 +183,7 @@ test('model settings remains available beside the native conversation with a leg
   const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
   await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
   await expect(settings.getByText('Unavailable', { exact: true })).toHaveCount(2);
-  await page.screenshot({ path: testInfo.outputPath('model-settings-native-landscape.png') });
+  await artifactShot(page, { path: testInfo.outputPath('model-settings-native-landscape.png') });
 
   await settings.getByRole('button', { name: 'Close model settings' }).click();
   await expect(settings).toBeHidden();
@@ -455,13 +456,13 @@ test('names a blocked microphone and a refused voice token at 390x844', async ({
   const voice = composer.getByRole('button', { name: 'Voice', exact: true });
   await voice.click();
   await expect(alert).toHaveText(/^Microphone blocked\..*Safari.*\(dictation: mic_denied\)$/);
-  await page.screenshot({ path: testInfo.outputPath('mic-denied.png'), scale: 'css' });
+  await artifactShot(page, { path: testInfo.outputPath('mic-denied.png'), scale: 'css' });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'dictation', code: 'mic_denied' }));
 
   await voice.click();
   await composer.getByRole('button', { name: 'Talk live', exact: true }).click();
   await expect(alert).toHaveText('Voice unavailable. (voice: api_403)');
-  await page.screenshot({ path: testInfo.outputPath('token-403.png'), scale: 'css' });
+  await artifactShot(page, { path: testInfo.outputPath('token-403.png'), scale: 'css' });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'voice', code: 'api_403' }));
 });
 
@@ -484,7 +485,7 @@ test('names a message the build chat could not send at 390x844', async ({ page }
   await textarea.fill('Make the door glow');
   await textarea.press('Enter');
   await expect(page.locator('.build-chat-panel [role="alert"]')).toHaveText('Message not sent. (send: api_500)');
-  await page.screenshot({ path: testInfo.outputPath('send-500.png') });
+  await artifactShot(page, { path: testInfo.outputPath('send-500.png') });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'send', code: 'api_500' }));
 });
 
@@ -612,7 +613,7 @@ test('build composer fits the shared controls through dictation and live voice',
   expect(recordingLive!.x).toBeLessThan(recordingSend!.x);
   expect(captionBox!.width).toBeGreaterThan(composerBox!.width * 0.9);
   expect(captionBox!.y + captionBox!.height).toBeLessThanOrEqual(recordingSend!.y);
-  await page.screenshot({ path: testInfo.outputPath('composer-dictation.png'), scale: 'css' });
+  await artifactShot(page, { path: testInfo.outputPath('composer-dictation.png'), scale: 'css' });
 
   await send.click();
   await expect.poll(() => posts).toEqual([{ text: 'Make the moonlight warmer' }]);
@@ -667,7 +668,7 @@ test('build composer fits the shared controls through dictation and live voice',
   expect(userBubbleBox!.x).toBeGreaterThan(agentBubbleBox!.x);
   expect(userBubbleBox!.y).toBeLessThan(agentBubbleBox!.y);
   expect(userBubbleBox!.y + userBubbleBox!.height).toBeLessThan((await closeVoice.boundingBox())!.y);
-  await page.screenshot({ path: testInfo.outputPath('composer-two-way.png'), scale: 'css' });
+  await artifactShot(page, { path: testInfo.outputPath('composer-two-way.png'), scale: 'css' });
   await talkLive.click({ timeout: 15_000 });
   await expect(composer).toHaveAttribute('data-recording', '');
   await expect(talkLive).toHaveAttribute('aria-pressed', 'false');

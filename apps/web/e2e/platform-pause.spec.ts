@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 type GameHook = { bridgeState: string };
 type FixtureHook = { messages: Array<{ t: string }>; send(type: string, payload: object): void };
@@ -55,7 +56,7 @@ for (const viewport of viewports) {
     expect(gameBox?.y).toBe(0);
     expect(gameBox?.width).toBe(viewport.width);
     expect(gameBox?.height).toBe(viewport.height);
-    await page.screenshot({
+    await artifactShot(page, {
       path: testInfo.outputPath(`play-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
@@ -111,7 +112,7 @@ for (const viewport of viewports) {
     expect(card!.y + card!.height - (edit!.y + edit!.height)).toBeLessThanOrEqual(40);
     expect(card!.height).toBeLessThan(viewport.height - 40);
     await expect(pauseDialog.getByRole('slider')).toHaveCount(0);
-    await page.screenshot({
+    await artifactShot(page, {
       path: testInfo.outputPath(`menu-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
@@ -121,7 +122,7 @@ for (const viewport of viewports) {
     await expect(music).toBeInViewport();
     await expect(pauseDialog.getByRole('slider', { name: 'Game effects' })).toBeAttached();
     expect((await pauseDialog.boundingBox())!.y).toBeCloseTo(card!.y, 0);
-    await page.screenshot({
+    await artifactShot(page, {
       path: testInfo.outputPath(`menu-sound-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
@@ -136,7 +137,7 @@ for (const viewport of viewports) {
     for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem']) {
       await expect(menuRow.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
-    await page.screenshot({
+    await artifactShot(page, {
       path: testInfo.outputPath(`more-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
@@ -151,7 +152,7 @@ for (const viewport of viewports) {
     await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
     await expect(page).toHaveURL(/mode=edit/);
     await expect.poll(() => fixtureMessages(page)).toContain('lifecycle.resume');
-    await page.screenshot({
+    await artifactShot(page, {
       path: testInfo.outputPath(`edit-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });

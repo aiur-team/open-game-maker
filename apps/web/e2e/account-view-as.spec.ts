@@ -1,6 +1,7 @@
 import { expect, test, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { artifactShot } from './support/artifact-shot';
 
 const admin = {
   user: { id: 'u1', email: 'kim@example.com' },
@@ -40,7 +41,7 @@ test('an admin views the app as a Player and back from Settings', async ({ page 
     await expect(page.getByRole('group', { name: 'View as' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.waitForTimeout(300);
-    await page.screenshot({ path: testInfo.outputPath(`account-${name}.png`) });
+    await artifactShot(page, { path: testInfo.outputPath(`account-${name}.png`) });
   }
 
   await page.goto('/settings');

@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 
 import type { AdminAllowedUser, AllowListRole } from '../src/routes/admin/types';
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { artifactShot } from './support/artifact-shot';
 
 const ids = {
   game: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
@@ -203,8 +204,7 @@ test('keeps the menu orb clear of the admin title on a phone', async ({ page }, 
   await expect(title).toBeVisible();
   await expect(count).toHaveText('1');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await page.screenshot({ path: testInfo.outputPath('admin-header-phone.png') });
-
+  await artifactShot(page, { path: testInfo.outputPath('admin-header-phone.png') });
   await expect(page.getByText('Door Family')).toHaveCount(0);
   await expect(menu).toHaveClass(/ogm-glass-orb/);
 
