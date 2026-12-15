@@ -13,6 +13,7 @@ const fork = {
   creatorName: 'Sam',
   published: true,
   canPlay: true,
+  publiclyVisible: true,
   baseReleaseId: 'r8',
   baseVersion: '8',
   versionsAhead: 2,
@@ -26,6 +27,7 @@ const fork = {
 };
 const data = {
   gameTitle: 'Midnight Crumbs',
+  publicLiveReleaseId: 'r10',
   forkedFrom: null,
   forkReleaseId: 'r10',
   canOffer: false,
@@ -92,6 +94,10 @@ async function openForks(page: Page, state: State) {
     games: Array<Record<string, unknown>>;
   };
   const player = state === 'player';
+  if (player)
+    await page.route('**/api/v1/me', (route) =>
+      route.fulfill({ json: { user: { id: 'u1' }, platformRole: 'none', capability: 'player' } }),
+    );
   await page.route('**/api/v1/games', (route) =>
     route.fulfill({
       json: {
@@ -111,6 +117,11 @@ async function openForks(page: Page, state: State) {
   await page.route('**/api/v1/me/commands', (route) => route.fulfill({ json: { commands: [] } }));
   await page.route('**/api/v1/games/*/forks', (route) =>
     route.fulfill({
+      headers: {
+        'x-ogm-user-id': 'u1',
+        'x-ogm-capability': player ? 'player' : 'creator',
+        'x-ogm-platform-role': 'none',
+      },
       json: {
         ...data,
         canManageForks: !player,

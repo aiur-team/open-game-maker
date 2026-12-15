@@ -10,6 +10,12 @@ const account = vi.hoisted(() => ({ userId: 'owner', sessionId: 'session-owner' 
 vi.mock('../../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: account.userId }, session: { id: account.sessionId } } }),
 }));
+vi.mock('../../../routes/admin/api', () => ({
+  useAdminMe: () => ({
+    attested: true,
+    data: { user: { id: account.userId }, capability: 'creator', platformRole: 'none' },
+  }),
+}));
 
 const data: Forks = {
   forkedFrom: null,
@@ -53,6 +59,14 @@ const estimate = {
   fits: true,
   allowance: { rangePercent: [2, 4], remainingPercent: 40, overBalance: false },
 };
+const forkResponse = (value: unknown) =>
+  Response.json(value, {
+    headers: {
+      'x-ogm-user-id': account.userId,
+      'x-ogm-capability': 'creator',
+      'x-ogm-platform-role': 'none',
+    },
+  });
 
 afterEach(() => {
   cleanup();
@@ -68,7 +82,7 @@ function setup(
   decline?: Promise<Response>,
 ) {
   const fetcher = vi.fn(async (url: string) => {
-    if (url.endsWith('/forks')) return Response.json(response);
+    if (url.endsWith('/forks')) return forkResponse(response);
     if (url.endsWith('/budget/estimate')) return Response.json(typeof quote === 'function' ? quote() : quote);
     if (url.endsWith('/take') && take) return take;
     if (url.endsWith('/decline') && decline) return decline;
@@ -116,7 +130,13 @@ it('removes the owner-only offered status in the player preview', () => {
     publicLiveReleaseId: 'r10',
     forks: [{ ...data.forks[0]!, publiclyVisible: true }],
   });
-  expect(preview.forks[0]).toMatchObject({ status: 'open', mergedIntoReleaseId: null });
+  expect(preview.forks[0]).toMatchObject({
+    status: 'open',
+    mergedIntoReleaseId: null,
+    baseReleaseId: null,
+    baseVersion: null,
+  });
+  expect(preview.history.map((release) => release.id)).toEqual(['r10']);
   expect(preview.offers).toEqual([]);
 });
 
@@ -182,7 +202,7 @@ it('does not show an earlier account’s cached forks while the new account load
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => (account.userId === 'owner' ? Response.json(data) : new Promise<Response>(() => {}))),
+    vi.fn(async () => (account.userId === 'owner' ? forkResponse(data) : new Promise<Response>(() => {}))),
   );
   const view = () => (
     <QueryClientProvider client={client}>
@@ -204,7 +224,7 @@ it('hides retained private data after access is revoked in the same session', as
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => (allowed ? Response.json(data) : Response.json({ error: 'not_found' }, { status: 404 }))),
+    vi.fn(async () => (allowed ? forkResponse(data) : Response.json({ error: 'not_found' }, { status: 404 }))),
   );
   render(
     <QueryClientProvider client={client}>

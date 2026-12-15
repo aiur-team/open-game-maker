@@ -105,7 +105,7 @@ describe('game detail', () => {
     for (const button of view.container.querySelectorAll('button'))
       expect(button.matches('.ogm-glass-button, .ogm-glass-orb, .ogm-glass-menu-item')).toBe(true);
     cleanup();
-    detail({ ...blobs, canManageAccess: false, canEdit: false }, { canManage: true });
+    detail({ ...blobs, canManageAccess: false, canEdit: false }, { canViewForks: true });
     expect(screen.getByRole('button', { name: 'Blobs settings' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });

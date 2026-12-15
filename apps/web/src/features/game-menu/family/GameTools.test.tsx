@@ -30,6 +30,10 @@ vi.mock('../../worker-builds/usePastTickets', () => ({
   }),
 }));
 vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
+vi.mock('../../../routes/admin/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../routes/admin/api')>()),
+  useAdminMe: () => ({ attested: true, data: { user: { id: 'owner' }, capability: 'creator', platformRole: 'none' } }),
+}));
 
 afterEach(() => {
   cleanup();
@@ -134,7 +138,12 @@ function renderCog(game: Partial<ToolGame> = {}) {
         ),
         {
           status: url.endsWith('/fork') ? forkStatus : 200,
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'content-type': 'application/json',
+            'x-ogm-user-id': 'owner',
+            'x-ogm-capability': 'creator',
+            'x-ogm-platform-role': 'none',
+          },
         },
       ),
   );

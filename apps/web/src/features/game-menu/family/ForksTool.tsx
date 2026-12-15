@@ -4,13 +4,21 @@ import { Link, useNavigate } from 'react-router';
 
 import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
-import { api, ApiError } from '../../../lib/api/client';
+import { api, apiFetch, ApiError } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
 import { useViewAs } from '../../../lib/api/view-as';
+import { useAdminMe } from '../../../routes/admin/api';
 import { GlowBackdrop } from '../../commands-inbox/GlowBackdrop';
 import { ForkDetails } from './ForkDetails';
 import { ForksTree } from './ForksTree';
-import { forkNodes, normalizeForks, playerForks, type ForkOffer, type Forks } from './forks-types';
+import {
+  authorizedPlayerForks,
+  forkNodes,
+  normalizeForks,
+  playerForks,
+  type ForkOffer,
+  type Forks,
+} from './forks-types';
 
 type Version = { id: string; name: string; status: string; headRev: number };
 
@@ -33,12 +41,29 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
   const session = useSession().data;
   const userId = session?.user.id;
   const sessionId = session?.session?.id;
+  const account = useAdminMe(Boolean(session));
+  const access = account.attested && account.data?.user.id === userId ? account.data : undefined;
+  const accessScope = access ? `${access.capability}:${access.platformRole}` : undefined;
+  const player = access?.platformRole === 'qa' || (access?.capability === 'player' && access.platformRole !== 'admin');
   const viewAs = useViewAs(userId);
-  const forksKey = ['game', gameId, 'forks', userId, sessionId] as const;
+  const forksKey = ['game', gameId, 'forks', userId, sessionId, accessScope] as const;
   const forks = useQuery({
     queryKey: forksKey,
-    enabled: Boolean(userId),
-    queryFn: async () => normalizeForks(await api<Forks>(`/games/${encodeURIComponent(gameId)}/forks`)),
+    enabled: Boolean(userId && accessScope),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    queryFn: async () => {
+      const response = await apiFetch(`/games/${encodeURIComponent(gameId)}/forks`);
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new ApiError(response.status, body);
+      const capability = response.headers.get('x-ogm-capability');
+      const platformRole = response.headers.get('x-ogm-platform-role');
+      return {
+        data: normalizeForks(body as Forks),
+        userId: response.headers.get('x-ogm-user-id'),
+        scope: capability && platformRole ? `${capability}:${platformRole}` : undefined,
+      };
+    },
   });
   const fork = useMutation({
     mutationFn: (releaseId: string) =>
@@ -55,14 +80,26 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
       navigate(`${gamePath(game.id)}?mode=edit`);
     },
   });
-  const accessDenied = forks.error instanceof ApiError && [401, 403, 404].includes(forks.error.status);
-  const data = accessDenied ? undefined : forks.data && viewAs === 'player' ? playerForks(forks.data) : forks.data;
+  const snapshot =
+    accessScope && forks.isFetchedAfterMount && !forks.isFetching && !forks.isError ? forks.data : undefined;
+  const sameUser = snapshot?.userId === userId;
+  const sameScope = snapshot?.scope === accessScope;
+  const preview = viewAs === 'player' || viewAs === 'creator';
+  const blocked = Boolean(snapshot && (!sameUser || !snapshot.scope || (!sameScope && !preview)));
+  const response = !blocked && sameUser ? snapshot?.data : undefined;
+  const data = response
+    ? !sameScope
+      ? playerForks(response)
+      : player
+        ? authorizedPlayerForks(response)
+        : response
+    : undefined;
   const versions = useQuery({
-    queryKey: ['game', gameId, 'offerable-versions', userId, sessionId],
+    queryKey: ['game', gameId, 'offerable-versions', userId, sessionId, accessScope],
     queryFn: () => api<{ branches: Version[] }>(`/games/${encodeURIComponent(gameId)}/branches`),
-    enabled: Boolean(userId) && data?.canOffer === true && viewAs !== 'player',
+    enabled: Boolean(userId && accessScope) && !player && data?.canOffer === true && viewAs !== 'player',
   });
-  const offerable = (versions.data?.branches ?? []).filter(
+  const offerable = (!player && data?.canOffer && !versions.isError ? (versions.data?.branches ?? []) : []).filter(
     (branch) => branch.status === 'active' && branch.headRev > 0,
   );
   const offer = useMutation({
@@ -128,8 +165,8 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
     >
       <GlowBackdrop presentation="canvas" />
       <div className="fork-screen-body">
-        {forks.isPending ? <p className="mf-note">Loading…</p> : null}
-        {forks.isError ? <p role="alert">Forks unavailable</p> : null}
+        {forks.isPending && !account.isError ? <p className="mf-note">Loading…</p> : null}
+        {account.isError || forks.isError || blocked ? <p role="alert">Forks unavailable</p> : null}
         {data && selectedFork ? (
           <ForkDetails
             key={selectedFork.id}

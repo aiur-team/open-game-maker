@@ -59,11 +59,14 @@ export function playerForks(data: Forks): Forks {
   const live = data.publicLiveReleaseId;
   const forks = data.forks
     .filter((fork) => live && fork.publiclyVisible)
-    .map((fork) =>
-      fork.status === 'merged' && fork.mergedIntoReleaseId && fork.mergedIntoReleaseId === live
-        ? fork
-        : { ...fork, status: 'open' as const, mergedIntoReleaseId: null },
-    );
+    .map((fork) => ({
+      ...fork,
+      baseReleaseId: null,
+      baseVersion: null,
+      ...(fork.status === 'merged' && fork.mergedIntoReleaseId && fork.mergedIntoReleaseId === live
+        ? {}
+        : { status: 'open' as const, mergedIntoReleaseId: null }),
+    }));
   const visible = new Set(forks.flatMap((fork) => [fork.baseReleaseId, fork.mergedIntoReleaseId]));
   return {
     ...data,
@@ -76,6 +79,18 @@ export function playerForks(data: Forks): Forks {
     history: data.history
       .filter((release) => release.id === live || visible.has(release.id))
       .map((release) => (release.id === live ? release : { id: release.id, version: release.version, live: false })),
+  };
+}
+
+/** The API has already checked this player's grants; remove owner-only controls without hiding playable forks. */
+export function authorizedPlayerForks(data: Forks): Forks {
+  return {
+    ...data,
+    canManageForks: false,
+    canOffer: false,
+    forkReleaseId: null,
+    offers: [],
+    forks: data.forks.map((fork) => (fork.status === 'offered' ? { ...fork, status: 'open' } : fork)),
   };
 }
 
