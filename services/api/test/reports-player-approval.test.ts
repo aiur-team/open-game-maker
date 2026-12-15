@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import type { GameCommand } from '@ogm/contracts';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
@@ -26,11 +27,7 @@ function webp(): string {
 // "Too slow" is an editor hint: the route the repair worker claims from, so it would reach an agent without the gate.
 const hint = { gameId: ids.game, buildHash: BUILD_HASH, text: 'The jump is too slow', screenshot: webp() };
 
-type Card = {
-  decision_id: string;
-  question: string;
-  options: { id: string; media?: { url: string; width: number } }[];
-};
+type Card = GameCommand;
 
 async function setup(input: Parameters<typeof reportsApp>[0] = {}) {
   const env = await reportsApp(input);
@@ -110,13 +107,13 @@ describe('player report approval', () => {
     const reportId = await fileWithBundle();
     const [card, ...rest] = (await cards()) as Card[];
     expect(rest).toEqual([]);
-    expect(card).toMatchObject({ decision_id: `report:${reportId}`, ticket: null });
-    expect(card!.question).toContain('From a Player');
-    expect(card!.question).toContain(BUILD_HASH);
-    expect(card!.question).toContain('The jump is too slow');
+    expect(card).toMatchObject({ decision_id: `report:${reportId}`, ticket: null, question: 'The jump is too slow' });
+    expect(card!.report).toMatchObject({ reporter: { role: 'player' }, text: 'The jump is too slow' });
+    expect(card!.report!.diagnostics).toContainEqual({ key: 'build', value: BUILD_HASH });
     expect(card!.options.map((option) => option.id)).toEqual(['approve', 'decline', 'needs_info']);
     expect(card!.options[0]!.media).toMatchObject({ width: 640, height: 360 });
-    const screenshot = await app.request(new URL(card!.options[0]!.media!.url).pathname, {
+    expect(card!.report!.screenshot).toMatchObject({ width: 640, height: 360 });
+    const screenshot = await app.request(new URL(card!.report!.screenshot!.url).pathname, {
       headers: asUser(ids.owner),
     });
     expect(screenshot.status).toBe(200);
@@ -124,7 +121,7 @@ describe('player report approval', () => {
       const theirCards = await cards(user);
       expect(Array.isArray(theirCards) ? theirCards : []).toEqual([]);
     }
-    const theirs = await app.request(new URL(card!.options[0]!.media!.url).pathname, { headers: asUser(ids.player) });
+    const theirs = await app.request(new URL(card!.report!.screenshot!.url).pathname, { headers: asUser(ids.player) });
     expect(theirs.status).toBe(403);
   });
 

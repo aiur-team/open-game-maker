@@ -5,6 +5,13 @@ import { and, eq, gt } from 'drizzle-orm';
 
 // A proof is tied to one Better Auth session and expires independently of the play session.
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// Sign-ins that prove the mailbox or a passkey.
+export const AGENT_PROOF_PATHS = new Set([
+  '/magic-link/verify',
+  '/sign-in/email-otp',
+  '/passkey/verify-authentication',
+]);
+
 const identifier = (sessionId: string) => `ogm-agent-session:${sessionId}`;
 
 export function recordAgentProof(db: Db, sessionId: string, userId: string, now = new Date()): void {

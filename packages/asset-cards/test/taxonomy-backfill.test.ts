@@ -43,6 +43,10 @@ it('backfills a fresh catalogue by asset id without rewriting its inputs or repl
       subjects: ['potion', 'goblin'],
       storageFiles: [{ path: 'tokens.npy', sha256: `sha256:${'a'.repeat(64)}`, bytes: 1, format: 'npy' }],
     });
+    // Like the real atlas, a WAL database: closed cleanly, its first reader creates the -wal and -shm files.
+    const wal = new DatabaseSync(atlasDatabasePath(root));
+    wal.exec('PRAGMA journal_mode = WAL');
+    wal.close();
     const uncarded = join(root, 'packs/uncarded/1/extracted/unowned');
     mkdirSync(uncarded, { recursive: true });
     writeFileSync(join(uncarded, 'bonus.png'), 'fixture image');
@@ -117,6 +121,34 @@ it('reports invalid cards without publishing an incomplete backfill', () => {
     const report = JSON.parse(failure!.stdout!.toString('utf8').trim().split('\n').at(-1)!);
     expect(report).toMatchObject({ output: null, cardErrors: expect.any(Number) });
     expect(report.cardErrors).toBeGreaterThan(0);
+    expect(existsSync(output)).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 120_000);
+
+it('names the changed input so an operator can tell what to hold still before retrying', () => {
+  const root = mkdtempSync(join(tmpdir(), 'taxonomy-backfill-changed-'));
+  const output = join(root, 'taxonomy.sqlite');
+  const script = fileURLToPath(new URL('../dist/taxonomy-backfill.js', import.meta.url));
+  try {
+    cpSync(FIXTURE, root, { recursive: true });
+    const catalog = join(root, 'catalog.json');
+    writeFileSync(catalog, JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon', version: '2.0' }] }));
+    // Rewrites the catalogue between the first fingerprint and the final check.
+    const preload = `import { appendFileSync } from 'node:fs';
+      const log = console.error;
+      console.error = (line) => {
+        if (line.endsWith('assigning assets')) appendFileSync(${JSON.stringify(catalog)}, ' ');
+        log(line);
+      };`;
+    const run = () =>
+      execFileSync(
+        process.execPath,
+        ['--import', `data:text/javascript,${encodeURIComponent(preload)}`, script, root, output],
+        { timeout: 120_000, stdio: 'pipe' },
+      );
+    expect(run).toThrow(/Library changed during backfill \(.*catalog\.json/u);
     expect(existsSync(output)).toBe(false);
   } finally {
     rmSync(root, { recursive: true, force: true });

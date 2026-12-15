@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 import { api, sse } from '../api/client';
-import { ASSET_UPDATES_READ, pushToast, pushUpdate, setUpdateOwner } from './slice';
+import { ASSET_UPDATES_READ, notifyState, pushReportNotice, pushToast, pushUpdate, setUpdateOwner } from './slice';
 
 // One SSE connection for the whole app, shared by every screen that shows the feed. EventSource reconnects by itself
 // after a dropped connection; a stream that never opens (OGM-016 not merged, signed out) gets at most five open
@@ -13,6 +13,7 @@ const EVENTS = [
   'review.reminder',
   'review.ready',
   'energy.reminder',
+  'report.needs_info',
   'asset.update',
 ] as const;
 type NotificationKind = Exclude<(typeof EVENTS)[number], 'asset.update'>;
@@ -46,6 +47,24 @@ function showReview(message: MessageEvent<string>, kind: 'review.reminder' | 're
   }
   pushUpdate(updateText(message), updateGame(message));
   for (const listener of listeners.keys()) listener(kind, message);
+}
+
+function showReport(message: MessageEvent<string>): void {
+  try {
+    const item = JSON.parse(message.data) as {
+      id?: unknown;
+      userId?: unknown;
+      data?: { excerpt?: unknown; reportId?: unknown };
+    };
+    if (!noticeOwner || item.userId !== noticeOwner || notifyState().updateOwner !== noticeOwner) return;
+    if (typeof item.id !== 'string' || !item.id) return;
+    const excerpt = typeof item.data?.excerpt === 'string' ? item.data.excerpt : '';
+    const reportId = typeof item.data?.reportId === 'string' ? item.data.reportId : undefined;
+    pushReportNotice(item.id, `${updateText(message)}${excerpt ? ` “${excerpt}”` : ''}`, reportId);
+    for (const listener of listeners.keys()) listener('report.needs_info', message);
+  } catch {
+    // Ignore malformed notifications.
+  }
 }
 
 export function subscribeNotification(listener: NotificationListener): () => void {
@@ -84,9 +103,16 @@ export function useNotificationFeed(owner?: string): void {
 
 function open(): void {
   const es = (source = sse('/notifications/stream'));
+  loadUnread('report.needs_info', es);
   es.onopen = () => {
     failedOpens = 0;
-    for (const kind of ['review.reminder', 'review.ready', 'energy.reminder', 'asset.update'] as const) {
+    for (const kind of [
+      'review.reminder',
+      'review.ready',
+      'energy.reminder',
+      'report.needs_info',
+      'asset.update',
+    ] as const) {
       loadUnread(kind, es);
     }
   };
@@ -96,6 +122,10 @@ function open(): void {
       const message = event as MessageEvent<string>;
       if (name === 'asset.update') {
         showAsset(message);
+        return;
+      }
+      if (name === 'report.needs_info') {
+        showReport(message);
         return;
       }
       if (name === 'review.reminder' || name === 'review.ready' || name === 'energy.reminder') {
@@ -125,7 +155,7 @@ function refreshAssetUpdates(): void {
 }
 
 function loadUnread(
-  kind: 'review.reminder' | 'review.ready' | 'energy.reminder' | 'asset.update',
+  kind: 'review.reminder' | 'review.ready' | 'energy.reminder' | 'report.needs_info' | 'asset.update',
   es: EventSource,
 ): void {
   void api<Array<{ id: string; kind: string; title: string; body: string }>>(
@@ -137,6 +167,7 @@ function loadUnread(
         if (item.kind !== kind) continue;
         const event = new MessageEvent(kind, { data: JSON.stringify(item) });
         if (kind === 'asset.update') showAsset(event);
+        else if (kind === 'report.needs_info') showReport(event);
         else showReview(event, kind);
       }
     })
