@@ -17,7 +17,7 @@ export function pendingHostSteps(body: string | null): boolean {
       if (marker?.[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
       continue;
     }
-    if (marker) {
+    if (marker && (marker[1].startsWith('~') || !marker[2].includes('`'))) {
       fence = marker[1];
       steps?.push(line);
       continue;

@@ -16,7 +16,7 @@ cat > "$scratch/gh" <<'EOF'
 set -euo pipefail
 case "$1 $2" in
   'pr list')
-    for pr in 11 12 13 14 15 16 17; do
+    for pr in 11 12 13 14 15 16 17 18; do
       ref=aiur/$pr
       if [[ $pr == 17 ]]; then ref=executor/core-batch/test; fi
       printf '{"number":%s,"headRefOid":"%s","headRefName":"%s","isDraft":false,"mergeable":"MERGEABLE","labels":[]}\n' "$pr" "$SHIP_TEST_SHA" "$ref"
@@ -37,6 +37,7 @@ case "$1 $2" in
       pulls/14) exit 1 ;;
       pulls/15) body=$'## Host steps\n\nAdd the shared signing key.' ;;
       pulls/17) body='Synthetic batch' ;;
+      pulls/18) body=$'```example`heading\n## Host steps\n\n- [ ] Add the shared signing key.' ;;
       *) exit 1 ;;
     esac
     if [[ ${2#repos/its-everdred/open-game-maker/} == pulls/* ]]; then
@@ -53,4 +54,5 @@ assert_eq $'12\n13' "$(cat "$SHIP_TEST_MERGES")" 'only complete and undeclared h
 assert_grep 'held #11: pending Host steps' "$SHIP_LOG"
 assert_grep 'deferred #14: could not verify eligibility' "$SHIP_LOG"
 assert_grep 'held #15: pending Host steps' "$SHIP_LOG"
+assert_grep 'held #18: pending Host steps' "$SHIP_LOG"
 printf 'ok ship-on-green\n'
