@@ -1,4 +1,6 @@
 import { classifyTaxonomy } from './taxonomy.js';
+import { smallscaleintCardContent } from './smallscaleint-content.js';
+import { limezuModernView } from './limezu-modern-view.js';
 import type { AssetCard } from '@ogm/contracts';
 import type { ResolvedCard } from './types.js';
 
@@ -46,19 +48,38 @@ export function taxonomyView(
 export function taxonomyCardView(
   card: {
     sprite?: { drawn_view?: string };
+    source?: { files: readonly { path: string; role?: string }[] };
     provenance?: Record<string, { by?: string; locked?: boolean; tool?: string } | undefined>;
   },
   pack: string,
   collection?: { collection_info?: { drawn_view?: string } },
 ): string | undefined {
-  const collectionView = collection?.collection_info?.drawn_view;
+  const originalView = collection?.collection_info?.drawn_view;
+  const sourcePath = card.source?.files.find((file) => file.role === 'primary')?.path ?? card.source?.files[0]?.path;
+  const collectionView = limezuModernView(pack, originalView, sourcePath);
   if (card.sprite?.drawn_view !== undefined) {
     const provenance = card.provenance?.['sprite.drawn_view'] ?? card.provenance?.sprite;
-    const tool = card.provenance?.['*']?.tool;
-    if (card.sprite.drawn_view === 'none' && tool === 'gm-intake@0.1' && !provenance && collectionView) {
+    const root = card.provenance?.['*'];
+    const tool = root?.tool;
+    const authored = !!provenance || !!root?.locked || (!!root?.by && root.by !== 'code');
+    if (
+      card.sprite.drawn_view === 'none' &&
+      tool === 'limezu-source-cards@0.1' &&
+      !authored &&
+      (!originalView || originalView === 'topdown') &&
+      collectionView === 'topdown'
+    )
+      return 'topdown';
+    if (
+      card.sprite.drawn_view === 'none' &&
+      tool === 'gm-intake@0.1' &&
+      !authored &&
+      collectionView &&
+      collectionView !== 'none'
+    ) {
       return collectionView;
     }
-    return taxonomyView(card.sprite.drawn_view, pack, tool, provenance?.locked === true || provenance?.by === 'human');
+    return taxonomyView(card.sprite.drawn_view, pack, tool, authored);
   }
   return collectionView;
 }
@@ -70,7 +91,7 @@ export function cardTaxonomy(card: ResolvedCard, pack: string, fallbackSet?: str
     id: card.id,
     pack,
     kind: card.kind ?? '',
-    subkind: card.subkind,
+    subkind: smallscaleintCardContent(pack, card) ?? card.subkind,
     styleFamily,
     set: card.resolved.set ?? fallbackSet,
     pixelArt: card.image?.pixel_art,

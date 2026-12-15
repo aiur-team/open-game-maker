@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { browserMatches, catalogBrowserPath } from '../src/catalog-browser.js';
+import { rememberRecoveredTaxonomy } from '../src/catalog-taxonomy.js';
 import { searchCatalogPage, type CatalogAsset, type CatalogIndex } from '../src/catalog.js';
 
 const model = (pack: string, fields: Partial<CatalogAsset> = {}) =>
@@ -14,7 +15,7 @@ const model = (pack: string, fields: Partial<CatalogAsset> = {}) =>
   }) as CatalogAsset;
 
 it('groups SSI sub-packs and custom assets under Pixel art, and facets flat isometric art', () => {
-  const monster = model('smallscaleint-2d-hd-undead-pack-1');
+  const monster = model('smallscaleint-2d-hd-undead-pack-1', { kind: 'sprite' });
   const extra = model('dusk-helm-generated', { style: 'pixel-art', type: 'item' });
   expect(catalogBrowserPath(monster).map(({ id }) => id)).toEqual(['visual', 'pixel', 'smallscaleint', 'monsters']);
   expect(catalogBrowserPath(extra, 'smallscaleint').map(({ id }) => id)).toEqual([
@@ -25,6 +26,11 @@ it('groups SSI sub-packs and custom assets under Pixel art, and facets flat isom
   ]);
   expect(browserMatches(monster, { path: ['visual', 'pixel', 'smallscaleint'], view: 'iso' })).toBe(true);
   expect(browserMatches(monster, { path: ['visual', 'pixel', 'smallscaleint'], view: 'side' })).toBe(false);
+  const model3d = model('smallscaleint-2d-hd-undead-pack-1', { povFit: ['topdown'] });
+  expect(browserMatches(model3d, { path: ['visual', 'pixel', 'smallscaleint'], view: 'topdown' })).toBe(false);
+  const orc = model('smallscaleint-2d-desert-fantasy-tileset', { kind: 'tile', type: 'tile' });
+  rememberRecoveredTaxonomy(orc, { subkind: 'character', subjects: ['orc'] });
+  expect(catalogBrowserPath(orc).at(-1)?.id).toBe('monsters');
 });
 
 it('puts bundled animations in the same style family as its models', () => {

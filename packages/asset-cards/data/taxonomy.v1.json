@@ -21,7 +21,8 @@
   "audio": [
     { "id": "music", "label": "Music" },
     { "id": "sfx", "label": "SFX" },
-    { "id": "ambience", "label": "Ambience" }
+    { "id": "ambience", "label": "Ambience" },
+    { "id": "voice", "label": "Voice" }
   ],
   "views": [
     { "id": "iso", "label": "Isometric" },

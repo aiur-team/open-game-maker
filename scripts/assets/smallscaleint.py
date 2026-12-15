@@ -36,7 +36,7 @@ from smallscaleint_layouts import (  # noqa: E402
     slug,
 )
 from smallscaleint_unity import extract_unitypackage  # noqa: E402
-from smallscaleint_subjects import describe_tile  # noqa: E402
+from smallscaleint_subjects import content_for, describe_tile  # noqa: E402
 
 TOOL = "smallscaleint-layout@0.1"
 NOW = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -164,6 +164,10 @@ def measured_card(collection: dict, ext: Path, rel_id: str, title: str, subkind:
     if describe.get("style_family") == "isometric-2d":
         describe.pop("style_family")
     pack_id = collection["id"].split(":", 1)[1].split("@", 1)[0]
+    if subkind in ("tile", "prop"):
+        contents = {content_for(pack_id, file["path"]) for file in files}
+        if len(contents) == 1 and None not in contents:
+            describe["keywords"] = ["content-" + next(iter(contents))]
     view = "topdown" if re.search(r"(?:^|-)top-?down(?:-|$)", pack_id) else "iso"
     return {
         "schema": collection["schema"], "vocab": collection["vocab"],
