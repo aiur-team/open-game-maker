@@ -62,6 +62,60 @@ function putInput(revision: number, overrides: Record<string, unknown> = {}) {
 }
 
 describe('save store', () => {
+  it('enforces byte quotas without changing the existing slot when a write is refused', () => {
+    const deps = setup();
+    const quota = { game: 10, user: 20, instance: 30 };
+    putSaveRevision(deps.sqlite, putInput(0, { payload: new Uint8Array(6), quota }));
+    expect(() => putSaveRevision(deps.sqlite, putInput(1, { payload: new Uint8Array(6), quota }))).toThrow(
+      'save quota exceeded',
+    );
+    expect(getSaveRevision(deps.sqlite, ids.user, ids.game, 'auto').revision).toBe(1);
+    expect(deps.sqlite.prepare('SELECT COUNT(*) AS count FROM save_revisions').get()).toEqual({ count: 1 });
+  });
+  it('enforces per-user totals across games and instance totals across users', () => {
+    const deps = setup();
+    const otherGame = 'g_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+    deps.db
+      .insert(schema.games)
+      .values({
+        id: otherGame,
+        ownerId: ids.user,
+        title: 'Other',
+        visibility: 'listed',
+        repoVisibility: 'private',
+        createdAt: now.toISOString(),
+      })
+      .run();
+    acquirePlayLease(
+      deps.sqlite,
+      { userId: ids.user, gameId: otherGame, deviceId: ids.device, tabId: ids.tab },
+      { now },
+    );
+    acquirePlayLease(
+      deps.sqlite,
+      { userId: ids.other, gameId: ids.game, deviceId: ids.otherDevice, tabId: ids.tab },
+      { now },
+    );
+    putSaveRevision(deps.sqlite, putInput(0, { payload: new Uint8Array(6) }));
+    expect(() =>
+      putSaveRevision(
+        deps.sqlite,
+        putInput(0, { gameId: otherGame, payload: new Uint8Array(6), quota: { game: 100, user: 10, instance: 100 } }),
+      ),
+    ).toThrow('save quota exceeded');
+    expect(() =>
+      putSaveRevision(
+        deps.sqlite,
+        putInput(0, {
+          userId: ids.other,
+          deviceId: ids.otherDevice,
+          payload: new Uint8Array(6),
+          quota: { game: 100, user: 100, instance: 10 },
+        }),
+      ),
+    ).toThrow('save quota exceeded');
+    expect(deps.sqlite.prepare('SELECT COUNT(*) AS count FROM save_revisions').get()).toEqual({ count: 1 });
+  });
   it('returns the thumbnail from the current save revision', () => {
     const deps = setup();
     const thumbnail = 'data:image/webp;base64,YWJj';
@@ -85,11 +139,13 @@ describe('save store', () => {
     expect(new StaleRevision(7)).toMatchObject({ headRevision: 7 });
     expect(getSaveRevision(deps.sqlite, ids.user, ids.game, 'auto')).toMatchObject({ revision: 1 });
   });
+});
 
+describe('save store', () => {
   it('keeps the newest five revisions plus migration ancestors', () => {
     const deps = setup();
     let head = 0;
-    for (let index = 1; index <= 8; index += 1) {
+    for (let index = 1; index <= 10; index += 1) {
       putSaveRevision(
         deps.sqlite,
         putInput(head, {
@@ -103,7 +159,7 @@ describe('save store', () => {
     const rows = deps.sqlite
       .prepare<[], { revision: number }>('SELECT revision FROM save_revisions ORDER BY revision')
       .all();
-    expect(rows.map(({ revision }) => revision)).toEqual([2, 4, 5, 6, 7, 8]);
+    expect(rows.map(({ revision }) => revision)).toEqual([2, 3, 6, 7, 8, 9, 10]);
   });
 
   it('lists heads and counts saves above a schema across users', () => {

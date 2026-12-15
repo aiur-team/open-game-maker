@@ -7,6 +7,17 @@ const clip = (text: string, max: number) => (text.length > max ? text.slice(0, m
 // Asset URLs carry signed query strings; the path is enough to find the file.
 const withoutQuery = (url: string) => url.split(/[?#]/)[0] ?? url;
 
+/** Diagnostics may contain signed URLs or draft artifact grants, including inside error stacks. */
+export function sanitizeDiagnostic(text: string): string {
+  return text
+    .replace(/(?:https?:\/\/|\/)[^\s"'<>()[\]]+/gu, (url) =>
+      withoutQuery(url)
+        .replace(/(\/d\/[^/\s]+\/[^/\s]+\/)[^/\s]+/gu, '$1[redacted]')
+        .replace(/(\/[pl]\/[^/\s]+\/)[^/\s]+/gu, '$1[redacted]'),
+    )
+    .replace(/[?#][^\s"'<>()[\]]+/gu, '');
+}
+
 function describeRejection(reason: unknown): { message: string; stack?: string } {
   if (reason instanceof Error) return { message: `${reason.name}: ${reason.message}`, stack: reason.stack };
   return { message: typeof reason === 'string' ? reason : 'non-error rejection' };
@@ -46,14 +57,15 @@ export function installFaultRelay(target: Window, report: (fault: GameFault) => 
     if (seen.size >= MAX_FAULTS) return;
     const fault = faultFor(event);
     if (!fault) return;
-    const key = `${fault.kind}|${fault.message}`;
+    const message = sanitizeDiagnostic(fault.message);
+    const key = `${fault.kind}|${message}`;
     if (seen.has(key)) return;
     seen.add(key);
     try {
       report({
         ...fault,
-        message: clip(fault.message, 500),
-        ...(fault.stack ? { stack: clip(fault.stack, 4000) } : {}),
+        message: clip(message, 500),
+        ...(fault.stack ? { stack: clip(sanitizeDiagnostic(fault.stack), 4000) } : {}),
       });
     } catch {
       // Reporting must never become the failure.

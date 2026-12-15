@@ -38,3 +38,35 @@ it('hands keyboard focus to the active host pointer surface before trying the if
     controller.dispose();
   }
 });
+
+it('forwards the host pointer pause request to the game screen', () => {
+  const onPauseRequest = vi.fn();
+  let requestPause: (() => void) | undefined;
+  const controller = mountGameFrame({
+    container: document.createElement('div'),
+    gamesOrigin: 'http://127.0.0.1:10001',
+    gameId: 'game',
+    buildId: 'build',
+    mode: 'play',
+    design: { rev: 1, doc: {} as DesignDoc },
+    onPauseRequest,
+    create: (options) => {
+      requestPause = options.onPointerPauseRequest;
+      return {
+        bridge: { dropped: 0 },
+        on: vi.fn(() => vi.fn()),
+        setMode: vi.fn(),
+        setSettings: vi.fn(),
+        send: vi.fn(),
+        dispose: vi.fn(),
+      };
+    },
+  });
+  try {
+    expect(requestPause).toBeTypeOf('function');
+    requestPause?.();
+    expect(onPauseRequest).toHaveBeenCalledOnce();
+  } finally {
+    controller.dispose();
+  }
+});

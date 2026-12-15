@@ -115,7 +115,7 @@ export async function startBrowserSystem(appOrigin: string, editorBuildDirectory
           snapshotId: 'snapshot-system-test',
           gitTag: 'system-test',
           kind: 'publish',
-          changelogJson: '[]',
+          changelogJson: '{"summary":"Updates","items":[]}',
           publishedBy: owner,
           publishedAt,
         })

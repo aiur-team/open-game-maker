@@ -10,12 +10,14 @@ import { and, eq } from 'drizzle-orm';
 import { copyCatalog } from '../achievements/catalog.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { initialReleaseFields } from '../builds/release-notes.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
 import { findVisibleGame, gameCreatorNames, getGameAccess, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
 import type { RightsReason } from '../releases/rights.js';
 import type { ReleaseRuntime } from '../releases/service.js';
+import { buildResponse } from './build-response.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
 
@@ -41,23 +43,6 @@ export type ForkResult = {
   build: Build;
   release: null;
 };
-
-function buildResponse(row: BuildRow): Build {
-  return {
-    id: row.id,
-    gameId: row.gameId,
-    branchId: row.branchId,
-    gitSha: row.gitSha,
-    ...(row.jobId ? { jobId: row.jobId } : {}),
-    sdkVersion: row.sdkVersion,
-    saveSchemaVersion: row.saveSchemaVersion,
-    ...(row.migratesFromSchema === null ? {} : { migratesFromSchema: row.migratesFromSchema }),
-    achievementCatalogHash: row.achievementCatalogHash,
-    status: row.status,
-    artifact: row.artifact,
-    createdAt: row.createdAt,
-  };
-}
 
 // A delisted game is its owner's and admin's only, so nobody else may fork it.
 function requireGame(deps: AppDeps, sourceGameId: string, actor: Actor) {
@@ -193,7 +178,7 @@ export async function forkGame(
     id: buildId,
     gameId,
     branchId,
-    gitSha: result.sha,
+    ...initialReleaseFields(result.sha),
     sdkVersion: source.build.sdkVersion,
     saveSchemaVersion: source.build.saveSchemaVersion,
     migratesFromSchema: source.build.migratesFromSchema,

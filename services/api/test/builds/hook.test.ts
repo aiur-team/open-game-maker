@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { env } from 'node:process';
 
 import { serve } from '@hono/node-server';
-import { renderDaemonFiles } from '@ogm/game-repo-template';
+import { beforeRemove, beforeRun } from './hook-script-fixture.js';
 import { StableIdSchema } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,17 +40,6 @@ const HOOK_PATH = (env.PATH ?? '')
   .split(':')
   .filter((dir) => !dir.includes('/.aiur-runtime/'))
   .join(':');
-
-// The `before_remove` block of the rendered hooks file, unindented.
-function beforeRemove(): string {
-  const [, block = ''] = renderDaemonFiles().hooks.split('before_remove: |\n');
-  return block.replace(/^ {2}/gmu, '');
-}
-
-function beforeRun(): string {
-  const [, block = ''] = renderDaemonFiles().hooks.split('before_run: |\n');
-  return block.split('before_remove: |\n')[0]!.replace(/^ {2}/gmu, '');
-}
 
 const COPY_WEB = "import { cpSync } from 'node:fs';\ncpSync('web', 'dist', { recursive: true });\n";
 
@@ -83,6 +72,10 @@ function workspace(build = COPY_WEB, test = "node -e \"require('fs').accessSync(
 }
 
 async function runHook(cwd: string, api: string, extra: Record<string, string> = {}, runBefore = false) {
+  if (runBefore) {
+    mkdirSync(join(cwd, '.claude/skills/gm-release-version'), { recursive: true });
+    writeFileSync(join(cwd, '.claude/skills/gm-release-version/SKILL.md'), 'fixture');
+  }
   const secretFile = join(mkdtempSync(join(tmpdir(), 'ogm-hook-secret-')), 'hook-secret');
   writeFileSync(secretFile, SECRET);
   const bin = mkdtempSync(join(tmpdir(), 'ogm-hook-bin-'));
@@ -121,6 +114,10 @@ async function runHook(cwd: string, api: string, extra: Record<string, string> =
       'if (expected === "" && !process.argv[5]) throw new Error("folder staging needs a blob root");',
       'mkdirSync(process.argv[3]+"/blob-store", { recursive: true });',
     ].join('\n'),
+  );
+  writeFileSync(
+    join(bin, 'publish-release-notes-helper.js'),
+    'process.stdout.write(JSON.stringify({baseReleaseId:null,baseSha:null,entries:[]}));',
   );
   const child = spawn('bash', ['-c', `${runBefore ? `${beforeRun()}\n` : ''}${beforeRemove()}`], {
     cwd,

@@ -5,31 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MAX_PLAYERS } from '@ogm/contracts/input';
 
 import { HOST_BUTTONS, GamepadPoller, defaultGamepadMapping } from './index.js';
-
-function pad(index: number, buttons: number[], axes = [0, 0, 0, 0]): Gamepad {
-  return {
-    id: `pad-${index}`,
-    index,
-    connected: true,
-    mapping: 'standard',
-    timestamp: 0,
-    axes,
-    buttons: Array.from({ length: 17 }, (_, button) => ({
-      pressed: (buttons[button] ?? 0) > 0.5,
-      touched: (buttons[button] ?? 0) > 0,
-      value: buttons[button] ?? 0,
-    })),
-    vibrationActuator: null,
-  } as unknown as Gamepad;
-}
-
-function padWithDpad(up: number, down = 0, left = 0): Gamepad {
-  const buttons = Array<number>(15).fill(0);
-  buttons[12] = up;
-  buttons[13] = down;
-  buttons[14] = left;
-  return pad(0, buttons);
-}
+import { pad, padWithDpad } from './gamepad.fixture.js';
 
 describe('GamepadPoller', () => {
   it('can stop polling from a modal snapshot callback', () => {
@@ -757,30 +733,6 @@ describe('GamepadPoller', () => {
     current = pad(0, [1]);
     poller.poll(30);
     expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { confirm: true } }));
-  });
-
-  it.each([0, 1])('blocks an old D-pad hold from activating a direction binding (down = %i)', (down) => {
-    let current = padWithDpad(1);
-    const frames = vi.fn();
-    const poller = new GamepadPoller({ getGamepads: () => [current], now: () => 10 });
-    poller.setMapping({ move: 'dpad' }, { move: 'stick' });
-    poller.onFrame(frames);
-    poller.poll();
-    current = padWithDpad(1, down);
-    poller.poll(20);
-
-    poller.setMapping({ confirm: 'up', back: 'down' }, { confirm: 'button', back: 'button' }, true);
-    poller.poll(30);
-    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { confirm: false, back: false } }));
-
-    current = padWithDpad(1, 1);
-    poller.poll(35);
-    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { confirm: false, back: down === 0 } }));
-    current = padWithDpad(0);
-    poller.poll(40);
-    current = padWithDpad(1);
-    poller.poll(50);
-    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { confirm: true, back: false } }));
   });
 
   it('blocks only held D-pad directions across successive control set changes', () => {
