@@ -44,7 +44,13 @@ function preview(file, props = {}, connectedDoc) {
 
 it('labels the game menu and the copies artboard as Forks', () => {
   const menu = preview('EditMenu.dc.html');
-  expect(menu.querySelector('a[href="Forks.dc.html"]')?.textContent.trim()).toBe('Forks');
+  const fork = Array.from(menu.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Forks');
+  expect(fork).toBeDefined();
+  const destination = { href: '' };
+  const interactions = readFileSync(resolve(project, 'menu-preview.js'), 'utf8');
+  new Function('document', 'location', interactions)(menu.ownerDocument, destination);
+  fork?.click();
+  expect(destination.href).toBe('Forks.dc.html');
   const settings = preview('AccessEntry.dc.html');
   expect(settings.querySelector('a[href="Forks.dc.html"] .t')?.textContent.trim()).toBe('Forks');
   const exportSettings = preview('ExportMore.dc.html');
