@@ -144,7 +144,7 @@ describe('GET /api/v1/notifications/stream', () => {
 
     const fresh = await app.request('/api/v1/notifications/stream', { headers: { 'x-test-user': 'one' } });
     const reader = fresh.body!.getReader();
-    expect(await readChunk(reader)).toBe(`retry: 30000\nid: ${seen.id}\n\n`);
+    expect(await readChunk(reader)).toBe(`retry: 30000\nid: ${seen.id}\nevent: cursor\ndata: ${seen.id}\n\n`);
     await reader.cancel();
 
     const missed = insert('missed', 1);

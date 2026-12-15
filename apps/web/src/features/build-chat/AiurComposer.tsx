@@ -11,7 +11,7 @@ import { ComposerAssetInput } from './ComposerAssetInput';
 import { ComposerVoiceTranscript } from './ComposerVoiceTranscript';
 import { emptyVoiceTranscript, reduceVoiceTranscript, unpublishedVoiceTurns, voiceTurns } from './voice-transcript';
 import { VoiceLive } from './VoiceLive';
-import { keepVoiceProbed } from './voice-refresh';
+import { keepVoiceProbed, useHoldAwake } from './voice-refresh';
 import { GlassComposerChrome } from '../../components/glass';
 import { ApiError } from '../../lib/api/client';
 import { composerLayout } from './composer-layout';
@@ -143,6 +143,7 @@ export function AiurComposer({
   const [voiceStatus, setVoiceStatus] = useState<'connecting' | 'listening' | 'speaking'>('connecting');
   const [voiceTranscript, setVoiceTranscript] = useState(emptyVoiceTranscript);
   const showVoice = voiceStartedAt !== undefined && voiceFullScreen;
+  useHoldAwake(voiceStartedAt !== undefined);
   useEffect(() => {
     if (showVoice || !returnVoiceFocus.current) return;
     returnVoiceFocus.current = false;

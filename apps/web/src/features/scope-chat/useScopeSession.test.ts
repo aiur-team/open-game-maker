@@ -223,11 +223,6 @@ describe('useScopeSession', () => {
       resolveFirst({ sessionId: 's_1', chatJobId: 'j_1', status: 'agreed', scope });
       await firstPoll;
     });
-    await act(async () => {
-      vi.advanceTimersByTime(30_000);
-      await Promise.resolve();
-    });
-
     expect(transport.getSession).toHaveBeenCalledTimes(2);
     unmount();
   });

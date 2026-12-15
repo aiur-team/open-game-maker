@@ -90,9 +90,11 @@ function notificationStream(c: Parameters<typeof streamSSE>[0], deps: AppDeps, i
     };
 
     /*
-     * Each reconnect is a billed proxy request, so the browser waits before one. The id marks where to replay from.
+     * Each reconnect is a billed proxy request, so the browser waits before one. The cursor marks where to replay
+     * from: as the event id for the browser's own reconnect, and as data for a page that opens a new EventSource.
      */
-    void writer.write(`retry: ${STREAM_RETRY_MS}\n${newest ? `id: ${newest.id}\n` : ''}\n`);
+    const cursor = newest ? `id: ${newest.id}\nevent: cursor\ndata: ${newest.id}\n` : '';
+    void writer.write(`retry: ${STREAM_RETRY_MS}\n${cursor}\n`);
     for (const notification of replay) void writer.write(formatSseFrame(notification));
     const detach = runtime.stream.attach(id, writer);
     stream.onAbort(finish);

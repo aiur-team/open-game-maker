@@ -740,7 +740,8 @@ export function GameScreen({
     enabled: isolatedSnapshot && designAccessReady && runningBuildId !== undefined && runningBuildId !== NO_BUILD_ID,
     retry: false,
     staleTime: 60_000,
-    refetchInterval: 60_000,
+    refetchInterval: () => (document.hidden ? false : 60_000),
+    refetchIntervalInBackground: true,
   });
   const snapshotAccessUnavailable =
     isolatedSnapshot &&

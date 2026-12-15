@@ -2,7 +2,7 @@
 // visible tab touched in the last two minutes. It is TanStack Query's focus state, so every `refetchInterval` pauses
 // with it and stale queries are read again on wake; the hand-rolled timers and streams follow it through the helpers
 // below.
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, type Query } from '@tanstack/react-query';
 
 export const IDLE_AFTER_MS = 120_000;
 const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'] as const;
@@ -11,6 +11,7 @@ let watching = false;
 let lastActive = 0;
 let holds = 0;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
+let wokeFromIdle = false;
 
 function evaluate(): void {
   if (!watching) return;
@@ -24,7 +25,18 @@ function evaluate(): void {
 /** Something worth staying awake for happened: the owner touched the page, or a live reply arrived. */
 export function poke(): void {
   lastActive = Date.now();
-  if (!focusManager.isFocused()) evaluate();
+  if (focusManager.isFocused()) return;
+  wokeFromIdle = document.visibilityState !== 'hidden';
+  evaluate();
+}
+
+/**
+ * Which stale queries to read again on waking. Coming back to a hidden tab reads them all, as it always has. A touch
+ * after an idle spell reads only the polled ones: nobody left the page, so what loads once (the game's design, its
+ * grants) must not reload under the player.
+ */
+export function refetchOnWake(query: Query): boolean {
+  return !wokeFromIdle || query.observers.some((observer) => Boolean(observer.options.refetchInterval));
 }
 
 /** Stays awake, while visible, until released: a hands-free voice call has no input to watch. */
@@ -44,9 +56,11 @@ export function holdAwake(): () => void {
 export function watchAwake(): () => void {
   const visibility = () => {
     if (document.visibilityState !== 'hidden') lastActive = Date.now();
+    wokeFromIdle = false;
     evaluate();
   };
   watching = true;
+  wokeFromIdle = false;
   lastActive = Date.now();
   for (const name of ACTIVITY) window.addEventListener(name, poke, { capture: true, passive: true });
   document.addEventListener('visibilitychange', visibility);

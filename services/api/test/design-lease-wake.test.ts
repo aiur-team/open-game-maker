@@ -32,7 +32,12 @@ describe('edit lease after a sleeping tab', () => {
     const asleep = new Date(now.getTime() + 600_000);
 
     expect(heartbeatLease(deps.sqlite, { ...lease, token }, { now: asleep }).token).toBe(token);
-    releaseLease(deps.sqlite, { ...lease, token });
-    expect(() => heartbeatLease(deps.sqlite, { ...lease, token }, { now: asleep })).toThrow(LeaseMismatch);
+    const later = new Date(asleep.getTime() + 600_000);
+    const taken = acquireLease(deps.sqlite, { ...lease, sessionId: 'session-b' }, { now: later });
+    expect(() => heartbeatLease(deps.sqlite, { ...lease, token }, { now: later })).toThrow(LeaseMismatch);
+    releaseLease(deps.sqlite, { ...lease, sessionId: 'session-b', token: taken.token });
+    const last = acquireLease(deps.sqlite, lease, { now: later });
+    releaseLease(deps.sqlite, { ...lease, token: last.token });
+    expect(() => heartbeatLease(deps.sqlite, { ...lease, token: last.token }, { now: later })).toThrow(LeaseMismatch);
   });
 });

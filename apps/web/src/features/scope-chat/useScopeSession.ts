@@ -4,6 +4,7 @@ import type { AgreedScope, ChatCommand, ScopeChoices } from '@ogm/contracts';
 
 import { ApiError } from '../../lib/api/client';
 import { reduceMessagesInArrivalOrder, type StreamedChatMessage } from '../build-chat/stream';
+import { latestWins } from './latest-wins';
 import { isTransient } from './scope-errors';
 import { scopeTransport, type ScopeTransport } from './transport';
 import { awakeInterval } from '../../lib/awake';
@@ -54,36 +55,29 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
 
   useEffect(() => {
     let current = true;
-    let refreshing = false;
     let stopStream: (() => void) | undefined;
     let stopPoll: (() => void) | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let sessionIdForCleanup: string | undefined;
 
-    const refresh = async (id: string) => {
-      if (refreshing) return;
-      refreshing = true;
-      try {
-        const session = await transport.getSession(gameId, id);
-        if (!current) return;
-        if ((session.status === 'agreed' || session.status === 'promoted') && session.scope) {
-          const next = JSON.stringify(session.scope);
-          if (latestScope.current === next) return;
-          latestScope.current = next;
-          setScope(session.scope);
-          setStatus('agreed');
-          setError('');
-        } else if (session.status === 'abandoned') {
-          setStatus('error');
-          setError('This scope conversation was closed.');
-        } else {
-          setStatus('open');
-          setError('');
-        }
-      } finally {
-        refreshing = false;
+    const refresh = latestWins(async () => {
+      const session = await transport.getSession(gameId, sessionIdForCleanup!);
+      if (!current) return;
+      if ((session.status === 'agreed' || session.status === 'promoted') && session.scope) {
+        const next = JSON.stringify(session.scope);
+        if (latestScope.current === next) return;
+        latestScope.current = next;
+        setScope(session.scope);
+        setStatus('agreed');
+        setError('');
+      } else if (session.status === 'abandoned') {
+        setStatus('error');
+        setError('This scope conversation was closed.');
+      } else {
+        setStatus('open');
+        setError('');
       }
-    };
+    });
 
     const create = (retries: number) =>
       transport
@@ -99,6 +93,7 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     const pollFailed = (cause: unknown) => {
       if (!isTransient(cause)) handleError(cause);
     };
+    const reread = () => void refresh().catch(pollFailed);
     void create(0);
 
     function opened({ sessionId: createdSessionId, jobId: createdJobId }: { sessionId: string; jobId: string }) {
@@ -113,10 +108,10 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
       stopStream = transport.subscribe(createdJobId, (message) => {
         if (!current) return;
         addMessage(message);
-        void refresh(createdSessionId).catch(pollFailed);
+        reread();
       });
-      void refresh(createdSessionId).catch(pollFailed);
-      stopPoll = awakeInterval(() => void refresh(createdSessionId).catch(pollFailed), 30_000);
+      reread();
+      stopPoll = awakeInterval(reread, 30_000);
     }
 
     function handleError(cause: unknown) {

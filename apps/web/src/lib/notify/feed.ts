@@ -21,6 +21,19 @@ const EVENTS = [
 type NotificationKind = Exclude<(typeof EVENTS)[number], 'asset.update'>;
 type NotificationListener = (kind: NotificationKind, event: MessageEvent<string>) => void;
 const MAX_FAILED_OPENS = 5;
+/* The polled lists a notification announces. Nothing that loads once, such as a running game's design or grant. */
+const ANNOUNCED = new Set<unknown>([
+  'creator-commands',
+  'game-commands',
+  'game-review-rounds',
+  'game-previews',
+  'editor-previews',
+  'game-workers',
+  'completed-tickets',
+  'ticket-detail',
+  'activity-ticket-detail',
+  'jobs',
+]);
 
 let users = 0;
 let source: EventSource | null = null;
@@ -130,13 +143,21 @@ function open(): void {
       loadUnread(kind, es);
     }
   };
+  es.addEventListener('cursor', (event) => {
+    if (source === es) lastEventId = (event as MessageEvent<string>).data;
+  });
   for (const name of EVENTS) {
     es.addEventListener(name, (event) => {
       if (source !== es) return;
       const message = event as MessageEvent<string>;
       if (message.lastEventId) lastEventId = message.lastEventId;
       /* Builds and reviews are announced here, so screens update at once instead of at their next poll. */
-      if (name !== 'asset.update' && name !== 'energy.reminder') void queryClient.invalidateQueries();
+      if (name !== 'asset.update' && name !== 'energy.reminder')
+        /* A burst of replayed events shares the reads already in flight. */
+        void queryClient.invalidateQueries(
+          { predicate: ({ queryKey }) => ANNOUNCED.has(queryKey[0]) },
+          { cancelRefetch: false },
+        );
       if (name === 'asset.update') {
         showAsset(message);
         return;
