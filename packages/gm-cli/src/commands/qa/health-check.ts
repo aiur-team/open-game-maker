@@ -274,7 +274,7 @@ export const command: GmCommand = {
       let browser: Awaited<ReturnType<typeof verify.launch>> | undefined;
       try {
         let dns: Awaited<ReturnType<typeof healthChromiumDns>> | undefined;
-        if (device === 'android') {
+        if (device === 'android' && new URL(app).hostname !== new URL(games).hostname) {
           try {
             dns = await bounded(healthChromiumDns(games), 15_000, 'public DNS');
           } catch {

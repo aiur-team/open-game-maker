@@ -245,6 +245,7 @@ prod energy app S6 Minerals/Gas "consuming job refused at the limit" \
   "sets a weekly limit on the fenced QA account and restores it at the end" \
   "$bin/qa-energy-budget"
 prod paid-apis app S9 "games API" "paid APIs refused to games" "" "$bin/ogm-qa-paid-apis"
+prod test-games app S9 "games list" "no test game in an admin's lists" "" "$bin/ogm-qa-test-games"
 prod game-boot game S7 "every published game" "entry files served" "" "$bin/ogm-qa-game-boot"
 prod game-play game S7 "every published game" "plays in the prod shell (Blobs Endless and CPU journeys)" \
   "opens each published game as the QA account, which records its play sessions" \

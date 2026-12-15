@@ -11,7 +11,7 @@ const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));
 const cli = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 
-it('fails gm check for stretched art and passes the same art as a nine-slice', async () => {
+it('fails stretched art while accepting the same art as a nine-slice in one capture', async () => {
   const workspace = mkdtempSync(join(tmpdir(), 'gm-distortion-game-'));
   const root = join(workspace, 'games', 'distortion');
   try {
@@ -61,7 +61,11 @@ it('fails gm check for stretched art and passes the same art as a nine-slice', a
         `${script}\ndocument.querySelector('#journey-play').onclick = () => setTimeout(() => { const panel = document.createElement('div'); panel.innerHTML = ${JSON.stringify(`<button id="journey-next" style="font-size:16px">Next</button>${art}`)}; document.querySelector('#canvas').append(panel); panel.querySelector('#journey-next').onclick = () => panel.remove(); }, 1800);`,
       );
     };
-    writeJourney('<img id="button-art" src="button.png" style="width:30px;height:30px">');
+    // Render both treatments in one journey: only the stretched img may be reported, so the nine-slice stays covered
+    // without paying for a second five-viewport shell capture.
+    writeJourney(
+      '<img id="button-art" src="button.png" style="width:30px;height:30px"><div id="button-frame" style="width:30px;height:30px;border:10px solid transparent;border-image:url(button.png) 10 fill / 10px stretch"></div>',
+    );
     mkdirSync(join(root, 'dist'));
     writeFileSync(join(root, 'dist/index.html'), 'published sentinel');
     git('init', '-q', workspace);
@@ -73,13 +77,8 @@ it('fails gm check for stretched art and passes the same art as a nine-slice', a
       (error: { stdout: string }) => error.stdout,
     );
     expect(failed).toContain('button-art');
+    expect(failed).not.toContain('button-frame');
     expect(JSON.parse(failed).ok).toBe(false);
-    expect(readFileSync(join(root, 'dist/index.html'), 'utf8')).toBe('published sentinel');
-    writeJourney(
-      '<div id="button-frame" style="width:30px;height:30px;border:10px solid transparent;border-image:url(button.png) 10 fill / 10px stretch"></div>',
-    );
-    const passed = await check();
-    expect(JSON.parse(passed.stdout).ok).toBe(true);
     expect(readFileSync(join(root, 'dist/index.html'), 'utf8')).toBe('published sentinel');
   } finally {
     rmSync(workspace, { recursive: true, force: true });

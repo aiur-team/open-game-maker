@@ -18,8 +18,8 @@ Open the catalogue at **`/admin/ui`** (admin and maintainer accounts). Each coll
 ticket or chat: `/admin/ui#buttons`, `#cards`, `#modals`, `#forms`, `#progress`, `#navigation`, `#chat`, `#assets`,
 `#new-game`, and `#editor`.
 Each entry shows the component live over a colourful, a flat dark and a flat light backdrop, at phone or desktop width,
-with its import line. Register new exports in `apps/web/src/routes/admin/ui/catalogue.tsx` or its
-`canvas-catalogue.tsx` collections. The catalogue tests check export coverage.
+with its import line. Register new exports in the matching collection under `apps/web/src/routes/admin/ui/`.
+`catalogue.tsx` lists all collection modules in display order. The catalogue tests check export coverage.
 
 Try a swap and undo with catalogue media in the animation example at `/admin/ui#editor-picker-animation` or the music
 example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
