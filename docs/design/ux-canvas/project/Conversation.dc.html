@@ -31,13 +31,16 @@ body{margin:0}
 </header>
 
 <div class="conversation-preview" aria-label="Prototype controls">
-<div class="sub">Preview a surface and state</div>
+<div class="sub">Preview a surface and scenario</div>
 <div class="conversation-options" role="group" aria-label="Conversation surface">
 <sc-for list="{{surfaces}}" as="surface"><button type="button" class="pill wait" aria-pressed="{{surface.active}}" onClick="{{surface.select}}">{{surface.label}}</button></sc-for>
 </div>
-<div class="conversation-options" role="group" aria-label="Conversation state">
-<sc-for list="{{states}}" as="state"><button type="button" class="pill wait" aria-pressed="{{state.active}}" onClick="{{state.select}}">{{state.label}}</button></sc-for>
+<div class="conversation-options" role="group" aria-label="Conversation scenario">
+<sc-for list="{{scenarios}}" as="scenario"><button type="button" class="pill wait" aria-pressed="{{scenario.active}}" onClick="{{scenario.select}}">{{scenario.label}}</button></sc-for>
 </div>
+<sc-if value="{{hasVariants}}"><div class="conversation-options" role="group" aria-label="{{variantLabel}}">
+<sc-for list="{{states}}" as="state"><button type="button" class="pill wait" aria-pressed="{{state.active}}" onClick="{{state.select}}">{{state.label}}</button></sc-for>
+</div></sc-if>
 </div>
 
 <div class="thread chat-thread" role="log" aria-label="Conversation history">
@@ -76,16 +79,20 @@ const surfaces = [
   { id: 'games', label: 'Games list', back: 'Games.dc.html' },
   { id: 'player', label: 'Player', back: 'GamesOpenPlayer.dc.html' }
 ];
-const states = [
-  { id: 'answer', label: 'Answer' },
-  { id: 'sending', label: 'Sending' },
-  { id: 'proposed', label: 'Proposed' },
-  { id: 'queued', label: 'Work queued' },
-  { id: 'refused', label: 'Work refused' },
-  { id: 'loading', label: 'Loading' },
-  { id: 'reconnecting', label: 'Reconnecting' },
-  { id: 'failed', label: 'Send failed' },
-  { id: 'silent', label: 'Voice silence' }
+const scenarios = [
+  { label: 'Chat', states: [{ id: 'answer', label: 'Answer' }] },
+  { label: 'Work decision', editorOnly: true, states: [
+    { id: 'proposed', label: 'Proposed' },
+    { id: 'queued', label: 'Work queued' },
+    { id: 'refused', label: 'Work refused' }
+  ] },
+  { label: 'Delivery', states: [
+    { id: 'loading', label: 'Loading' },
+    { id: 'sending', label: 'Sending' },
+    { id: 'reconnecting', label: 'Reconnecting' },
+    { id: 'failed', label: 'Send failed' }
+  ] },
+  { label: 'Voice silence', states: [{ id: 'silent', label: 'Voice silence' }] }
 ];
 
 class Component extends DCLogic {
@@ -102,6 +109,9 @@ class Component extends DCLogic {
     const surface = surfaces.find((item) => item.id === view.surface) || surfaces[0];
     const player = surface.id === 'player';
     const status = view.status || 'answer';
+    const visibleScenarios = scenarios.filter((item) => !player || !item.editorOnly);
+    const activeScenario = visibleScenarios.find((item) => item.states.some((state) => state.id === status)) || visibleScenarios[0];
+    const selectState = (id) => this.setState({ status: id, message: '' });
     const queued = status === 'queued' && !player;
     const proposed = status === 'proposed' && !player;
     const refused = status === 'refused' && !player;
@@ -125,9 +135,12 @@ class Component extends DCLogic {
       backLink: surface.back,
       backLabel: 'Back to ' + surface.label.toLowerCase(),
       surfaces: surfaces.map((item) => ({ ...item, active: item.id === surface.id, select: () => this.selectSurface(item.id) })),
-      states: states.filter((item) => !player || !['queued', 'proposed', 'refused'].includes(item.id)).map((item) => ({
-        ...item, active: item.id === status, select: () => this.setState({ status: item.id, message: '' })
+      scenarios: visibleScenarios.map((item) => ({
+        label: item.label, active: item === activeScenario, select: () => selectState(item.states[0].id)
       })),
+      hasVariants: activeScenario.states.length > 1,
+      variantLabel: activeScenario.label + ' examples',
+      states: activeScenario.states.map((item) => ({ ...item, active: item.id === status, select: () => selectState(item.id) })),
       send: (text) => this.submit(text),
       queueChange: () => this.setState({ status: 'queued' }),
       retry: () => this.submit(view.message || 'Hi')

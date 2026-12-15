@@ -265,7 +265,7 @@ Every artboard on this page is new in 1797068688-cfe1; r7 (1797091876-5469) chan
 
 ## Game conversation review (#2973)
 
-[Game conversation states](project/Conversation.dc.html), the TicketChat link, and the NewGameChat plan boundary
-are awaiting Kevin's review. The presentation uses the shared ChatComposer. Review private history, the answer-only
-player path, and how the agent shows that work was proposed, queued, or refused. The prototype does not change
-production chat or grant any permissions.
+[Game conversation states](project/Conversation.dc.html) was approved with a change on 2026-12-15, as relayed by
+NUC-GM. Kevin asked to consolidate the duplicate states. The board now groups the examples under Chat, Work
+decision, Delivery, and Voice silence. The player view omits Work decision. The shared ChatComposer, TicketChat
+link, and explicit NewGameChat plan action are retained. This pass changes the prototype only.

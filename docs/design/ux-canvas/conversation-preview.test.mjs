@@ -23,30 +23,36 @@ it('lets each chat surface send and echo a greeting without opening work', () =>
     expect(root.querySelector('[role="log"] a[href="TicketChat.dc.html"]')).toBeNull();
   }
   expect(root.textContent).toContain('Private player chat');
-  expect(root.textContent).not.toContain('Work queued');
+  expect(root.textContent).not.toContain('Work decision');
   expect(root.querySelector('a[href="BugReport.dc.html"]')?.textContent).toBe('Report a bug');
 });
 
 it('distinguishes agent-created work, send failure, voice silence and saved history', () => {
   const root = preview('Conversation.dc.html');
-  for (const state of ['Proposed', 'Work refused', 'Voice silence']) {
-    clickPreviewButton(root, state);
-    expect(root.querySelector('[role="log"] a[href="TicketChat.dc.html"]')).toBeNull();
-  }
+  expect(root.querySelectorAll('[aria-label="Conversation scenario"] button')).toHaveLength(4);
+  expect(root.querySelector('[aria-label="Work decision examples"]')).toBeNull();
+  clickPreviewButton(root, 'Work decision');
+  expect(root.querySelector('[role="log"] a[href="TicketChat.dc.html"]')).toBeNull();
+  clickPreviewButton(root, 'Work refused');
+  expect(root.querySelector('[role="log"] a[href="TicketChat.dc.html"]')).toBeNull();
+  clickPreviewButton(root, 'Voice silence');
+  expect(root.querySelector('[role="log"] a[href="TicketChat.dc.html"]')).toBeNull();
   expect(root.querySelector('button[aria-label="Send"]').disabled).toBe(true);
   expect(root.querySelector('[role="log"] .msg.me')).toBeNull();
-  clickPreviewButton(root, 'Loading');
+  clickPreviewButton(root, 'Delivery');
   expect(root.querySelector('[role="status"]')?.textContent).toContain('Loading conversation');
   expect(root.querySelector('[role="log"] .msg.me')).toBeNull();
-  clickPreviewButton(root, 'Proposed');
+  clickPreviewButton(root, 'Work decision');
   clickPreviewButton(root, 'Queue change');
   expect(root.querySelector('[role="log"] a[href="TicketChat.dc.html"]')?.getAttribute('aria-label')).toBe(
     'Open queued work: Forest road',
   );
+  clickPreviewButton(root, 'Delivery');
   clickPreviewButton(root, 'Send failed');
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('Message could not be sent');
   clickPreviewButton(root, 'Retry message');
   expect(root.querySelector('[role="log"] .msg.a')?.textContent).toContain('Hi!');
+  clickPreviewButton(root, 'Delivery');
   clickPreviewButton(root, 'Reconnecting');
   expect(root.querySelector('[role="status"]')?.textContent).toContain('Your conversation is saved');
   expect(root.querySelector('[role="log"] .msg.me')?.textContent).toBe('Hi');
