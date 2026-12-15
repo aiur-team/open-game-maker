@@ -13,13 +13,16 @@ describe('report display', () => {
     expect(reportDevice('unknown')).toBeUndefined();
   });
 
-  it.each(['', '&scenario=combat%2Fgoblin-cave'])('separates a snapshot with suffix %s in a full report', (suffix) => {
-    const snapshot = `https://example.test/g/cellar?build=build_1&snapshot=snap_1${suffix}`;
-    expect(reportDescription(`Long description\n\nSnapshot: ${snapshot}`)).toEqual({
-      text: 'Long description',
-      diagnostics: [{ key: 'Snapshot', value: snapshot }],
-    });
-  });
+  it.each(['', '&scenario=combat%2Fgoblin-cave', '&scenario=combat%2Fgoblin-cave&seed=42'])(
+    'separates a snapshot with suffix %s in a full report',
+    (suffix) => {
+      const snapshot = `https://example.test/g/cellar?build=build_1&snapshot=snap_1${suffix}`;
+      expect(reportDescription(`Long description\n\nSnapshot: ${snapshot}`)).toEqual({
+        text: 'Long description',
+        diagnostics: [{ key: 'Snapshot', value: snapshot }],
+      });
+    },
+  );
 
   it('recognizes live-play diagnostics and a clipped legacy header', () => {
     const live = reportDescription('Door stuck\n\ngame g1\nbuild live-12\nmode play\nbridge ready');

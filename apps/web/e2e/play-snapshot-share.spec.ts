@@ -23,8 +23,11 @@ test('Play More shares the current moment at phone size', async ({ page }, testI
       share: { value: ({ url }: { url: string }) => record(url) },
     });
   });
-  await page.route('**/api/v1/games/game/snapshots', (route) =>
-    route.fulfill({
+  let finishCapture!: () => void;
+  const capturePending = new Promise<void>((resolve) => (finishCapture = resolve));
+  await page.route('**/api/v1/games/game/snapshots', async (route) => {
+    await capturePending;
+    await route.fulfill({
       status: 201,
       json: {
         id,
@@ -35,8 +38,8 @@ test('Play More shares the current moment at phone size', async ({ page }, testI
         createdAt: '2026-12-15T00:00:00.000Z',
         saveSchemaVersion: 1,
       },
-    }),
-  );
+    });
+  });
   await page.goto('/g/game?test');
   await expect.poll(() => bridgeState(page), { timeout: 30_000 }).toBe('ready');
   const frame = gameFrame(page);
@@ -58,7 +61,13 @@ test('Play More shares the current moment at phone size', async ({ page }, testI
     (request) => request.url().endsWith('/snapshots') && request.method() === 'POST',
   );
   await share.tap();
-  expect((await captured).postDataJSON()).toMatchObject({ buildId, save });
+  try {
+    expect((await captured).postDataJSON()).toMatchObject({ buildId, save });
+    await expect(share).toBeDisabled();
+  } finally {
+    finishCapture();
+  }
   const expectedLink = new URL(`/g/game?build=${buildId}&snapshot=${id}`, page.url());
   await expect.poll(() => shared).toEqual([expectedLink.href]);
+  await expect(share).toBeEnabled();
 });

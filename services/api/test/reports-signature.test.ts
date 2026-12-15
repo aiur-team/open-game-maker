@@ -67,7 +67,7 @@ describe('report signature', () => {
       snapshotPlayLink('https://app.example.test', { gameId, buildId: 'build_01H7KMW81X8QF3B2N5D6V9C0AZ', id });
     for (const snapshotLink of [
       link('snap_42b1bc1c-dcba-4a7d-a321-9273babd8d0e'),
-      `${link('snap_99b1bc1c-bacd-4a7d-b321-9273babd8d0e')}&scenario=combat%2Fgoblin-cave`,
+      `${link('snap_99b1bc1c-bacd-4a7d-b321-9273babd8d0e')}&scenario=combat%2Fgoblin-cave&seed=42`,
     ]) {
       expect(textSignature({ ...base, text: `Jumping feels wrong\n\nSnapshot: ${snapshotLink}\n${log}` })).toBe(
         textSignature(base),

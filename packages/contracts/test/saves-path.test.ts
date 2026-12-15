@@ -23,9 +23,12 @@ describe('saves path', () => {
   it('includes a valid scenario on a snapshot link and omits malformed names', () => {
     const origin = 'https://app.example';
     const snapshot = { gameId: 'g_1', buildId: 'build_1', id: 'snap_1' };
-    expect(snapshotPlayLink(origin, snapshot, 'combat/goblin-cave')).toBe(
+    expect(snapshotPlayLink(origin, snapshot, { name: 'combat/goblin-cave' })).toBe(
       `${origin}/g/g_1?build=build_1&snapshot=snap_1&scenario=combat%2Fgoblin-cave`,
     );
-    expect(snapshotPlayLink(origin, snapshot, 'x'.repeat(2_000))).toBe(snapshotPlayLink(origin, snapshot));
+    expect(snapshotPlayLink(origin, snapshot, { name: 'combat/goblin-cave', seed: 0 })).toBe(
+      `${origin}/g/g_1?build=build_1&snapshot=snap_1&scenario=combat%2Fgoblin-cave&seed=0`,
+    );
+    expect(snapshotPlayLink(origin, snapshot, { name: 'x'.repeat(2_000) })).toBe(snapshotPlayLink(origin, snapshot));
   });
 });

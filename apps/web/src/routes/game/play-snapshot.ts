@@ -57,7 +57,7 @@ export async function captureSnapshot(input: {
   gameId: string;
   buildId: string;
   name: string;
-  scenario?: string;
+  scenario?: { name: string; seed?: number };
   omitThumbnail?: boolean;
   signal?: AbortSignal;
   capture(): Promise<SaveData<unknown>>;

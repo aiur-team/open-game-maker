@@ -190,15 +190,21 @@ export function snapshotsPath(gameId: string, snapshotId?: string): string {
   return snapshotId === undefined ? base : `${base}/${encodeURIComponent(snapshotId)}`;
 }
 
-/** Reopens the captured payload on its build with the originating scenario, if any. */
+/** Reopens the captured payload on its build with the originating scenario and explicit seed, if any. */
 export function snapshotPlayLink(
   origin: string,
   snapshot: Pick<PlaySnapshot, 'gameId' | 'buildId' | 'id'>,
-  scenario?: string,
+  scenario?: { name: string; seed?: number },
 ): string {
   const url = new URL(`/g/${encodeURIComponent(snapshot.gameId)}`, origin);
   url.searchParams.set('build', snapshot.buildId);
   url.searchParams.set('snapshot', snapshot.id);
-  if (scenario && SCENARIO_NAME.test(scenario)) url.searchParams.set('scenario', scenario);
+  if (scenario && SCENARIO_NAME.test(scenario.name)) {
+    url.searchParams.set('scenario', scenario.name);
+    const { seed } = scenario;
+    if (seed !== undefined && Number.isInteger(seed) && seed >= 0 && seed <= 0xffff_ffff) {
+      url.searchParams.set('seed', String(seed));
+    }
+  }
   return url.href;
 }
