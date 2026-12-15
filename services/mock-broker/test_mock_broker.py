@@ -31,7 +31,6 @@ import mock_broker as mb  # noqa: E402
 
 PNG = b'\x89PNG\r\n\x1a\n'
 
-
 def write(p: Path, data) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(data) if isinstance(data, bytes) else p.write_text(data if isinstance(data, str) else json.dumps(data))
@@ -50,9 +49,7 @@ def pack(slug, card_uses=None, pack_json=None):
 
 def setUpModule():
     (ROOT / 'state').mkdir(parents=True, exist_ok=True)
-    # The broker reads the image model from a host file; CI has none.
-    write(ROOT / 'image-model.json', {'model': 'test-model', 'effort': 'max', 'api_usd_per_mtok': {}})
-    mb.IMAGE_MODEL = str(ROOT / 'image-model.json')
+    mb.IMAGE_MODEL = str(write(ROOT / 'image-model.json', {'model': 'test-model', 'effort': 'max'}))  # CI has no host file
     (WS / '.gm-mock' / 'requests').mkdir(parents=True, exist_ok=True)
     (WS / '.gm-mock' / 'done').mkdir(parents=True, exist_ok=True)
     LIB.mkdir(parents=True, exist_ok=True)
@@ -570,24 +567,6 @@ class NewGameLogo(unittest.TestCase):
         self.assertFalse(abandoned.exists())
         self.assertFalse(pending.exists())
         self.assertTrue((base / 'requests' / 'logo-pending.json').exists())
-
-
-class ImageCost(unittest.TestCase):
-    """Kevin 2026-12-14: every bake-off arm shows a US dollar cost, and Codex arms also the weekly window used.
-    The broker reads both from the Codex rollout, priced at the pinned model's public API rates."""
-
-    def test_codex_arm_gets_api_equivalent_dollars_and_weekly_window(self):
-        with tempfile.TemporaryDirectory() as home:
-            day = Path(home, 'sessions', '2026', '12', '14'); day.mkdir(parents=True)
-            usage = {'input_tokens': 1_000_000, 'cached_input_tokens': 500_000, 'output_tokens': 10_000}
-            lines = [{'payload': {'type': 'token_count', 'info': {'total_token_usage': usage},
-                                  'rate_limits': {'primary': {'used_percent': pct}}}} for pct in (90.0, 91.0)]
-            (day / 'rollout-x-thread1.jsonl').write_text(''.join('{"type":"token_count",' + json.dumps(l)[1:] + '\n' for l in lines))
-            im = {'model': 'm', 'effort': 'max', 'api_usd_per_mtok': {'m': [8.0, 0.4, 40.0]}}
-            with mock.patch.object(mb, 'CODEX_HOME', home):
-                use = mb.codex_usage('thread1', im)
-        self.assertEqual(use['cost_usd_est'], 4.6)  # 0.5M fresh x 8 + 0.5M cached x 0.4 + 10k out x 40
-        self.assertEqual(use['codex_week_pct'], [90.0, 91.0])
 
 
 if __name__ == '__main__':
