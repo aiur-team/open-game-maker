@@ -561,7 +561,7 @@ export const command: GmCommand = {
       ];
       const buildEnv: Record<string, string> = { NODE_ENV: 'production' };
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
-      const rightsSnapshot = join(scratch, 'asset-manifests');
+      let rightsSnapshot: string;
       try {
         await stagePublishAssets(
           game,
@@ -573,7 +573,7 @@ export const command: GmCommand = {
           publishIndexCache,
         );
         // Pin the checked manifests outside the build sandbox for release and card delivery.
-        mkdirSync(rightsSnapshot);
+        rightsSnapshot = mkdtempSync(join(scratch, 'asset-manifests-'));
         stagePublishMetadata(game, rightsSnapshot, publishAssetManifests, standalone);
         checks.push({ name: 'asset rights and files', result: 'passed' });
       } catch (error) {
