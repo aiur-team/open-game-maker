@@ -75,10 +75,17 @@ export async function taxonomyThumbnailNodes(
   return decorate(nodes, []);
 }
 
-export async function taxonomyThumbnailBytes(root: string, catalog: CatalogIndex, digest: string) {
+export async function taxonomyThumbnailBytes(
+  root: string,
+  catalog: CatalogIndex,
+  digest: string,
+  kind?: Thumbnail['kind'],
+) {
   const manifest = await activeManifest(root);
   if (!manifest) return undefined;
-  const entries = thumbsByDigest(manifest).get(digest);
+  const entries = thumbsByDigest(manifest)
+    .get(digest)
+    ?.filter(([, entry]) => !kind || entry.kind === kind);
   if (!entries) return undefined;
   const eligible = await taxonomyThumbnailEligibility(
     catalog,
@@ -86,4 +93,17 @@ export async function taxonomyThumbnailBytes(root: string, catalog: CatalogIndex
   );
   if (!entries.some(([key, entry]) => eligible(key, entry))) return undefined;
   return readTaxonomyThumbnail(root, digest);
+}
+
+export function taxonomyThumbnailResponse(bytes: Buffer, digest: string, ifNoneMatch?: string) {
+  const etag = `"${digest}"`;
+  const headers = {
+    'Cache-Control': 'private, max-age=0, must-revalidate, immutable',
+    ETag: etag,
+    Vary: 'Cookie, Authorization',
+  };
+  if (ifNoneMatch === etag) return new Response(null, { status: 304, headers });
+  return new Response(new Uint8Array(bytes), {
+    headers: { ...headers, 'Content-Type': 'image/webp', 'Content-Length': String(bytes.length) },
+  });
 }

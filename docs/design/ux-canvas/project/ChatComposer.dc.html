@@ -74,7 +74,11 @@ class Component extends DCLogic {
       liveClick: function () { self.setState({ mode: mode === 'live' ? 'dictate' : 'live', muted: false }); },
       sendCls: 'orb sm send vx' + (sendOn ? ' on' : ''), sendTab: sendOn ? '0' : '-1',
       type: function (e) { self.setState({ text: e.target.value, mode: 'idle' }); },
-      send: function () { self.setState({ text: '', mode: 'idle', muted: false }); }
+      send: function () {
+        var submitted = voice ? (p.said || '') : text;
+        self.setState({ text: '', mode: 'idle', muted: false });
+        if (submitted.trim() && typeof p.onSend === 'function') p.onSend(submitted);
+      }
     };
   }
 }
