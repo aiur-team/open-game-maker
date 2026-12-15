@@ -58,6 +58,7 @@ const REBUILD_LOCK = '.catalog-search.lock';
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
 const SNAPSHOT_VERSION = '9'; // 9: browser views, samples and taxonomy evidence for API readers.
 const TOOL_PROJECTION_VERSION = '4';
+const CLASSIFICATION_PROJECTION_VERSION = '1';
 const TOOL_CARD_DIRECTORY = `${join('packs', TOOLS_PACK, 'cards')}${sep}`;
 
 type Dep = [path: string, mtimeMs: number, size: number];
@@ -198,8 +199,7 @@ export async function writeCatalogSnapshot(
   built: number,
 ): Promise<string> {
   // The card index is derived and rewritten by this same build; card files themselves are checked against `built`.
-  // `built` is whole milliseconds (Date.now()) while mtimes carry fractions, so an input written in the same millisecond
-  // the build started in, just before it, would read as newer; compare at the clock's resolution instead (#2378).
+  // Compare mtimes at Date.now()'s millisecond resolution to avoid false changes within a millisecond (#2378).
   const deps = [...dependencies(root, catalogue, index)].map((path) => stamp(root, path));
   const identity = publishedIdentity.get(index);
   const cardIdentity = JSON.stringify(identity ?? null);
@@ -289,6 +289,7 @@ export async function writeCatalogSnapshot(
     const meta = {
       version: SNAPSHOT_VERSION,
       toolProjection: TOOL_PROJECTION_VERSION,
+      classificationProjection: CLASSIFICATION_PROJECTION_VERSION,
       built: String(built),
       generation: catalogue.generation,
       catalogPackCount: String(catalogue.catalogPackCount),
@@ -360,15 +361,14 @@ async function openSnapshot(
     );
     if (meta.version === SNAPSHOT_VERSION) {
       const built = Number(meta.built);
-      // Older projections may have omitted recoverable tools entirely. Refresh them without blocking search.
       const toolsCurrent = meta.toolProjection === TOOL_PROJECTION_VERSION;
       const inputsUnchanged = (JSON.parse(meta.deps!) as Dep[]).every((dep) => {
         const now = stamp(root, dep[0]);
         return now[1] === dep[1] && now[2] === dep[2];
       });
-      // Listing and stat'ing every card file took about a minute on the 244k-card library (#1896).
       const stamped = inputsUnchanged ? await indexStampsCurrent(root) : false;
-      const fresh = toolsCurrent && (stamped ?? legacyInputsUnchanged(root, db, built));
+      const current = toolsCurrent && meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION;
+      const fresh = current && (stamped ?? legacyInputsUnchanged(root, db, built));
       return { db, meta, fresh, verify: stamped === true };
     }
   } catch {

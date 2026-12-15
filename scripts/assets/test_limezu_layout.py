@@ -203,6 +203,28 @@ class CardGeneration(unittest.TestCase):
 
 
 class GifMetadata(unittest.TestCase):
+    def test_source_view_keeps_conflicting_collection_evidence_and_unrelated_packs_unknown(self):
+        import limezu_source_cards
+        from test_smallscaleint import png
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'Wall.png').write_bytes(png(1, 1))
+            base = {'id': 't1:limezu-modern-interiors@1', 'schema': 'ogm.asset-card/1.0', 'vocab': '2026-10-27'}
+            for view in ('side', 'none'):
+                card, = limezu_source_cards.build_cards(root, {**base, 'collection_info': {'drawn_view': view}})
+                self.assertEqual(card['sprite']['drawn_view'], view)
+            card, = limezu_source_cards.build_cards(root, {**base, 'id': 't1:limezu-fantasy-battlers@1'})
+            self.assertEqual(card['sprite']['drawn_view'], 'none')
+            (root / 'UI').mkdir()
+            (root / 'UI' / 'Portrait.png').write_bytes(png(1, 1))
+            cards = limezu_source_cards.build_cards(root, base)
+            self.assertEqual(next(card for card in cards if card['title'] == 'Portrait')['sprite']['drawn_view'], 'none')
+            for directory in ('Interface', 'Screenshots'):
+                (root / directory).mkdir()
+                (root / directory / f'{directory}.png').write_bytes(png(1, 1))
+            cards = limezu_source_cards.build_cards(root, base)
+            self.assertTrue(all(card['sprite']['drawn_view'] == 'none' for card in cards if card['title'] in ('Interface', 'Screenshots')))
+
     def test_source_card_marks_character_folder_as_character(self):
         import limezu_source_cards
         from test_smallscaleint import png
@@ -215,6 +237,7 @@ class GifMetadata(unittest.TestCase):
                           'vocab': '2026-10-27'}
             card, = limezu_source_cards.build_cards(root, collection)
             self.assertEqual(card['subkind'], 'character')
+            self.assertEqual(card['sprite']['drawn_view'], 'topdown')
 
     def test_source_card_includes_gif_content_hash(self):
         import limezu_source_cards
@@ -228,6 +251,7 @@ class GifMetadata(unittest.TestCase):
             self.assertEqual(card['source']['files'][0]['path'], 'Fire.gif')
             self.assertEqual(card['image']['width_px'], 1)
             self.assertEqual(card['source']['content_hash'], card['source']['files'][0]['sha256'])
+            self.assertEqual(card['sprite']['drawn_view'], 'topdown')
 
     def test_reads_frames_and_delays_without_decoding_pixels(self):
         import limezu_gif

@@ -63,6 +63,33 @@ def collection(pid: str, world: str = "fantasy") -> dict:
 
 
 class Reader(unittest.TestCase):
+    def test_mixed_pack_groups_keep_ids_and_use_only_per_source_content(self):
+        pack = self.root / 'packs' / 'smallscaleint-2d-desert-fantasy-tileset'
+        ext = pack / '1.0' / 'extracted'
+        write(ext / 'Characters/Player/Walk.png', png(256, 1024))
+        for name in ('Ground G4', 'Chest A1', 'Misc B4'):
+            for direction in ('E', 'N', 'S', 'W'):
+                write(ext / f'Environment/Sprites/{name}_{direction}.png', png(256, 256))
+        cards = ssi.build_cards(pack, collection(pack.name))
+        by_title = {card['title']: card for card in cards}
+        self.assertEqual({name: card['subkind'] for name, card in by_title.items()}, {
+            'Player': 'character', 'Ground G4': 'tile', 'Chest A1': 'tile', 'Misc B4': 'tile',
+        })
+        self.assertIn('content-item', by_title['Chest A1']['describe']['keywords'])
+        self.assertIsNone(ssi.content_for(pack.name, by_title['Misc B4']['source']['files'][0]['path']))
+        self.assertEqual(len(cards), len({card['id'] for card in cards}))
+        files = [file['path'] for card in cards for file in card['source']['files']]
+        self.assertEqual(len(files), 13)
+        self.assertEqual(len(files), len(set(files)))
+        paths = []
+        for index, card in enumerate(cards):
+            path = self.root / f'card-{index}.json'
+            path.write_text(json.dumps(card))
+            paths.append(str(path))
+        validator = HERE.parent.parent / 'packages/contracts/bin/validate-cards.mjs'
+        result = subprocess.run(['node', str(validator), '--no-fixtures', *paths], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
