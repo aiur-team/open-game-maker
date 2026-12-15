@@ -33,9 +33,15 @@ it('distinguishes agent-created work, send failure, voice silence and saved hist
     clickPreviewButton(root, state);
     expect(root.querySelector('[role="log"] a[href="TicketChat.dc.html"]')).toBeNull();
   }
-  clickPreviewButton(root, 'Work queued');
+  expect(root.querySelector('button[aria-label="Send"]').disabled).toBe(true);
+  expect(root.querySelector('[role="log"] .msg.me')).toBeNull();
+  clickPreviewButton(root, 'Loading');
+  expect(root.querySelector('[role="status"]')?.textContent).toContain('Loading conversation');
+  expect(root.querySelector('[role="log"] .msg.me')).toBeNull();
+  clickPreviewButton(root, 'Proposed');
+  clickPreviewButton(root, 'Queue change');
   expect(root.querySelector('[role="log"] a[href="TicketChat.dc.html"]')?.getAttribute('aria-label')).toBe(
-    'Open queued work: Warmer torches',
+    'Open queued work: Forest road',
   );
   clickPreviewButton(root, 'Send failed');
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('Message could not be sent');

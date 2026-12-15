@@ -156,8 +156,9 @@ showed broken game images, a blank game frame or a white page. Prod loads those 
 # Game conversation review (#2973)
 
 The [conversation artboard](project/Conversation.dc.html) uses the shared composer for the editor, in-game menu,
-games list and player entry points. It shows a greeting and reply with no work, a pending send, retry, reconnection
-with saved history, and a silent voice turn. The editor can see proposed, queued and refused work. Only queued work
+games list and player entry points. It shows a greeting and reply with no work, history loading, a pending send,
+retry, reconnection with saved history, and a silent voice turn with Send disabled. The editor can see proposed,
+queued and refused work. Only queued work
 links to TicketChat. The player example stays answer-only and links to the separate bug-report screen for owner review.
 NewGameChat keeps Make the plan as an explicit action.
 
