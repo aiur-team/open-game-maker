@@ -186,6 +186,9 @@ it('clears cached game covers in both scopes when access is revoked', async () =
   let status = 0;
   fixture((scope) => (status ? new Response(null, { status }) : thumbs(scope)));
   const { client } = renderBrowser();
+  const otherKey = ['asset-browser-thumbnails', 'creator', 'other-game', 'all'];
+  const otherCover = { version: 1, scope: 'all', nodes: [] };
+  client.setQueryData(otherKey, otherCover);
   const category = () => screen.getByRole('button', { name: family });
   await waitFor(() => expect(category().querySelector('img')).toHaveAttribute('src', source));
   fireEvent.click(screen.getByRole('button', { name: 'All assets' }));
@@ -200,9 +203,15 @@ it('clears cached game covers in both scopes when access is revoked', async () =
     await new Promise((resolve) => setTimeout(resolve, 10));
   });
   await waitFor(() => expect(category().querySelector('img')).toHaveAttribute('src', sample));
+  expect(client.getQueryData(otherKey)).toEqual(otherCover);
   status = 503;
   fireEvent.click(screen.getByRole('button', { name: 'All assets' }));
   await waitFor(() => expect(category().querySelector('img')).toHaveAttribute('src', sample));
+  status = 401;
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['asset-browser-thumbnails', 'creator', 'game', 'all'], exact: true });
+  });
+  expect(client.getQueryData(otherKey)).toBeNull();
 });
 
 it('uses signed-in catalogue cover art without requiring a game', async () => {

@@ -33,7 +33,7 @@ export function useBrowserThumbnails({
       } catch (error) {
         if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
           const otherScopes = {
-            queryKey: ['asset-browser-thumbnails', user],
+            queryKey: ['asset-browser-thumbnails', user, ...(error.status === 401 ? [] : [game?.id])],
             predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
               queryKey[2] !== game?.id || queryKey[3] !== scope,
           };
