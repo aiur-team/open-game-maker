@@ -107,6 +107,7 @@ vi.mock('../../features/scope-chat/admit', () => fallbackAdmission);
 
 import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
+import { emptyScenery, plantedScenery } from './scenery-arrival.fixture';
 
 function GameMenuProbe() {
   const { controls, open, setOpen } = useGameMenu();
@@ -277,29 +278,7 @@ describe('GameScreen previews', () => {
       doc: { schemaVersion: 1, globals: {}, entities: {} },
     });
     editorApi.getEditorStage.mockResolvedValue({ stage: { kind: 'image', url: 'https://example.test/concept.webp' } });
-    const scene = {
-      version: 1,
-      items: [],
-      terrain: [],
-      lighting: 'warm-forest',
-      camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
-    };
-    editorApi.getScenerySource.mockResolvedValueOnce({ scene, assets: [] }).mockResolvedValue({
-      scene: {
-        ...scene,
-        items: [
-          {
-            id: 'tree',
-            assetId: 't3:fixture/tree',
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            scale: [1, 1, 1],
-            layer: 'mid',
-          },
-        ],
-      },
-      assets: [],
-    });
+    editorApi.getScenerySource.mockResolvedValueOnce(emptyScenery).mockResolvedValue(plantedScenery);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const view = renderGame('/g/game?mode=edit');
     await waitFor(
