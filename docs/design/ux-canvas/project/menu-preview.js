@@ -29,6 +29,7 @@
             ['Settings', 'Settings.dc.html'],
             ['Admin', 'Admin.dc.html'],
             ['Resources', 'Resources.dc.html'],
+            ['Catalogue', 'ABCatalogue.dc.html'],
           ]
         : []),
     ];
