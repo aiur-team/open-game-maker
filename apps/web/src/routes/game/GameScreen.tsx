@@ -131,6 +131,7 @@ import {
   snapshotRestoreOptions,
 } from './play-snapshot';
 import { usePlayTelemetry } from './play-telemetry';
+import { useStableLaunchSnapshot } from './launch-snapshot';
 import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
@@ -292,13 +293,20 @@ export function GameScreen({
     setSearchParams,
   ]);
   const loadedGameId = game.data?.id;
+  const publishedSlice = isSlice && requestedBuild === undefined && !!scenario && enteredForPlay.current && !wantsEdit;
   /* Switching phases in an attached room must keep using the same design query and running iframe. */
   const publicPlay =
     (roomGrant?.initialPhase ? roomGrant.initialPhase === 'playing' : enteredForPlay.current && !wantsEdit) &&
     branch === 'main' &&
     requestedBuild === undefined &&
-    !isSlice;
-  const launchScope = JSON.stringify([gameId, session?.user?.id, session?.session?.id, canInspect]);
+    (!isSlice || publishedSlice);
+  const launchScope = JSON.stringify([
+    gameId,
+    session?.user?.id,
+    session?.session?.id,
+    canInspect,
+    ...(publishedSlice ? ['published-scenario'] : []),
+  ]);
   /* The games list already holds this game's art, so the loading screen never waits on the game request. */
   const listedGame = useMemo(() => {
     const role = verified ? me.data?.capability : undefined;
@@ -318,11 +326,12 @@ export function GameScreen({
     session?.session?.id,
     canEdit,
     isAdmin || (verified && me.data?.platformRole === 'qa'),
-    ...(publicPlay && canInspect ? ['public-play'] : []),
+    ...(publishedSlice ? ['published-scenario'] : publicPlay && canInspect ? ['public-play'] : []),
   ];
   const loadDesign = async () => {
     if (canInspect && !publicPlay) return { snapshot: await getDesignSnapshot(gameId, branch), release: undefined };
     const release = await getOptionalPublished(gameId);
+    if (!release.available && publishedSlice) throw new Error('not_published');
     if (canInspect && !release.available) return { snapshot: await getDesignSnapshot(gameId, branch), release };
     if (!release.available)
       return { snapshot: { ...(await getDesignSnapshot(gameId, 'main')), legacy: true }, release };
@@ -333,6 +342,7 @@ export function GameScreen({
     queryKey: designKey,
     queryFn: loadDesign,
     enabled: gameId !== '' && designAccessReady,
+    ...(publishedSlice ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
   });
   const branches = useBranches(gameId === '' || !verified ? null : gameId);
   // Games open with the branch id in `v`; job admission only takes the canonical name of the main branch.
@@ -472,29 +482,17 @@ export function GameScreen({
   /* Outlives the watcher overlay (unmounted while playing); a new frame starts its game on the default follow camera. */
   const [watcherCamera, setWatcherCamera] = useState<'follow' | 'free'>('follow');
   const publishedBuild = design.data?.release?.available === true && design.data.release.modified;
-  const snapshotCandidate =
-    canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch
-      ? adopted.snapshot
-      : design.data?.snapshot;
-  const stableSnapshot = useRef<{ scope: string; value: typeof snapshotCandidate }>({
-    scope: launchScope,
-    value: snapshotCandidate,
-  });
-  if (
-    stableSnapshot.current.scope !== launchScope ||
-    stableSnapshot.current.value?.buildId !== snapshotCandidate?.buildId ||
-    stableSnapshot.current.value?.branchId !== snapshotCandidate?.branchId ||
-    stableSnapshot.current.value?.rev !== snapshotCandidate?.rev ||
-    stableSnapshot.current.value?.doc !== snapshotCandidate?.doc ||
-    stableSnapshot.current.value?.wasmRuntime !== snapshotCandidate?.wasmRuntime ||
-    'legacy' in (stableSnapshot.current.value ?? {}) !== 'legacy' in (snapshotCandidate ?? {})
-  )
-    stableSnapshot.current = { scope: launchScope, value: snapshotCandidate };
-  const activeSnapshot = stableSnapshot.current.value;
   const updateGate = useRef({ scope: launchScope, opened: false });
   if (updateGate.current.scope !== launchScope) updateGate.current = { scope: launchScope, opened: false };
+  const releaseUnchecked =
+    publishedSlice && !updateGate.current.opened && (!design.isFetchedAfterMount || design.isError || !publishedBuild);
+  const snapshotCandidate = releaseUnchecked
+    ? undefined
+    : canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch
+      ? adopted.snapshot
+      : design.data?.snapshot;
+  const activeSnapshot = useStableLaunchSnapshot(launchScope, snapshotCandidate);
   if (activeSnapshot && !accessPending && (canInspect || !design.isFetching)) updateGate.current.opened = true;
-  // A slice link promises one build. Never silently substitute the published build for a player.
   const unavailableSliceBuild =
     isSlice &&
     !canInspect &&

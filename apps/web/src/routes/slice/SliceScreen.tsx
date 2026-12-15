@@ -22,6 +22,7 @@ function SliceGame({ gameId, onPlay }: { gameId: string; onPlay?: () => void }) 
   const [search] = useSearchParams();
   const buildId = search.get('build')?.trim() || undefined;
   const scenario = search.get('scenario')?.trim() || undefined;
+  const opensPublishedScenario = onPlay !== undefined && !buildId && !!scenario;
   const seed = search.get('seed')?.trim() || undefined;
   const [started, setStarted] = useState(false);
   const [state, setState] = useState<GameFrameState['bridgeState']>('connecting');
@@ -30,7 +31,7 @@ function SliceGame({ gameId, onPlay }: { gameId: string; onPlay?: () => void }) 
   const design = useQuery({
     queryKey: buildId ? ['build-design', gameId, buildId] : ['design', gameId, 'main'],
     queryFn: () => (buildId ? getBuildDesign(gameId, buildId) : getDesignSnapshot(gameId, 'main')),
-    enabled: gameId !== '',
+    enabled: gameId !== '' && !opensPublishedScenario,
   });
   const snapshot = design.data;
 
@@ -70,7 +71,7 @@ function SliceGame({ gameId, onPlay }: { gameId: string; onPlay?: () => void }) 
   return (
     <main className="slice-screen review-deck-playable">
       <div className="review-deck-playable-frame" ref={container} />
-      {design.isError || state === 'error' ? (
+      {(!opensPublishedScenario && design.isError) || state === 'error' ? (
         <p className="review-deck-playable-state slice-screen-state" role="status">
           {[design.error, accessError].some((error) => playLinkDenial(error) === 'coming_soon') ? (
             <span className="game-new-badge live-coming-soon">Coming soon</span>
@@ -82,7 +83,7 @@ function SliceGame({ gameId, onPlay }: { gameId: string; onPlay?: () => void }) 
         <div className="review-deck-playable-ended">
           <GlassPlayButton
             size="fab"
-            disabled={snapshot === undefined}
+            disabled={!opensPublishedScenario && snapshot === undefined}
             onClick={() => (onPlay ? onPlay() : setStarted(true))}
           />
         </div>
