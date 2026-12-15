@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { DesignDoc } from '@ogm/contracts/browser';
-import { GlassButton } from '../../components/glass';
+import { GlassPlayButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
-import { getBuildDesign, requestDraftGrant } from '../../features/editor/api';
+import { getBuildDesign } from '../../features/editor/api';
 import { mountGameFrame } from '../../features/editor/frame';
+import '../../features/commands-inbox/review-deck.css';
 import '../slice/slice.css';
 
-/** The checker opens the same build, grant and scenario as the embedded card. */
+/** The checker opens the same build and scenario as the embedded card. */
 export function ReviewPlayTestScreen() {
   const { gameId = '' } = useParams();
   const [search] = useSearchParams();
@@ -42,17 +43,17 @@ export function ReviewPlayTestScreen() {
           `/games/${encodeURIComponent(gameId)}/branches/${encodeURIComponent(branch)}/design?rev=${encodeURIComponent(rev)}`,
         );
         if (snapshot.rev !== Number(rev) || snapshot.buildId !== buildId) throw new Error('review snapshot changed');
-        return { ...snapshot, buildId, accessId: undefined };
+        return { ...snapshot, buildId, previewTicket: undefined };
       }
-      if (!preview) return { ...(await getBuildDesign(gameId, buildId)), accessId: undefined };
+      if (!preview) return { ...(await getBuildDesign(gameId, buildId)), previewTicket: undefined };
       const root = `/games/${encodeURIComponent(gameId)}/previews`;
-      const list = await api<{ previews: { ticket: string; buildId: string; accessId: string }[] }>(root);
+      const list = await api<{ previews: { ticket: string; buildId: string }[] }>(root);
       const item = list.previews.find((entry) => entry.ticket === preview && entry.buildId === buildId);
       if (!item) throw new Error('preview not found');
       const snapshot = await api<{ rev: number; doc: DesignDoc }>(
         `${root}/${encodeURIComponent(preview)}/design?buildId=${encodeURIComponent(buildId)}`,
       );
-      return { ...snapshot, buildId, accessId: item.accessId };
+      return { ...snapshot, buildId, previewTicket: preview };
     },
     retry: false,
   });
@@ -67,14 +68,14 @@ export function ReviewPlayTestScreen() {
       [...input].flatMap(([key, value]) => (key.startsWith('p.') ? [[key.slice(2), value]] : [])),
     );
     const mount = async () => {
-      const grant = snapshot.accessId ? undefined : (await requestDraftGrant(gameId, buildId)).grant;
       if (cancelled || !container.current) return;
       frame = mountGameFrame({
         container: container.current,
         gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
         gameId,
-        buildId: snapshot.accessId ?? buildId,
-        ...(snapshot.accessId ? { preview: true } : { draftGrant: grant }),
+        buildId,
+        authenticatedAssets: true,
+        ...(snapshot.previewTicket ? { preview: true, previewTicket: snapshot.previewTicket } : {}),
         mode: 'play',
         design: snapshot,
         params,
@@ -95,11 +96,13 @@ export function ReviewPlayTestScreen() {
     <main className="slice-screen">
       <div className="review-deck-playable-frame" ref={container} />
       {failed || design.isError || !safe ? (
-        <p role="status">The game did not load.</p>
+        <p className="review-deck-playable-state slice-screen-state" role="status">
+          The game did not load.
+        </p>
       ) : !started ? (
-        <GlassButton tone="go" aria-label="Play" disabled={!snapshot} onClick={() => setStarted(true)}>
-          Play
-        </GlassButton>
+        <div className="review-deck-playable-ended">
+          <GlassPlayButton size="fab" disabled={!snapshot} onClick={() => setStarted(true)} />
+        </div>
       ) : null}
     </main>
   );

@@ -12,13 +12,13 @@ import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { GameTool, GameToolTiles, toolLabel, type ToolGame, type ToolName } from './family/GameTools';
 import { MenuPanel, MenuShade } from './family/MenuPanel';
+import { MenuActions } from './family/MenuActions';
 import { Switch } from './family/SettingsPages';
 import { SoundBlock } from './family/Sound';
 import { decisionSub, type ReviewCard } from './model';
 import './game-menu.css';
 
 /** Links take the library's look: a full-width button, or a list row. */
-const BUTTON_LINK = 'ogm-glass-button ogm-tone-glass ogm-size-md ogm-block';
 const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item';
 
 export type EditMenuAction = {
@@ -26,6 +26,7 @@ export type EditMenuAction = {
   label: string;
   icon: string;
   disabled?: boolean;
+  title?: string;
   checked?: boolean;
   onSelect(): void;
 };
@@ -123,7 +124,7 @@ export function EditMenu({
   const tools: ToolName[] = [
     'activity',
     'versions',
-    'variants',
+    'forks',
     ...(toolGame?.canManageAccess ? (['access'] as const) : []),
     ...(switches.length ? (['settings'] as const) : []),
   ];
@@ -175,11 +176,6 @@ export function EditMenu({
     return () => container.removeEventListener('keydown', trapTab);
   }, [open, suspended]);
 
-  const leave = () => {
-    onClose();
-    games?.onSelect();
-  };
-
   return (
     <MenuShade
       id="studio-menu-panel"
@@ -208,33 +204,7 @@ export function EditMenu({
           <GlassOrb ref={first} size="sm" className="mf-close" aria-label="Close menu" onClick={onClose}>
             <Icon name="close" />
           </GlassOrb>
-          {play ? (
-            <GlassButton
-              tone="go"
-              size="lg"
-              block
-              disabled={play.disabled}
-              onClick={() => {
-                onClose();
-                play.onSelect();
-              }}
-            >
-              <Icon name="play" />
-              Play
-            </GlassButton>
-          ) : null}
-          <div className="mf-pair">
-            {games ? (
-              <GlassButton block aria-label="Leave game" disabled={games.disabled} onClick={leave}>
-                <Icon name="signOut" />
-              </GlassButton>
-            ) : (
-              <Link className={BUTTON_LINK} to="/all" onClick={onClose}>
-                <Icon name="games" />
-                Games
-              </Link>
-            )}
-          </div>
+          <MenuActions play={play} games={games} onClose={onClose} />
           {reviewsEntry ??
             (reviewCount > 0 ? (
               <section className="game-menu-sec" aria-label="Review">
@@ -299,6 +269,7 @@ export function EditMenu({
               <GlassOrb
                 aria-label={ask.label}
                 disabled={ask.disabled}
+                title={ask.title}
                 onClick={() => {
                   onClose();
                   ask.onSelect();

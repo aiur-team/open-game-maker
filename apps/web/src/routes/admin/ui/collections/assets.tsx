@@ -11,6 +11,7 @@ import {
   type AssetBrowserItem,
 } from '../../../../components/glass';
 import { EditorPickerDemo } from '../EditorPickerDemo';
+import { CatalogueSearchDemo } from '../search-catalogue';
 import { lib, Row, type Collection } from './shared';
 
 function AssetBrowserDemo() {
@@ -137,6 +138,9 @@ export const ASSETS_COLLECTION: Collection = {
       demo: () => (
         <Row>
           <CatalogueChip>Dungeon</CatalogueChip>
+          <CatalogueChip selected outlined>
+            Serif
+          </CatalogueChip>
           <LicenceBadge kind="CC0" />
           <UsedInBadge count={2} />
           <div className="ui-demo-tile">
@@ -180,10 +184,11 @@ export const ASSETS_COLLECTION: Collection = {
       id: 'catalogue-tools',
       name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail',
       status: 'use',
-      rule: 'Search, icons and the asset detail page.',
+      rule: 'Search, icons and the asset detail page. Pass clearLabel to offer a Clear action when the search contains text.',
       importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'),
       exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'],
       material: 'glass',
+      demo: () => <CatalogueSearchDemo />,
     },
     {
       id: 'editor-picker-animation',

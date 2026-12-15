@@ -94,6 +94,8 @@ function chooseFolder(dialog: HTMLElement, path = 'RCT/Data/g1.dat') {
 
 it('states that the player needs an owned copy and stores a matching folder on the device', async () => {
   open();
+  expect(screen.getByRole('button', { name: 'Game files' })).toHaveClass('ogm-surface-card');
+  expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-surface-card');
   const dialog = await importForm();
   expect(within(dialog).getByText(/choose files from a copy you own/i)).toBeInTheDocument();
   expect(within(dialog).getByRole('button', { name: 'Import files' })).toBeDisabled();

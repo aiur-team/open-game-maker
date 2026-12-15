@@ -6,9 +6,10 @@ import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import type { DisplayImage } from '../builds/display-images.js';
+import type { gameLogoMedia } from '../new-game/logos.js';
 import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
 import { findGrantableBuild } from '../artifacts/authorized-grant.js';
-import { canAccessDraft, issueGrant } from '../artifacts/grants.js';
+import { canAccessDraft } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import type { Principal } from '@ogm/contracts';
 import { completeBuildTrailerFile } from './main-trailer.js';
@@ -20,6 +21,43 @@ const exists = async (path: string) =>
   );
 
 const MAX_LEGACY_MANIFEST_BYTES = 1024 * 1024;
+
+type GameMedia = {
+  logoUrl?: string;
+  logoInArt?: boolean;
+  loadingUrls?: { portrait?: string; landscape: string };
+  loadingImages?: { portrait?: DisplayImage; landscape: DisplayImage };
+  loadingMusicUrl?: string;
+  uiLibrary?: string;
+  uiLibraryBuildId?: string;
+  choices?: { genre: string[] };
+  tagline?: string;
+  tags?: string[];
+  coverUrl?: string;
+  trailerUrl?: string;
+  coverImage?: DisplayImage;
+  logoImage?: DisplayImage;
+  slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;
+};
+
+export function withWizardLogo(media: GameMedia | undefined, logo: Awaited<ReturnType<typeof gameLogoMedia>>) {
+  if (!logo.logoUrl) return { ...media, ...logo };
+  const result = { ...media, ...logo, logoImage: undefined };
+  if (!media?.logoInArt) return result;
+  // The shell can layer the wizard's logo only on title-free backgrounds. Keep the original build intact.
+  const slotImages = { ...media.slotImages };
+  delete slotImages.tile;
+  delete slotImages.loading;
+  return {
+    ...result,
+    logoInArt: false,
+    coverUrl: undefined,
+    coverImage: undefined,
+    loadingUrls: undefined,
+    loadingImages: undefined,
+    slotImages,
+  };
+}
 
 async function readDisplayFile(path: string): Promise<Record<string, unknown> | undefined> {
   try {
@@ -179,31 +217,10 @@ export async function gameMedia(
     headers: Headers;
   },
   operatorHeaders?: Headers,
-) {
+): Promise<Map<string, GameMedia>> {
   if (!gameIds.length) return new Map();
   const branches = gameMediaBuilds(deps, gameIds);
-  const entries: Array<
-    readonly [
-      string,
-      {
-        logoUrl?: string;
-        logoInArt?: boolean;
-        loadingUrls?: { portrait?: string; landscape: string };
-        loadingImages?: { portrait?: DisplayImage; landscape: DisplayImage };
-        loadingMusicUrl?: string;
-        uiLibrary?: string;
-        uiLibraryBuildId?: string;
-        choices?: { genre: string[] };
-        tagline?: string;
-        tags?: string[];
-        coverUrl?: string;
-        trailerUrl?: string;
-        coverImage?: DisplayImage;
-        logoImage?: DisplayImage;
-        slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;
-      },
-    ]
-  > = [];
+  const entries: Array<readonly [string, GameMedia]> = [];
   for (let index = 0; index < branches.length; index += 8) {
     entries.push(
       ...(await Promise.all(
@@ -225,24 +242,16 @@ export async function gameMedia(
             completeBuildTrailerFile(directory),
             manifestMedia(directory, owner),
           ]);
-          const origin = viewer ? '/api/v1/artifacts/media' : deps.config.gamesOrigin.replace(/\/$/, '');
-          let grant: string | undefined;
-          if (operatorHeaders) {
-            try {
-              grant = await issueGrant(deps, gameId, buildId, `qa-cards:${gameId}`, operatorHeaders, 'operator');
-            } catch {
-              return [gameId, {}] as const;
-            }
-          }
-          const prefix = viewer
-            ? `${origin}/d/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`
-            : grant
-              ? `${origin}/d/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/${grant}/`
+          const origin =
+            viewer || operatorHeaders ? '/api/v1/artifacts/media' : deps.config.gamesOrigin.replace(/\/$/, '');
+          const prefix =
+            viewer || operatorHeaders
+              ? `${origin}/d/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`
               : `${origin}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
           const base = `${prefix}media`;
           const assetUrl = (path: string) =>
             path.startsWith('/a/')
-              ? grant || viewer
+              ? operatorHeaders || viewer
                 ? `${prefix}a/${path.slice(3)}`
                 : `${origin}${path}`
               : `${prefix}${path}`;

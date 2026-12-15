@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
-import { buildIndex, loadCatalog } from '@ogm/asset-cards';
+import { buildIndex, loadCatalog, openPublishedCatalog, writeCatalogSnapshot } from '@ogm/asset-cards';
 import { PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
@@ -36,6 +36,7 @@ async function fixture(capable = true, privateVisibility = false, privateOtherPr
       .toBuffer();
   writeFileSync(image, await makeImage('#ab1823'));
   const catalogue = await loadCatalog(root, index);
+  let source = catalogue;
   const deps = makeDeps();
   installUsers(deps, [
     {
@@ -52,7 +53,7 @@ async function fixture(capable = true, privateVisibility = false, privateOtherPr
   let capabilityCheck = async () => supports;
   app.route(
     prefix,
-    catalogRoutes({ assetsRoot: root, assets: async () => catalogue, supportsPrivateTiles: () => capabilityCheck() }),
+    catalogRoutes({ assetsRoot: root, assets: async () => source, supportsPrivateTiles: () => capabilityCheck() }),
   );
   return {
     root,
@@ -61,6 +62,12 @@ async function fixture(capable = true, privateVisibility = false, privateOtherPr
     makeImage,
     catalogue,
     app,
+    async usePublication() {
+      await writeCatalogSnapshot(root, catalogue, index, Date.now());
+      const published = openPublishedCatalog(root);
+      expect(published?.assets).toEqual([]);
+      source = published!;
+    },
     headers: asUser('tile'),
     setCapability: (value: boolean) => (supports = value),
     setCapabilityCheck: (check: () => Promise<boolean>) => (capabilityCheck = check),
@@ -500,9 +507,10 @@ it('requests pixel-safe tiles for UI art as well as sprites', async () => {
   }
 }, 30_000);
 
-it('authenticates browser samples and scopes counts and tiles to the requested game selection', async () => {
+it.each([false, true])('authenticates and scopes browser samples (SQLite: %s)', async (published) => {
   const f = await fixture();
   try {
+    if (published) await f.usePublication();
     const post = (body: unknown, headers: Record<string, string> = f.headers) =>
       f.app.request('/api/catalog/browser', {
         method: 'POST',

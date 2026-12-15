@@ -5,7 +5,7 @@ const softwareArgs = ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu
 
 export default defineConfig({
   testDir: '.',
-  testMatch: ['src/browser/**/*.spec.ts', 'test/audio-mirror/*.spec.ts'],
+  testMatch: ['src/browser/**/*.spec.ts', 'test/audio-mirror/*.spec.ts', 'test/asset-transport/*.spec.ts'],
   fullyParallel: false,
   workers: 1,
   use: {

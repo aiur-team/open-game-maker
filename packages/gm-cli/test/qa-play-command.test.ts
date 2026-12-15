@@ -82,9 +82,15 @@ describe('qa play-check published build', () => {
       const report = JSON.parse(readFileSync(join(root, 'out/play-check.json'), 'utf8'));
       expect(json.verdict).toBe('inconclusive-host');
       expect(report.verdict).toBe('inconclusive-host');
-      expect(report.failures).toEqual([expect.stringContaining(`phone: qa play-check: ${diagnostic}`)]);
+      expect(report.failures).toEqual([
+        expect.stringContaining(
+          stage === 'refused scoped access'
+            ? 'phone: check/host problem: published build fetch unavailable:'
+            : `phone: qa play-check: ${diagnostic}`,
+        ),
+      ]);
       expect(report.viewports.map((view: { viewport: string }) => view.viewport)).toEqual(['phone']);
-      expect(fetcher).toHaveBeenCalledTimes(stage === 'refused scoped access' ? 1 : 0);
+      expect(fetcher).toHaveBeenCalledTimes(stage === 'refused scoped access' ? 2 : 0);
       expect(launch).not.toHaveBeenCalled();
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -100,6 +106,7 @@ describe('qa play-check published build', () => {
     { manifest: '404', design: 'ok', verdict: 'inconclusive-host', code: 75 },
     { manifest: '503', design: '404', verdict: 'inconclusive-host', code: 75 },
     { manifest: '503', design: 'null', verdict: 'fail', code: 1 },
+    { manifest: '503', design: 'invalid', verdict: 'fail', code: 1 },
   ])('reports manifest $manifest and design $design as $verdict', async ({ manifest, design, verdict, code }) => {
     const root = tempDir();
     try {
@@ -107,19 +114,18 @@ describe('qa play-check published build', () => {
       mkdirSync(env);
       writeFileSync(
         join(env, 'api.env'),
-        'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\n',
+        'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\nOGM_API_PORT=4300\nOGM_INTERNAL_TOKEN=private-credential\n',
       );
       writeFileSync(join(env, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=value\n');
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async (url: URL) => {
-          const result = url.pathname.endsWith('manifest.json') ? manifest : design;
-          if (result === 'network') throw new TypeError('fetch failed');
-          if (['503', '429', '401', '403', '404'].includes(result))
-            return new Response(null, { status: Number(result) });
-          return new Response(result === 'invalid' ? '{' : result === 'null' ? 'null' : '{}', { status: 200 });
-        }),
-      );
+      const fetcher = vi.fn(async (input: string, options: RequestInit) => {
+        void options;
+        const url = new URL(input);
+        const result = url.pathname.endsWith('manifest.json') ? manifest : design;
+        if (result === 'network') throw new TypeError('fetch failed');
+        if (['503', '429', '401', '403', '404'].includes(result)) return new Response(null, { status: Number(result) });
+        return new Response(result === 'invalid' ? '{' : result === 'null' ? 'null' : '{}', { status: 200 });
+      });
+      vi.stubGlobal('fetch', fetcher);
       launch.mockReset();
       const ctx = {
         cwd: root,
@@ -143,6 +149,14 @@ describe('qa play-check published build', () => {
       expect(report.verdict).toBe(verdict);
       expect(report.checks[0][verdict === 'fail' ? 'game' : 'host'].reason).toContain('published build fetch');
       expect(launch).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalled();
+      for (const [input, options] of fetcher.mock.calls) {
+        const url = new URL(input);
+        expect(url.origin).toBe('http://127.0.0.1:4300');
+        expect(url.pathname).toContain('/internal/operator/games/game/builds/build/files/');
+        expect((options.headers as Headers).get('x-ogm-internal')).toBe('private-credential');
+        expect(input).not.toContain('private-credential');
+      }
       if (verdict === 'fail') {
         // The same path distinguishes a broken artifact from a 404 that could be a denied grant.
         vi.stubGlobal(
@@ -168,13 +182,18 @@ describe('qa play-check published build', () => {
       mkdirSync(env);
       writeFileSync(
         join(env, 'api.env'),
-        'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\n',
+        'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\nOGM_API_PORT=4300\nOGM_INTERNAL_TOKEN=internal\n',
       );
       writeFileSync(join(env, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=value\n');
       let manifestAttempts = 0;
       vi.stubGlobal(
         'fetch',
-        vi.fn(async (url: URL) => {
+        vi.fn(async (input: string, options: RequestInit) => {
+          const url = new URL(input);
+          expect(url.origin).toBe('http://127.0.0.1:4300');
+          expect(url.pathname).toContain('/internal/operator/games/game/builds/build/files/');
+          expect((options.headers as Headers).get('x-ogm-internal')).toBe('internal');
+          expect(input).not.toContain('/d/');
           if (url.pathname.endsWith('manifest.json') && manifestAttempts++ === 0)
             return new Response(null, { status: 404 });
           return new Response('{"playArea":{"tap":""}}', { status: 200 });
@@ -226,8 +245,6 @@ describe('qa play-check published build', () => {
         'fetch',
         vi.fn(async (request: URL | string) => {
           const url = new URL(request);
-          if (url.pathname.endsWith('/access'))
-            return Response.json({ url: `https://games.example.test/d/game/build/${'a'.repeat(43)}/` });
           if (url.pathname.endsWith('/release-design')) return Response.json({ designRev: 17, doc: {} });
           return Response.json({ title: 'No tap path' });
         }),
@@ -246,6 +263,43 @@ describe('qa play-check published build', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+  it.each([true, false])(
+    'treats a candidate manifest 404 as a game failure only when attested (%s)',
+    async (missing) => {
+      const root = tempDir();
+      try {
+        writeFileSync(
+          join(root, 'api.env'),
+          'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\nOGM_INTERNAL_TOKEN=fixture\nOGM_API_PORT=1234\n',
+        );
+        writeFileSync(join(root, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=value\n');
+        const reads = vi.fn(async (request: string) => {
+          if (request.endsWith('/release-design?rev=17')) return Response.json({ designRev: 17, doc: {} });
+          expect(request).toBe('http://127.0.0.1:1234/internal/operator/games/game/builds/build/files/manifest.json');
+          return new Response(null, { status: 404, headers: missing ? { 'x-ogm-artifact-status': 'missing' } : {} });
+        });
+        vi.stubGlobal('fetch', reads);
+        acquireSlot.mockClear();
+        vi.useFakeTimers();
+        const result = gm(
+          ['qa', 'play-check', 'game', 'build', '--release-check', '--release-rev', '17', '--out', 'out', '--json'],
+          { cwd: root, env: { OGM_ENV_DIR: root } },
+        );
+        await vi.waitFor(() => expect(reads.mock.calls.length).toBeGreaterThanOrEqual(2));
+        await vi.runAllTimersAsync();
+        expect((await result).code).toBe(missing ? 1 : 75);
+        const report = JSON.parse(readFileSync(join(root, 'out/play-check.json'), 'utf8'));
+        expect(report.verdict).toBe(missing ? 'fail' : 'inconclusive-host');
+        expect(reads).toHaveBeenCalledWith(
+          'http://127.0.0.1:1234/internal/operator/games/game/builds/build/release-design?rev=17',
+          expect.objectContaining({ headers: { 'x-ogm-internal': 'fixture' } }),
+        );
+        expect(acquireSlot).not.toHaveBeenCalled();
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
   it('retains a missing session diagnosis in the combined report', async () => {
     const root = tempDir();
     try {
@@ -253,7 +307,7 @@ describe('qa play-check published build', () => {
       mkdirSync(env);
       writeFileSync(
         join(env, 'api.env'),
-        'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\n',
+        'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\nOGM_API_PORT=4300\nOGM_INTERNAL_TOKEN=internal\n',
       );
       const ctx = {
         cwd: root,
@@ -346,19 +400,17 @@ describe('qa play-check published build', () => {
       const bootTimeout = stage === 'scoped boot timeout';
       const bridgeError = stage === 'scoped bridge stalled' || stage === 'scoped game bridge error';
       if (bootTimeout || bridgeError) vi.useFakeTimers({ toFake: ['Date'] });
-      const buildUrl = `https://games.example.test/d/game/build/${'a'.repeat(43)}/`;
+      const artifactUrl = 'https://app.example.test/api/v1/artifacts/bytes/game/build/';
       const env = join(root, 'env');
       mkdirSync(env);
       writeFileSync(
         join(env, 'api.env'),
-        'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\n' +
-          (releaseCheck ? 'OGM_INTERNAL_TOKEN=fixture\nOGM_API_PORT=1234\n' : ''),
+        'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\nOGM_API_PORT=4300\nOGM_INTERNAL_TOKEN=internal\n',
       );
       writeFileSync(join(env, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=value\n');
       vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string | URL) => {
-          if (String(url).endsWith('/access')) return Response.json({ url: buildUrl });
           if (String(url).endsWith('/release-design?rev=17')) return Response.json({ designRev: 17, doc: {} });
           return Response.json({ playArea: { directToPlay: true } });
         }),
@@ -385,13 +437,18 @@ describe('qa play-check published build', () => {
           if (stage === 'before navigation page error') handler(new Error('unopened page'));
         }),
         off: vi.fn((event: string) => listeners.delete(event)),
-        waitForResponse: vi.fn(async () => ({ ok: () => true })),
+        waitForResponse: vi.fn(async () => ({ status: () => 200 })),
         goto: vi.fn(() => {
           if (stage.startsWith('scoped module'))
             listeners.get('response')?.({
               status: () => (stage === 'scoped module unavailable' ? 503 : 404),
               headers: () => (stage === 'scoped module missing' ? { 'x-ogm-artifact-status': 'missing' } : {}),
-              request: () => ({ url: () => `${buildUrl}entry.js` }),
+              request: () => ({
+                url: () => `${artifactUrl}entry.js`,
+                method: () => 'GET',
+                frame: () => shellFrame,
+                headers: () => ({ 'x-ogm-artifact-request': '1' }),
+              }),
             });
           if (
             stage.endsWith('page error') ||
@@ -407,7 +464,7 @@ describe('qa play-check published build', () => {
                     url: () =>
                       stage === 'scoped unrelated frame page error'
                         ? 'https://other.example.test/frame.html'
-                        : `${buildUrl}index.html?protocol=1`,
+                        : 'https://games.example.test/frame-bootstrap/game/build/index.html?protocol=1',
                   };
             reportFrameFault?.({ frame, page }, 'broken game');
           }
@@ -678,20 +735,18 @@ describe('qa play-check published build', () => {
     }) => {
       const root = tempDir();
       try {
-        if (releaseCheck) vi.useFakeTimers({ toFake: ['Date'] });
-        const buildUrl = `https://games.example.test/d/game/build/${'a'.repeat(43)}/`;
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const artifactUrl = 'https://app.example.test/api/v1/artifacts/bytes/game/build/';
         const env = join(root, 'env');
         mkdirSync(env);
         writeFileSync(
           join(env, 'api.env'),
-          'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\n' +
-            (releaseCheck ? 'OGM_INTERNAL_TOKEN=fixture\nOGM_API_PORT=1234\n' : ''),
+          'OGM_APP_ORIGIN=https://app.example.test\nOGM_GAMES_ORIGIN=https://games.example.test\nOGM_API_PORT=4300\nOGM_INTERNAL_TOKEN=internal\n',
         );
         writeFileSync(join(env, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=value\n');
         vi.stubGlobal(
           'fetch',
           vi.fn(async (url: URL | string) => {
-            if (String(url).endsWith('/access')) return Response.json({ url: buildUrl });
             if (String(url).endsWith('/release-design?rev=17')) return Response.json({ designRev: 17, doc: {} });
             return Response.json({
               playArea: { tap: tapTimeout ? 'Play' : '', ...(declared ? { directToPlay: true } : {}) },
@@ -747,12 +802,18 @@ describe('qa play-check published build', () => {
         });
         let onResponse: ((response: unknown) => void) | undefined;
         let onPageError: ((error: Error) => void) | undefined;
+        const shellFrame = {};
         const goto = vi.fn(() => {
           if (pageError || (firstPageError && contextCount === 1)) onPageError?.(new Error('broken game'));
           if (failedRequest)
             onResponse?.({
               status: () => 503,
-              request: () => ({ url: () => `${buildUrl}assets/sound.ogg` }),
+              request: () => ({
+                url: () => `${artifactUrl}assets/sound.ogg`,
+                method: () => 'GET',
+                frame: () => shellFrame,
+                headers: () => ({ 'x-ogm-artifact-request': '1' }),
+              }),
             });
         });
         const gameplayTap = vi.fn();
@@ -763,6 +824,7 @@ describe('qa play-check published build', () => {
           let budgetProbes = 0;
           let moveStickVisible = !!stickOnly && stickWait !== 'delayed';
           const page = {
+            mainFrame: () => shellFrame,
             route: vi.fn(),
             on: vi.fn((event: string, handler: (payload: unknown) => void) => {
               if (event === 'pageerror') onPageError = handler;
@@ -771,10 +833,10 @@ describe('qa play-check published build', () => {
             off: vi.fn(),
             goto,
             waitForFunction: vi.fn(),
-            waitForResponse: vi.fn(async () => ({ ok: () => true })),
+            waitForResponse: vi.fn(async () => ({ status: () => 200 })),
             isClosed: () => false,
             waitForTimeout: vi.fn((ms: number) => {
-              if (releaseCheck) vi.setSystemTime(Date.now() + ms);
+              vi.setSystemTime(Date.now() + ms);
             }),
             evaluate: vi.fn(async (evaluate: () => unknown) => {
               if (evaluate.name === 'waitForFrameBudget') {

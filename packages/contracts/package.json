@@ -32,7 +32,13 @@
     },
     "./schemas/*": "./schemas/*",
     "./fixtures/*": "./fixtures/*",
-    "./scenery": "./dist/scenery.js"
+    "./scenery": "./dist/scenery.js",
+    "./index": null,
+    "./binary": null,
+    "./*.generated": null,
+    "./bin/*": null,
+    "./internal/*": null,
+    "./*": "./dist/*.js"
   },
   "bin": {
     "validate-cards": "bin/validate-cards.mjs"

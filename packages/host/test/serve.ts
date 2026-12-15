@@ -1,6 +1,6 @@
-import { createServer, type ServerResponse } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname } from 'node:path';
+import { html, file } from './server-files.js';
+import { servePointerApp, servePointerGame } from './pointer-routes.js';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -12,35 +12,10 @@ const sharedBlobPath = `/a/${'a'.repeat(64)}.glb`;
 const requestCounts = new Map<string, number>();
 let offlineRelease = 'b1';
 
-function html(response: ServerResponse, body: string): void {
-  response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  response.end(body);
-}
-
-async function file(response: ServerResponse, path: string, headers: Record<string, string> = {}): Promise<void> {
-  const body = await readFile(path);
-  response.writeHead(200, { 'content-type': contentType(path), ...headers });
-  response.end(body);
-}
-
-function contentType(path: string): string {
-  switch (extname(path)) {
-    case '.css':
-      return 'text/css; charset=utf-8';
-    case '.html':
-      return 'text/html; charset=utf-8';
-    case '.js':
-      return 'text/javascript; charset=utf-8';
-    case '.wasm':
-      return 'application/wasm';
-    default:
-      return 'application/octet-stream';
-  }
-}
-
 const app = createServer(async (request, response) => {
   if (request.url === '/health') return response.end('ok');
   if (request.url === '/app.js') return file(response, `${root}/dist/test/app/main.js`);
+  if (servePointerApp(request.url, response, html)) return;
   return html(
     response,
     '<!doctype html><meta charset="utf-8"><style>html,body,#game{margin:0;width:100%;height:100%}</style><div id="game"></div><script type="module" src="/app.js"></script>',
@@ -93,7 +68,6 @@ const game = createServer(async (request, response) => {
   if (path === sharedBlobPath || /^\/g\/cache-game\/[^/]+\/game\.js$/.test(path)) {
     requestCounts.set(path, (requestCounts.get(path) ?? 0) + 1);
   }
-  if (path === '/game.js') return file(response, `${root}/dist/test/stub-game/main.js`);
   if (path === '/d/fixture/draft-1/draft-token/index.html') {
     response.setHeader('Access-Control-Allow-Origin', '*');
     return html(
@@ -112,6 +86,7 @@ const game = createServer(async (request, response) => {
     return response.end('scoped asset');
   }
   if (path === '/g/menu-game/draft-1/game.js') return file(response, `${root}/dist/test/menu-game/main.js`);
+  if (await servePointerGame(path, response, root, html, file)) return;
   if (path === '/g/menu-game/draft-1/index.html') {
     return html(
       response,

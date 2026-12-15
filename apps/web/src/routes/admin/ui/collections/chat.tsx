@@ -1,5 +1,6 @@
 import { GlassAssetChip, GlassChatMessage, GlassComposerCost } from '../../../../components/glass';
 import { CHAT_STEP_ENTRY } from '../canvas-catalogue';
+import { VOICE_LIVE_ENTRY } from '../voice-catalogue';
 import { lib, type Collection } from './shared';
 
 export const CHAT_COLLECTION: Collection = {
@@ -31,11 +32,12 @@ export const CHAT_COLLECTION: Collection = {
       id: 'glass-composer',
       name: 'GlassComposerChrome',
       status: 'preferred',
-      rule: 'Wraps the one aiur composer; never build another composer.',
+      rule: 'App conversations use AiurComposer. Tap the mic to dictate, then select Talk live for two-way voice. Send appears when a draft or file is ready.',
       importLine: lib('GlassComposerChrome'),
       exports: ['GlassComposerChrome'],
       material: 'glass',
     },
+    VOICE_LIVE_ENTRY,
     {
       id: 'glass-composer-cost',
       name: 'GlassComposerCost',

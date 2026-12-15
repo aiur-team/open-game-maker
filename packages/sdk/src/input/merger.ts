@@ -90,8 +90,17 @@ export class InputMerger {
       this.dropped += 1;
       return;
     }
-    if (frame.cancelPending) this.pendingPresses.get(frame.playerIndex)?.delete(frame.source);
-    this.setHeld(frame.playerIndex, frame.source, frame.actions, frame.cancelPending);
+    if (frame.cancelPending) {
+      this.pendingPresses.get(frame.playerIndex)?.delete(frame.source);
+      this.transient.get(frame.playerIndex)?.delete(frame.source);
+    }
+    const { actions, playerIndex, relativeLook, source } = frame;
+    if (source === 'pointer' && relativeLook && typeof actions[relativeLook] === 'object') {
+      const { [relativeLook]: motion, ...held } = actions;
+      if (!frame.cancelPending && motion)
+        this.addTransient(playerIndex, source, { [relativeLook]: motion }, relativeLook);
+      this.setHeld(playerIndex, source, held, frame.cancelPending);
+    } else this.setHeld(playerIndex, source, actions, frame.cancelPending);
   }
 
   setKeyboardMapping(mapping: RigInputMapping['keyboard']): void {
@@ -105,6 +114,10 @@ export class InputMerger {
       return;
     }
     this.addTransient(frame.playerIndex, frame.source, frame.actions);
+  }
+
+  acceptsInjectedFrame(frame: ActionFrame): boolean {
+    return this.validPlayer(frame.playerIndex) && !this.isHeld(frame.playerIndex, frame.source);
   }
 
   discardTransient(): void {
@@ -257,13 +270,18 @@ export class InputMerger {
     this.held.set(playerIndex, bySource);
   }
 
-  private addTransient(playerIndex: number, source: Source, actions: Actions): void {
+  private addTransient(playerIndex: number, source: Source, actions: Actions, relativeLook = 'look'): void {
     if (this.isHeld(playerIndex, source)) return;
     const bySource = this.transient.get(playerIndex) ?? new Map<Source, Actions>();
     const current = bySource.get(source) ?? {};
     for (const [action, value] of Object.entries(actions)) {
       const previous = current[action];
-      if (source === 'pointer' && action === 'look' && typeof previous === 'object' && typeof value === 'object') {
+      if (
+        source === 'pointer' &&
+        action === relativeLook &&
+        typeof previous === 'object' &&
+        typeof value === 'object'
+      ) {
         current[action] = { x: previous.x + value.x, y: previous.y + value.y };
       } else {
         current[action] = structuredClone(value);

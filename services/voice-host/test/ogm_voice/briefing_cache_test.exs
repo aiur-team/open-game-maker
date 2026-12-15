@@ -71,6 +71,16 @@ defmodule OgmVoice.BriefingCacheTest do
     assert BriefingSource.alive?(%{ticket | "daemon" => "nuc"}) == false
   end
 
+  # The Executor thread (#2490) is one per instance owner: its key names the owner, and only a core target reaches it.
+  test "an executor target reads its owner's key" do
+    executor = %{"kind" => "executor", "game_id" => "core", "creator_id" => "u1"}
+    assert :ok = OgmVoice.Cache.put(%{@push | "target_key" => "executor:u1"})
+    assert {:ok, %Briefing{}} = BriefingSource.brief(executor)
+    assert %{id: "executor:u1", kind: :build} = BriefingSource.describe_target(executor)
+    assert {:error, :unavailable} = BriefingSource.brief(%{executor | "creator_id" => "u2"})
+    assert OgmVoice.Target.key(%{executor | "game_id" => "g1"}) == :error
+  end
+
   test "an invalid push is rejected and the previous briefing stays" do
     assert :ok = OgmVoice.Cache.put(@push)
     assert {:error, :invalid_push} = OgmVoice.Cache.put(%{@push | "summary" => 42})

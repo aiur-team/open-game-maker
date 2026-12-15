@@ -93,7 +93,6 @@ export default new Hono().get('/seen', (c) => c.text(seen));
     expect(await (await app.request('/same/ping')).text()).toBe('get');
     expect(await (await app.request('/same/ping', { method: 'POST' })).text()).toBe('post');
   });
-
   it('mounts the shipped contexts', async () => {
     const { mounted } = await makeApp();
     expect(mounted.map(({ prefix }) => prefix)).toEqual([
@@ -110,6 +109,7 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       '/blobs',
       '/api/v1',
       '/api/v1/budget',
+      '/api/v1',
       '/api/v1/jobs',
       '/api/v1',
       '/internal',
@@ -138,6 +138,7 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       '/api/v1',
       '/api/v1/games',
       '/internal/new-game',
+      '/api/v1/new-game/logos',
       '/',
       '/internal/operator',
       '/api/v1',

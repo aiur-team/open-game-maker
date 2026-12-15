@@ -27,8 +27,7 @@
 
 .build-chat-panel-head,
 .build-chat-chat-head,
-.build-chat-queued-actions,
-.build-chat-composer-actions {
+.build-chat-queued-actions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -38,6 +37,25 @@
 .build-chat-chat-head {
   justify-content: space-between;
   margin-bottom: 8px;
+}
+
+.build-chat-chat-head.ogm-pinned-nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Keep the header and tabs above the log while its messages scroll underneath. */
+.build-chat-chat:has(> .build-chat-chat-head) .build-chat-messages {
+  margin-top: -160px;
+  padding-top: 168px;
+  max-height: calc(min(58svh, 620px) + 160px);
+}
+
+.build-chat-tabs,
+.build-chat-paused {
+  position: relative;
+  z-index: 2;
 }
 
 .build-chat-panel h3,
@@ -161,6 +179,10 @@
 }
 
 @media (max-width: 600px) {
+  .build-chat-chat:has(> .build-chat-chat-head) .build-chat-messages {
+    max-height: none;
+  }
+
   .app-chrome:has(.build-chat-dock[data-state='chat']) .studio-logo {
     display: none;
   }

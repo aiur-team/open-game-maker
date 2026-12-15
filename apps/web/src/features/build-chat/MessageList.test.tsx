@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../../app/query';
-import { MessageList } from './MessageList';
+import { Conversation } from './Conversation';
+import { MessageRows } from './MessageList';
 import type { StreamedChatMessage } from './stream';
 
 const base = {
@@ -10,6 +11,14 @@ const base = {
   at: '2026-11-01T09:00:00Z',
   actor: 'agent' as const,
 };
+
+function MessageList({ messages }: { messages: StreamedChatMessage[] }) {
+  return (
+    <Conversation>
+      <MessageRows messages={messages} />
+    </Conversation>
+  );
+}
 
 beforeEach(() => {
   vi.stubGlobal(

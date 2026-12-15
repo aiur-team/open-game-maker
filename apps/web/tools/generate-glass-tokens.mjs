@@ -6,16 +6,23 @@ import { format, resolveConfig } from 'prettier';
 
 const source = new URL('../../../docs/design/ogm-glass/tokens.json', import.meta.url);
 const destination = new URL('../src/glass-tokens.css', import.meta.url);
+const pointerDestination = new URL('../public/glass-pointer-tokens.css', import.meta.url);
 const tokens = JSON.parse(await readFile(source, 'utf8'));
 const properties = [];
 const accentProperties = [];
 const sliderProperties = [];
+const pointerProperties = [];
+const baseValues = new Map();
 function emit(name, value) {
-  const target = String(value).includes('var(--ogm-action-color)')
-    ? accentProperties
-    : String(value).includes('var(--ogm-slider-fill)')
-      ? sliderProperties
-      : properties;
+  baseValues.set(name, String(value));
+  const target =
+    name === 'component-pc-legend-fill'
+      ? pointerProperties
+      : String(value).includes('var(--ogm-action-color)')
+        ? accentProperties
+        : String(value).includes('var(--ogm-slider-fill)')
+          ? sliderProperties
+          : properties;
   target.push(`  --ogm-${name}: ${scaled(name, String(value))};`);
 }
 /* The player's text size (Settings) scales every glass font; 1 keeps the design's pixels. */
@@ -58,15 +65,45 @@ for (const name of ['ease', 'spring']) {
   emit(`motion-${name}`, tokens.motion[name].$value);
   emit(`motion-${name}-duration`, tokens.motion[name].duration);
 }
+/*
+ * Themes (core #2489): dark is the base; a theme overrides base tokens on [data-ogm-theme=<name>], set on <html> by the
+ * Settings toggle or on any subtree (the catalogue shows both modes side by side). A custom property resolves its var()
+ * where it is declared, so the theme block also redeclares every base token that reads another token.
+ */
+const themeBlocks = Object.entries(tokens.themes ?? {}).map(([theme, delta]) => {
+  // Prism uses the light glass materials with a different ground and accent glows.
+  const overrides = theme === 'prism' ? { ...tokens.themes.light, ...delta } : delta;
+  const lines = ['  color-scheme: light;'];
+  for (const [name, value] of Object.entries(overrides)) {
+    if (name.startsWith('$')) continue;
+    if (!baseValues.has(name)) throw new Error(`themes.${theme}.${name} overrides no base token`);
+    lines.push(`  --ogm-${name}: ${scaled(name, String(value))};`);
+  }
+  for (const line of properties) {
+    const name = /^ {2}--ogm-([\w-]+):/.exec(line)[1];
+    if (!(name in overrides) && line.includes('var(--ogm-')) lines.push(line);
+  }
+  return `[data-ogm-theme='${theme}'] {\n${lines.join('\n')}\n}\n`;
+});
 const output = await format(
-  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root {\n${properties.join('\n')}\n}\n` +
+  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
+    themeBlocks.join('') +
     `:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live, .ogm-tone-glassy, .ogm-accent-go, .ogm-accent-create, .ogm-accent-warn, .ogm-accent-info, .ogm-accent-danger, .ogm-accent-live) {\n${accentProperties.join('\n')}\n}\n` +
     `.ogm-glass-slider {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },
 );
-if (process.argv.includes('--check')) {
-  if ((await readFile(destination, 'utf8').catch(() => '')) !== output) {
-    console.error(`${fileURLToPath(destination)} is stale; run node apps/web/tools/generate-glass-tokens.mjs`);
-    process.exitCode = 1;
-  }
-} else await writeFile(destination, output);
+const pointerOutput = await format(
+  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root {\n${pointerProperties.join('\n')}\n}\n`,
+  { ...(await resolveConfig(fileURLToPath(pointerDestination))), parser: 'css' },
+);
+for (const [path, content] of [
+  [destination, output],
+  [pointerDestination, pointerOutput],
+]) {
+  if (process.argv.includes('--check')) {
+    if ((await readFile(path, 'utf8').catch(() => '')) !== content) {
+      console.error(`${fileURLToPath(path)} is stale; run node apps/web/tools/generate-glass-tokens.mjs`);
+      process.exitCode = 1;
+    }
+  } else await writeFile(path, content);
+}

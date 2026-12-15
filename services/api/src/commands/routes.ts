@@ -118,9 +118,8 @@ export default new Hono<ApiBindings>()
     return c.json({ games });
   })
   .get('/games/:gameId/commands', async (c) => {
-    requireCommandOwner(c);
+    const principal = requireCommandOwner(c);
     const game = authorizedReviewGame(c);
-    const principal = requirePrincipal(c, ['user']);
     // A product question waits for a voice session (#612); the game's inbox shows the decisions only.
     const page = await listGameCommandPage(c.get('deps'), game, principal);
     await logReviewFeedRefresh(

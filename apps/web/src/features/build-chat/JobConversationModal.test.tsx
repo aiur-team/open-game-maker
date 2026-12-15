@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   jobs: [] as Array<{
     id: string;
     gameId: string;
+    branchId: string;
     creatorId?: string;
     aiurIssueNumber: number | null;
     state: MemberJob['state'];
@@ -25,7 +26,8 @@ const state = vi.hoisted(() => ({
   }>,
 }));
 
-vi.mock('./jobs', () => ({
+vi.mock('./jobs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./jobs')>()),
   useMyJobs: () => ({ jobs: state.jobs, active: state.jobs, games: [] }),
   isTerminal: (status: MemberJob['state']) => status === 'done',
   myJobsQueryKey: ['build-chat', 'jobs'],
@@ -62,6 +64,7 @@ beforeEach(() => {
     {
       id: 'j_1',
       gameId: 'g_1',
+      branchId: 'main',
       aiurIssueNumber: 478,
       state: 'running',
       plan: { title: 'Moon gate' },
@@ -76,13 +79,16 @@ beforeEach(() => {
         method: init?.method ?? 'GET',
         body: init?.body === undefined ? undefined : JSON.parse(String(init.body)),
       });
-      return new Response(
-        JSON.stringify(String(input).endsWith('/model-settings') ? state.modelSettings : { status: 'answered' }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        },
-      );
+      const url = String(input);
+      const body = url.endsWith('/jobs')
+        ? { jobId: 'j_new', state: 'admitted' }
+        : url.endsWith('/model-settings')
+          ? state.modelSettings
+          : { status: 'answered' };
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
     }),
   );
 });
@@ -103,8 +109,29 @@ describe('JobConversationModal', () => {
   it('opens the job conversation with the aiur composer', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    expect(screen.getByRole('dialog', { name: 'Moon gate' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Main version · Moon gate' })).toBeVisible();
     expect(document.querySelector('aiur-composer')).not.toBeNull();
+  });
+
+  it('identifies the main destination before starting a follow-up from a finished build dialog', async () => {
+    state.jobs = [{ ...state.jobs[0]!, state: 'done' }];
+    useConversation.getState().open('j_1');
+    renderModal();
+
+    const title = 'Main version · Moon gate';
+    const dialog = screen.getByRole('dialog', { name: title });
+    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+    expect(screen.getByRole('region', { name: `${title} build chat` })).toBeInTheDocument();
+    const composer = dialog.querySelector<AiurComposer>('aiur-composer')!;
+    await act(async () => {
+      await composer.onSend!('Add a second gate', []);
+    });
+
+    expect(calls).toContainEqual({
+      url: '/api/v1/jobs',
+      method: 'POST',
+      body: expect.objectContaining({ gameId: 'g_1', branchId: 'main', kind: 'feature' }),
+    });
   });
 
   it('opens truthful per-chat settings over the fallback and presents only verified daemon configuration', async () => {
@@ -246,9 +273,10 @@ describe('JobConversationModal', () => {
   it('draws the conversation as a glass dialog with an orb close and segmented tabs (core 2423)', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    expect(screen.getByRole('dialog', { name: 'Moon gate' })).toHaveClass('ogm-glass-sheet', 'conversation-dialog');
+    const dialog = screen.getByRole('dialog', { name: 'Main version · Moon gate' });
+    expect(dialog).toHaveClass('ogm-glass-sheet', 'conversation-dialog');
     // The studio menu treats this backdrop as inside it, so a press in the conversation never closes the menu.
-    expect(screen.getByRole('dialog', { name: 'Moon gate' }).parentElement).toHaveClass('job-conversation-backdrop');
+    expect(dialog.parentElement).toHaveClass('job-conversation-backdrop');
     expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-orb');
     const tabs = screen.getByRole('group', { name: 'Conversation' });
     expect(tabs).toHaveClass('ogm-glass-segmented');
@@ -316,7 +344,7 @@ describe('JobConversationModal', () => {
   it('closes on Escape and on the close button', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Moon gate' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Main version · Moon gate' }), { key: 'Escape' });
     expect(useConversation.getState().jobId).toBeUndefined();
   });
 

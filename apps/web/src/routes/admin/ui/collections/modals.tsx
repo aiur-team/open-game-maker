@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Icon } from '../../../../components/Icon';
 import { GlassButton, GlassDialog, GlassMenu, GlassMenuItem, GlassSheet, GlassTag } from '../../../../components/glass';
+import { SaveSheetDemo } from '../SaveSheetDemo';
 import { lib, Row, type Collection } from './shared';
 
 function DialogDemo() {
@@ -55,6 +56,16 @@ export const MODALS_COLLECTION: Collection = {
           </GlassSheet>
         </div>
       ),
+    },
+    {
+      id: 'glass-save-slots',
+      name: 'GlassSaveSheet + GlassSaveSlot + GlassSaveHistory',
+      status: 'use',
+      rule: 'Show the current save slots over a playing game. A slot opens its current save and earlier revisions.',
+      importLine: lib('GlassSaveSheet', 'GlassSaveSlot', 'GlassSaveHistory'),
+      exports: ['GlassSaveSheet', 'GlassSaveSlot', 'GlassSaveHistory'],
+      material: 'glass',
+      demo: () => <SaveSheetDemo />,
     },
     {
       id: 'glass-menu',

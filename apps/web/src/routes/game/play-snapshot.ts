@@ -33,18 +33,12 @@ export function failSnapshotOpen(id: string): void {
  * player's auto save. A payload one schema older goes through the game's `migrate`; anything else the SDK refuses and
  * the player is told the snapshot cannot open on this build.
  */
-export function snapshotRestoreOptions(
-  gameId: string,
-  snapshotId: string,
-  buildId: string,
-  onRestored?: () => void,
-  continuation?: SaveData<unknown>,
-) {
+export function snapshotRestoreOptions(gameId: string, snapshotId: string, buildId: string, onRestored?: () => void) {
   return {
     startupRestore: async (): Promise<SaveData<unknown>> => {
       const snapshot = await getPlaySnapshot(gameId, snapshotId);
       if (snapshot.buildId !== buildId) throw new Error('snapshot_build_mismatch');
-      return continuation ?? snapshot.save;
+      return snapshot.save;
     },
     failStartupOnRestoreError: true,
     onStartupRestored: onRestored,
@@ -63,6 +57,8 @@ export async function captureSnapshot(input: {
   gameId: string;
   buildId: string;
   name: string;
+  omitThumbnail?: boolean;
+  signal?: AbortSignal;
   capture(): Promise<SaveData<unknown>>;
   sourceSnapshotId?: string;
   editorDesign?: DesignSnapshot;
@@ -70,7 +66,9 @@ export async function captureSnapshot(input: {
   snapshotPermit?: string;
   origin?: string;
 }): Promise<string> {
-  const save = await input.capture();
+  const save = { ...(await input.capture()) };
+  input.signal?.throwIfAborted();
+  if (input.omitThumbnail) delete save.thumbnail;
   const snapshot = await createPlaySnapshot(input.gameId, {
     buildId: input.buildId,
     name: input.name.trim().slice(0, 80) || 'Snapshot',

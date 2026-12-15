@@ -29,8 +29,8 @@ function due(path) {
   }
   return !(Date.parse(/^OGM_QA_SESSION_EXPIRES=(.*)$/mu.exec(text)?.[1]) - Date.now() > 86_400_000);
 }
-async function save(role) {
-  const name = role === 'qa' ? 'owner' : role;
+// The owner leg's file (catalogue check, `gm qa health-check --role owner`) holds the admin account's session.
+async function save(role, name = role) {
   const path = join(envDir, `qa-health-${name}.env`);
   if (renew && !due(path)) return;
   const email = `qa-health-${role}@${host}`;
@@ -50,15 +50,16 @@ async function save(role) {
   console.log(`Provisioned ${name}`);
 }
 let failed = false;
-async function attempt(role) {
+async function attempt(role, name) {
   try {
-    await save(role);
+    await save(role, name);
   } catch (error) {
     failed = true;
     const status = /\(HTTP \d{3}\)/u.exec(error instanceof Error ? error.message : '')?.[0] ?? '(request failed)';
-    console.error(`Could not provision ${role} ${status}`);
+    console.error(`Could not provision ${name ?? role} ${status}`);
   }
 }
-// One account of each type (Kevin 2026-12-09: player, maker, admin; no families), plus the QA owner.
-for (const role of ['qa', 'player', 'maker', 'admin']) await attempt(role);
+// The three fixed QA accounts, one of each type (#2953).
+for (const role of ['player', 'maker', 'admin']) await attempt(role);
+await attempt('admin', 'owner');
 if (failed) process.exitCode = 1;

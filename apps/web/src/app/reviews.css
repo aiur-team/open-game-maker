@@ -38,8 +38,9 @@
 }
 
 .studio-reviews-page header {
-  position: relative;
-  z-index: 1;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 12px;

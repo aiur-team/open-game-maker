@@ -1264,7 +1264,6 @@ export const command: GmCommand = {
             { kind: 'build', ref: buildId, ...(review.scenario ? { scenario: review.scenario } : {}) },
           ];
           let clipStatus: 'captured' | 'unchecked' = 'unchecked';
-          const gamesOrigin = env.OGM_GAMES_ORIGIN?.replace(/\/+$/, '');
           const captureDir = join(workRoot, `${facts.slug}.review-${buildId}`);
           const uploadMedia = async (path: string, mime: 'video/mp4' | 'image/png') => {
             try {
@@ -1284,20 +1283,8 @@ export const command: GmCommand = {
               return null;
             }
           };
-          if (gamesOrigin && !awaitingRelease) {
+          if (!awaitingRelease) {
             try {
-              const access = await request(
-                `${api}/internal/operator/games/${encodeURIComponent(facts.slug)}/builds/${encodeURIComponent(buildId)}/access`,
-                {
-                  method: 'POST',
-                  headers: { 'x-ogm-internal': token },
-                  signal: AbortSignal.timeout(20_000),
-                },
-              );
-              const accessBody = access.status === 200 ? (JSON.parse(access.body) as { url?: unknown }) : {};
-              if (typeof accessBody.url !== 'string') throw new Error('draft access unavailable for prototype capture');
-              const url = accessBody.url;
-              const coreRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
               const qaExecutable = ctx.env?.OGM_QA_GM === 'true' ? 'true' : process.execPath;
               const qaArgs =
                 qaExecutable === 'true'
@@ -1311,8 +1298,8 @@ export const command: GmCommand = {
                       '--review-clip',
                       '--timeout',
                       '570',
-                      '--url',
-                      url,
+                      '--dist',
+                      productionSnapshot,
                       '--out',
                       captureDir,
                     ];
@@ -1368,8 +1355,7 @@ export const command: GmCommand = {
               ctx.err(`prototype playtest capture failed: ${reason}`);
               publishAttention ||= `Prototype playtest capture failed for ${facts.slug} (${reason.slice(0, 200)}); fallback media will be used.`;
             }
-          } else if (!awaitingRelease)
-            publishAttention ||= 'The games origin is unavailable; published prototype capture was skipped.';
+          }
           if (!awaitingRelease && media.length === 1 && ctx.env?.OGM_QA_GM !== 'true')
             publishAttention ||= `Prototype capture media could not be attached for ${facts.slug}; the playable build is attached without a clip or still.`;
           const bounded = (items: string[], label: string): string[] => {

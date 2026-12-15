@@ -2,7 +2,7 @@
 import { stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 
 import {
   buildIndex,
@@ -29,11 +29,11 @@ if (index.errors.length) {
   // The library has no invalid cards (#2126): any skip is a regression, so the build fails after writing the valid ones.
   process.exitCode = 1;
 }
-const output = await writeIndex(root, index);
+const output = await writeIndex(root, index, started);
 process.stdout.write(
   `${index.cards.length} cards, ${index.errors.length} errors, ${carried} preview blob mappings kept -> ${output}\n`,
 );
 // Searches read this persisted snapshot instead of rebuilding the catalogue per call (#1771).
 if (await stat(join(root, 'catalog.json')).catch(() => null)) {
-  process.stdout.write(`catalogue search snapshot -> ${writeCatalogSnapshot(root, await loadCatalog(root, index), index, started)}\n`);
+  process.stdout.write(`catalogue search snapshot -> ${await writeCatalogSnapshot(root, await loadCatalog(root, index), index, started)}\n`);
 }

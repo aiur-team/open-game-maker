@@ -6,7 +6,7 @@
 #
 # usage: ogm-index-freshness <check|rebuild|smoke> [--repo <checkout>] [--root <assets-local>]
 #
-#   check    one line per index older than its builder's last change on main (or missing); exit 1 when any
+#   check    one line per outdated, missing, or incompatible index; exit 1 when any
 #   rebuild  rebuilds the stale indexes in ogm-heavy.slice (one run at a time), then runs smoke; log ends
 #            `exit=<n> index-freshness`
 #   smoke    `gm maps search --maps camp` must return at least one map; exit 1 otherwise
@@ -43,20 +43,28 @@ done
 [[ -n $action ]] || usage
 root=${root:-$repo/assets-local}
 lock=${OGM_INDEX_LOCK:-$HOME/.local/state/ogm/index-rebuild.lock}
+publication_checker=$repo/packages/asset-cards/dist/check-index-publication.js
 
 # index | rebuild step | builder paths. Rebuild order follows the table: the card index's search snapshot reads catalog.json.
+card_builders='packages/asset-cards/src/build.ts packages/asset-cards/src/id-index.ts packages/asset-cards/src/library.ts packages/asset-cards/src/catalog.ts packages/asset-cards/src/catalog-load.ts packages/asset-cards/src/catalog-scope.ts packages/asset-cards/src/catalog-snapshot.ts packages/asset-cards/scripts/build-index.mjs packages/gm-cli/src/commands/packs/index.ts'
 specs=(
   'catalog.json|catalog|scripts/assets/build_catalog.py'
-  'index/cards.index.json|cards|packages/asset-cards/src/build.ts packages/asset-cards/src/catalog.ts packages/asset-cards/src/catalog-snapshot.ts packages/asset-cards/scripts/build-index.mjs'
+  "index/cards.index.json|cards|$card_builders"
+  "index/cards.ids.sqlite|cards|$card_builders"
+  "index/catalog-search.sqlite|cards|$card_builders"
   'index/maps.index.json|maps|packages/asset-cards/src/maps.ts packages/gm-cli/src/commands/maps packages/gm-cli/src/maps scripts/py/maps'
 )
 
 utc() { date -u -d "@$1" +%FT%H:%MZ; }
 
+publication_current() {
+  node "$publication_checker" "$root" "$1"
+}
+
 # Prints "<step> <message>" for each stale index. --first-parent dates a builder change by its merge into main, not
 # by its authoring commit, so a branch written before the last build but merged after it still counts.
 stale() {
-  local spec rel step paths built changed sha
+  local spec rel step paths built changed sha problem
   for spec in "${specs[@]}"; do
     IFS='|' read -r rel step paths <<<"$spec"
     # shellcheck disable=SC2086
@@ -67,8 +75,17 @@ stale() {
       continue
     fi
     built=$(stat -c %Y "$root/$rel")
-    ((built < changed)) &&
+    if ((built < changed)); then
       printf '%s %s built %s is older than its builder change %s %s\n' "$step" "$rel" "$(utc "$built")" "$sha" "$(utc "$changed")"
+    elif [[ $rel == index/*.sqlite && $root/$rel -ot $root/index/cards.index.json ]]; then
+      printf '%s %s predates index/cards.index.json\n' "$step" "$rel"
+    elif [[ $rel == index/catalog-search.sqlite && $root/$rel -ot $root/catalog.json ]]; then
+      printf '%s %s predates catalog.json\n' "$step" "$rel"
+    elif [[ $rel == index/*.sqlite && ! -r $publication_checker ]]; then
+      printf '%s %s publication check needs the @ogm/asset-cards build\n' "$step" "$rel"
+    elif [[ $rel == index/*.sqlite ]] && ! problem=$(publication_current "$rel"); then
+      printf '%s %s %s\n' "$step" "$rel" "${problem:-publication check failed}"
+    fi
   done
 }
 

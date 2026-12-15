@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { Link, MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
@@ -27,14 +27,15 @@ vi.mock('./jobs', async (importOriginal) => ({
   useBudgetUnitLabel: () => 'coins',
   useMyJobs: () => ({ jobs: jobState.jobs }),
 }));
-
 vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),
-  api: (path: string, ...args: unknown[]) => (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
+  // The composer probes live voice on mount; that request stays out of the `api` call counts.
+  api: (path: string, ...args: unknown[]) =>
+    path === '/voice/token'
+      ? Promise.reject(new Error('no voice'))
+      : (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
 }));
-
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
-
 vi.mock('./stream', async (importOriginal) => {
   const original = await importOriginal<typeof import('./stream')>();
   return {
@@ -47,7 +48,6 @@ vi.mock('./stream', async (importOriginal) => {
     ),
   };
 });
-
 beforeEach(() => {
   useDock.getState().reset();
   resetChatAssetDrafts();
@@ -91,7 +91,7 @@ describe('BuildChatDock', () => {
     act(() => useDock.getState().openChat(second.id, [first, second]));
 
     expect(screen.queryByText('Old job message')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Second build' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Main version · Second build' })).toBeInTheDocument();
   });
 
   it('uses the aiur composer in the dock', () => {
@@ -178,6 +178,32 @@ describe('BuildChatDock', () => {
     );
   });
 
+  it('identifies the main edit draft after opening a copy of the same game', async () => {
+    api.mockResolvedValue({ jobId: 'j_new', state: 'admitted' });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/g/g_1?mode=edit']}>
+          <Link to="/g/g_1?v=b_side&mode=edit">Open copy</Link>
+          <BuildChatDock />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    act(() => useDock.getState().startEdit({ gameId: 'g_1', branchId: 'main', title: 'Goblin Cellar' }));
+    const composer = document.querySelector('aiur-composer') as ComposerElement;
+    composer.value = 'Make the door glow';
+
+    fireEvent.click(screen.getByRole('link', { name: 'Open copy' }));
+
+    expect(screen.getByRole('heading', { name: 'Main version · Goblin Cellar' })).toBeInTheDocument();
+    expect(document.querySelector('aiur-composer')).toBe(composer);
+    expect(composer.value).toBe('Make the door glow');
+    await send(composer.value);
+    expect(api).toHaveBeenCalledWith(
+      '/jobs',
+      expect.objectContaining({ json: expect.objectContaining({ branchId: 'main' }) }),
+    );
+  });
+
   it('shows the daily allowance estimate in the card header without sending the draft text', async () => {
     estimateApi.mockResolvedValue(editEstimate([2, 4], 60, false));
     const composer = openEditDraft();
@@ -210,7 +236,7 @@ describe('BuildChatDock', () => {
           <Chat
             draft={{ gameId: 'g_1', branchId: 'main', title: 'Goblin Cellar' }}
             heading={false}
-            useAiurComposer
+            showEditEstimate
             onBack={() => {}}
           />
         </MemoryRouter>
@@ -566,19 +592,56 @@ describe('BuildChatDock', () => {
     expect(estimateApi).not.toHaveBeenCalled();
   });
 
-  it('starts an edit job from the chat of a finished build', async () => {
-    const finished = buildChatJob({ id: 'j_old', state: 'done' });
+  it('identifies the running main build after opening a copy of the same game', async () => {
+    const running = buildChatJob({ gameId: 'g_1', branchId: 'main' });
+    jobState.jobs = [running];
+    api.mockResolvedValue({ id: 'm_1', job_id: running.id, at: '', actor: 'creator', kind: 'text', text: 'Hi' });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/g/g_1?mode=edit']}>
+          <Link to="/g/g_1?v=b_side&mode=edit">Open copy</Link>
+          <BuildChatDock />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    act(() => useDock.getState().toggleList([running]));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(running.plan.title) }));
+    fireEvent.click(screen.getByRole('link', { name: 'Open copy' }));
+
+    expect(screen.getByRole('heading', { name: `Main version · ${running.plan.title}` })).toBeVisible();
+    await send('Hi');
+    expect(api).toHaveBeenCalledWith(`/jobs/${running.id}/chat`, expect.objectContaining({ json: { text: 'Hi' } }));
+    expect(api).not.toHaveBeenCalledWith('/jobs', expect.anything());
+  });
+
+  it('identifies the main version when a finished build chat can start another edit from a copy', async () => {
+    const finished = buildChatJob({ id: 'j_old', gameId: 'g_1', branchId: 'main', state: 'done' });
     jobState.jobs = [finished];
     api.mockResolvedValue({ jobId: 'j_new', state: 'queued' });
-    renderDock();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/g/g_1?mode=edit']}>
+          <Link to="/g/g_1?v=b_side&mode=edit">Open copy</Link>
+          <BuildChatDock />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
 
-    act(() => useDock.getState().openChat(finished.id, [finished]));
+    act(() => useDock.getState().toggleList([finished]));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(finished.plan.title) }));
+    fireEvent.click(screen.getByRole('link', { name: 'Open copy' }));
+
+    const title = `Main version · ${finished.plan.title}`;
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: `${title} build chat` })).toBeInTheDocument();
     await send('Add a second door');
 
     await waitFor(() => expect(chatListeners.has('j_new')).toBe(true));
     expect(api).toHaveBeenCalledWith(
       '/jobs',
-      expect.objectContaining({ json: expect.objectContaining({ gameId: finished.gameId, kind: 'feature' }) }),
+      expect.objectContaining({
+        json: expect.objectContaining({ gameId: finished.gameId, branchId: 'main', kind: 'feature' }),
+      }),
     );
   });
 
@@ -867,6 +930,7 @@ describe('BuildChatDock', () => {
     expect(element).not.toBeNull();
     expect(element).toHaveProperty('scope.conversation', `/api/v1/jobs/${job.id}/chat/messages`);
     expect(element).toHaveProperty('scope.tickets', ['57']);
+    expect(element).toHaveProperty('title', `Main version · ${job.plan.title}`);
     expect(document.querySelector('.build-chat-landscape-list')).not.toBeNull();
   });
 

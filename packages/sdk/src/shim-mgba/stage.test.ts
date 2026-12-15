@@ -17,6 +17,15 @@ const emulatorSource = [
   '    initGameCore(js, wasm, thread) {',
   '        script.src = URL.createObjectURL(new Blob([js], { type: "application/javascript" }));',
   '    }',
+  '    initModule() {',
+  '        window.EJS_Runtime({',
+  '        }).then(module => {',
+  '            this.Module = module;',
+  '        }).catch(e => {',
+  '            console.warn(e);',
+  '            this.startGameError(this.localization("Failed to start game"));',
+  '        });',
+  '    }',
   '    setup() {',
   '        this.addEventListener(this.elements.parent, "keydown keyup", this.keyChange.bind(this));',
   '        this.gamepad = new GamepadHandler();',
@@ -28,6 +37,11 @@ const emulatorSource = [
   '    }',
   '    async start() {',
   '            await this.downloadGamePatch();\n            this.startGame();',
+  '    }',
+  '    startGame() {',
+  '        try {} catch (e) {',
+  '            console.warn("Failed to start game", e);',
+  '        }',
   '    }',
   '}',
 ].join('\n');
@@ -56,6 +70,13 @@ describe('EmulatorJS patches for the OGM host', () => {
     expect(patched).not.toContain('checkForUpdates');
     expect(patched).not.toContain('!window.localStorage || this.config');
     expect(patched).toContain('await window.EJS_beforeStart();\n            this.startGame();');
+  });
+
+  it('forwards synchronous and asynchronous Emscripten startup failures to the shim', () => {
+    const patched = patchEmulator(emulatorSource);
+    expect(patched).toContain('Promise.resolve().then(() => window.EJS_Runtime({');
+    expect(patched).toContain('})).then(module => {');
+    expect(patched).toContain('window.EJS_onRuntimeError?.(e);');
   });
 
   it('keeps saves in memory and unblocks audio, and handles a denied wake lock', () => {

@@ -9,7 +9,7 @@ import { isDesignJob, tryRecordDesignDecision } from '../design-decisions/store.
 import { insertChatRow, listCommands, parseCommand, updateCommand, type StoredCommand } from '../build-chat/store.js';
 import { summaryOf } from '../commands/aiur.js';
 import { creatorAudience } from '../commands/audience.js';
-import { correlate, isTextOnly, pickOf, recommendationOf, statusOf } from './correlate.js';
+import { correlate, isTextOnly, nativeChoiceKind, pickOf, recommendationOf, statusOf } from './correlate.js';
 import type { InboxWriter } from './inbox.js';
 import { createPlannerAnswerSync } from './planner-answers.js';
 
@@ -38,7 +38,6 @@ function nativeCommand(decision: Decision): StoredCommand {
   // fit the inbox title, so the job's title stays.
   const shortSummary = decision.context?.short_summary?.trim();
   const topic = shortSummary && shortSummary.length <= 80 ? shortSummary : undefined;
-  const mediaChoice = /<!-- gm-choice-kind:media -->/i.test(decision.context?.long_context_markdown ?? '');
   return {
     command_id: decision.decision_id,
     decision_id: decision.decision_id,
@@ -53,7 +52,7 @@ function nativeCommand(decision: Decision): StoredCommand {
     ...(audience === undefined ? {} : { audience }),
     ...(summary === undefined ? {} : { summary }),
     ...(isTextOnly(decision) ? { text_only: true as const } : {}),
-    ...(mediaChoice ? { choice_kind: 'media' as const } : {}),
+    choice_kind: nativeChoiceKind(decision),
   };
 }
 

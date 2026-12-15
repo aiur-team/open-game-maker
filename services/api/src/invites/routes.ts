@@ -5,6 +5,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import { actorFromPrincipal } from '../accounts/actor.js';
+import { withoutQaInvitations } from '../auth/qa-accounts.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
@@ -30,7 +31,7 @@ const routes = new Hono<ApiBindings>()
     const query = c.get('deps').db.select().from(schema.invitations);
     const rows =
       actor.platformRole === 'admin' ? query.all() : query.where(eq(schema.invitations.inviterId, actor.userId)).all();
-    return c.json({ invitations: rows.map(invitationResponse) });
+    return c.json({ invitations: withoutQaInvitations(c.get('deps').db, rows).map(invitationResponse) });
   })
   .post('/invites/:token/accept', async (c) => {
     const principal = requirePrincipal(c, ['user']);

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { buildIndex, writeIndex } from '@ogm/asset-cards';
 import { SLOT_MUSIC_PHASE, type CommitOp, type CommitResult, type ControlDecl } from '@ogm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -29,12 +30,13 @@ const gravity = {
   default: 1,
 } as unknown as ControlDecl;
 
-function library(): { root: string; sha256: string } {
+async function library(publish = true): Promise<{ root: string; sha256: string }> {
   const root = mkdtempSync(join(tmpdir(), 'slot-assets-'));
   cpSync(FIXTURE, root, { recursive: true });
   const file = join(root, 'packs/kenney-music-loops/1.1/extracted/Loops/night-patrol.ogg');
   mkdirSync(join(file, '..'), { recursive: true });
   writeFileSync(file, 'night-patrol-bytes');
+  if (publish) await writeIndex(root, await buildIndex(root));
   return { root, sha256: createHash('sha256').update('night-patrol-bytes').digest('hex') };
 }
 
@@ -58,7 +60,7 @@ describe('slot asset ids', () => {
 
 describe('slot asset locker', () => {
   it('sends the library entry gm assets use would write to the commit service', async () => {
-    const { root, sha256 } = library();
+    const { root, sha256 } = await library();
     const client = commitClient({ ok: true, sha: 'commit' });
     const log = vi.fn();
     const lock = createSlotAssetLocker({ assetsRoot: root, commit: () => client, log, today: () => '2026-12-11' });
@@ -82,7 +84,7 @@ describe('slot asset locker', () => {
   });
 
   it('streams a music card in the slot music group and leaves a model at boot', async () => {
-    const { root } = library();
+    const { root } = await library();
     const hero = 't1:kenney-mini-dungeon/character-orc@2.0';
     const file = join(root, 'packs/kenney-mini-dungeon/2.0/extracted/Models/GLB format/character-orc.glb');
     mkdirSync(join(file, '..'), { recursive: true });
@@ -99,7 +101,7 @@ describe('slot asset locker', () => {
   });
 
   it('logs a refusal and keeps asking until the commit service accepts', async () => {
-    const { root } = library();
+    const { root } = await library();
     const client = commitClient({
       ok: false,
       verdict: { allowed: false, reasons: [{ code: 'rights', detail: 'no' }] },
@@ -132,6 +134,7 @@ describe('slot asset locker', () => {
   it('never calls the commit service for an id the catalogue cannot lock', async () => {
     const root = mkdtempSync(join(tmpdir(), 'slot-assets-'));
     cpSync(FIXTURE, root, { recursive: true });
+    await writeIndex(root, await buildIndex(root));
     const client = commitClient({ ok: true, sha: 'commit' });
     const log = vi.fn();
     expect(await createSlotAssetLocker({ assetsRoot: root, commit: () => client, log })('g_1', [TRACK])).toBe(
@@ -148,7 +151,7 @@ describe('slot asset locker', () => {
   });
 
   it('refuses the whole swap when any requested asset cannot be locked', async () => {
-    const { root } = library();
+    const { root } = await library();
     const client = commitClient({ ok: true, sha: 'commit' });
     const log = vi.fn();
     const locked = await createSlotAssetLocker({ assetsRoot: root, commit: () => client, log })('g_1', [
@@ -156,6 +159,47 @@ describe('slot asset locker', () => {
       't1:kenney-music-loops/loops/missing@1.1',
     ]);
     expect(locked).toBe('refused');
+    expect(client.execute).not.toHaveBeenCalled();
+  });
+
+  it('does not build a missing index to lock an asset', async () => {
+    const { root } = await library(false);
+    const client = commitClient({ ok: true, sha: 'commit' });
+    const lock = createSlotAssetLocker({ assetsRoot: root, commit: () => client, log: vi.fn() });
+    expect(await lock('g_1', [TRACK])).toBe('unavailable');
+    expect(client.execute).not.toHaveBeenCalled();
+    expect(existsSync(join(root, 'index', 'cards.index.json'))).toBe(false);
+  });
+
+  it('waits for published rights when a selected collection has changed', async () => {
+    const { root } = await library();
+    rmSync(join(root, 'packs/kenney-music-loops/collection.card.json'));
+    const client = commitClient({ ok: true, sha: 'commit' });
+    const lock = createSlotAssetLocker({ assetsRoot: root, commit: () => client, log: vi.fn() });
+    expect(await lock('g_1', [TRACK])).toBe('unavailable');
+    expect(client.execute).not.toHaveBeenCalled();
+  });
+
+  it('refuses to lock with collection rights revoked between sampling and publication', async () => {
+    const { root } = await library(false);
+    const started = Date.now();
+    const sampled = await buildIndex(root);
+    const collectionPath = join(root, 'packs/kenney-music-loops/collection.card.json');
+    const collection = JSON.parse(readFileSync(collectionPath, 'utf8')) as {
+      rights: { uses: string[]; basis: Array<{ uses: string[] }> };
+    };
+    collection.rights.uses = ['vision-input'];
+    collection.rights.basis[0]!.uses = ['vision-input'];
+    writeFileSync(collectionPath, JSON.stringify(collection));
+    await writeIndex(root, sampled, started);
+
+    const client = commitClient({ ok: true, sha: 'commit' });
+    const lock = createSlotAssetLocker({ assetsRoot: root, commit: () => client, log: vi.fn() });
+    expect(await lock('g_1', [TRACK])).toBe('unavailable');
+    expect(client.execute).not.toHaveBeenCalled();
+
+    await writeIndex(root, await buildIndex(root));
+    expect(await lock('g_1', [TRACK])).toBe('refused');
     expect(client.execute).not.toHaveBeenCalled();
   });
 

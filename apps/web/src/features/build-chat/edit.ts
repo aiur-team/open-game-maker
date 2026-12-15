@@ -4,6 +4,12 @@ import type { EditDraft } from './dock';
 
 export const EDIT_JOB_COMPLEXITY = 2;
 
+export const AGENT_EDITS_REQUIRE_MAIN = 'Agent edits are only available on the main version.';
+
+export function buildChatTitle(branchId: string, title: string): string {
+  return branchId === 'main' ? ['Main version', title].filter(Boolean).join(' · ') : title;
+}
+
 export function editJobRequest(
   target: Pick<EditDraft, 'gameId' | 'branchId'>,
   text: string,

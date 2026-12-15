@@ -16,6 +16,41 @@ describe('glideTiles', () => {
     expect(measureTiles(container).get('g_1')?.top).toBe(150);
     expect(measureCovers(container).get('g_1')?.rect.top).toBe(160);
   });
+
+  it('starts an opening glide at the position of the moving art with its outer pixels clipped', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const container = document.createElement('div');
+    container.innerHTML = `
+      <div data-game-id="g_1"><div data-scroll-parallax>
+        <span class="game-cover-host"><img data-parallax-art></span>
+      </div></div>`;
+    const wrapper = container.querySelector('[data-scroll-parallax]')!;
+    const cell = container.querySelector('[data-game-id]')!;
+    const host = container.querySelector<HTMLElement>('.game-cover-host')!;
+    const art = container.querySelector('img')!;
+    cell.getBoundingClientRect = () => new DOMRect(0, 0, 300, 200);
+    host.getBoundingClientRect = () => new DOMRect(10, 40, 200, 100);
+    art.getBoundingClientRect = () => new DOMRect(0, 30, 220, 125);
+    const before = measureTiles(container);
+    const cover = measureCovers(container).get('g_1')!;
+    expect(cover.rect).toMatchObject({ left: 0, top: 30, width: 220, height: 125 });
+
+    wrapper.removeAttribute('data-scroll-parallax');
+    expect(measureCovers(container).get('g_1')?.rect).toMatchObject({ left: 10, top: 40, width: 200, height: 100 });
+    host.animate = vi.fn();
+    glideCover(container, before, cover);
+    expect(host.animate).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ clipPath: 'inset(8.00% 4.55% 12.00% 4.55%)' }),
+        expect.objectContaining({ clipPath: 'inset(0)' }),
+      ],
+      expect.anything(),
+    );
+
+    host.getAnimations = () => [{} as Animation];
+    host.style.clipPath = 'inset(4%)';
+    expect(measureCovers(container).get('g_1')?.clipPath).toBe('inset(4%)');
+  });
   it('animates position and size changes in both directions', () => {
     vi.stubGlobal(
       'matchMedia',

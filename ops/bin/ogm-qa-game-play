@@ -8,7 +8,7 @@ production shell at 390x844 and 844x390 with the QA session, the bridge handshak
 one input that must change the frame. One game at a time; each orientation has a load-adjusted wall-time budget capped at 340 s. A game that
 fails is played once more and fails only if both plays fail: a loaded host can miss one boot, a broken game misses both.
 
-First, every app domain (OGM_PUBLIC_APP_ORIGIN, then each OGM_APP_ALIAS_ORIGINS entry, in web.env) frames the first
+First, the QA app origin (ogm-qa-origin: the tailnet preview, never the public Netlify domains, #2999) frames the first
 game's build in WebKit (`gm qa frame-check`, #1297): a domain the games host's frame-ancestors does not allow showed Try
 again in every game on an iPhone, and an alias must redirect to the app origin. A failing frame check is run once more,
 like a play; a missing web.env origin or OGM_GAMES_ORIGIN fails it, and only an instance with no tested build skips it.
@@ -19,7 +19,7 @@ usage: ogm-qa-game-play [--db <ogm.sqlite3>] [--game <slug> [--build <id>]] [--r
                         [--frames-only | --release-check --release-rev <rev>]
   --game         play only this game (the publish hook passes the game it published)
   --build        play this build of that game instead of its live build
-  --release-check  verify one exact build using an operator grant; requires --game and --build
+  --release-check  verify one exact build in the signed-in QA app; requires --game and --build
   --release-rev    main design revision to verify with --release-check
   --attention    append one line per failing game: its failures, bridge trace, play-check.json and stills
   --frames-only  run only the frame check (web deploys)
@@ -49,7 +49,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -80,10 +80,6 @@ def clean(text, limit=300):
 HOST_PROBLEM = 75
 
 
-class HostProblem(RuntimeError):
-    """The internal API stayed down through every retry: the host's problem, never a game's."""
-
-
 def wait_for_api(api):
     """True once the API answers /healthz; a check that starts mid-restart waits instead of failing every game."""
     port = api.get('OGM_API_PORT')
@@ -103,35 +99,9 @@ def wait_for_api(api):
         time.sleep(5)
 
 
-def scoped_url(api, games, game_id, build_id):
-    port, token = api.get('OGM_API_PORT'), api.get('OGM_INTERNAL_TOKEN')
-    if not port or not port.isdigit() or not token:
-        return f'{games}/g/{quote(game_id, safe="")}/{quote(build_id, safe="")}/'
-    request = urllib.request.Request(
-        f'http://127.0.0.1:{port}/internal/operator/games/{quote(game_id, safe="")}/builds/{quote(build_id, safe="")}/access',
-        data=b'', headers={'x-ogm-internal': token}, method='POST')
-    # The same backoff as `gm qa play-check` (2 s, 5 s, 15 s): a loaded or restarting API drops a call for a while.
-    for wait in (2, 5, 15, None):
-        try:
-            with urllib.request.urlopen(request, timeout=20) as response:
-                url = json.load(response)['url']
-            actual, expected = urlsplit(url), urlsplit(games)
-            if (actual.scheme, actual.netloc) != (expected.scheme, expected.netloc):
-                raise ValueError('unexpected games origin')
-            return url
-        except urllib.error.HTTPError as error:
-            # A refusal (bad token, missing route) will not heal by waiting; a busy or restarting API may.
-            if not (error.code in (408, 429) or error.code >= 500):
-                raise RuntimeError(f'scoped build access refused: HTTP {error.code}') from error
-            if wait is None:
-                raise HostProblem('check/host problem: scoped build access unavailable') from error
-            time.sleep(wait)
-        except OSError as error:
-            if wait is None:
-                raise HostProblem('check/host problem: scoped build access unavailable') from error
-            time.sleep(wait)
-        except (ValueError, KeyError, TypeError) as error:
-            raise RuntimeError('scoped build access returned an unexpected answer') from error
+def scoped_url(_api, games, game_id, build_id):
+    """An app-shell build locator; it contains no grant and does not authorize bytes."""
+    return f'{games}/g/{quote(game_id, safe="")}/{quote(build_id, safe="")}/'
 
 
 def trace_line(report):
@@ -396,11 +366,11 @@ def play_with_retry(gm, repo, game_id, slug, build_id, out, release_rev, attenti
 
 
 def app_origins(env_dir):
-    """The app domains a player can open: the public app origin first, then every alias that redirects to it."""
-    web = env_file(os.path.join(env_dir, 'web.env'))
-    canonical = web.get('OGM_PUBLIC_APP_ORIGIN', '').rstrip('/')
-    aliases = [origin.rstrip('/') for origin in web.get('OGM_APP_ALIAS_ORIGINS', '').split()]
-    return [canonical, *aliases] if canonical else []
+    """The app origin the checks open: the QA origin (ops/bin/ogm-qa-origin, the tailnet preview). Automated QA never
+    opens the public Netlify domains or their aliases (#2999: its traffic used up the Netlify credits, 2026-12-14)."""
+    found = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ogm-qa-origin')],
+                           capture_output=True, text=True, env={**os.environ, 'OGM_ENV_DIR': env_dir})
+    return [found.stdout.strip().rstrip('/')] if found.returncode == 0 and found.stdout.strip() else []
 
 
 def frame_check(gm, repo, frame_url, apps):
@@ -553,22 +523,13 @@ def main(argv):
         print('frames: not checked (no tested build yet)')
     elif framed and not (apps and games):
         host = HOST_PROBLEM
-        line = 'frames: not checked: OGM_PUBLIC_APP_ORIGIN in web.env or OGM_GAMES_ORIGIN in api.env is missing'
+        line = 'frames: not checked: no QA app origin (web.env OGM_WEB_PREVIEW_ORIGIN) or OGM_GAMES_ORIGIN in api.env'
         print(line)
         if attention:
             with open(attention, 'a') as handle:
                 handle.write(f'{stamp()} qa-frame-check incomplete: {line}\n')
     elif framed:
-        try:
-            frame_url = scoped_url(api, games, framed[0], framed[2])
-        except HostProblem as error:
-            print(f'frames {framed[1]} {framed[2]}: {error}, not a game failure')
-            print(f'exit={HOST_PROBLEM} qa-game-play')
-            return HOST_PROBLEM
-        except RuntimeError as error:
-            print(f'frames {framed[1]} {framed[2]}: {error}, not a game failure')
-            print(f'exit={HOST_PROBLEM} qa-game-play')
-            return HOST_PROBLEM
+        frame_url = scoped_url(api, games, framed[0], framed[2])
         code, output = frame_check(gm, repo, frame_url, apps)
         first_code = code
         if code != 0:

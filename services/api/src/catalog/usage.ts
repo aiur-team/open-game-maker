@@ -1,11 +1,13 @@
 import { cardById, isAtlasSpriteId, toCatalogAsset, type CatalogAsset, type CatalogIndex } from '@ogm/asset-cards';
 
+import type { CatalogSource } from './cache.js';
+
 type PackUsage = { all: Set<string>; authored: Set<string> };
 const cached = new WeakMap<CatalogIndex, { source: CatalogIndex['usedIn']; packs: Map<string, PackUsage> }>();
 
 /** Count distinct games across the requested usable packs, including lazily indexed atlas sprites. */
 export function catalogueUsageCount(
-  index: CatalogIndex,
+  index: CatalogSource,
   packIds: ReadonlySet<string>,
   allowAiGenerated: boolean,
 ): number {
@@ -23,7 +25,7 @@ export function catalogueUsageCount(
   return games.size;
 }
 
-function indexUsage(index: CatalogIndex): Map<string, PackUsage> {
+function indexUsage(index: CatalogSource): Map<string, PackUsage> {
   const usage = new Map<string, PackUsage>();
   const add = (asset: CatalogAsset) => {
     if (asset.cardType === 'collection' || !asset.usedIn.length || !asset.rights.uses.includes('in-game')) return;
@@ -34,7 +36,14 @@ function indexUsage(index: CatalogIndex): Map<string, PackUsage> {
     }
     usage.set(asset.pack.id, pack);
   };
-  for (const asset of index.assets) add(asset);
+  if (index.snapshot) {
+    for (const id of index.usedIn?.keys() ?? []) {
+      const asset = index.snapshot.asset(id);
+      if (asset) add(asset);
+    }
+  } else {
+    for (const asset of index.assets) add(asset);
+  }
   const atlasPack = index.packs.find((pack) => pack.id === 'angais-pixel-art-atlas');
   if (index.atlas && atlasPack) {
     for (const [id, usedIn] of index.usedIn ?? []) {

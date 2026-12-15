@@ -136,26 +136,30 @@ script must use the default `dist` directory. Release numbers can skip after a f
 tag cannot block the next release.
 
 After a successful publish, `gm publish` checks merged PRs since the last reviewed build and posts one prototype review
-for creator-visible changes. It captures the hosted build with `gm qa playtest --all-modes`; when capture fails, it
-posts any stills that were produced and marks the clip unchecked. A missing `## Prototype review` section posts the
+for creator-visible changes. It captures the uploaded production snapshot with `gm qa playtest --all-modes --dist`.
+When capture fails, it posts any stills that were produced and marks the clip unchecked. A missing `## Prototype review` section posts the
 play link with “Limitations not stated” and reports the merged PRs that need review notes. If every PR says
 `Prototype review: none`, no round is posted. The review links to the published build and carries current works,
 limitations and eligible decision ids. When the merged PRs' Play links name a `scenario=`, the latest one rides on the
 build, and the review card embeds that slice (`/g/<gameId>/play?build=<buildId>&scenario=<name>`) to play in place.
 
-The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link and `OGM_GAMES_ORIGIN` for scoped capture. Set
-`OGM_PUBLISH_BUILD_TIMEOUT_MS` in that file to change the production build deadline in milliseconds; it defaults to
-1,800,000 (30 minutes). A timed-out build reports its deadline directly and is not reported as missing `dist/` output.
+The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link. Set `OGM_PUBLISH_BUILD_TIMEOUT_MS` in that
+file to change the production build deadline. It defaults to 1,800,000 milliseconds (30 minutes). A timed-out build
+reports its deadline directly.
 
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
 
-For a review relay, add `--require-qa` to verify that the private storage state belongs to an operator-provisioned account with the read-only `qa` platform role. For a live preview that the QA role cannot access, `--require-session` verifies an already-authorized account instead. Any supplied storage state is checked for an active session, even without either flag; omit it for an anonymous check. The check fails closed if the required session is missing or expired, and reports access denial, a missing Play button and missing frame evidence separately. It does not grant access or change game visibility.
+For a review relay, add `--require-session` to verify that the private storage state belongs to a signed-in account that can open the link; the review page uses the fixed QA admin's. `--require-qa` also demands the read-only `qa` platform role, which no account can be given any more. Any supplied storage state is checked for an active session, even without either flag; omit it for an anonymous check. The check fails closed if the required session is missing or expired, and reports access denial, a missing Play button and missing frame evidence separately. It does not grant access or change game visibility.
 
 For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks ticket details, review reads and decoded media,
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
+
+`gm qa voice-e2e --target build|executor` checks voice in the deployed app. The default `build` target exercises New Game
+and ticket chat. The `executor` target exercises text, dictation and live voice in the pinned chat with an isolated
+owner session. See [voice QA setup](../ops/runbook.md#check-voice-on-prod) for the required session and fixtures.
 
 The post-publish check runs through `ops/bin/ogm-qa-review-hook`; it also plays the published game in the production
 shell with `gm qa play-check <game id> <build id> --out <dir>` in iPhone-size WebKit (first frame, first tap path, one input, and a 60-second crash watch; see the ops

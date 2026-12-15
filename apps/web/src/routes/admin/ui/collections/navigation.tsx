@@ -1,5 +1,8 @@
 import { Icon } from '../../../../components/Icon';
-import { GlassOrb, GlassRow, GlassTag } from '../../../../components/glass';
+import { GlassOrb } from '../../../../components/glass';
+import { USER_LIST_ENTRY } from '../canvas-catalogue';
+import { GLASS_ROW_ENTRY, PINNED_NAV_ENTRY } from '../navigation-catalogue';
+import { POINTER_ENTRY } from '../pointer-catalogue';
 import { lib, SegmentedDemo, type Collection } from './shared';
 
 export const NAVIGATION_COLLECTION: Collection = {
@@ -7,31 +10,9 @@ export const NAVIGATION_COLLECTION: Collection = {
   title: 'Navigation and lists',
   rule: 'Back is a GlassOrb top left on every screen but title and live play; sections switch with GlassSegmented; list items are GlassRow.',
   entries: [
-    {
-      id: 'glass-row',
-      name: 'GlassRow',
-      status: 'preferred',
-      rule: 'A row in a list (settings, users, versions). Use the card material for a rimmed guide or file row.',
-      importLine: lib('GlassRow'),
-      exports: ['GlassRow'],
-      material: 'glass',
-      demo: () => (
-        <div className="ui-demo-stack">
-          <GlassRow>
-            <span>Music</span>
-            <GlassTag>On</GlassTag>
-          </GlassRow>
-          <GlassRow>
-            <span>Effects</span>
-            <GlassTag>Off</GlassTag>
-          </GlassRow>
-          <GlassRow material="card">
-            <Icon name="download" />
-            <span>ogm-deck-install.desktop</span>
-          </GlassRow>
-        </div>
-      ),
-    },
+    PINNED_NAV_ENTRY,
+    GLASS_ROW_ENTRY,
+    USER_LIST_ENTRY,
     {
       id: 'glass-tabs',
       name: 'GlassSegmented as tabs',
@@ -61,5 +42,6 @@ export const NAVIGATION_COLLECTION: Collection = {
         </div>
       ),
     },
+    POINTER_ENTRY,
   ],
 };

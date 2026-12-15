@@ -17,7 +17,6 @@ import type { Round } from './RoundReviews';
 export type Preview = {
   ticket: string;
   buildId: string;
-  accessId: string;
   createdAt: string;
   pendingMessage?: string;
   title?: string;
@@ -29,7 +28,7 @@ export function usePreviews(gameId: string) {
   return useQuery({
     queryKey: key(gameId),
     queryFn: () => api<{ previews: Preview[] }>(`/games/${encodeURIComponent(gameId)}/previews`),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
 }
@@ -139,7 +138,7 @@ export function PreviewCard({
       api<{ status: 'open' | 'pending' | 'sent'; nextPhase?: { phase: string; ticket: string }; newRound?: boolean }>(
         `/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(roundId!)}/status`,
       ),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
   useEffect(() => {
@@ -150,8 +149,10 @@ export function PreviewCard({
       container: container.current,
       gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
       gameId,
-      buildId: preview.accessId,
+      buildId: preview.buildId,
+      authenticatedAssets: true,
       preview: true,
+      previewTicket: preview.ticket,
       mode: 'play',
       design: design.data,
       onState: (state) => {
@@ -160,7 +161,7 @@ export function PreviewCard({
       },
     });
     return () => frame.dispose();
-  }, [design.data, gameId, preview.accessId, swipeControls, gate.checked]);
+  }, [design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
   const content = (
     <>
       <RoundMedia

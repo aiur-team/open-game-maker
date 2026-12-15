@@ -42,6 +42,9 @@ it('drops member invitations and keeps play and room invitations with their gran
       '20261211004418_play_snapshots.sql',
       '20261212122110_devices.sql',
       '20261213020817_snapshot_playable_build.sql',
+      '20261213035613_room_share_codes.sql',
+      '20261213152114_new_game_logos.sql',
+      '20261214154816_fork_offers.sql',
     ]);
 
     expect(sqlite.prepare('SELECT id, kind, game_id, room_id, accepted_by FROM invitations ORDER BY id').all()).toEqual(

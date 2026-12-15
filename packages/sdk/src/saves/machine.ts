@@ -12,6 +12,7 @@ export interface SaveMachine<S> {
   hidden(): void;
   suspend(acknowledge: () => void): void;
   interval(): void;
+  rememberSafe(save: SaveData<S>): void;
   restored(save: SaveData<S>): void;
   migrated(save: SaveData<S>): void;
   savedCloud(): void;
@@ -37,6 +38,9 @@ export function createSaveMachine<S>(options: {
   let disposed = false;
   let lastSafe = options.instance.canSaveNow?.() === false ? undefined : structuredClone(options.instance.serialize());
 
+  const rememberSafe = (save: SaveData<S>) => {
+    lastSafe = structuredClone(save);
+  };
   const transition = (state: SaveState) => {
     currentState = state;
     options.onState?.(state);
@@ -61,10 +65,10 @@ export function createSaveMachine<S>(options: {
           // Leave room for the bridge envelope and do not make a previously valid large save too big.
           if (new TextEncoder().encode(JSON.stringify(pictured)).byteLength < 200_000) save = pictured;
         }
-        lastSafe = structuredClone(save);
+        rememberSafe(save);
       }
     } else {
-      lastSafe = structuredClone(save);
+      rememberSafe(save);
     }
     transition('pending_local');
     const payload = { ...structuredClone(save), reason };
@@ -102,9 +106,10 @@ export function createSaveMachine<S>(options: {
       acknowledge();
     },
     interval: () => write('interval'),
+    rememberSafe,
     restored: (save) => {
       if (options.isSuspended?.()) return;
-      lastSafe = structuredClone(save);
+      rememberSafe(save);
       dirty = false;
     },
     migrated: (save) => write('migration', { supplied: save }),

@@ -443,7 +443,7 @@ describe('applyResolutions', () => {
   });
 });
 
-// core#2340: a variant's offer has no log shared with its original, so the original's side comes from its current doc.
+// core#2340: a fork's offer has no log shared with its original, so the original's side comes from its current doc.
 describe('externalSideDelta', () => {
   it('names only the offered paths the target changed since the source base', () => {
     const base = baseDoc();

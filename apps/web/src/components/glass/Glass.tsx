@@ -7,6 +7,7 @@ import type {
   Ref,
   TextareaHTMLAttributes,
 } from 'react';
+import { Link, type LinkProps } from 'react-router';
 
 import { glassActivation } from './activation';
 import './glass.css';
@@ -19,21 +20,30 @@ const classes = (...items: (string | undefined | false)[]) => items.filter(Boole
 type ButtonProps = ComponentPropsWithRef<'button'> & {
   tone?: Tone;
   size?: Size | 'sheet';
+  /** Size a large button like the default pill on short landscape screens. */
+  compactLandscape?: boolean;
   block?: boolean;
+  /** Set false to keep the fill without the coloured action shadow. */
+  glow?: boolean;
+  /** Keep a disabled danger action visibly red. */
+  retainDanger?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   /** Use the selected tone's border and elevation instead of the default glass rim. */
   rim?: 'glass' | 'tone';
   labelStyle?: 'display' | 'body';
-  /** A pressable card, or an icon pill that becomes round in short landscape viewports. */
-  shape?: 'pill' | 'card' | 'compact-orb';
+  /** Use a pressable card, a labelled portrait still, or an icon pill that rounds in short landscape viewports. */
+  shape?: 'pill' | 'card' | 'screenshot' | 'compact-orb';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
 export function GlassButton({
   tone = 'glass',
   size = 'md',
+  compactLandscape,
   block,
+  glow,
+  retainDanger,
   embedded,
   accent,
   rim = 'glass',
@@ -55,10 +65,13 @@ export function GlassButton({
         'ogm-glass-button',
         `ogm-tone-${tone}`,
         `ogm-size-${size}`,
+        compactLandscape && 'ogm-landscape-compact',
         block && 'ogm-block',
+        glow === false && 'ogm-no-action-glow',
+        retainDanger && 'ogm-retain-danger',
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
-        tone === 'glassy' && accent && `ogm-accent-${accent}`,
+        (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         rim === 'tone' && 'ogm-rim-tone',
         labelStyle === 'body' && 'ogm-button-label-body',
         pressed !== undefined && 'ogm-toggle',
@@ -74,13 +87,23 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   tone?: 'glass' | 'go' | 'create' | 'info' | 'danger' | 'live';
   size?: Size | 'fab';
   badge?: ReactNode;
+  /** Set false to keep the fill without the coloured action shadow. */
+  glow?: boolean;
+  /** A deeper translucent fill keeps glass orbs readable over game artwork. */
+  overArtwork?: boolean;
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
+
+const orbClasses = (tone: NonNullable<OrbProps['tone']>, size: NonNullable<OrbProps['size']>, className?: string) =>
+  classes('ogm-glass-orb', `ogm-tone-${tone}`, `ogm-size-${size}`, className);
+
 export function GlassOrb({
   tone = 'glass',
   size = 'md',
   badge,
+  glow,
+  overArtwork,
   pressed,
   className,
   type = 'button',
@@ -95,12 +118,15 @@ export function GlassOrb({
       {...(pressed === undefined ? {} : { 'aria-pressed': pressed })}
       type={type}
       onClick={glassActivation(props['aria-disabled'], onClick)}
-      className={classes(
-        'ogm-glass-orb',
-        `ogm-tone-${tone}`,
-        `ogm-size-${size}`,
-        pressed !== undefined && 'ogm-toggle',
-        className,
+      className={orbClasses(
+        tone,
+        size,
+        classes(
+          glow === false && 'ogm-no-action-glow',
+          overArtwork && 'ogm-orb-over-artwork',
+          pressed !== undefined && 'ogm-toggle',
+          className,
+        ),
       )}
     >
       {children}
@@ -110,6 +136,54 @@ export function GlassOrb({
         </span>
       )}
     </button>
+  );
+}
+
+type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
+  'aria-label'?: string;
+  wide?: boolean;
+  to?: never;
+  href?: never;
+};
+type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & { wide?: never } & (
+    (Pick<LinkProps, 'to' | 'onClick'> & { href?: never }) | { href: string; to?: never }
+  );
+
+/** The app's game launch action. Links retain native link navigation and buttons act in place. */
+export function GlassPlayButton({ className, size = 'md', wide, ...props }: PlayButtonProps | PlayLinkProps) {
+  const playClass = classes('ogm-glass-play', className);
+  const iconSize = wide ? 28 : 24;
+  const icon = (
+    <svg viewBox="0 0 24 24" width={iconSize} height={iconSize} aria-hidden="true">
+      <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
+    </svg>
+  );
+
+  if (props.to !== undefined) {
+    return (
+      <Link {...props} className={orbClasses('go', size, playClass)} aria-label="Play">
+        {icon}
+      </Link>
+    );
+  }
+  if (props.href !== undefined) {
+    return (
+      <a {...props} className={orbClasses('go', size, playClass)} aria-label="Play">
+        {icon}
+      </a>
+    );
+  }
+  if (wide) {
+    return (
+      <GlassButton {...props} className={playClass} tone="go" size="lg" aria-label={props['aria-label'] ?? 'Play'}>
+        {icon}
+      </GlassButton>
+    );
+  }
+  return (
+    <GlassOrb {...props} className={playClass} tone="go" size={size} aria-label={props['aria-label'] ?? 'Play'}>
+      {icon}
+    </GlassOrb>
   );
 }
 
@@ -141,6 +215,7 @@ export function GlassSheet({
   ...props
 }: ComponentPropsWithRef<'div'> & {
   placement?: 'inset' | 'bottom';
+  surface?: PaneProps['surface'];
   /** Mark a sheet with its own keyboard navigation as modal, using the visible title. */
   modalTitleId?: string;
 }) {
@@ -175,8 +250,23 @@ export function GlassStatus({ tone, emblem, size, className, ...props }: StatusP
   );
 }
 
-export function GlassRow({ className, material, ...props }: HTMLAttributes<HTMLDivElement> & { material?: 'card' }) {
-  return <div {...props} className={classes('ogm-glass-row', material === 'card' && 'ogm-row-card', className)} />;
+export function GlassRow({
+  className,
+  size,
+  material,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { size?: 'sm'; material?: 'card' }) {
+  return (
+    <div
+      {...props}
+      className={classes(
+        'ogm-glass-row',
+        size === 'sm' && 'ogm-row-sm',
+        material === 'card' && 'ogm-row-card',
+        className,
+      )}
+    />
+  );
 }
 
 type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'aria-checked' | 'onChange'> & {
@@ -199,8 +289,10 @@ export function GlassSwitch({ checked, onCheckedChange, className, type = 'butto
   );
 }
 
-export function GlassInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={classes('ogm-glass-input', className)} />;
+type GlassInputProps = InputHTMLAttributes<HTMLInputElement> & { variant?: 'glass' | 'flat' };
+
+export function GlassInput({ variant = 'glass', className, ...props }: GlassInputProps) {
+  return <input {...props} className={classes('ogm-glass-input', variant === 'flat' && 'ogm-input-flat', className)} />;
 }
 
 export function GlassTextarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -212,12 +304,14 @@ type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   label: string;
   as?: 'div' | 'span';
   tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
+  size?: 'md' | 'lg';
 };
 export function GlassProgress({
   value,
   label,
-  as: Element = 'div',
   tone = 'work',
+  size = 'md',
+  as: Element = 'div',
   className,
   ...props
 }: ProgressProps) {
@@ -230,7 +324,7 @@ export function GlassProgress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      className={classes('ogm-glass-progress', `ogm-progress-${tone}`, className)}
+      className={classes('ogm-glass-progress', `ogm-progress-${tone}`, size === 'lg' && 'ogm-progress-lg', className)}
     >
       <span style={{ width: `${percent}%` }} />
     </Element>

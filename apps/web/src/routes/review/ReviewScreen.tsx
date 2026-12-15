@@ -8,6 +8,7 @@ import { withoutLinks } from '../../features/commands-inbox/review';
 import { PlayLinkMessage } from '../play/PlayScreen';
 import { playLinkDenial, usePlayLink } from '../play/api';
 import { queryClient } from '../../app/query';
+import { useSession } from '../../lib/api/session';
 import { gameCommandsQueryKey, useGameCommands } from '../../features/commands-inbox/commands';
 import {
   DecisionVoiceControl,
@@ -18,12 +19,14 @@ import {
 import { reopenDraft, useIsSent, useServerDrafts } from '../../features/commands-inbox/drafts';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ReviewDeck } from '../../features/commands-inbox/ReviewDeck';
+import { ReportReview, type ReportVerdict } from '../../features/commands-inbox/ReportReview';
 import { ReviewRows } from '../../features/commands-inbox/ReviewRows';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { useMyJobs } from '../../features/build-chat/jobs';
 import { reviewTitle } from './title';
 import { PreviewReviews, usePreviews } from './PreviewReviews';
+import { isPictureReview, PictureReview } from './PictureReview';
 import { RoundReviews, useReviewRounds } from './RoundReviews';
 import { ReviewChoice } from './ReviewChoice';
 import { TicketScenes } from '../../features/worker-builds/TicketScenes';
@@ -35,9 +38,18 @@ import './review-screen.css';
 export function ShortReviewScreen() {
   const { slug = '', number } = useParams();
   const link = usePlayLink(slug);
+  const { data: session } = useSession();
 
   if (link.isError) return <PlayLinkMessage denial={playLinkDenial(link.error)} />;
-  if (!link.data) return null;
+  if (!link.data) {
+    return (
+      <ReviewFrame head={<h1>Review</h1>}>
+        <p className="review-screen-state" role="status">
+          Loading the review…
+        </p>
+      </ReviewFrame>
+    );
+  }
   const current = link.data.slug || slug;
   if (current !== slug) {
     if (number === undefined) return <Navigate replace to={reviewsPath(current)} />;
@@ -48,7 +60,7 @@ export function ShortReviewScreen() {
   // drafts kept per question, so moving between reviews never loses them or carries them across.
   return (
     <ReviewScreen
-      key={`${link.data.id}:${number}`}
+      key={JSON.stringify([link.data.id, number, session?.user.id, session?.session?.id])}
       gameId={link.data.id}
       slug={current}
       number={Number(number)}
@@ -70,11 +82,11 @@ function numbered(commands: readonly GameCommand[]): GameCommand[] {
 
 // The glossy review surface: the games screen's drifting glows behind glass, with the app's own header for
 // getting around.
-function ReviewFrame({ head, children }: { head: ReactNode; children?: ReactNode }) {
+function ReviewFrame({ head, children }: { head?: ReactNode; children?: ReactNode }) {
   return (
     <div className="review-screen">
-      <GlowBackdrop />
-      <header className="review-screen-head">{head}</header>
+      <GlowBackdrop presentation={head ? 'studio' : 'canvas'} />
+      {head && <GlassPinnedNav className="review-screen-head">{head}</GlassPinnedNav>}
       {children}
     </div>
   );
@@ -117,7 +129,7 @@ function ReviewList({ gameId, slug, title }: { gameId: string; slug: string; tit
           <ReviewRows
             commands={rows}
             hrefOf={(command) => reviewPath(slug, command.review_number!)}
-            actions={(command) => <ReviewChoice gameId={gameId} command={command} />}
+            actions={(command) => (command.report ? null : <ReviewChoice gameId={gameId} command={command} />)}
           />
         ) : isPending || previews.isPending || previews.isError || rounds.isPending || rounds.isError ? null : (previews
             .data?.previews.length ?? 0) === 0 && (rounds.data?.rounds?.length ?? 0) === 0 ? (
@@ -151,6 +163,7 @@ function StepLink({ to, label, icon }: { to: string | undefined; label: string; 
 export function LegacyReviewScreen() {
   const { gameId = '', commandId = '' } = useParams();
   const game = usePlayLink(gameId);
+  const { data: session } = useSession();
   const { commands, isPending } = useGameCommands(gameId);
   const command = findCommand(commands, commandId);
 
@@ -159,7 +172,13 @@ export function LegacyReviewScreen() {
   if (slug && command?.review_number !== undefined) {
     return <Navigate replace to={reviewPath(slug, command.review_number)} />;
   }
-  return <ReviewScreen key={`${gameId}:${commandId}`} gameId={gameId} find={(open) => findCommand(open, commandId)} />;
+  return (
+    <ReviewScreen
+      key={JSON.stringify([gameId, commandId, session?.user.id, session?.session?.id])}
+      gameId={gameId}
+      find={(open) => findCommand(open, commandId)}
+    />
+  );
 }
 
 // The review deck on its own screen (A3). It renders the same deck the game's inbox renders, in the studio's own look
@@ -178,7 +197,7 @@ function ReviewScreen({
   find(commands: readonly GameCommand[]): GameCommand | undefined;
 }) {
   const navigate = useNavigate();
-  const { commands, isPending, isFetching } = useGameCommands(gameId);
+  const { commands, isPending, isFetching, isError, refetch, accessDenied } = useGameCommands(gameId);
   const command = find(commands);
   // A review sent earlier (moved away from, then back to) stays sent: no second deck to answer it again.
   const sentBefore = useIsSent(command);
@@ -208,13 +227,18 @@ function ReviewScreen({
   const [correcting, setCorrecting] = useState(0);
   const [voiceUsed, setVoiceUsed] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [reportSending, setReportSending] = useState(false);
+  const [reportSaved, setReportSaved] = useState<ReportVerdict>();
   useDucking(speaking);
-  const shown = command ?? (correcting > 0 ? seen : undefined);
+  const shown = accessDenied
+    ? undefined
+    : (command ?? (correcting > 0 || reportSending || reportSaved ? seen : undefined));
 
   // A spoken choice is saved by the voice agent, not by this screen: once a call has run and the decision is no longer
   // open on a fresh read, the answer landed. Worked out during render, so the screen goes straight to Saved and the
   // voice button stays mounted (an effect would render the "not open" state first and hang up the call).
-  const spokenSave = voiceUsed && seen !== undefined && command === undefined && !isFetching && correcting === 0;
+  const spokenSave =
+    !accessDenied && voiceUsed && seen !== undefined && command === undefined && !isFetching && correcting === 0;
   // Latched, so a later refetch (each spoken turn asks for one) cannot drop the screen out of Saved mid-call.
   if (spokenSave && !saved) setSaved(true);
 
@@ -245,7 +269,23 @@ function ReviewScreen({
   });
   const voice = <DecisionVoiceControl controller={voiceController} />;
 
-  const answered = seen ?? command;
+  if (shown?.report) {
+    return (
+      <ReviewFrame>
+        <ReportReview
+          gameId={gameId}
+          command={shown}
+          onClose={back}
+          onAnswered={setReportSaved}
+          onSending={setReportSending}
+          saved={reportSaved}
+          onNext={stepTo(after) ? () => navigate(stepTo(after)!, { replace: true }) : undefined}
+        />
+      </ReviewFrame>
+    );
+  }
+
+  const answered = accessDenied ? undefined : (seen ?? command);
   // While a change is open the earlier answer is still on record, but the deck is what the creator is answering.
   if ((saved || spokenSave || (sentBefore && correcting === 0)) && answered !== undefined) {
     return (
@@ -289,9 +329,45 @@ function ReviewScreen({
           </>
         }
       >
-        <p className="review-screen-state" role="status">
-          {isPending ? 'Loading the review…' : 'That review is not open. It may already be answered.'}
-        </p>
+        {isError ? (
+          <div className="review-screen-state">
+            <p role="alert">The review could not be loaded.</p>
+            <GlassButton onClick={() => void refetch()}>Retry</GlassButton>
+          </div>
+        ) : (
+          <p className="review-screen-state" role="status">
+            {isPending ? 'Loading the review…' : 'That review is not open. It may already be answered.'}
+          </p>
+        )}
+      </ReviewFrame>
+    );
+  }
+
+  const onAnswered = () => {
+    setSaved(true);
+    setCorrecting(0);
+  };
+  if (isPictureReview(shown)) {
+    const position = order.filter((other) => other.review_number! < here!).length + 1;
+    const total = order.length + (order.includes(shown) ? 0 : 1);
+    const next = stepTo(after);
+    const useFocusedVoice =
+      voiceController.target &&
+      (voiceController.checkingAvailability || voiceController.available || voiceController.live);
+    return (
+      <ReviewFrame>
+        <PictureReview
+          key={`${shown.version}:${correcting}`}
+          gameId={gameId}
+          command={shown}
+          position={position}
+          total={total}
+          voice={useFocusedVoice ? voice : undefined}
+          onClose={back}
+          onSkip={() => (next ? navigate(next, { replace: true }) : back())}
+          onAnswered={onAnswered}
+          onCloseConversation={voiceController.end}
+        />
       </ReviewFrame>
     );
   }
@@ -306,16 +382,7 @@ function ReviewScreen({
       }
     >
       <div className="review-screen-body review-screen-deck">
-        <ReviewDeck
-          key={correcting}
-          gameId={gameId}
-          command={shown}
-          voice={voice}
-          onAnswered={() => {
-            setSaved(true);
-            setCorrecting(0);
-          }}
-        />
+        <ReviewDeck key={correcting} gameId={gameId} command={shown} voice={voice} onAnswered={onAnswered} />
         <details className="review-screen-question">
           <summary>{withoutLinks(shown.question)}</summary>
         </details>

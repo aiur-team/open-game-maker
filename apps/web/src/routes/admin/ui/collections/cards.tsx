@@ -4,10 +4,11 @@ import {
   GlassCover,
   GlassMenuItem,
   GlassPane,
+  GlassScrollParallax,
   GlassStatus,
   GlassTag,
 } from '../../../../components/glass';
-import { EMPTY_STATE_ENTRY } from '../canvas-catalogue';
+import { EMPTY_STATE_ENTRY, WORK_CARD_ENTRY } from '../canvas-catalogue';
 import { lib, Row, type Collection } from './shared';
 
 export const CARDS_COLLECTION: Collection = {
@@ -44,6 +45,7 @@ export const CARDS_COLLECTION: Collection = {
         </Row>
       ),
     },
+    WORK_CARD_ENTRY,
     {
       id: 'glass-menu-card',
       name: 'GlassMenuItem as card',
@@ -74,6 +76,20 @@ export const CARDS_COLLECTION: Collection = {
       ),
     },
     EMPTY_STATE_ENTRY,
+    {
+      id: 'glass-scroll-parallax',
+      name: 'GlassScrollParallax',
+      status: 'use',
+      rule: 'Opt-in viewport motion for a card and its art; respects reduced motion.',
+      importLine: lib('GlassScrollParallax'),
+      exports: ['GlassScrollParallax'],
+      material: 'flat',
+      demo: () => (
+        <GlassScrollParallax className="ui-demo-cover">
+          <GlassCover data-parallax-card title="Goblin Cellar" image="/proto/art/goblin-play.webp" />
+        </GlassScrollParallax>
+      ),
+    },
     {
       id: 'glass-activity-banner',
       name: 'GlassActivityBanner',

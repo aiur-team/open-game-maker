@@ -17,18 +17,27 @@ describe('UpdateIndicator', () => {
   it('does not repeat the seeded request during StrictMode effect replay', async () => {
     vi.useFakeTimers();
     const api = vi.fn<PublishedApi>().mockResolvedValue({ available: true, modified: false, etag: '"seed"' });
+    const onPublishedRelease = vi.fn();
+    const publishedRelease = { ...release(currentBuild), version: 'v14' };
     render(
       <StrictMode>
         <UpdateIndicator
           api={api}
           currentBuildId={currentBuild}
           gameId="game"
-          initialResult={{ available: true, modified: true, etag: '"seed"', value: release(currentBuild) }}
+          initialResult={{
+            available: true,
+            modified: true,
+            etag: '"seed"',
+            value: publishedRelease,
+          }}
+          onPublishedRelease={onPublishedRelease}
           onUpdate={vi.fn()}
         />
       </StrictMode>,
     );
     expect(api).not.toHaveBeenCalled();
+    expect(onPublishedRelease).toHaveBeenCalledExactlyOnceWith(publishedRelease);
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(api).toHaveBeenCalledTimes(1);
     expect(api).toHaveBeenCalledWith('game', '"seed"');

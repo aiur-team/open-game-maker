@@ -2,8 +2,9 @@
 
 Every button, card, panel, modal, form control, progress bar, chip, tab, list row and toast in OGM comes from one
 library: `apps/web/src/components/glass` (import from `../components/glass`), built on the OGM Glass tokens
-(`docs/design/ogm-glass/tokens.json`, generated into `apps/web/src/glass-tokens.css`). A look change is made once, in
-the tokens or the component, and every screen picks it up.
+(`docs/design/ogm-glass/tokens.json`, generated into `apps/web/src/glass-tokens.css` and
+`apps/web/public/glass-pointer-tokens.css`). A look change is made once, in the tokens or the component, and every
+screen picks it up.
 
 The host's framework-free Glass components live in `packages/host/src/components/glass/` and appear in the same catalogue.
 
@@ -25,14 +26,14 @@ example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
 
 ## Rules (the catalogue repeats them per collection)
 
-- Pill: `GlassButton`. Circle: `GlassOrb`. Icon-only controls need `aria-label`. Use one primary role colour per view and the light pill for the passkey option.
+- Pill: `GlassButton`. Circle: `GlassOrb`. Icon-only controls need `aria-label`. Use `GlassPlayButton` for game launch, including the wide pill in Run Options. Use one primary role colour per view and the light pill for the passkey option.
 - A surface that groups content: `GlassPane`; a picture card: `GlassCover`.
 - A blocking question: `GlassDialog`; a panel over the screen: `GlassSheet`; a list of actions: `GlassMenu` +
   `GlassMenuItem`.
 - Fields: `GlassField` + `GlassInput`/`GlassTextarea`; 2–4 choices `GlassSegmented`, more `GlassSelect`; a live setting
   `GlassSwitch`, items saved later `GlassCheckbox`; a range `GlassSlider`.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
-- Lists: `GlassRow`; sections of one screen: `GlassSegmented`.
+- Lists: `GlassRow`; members and invitations: `GlassUserList` + `GlassUserRow`; sections of one screen: `GlassSegmented`.
 - Use `Icon name="edit"` for every pencil. See `/admin/ui#edit-icon`.
 - **Glass or flat.** Chrome is glass (controls, navigation, the composer, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.

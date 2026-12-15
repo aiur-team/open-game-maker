@@ -226,7 +226,7 @@ GM
 chmod +x "$scratch/gm"
 export OGM_QA_GM=$scratch/gm OGM_TEST_CALLS=$scratch/calls OGM_ENV_DIR=$scratch/env OGM_TEST_SCRATCH=$scratch
 mkdir -p "$scratch/env"
-printf 'OGM_PUBLIC_APP_ORIGIN=https://app.example\nOGM_APP_ALIAS_ORIGINS="https://bare.example https://old.example"\n' \
+printf 'OGM_WEB_PREVIEW_ORIGIN=https://app.example\nOGM_PUBLIC_APP_ORIGIN=https://public.example\nOGM_APP_ALIAS_ORIGINS="https://bare.example https://old.example"\n' \
   > "$scratch/env/web.env"
 printf 'OGM_GAMES_ORIGIN=https://games.example/\n' > "$scratch/env/api.env"
 attention=$scratch/attention
@@ -552,37 +552,16 @@ assert_grep 'ok build_new: ok' "$scratch/out"
 assert_grep 'exit=0 qa-game-play' "$scratch/out"
 mv "$scratch/api.env.saved" "$scratch/env/api.env"
 
-# The frame check's scoped access backs off 2 s, 5 s, 15 s like `gm qa play-check`, then reports a host problem; a
-# refusal (bad token) fails at once and is no host problem.
-python3 - "$check" << 'PY2' || fail 'scoped access does not retry with backoff before a host problem'
+# Frame checks pass an ordinary build locator to the authenticated app shell; no capability URL is issued.
+python3 - "$check" << 'PY2' || fail 'frame check did not create the authenticated build locator'
 import importlib.machinery, importlib.util, sys
 loader = importlib.machinery.SourceFileLoader('qa_game_play', sys.argv[1])
 module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
 loader.exec_module(module)
-waits, calls = [], []
-module.time.sleep = waits.append
-def refused(*args, **kwargs):
-    calls.append(1)
-    raise OSError('connection refused')
-module.urllib.request.urlopen = refused
-try:
-    module.scoped_url({'OGM_API_PORT': '1', 'OGM_INTERNAL_TOKEN': 't'}, 'https://games.example', 'g', 'b')
-    sys.exit('no error')
-except module.HostProblem as error:
-    assert 'check/host problem' in str(error), error
-assert waits == [2, 5, 15] and len(calls) == 4, (waits, calls)
-waits.clear()
-def unauthorized(*args, **kwargs):
-    raise module.urllib.error.HTTPError('http://x', 401, 'Unauthorized', {}, None)
-module.urllib.request.urlopen = unauthorized
-try:
-    module.scoped_url({'OGM_API_PORT': '1', 'OGM_INTERNAL_TOKEN': 't'}, 'https://games.example', 'g', 'b')
-    sys.exit('no error')
-except module.HostProblem:
-    sys.exit('a refusal was called a host problem')
-except RuntimeError as error:
-    assert 'refused: HTTP 401' in str(error), error
-assert waits == [], waits
+module.urllib.request.urlopen = lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError('unexpected grant request'))
+api = {'OGM_API_PORT': '1', 'OGM_INTERNAL_TOKEN': 't'}
+assert module.scoped_url(api, 'https://games.example', 'g', 'b') == 'https://games.example/g/g/b/'
+assert module.scoped_url(api, 'https://games.example', 'game with spaces', 'build') == 'https://games.example/g/game%20with%20spaces/build/'
 PY2
 
 # Bad usage.
@@ -611,11 +590,11 @@ assert_grep 'exit=70 qa-game-play' "$scratch/out"
 : > "$scratch/calls"
 : > "$scratch/calls.frames"
 "$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
-frame='qa frame-check https://games.example/g/g_ok/build_new/ --app https://app.example --app https://bare.example --app https://old.example'
+frame='qa frame-check https://games.example/g/g_ok/build_new/ --app https://app.example'
 assert_eq "$frame" "$(cat "$scratch/calls.frames")" 'the app origin first, then each alias, frame the played build'
 assert_eq "qa play-check g_ok build_new --out $stack/assets-local/review/app/play-check/build_new" "$(cat "$scratch/calls")" \
   'the game still plays after its frame check'
-assert_grep 'frames ok build_new: ok on https://app.example https://bare.example https://old.example' "$scratch/out"
+assert_grep 'frames ok build_new: ok on https://app.example' "$scratch/out"
 
 : > "$scratch/calls"
 : > "$scratch/calls.frames"
@@ -768,7 +747,7 @@ set +e
 rc=$?
 set -e
 assert_eq 75 "$rc" 'an unconfigured frame check is a host problem'
-assert_grep 'qa-frame-check incomplete: frames: not checked: OGM_PUBLIC_APP_ORIGIN in web.env or OGM_GAMES_ORIGIN' "$attention"
+assert_grep 'qa-frame-check incomplete: frames: not checked: no QA app origin' "$attention"
 mv "$scratch/api.env" "$scratch/env/api.env"
 
 python3 - "$db" << 'PY'

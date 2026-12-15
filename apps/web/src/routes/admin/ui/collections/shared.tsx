@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 
 import { Icon } from '../../../../components/Icon';
 import { GlassSegmented } from '../../../../components/glass';
@@ -25,11 +25,20 @@ export function Row({ children }: { children: ReactNode }) {
   return <div className="ui-demo-row">{children}</div>;
 }
 
-export function SegmentedDemo({ label, rim }: { label: string; rim?: 'line' | 'glass' }) {
+export function SegmentedDemo({
+  label,
+  tone,
+  block,
+  variant,
+  rim,
+}: Pick<ComponentProps<typeof GlassSegmented>, 'label' | 'tone' | 'block' | 'variant' | 'rim'>) {
   const [value, setValue] = useState('a');
   return (
     <GlassSegmented
       label={label}
+      tone={tone}
+      block={block}
+      variant={variant}
       rim={rim}
       value={value}
       onValueChange={setValue}
@@ -54,22 +63,6 @@ export function ActivityViewsDemo() {
         { value: 'list', label: <Icon name="activityList" />, ariaLabel: 'List' },
         { value: 'board', label: <Icon name="activityBoard" />, ariaLabel: 'Board' },
         { value: 'timeline', label: <Icon name="activityTimeline" />, ariaLabel: 'Timeline' },
-      ]}
-    />
-  );
-}
-
-export function ActivityColumnsDemo() {
-  const [value, setValue] = useState('active');
-  return (
-    <GlassSegmented
-      label="Columns"
-      appearance="dots"
-      value={value}
-      onValueChange={setValue}
-      options={[
-        { value: 'active', label: null, ariaLabel: 'Needs you and Working' },
-        { value: 'later', label: null, ariaLabel: 'Next and Completed' },
       ]}
     />
   );

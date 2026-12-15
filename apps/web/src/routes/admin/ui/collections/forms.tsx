@@ -7,13 +7,13 @@ import {
   GlassField,
   GlassInput,
   GlassNoteField,
+  GlassPane,
   GlassSelect,
-  GlassSelectionDots,
   GlassSwitch,
   GlassTextarea,
 } from '../../../../components/glass';
-import { SLIDER_ENTRY } from '../canvas-catalogue';
-import { ActivityColumnsDemo, ActivityViewsDemo, lib, Row, SegmentedDemo, type Collection } from './shared';
+import { BoardPageDemo, SLIDER_ENTRY } from '../canvas-catalogue';
+import { ActivityViewsDemo, lib, Row, SegmentedDemo, type Collection } from './shared';
 
 function TextEntryDemo() {
   const container = useRef<HTMLDivElement>(null);
@@ -52,7 +52,14 @@ function NoteFieldDemo() {
   const [note, setNote] = useState('');
   const [again, setAgain] = useState(false);
   return (
-    <GlassNoteField label="Note (optional)" labelVisible value={note} onChange={(event) => setNote(event.target.value)}>
+    <GlassNoteField
+      label="Note (optional)"
+      presentation="review"
+      placeholder="Add a note"
+      rows={1}
+      value={note}
+      onChange={(event) => setNote(event.target.value)}
+    >
       <GlassCheckbox label="Re-review" checked={again} onChange={(event) => setAgain(event.target.checked)} />
     </GlassNoteField>
   );
@@ -75,6 +82,22 @@ export const FORMS_COLLECTION: Collection = {
         <GlassField id="ui-demo-name" label="Name">
           <GlassInput id="ui-demo-name" placeholder="Your name" />
         </GlassField>
+      ),
+    },
+    {
+      id: 'glass-input-flat',
+      name: 'GlassInput (flat)',
+      status: 'use',
+      rule: 'A borderless field with a dark fill for use inside a glass card.',
+      importLine: lib('GlassField', 'GlassInput'),
+      exports: ['GlassField', 'GlassInput'],
+      material: 'flat',
+      demo: () => (
+        <GlassPane>
+          <GlassField id="ui-demo-email" label="Email">
+            <GlassInput id="ui-demo-email" type="email" variant="flat" placeholder="name@example.com" />
+          </GlassField>
+        </GlassPane>
       ),
     },
     {
@@ -111,39 +134,48 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-select',
       name: 'GlassSelect',
       status: 'preferred',
-      rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error.',
+      rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error. Use appearance="scope" for game scope with an optional cover.',
       importLine: lib('GlassSelect'),
       exports: ['GlassSelect'],
       material: 'glass',
       demo: () => (
-        <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">
-          <GlassSelect
-            id="ui-demo-owner"
-            defaultValue="player"
-            avatar={{ initial: 'P', tone: 'go' }}
-            aria-invalid="true"
-            aria-describedby="ui-demo-owner-error"
-          >
-            <option value="player">Player</option>
-            <option value="maker">Maker</option>
-            <option value="admin">Admin</option>
+        <div className="ui-demo-stack">
+          <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">
+            <GlassSelect
+              id="ui-demo-owner"
+              defaultValue="player"
+              avatar={{ initial: 'P', tone: 'go' }}
+              aria-invalid="true"
+              aria-describedby="ui-demo-owner-error"
+            >
+              <option value="player">Player</option>
+              <option value="maker">Maker</option>
+              <option value="admin">Admin</option>
+            </GlassSelect>
+          </GlassField>
+          <GlassSelect appearance="scope" image="/proto/art/goblin-play.webp" aria-label="Game" defaultValue="goblin">
+            <option value="all">All my games</option>
+            <option value="goblin">Goblin Cellar</option>
           </GlassSelect>
-        </GlassField>
+        </div>
       ),
     },
     {
       id: 'glass-segmented',
       name: 'GlassSegmented',
       status: 'preferred',
-      rule: 'Two to four visible choices. rim="glass" uses the shared glass edge. The catalogue variant uses the blue track selection.',
+      rule: 'Two to four choices. Use rim="glass" for the shared glass edge, the flat blue track for User Type, the catalogue variant for the Asset Browser, and the icon or dot appearances for Activity views and board columns.',
       importLine: lib('GlassSegmented'),
       exports: ['GlassSegmented'],
       material: 'glass',
       demo: () => (
         <div className="ui-demo-stack">
-          <SegmentedDemo label="Sections" rim="glass" />
+          <SegmentedDemo label="Sections" />
+          <SegmentedDemo label="Glass-rim sections" rim="glass" />
+          <SegmentedDemo label="Flat blue selection" tone="info" variant="flat" block />
+          <SegmentedDemo label="Catalogue selection" variant="catalogue" />
           <ActivityViewsDemo />
-          <ActivityColumnsDemo />
+          <BoardPageDemo />
         </div>
       ),
     },
@@ -171,16 +203,6 @@ export const FORMS_COLLECTION: Collection = {
           <GlassCheckbox label="Effects" />
         </Row>
       ),
-    },
-    {
-      id: 'glass-selection-dots',
-      name: 'GlassSelectionDots',
-      status: 'use',
-      rule: 'Show how many choices are selected out of a fixed limit.',
-      importLine: lib('GlassSelectionDots'),
-      exports: ['GlassSelectionDots'],
-      material: 'glass',
-      demo: () => <GlassSelectionDots count={2} max={3} />,
     },
     SLIDER_ENTRY,
   ],

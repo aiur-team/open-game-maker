@@ -4,12 +4,13 @@ import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../../routes/admin/api';
 import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
-import { GlassDialog, GlassOrb } from '../../components/glass';
+import { GlassDialog, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { AiurConversation, jobScope, type AiurCommandAnswer } from '../aiur/embed';
 import { useAgentModelSettings } from './AgentModelSettings';
 import { Chat } from './Chat';
 import { answerJobCommand } from './commands';
 import { conversationJobQueryKey, useConversation } from './conversation';
+import { buildChatTitle } from './edit';
 import { useMyJobs } from './jobs';
 import './conversation-modal.css';
 import { Icon } from '../../components/Icon';
@@ -51,6 +52,7 @@ export function JobConversationModal() {
 
 function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
   const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(job);
+  const title = buildChatTitle(job.branchId, job.plan.title);
   const answer = (detail: AiurCommandAnswer) => {
     if (detail.job_id !== job.id) return;
     void answerJobCommand(detail.job_id, detail.command_id, detail.option_id, detail.review);
@@ -60,10 +62,15 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
     <>
       <GlassDialog
         backdropClassName="job-conversation-backdrop"
-        title={job.plan.title}
+        title={title}
         className="conversation-dialog job-conversation-models"
         onClose={close}
         inert={settingsOpen}
+        renderHeading={(heading, id) => (
+          <GlassPinnedNav className="conversation-dialog-head">
+            <h2 id={id}>{heading}</h2>
+          </GlassPinnedNav>
+        )}
       >
         <div className="job-conversation-actions">
           {settingsButton}
@@ -73,7 +80,7 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
         </div>
         <AiurConversation
           scope={jobScope(job.gameId, job.id, job.aiurIssueNumber === null ? null : String(job.aiurIssueNumber))}
-          title={job.plan.title}
+          title={title}
           onAnswer={answer}
         >
           <Chat
@@ -81,8 +88,8 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
             job={job}
             onBack={close}
             heading={false}
+            conversationTitle={title}
             suspendLimitSheet={settingsOpen}
-            useAiurComposer
           />
         </AiurConversation>
       </GlassDialog>

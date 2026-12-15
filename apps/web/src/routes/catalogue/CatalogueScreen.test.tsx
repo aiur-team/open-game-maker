@@ -37,7 +37,7 @@ function renderAt(url: string | { pathname: string; state: unknown }, history: s
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return router;
+  return Object.assign(router, { client });
 }
 const page = (value: object = {}) =>
   Response.json({ categories: [], assets: [], trail: [], packs: {}, nextCursor: null, ...value });
@@ -279,22 +279,40 @@ it('restarts once when a cursor expires and can retry a later failure', async ()
   expect(firstPages).toBe(2);
 });
 
-it('attaches the selected IDs to the editor branch that opened the catalogue', async () => {
+function browseFromEditorVersion(branch: { id: string; name: string }) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       if (url === '/api/v1/games/game') return Response.json({ id: 'game', title: 'Test game', canEdit: true });
-      if (url.endsWith('/branches')) return Response.json([{ id: 'v2', name: 'Preview' }]);
+      if (url.endsWith('/branches')) return Response.json([branch]);
       if (url.endsWith('/allowlist')) return Response.json({ assets: [{ id: 'orc' }] });
       if (url.endsWith('/browser')) return page({ assets: [asset('orc', 'Orc')] });
       return Response.json(url.endsWith('/packs') ? { packs: [] } : []);
     }),
   );
-  renderAt({ pathname: '/all/catalogue', state: { from: '/g/game?mode=edit&v=v2' } });
+  return renderAt({ pathname: '/all/catalogue', state: { from: `/g/game?mode=edit&v=${branch.id}` } });
+}
+
+it('attaches assets to the main draft when the editor uses the main branch ID', async () => {
+  browseFromEditorVersion({ id: 'b_main', name: 'main' });
   fireEvent.click(await screen.findByRole('button', { name: 'Orc, Allowed' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Add a note to the selection' }));
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.getByText('/g/game?mode=edit&v=b_main')).toBeVisible();
+  expect(readChatAssets(editorAssetDraftKey('game', 'main'))).toEqual([expect.objectContaining({ id: 'orc' })]);
+  expect(useDock.getState().draft).toMatchObject({ gameId: 'game', branchId: 'main' });
+});
+
+it('keeps manual asset actions and returns to the copy without opening chat', async () => {
+  const { client } = browseFromEditorVersion({ id: 'v2', name: 'Preview' });
+  const tile = await screen.findByRole('button', { name: 'Orc, Allowed' });
+  await waitFor(() => expect(client.getQueryState(['games', 'game', 'branches'])?.status).toBe('success'));
+  fireEvent.click(tile);
+  expect(screen.getByRole('button', { name: 'Allow the selection' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByText('/g/game?mode=edit&v=v2')).toBeVisible();
-  expect(readChatAssets(editorAssetDraftKey('game', 'v2'))).toEqual([expect.objectContaining({ id: 'orc' })]);
-  expect(useDock.getState().draft).toMatchObject({ gameId: 'game', branchId: 'v2' });
+  expect(readChatAssets(editorAssetDraftKey('game', 'v2'))).toEqual([]);
+  expect(useDock.getState().draft).toBeUndefined();
 });

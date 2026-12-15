@@ -13,6 +13,7 @@ export const QA_TICKET = 'qa-review';
 // Used only in the disposable memory tracker. It must never be resolved against a game's real tracker.
 export const QA_DAEMON_TICKET = '86102';
 export const isQaReviewTicket = (ticket: string) => ticket === QA_TICKET || ticket === QA_DAEMON_TICKET;
+export const qaTicketChatKey = (gameId: string, ticket: string) => `ticket:${gameId}:qa:${ticket}`;
 
 // What reached the QA game's aiur boundary: a Command answer, a round's rework or a ticket message, as the real client
 // gets it.

@@ -1,3 +1,4 @@
+import { ScopeChoices } from '@ogm/contracts/browser';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,38 +44,7 @@ const catalog = [
   },
 ];
 
-type CatalogPackFixture = {
-  id: string;
-  name: string;
-  thumbnailId: string | null;
-  aiGenerated: boolean;
-  cameras?: string[];
-  settings?: string[];
-};
 let catalogResponse: unknown[] = catalog;
-
-/** The catalog plus a 3D look whose cameras come from its packs, not a hardcoded set. */
-function withLowPoly(packs: CatalogPackFixture[], views = ['follow', 'fps']) {
-  catalogResponse = [
-    ...catalog,
-    {
-      ...catalog[0]!,
-      id: 'chunky-low-poly',
-      label: 'Low poly',
-      dimension: '3d',
-      views,
-      sets: [],
-      packs: packs.map((pack) => ({ ...pack, tags: [] })),
-    },
-  ];
-}
-
-async function openLook(tab: string, look: string) {
-  renderScreen('/new?step=family');
-  fireEvent.click(await screen.findByRole('button', { name: tab }));
-  fireEvent.click(screen.getByRole('button', { name: `Select ${look}` }));
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-}
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -154,7 +124,7 @@ describe('NewGameScreen', () => {
     expect(button('Next')).toHaveClass('ogm-glass-button', 'ogm-tone-info');
     expect(button('Next')).toHaveTextContent(/^$/);
     expect(container.querySelector('.new-game-head > h1')).toHaveTextContent('Genre');
-    expect(container.querySelector('.new-game-head > .new-dots')).toHaveAttribute('aria-label', 'Step 1 of 10');
+    expect(container.querySelector('.new-game-head > .new-dots')).toHaveAttribute('aria-label', 'Step 1 of 11');
     expect(screen.queryByText(/Create your game|Game setup|Choose a template/)).toBeNull();
 
     fireEvent.click(button('Adventure'));
@@ -170,6 +140,20 @@ describe('NewGameScreen', () => {
     expect(button('Adventure')).toHaveClass('ogm-glass-option', 'ogm-tone-info');
     expect(button('Shooter').querySelector('svg')).toHaveAttribute('viewBox', '0 0 256 256');
     expect(button('Shooter').querySelectorAll('circle')).toHaveLength(2);
+  });
+
+  it('starts each wizard step at the top while keeping earlier picks', () => {
+    const { container } = renderScreen();
+    const body = () => container.querySelector<HTMLElement>('.new-game-body')!;
+
+    fireEvent.click(button('Adventure'));
+    body().scrollTop = 120;
+    fireEvent.click(button('Next'));
+    expect(screen.getByRole('heading', { name: 'Vibe' })).toBeVisible();
+    expect(body().scrollTop).toBe(0);
+
+    fireEvent.click(button('Back'));
+    expect(button('Adventure')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('renders the shared pencil for the RPG genre', () => {
@@ -282,11 +266,8 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Next'));
     expect(screen.getByRole('heading', { name: 'World' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Camera' })).not.toBeInTheDocument();
-    expect(button('Fantasy')).toBeEnabled();
-    expect(button('Fantasy').querySelector('img')).toHaveAttribute('src', `/blobs/sha256/${'a'.repeat(64)}`);
-    expect(button('Sci-fi')).toBeDisabled();
-    expect(button('Western')).toBeDisabled();
-    fireEvent.click(button('Fantasy'));
+    fireEvent.click(button('Forest'));
+    expect(button('Forest')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(button('Next'));
     fireEvent.click(button('Solo'));
     fireEvent.click(button('Next'));
@@ -294,34 +275,111 @@ describe('NewGameScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Assets' })).toBeVisible();
     fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Start with' })).toBeVisible();
-    await waitFor(() => expect(button('Skip')).toBeEnabled());
-    fireEvent.click(button('Skip'));
+    await waitFor(() => expect(button('Next')).toBeEnabled());
+    fireEvent.click(button('Next'));
     expect(await screen.findByRole('heading', { name: 'Fonts' })).toBeVisible();
     fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
     fireEvent.click(button('Skip'));
+    expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
+    fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
   });
 
-  it('offers worlds from the selected style without asking for a camera', async () => {
-    withLowPoly([
-      { id: 'keep', name: 'Keep', thumbnailId: null, aiGenerated: false, cameras: ['side'], settings: ['castle'] },
-      {
-        id: 'station',
-        name: 'Station',
-        thumbnailId: null,
-        aiGenerated: false,
-        cameras: ['isometric'],
-        settings: ['sci-fi'],
-      },
-    ]);
-    await openLook('Low poly', 'Low poly');
-    expect(screen.getByRole('heading', { name: 'World' })).toBeVisible();
-    expect(button('Fantasy')).toBeEnabled();
-    expect(button('Sci-fi')).toBeEnabled();
-    fireEvent.click(button('Skip'));
-    fireEvent.click(button('Skip'));
-    expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveTextContent('Low poly');
+  it('limits World to three answers and lets Players replace a choice', () => {
+    renderScreen('/new?step=world');
+    for (const name of ['Castle', 'Space', 'Ocean']) fireEvent.click(button(name));
+    expect(screen.getByRole('img', { name: '3 of 3 picked' })).toBeVisible();
+    expect(button('Forest')).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button('Forest'));
+    expect(button('Forest')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(button('Ocean'));
+    fireEvent.click(button('Forest'));
+    expect(button('Forest')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button('Next'));
+
+    expect(screen.getByRole('img', { name: 'Step 5 of 11' })).toBeVisible();
+    fireEvent.click(button('Solo'));
+    fireEvent.click(button('Multiplayer'));
+    expect(button('Solo')).toHaveAttribute('aria-pressed', 'false');
+    expect(button('Multiplayer')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button('Other'));
+    fireEvent.click(button('Type it'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your own players' }), { target: { value: 'Hot seat' } });
+    fireEvent.click(button('Add'));
+    expect(button('Multiplayer')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('“Hot seat”')).toBeVisible();
+  });
+
+  it('keeps the World limit when saving and editing a custom choice', () => {
+    renderScreen('/new?step=world');
+    fireEvent.click(button('Other'));
+    fireEvent.click(button('Type it'));
+    const field = () => screen.getByRole('textbox', { name: 'Your own world' });
+    fireEvent.change(field(), { target: { value: 'Cloud city' } });
+    for (const name of ['Castle', 'Space', 'Ocean']) fireEvent.click(button(name));
+    fireEvent.click(button('Add'));
+    expect(screen.getByRole('img', { name: '3 of 3 picked' })).toBeVisible();
+    expect(field()).toHaveValue('Cloud city');
+
+    fireEvent.click(button('Ocean'));
+    fireEvent.click(button('Add'));
+    expect(screen.getByText('“Cloud city”')).toBeVisible();
+
+    fireEvent.click(button('Edit'));
+    expect(field()).toHaveValue('Cloud city');
+    fireEvent.change(field(), { target: { value: 'Moon base' } });
+    fireEvent.click(button('Add'));
+    expect(screen.getByText('“Moon base”')).toBeVisible();
+    expect(screen.getByRole('img', { name: '3 of 3 picked' })).toBeVisible();
+  });
+
+  it('keeps custom answers within the combined draft request limit', async () => {
+    const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+    let draftChoices: unknown;
+    vi.mocked(fetch).mockImplementation((input, options) => {
+      if (String(input).endsWith('/api/v1/game-drafts')) {
+        draftChoices = JSON.parse(String(options?.body)).choices;
+        if (!ScopeChoices.safeParse(draftChoices).success) {
+          return Promise.resolve(Response.json({ error: 'invalid_request' }, { status: 400 }));
+        }
+        return Promise.resolve(Response.json({ draftId: 'd_1', jobId: 'draft:d_1' }, { status: 201 }));
+      }
+      return originalFetch(input, options);
+    });
+    const vibe = 'v'.repeat(1100);
+    const world = 'w'.repeat(1100);
+    renderScreen('/new?step=vibe');
+
+    const saveCustom = (field: string, value: string) => {
+      fireEvent.click(button('Other'));
+      fireEvent.click(button('Type it'));
+      fireEvent.change(screen.getByRole('textbox', { name: field }), { target: { value } });
+      fireEvent.click(button('Add'));
+    };
+    saveCustom('Your own vibe', vibe);
+    fireEvent.click(button('Next'));
+    fireEvent.click(button('Skip')); // Look
+    saveCustom('Your own world', world);
+    fireEvent.click(button('Next'));
+    fireEvent.click(button('Next')); // Players
+    await screen.findByRole('heading', { name: 'Assets', level: 1 });
+    fireEvent.click(button('Skip')); // Assets
+    await screen.findByRole('heading', { name: 'Start with' });
+    await waitFor(() => expect(button('Next')).toBeEnabled());
+    fireEvent.click(button('Next')); // Summary
+    await screen.findByRole('heading', { name: 'Fonts' });
+    fireEvent.click(button('Next')); // Fonts
+    await screen.findByRole('heading', { name: 'Sound' });
+    fireEvent.click(button('Skip')); // Sound
+    await screen.findByRole('heading', { name: 'Logo' });
+    fireEvent.click(button('Skip')); // Logo
+
+    await waitFor(() => expect(draftChoices).toBeDefined());
+    const parsed = ScopeChoices.safeParse(draftChoices);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.other).toHaveLength(2000);
+    expect(parsed.data?.other?.startsWith(`vibe: ${vibe}\nworld: w`)).toBe(true);
   });
 
   it('leads the Art step with tabletop styles once Tabletop is the genre', async () => {
@@ -345,7 +403,13 @@ describe('NewGameScreen', () => {
       vi.fn().mockImplementation((input: RequestInfo | URL) =>
         Promise.resolve(
           new Response(
-            JSON.stringify(String(input).endsWith('/audio-styles') ? { families: [] } : [...catalog, tabletop]),
+            JSON.stringify(
+              String(input).endsWith('/audio-styles')
+                ? { families: [] }
+                : String(input).includes('/usage?')
+                  ? { count: 0 }
+                  : [...catalog, tabletop],
+            ),
             {
               status: 200,
               headers: { 'content-type': 'application/json' },
@@ -390,6 +454,51 @@ describe('NewGameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Isometric' }));
     expect(screen.getByRole('button', { name: 'Select SmallScaleInt' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the Look card used to select an aliased set across wizard steps', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width: 1024px'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    catalogResponse = [...catalog, { ...catalog[0], id: 'pixel-art', label: 'Pixel art', sets: [] }];
+    renderScreen('/new?step=family');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(button('SmallScaleInt'));
+    fireEvent.click(button('Select SmallScaleInt'));
+    expect(button('Pixel art')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Isometric')).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(button('Next')); // Look
+    fireEvent.click(button('Back')); // World
+    expect(button('Pixel art')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button('Next')); // Look
+    fireEvent.click(button('Next')); // World
+    fireEvent.click(button('Next')); // Players
+    expect(await screen.findByRole('heading', { name: 'Assets' })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Step 6 of 11' })).toBeVisible();
+    fireEvent.click(button('Skip')); // Assets
+    await waitFor(() => expect(button('Next')).toBeEnabled());
+    fireEvent.click(button('Next')); // Summary
+    fireEvent.click(button('Next')); // Fonts
+    fireEvent.click(button('Skip')); // Sound
+    await screen.findByRole('heading', { name: 'Logo' });
+    fireEvent.click(button('Skip')); // Logo
+
+    const picks = await screen.findByRole('group', { name: 'Your picks' });
+    expect(within(picks).getByText('Pixel art')).toBeVisible();
+    expect(picks).not.toHaveTextContent('Isometric');
+    const [draftRequest] = await waitFor(() => {
+      const requests = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/api/v1/game-drafts'));
+      expect(requests).not.toHaveLength(0);
+      return requests;
+    });
+    expect(JSON.parse(String(draftRequest?.[1]?.body)).choices).toMatchObject({
+      family: 'smallscaleint',
+      pov: 'isometric',
+    });
   });
 
   it('keeps the games API untouched while the creator talks through scope', async () => {
@@ -437,7 +546,7 @@ describe('NewGameScreen', () => {
     );
     renderScreen('/new?step=talk');
 
-    await screen.findByRole('button', { name: 'Finish' });
+    await screen.findByRole('button', { name: 'Make the plan' });
     expect(calls.some((path) => path.endsWith('/api/v1/game-drafts'))).toBe(true);
     expect(calls.some((path) => path.includes('/api/v1/games'))).toBe(false);
   });
@@ -492,7 +601,7 @@ describe('NewGameScreen', () => {
     );
     const view = renderScreen('/new?step=talk');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Make the plan' }));
     await waitFor(() => expect(calls.some((path) => path.endsWith('/api/v1/games'))).toBe(true));
     view.unmount();
 
@@ -522,12 +631,18 @@ describe('NewGameScreen', () => {
       waveform: { url: '/api/catalog/wilder.json', peaks: [0.3, 0.7] },
       durationSeconds: 111,
     };
-    const draftContexts: string[] = [];
+    const draftChoices: { title?: string; other?: string }[] = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
       if (path.endsWith('/api/v1/game-drafts') && init?.method === 'POST') {
-        draftContexts.push(JSON.parse(String(init.body)).choices.other);
+        draftChoices.push(JSON.parse(String(init.body)).choices);
         return new Response(null, { status: 503 });
+      }
+      if (path.endsWith('/api/v1/new-game/logos')) {
+        return Response.json({ id: 'default-logo', status: 'pending', options: [] }, { status: 202 });
+      }
+      if (path.endsWith('/api/v1/new-game/logos/default-logo')) {
+        return Response.json({ id: 'default-logo', status: 'pending', options: [] });
       }
       if (path.endsWith('/api/catalog/packs')) {
         return Response.json({ packs: [{ id: 'sidetrax-42', title: 'Serenity' }] });
@@ -556,7 +671,7 @@ describe('NewGameScreen', () => {
     const { container } = renderScreen('/new?step=sound');
 
     expect(screen.getByRole('heading', { name: 'Sound' })).toBeVisible();
-    expect(document.querySelector('.new-dots')).toHaveAttribute('aria-label', 'Step 9 of 10');
+    expect(document.querySelector('.new-dots')).toHaveAttribute('aria-label', 'Step 9 of 11');
     fireEvent.click(await screen.findByRole('button', { name: 'Music, 2 assets' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Chiptune, 1 assets' }));
     const preview = await screen.findByRole('button', { name: 'Play Wilder' });
@@ -609,7 +724,17 @@ describe('NewGameScreen', () => {
       ),
     );
     fireEvent.click(button('Next'));
+    expect(await screen.findByRole('heading', { name: 'Logo' })).toBeVisible();
+    expect(await screen.findByText('Generating logos…')).toBeVisible();
+    fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
-    await waitFor(() => expect(draftContexts).toContain('Sound (Wilder [t1:wilder]): Use for the hub.'));
+    await waitFor(() =>
+      expect(draftChoices).toContainEqual(
+        expect.objectContaining({
+          title: 'New game',
+          other: 'Sound (Wilder [t1:wilder]): Use for the hub.',
+        }),
+      ),
+    );
   });
 });

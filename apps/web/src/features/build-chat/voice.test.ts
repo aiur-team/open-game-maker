@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { connectDictation, probeVoice, type BuildVoiceTarget } from './voice';
+import { connectDictation, probeVoice, voiceReconnectToken, type BuildVoiceTarget } from './voice';
 
 const target: BuildVoiceTarget = {
   kind: 'build',
@@ -40,6 +40,33 @@ describe('probeVoice', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })));
     await expect(probeVoice(target)).resolves.toEqual({ available: false, code: 'api_503' });
   });
+
+  it('requests fresh sign-in for an explicit voice start while background probes stay silent', async () => {
+    const assign = vi.fn();
+    const dispatchEvent = vi.fn();
+    const executor = { kind: 'executor', game_id: 'core', creator_id: 'u_1' } as const;
+    vi.stubGlobal('window', { location: { pathname: '/all', search: '', hash: '', assign }, dispatchEvent });
+    const fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: 'fresh_sign_in_required' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(probeVoice(executor)).rejects.toMatchObject({ status: 401 });
+    expect(assign).not.toHaveBeenCalled();
+    expect(dispatchEvent).not.toHaveBeenCalled();
+
+    await expect(probeVoice(executor, { reauthenticate: true })).rejects.toMatchObject({ status: 401 });
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/signin?next=%2Fall&reauth=1');
+    expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'ogm:fresh-sign-in-required' }));
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/v1/voice/token',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ target: executor }) }),
+    );
+  });
 });
 
 describe('connectDictation', () => {
@@ -65,4 +92,22 @@ describe('connectDictation', () => {
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ target }) }),
     );
   });
+});
+
+it('resumes only the original Executor session and reports an expired binding', async () => {
+  const target = {
+    kind: 'executor' as const,
+    game_id: 'core' as const,
+    creator_id: 'u_1',
+    session_id: 'c2fcd83f-f5fc-42b7-96bd-f272609716a6',
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValue(new Response(JSON.stringify({ error: 'executor_voice_session_expired' }), { status: 409 }));
+  vi.stubGlobal('fetch', fetch);
+  await expect(voiceReconnectToken(target)).rejects.toMatchObject({ code: 'session_expired' });
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    '/api/v1/voice/token',
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ target, executor_resume: true }) }),
+  );
 });

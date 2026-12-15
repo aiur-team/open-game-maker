@@ -79,7 +79,7 @@ export function useAdminMe(enabled = true) {
     retry: (count, error) => !(error instanceof ApiError && [401, 403].includes(error.status)) && count < 1,
     enabled: enabled && Boolean(userId),
     refetchOnMount: 'always',
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   useEffect(() => {
     if (!enabled || !userId) return;
@@ -141,11 +141,13 @@ export function useAdminSettings() {
   });
 }
 
-export function useAdminBudget(refetchOnMount?: 'always') {
+export function useAdminBudget(enabledOrRefetch: boolean | 'always' = true) {
+  const refetchOnMount = enabledOrRefetch === 'always' ? enabledOrRefetch : undefined;
   return useQuery({
     queryKey: adminKeys.budget(),
     queryFn: ({ signal }) =>
       withDeadline(signal, (requestSignal) => adminRequest<AdminBudget>('/admin/budget', { signal: requestSignal })),
+    enabled: enabledOrRefetch !== false,
     retry: false,
     ...(refetchOnMount && { refetchOnMount }),
   });

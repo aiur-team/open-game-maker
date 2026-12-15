@@ -95,14 +95,38 @@ export function glideTiles(container: HTMLElement | null, before: TileRects): vo
   }
 }
 
-export type CoverRect = { id: string; rect: DOMRect };
+export type CoverRect = { id: string; rect: DOMRect; clipPath?: string };
+
+function coverInset(art: DOMRect, frame: DOMRect): string | undefined {
+  const edges = [
+    (frame.top - art.top) / art.height,
+    (art.right - frame.right) / art.width,
+    (art.bottom - frame.bottom) / art.height,
+    (frame.left - art.left) / art.width,
+  ];
+  if (edges.some((edge) => edge > 0))
+    return `inset(${edges.map((edge) => `${Math.max(0, edge * 100).toFixed(2)}%`).join(' ')})`;
+}
 
 export function measureCovers(container: HTMLElement | null): Map<string, CoverRect> {
   const covers = new Map<string, CoverRect>();
   for (const cell of container?.querySelectorAll<HTMLElement>('[data-game-id]') ?? []) {
     const host = cell.querySelector<HTMLElement>('.game-cover-host');
     const id = cell.dataset.gameId;
-    if (host && id) covers.set(id, { id, rect: documentRect(host) });
+    if (!host || !id) continue;
+    // The moving host carries the art's old geometry and the crop that was visible inside the tile.
+    const art = host.closest('[data-scroll-parallax]')
+      ? host.querySelector('[data-parallax-art]:not([data-painted="false"])')
+      : null;
+    const frame = documentRect(host);
+    const artRect = art && documentRect(art);
+    if (artRect?.width && artRect.height) {
+      covers.set(id, { id, rect: artRect, clipPath: coverInset(artRect, frame) });
+    } else {
+      // Back can interrupt an opening glide while the cover is still cropped.
+      const clipPath = host.getAnimations?.().length ? getComputedStyle(host).clipPath : undefined;
+      covers.set(id, { id, rect: frame, clipPath: clipPath?.startsWith('inset(') ? clipPath : undefined });
+    }
   }
   return covers;
 }
@@ -132,7 +156,13 @@ export function glideCover(container: HTMLElement, before: TileRects, cover: Cov
   const dy = (cover.rect.top - oldCell.top) / sy - (nextCover.top - nextCell.top);
   const xScale = cover.rect.width / sx / nextCover.width;
   const yScale = cover.rect.height / sy / nextCover.height;
-  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01 && Math.abs(xScale - 1) < 0.0001 && Math.abs(yScale - 1) < 0.0001)
+  if (
+    !cover.clipPath &&
+    Math.abs(dx) < 0.01 &&
+    Math.abs(dy) < 0.01 &&
+    Math.abs(xScale - 1) < 0.0001 &&
+    Math.abs(yScale - 1) < 0.0001
+  )
     return;
   const options: KeyframeAnimationOptions = { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' };
   for (const ancestor of [host.closest('.game-cover'), host.closest('.games-spotlight-media')]) {
@@ -151,8 +181,12 @@ export function glideCover(container: HTMLElement, before: TileRects, cover: Cov
   track(
     host.animate(
       [
-        { transformOrigin: 'top left', transform: `translate(${dx}px, ${dy}px) scale(${xScale}, ${yScale})` },
-        { transformOrigin: 'top left', transform: 'none' },
+        {
+          transformOrigin: 'top left',
+          transform: `translate(${dx}px, ${dy}px) scale(${xScale}, ${yScale})`,
+          clipPath: cover.clipPath,
+        },
+        { transformOrigin: 'top left', transform: 'none', clipPath: cover.clipPath ? 'inset(0)' : undefined },
       ],
       options,
     ),

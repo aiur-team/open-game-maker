@@ -7,6 +7,7 @@ import { and, eq, gte } from 'drizzle-orm';
 import { requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { refuseQaActor } from '../auth/qa-accounts.js';
 import { getGameAccess } from '../games/games.js';
 import { hashOf, mint } from './tokens.js';
 
@@ -25,6 +26,17 @@ export type CreateInvitationOptions = {
 
 export type AcceptResult = { kind: 'play'; gameId: string } | { kind: 'room'; gameId: string; roomId: string };
 
+export function requireInvitationCapacity(db: Pick<AppDeps['db'], 'select'>, inviterId: string, nowMs: number): void {
+  const since = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+  const recent = db
+    .select({ id: schema.invitations.id })
+    .from(schema.invitations)
+    .where(and(eq(schema.invitations.inviterId, inviterId), gte(schema.invitations.createdAt, since)))
+    .limit(INVITE_LIMIT)
+    .all();
+  if (recent.length >= INVITE_LIMIT) throw new HttpError(429, 'invite_rate_limited');
+}
+
 export async function createInvitation(
   deps: AppDeps,
   actor: Actor,
@@ -33,6 +45,7 @@ export async function createInvitation(
 ): Promise<{ id: string; expiresAt: string; token: string }> {
   const { nowMs = Date.now(), ttlMs = INVITE_TTL_MS, delivery = 'email' } = options;
   requireAuthorization(authorize(actor, 'member.invite', { inviteKind: input.kind }));
+  refuseQaActor(deps.db, actor.userId);
 
   const game = deps.db
     .select({ id: schema.games.id, ownerId: schema.games.ownerId })
@@ -54,13 +67,7 @@ export async function createInvitation(
   const email = input.email?.trim().toLowerCase() ?? '';
   if (delivery === 'email' && !email) throw new HttpError(400, 'invite_email_required');
 
-  const since = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
-  const recent = deps.db
-    .select({ id: schema.invitations.id })
-    .from(schema.invitations)
-    .where(and(eq(schema.invitations.inviterId, actor.userId), gte(schema.invitations.createdAt, since)))
-    .all();
-  if (recent.length >= INVITE_LIMIT) throw new HttpError(429, 'invite_rate_limited');
+  requireInvitationCapacity(deps.db, actor.userId, nowMs);
 
   const id = `i_${randomUUID()}`;
   const createdAt = new Date(nowMs).toISOString();

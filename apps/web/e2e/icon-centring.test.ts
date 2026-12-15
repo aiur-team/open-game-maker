@@ -5,13 +5,15 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { launchArgs } from './support/gpu';
 
 /* Kevin, 2026-12-08 (#2190): "Make sure eye icons (and all icons) in circle buttons are always centered". */
 const TOLERANCE_PX = 1;
 
 /* Strips each button to its drawing, in black on white, without moving anything. */
+/* The body overflows the 840 px viewport sideways: Chromium leaves a full-page shot blank past 8192 device px. */
 const PLAIN = `
-body { margin: 0; background: #fff !important; width: 840px; display: flex; flex-wrap: wrap; }
+body { margin: 0; background: #fff !important; width: 1680px; display: flex; flex-wrap: wrap; }
 #root { display: contents; }
 .cell { position: relative !important; inset: auto !important; display: block !important; width: 84px !important;
   height: 84px !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; transform: translate(0);
@@ -43,7 +45,7 @@ beforeAll(async () => {
   });
   script = bundle.outputFiles.find((file) => file.path.endsWith('.js'))!.text;
   styles = bundle.outputFiles.find((file) => file.path.endsWith('.css'))!.text;
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: launchArgs() });
 }, 60_000);
 
 afterAll(() => browser?.close());
@@ -67,6 +69,7 @@ it.each([1, 2])(
         }),
       );
     });
+    expect((await page.evaluate(() => document.documentElement.scrollHeight)) * scale).toBeLessThanOrEqual(8192);
     const shot = await page.screenshot({ fullPage: true });
     await page.close();
     const { data, info } = await sharp(shot).greyscale().raw().toBuffer({ resolveWithObject: true });

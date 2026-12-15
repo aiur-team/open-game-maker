@@ -5,16 +5,21 @@ import { useControllerNavigation } from '../../lib/input/controller-navigation';
 import kit from '../glass-kit.module.css';
 import { useAdminUnopenedMailCount } from './api';
 
-export function AdminTools() {
+export function AdminTools({ activeAgents }: { activeAgents?: number }) {
   const tools = useRef<HTMLElement>(null);
   useControllerNavigation(tools, true);
   const { data: unopened, isError } = useAdminUnopenedMailCount();
   const count = !isError && unopened ? (unopened === 50 ? '50+' : String(unopened)) : null;
   return (
     <nav ref={tools} className="admin-tool-links" aria-label="Admin tools">
-      <Link className="ogm-glass-row" to="/admin/builds">
+      <Link
+        className="ogm-glass-row ogm-glass-pane ogm-surface-card glass-users-agents"
+        to="/all/activity"
+        state={{ fromAdmin: true }}
+      >
         <Icon name="activity" />
-        <span>All agents</span>
+        <strong>All agents</strong>
+        {activeAgents !== undefined && <span className="glass-users-count">{activeAgents}</span>}
       </Link>
       <Link className="ogm-glass-row" to="/admin/mail" aria-label={count ? `Mail, ${count} unopened` : undefined}>
         <Icon name="mail" />

@@ -12,15 +12,11 @@ import {
 import { createPortal } from 'react-dom';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router';
 
-import {
-  JOB_STAGE_WORDS,
-  type CreatorCommand,
-  type MemberJob,
-  type QuestionSession as QueuedSession,
-} from '@ogm/contracts/browser';
+import { JOB_STAGE_WORDS, type MemberJob, type QuestionSession as QueuedSession } from '@ogm/contracts/browser';
 
 import { Icon } from '../components/Icon';
 import {
+  CatalogueIcon,
   GlassActivityBanner,
   GlassButton,
   GlassMenuItem,
@@ -43,6 +39,7 @@ import { resetReviewDrafts } from '../features/commands-inbox/drafts';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
 import { budgetPauseLabel } from '../features/build-chat/job-status';
 import { DecisionDeck } from '../features/commands-inbox/DecisionDeck';
+import { useOwnedDecisionDeck } from '../features/commands-inbox/useOwnedDecisionDeck';
 import {
   useCoreReviewCommands,
   useCreatorCommands,
@@ -50,6 +47,8 @@ import {
 } from '../features/commands-inbox/commands';
 import { QuestionSession } from '../features/commands-inbox/QuestionSession';
 import { ExecutorThread } from '../features/executor-thread/ExecutorThread';
+import { ChatBar } from '../features/chat-bar/ChatBar';
+import { useDock } from '../features/build-chat/dock';
 import {
   closeThread,
   openThread,
@@ -67,6 +66,7 @@ import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
 import { useGameMenu, type GameMenuAction } from './GameMenu';
+import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel, combinedPercent, missingReviewTargets } from '../features/worker-builds/BuildTracker';
 import { useWorkers } from '../features/worker-builds/useWorkers';
@@ -142,7 +142,7 @@ export function StudioMenu() {
     creatorId,
     admin.attested !== false && requireAdmin(admin.data ?? null) === 'ok',
   );
-  const reviewViewKey = `${creatorId ?? 'signed-out'}:${adminReviewGames.data ? 'all' : 'own'}:${admin.data?.capability ?? 'unknown'}`;
+  const reviewViewKey = `${creatorId ?? 'signed-out'}:${session?.session?.id ?? 'no-session'}:${adminReviewGames.data ? 'all' : 'own'}:${admin.data?.capability ?? 'unknown'}:${admin.data?.commandOwner ?? 'unknown'}`;
   const reviewPrincipal = fullMenu && session ? creatorId : undefined;
   const gamesForCovers = useGames(reviewPrincipal ? 'creator' : undefined);
   const canCreate = reviewPrincipal !== undefined;
@@ -163,14 +163,14 @@ export function StudioMenu() {
     finished: readonly FinishedWorker[];
   }>();
   const bugDraft = useBugDraft();
-  // The deck belongs to the creator who opened it: another account signed in on this device never sees it.
-  const [deck, setDeck] = useState<{ creatorId: string; command: CreatorCommand; gameScope?: string }>();
+  const [deck, setDeck] = useOwnedDecisionDeck(commandPrincipal, session?.session?.id, decisions.denied);
   const [questions, setQuestions] = useState<{ creatorId: string; session: QueuedSession }>();
   // `/all?menu=reviews[&review=<card>]` (#2275) opens the Tasks list, and that card, for the creator signed in.
   const [tasksLink, setTasksLink] = useState<{ creatorId: string; card?: string }>();
   const navigate = useNavigate();
   const game = matchPath('/g/:gameId/*', location.pathname);
   const isGameView = Boolean(game);
+  const gamePlay = gameRootMode(location.pathname, location.search) === 'play';
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));
@@ -258,9 +258,9 @@ export function StudioMenu() {
   const buildingJobs = useMemo(() => visibleJobs.filter(isBuilding), [visibleJobs]);
   // Blocking still controls the menu state; its badge uses the approved orange for every open review.
   const blocked = canCreate && decisions.commands.some((command) => command.blocking);
-  // The instance owner's thread with the Executor. A reply only raises a count, never text over the screen; its text
-  // shows when the owner opens the thread.
+  // The menu's unread count and chat previews share the instance owner's Executor thread.
   const threadAccess = useThreadAccess(actionPrincipal, session?.session?.id);
+  const dockView = useDock((state) => state.view);
   useThreadPolling(actionPrincipal, threadAccess, session?.session?.id);
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
   const newestThreadText = useNewestThreadText(threadAccess ? actionPrincipal : undefined);
@@ -276,13 +276,15 @@ export function StudioMenu() {
   const menuSessions =
     gameId === undefined ? decisions.sessions : decisions.sessions.filter((session) => session.game_id === gameId);
   const menuBadge = pendingReviews + menuDecisions.length + menuSessions.length;
+  const editRequested = new URLSearchParams(location.search).get('mode') === 'edit';
   // In a game's editor the menu is the paused modal (#1326): its badge counts only what is ready for review.
   const isEdit =
     gameId !== undefined &&
-    new URLSearchParams(location.search).get('mode') === 'edit' &&
+    editRequested &&
     admin.attested !== false &&
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
+  const isPlayView = !editRequested && Boolean(matchPath('/g/:gameId', location.pathname));
   useEffect(() => {
     if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
     previousGameMenuOpen.current = menu.open;
@@ -401,10 +403,6 @@ export function StudioMenu() {
       setTasksLink(undefined);
     }
   }, [open]);
-
-  useEffect(() => {
-    if (deck && deck.creatorId !== creatorId) setDeck(undefined);
-  }, [creatorId, deck]);
 
   useEffect(() => {
     if (questions && questions.creatorId !== creatorId) setQuestions(undefined);
@@ -670,7 +668,7 @@ export function StudioMenu() {
                             onClick={() => {
                               trigger.current?.focus();
                               close();
-                              if (creatorId) setDeck({ creatorId, command });
+                              if (creatorId) setDeck({ creatorId, sessionId: session?.session?.id, command });
                             }}
                           >
                             <strong>{command.summary ?? command.title}</strong>
@@ -757,7 +755,8 @@ export function StudioMenu() {
           trigger.current?.focus();
           close();
         }
-        if (creatorId) setDeck({ creatorId, command, ...(gameId ? { gameScope: gameId } : {}) });
+        if (creatorId)
+          setDeck({ creatorId, sessionId: session?.session?.id, command, ...(gameId ? { gameScope: gameId } : {}) });
       }}
       onQuestions={(session) => {
         if (!(window.innerWidth >= 900 && window.innerWidth > window.innerHeight)) {
@@ -879,7 +878,7 @@ export function StudioMenu() {
   );
 
   return (
-    <div ref={root} className="studio-menu-control">
+    <div ref={root} className="studio-menu-control" data-play-view={isPlayView || undefined}>
       {hasStudioHeader && !libraryMenu && <div className="studio-library-volume">{volumeCircle}</div>}
       {hasStudioHeader && !libraryMenu && (
         <span id="studio-header-menu-hint" className="sr">
@@ -890,12 +889,13 @@ export function StudioMenu() {
         ref={trigger}
         type="button"
         className="studio-menu-button"
+        overArtwork={isPlayView}
         hidden={pausePanelVisible}
         aria-hidden={open || undefined}
         tabIndex={open ? -1 : undefined}
         data-game-play={Boolean(isGameView && controls)}
         data-library={libraryMenu || undefined}
-        data-building={canCreate && buildingJobs.length > 0}
+        data-building={!isPlayView && canCreate && buildingJobs.length > 0}
         data-blocking={blocked}
         aria-label="Menu"
         aria-describedby={badge > 0 || menuProgress !== undefined ? 'studio-menu-requests' : undefined}
@@ -909,8 +909,14 @@ export function StudioMenu() {
           setSheet(undefined);
         }}
       >
-        <MenuRing percent={menuProgress} />
-        <Icon name="menu" />
+        {isPlayView ? (
+          <CatalogueIcon name="menu" size={22} />
+        ) : (
+          <>
+            <MenuRing percent={menuProgress} />
+            <Icon name="menu" />
+          </>
+        )}
         {badge > 0 && !open ? (
           <span className="studio-menu-badge" aria-hidden="true">
             {badge}
@@ -1085,7 +1091,7 @@ export function StudioMenu() {
           }}
           onDecision={(command) => {
             close();
-            if (creatorId) setDeck({ creatorId, command });
+            if (creatorId) setDeck({ creatorId, sessionId: session?.session?.id, command });
           }}
           onAsk={
             threadAccess
@@ -1100,6 +1106,9 @@ export function StudioMenu() {
       ) : null}
       {createPortal(tray, trayHost)}
       {canCreate && reviewPrincipal ? <JobConversationModal /> : null}
+      {canCreate && threadAccess && creatorId && !gamePlay && dockView === 'collapsed' && !open && !deck && !questions
+        ? createPortal(<ChatBar key={location.pathname} creatorId={creatorId} />, document.body)
+        : null}
       {canCreate && threadAccess && creatorId ? (
         <ExecutorThread
           creatorId={creatorId}
@@ -1111,11 +1120,11 @@ export function StudioMenu() {
           commands={threadCommands}
           onOpenCommand={(command) => {
             closeThread();
-            setDeck({ creatorId, command });
+            setDeck({ creatorId, sessionId: session?.session?.id, command });
           }}
         />
       ) : null}
-      {deck && deck.creatorId === reviewPrincipal ? (
+      {deck ? (
         <DecisionDeck
           commands={
             deck.gameScope
@@ -1174,6 +1183,7 @@ function MenuAction({ action, close }: { action: GameMenuAction; close(): void }
       className="menu-circle"
       aria-label={action.label}
       disabled={action.disabled}
+      title={action.title}
       onClick={() => {
         close();
         action.onSelect();

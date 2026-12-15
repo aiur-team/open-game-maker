@@ -7,7 +7,7 @@
   --paper-2: var(--review-paper);
   --display: 'Fredoka', 'Nunito', system-ui, sans-serif;
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--executor-chat-clearance, 0px);
   z-index: 40;
   display: flex;
   flex-direction: column;
@@ -40,9 +40,6 @@
   align-items: center;
   gap: 12px;
   padding: max(10px, var(--safe-t)) max(16px, var(--safe-r)) 10px max(16px, var(--safe-l));
-  border-bottom: 3px solid var(--ink);
-  background: var(--review-header);
-  backdrop-filter: var(--glass);
 }
 
 .review-screen-head h1 {

@@ -55,7 +55,7 @@ assets-local/
   derived/kaykit/lineups/              # set-wide thumbnail lineups per category, paginated (preprocess_kaykit.py)
   audio-styles/<style>-<mood>.mp3      # 60 s style montages the Sound step plays (style_montages.py), host-local
   index/cards.index.json               # gm's card index (gm packs index rebuilds it; a stale one is refreshed per changed pack)
-  index/cards.ids.sqlite               # sidecar: card offsets and per-pack stamps for gm assets use/register and search
+  index/cards.ids.sqlite               # card lookups, editor set/pack slices, offsets and per-pack stamps
   index/maps.index.json                # gm maps index: rights-gated map and tileset metadata
   index/catalog-search.sqlite          # gm assets search / gm work search snapshot (gm packs index; a stale one answers with a warning while one background rebuild refreshes it)
   inbox/                               # Drive watch-folder intake (scripts/drive-sync/)
@@ -70,6 +70,16 @@ assets-local/
 renamed and no collection card changes; they also check the files behind each card they return. A card edited in
 place can therefore be missed by a search that would newly match it until `gm packs index` runs, or until any command
 that reads the whole index finds the edit and refreshes that pack.
+
+The API reads complete SQLite publications from `cards.ids.sqlite` and `catalog-search.sqlite`.
+Browsing can use the preceding publication while a writer prepares a replacement. Thumbnail grants
+require a sidecar for the current card JSON. Slot locks also verify the selected source cards against
+the publication. Run the updated `gm packs index` once when upgrading from older SQLite formats,
+before starting the API. Include `--import-previews` if the library serves imported thumbnail blobs. The host's
+`ogm-index-freshness rebuild` also updates both publications and preserves unchanged preview hashes.
+The ID sidecar stores card payloads alongside the existing offsets and preprojects placeable pieces
+for editor browsing by style set or pack. Allow disk space for the previous database and its replacement
+during the rebuild. The host rebuild gives the card index process a 4096 MiB Node old-space budget.
 
 - **Pack ids** are `<vendor>-<name>` in kebab case, e.g. `synty-polygon-viking-realm` or `kenney-racing-kit`. Kenney's `Archive` and `Early access` copies add `-archive` and `-early-access` suffixes, because their names clash with current packs.
 - **Versions** come from the vendor: the archive name for Synty (`v3`, `1.0.4`), and the pack's `License.txt` for Kenney (`2.0`), falling back to the bundle version. A new version goes in a new folder next to the old one, and `current` in `pack.json` moves to it.

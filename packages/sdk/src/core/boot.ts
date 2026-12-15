@@ -1,8 +1,10 @@
+import { configureHostCapabilities } from './boot-capabilities.js';
+import { missingWasmRequirement } from '@ogm/contracts/browser';
 import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
 import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, Viewport } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
-import { openGameBridge } from '@ogm/iframe-bridge';
+import { BridgeError, openGameBridge } from '@ogm/iframe-bridge';
 import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
@@ -29,7 +31,6 @@ import { installQa } from './qa.js';
 import { declaredScenarios, startScenario } from './scenarios.js';
 import { dispatchTest } from '../test/dispatch.js';
 import { SdkHooks } from '../test/hooks.js';
-import { missingWasmRequirement } from './wasm-runtime.js';
 
 declare const __GM_BUILD__: BuildKind | undefined;
 
@@ -112,8 +113,12 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   let roomAttached = false;
   let roomDisconnecting = false;
   const deferredRoomMessages: HostToGame[] = [];
-  let lastArenaCloseAt: number | undefined;
-  let awaitingArenaRestoreFrame = false;
+  let lastSaveRestoreAt: number | undefined;
+  let saveRestoreTick: number | undefined;
+  const invalidateSaveThumbnail = () => {
+    lastSaveRestoreAt = performance.now();
+    saveRestoreTick = runtimeState.current?.clock.tick;
+  };
   let reportScreenshot: ((after?: number) => string | undefined) | undefined;
   let eventCursor = 0;
   let lifecyclePaused = false;
@@ -149,10 +154,15 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     return envelope.id;
   };
 
+  const sceneHost: { current?: SdkHostApi } = {};
   const handleIncoming = (raw: Envelope<string, unknown>) => {
     const parsed = hostToGameSchema.safeParse(raw);
     if (!parsed.success) return;
     const envelope = parsed.data;
+    if (envelope.t === 'scenes.result' && sceneHost.current) {
+      sceneHost.current.receiveScenes(envelope.payload);
+      return;
+    }
     if (envelope.t === 'hello' && !helloSettled) {
       helloSettled = true;
       resolveHello(envelope);
@@ -171,6 +181,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
 
   const bridge = openGameBridge({
     hostOrigin,
+    allowLargeScene: true,
     ...(offline ? { offlineNonce: offline.nonce } : {}),
     validate: (raw) => {
       const parsed = hostToGameSchema.safeParse(raw);
@@ -240,6 +251,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     refreshLocalInputHold,
   );
   runtimeState.host = host;
+  sceneHost.current = host;
   const designState: { current?: D } = {};
   const syncLocalInputHold = (runtime: RuntimeImpl<D, S>) => {
     const holdAllPlayers = arena.inputHeld || host.textEntryActive;
@@ -274,17 +286,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       announcePause(false);
       if (!cancelPausePreparation) deliverMenuResume();
     },
-    onRestored: () => {
-      // Save thumbnails must come from frames rendered after rollback.
-      lastArenaCloseAt = performance.now();
-      awaitingArenaRestoreFrame = true;
-    },
+    onRestored: invalidateSaveThumbnail,
   });
   try {
-    const capabilities = hello.payload.capabilities;
-    host.setCapabilities(
-      replayMode ? capabilities.filter((capability) => capability !== 'host.textEntry') : capabilities,
-    );
+    configureHostCapabilities(host, hello.payload.capabilities, replayMode, module.manifest.inputs, options.headless);
     const initialDesign = module.designSchema.parse({});
     designState.current = structuredClone(initialDesign);
     const scenario = startScenario(module, typeof location === 'undefined' ? '' : location.search);
@@ -343,8 +348,16 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtime.attachHooks(hooks);
     host.test.register(hooks);
     const onFrame = (callback: () => void) => {
-      const stopRuntime = runtime.onFrame(callback);
-      const stopRenderer = onThreeRender(callback);
+      const sampleFrame = () => {
+        // An animation frame can run before a fixed step has drawn the restored state.
+        if (saveRestoreTick !== undefined) {
+          if (arena.active || runtime.clock.paused || runtime.clock.tick === saveRestoreTick) return;
+          saveRestoreTick = undefined;
+        }
+        callback();
+      };
+      const stopRuntime = runtime.onFrame(sampleFrame);
+      const stopRenderer = onThreeRender(sampleFrame);
       return () => {
         stopRuntime();
         stopRenderer();
@@ -357,11 +370,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         : undefined;
     if (canCaptureFrames) {
       const reports = createReportFrameRing({
-        onFrame: (callback) =>
-          onFrame(() => {
-            if (!arena.active) awaitingArenaRestoreFrame = false;
-            callback();
-          }),
+        onFrame,
         snapshot: snapshotReportFrame,
       });
       reportCache = reports;
@@ -376,10 +385,18 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         },
       };
       reportScreenshot = (after) => {
-        if (thumbnails) return thumbnails.current(after);
-        const frame = reports.atOffset(0);
-        if (frame && (after === undefined || frame.at > after)) return thumbnailFromFrame(frame.image);
-        return after === undefined || !awaitingArenaRestoreFrame ? captureSaveThumbnail() : undefined;
+        // A save only uses frames after the restored game has rendered.
+        if (after !== undefined && saveRestoreTick !== undefined) return undefined;
+        try {
+          const cached = thumbnails?.current(after);
+          if (cached) return cached;
+          const frame = reports.atOffset(0);
+          if (frame && (after === undefined || frame.at > after)) return thumbnailFromFrame(frame.image);
+          // A save can arrive before the first asynchronous frame sample. Use the same masked game capture.
+          return captureSaveThumbnail();
+        } catch {
+          return undefined;
+        }
       };
       if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
       runtime.addCleanup(() => reports.dispose());
@@ -391,7 +408,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       onSaveWritten: (save) => {
         if (!scenario) instance.onSaveWritten?.(save);
       },
-      captureThumbnail: () => thumbnails?.current(lastArenaCloseAt),
+      captureThumbnail: thumbnails ? () => reportScreenshot?.(lastSaveRestoreAt) : undefined,
       isSuspended: () => arena.active,
     });
     saveMachineState.current = saveMachine;
@@ -445,6 +462,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       marks,
       firstFrameSignal: true,
       ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
+      manualAutoSave: true,
+      ...(instance.loadScene ? { sceneLoading: true } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -686,6 +705,20 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           if (active.instance.setSelection) active.instance.setSelection(envelope.payload.ids);
           else send('error', { code: 'unsupported', message: 'selection is not supported' }, envelope.id);
           return;
+        case 'editor.scene.load': {
+          if (active.mode !== 'edit' || !active.instance.loadScene) {
+            send('editor.scene.loaded', { ok: false, reason: 'Scene loading is unavailable' }, envelope.id);
+            return;
+          }
+          try {
+            active.instance.loadScene(envelope.payload);
+          } catch (error) {
+            send('editor.scene.loaded', { ok: false, reason: String(error).slice(0, 200) }, envelope.id);
+            return;
+          }
+          send('editor.scene.loaded', { ok: true }, envelope.id);
+          return;
+        }
         case 'editor.camera':
           if (active.instance.setCamera) active.instance.setCamera(envelope.payload.mode, envelope.payload.target);
           else send('error', { code: 'unsupported', message: 'camera modes are not supported' }, envelope.id);
@@ -763,7 +796,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           send('report.captured', { screenshot: reportScreenshot?.() }, envelope.id);
           return;
         case 'save.capture': {
-          /* A named snapshot (#2330): this moment, whether or not the game keeps player saves or runs a scenario. */
+          /* Capture this moment for a save slot or named snapshot. */
           if (arena.active) {
             send(
               'error',
@@ -776,9 +809,26 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             send('error', { code: 'save_unavailable', message: 'the game cannot save at this moment' }, envelope.id);
             return;
           }
-          const save = saveForHost(structuredClone(active.instance.serialize()));
-          const thumbnail = save.thumbnail ?? reportScreenshot?.(lastArenaCloseAt);
-          send('save.captured', { save: thumbnail ? { ...save, thumbnail } : save }, envelope.id);
+          const { thumbnail: suppliedThumbnail, ...save } = saveForHost(structuredClone(active.instance.serialize()));
+          const thumbnail = suppliedThumbnail ?? reportScreenshot?.(lastSaveRestoreAt);
+          const autoSaveMachine =
+            envelope.payload.forAutoSave &&
+            active.mode === 'play' &&
+            module.manifest.saves &&
+            module.manifest.manualSaveSlots
+              ? saveMachineState.current
+              : undefined;
+          const autoReady = autoSaveMachine ? { autoSaveReady: true as const } : {};
+          let captured = thumbnail ? { ...save, thumbnail } : save;
+          try {
+            send('save.captured', { save: captured, ...autoReady }, envelope.id);
+          } catch (error) {
+            // The bridge rejects an oversized envelope before sending it. Retry without the optional image.
+            if (!thumbnail || !(error instanceof BridgeError) || error.code !== 'too_large') throw error;
+            captured = save;
+            send('save.captured', { save: captured, ...autoReady }, envelope.id);
+          }
+          autoSaveMachine?.rememberSafe(captured);
           return;
         }
         case 'save.restore': {
@@ -806,6 +856,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
               save = { ...save, thumbnail: envelope.payload.thumbnail };
           }
           active.instance.restore(save as SaveData<S>);
+          invalidateSaveThumbnail();
           saveMachineState.current?.restored(save as SaveData<S>);
           if (requiresMigration) {
             saveMachineState.current?.migrated(save as SaveData<S>);

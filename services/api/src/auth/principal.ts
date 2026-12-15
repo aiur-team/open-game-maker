@@ -29,6 +29,7 @@ export function sessionResolver(
     const email = session.user.email.trim().toLowerCase();
     const role = roleFor(email);
     if (role === null) return null;
+    c.set('sessionId', session.session.id);
     c.set('agentAuthenticated', hasAgentProof(c.get('deps').db, session.session.id, session.user.id));
 
     // Listed games are every account's (core#2270), so generated hide defaults from the family era go at sign-in

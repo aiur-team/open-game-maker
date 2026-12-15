@@ -8,6 +8,10 @@ import type { ResolvedCard } from './types.js';
 const evidence = new WeakMap<CatalogAsset, Partial<TaxonomyEvidence>>();
 const audioHashes = new WeakMap<CatalogAsset, string>();
 
+export function catalogTaxonomyEvidence(asset: CatalogAsset): Partial<TaxonomyEvidence> | undefined {
+  return evidence.get(asset);
+}
+
 /** Preserve validated facts from a legacy card that cannot pass the current complete schema. */
 export function rememberRecoveredTaxonomy(asset: CatalogAsset, facts: Partial<TaxonomyEvidence>, sourceHash?: string) {
   evidence.set(asset, facts);

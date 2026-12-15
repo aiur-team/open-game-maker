@@ -1,49 +1,104 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { CATALOG_SNAPSHOT_PATH, INDEX_PATH, writeUsedIn } from '@ogm/asset-cards';
 import { expect, it, vi } from 'vitest';
 
+import { createApp } from '../src/app/app.js';
 import { catalogCache } from '../src/catalog/cache.js';
+import { catalogRoutes, prefix } from '../src/catalog/routes.js';
+import { asUser, installUsers, makeDeps } from './helpers.js';
+import { publishCatalog } from './publish-catalog.js';
 
-it('refreshes the shared projection after a card changes', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'catalog-cache-'));
+const fixture = fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url));
+const orc = 't1:kenney-mini-dungeon/character-orc@2.0';
+
+vi.mock('@ogm/asset-cards', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@ogm/asset-cards')>();
+  const forbidden = () => {
+    throw new Error('request tried to walk or rebuild the card index');
+  };
+  return {
+    ...original,
+    cardFiles: vi.fn(forbidden),
+    cardFileGroups: vi.fn(forbidden),
+    loadIndex: vi.fn(forbidden),
+    readIndexJson: vi.fn(forbidden),
+    writeIndex: vi.fn(forbidden),
+  };
+});
+
+it('serves the last completed snapshot while the card index is being rewritten', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'published-catalog-'));
   try {
-    cpSync(fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url)), root, {
-      recursive: true,
-    });
+    cpSync(fixture, root, { recursive: true });
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon' }] }));
-    let now = 0;
-    const load = catalogCache(root, () => now);
+    await publishCatalog(root);
+
+    const deps = makeDeps();
+    const userId = 'u_catalog_snapshot';
+    installUsers(deps, [
+      {
+        kind: 'user',
+        userId,
+        email: 'snapshot@example.test',
+        displayName: 'Snapshot',
+        platformRole: 'none',
+        capability: 'creator',
+      },
+    ]);
+    const app = createApp(deps);
+    const load = catalogCache(root);
+    app.route(prefix, catalogRoutes({ assetsRoot: root, assets: load }));
+    const detail = async () => {
+      const response = await app.request(`/api/catalog/assets/${encodeURIComponent(orc)}`, {
+        headers: asUser(userId),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+
+    writeFileSync(join(root, INDEX_PATH), 'partial card index');
+    renameSync(join(root, 'packs'), join(root, 'unavailable-packs'));
+    expect(await detail()).toMatchObject({ id: orc, title: 'Orc' });
     const initial = await load();
-    expect(initial?.assets.find((asset) => asset.id.includes('character-orc'))?.title).toBe('Orc');
+    expect(initial?.assets).toEqual([]);
+
+    const corrupt = join(root, 'index/corrupt.sqlite');
+    writeFileSync(corrupt, 'invalid replacement');
+    renameSync(corrupt, join(root, CATALOG_SNAPSHOT_PATH));
+    expect(await detail()).toMatchObject({ title: 'Orc' });
+
+    renameSync(join(root, 'unavailable-packs'), join(root, 'packs'));
     const path = join(root, 'packs/kenney-mini-dungeon/cards/character-orc.card.json');
     const card = JSON.parse(readFileSync(path, 'utf8'));
-    card.title = 'Changed Orc';
-    writeFileSync(path, JSON.stringify(card));
-    const future = new Date(Date.now() + 60_000);
-    utimesSync(path, future, future);
-    now = 6000;
-    await load();
-    await vi.waitFor(
-      async () => {
-        now += 6000;
-        expect((await load())?.assets.find((asset) => asset.id === card.id)?.title).toBe('Changed Orc');
-      },
-      { timeout: 20_000, interval: 100 },
-    );
+    writeFileSync(path, JSON.stringify({ ...card, title: 'Changed Orc' }));
+    await publishCatalog(root);
+
+    expect(await detail()).toMatchObject({ title: 'Changed Orc' });
+    expect(initial?.snapshot.asset(orc)?.title).toBe('Orc');
+    expect(readFileSync(join(root, INDEX_PATH), 'utf8')).toBe('partial card index');
+    const cards = await import('@ogm/asset-cards');
+    for (const forbidden of [
+      cards.cardFiles,
+      cards.cardFileGroups,
+      cards.loadIndex,
+      cards.readIndexJson,
+      cards.writeIndex,
+    ]) {
+      expect(forbidden).not.toHaveBeenCalled();
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-}, 30_000);
+});
 
-it('refreshes when a tools pack omitted from catalog.json gets a valid manifest', async () => {
+it('serves a tools pack omitted from catalog.json once its manifest is valid and the catalogue republishes', async () => {
   const root = mkdtempSync(join(tmpdir(), 'catalog-cache-tools-'));
   try {
-    cpSync(fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url)), root, {
-      recursive: true,
-    });
+    cpSync(fixture, root, { recursive: true });
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon' }] }));
     const source = join(root, 'packs', 'kenney-mini-dungeon');
     const tools = join(root, 'packs', 'ogm-tools');
@@ -62,108 +117,45 @@ it('refreshes when a tools pack omitted from catalog.json gets a valid manifest'
     writeFileSync(join(tools, 'cards', 'snow.card.json'), JSON.stringify(card));
     const manifest = join(tools, 'pack.json');
     writeFileSync(manifest, 'null');
+    await publishCatalog(root);
 
-    let clock = 0;
-    const now = vi.fn(() => clock);
-    const load = catalogCache(root, now);
-    expect((await load())?.packs.map(({ id }) => id)).not.toContain('ogm-tools');
-    clock = 6000;
-    await load();
-    await vi.waitFor(() => expect(now).toHaveBeenCalledTimes(3));
+    const load = catalogCache(root);
+    const before = await load();
+    expect(before?.packs.map(({ id }) => id)).not.toContain('ogm-tools');
+    expect(before?.snapshot.asset(card.id)).toBeUndefined();
 
     writeFileSync(manifest, JSON.stringify({ id: 'ogm-tools' }));
-    await vi.waitFor(
-      async () => {
-        clock += 6000;
-        expect((await load())?.assets.find(({ id }) => id === card.id)?.kind).toBe('tool');
-      },
-      { timeout: 10_000 },
-    );
+    await publishCatalog(root);
+    expect((await load())?.snapshot.asset(card.id)?.kind).toBe('tool');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-it('reports an unavailable catalogue when the configured library cannot be loaded', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'catalog-unavailable-'));
+it('reports a missing snapshot without creating library files', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'missing-catalog-'));
   try {
-    const load = catalogCache(root);
-    await expect(load()).resolves.toBeUndefined();
+    await expect(catalogCache(root)()).resolves.toBeUndefined();
+    expect(readdirSync(root)).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-it('refreshes when an uncarded pack gains or loses a file', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'catalog-cache-files-'));
+it('carries existing usage into the first catalogue publication', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'late-catalog-'));
   try {
-    const pack = join(root, 'packs', 'sample');
-    const extracted = join(pack, 'v1', 'extracted');
-    mkdirSync(extracted, { recursive: true });
-    writeFileSync(
-      join(pack, 'pack.json'),
-      JSON.stringify({
-        versions: {
-          v1: {
-            usage_rights: {
-              uses: ['in-game'],
-              audience: 'private',
-              redistribution: 'none',
-            },
-          },
-        },
-      }),
-    );
-    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: 'sample', version: 'v1', card: null }] }));
-    let now = 0;
-    const load = catalogCache(root, () => now);
-    expect((await load())?.assets).toHaveLength(0);
-    const file = join(extracted, 'new.png');
-    writeFileSync(file, 'image');
-    now = 6000;
-    await load();
-    await vi.waitFor(
-      async () => {
-        now += 6000;
-        expect((await load())?.assets).toHaveLength(1);
-      },
-      { timeout: 20_000 },
-    );
-    rmSync(file);
-    now += 6000;
-    await load();
-    await vi.waitFor(
-      async () => {
-        now += 6000;
-        expect((await load())?.assets).toHaveLength(0);
-      },
-      { timeout: 20_000 },
-    );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-}, 60_000);
-
-it('keeps serving the last good index when a refresh reads a half-written catalog.json', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'catalog-keep-'));
-  try {
-    cpSync(fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url)), root, {
-      recursive: true,
-    });
+    cpSync(fixture, root, { recursive: true });
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon' }] }));
-    let now = 0;
-    const load = catalogCache(root, () => now);
-    const good = await load();
-    expect(good).toBeDefined();
-    writeFileSync(join(root, 'catalog.json'), '{"packs": [');
-    const future = new Date(Date.now() + 60_000);
-    utimesSync(join(root, 'catalog.json'), future, future);
-    now = 6000;
-    expect(await load()).toBe(good);
-    // Let the failed refresh settle, then the next request still gets the good index.
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(await load()).toBe(good);
+    await writeUsedIn(root, {
+      dungeon: { sha: null, builtAt: new Date().toISOString(), assets: { [orc]: [{ file: 'src/game.ts', line: 5 }] } },
+    });
+    const load = catalogCache(root);
+    expect(await load()).toBeUndefined();
+
+    await publishCatalog(root);
+    expect((await load())?.snapshot.asset(orc)?.usedIn).toEqual([{ game: 'dungeon', file: 'src/game.ts', line: 5 }]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-}, 30_000);
+});

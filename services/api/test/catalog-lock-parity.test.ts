@@ -9,6 +9,7 @@ import { run } from '../../../packages/gm-cli/src/cli.js';
 import { createApp } from '../src/app/app.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
+import { publishCatalog } from './publish-catalog.js';
 
 async function cli(args: string[], cwd: string, root: string): Promise<{ code: number; ids: string[]; err: string[] }> {
   const out: string[] = [];
@@ -46,6 +47,7 @@ it('searches the shared index inside a game repo, with the lock as a filter on t
       },
     ]);
     const app = createApp(deps);
+    await publishCatalog(root);
     app.route(prefix, catalogRoutes({ assetsRoot: root }));
     const response = await app.request('/api/catalog/assets?q=orc&pack=kenney-mini-dungeon&limit=10', {
       headers: asUser('u_lock'),

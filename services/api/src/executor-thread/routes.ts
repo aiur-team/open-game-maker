@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { schema } from '@ogm/db';
+import { ExecutorThreadElement, MAX_EXECUTOR_THREAD_ATTACHMENTS } from '@ogm/contracts';
 
 import { HttpError } from '../app/errors.js';
 import { readBoundedBody } from '../app/read-body.js';
@@ -15,6 +16,7 @@ import type { Actor } from '@ogm/policy';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { findVisibleGame } from '../games/games.js';
 import { requirePrincipal } from '../app/principal.js';
+import { elementContext } from './element-context.js';
 
 // The creator's conversation with the Executor (#854), on the core daemon's thread API (aiur-team/aiur#8034). Only the
 // instance owner reaches it, as with the core Commands: the Executor is the owner's operator, not any creator's.
@@ -34,6 +36,9 @@ const SendBody = z
       .object({
         game_id: z.string().min(1).max(100).optional(),
         screen: z.string().min(1).max(300).optional(),
+        // An element the owner pointed at from the chat bar (#2490): which library component, where, at what size,
+        // in which web build. Free text is kept to one line without brackets so the note stays one bracketed line.
+        element: ExecutorThreadElement.optional(),
       })
       .strict()
       .optional(),
@@ -47,7 +52,7 @@ const SendBody = z
           })
           .strict(),
       )
-      .max(6)
+      .max(MAX_EXECUTOR_THREAD_ATTACHMENTS)
       .optional(),
   })
   .strict();
@@ -104,6 +109,7 @@ function contextLine(deps: AppDeps, actor: Actor, context: z.output<typeof SendB
     }
   }
   if (context.screen) parts.push(`screen ${context.screen}`);
+  if (context.element) parts.push(...elementContext(context.element));
   return parts.length === 0 ? null : `[Sent from Open Game Maker: ${parts.join(', ')}]`;
 }
 

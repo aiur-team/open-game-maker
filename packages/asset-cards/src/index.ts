@@ -49,6 +49,7 @@ export {
   loadInspirationCard,
   loadIndex,
   writeIndex,
+  type CardSource,
 } from './build.js';
 export { formatRow, info, kindsOf, passes, search, spreadTies, statusAllowed } from './search.js';
 export { CatalogCursorExpired, decodeCatalogCursor } from './catalog-cursor.js';
@@ -145,3 +146,7 @@ export {
   type TaxonomyThumbnail,
   type TaxonomyThumbnailManifest,
 } from './taxonomy-thumbnail-store.js';
+
+export { openPublishedCatalog, type CatalogSource, type PublishedCatalog } from './catalog-snapshot.js';
+export { catalogScopeDetails } from './catalog-scope.js';
+export { warmAtlasCounts } from './atlas-counts.js';

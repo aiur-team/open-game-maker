@@ -3,6 +3,7 @@ import { relative } from 'node:path';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { buildUrl, outDir, outFlag, urlFlag, withBrowser } from '../../qa.js';
+import { hostedBuild } from '../../qa-hosted.js';
 
 const VIEWPORTS = { phone: ['phone'], desktop: ['desktop'], both: ['phone', 'desktop'] } as const;
 
@@ -25,9 +26,15 @@ export const command: GmCommand = {
     const timeout = flags.timeout as number;
     if (!(timeout > 0)) throw new UsageError('--timeout must be positive', 'gm qa open --timeout 30');
     const dir = outDir(ctx, flags);
+    const app = hostedBuild(ctx, url);
     const { qaOpen } = await import('@ogm/gm-verify');
     const result = await withBrowser(ctx, (browser) =>
-      qaOpen(browser, url, { outDir: dir, viewports: [...viewports], timeoutMs: timeout * 1000 }),
+      qaOpen(browser, url, {
+        outDir: dir,
+        viewports: [...viewports],
+        timeoutMs: timeout * 1000,
+        ...(app ? { app } : {}),
+      }),
     );
     if (ctx.json) printJson(ctx, { out: relative(ctx.cwd, dir) || '.', ...result });
     else {

@@ -73,3 +73,4 @@ export class CommandError extends Error {
     this.name = 'CommandError';
   }
 }
+export { qaAppOrigin, qaAppOriginOrEmpty } from './qa-origin.js';

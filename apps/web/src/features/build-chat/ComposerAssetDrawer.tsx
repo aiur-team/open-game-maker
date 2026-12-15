@@ -23,6 +23,7 @@ export function ComposerAssetDrawer({
       placement="bottom"
       closeOnBackdrop
       className="composer-asset-drawer"
+      backdropClassName="composer-asset-drawer-scrim"
       onClose={onClose}
     >
       <div className="composer-asset-drawer-header">

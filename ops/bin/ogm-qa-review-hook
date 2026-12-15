@@ -4,6 +4,7 @@
 # Executor when a run fails. New Game runs for template, games API or commit-service changes and on the daily timer.
 # Deploys that touch a player's boot path (the shell, the bridge, the SDK, the games host, publishing) also play every
 # published game in the production shell (ops/bin/ogm-qa-game-play, #1272); a game publish plays that game.
+# Room changes run the two-account production room journey.
 # Ticket-chat changes check creator message delivery (`gm qa ticket-chat --creator-only`, #1417).
 # Owner verdicts are unchecked here; the full owner checks remain separate.
 # Every deploy also checks the QA account's Activity, Resources and review screens, and that paid APIs stay refused
@@ -248,6 +249,10 @@ grep -qE "$games_cache" <<< "$changed" && runs+=(games-cache game-boot)
 game_play='^(apps/web/(src/(routes/game|features/(editor|room))/|index\.html|vite\.config|package\.json)'
 game_play+='|packages/(contracts|host|iframe-bridge|sdk)/|services/games-host/|services/api/src/(games|builds)/)'
 grep -qE "$game_play" <<< "$changed" && runs+=(game-play)
+rooms='^(apps/web/src/(app/StudioMenu|features/room/|net/room-|routes/(game/|join/))'
+rooms+='|packages/(contracts/src/(bridge|room)|iframe-bridge/|room-protocol/|sdk/src/net/)|services/(api/src/(invites|rooms)/|rooms/)'
+rooms+='|ops/bin/ogm-qa-rooms\.ts$)'
+grep -qE "$rooms" <<< "$changed" && runs+=(rooms)
 grep -qE '^(services/api/src/executor-thread/notify\.ts|services/api/src/main\.ts|ops/bin/ogm-qa-executor-notify(\.ts)?)$' <<< "$changed" && runs+=(executor-notify)
 # Free and fast, and the gate can regress from any path: it runs on every deploy (#1221).
 runs+=(phone-performance paid-apis app-routes)
@@ -307,6 +312,8 @@ for kind in "${runs[@]}"; do
       else
         (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa app-routes) >> "$log" 2>&1
       fi
+    elif [[ $kind == rooms ]]; then
+      timeout --kill-after=30 "$limit" "${OGM_QA_ROOMS:-$repo/ops/bin/ogm-qa-rooms.ts}" >> "$log" 2>&1
     elif [[ $kind == game-play ]]; then
       play=(${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --repo "$repo")
       [[ -z $attention ]] || play+=(--attention "$attention")

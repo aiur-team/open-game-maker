@@ -6,8 +6,23 @@ import './chat-assets.css';
 
 const classes = (...items: (string | undefined)[]) => items.filter(Boolean).join(' ');
 
-export function GlassTag({ className, ...props }: HTMLAttributes<HTMLSpanElement>) {
-  return <span {...props} className={classes('ogm-glass-tag', className)} />;
+export function GlassTag({
+  className,
+  tone,
+  size,
+  ...props
+}: HTMLAttributes<HTMLSpanElement> & { tone?: 'danger'; size?: 'sm' }) {
+  return (
+    <span
+      {...props}
+      className={classes(
+        'ogm-glass-tag',
+        tone && `ogm-tag-${tone}`,
+        size === 'sm' ? 'ogm-tag-sm' : undefined,
+        className,
+      )}
+    />
+  );
 }
 
 export function GlassMenuItem({

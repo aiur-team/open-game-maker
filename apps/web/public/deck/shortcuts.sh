@@ -50,8 +50,8 @@ read_string() {
 
 check_record() {
   [[ $record_id == "$id_hex" ]] || return 0
-  # Steam keeps the AppID when the user renames a shortcut.
-  [[ $record_exe == "$exe_hex" && $managed_start == -1 && -d $original ]] ||
+  # Steam can retain the AppID when it rewrites the name or target quoting.
+  [[ ( $record_exe == "$exe_hex" || $record_exe == "$unquoted_exe_hex" ) && $managed_start == -1 && -d $original ]] ||
     fail 'Steam already uses the Open Game Maker shortcut ID.'
   managed_start=$record_start
   managed_end=$cursor
@@ -357,10 +357,12 @@ check_regular "$file"
 [[ ! -L $grid && ( ! -e $grid || -d $grid ) ]] || fail 'Expected a regular Steam artwork directory.'
 
 name='Open Game Maker'
-exe='"/usr/bin/flatpak"'
+exe_path=/usr/bin/flatpak
+exe="\"$exe_path\""
 id=$(steam_app_id "$exe$name")
 id_hex=$(write_uint32 "$id" | to_hex)
 exe_hex=$(printf '%s' "$exe" | to_hex)
+unquoted_exe_hex=$(printf '%s' "$exe_path" | to_hex)
 art_sources=(portrait.png wide.png hero.png logo.png icon.png)
 art_files=("${id}p.png" "$id.png" "${id}_hero.png" "${id}_logo.png" "$id-icon.png")
 for filename in "${art_files[@]}"; do
@@ -375,11 +377,12 @@ declare -A pending_art=()
 published_art=()
 cleanup() {
   local path filename
-  if [[ $pending_file ]]; then rm -f -- "$pending_file"; fi
+  # Continue to restore live artwork if removing a staged file fails.
+  if [[ $pending_file ]]; then rm -f -- "$pending_file" || :; fi
   pending_file=''
-  if [[ $pending_vdf ]]; then rm -f -- "$pending_vdf"; fi
-  if [[ $pending_backup ]]; then rm -rf -- "$pending_backup"; fi
-  for path in "${pending_art[@]}"; do rm -f -- "$path"; done
+  if [[ $pending_vdf ]]; then rm -f -- "$pending_vdf" || :; fi
+  if [[ $pending_backup ]]; then rm -rf -- "$pending_backup" || :; fi
+  for path in "${pending_art[@]}"; do rm -f -- "$path" || :; done
   for filename in "${published_art[@]}"; do
     restore_art "$filename" || printf 'Could not restore %s. The backup is at %s.\n' "$grid/$filename" "$original" >&2
   done

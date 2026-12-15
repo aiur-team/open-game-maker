@@ -92,6 +92,13 @@ export const RoomGrantSchema = z
     iat: int.optional(),
     exp: int,
     jti: id,
+    /* A paired device's grant also names the only build it may join, and the device so it can be revoked (#2690). */
+    buildId: id.optional(),
+    deviceId: id.optional(),
+  })
+  .refine((grant) => grant.deviceId === undefined || grant.buildId !== undefined, {
+    message: 'a device grant names its build',
+    path: ['buildId'],
   })
   .refine((grant) => grant.iat === undefined || grant.exp - grant.iat <= LIMITS.grantTtlSec, {
     message: `exp must be at most ${LIMITS.grantTtlSec} s after iat`,
@@ -115,6 +122,7 @@ export type JoinOptions = z.infer<typeof JoinOptionsSchema>;
 export const JoinRejectionSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('BUILD_MISMATCH'), expected: RoomPinSchema }).strict(),
   z.object({ code: z.literal('ROOM_FULL'), max: int.min(1) }).strict(),
+  z.object({ code: z.literal('ROOM_ENDED') }).strict(),
   z.object({ code: z.enum(['GRANT_INVALID', 'GRANT_EXPIRED', 'GRANT_REVOKED', 'PROTOCOL_MISMATCH']) }).strict(),
   z.object({ code: z.literal('SEAT_TAKEN'), seat: nonNegativeInt }).strict(),
   z.object({ code: z.literal('RULESET_MISMATCH'), expected: z.string().min(1).max(64) }).strict(),

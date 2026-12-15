@@ -88,7 +88,13 @@ src, dst = map(pathlib.Path, sys.argv[1:3]); dst.mkdir(parents=True, exist_ok=Tr
 m["variants"] = [v for v in m["variants"] if v["set"] in ("house", "tallhouse", "hall", "wide", "shack", "stall")]
 for v in m["variants"]: shutil.copy(src / (v["name"] + ".glb"), dst)
 (dst / "manifest.json").write_text(json.dumps(m))' "$TC/models/variants" "$OUT/models/variants"
-mkdir -p "$OUT/models/bake"; cp "$TC/models/bake/"*.bin "$TC/models/bake/"*.gz "$TC/models/bake/"*.webp "$TC/models/bake/"*.jpg "$OUT/models/bake/"
+# The bake files go under a content-hash folder, public/town-bake/<hash>/, served immutable (#3003, _headers); the bundle
+# and the app's poster URL (vite.config.ts townBake) name that folder, so a new bake is a new URL.
+BAKE_FILES=("$TC/models/bake/"*.bin "$TC/models/bake/"*.gz "$TC/models/bake/"*.webp "$TC/models/bake/"*.jpg)
+BAKE_HASH="$(for f in "${BAKE_FILES[@]}"; do printf '%s %s\n' "$(basename "$f")" "$(sha256sum < "$f" | cut -d ' ' -f 1)"; done | LC_ALL=C sort | sha256sum | cut -c1-12)"
+BAKE="$WEB/public/town-bake"; rm -rf "$BAKE"; mkdir -p "$BAKE/$BAKE_HASH"; cp "${BAKE_FILES[@]}" "$BAKE/$BAKE_HASH/"
 node "$TC/tools/bundle.mjs" "$OUT" && sed -i 's#<script type="module" src="city.js"></script>#<script type="module" src="city.bundle.js"></script>#' "$OUT/index.html"
+sed -i -E "s#([\"'\`])models/bake/#\\1/town-bake/$BAKE_HASH/#g" "$OUT/city.bundle.js"
+if grep -q "models/bake/" "$OUT/city.bundle.js"; then echo "town: unversioned bake path left in city.bundle.js" >&2; exit 1; fi
 rm -rf "$OUT/vendor/pixelfx" "$OUT/fx-variants" "$OUT/"{city,rampage,earthbound,fx,timeline}.js "$OUT/crowd-path.js"; find "$OUT/vendor/three" -name "*.js" -delete
-echo "built $OUT and $A"
+echo "built $OUT, $A and $BAKE/$BAKE_HASH"

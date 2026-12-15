@@ -70,7 +70,7 @@ export function EditConversation({
           onBack={() => {}}
           onAdmitted={onAdmitted}
           onMessages={onMessages}
-          useAiurComposer
+          showEditEstimate
           composerReading={reading}
           dictationTarget={dictationTarget}
           conversationVoiceTarget={dictationTarget}

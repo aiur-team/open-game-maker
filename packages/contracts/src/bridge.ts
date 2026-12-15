@@ -1,3 +1,4 @@
+import { hostGameInputSchema } from './game-input.js';
 import { z } from 'zod';
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
@@ -14,14 +15,8 @@ import {
   targetRefSchema,
   wasmRuntimeSchema,
 } from './game.js';
-import {
-  actionFrameSchema,
-  controlsLayoutSchema,
-  hostControlSetSchema,
-  hostTouchIconSchema,
-  insetsSchema,
-  MAX_PLAYERS,
-} from './input.js';
+import { SceneHeadSchema, SceneRefSchema } from './scene.js';
+import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
   netEventPayloadSchema,
@@ -104,7 +99,7 @@ const testRestore = z.looseObject({ save, tick: z.number().int().nonnegative().o
 const playMode = z.enum(['play', 'edit']);
 const testMs = z.looseObject({ ms: z.number().min(0) });
 const cameraCommand = z.looseObject({ mode: z.enum(['follow', 'free']), target: z.string().min(1).optional() });
-const placementResult = z.discriminatedUnion('ok', [
+const editorOperationResult = z.discriminatedUnion('ok', [
   z.looseObject({ ok: z.literal(true) }),
   z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
 ]);
@@ -154,12 +149,27 @@ export const hostToGameSchema = z
     envelope('mode.set', z.looseObject({ mode: playMode })),
     /** The run-start sheet closed: `play` when the player pressed Play, false when they backed out. */
     envelope('run.options.closed', z.looseObject({ play: z.boolean() })),
+    envelope(
+      'scenes.result',
+      z.union([
+        z.strictObject({
+          requestId: messageId,
+          ok: z.literal(true),
+          kind: z.literal('list'),
+          scenes: z.array(SceneRefSchema),
+        }),
+        z.strictObject({ requestId: messageId, ok: z.literal(true), kind: z.literal('read'), head: SceneHeadSchema }),
+        z.strictObject({ requestId: messageId, ok: z.literal(false) }),
+      ]),
+    ),
     /** Host-validated effective design; the host checks the sender's role before forwarding. */
     envelope(
       'design.apply',
       z.looseObject({ rev: z.number().int().min(0), doc: z.unknown(), patches: z.array(patchSchema) }),
     ),
     envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
+    /** Open the selected revision in an editing session. The game owns how it renders the document. */
+    envelope('editor.scene.load', SceneHeadSchema),
     envelope(
       'editor.arena',
       z.looseObject({
@@ -220,8 +230,8 @@ export const hostToGameSchema = z
       }),
     ),
     envelope('save.restore', save),
-    /** Serialize now for a named snapshot (#2330); the game answers `save.captured`, or an `error` when it cannot. */
-    envelope('save.capture', empty),
+    /** Serialize now. An explicit Auto save also refreshes the game's fallback for unsafe autosaves. */
+    envelope('save.capture', z.looseObject({ forAutoSave: z.boolean().optional() })),
     envelope('report.capture', empty),
     envelope(
       'net.players',
@@ -336,13 +346,7 @@ const readyManifestSchema = builtGameManifestSchema.extend({
   wasmRuntime: compatibleManifestField(wasmRuntimeSchema),
   ownedData: compatibleManifestField(ownedDataSchema),
   // Published builds embed their original manifest and cannot be rewritten. New manifests still reject this field.
-  inputs: gameManifestSchema.shape.inputs.extend({
-    touch: z.literal('self').optional(),
-    // A game built on a newer core may declare control keys this web app predates; it plays without them (#2352).
-    controls: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u), hostControlSetSchema).optional(),
-    // Likewise an icon this app predates draws the neutral `action` icon (#2395).
-    icons: z.record(z.string().min(1).max(32), hostTouchIconSchema).optional(),
-  }),
+  inputs: hostGameInputSchema,
   logo: gameManifestSchema.shape.logo.unwrap().or(sharedMedia('png|webp|svg')).optional(),
   loading: z
     .looseObject({
@@ -356,6 +360,13 @@ export const gameToHostSchema = z
   .discriminatedUnion('t', [
     envelope('lifecycle.suspend.ack', empty).extend({ replyTo: messageId }),
     envelope('host.textEntry.open', textEntryOptionsSchema),
+    envelope(
+      'scenes.request',
+      z.union([
+        z.strictObject({ requestId: messageId, kind: z.literal('list') }),
+        z.strictObject({ requestId: messageId, kind: z.literal('read'), ref: SceneRefSchema }),
+      ]),
+    ),
     envelope(
       'haptics.pulse',
       z.looseObject({
@@ -373,7 +384,9 @@ export const gameToHostSchema = z
         marks: z.array(z.tuple([z.string(), z.number()])),
         firstFrameSignal: z.boolean().optional(),
         reportCaptureAsync: z.boolean().optional(),
+        manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
+        sceneLoading: z.boolean().optional(),
       }),
     ),
     envelope('load.frame', z.looseObject({})),
@@ -408,6 +421,7 @@ export const gameToHostSchema = z
       z.looseObject({ rev: z.number().int().min(0), result: z.enum(['live', 'restart-scene']) }),
     ),
     envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
+    envelope('editor.scene.loaded', editorOperationResult),
     envelope(
       'editor.panels.set',
       z.looseObject({
@@ -425,7 +439,7 @@ export const gameToHostSchema = z
     envelope('editor.arenaApplied', z.looseObject({ phase: z.enum(['reset', 'close']), operationId: messageId })),
     envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
-    envelope('editor.placement', placementResult),
+    envelope('editor.placement', editorOperationResult),
     envelope(
       'editor.screen',
       z.union([
@@ -482,7 +496,7 @@ export const gameToHostSchema = z
     /** The host fills identity and slot. */
     envelope('save.write', save),
     envelope('save.restored', z.looseObject({ save: save.optional() })),
-    envelope('save.captured', z.looseObject({ save })),
+    envelope('save.captured', z.looseObject({ save, autoSaveReady: z.literal(true).optional() })),
     envelope('report.captured', z.looseObject({ screenshot: save.shape.thumbnail })),
     envelope(
       'capture.frame',

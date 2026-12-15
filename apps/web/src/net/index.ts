@@ -45,7 +45,7 @@ export type RoomConnection = {
   testHandle?: RoomTestHandle;
   /** Present only on a `protocol >= 2` room; today's v1 rooms never construct it. */
   transport?: TransportSwitchboard;
-  destroy(): Promise<void>;
+  destroy(consented?: boolean): Promise<void>;
 };
 
 export type CreateRoomConnectionOptions = {
@@ -108,13 +108,13 @@ export function createRoomConnection(options: CreateRoomConnectionOptions): Room
     get transport() {
       return switchboard;
     },
-    async destroy() {
+    async destroy(consented = true) {
       removeWatcherMessages();
       forwarding.detach();
       watcher.stop();
       switchboard?.close('connection closed');
       switchboard = undefined;
-      await client.leave(true);
+      await client.leave(consented, false);
     },
   };
 }

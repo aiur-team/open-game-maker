@@ -44,6 +44,7 @@ vi.mock('../features/executor-thread/thread', () => ({
   openThread: vi.fn(),
   useThreadAccess: () => false,
   useThreadPolling: vi.fn(),
+  useThreadStore: (select: (state: { open: boolean }) => boolean) => select({ open: false }),
   useNewestThreadText: () => undefined,
   useUnreadReplies: () => 0,
 }));

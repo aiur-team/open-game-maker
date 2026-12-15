@@ -129,7 +129,12 @@ export function DeckExportSheet({
         </GlassOrb>
       </header>
 
-      <div className="deck-export-body">
+      <div
+        className="deck-export-body"
+        role={done ? 'region' : undefined}
+        aria-label={done ? 'Installation instructions' : undefined}
+        tabIndex={done ? 0 : undefined}
+      >
         {download.status === 'done' ? (
           <DeckInstallGuide bytes={download.bytes} />
         ) : (

@@ -17,7 +17,7 @@ export const outFlag: FlagSpec = {
   out: { type: 'string', default: QA_OUT, help: 'run directory (shared by every gm qa command)' },
 };
 export const urlFlag: FlagSpec = {
-  url: { type: 'string', help: 'the build to test, e.g. https://<games-host>:10000/g/<game>/<build>/' },
+  url: { type: 'string', help: 'the build to test; configured games-host URLs use the signed-in QA app shell' },
 };
 
 /** The build URL: http or https, nothing else (a `file:` or `javascript:` URL is not a hosted build). */

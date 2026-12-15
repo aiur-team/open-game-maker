@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
-import { CatalogueIcon, CatalogueSearch, GlassOrb } from '../../components/glass';
+import { CatalogueIcon, CatalogueSearch, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import {
   editorAssetDraftKey,
   executorAssetDraftKey,
@@ -100,6 +100,11 @@ export function CatalogueScreen() {
   }, [search, query, setParams, state]);
 
   const path = useMemo(() => browsePath(params), [params]);
+  const scrollRef = useRef<HTMLElement>(null);
+  const pathKey = JSON.stringify(path);
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [pathKey]);
   const kind = params.get('kind');
   const album = params.get('open') ?? params.get('pack');
   const linkedAlbum = !params.has('browse') && path[0] === 'audio' && path.length === 2 && !!album && validNode(album);
@@ -113,6 +118,7 @@ export function CatalogueScreen() {
       : undefined;
   const returnBranch = from ? new URL(from, window.location.origin).searchParams.get('v')?.trim() || 'main' : 'main';
   const branches = useBranches(context && returnBranch !== 'main' ? context.id : null);
+  const jobBranch = jobBranchName(returnBranch, branches.data);
   function changePath(next: readonly string[]) {
     const nextParams = new URLSearchParams(params);
     for (const key of ['at', 'style', 'sub', 'pack', 'open', 'genre', 'kind', 'browse', 'fpack', 'ftype', 'ftag'])
@@ -128,14 +134,14 @@ export function CatalogueScreen() {
   }
 
   return (
-    <section className="catalogue-screen">
-      <header className="catalogue-header">
+    <section className="catalogue-screen" ref={scrollRef}>
+      <GlassPinnedNav className="catalogue-header">
         <GlassOrb aria-label="Back" className="catalogue-back" onClick={back}>
           <CatalogueIcon name="back" size={20} />
         </GlassOrb>
         <h1>Catalogue</h1>
         <CatalogueSearch value={search} onChange={setSearch} />
-      </header>
+      </GlassPinnedNav>
       {gameId && game.isPending ? (
         <p role="status">Loading game assets…</p>
       ) : (
@@ -159,16 +165,15 @@ export function CatalogueScreen() {
             });
           }}
           onAttach={
-            context && returnBranch !== 'main' && branches.isPending
+            context && jobBranch !== 'main'
               ? undefined
               : (items) => {
                   if (context && gameId) {
                     const returnPath = from?.includes('mode=edit')
                       ? from
                       : `/g/${encodeURIComponent(gameId)}?mode=edit`;
-                    const branch = jobBranchName(returnBranch, branches.data);
-                    stageChatAssets(editorAssetDraftKey(gameId, branch), items);
-                    useDock.getState().startEdit({ gameId, branchId: branch, title: context.name });
+                    stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items);
+                    useDock.getState().startEdit({ gameId, branchId: jobBranch, title: context.name });
                     navigate(returnPath);
                   } else if (from?.startsWith('/new') || !thread) {
                     stageChatAssets(newGameAssetDraftKey, items);
