@@ -58,4 +58,12 @@ fi
 assert_eq 9 "$(wc -l < "$scratch/calls")" 'continue provisioning other sessions after failure'
 assert_grep 'Could not provision maker (HTTP 409)' "$scratch/out"
 if grep -q 'PRIVATE_' "$scratch/out"; then fail 'secrets reached failure output'; fi
+
+# A rejected player session is replaced even when its recorded expiry is still in the future.
+OGM_ENV_DIR="$scratch/env" "$repo/ops/bin/ogm-qa-health-sessions" --player > "$scratch/out"
+assert_eq 10 "$(wc -l < "$scratch/calls")" 'one forced refresh only'
+assert_eq '{"email":"qa-health-player@example.test","role":"player"}' "$(tail -n 1 "$scratch/calls")" 'the fixed player account is refreshed'
+assert_eq 'Provisioned player' "$(cat "$scratch/out")" 'the manual refresh leaves the other roles alone'
+OGM_ENV_DIR="$scratch/env" "$repo/ops/bin/ogm-qa-health-sessions" --player --renew > "$scratch/out"
+assert_eq 10 "$(wc -l < "$scratch/calls")" 'due-only player renewal leaves an unexpired session alone'
 printf 'qa-health-sessions: ok\n'
