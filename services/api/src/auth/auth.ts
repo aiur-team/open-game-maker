@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import { bearer, magicLink } from 'better-auth/plugins';
+import { bearer } from 'better-auth/plugins';
 import { eq } from 'drizzle-orm';
 
 import { schema, type Db } from '@ogm/db';
@@ -13,8 +12,9 @@ import { normalizeEmail } from './access.js';
 import type { AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
-import { magicLinkSender, MAGIC_LINK_TTL_SEC } from './magic-link.js';
-import { recordAgentProof } from './agent-proof.js';
+import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins, MAGIC_LINK_TTL_SEC } from './magic-link.js';
+import { AGENT_PROOF_PATHS, recordAgentProof } from './agent-proof.js';
+import { appPasskey } from './app-passkey.js';
 import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
 
 export { MAGIC_LINK_TTL_SEC };
@@ -95,7 +95,6 @@ export function createAuth(deps: {
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
       : {};
-
   const auth = betterAuth({
     appName: 'Open Game Maker',
     baseURL: appOrigin,
@@ -113,14 +112,15 @@ export function createAuth(deps: {
       },
     }),
     emailAndPassword: { enabled: false },
+    disabledPaths: DISABLED_EMAIL_OTP_PATHS,
     user: {
       additionalFields: { nameSetupRequired: { type: 'boolean', required: false, input: false, defaultValue: true } },
     },
     session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
     socialProviders: google,
     plugins: [
-      magicLink({ expiresIn: MAGIC_LINK_TTL_SEC, sendMagicLink: magicLinkSender({ db, mail, log, previewOrigins }) }),
-      passkey({ rpID: new URL(appOrigin).hostname, rpName: 'Open Game Maker', origin: appOrigin }),
+      ...emailSignInPlugins({ db, mail, previewOrigins, log }),
+      appPasskey(appOrigin, previewOrigins),
       bearer(),
     ],
     hooks: {
@@ -181,7 +181,7 @@ export function createAuth(deps: {
             if (context?.path && refusedQaSignIn(db, log, user.email, context.path)) throw signInNotAllowed();
           },
           after: async (session, ctx) => {
-            if (ctx?.path === '/magic-link/verify' || ctx?.path === '/passkey/verify-authentication') {
+            if (AGENT_PROOF_PATHS.has(ctx?.path ?? '')) {
               recordAgentProof(db, session.id, session.userId);
             }
           },

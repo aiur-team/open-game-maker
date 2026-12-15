@@ -1214,7 +1214,7 @@ gm qa screenshot-check --ledger <publish-ledger.ndjson>
 
 It fails for every listed image that is older than the latest build in its game's ledger lines, has no recorded build, or
 changed without an inventory update. A logged build can still be waiting on or have skipped its release, so confirm it is
-live before recapturing.
+live before recapturing. A publish that writes no ledger line (a direct `gm publish`, a rollback) is not seen.
 
 To capture the exact hosted build into a private host directory:
 
@@ -1222,9 +1222,13 @@ To capture the exact hosted build into a private host directory:
 gm qa screenshot-capture <slug> <build-id> <full-sha> --out <private-screenshot-root>
 ```
 
-The capture opens phone portrait first, then phone landscape, both tablet orientations and desktop. It keeps the previous
-complete set if a capture fails, and resolves a temporary access grant that is not retained with the images. When you
+The capture loads the build in the signed-in app shell (it needs a current QA session, `ops/bin/ogm-qa-session`):
+phone portrait first, then phone landscape, both tablet orientations and desktop. It keeps the previous complete set if
+a capture fails. Open each image before using it: a published build has no ready signal, so a still can show its
+loading screen. When you
 replace a site image, update its hash and build in the inventory. Never copy private game captures to the public site.
+The Dusk Helm screenshots already on the public front page stay there (creator, 2026-12-14, `dec_615bed258b865f55`:
+"Keep Dusk Helm: Like.").
 
 Game tiles, covers and loading art come from each published build's own media, so a game changes them in its repository.
 The check does not cover them or a build's trailer.

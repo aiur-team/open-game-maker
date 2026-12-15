@@ -88,7 +88,14 @@ export async function setJobPaused(jobId: string, paused: boolean): Promise<void
 }
 
 export function refreshJobsForNotification(
-  kind: 'build.done' | 'job.started' | 'intake.report' | 'review.reminder' | 'review.ready' | 'energy.reminder',
+  kind:
+    | 'build.done'
+    | 'job.started'
+    | 'intake.report'
+    | 'review.reminder'
+    | 'review.ready'
+    | 'energy.reminder'
+    | 'report.needs_info',
 ): void {
   if (kind === 'build.done' || kind === 'job.started') {
     void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });

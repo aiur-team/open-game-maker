@@ -75,7 +75,7 @@ async function installMenuData(page: Page) {
       });
     if (path === '/games/game/builds') return json({ builds: [{ id: 'b_3', branchId: 'main', status: 'tested' }] });
     if (path === '/games/game/releases') return json({ releases: [] });
-    if (path === '/games/game/variants')
+    if (path === '/games/game/forks')
       return json({
         forkedFrom: null,
         forkReleaseId: 'rel_1',
@@ -88,7 +88,7 @@ async function installMenuData(page: Page) {
             creatorName: 'Ada',
           },
         ],
-        variants: [
+        forks: [
           { id: 'g_night', title: 'Goblin Cellar Night', creatorName: 'Ada', published: true },
           { id: 'g_mine', title: 'Goblin Cellar Zen', creatorName: 'Kevin', published: false },
         ],
@@ -227,15 +227,15 @@ for (const viewport of viewports) {
     await dialog.getByRole('button', { name: /^Main/ }).click();
     await expect(dialog.getByRole('button', { name: /^Publish/ })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Back' }).click();
-    // Ticket 1455: the game's copies and Make my own version open in place too.
-    await dialog.getByRole('button', { name: /^Variants/ }).click();
-    const variant = dialog.getByRole('link', { name: 'Play', exact: true }).first();
-    await expect(variant).toHaveAccessibleDescription(/Goblin Cellar Night/);
-    await expect(dialog.getByRole('button', { name: 'Make my own version' })).toBeEnabled();
+    // Ticket 1455: the game's copies and Fork this game open in place too.
+    await dialog.getByRole('button', { name: /^Forks/ }).click();
+    const firstCopy = dialog.getByRole('link', { name: 'Play', exact: true }).first();
+    await expect(firstCopy).toHaveAccessibleDescription(/Goblin Cellar Night/);
+    await expect(dialog.getByRole('button', { name: 'Fork this game' })).toBeEnabled();
     // Ticket 2340: a change offered back by a copy's maker waits under Offered back.
     await expect(dialog.getByRole('button', { name: 'Review Chain counter sound' })).toBeEnabled();
     await page.waitForTimeout(400);
-    await page.screenshot({ path: testInfo.outputPath(`edit-variants-${viewport.name}.png`), timeout: 400_000 });
+    await page.screenshot({ path: testInfo.outputPath(`edit-forks-${viewport.name}.png`), timeout: 400_000 });
     await dialog.getByRole('button', { name: 'Back' }).click();
     await dialog.getByRole('button', { name: 'More' }).click();
     await expect(dialog.getByRole('link', { name: /^Minerals .*Gas / })).toBeVisible();

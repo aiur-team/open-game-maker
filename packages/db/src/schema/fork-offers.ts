@@ -6,11 +6,11 @@ import { branches } from './design.js';
 import { mergePlans } from './merges.js';
 
 /**
- * A change a variant's maker offers back to the game it was copied from: a range of one of the copy's versions. The
+ * A change a fork's maker offers back to the game it was copied from: a range of one of the copy's versions. The
  * original's owner takes it as a merge plan into a new version, or declines it.
  */
-export const variantOffers = sqliteTable(
-  'variant_offers',
+export const forkOffers = sqliteTable(
+  'fork_offers',
   {
     id: text('id').primaryKey(),
     sourceGameId: text('source_game_id')
@@ -33,10 +33,10 @@ export const variantOffers = sqliteTable(
     decidedAt: text('decided_at'),
   },
   (table) => [
-    index('variant_offers_target_game_index').on(table.targetGameId, table.status),
-    index('variant_offers_source_game_index').on(table.sourceGameId),
-    check('variant_offers_range_check', sql`${table.fromRev} >= 1 AND ${table.toRev} >= ${table.fromRev}`),
-    check('variant_offers_status_check', sql`${table.status} IN ('offered', 'taken', 'declined')`),
-    check('variant_offers_distinct_games_check', sql`${table.sourceGameId} <> ${table.targetGameId}`),
+    index('fork_offers_target_game_index').on(table.targetGameId, table.status),
+    index('fork_offers_source_game_index').on(table.sourceGameId),
+    check('fork_offers_range_check', sql`${table.fromRev} >= 1 AND ${table.toRev} >= ${table.fromRev}`),
+    check('fork_offers_status_check', sql`${table.status} IN ('offered', 'taken', 'declined')`),
+    check('fork_offers_distinct_games_check', sql`${table.sourceGameId} <> ${table.targetGameId}`),
   ],
 );

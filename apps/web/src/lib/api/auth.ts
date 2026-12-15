@@ -1,6 +1,6 @@
 import { passkeyClient } from '@better-auth/passkey/client';
 import { createAuthClient } from 'better-auth/react';
-import { magicLinkClient } from 'better-auth/client/plugins';
+import { emailOTPClient, magicLinkClient } from 'better-auth/client/plugins';
 
 import { api, ApiError } from './client';
 import { clearViewAs } from './view-as';
@@ -12,7 +12,7 @@ export const authClient = createAuthClient({
   baseURL: window.location.origin,
   basePath: '/auth',
   fetchOptions: { customFetchImpl: authFetch },
-  plugins: [passkeyClient(), magicLinkClient()],
+  plugins: [passkeyClient(), magicLinkClient(), emailOTPClient()],
 });
 
 export type Session = typeof authClient.$Infer.Session;

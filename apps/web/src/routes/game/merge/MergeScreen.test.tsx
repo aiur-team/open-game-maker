@@ -72,8 +72,8 @@ afterEach(() => {
 });
 
 describe('MergeScreen', () => {
-  // core#2340: an offer's source version lives in the variant, so its side is read from this game's target version.
-  it("shows a variant's offered change against this game's own version, never the variant's", async () => {
+  // core#2340: an offer's source version lives in the fork, so its side is read from this game's target version.
+  it("shows a fork's offered change against this game's own version, never the fork's", async () => {
     plan = { ...plan, sourceGameId: 'copy', sourceBranchId: 'copy_main' };
     stubMergeApi();
     renderMerge();
