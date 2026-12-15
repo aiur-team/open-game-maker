@@ -2,8 +2,9 @@
 
 Every button, card, panel, modal, form control, progress bar, chip, tab, list row and toast in OGM comes from one
 library: `apps/web/src/components/glass` (import from `../components/glass`), built on the OGM Glass tokens
-(`docs/design/ogm-glass/tokens.json`, generated into `apps/web/src/glass-tokens.css`). A look change is made once, in
-the tokens or the component, and every screen picks it up.
+(`docs/design/ogm-glass/tokens.json`, generated into `apps/web/src/glass-tokens.css` and
+`apps/web/public/glass-pointer-tokens.css`). A look change is made once, in the tokens or the component, and every
+screen picks it up.
 
 The host's framework-free Glass components live in `packages/host/src/components/glass/` and appear in the same catalogue.
 
