@@ -32,8 +32,8 @@ listed in the Archive section below.
 
 | Screen | Board | Why | Route in apps/web | Supersedes | Prod status | Differences | Covering tickets | Uncovered |
 |---|---|---|---|---|---|---|---|---|
-| Title | `Main` (+ TitleSoundLandscape) | Approved OGM Glass title; Start stays solid green (Kevin's pick A, #2977) | / | StartB, ProdTitle, ProdTitleSignedin | behind | Title town, logo and solid green Start match (Start stays solid green per #2977); Prod logo is 'Open Game Maker' without the '2000' star banner the board shows; Prod title has no menu orb at top right; the board has one | #2977, #3047 |  |
-| Title: tap for sound | `TitleSound` (+ TitleSoundLandscape) | Newest title state (#1626), built (#1628, #1680) | / (first visit) |  | matches | Same title as Main; the 'Tap for sound' pill did not render because the capture browser allowed autoplay (prod renders it when sound is blocked, TitleScreen.tsx); Same logo ('2000' banner) and menu-orb differences as Main | #3047 |  |
+| Title | `Main` (+ TitleSoundLandscape) | Prod's current logo ('Open Game Maker', no '2000' banner) and no menu orb (Kevin 12-14 prototype picks, #1788, #1789); Start stays solid green (#2977) | / | StartB, ProdTitle, ProdTitleSignedin, Main2000 | matches | Title town, logo, no menu orb and solid green Start match prod | #2977, #1788, #1789 |  |
+| Title: tap for sound | `TitleSound` (+ TitleSoundLandscape) | Newest title state (#1626), built (#1628, #1680); prod logo, no menu orb (Kevin 12-14 prototype picks) | / (first visit) | TitleSound2000, TitleSoundLandscape2000 | matches | Same title as Main; the 'Tap for sound' pill did not render because the capture browser allowed autoplay (prod renders it when sound is blocked, TitleScreen.tsx) | #1788, #1789 |  |
 | Sign in | `SignIn` | Signed off: prod's glossy glass (#2551); email code flow #2948 approved, no board yet | /signin, /login | ProdSignin | behind | Matches the card, copy, email field and Send sign-in link; Prod (preview build) has no 'or' divider and no 'Use a passkey' button | #2948 |  |
 | Invite / join | `Join` | Signed off (#2551) | /join/:inviteToken |  | behind | Without a live invite token prod /join shows 'Join room' (room code or invite link); the invite screen itself could not be reached; Design 'You're invited' card with Play / Make games chips, email field, Join, and 'Join with a passkey' could not be compared |  |  |
 | Invite link invalid (prod still) | `ProdJoinInvalid` | No board: prod still kept | /join/:inviteToken (bad token) |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
@@ -48,12 +48,14 @@ listed in the Archive section below.
 | Game opened: owner / editor | `GamesOpen` (+ GamesLandscape) | Newest: wave 3 menu rows and play icon (#2551, #2821) | /all (card open), /:slug | ProdGamesDetailGc, ProdGamesDetailTags, ProdSlugGc | behind | Prod opened card shows title, owner and plays, a round Play orb and the settings cog; Design adds the version line, description, tag chips (Puzzle/Versus/Online), a wide green Play button and a gold Edit (pencil) button; No Edit button in prod for the owner here (QA Review's setup failed, which may hide it) | #3044 |  |
 | Game opened: player | `GamesOpenPlayer` | Newest: r7 player cog with Download only (#2664) | /all (card open, player) |  | behind | Prod player card: title, 'Player', version, plays, round Play orb; no settings cog; Design: wide Play button, description, tag chips and a settings cog (with Download, see ExportMorePlayer) | #2933, #3044 |  |
 | Studio / edit menu | `EditMenu` | Kevin approved the game menu family today (#2971) | menu orb (StudioMenu) | ProdGamesMenu | behind | Prod title reads 'Menu'; design shows the game name; Prod: green Play orb alone, then a full-width grey Leave pill with arrow icon; design: Play (green) and Leave (red, exit door) side by side, half width each; Prod adds a Tasks row (count badge) and Access and Settings tiles; design shows Activity, Versions, Variants only; Bottom orbs (sound, chat, bug, more) match | #2971, #2975, #2966 |  |
-| Game settings | `AccessEntry` | Newest: r7 card list + Download row (#2664) | /g/:gameId (settings cog) |  | behind | Prod opens the game tools inline inside the opened game card as a 2x2 tile grid (Activity, Versions, Variants, Access); design is a bottom sheet titled with the game name with a card list (Versions with live/testing line, Activity with working/needs-you counts, Access with people count, Download); Prod tile says Variants; design has no Variants row (forks live elsewhere); No Download row in prod (handheld export entry); No status sublines for Versions and Activity in prod | #2966, #2933, #3037 |  |
+| Game settings | `GameSettings` | Prod's game settings grid (Kevin 12-14 prototype picks, card 9), with the Forks tile (renamed from Variants, #2966) and a new Assets tile that opens Game assets (Kevin 12-14 prototype picks, card 7) | /all (card open, settings cog) | AccessEntry (as the flow screen) | behind | Prod grid: Activity, Versions, Variants, Access; no Assets tile; the tile still says Variants until the #2966 rename reaches prod | #2966 | Assets tile in the game settings grid that opens Game assets (ABAllowlist) |
+| Game settings: card list with Download | `AccessEntry` | Kept over ExportMore (Kevin 12-14 prototype picks, card 8); the flow's game settings screen is now prod's grid (card 9), so this board is reached only from the Screens index | none (design for the Download entry, #2664) | ExportMore | missing in prod | Prod has the tile grid (see GameSettings), no card-list sheet and no Download row | #2933 |  |
 | Game settings: player | `ExportMorePlayer` | r8 player game settings, Download only (#2664) | /g/:gameId (settings cog, player) |  | missing in prod | Player's opened game card has no settings cog at all, so there is no player settings sheet and no Download row | #2933, #3037 |  |
 | Versions + publish | `Versions` (+ VersionsLandscape, VersionsDesktop) | Kevin approved today (#2969): changelogs, grouped list | /g/:gameId/versions | ProdVersionsGc | behind | Prod is a full page with a text 'Back' pill, '1 of 5' counter, 'New version from here', a Publish card with 'Coming soon / Card on home' toggle, Releases row and a 'main' branch card with Switch to main / Play / Edit main; design is a sheet with a Private/Soon/Playable segmented control, a Main row and an accordion list of versions (v3.0.0 Live) with Play and bullet changelogs; No changelog bullets per version in prod; Prod uses separate rounded cards; design uses one card list; Back button is a text pill in prod, an orb in design | #2969 |  |
 | Releases (prod still) | `ProdReleasesGc` | No board: prod still kept | /g/:gameId/releases |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
 | Merge (prod still) | `ProdMergeGc` | No board: prod still kept | /g/:gameId/merge/:planId |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
-| Forks + contributions | `Forks` | Only board; Kevin approved a new forks tree design today (#2967) that is not on the canvas yet | none (variants → forks, #2966/#2967) |  | missing in prod | Prod 'Variants' tool opens an empty panel (header only) inside the game card; No Original card, fork list with Play, Offered back section, or 'Make my own version' button | #2966, #2967 |  |
+| Forks tree | `ForksTree` | Approved #2967 spec, part (a): main line of versions, forks branching at their base version with author and open/offered/merged status, a merged fork rejoining main; "Fork" everywhere (Kevin 12-14 prototype picks, card 5) | game settings › Forks |  | missing in prod | No forks tree in prod; the owner fork card, player view and empty/merging states of #2967 (b)-(d) are not drawn yet | #2967 |  |
+| Forks + contributions | `Forks` | Opened from a fork in the Forks tree; list wording is "Forks" (Kevin 12-14: never "variant") | forks tree › a fork |  | missing in prod | Prod 'Variants' tool opens an empty panel (header only) inside the game card; No Original card, fork list with Play, Offered back section, or 'Make my own version' button | #2966, #2967 |  |
 | Game access | `Access` (+ AccessLandscape) | Signed off wave 4 (#2583) | /g/:gameId (access sheet) |  | behind | Prod shows Access inline inside the opened game card; design is a full screen with Back orb and title; Prod Hide/Play/Edit are icon orbs; design uses labelled Hide/Play/Edit segmented pills; Design shows the owner as a separate card at top; prod lists the owner/admin inside the user list; Prod has an Invited section and 'Invite by email' row (not on the board) |  | Access as its own screen with labelled Hide/Play/Edit segments and an owner card (design Access) |
 | Game assets (allowlist) | `ABAllowlist` | One asset browser allowlist, Kevin's notes applied (#2538) | /g/:gameId/assets | CatAllowlist, CatAllowAdd, ProdAssetsGc | behind | Header, Allowed / All assets toggle and Assets breadcrumb match; Prod shows 'No assets found.' (QA Review has no allowed assets), so the tile states could not be compared; Design breadcrumb row has filter and sort orbs; prod shows only the 'Assets' crumb (plus a scope orb in the header); Prod took over 100 s to answer the catalogue request (POST /api/catalog/browser, 101.5 s measured at host load ~60) | #2538, #3045 |  |
 | Asset scope: artists | `AssetScope` (+ AssetScopeLandscape) | r9, Kevin's #2382 note applied; awaiting his look | /g/:gameId/assets/scope |  | matches | Layout, tabs (Artists/Styles/Packs), 2-column tile grid with checkboxes and counts match; Prod thumbnails are raw sheet crops (e.g. Leartes purple tile, empty Hivemind/Chierit tiles) where design shows curated art | #2252, #2426 |  |
@@ -68,9 +70,8 @@ listed in the Archive section below.
 | New Game 3: look | `NgLook` | Held pass #2580 | /new (family) | ProdNewFamily, ProdNewView (View step left the flow) | behind | Prod tiles show a line icon on an empty card; design shows each family's art thumbnail with a pack count badge; Prod has no 'AI-generated' toggle row above Skip/Next | #3042 |  |
 | New Game 4: world | `NgWorld` | Held pass #2580 | /new (world) | ProdNewWorld | matches | Layout and 12 options match |  |  |
 | New Game 5: players | `NgPlayers` | Held pass #2580 | /new (players) | ProdNewPlayers | matches | Solo / Multiplayer / Other tiles match |  |  |
-| New Game 6: adjust sets | `NgAdjust` (+ NgAdjustLandscape, NgAdjustDesktop) | Newest board for this screen | /new (adjust) |  | behind | Prod title 'Assets' with the GM logo, menu orb and a Next orb in the header; design title 'Adjust' with Back only and the Next arrow at the bottom; Prod filters are a breadcrumb (Assets > Visual > Pixel art) plus Isometric/Top-down/Side chips; design has dropdown pills (Isometric, Dungeon/Forest, Epic) and Sprites/Models/Animations tabs; Prod pack tiles show an empty placeholder icon and a select circle; design tiles show art with In-game/CC0/Credit/NoAI badges and like/dislike buttons under each; No bottom bar with the likes/dislikes count in prod; The asset list took ~100 s to load | #2538, #3043, #2934 |  |
-| New Game 6: packs in a set | `NgAdjustPacks` | Newest board for this screen | /new (adjust) |  | behind | Opening a pack shows the asset browser's next level: a truncated breadcrumb ('...PG Effects 64x64, free tier (BDragon1...'), filter and sort orbs, and one 'Other, 241 assets' tile with a placeholder icon; Design: the set's title with like/dislike in the header, Sprites/Models/Animations tabs, a grid of packs with art, In-game badges, asset counts and like/dislike under each, and the likes count bar; No art loads on the tiles; no like/dislike controls | #2538, #3043 |  |
-| New Game 6: assets | `NgAdjustAssets` | Newest board for this screen | /new (adjust) |  | behind | Could not open the asset level (the pack shows a single 'Other' category tile); design shows asset tiles with art, In-game badges, like/dislike and an opened preview card with flag and like/dislike; Prod capture reused from NgAdjustPacks | #2538, #3043 |  |
+| New Game 6: assets | `ProdNgAdjust` | Prod's asset browser (Kevin 12-14 prototype picks, card 10: the adjust boards were outdated duplicates); the board is the 12-14 prod capture | /new (adjust) | NgAdjust, NgAdjustLandscape, NgAdjustDesktop | matches | The board is the prod capture | #2934 |  |
+| New Game 6: a pack | `ProdNgAdjustPacks` | Prod's asset browser, one level in (Kevin 12-14 prototype picks, card 10); 12-14 prod capture | /new (adjust) | NgAdjustPacks, NgAdjustAssets | matches | The board is the prod capture; pack tiles show no art yet in prod |  |  |
 | New Game 7: start with | `NgSummary` | Newest board for this screen | /new (summary) |  | matches | Layout matches: six count tiles, liked and disliked lists, filter orb and arrow; Prod showed 'No asset choices yet' because nothing was picked in this session | #2929 |  |
 | New Game 8: fonts | `NgFonts` (+ NgFontsLandscape, NgFontsDesktop) | Newest board for this screen | /new (fonts) |  | matches | After 3-4 minutes the font list loads and the layout matches: preview card, Title search with dictate, style chips, 3-column font tiles, Game text row, Skip and arrow; The preview card is black with 'New game' (no picks made in this session; the board shows the game's art and name); Tiles carry a 'NoAI' badge where the board shows 'OFL'; some font names show raw braces ('{PixelFlag}', '{Weymouth Ribbon}'); First run: 'Loading fonts...' never finished within 200 s at host load ~60 | #3045 |  |
 | New Game 8: fonts picked | `NgFontsPicked` | Newest board for this screen | /new (fonts) |  | matches | Same screen as NgFonts; the picked state (search 'medieval', a selected tile, preview in the picked font) was not exercised | #3045 |  |
@@ -163,9 +164,8 @@ listed in the Archive section below.
 
 | Screen | Board | Why | Route in apps/web | Supersedes | Prod status | Differences | Covering tickets | Uncovered |
 |---|---|---|---|---|---|---|---|---|
-| Settings | `Settings` | Signed off (#2583); GitHub row from the held pass (#2616) | /settings | ProdSettings and stills | behind | Design account row is one card (name, role, email) with a chevron; prod shows avatar, name and email, then separate Role pills and a 'View the app as' segmented control; Design GitHub row shows 'Connected as @kim' plus a New games Public/Private control; prod shows 'Connect GitHub' (not connected) and no visibility control; Design has a Sound section (Music and Effects sliders); prod has none; Design text size is S/M/L segments; prod is an A-A slider; Design 'Buttons' touch-side control; prod 'Touch buttons' left/right icons (similar); Design Voice section (Talk live with agents, Read replies aloud); prod has none; Design Resources row shows Minerals and Gas bars; prod 'Resources 100% gas' row; Prod has Light mode, Devices, Activity, Game files and Sign out rows that the board does not show; design ends with Credits | #2616, #2489, #3040 |  |
-| Settings: GitHub not connected | `SettingsGithubOff` | Newest board for this screen | /settings |  | behind | GitHub row 'Connect GitHub' with chevron matches the board; Rest as Settings: no Sound or Voice sections, slider instead of S/M/L, no Minerals/Gas bars, no Credits; prod adds Role pills, View the app as, Light mode, Devices, Activity, Game files, Sign out | #2616, #3040 |  |
-| Settings: on-screen controls | `SettingsControls` | Newest board for this screen | /settings |  | missing in prod | No 'On-screen' Auto/Show/Hide control in prod Settings (prod has only Touch buttons left/right); Rest of the board repeats the Settings differences (Sound, Voice, S/M/L text, Minerals/Gas bars, Credits) | #2933, #3039, #3040 |  |
+| Settings | `ProdSettings` | Prod Settings (Kevin 12-14 prototype picks, card 9); the board is the 12-14 prod capture with links on its rows | /settings | Settings, SettingsGithubOff, ProdSettingsLandscape, ProdSettingsDesktop | matches | The board is the prod capture; prod shows no Credits row, so Credits (ProdSettingsCredits) is not reachable from it |  |  |
+| Settings: on-screen controls | `SettingsControls` | Newest board for this screen; still drawn on the old Settings redraw, kept as the design for the On-screen control only | /settings |  | missing in prod | No 'On-screen' Auto/Show/Hide control in prod Settings (prod has only Touch buttons left/right); Rest of the board repeats the Settings differences (Sound, Voice, S/M/L text, Minerals/Gas bars, Credits) | #2933, #3039, #3040 |  |
 | Connect GitHub (prod still) | `ProdConnectGithub` | No board: prod still kept | /connect/github |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
 | Credits (prod still) | `ProdSettingsCredits` | No board: prod still kept | /settings (credits) |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
 | Resources: game | `Resources` (+ ResourcesDesktop) | Held pass #2539; r9 gradients | /settings/energy | ProdSettingsEnergy, ProdAdminEnergy | behind | Prod is the older Energy layout: GM logo header, Minerals and Gas cards (Gas shows 'estimate', no reset date), New games and Edits counters, Voice and Images bars, Build quality Save/Balanced/Best; Design: header with Back, 'Resources' and the game context line; Minerals/Gas cards with % left, reset date and period; 'This game, this period' totals; 'Working now' image work cards with agent, minutes and per-task Minerals/Gas; 'Previous work' accordion; No per-task cost cards in prod | #2158, #1429, #3050 |  |
@@ -214,26 +214,38 @@ listed in the Archive section below.
 | OGM Player: settings | `PlayerSettings` (+ PlayerSettings640) | Newest board for this screen | OGM Player app |  | missing in prod | OGM Player (752x560 handheld app) has no prod web screen | #2933 |  |
 | OGM Player: high score QR | `PlayerScoreQR` (+ PlayerScoreQR640) | Newest board for this screen | OGM Player app |  | missing in prod | OGM Player (752x560 handheld app) has no prod web screen | #2933 |  |
 
+## Kevin's prototype picks applied (2026-12-14, core #3034)
+
+1-3. Editor v1, Catalogue v1 and the 50 superseded prod stills were already on the Archive page.
+4. Chat: ChatA kept; ChatB archived (redirects to ChatA).
+5. Forks: new `ForksTree` board from the approved #2967 spec; "Fork" everywhere, never "variant" (the game menu tile, the Forks list heading and the game settings tile now say Forks).
+6. Pinned nav (#2974): one shared rule in `glass.css` gives every `.top` bar (and `.pinned-nav`) a soft blur that fades out over the content, no opaque band; the Games boards' opaque gradient bar now uses it too. Games background (#2949): no approach has been picked yet, so no board.
+7. Game settings grid gains an Assets tile that opens Game assets (`ABAllowlist`), whose Back returns to it. Prod lacks it (catch-up list).
+8. Game settings: AccessEntry kept, ExportMore archived (redirects to AccessEntry).
+9. Settings and the game settings sheet follow prod: `ProdSettings` (12-14 capture with row links) and `GameSettings` (prod grid); the canvas Settings redraws are archived.
+10. New Game adjust = prod asset browser: `ProdNgAdjust` and `ProdNgAdjustPacks` (12-14 captures); the adjust boards are archived.
+11. Title boards use prod's logo with no "2000" banner and no menu orb; the old boards are archived as `*2000` copies.
+
+Canvas version 1797300207-fc6e (505 of 512 files). Screens no longer reached from the title by a click: `ProdSettingsCredits` (prod Settings has no Credits row) and the catalogue asset views `CatAnim`, `CatAnimCompare`, `CatFlag` (reached before only through the archived `NgAdjustAssets`); all stay in the Screens index.
+
 ## Catch-up list (prod behind or missing)
 
-- **Title** (`Main`, behind): #2977, #3047
 - **Sign in** (`SignIn`, behind): #2948
 - **Invite / join** (`Join`, behind): no ticket
 - **Account + role switch** (`Account`, missing in prod): #2948, #3041
 - **Game opened: owner / editor** (`GamesOpen`, behind): #3044
 - **Game opened: player** (`GamesOpenPlayer`, behind): #2933, #3044
 - **Studio / edit menu** (`EditMenu`, behind): #2971, #2975, #2966
-- **Game settings** (`AccessEntry`, behind): #2966, #2933, #3037
+- **Game settings** (`GameSettings`, behind): #2966; uncovered: Assets tile in the game settings grid that opens Game assets (ABAllowlist)
+- **Game settings: card list with Download** (`AccessEntry`, missing in prod): #2933
 - **Game settings: player** (`ExportMorePlayer`, missing in prod): #2933, #3037
 - **Versions + publish** (`Versions`, behind): #2969
+- **Forks tree** (`ForksTree`, missing in prod): #2967
 - **Forks + contributions** (`Forks`, missing in prod): #2966, #2967
 - **Game access** (`Access`, behind): no ticket; uncovered: Access as its own screen with labelled Hide/Play/Edit segments and an owner card (design Access)
 - **Game assets (allowlist)** (`ABAllowlist`, behind): #2538, #3045
 - **New Game 1: genre** (`NgGenre`, behind): #2934
 - **New Game 3: look** (`NgLook`, behind): #3042
-- **New Game 6: adjust sets** (`NgAdjust`, behind): #2538, #3043, #2934
-- **New Game 6: packs in a set** (`NgAdjustPacks`, behind): #2538, #3043
-- **New Game 6: assets** (`NgAdjustAssets`, behind): #2538, #3043
 - **New Game 9: sound (music)** (`NgSoundA`, behind): #2934, #3045
 - **New Game 9: sound (effects)** (`NgSoundAEffects`, behind): #2934
 - **New Game 9: sort and filter** (`NgSoundFilters`, behind): #2934
@@ -270,8 +282,6 @@ listed in the Archive section below.
 - **Player: more details needed** (`ReportNeedsInfoPlayer`, missing in prod): #2968, #3051
 - **Bug report: retry opening game** (`ReportNeedsInfoRetry`, missing in prod): #2968, #3051
 - **Catalogue: map** (`CatMap`, behind): #2844, #3046
-- **Settings** (`Settings`, behind): #2616, #2489, #3040
-- **Settings: GitHub not connected** (`SettingsGithubOff`, behind): #2616, #3040
 - **Settings: on-screen controls** (`SettingsControls`, missing in prod): #2933, #3039, #3040
 - **Resources: game** (`Resources`, behind): #2158, #1429, #3050
 - **Resources: games** (`ResourcesGames`, behind): #2158, #3050
@@ -304,7 +314,7 @@ These screens exist in prod but no board designs them, so the prototype shows th
 `prototype-links.json`). Each needs a design pass before it can lead prod: invalid invite (`ProdJoinInvalid`),
 welcome (`ProdWelcome`), releases (`ProdReleasesGc`), merge (`ProdMergeGc`), slice (`ProdSliceGc`), play a ref
 (`ProdPlayRef`), live (`ProdLive`), not found (`ProdNotFound`), connect GitHub (`ProdConnectGithub`), settings credits
-(`ProdSettingsCredits`), and the admin invites, budgets, builds, build detail and intake pages (`ProdAdmin*`).
+(`ProdSettingsCredits`, no longer linked: prod Settings shows no Credits row), and the admin invites, budgets, builds, build detail and intake pages (`ProdAdmin*`).
 
 ## Archive (moved 2026-12-14)
 
@@ -383,5 +393,17 @@ welcome (`ProdWelcome`), releases (`ProdReleasesGc`), merge (`ProdMergeGc`), sli
 | `ProdSettingsDesktop` | Landscape & desktop | Prod stills, landscape and desktop |
 | `ProdAdminDesktop` | Landscape & desktop | Prod stills, landscape and desktop |
 | `ProdAdminMembersDesktop` | Landscape & desktop | Prod stills, landscape and desktop |
+| `Main2000` | Start | Copy of the title with the '2000' banner and menu orb (prod logo now, #1788/#1789) |
+| `TitleSound2000` | Start | Copy of the title with the '2000' banner and menu orb (prod logo now, #1788/#1789) |
+| `TitleSoundLandscape2000` | Landscape & desktop | Copy of the title with the '2000' banner and menu orb (prod logo now, #1788/#1789) |
+| `NgAdjust` | New Game | Kevin 12-14: New Game adjust = prod asset browser (ProdNgAdjust) |
+| `NgAdjustPacks` | New Game | Kevin 12-14: prod asset browser (ProdNgAdjustPacks) |
+| `NgAdjustAssets` | New Game | Kevin 12-14: prod asset browser (ProdNgAdjustPacks) |
+| `NgAdjustLandscape` | Landscape & desktop | Kevin 12-14: prod asset browser (ProdNgAdjust) |
+| `NgAdjustDesktop` | Landscape & desktop | Kevin 12-14: prod asset browser (ProdNgAdjust) |
+| `Settings` | Settings & admin | Kevin 12-14: Settings = prod (ProdSettings) |
+| `SettingsGithubOff` | Settings & admin | Kevin 12-14: Settings = prod (ProdSettings) |
+| `ExportMore` | Handheld | Kevin 12-14: AccessEntry kept; links redirect to it |
+| `ChatB` | Open choices | Kevin 12-14: ChatA kept; links redirect to it |
 
 Canvas title notes removed with their rows (their boards moved to Archive): "Live in prod, 2026-12-02" on New Game, Edit, Review & activity and Catalogue; "Live in prod: phone landscape"; "Round 1 · Superseded"; "The same game live in prod"; the `?mode=edit` app-shell title. The remaining prod rows (Start, Games, Play, Settings & admin, desktop) are retitled "Prod only: no design yet".
