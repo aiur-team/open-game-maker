@@ -92,6 +92,13 @@ export const RoomGrantSchema = z
     iat: int.optional(),
     exp: int,
     jti: id,
+    /* A paired device's grant also names the only build it may join, and the device so it can be revoked (#2690). */
+    buildId: id.optional(),
+    deviceId: id.optional(),
+  })
+  .refine((grant) => grant.deviceId === undefined || grant.buildId !== undefined, {
+    message: 'a device grant names its build',
+    path: ['buildId'],
   })
   .refine((grant) => grant.iat === undefined || grant.exp - grant.iat <= LIMITS.grantTtlSec, {
     message: `exp must be at most ${LIMITS.grantTtlSec} s after iat`,
