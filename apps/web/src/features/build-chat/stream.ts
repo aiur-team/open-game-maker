@@ -1,3 +1,4 @@
+import { poke, whileAwake } from '../../lib/awake';
 import type { BuildChatMessage } from '@ogm/contracts';
 
 export type StreamedChatMessage = Omit<BuildChatMessage, 'id' | 'kind'> & {
@@ -76,7 +77,9 @@ export function subscribeChat(
         const parsed = JSON.parse(message.data) as StreamedChatMessage;
         const sequence = Number(message.lastEventId);
         if (Number.isSafeInteger(sequence) && sequence >= 0) since = Math.max(since, sequence);
-        onMessage(parsed, since, replayBoundary !== undefined && sequence > replayBoundary);
+        const live = replayBoundary !== undefined && sequence > replayBoundary;
+        if (live) poke();
+        onMessage(parsed, since, live);
       } catch {
         // A malformed row is isolated to this event; the next valid row can still advance the chat.
       }
@@ -91,11 +94,18 @@ export function subscribeChat(
     };
   };
 
-  open();
+  /* An idle tab disconnects; the chat resumes after the last row seen when it wakes. */
+  const stop = whileAwake(() => {
+    open();
+    return () => {
+      clearTimeout(retry);
+      source?.close();
+      source = undefined;
+    };
+  });
   return () => {
     stopped = true;
-    clearTimeout(retry);
-    source?.close();
+    stop();
   };
 }
 

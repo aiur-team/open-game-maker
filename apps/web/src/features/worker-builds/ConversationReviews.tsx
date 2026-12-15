@@ -35,7 +35,7 @@ export function ConversationReviews({
     queryKey: ['conversation-commands', creatorId, gameId],
     enabled: Boolean(creatorId),
     queryFn: () => api<GameCommandsPage>(`/games/${encodeURIComponent(gameId)}/commands`),
-    refetchInterval: 15000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const reviews = useWorkerReviews([{ id: gameId }], creatorId);
@@ -43,7 +43,7 @@ export function ConversationReviews({
     queryKey: ['game-review-ledger', creatorId, gameId],
     enabled: Boolean(creatorId),
     queryFn: () => api<{ reviews: CommandReviewEntry[] }>(`/games/${encodeURIComponent(gameId)}/reviews`),
-    refetchInterval: 15000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const history = useQuery({
@@ -53,7 +53,7 @@ export function ConversationReviews({
       api<{ rounds: Round[]; previewChanges?: { id: string; postedAt: string; sha: string }[] }>(
         `/games/${encodeURIComponent(gameId)}/review-rounds?includeGameplay=1&historyTicket=${encodeURIComponent(ticket)}`,
       ),
-    refetchInterval: 15000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const answered = (ledger.data?.reviews ?? []).filter(

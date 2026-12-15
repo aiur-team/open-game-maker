@@ -541,7 +541,7 @@ export function GameScreen({
     queryKey: ['editor-previews', gameId],
     queryFn: () => getEditorPreviews(gameId),
     enabled: gameId !== '' && noBuild,
-    refetchInterval: 5_000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const candidatePreview = noBuild
@@ -594,7 +594,7 @@ export function GameScreen({
       ((noBuild && !waitingForPreview && !waitingForStage && !activePreview) ||
         (mode === 'edit' && (!!frameState.manifest?.capabilities.includes('scenery') || hasPaletteAssetIds))),
     retry: false,
-    refetchInterval: noBuild && !activePreview ? 5_000 : false,
+    refetchInterval: noBuild && !activePreview ? 30_000 : false,
   });
   const hasScenery =
     (scenerySource.data?.scene.items.length ?? 0) > 0 ||
@@ -740,7 +740,7 @@ export function GameScreen({
     enabled: isolatedSnapshot && designAccessReady && runningBuildId !== undefined && runningBuildId !== NO_BUILD_ID,
     retry: false,
     staleTime: 60_000,
-    refetchInterval: 60_000,
+    refetchInterval: () => (document.hidden ? false : 60_000),
     refetchIntervalInBackground: true,
   });
   const snapshotAccessUnavailable =

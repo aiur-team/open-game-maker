@@ -47,7 +47,7 @@ export function useActivityJobs(
         )
       ).flatMap((page) => page.jobs),
     }),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const list = allGames.data ? (adminJobs.isError ? [] : (adminJobs.data?.jobs ?? [])) : jobs.jobs;

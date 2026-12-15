@@ -25,7 +25,7 @@ export function useWorkers(games: readonly Game[], currentGameId?: string, creat
       queryFn: () =>
         api<WorkersPage>(`/games/${encodeURIComponent(game.id)}/workers${activityMode ? '?activity=1' : ''}`),
       enabled: Boolean(creatorId),
-      refetchInterval: 5_000,
+      refetchInterval: 30_000,
       retry: false,
     })),
   });
