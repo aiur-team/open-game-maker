@@ -160,12 +160,7 @@ export function getEditorBaseline(
   return api(branchPath(gameId, branch, '/editor/baseline'));
 }
 
-/** One build's own design, for a link that names the build to play rather than the branch head. */
-export function getBuildDesign(gameId: string, buildId: string, snapshotId?: string): Promise<DesignSnapshot> {
-  return api(
-    `/games/${segment(gameId)}/builds/${segment(buildId)}/design${snapshotId ? `?snapshot=${encodeURIComponent(snapshotId)}` : ''}`,
-  );
-}
+export { getBuildDesign } from './build-design';
 
 export function getScenerySource(gameId: string, branch = 'main', buildId?: string): Promise<ScenerySource> {
   return api(

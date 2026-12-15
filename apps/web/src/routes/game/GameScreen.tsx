@@ -327,7 +327,7 @@ export function GameScreen({
     if (!release.available)
       return { snapshot: { ...(await getDesignSnapshot(gameId, 'main')), legacy: true }, release };
     if (!release.modified || !release.value.buildId) throw new Error('not_published');
-    return { snapshot: await getBuildDesign(gameId, release.value.buildId), release };
+    return { snapshot: await getBuildDesign(gameId, publicPlay ? release.value : release.value.buildId), release };
   };
   const design = useQuery({
     queryKey: designKey,
