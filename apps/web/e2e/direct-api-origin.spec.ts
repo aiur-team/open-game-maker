@@ -157,8 +157,21 @@ for (const usePreviewProxy of [false, true]) {
         await playGame(page, stack, requests);
         await signOut(page, context, stack);
         if (!usePreviewProxy) {
+          // Keep the test on the explicit passkey button flow. The virtual authenticator can complete autofill first.
+          await page.addInitScript(() => {
+            PublicKeyCredential.isConditionalMediationAvailable = async () => false;
+          });
           await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
-          await page.getByRole('button', { name: 'Use a passkey' }).click();
+          const verification = page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              response.url() === `${stack.apiOrigin}/auth/passkey/verify-authentication`,
+          );
+          const [verified] = await Promise.all([
+            verification,
+            page.getByRole('button', { name: 'Use a passkey' }).click(),
+          ]);
+          expect(verified.ok()).toBe(true);
           await expect(page).toHaveURL(`${stack.appOrigin}/all`);
           await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible();
         }
