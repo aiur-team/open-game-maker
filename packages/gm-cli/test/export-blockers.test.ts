@@ -25,7 +25,6 @@ const PRIVATE_IN_BUILD = { ...PUBLIC_FREE, audience: 'private', redistribution: 
 const LICENSES = JSON.parse(
   readFileSync(new URL('../../asset-cards/data/licenses.json', import.meta.url), 'utf8'),
 ) as LicenseRow[];
-
 const EXPECTED_BLOCKERS: Record<string, Record<ExportMode, RightsBlocker['code'] | null>> = {
   'CC-BY-4.0': { personal: null, shareable: null },
   'CC-BY-ND-4.0': { personal: null, shareable: null },
