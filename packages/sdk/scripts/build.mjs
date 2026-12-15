@@ -37,6 +37,7 @@ await build({
     'shim-freeciv/index': 'src/shim-freeciv/index.ts',
     'shim-luanti/index': 'src/shim-luanti/index.ts',
     'shim-mgba/index': 'src/shim-mgba/index.ts',
+    'shim-jsloop/index': 'src/shim-jsloop/index.ts',
     'test/index': 'src/test/index.ts',
     'three/index': 'src/three/index.ts',
     'vfx/index': 'src/vfx/index.ts',
@@ -54,6 +55,19 @@ await build({
   },
   plugins: [effekseerRuntime],
   chunkNames: 'chunks/[name]-[hash]',
+  logLevel: 'info',
+});
+
+await build({
+  absWorkingDir: packageRoot,
+  entryPoints: { 'shim-jsloop/stage': 'src/shim-jsloop/stage.ts' },
+  outdir: 'dist',
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node22',
+  packages: 'external',
+  sourcemap: true,
   logLevel: 'info',
 });
 
