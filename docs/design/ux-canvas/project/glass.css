@@ -131,9 +131,10 @@
 .top{position:absolute;left:0;right:0;top:0;height:76px;padding:14px 14px 0 16px;display:flex;align-items:flex-start;gap:10px;z-index:5}
 .top .logo{height:40px;width:auto;filter:drop-shadow(0 4px 12px rgba(0,0,0,.35))}
 .top .sp{flex:1}
-/* Pinned navigation floats above scrolling content; its softened edge never blocks a tap. */
-.pinned-nav{isolation:isolate;pointer-events:none}
-.pinned-nav::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+/* Top navigation floats above scrolling content; its softened edge never blocks a tap. */
+.top,.pinned-nav{isolation:isolate}
+.pinned-nav{pointer-events:none}
+:is(.top,.pinned-nav)::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:rgba(15,14,22,.28);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
   -webkit-mask-image:linear-gradient(to bottom,#000 60%,transparent);mask-image:linear-gradient(to bottom,#000 60%,transparent)}
 .pinned-nav :is(a,button,input,select,textarea){pointer-events:auto}

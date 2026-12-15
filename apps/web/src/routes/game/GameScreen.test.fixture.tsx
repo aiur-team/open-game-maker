@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
-import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import type { GameFault } from '@ogm/contracts/browser';
 
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import type { GameFrameController } from '../../features/editor/frame';
 import { BugComposer } from '../../features/game-menu/BugComposer';
+import { readyPlayFrame as readyFrame } from './play-frame.testing';
 
 vi.mock('./play-document', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./play-document')>()),
@@ -352,44 +353,7 @@ export function renderGame(
   );
 }
 
-export async function readyPlayFrame(
-  playMenuButton?: unknown,
-  saves = false,
-  tools: string[] = [],
-  waitForSettings = true,
-  sceneOrExternal: boolean | { capabilities?: string[]; importedSave?: unknown } = false,
-) {
-  const sceneLoading = typeof sceneOrExternal === 'boolean' ? sceneOrExternal : false;
-  const { capabilities = [], importedSave } = typeof sceneOrExternal === 'object' ? sceneOrExternal : {};
-  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
-  /* Authenticated frames need no grant round trip, so let a release lookup that switches draft to published land. */
-  await act(async () => {});
-  act(() => {
-    host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
-      bridgeState: 'ready',
-      dropped: 0,
-      sceneLoading,
-      manifest: {
-        id: 'cellar',
-        sdk: '^1',
-        title: 'Goblin Cellar',
-        playMenuButton,
-        inputs: { actions: {} },
-        presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
-        view: 'main',
-        dimension: '2d',
-        capabilities,
-        palette: { categories: [], items: [] },
-        tools,
-        gizmos: {},
-        saves,
-        importedSave,
-        overrides: { aliases: {}, retired: [] },
-      },
-    });
-  });
-  if (waitForSettings) await waitFor(() => expect(host.controller.setSettings).toHaveBeenCalled());
-}
+export const readyPlayFrame = readyFrame.bind(null, host);
 
 beforeEach(() => {
   vi.stubGlobal(
