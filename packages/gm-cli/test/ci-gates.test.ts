@@ -124,6 +124,23 @@ describe('required', () => {
   });
 });
 
+function writeDetectionFixtures(scratch: string) {
+  cpSync(join(root, '.github/scripts'), join(scratch, '.github/scripts'), { recursive: true });
+  cpSync(join(root, '.github/browser-shards.json'), join(scratch, '.github/browser-shards.json'));
+  // The two packages with their own browser suite, and one in the packages suite.
+  for (const [dir, name] of [
+    ['apps/web', '@ogm/web'],
+    ['packages/gm-cli', '@ogm/gm-cli'],
+    ['packages/host', '@gm/host'],
+  ]) {
+    mkdirSync(join(scratch, dir), { recursive: true });
+    writeFileSync(join(scratch, dir, 'package.json'), JSON.stringify({ name, scripts: { 'test:browser': 'x' } }));
+  }
+  mkdirSync(join(scratch, 'ops'));
+  writeFileSync(join(scratch, 'ops/voice-paths'), 'services/voice-host/\n');
+  writeFileSync(join(scratch, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n  - 'packages/*'\n");
+}
+
 describe('change detection', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-ci-changes-'));
   afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -144,20 +161,7 @@ describe('change detection', () => {
     return git('rev-parse', 'HEAD');
   };
 
-  cpSync(join(root, '.github/scripts'), join(scratch, '.github/scripts'), { recursive: true });
-  cpSync(join(root, '.github/browser-shards.json'), join(scratch, '.github/browser-shards.json'));
-  // The two packages with their own browser suite, and one in the packages suite.
-  for (const [dir, name] of [
-    ['apps/web', '@ogm/web'],
-    ['packages/gm-cli', '@ogm/gm-cli'],
-    ['packages/host', '@gm/host'],
-  ]) {
-    mkdirSync(join(scratch, dir), { recursive: true });
-    writeFileSync(join(scratch, dir, 'package.json'), JSON.stringify({ name, scripts: { 'test:browser': 'x' } }));
-  }
-  mkdirSync(join(scratch, 'ops'));
-  writeFileSync(join(scratch, 'ops/voice-paths'), 'services/voice-host/\n');
-  writeFileSync(join(scratch, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n  - 'packages/*'\n");
+  writeDetectionFixtures(scratch);
   git('init', '-q', '-b', 'main');
   const base = commit('base');
   writeFileSync(join(scratch, 'notes.md'), 'docs only\n');
