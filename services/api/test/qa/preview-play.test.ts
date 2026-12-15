@@ -87,6 +87,7 @@ async function prepareInvitedPreview(deps: ReturnType<typeof makeDeps>) {
       tokenHash: 'test-token-hash',
       gameId: ids.game,
       inviterId: owner.userId,
+      createdAt,
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
       acceptedAt: createdAt,
       acceptedBy: player.userId,
@@ -150,6 +151,7 @@ it('opens the exact pinned preview as a freshly signed-in QA admin while an invi
   });
 
   const response = await run(target);
+  await browser.checkReviewPlay.mock.results[0]?.value;
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ verdict: 'pass', durationMs: 60_000, scenarioUnchecked: true });
   expect(browser.checkReviewPlay).toHaveBeenCalledTimes(1);

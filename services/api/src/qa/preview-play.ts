@@ -2,6 +2,13 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { checkPreviewPlay } from '../review-rounds/play-session.js';
 
+type PinnedPreviewPlayResult = {
+  verdict: 'pass' | 'fail';
+  durationMs: number;
+  failure?: string;
+  scenarioUnchecked?: true;
+};
+
 function pinnedPreviewTarget(url: string, preview: string, appOrigin: string): URL {
   if (!URL.canParse(url)) throw new HttpError(400, 'invalid_preview_play_url');
   const target = new URL(url);
@@ -24,7 +31,11 @@ function pinnedPreviewTarget(url: string, preview: string, appOrigin: string): U
   return target;
 }
 
-export async function runPinnedPreviewPlay(deps: AppDeps, url: string, signal: AbortSignal) {
+export async function runPinnedPreviewPlay(
+  deps: AppDeps,
+  url: string,
+  signal: AbortSignal,
+): Promise<PinnedPreviewPlayResult> {
   const preview = deps.config.previewOrigins?.[0];
   if (!preview) throw new HttpError(503, 'preview_origin_unavailable');
   const target = pinnedPreviewTarget(url, preview, deps.config.appOrigin);
