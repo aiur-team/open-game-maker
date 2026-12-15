@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 
+export function applyHostedCheckRace(state, remote, git) {
+  const { racingHead, lateHostSteps } = state;
+  if (racingHead) {
+    git(remote, 'update-ref', 'refs/heads/main', racingHead);
+    delete state.racingHead;
+  }
+  if (lateHostSteps) {
+    state.pulls.find(({ number }) => number === lateHostSteps).body +=
+      '\n## Host steps\n\n- [ ] Restart the service.\n';
+    delete state.lateHostSteps;
+  }
+  return Boolean(racingHead || lateHostSteps);
+}
+
 function testProtectedMerge(temp, { setup, passes, git }) {
   const healthy = setup(temp, 'healthy', [
     [101, 'lower', { labels: ['priority:2'] }],
@@ -192,9 +206,77 @@ function testBatchCap(temp, { setup, passes }) {
   assert.equal(invalid.read().writes.length, 0);
 }
 
+function testHostSteps(temp, { setup, passes, git }) {
+  const fixture = setup(temp, 'host-steps', [
+    [159, 'required-change'],
+    [160, 'deploy-smoke'],
+    [161, 'malformed-steps'],
+    [162, 'no-steps'],
+    [163, 'empty-steps'],
+  ]);
+  fixture.update(({ pulls }) => {
+    pulls[0].body += '\n## Host steps\n\n- [x] Install the helper.\n- [ ] Provision the application secret.\n';
+    pulls[1].body += [
+      '',
+      '## Local tests',
+      '- Post-deploy check: Open the app on a physical phone.',
+      '',
+      '```md',
+      '<!-- comment syntax in an example',
+      '## Host steps',
+      '- [ ] Fake example task.',
+      '```',
+      '<!--',
+      '## Host steps',
+      '- [ ] Fake template task.',
+      '-->',
+    ].join('\n');
+    pulls[2].body += '\n## Host steps\n\nNone\n\n## Host steps\n\n- [x] Install the helper.\n- Supply the secret.\n';
+    pulls[3].body += '\n## Host steps\n\nNone\n';
+    pulls[4].body += '\n## Host steps\n\n## Local tests\n';
+  });
+  const dryRun = fixture.run('--dry-run');
+  passes(dryRun);
+  assert.match(dryRun.output, /#159: waiting for required host steps/);
+  assert.match(dryRun.output, /Core batch on \w+: \[160 162\]/);
+  assert.equal(fixture.read().writes.length, 0);
+
+  fixture.update(({ pulls }) => (pulls[0].body = pulls[0].body.replace('- [ ]', '- [x]')));
+  passes(fixture.run());
+  const batch = fixture.read().pulls.at(-1);
+  assert.equal(batch.title, 'Core batch: 3 PRs');
+  fixture.update(({ pulls, checks }) => {
+    checks[batch.head.sha] = 'success';
+    pulls[0].body += '- [ ] Restart the service.\n';
+  });
+  const rechecked = fixture.run();
+  passes(rechecked);
+  assert.match(rechecked.output, /#159: waiting for required host steps/);
+  assert.equal(git(fixture.remote, 'rev-parse', 'main'), fixture.base);
+  assert.equal(fixture.read().pulls.at(-1).state, 'closed', 'retire the batch when a member adds a required step');
+  assert.ok(fixture.read().writes.every(({ method }) => method !== 'PUT'));
+}
+
+function testLateHostSteps(temp, { setup, passes, git }) {
+  const fixture = setup(temp, 'late-host-steps', [[164, 'late-change']]);
+  passes(fixture.run());
+  fixture.update((state) => {
+    state.checks[state.pulls.at(-1).head.sha] = 'success';
+    state.lateHostSteps = 164;
+  });
+  const rechecked = fixture.run();
+  passes(rechecked);
+  assert.match(rechecked.output, /#164: waiting for required host steps/);
+  assert.equal(git(fixture.remote, 'rev-parse', 'main'), fixture.base);
+  assert.equal(fixture.read().pulls.at(-1).state, 'closed');
+  assert.ok(fixture.read().writes.every(({ method }) => method !== 'PUT'));
+}
+
 export function testLandingScenarios(temp, fixtures) {
+  testLateHostSteps(temp, fixtures);
   testProtectedMerge(temp, fixtures);
   testStaleBase(temp, fixtures);
   testServerRejectsStaleBase(temp, fixtures);
   testBatchCap(temp, fixtures);
+  testHostSteps(temp, fixtures);
 }

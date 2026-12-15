@@ -50,6 +50,9 @@ Run `executor/core-batch.sh --dry-run` with the service's queue and state config
 and order. Use `--include-pc` on an explicit PC request. The timed invocation omits this flag. An idle batch runner
 starts validation on the first eligible PR at the next timer pass, even when it is alone in the queue.
 
+The runner skips PRs with pending [required host steps](ship-on-green.md) and checks each member's current PR body
+again before landing a batch.
+
 ## Cutover
 
 1. In the ruleset for `main`, keep the required pull request and GitHub Actions `required` check, and keep the bypass

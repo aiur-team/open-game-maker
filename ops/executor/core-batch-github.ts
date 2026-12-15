@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
+import { pendingHostSteps } from './host-steps.ts';
+
 export type Pull = {
   number: number;
   state: 'open' | 'closed';
@@ -10,7 +12,7 @@ export type Pull = {
   body: string | null;
   labels: { name: string }[];
   head: { sha: string; ref: string; repo: { full_name: string } | null };
-  base: { ref: string; repo: { full_name: string } };
+  base: { ref: string; sha: string; repo: { full_name: string } };
 };
 
 type Check = {
@@ -169,8 +171,23 @@ export class Github {
     );
   }
 
+  private hasPendingHostSteps(pull: Pull): boolean {
+    if (!pendingHostSteps(pull.body)) return false;
+    console.log(`#${pull.number}: waiting for required host steps`);
+    return true;
+  }
+
+  hostStepsReady(members: Candidate[], pulls: Pull[]): boolean {
+    return members.every(({ number }) => {
+      const pull = pulls.find((entry) => entry.number === number);
+      if (pull) return !this.hasPendingHostSteps(pull);
+      console.log(`#${number}: missing from the current list of open PRs`);
+      return false;
+    });
+  }
+
   candidate(pull: Pull, includePC: boolean, checkRequired = true): Candidate | undefined {
-    if (!this.eligible(pull)) return;
+    if (!this.eligible(pull) || this.hasPendingHostSteps(pull)) return;
     // Only promote the opening ticket links to closing keywords on the batch PR.
     const links = [];
     for (const line of (pull.body ?? '').trimStart().split(/\r?\n/)) {
