@@ -130,8 +130,8 @@ export async function installFrameAssetApi(page: Page): Promise<void> {
       upstream = await route.fetch({ url: `${bridgeOrigin}/g/${game}/${build}/${match[5]}` });
       bytes = await upstream.body();
     } catch (error) {
-      // A page that closes mid-fetch disposes the response; that request no longer matters.
-      if (/disposed|closed/u.test(String(error))) return route.abort().catch(() => undefined);
+      // A page or test that ends mid-fetch disposes the response; that request no longer matters.
+      if (/disposed|closed|Test ended/u.test(String(error))) return route.abort().catch(() => undefined);
       throw error;
     }
     const type = upstream.headers()['content-type'] ?? 'application/octet-stream';
