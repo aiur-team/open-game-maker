@@ -78,6 +78,20 @@ Copy them in to see those images and hear those tracks.
 - **System** (6): Tokens, Components, CatKit, ChatComposer, Themes, ThemeOptions
 - **Handheld** (51): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop, Player, PlayerSettings, PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerName, PlayerLibrary640, PlayerSettings640, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640, PlayerName640, Cursor, CursorDrag, CursorPad, CursorPortrait, SettingsControls, SettingsControlsHide, GameControls, ExportSdWriting, ExportSdWritten, ExportDeck, ExportDeckDone, ImportDrop, Sync, ImportUnknown, ImportNothing, SavesFromDevice, ScoreClaim, ScoreClaimed, ScoresFlagged, ExportPersonal, ExportMorePlayer, GameMore, PlayerScoreQR, PlayerScoreQR640, CursorPC
 
+## Click-through prototype (2026-12-14, core #3034)
+
+The canvas is also a click-through prototype of the whole app, ahead of prod: play it at
+https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#play-Main, any screen at `#play-<Board>`, every screen at
+`#play-Screens`. `prototype-map.md` names the one current board per screen; `project/prototype-links.json` wires the
+hotspots; `tools/build-proto.py` builds `project/proto.js`, adds its script line and `data-proto` to every board the
+links name, and writes `project/Screens.dc.html`; `tools/verify-proto.mjs` checks the flow on a local render. 73
+superseded boards moved to the canvas's Archive page (listed in `prototype-map.md`).
+
+This sync added the canvas files the export lacked (the Report* bug-report boards, VersionsLandscape, VersionsDesktop,
+`menu-design.css`, `menu-preview.js`, `report-review.css`) and took `canvas.json` from the canvas. 70 other files
+differ between this export and the canvas (canvas edits since 1797138793-33e7, and this folder's own preview fixes);
+they were not re-synced here, only given the prototype script line.
+
 ## Changes in 1797138793-33e7 (this export)
 
 Kevin's review of the r12 Editor v2 cards (#2871, 2026-12-12), applied as r13. Only his notes changed the canvas:
