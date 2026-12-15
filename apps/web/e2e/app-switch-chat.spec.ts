@@ -6,6 +6,7 @@ import { build } from 'esbuild';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 import { bridgeState, setHidden } from './support/visibility';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 test.describe.configure({ timeout: 180_000 });
@@ -79,7 +80,7 @@ test('the change chat keeps its top bar tappable after switching apps and after 
   for (const [name, leaveAndReturn] of switches) {
     await leaveAndReturn();
     await page.waitForTimeout(1_000);
-    await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+    await artifactShot(page, { path: testInfo.outputPath(`${name}.png`) });
     expect(await topmostAt(back), `${name}: Back`).toBe('itself');
     await expect(title, `${name}: title`).toBeVisible();
     await expect(title, `${name}: title passes taps through`).toHaveCSS('pointer-events', 'none');

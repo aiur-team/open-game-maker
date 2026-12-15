@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -48,7 +49,7 @@ test('opens a no-build diorama and requests a locked item', async ({ page }, tes
   await expect(page.getByRole('button', { name: 'tree', exact: true }).locator('.scenery-thumbnail img')).toBeVisible({
     timeout: 30_000,
   });
-  await page.screenshot({ path: testInfo.outputPath('scenery-palette.png') });
+  await artifactShot(page, { path: testInfo.outputPath('scenery-palette.png') });
   await page.getByRole('button', { name: 'tree', exact: true }).click();
   const canvas = page.getByLabel('Editor canvas');
   await expect(canvas).toBeVisible({ timeout: 30_000 });
@@ -56,7 +57,7 @@ test('opens a no-build diorama and requests a locked item', async ({ page }, tes
   await expect.poll(() => request?.plan?.summary, { timeout: 30_000 }).toContain('scenery:t3:fixture/tree');
   await expect(page.locator('.screen-error')).toHaveCount(0);
   expect(api.transactions).toHaveLength(0);
-  await page.screenshot({ path: testInfo.outputPath('scenery-preview.png') });
+  await artifactShot(page, { path: testInfo.outputPath('scenery-preview.png') });
 });
 
 test('keeps models and painted sprites together in a no-build scene', async ({ page }) => {
@@ -184,5 +185,5 @@ test('shows a reviewed concept and sends scope placement to the builder', async 
   await canvas.click({ position: { x: bounds.width / 2, y: bounds.height / 2 } });
   await expect.poll(() => request?.plan?.summary).toContain('scope:0');
   expect(api.transactions).toHaveLength(0);
-  await page.screenshot({ path: testInfo.outputPath('concept-editor.png') });
+  await artifactShot(page, { path: testInfo.outputPath('concept-editor.png') });
 });
