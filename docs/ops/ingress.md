@@ -136,8 +136,9 @@ friends off the tailnet stop working; everything else is unchanged.
 The NUC stages `apps/web` from the latest successfully rolled out main commit at `https://<tailnet-host>:8444`.
 Tailscale Serve exposes it to the tailnet. The loopback preview uses the deploy's redirect and header rules and proxies
 `/api` and `/auth` to `127.0.0.1:$OGM_PUBLIC_API_PORT`. For gated pages, the API checks access and the preview serves
-its own HTML. Sign in with a magic link on the preview origin. The production passkey and Google flows use the
-production origin.
+its own HTML. Sign in on the preview origin with the emailed link, the code in the same email, or a passkey
+([netlify-proxy.md](netlify-proxy.md)). Changing `OGM_WEB_PREVIEW_ORIGIN` needs an app deploy before passkeys work
+there. Google sign-in stays on the production origin.
 
 | File | Line |
 |---|---|
