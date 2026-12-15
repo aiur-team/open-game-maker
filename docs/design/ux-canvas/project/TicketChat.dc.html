@@ -26,7 +26,10 @@
 <a class="orb sm" href="https://github.com" aria-label="Open the issue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
 </div>
 <div class="thread" style="position:absolute;left:14px;right:14px;top:90px;bottom:96px;overflow:hidden;justify-content:flex-end">
-<div class="msg sys">Started from the plan · step 4 of 11</div>
+<div class="msg sys">Shared with game editors</div>
+<sc-if value="{{requester}}" hint-placeholder-val="{{ true }}">
+<div class="msg sys">Only you can see the <a href="AgentChat.dc.html?state=queued">original request in your private chat</a>.</div>
+</sc-if>
 <div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Searched 2,117 map layouts for forest roads</div>
 <div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Laid the road from the approved forest set</div>
 <div class="msg a">Round 2 is up.<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Forest road round 2" style="height:170px"></div>
@@ -38,10 +41,10 @@
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["requester","shared"],"default":"requester"},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   renderVals() {
-    return {};
+    return { requester: this.props.state !== 'shared' };
   }
 }
 </script>

@@ -7,6 +7,7 @@
 <script src="./proto.js"></script>
 <link rel="stylesheet" href="glass.css">
 <link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="workcard.css">
 </head>
 <body>
 <x-dc>
@@ -22,31 +23,99 @@
 <div class="pane strong chat-sheet" style="top:250px">
 <div class="chat-grab" aria-hidden="true"></div>
 <div class="chat-head pinned-nav">
-<div class="tt"><div class="h3">Warmer torches</div><div class="meta"><span class="pill work">Working</span><span class="sub" style="font-size:13px">Dusk Helm</span></div></div>
-<a class="orb sm" href="Activity.dc.html" aria-label="All conversations"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#d795e4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg></a>
-<a class="orb sm" href="Editor.dc.html" aria-label="Minimise"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></a>
+<div class="tt"><div class="h3">Dusk Helm</div><div class="meta"><span class="sub">{{scope}}</span></div></div>
+<sc-if value="{{canSeeActivity}}" hint-placeholder-val="{{ true }}"><a class="orb sm" href="Activity.dc.html" aria-label="Activity"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg></a></sc-if>
+<a class="orb sm" href="{{backHref}}" aria-label="Minimise"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></a>
 </div>
-<div class="thread chat-thread">
+<div class="thread chat-thread" aria-label="Conversation" aria-live="polite">
+<sc-if value="{{conversation}}" hint-placeholder-val="{{ true }}">
+<div class="msg me">Hi!</div>
+<div class="msg a">Hi! I’m here. What would you like to talk about?</div>
+</sc-if>
+<sc-if value="{{sending}}" hint-placeholder-val="{{ false }}">
+<div class="msg me">{{message}}</div>
+<div class="sub" role="status" style="align-self:flex-end">Sending…</div>
+</sc-if>
+<sc-if value="{{queued}}" hint-placeholder-val="{{ false }}">
+<div class="msg me">Can you widen the bend in the forest road by the camp?</div>
+<div class="msg a">I’ve queued that change. I’ll let you know when it’s ready for review.</div>
+<a class="row wk pic" href="TicketChat.dc.html" aria-label="Open queued work: Forest road" style="min-height:64px;text-decoration:none"><img class="wk-img" src="/_blob/872297a93885b712cae462724579bd64" alt=""><span class="wk-t"><span class="t">Forest road</span><span class="s">Queued · View work</span></span></a>
+</sc-if>
+<sc-if value="{{proposed}}" hint-placeholder-val="{{ false }}">
+<div class="msg me">Can you widen the bend in the forest road by the camp?</div>
+<div class="msg a">I can widen the road near the camp. Would you like me to queue this change?</div>
+<button class="btn sm info" type="button" onClick="{{queueChange}}" style="align-self:flex-start">Queue change</button>
+</sc-if>
+<sc-if value="{{refused}}" hint-placeholder-val="{{ false }}">
+<div class="msg me">Can you widen the bend in the forest road by the camp?</div>
+<div class="msg a">I couldn’t queue that change: there aren’t enough Minerals right now. Your game hasn’t changed. Try again when more are available.</div>
+</sc-if>
+<sc-if value="{{loading}}" hint-placeholder-val="{{ false }}"><div class="sub" role="status">Loading conversation…</div></sc-if>
+<sc-if value="{{reconnecting}}" hint-placeholder-val="{{ false }}">
+<div class="msg me">Hi!</div><div class="msg a">Hi! I’m here. What would you like to talk about?</div>
+<div class="sub" role="status">Reconnecting… Messages may take a moment to appear.</div>
+</sc-if>
+<sc-if value="{{failed}}" hint-placeholder-val="{{ false }}">
+<div class="msg me">Can you widen the bend in the forest road by the camp?</div>
+<div class="sub" role="alert" style="align-self:flex-end">Not sent. Your message is still here.</div>
+<div style="display:flex;gap:8px;align-self:flex-end"><a class="btn sm" href="BugReport.dc.html">Report a problem</a><button class="btn sm" type="button" onClick="{{retry}}">Retry</button></div>
+</sc-if>
+<sc-if value="{{playerAnswer}}" hint-placeholder-val="{{ false }}">
+<div class="msg me">How do I open the forest gate?</div>
+<div class="msg a">Find the silver key near the camp, then use it at the gate.</div>
+</sc-if>
+<sc-if value="{{playerBug}}" hint-placeholder-val="{{ false }}">
+<div class="msg me">The gate won’t open. Can you fix it?</div>
+<div class="msg a">I can help you report it. The game owner will review your report before an agent sees it.</div>
+<a class="btn sm" href="BugReport.dc.html" style="align-self:flex-start">Report a bug</a>
+</sc-if>
+<sc-if value="{{voiceAnswer}}" hint-placeholder-val="{{ false }}">
+<div class="msg me"><span class="sub" style="display:block;color:inherit">Voice message</span>How do I open the forest gate?</div>
+<div class="msg a">Find the silver key near the camp, then use it at the gate.</div>
+</sc-if>
+<sc-if value="{{voiceSilence}}" hint-placeholder-val="{{ false }}"><div class="sub" role="status">Listening… Nothing sent yet.</div></sc-if>
+<sc-if value="{{review}}" hint-placeholder-val="{{ false }}">
 <div class="msg me">The torches look too cold. Make them warmer.</div>
-<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Found the torch light settings</div>
-<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Rendered two looks</div>
 <div class="msg a" style="max-width:100%;width:100%">Which one?
 <div style="display:flex;gap:8px;margin-top:10px">
 <button class="pick" aria-label="A"><img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="" style="filter:sepia(.35) saturate(1.3) brightness(1.05)"><span>A</span></button>
 <button class="pick" aria-label="B" style="border-color:#ff9133"><img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="" style="filter:sepia(.6) saturate(1.6) hue-rotate(-12deg)"><span>B</span></button>
 </div>
 </div>
+</sc-if>
 </div>
 <div class="chat-foot">
-<dc-import name="ChatComposer" placeholder="Ask for a change" hint-size="100%,52px"></dc-import>
+<dc-import name="ChatComposer" placeholder="Message the agent" mode="{{composerMode}}" silent="{{voiceSilence}}" on-send="{{sendMessage}}" hint-size="100%,52px"></dc-import>
 </div>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"surface":{"editor":"enum","options":["editor","in-game","games-list","player"],"default":"editor"},"state":{"editor":"enum","options":["conversation","sending","queued","proposed","refused","loading","reconnecting","failed","player","player-bug","voice","voice-silence","review"],"default":"conversation"},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   renderVals() {
-    return {};
+    var self = this;
+    var local = this.state || {};
+    var linked = new URLSearchParams(location.search).get('state');
+    var state = local.scenario || linked || this.props.state || 'conversation';
+    var surface = this.props.surface || 'editor';
+    var player = surface === 'player' || local.audience === 'player' || state === 'player' || state === 'player-bug';
+    if (player && ['queued', 'proposed', 'refused', 'review'].includes(state)) state = 'player';
+    return {
+      scope: player ? 'Player · Published · Only you' : 'Main branch · Only you',
+      canSeeActivity: !player,
+      backHref: player || surface === 'in-game' ? 'PlayView.dc.html' : surface === 'games-list' ? 'Games.dc.html' : 'Editor.dc.html',
+      conversation: state === 'conversation', sending: state === 'sending', queued: state === 'queued',
+      proposed: state === 'proposed', refused: state === 'refused', loading: state === 'loading',
+      reconnecting: state === 'reconnecting', failed: state === 'failed', playerAnswer: state === 'player',
+      playerBug: state === 'player-bug', voiceAnswer: state === 'voice', voiceSilence: state === 'voice-silence', review: state === 'review',
+      composerMode: state === 'voice-silence' ? 'dictate' : 'idle',
+      message: local.message || 'Hi!',
+      sendMessage: function (message) {
+        if (message.trim()) self.setState({ scenario: 'sending', message: message, audience: player ? 'player' : 'creator' });
+      },
+      queueChange: function () { self.setState({ scenario: 'queued' }); },
+      retry: function () { self.setState({ scenario: 'sending', message: 'Can you widen the bend in the forest road by the camp?' }); }
+    };
   }
 }
 </script>
