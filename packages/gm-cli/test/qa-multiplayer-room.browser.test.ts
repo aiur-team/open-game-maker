@@ -136,7 +136,7 @@ it('runs the real two-context room flow and produces a playable side-by-side cli
         setTimeout(() => reject(new Error(`fixture stalled: ${hits.slice(-12).join(' ')}`)), 15_000),
       ),
     ]);
-    expect(result.verdict).toBe('pass');
+    expect(result.verdict, JSON.stringify(result.checks, null, 2)).toBe('pass');
     expect(statSync(join(result.out, 'match.mp4')).size).toBeGreaterThan(0);
     const media = mediaInfo(join(result.out, 'match.mp4'));
     expect(media.streams[0]).toMatchObject({ codec_name: 'h264', width: 1920, height: 720 });
