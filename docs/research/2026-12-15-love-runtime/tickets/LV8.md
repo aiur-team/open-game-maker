@@ -7,33 +7,34 @@
 
 ## Outcome
 
-An original CC0 `.love` fixture runs the shim conformance kit through the LÖVE preset in Chromium and WebKit, so any future LÖVE game inherits a tested runtime.
+An original CC0 `.love` fixture runs the shim conformance kit through the LÖVE preset in Chromium and WebKit.
 
 ## Scope
 
-Add `packages/gm-verify/fixtures/shims/love/` (tiny `main.lua`, `conf.lua`, CC0 tone and image generated in code) that writes tick, input, audio and save counters to `/home/web_user/love/ogm-fixture/counters.txt`. Add `packages/gm-verify/test/shim-love.browser.test.ts` registering `registerShimConformance` with a session that reads the counters through `Module.FS`. Add the fixture to the template's conformance example.
+Add `packages/gm-verify/fixtures/shims/love/` (tiny `main.lua`, `conf.lua`, tone and image generated in code) writing tick, input, audio and save counters to `/home/web_user/love/ogm-fixture/counters.txt`. Add `packages/gm-verify/test/shim-love.browser.test.ts` registering `registerShimConformance` with a session that reads counters through `Module.FS`. Add it to the template's conformance example.
 
 ## Non-goals
 
-No game assets from any upstream.
+No upstream game assets.
 
 ## Reuse target
 
-`shim-emscripten.browser.test.ts` structure; jsloop conformance session.
+`shim-emscripten.browser.test.ts`; the jsloop conformance session.
 
 ## Acceptance
 
 - [ ] 8/8 scenarios pass in Chromium; WebKit run recorded
+- [ ] `nativeInputs` stays 0 with a real gamepad and keyboard attached
 - [ ] Fixture contains only original code and generated media
 
 ## Test scenarios
 
 | Scenario | Input | Expected |
 |---|---|---|
-| Input once | one host press of `confirm` | `inputDowns` 1, `nativeInputs` 0 |
+| Input once | one host `confirm` | `inputDowns` 1, `nativeInputs` 0 |
 | Save round trip | write, capture, reopen | counter restored |
 
 ## Before building
 
-Evidence was read at OGM main `aeb5922e9`; refresh paths at pickup. A per-ticket deep dive (`research-spike` step 3)
-writes `docs/research/LV8.md` before implementation is released.
+Evidence was read at OGM main `aeb5922e9` and reviewed adversarially; refresh paths at pickup. A per-ticket deep dive
+(`research-spike` step 3) writes `docs/research/LV8.md` before implementation is released.

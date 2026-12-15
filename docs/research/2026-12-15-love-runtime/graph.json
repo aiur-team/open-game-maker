@@ -1,7 +1,7 @@
 {
   "version": 1,
   "feature_slug": "love-runtime",
-  "plan_version": 1,
+  "plan_version": 2,
   "capstone": "PM5",
   "product_features": [
     {
@@ -18,7 +18,8 @@
         "LV8",
         "LV9",
         "LV10",
-        "PM1",
+        "PM1a",
+        "PM1b",
         "PM2",
         "PM3",
         "PM4",
@@ -38,7 +39,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [
-        "Kevin decision recorded (taken 2026-12-15 in the spike)"
+        "Kevin decision taken 2026-12-15"
       ],
       "tracker": null,
       "document": "tickets/LV1.md",
@@ -50,14 +51,14 @@
       "lane": "assets",
       "complexity": 2,
       "estimate_agent_days": 2.5,
-      "depends_on": [
-        "LV1"
-      ],
+      "depends_on": [],
       "serializes_with": [
         "LV10"
       ],
       "suggested_after": [],
-      "gates": [],
+      "gates": [
+        "LV1 decision (already taken; LV1 records it in parallel)"
+      ],
       "tracker": null,
       "document": "tickets/LV2.md",
       "repo": "its-everdred/open-game-maker"
@@ -83,15 +84,16 @@
     },
     {
       "id": "LV4",
-      "title": "One adapter glue from ShimAdapterV1 to bootExternalGame",
+      "title": "One boot path for external shims (bootExternalGame) and one binding skeleton",
       "lane": "runtime",
       "complexity": 2,
-      "estimate_agent_days": 1.0,
+      "estimate_agent_days": 1.5,
       "depends_on": [
         "LV3"
       ],
       "serializes_with": [
-        "LV6"
+        "LV6",
+        "LV10"
       ],
       "suggested_after": [],
       "gates": [],
@@ -107,20 +109,23 @@
       "estimate_agent_days": 2.0,
       "depends_on": [],
       "serializes_with": [
-        "LV6"
+        "LV6",
+        "#2699"
       ],
       "suggested_after": [],
-      "gates": [],
+      "gates": [
+        "Hold or order #2699 (open, agent:queued) so it does not edit shim-mgba concurrently"
+      ],
       "tracker": null,
       "document": "tickets/LV5.md",
       "repo": "its-everdred/open-game-maker"
     },
     {
       "id": "LV6",
-      "title": "Prebuilt-runtime profile in shim-emscripten",
+      "title": "Prebuilt-runtime profile in shim-emscripten, loadable by the games-host frame",
       "lane": "runtime",
-      "complexity": 3,
-      "estimate_agent_days": 3.0,
+      "complexity": 4,
+      "estimate_agent_days": 4.5,
       "depends_on": [
         "LV3",
         "LV4",
@@ -138,7 +143,7 @@
       "title": "LÖVE preset: pinned love.js 11.5, glue patches, game.love, Lua boot layer",
       "lane": "love",
       "complexity": 3,
-      "estimate_agent_days": 3.0,
+      "estimate_agent_days": 3.5,
       "depends_on": [
         "LV6"
       ],
@@ -172,7 +177,7 @@
       "complexity": 2,
       "estimate_agent_days": 1.5,
       "depends_on": [
-        "LV6"
+        "LV7"
       ],
       "serializes_with": [],
       "suggested_after": [],
@@ -183,15 +188,16 @@
     },
     {
       "id": "LV10",
-      "title": "Fork-overlay profile for the standalone template",
+      "title": "OGM overlay folder in a root-registered fork",
       "lane": "repo",
-      "complexity": 2,
-      "estimate_agent_days": 2.0,
+      "complexity": 3,
+      "estimate_agent_days": 4.0,
       "depends_on": [
         "LV2"
       ],
       "serializes_with": [
-        "LV2"
+        "LV2",
+        "LV4"
       ],
       "suggested_after": [],
       "gates": [],
@@ -200,22 +206,40 @@
       "repo": "its-everdred/open-game-maker"
     },
     {
-      "id": "PM1",
-      "title": "Scaffold ogm/ overlay, pins, manifest, credits and rights",
+      "id": "PM1a",
+      "title": "Game data: manifest, credits, rights, lock, catalogue card",
       "lane": "game",
       "complexity": 2,
       "estimate_agent_days": 1.0,
       "depends_on": [
-        "LV10",
-        "LV7",
-        "LV2"
+        "LV1",
+        "LV2",
+        "LV10"
       ],
       "external_depends_on": [],
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
       "tracker": null,
-      "document": null,
+      "document": "tickets/PM.md",
+      "repo": "private game fork"
+    },
+    {
+      "id": "PM1b",
+      "title": "Adapter scaffold on the LÖVE preset",
+      "lane": "game",
+      "complexity": 1,
+      "estimate_agent_days": 0.5,
+      "depends_on": [
+        "PM1a",
+        "LV7"
+      ],
+      "external_depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "document": "tickets/PM.md",
       "repo": "private game fork"
     },
     {
@@ -225,31 +249,31 @@
       "complexity": 2,
       "estimate_agent_days": 1.5,
       "depends_on": [
-        "PM1"
+        "PM1b"
       ],
       "external_depends_on": [],
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
       "tracker": null,
-      "document": null,
+      "document": "tickets/PM.md",
       "repo": "private game fork"
     },
     {
       "id": "PM3",
-      "title": "Upstream-candidate fixes as labelled patches (Upstream-Status)",
+      "title": "Upstream-candidate fixes as labelled patches",
       "lane": "game",
       "complexity": 1,
       "estimate_agent_days": 0.5,
       "depends_on": [
-        "PM1"
+        "PM1b"
       ],
       "external_depends_on": [],
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
       "tracker": null,
-      "document": null,
+      "document": "tickets/PM.md",
       "repo": "private game fork"
     },
     {
@@ -268,12 +292,12 @@
       "suggested_after": [],
       "gates": [],
       "tracker": null,
-      "document": null,
+      "document": "tickets/PM.md",
       "repo": "private game fork"
     },
     {
       "id": "PM5",
-      "title": "Capstone: private draft live in OGM, cloud save on two devices, iPhone QA",
+      "title": "Capstone: private draft live, cloud save on two devices, iPhone QA",
       "lane": "game",
       "complexity": 3,
       "estimate_agent_days": 2.0,
@@ -290,12 +314,12 @@
         "Kevin device QA"
       ],
       "tracker": null,
-      "document": null,
+      "document": "tickets/PM.md",
       "repo": "private game fork"
     },
     {
       "id": "PM6",
-      "title": "Upstream PR to the original repo after PM5 is green",
+      "title": "Upstream PR to the original repo after PM5",
       "lane": "game",
       "complexity": 1,
       "estimate_agent_days": 0.5,
@@ -309,7 +333,7 @@
         "Kevin approves the upstream PR"
       ],
       "tracker": null,
-      "document": null,
+      "document": "tickets/PM.md",
       "repo": "private game fork"
     }
   ]
