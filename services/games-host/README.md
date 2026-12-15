@@ -12,6 +12,8 @@ games origin; this service owns immutable file responses and the browser securit
 - `OGM_GAMES_SW`: optional path to the built game cache worker; defaults to `packages/host/dist/game-cache.js` in the
   workspace.
 
+Startup requires `OGM_ARTIFACT_PROOF_SECRET` in `games.env`. Use the same key in `api.env` for authenticated asset requests.
+
 A build is invisible until its directory contains `.complete`. Publishers should use the exported
 `@ogm/games-host/layout` helpers and call `markComplete` only after every build file has been durably written.
 The API's build publisher (`services/api/src/builds`) is the production writer.

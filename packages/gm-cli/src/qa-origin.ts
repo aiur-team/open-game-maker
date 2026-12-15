@@ -32,7 +32,7 @@ export function qaAppOrigin(
   } catch {
     throw new UsageError(`invalid QA app origin ${raw}`, 'check web.env OGM_WEB_PREVIEW_ORIGIN');
   }
-  const publicOrigins = [web.OGM_PUBLIC_APP_ORIGIN, ...(web.OGM_APP_ALIAS_ORIGINS ?? '').split(/\s+/u)];
+  const publicOrigins = publicQaOrigins(env, home);
   if (isPublicAppOrigin(origin, publicOrigins) && env?.OGM_QA_ALLOW_PUBLIC !== '1')
     throw new UsageError(
       `QA refuses the public app ${origin} (Netlify)`,
@@ -54,18 +54,31 @@ export function qaAppOriginOrEmpty(
   }
 }
 
+/** Configured public app names are forbidden on every port and WebSocket scheme as well. */
+export function publicQaOrigins(env: Record<string, string | undefined> | undefined, home = homedir()): string[] {
+  const directory = env?.OGM_ENV_DIR || join(home, '.config', 'ogm', 'env');
+  const web = readEnvFile(join(directory, 'web.env'));
+  return [web.OGM_PUBLIC_APP_ORIGIN ?? '', ...(web.OGM_APP_ALIAS_ORIGINS ?? '').split(/\s+/u)].filter(Boolean);
+}
+
 export function isPublicAppOrigin(origin: string, extra: readonly (string | undefined)[] = []): boolean {
   let host: string;
   try {
-    host = new URL(origin).hostname;
+    host = new URL(origin).hostname.toLowerCase().replace(/\.+$/u, '');
   } catch {
     return false;
   }
-  if (host === 'makeopen.games' || host.endsWith('.makeopen.games') || host.endsWith('.netlify.app')) return true;
+  if (
+    host === 'makeopen.games' ||
+    host.endsWith('.makeopen.games') ||
+    host === 'netlify.app' ||
+    host.endsWith('.netlify.app')
+  )
+    return true;
   return extra.some((value) => {
     if (!value) return false;
     try {
-      return new URL(value).origin === new URL(origin).origin;
+      return new URL(value).hostname.toLowerCase().replace(/\.+$/u, '') === host;
     } catch {
       return false;
     }

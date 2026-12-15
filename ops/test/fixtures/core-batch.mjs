@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { testLandingScenarios } from './core-batch-landing.mjs';
+import { applyHostedCheckRace, testLandingScenarios } from './core-batch-landing.mjs';
 
 const fixture = fileURLToPath(import.meta.url);
 const root = resolve(dirname(fixture), '../../..');
@@ -161,11 +161,8 @@ function mockGithub(args) {
     if (kind === 'commits' && operation === 'check-runs') {
       const conclusion = state.checks[id];
       if (!conclusion) return paginated({ total_count: 0, check_runs: [] });
-      if (state.racingHead && state.pulls.some((entry) => entry.number >= 900 && entry.head.sha === id)) {
-        git(remote, 'update-ref', 'refs/heads/main', state.racingHead);
-        delete state.racingHead;
-        writeJson(process.env.CORE_BATCH_FIXTURE, state);
-      }
+      const batchCheck = state.pulls.some((entry) => entry.number >= 900 && entry.head.sha === id);
+      if (batchCheck && applyHostedCheckRace(state, remote, git)) writeJson(process.env.CORE_BATCH_FIXTURE, state);
       return paginated(
         { total_count: 2, check_runs: [required(id, 'success')] },
         { total_count: 2, check_runs: [{ ...required(id, conclusion), id: 2 }] },

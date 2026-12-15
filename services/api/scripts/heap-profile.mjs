@@ -29,8 +29,7 @@ if (!Number.isFinite(reloadMinutes) || reloadMinutes < 0) throw new Error('--rel
 const cardTouchMinutes = Number(args['card-touch-minutes'] ?? 0);
 if (!Number.isFinite(cardTouchMinutes) || cardTouchMinutes < 0)
   throw new Error('--card-touch-minutes must be a non-negative number');
-// Production runs the API with --max-old-space-size=6144; V8's default limit
-// (about 2 GB) cannot hold a production-sized catalogue.
+// The production API uses --max-old-space-size=6144 to hold the catalogue above V8's default limit.
 const maxOldSpace = args['max-old-space-size'];
 if (maxOldSpace !== undefined && !/^[1-9][0-9]*$/.test(maxOldSpace))
   throw new Error('--max-old-space-size must be a whole number of MB');
@@ -170,6 +169,7 @@ const env = {
   OGM_ROOMS_INTERNAL_URL: 'http://127.0.0.1:1',
   OGM_COMMIT_INTERNAL_URL: `http://127.0.0.1:${commitPort}`,
   OGM_INTERNAL_TOKEN: secret,
+  OGM_ARTIFACT_PROOF_SECRET: secret,
   OGM_JOB_TOKEN_SECRET: secret,
   OGM_BLOB_SIGNING_KEY: secret,
   OGM_ROOMS_INTERNAL_SECRET: secret,

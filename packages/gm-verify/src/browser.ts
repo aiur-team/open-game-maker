@@ -226,6 +226,15 @@ export function captureParams({ appOrigin, tier }: { appOrigin: string; tier: We
 
 export type GameFrameSelection = { allowLegacy?: boolean; expectedBuildUrl?: string };
 
+export class GameFrameSessionError extends Error {
+  constructor(url: string) {
+    super(
+      `the app showed Sign in at ${url}: the storage state is signed out; mint a new one with ops/bin/ogm-qa-signin`,
+    );
+    this.name = 'GameFrameSessionError';
+  }
+}
+
 /** The game's frame inside the app shell, once the app has mounted it. */
 export async function gameFrame(
   page: Page,
@@ -260,10 +269,9 @@ export async function gameFrame(
         .first()
         .isVisible()
         .catch(() => false);
+      if (signIn) throw new GameFrameSessionError(page.url());
       throw new Error(
-        signIn
-          ? `the app showed Sign in at ${page.url()}: the storage state is signed out; mint a new one with ops/bin/ogm-qa-signin`
-          : `the app at ${page.url()} mounted no ${expected ? `frame for game ${gameId}, build ${buildId}` : 'game frame'} within ${timeoutMs} ms`,
+        `the app at ${page.url()} mounted no ${expected ? `frame for game ${gameId}, build ${buildId}` : 'game frame'} within ${timeoutMs} ms`,
       );
     }
     await page.waitForTimeout(200);
