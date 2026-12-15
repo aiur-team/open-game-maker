@@ -3,6 +3,8 @@ import type { AiurClient } from '@ogm/aiur-client';
 import { eq } from 'drizzle-orm';
 import { schema } from '@ogm/db';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
+import * as monitor from '../../src/review-rounds/monitor.js';
+import { reconcileStale } from '../../src/review-rounds/heartbeat.js';
 import { answerRound, getRound, postRound } from '../../src/review-rounds/store.js';
 import { GAME, seedDesignGame } from '../design-decisions/fixtures.js';
 import { makeDeps } from '../helpers.js';
@@ -72,4 +74,41 @@ it('dispatches a needs-work verdict once and records the worker session after it
     '<!-- gm-review-verdict:round -->\n  Fix it\nexactly.  \nReview round: round\nRe-review: required. Implement the changes and post a new review round.\n<!-- gm-review-end -->',
   );
   expect(getRound(deps.db, GAME, 'round')?.consumedByRun).toBe('run-1');
+});
+
+it('backs off owner inspections without stopping the review sync', async () => {
+  const deps = makeDeps();
+  const inspect = vi.spyOn(monitor, 'inspectReviewOwners').mockResolvedValue();
+  let now = 0;
+  const sync = createReviewSync({
+    db: deps.db,
+    issues: {
+      held: vi.fn(),
+      legacyStarted: vi.fn(),
+      integrated: vi.fn(),
+      setFidelity: vi.fn(),
+      close: vi.fn(),
+      cancel: vi.fn(),
+    },
+    clientForGame: async () => ({}) as AiurClient,
+    log: () => {},
+    now: () => now,
+  });
+  try {
+    await sync();
+    now = 5_000;
+    await sync();
+    now = 29_999;
+    await sync();
+    expect(inspect).toHaveBeenCalledOnce();
+    expect(reconcileStale(deps.db, now, 1_000)).toBe(false);
+    now = 30_000;
+    await sync();
+    expect(inspect).toHaveBeenCalledTimes(2);
+    now = 25_000;
+    await sync();
+    expect(inspect).toHaveBeenCalledTimes(3);
+  } finally {
+    inspect.mockRestore();
+  }
 });
