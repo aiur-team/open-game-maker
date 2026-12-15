@@ -1162,12 +1162,17 @@ export function GameScreen({
       !framePreview &&
       !(snapshotId && scenario && requestedReplaySeed === undefined);
     const replayFrameSeed = replayEnabled ? replaySeed : undefined;
-    return { container, generation, snapshot, framePreview, frameStage, replayEnabled, replayFrameSeed };
+    const frameSeed = replayFrameSeed === undefined ? seed : String(replayFrameSeed);
+    const params =
+      scenario === null && frameSeed === null
+        ? undefined
+        : { ...(scenario === null ? {} : { scenario }), ...(frameSeed === null ? {} : { seed: frameSeed }) };
+    return { container, generation, snapshot, framePreview, frameStage, replayEnabled, replayFrameSeed, params };
   };
   type PreparedFrame = NonNullable<ReturnType<typeof prepareFrame>>;
 
   const createFrame = (
-    { container, generation, snapshot, framePreview, frameStage, replayEnabled, replayFrameSeed }: PreparedFrame,
+    { container, generation, snapshot, framePreview, frameStage, replayEnabled, params }: PreparedFrame,
     {
       faults,
       restoreOnStart,
@@ -1204,18 +1209,7 @@ export function GameScreen({
             ...(isolated ? { wasmThreads: true } : {}),
             ...(recordReplay || enableReplay ? { replay: { seed: replaySeed } } : {}),
             gateEntryAudio: holdingListRef.current || entryWasHeld.current,
-            ...(scenario === null && seed === null && replayFrameSeed === undefined
-              ? {}
-              : {
-                  params: {
-                    ...(scenario === null ? {} : { scenario }),
-                    ...(replayFrameSeed !== undefined
-                      ? { seed: String(replayFrameSeed) }
-                      : seed === null
-                        ? {}
-                        : { seed }),
-                  },
-                }),
+            ...(params ? { params } : {}),
             ...(isolatedSnapshot ? { canResume: () => resumeOrDeferSnapshot(generation) } : {}),
             ...(restoreOnStart
               ? frameScope.unavailable
