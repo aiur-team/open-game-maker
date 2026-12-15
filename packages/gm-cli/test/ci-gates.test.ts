@@ -109,6 +109,43 @@ describe('job graph', () => {
   });
 });
 
+describe('Open Games checkout', () => {
+  const [preflight, coreCheckout, gamesCheckout] = jobs.game_typecheck.steps;
+
+  it('allows a trusted branch with a configured read key', () => {
+    expect(preflight.env).toEqual({
+      FORK_PR:
+        "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}",
+      OPEN_GAMES_READ_KEY_PRESENT: "${{ secrets.OPEN_GAMES_READ_KEY != '' }}",
+    });
+    const run = (fork: string, keyPresent: string) =>
+      spawnSync('bash', ['-e', '-c', preflight.run], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, FORK_PR: fork, OPEN_GAMES_READ_KEY_PRESENT: keyPresent },
+      });
+
+    expect(run('false', 'true').status).toBe(0);
+    const unconfigured = run('false', 'false');
+    expect(unconfigured.status).toBe(1);
+    expect(unconfigured.stdout).toContain('Configure OPEN_GAMES_READ_KEY');
+    const fork = run('true', 'true');
+    expect(fork.status).toBe(1);
+    expect(fork.stdout).toContain('A maintainer must review');
+  });
+
+  it('gives the private checkout the read key and clears both checkout credentials', () => {
+    expect(coreCheckout.uses).toMatch(/^actions\/checkout@/);
+    expect(coreCheckout.with['persist-credentials']).toBe(false);
+    expect(gamesCheckout.uses).toMatch(/^actions\/checkout@/);
+    expect(gamesCheckout.with).toMatchObject({
+      repository: 'its-everdred/open-games',
+      'ssh-key': '${{ secrets.OPEN_GAMES_READ_KEY }}',
+      'persist-credentials': false,
+    });
+    expect(gamesCheckout.with.token).toBeUndefined();
+  });
+});
+
 describe('required', () => {
   const step = (jobs.required.steps as (Step & { env: Record<string, string> })[])[0];
   const script = step.run ?? '';

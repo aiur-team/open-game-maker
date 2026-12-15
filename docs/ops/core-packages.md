@@ -44,10 +44,10 @@ typecheck job. It vendors the tested core commit using the same scripts as a cor
 with those packages. The `ci / required` check fails if any game fails. Public logs show the game and the compiler's file,
 line, column and error code.
 
-Before enabling the gate, confirm that everyone who can push core branches can also read the private games repository.
-Add `OPEN_GAMES_READ_TOKEN` to the core repository's Actions secrets with Contents read access to
-`its-everdred/open-games` only. For an affected fork PR, a maintainer reviews the change and opens it from a
-core-repository branch to run the check.
+Everyone who can push core branches must also be allowed to read the private games repository. To provision or rotate
+access, register a dedicated read-only SSH deploy key on `its-everdred/open-games` and store its private half in the core
+repository's `OPEN_GAMES_READ_KEY` Actions secret. The checkout discards the key after fetching. For an affected fork PR,
+a maintainer reviews the change and opens it from a core-repository branch to run the check.
 
 For local reproduction, use a fresh core checkout of the commit under test and a disposable Open Games checkout.
 The check builds packages in the core checkout and updates manifests and lockfiles in the games checkout.

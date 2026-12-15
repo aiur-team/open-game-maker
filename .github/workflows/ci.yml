@@ -377,14 +377,14 @@ jobs:
       - name: Require a trusted branch and game checkout access
         env:
           FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-          OPEN_GAMES_READ_TOKEN: ${{ secrets.OPEN_GAMES_READ_TOKEN }}
+          OPEN_GAMES_READ_KEY_PRESENT: ${{ secrets.OPEN_GAMES_READ_KEY != '' }}
         run: |
           if [[ "$FORK_PR" == "true" ]]; then
             echo '::error::A maintainer must review this change and run it from a branch in the core repository to check the private games.'
             exit 1
           fi
-          if [[ -z "$OPEN_GAMES_READ_TOKEN" ]]; then
-            echo '::error::Configure OPEN_GAMES_READ_TOKEN with read-only Contents access to its-everdred/open-games.'
+          if [[ "$OPEN_GAMES_READ_KEY_PRESENT" != "true" ]]; then
+            echo '::error::Configure OPEN_GAMES_READ_KEY with a read-only deploy key for its-everdred/open-games.'
             exit 1
           fi
       # The bump script builds and packs the exact candidate from a clean checkout.
@@ -397,7 +397,7 @@ jobs:
           repository: its-everdred/open-games
           ref: main
           path: open-games
-          token: ${{ secrets.OPEN_GAMES_READ_TOKEN }}
+          ssh-key: ${{ secrets.OPEN_GAMES_READ_KEY }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
