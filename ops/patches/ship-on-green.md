@@ -12,9 +12,9 @@ PR's `## Host steps` section. Use one checkbox per action. For example:
 The Executor completes each prerequisite and checks its box. Leave the section out or write `None` when there are no
 prerequisites. The drain holds the PR while any step is unchecked or the checklist is malformed. The single-PR drain
 reads the current body after the required check passes. The batch runner reads it at selection and rechecks it before
-landing. The single-PR drain leaves synthetic batch PRs to the batch runner. Keep credentials in the host env files.
-Record post-release verification under `## Local tests` as
-`Post-deploy check:` so it can run after the release.
+landing. The single-PR drain also checks open PRs whose commits it would carry into the target and leaves synthetic
+batch PRs to the batch runner. Keep credentials in the host env files. Record post-release verification under
+`## Local tests` as `Post-deploy check:` so it can run after the release.
 
 ## Install the tracked single-PR drain
 

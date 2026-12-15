@@ -32,6 +32,19 @@ function held(labels: Labels) {
   return labels.some(({ name }) => name.startsWith('hold'));
 }
 
+function isAncestor(ancestor: string, descendant: string): boolean {
+  if (!isSha(ancestor) || !isSha(descendant)) throw new Error('invalid commit SHA for ancestry check');
+  if (ancestor === descendant) return true;
+  const mergeBase = gh(
+    'api',
+    `repos/${repo}/compare/${ancestor}...${descendant}?per_page=1`,
+    '--jq',
+    '.merge_base_commit.sha',
+  ).trim();
+  if (!isSha(mergeBase)) throw new Error('missing merge base for ancestry check');
+  return mergeBase === ancestor;
+}
+
 function canMerge({ number, headRefOid: sha, headRefName }: ListedPull) {
   const ticket = /^aiur\/(\d+)/.exec(headRefName)?.[1];
   if (ticket) {
@@ -43,10 +56,24 @@ function canMerge({ number, headRefOid: sha, headRefName }: ListedPull) {
   );
   if (check_runs[0]?.conclusion !== 'success') return false;
 
-  const pull = github.pull(number);
+  const open = github.pulls();
+  const pull = open.find((entry) => entry.number === number);
+  if (!pull) throw new Error('candidate missing from the current open PR list');
   if (pull.state !== 'open' || pull.draft || pull.head.sha !== sha || held(pull.labels)) return false;
   if (pendingHostSteps(pull.body)) {
     log(`held #${number}: pending Host steps`);
+    return false;
+  }
+  const blocked = open.find(
+    (entry) =>
+      entry.number !== number &&
+      entry.head.repo?.full_name.toLowerCase() === repo &&
+      pendingHostSteps(entry.body) &&
+      isAncestor(entry.head.sha, sha) &&
+      !isAncestor(entry.head.sha, pull.base.sha),
+  );
+  if (blocked) {
+    log(`held #${number}: carries #${blocked.number} with pending Host steps`);
     return false;
   }
   return true;

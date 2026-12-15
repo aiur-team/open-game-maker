@@ -12,7 +12,7 @@ export type Pull = {
   body: string | null;
   labels: { name: string }[];
   head: { sha: string; ref: string; repo: { full_name: string } | null };
-  base: { ref: string; repo: { full_name: string } };
+  base: { ref: string; sha: string; repo: { full_name: string } };
 };
 
 type Check = {
