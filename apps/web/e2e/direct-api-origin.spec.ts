@@ -125,6 +125,7 @@ for (const usePreviewProxy of [false, true]) {
   const mode = usePreviewProxy ? 'same-origin preview proxy' : 'sibling API';
   const scenario = test.extend<{ stack: Stack }>({
     stack: [
+      // eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
       async ({}, use) => {
         const stack = await startDirectOriginSystem(usePreviewProxy);
         try {
