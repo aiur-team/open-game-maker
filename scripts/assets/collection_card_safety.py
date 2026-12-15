@@ -5,6 +5,23 @@ import json
 import re
 from pathlib import Path
 
+def get_path(d: dict, path: str):
+    for part in path.split("."):
+        if not isinstance(d, dict) or part not in d:
+            return None
+        d = d[part]
+    return d
+
+
+def set_path(d: dict, path: str, value) -> None:
+    *head, last = path.split(".")
+    for part in head:
+        d = d.setdefault(part, {})
+    if value is None:
+        d.pop(last, None)
+    else:
+        d[last] = value
+
 
 def merge_tags(old: dict, tags: dict | None, now: str, filename_description: str) -> dict:
     """Fill missing description fields without replacing authored or locked data."""

@@ -34,6 +34,7 @@ import ansimuz_fx
 import caseportman_sfx
 import pixel_drops
 import collection_card_safety
+from collection_card_safety import get_path, set_path
 
 REPO = Path(__file__).resolve().parents[2]
 TAGS = Path(__file__).parent / "data" / "collection_tags.jsonl"
@@ -172,24 +173,6 @@ def counts(ext_dir: Path, category):
             k = "anim"
         c[k] += 1
     return dict(sorted(c.items()))
-
-
-def get_path(d: dict, path: str):
-    for part in path.split("."):
-        if not isinstance(d, dict) or part not in d:
-            return None
-        d = d[part]
-    return d
-
-
-def set_path(d: dict, path: str, value) -> None:
-    *head, last = path.split(".")
-    for part in head:
-        d = d.setdefault(part, {})
-    if value is None:
-        d.pop(last, None)
-    else:
-        d[last] = value
 
 
 def without_at(card: dict) -> dict:
