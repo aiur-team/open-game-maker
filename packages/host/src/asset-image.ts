@@ -3,6 +3,7 @@ import type { AssetRequestOptions, AssetResult } from './asset-client.js';
 type Reader = { request(path: string, options: AssetRequestOptions): Promise<AssetResult> };
 type Entry = {
   image: WeakRef<HTMLImageElement>;
+  pendingImage?: HTMLImageElement;
   controller: AbortController;
   blob?: string;
   bytes: number;
@@ -78,7 +79,8 @@ export function installAssetImages(
   const releaseEntry = (entry: Entry) => {
     if (!entries.delete(entry)) return;
     finalizer?.unregister(entry);
-    const image = entry.image.deref();
+    const image = entry.pendingImage ?? entry.image.deref();
+    entry.pendingImage = undefined;
     if (image && states.get(image) === entry) states.delete(image);
     entry.controller.abort();
     entry.reject(failure());
@@ -154,6 +156,8 @@ export function installAssetImages(
     void assignment.catch(() => undefined);
     const entry: Entry = {
       image: new WeakRef(image),
+      // Native image loading retains detached elements, but starts only once we assign the blob URL.
+      pendingImage: image,
       controller: new Abort(),
       original: new URL(value, root).href,
       bytes: 0,
@@ -175,11 +179,8 @@ export function installAssetImages(
     }
     void result
       .then((result) => {
-        const target = entry.image.deref();
-        if (!target || disposed || states.get(target) !== entry) {
-          releaseEntry(entry);
-          return;
-        }
+        const target = entry.pendingImage;
+        if (!target || disposed || states.get(target) !== entry) return releaseEntry(entry);
         if (
           result.status !== 200 ||
           result.body.byteLength > MAX_IMAGE_BYTES ||
@@ -191,14 +192,12 @@ export function installAssetImages(
         entry.bytes = result.body.byteLength;
         retainedBytes += entry.bytes;
         src.set!.call(target, entry.blob + new URL(entry.original).hash);
+        entry.pendingImage = undefined;
         resolveAssignment();
       })
       .catch(() => {
-        const target = entry.image.deref();
-        if (!target || disposed || states.get(target) !== entry) {
-          releaseEntry(entry);
-          return;
-        }
+        const target = entry.pendingImage;
+        if (!target || disposed || states.get(target) !== entry) return releaseEntry(entry);
         releaseEntry(entry);
         dispatch.call(target, new ImageEvent('error'));
       });
