@@ -129,7 +129,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false) {
     await build({
       root: webRoot,
       logLevel: 'error',
-      build: { outDir, sourcemap: false },
+      build: { outDir, sourcemap: false, minify: false, reportCompressedSize: false },
       define: {
         'import.meta.env.VITE_API_ORIGIN': JSON.stringify(usePreviewProxy ? '' : apiOrigin),
         'import.meta.env.VITE_GAMES_ORIGIN': JSON.stringify(gamesOrigin),

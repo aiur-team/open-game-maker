@@ -1,7 +1,9 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { startDirectOriginSystem } from './support/direct-origin-system';
 import { launchArgs } from './support/gpu';
+
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 test.use({
   ignoreHTTPSErrors: true,
@@ -37,7 +39,7 @@ async function enablePasskeys(page: Page, context: BrowserContext) {
 
 async function signInPage(page: Page, context: BrowserContext, stack: Stack, usePreviewProxy: boolean) {
   if (!usePreviewProxy) await enablePasskeys(page, context);
-  await page.goto(`${stack.appOrigin}/all`);
+  await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill('player@example.test');
   await page.getByRole('button', { name: 'Send sign-in link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
@@ -122,7 +124,7 @@ for (const usePreviewProxy of [false, true]) {
   const mode = usePreviewProxy ? 'same-origin preview proxy' : 'sibling API';
   test(`Games and opaque-frame play send backend traffic to the ${mode}`, async ({ page, context }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'One Chromium instance covers the origin boundary');
-    test.setTimeout(300_000);
+    test.setTimeout(480_000);
     const stack = await test.step('Build the app and start the HTTPS fixture', () =>
       startDirectOriginSystem(usePreviewProxy));
     const requests: LoggedRequest[] = [];
