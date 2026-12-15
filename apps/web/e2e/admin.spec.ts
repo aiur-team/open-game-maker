@@ -273,7 +273,8 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   await expect(viewAs.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true');
   await expect(viewAs.getByRole('button', { name: 'Maker' })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
-  await expect(page).toHaveURL(/\/all$/);
+  await expect(page.getByRole('region', { name: `${game.title} spotlight` })).toBeVisible();
+  await expect(page).toHaveURL(`/all?spotlight=${ids.game}`);
   await expect(page.locator('.studio-logo')).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('link', { name: 'Admin', exact: true }).click();
