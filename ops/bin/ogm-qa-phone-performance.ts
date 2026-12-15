@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { env } from 'node:process';
+import { qaAppOrigin } from './qa-app-origin.ts';
 import { collectPhoneReport } from './qa-phone-performance-budget.ts';
 import { measurePhonePerformance } from './qa-phone-performance-browser.ts';
 
@@ -22,7 +23,7 @@ async function main(): Promise<number> {
   const envDir = env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
   const api = envFile(join(envDir, 'api.env'));
   const qa = envFile(join(envDir, 'qa.env'));
-  const app = api.OGM_APP_ORIGIN?.replace(/\/$/u, '');
+  const app = qaAppOrigin({ ...env, OGM_ENV_DIR: envDir });
   if (
     !app ||
     !URL.canParse(app) ||

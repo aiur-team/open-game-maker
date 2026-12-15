@@ -79,7 +79,7 @@ export function TicketDetail({
       api<TicketDetailView>(`/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}/detail`),
     // A running ticket keeps producing stills and rounds, and media still copying arrives on a later read; a closed
     // ticket with all its media in place does not change.
-    refetchInterval: (query) => (query.state.data?.running || query.state.data?.mediaPending ? 5_000 : false),
+    refetchInterval: ({ state }) => (state.data?.running ? 30_000 : state.data?.mediaPending ? 5_000 : false),
     retry: false,
   });
   const data = detail.data;

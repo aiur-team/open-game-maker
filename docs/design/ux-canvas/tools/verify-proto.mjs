@@ -21,7 +21,8 @@ const redirect = (b) => P.redirects[b] || P.redirects[b + '.html'] || b;
 const canvas = JSON.parse(fs.readFileSync(proj + '/canvas.json', 'utf8'));
 const size = (b) => canvas.boards[b + '.dc.html'] || { w: 390, h: 844 };
 
-const browser = await chromium.launch();
+const angle = process.env.GM_VERIFY_SOFTWARE_GL === '1' ? 'swiftshader' : 'gl-egl';
+const browser = await chromium.launch({ args: [`--use-angle=${angle}`, '--enable-gpu', '--ignore-gpu-blocklist'] });
 const problems = [];
 const edges = {};
 const flow = new Set(P.screens.map((s) => s.board));
@@ -37,6 +38,9 @@ async function open(page, b) {
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (message) => {
+  if (message.type() === 'error' && /^dc (script|render|ref)\b/.test(message.text())) errors.push(message.text());
+});
 for (const b of flow) {
   if (!exists(b)) { problems.push(`missing board ${b}`); continue; }
   errors.length = 0;
@@ -50,16 +54,30 @@ for (const b of flow) {
   }
   const calls = await page.$$eval('[onclick]', (els) => els.map((e) => e.getAttribute('onclick')));
   for (const c of calls) { const m = /location\.href\s*=\s*'([^']+?)(?:\.dc)?\.html'/.exec(c || ''); if (m) out.add(redirect(m[1])); }
-  if (/menu-preview\.js/.test(fs.readFileSync(`${proj}/${b}.dc.html`, 'utf8'))) ['Saves', 'GameControls', 'Settings', 'Admin'].forEach((x) => out.add(x));
-  for (const h of P.links[b] || []) {
+  const menuBoard = /menu-preview\.js/.test(fs.readFileSync(`${proj}/${b}.dc.html`, 'utf8'));
+  if (menuBoard) {
+    const more = page.locator('button[aria-label="More"]').first();
+    if (await more.count()) {
+      await more.click();
+      const menuHrefs = await page.$$eval('.canvas-menu-more a[href]', (as) => as.map((a) => a.getAttribute('href')));
+      for (const h of menuHrefs) {
+        const m = /([A-Za-z0-9_.-]+?)(?:\.dc)?\.html/.exec(h || '');
+        if (m && !h.startsWith('http')) out.add(redirect(m[1]));
+      }
+    }
+  }
+  const screen = P.screens.find((s) => s.board === b || Object.values(s.variants || {}).includes(b));
+  const inherited = !P.links[b] && screen?.board !== b;
+  for (const h of P.links[b] || P.links[screen?.board] || []) {
     if (!exists(redirect(h.to))) problems.push(`${b}: target ${h.to} missing`);
     if (h.area) { out.add(redirect(h.to)); continue; }
     const n = await page.$$eval(h.sel, (els, h) => els.filter((el) => {
       const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
       return (h.text == null || t === h.text) && (h.textStart == null || t.startsWith(h.textStart));
     }).length, h).catch(() => -1);
-    const dynamic = /Controls|Saves|Review|Catalogue/.test(h.text || '') && b.match(/Menu/);
-    if (n <= 0 && !dynamic) problems.push(`${b}: hotspot ${h.sel} ${h.text || h.textStart || ''} matches nothing`);
+    const requiredMenuLink = menuBoard && ['Controls', 'Saves'].includes(h.text);
+    if (n <= 0 && (!inherited || requiredMenuLink)) problems.push(`${b}: hotspot ${h.sel} ${h.text || h.textStart || ''} matches nothing`);
+    if (n <= 0 || h.dismiss) continue;
     out.add(redirect(h.to));
     if (h.player) out.add(redirect(h.player));
   }
@@ -136,3 +154,4 @@ fs.writeFileSync(shots + '/edges.json', JSON.stringify(edges, null, 1));
 console.log(`screens ${P.screens.length}, boards checked ${flow.size}, reached ${P.screens.length - unreached.length}`);
 console.log('unreached:', unreached.join(', ') || 'none');
 console.log(problems.length ? problems.join('\n') : 'no problems');
+if (problems.length) process.exitCode = 1;

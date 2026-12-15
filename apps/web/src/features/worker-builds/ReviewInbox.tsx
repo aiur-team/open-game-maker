@@ -9,18 +9,14 @@ import {
 } from './review-command';
 import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { CommandReviewCard } from './CommandReviewCard';
+import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
-import { AnsweredReviewCard } from './AnsweredReviewCard';
+import { ReviewInboxAnswers, sentSummary } from './ReviewInboxAnswers';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import { RoundCard } from '../../routes/review/RoundReviews';
 import type { WorkerReview } from './useWorkerReviews';
-import {
-  useAnsweredReviews,
-  type AnsweredCommand,
-  type SentReview,
-  type SessionAnsweredCommand,
-} from './useAnsweredReviews';
+import { useAnsweredReviews, type AnsweredCommand, type SessionAnsweredCommand } from './useAnsweredReviews';
 import type { WorkerBuild } from './BuildTracker';
 import '../build-chat/conversation-modal.css';
 import '../commands-inbox/review-deck.css';
@@ -200,38 +196,9 @@ export function ReviewInbox({
       )}
     </div>
   );
-  const collapsedAnswers = answerRows.length ? (
-    <section className="worker-review-answers" aria-label="Answered reviews">
-      {answerRows.map((entry) => {
-        const title =
-          entry.kind === 'saved-command'
-            ? entry.item.review.title
-            : entry.kind === 'session-command'
-              ? entry.item.command.title
-              : entry.kind === 'command'
-                ? entry.item.title
-                : entry.item.kind === 'standalone-preview'
-                  ? (entry.item.preview.title ?? `Ticket ${entry.item.preview.ticket}`)
-                  : (entry.item.round.question ?? `Ticket ${entry.item.round.ticket}`);
-        const answer =
-          entry.kind === 'saved-command'
-            ? `${entry.item.review.likes.map(({ label }) => `Liked ${label}`).join(', ')}${entry.item.review.dislikes.length ? ` · disliked ${entry.item.review.dislikes.map(({ label, reason }) => `${label}${reason ? `: ${reason}` : ''}`).join(', ')}` : ''}${entry.item.review.notes ? ` · ${entry.item.review.notes}` : ''}`
-            : entry.kind === 'review'
-              ? 'Answered in this session'
-              : entry.kind === 'session-command'
-                ? sentSummary(entry.item.command, entry.item.review)
-                : sentSummary(
-                    entry.item,
-                    sessionAnsweredCommands.find(
-                      ({ command: sent }) =>
-                        commandSource(sent) === commandSource(entry.item) &&
-                        sent.decision_id === entry.item.decision_id,
-                    )?.review,
-                  );
-        return <AnsweredReviewCard key={entry.key} title={title} summary={answer} onClick={() => show(entry)} />;
-      })}
-    </section>
-  ) : null;
+  const collapsedAnswers = (
+    <ReviewInboxAnswers answerRows={answerRows} sessionAnsweredCommands={sessionAnsweredCommands} onShow={show} />
+  );
   useEffect(() => {
     if (sending) return;
     if (current && !answered.has(keyOf(current))) {
@@ -310,6 +277,35 @@ export function ReviewInbox({
         {queueControls}
         <p>{target.title}</p>
         {missingStatus(targetPath(target))}
+      </ReviewDialog>
+    );
+  }
+  if (command && !('source' in command) && command.report && !readOnlyReviewGames.includes(command.game_id)) {
+    const unavailable = error && !commands.some((item) => commandKey(item) === commandKey(command));
+    const closeWhenIdle = () => {
+      if (!busy) onClose();
+    };
+    return (
+      <ReviewDialog
+        embedded={embedded}
+        title="Bug report"
+        className="build-review-dialog report-review-dialog"
+        onClose={closeWhenIdle}
+        renderHeading={hiddenReportHeading}
+      >
+        {unavailable ? (
+          <ReportUnavailable onClose={onClose} />
+        ) : (
+          <ReportReview
+            key={commandKey(command)}
+            gameId={command.game_id}
+            command={command}
+            onClose={closeWhenIdle}
+            onSending={setSending}
+            onAnswered={() => setAnswered((seen) => new Set(seen).add(commandKey(command)))}
+            onNext={queue.some((entry) => entry.key !== activeKey) ? next : undefined}
+          />
+        )}
       </ReviewDialog>
     );
   }
@@ -542,20 +538,21 @@ function commandKey(command: ReviewCommand): string {
   return `command:${commandSource(command)}:${command.decision_id}:${command.version}`;
 }
 
-// The answer the deck just sent, in the ledger's words: what a core Command keeps, since only games have a ledger.
-function sentSummary(command: ReviewCommand, review: SentReview | undefined): string {
-  if (!review) return 'Answer saved in this session';
-  const label = (id: string) => command.options.find((option) => option.id === id)?.label ?? id;
-  return [
-    review.likes.map((id) => `Liked ${label(id)}`).join(', '),
-    review.dislikes.length
-      ? `disliked ${review.dislikes.map(({ option_id: id, reason }) => `${label(id)}${reason ? `: ${reason}` : ''}`).join(', ')}`
-      : '',
-    review.notes ?? '',
-    review.advance ? `Approved → ${review.advance[0]!.toUpperCase()}${review.advance.slice(1)}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+const hiddenReportHeading: NonNullable<ComponentProps<typeof GlassDialog>['renderHeading']> = (title, id) => (
+  <span id={id} hidden>
+    {title}
+  </span>
+);
+
+function ReportUnavailable({ onClose }: { onClose(): void }) {
+  return (
+    <>
+      <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
+        <Icon name="close" />
+      </GlassOrb>
+      <p role="alert">This report could not be loaded.</p>
+    </>
+  );
 }
 
 function ReviewDialog({ embedded, ...props }: ComponentProps<typeof GlassDialog> & { embedded: boolean }) {
@@ -612,7 +609,7 @@ function ReviewDialog({ embedded, ...props }: ComponentProps<typeof GlassDialog>
         }
       }}
     >
-      <h2>{props.title}</h2>
+      {props.renderHeading ? null : <h2>{props.title}</h2>}
       {props.children}
     </section>
   );

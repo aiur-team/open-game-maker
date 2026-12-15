@@ -20,10 +20,12 @@
     }
   };
   const target = (name) => P.redirects[name] || P.redirects[name + '.html'] || name;
+  const screenOf = (b) => P.screens.find((s) => s.board === b || Object.values(s.variants || {}).includes(b));
+  const linksFor = (b) => P.links[b] || P.links[screenOf(b)?.board] || [];
 
-  function go(name) {
+  function go(name, href) {
     const a = document.createElement('a');
-    a.href = target(name) + '.dc.html';
+    a.href = href || target(name) + '.dc.html';
     a.dataset.protoGo = '';
     a.hidden = true;
     document.body.append(a);
@@ -48,10 +50,12 @@
     (e) => {
       const t = e.target;
       if (!(t instanceof Element) || onCanvas() || t.closest('[data-proto-go]')) return;
-      const list = P.links[here()] || [];
+      const list = linksFor(here());
       for (const h of list) {
-        if (!matches(h, t)) continue;
+        const el = matches(h, t);
+        if (!el) continue;
         stop(e);
+        if (h.dismiss) { el.style.display = 'none'; return; }
         if (h.role) role(h.role);
         go(role() === 'player' && h.player ? h.player : h.to);
         return;
@@ -63,9 +67,14 @@
         : call && (/location\.href\s*=\s*'([^']+)'/.exec(call.getAttribute('onclick')) || [])[1];
       if (href) {
         const name = boardOf(href);
-        if (name && target(name) !== name) {
+        const internal = !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href);
+        const file = href.split(/[?#]/, 1)[0].split('/').pop();
+        const redirected = name && (target(name) !== name || Object.hasOwn(P.redirects, file));
+        const internalTab = a && a.target === '_blank';
+        if (name && internal && (redirected || internalTab)) {
           stop(e);
-          go(name);
+          const suffix = (href.match(/[?#].*$/) || [''])[0];
+          go(name, redirected ? target(name) + '.dc.html' + suffix : href);
         }
         return;
       }
@@ -91,7 +100,7 @@
     document.querySelectorAll('[data-proto-chrome]').forEach((n) => n.remove());
     if (onCanvas()) return;
     const b = here();
-    for (const h of P.links[b] || []) {
+    for (const h of linksFor(b)) {
       if (h.area !== 'back') continue;
       const a = document.createElement('a');
       a.href = target(h.to) + '.dc.html';
@@ -101,7 +110,7 @@
       a.style.cssText = 'position:fixed;left:0;top:0;width:76px;height:76px;z-index:2147483646';
       document.body.append(a);
     }
-    const screen = P.screens.find((s) => s.board === b || Object.values(s.variants || {}).includes(b));
+    const screen = screenOf(b);
     if (!screen) return;
     const sizes = [['index', P.index], ...(screen.variants ? [['phone', screen.board], ...Object.entries(screen.variants)] : [])];
     const tab = document.createElement('button');
@@ -131,6 +140,7 @@
     });
     toggle(false);
     for (const [kind, board] of sizes) {
+      if (b === 'Games' && kind === 'landscape' && role() === 'player') continue;
       const a = document.createElement('a');
       a.href = board + '.dc.html';
       a.dataset.protoGo = '';

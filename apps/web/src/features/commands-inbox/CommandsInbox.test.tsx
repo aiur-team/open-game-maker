@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandsInbox } from './CommandsInbox';
 import { commandFixture } from './fixtures';
 
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'u_1' }, session: { id: 's_1' } } }),
+}));
+
 const calls: Array<{ url: string; method: string; body: unknown }> = [];
 let commands = [commandFixture()];
 let answerStatus = 200;
@@ -39,12 +43,6 @@ beforeEach(() => {
       if (url.endsWith('/api/v1/games/g_1/commands')) {
         return new Response(JSON.stringify({ commands }), {
           status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (url.includes('/commands/')) {
-        return new Response(JSON.stringify(answerStatus === 200 ? { status: 'answered' } : { error: 'no' }), {
-          status: answerStatus,
           headers: { 'content-type': 'application/json' },
         });
       }
@@ -111,9 +109,8 @@ describe('CommandsInbox', () => {
     const { client } = renderInbox();
     fireEvent.change(await screen.findByLabelText('Note (optional)'), { target: { value: 'First note' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
-    act(() =>
-      client.setQueryData(['game-commands', 'g_1'], { commands: [{ ...review, version: review.version + 1 }] }),
-    );
+    const next = { commands: [{ ...review, version: review.version + 1 }] };
+    act(() => client.setQueryData(['game-commands', 'g_1', 'u_1', 's_1'], next));
     await waitFor(() => expect(screen.getByLabelText('Note (optional)')).toHaveValue(''));
     expect(screen.getByRole('checkbox', { name: 'Re-review' })).not.toBeChecked();
   });

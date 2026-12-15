@@ -7,6 +7,7 @@ import { CommandOptions } from './CommandOptions';
 import { answerCommand } from './commands';
 import { withoutLinks } from './review';
 import { isReviewDeck, ReviewDeck } from './ReviewDeck';
+import { ReportReview } from './ReportReview';
 import '../build-chat/conversation-modal.css';
 import './commands-inbox.css';
 import './decision-deck.css';
@@ -32,11 +33,16 @@ export function DecisionDeck({
   const [error, setError] = useState<string>();
 
   const done = answered.has(keyOf(current));
-  const next = commands.find((command) => keyOf(command) !== keyOf(current) && !answered.has(keyOf(command)));
+  const currentIndex = commands.findIndex((command) => keyOf(command) === keyOf(current));
+  const ordered =
+    current.report && currentIndex >= 0
+      ? [...commands.slice(currentIndex + 1), ...commands.slice(0, currentIndex)]
+      : commands;
+  const next = ordered.find((command) => keyOf(command) !== keyOf(current) && !answered.has(keyOf(command)));
   const markAnswered = () => setAnswered((before) => new Set(before).add(keyOf(current)));
   // The last open decision answered: nothing is left to walk to. Closing here, not after the answer's await, means an
   // answer that lands after the creator closed this deck can never close the next one they open.
-  const finished = done && next === undefined && !isReviewDeck(current);
+  const finished = done && next === undefined && !current.report && !isReviewDeck(current);
   useEffect(() => {
     if (finished) onClose();
   }, [finished, onClose]);
@@ -53,6 +59,30 @@ export function DecisionDeck({
       setSending(false);
     }
   };
+
+  if (current.report) {
+    return (
+      <GlassDialog
+        title="Bug report"
+        className="report-review-dialog"
+        onClose={onClose}
+        renderHeading={(title, id) => (
+          <span id={id} hidden>
+            {title}
+          </span>
+        )}
+      >
+        <ReportReview
+          key={keyOf(current)}
+          gameId={current.game_id}
+          command={current}
+          onClose={onClose}
+          onAnswered={markAnswered}
+          onNext={next ? () => setCurrent(next) : undefined}
+        />
+      </GlassDialog>
+    );
+  }
 
   return (
     <GlassDialog

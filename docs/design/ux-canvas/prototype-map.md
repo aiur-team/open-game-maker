@@ -226,7 +226,7 @@ listed in the Archive section below.
 10. New Game adjust = prod asset browser: `ProdNgAdjust` and `ProdNgAdjustPacks` (12-14 captures); the adjust boards are archived.
 11. Title boards use prod's logo with no "2000" banner and no menu orb; the old boards are archived as `*2000` copies. `Join`, `Tokens` and `StartA` also use prod's logo now; the banner remains only on archived boards.
 
-Canvas version 1797300584-7428 (505 of 512 files). Screens no longer reached from the title by a click: `ProdSettingsCredits` (prod Settings has no Credits row) and the catalogue asset views `CatAnim`, `CatAnimCompare`, `CatFlag` (reached before only through the archived `NgAdjustAssets`); all stay in the Screens index. The PR copy of `project/`, `_blob/` and `tools/verify-proto.mjs` (click path) matches this version.
+Canvas version 1797300584-7428 (505 of 512 files). Screens no longer reached from the title by a click: `ProdSettingsCredits` (prod Settings has no Credits row) and the catalogue asset views `CatAnim`, `CatAnimCompare`, `CatFlag` (reached before only through the archived `NgAdjustAssets`); all stay in the Screens index. The repository export retains newer main-branch preview fixes and prototype integration changes that have not been published to this canvas version.
 
 ## Catch-up list (prod behind or missing)
 

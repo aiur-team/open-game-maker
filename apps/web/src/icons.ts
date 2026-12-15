@@ -379,6 +379,7 @@ const artwork: Record<string, string> = {
   fence: mock('<path d="M4 21V7l2-3 2 3v14M16 21V7l2-3 2 3v14M4 11h16M4 17h16"/>'),
   wall: mock('<path d="m3 12 9-8 9 8M5 10v10h14V10"/>'),
   door: mock('<path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M3 21h18M14 12h.01"/>'),
+  exitDoor: mock('<path d="M5 21V5l8-2v18l-8-2M5 21h11M16 8l4 4-4 4M20 12h-7"/>', 1.8),
   roof: mock('<path d="M2 16 12 6l10 10"/><path d="M5 19h14"/>'),
   tree: mock('<path d="M12 22v-6"/><path d="M12 2 5 12h4l-3 4h12l-3-4h4z"/>'),
   chest: mock('<rect x="3" y="9" width="18" height="11" rx="1"/><path d="M3 9a9 4 0 0 1 18 0M12 12v3"/>'),

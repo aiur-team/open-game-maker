@@ -41,11 +41,13 @@ Follow `gm-design-loop` for every turn; this skill adds only what the prototype 
 - **Click-through prototype** (Kevin, 2026-12-14: the app canvas is a full end-to-end flow that is ahead of prod; prod
   catches up to it): `docs/design/ux-canvas/prototype-map.md` names the one current board per screen, and
   `project/prototype-links.json` wires its hotspots. Every approved UI change updates both in the same step: point the
-  screen at the new board, move the board it replaces to the Archive page (a `canvas.json` page change; never delete a
-  file), run `python3 docs/design/ux-canvas/tools/build-proto.py docs/design/ux-canvas/project` (writes `proto.js` and
-  adds its script line to new boards), check with `node docs/design/ux-canvas/tools/verify-proto.mjs`, and publish the
-  changed files to the canvas in patch mode. The prototype opens at `<canvas url>#play-Main`, any screen at
-  `#play-<Board>`.
+  screen at the new board, update incoming hotspots and redirects from replaced boards, and move those boards to the
+  Archive page (a `canvas.json` page change; never delete a file). Run
+  `python3 docs/design/ux-canvas/tools/build-proto.py docs/design/ux-canvas/project` to rebuild the prototype layer.
+  Serve `docs/design/ux-canvas` on `127.0.0.1:8765` and run
+  `node docs/design/ux-canvas/tools/verify-proto.mjs http://127.0.0.1:8765 docs/design/ux-canvas/project <shots-dir>`
+  with Playwright and Chromium installed, then publish the changed files to the canvas in patch mode. The prototype
+  opens at `<canvas url>#play-Main`, any screen at `#play-<Board>`.
 - **Record each review:** artifact and revision, reviewer, and the decision or outstanding feedback, carried forward on
   the same ticket (`gm-design-review`).
 

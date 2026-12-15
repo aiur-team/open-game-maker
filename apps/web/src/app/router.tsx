@@ -11,6 +11,7 @@ import { ScreenErrorBoundary } from './ScreenErrorBoundary';
 import { GameMenuProvider } from './GameMenu';
 import { gameRootMode, type ScreenRoute } from './screen';
 import { StudioBackdrop, StudioLogo } from './StudioChrome';
+import { GlassPinnedNav } from '../components/glass';
 import { StudioMenu } from './StudioMenu';
 
 type ScreenModule = { route?: ScreenRoute };
@@ -146,6 +147,7 @@ function AppChrome({ children }: { children: ReactNode }) {
   return (
     <div className={`app-chrome${gamePlay ? ' is-game-playing' : ''}`}>
       <StudioBackdrop />
+      <GlassPinnedNav className="studio-scroll-edge" aria-hidden="true" />
       {!matchPath('/all/activity', path) && <StudioLogo />}
       <StudioMenu />
       <Toasts playActions={!gamePlay && !matchPath('/play/:ref', path)} />

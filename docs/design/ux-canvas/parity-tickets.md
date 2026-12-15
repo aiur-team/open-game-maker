@@ -8,7 +8,7 @@ D5 #3041, D6 #3042, D7 #3043, D8 #3044, D9 #3045, D10 #3046, D11 #3047, D12 #304
 (hold:pr-freeze, no agent:todo).
 
 Canvas "OGM app: full UX" (2ekq1AipAUJgJveNDJxRRr, local mirror re-exported 2026-12-12) against the tailnet preview
-(https://applekid.tailee0e71.ts.net:8444, build bf7a60378, 2 commits behind origin/main 19fcc077c), captured 2026-12-14
+(https://<tailnet-host>:8444, build bf7a60378, 2 commits behind origin/main 19fcc077c), captured 2026-12-14
 at 390x844 DSF 2 as the QA maker (owner of "QA Review" only; player on Goblin Cellar and Blobs; not admin). Per-board
 detail is in `parity.json`; captures in `~/games/open-game-maker-2000/assets-local/design-parity/<Board>.png`,
 side-by-side sheets in `.../design-parity/sheets/<Board>.png`.

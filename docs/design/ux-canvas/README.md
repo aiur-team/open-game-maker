@@ -45,7 +45,7 @@ Small runtime differences from the canvas are possible.
 Run the browserless preview and handoff regression tests from the repository root:
 
 ```sh
-pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs export.test.mjs
+pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs
 ```
 
 ## Files kept out of git (over 1 MB)
@@ -88,9 +88,9 @@ links name, and writes `project/Screens.dc.html`; `tools/verify-proto.mjs` check
 superseded boards moved to the canvas's Archive page (listed in `prototype-map.md`).
 
 This sync added the canvas files the export lacked (the Report* bug-report boards, VersionsLandscape, VersionsDesktop,
-`menu-design.css`, `menu-preview.js`, `report-review.css`) and took `canvas.json` from the canvas. 70 other files
-differ between this export and the canvas (canvas edits since 1797138793-33e7, and this folder's own preview fixes);
-they were not re-synced here, only given the prototype script line.
+`menu-design.css`, `menu-preview.js`, `report-review.css`) and took `canvas.json` from the canvas. Some other files
+differ from the published canvas: the merge retains main's newer preview fixes and adds the prototype script line.
+The published artifact has not been updated with those merge changes.
 
 ## Changes in 1797138793-33e7 (this export)
 

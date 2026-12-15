@@ -1,7 +1,7 @@
 {
  "AccessEntry": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
   "differences": [
    "Prod opens the game tools inline inside the opened game card as a 2x2 tile grid (Activity, Versions, Variants, Access); design is a bottom sheet titled with the game name with a card list (Versions with live/testing line, Activity with working/needs-you counts, Access with people count, Download)",
    "Prod tile says Variants; design has no Variants row (forks live elsewhere)",
@@ -18,7 +18,7 @@
  },
  "ExportMorePlayer": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7",
   "differences": [
    "Player's opened game card has no settings cog at all, so there is no player settings sheet and no Download row"
   ],
@@ -31,7 +31,7 @@
  },
  "Versions": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/versions",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/versions",
   "differences": [
    "Prod is a full page with a text 'Back' pill, '1 of 5' counter, 'New version from here', a Publish card with 'Coming soon / Card on home' toggle, Releases row and a 'main' branch card with Switch to main / Play / Edit main; design is a sheet with a Private/Soon/Playable segmented control, a Main row and an accordion list of versions (v3.0.0 Live) with Play and bullet changelogs",
    "No changelog bullets per version in prod",
@@ -46,7 +46,7 @@
  },
  "Forks": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog > Variants)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog > Variants)",
   "differences": [
    "Prod 'Variants' tool opens an empty panel (header only) inside the game card",
    "No Original card, fork list with Play, Offered back section, or 'Make my own version' button"
@@ -60,7 +60,7 @@
  },
  "Access": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog > Access)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog > Access)",
   "differences": [
    "Prod shows Access inline inside the opened game card; design is a full screen with Back orb and title",
    "Prod Hide/Play/Edit are icon orbs; design uses labelled Hide/Play/Edit segmented pills",
@@ -75,7 +75,7 @@
  },
  "AssetScope": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/assets/scope",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/assets/scope",
   "differences": [
    "Layout, tabs (Artists/Styles/Packs), 2-column tile grid with checkboxes and counts match",
    "Prod thumbnails are raw sheet crops (e.g. Leartes purple tile, empty Hivemind/Chierit tiles) where design shows curated art"
@@ -89,7 +89,7 @@
  },
  "AssetScopeStyles": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/assets/scope (Styles)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/assets/scope (Styles)",
   "differences": [
    "Same layout as design; style tiles show packs' raw sheets instead of curated thumbnails"
   ],
@@ -101,7 +101,7 @@
  },
  "NgGenre": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=genre",
+  "prod_url": "https://<tailnet-host>:8444/new?step=genre",
   "differences": [
    "Prod keeps the GM logo and a menu orb in the header; design has only the Back orb and title",
    "Prod has a 16th option 'Tabletop' (design 15 options)",
@@ -115,7 +115,7 @@
  },
  "NgVibe": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=vibe",
+  "prod_url": "https://<tailnet-host>:8444/new?step=vibe",
   "differences": [
    "Layout, 12 options, Pick up to 3 dots, Skip and arrow match (selection state differs only)"
   ],
@@ -125,7 +125,7 @@
  },
  "NgLook": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=family",
+  "prod_url": "https://<tailnet-host>:8444/new?step=family",
   "differences": [
    "Prod tiles show a line icon on an empty card; design shows each family's art thumbnail with a pack count badge",
    "Prod has no 'AI-generated' toggle row above Skip/Next"
@@ -138,7 +138,7 @@
  },
  "NgWorld": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=world",
+  "prod_url": "https://<tailnet-host>:8444/new?step=world",
   "differences": [
    "Layout and 12 options match"
   ],
@@ -148,7 +148,7 @@
  },
  "NgPlayers": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=players",
+  "prod_url": "https://<tailnet-host>:8444/new?step=players",
   "differences": [
    "Solo / Multiplayer / Other tiles match"
   ],
@@ -158,7 +158,7 @@
  },
  "Account": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all (menu orb)",
+  "prod_url": "https://<tailnet-host>:8444/all (menu orb)",
   "differences": [
    "No Account screen in prod: the menu orb opens a sheet (Minerals/Gas pill, Tasks, Activity, Catalogue, Report a bug, Settings, Sign out)",
    "Account content (avatar, name, email, Role pills, View the app as) lives at the top of /settings instead",
@@ -173,7 +173,7 @@
  },
  "Join": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/join (signed in); /join signed out redirects to /signin?next=/join",
+  "prod_url": "https://<tailnet-host>:8444/join (signed in); /join signed out redirects to /signin?next=/join",
   "differences": [
    "Without a live invite token prod /join shows 'Join room' (room code or invite link); the invite screen itself could not be reached",
    "Design 'You're invited' card with Play / Make games chips, email field, Join, and 'Join with a passkey' could not be compared"
@@ -184,7 +184,7 @@
  },
  "EditMenu": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit (menu orb)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit (menu orb)",
   "differences": [
    "Prod title reads 'Menu'; design shows the game name",
    "Prod: green Play orb alone, then a full-width grey Leave pill with arrow icon; design: Play (green) and Leave (red, exit door) side by side, half width each",
@@ -201,7 +201,7 @@
  },
  "NgSummary": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=summary",
+  "prod_url": "https://<tailnet-host>:8444/new?step=summary",
   "differences": [
    "Layout matches: six count tiles, liked and disliked lists, filter orb and arrow",
    "Prod showed 'No asset choices yet' because nothing was picked in this session"
@@ -214,7 +214,7 @@
  },
  "NgLogo": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=logo",
+  "prod_url": "https://<tailnet-host>:8444/new?step=logo",
   "differences": [
    "Layout matches (checkerboard logo preview, chat, font button, composer, Skip/arrow)",
    "Prod keeps the GM logo and menu orb in the header (design: Back + title only)",
@@ -230,7 +230,7 @@
  },
  "NewGameChat": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=talk",
+  "prod_url": "https://<tailnet-host>:8444/new?step=talk",
   "differences": [
    "Layout matches (title, progress dots, chat, composer, Make the plan)",
    "Prod showed 'Connecting...' and no pick chips because no earlier steps were picked in this session"
@@ -241,7 +241,7 @@
  },
  "Activity": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/activity",
+  "prod_url": "https://<tailnet-host>:8444/all/activity",
   "differences": [
    "Header, game picker ('All my games'), List/Board/Timeline/Build-order switch match",
    "QA account has no work, so prod shows 'Nothing running'; the summary card, Needs you, Working and Next sections with image work cards could not be compared"
@@ -255,7 +255,7 @@
  },
  "ActivityBoard": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/activity (Board)",
+  "prod_url": "https://<tailnet-host>:8444/all/activity (Board)",
   "differences": [
    "In progress / In review columns with page dots match; columns empty for QA so work cards could not be compared"
   ],
@@ -267,7 +267,7 @@
  },
  "Admin": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -277,7 +277,7 @@
  },
  "Users": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/users (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin/users (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -287,7 +287,7 @@
  },
  "UsersInvite": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/invites (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin/invites (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -297,7 +297,7 @@
  },
  "UserType": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/users (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin/users (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -307,7 +307,7 @@
  },
  "AdminImport": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/import (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin/import (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -317,7 +317,7 @@
  },
  "AdminImportError": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/import (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin/import (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -327,7 +327,7 @@
  },
  "AdminImportDone": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/import (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin/import (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -337,7 +337,7 @@
  },
  "AdminMail": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/mail (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin/mail (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -347,7 +347,7 @@
  },
  "AdminMailOpen": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/mail/:messageId (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin/mail/:messageId (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -357,7 +357,7 @@
  },
  "ResourcesAdmin": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/energy (redirects to /all for QA)",
+  "prod_url": "https://<tailnet-host>:8444/admin/energy (redirects to /all for QA)",
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
@@ -369,7 +369,7 @@
  },
  "ActivityBuildOrder": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/activity (Build order)",
+  "prod_url": "https://<tailnet-host>:8444/all/activity (Build order)",
   "differences": [
    "Header and view switch match; prod shows 'Build order unavailable.' for the QA account, so waves, path and summary row could not be compared"
   ],
@@ -382,7 +382,7 @@
  },
  "BuildOrder": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/activity (Timeline)",
+  "prod_url": "https://<tailnet-host>:8444/all/activity (Timeline)",
   "differences": [
    "Header and view switch match; prod shows 'Nothing scheduled.' for the QA account, so phases and the Gantt could not be compared"
   ],
@@ -394,7 +394,7 @@
  },
  "PauseMenu": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=play (menu orb; QA Review never boots)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=play (menu orb; QA Review never boots)",
   "differences": [
    "Captured menu is the pre-boot app menu (QA Review's setup failed): title 'Menu', lone green Play orb, full-width grey Leave pill, Tasks row, Activity/Versions/Variants/Access tiles, orb row sound/chat/bug/more",
    "Design maker menu: game name, Play + red Leave side by side, Restart, orb row sound/edit/bug/more",
@@ -410,7 +410,7 @@
  },
  "PauseMenuPlayer": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu orb, game running)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu orb, game running)",
   "differences": [
    "Title (game name), Restart, and the sound/bug/more orb row match",
    "Prod: full-width green 'Resume' button with a label, then Restart and a grey Leave pill (arrow-out icon) side by side; design: green Play and red Leave (exit door) side by side at half width each, Restart full width below"
@@ -423,7 +423,7 @@
  },
  "PlayView": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play",
   "differences": [
    "Menu orb top right matches; game HUD (hearts, potion counters) is the game's own and fine",
    "Prod shows only a Block (shield) button at bottom centre; the move and aim sticks are invisible floating zones until touched, and the potion buttons sit in the top HUD",
@@ -440,7 +440,7 @@
  },
  "BugReport": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (game running, menu > Report a bug)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (game running, menu > Report a bug)",
   "differences": [
    "Sheet layout matches: 'Report a bug' header with close X, screenshot strip with 'now', game + version chip (Goblin Cellar · 142.0.0), Logs chip, 'Private issue'",
    "Only the 'now' screenshot was captured; prod notes 'Some recent screenshots could not be captured' (design shows now, -5 s, -10 s)",
@@ -456,7 +456,7 @@
  },
  "ReportReviewList": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/qa-review-2/review",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review",
   "differences": [
    "Prod shows the game title header and 'That review is not open. It may already be answered.' for QA Review; design lists bug-report cards (game thumbnail, 'Bug report · ...' title, select circle) under 'Reviews'",
    "No list of open reviews when none target this game"
@@ -471,7 +471,7 @@
  },
  "ReportReview": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/qa-review-2/review/1",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
   "differences": [
    "Prod: 'Review' header and 'The review could not be loaded.' with Retry (no such review for QA)",
    "Design: player's quoted words, reporter and date, Play/Latest build/device chips, screenshot, folded Diagnostics, Approve (start a fix) / Decline / Needs info"
@@ -484,7 +484,7 @@
  },
  "Settings": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/settings (390x970)",
+  "prod_url": "https://<tailnet-host>:8444/settings (390x970)",
   "differences": [
    "Design account row is one card (name, role, email) with a chevron; prod shows avatar, name and email, then separate Role pills and a 'View the app as' segmented control",
    "Design GitHub row shows 'Connected as @kim' plus a New games Public/Private control; prod shows 'Connect GitHub' (not connected) and no visibility control",
@@ -505,7 +505,7 @@
  },
  "SettingsControls": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/settings (390x1030)",
+  "prod_url": "https://<tailnet-host>:8444/settings (390x1030)",
   "differences": [
    "No 'On-screen' Auto/Show/Hide control in prod Settings (prod has only Touch buttons left/right)",
    "Rest of the board repeats the Settings differences (Sound, Voice, S/M/L text, Minerals/Gas bars, Credits)"
@@ -520,7 +520,7 @@
  },
  "Resources": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/settings/energy",
+  "prod_url": "https://<tailnet-host>:8444/settings/energy",
   "differences": [
    "Prod is the older Energy layout: GM logo header, Minerals and Gas cards (Gas shows 'estimate', no reset date), New games and Edits counters, Voice and Images bars, Build quality Save/Balanced/Best",
    "Design: header with Back, 'Resources' and the game context line; Minerals/Gas cards with % left, reset date and period; 'This game, this period' totals; 'Working now' image work cards with agent, minutes and per-task Minerals/Gas; 'Previous work' accordion",
@@ -536,7 +536,7 @@
  },
  "ResourcesGames": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/settings/energy",
+  "prod_url": "https://<tailnet-host>:8444/settings/energy",
   "differences": [
    "Same prod screen as Resources: no all-games context, no per-game rows or work cards"
   ],
@@ -549,7 +549,7 @@
  },
  "ImportDrop": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/settings/devices",
+  "prod_url": "https://<tailnet-host>:8444/settings/devices",
   "differences": [
    "Prod /settings/devices shows 'Devices' and 'No paired devices'; no 'Import from a card' drop zone or Choose folder button"
   ],
@@ -561,7 +561,7 @@
  },
  "Sync": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/settings/devices",
+  "prod_url": "https://<tailnet-host>:8444/settings/devices",
   "differences": [
    "No import preview (counts) in prod; same Devices screen as ImportDrop"
   ],
@@ -573,7 +573,7 @@
  },
  "SignIn": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/signin (signed out)",
+  "prod_url": "https://<tailnet-host>:8444/signin (signed out)",
   "differences": [
    "Matches the card, copy, email field and Send sign-in link",
    "Prod (preview build) has no 'or' divider and no 'Use a passkey' button"
@@ -586,7 +586,7 @@
  },
  "Games": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all",
+  "prod_url": "https://<tailnet-host>:8444/all",
   "differences": [
    "One game per row with New / Coming soon badges, GM logo, menu orb and the yellow + orb match",
    "QA sees its own 'QA Review' card with SETUP FAILED in the list (design shows only real games)",
@@ -603,7 +603,7 @@
  },
  "GamesOpen": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167",
   "differences": [
    "Prod opened card shows title, owner and plays, a round Play orb and the settings cog",
    "Design adds the version line, description, tag chips (Puzzle/Versus/Online), a wide green Play button and a gold Edit (pencil) button",
@@ -617,7 +617,7 @@
  },
  "GamesOpenPlayer": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7",
   "differences": [
    "Prod player card: title, 'Player', version, plays, round Play orb; no settings cog",
    "Design: wide Play button, description, tag chips and a settings cog (with Download, see ExportMorePlayer)"
@@ -631,7 +631,7 @@
  },
  "ABAllowlist": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/assets",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167/assets",
   "differences": [
    "Header, Allowed / All assets toggle and Assets breadcrumb match",
    "Prod shows 'No assets found.' (QA Review has no allowed assets), so the tile states could not be compared",
@@ -647,7 +647,7 @@
  },
  "Main": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/ (signed in)",
+  "prod_url": "https://<tailnet-host>:8444/ (signed in)",
   "differences": [
    "Title town, logo and solid green Start match (Start stays solid green per #2977)",
    "Prod logo is 'Open Game Maker' without the '2000' star banner the board shows",
@@ -662,7 +662,7 @@
  },
  "TitleSound": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/ (signed out)",
+  "prod_url": "https://<tailnet-host>:8444/ (signed out)",
   "differences": [
    "Same title as Main; the 'Tap for sound' pill did not render because the capture browser allowed autoplay (prod renders it when sound is blocked, TitleScreen.tsx)",
    "Same logo ('2000' banner) and menu-orb differences as Main"
@@ -675,7 +675,7 @@
  },
  "ProdJoinInvalid": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/join/:inviteToken",
+  "prod_url": "https://<tailnet-host>:8444/join/:inviteToken",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -685,7 +685,7 @@
  },
  "ProdWelcome": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/welcome",
+  "prod_url": "https://<tailnet-host>:8444/welcome",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -695,7 +695,7 @@
  },
  "ProdReleasesGc": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/:gameId/releases",
+  "prod_url": "https://<tailnet-host>:8444/g/:gameId/releases",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -705,7 +705,7 @@
  },
  "ProdMergeGc": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/:gameId/merge/:planId",
+  "prod_url": "https://<tailnet-host>:8444/g/:gameId/merge/:planId",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -715,7 +715,7 @@
  },
  "ProdSliceGc": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/:gameId/play",
+  "prod_url": "https://<tailnet-host>:8444/g/:gameId/play",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -725,7 +725,7 @@
  },
  "ProdPlayRef": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/play/:ref",
+  "prod_url": "https://<tailnet-host>:8444/play/:ref",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -735,7 +735,7 @@
  },
  "ProdLive": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/live/:slug/:ticket",
+  "prod_url": "https://<tailnet-host>:8444/live/:slug/:ticket",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -745,7 +745,7 @@
  },
  "ProdNotFound": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444*",
+  "prod_url": "https://<tailnet-host>:8444*",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -755,7 +755,7 @@
  },
  "ProdConnectGithub": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/connect/github",
+  "prod_url": "https://<tailnet-host>:8444/connect/github",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -765,7 +765,7 @@
  },
  "ProdSettingsCredits": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/settings",
+  "prod_url": "https://<tailnet-host>:8444/settings",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -775,7 +775,7 @@
  },
  "ProdAdminInvites": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/invites",
+  "prod_url": "https://<tailnet-host>:8444/admin/invites",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -785,7 +785,7 @@
  },
  "ProdAdminBudgets": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/budgets",
+  "prod_url": "https://<tailnet-host>:8444/admin/budgets",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -795,7 +795,7 @@
  },
  "ProdAdminBuilds": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/builds",
+  "prod_url": "https://<tailnet-host>:8444/admin/builds",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -805,7 +805,7 @@
  },
  "ProdAdminBuildDetail": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/builds/:jobId",
+  "prod_url": "https://<tailnet-host>:8444/admin/builds/:jobId",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -815,7 +815,7 @@
  },
  "ProdAdminIntake": {
   "prod_status": "missing design",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/admin/intake",
+  "prod_url": "https://<tailnet-host>:8444/admin/intake",
   "differences": [],
   "covering_tickets": [],
   "uncovered": [
@@ -921,7 +921,7 @@
  },
  "NgAdjust": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=adjust",
+  "prod_url": "https://<tailnet-host>:8444/new?step=adjust",
   "differences": [
    "Prod title 'Assets' with the GM logo, menu orb and a Next orb in the header; design title 'Adjust' with Back only and the Next arrow at the bottom",
    "Prod filters are a breadcrumb (Assets > Visual > Pixel art) plus Isometric/Top-down/Side chips; design has dropdown pills (Isometric, Dungeon/Forest, Epic) and Sprites/Models/Animations tabs",
@@ -939,7 +939,7 @@
  },
  "NgFonts": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=fonts",
+  "prod_url": "https://<tailnet-host>:8444/new?step=fonts",
   "differences": [
    "After 3-4 minutes the font list loads and the layout matches: preview card, Title search with dictate, style chips, 3-column font tiles, Game text row, Skip and arrow",
    "The preview card is black with 'New game' (no picks made in this session; the board shows the game's art and name)",
@@ -954,7 +954,7 @@
  },
  "NgSoundA": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=sound",
+  "prod_url": "https://<tailnet-host>:8444/new?step=sound",
   "differences": [
    "Prod opens at the top level (Music, SFX, Ambience, Voices tiles); the board shows Music > Chiptune with artist cards, nested albums, waveforms and like/dislike circles (a deeper state, not compared)",
    "Prod keeps the GM logo and menu orb; Back sits below the logo",
@@ -969,7 +969,7 @@
  },
  "ABCatalogue": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/catalogue",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue",
   "differences": [
    "Header, search with dictate, Assets crumb, Visual/Audio/Animation/Tools tiles with select circles and counts match",
    "Prod tiles show asset counts (1910966, 146684, 565) where design shows pack counts ('19 packs')",
@@ -984,7 +984,7 @@
  },
  "V2CellarArena": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's nav shell with category tiles, tool rail (Select/Hand/Trash/Edit), arena panel with Monsters/Items/Environment tabs, Minerals/Gas chip, pinned 'Ask for a change' composer exists in prod"
   ],
@@ -1000,7 +1000,7 @@
  },
  "V2NavCollapsed": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's collapsed category and tool navs exists in prod"
   ],
@@ -1012,7 +1012,7 @@
  },
  "V2CellarSound": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Sound category with Music and Effects slots exists in prod"
   ],
@@ -1025,7 +1025,7 @@
  },
  "V2SettingsArena": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's per-category Settings (Quick spawn, Floor shown sliders) exists in prod"
   ],
@@ -1037,7 +1037,7 @@
  },
  "V2SettingsMap": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Map settings (Scenes slider) exists in prod"
   ],
@@ -1050,7 +1050,7 @@
  },
  "V2PlaceDrag": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's catalogue drawer drag of a monster onto the stage exists in prod"
   ],
@@ -1063,7 +1063,7 @@
  },
  "V2PlaceDrop": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's placed entity state exists in prod"
   ],
@@ -1075,7 +1075,7 @@
  },
  "V2PlaceEdit": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's entity properties panel exists in prod"
   ],
@@ -1087,7 +1087,7 @@
  },
  "V2PlacePlay": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Try it from placement exists in prod"
   ],
@@ -1100,7 +1100,7 @@
  },
  "V2SceneNew": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's new map scene exists in prod"
   ],
@@ -1112,7 +1112,7 @@
  },
  "V2SceneFloors": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's floors and walls painting exists in prod"
   ],
@@ -1124,7 +1124,7 @@
  },
  "V2SceneCrypt": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's set dressing from the catalogue exists in prod"
   ],
@@ -1137,7 +1137,7 @@
  },
  "V2SceneSettings": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's scene settings (How often slider) exists in prod"
   ],
@@ -1150,7 +1150,7 @@
  },
  "V2ScenePool": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's scene in the dungeon pool exists in prod"
   ],
@@ -1162,7 +1162,7 @@
  },
  "V2SceneTry": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Try it for a scene exists in prod"
   ],
@@ -1174,7 +1174,7 @@
  },
  "V2BlobsSound": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Blobs VS Blocks Rules/Sound categories exists in prod"
   ],
@@ -1187,7 +1187,7 @@
  },
  "V2DuskArena": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's Dusk Helm arena exists in prod"
   ],
@@ -1200,7 +1200,7 @@
  },
  "V2LokiArena": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's House of Loki arena: Enemies/Bosses with health, damage, speed, count, Test exists in prod"
   ],
@@ -1213,7 +1213,7 @@
  },
  "V2LokiTuning": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's House of Loki tuning with an Arena tile first exists in prod"
   ],
@@ -1226,7 +1226,7 @@
  },
  "V2RestoreBound": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's RestoreBound sound exists in prod"
   ],
@@ -1239,7 +1239,7 @@
  },
  "ABEditorPicks": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
+  "prod_url": "https://<tailnet-host>:8444/g/g_a03ff110-ff2c-49d1-ac5c-2ce282bab167?mode=edit",
   "differences": [
    "Prod edit mode shows only the top bar (green Play orb, menu orb) and 'Try again' on QA Review; none of the board's catalogue picker sheet (Allowed/All assets, Visual/Audio tiles) over the stage exists in prod"
   ],
@@ -1252,7 +1252,7 @@
  },
  "SettingsGithubOff": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/settings (390x970, GitHub not connected)",
+  "prod_url": "https://<tailnet-host>:8444/settings (390x970, GitHub not connected)",
   "differences": [
    "GitHub row 'Connect GitHub' with chevron matches the board",
    "Rest as Settings: no Sound or Voice sections, slider instead of S/M/L, no Minerals/Gas bars, no Credits; prod adds Role pills, View the app as, Light mode, Devices, Activity, Game files, Sign out"
@@ -1266,7 +1266,7 @@
  },
  "Review": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/game/<gameId>/review/<commandId>",
+  "prod_url": "https://<tailnet-host>:8444/game/<gameId>/review/<commandId>",
   "differences": [
    "No open review Command addressed to the QA account, so the one-question review screen could not be opened"
   ],
@@ -1278,7 +1278,7 @@
  },
  "ReportReviewText": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/qa-review-2/review/1",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
   "differences": [
    "No bug report on a QA-owned game: prod shows 'The review could not be loaded.'"
   ],
@@ -1290,7 +1290,7 @@
  },
  "ReportReviewNext": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/qa-review-2/review/1",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
   "differences": [
    "As ReportReviewText: no data; the 'next decision' flow after an answer could not be exercised"
   ],
@@ -1303,7 +1303,7 @@
  },
  "ReportReviewSent": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/qa-review-2/review/1",
+  "prod_url": "https://<tailnet-host>:8444/qa-review-2/review/1",
   "differences": [
    "As ReportReviewText: the Needs-info-sent state could not be exercised"
   ],
@@ -1342,7 +1342,7 @@
  },
  "TicketChat": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/activity",
+  "prod_url": "https://<tailnet-host>:8444/all/activity",
   "differences": [
    "The QA account has no tickets in Activity, so no ticket conversation could be opened"
   ],
@@ -1365,7 +1365,7 @@
  },
  "ExportDevice": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More > Download)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More > Download)",
   "differences": [
    "The 'Play on a handheld' device picker matches the board (Miyoo Mini Flip, Steam Deck, Android and Other handhelds with Soon badges, Back and close X)",
    "Entry point differs: prod opens it from the in-game menu (More > Download); the board opens it from the game settings cog (Kevin 12-12: export from the game select settings cog, not in game)",
@@ -1380,7 +1380,7 @@
  },
  "ExportChecking": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (More > Download > Miyoo Mini Flip)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (More > Download > Miyoo Mini Flip)",
   "differences": [
    "Tapping Miyoo Mini Flip leaves the device picker on screen; no 'Checking the game' progress step"
   ],
@@ -1392,7 +1392,7 @@
  },
  "Export": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
   "differences": [
    "No Download entry in the game settings and no check-and-choose step screen in prod"
   ],
@@ -1404,7 +1404,7 @@
  },
  "ExportBlocked": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
   "differences": [
    "No Download entry in the game settings and no personal-use-only flag on a licence conflict screen in prod"
   ],
@@ -1416,7 +1416,7 @@
  },
  "ExportIncompatible": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
   "differences": [
    "No Download entry in the game settings and no 'not a handheld game' state screen in prod"
   ],
@@ -1428,7 +1428,7 @@
  },
  "ExportDone": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
   "differences": [
    "No Download entry in the game settings and no install guide screen in prod"
   ],
@@ -1440,7 +1440,7 @@
  },
  "ExportSdWriting": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
   "differences": [
    "No Download entry in the game settings and no write-to-SD progress screen in prod"
   ],
@@ -1452,7 +1452,7 @@
  },
  "ExportSdWritten": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
   "differences": [
    "No Download entry in the game settings and no SD written state screen in prod"
   ],
@@ -1464,7 +1464,7 @@
  },
  "ScoresFlagged": {
   "prod_status": "missing in prod",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
+  "prod_url": "https://<tailnet-host>:8444/all?spotlight=g_a03ff110-ff2c-49d1-ac5c-2ce282bab167 (settings cog)",
   "differences": [
    "No Download entry in the game settings and no owner review of flagged scores screen in prod"
   ],
@@ -1500,7 +1500,7 @@
  },
  "GameMore": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More, game running)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More, game running)",
   "differences": [
    "Prod More: Controls, Accessibility, Download, Credits, Invite rows with coloured icon tiles, in a short centred card with Back and no close X",
    "Design More: Controls, Saves, Credits only, plain icons, tall sheet with Back and close X",
@@ -1519,7 +1519,7 @@
  },
  "GameControls": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More > Controls)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More > Controls)",
   "differences": [
    "Prod Controls page says only 'Controls are set by this game.'",
    "Design: On-screen Auto/Show/Hide, Buttons side (left/right), and the game's controls listed (Move, Attack, Drink potion) with their glyphs"
@@ -1534,7 +1534,7 @@
  },
  "Saves": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More)",
   "differences": [
    "Goblin Cellar's in-game More has no Saves row (PlatformHud shows Saves only for games with save support), so the Saves page could not be opened",
    "Board: slot cards with a screenshot at the left behind a gradient, date/time, no 'Slot X' circles (Kevin's #2618 note)"
@@ -1545,7 +1545,7 @@
  },
  "SavesSlot": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More)",
   "differences": [
    "As Saves: no Saves row for Goblin Cellar"
   ],
@@ -1555,7 +1555,7 @@
  },
  "ExportDeck": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More > Download)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu > More > Download)",
   "differences": [
    "Device picker matches with Steam Deck live; only the selection highlight (state) differs",
    "Same entry-point difference as ExportDevice"
@@ -1568,7 +1568,7 @@
  },
  "CatAnim": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fanimations%2Frig_large%2Frig_large_general%402.0",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fanimations%2Frig_large%2Frig_large_general%402.0",
   "differences": [
    "Header with flag orb, CC0 badge, 3D stage, play bar with loop and 0.5x/1x/2x, compare button and the clip list match",
    "Prod has no rig toggle (person/skeleton pills) at the stage's top right",
@@ -1582,7 +1582,7 @@
  },
  "CatAudio": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/catalogue/asset/t1%3Aabstraction-music-loop-2024-q1%2Fsketchbook-2023-11-29%402026-11-02",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Aabstraction-music-loop-2024-q1%2Fsketchbook-2023-11-29%402026-11-02",
   "differences": [
    "Music/SFX/Voices tabs, A/B compare cards with waveforms, transport row and track list match",
    "Prod list rows add the bundle name as a second line"
@@ -1593,7 +1593,7 @@
  },
  "CatModel": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fassets%2Fammo_crate_withlid%402.0",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fassets%2Fammo_crate_withlid%402.0",
   "differences": [
    "Stage with zoom orbs, CC0 badge, turntable slider with degrees and the sibling strip match"
   ],
@@ -1603,7 +1603,7 @@
  },
  "CatMap": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/catalogue/asset/t1%3Aprofantasy-cc3%2Fannual%2Fissue-01%2Fglobe-example%40v1",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Aprofantasy-cc3%2Fannual%2Fissue-01%2Fglobe-example%40v1",
   "differences": [
    "Layout matches (title, flag orb, zoom orbs, bottom card with thumbnail, %, Reference)",
    "The map image does not load in prod: the stage is empty, a broken-image alt text shows at top left and the card thumbnail is blank"
@@ -1617,7 +1617,7 @@
  },
  "AgentChat": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
   "differences": [
    "Could not open the edit chat half sheet with work card, progress lines and an A/B pick"
   ],
@@ -1630,7 +1630,7 @@
  },
  "ComposerCost": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
   "differences": [
    "Could not open the Minerals estimate pill at the card's top right (#2622 merged, PR #2731)"
   ],
@@ -1642,7 +1642,7 @@
  },
  "ComposerCostOver": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
   "differences": [
    "Could not open the over-balance warning pill (#2622 merged)"
   ],
@@ -1654,7 +1654,7 @@
  },
  "VoiceLive": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
   "differences": [
    "Could not open the live voice in the conversation sheet (#2617 merged)"
   ],
@@ -1667,7 +1667,7 @@
  },
  "VoiceLiveFull": {
   "prod_status": "not reachable",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (menu, chat orb disabled)",
   "differences": [
    "Could not open the full-screen two-way voice with chat-bubble transcript (#2617 merged, PRs #2754, #2944)"
   ],
@@ -1679,7 +1679,7 @@
  },
  "ExportDeckDone": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (More > Download > Steam Deck)",
+  "prod_url": "https://<tailnet-host>:8444/g/g_ee252f90-4f9f-4ab1-acfe-dc6fbe2b96c7?mode=play (More > Download > Steam Deck)",
   "differences": [
    "Installer guide matches: file row (ogm-deck-install.desktop), three numbered steps with art (Desktop Mode, Open the installer, Back to Gaming Mode), Done",
    "Prod steps are three separate rounded cards; the board uses one card list (Kevin 12-12: always card lists)",
@@ -1695,7 +1695,7 @@
  },
  "CatAnimCompare": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fanimations%2Frig_large%2Frig_large_general%402.0 (Compare two)",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fanimations%2Frig_large%2Frig_large_general%402.0 (Compare two)",
   "differences": [
    "Compare header, A/B stages with the B stage highlighted, shared play bar and the A/B-tagged clip list match",
    "Clip rows have no thumbnails (as CatAnim)"
@@ -1706,7 +1706,7 @@
  },
  "CatFlag": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fassets%2Fammo_crate_withlid%402.0 (Useful for a game)",
+  "prod_url": "https://<tailnet-host>:8444/all/catalogue/asset/t1%3Akaykit-adventurers%2Fassets%2Fammo_crate_withlid%402.0 (Useful for a game)",
   "differences": [
    "Bottom sheet with the asset row, close X, game tiles, note field, add / mic / send match",
    "QA owns only 'QA Review', so one game tile without art shows (design: three games with art)"
@@ -1717,7 +1717,7 @@
  },
  "NgAdjustPacks": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=adjust (first pack opened)",
+  "prod_url": "https://<tailnet-host>:8444/new?step=adjust (first pack opened)",
   "differences": [
    "Opening a pack shows the asset browser's next level: a truncated breadcrumb ('...PG Effects 64x64, free tier (BDragon1...'), filter and sort orbs, and one 'Other, 241 assets' tile with a placeholder icon",
    "Design: the set's title with like/dislike in the header, Sprites/Models/Animations tabs, a grid of packs with art, In-game badges, asset counts and like/dislike under each, and the likes count bar",
@@ -1732,7 +1732,7 @@
  },
  "NgAdjustAssets": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=adjust (pack level)",
+  "prod_url": "https://<tailnet-host>:8444/new?step=adjust (pack level)",
   "differences": [
    "Could not open the asset level (the pack shows a single 'Other' category tile); design shows asset tiles with art, In-game badges, like/dislike and an opened preview card with flag and like/dislike",
    "Prod capture reused from NgAdjustPacks"
@@ -1746,7 +1746,7 @@
  },
  "NgFontsPicked": {
   "prod_status": "matches",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=fonts",
+  "prod_url": "https://<tailnet-host>:8444/new?step=fonts",
   "differences": [
    "Same screen as NgFonts; the picked state (search 'medieval', a selected tile, preview in the picked font) was not exercised"
   ],
@@ -1758,7 +1758,7 @@
  },
  "NgSoundAEffects": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=sound",
+  "prod_url": "https://<tailnet-host>:8444/new?step=sound",
   "differences": [
    "The SFX level could not be opened in time (catalogue API ~100 s per level at host load ~60); prod capture is the sound step's top level",
    "Board: SFX > Combat with artist cards, nested sound rows with waveforms, durations and like/dislike circles"
@@ -1771,7 +1771,7 @@
  },
  "NgSoundFilters": {
   "prod_status": "behind",
-  "prod_url": "https://applekid.tailee0e71.ts.net:8444/new?step=sound",
+  "prod_url": "https://<tailnet-host>:8444/new?step=sound",
   "differences": [
    "The sort and filter sheet could not be opened in time; prod has a 'Filter by pack' and a 'Sort: pack order' orb on the crumb row",
    "Board: Sort and filter sheet with Sort (A-Z/Artist/Genre/Length), Type (All/Music/Effects), Genre chips, Artist checklist with counts, Reset and confirm"

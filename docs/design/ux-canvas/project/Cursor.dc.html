@@ -61,10 +61,10 @@
 
 <sc-if value="{{isPc}}" hint-placeholder-val="{{ false }}">
 <div class="legend pc" style="left:24px;bottom:24px">
-<span><span class="keys" aria-hidden="true"><b>W</b><b>A</b><b>S</b><b>D</b></span>Walk</span>
-<span><svg viewBox="0 0 32 24" width="34" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="10" y="3" width="12" height="18" rx="6"></rect><path d="M16 3v6"></path><path d="M6 12H1M3.5 9.5 1 12l2.5 2.5M26 12h5M28.5 9.5 31 12l-2.5 2.5"></path></svg>Look</span>
-<span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"></rect><path d="M12 3v7H6V9a6 6 0 0 1 6-6z" fill="currentColor"></path><path d="M6 10h12"></path></svg>Attack</span>
-<span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"></rect><path d="M12 3v7h6V9a6 6 0 0 0-6-6z" fill="currentColor"></path><path d="M6 10h12"></path></svg>Block</span>
+<span><span class="keys" role="img" aria-label="W, A, S, D"><b>W</b><b>A</b><b>S</b><b>D</b></span>Walk</span>
+<span><svg viewBox="0 0 32 24" width="34" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Move mouse"><rect x="10" y="3" width="12" height="18" rx="6"></rect><path d="M16 3v6"></path><path d="M6 12H1M3.5 9.5 1 12l2.5 2.5M26 12h5M28.5 9.5 31 12l-2.5 2.5"></path></svg>Look</span>
+<span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" role="img" aria-label="Left click"><rect x="6" y="3" width="12" height="18" rx="6"></rect><path d="M12 3v7H6V9a6 6 0 0 1 6-6z" fill="currentColor"></path><path d="M6 10h12"></path></svg>Attack</span>
+<span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" role="img" aria-label="Right click"><rect x="6" y="3" width="12" height="18" rx="6"></rect><path d="M12 3v7h6V9a6 6 0 0 0-6-6z" fill="currentColor"></path><path d="M6 10h12"></path></svg>Block</span>
 </div>
 </sc-if>
 <sc-if value="{{isPad}}" hint-placeholder-val="{{ false }}">

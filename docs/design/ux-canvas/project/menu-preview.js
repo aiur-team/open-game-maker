@@ -5,7 +5,7 @@
   const destinations = {
     Activity: 'Activity.dc.html',
     Versions: 'Versions.dc.html',
-    Variants: 'Forks.dc.html',
+    Forks: 'Forks.dc.html',
     'Ask for a change': 'AgentChat.dc.html',
   };
 

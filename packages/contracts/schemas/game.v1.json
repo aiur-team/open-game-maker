@@ -420,6 +420,68 @@
                   "tap"
                 ]
               },
+              "kind": {
+                "type": "string",
+                "const": "pointer"
+              },
+              "pointer": {
+                "type": "object",
+                "properties": {
+                  "position": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "primary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "secondary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "drag": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "zoom": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "position",
+                  "primary",
+                  "secondary",
+                  "drag",
+                  "zoom"
+                ],
+                "additionalProperties": false
+              },
+              "pc": {
+                "type": "object",
+                "properties": {
+                  "walk": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "look": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "walk",
+                  "look"
+                ],
+                "additionalProperties": false
+              },
               "stick": {
                 "type": "string",
                 "minLength": 1,

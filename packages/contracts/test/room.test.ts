@@ -95,6 +95,8 @@ describe('room grant', () => {
     const iat = (grant.exp as number) - 660;
     expect(RoomGrantSchema.safeParse({ ...grant, iat }).success).toBe(false);
     expect(RoomGrantSchema.safeParse({ ...grant, iat: (grant.exp as number) - 600 }).success).toBe(true);
+    expect(RoomGrantSchema.safeParse({ ...grant, deviceId: 'dev_one' }).success).toBe(false);
+    expect(RoomGrantSchema.safeParse({ ...grant, deviceId: 'dev_one', buildId: 'sha256:one' }).success).toBe(true);
   });
 
   it('requires a jti for revocation', () => {

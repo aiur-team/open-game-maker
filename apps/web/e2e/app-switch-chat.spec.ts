@@ -54,6 +54,7 @@ test('the change chat keeps its top bar tappable after switching apps and after 
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ask for a change' }).first().click();
   const back = page.locator('.build-chat-back');
+  const title = page.locator('.build-chat-chat-head h3');
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   await expect(back).toBeVisible();
 
@@ -80,7 +81,9 @@ test('the change chat keeps its top bar tappable after switching apps and after 
     await page.waitForTimeout(1_000);
     await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
     expect(await topmostAt(back), `${name}: Back`).toBe('itself');
-    expect(await topmostAt(page.locator('.build-chat-chat-head h3')), `${name}: title`).toBe('itself');
+    await expect(title, `${name}: title`).toBeVisible();
+    await expect(title, `${name}: title passes taps through`).toHaveCSS('pointer-events', 'none');
+    expect(await topmostAt(title, true), `${name}: title layer`).toBe('itself');
     expect(await topmostAt(menu), `${name}: Menu`).toBe('itself');
   }
 
@@ -88,11 +91,15 @@ test('the change chat keeps its top bar tappable after switching apps and after 
   await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
 });
 
-/** What a tap on the middle of the control would hit: 'itself', or the class of whatever covers it. */
-async function topmostAt(control: Locator): Promise<string> {
-  return control.evaluate((element) => {
+/** Check a control's hit target, or temporarily make non-interactive text hittable to check its layer. */
+async function topmostAt(control: Locator, checkLayer = false): Promise<string> {
+  return control.evaluate((element, checkLayer) => {
+    const style = (element as HTMLElement).style;
+    const previous = style.pointerEvents;
+    if (checkLayer) style.pointerEvents = 'auto';
     const box = element.getBoundingClientRect();
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    if (checkLayer) style.pointerEvents = previous;
     return hit && element.contains(hit) ? 'itself' : (hit?.outerHTML.slice(0, 200) ?? 'nothing');
-  });
+  }, checkLayer);
 }
