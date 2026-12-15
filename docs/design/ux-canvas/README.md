@@ -21,6 +21,15 @@ Other files in this folder:
 Design-wave rule: game images on the canvas are captured fresh from the current live build at wave time (app-shell
 stills, `executor/shell-local`), never reused from older captures in `assets-local/review` or earlier canvas assets.
 
+## Catalogue filter proposal (#2844)
+
+`project/ABCatalogueFilters.dc.html` contains the phone card family, deep breadcrumb, filter sheet and its selected,
+applied, reopened and empty states, plus the allowlist and desktop rail. Its pack counts and assets are the shared
+browser's illustrative fixtures, not a check of the real library. The pre-opened sheet panels are static reference
+states; use the unfiltered panel to try the interaction. The sheet is a proposal awaiting Kevin's look;
+the existing `design:approved` label is not approval of this sheet. The NUC registers the board in `canvas.json` when
+it syncs the approved design. Labelled local stills are in `stills/2844/`.
+
 ## Canvas sync and file budget
 
 Before each sync, export the current live canvas and count the own files in `project/` on both sides. The `_blob/`
@@ -81,7 +90,7 @@ Small runtime differences from the canvas are possible.
 Run the browserless preview and handoff regression tests from the repository root:
 
 ```sh
-pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs
+pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 filter-sheet.test.mjs preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs
 ```
 
 `export.test.mjs` lists any missing `_blob/` files alongside the project files that reference them.

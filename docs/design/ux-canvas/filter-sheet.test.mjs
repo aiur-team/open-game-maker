@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+import { expect, it } from 'vitest';
+
+import { preview } from './test-preview.mjs';
+
+function button(root, name) {
+  const found = Array.from(root.querySelectorAll('button')).find(
+    (element) =>
+      element.getAttribute('aria-label') === name ||
+      element.textContent.trim() === name ||
+      element.querySelector('.nm')?.textContent.trim() === name,
+  );
+  expect(found, `button ${name}`).toBeDefined();
+  return found;
+}
+
+function sheet(root) {
+  const found = root.querySelector('[role="dialog"][aria-label="Filter by pack"]');
+  expect(found).not.toBeNull();
+  return found;
+}
+
+it('shows every review state in one board with the expected initial selection', () => {
+  const root = preview('ABCatalogueFilters.dc.html');
+  expect(root.querySelectorAll('.review-state')).toHaveLength(11);
+  expect(root.querySelector('[data-state="packs"]').textContent).toContain('Example adventurers');
+  expect(root.querySelectorAll('[data-state="pack-contents"] .ab-asset')).toHaveLength(2);
+  for (const name of ['sheet-open', 'sheet-selected', 'reopened', 'allowlist']) {
+    expect(root.querySelector(`[data-state="${name}"] .phone`).hasAttribute('inert')).toBe(true);
+  }
+  const selected = root.querySelector('[data-state="sheet-selected"]');
+  expect(button(sheet(selected), 'SSI 2D Character Pack 2').getAttribute('aria-pressed')).toBe('true');
+  const filtered = root.querySelector('[data-state="filtered"]');
+  expect(filtered.querySelectorAll('.ab-asset')).toHaveLength(2);
+  const reopened = root.querySelector('[data-state="reopened"]');
+  expect(button(sheet(reopened), 'SSI 2D Character Pack 2').getAttribute('aria-pressed')).toBe('true');
+  expect(root.querySelector('[data-state="empty"]').textContent).toContain('No assets match these packs');
+  expect(root.querySelector('[data-state="desktop"] .ab-ctx')).not.toBeNull();
+  expect(root.querySelector('[data-state="allowlist"] a[aria-label="Back"]').getAttribute('href')).toBe(
+    'ABCatalogue.dc.html',
+  );
+});
+
+it('counts only results visible under the active view facet', () => {
+  const root = preview('AssetBrowser.dc.html', { start: 'visual/pixel' });
+  button(root, 'Top-down').click();
+  button(root, 'Filter by pack').click();
+  button(sheet(root), 'SSI 2D Character Pack 2').click();
+  button(sheet(root), 'Apply filters').click();
+  expect(root.querySelectorAll('.ab-cat')).toHaveLength(0);
+  expect(root.textContent).toContain('0 assets');
+  expect(root.textContent).toContain('No assets match these packs');
+});
+
+it('applies, cancels, and resets pack filters without losing the breadcrumb', () => {
+  const root = preview('AssetBrowser.dc.html', { start: 'visual/pixel/ssi/characters' });
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(5);
+
+  button(root, 'Filter by pack').click();
+  button(sheet(root), 'SSI 2D Character Pack 2').click();
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(5);
+  button(sheet(root), 'Close filters').click();
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(5);
+
+  button(root, 'Filter by pack').click();
+  expect(button(sheet(root), 'SSI 2D Character Pack 2').getAttribute('aria-pressed')).toBe('false');
+  button(sheet(root), 'SSI 2D Character Pack 2').click();
+  button(sheet(root), 'Apply filters').click();
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(2);
+  expect(root.textContent).toContain('2 assets');
+
+  button(root, 'Filter by pack, 1 on').click();
+  expect(button(sheet(root), 'SSI 2D Character Pack 2').getAttribute('aria-pressed')).toBe('true');
+  button(sheet(root), 'Reset').click();
+  button(sheet(root), 'Apply filters').click();
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(5);
+
+  button(root, 'SSI (SmallScaleInt)').click();
+  expect(root.querySelector('[aria-current="page"]').getAttribute('aria-label')).toBe('SSI (SmallScaleInt)');
+});
+
+it('filters the allowlist and retains the desktop filter rail', () => {
+  const allowlist = preview('AssetBrowser.dc.html', {
+    surface: 'allowlist',
+    game: true,
+    start: 'visual/pixel/ssi/monsters',
+  });
+  expect(allowlist.querySelectorAll('.ab-asset')).toHaveLength(2);
+  button(allowlist, 'Filter by pack').click();
+  button(sheet(allowlist), 'SSI 2D HD Undead Pack 1').click();
+  button(sheet(allowlist), 'Apply filters').click();
+  expect(allowlist.querySelectorAll('.ab-asset')).toHaveLength(1);
+  button(allowlist, 'All assets').click();
+  expect(allowlist.querySelectorAll('.ab-asset')).toHaveLength(3);
+
+  const wide = preview('AssetBrowser.dc.html', { wide: true, start: 'visual/pixel/ssi/characters' });
+  expect(wide.querySelector('.ab-rail')).not.toBeNull();
+  button(wide.querySelector('.ab-rail'), 'SSI 2D Character Pack 2').click();
+  expect(wide.querySelectorAll('.ab-asset')).toHaveLength(2);
+});
+
+it('keeps keyboard focus in the sheet and restores it on escape', () => {
+  const root = preview('AssetBrowser.dc.html', { start: 'visual/pixel/ssi/characters' }, document);
+  button(root, 'Filter by pack').click();
+  expect(document.activeElement.getAttribute('aria-label')).toBe('Close filters');
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+  expect(document.activeElement.getAttribute('aria-label')).toBe('Apply filters');
+  button(sheet(root), 'SSI 2D Character Pack 2').click();
+  expect(document.activeElement.textContent).toContain('SSI 2D Character Pack 2');
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(root.querySelector('[role="dialog"][aria-label="Filter by pack"]')).toBeNull();
+  expect(document.activeElement.getAttribute('aria-label')).toBe('Filter by pack');
+});
+
+it('shows a recoverable empty result when the allowlist scope changes', () => {
+  const root = preview('AssetBrowser.dc.html', {
+    surface: 'allowlist',
+    game: true,
+    start: 'visual/pixel/ssi/characters',
+  });
+  button(root, 'All assets').click();
+  button(root, 'Filter by pack').click();
+  button(sheet(root), 'SSI 2D Character Pack 2').click();
+  button(sheet(root), 'Apply filters').click();
+  button(root, 'Allowed').click();
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(0);
+  expect(root.textContent).toContain('No assets match these packs');
+  button(root, 'Filter by pack, 1 on').click();
+  button(sheet(root), 'Reset').click();
+  button(sheet(root), 'Apply filters').click();
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(2);
+});
+
+it('can reset a desktop filter after the selected pack leaves the current scope', () => {
+  const root = preview('AssetBrowser.dc.html', {
+    surface: 'allowlist',
+    game: true,
+    wide: true,
+    start: 'visual/pixel/ssi/characters',
+  });
+  button(root, 'All assets').click();
+  button(root.querySelector('.ab-rail'), 'SSI 2D Character Pack 2').click();
+  button(root, 'Allowed').click();
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(0);
+  expect(root.textContent).toContain('Reset the pack filter');
+  button(root.querySelector('.ab-rail'), 'Reset pack filter').click();
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(2);
+});
+
+it('keeps selected packs visible when the allowlist scope has no matching assets', () => {
+  const root = preview('AssetBrowser.dc.html', {
+    surface: 'allowlist',
+    game: true,
+    start: 'visual/pixel/ssi/characters',
+  });
+  button(root, 'All assets').click();
+  button(root, 'Filter by pack').click();
+  button(sheet(root), 'SSI 2D Character Pack 2').click();
+  button(sheet(root), 'SSI 2D Character Knight').click();
+  button(sheet(root), 'Apply filters').click();
+  button(root, 'Allowed').click();
+  button(root, 'Filter by pack, 2 on').click();
+  expect(button(sheet(root), 'SSI 2D Character Pack 2').getAttribute('aria-pressed')).toBe('true');
+  expect(button(sheet(root), 'SSI 2D Character Pack 2').querySelector('.cnt').textContent).toBe('0');
+  button(sheet(root), 'SSI 2D Character Pack 2').click();
+  button(sheet(root), 'SSI 2D Character Knight').click();
+  button(sheet(root), 'Apply filters').click();
+  expect(root.querySelectorAll('.ab-asset')).toHaveLength(2);
+});

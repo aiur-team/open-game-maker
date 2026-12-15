@@ -149,6 +149,18 @@
 .ab-ck[aria-pressed="true"] .bx{background:var(--blue);border-color:var(--blue);color:var(--acc-ink)}
 .ab-ck .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ab-ck .cnt{flex:none}
+.ab-filter-sheet{max-height:calc(100% - 20px);z-index:10}
+.ab.filter-open{overflow:visible;z-index:20}
+.ab-filter-scrim{z-index:9}
+.ab-filter-head{display:flex;align-items:center;gap:10px}
+.ab-filter-head .h3{flex:1}
+.ab-filter-list{min-height:0;overflow-y:auto}
+.ab-filter-actions{display:flex;gap:10px}
+.ab-filter-actions .gb{height:52px;padding:0 20px}
+.ab-filter-actions .acc{flex:1}
+.ab-rail .ab-filter-clear{height:36px;align-self:flex-start;font-size:13px}
+.ab-filter-count{padding:4px 2px 10px;color:var(--muted);font:700 13px/1.2 var(--body)}
+.ab-filter-empty{padding:8px 2px;color:var(--muted);font:700 14px/1.4 var(--body)}
 /* review circle on every category, album and asset: ring, green thumbs up, red thumbs down, blue when selected; dot = note */
 .ab-cell{position:relative;min-width:0;display:flex;flex-direction:column}
 .ab-cell>.tile{width:100%}
