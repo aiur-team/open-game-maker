@@ -52,6 +52,10 @@ export function builtFiles(
 ) {
   mkdirSync(join(dir, 'assets'), { recursive: true });
   writeFileSync(
+    join(dir, '.ogm-release-notes.json'),
+    JSON.stringify({ baseReleaseId: null, baseSha: null, entries: [] }),
+  );
+  writeFileSync(
     join(dir, 'index.html'),
     '<!doctype html><script src="./assets/main.js"></script><title>Fixture</title>\n',
   );

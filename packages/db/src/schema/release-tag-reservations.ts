@@ -9,6 +9,10 @@ export const releaseTagReservations = sqliteTable(
       .notNull()
       .references(() => games.id, { onDelete: 'cascade' }),
     number: integer('number').notNull(),
+    version: text('version'),
   },
-  (table) => [uniqueIndex('release_tag_reservations_game_number_unique').on(table.gameId, table.number)],
+  (table) => [
+    uniqueIndex('release_tag_reservations_game_number_unique').on(table.gameId, table.number),
+    uniqueIndex('release_tag_reservations_game_version_unique').on(table.gameId, table.version),
+  ],
 );

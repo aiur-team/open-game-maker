@@ -26,8 +26,7 @@ Start from approved work: `gm context` lists what this game's earlier tickets go
 
 **A pack you cannot reach is a blocker, not a reason to drop a tier.** If `gm assets search` fails, the asset library is
 missing or unreadable, or a card's files will not load, stop asset work and tell the Executor (`Executor:` in the
-workpad) the path and the error. Never present procedural stand-ins, primitives or placeholders as options for a
-creator's choice; a choice shown with stand-ins is not a choice.
+workpad) the path and the error. Never present procedural stand-ins, primitives or placeholders as options for a creator's choice; a choice shown with stand-ins is not a choice.
 
 DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved UI: `prototypes/ogm-glass/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in `gm-build`.
 
@@ -91,6 +90,7 @@ Every skill links here and to the index below; `gm help <command>` prints flags.
 | gm-3d | Any 3D model, rig, clip, LOD or budget, export, or 3D render work. |
 | gm-dream-loop | Matching a game render to approved concept art. |
 | gm-reference-qa | Comparing a 3D asset (in Blender and in game) to its reference before review. |
+| gm-release-version | Before merging a game ticket: classify the change and record its concise release note for `gm publish`. |
 | gm-build | Installing or building in the network-off sandbox. |
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
 | gm-qa | QA-ing a hosted build like a player: phone and desktop, journeys, rooms across devices, report. |

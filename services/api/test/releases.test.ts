@@ -509,7 +509,7 @@ describe('release routes', () => {
 
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({
-      version: '3.0.0',
+      version: '2.0.0',
       kind: 'rollback',
       restoresReleaseId: first.id,
       buildId: ids.build,
@@ -539,7 +539,7 @@ describe('release routes', () => {
 
     const current = await app.request(`/api/v1/games/${ids.game}/published`, { headers: asUser(ids.user) });
     expect(current.status).toBe(200);
-    expect(current.headers.get('etag')).toBe(`"${release.id}"`);
+    expect(current.headers.get('etag')).toMatch(new RegExp(`^"${release.id}-[a-f0-9]{16}"$`));
     expect(await current.json()).toMatchObject({
       releaseId: release.id,
       version: '1.0.0',
@@ -547,7 +547,7 @@ describe('release routes', () => {
       buildUrl: new URL(`/g/${ids.game}?build=${ids.build}&mode=play&slice=1`, deps.config.appOrigin).href,
     });
     const unchanged = await app.request(`/api/v1/games/${ids.game}/published`, {
-      headers: { ...asUser(ids.user), 'if-none-match': `"${release.id}"` },
+      headers: { ...asUser(ids.user), 'if-none-match': current.headers.get('etag')! },
     });
     expect(unchanged.status).toBe(304);
 
