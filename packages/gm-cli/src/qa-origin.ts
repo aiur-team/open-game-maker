@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UsageError } from './command.js';
-import { readEnvFile } from './commands/publish/index.js';
 
 /**
  * The app origin automated QA opens (#2999; '' when none is configured). QA never runs against the public Netlify app: its traffic used up Kevin's
@@ -70,4 +70,20 @@ export function isPublicAppOrigin(origin: string, extra: readonly (string | unde
       return false;
     }
   });
+}
+
+/* A local env reader: importing publish/index.js here made a cycle through command.ts (CommandError used before init). */
+function readEnvFile(file: string): Record<string, string> {
+  let text = '';
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    return {};
+  }
+  const values: Record<string, string> = {};
+  for (const line of text.split(/\r?\n/u)) {
+    const match = /^([A-Z][A-Z0-9_]*)=(.*)$/u.exec(line);
+    if (match) values[match[1]!] = match[2]!.replace(/^"(.*)"$/u, '$1');
+  }
+  return values;
 }
