@@ -74,7 +74,7 @@ export function isPublicAppOrigin(origin: string, extra: readonly (string | unde
 
 /* A local env reader: importing publish/index.js here made a cycle through command.ts (CommandError used before init). */
 function readEnvFile(file: string): Record<string, string> {
-  let text = '';
+  let text: string;
   try {
     text = readFileSync(file, 'utf8');
   } catch {
