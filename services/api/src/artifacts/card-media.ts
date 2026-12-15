@@ -1,4 +1,3 @@
-import type { Principal } from '@ogm/contracts';
 import type { Context } from 'hono';
 import { resolvePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
