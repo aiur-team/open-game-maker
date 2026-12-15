@@ -21,6 +21,39 @@ Other files in this folder:
 Design-wave rule: game images on the canvas are captured fresh from the current live build at wave time (app-shell
 stills, `executor/shell-local`), never reused from older captures in `assets-local/review` or earlier canvas assets.
 
+## Canvas sync and file budget
+
+Before each sync, export the current live canvas and count the own files in `project/` on both sides. The `_blob/`
+directory is a sibling of `project/` and sits outside this count. Run the same read-only checker on the live export
+and the repo mirror. For the repo mirror, run from the repository root.
+
+```sh
+python3 scripts/design/canvas-unreferenced.py docs/design/ux-canvas/project
+```
+
+Count the resulting live manifest by applying the planned additions and removals to the current live paths. If the
+sync would go over 480 own files, archive unreferenced assets and aim for 470 or fewer. The canvas accepts at most
+512 own files. Keep `glass.css`, `themes.css` and other shared styles. Inline small styles and scripts used by a
+single artboard in its `<helmet>` or script block. Small artboard families can also share an existing stylesheet.
+
+The checker scans `.dc.html`, `.css`, `.js` and `canvas.json` across the entire project, including Archive boards.
+It looks for assets in `assets/`, `previews/` and `prod/` and media files anywhere under `project/`. It lists an asset
+only when its project-relative path, basename and stem are all absent. Review the list for references assembled
+dynamically before pruning. Copy each selected file to a durable archive outside the project, preserving its path in
+a manifest with `path`, `sha256` and `bytes` columns. Verify the copy's SHA-256 and byte count against its source
+before removing it. Every removal needs its archive copy and manifest row first.
+
+When pruning and inlining leave too little headroom, move still-used media into the canvas's asset store. Keep the
+artboards and their archive status. Copy and verify each original file, upload the unchanged bytes with
+`upload_asset`, then replace the source path with the returned `/_blob/<id>` in the artboards. Check all uses of
+the old path before removing it. For the repo mirror, keep the same bytes in the sibling `_blob/` directory and
+use its blob ID, which may differ from the live ID.
+
+Apply the reviewed file edits and removals together in a single patch publish based on the latest live version.
+Preserve live edits in `Games.dc.html`, `AccessEntry.dc.html`, `Export.dc.html`, `glass.css` and `canvas.json`.
+Re-export after publishing to verify the live count and the patch, and apply the same cleanup to the repo mirror.
+Capture before and after stills for any artboards whose styles or scripts move.
+
 ## Viewing offline
 
 ```
