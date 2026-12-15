@@ -1,5 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
+import { slugify } from './markdown.js';
 
 /* Agent-docs sections generated from repository sources at build time, so the published reference cannot drift. */
 
@@ -15,7 +17,7 @@ export function publicText(text: string): string {
 
 function publicProse(text: string): string {
   // Keep literal identifiers and examples intact while using creator-facing terminology in prose.
-  return publicText(text).split(/(`[^`]*`)/g).map((part, index) =>
+  return publicText(text).split(/(`[^`]*`|\bgm-[\w-]+)/g).map((part, index) =>
     index % 2 ? part : part.replace(/\bpacks\b/gi, 'assets').replace(/\bpack\b/gi, 'asset'),
   ).join('');
 }
@@ -49,9 +51,10 @@ export async function cliReference(gm: GmRun): Promise<string> {
   }
   const sections: string[] = [
     `${commands.length} commands, generated from \`gm help\` and \`gm help <command>\`.`,
-    '```text',
-    ...(await gmLines(gm, ['help'])),
-    '```',
+    '',
+    '## Command groups',
+    '',
+    [...groups.keys()].map((group) => `[${group}](#${slugify(group)})`).join(' · '),
   ];
   for (const [group, names] of groups) {
     sections.push(`## ${group}`);
@@ -76,18 +79,14 @@ function frontmatter(path: string): Record<string, string> {
 }
 
 export function skillsReference(repositoryRoot: string): string {
-  // Both directories contain tracked skills. The runtime skill directory is authoritative
-  // for duplicates; the package directory supplies skills that exist only there.
-  const roots = [join(repositoryRoot, '.claude', 'skills'), join(repositoryRoot, 'skills')];
-  const paths = new Map<string, string>();
-  for (const root of roots) {
-    for (const name of readdirSync(root).filter((entry) => entry.startsWith('gm-')).sort()) {
-      const path = join(root, name, 'SKILL.md');
-      if (!paths.has(name)) paths.set(name, path);
-    }
-  }
+  // Local skill installations can contain obsolete or private metadata.
+  const files = execFileSync('git', ['ls-files', '-z', '--', '.claude/skills/gm-*/SKILL.md', 'skills/gm-*/SKILL.md'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+  }).split('\0').filter(Boolean);
+  const paths = new Map(files.map((path) => [basename(dirname(path)), path]));
   const rows = [...paths.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, path]) => {
-    const meta = frontmatter(path);
+    const meta = frontmatter(join(repositoryRoot, path));
     return `| \`${meta.name}\` | ${escapeCell(meta.description ?? '')} |`;
   });
   return [`${rows.length} skills, generated from tracked skill frontmatter.`, '', '| Skill | Load it when |', '|---|---|', ...rows].join(

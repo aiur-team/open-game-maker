@@ -52,4 +52,4 @@ Every publish is a release. Creators can preview design changes on an editable c
 
 ## Handheld export
 
-The Steam Deck installer opens the hosted OGM app and plays published releases. Downloadable game bundles for handhelds are a separate publishing target. Apply the asset rights checks to those bundles.
+The [Steam Deck shortcut](/docs/steam-deck/) opens the hosted app and plays published releases over the internet. Native offline game bundles for handhelds are planned. Apply the asset rights checks when exporting those bundles.
