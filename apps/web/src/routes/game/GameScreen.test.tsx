@@ -17,6 +17,7 @@ import { ApiError } from '../../lib/api/client';
 import * as gamepad from '../../lib/input/gamepad';
 import { GamesScreen } from '../games/GamesScreen';
 import { replacePlayDocument } from './play-document';
+import { readyPlayFrame as readyFrame } from './play-frame.testing';
 import { recordPlay } from './recordPlay';
 import { route as gameRoute } from './route';
 
@@ -588,41 +589,8 @@ it('loads the already-read head when a saved scene replaces its same-ID scenario
   expect(screen.getByTestId('location-search')).toHaveTextContent('mode=play');
 });
 
-async function readyPlayFrame(
-  playMenuButton?: unknown,
-  saves = false,
-  tools: string[] = [],
-  waitForSettings = true,
-  sceneLoading = false,
-) {
-  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
-  /* Authenticated frames need no grant round trip, so let a release lookup that switches draft to published land. */
-  await act(async () => {});
-  act(() => {
-    host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
-      bridgeState: 'ready',
-      dropped: 0,
-      sceneLoading,
-      manifest: {
-        id: 'cellar',
-        sdk: '^1',
-        title: 'Goblin Cellar',
-        playMenuButton,
-        inputs: { actions: {} },
-        presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
-        view: 'main',
-        dimension: '2d',
-        capabilities: [],
-        palette: { categories: [], items: [] },
-        tools,
-        gizmos: {},
-        saves,
-        overrides: { aliases: {}, retired: [] },
-      },
-    });
-  });
-  if (waitForSettings) await waitFor(() => expect(host.controller.setSettings).toHaveBeenCalled());
-}
+const readyPlayFrame = readyFrame.bind(null, host);
+const readyPublishedPlayFrame = () => readyPlayFrame(undefined, false, [], true, false, 'published');
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -712,6 +680,28 @@ function mockPublishedBuild() {
     modified: true,
     value: { gameId: 'game', buildId: 'build', id: 'release' },
   });
+}
+
+function mockDelayedPublishedBuild() {
+  let finishRelease!: () => void;
+  editorApi.getOptionalPublished.mockReturnValue(
+    new Promise((resolve) => {
+      finishRelease = () =>
+        resolve({ available: true, modified: true, value: { gameId: 'game', buildId: 'build', id: 'release' } });
+    }),
+  );
+  return finishRelease;
+}
+
+async function readyDelayedPublishedPlayFrame(finishRelease: () => void) {
+  await waitFor(() =>
+    expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'draft' })),
+  );
+  const ready = readyPublishedPlayFrame();
+  await act(async () => {});
+  expect(host.controller.setSettings).not.toHaveBeenCalled();
+  await act(async () => finishRelease());
+  await ready;
 }
 
 function mockAchievementWrites() {
@@ -1260,7 +1250,7 @@ describe('GameScreen', () => {
     vi.stubGlobal('fetch', fetchSpy);
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'another-player' });
     renderGame();
-    await readyPlayFrame();
+    await readyPublishedPlayFrame();
     await waitFor(() => expect(host.mountGameFrame.mock.calls.at(-1)?.[0]).toMatchObject({ buildId: 'build' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
@@ -1285,7 +1275,7 @@ describe('GameScreen', () => {
       value: { gameId: 'game', buildId: 'build', id: 'release-v1', version: 'v1' },
     });
     renderGame();
-    await readyPlayFrame();
+    await readyPublishedPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
     expect(screen.getByText('Goblin Cellar · v1')).toBeVisible();
@@ -1309,7 +1299,7 @@ describe('GameScreen', () => {
   it('counts faults reported by the current Play frame', async () => {
     mockPublishedBuild();
     renderGame();
-    await readyPlayFrame();
+    await readyPublishedPlayFrame();
     act(() => {
       host.mountGameFrame.mock.calls.at(-1)?.[0]?.onFault?.({ kind: 'error', message: 'The door is stuck' });
     });
@@ -1339,7 +1329,7 @@ describe('GameScreen', () => {
 
     try {
       renderGame();
-      await readyPlayFrame();
+      await readyPublishedPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
       const screenshot = await screen.findByRole('button', { name: 'Screenshot now', pressed: true });
@@ -1380,7 +1370,7 @@ describe('GameScreen', () => {
 
     try {
       renderGame();
-      await readyPlayFrame();
+      await readyPublishedPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Screenshot now', pressed: true }));
@@ -1434,7 +1424,7 @@ describe('GameScreen', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     try {
       renderGame('/g/game', client);
-      await readyPlayFrame();
+      await readyPublishedPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
@@ -1513,7 +1503,7 @@ describe('GameScreen', () => {
 
     try {
       renderGame();
-      await readyPlayFrame();
+      await readyPublishedPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
       await screen.findByRole('button', { name: 'Screenshot now', pressed: true });
@@ -1538,7 +1528,7 @@ describe('GameScreen', () => {
   });
 
   it.each(['capture', 'upload'])('cancels a Play bug report during snapshot %s', async (phase) => {
-    mockPublishedBuild();
+    const finishRelease = mockDelayedPublishedBuild();
     const fetchSpy = vi.fn(async () => Response.json({ reportId: 'r1' }, { status: 201 }));
     vi.stubGlobal('fetch', fetchSpy);
     let finishSnapshot!: () => void;
@@ -1558,7 +1548,7 @@ describe('GameScreen', () => {
 
     try {
       renderGame();
-      await readyPlayFrame();
+      await readyDelayedPublishedPlayFrame(finishRelease);
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
@@ -1609,7 +1599,7 @@ describe('GameScreen', () => {
       });
 
       renderGame();
-      await readyPlayFrame();
+      await readyPublishedPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
