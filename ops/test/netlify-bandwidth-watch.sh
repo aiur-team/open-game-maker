@@ -79,6 +79,7 @@ db.close();
 JS
 
 node --no-warnings "$scratch/events.mjs" "$db" "$repo"/packages/db/migrations/*_client_telemetry.sql
+cp "$db" "$scratch/telemetry-backup.sqlite3"
 events() { node --no-warnings "$scratch/events.mjs" "$db" '' "$@"; }
 
 respond() {
@@ -231,6 +232,16 @@ sample 125000000 06:30
 run_ok
 assert_quiet
 assert_grep '0.025 GB/h' "$out"
+
+# A release-host restore can roll back SQLite IDs while the watcher checkpoint survives.
+cp "$scratch/telemetry-backup.sqlite3" "$db"
+events 0 app_open https://restore-fixture.netlify.app 'HeadlessChrome/131'
+run_ok
+assert_grep 'HS_ATTENTION netlify-automation:' "$out"
+assert_grep '(restore-fixture.netlify.app=1)' "$out"
+assert_not_grep 'HS_ATTENTION netlify:' "$out"
+run_ok
+assert_quiet
 
 assert_eq 'GET /api/v1/accounts/fixture-team/bandwidth' "$(sort -u "$scratch/requests")" 'bandwidth probes only perform the expected GET'
 assert_eq 600 "$(stat -c %a "$state")" 'replacement state remains private'

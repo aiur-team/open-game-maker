@@ -13,7 +13,8 @@ const ALERT_BYTES = 150_000_000;
 const CREDITS_PER_GB = 20;
 
 type Sample = { used: number; last_updated_at: string };
-type WatchState = { sample?: Sample; automationEventId?: number };
+type AutomationCursor = { id: number; receivedAt: string };
+type WatchState = { sample?: Sample; automation?: AutomationCursor };
 type Alert = { kind: 'netlify' | 'netlify-automation'; message: string };
 
 function isSampleTimestamp(value: unknown): value is string {
@@ -40,12 +41,14 @@ function readState(path: string): WatchState {
     if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error();
     if (state.sample !== undefined && !isSample(state.sample)) throw new Error();
     if (
-      state.automationEventId !== undefined &&
-      (!Number.isSafeInteger(state.automationEventId) || state.automationEventId < 1)
+      state.automation !== undefined &&
+      (!Number.isSafeInteger(state.automation?.id) ||
+        state.automation.id < 1 ||
+        !isSampleTimestamp(state.automation.receivedAt))
     ) {
       throw new Error();
     }
-    return { sample: state.sample, automationEventId: state.automationEventId };
+    return { sample: state.sample, automation: state.automation };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
     throw new Error('cannot read the watcher state', { cause: error });
@@ -124,7 +127,7 @@ function automationOpens(path: string, now: Date) {
   try {
     const rows = db
       .prepare(
-        `SELECT origin, COUNT(*) AS count, MAX(id) AS latestId
+        `SELECT origin, COUNT(*) AS count, MAX(id) AS latestId, MAX(received_at) AS latestAt
          FROM client_events
          WHERE received_at > ? AND received_at <= ? AND kind = 'app_open'
            AND (instr(device, 'iPhone OS 17_5') OR instr(device, 'Pixel 7') OR instr(device, 'HeadlessChrome'))
@@ -132,7 +135,7 @@ function automationOpens(path: string, now: Date) {
       )
       .all(new Date(now.getTime() - HOUR_MS).toISOString(), now.toISOString());
     const hosts = new Map<string, number>();
-    let latestId = 0;
+    const cursor: AutomationCursor = { id: 0, receivedAt: '' };
     let count = 0;
     for (const row of rows) {
       if (typeof row.origin !== 'string' || !URL.canParse(row.origin)) continue;
@@ -142,7 +145,10 @@ function automationOpens(path: string, now: Date) {
       const opens = Number(row.count);
       count += opens;
       hosts.set(url.hostname, (hosts.get(url.hostname) ?? 0) + opens);
-      latestId = Math.max(latestId, Number(row.latestId));
+      cursor.id = Math.max(cursor.id, Number(row.latestId));
+      if (typeof row.latestAt === 'string' && row.latestAt > cursor.receivedAt) {
+        cursor.receivedAt = row.latestAt;
+      }
     }
     const suffix = count
       ? ` (${[...hosts]
@@ -152,7 +158,7 @@ function automationOpens(path: string, now: Date) {
       : '';
     const message = `${count} automated app open${count === 1 ? '' : 's'} in the last hour${suffix}`;
     console.log(`Netlify telemetry ${message}`);
-    return { latestId, message };
+    return { cursor, message };
   } finally {
     db.close();
   }
@@ -215,10 +221,14 @@ async function watch(settings: ReturnType<typeof options>): Promise<void> {
     process.exitCode = 1;
   }
   try {
-    const automation = automationOpens(settings.db, now);
-    if (automation.latestId > (prior.automationEventId ?? 0)) {
-      next.automationEventId = automation.latestId;
-      alerts.push({ kind: 'netlify-automation', message: automation.message });
+    const { cursor, message } = automationOpens(settings.db, now);
+    // A restored SQLite backup can assign lower IDs to newly received opens.
+    if (
+      cursor.id > 0 &&
+      (!prior.automation || cursor.id > prior.automation.id || cursor.receivedAt > prior.automation.receivedAt)
+    ) {
+      next.automation = cursor;
+      alerts.push({ kind: 'netlify-automation', message });
     }
   } catch {
     console.error('Netlify telemetry: cannot query the read-only client_events database');
@@ -231,7 +241,7 @@ async function watch(settings: ReturnType<typeof options>): Promise<void> {
     const lines = alerts.map(({ kind, message }) => `- ${time}Z ${kind}: ${message}\n`);
     appendFileSync(settings.attention, lines.join(''), { mode: 0o600 });
   }
-  if (next.sample !== prior.sample || next.automationEventId !== prior.automationEventId) {
+  if (next.sample !== prior.sample || next.automation !== prior.automation) {
     saveState(settings.state, next);
   }
 }
