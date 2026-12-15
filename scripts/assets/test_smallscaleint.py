@@ -146,10 +146,18 @@ class Reader(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid store media manifest"):
             ssi.decorate_collection(collection(self.pack.name), self.pack.name, self.pack)
 
-    def test_all_27_imported_packs_have_one_of_the_three_worlds(self):
-        self.assertEqual(len(ssi.PACKS), 27)
-        self.assertEqual({ssi.world_for(pack) for pack in ssi.PACKS}, {"fantasy", "modern-zombie", "creatures"})
-        self.assertEqual(sum(ssi.world_for(pack) == "creatures" for pack in ssi.PACKS), 1)
+    def test_supported_packs_have_one_of_the_three_worlds(self):
+        self.assertEqual(len(ssi.PACKS), len(set(ssi.PACKS)))
+        self.assertIn('smallscaleint-character-creator-modern', ssi.PACKS)
+        self.assertEqual(ssi.world_for('smallscaleint-character-creator-modern'), 'modern-zombie')
+        self.assertEqual({ssi.world_for(pack) for pack in ssi.SET_PACKS}, {"fantasy", "modern-zombie", "creatures"})
+
+    def test_new_card_readers_leave_undecided_set_membership_alone(self):
+        for pack in ('smallscaleint-2d-dinosaurs-pack-1', 'smallscaleint-2d-hd-zombie-city-tileset'):
+            self.assertIn(pack, ssi.PACKS)
+            card = collection(pack)
+            card["describe"] = {}
+            self.assertEqual(ssi.decorate_collection(card, pack)["describe"], {})
 
     def test_character_actions_use_measured_sheet_order_and_merge_shadow_variants(self):
         for action, frames in (("Attack", 2), ("Idle", 1)):
