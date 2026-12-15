@@ -23,6 +23,7 @@ own button, card, modal, form-control or progress CSS. CI's UI library gate (`no
 a PR that adds a raw colour, a box-shadow or backdrop-filter recipe, or a raw control outside the library.
 Game-dev direction (how games, reviews, assets and the in-app agents work) lives only in `skills/` and `preferences/`:
 start from `skills/gm-core/SKILL.md`; the in-app agents' entry skills are `gm-new-game` and `gm-editor`.
+Before building anything: 1) check our skills (`gm skills search <words>`); 2) then check `skills/gm-core/references/external-resources.md` for a tool that fits; record in the workpad what you checked.
 
 ## New package
 

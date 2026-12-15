@@ -166,7 +166,7 @@ PROTO_PID=$!
 
 TOWN_KEY="$(inputs_key "${ASSET_FILTER_ARGS[@]}" "$ROOT/apps/web/tools/town.sh" "$TC" \
   "$ROOT/prototypes/ui-v0/site/assets/img/logo.png" --packs "$PACKS")"
-cached "$CACHE" town "$TOWN_KEY" "$ROOT/apps/web/public/town" "$ROOT/apps/web/public/art" -- \
+cached "$CACHE" town "$TOWN_KEY" "$ROOT/apps/web/public/town" "$ROOT/apps/web/public/town-bake" "$ROOT/apps/web/public/art" -- \
   bash "$ROOT/apps/web/tools/town.sh" "${ASSET_FILTER_ARGS[@]}"
 
 if timed web-deps pnpm --dir "$ROOT/apps/web" run build:deps; then
@@ -217,6 +217,8 @@ record_check 'source integrity' passed
 
 STAGE_STARTED="$(date +%s)"
 cp -R "$ROOT/apps/web/dist/." "$DEPLOY_DIR/"
+# Source maps stay in dist/ for local debugging; the payload never carries them (11.8 MB per deploy, #3003).
+find "$DEPLOY_DIR" -type f -name '*.map' -delete
 write_build_marker "$DEPLOY_DIR" "$BUILD_GIT_SHA"
 node "$ROOT/apps/web/tools/stage-prototype.mjs" \
   "$ROOT/prototypes/studio-v0" "$ROOT/apps/web/public" "$DEPLOY_DIR/proto" "${ASSET_FILTER_ARGS[@]}"
