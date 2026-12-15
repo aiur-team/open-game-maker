@@ -56,8 +56,43 @@ Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in
 under **Menu → More → Saves**. **Save here** writes the running game's state to the chosen slot. Routine saves continue
 to update Auto save.
 For games declaring manual slots, the SDK captures a small image of the largest game canvas when the browser permits
-it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Older game builds
-with an existing automatic save must be rebuilt with the current SDK before that save can be restored or updated safely.
+it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Automatic
+restore requires a build that can hold startup. For older synchronous builds that support the hold, startup accepts a
+restore acknowledgement without a save payload. Loading a slot during play requires an acknowledgement containing the save.
+
+Imported games can keep native save files in an OGM bundle using `packImportedSave` and `unpackImportedSave` from
+`@ogm/contracts/browser`. The adapter supplies only its declared save/config files, with relative paths, and declares
+the same `importedSave` compatibility facts in the manifest. Do not include licensed game data, executables, or caches.
+The bundle checks each file and its manifest; paths must be portable, unique, and free of traversal. It is limited to
+256 files and 8 MiB decoded, including the manifest. Uploads are limited to 8 MiB plus 128 KiB compressed. The service
+also limits retained save data to 256 MiB per player/game, 512 MiB per player, and 2 GiB per instance.
+
+For a native asynchronous save, implement `serializeAsync` and, when needed, `restoreAsync` on the game instance.
+`serialize` must still return the last complete safe snapshot and its schema version. Flush the upstream filesystem at
+a completed native checkpoint before resolving `serializeAsync`. Hold the native engine's file-reading/start step until
+`restoreAsync` has installed the files; the host waits for hydration before resuming play. For an upgrade, declare the
+exact previous compatibility facts in `importedSaveMigratesFrom` and implement `migrate` or `migrateAsync` for the
+previous schema. A successful migration retains its source revision for rollback. Different branches or incompatible
+formats cannot silently overwrite one another; a migration must name the revision it replaces.
+
+The player saves to an account-, game-, and branch-scoped local outbox first and retries uploads when it reconnects.
+A branch can hold up to 32 MiB of pending compressed snapshots. When it is full, new writes fail with
+`QuotaExceededError` and existing snapshots remain intact until they synchronize or are explicitly resolved.
+Hosts can suspend background sync with `SaveClient.suspend()` while retaining the live game's revision baseline;
+call `resume()` and reacquire the play lease before resuming synchronization.
+A local legacy JSON save may expand to at most 64 MiB when read; imported bundles use their 8 MiB decoded limit.
+A conflict keeps the cloud head and a local copy. Hosts integrating their own import/export controls can use
+`SaveClient.conflictCopies`, `loadLocal(slot, key)`, `discardConflict`, `retry`, and `lease(true)`; `loadLocal` returns
+the bundle bytes, and `unpackImportedSave` returns its original files. Discard and lease takeover are explicit actions.
+The current slot menu does not yet expose conflict-copy export/import controls.
+`SaveClient.loadRevision(slot, revision)` reads a retained rollback revision without changing the cloud head;
+choosing that revision for play or migration is an explicit host action.
+After `SaveClient.load()` returns and the game has successfully applied the returned state, call
+`adoptRevision(slot, result.revision)` before writing from it. A failed restore must not advance that baseline.
+For a local snapshot, call `confirmLocal(slot, save)` after restoration; merely inspecting `loadLocal()` never adopts it.
+Integrators upgrading from an older SDK can inspect `await (await Outbox.open('ogm-saves')).legacyRecords()` for
+unattributed queued records. Their gzip bodies remain local; export and attribute them explicitly before importing into
+an account. They are never automatically replayed under whichever user happens to sign in.
 
 To let players change keyboard controls, declare the complete code-to-action `controlBindings` mapping in the manifest,
 matching the mapping passed to `runtime.attachInput`. The shared menu sends `keyboardBindings`, and the runtime applies

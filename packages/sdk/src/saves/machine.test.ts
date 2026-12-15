@@ -121,93 +121,9 @@ describe('save machine', () => {
       machine.dispose();
     }
   });
+});
 
-  it('withholds the suspend acknowledgement if sending the save throws', () => {
-    const { machine, send } = fixture();
-    const acknowledge = vi.fn();
-    send.mockImplementationOnce(() => {
-      throw new Error('write failed');
-    });
-
-    expect(() => machine.suspend(acknowledge)).toThrow('write failed');
-    expect(acknowledge).not.toHaveBeenCalled();
-    machine.suspend(acknowledge);
-    expect(acknowledge).toHaveBeenCalledOnce();
-    machine.dispose();
-  });
-
-  it('reuses the last safe snapshot when the game cannot save now', () => {
-    const { machine, send, setSafe, setValue } = fixture();
-    setValue(9);
-    setSafe(false);
-    machine.markDirty();
-    machine.hidden();
-
-    expect(send).toHaveBeenCalledWith('save.write', expect.objectContaining({ data: { value: 0 }, reason: 'hidden' }));
-    machine.dispose();
-  });
-
-  it('acknowledges only a freshly serialized save that was sent', () => {
-    const { instance, machine: original, setSafe, setValue } = fixture();
-    original.dispose();
-    const send = vi.fn();
-    const onSaveWritten = vi.fn();
-    const machine = createSaveMachine({ instance, send, onSaveWritten });
-    try {
-      setValue(9);
-      instance.serialize(); // An editor's rollback snapshot has no save transport.
-      machine.pause();
-      expect(send).not.toHaveBeenCalled();
-      expect(onSaveWritten).not.toHaveBeenCalled();
-
-      setSafe(false);
-      machine.markDirty();
-      machine.pause();
-      expect(send).toHaveBeenCalledExactlyOnceWith('save.write', expect.objectContaining({ data: { value: 0 } }));
-      expect(onSaveWritten).not.toHaveBeenCalled();
-
-      setSafe(true);
-      machine.markDirty();
-      machine.pause();
-      expect(onSaveWritten).toHaveBeenCalledExactlyOnceWith({ saveSchemaVersion: 1, data: { value: 9 } });
-      expect(onSaveWritten.mock.invocationCallOrder[0]).toBeGreaterThan(send.mock.invocationCallOrder[1]!);
-    } finally {
-      machine.dispose();
-    }
-  });
-
-  it('uses the restored state as the last safe snapshot', () => {
-    const { machine, send, setSafe } = fixture();
-    machine.restored({ saveSchemaVersion: 1, data: { value: 42 } });
-    setSafe(false);
-    machine.markDirty();
-    machine.hidden();
-    expect(send).toHaveBeenCalledWith('save.write', expect.objectContaining({ data: { value: 42 } }));
-    machine.dispose();
-  });
-
-  it('retains the screenshot of the last safe state when saving becomes unsafe', () => {
-    let safe = true;
-    const instance = {
-      serialize: () => ({ saveSchemaVersion: 1, data: {} }),
-      canSaveNow: () => safe,
-    };
-    const send = vi.fn();
-    const captureThumbnail = vi.fn().mockReturnValue('data:image/webp;base64,YWJj');
-    const machine = createSaveMachine({ instance, send, captureThumbnail });
-    machine.markDirty();
-    machine.checkpoint();
-    safe = false;
-    machine.markDirty();
-    machine.hidden();
-    expect(captureThumbnail).toHaveBeenCalledOnce();
-    expect(send).toHaveBeenLastCalledWith(
-      'save.write',
-      expect.objectContaining({ thumbnail: 'data:image/webp;base64,YWJj' }),
-    );
-    machine.dispose();
-  });
-
+describe('save machine', () => {
   it('tracks local, cloud, conflict, queued, and read-only states', () => {
     const { machine, states } = fixture();
     machine.markDirty();

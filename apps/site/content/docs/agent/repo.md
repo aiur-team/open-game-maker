@@ -14,6 +14,8 @@ One repository holds every game an instance makes:
 - `docs/<slug>/decisions.json`: the game's decision inventory.
 
 Game-specific features stay in the game's directory. Games commit `assets.lock.json` references, never asset files.
+An external game keeps its source and build in its own repository; the adapter does not move its upstream files into
+`games/<slug>/`. See `docs/reference/external-game-adapter.md` in the OGM repository for the adapter contract.
 
 ## A new 2D game
 
@@ -31,7 +33,7 @@ Games that declare `deterministic: true` in their manifest must use `host.rng` f
 
 ## Editor panels and host controls
 
-Games declare the editor panels and controls they support; the editor shows the available panels alongside the running game. Controls can apply changes live, revert them or save them as defaults. The host owns the game menu and on-screen input overlay; game manifests declare actions and their presentation. Supported controls include icon buttons, middle positions and count badges.
+Games declare the editor panels and controls they support; the editor shows the available panels alongside the running game. External games without editor controls keep the playable preview and agent conversation without a fabricated editing palette. Controls can apply changes live, revert them or save them as defaults. The host owns the game menu and on-screen input overlay; game manifests declare actions and their presentation. Supported controls include icon buttons, middle positions and count badges.
 
 Games can keep a touch button visible when its action is unavailable. For example, `host.controls?.set({ layout: 'gameplay', badges: { healthPotion: 2 }, disabled: { healthPotion: true } })` shows the stocked potion count while greying the button and ignoring taps. Each call replaces the count and disabled maps. A count of zero also disables touch. The game still checks availability for keyboard and gamepad input.
 

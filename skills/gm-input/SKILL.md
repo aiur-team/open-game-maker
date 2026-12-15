@@ -74,7 +74,7 @@ handling. Check menu confirm with a gm-qa journey step on a `'menu'` screen. Cho
 `host.controls?.set({ layout })`: `'none'` on the title (players tap Play), cutscenes and self-advancing dialogue,
 a declared menu set on other menus, and `'gameplay'` (the default) when play starts. Set the title's while mounting.
 An external game keeps its own start menu, but START opens the OGM pause first; closing it passes START to the game
-(Kevin, 2026-12-01).
+(Kevin, 2026-12-01). Follow the [external adapter guide](references/external-game-adapter.md) for its integration and checks.
 
 ## Verify
 

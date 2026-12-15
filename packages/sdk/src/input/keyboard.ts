@@ -29,9 +29,11 @@ export class KeyboardInput {
     private readonly onActions: (actions: Record<string, ActionValue>) => void,
     private readonly onRawKey: (key: RawKey) => void,
     hotkeys: Iterable<string> = ['Escape'],
+    escapeAsAction = false,
   ) {
     this.hotkeys = new Set(hotkeys);
-    this.hotkeys.add('Escape');
+    if (escapeAsAction) this.hotkeys.delete('Escape');
+    else this.hotkeys.add('Escape');
     if (canvas.tabIndex < 0) canvas.tabIndex = 0;
     canvas.addEventListener('keydown', this.onKeyDown);
     canvas.addEventListener('keyup', this.onKeyUp);

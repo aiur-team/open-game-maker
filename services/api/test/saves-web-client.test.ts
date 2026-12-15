@@ -1,56 +1,11 @@
-import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The web player's own save client, run against this app: the 404 and the format mismatch both hid here (#281).
 import { getOptionalSaves, getSave, putSave } from '../../../apps/web/src/features/editor/api.js';
-import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
+import { asUser, makeApp } from './helpers.js';
 import { ids as releaseIds, insertBuild, publish, setup as setupRelease } from './release-fixtures.js';
 
-const now = '2026-11-02T16:00:00.000Z';
-const ids = {
-  game: 'g_01ARZ3NDEKTSV4RRFFQ69G5FAV',
-  user: 'u_01ARZ3NDEKTSV4RRFFQ69G5FAV',
-  build: 'build_01ARZ3NDEKTSV4RRFFQ69G5FAV',
-} as const;
-
-const user: TestUser = {
-  kind: 'user',
-  userId: ids.user,
-  email: 'player@example.test',
-  platformRole: 'none',
-  capability: 'player',
-};
-
-async function setup() {
-  const deps = makeDeps();
-  installUsers(deps, [user]);
-  deps.db
-    .insert(schema.games)
-    .values({
-      id: ids.game,
-      ownerId: ids.user,
-      title: 'Web saves',
-      visibility: 'listed',
-      repoVisibility: 'private',
-      createdAt: now,
-    })
-    .run();
-  return makeApp(deps);
-}
-
-/** A browser fetch: signed in as the test user, and gunzipping bodies served with `content-encoding: gzip`. */
-function browserFetch(app: Awaited<ReturnType<typeof makeApp>>['app'], userId: string = ids.user) {
-  return async (path: string, init: RequestInit = {}): Promise<Response> => {
-    const headers = new Headers(init.headers);
-    for (const [name, value] of Object.entries(asUser(userId))) headers.set(name, value);
-    const response = await app.request(path, { ...init, headers });
-    if (response.headers.get('content-encoding') !== 'gzip' || response.body === null) return response;
-    return new Response(response.body.pipeThrough(new DecompressionStream('gzip')), {
-      status: response.status,
-      headers: response.headers,
-    });
-  };
-}
+import { browserFetch, ids, setup } from './saves-web-client.fixture.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -120,7 +75,9 @@ describe('web save client against the API', () => {
       .get();
     expect(stored).toEqual({ branch_id: mainBranch?.id, build_id: ids.build });
   });
+});
 
+describe('web save client against the API', () => {
   // The HUD must not offer Load for a slot this build cannot read; the list request carries the build's own schema.
   it('judges a stored slot against the build that is playing', async () => {
     const { app } = await setup();
@@ -179,7 +136,9 @@ describe('web save client against the API', () => {
     expect(changedAccount.headers.get('cache-control')).toBe('private, no-store');
     expect(await changedAccount.text()).not.toContain(oldShot);
   });
+});
 
+describe('web save client against the API', () => {
   it('keeps every web save request bound to the account that started it', async () => {
     const { app } = await setup();
     const fetch = vi.fn(browserFetch(app));

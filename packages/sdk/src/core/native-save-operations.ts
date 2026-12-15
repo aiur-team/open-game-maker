@@ -1,0 +1,40 @@
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
+import type { SaveData } from '@ogm/contracts/game';
+
+/** Serialize native save operations so capture, restore and migration cannot overlap. */
+export function createNativeSaveOperations() {
+  let operation: Promise<void> = Promise.resolve();
+  let pending = 0;
+  return {
+    get pending() {
+      return pending;
+    },
+    run<T>(work: () => Promise<T> | T): Promise<T> {
+      pending += 1;
+      const next = operation.then(work).finally(() => {
+        pending -= 1;
+      });
+      operation = next.then(
+        () => undefined,
+        () => undefined,
+      );
+      return next;
+    },
+  };
+}
+
+function redactSaveForHost<T extends SaveData<unknown>>(save: T, ownedData: boolean): T {
+  if (!ownedData || save.thumbnail === undefined) return save;
+  const nativeSave = { ...save };
+  delete nativeSave.thumbnail;
+  return nativeSave;
+}
+
+/** Imported games own their data and must not disclose their frames to the host. */
+export function savePrivacy(capabilities: string[], isMini: boolean) {
+  const ownedData = capabilities.includes(OWNED_DATA_PLAY);
+  return {
+    canCaptureFrames: !isMini && !ownedData,
+    saveForHost: <T extends SaveData<unknown>>(save: T): T => redactSaveForHost(save, ownedData),
+  };
+}

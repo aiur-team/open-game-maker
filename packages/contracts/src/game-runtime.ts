@@ -53,12 +53,20 @@ export interface GameInstance<D, S> {
   applyDesign(next: D, patches: Patch[]): 'live' | 'restart-scene';
   /** Also the `renderGameToText` source (A9 §3.1). */
   serialize(): SaveData<S>;
+  /** Optional native save/export at a safe checkpoint. `serialize` still returns the last complete snapshot. */
+  serializeAsync?(): Promise<SaveData<S>>;
   /** Called after the SDK sends a freshly serialized save to the host. */
   onSaveWritten?(save: SaveData<S>): void;
   /** `false` mid-fight or mid-draft: the SDK's automatic save reuses the last safe save instead of `serialize()`. */
   canSaveNow?(): boolean;
+  /** A recoverable refusal before an active game enters the save restore transition. */
+  canRestoreNow?(): boolean;
   restore(save: SaveData<S>): void;
+  /** Optional native hydration; resolves only after the game can read the restored state. */
+  restoreAsync?(save: SaveData<S>): Promise<void>;
   migrate?(prev: SaveData<unknown>): SaveData<S>;
+  /** Optional native migration for formats whose conversion or digesting is asynchronous. */
+  migrateAsync?(prev: SaveData<unknown>): Promise<SaveData<S>>;
   pick?(nx: number, ny: number): TargetRef[];
   /** Project a normalized frame point onto the editable surface, or return null when it misses. */
   screenToWorld?(nx: number, ny: number, prefab?: string): Vec3 | null;
