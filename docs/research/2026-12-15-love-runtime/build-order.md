@@ -7,18 +7,20 @@ contract in the private repo. Reviewed adversarially before filing (plan version
 
 ## Tickets
 
+Umbrella: #3101. Game tickets are filed in the private repo (tracking issue #1 there).
+
 | ID | Title | Repo | Cx | Agent-days | Depends on |
 |---|---|---|---|---|---|
-| [LV1](tickets/LV1.md) | Record the narrowed asset rule: small game-owned assets may live in the game repo | core | 1 | 1.0 | — |
-| [LV2](tickets/LV2.md) | Vendored game-owned assets in game repos | core | 2 | 2.5 | — |
-| [LV3](tickets/LV3.md) | Revive the Emscripten shim (#2703) on current main | core | 2 | 1.0 | — |
-| [LV4](tickets/LV4.md) | One boot path for external shims (bootExternalGame) and one binding skeleton | core | 2 | 1.5 | LV3 |
-| [LV5](tickets/LV5.md) | Shared web-runtime helpers extracted from shim-mgba and shim-jsloop | core | 3 | 2.0 | — |
-| [LV6](tickets/LV6.md) | Prebuilt-runtime profile in shim-emscripten, loadable by the games-host frame | core | 4 | 4.5 | LV3, LV4, LV5 |
-| [LV7](tickets/LV7.md) | LÖVE preset: pinned love.js 11.5, glue patches, game.love, Lua boot layer | core | 3 | 3.5 | LV6 |
-| [LV8](tickets/LV8.md) | LÖVE conformance fixture (CC0) in gm-verify | core | 3 | 2.0 | LV7 |
-| [LV9](tickets/LV9.md) | Touch text entry for Emscripten games | core | 2 | 1.5 | LV7 |
-| [LV10](tickets/LV10.md) | OGM overlay folder in a root-registered fork | core | 3 | 4.0 | LV2 |
+| [LV1](tickets/LV1.md) #3102 | Record the narrowed asset rule: small game-owned assets may live in the game repo | core | 1 | 1.0 | — |
+| [LV2](tickets/LV2.md) #3103 | Vendored game-owned assets in game repos | core | 2 | 2.5 | — |
+| [LV3](tickets/LV3.md) #3104 | Revive the Emscripten shim (#2703) on current main | core | 2 | 1.0 | — |
+| [LV4](tickets/LV4.md) #3105 | One boot path for external shims (bootExternalGame) and one binding skeleton | core | 2 | 1.5 | LV3 |
+| [LV5](tickets/LV5.md) #3106 | Shared web-runtime helpers extracted from shim-mgba and shim-jsloop | core | 3 | 2.0 | — |
+| [LV6](tickets/LV6.md) #3107 | Prebuilt-runtime profile in shim-emscripten, loadable by the games-host frame | core | 4 | 4.5 | LV3, LV4, LV5 |
+| [LV7](tickets/LV7.md) #3108 | LÖVE preset: pinned love.js 11.5, glue patches, game.love, Lua boot layer | core | 3 | 3.5 | LV6 |
+| [LV8](tickets/LV8.md) #3109 | LÖVE conformance fixture (CC0) in gm-verify | core | 3 | 2.0 | LV7 |
+| [LV9](tickets/LV9.md) #3110 | Touch text entry for Emscripten games | core | 2 | 1.5 | LV7 |
+| [LV10](tickets/LV10.md) #3111 | OGM overlay folder in a root-registered fork | core | 3 | 4.0 | LV2 |
 | [PM1a](tickets/PM.md) | Game data: manifest, credits, rights, lock, catalogue card | game (private) | 2 | 1.0 | LV1, LV2, LV10 |
 | [PM1b](tickets/PM.md) | Adapter scaffold on the LÖVE preset | game (private) | 1 | 0.5 | PM1a, LV7 |
 | [PM2](tickets/PM.md) | Adapter config: saves, input map, host touch layout, hide own stick | game (private) | 2 | 1.5 | PM1b |

@@ -41,7 +41,7 @@
       "gates": [
         "Kevin decision taken 2026-12-15"
       ],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3102",
       "document": "tickets/LV1.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -59,7 +59,7 @@
       "gates": [
         "LV1 decision (already taken; LV1 records it in parallel)"
       ],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3103",
       "document": "tickets/LV2.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -78,7 +78,7 @@
       "gates": [
         "Reopen #2703 or supersede it (Kevin approved revival 2026-12-15)"
       ],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3104",
       "document": "tickets/LV3.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -97,7 +97,7 @@
       ],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3105",
       "document": "tickets/LV4.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -116,7 +116,7 @@
       "gates": [
         "Hold or order #2699 (open, agent:queued) so it does not edit shim-mgba concurrently"
       ],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3106",
       "document": "tickets/LV5.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -134,7 +134,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3107",
       "document": "tickets/LV6.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -150,7 +150,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3108",
       "document": "tickets/LV7.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -166,7 +166,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3109",
       "document": "tickets/LV8.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -182,7 +182,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3110",
       "document": "tickets/LV9.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -201,7 +201,7 @@
       ],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "its-everdred/open-game-maker#3111",
       "document": "tickets/LV10.md",
       "repo": "its-everdred/open-game-maker"
     },
@@ -220,7 +220,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "private game repo #2",
       "document": "tickets/PM.md",
       "repo": "private game fork"
     },
@@ -238,7 +238,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "private game repo #3",
       "document": "tickets/PM.md",
       "repo": "private game fork"
     },
@@ -255,7 +255,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "private game repo #4",
       "document": "tickets/PM.md",
       "repo": "private game fork"
     },
@@ -272,7 +272,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "private game repo #5",
       "document": "tickets/PM.md",
       "repo": "private game fork"
     },
@@ -291,7 +291,7 @@
       "serializes_with": [],
       "suggested_after": [],
       "gates": [],
-      "tracker": null,
+      "tracker": "private game repo #6",
       "document": "tickets/PM.md",
       "repo": "private game fork"
     },
@@ -313,7 +313,7 @@
       "gates": [
         "Kevin device QA"
       ],
-      "tracker": null,
+      "tracker": "private game repo #7",
       "document": "tickets/PM.md",
       "repo": "private game fork"
     },
@@ -332,9 +332,10 @@
       "gates": [
         "Kevin approves the upstream PR"
       ],
-      "tracker": null,
+      "tracker": "private game repo #8",
       "document": "tickets/PM.md",
       "repo": "private game fork"
     }
-  ]
+  ],
+  "umbrella": "its-everdred/open-game-maker#3101"
 }

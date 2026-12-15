@@ -1,7 +1,7 @@
 # LÖVE runtime planning pack
 
 Feature: `love-runtime`; ticket prefix `LV` (core) and `PM` (private game repo); plan version 1; 2026-12-15.
-Status: **held for Kevin's sign-off.** Tickets are filed with `hold:kevin-review` and no `agent:*` label.
+Status: **held for Kevin's sign-off.** Umbrella #3101; core tickets #3102–#3111. Tickets are filed with `hold:kevin-review` and no `agent:*` label.
 
 Goal: run LÖVE games in OGM through the standard shim layer, starting with one private external LÖVE game, without
 duplicating middleware, and in a way House of Loki also uses.
