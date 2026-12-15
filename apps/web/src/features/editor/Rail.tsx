@@ -1,6 +1,7 @@
 import type { GameManifest } from '@ogm/contracts/browser';
 
 import { GlassButton } from '../../components/glass';
+import { apiMediaProps } from '../../lib/api/origin';
 import { FocusZone } from '../../lib/input';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import { SceneryThumbnail } from './SceneryThumbnail';
@@ -46,7 +47,7 @@ export function Rail({
             onClick={() => onChange(category.id)}
           >
             {thumbnail ? (
-              <img src={thumbnail} alt="" />
+              <img {...apiMediaProps(thumbnail)} alt="" />
             ) : asset ? (
               <SceneryThumbnail url={asset.url} />
             ) : item ? (

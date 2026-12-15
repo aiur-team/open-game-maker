@@ -18,9 +18,10 @@ describe('service worker shell', () => {
     expect(worker).toContain("!key.startsWith('ogm-proto-')");
   });
 
-  it('never handles API, auth, or service-worker requests', () => {
+  it('never handles API, auth, blob, or service-worker requests', () => {
     expect(worker).toContain("pathname.startsWith('/api/')");
     expect(worker).toContain("pathname.startsWith('/auth/')");
+    expect(worker).toContain("pathname.startsWith('/blobs/')");
     expect(worker).toContain("pathname.endsWith('/sw.js')");
   });
 
@@ -38,6 +39,7 @@ describe('service worker shell', () => {
       handlers.get('fetch')!({ request: { method: 'GET', mode: 'navigate', url: origin + path }, respondWith });
 
     navigate('/g/game?wasmThreads=1');
+    navigate('/_threaded/#target=%2Fg%2Fgame%3FwasmThreads%3D1');
     expect(respondWith).not.toHaveBeenCalled();
     navigate('/g/game/versions?wasmThreads=1');
     expect(respondWith).toHaveBeenCalledOnce();

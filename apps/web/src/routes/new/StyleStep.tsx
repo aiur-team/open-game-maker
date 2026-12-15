@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb } from '../../components/glass';
+import { apiMediaProps } from '../../lib/api/origin';
 import { isSuggested, pickerFamilies, setsForFamily, type CatalogFamily, type StyleChoice } from './catalog';
 import type { Option } from './options';
 import { SuggestedBadge } from './SuggestedBadge';
@@ -229,7 +230,7 @@ function SetTile({ choice, suggestedBy, onOpen }: { choice: StyleChoice; suggest
       data-style-set={choice.id}
       onClick={onOpen}
     >
-      {preview ? <img src={preview} alt="" /> : <Icon name="other" className="new-option-icon" />}
+      {preview ? <img {...apiMediaProps(preview)} alt="" /> : <Icon name="other" className="new-option-icon" />}
 
       {suggestedBy ? <SuggestedBadge genre={suggestedBy} /> : null}
     </button>
@@ -258,7 +259,7 @@ function ShowcaseDetail({
         <div className="new-style-showcase">
           <StyleArrow direction="previous" onClick={onPreviousStyle} />
           <div className="new-style-still new-style-region-track">
-            {preview ? <img src={preview} alt={`${choice.label} preview`} /> : <Icon name="other" />}
+            {preview ? <img {...apiMediaProps(preview)} alt={`${choice.label} preview`} /> : <Icon name="other" />}
           </div>
           <StyleArrow direction="next" onClick={onNextStyle} />
         </div>
@@ -353,7 +354,9 @@ function ShowcaseDetail({
             >
               {candidate.region?.posterUrl || candidate.region?.gifUrl || candidate.tileFallbackUrl ? (
                 <img
-                  src={candidate.region?.posterUrl ?? candidate.region?.gifUrl ?? candidate.tileFallbackUrl}
+                  {...apiMediaProps(
+                    candidate.region?.posterUrl ?? candidate.region?.gifUrl ?? candidate.tileFallbackUrl,
+                  )}
                   alt=""
                   loading="eager"
                   decoding="sync"
@@ -371,7 +374,7 @@ function ShowcaseDetail({
             >
               {showcase.outlineOptions.sheet.posterUrl || showcase.outlineOptions.sheet.gifUrl ? (
                 <img
-                  src={showcase.outlineOptions.sheet.posterUrl ?? showcase.outlineOptions.sheet.gifUrl}
+                  {...apiMediaProps(showcase.outlineOptions.sheet.posterUrl ?? showcase.outlineOptions.sheet.gifUrl)}
                   alt=""
                   loading="eager"
                   decoding="sync"
@@ -423,15 +426,18 @@ function ShowcaseTrack({
   onTimeUpdate?(): void;
 }) {
   const [ready, setReady] = useState(false);
+  const poster = apiMediaProps(posterUrl);
   return (
     <div className={`new-style-track ${className}`} data-ready={ready}>
       {fallbackUrl || posterUrl ? (
         <img
-          src={fallbackUrl ?? posterUrl}
+          {...apiMediaProps(fallbackUrl ?? posterUrl)}
           alt={fallbackAlt}
           onError={(event) => {
-            if (posterUrl && event.currentTarget.src !== new URL(posterUrl, window.location.href).href)
-              event.currentTarget.src = posterUrl;
+            if (poster.src && event.currentTarget.src !== new URL(poster.src, window.location.href).href) {
+              event.currentTarget.crossOrigin = poster.crossOrigin ?? null;
+              event.currentTarget.src = poster.src;
+            }
           }}
         />
       ) : (
@@ -440,8 +446,8 @@ function ShowcaseTrack({
       {videoUrl ? (
         <video
           ref={videoRef}
-          src={videoUrl}
-          poster={posterUrl}
+          {...apiMediaProps(videoUrl)}
+          poster={poster.src}
           aria-label={label}
           autoPlay
           loop

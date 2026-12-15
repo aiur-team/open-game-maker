@@ -10,31 +10,12 @@ import { renderRedirects } from '../../tools/redirects.mjs';
 const publicFile = (name: string) => readFileSync(resolve(process.cwd(), 'public', name), 'utf8');
 
 describe('Netlify static configuration', () => {
-  it('places both backend proxies, built from the deploy-time origin, before the SPA fallback', () => {
-    expect(
-      renderRedirects('https://api.example:8443', 'https://makeopen.games', ['https://bare.example'])
-        .split('\n')
-        .filter(Boolean),
-    ).toEqual([
-      'https://ogm2000.netlify.app/*  https://makeopen.games/:splat  301!',
-      'https://bare.example/*  https://makeopen.games/:splat  301!',
-      '/api/*  https://api.example:8443/api/:splat  200',
-      '/blobs/sha256/*  https://api.example:8443/blobs/sha256/:splat  200',
-      '/auth/*  https://api.example:8443/auth/:splat  200',
-      '/proto  /proto/  301',
-      '/proto/*  /proto/:splat  200',
-      '/assets/*  /404  404',
-      '/new  https://api.example:8443/api/v1/web-shell/new  200!',
-      '/new/  https://api.example:8443/api/v1/web-shell/new/  200!',
-      '/g/*  https://api.example:8443/api/v1/web-shell/g/:splat  200!',
-      '/game/*  https://api.example:8443/api/v1/web-shell/game/:splat  200!',
-      '/:slug/review/*  https://api.example:8443/api/v1/web-shell/:slug/review/:splat  200!',
-      '/:slug/review  https://api.example:8443/api/v1/web-shell/:slug/review  200!',
-      '/:slug/edit  https://api.example:8443/api/v1/web-shell/:slug/edit  200!',
-      '/:slug/*  https://api.example:8443/api/v1/web-shell/:slug/:splat  200',
-      '/:slug  https://api.example:8443/api/v1/web-shell/:slug  200',
-      '/*  /index.html  200',
-    ]);
+  it('serves app routes through the SPA fallback with only host-alias redirects', () => {
+    expect(renderRedirects('https://app.example.test', ['https://alias.example.test'])).toBe(
+      'https://ogm2000.netlify.app/*  https://app.example.test/:splat  301!\n' +
+        'https://alias.example.test/*  https://app.example.test/:splat  301!\n' +
+        '/*  /index.html  200\n',
+    );
   });
 
   it('publishes the app domain, not the marketing site at the bare domain, as the canonical and Open Graph URL', () => {
@@ -60,6 +41,16 @@ describe('Netlify static configuration', () => {
     expect(headers).toContain('/sw.js\n  Cache-Control: no-cache');
     expect(headers).toContain('/town/*\n  Cache-Control: no-cache');
     expect(headers).toContain('/assets/*\n  Cache-Control: public, max-age=31536000, immutable');
+  });
+
+  it('limits public Wasm isolation headers to the threaded static document', () => {
+    const headers = publicFile('_headers');
+    for (const path of ['/_threaded', '/_threaded/*']) {
+      expect(headers).toContain(
+        `${path}\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n`,
+      );
+    }
+    expect(headers.match(/Cross-Origin-Embedder-Policy/gu)).toHaveLength(2);
   });
 
   it('keeps load evidence outside the temporary deploy payload', () => {

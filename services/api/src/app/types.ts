@@ -24,6 +24,7 @@ export interface AppDeps {
     blobSigningKey: string;
     appOrigin: string;
     previewOrigins?: readonly string[];
+    publicApiOrigin?: string;
     publicOrigin: string;
     roomsInternalUrl: string;
     roomsInternalSecret: string;

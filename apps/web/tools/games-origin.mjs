@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Read deploy settings from <env dir>/web.env. The CLI prints the games origin by default, or the resolved instance
-// asset mode when passed --instance-all-assets.
+// Read deploy settings from <env dir>/web.env. The CLI prints the games origin by default.
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -30,7 +29,7 @@ function readOrigin(envDir, name, servingUnit) {
   } catch {
     throw new Error(`${name} in ${file} is not a URL`);
   }
-  // The deployed app is served over https, so an http games frame or API proxy would be blocked or downgrade cookies.
+  // The deployed app is served over HTTPS, so games and browser API requests also need HTTPS.
   if (url.protocol !== 'https:' || url.origin !== raw.replace(/\/$/, '')) {
     throw new Error(`${name} in ${file} must be a bare https origin`);
   }
@@ -48,8 +47,19 @@ function readOrigin(envDir, name, servingUnit) {
 // Rooms accepts only draft URLs on its OGM_GAMES_ORIGIN; a stale web.env would ship an app whose drafts it drops.
 export const readGamesOrigin = (envDir) => readOrigin(envDir, 'VITE_GAMES_ORIGIN', ['rooms.env', 'OGM_GAMES_ORIGIN']);
 
-// The API serves auth on OGM_PUBLIC_ORIGIN; proxying anywhere else would break sign-in.
-export const readApiOrigin = (envDir) => readOrigin(envDir, 'VITE_API_ORIGIN', ['api.env', 'OGM_PUBLIC_ORIGIN']);
+export function readApiOrigin(envDir) {
+  const origin = readOrigin(envDir, 'VITE_API_ORIGIN');
+  const appOrigin = readPublicAppOrigin(envDir);
+  const host = new URL(origin).hostname;
+  if (host === new URL(appOrigin).hostname || host === 'netlify.app' || host.endsWith('.netlify.app')) {
+    throw new Error('VITE_API_ORIGIN must name a separate non-Netlify host');
+  }
+  const apiFile = join(envDir, 'api.env');
+  if (existsSync(apiFile) && readEnvValue(apiFile, 'OGM_PUBLIC_API_ORIGIN').replace(/\/$/, '') !== origin) {
+    throw new Error('VITE_API_ORIGIN differs from OGM_PUBLIC_API_ORIGIN in api.env');
+  }
+  return origin;
+}
 
 // The custom domain is deployment configuration, so previews and self-hosted deployments do not bake in this host's URL.
 // It is the one app origin the services trust (#1297): the games host's frame-ancestors, the API's auth origin and the
@@ -107,10 +117,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const envDir = process.env.OGM_ENV_DIR || join(homedir(), '.config', 'ogm', 'env');
   try {
     const mode = process.argv[2];
-    if (mode && mode !== '--instance-all-assets') {
-      throw new Error(`usage: ${process.argv[1]} [--instance-all-assets]`);
-    }
-    process.stdout.write(`${mode ? Number(readInstanceAllAssets(envDir)) : readGamesOrigin(envDir)}\n`);
+    if (mode === '--instance-all-assets') process.stdout.write(`${Number(readInstanceAllAssets(envDir))}\n`);
+    else if (mode === '--api-origin') process.stdout.write(`${readApiOrigin(envDir)}\n`);
+    else if (mode === undefined) process.stdout.write(`${readGamesOrigin(envDir)}\n`);
+    else throw new Error(`usage: ${process.argv[1]} [--api-origin | --instance-all-assets]`);
   } catch (error) {
     process.stderr.write(`deploy: ${error.message}\n`);
     process.exit(1);

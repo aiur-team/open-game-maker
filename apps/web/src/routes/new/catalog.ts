@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import { useQuery } from '@tanstack/react-query';
 import type { StyleShowcase } from '@ogm/contracts';
 import { blobUrl } from '../../lib/blob-url';
@@ -155,7 +156,7 @@ function choiceFor(family: CatalogFamily, set: CatalogSet): StyleChoice {
 }
 
 async function fetchStyleFamilies(): Promise<CatalogFamily[]> {
-  const response = await fetch('/api/catalog/style-families', { credentials: 'include' });
+  const response = await fetch(apiUrl('/api/catalog/style-families'), { credentials: 'include' });
   if (!response.ok) throw new Error(`catalog ${response.status}`);
   type ApiPack = Omit<CatalogPack, 'thumbnailUrl'> & { thumbnailId: string | null };
   type ApiFamily = Omit<CatalogFamily, 'packs' | 'sets'> & {

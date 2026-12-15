@@ -1,3 +1,4 @@
+import { apiMediaProps } from '../../lib/api/origin';
 import { useState } from 'react';
 import type { GameCommand } from '@ogm/contracts';
 
@@ -131,7 +132,11 @@ export function ReportReview({
             </div>
             {report.screenshot && (
               <div className="report-review-image-wrap">
-                <img className="report-review-image" src={report.screenshot.url} alt="Player screenshot" />
+                <img
+                  className="report-review-image"
+                  {...apiMediaProps(report.screenshot.url)}
+                  alt="Player screenshot"
+                />
                 <GlassOrb
                   size="sm"
                   className="report-review-open"

@@ -1,3 +1,4 @@
+import { apiMediaProps } from '../../lib/api/origin';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
@@ -172,7 +173,7 @@ export function GameDetail({
         <div className="games-title-row">
           {(game.trailerUrl || game.logoInArt) && game.logoMeta && game.logoUrl ? (
             <h1 aria-label={game.title}>
-              <img className="games-detail-logo" src={game.logoUrl} alt="" />
+              <img className="games-detail-logo" {...apiMediaProps(game.logoUrl)} alt="" />
             </h1>
           ) : (
             <h1>{game.title}</h1>

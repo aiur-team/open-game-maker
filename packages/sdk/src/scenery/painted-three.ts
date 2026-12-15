@@ -3,7 +3,7 @@ import type { Scenery } from './data.js';
 import { CanvasTexture, SRGBColorSpace, type Scene } from 'three';
 
 /** A screen-space painted layer behind a Three.js game's normal scene. */
-export function createPaintedBackground(scene: Scene, resolve: (id: string) => string) {
+export function createPaintedBackground(scene: Scene, resolve: (id: string, image: HTMLImageElement) => string) {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('canvas unavailable');
@@ -38,7 +38,7 @@ export function createPaintedBackground(scene: Scene, resolve: (id: string) => s
         const image = new Image();
         image.onload = () => ok({ image, width: image.naturalWidth, height: image.naturalHeight });
         image.onerror = () => fail(new Error(`scenery image unavailable: ${id}`));
-        image.src = resolve(id);
+        image.src = resolve(id, image);
       });
       images.set(id, pending);
       void pending.catch(() => {
