@@ -58,6 +58,9 @@ PACKS = {
     'untiedgames-super-pixel-effects-gigapack-free': ('none', 'fx'),
     'bdragon1727-1050-rpg-effects-free': ('none', 'fx'),
     'pixelboy-ninja-adventure': ('topdown', 'prop'),
+    'ansimuz-gothicvania-legacy': ('side', 'prop'),
+    'hattap-ufo-asset-pack': ('side', 'character'),
+    'pixelfrog-tiny-swords-enemy': ('topdown', 'character'),
     'pixelfrog-tiny-swords': ('three-quarter', 'prop'),
     '0x72-dungeontileset-ii': ('three-quarter', 'prop'),
     'clockworkraven-raven-fantasy-icons-free': ('none', 'icon'),
@@ -272,6 +275,8 @@ def build_cards(root: Path, collection: dict) -> list[dict]:
         if owner and words(owner[0]).strip() not in words(name):
             title = f"{re.sub(r'[_-]+', ' ', owner[0]).strip()} {title}"
         objects = objects_of(title) or [default_subkind]
+        if pack_id == 'ansimuz-gothicvania-legacy' and 'TinyRPG' in primary.relative_to(root).parts:
+            sprite['drawn_view'] = 'topdown'
         cards.append({'schema': collection['schema'], 'vocab': collection['vocab'],
                       'id': f'{pack}/{ident}@{version}', 'card_type': 'asset', 'status': 'measured',
                       'title': title, 'kind': 'ui' if subkind in UI_SUBKINDS else 'sprite', 'subkind': subkind,

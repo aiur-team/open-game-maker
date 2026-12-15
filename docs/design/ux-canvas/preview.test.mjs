@@ -7,13 +7,20 @@ import { expect, it } from 'vitest';
 import { preview } from './test-preview.mjs';
 
 const project = resolve('docs/design/ux-canvas/project');
+
+function attachMenuPreview(root, destination) {
+  const doc = root.ownerDocument;
+  const script = doc.querySelector('script[data-menu-preview]');
+  if (script) new Function('document', 'location', script.textContent)(doc, destination);
+  return script !== null;
+}
+
 it('labels the game menu and the copies artboard as Forks', () => {
   const menu = preview('EditMenu.dc.html');
   const fork = Array.from(menu.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Forks');
   expect(fork).toBeDefined();
   const destination = { href: '' };
-  const interactions = readFileSync(resolve(project, 'menu-preview.js'), 'utf8');
-  new Function('document', 'location', interactions)(menu.ownerDocument, destination);
+  attachMenuPreview(menu, destination);
   fork?.click();
   expect(destination.href).toBe('Forks.dc.html');
   const settings = preview('AccessEntry.dc.html');
@@ -28,8 +35,7 @@ it('labels the game menu and the copies artboard as Forks', () => {
 it('keeps Forks and Catalogue reachable from the editor menu', () => {
   const menu = preview('EditMenu.dc.html');
   const destination = { href: '' };
-  const interactions = readFileSync(resolve(project, 'menu-preview.js'), 'utf8');
-  new Function('document', 'location', interactions)(menu.ownerDocument, destination);
+  attachMenuPreview(menu, destination);
 
   Array.from(menu.querySelectorAll('button'))
     .find((button) => button.textContent.trim() === 'Forks')
@@ -83,12 +89,7 @@ it('matches explicit prototype hotspots on the current screens', () => {
   for (const board of boards) {
     if (!links[board]) continue;
     const root = preview(board + '.dc.html');
-    const more = root.querySelector('button[aria-label="More"]');
-    if (more) {
-      const interactions = readFileSync(resolve(project, 'menu-preview.js'), 'utf8');
-      new Function('document', 'location', interactions)(root.ownerDocument, { href: '' });
-      more.click();
-    }
+    if (attachMenuPreview(root, { href: '' })) root.querySelector('button[aria-label="More"]')?.click();
     for (const hotspot of links[board]) {
       if (!hotspot.sel) continue;
       const matched = Array.from(root.querySelectorAll(hotspot.sel)).some((element) => {
