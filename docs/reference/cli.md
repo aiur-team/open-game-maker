@@ -1122,9 +1122,11 @@ check enforce these restrictions. The asset stays in the library or blob store, 
 licence and rights for later release and export checks.
 
 For listed games, `gm publish` allows these assets when the operator API confirms that delivery requires game
-grants. Each restricted asset must declare private rights in a manifest with a private or omitted audience,
-including loading art and host media. `gm publish` refuses these assets for unscoped listed games and when an
-older API omits the grant setting. The release and listing API also check the asset manifests' audience and rights.
+grants. The game lock and each manifest carrying a restricted asset must have a private or omitted audience.
+Each restricted entry must declare private rights. This applies to game assets, loading art, and host media.
+`gm publish` refuses these assets for unscoped listed games and when an older API omits the grant setting.
+The release and listing API also check the asset manifests' audience and rights. Coming-soon card artwork requires
+sign-in and catalogue access when the selected build's archived manifests record restricted assets.
 
 `gm assets used-in` reads the same code and prints where each listed asset is used: `<id>  <game>  <file>:<line>`, or
 one `{ id, usedIn: [{ game, file, line }] }` object per asset with `--json`. Inside a game it reads that game; in an

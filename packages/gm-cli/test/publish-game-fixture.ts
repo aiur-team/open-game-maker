@@ -74,10 +74,14 @@ export function writePublishRightsFixtures(repo: string, blobRoot: string) {
   mkdirSync(hostMedia);
   const hostLock = join(hostMedia, 'assets.lock.json');
   writeFileSync(hostLock, JSON.stringify({ assets: [entry] }));
+  writeFileSync(join(game, 'loading-assets.json'), JSON.stringify({ assets: [entry] }));
   const privateHost = commit('private host media');
+  writeFileSync(lockPath, JSON.stringify({ ...lock, audience: 'public', assets: [] }));
+  const publicGameWithPrivateHost = commit('private host media in a public game');
+  writeFileSync(lockPath, JSON.stringify({ ...lock, assets: [] }));
   writeFileSync(hostLock, JSON.stringify({ audience: 'public', assets: [entry] }));
   const publicHost = commit('public host media');
-  return { privateLock, publicEntry, publicLock, privateHost, publicHost };
+  return { privateLock, publicEntry, publicLock, privateHost, publicGameWithPrivateHost, publicHost };
 }
 
 /* A game folder whose build script records the flags and the environment it ran with, and writes a publishable dist/. */

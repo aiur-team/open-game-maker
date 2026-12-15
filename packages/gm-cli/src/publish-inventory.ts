@@ -8,9 +8,12 @@ import { z } from 'zod';
 
 // Special files must reach the descriptor's type check without blocking the worker on open.
 const inventoryReadFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+const gameAssetLock = 'assets.lock.json';
+const hostAssetLocks = ['loading-assets.json', 'host-media/assets.lock.json'] as const;
+export const publishAssetManifests = [gameAssetLock, ...hostAssetLocks] as const;
 
 async function readPublishLock(game: string): Promise<AssetsLock | null> {
-  const lockPath = join(game, 'assets.lock.json');
+  const lockPath = join(game, gameAssetLock);
   const file = await open(lockPath, inventoryReadFlags).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null;
     if (error.code === 'ELOOP') throw new Error('assets.lock.json must be a regular file');
@@ -60,7 +63,7 @@ export async function readPublishInventory(game: string, allowPrivateAudience = 
     throw error;
   });
   if (hostDir && !hostDir.isDirectory()) throw new Error('host-media must be a directory');
-  for (const path of ['loading-assets.json', ...(hostDir ? ['host-media/assets.lock.json'] : [])]) {
+  for (const path of hostAssetLocks) {
     const file = await open(join(game, path), inventoryReadFlags).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return null;
       if (error.code === 'ELOOP') throw new Error(`${path} must be a regular file`);
@@ -75,7 +78,7 @@ export async function readPublishInventory(game: string, allowPrivateAudience = 
       await file.close();
     }
     if (!lock) throw new Error(`${path} needs an assets.lock.json`);
-    restricted.push(...restrictedAssets(manifest, allowPrivateAudience));
+    restricted.push(...restrictedAssets(manifest, allowPrivateAudience && lock.audience !== 'public'));
     for (const entry of manifest.assets) {
       const prior = entries.find((item) => item.id === entry.id);
       if (prior && !isDeepStrictEqual(inventoryFacts(prior), inventoryFacts(entry)))

@@ -43,19 +43,13 @@ import { publishBuildHash } from '../../publish-build-hash.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
-import { readPublishInventory } from '../../publish-inventory.js';
+import { publishAssetManifests, readPublishInventory } from '../../publish-inventory.js';
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
-import { stageGameManifest } from '../../stage-game-manifest.js';
+import { stagePublishMetadata } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
-import {
-  assertForkBuildOutput,
-  assertRegularBuildFiles,
-  forkBuildRecipe,
-  hasForkMetadataFile,
-  readGamePackage,
-} from '../../fork-build.js';
+import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe, readGamePackage } from '../../fork-build.js';
 import {
   failedTestFiles,
   hostSaturated,
@@ -86,9 +80,7 @@ const ENV = {
 } as const;
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
-// The archive the daemon's hook uploads: dist/ plus the repository's own manifest, base design, achievements and
-// asset lock (the API's release rights check judges the build's a/ files against it).
-const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json', 'assets.lock.json'];
+const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json'];
 
 class RequestUncertain extends CommandError {}
 class RequestTimeout extends RequestUncertain {}
@@ -569,6 +561,7 @@ export const command: GmCommand = {
       ];
       const buildEnv: Record<string, string> = { NODE_ENV: 'production' };
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
+      const rightsSnapshot = join(scratch, 'asset-manifests');
       try {
         await stagePublishAssets(
           game,
@@ -579,6 +572,9 @@ export const command: GmCommand = {
           standalone ? undefined : await legacyBlobGrants(game),
           publishIndexCache,
         );
+        // Pin the checked manifests outside the build sandbox for release and card delivery.
+        mkdirSync(rightsSnapshot);
+        stagePublishMetadata(game, rightsSnapshot, publishAssetManifests, standalone);
         checks.push({ name: 'asset rights and files', result: 'passed' });
       } catch (error) {
         await failCheck('asset rights and files');
@@ -647,13 +643,8 @@ export const command: GmCommand = {
         validateForkOutput();
         productionHash = publishBuildHash(dist);
         cpSync(dist, productionSnapshot, { recursive: true, verbatimSymlinks: true });
-        for (const file of recipe ? ['assets.lock.json'] : FROM_REPO) {
-          const source = join(game, file);
-          if (standalone ? !hasForkMetadataFile(game, file, 'publish') : !existsSync(source)) continue;
-          mkdirSync(dirname(join(productionSnapshot, file)), { recursive: true });
-          if (file === 'manifest.json') stageGameManifest(source, join(productionSnapshot, file));
-          else cpSync(source, join(productionSnapshot, file), { verbatimSymlinks: true });
-        }
+        if (!recipe) stagePublishMetadata(game, productionSnapshot, FROM_REPO, standalone);
+        stagePublishMetadata(rightsSnapshot, productionSnapshot, publishAssetManifests, true);
         if (standalone) assertRegularBuildFiles(productionSnapshot, 'fork publish snapshots');
       } catch (error) {
         await failCheck('production snapshot');

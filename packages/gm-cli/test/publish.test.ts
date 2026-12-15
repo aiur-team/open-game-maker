@@ -1722,7 +1722,14 @@ it('publishes private assets when the listed game requires grants and has a priv
 
 it('publishes private host media when the listed game requires grants and refuses public host media', async () => {
   expectAssetLockRefusal(await publishListed(rightsShas.publicHost, true));
+  expectAssetLockRefusal(await publishListed(rightsShas.publicGameWithPrivateHost, true));
   expectPublished(await publishListed(rightsShas.privateHost, true));
+  const archive = join(tempDir('gm-publish-archive-'), 'upload.tgz');
+  writeFileSync(archive, requests.find((request) => request.url === '/internal/operator/games/blobs/builds')!.body);
+  for (const file of ['host-media/assets.lock.json', 'loading-assets.json']) {
+    const manifest = JSON.parse(execFileSync('tar', ['-xzOf', archive, `./${file}`], { encoding: 'utf8' }));
+    expect(manifest.assets[0]).toMatchObject({ id: restrictedAsset, rights: { redistribution: 'none' } });
+  }
 });
 
 it('confirms a newly landed build after the upload times out', async () => {
