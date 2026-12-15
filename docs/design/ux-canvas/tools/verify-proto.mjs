@@ -54,7 +54,7 @@ for (const b of flow) {
   }
   const calls = await page.$$eval('[onclick]', (els) => els.map((e) => e.getAttribute('onclick')));
   for (const c of calls) { const m = /location\.href\s*=\s*'([^']+?)(?:\.dc)?\.html'/.exec(c || ''); if (m) out.add(redirect(m[1])); }
-  const menuBoard = /menu-preview\.js/.test(fs.readFileSync(`${proj}/${b}.dc.html`, 'utf8'));
+  const menuBoard = /<script\b[^>]*\bdata-menu-preview\b/.test(fs.readFileSync(`${proj}/${b}.dc.html`, 'utf8'));
   if (menuBoard) {
     const more = page.locator('button[aria-label="More"]').first();
     if (await more.count()) {
