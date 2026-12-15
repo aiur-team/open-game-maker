@@ -53,6 +53,7 @@ export interface AppDeps {
     // Build chat: the relay starts only with a workspaces root; the progress poller only with a period.
     builderWorkspacesRoot?: string;
     chatPollMs?: number;
+    gameConversationEnabled?: boolean;
     commandPollMs?: number;
     // How long an open design Command waits for the player before its provisional default answers it.
     designDefaultMs: number;
@@ -82,6 +83,8 @@ export interface AppDeps {
   registry: Registry;
   // A daemon is keyed by the game it builds, so routes reach it through the game id on the job they hold.
   aiurClientForGame: (gameId: string) => Promise<AiurClient>;
+  /** Configured only for a verified ticketless answer transport. */
+  gameConversation?: import('../game-conversation/adapter.js').GameConversationAdapter;
   version: string;
   startedAtMs: number;
   log: (line: LogLine) => void;

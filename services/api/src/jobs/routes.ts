@@ -60,6 +60,7 @@ const routes = new Hono<ApiBindings>()
     if (!allowJobCreate(c.get('deps'), principal.userId)) throw new HttpError(429, 'rate_limited');
     const body = await parseBody(c, CreateJobRequest);
     if (body.kind === 'scope') throw new HttpError(403, 'scope_job_not_allowed');
+    if (body.idempotencyKey?.startsWith('chat:')) throw new HttpError(403, 'reserved_idempotency_key');
     const deps = c.get('deps');
     try {
       const bindReportCaptures =

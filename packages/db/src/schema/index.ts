@@ -46,3 +46,4 @@ export * from './game-health-events.js';
 export * from './fork-offers.js';
 export * from './play-snapshots.js';
 export * from './devices.js';
+export * from './game-conversation.js';
