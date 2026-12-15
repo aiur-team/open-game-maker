@@ -33,7 +33,7 @@ export type SoundRatings = Readonly<Record<string, SoundReview>>;
 
 type Props = {
   surface?: AssetBrowserSurface;
-  game?: { id: string; name: string; image?: string };
+  game?: { id: string; name: string; image?: string; comingSoonLogo?: boolean };
   query?: string;
   use?: 'all' | 'in-game';
   kinds?: readonly string[];

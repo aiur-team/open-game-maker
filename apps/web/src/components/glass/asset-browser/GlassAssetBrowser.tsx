@@ -113,7 +113,7 @@ export function GlassAssetBrowser({
     >
       {game && (
         <div className="asset-browser-context">
-          <span className="asset-browser-game">
+          <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
             {game.image && <img {...apiMediaProps(game.image)} alt="" />}
             <span>{game.name}</span>
           </span>
