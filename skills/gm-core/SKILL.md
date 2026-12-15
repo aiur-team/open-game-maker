@@ -26,8 +26,7 @@ Start from approved work: `gm context` lists what this game's earlier tickets go
 
 **A pack you cannot reach is a blocker, not a reason to drop a tier.** If `gm assets search` fails, the asset library is
 missing or unreadable, or a card's files will not load, stop asset work and tell the Executor (`Executor:` in the
-workpad) the path and the error. Never present procedural stand-ins, primitives or placeholders as options for a
-creator's choice; a choice shown with stand-ins is not a choice.
+workpad) the path and the error. Never present procedural stand-ins, primitives or placeholders as options for a creator's choice; a choice shown with stand-ins is not a choice.
 
 DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved UI: `prototypes/ogm-glass/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in `gm-build`.
 
