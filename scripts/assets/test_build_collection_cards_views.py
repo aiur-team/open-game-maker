@@ -99,9 +99,11 @@ class MergeCollectionTags(unittest.TestCase):
         for field in self.card.keys() - {'status', 'describe', 'provenance'}:
             self.assertEqual(updated[field], self.card[field], field)
         self.assertEqual(updated['provenance']['rights'], self.card['provenance']['rights'])
+        (self.pack / '1.0' / 'extracted' / 'wall.png').write_bytes(png(1, 1))
         rebuilt = bcc.card(self.pack / 'pack.json', self.rows, bcc.load_table(), updated)
         self.assertEqual(rebuilt['describe'], updated['describe'])
         self.assertEqual(rebuilt['status'], 'tagged')
+        self.assertEqual(rebuilt['collection_info']['counts']['sprite'], 2)
         self.assertEqual(merge_cards(self.root, self.rows, write=True), ([], {}))
         self.assertEqual(json.loads(self.path.read_text()), updated)
 
@@ -121,6 +123,15 @@ class MergeCollectionTags(unittest.TestCase):
         updated = json.loads(self.path.read_text())
         self.assertEqual(updated['describe']['description'], 'Confirmed description.')
         self.assertEqual(updated['provenance']['describe.description'], lock)
+
+    def test_smallscaleint_reader_registration_does_not_assign_a_set(self):
+        for pid in ('smallscaleint-2d-dinosaurs-pack-1', 'smallscaleint-2d-hd-zombie-city-tileset'):
+            with self.subTest(pack=pid):
+                pack = add_pack(self.root, pid, 'smallscaleint', 'smallscaleint-itch', {'tile.png': png(1, 1)})
+                card = bcc.card(pack / 'pack.json', {}, bcc.load_table(), None)
+                self.assertIn(pid, bcc.smallscaleint.PACKS)
+                self.assertNotIn('set', card['describe'])
+                self.assertNotIn('diorama', card.get('previews', {}))
 
     def test_normal_builder_ignores_merge_only_rows(self):
         manifest = self.pack / 'pack.json'

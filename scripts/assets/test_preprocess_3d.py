@@ -220,11 +220,8 @@ class Pipeline(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.families = self.root / "style-families.json"
         self.families.write_text(json.dumps(FAMILIES))
-        self.patch = mock.patch.object(pipe, "FAMILIES", self.families)
-        self.patch.start()
-        self.addCleanup(self.patch.stop)
-        glb_pack = self.pack("kenney-a", {"Models": {"Barrel.glb": b"glb"}})
-        self.assertIsNotNone(glb_pack)
+        self.enterContext(mock.patch.object(pipe, "FAMILIES", self.families))
+        self.pack("kenney-a", {"Models": {"Barrel.glb": b"glb"}})
         self.pack("kaykit-x", {"Models": {"FBX": {"Chest.fbx": b"fbx"}}})
 
     def pack(self, pack_id, tree):
@@ -397,7 +394,11 @@ class Pipeline(unittest.TestCase):
         self.assertEqual((card["kind"], card["subkind"]), ("anim", "humanoid"))
         self.assertEqual(card["anim"]["target_rig_id"], rig_id)
         self.assertEqual(card["anim"]["clips"][0]["canonical"], "run")
-        self.assertNotIn("geometry", pipe.carry_forward({"source": card["source"], "geometry": {}}, card))
+        original = pipe.build_card(model, style, analysis | {"triangles": 1}, "2026-11-05T00:00:00+00:00", 1.0)
+        self.assertNotIn("geometry", pipe.carry_forward(original, card))
+        for field in ("*", "kind", "subkind", "geometry.triangles", "rig.clips", "anim"):
+            locked = original | {"provenance": {field: {"by": "human", "locked": True}}}
+            self.assertEqual(pipe.carry_forward(locked, card), locked, field)
 
     def test_a_pack_inside_a_curated_set_records_its_set(self):
         model = self.models()["kaykit-x"]

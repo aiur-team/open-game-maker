@@ -40,17 +40,6 @@ class PixelDrops(unittest.TestCase):
         collection = json.loads((pack / 'collection.card.json').read_text())
         return {card['title']: card for card in pixel_drops.build_cards(pack / '1.0' / 'extracted', collection)}
 
-    def test_gothicvania_keeps_the_topdown_tiny_rpg_art_separate(self):
-        cards = self.cards('ansimuz-gothicvania-legacy', {
-            'Gothicvania/TinyRPG/Objects/chest.png': png(32, 32),
-            'Gothicvania/Cemetery/Objects/grave.png': png(32, 32),
-        })
-        views = {card['source']['files'][0]['path']: card['sprite']['drawn_view'] for card in cards.values()}
-        self.assertEqual(views, {
-            'Gothicvania/TinyRPG/Objects/chest.png': 'topdown',
-            'Gothicvania/Cemetery/Objects/grave.png': 'side',
-        })
-
     def test_frames_and_their_sheet_are_one_animation_card_with_the_sheet_as_primary(self):
         # Chierit ships each attack as numbered frames and again as one sheet; an agent needs one item, not 13.
         cards = self.cards('chierit-boss-demon-slime-free', {
@@ -77,6 +66,17 @@ class PixelDrops(unittest.TestCase):
         self.assertEqual((card['kind'], card['subkind']), ('ui', 'icon'))
         self.assertEqual(card['image']['width_px'], 64)
         self.assertEqual(len(card['source']['files']), 3)
+
+    def test_gothicvania_keeps_the_topdown_tiny_rpg_art_separate(self):
+        cards = self.cards('ansimuz-gothicvania-legacy', {
+            'Gothicvania/TinyRPG/Objects/chest.png': png(32, 32),
+            'Gothicvania/Cemetery/Objects/grave.png': png(32, 32),
+        })
+        views = {card['source']['files'][0]['path']: card['sprite']['drawn_view'] for card in cards.values()}
+        self.assertEqual(views, {
+            'Gothicvania/TinyRPG/Objects/chest.png': 'topdown',
+            'Gothicvania/Cemetery/Objects/grave.png': 'side',
+        })
 
     def test_numbered_files_that_are_not_animation_frames_stay_separate_items(self):
         # Same-size avatars and full effect sheets share a number pattern with frames but are different items.

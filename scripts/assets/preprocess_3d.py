@@ -245,6 +245,7 @@ def build_card(model: kaykit.Model, style: three_d.StyleEntry, analysis: dict, g
 # Top-level keys this pipeline measures and therefore owns on every run.
 OWNED = ("schema", "vocab", "id", "card_type", "status", "title", "collection", "source", "previews",
          "kind", "subkind", "rig", "anim", "geometry", "describe", "provenance")
+KIND_FIELDS = {"*", "kind", "subkind", "geometry", "rig", "anim"}
 TIER_FLAG = "oversized-for-mobile"
 
 
@@ -255,8 +256,13 @@ def carry_forward(old: dict, new: dict) -> dict:
     name tags) that a 3D run over the same pack must not throw away. The source `content_hash` is
     the cache key the schema already defines for exactly this, so nothing is carried when the bytes
     moved. Fields this pipeline measures always win, and curation flags survive except the tier flag
-    it decides.
+    it decides. Keep the old card when a kind change would invalidate locked fields.
     """
+    if old.get("kind") != new.get("kind") and any(
+        entry.get("locked") and path.partition(".")[0] in KIND_FIELDS
+        for path, entry in old.get("provenance", {}).items()
+    ):
+        return old
     if old.get("source", {}).get("content_hash") != new.get("source", {}).get("content_hash"):
         return new
     merged = {key: value for key, value in json.loads(json.dumps(old)).items() if key not in OWNED}

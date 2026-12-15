@@ -148,14 +148,16 @@ class Reader(unittest.TestCase):
 
     def test_supported_packs_have_one_of_the_three_worlds(self):
         self.assertEqual(len(ssi.PACKS), len(set(ssi.PACKS)))
-        for pack, world in (
-            ('smallscaleint-2d-dinosaurs-pack-1', 'creatures'),
-            ('smallscaleint-2d-hd-zombie-city-tileset', 'modern-zombie'),
-            ('smallscaleint-character-creator-modern', 'modern-zombie'),
-        ):
+        self.assertIn('smallscaleint-character-creator-modern', ssi.PACKS)
+        self.assertEqual(ssi.world_for('smallscaleint-character-creator-modern'), 'modern-zombie')
+        self.assertEqual({ssi.world_for(pack) for pack in ssi.SET_PACKS}, {"fantasy", "modern-zombie", "creatures"})
+
+    def test_new_card_readers_leave_undecided_set_membership_alone(self):
+        for pack in ('smallscaleint-2d-dinosaurs-pack-1', 'smallscaleint-2d-hd-zombie-city-tileset'):
             self.assertIn(pack, ssi.PACKS)
-            self.assertEqual(ssi.world_for(pack), world)
-        self.assertEqual({ssi.world_for(pack) for pack in ssi.PACKS}, {"fantasy", "modern-zombie", "creatures"})
+            card = collection(pack)
+            card["describe"] = {}
+            self.assertEqual(ssi.decorate_collection(card, pack)["describe"], {})
 
     def test_character_actions_use_measured_sheet_order_and_merge_shadow_variants(self):
         for action, frames in (("Attack", 2), ("Idle", 1)):

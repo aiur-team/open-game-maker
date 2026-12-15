@@ -30,11 +30,12 @@ import limezu_layout
 import limezu_source_cards
 from collection_views import collection_view
 from collection_describe import MERGE_TOOL, describe_from_row, status_for
+from sonniss_rights import PACK_RIGHTS_REF, sonniss_pack_basis
 import tinyrpg_layout
 import ansimuz_fx
 import caseportman_sfx
 import pixel_drops
-from sonniss_rights import PACK_RIGHTS_REF, sonniss_pack_basis
+
 REPO = Path(__file__).resolve().parents[2]
 TAGS = Path(__file__).parent / "data" / "collection_tags.jsonl"
 LICENSES_JSON = REPO / "packages" / "asset-cards" / "data" / "licenses.json"
@@ -266,8 +267,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
         preserve_backfill = (same_licence and old.get("id") == f"t1:{pid}@{ver}" and any(
             entry.get("tool") == MERGE_TOOL for entry in old["provenance"].values()))
         t = None  # Intake backfill rows are applied only by merge_collection_tags.py.
-    keep_old = old is not None and t is None and (
-        preserve_backfill or not old["provenance"]["*"].get("tool", "").startswith("build_collection_cards"))
+    keep_old = old is not None and t is None and not old["provenance"]["*"].get("tool", "").startswith("build_collection_cards")
     confirmation = next((b for b in basis if b.get('type') == 'license' and b.get('confirmed_by')), None)
     confirmation_note = (f", confirmed {confirmation['date']}" + ('' if row.get('confirmed') else ' (prior collection)')) if confirmation else ', unconfirmed'
     prov = {"*": {"by": "code", "tool": TOOL, "at": NOW, "input": "pack.json + extracted file extensions"},
@@ -282,7 +282,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             describe = describe_from_row(t)
             prov["describe"] = {"by": "model", "model": t.get("model", "claude-opus-5-5"), "tool": "gm-tag-collection@0.1", "at": NOW, "confidence": 0.7,
                                 "input": "pack title, top folders and filename words; no images seen"}
-        elif intake_credit_confirmed:
+        elif preserve_backfill or intake_credit_confirmed:
             # Intake's tags may only exist on the prior card. Keep them while updating file counts.
             describe = copy.deepcopy(old.get("describe", {}))
             prov.update({key: entry for key, entry in old["provenance"].items()
@@ -496,7 +496,7 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
         r["item_cards"] += len(items.get(pid, []))
         if pid in items:
             smallscaleint.write_cards(cc.parent, items[pid], dry_run)
-            if pid in smallscaleint.PACKS:
+            if pid in smallscaleint.SET_PACKS:
                 sheet_collections[pid], sheet_cards[pid] = c, items[pid]
         if cc.exists() and json.loads(cc.read_text()) == c:
             r["unchanged"] += 1
@@ -507,7 +507,7 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
     installed_smallscaleint = {
         path.parent.name
         for path in (root / "packs").glob("*/pack.json")
-        if path.parent.name in smallscaleint.PACKS
+        if path.parent.name in smallscaleint.SET_PACKS
     }
     if sheet_cards and set(sheet_cards) == installed_smallscaleint and not dry_run:
         smallscaleint.write_contact_sheets(root, sheet_collections, sheet_cards)

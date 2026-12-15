@@ -63,9 +63,11 @@ MODERN = {
     "smallscaleint-2d-hd-zombie-interior-tiles", "smallscaleint-2d-hd-zombie-pack-1",
     "smallscaleint-2d-hd-zombie-rural-tileset", "smallscaleint-2d-zombie-pack-2-top-down",
     "smallscaleint-free-character-16-bit-thug-outlined", "smallscaleint-free-character-hd-survivor-w-bike",
-    "smallscaleint-2d-hd-zombie-city-tileset", "smallscaleint-character-creator-modern",
+    "smallscaleint-character-creator-modern",
 }
-CREATURES = {"smallscaleint-2d-animals-mega-pack-1", "smallscaleint-2d-dinosaurs-pack-1"}
+CREATURES = {"smallscaleint-2d-animals-mega-pack-1"}
+# These two packs use the same reader, with compatibility still tracked in #2426.
+SET_PACKS = set(PACKS) - {"smallscaleint-2d-dinosaurs-pack-1", "smallscaleint-2d-hd-zombie-city-tileset"}
 def world_for(pack_id: str) -> str:
     if pack_id in CREATURES:
         return "creatures"
@@ -74,7 +76,7 @@ def world_for(pack_id: str) -> str:
 
 def decorate_collection(card: dict, pack_id: str, pack_dir: Path | None = None) -> dict:
     """Add the canonical set, world, and local illustration references to one collection card."""
-    if pack_id not in PACKS:
+    if pack_id not in SET_PACKS:
         return card
     if card["describe"].get("style_family") == "isometric-2d":
         card["describe"].pop("style_family")

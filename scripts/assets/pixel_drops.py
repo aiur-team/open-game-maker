@@ -57,15 +57,15 @@ PACKS = {
     'untiedgames-super-pixel-effects-gigapack-free': ('none', 'fx'),
     'bdragon1727-1050-rpg-effects-free': ('none', 'fx'),
     'pixelboy-ninja-adventure': ('topdown', 'prop'),
+    'ansimuz-gothicvania-legacy': ('side', 'prop'),
+    'hattap-ufo-asset-pack': ('side', 'character'),
+    'pixelfrog-tiny-swords-enemy': ('topdown', 'character'),
     'pixelfrog-tiny-swords': ('three-quarter', 'prop'),
     '0x72-dungeontileset-ii': ('three-quarter', 'prop'),
     'clockworkraven-raven-fantasy-icons-free': ('none', 'icon'),
     'chierit-boss-minotaur-free': ('side', 'character'),
     'chierit-boss-demon-slime-free': ('side', 'character'),
     'maxparata-monogon-isometric-dungeon-sample': ('iso', 'prop'),
-    'ansimuz-gothicvania-legacy': ('side', 'prop'),
-    'hattap-ufo-asset-pack': ('side', 'character'),
-    'pixelfrog-tiny-swords-enemy': ('topdown', 'character'),
 }
 
 # Kenney 2D: judgment per pack (pack name and folders, store previews where the name was unclear, 2026-12-11).
@@ -245,10 +245,7 @@ def build_cards(root: Path, collection: dict) -> list[dict]:
         others = sorted({path for path, _ in members} - {primary}, key=lambda path: path.relative_to(root).as_posix())
         files = [source(root, primary, True), *(source(root, path) for path in others)]
         subkind = subkind_of(rel_words, default_subkind)
-        item_view = view
-        if pack_id == 'ansimuz-gothicvania-legacy' and 'TinyRPG' in primary.relative_to(root).parts:
-            item_view = 'topdown'
-        sprite = {'drawn_view': item_view}
+        sprite = {'drawn_view': view}
         if animation:
             sprite['animations'] = [animation]
         title = re.sub(r'[_\-]+', ' ', name).strip() or ident
@@ -256,6 +253,8 @@ def build_cards(root: Path, collection: dict) -> list[dict]:
         if owner and words(owner[0]).strip() not in words(name):
             title = f"{re.sub(r'[_-]+', ' ', owner[0]).strip()} {title}"
         objects = objects_of(title) or [default_subkind]
+        if pack_id == 'ansimuz-gothicvania-legacy' and 'TinyRPG' in primary.relative_to(root).parts:
+            sprite['drawn_view'] = 'topdown'
         cards.append({'schema': collection['schema'], 'vocab': collection['vocab'],
                       'id': f'{pack}/{ident}@{version}', 'card_type': 'asset', 'status': 'measured',
                       'title': title, 'kind': 'ui' if subkind in UI_SUBKINDS else 'sprite', 'subkind': subkind,
