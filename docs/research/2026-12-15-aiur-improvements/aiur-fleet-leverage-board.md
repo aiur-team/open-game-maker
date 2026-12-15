@@ -1,4 +1,4 @@
-> Source: login kevinweaver2 · artifact "aiur fleet · leverage board" · https://claude.ai/artifact/XKSbDfmSj7PPUcgfAc2rYK · last version 2026-07-24 05:34:18 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login A · artifact "aiur fleet · leverage board" · https://claude.ai/artifact/XKSbDfmSj7PPUcgfAc2rYK · last version 2026-07-24 05:34:18 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 *aiur fleet · leverage synthesis · verified against HEAD*
 

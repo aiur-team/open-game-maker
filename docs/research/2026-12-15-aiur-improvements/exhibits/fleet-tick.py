@@ -67,13 +67,13 @@ def load15():
 
 def gate(threshold):
     """gate.sh's checks with the load threshold as a parameter. Returns (ok, reason)."""
-    c = "/sys/fs/cgroup/user.slice/user-1001.slice/user@1001.service/ogm.slice/ogm-games.slice"
+    c = "/sys/fs/cgroup/user.slice/user-<uid>.slice/user@<uid>.service/ogm.slice/ogm-games.slice"
     anon = int(re.search(r"^anon (\d+)", open(f"{c}/memory.stat").read(), re.M).group(1)) // 1048576
     full = float(re.search(r"full avg10=([\d.]+)", open(f"{c}/memory.pressure").read()).group(1))
     avail = int(re.search(r"MemAvailable:\s+(\d+)", open("/proc/meminfo").read()).group(1)) // 1024
     l15 = load15()
-    z = sh(["systemctl", "is-active", "zomboid"]).stdout.strip()
-    why = f"anon={anon}M full={full} avail={avail}M load15={l15} gate={threshold} zomboid={z}"
+    z = sh(["systemctl", "is-active", "game-server"]).stdout.strip()
+    why = f"anon={anon}M full={full} avail={avail}M load15={l15} gate={threshold} game_server={z}"
     return (anon < 9216 and full < 2 and avail >= 8192 and l15 < threshold and z == "active"), why
 
 

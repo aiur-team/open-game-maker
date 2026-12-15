@@ -1,4 +1,4 @@
-> Source: login its.everdred · artifact "Aiur multi-repo and multi-machine: context for a voice scoping session" · https://claude.ai/artifact/MGYa8hat6WJRGu3wgJiG6G · last version 2026-12-02. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login B · artifact "Aiur multi-repo and multi-machine: context for a voice scoping session" · https://claude.ai/artifact/MGYa8hat6WJRGu3wgJiG6G · last version 2026-12-02. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 <!-- Tab: Tab 1 (the doc's only tab) -->
 
@@ -231,7 +231,7 @@ Ask questions 1 to 6 first, because they settle state and priority. Each suggest
     - How are delegated tickets and their waiting state shown?
     - Are totals counted across machines, and how is an unknown share marked?
 16. **Can Kevin act from the combined view?** Which actions work across machines: pause, change a limit, answer a Decision, talk to an Executor? Where do Executor chats appear?
-17. **How does sign-in work?** The page on aiur.dev reads each daemon directly. Does Kevin sign in once, or once per machine? Is tailnet-only still fine for the phone?
+17. **How does sign-in work?** The page on aiur.dev reads each daemon directly. Does Kevin sign in once, or once per machine? Is private-network-only still fine for the phone?
 
 **Scope**
 

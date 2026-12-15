@@ -27,7 +27,7 @@ HOME = os.path.expanduser('~')
 EXE = f'{HOME}/.aiur/repo/its-everdred/open-game-maker-2000/executor'
 DONE = f'{EXE}/unstick.done'
 LOG = f'{HOME}/.local/state/ogm/unstick.log'
-REPLIES = '/tmp/claude-1001/-home-orangekid-games-open-game-maker-2000/40d2abe5-45a7-495a-93b5-3fd7c6705d68/scratchpad/aiur-replies.md'
+REPLIES = '<scratchpad>/aiur-replies.md'
 LEDGER = f'{HOME}/games/open-game-maker-2000/scripts/meta/ticket-ledger.py'
 REPOS = {  # repo -> (short, checkout that aiur-main runs from)
     'its-everdred/open-game-maker': ('core', f'{HOME}/games/open-game-maker-2000'),

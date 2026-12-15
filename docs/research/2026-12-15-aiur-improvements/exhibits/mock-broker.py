@@ -9,9 +9,9 @@ import base64, glob, json, os, re, subprocess, sys, time, urllib.request, dateti
 
 E = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(E, 'mock-broker.log')
-WS = '/home/orangekid/.aiur/w/its-everdred/*/*'
-WS_EXTRA = ['/home/orangekid/games/open-game-maker-2000']  # Executor mocks (2026-12-08: a bake-off request sat unseen 600 s)
-PACKS = '/home/orangekid/games/open-game-maker-2000/assets-local/packs'
+WS = '~/.aiur/w/its-everdred/*/*'
+WS_EXTRA = ['~/games/open-game-maker-2000']  # Executor mocks (2026-12-08: a bake-off request sat unseen 600 s)
+PACKS = '~/games/open-game-maker-2000/assets-local/packs'
 MODEL = 'google/gemini-3.1-flash-image'
 MODELS = {'google/gemini-3.1-flash-image', 'google/gemini-3-pro-image', 'google/gemini-nano-banana-2.1', 'google/gemini-nano-banana-3'}
 # Kevin 2026-12-08: bake off Nano Banana 3 against Codex in every image mock; ~$0.05 each, capped per day.
@@ -24,7 +24,7 @@ def log(m):
     open(LOG, 'a').write(datetime.datetime.now(datetime.timezone.utc).strftime('%FT%TZ ') + m + '\n')
 
 def key():
-    for l in open('/home/orangekid/.aiur/.env'):
+    for l in open('~/.aiur/.env'):
         m = re.match(r'\s*(?:export\s+)?OPENROUTER_API_KEY\s*=\s*"?([^"\n]*)"?', l)
         if m: return m[1]
 
@@ -78,7 +78,7 @@ def used_today():
     d = datetime.datetime.now(datetime.timezone.utc).strftime('%F')
     return sum(1 for l in open(LOG) if l.startswith(d) and ' ok ' in l) if os.path.exists(LOG) else 0
 
-CODEX_HOME = '/home/orangekid/.aiur/accounts/codex/gamebuilder'
+CODEX_HOME = '~/.aiur/accounts/codex/gamebuilder'
 SIZES = {'9:16': '1024x1536', '2:3': '1024x1536', '16:9': '1536x1024', '3:2': '1536x1024', '1:1': '1024x1024'}
 
 IMAGE_MODEL = os.path.expanduser('~/.config/ogm/image-model.json')  # one setting for every Codex image path (Kevin 2026-12-14)
@@ -113,7 +113,7 @@ def generate(req, refs):
               + req.get('aspect', '9:16') + ' (' + SIZES.get(req.get('aspect', '9:16'), '1024x1536') + '). Use your native image '
               'generation tool to make ONE image: the game screen only, no text outside the game UI, no watermark.')
     im = image_model()
-    cmd = ['/home/orangekid/.nvm/versions/node/v24.14.0/bin/codex', 'exec', '--skip-git-repo-check', '--json', '-c', 'features.image_generation=true',
+    cmd = ['~/.nvm/versions/node/v24.14.0/bin/codex', 'exec', '--skip-git-repo-check', '--json', '-c', 'features.image_generation=true',
            '-m', im['model'], '-c', 'model_reasoning_effort="%s"' % im['effort'], '-c', 'web_search="disabled"']
     for r in refs[:8]: cmd += ['--image', r]
     cmd += ['-']
@@ -146,7 +146,7 @@ def generate_openrouter(req, refs):
 VOICE_CHARS_PER_DAY = 4000
 
 def eleven_key():
-    for l in open('/home/orangekid/.aiur/.env'):
+    for l in open('~/.aiur/.env'):
         m = re.match(r'\s*(?:export\s+)?ELEVENLABS_API_KEY\s*=\s*"?([^"\n]*)"?', l)
         if m: return m[1]
 

@@ -1,4 +1,4 @@
-> Source: login kevinweaver2 · artifact "Aiur as a library of factory components: research review" · https://claude.ai/artifact/84TqP8EUyBVzMDmvM9hc7U · last version 2026-12-15T12:17:12Z. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login A · artifact "Aiur as a library of factory components: research review" · https://claude.ai/artifact/84TqP8EUyBVzMDmvM9hc7U · last version 2026-12-15T12:17:12Z. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 # Aiur as a library of factory components: research review
 

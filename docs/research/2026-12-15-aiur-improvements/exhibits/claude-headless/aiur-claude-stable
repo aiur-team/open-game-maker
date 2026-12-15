@@ -2,14 +2,14 @@
 # aiur claude backend command (2026-11-22). Claude Code's npm self-update reinstalls the global package every few
 # minutes; for ~18 s `claude` is missing from PATH and aiur-claude's startup `which claude` exits 1 ("Install Claude
 # Code ... claude auth"). Give it a hard link to the last complete claude.exe, which npm's reinstall cannot remove.
-D=/home/orangekid/.aiur/repo/its-everdred/open-game-maker-2000/executor/claude-headless/stable
-SRC=/home/orangekid/.nvm/versions/node/v24.14.0/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe
+D=~/.aiur/repo/its-everdred/open-game-maker-2000/executor/claude-headless/stable
+SRC=~/.nvm/versions/node/v24.14.0/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe
 mkdir -p "$D"
 # Refresh only from a file npm finished writing at least 2 min ago (it extracts claude.exe in place over ~20 s).
 if [ -x "$SRC" ] && ! [ "$SRC" -ef "$D/claude" ] && [ -n "$(find "$SRC" -mmin +2 2>/dev/null)" ]; then
   ln -f "$SRC" "$D/claude.$$" 2>/dev/null && mv -f "$D/claude.$$" "$D/claude"
 fi
-[ -x "$D/claude" ] && PATH=/home/orangekid/.aiur/repo/its-everdred/open-game-maker-2000/executor/claude-headless/stable-shim:$PATH  # shim adds --setting-sources/--strict-mcp-config
+[ -x "$D/claude" ] && PATH=~/.aiur/repo/its-everdred/open-game-maker-2000/executor/claude-headless/stable-shim:$PATH  # shim adds --setting-sources/--strict-mcp-config
 DISABLE_AUTOUPDATER=1
 export PATH DISABLE_AUTOUPDATER
-exec /home/orangekid/.nvm/versions/node/v24.14.0/bin/aiur-claude "$@"
+exec ~/.nvm/versions/node/v24.14.0/bin/aiur-claude "$@"

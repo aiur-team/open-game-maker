@@ -167,7 +167,7 @@ effort `medium` from its `config.toml`). Settings are `approval_policy: never`, 
 |---|---|---|
 | `~/.aiur/workspaces`, `~/.aiur/w`, `~/.local/share/pnpm/store`, `/tmp` | yes | yes |
 | `assets-local/{sets,experiments,review}` | yes | yes |
-| `/run/user/1001/ogm-verify` | yes | yes |
+| `/run/user/<uid>/ogm-verify` | yes | yes |
 | `~/ogm-stack/apps/web/node_modules/.vite-temp` | yes | no |
 | `~/.aiur/accounts/codex/gamebuilder` | yes | no |
 | `~/.local/share/ogm/data/blobs` | yes | no |
@@ -187,7 +187,7 @@ What follows for a hand-run Codex worker:
   which is why core workers can install. But og after_create swallows install failures, `ws-deps-fresh.sh` and
   `gm-latest-shim.sh` both no-op without `node_modules`, and the shared asset paths are read-only. So the recipe
   installs on the host whenever `pnpm-lock.yaml` exists and `node_modules` does not.
-- **`/run/user/1001/ogm-verify`** holds the `gm` verify slot locks (`slot-0.lock`, `slot-1.lock`; gm-cli
+- **`/run/user/<uid>/ogm-verify`** holds the `gm` verify slot locks (`slot-0.lock`, `slot-1.lock`; gm-cli
   `src/commands/design/parity.ts:110-119`). It sits on a tmpfs: after a reboot it is gone until something recreates
   it, so the recipe runs `mkdir -p` on it.
 - **Not reproduced by hand**:

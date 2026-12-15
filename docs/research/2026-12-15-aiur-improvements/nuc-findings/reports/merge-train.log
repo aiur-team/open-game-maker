@@ -32,7 +32,7 @@ I stopped at the 4-hour mark. At 00:29Z the account also hit GitHub's API rate l
 - **Runs in progress:** #2983 (pinned navigation over scrolling content), #2991 (handheld joins rooms with its device grant), #2981 (external resources list), #2998 (images on the strongest model) and #3008 (town bake and cached art). They merge on green.
 - **#2982 (game menu actions):** CI is green but it now conflicts with main. The PC needs to rebase it.
 - **#3004 (QA test games hidden from others' lists):** now conflicts. I didn't send ticket #2950 back before the rate limit hit, so it needs a rework.
-- **#3014 (QA opens the tailnet preview):** red on several jobs, including its PR-body check, which looks like its own problem. It's an Executor PR.
+- **#3014 (QA opens the private preview):** red on several jobs, including its PR-body check, which looks like its own problem. It's an Executor PR.
 - **#3029 (workspace job timeout raised to 60 minutes):** red because its run tested old main. It needs a close/reopen once its test merge includes the fix.
 - **#3032 (stop review play checks opening prod as the viewer):** new, not started.
 - **Conflicting, with tickets already sent back:** #2914, #2770, #2763 and #2755.

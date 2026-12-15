@@ -1,4 +1,4 @@
-> Source: login kevinweaver2 · artifact "Aiur Quota-Waste Analysis" · https://claude.ai/artifact/QZ9H15EKfNt8JXbXc8MKvF · last version 2026-07-15 00:13:09 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login A · artifact "Aiur Quota-Waste Analysis" · https://claude.ai/artifact/QZ9H15EKfNt8JXbXc8MKvF · last version 2026-07-15 00:13:09 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 EMPIRICAL FLEET ANALYSIS · CODEX SESSION LOGS
 

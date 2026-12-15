@@ -1,8 +1,8 @@
-> Source: login kevinweaver2 · artifact "Aiur + OGM: dashboard, app UI and build queues" · https://claude.ai/artifact/JrE7mq8B8eqtGwkah4MBic · last version 2026-12-04T05:58:38Z. Converted from the artifact (Claude Design canvas) to Markdown on 2026-12-15: the aiur pages only. Screens are templated design mocks, so `{{…}}` placeholders stand for live data; visual layout is not reproduced.
+> Source: login A · artifact "Aiur + OGM: dashboard, app UI and build queues" · https://claude.ai/artifact/JrE7mq8B8eqtGwkah4MBic · last version 2026-12-04T05:58:38Z. Converted from the artifact (Claude Design canvas) to Markdown on 2026-12-15: the aiur pages only. Screens are templated design mocks, so `{{…}}` placeholders stand for live data; visual layout is not reproduced.
 
 # aiur dashboard (design canvas, consolidated 2026-12-02, combined with OGM 2026-12-04)
 
-This is the newest design for the aiur dashboard. It is a design prototype, not the running dashboard: no screen connects to a daemon. The canvas also holds the OGM app pages (16 OGM pages, not converted here) and both build queues. It supersedes the its.everdred canvases "aiur: all pages (consolidated 2026-12-02)" (https://claude.ai/artifact/349EpzR8aCC81EXMGexAy7), "Aiur Dashboard" (https://claude.ai/artifact/DUDFw4Vea9PSF9aTw44oBH) and "aiur dashboard — Workflows, review policy, gateways (2026-11-30)" (https://claude.ai/artifact/CTpk1cvxjSWhWhX359gijL).
+This is the newest design for the aiur dashboard. It is a design prototype, not the running dashboard: no screen connects to a daemon. The canvas also holds the OGM app pages (16 OGM pages, not converted here) and both build queues. It supersedes the login B canvases "aiur: all pages (consolidated 2026-12-02)" (https://claude.ai/artifact/349EpzR8aCC81EXMGexAy7), "Aiur Dashboard" (https://claude.ai/artifact/DUDFw4Vea9PSF9aTw44oBH) and "aiur dashboard — Workflows, review policy, gateways (2026-11-30)" (https://claude.ai/artifact/CTpk1cvxjSWhWhX359gijL).
 
 Design system: "Aiur" (https://claude.ai/artifact/LEeeCtv9o1hrgQST6Q2G5g), copied into the canvas 2026-12-02.
 

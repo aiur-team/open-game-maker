@@ -36,7 +36,7 @@ Cross-repo features use the same slug in both daemons and show as one card on th
 **New tickets**
 - Core #2976: the `gm-qa-multiplayer` skill. Playwright drives two browser contexts signed in as two fixed QA accounts, plays a scripted match with assertions, and records a side-by-side clip.
 - Open-Games #1910: Goblin Cellar natural standing walls in every wall set, using your 12-12 and 12-13 words. It notes that PR #1891 restored walls but no round reached you.
-- Open-Games #1528 extended rather than duplicated. It now covers a two-account match on both the tailnet preview and prod, and fixing whatever fails. I lifted its regression hold and pause: the conditions on it were met when Open-Games #1854 closed on 12-13.
+- Open-Games #1528 extended rather than duplicated. It now covers a two-account match on both the private preview and prod, and fixing whatever fails. I lifted its regression hold and pause: the conditions on it were met when Open-Games #1854 closed on 12-13.
 
 **Queue order read back from `aiur-main queue show`**
 - Core: play-blockers > qa-clutter > blobs-online > launch-new-game > launch-chats > asset-catalogue > design-pages > app-ui-polish > launch-energy > launch-site > qa-ops > code-splits > external-games > handheld > editor-maps > skills-tooling > art-pipeline > then the old lists.

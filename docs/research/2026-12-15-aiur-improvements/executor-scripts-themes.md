@@ -24,7 +24,7 @@ aiur reference: `~/.aiur/ogm-release-src` at f27f959aa6 (main, 2026-12-13). That
   - `ship-on-green.sh` (timer)
   - `catalog-on-ask.sh` (timer)
   - `gh-app-token.sh` (timer)
-- **Held by Kevin.** These sit behind the runtime drop-in `zz-kevin-hold.conf` (`ConditionPathExists=!/run/user/1001/ogm-kevin-hold`). All stopped at 12:15Z today:
+- **Held by Kevin.** These sit behind the runtime drop-in `zz-kevin-hold.conf` (`ConditionPathExists=!/run/user/<uid>/ogm-kevin-hold`). All stopped at 12:15Z today:
   - `host-steps.sh`
   - `auto-update.sh`
   - `og-dispatch-watchdog.sh`
@@ -68,7 +68,7 @@ aiur reference: `~/.aiur/ogm-release-src` at f27f959aa6 (main, 2026-12-13). That
 | `codex-reconcile.sh` | A minimal state machine. Verdicts: RUNNING, STALE (log idle 90 min), HELD, DONE, MERGE, WAIT, RED, REWORK, CONTINUE (exited with a draft), RESTART (exited with no PR), ERROR (second no-progress restart). Every resume goes through the launcher, so the usage gate always applies. |
 | `prepare-workspace.sh` | Reproduces aiur's `after_create` / `before_run` hooks and env (`hooks.ex:364-402`). Fast-forward-only branch sync. Host `pnpm install` when `node_modules` is missing. |
 | `codex-driver/codex-usage.sh` | Account-wide Codex meter: reads both the NUC's and the PC's rollouts, and the highest reading in the window wins. Notes when prepaid credits are being spent. |
-| `scratch/pc-codex-task.sh`, `pcfill{,2,3}.sh` | **Remote host.** Runs on the PC over ssh: bare-cache clones, `setsid nohup`, pid/exit files. **Fleet control.** Keeps N live, reconciling the live set from pid and exit files. **Game guard.** Pauses while a Wine/Proton game runs. **Breaker.** 3 crashes under 180 s pause launches for 15 min. **Usage.** Exits with markers USAGE92 / USAGEKILL / OUTOFWORK / REACHED12 so the waking agent acts. |
+| `scratch/pc-codex-task.sh`, `pcfill{,2,3}.sh` | **Remote host.** Runs on the PC over ssh: bare-cache clones, `setsid nohup`, pid/exit files. **Fleet control.** Keeps N live, reconciling the live set from pid and exit files. **Game guard.** Pauses while a game runs. **Breaker.** 3 crashes under 180 s pause launches for 15 min. **Usage.** Exits with markers USAGE92 / USAGEKILL / OUTOFWORK / REACHED12 so the waking agent acts. |
 | `scratch/fleet-tick.py` (timer, 10 min) | **Load gate.** At 15-min load above 95 it stops the newest worker and requeues it at the front. **Exit triage.** Exits with no push, two failed runs in a row, and rollouts idle 30 min go to the inbox. **CI flip.** Moves a ticket to `agent:ci-wait` when GitHub reports a new mergeable head. **Launches.** Launches from a queue file. |
 | `mock-broker.py` | **Brokered model calls for sandboxed workers.** Workers can't hold keys (bwrap `--clearenv`), so they drop `.gm-mock/requests/<id>.json`; the host runs `codex exec --json -c features.image_generation=true` (timeout 900 s) or `claude -p --output-format json --allowedTools Read` under the second login. **Retries.** Retries while the claude binary is missing. **Records.** Cost, tokens and the Codex week % per call. **Caps.** A daily cap. **Policy.** Pack-rights policy on references. |
 

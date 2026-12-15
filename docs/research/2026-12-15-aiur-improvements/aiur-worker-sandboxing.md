@@ -1,4 +1,4 @@
-> Source: login its.everdred · artifact "Aiur Worker Sandboxing" · https://claude.ai/artifact/AWgXYERvg6nTw3ECXtFxUD · last version 2026-11-16 13:48:09 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login B · artifact "Aiur Worker Sandboxing" · https://claude.ai/artifact/AWgXYERvg6nTw3ECXtFxUD · last version 2026-11-16 13:48:09 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 **AIUR** / RESEARCH SPIKE — 2026-11-16 · main f8d0b7d5f
 
@@ -133,7 +133,7 @@ Worth keeping:
 
 - bubblewrap 0.12 is installed and unprivileged user namespaces are on.
 - `dev.tty.legacy_tiocsti = 0`, so tty keystroke injection is already off.
-- `/dev/kvm` is accessible to orangekid through an ACL, so microVMs are possible.
+- `/dev/kvm` is accessible to the host user through an ACL, so microVMs are possible.
 - Docker 26 is installed; Podman is not.
 - 12 cores and 31 GB, with up to 16 concurrent agents.
 - Codex CLI 0.169.

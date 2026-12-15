@@ -1,4 +1,4 @@
-> Source: login kevinweaver2 · artifact "Aiur Fleet Autopilot" · https://claude.ai/artifact/F1dvhtRbJct557irvoEArs · last version 2026-11-29 07:09:32 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login A · artifact "Aiur Fleet Autopilot" · https://claude.ai/artifact/F1dvhtRbJct557irvoEArs · last version 2026-11-29 07:09:32 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 ARCHITECTURE RECOMMENDATION · FOR KEVIN · 2026-11-29
 

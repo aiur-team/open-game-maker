@@ -1,4 +1,4 @@
-> Source: login kevinweaver2 · artifact "aiur run · resource analytics" · https://claude.ai/artifact/HdLLDUjpsfueZiwJD3WHNK · last version 2026-07-10 05:25:57 UTC (version 1783661157-9634). Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login A · artifact "aiur run · resource analytics" · https://claude.ai/artifact/HdLLDUjpsfueZiwJD3WHNK · last version 2026-07-10 05:25:57 UTC (version 1783661157-9634). Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 AIUR DOGFOOD RUN · PHASE PROFILING
 

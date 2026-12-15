@@ -1,4 +1,4 @@
-> Source: login kevinweaver2 · artifact "Where the GitHub budget goes" · https://claude.ai/artifact/B3qKuoN9BoS8Lths3RAjkA · last version 2026-08-22T15:53:38Z. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login A · artifact "Where the GitHub budget goes" · https://claude.ai/artifact/B3qKuoN9BoS8Lths3RAjkA · last version 2026-08-22T15:53:38Z. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 aiur-team/aiur · GitHub rate-limit audit
 
@@ -23,7 +23,7 @@ App installation token, minted from a JWT
 
 4,332 admissions/hr — **96.1%** of everything the broker admits. 898 of them came back free as reconciled 304s: a **20.8%** recovery.
 
-### its-applekid
+### <agents-gh-account>
 
 PAT `ghp_` · every coding agent
 
@@ -47,7 +47,7 @@ Not bound in `credential_bindings`, so it never passes through the broker. **Str
 
 > ### The single biggest unexplained draw
 >
-> `its-applekid` spent **567 GraphQL points** in the measured hour. The broker ledger records **7** GraphQL admissions for that credential. About 560 points/hour — 98.8% of the agents' GraphQL spend — has no local record of who spent it, and at the observed rate that is roughly 1,300 points/hour, some four times the daemon's entire attributed GraphQL draw.
+> `<agents-gh-account>` spent **567 GraphQL points** in the measured hour. The broker ledger records **7** GraphQL admissions for that credential. About 560 points/hour — 98.8% of the agents' GraphQL spend — has no local record of who spent it, and at the observed rate that is roughly 1,300 points/hour, some four times the daemon's entire attributed GraphQL draw.
 >
 > It is not lost traffic. It is mis-filed traffic: `gh pr view` and `gh issue view` are GraphQL on the wire and the guard books them as core.
 
@@ -81,7 +81,7 @@ flowchart LR
     AU["token mint · /rate_limit · preflight<br/>REST"]
   end
 
-  subgraph AGENTS["its-applekid · PAT · every agent"]
+  subgraph AGENTS["<agents-gh-account> · PAT · every agent"]
     direction TB
     G1["gh pr / issue view + list<br/>GraphQL on the wire"]
     G2["gh pr checks<br/>GraphQL · never cached, by design"]

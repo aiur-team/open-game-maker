@@ -17,7 +17,7 @@ if ! printf '%s\n' "$@" | grep -q '^role:'; then
   [ -n "$routed" ] && { echo "note: routed labels $routed (gm skills route)"; set -- "$@" $routed; }
 fi
 # A phase:* label routes gm-prototype (core #830); a mapped skill that is missing blocks dispatch, so drop it until the skill is on core main.
-ladder=0; [ -f /home/orangekid/ogm-stack/skills/gm-prototype/SKILL.md ] && ladder=1   # workspaces copy skills from the stack checkout (materialize-workspace.sh), which auto-update moves after core main
+ladder=0; [ -f ~/ogm-stack/skills/gm-prototype/SKILL.md ] && ladder=1   # workspaces copy skills from the stack checkout (materialize-workspace.sh), which auto-update moves after core main
 args=(--label agent:queued); for l in "$@"; do case "$l" in phase:*) [ $ladder = 1 ] || { echo "note: $l dropped (gm-prototype not on core main yet)"; continue; };; esac; args+=(--label "$l"); done
 cd "$dir" || exit 2
 # An unknown label fails `gh issue create` outright (role:audio, game:core on 2026-12-02): drop it with a note instead.

@@ -1,4 +1,4 @@
-> Source: login kevinweaver2 · artifact "Aiur Replaceable Core" · https://claude.ai/artifact/76zrk3o9e4gHzEBL6p9gg3 · last version 2026-12-08T06:38:14Z. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login A · artifact "Aiur Replaceable Core" · https://claude.ai/artifact/76zrk3o9e4gHzEBL6p9gg3 · last version 2026-12-08T06:38:14Z. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 aiur-team/aiur · Factory core · Architecture
 

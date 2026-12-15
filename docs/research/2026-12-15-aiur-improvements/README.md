@@ -2,18 +2,24 @@
 
 Every Claude artifact and local research write-up about aiur's problems and proposed improvements, copied here so agents that cannot open claude.ai artifacts (Codex) can read them. Artifacts were converted to Markdown without summarising; the first line of each names the source login, title, URL and last version date. Charts became data tables and diagrams became Mermaid where the page had them.
 
+**Start here:** [HANDOFF.md](HANDOFF.md) (what this folder is, reading order, state on 2026-12-15, open threads). The final synthesis of five weeks of hourly meta-improve logs is [meta-improve-synthesis.md](meta-improve-synthesis.md): recurring problem classes ranked by cost and mapped to the brief's 10 candidates, and how a future self-improvement loop should work.
+
+The two Claude logins are called "login A" and "login B"; host names, paths and addresses are replaced with neutral terms because this repo is public.
+
 ## Architecture and proposals
 
-- [aiur-replaceable-core.md](aiur-replaceable-core.md) (kevinweaver2, 2026-12-08): the architecture doc. Follows a request to a verified merge, names 12 replaceable components, and proposes a stateless Ticket Core that runs in shadow beside the live dispatcher before it takes any decision; build order R-01 onward.
-- [aiur-factory-components-review.md](aiur-factory-components-review.md) (kevinweaver2, 2026-12-15): review of all refactor/rewrite research. Diagnosis is coupling (one 104-field orchestrator GenServer, labels with 44 writers); recommends the repo's 67-id component registry as the single manifest, flags where Replaceable Core is stale or contradicts "orchestration last", and asks that each extraction delete the old path.
-- [aiur-fleet-autopilot.md](aiur-fleet-autopilot.md) (kevinweaver2, 2026-11-29): move the NUC's ~1,700 lines of host shell (merge, rework, dispatch, upgrades, alerts, clean-up) into one aiur `fleet:` config block of eight reconcile-loop capabilities, so the Executor keeps only judgment.
-- [aiur-worker-sandboxing.md](aiur-worker-sandboxing.md) (its.everdred, 2026-11-16): workers share the daemon's UID, home and network; close three critical paths now, keep credentials out of the sandbox behind a deny-by-default egress proxy, then bubblewrap by default with an opt-in microVM tier.
-- [aiur-multi-repo-multi-machine.md](aiur-multi-repo-multi-machine.md) (its.everdred, 2026-11-06, last edited 2026-12-02): context brief for a voice scoping session on where state lives and how priority works across repos and machines.
+- [aiur-replaceable-core.md](aiur-replaceable-core.md) (login A, 2026-12-08): the architecture doc. Follows a request to a verified merge, names 12 replaceable components, and proposes a stateless Ticket Core that runs in shadow beside the live dispatcher before it takes any decision; build order R-01 onward.
+- [aiur-factory-components-review.md](aiur-factory-components-review.md) (login A, 2026-12-15): review of all refactor/rewrite research. Diagnosis is coupling (one 104-field orchestrator GenServer, labels with 44 writers); recommends the repo's 67-id component registry as the single manifest, flags where Replaceable Core is stale or contradicts "orchestration last", and asks that each extraction delete the old path.
+- [aiur-fleet-autopilot.md](aiur-fleet-autopilot.md) (login A, 2026-11-29): move the NUC's ~1,700 lines of host shell (merge, rework, dispatch, upgrades, alerts, clean-up) into one aiur `fleet:` config block of eight reconcile-loop capabilities, so the Executor keeps only judgment.
+- [aiur-worker-sandboxing.md](aiur-worker-sandboxing.md) (login B, 2026-11-16): workers share the daemon's UID, home and network; close three critical paths now, keep credentials out of the sandbox behind a deny-by-default egress proxy, then bubblewrap by default with an opt-in microVM tier.
+- [aiur-multi-repo-multi-machine.md](aiur-multi-repo-multi-machine.md) (login B, 2026-11-06, last edited 2026-12-02): context brief for a voice scoping session on where state lives and how priority works across repos and machines.
 
 ## Briefs and surveys from the 2026-12-15 Executor run
 
 - [aiur-experience-brief.md](aiur-experience-brief.md): why aiur stops making progress, from one Executor's 12-hour run with two daemons; problems in order of cost.
 - [aiur-research-brief-v2.md](aiur-research-brief-v2.md): research brief to make aiur stable and modular enough to come back (aiur is stopped on the NUC; work runs through the Codex driver): standalone runner seam, 10 feature candidates, ranking, state graph.
+- [meta-improve-synthesis.md](meta-improve-synthesis.md): recurring problem classes from the hourly meta-improve logs (10-30 to 12-07), ranked by cost, with what held and the aiur component that removes each; verdict on the meta-improve loop itself.
+- [HANDOFF.md](HANDOFF.md): handoff for the next agent or person.
 - [executor-scripts-themes.md](executor-scripts-themes.md): survey of 1,078 off-main Executor and scratchpad scripts (84 % one-off) grouped by theme, each a place where aiur did not do what an operator needed.
 
 ## Merge throughput
@@ -23,11 +29,11 @@ Every Claude artifact and local research write-up about aiur's problems and prop
 
 ## Cost, quota and host resources
 
-- [aiur-fleet-leverage-board.md](aiur-fleet-leverage-board.md) (kevinweaver2, 2026-07-24): under weekly-quota billing cost is dispatches and re-runs, not tokens; ranked levers, chiefly circuit-breakers that ship disabled.
-- [aiur-quota-waste-analysis.md](aiur-quota-waste-analysis.md) (kevinweaver2, 2026-07-15): two months of Codex rollouts; top 10 tickets burn 48 % of quota, one high-effort day 47 %; improvement levers.
-- [aiur-run-resource-analytics.md](aiur-run-resource-analytics.md) (kevinweaver2, 2026-07-10): per-phase CPU of a 12-agent run; lint, not compile, is the CPU hog, so a build gate is not the lever.
-- [aiur-github-budget.md](aiur-github-budget.md) (kevinweaver2, 2026-08-22): GitHub API spend per identity and pool over 60 minutes, with a table of spend that buys nothing.
-- [nuc-storage-retention.md](nuc-storage-retention.md) (its.everdred, 2026-11-30): retention rules and a nightly purge with dry run and quarantine for worker workspaces and aiur trash (~1.3 TB); workspace retention belongs in aiur.
+- [aiur-fleet-leverage-board.md](aiur-fleet-leverage-board.md) (login A, 2026-07-24): under weekly-quota billing cost is dispatches and re-runs, not tokens; ranked levers, chiefly circuit-breakers that ship disabled.
+- [aiur-quota-waste-analysis.md](aiur-quota-waste-analysis.md) (login A, 2026-07-15): two months of Codex rollouts; top 10 tickets burn 48 % of quota, one high-effort day 47 %; improvement levers.
+- [aiur-run-resource-analytics.md](aiur-run-resource-analytics.md) (login A, 2026-07-10): per-phase CPU of a 12-agent run; lint, not compile, is the CPU hog, so a build gate is not the lever.
+- [aiur-github-budget.md](aiur-github-budget.md) (login A, 2026-08-22): GitHub API spend per identity and pool over 60 minutes, with a table of spend that buys nothing.
+- [nuc-storage-retention.md](nuc-storage-retention.md) (login B, 2026-11-30): retention rules and a nightly purge with dry run and quarantine for worker workspaces and aiur trash (~1.3 TB); workspace retention belongs in aiur.
 
 ## Related research already in this repo (not copied)
 

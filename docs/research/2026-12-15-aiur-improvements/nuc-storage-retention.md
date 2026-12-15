@@ -1,4 +1,4 @@
-> Source: login its.everdred · artifact "NUC Storage Retention" · https://claude.ai/artifact/ESLkKA9YiRuD9tDX8rUpcJ · last version 2026-11-30 20:19:01 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
+> Source: login B · artifact "NUC Storage Retention" · https://claude.ai/artifact/ESLkKA9YiRuD9tDX8rUpcJ · last version 2026-11-30 20:19:01 UTC. Converted from the artifact to Markdown on 2026-12-15 for agents that cannot open claude.ai artifacts.
 
 # These rules free about 1.31 TB on the main disk today
 

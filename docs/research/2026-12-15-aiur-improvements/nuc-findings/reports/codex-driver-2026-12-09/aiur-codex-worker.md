@@ -34,9 +34,9 @@ Kevin's 2026-12-08 call.
     instead (`adapter.ex:225-240`).
 - `CODEX_HOME` comes from the account shim: `profile_env(dir) -> [{"CODEX_HOME", dir}]`
   (`src/lib/aiur/accounts/shims/codex.ex:6`, added in `src/lib/aiur/agent_runner/session_options.ex:83,114`).
-  - Account `gamebuilder` maps to `CODEX_HOME=/home/orangekid/.aiur/accounts/codex/gamebuilder`.
+  - Account `gamebuilder` maps to `CODEX_HOME=~/.aiur/accounts/codex/gamebuilder`.
   - Rollouts land in `$CODEX_HOME/sessions/YYYY/MM/DD/`.
-- Binary: `/home/orangekid/.nvm/versions/node/v24.14.0/bin/codex`, now `codex-cli 0.175.0`. The #1501 rollout recorded
+- Binary: `~/.nvm/versions/node/v24.14.0/bin/codex`, now `codex-cli 0.175.0`. The #1501 rollout recorded
   `cli_version 0.174.0`.
 
 ### JSON-RPC over stdio (`src/lib/aiur/codex/frames.ex`, `src/lib/aiur/app_server/messages.ex:80-100`)
@@ -100,10 +100,10 @@ Kevin's 2026-12-08 call.
 | `~/.local/share/ogm/data/blobs` | `assets-local/{sets,experiments,review,packs,inbox}` |
 | `assets-local/experiments` | `assets-local/packs/angais-pixel-art-atlas` |
 | `/tmp` | `assets-local/packs/limezu-modern-farm` |
-| `assets-local/{sets,review}` | `/run/user/1001/ogm-verify` |
-| `/run/user/1001/ogm-verify` | |
+| `assets-local/{sets,review}` | `/run/user/<uid>/ogm-verify` |
+| `/run/user/<uid>/ogm-verify` | |
 
-`assets-local` means `/home/orangekid/games/open-game-maker-2000/assets-local`.
+`assets-local` means `~/games/open-game-maker-2000/assets-local`.
 
 **Roots aiur adds itself.** The #1501 turn_context shows these after the configured roots
 (`src/lib/aiur/config/codex_sandbox_policy.ex:300-335`, `src/lib/aiur/config/codex_runtime.ex:32`):
