@@ -49,6 +49,7 @@ export { SheetPreview } from './catalogue/SheetPreview';
 export { GlassAssetFlag } from './GlassAssetFlag';
 export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
 export { GlassScrollParallax } from './GlassScrollParallax';
+export { GlassPinnedNav } from './GlassPinnedNav';
 export {
   GlassAdjustTile,
   GlassAdjustPackRow,

@@ -29,7 +29,6 @@ import {
   GlassProgress,
   GlassResourceChip,
   GlassResourceMeter,
-  GlassRow,
   GlassSegmented,
   GlassSelectionDots,
   GlassSelect,
@@ -60,6 +59,7 @@ import { VOICE_LIVE_ENTRY } from './voice-catalogue';
 import { POINTER_ENTRY } from './pointer-catalogue';
 import { CatalogueSearchDemo } from './search-catalogue';
 import { SaveSheetDemo } from './SaveSheetDemo';
+import { GLASS_ROW_ENTRY, PINNED_NAV_ENTRY } from './navigation-catalogue';
 
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
@@ -754,31 +754,8 @@ export const COLLECTIONS: Collection[] = [
     title: 'Navigation and lists',
     rule: 'Back is a GlassOrb top left on every screen but title and live play; sections switch with GlassSegmented; list items are GlassRow.',
     entries: [
-      {
-        id: 'glass-row',
-        name: 'GlassRow',
-        status: 'preferred',
-        rule: 'A row in a list (settings, users, versions). Use the card surface for dark, glossy rows, or the card material for a rimmed guide or file row.',
-        importLine: lib('GlassRow'),
-        exports: ['GlassRow'],
-        material: 'glass',
-        demo: () => (
-          <div className="ui-demo-stack">
-            <GlassRow>
-              <span>Music</span>
-              <GlassTag>On</GlassTag>
-            </GlassRow>
-            <GlassRow className="ogm-surface-card">
-              <span>Effects</span>
-              <GlassTag>Off</GlassTag>
-            </GlassRow>
-            <GlassRow material="card">
-              <Icon name="download" />
-              <span>ogm-deck-install.desktop</span>
-            </GlassRow>
-          </div>
-        ),
-      },
+      PINNED_NAV_ENTRY,
+      GLASS_ROW_ENTRY,
       USER_LIST_ENTRY,
       {
         id: 'glass-tabs',

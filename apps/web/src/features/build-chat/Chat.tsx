@@ -5,7 +5,8 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
-import { GlassButton, GlassComposerCost, GlassSegmented } from '../../components/glass';
+import { GlassComposerCost, GlassPinnedNav, GlassSegmented } from '../../components/glass';
+import { ChatHead } from './ChatHead';
 import { api } from '../../lib/api/client';
 import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
 import { energyRefusalText } from '../energy/api';
@@ -245,19 +246,12 @@ export function Chat({
   return (
     <section className="build-chat-chat" aria-label={`${title} build chat`}>
       {heading ? (
-        <header className="build-chat-chat-head">
-          <GlassButton className="build-chat-back" size="sm" onClick={onBack}>
-            Back
-          </GlassButton>
-          <h3>{title}</h3>
-          {headerActions}
-          {costPills}
-        </header>
+        <ChatHead title={title} onBack={onBack} actions={headerActions} costPills={costPills} />
       ) : (
         costPills && <div className="build-chat-edit-cost">{costPills}</div>
       )}
       {(job?.aiurIssueNumber != null || (!heading && headerActions)) && (
-        <div className="build-chat-tabs">
+        <GlassPinnedNav className="build-chat-tabs">
           {job?.aiurIssueNumber != null && (
             <GlassSegmented
               label="Conversation"
@@ -267,9 +261,13 @@ export function Chat({
             />
           )}
           {!heading && headerActions}
-        </div>
+        </GlassPinnedNav>
       )}
-      {paused && <p role="status">{paused}</p>}
+      {paused && (
+        <p className="build-chat-paused" role="status">
+          {paused}
+        </p>
+      )}
       {job?.aiurIssueNumber != null && (
         <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
           <ConversationReviews
