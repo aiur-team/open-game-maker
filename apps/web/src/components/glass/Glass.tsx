@@ -25,6 +25,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   block?: boolean;
   /** Set false to keep the fill without the coloured action shadow. */
   glow?: boolean;
+  /** Keep a disabled danger action visibly red. */
+  retainDanger?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   /** Use the selected tone's border and elevation instead of the default glass rim. */
@@ -41,6 +43,7 @@ export function GlassButton({
   compactLandscape,
   block,
   glow,
+  retainDanger,
   embedded,
   accent,
   rim = 'glass',
@@ -65,6 +68,7 @@ export function GlassButton({
         compactLandscape && 'ogm-landscape-compact',
         block && 'ogm-block',
         glow === false && 'ogm-no-action-glow',
+        retainDanger && 'ogm-retain-danger',
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
@@ -136,6 +140,7 @@ export function GlassOrb({
 }
 
 type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
+  'aria-label'?: string;
   wide?: boolean;
   to?: never;
   href?: never;
@@ -170,13 +175,13 @@ export function GlassPlayButton({ className, size = 'md', wide, ...props }: Play
   }
   if (wide) {
     return (
-      <GlassButton {...props} className={playClass} tone="go" size="lg" aria-label="Play">
+      <GlassButton {...props} className={playClass} tone="go" size="lg" aria-label={props['aria-label'] ?? 'Play'}>
         {icon}
       </GlassButton>
     );
   }
   return (
-    <GlassOrb {...props} className={playClass} tone="go" size={size} aria-label="Play">
+    <GlassOrb {...props} className={playClass} tone="go" size={size} aria-label={props['aria-label'] ?? 'Play'}>
       {icon}
     </GlassOrb>
   );
