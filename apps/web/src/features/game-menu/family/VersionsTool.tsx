@@ -135,7 +135,7 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         </div>
       ) : null}
       {setVisibility.isError ? <p role="alert">Couldn’t change who can play.</p> : null}
-      <GlassUserList label="Versions">
+      <GlassUserList className="mf-versions-list" label="Versions">
         {main ? (
           <Fold grouped open={open === 'main'} onToggle={toggle('main')} title="Main">
             {playLink(`${gamePath}?v=${encodeURIComponent(main.id)}&mode=play`, 'main', 'Main', 'Newest build')}

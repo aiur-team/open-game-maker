@@ -74,6 +74,16 @@ for (const viewport of [
     const menu = page.getByRole('dialog', { name: 'Menu' });
     await menu.getByRole('button', { name: /^Versions/ }).click();
     await menu.getByRole('button', { name: /^v3\.0\.0/ }).click();
+    const panel = await menu.locator('.mf-panel').boundingBox();
+    expect(panel).not.toBeNull();
+    expect(panel!.width).toBeCloseTo(Math.min(viewport.height <= 500 ? 560 : 380, viewport.width - 20), 0);
+    expect(panel!.height).toBeCloseTo(Math.min(492, viewport.height - 20), 0);
+    expect(panel!.y).toBeCloseTo(Math.max(10, (viewport.height - 492) / 2), 0);
+    if (viewport.height <= 500) {
+      const visibility = await menu.getByRole('group', { name: 'Who can play' }).boundingBox();
+      const versions = await menu.getByRole('list', { name: 'Versions' }).boundingBox();
+      expect(versions!.y - (visibility!.y + visibility!.height)).toBeCloseTo(8, 0);
+    }
     await page.screenshot({ path: testInfo.outputPath('versions.png'), scale: 'css' });
     await expect(menu.getByText('Added the boss arena', { exact: true })).toBeVisible();
     await expect(menu.getByText('Fixed the forest gate', { exact: true })).toBeVisible();

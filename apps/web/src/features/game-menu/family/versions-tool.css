@@ -1,4 +1,15 @@
 /* Release history shares the grouped user list; only the expanded content needs layout. */
+/* The shared menu follows its root height; Versions has a fixed, centered design. */
+.mf.mf-panel:has(.mf-versions-list) {
+  min-height: min(492px, calc(100svh - 20px - var(--safe-b)));
+  max-height: min(492px, calc(100svh - 20px - var(--safe-b)));
+  margin-top: max(10px, calc((100svh - 492px - var(--safe-b)) / 2));
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .mf .mf-vis {
+    margin-bottom: 0;
+  }
+}
 .mf-version-fold {
   gap: 0;
 }
