@@ -33,6 +33,7 @@ import tinyrpg_layout
 import ansimuz_fx
 import caseportman_sfx
 import pixel_drops
+import collection_card_safety
 
 REPO = Path(__file__).resolve().parents[2]
 TAGS = Path(__file__).parent / "data" / "collection_tags.jsonl"
@@ -201,6 +202,7 @@ def without_at(card: dict) -> dict:
 def preserve_item_locks(pack: Path, cards: list[dict]) -> list[dict]:
     """Keep human-locked item fields and refuse to discard locked obsolete cards."""
     expected = {smallscaleint.card_path(pack, card): card for card in cards}
+    collection_card_safety.check_item_storage(pack, expected, pack.name == pixel_drops.NB3)
     for path in (pack / 'cards').rglob('*.card.json'):
         old = json.loads(path.read_text())
         locks = {field: entry for field, entry in old.get('provenance', {}).items() if entry.get('locked')}
@@ -215,6 +217,8 @@ def preserve_item_locks(pack: Path, cards: list[dict]) -> list[dict]:
         for field, entry in locks.items():
             set_path(expected[path], field, copy.deepcopy(get_path(old, field)))
             expected[path]['provenance'][field] = entry
+    if pack.name == pixel_drops.NB3:
+        collection_card_safety.check_existing_cards(expected)
     return cards
 
 
@@ -223,6 +227,9 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     pid, ver, vendor = m["id"], m["current"], m["vendor"]
     v = m["versions"][ver]
     row = license_row(m["license"], table)
+    if pid == pixel_drops.NB3 or pj.parent.name == pixel_drops.NB3:
+        collection_card_safety.check_nb3_pack(pj.parent, m, old, row['id'])
+        return collection_card_safety.merge_tags(old, tags.get(pid), NOW, f'{m["title"]} ({vendor.capitalize()})')
     day = v.get("added") or TODAY
     ref = m.get("license_source") or row["ref"]
     # Decisions only narrow, so they always survive; an interpretation belongs to the licence it was made for.
