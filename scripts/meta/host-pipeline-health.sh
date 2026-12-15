@@ -88,6 +88,9 @@ n=$(ls ~/.local/state/ogm/qa/game-health-requests/tick.* 2>/dev/null | wc -l); [
 bash "$ROOT/scripts/meta/hooks-context-check.sh"
 # 18. Running code vs main (core #1591: fixes sat merged while the stack, a game or the core pin ran old code; a person found each). Silent when current.
 [ -f /home/orangekid/ogm-stack/ops/executor/meta/sha-drift.sh ] && timeout 120 bash /home/orangekid/ogm-stack/ops/executor/meta/sha-drift.sh 2>/dev/null | grep -v '^STALE-CODE none$'
+# 19. Stale work: audit 2026-12-15 (Kevin: "worried we're doing duplicate outdated work"): open tickets naming archived canvas
+# boards, PRs whose ticket closed, dead "Blocked by" lines, near-identical open titles. Each line gets a close or rescope.
+timeout 300 python3 -u "$ROOT/scripts/meta/stale-work-check.py" 2>/dev/null
 # 14. Every open agent ticket is moving (Kevin 2026-12-01: "ensure you dont let any tickets fall through the cracks"). One STUCK line per idle ticket. Last and unbuffered: it can take 10+ min under load and health-to-inbox kills the audit at 600 s.
 python3 -u "$ROOT/scripts/meta/ticket-ledger.py" 2>/dev/null
 exit 0
