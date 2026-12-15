@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ReplayRecorder, type GameFrameOptions } from '@gm/host';
-import type { DesignDoc, GameManifest, SaveData } from '@ogm/contracts/browser';
+import type { DesignDoc, GameManifest, SaveData, SceneHead } from '@ogm/contracts/browser';
 
 import { mountGameFrame } from './frame';
 import { setMuted, setVolume } from '../../lib/sound/context';
@@ -19,6 +19,181 @@ afterEach(() => {
 });
 
 describe('game frame adapter', () => {
+  it('opts game previews into the parent document’s isolation policy', () => {
+    vi.stubGlobal('crossOriginIsolated', true);
+    const create = vi.fn(() => ({
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    }));
+    try {
+      const controller = mountGameFrame({
+        container: document.createElement('div'),
+        gamesOrigin: 'http://127.0.0.1:10001',
+        gameId: 'game',
+        buildId: 'build',
+        mode: 'play',
+        build: 'test',
+        design: { rev: 1, doc: {} as DesignDoc },
+        create,
+      });
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ wasmThreads: true }));
+      controller.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps a timed-out continuation stopped and retryable', async () => {
+    vi.useFakeTimers();
+    let options: GameFrameOptions | undefined;
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+      startupRestore: () => new Promise(() => {}),
+      failStartupOnRestoreError: true,
+    });
+    const progress = { t: 'load.progress', payload: { phase: 'ready', loaded: 1, total: 4, cachedBytes: 0 } } as const;
+    options?.onLoad?.(progress);
+    options?.onReady?.({ ...manifest, saves: true }, [], true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(controller.state()).toMatchObject({
+      bridgeState: 'error',
+      errorCode: 'startup-restore-failed',
+      startupSaveError: true,
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    options?.onLoad?.(progress);
+    expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: 'startup-restore-failed' });
+    expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
+    controller.dispose();
+  });
+
+  it('keeps a failed continuation restore stopped and retryable', async () => {
+    let options: GameFrameOptions | undefined;
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+      startupRestore: async () => {
+        throw new Error('restore unavailable');
+      },
+      failStartupOnRestoreError: true,
+    });
+    options?.onReady?.({ ...manifest, saves: true }, [], true);
+    await vi.waitFor(() => expect(controller.state()).toMatchObject({ bridgeState: 'error', startupSaveError: true }));
+    controller.resume();
+    expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
+    controller.dispose();
+  });
+
+  it('holds a capture pause against a menu resume until released', () => {
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: () => frame,
+    });
+    const release = controller.holdPause!();
+    controller.resume();
+    expect(frame.send.mock.calls.map(([type]) => type)).toEqual(['lifecycle.pause']);
+    release(true);
+    expect(frame.send.mock.calls.map(([type]) => type)).toEqual(['lifecycle.pause', 'lifecycle.resume']);
+    controller.dispose();
+  });
+
+  it('loads a saved scene in editor mode and restores the playable editor mode', async () => {
+    const calls: string[] = [];
+    const head: SceneHead = {
+      rev: 2,
+      doc: {
+        schemaVersion: 1,
+        game: 'game',
+        scene: 'room',
+        packAdapter: 'models-3d',
+        layers: {},
+        objects: {},
+        hd2d: {},
+      },
+    };
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn((mode) => calls.push(mode)),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      loadScene: vi.fn(async () => void calls.push('scene')),
+      dispose: vi.fn(),
+    };
+    let frameOptions: GameFrameOptions | undefined;
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (options) => {
+        frameOptions = options;
+        return frame;
+      },
+    });
+    try {
+      await expect(controller.loadScene!(head)).rejects.toThrow('Scene loading unavailable');
+      frameOptions!.onReady!(manifest, [], false, false, true);
+      await controller.loadScene!(head);
+      expect(frame.loadScene).toHaveBeenCalledExactlyOnceWith(head);
+      expect(calls).toEqual(['edit', 'scene', 'play']);
+    } finally {
+      controller.dispose();
+    }
+  });
+
   it('seeks a replay from the nearest prior keyframe using absolute ticks', async () => {
     const request = vi.fn(async (type: string, payload: unknown) => {
       void type;
@@ -292,251 +467,6 @@ describe('game frame adapter', () => {
     controller.dispose();
     expect(gate.disconnect).toHaveBeenCalled();
   });
-  it('does not consume startup writes when an away observer subscribes first', () => {
-    const listeners = new Map<string, Set<(payload: never) => void>>();
-    const frame = {
-      bridge: { dropped: 0 },
-      on: vi.fn((type: string, callback: (payload: never) => void) => {
-        const callbacks = listeners.get(type) ?? new Set();
-        callbacks.add(callback);
-        listeners.set(type, callbacks);
-        return () => callbacks.delete(callback);
-      }),
-      setMode: vi.fn(),
-      setSettings: vi.fn(),
-      send: vi.fn(),
-      dispose: vi.fn(),
-    };
-    const controller = mountGameFrame({
-      container: document.createElement('div'),
-      gamesOrigin: 'http://127.0.0.1:10001',
-      gameId: 'game',
-      buildId: 'build',
-      mode: 'play',
-      design: { rev: 1, doc: {} as DesignDoc },
-      create: () => frame,
-    });
-    const observe = vi.fn();
-    controller.observeSaveWrite!(observe);
-    const migrated = { saveSchemaVersion: 1, data: { migrated: true } };
-    for (const callback of listeners.get('save.write') ?? []) callback(migrated as never);
-    const persist = vi.fn();
-    controller.onSaveWrite(persist);
-    expect(observe).toHaveBeenCalledWith(migrated);
-    expect(persist).toHaveBeenCalledWith(migrated);
-    controller.dispose();
-  });
-  it.each([false, true])('restores before resuming a startup hold, with an ongoing pause of %s', async (keepPaused) => {
-    let options: GameFrameOptions | undefined;
-    let resolveSave!: (save: { saveSchemaVersion: number; data: unknown }) => void;
-    let restored!: () => void;
-    let startupWrite!: (value: { saveSchemaVersion: number; data: unknown }) => void;
-    const save = { saveSchemaVersion: 1, data: { room: 'crypt' } };
-    const confirmed = vi.fn().mockResolvedValue(undefined);
-    const frame = {
-      bridge: { dropped: 0 },
-      on: vi.fn((type: string, callback: (payload: never) => void) => {
-        if (type === 'save.write') startupWrite = (value) => callback(value as never);
-        return vi.fn();
-      }),
-      setMode: vi.fn(),
-      setSettings: vi.fn(),
-      send: vi.fn(),
-      restoreSave: vi.fn(
-        (value: SaveData<unknown>) =>
-          new Promise<SaveData<unknown>>((resolve) => {
-            restored = () => resolve(value);
-          }),
-      ),
-      dispose: vi.fn(),
-    };
-    const controller = mountGameFrame({
-      container: document.createElement('div'),
-      gamesOrigin: 'http://127.0.0.1:10001',
-      gameId: 'game',
-      buildId: 'build',
-      mode: 'play',
-      design: { rev: 1, doc: {} as DesignDoc },
-      create: (value) => {
-        options = value;
-        return frame;
-      },
-      startupRestore: () =>
-        new Promise((resolve) => {
-          resolveSave = resolve;
-        }),
-      onStartupRestoreSuccess: confirmed,
-    });
-    expect(options?.startupHold).toBe(true);
-    controller.resume();
-    expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
-    options?.onReady?.(manifest, [], true);
-    expect(controller.state().bridgeState).toBe('connecting');
-    await vi.waitFor(() => expect(resolveSave).toBeTypeOf('function'));
-    resolveSave(save);
-    await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalledWith(save, { allowLegacyAck: true }));
-    expect(controller.state().bridgeState).toBe('connecting');
-    controller.pause();
-    if (!keepPaused) controller.resume();
-    expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
-    startupWrite(save);
-    restored();
-    await vi.waitFor(() => expect(controller.state().bridgeState).toBe('ready'));
-    expect(confirmed).toHaveBeenCalledOnce();
-    if (keepPaused) {
-      expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
-      controller.resume();
-    }
-    expect(frame.send.mock.calls.map(([type]) => type)).toEqual([
-      'design.apply',
-      'lifecycle.pause',
-      'lifecycle.resume',
-    ]);
-    const onSaveWrite = vi.fn();
-    controller.onSaveWrite(onSaveWrite);
-    expect(onSaveWrite).toHaveBeenCalledWith(save);
-    controller.dispose();
-  });
-  it('protects an existing save when a legacy game cannot hold startup', async () => {
-    let options: GameFrameOptions | undefined;
-    const restore = vi.fn().mockResolvedValue({ saveSchemaVersion: 1, data: {} });
-    const error = vi.fn();
-    const frame = {
-      bridge: { dropped: 0 },
-      on: vi.fn(() => vi.fn()),
-      setMode: vi.fn(),
-      setSettings: vi.fn(),
-      send: vi.fn(),
-      dispose: vi.fn(),
-    };
-    const controller = mountGameFrame({
-      container: document.createElement('div'),
-      gamesOrigin: 'http://127.0.0.1:10001',
-      gameId: 'game',
-      buildId: 'build',
-      mode: 'play',
-      design: { rev: 1, doc: {} as DesignDoc },
-      create: (value) => {
-        options = value;
-        return frame;
-      },
-      startupRestore: restore,
-      onStartupRestoreError: error,
-    });
-    options?.onReady?.({ ...manifest, saves: true }, []);
-    await vi.waitFor(() =>
-      expect(controller.state()).toMatchObject({
-        bridgeState: 'ready',
-        startupSaveError: true,
-        startupRecoveryUnavailable: true,
-      }),
-    );
-    expect(restore).toHaveBeenCalledOnce();
-    expect(frame.send).not.toHaveBeenCalledWith('save.restore', expect.anything());
-    expect(error).toHaveBeenCalledOnce();
-    controller.dispose();
-  });
-  it('keeps saving available for a legacy game with no existing save', async () => {
-    let options: GameFrameOptions | undefined;
-    const restore = vi.fn().mockResolvedValue(undefined);
-    const frame = {
-      bridge: { dropped: 0 },
-      on: vi.fn(() => vi.fn()),
-      setMode: vi.fn(),
-      setSettings: vi.fn(),
-      send: vi.fn(),
-      dispose: vi.fn(),
-    };
-    const controller = mountGameFrame({
-      container: document.createElement('div'),
-      gamesOrigin: 'http://127.0.0.1:10001',
-      gameId: 'game',
-      buildId: 'build',
-      mode: 'play',
-      design: { rev: 1, doc: {} as DesignDoc },
-      create: (value) => {
-        options = value;
-        return frame;
-      },
-      startupRestore: restore,
-    });
-    controller.resume();
-    expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
-    options?.onReady?.({ ...manifest, saves: true }, []);
-    await vi.waitFor(() => expect(controller.state().bridgeState).toBe('ready'));
-    expect(restore).toHaveBeenCalledOnce();
-    expect(controller.state().startupSaveError).toBeUndefined();
-    expect(frame.send).toHaveBeenCalledWith('lifecycle.resume', {});
-    controller.dispose();
-  });
-  it('disables legacy manual recovery when the startup lookup fails', async () => {
-    let options: GameFrameOptions | undefined;
-    const frame = {
-      bridge: { dropped: 0 },
-      on: vi.fn(() => vi.fn()),
-      setMode: vi.fn(),
-      setSettings: vi.fn(),
-      send: vi.fn(),
-      dispose: vi.fn(),
-    };
-    const controller = mountGameFrame({
-      container: document.createElement('div'),
-      gamesOrigin: 'http://127.0.0.1:10001',
-      gameId: 'game',
-      buildId: 'build',
-      mode: 'play',
-      design: { rev: 1, doc: {} as DesignDoc },
-      create: (value) => {
-        options = value;
-        return frame;
-      },
-      startupRestore: async () => {
-        throw new Error('lookup failed');
-      },
-    });
-    options?.onReady?.({ ...manifest, saves: true }, []);
-    await vi.waitFor(() =>
-      expect(controller.state()).toMatchObject({
-        bridgeState: 'ready',
-        startupSaveError: true,
-        startupRecoveryUnavailable: true,
-      }),
-    );
-    controller.dispose();
-  });
-  it('disables saving for the session when the startup load fails', async () => {
-    let options: GameFrameOptions | undefined;
-    const frame = {
-      bridge: { dropped: 0 },
-      on: vi.fn(() => vi.fn()),
-      setMode: vi.fn(),
-      setSettings: vi.fn(),
-      send: vi.fn(),
-      dispose: vi.fn(),
-    };
-    const error = vi.fn();
-    const controller = mountGameFrame({
-      container: document.createElement('div'),
-      gamesOrigin: 'http://127.0.0.1:10001',
-      gameId: 'game',
-      buildId: 'build',
-      mode: 'play',
-      design: { rev: 1, doc: {} as DesignDoc },
-      create: (value) => {
-        options = value;
-        return frame;
-      },
-      startupRestore: async () => {
-        throw new Error('offline');
-      },
-      onStartupRestoreError: error,
-    });
-    options?.onReady?.(manifest, [], true);
-    await vi.waitFor(() => expect(controller.state()).toMatchObject({ bridgeState: 'ready', startupSaveError: true }));
-    expect(error).toHaveBeenCalledOnce();
-    expect(frame.send).toHaveBeenCalledWith('lifecycle.resume', {});
-    controller.dispose();
-  });
   it('closes an in-flight native restore after its deadline instead of resuming it late', async () => {
     vi.useFakeTimers();
     let options: GameFrameOptions | undefined;
@@ -704,6 +634,7 @@ describe('game frame adapter', () => {
       dispose: vi.fn(),
     };
     const error = vi.fn();
+    const confirmed = vi.fn();
     const controller = mountGameFrame({
       container: document.createElement('div'),
       gamesOrigin: 'http://127.0.0.1:10001',
@@ -717,14 +648,64 @@ describe('game frame adapter', () => {
       },
       startupRestore: async () => ({ saveSchemaVersion: 1, data: {} }),
       onStartupRestoreError: error,
+      onStartupRestored: confirmed,
     });
     options?.onReady?.(manifest, [], true);
     await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalledWith(expect.anything(), { allowLegacyAck: true }));
     rejectRestore(new Error('unsupported'));
     await vi.waitFor(() => expect(controller.state()).toMatchObject({ bridgeState: 'ready', startupSaveError: true }));
     expect(error).toHaveBeenCalledOnce();
+    expect(confirmed).not.toHaveBeenCalled();
     controller.dispose();
   });
+  it('cannot confirm a snapshot after the game rejects the startup design', async () => {
+    let options: GameFrameOptions | undefined;
+    let resolveRestore!: (save: SaveData<unknown>) => void;
+    const listeners = new Map<string, (payload: never) => void>();
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn((type: string, callback: (payload: never) => void) => {
+        listeners.set(type, callback);
+        return vi.fn();
+      }),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      restoreSave: vi.fn(
+        () =>
+          new Promise<SaveData<unknown>>((resolve) => {
+            resolveRestore = resolve;
+          }),
+      ),
+      dispose: vi.fn(),
+    };
+    const confirmed = vi.fn();
+    const failed = vi.fn();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+      startupRestore: async () => ({ saveSchemaVersion: 1, data: {} }),
+      onStartupRestored: confirmed,
+      onStartupRestoreError: failed,
+    });
+    options?.onReady?.(manifest, [], true);
+    await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalled());
+    options?.onError?.({ code: 'apply_failed', message: 'invalid design' });
+    resolveRestore({ saveSchemaVersion: 1, data: {} });
+    await vi.waitFor(() => expect(controller.state().bridgeState).toBe('error'));
+    expect(confirmed).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    controller.dispose();
+  });
+
   it('mounts through @gm/host, forwards mode, and counts rejected origins', async () => {
     const container = document.createElement('div');
     document.body.append(container);
@@ -758,7 +739,6 @@ describe('game frame adapter', () => {
       },
       onState: (state) => states.push({ bridgeState: state.bridgeState, dropped: state.dropped }),
     });
-
     expect(frameOptions).toMatchObject({
       gamesOrigin: 'http://127.0.0.1:10001',
       gameId: 'game',
@@ -769,6 +749,19 @@ describe('game frame adapter', () => {
       readyTimeoutMs: 30_000,
     });
     frameOptions?.onReady?.(manifest, []);
+    listeners.get('design.applied')?.({ rev: 4, result: 'live' } as never);
+    const changed = { schemaVersion: 1, globals: { gravity: 77 }, entities: {} };
+    controller.applyDesign(5, changed, []);
+    expect(() => controller.captureDesign?.()).toThrow();
+    listeners.get('design.applied')?.({ rev: 5, result: 'live' } as never);
+    expect(controller.captureDesign?.()).toEqual({ rev: 5, buildId: 'build', doc: changed });
+    frame.send.mockImplementationOnce(() => {
+      throw new Error('too large');
+    });
+    expect(() => controller.applyDesign(5, changed, [])).toThrow('too large');
+    controller.applyDesign(5, changed, []);
+    listeners.get('design.applied')?.({ rev: 5, result: 'live' } as never);
+    expect(controller.captureDesign?.()).toEqual({ rev: 5, buildId: 'build', doc: changed });
     frameOptions?.onLoad?.({
       t: 'load.progress',
       payload: { phase: 'stream', loaded: 10, total: 100, cachedBytes: 0 },
@@ -826,9 +819,94 @@ describe('game frame adapter', () => {
       data: { room: 'crypt' },
     });
 
+    controller.applyDesign(6, changed, []);
+    frameOptions?.onError?.({ code: 'apply_failed', message: 'invalid design' });
+    expect(() => controller.captureDesign?.()).toThrow('Design update is not confirmed');
+
     controller.dispose();
     controller.dispose();
     expect(frame.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('accepts an uncorrelated acknowledgment for the first and only design', () => {
+    let options: GameFrameOptions | undefined;
+    let applied!: (payload: { rev: number; result: 'live' }) => void;
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn((type: string, callback: (payload: never) => void) => {
+        if (type === 'design.applied') applied = (payload) => callback(payload as never);
+        return vi.fn();
+      }),
+      send: vi.fn(),
+      sendTracked: vi.fn(() => 'apply-1'),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const doc = { schemaVersion: 1, globals: {}, entities: {} };
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 4, doc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+    });
+    options?.onReady?.(manifest, []);
+    applied({ rev: 4, result: 'live' });
+    expect(controller.captureDesign?.()).toEqual({ rev: 4, buildId: 'build', doc });
+    expect(controller.captureDesignVersion?.()).toBe(1);
+    controller.applyDesign(4, { ...doc, globals: { gravity: 2 } }, []);
+    expect(controller.captureDesignVersion?.()).toBe(2);
+    applied({ rev: 4, result: 'live' });
+    expect(() => controller.captureDesign?.()).toThrow('Design update is not confirmed');
+    controller.dispose();
+  });
+
+  it('confirms only the latest design when same-revision acknowledgments are missing or delayed', () => {
+    let frameOptions: GameFrameOptions | undefined;
+    let applied!: (payload: { rev: number; result: 'live' }, replyTo?: string) => void;
+    let sequence = 0;
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn((type: string, callback: (payload: never, replyTo?: string) => void) => {
+        if (type === 'design.applied') applied = (payload, replyTo) => callback(payload as never, replyTo);
+        return vi.fn();
+      }),
+      send: vi.fn(),
+      sendTracked: vi.fn(() => `apply-${++sequence}`),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 4, doc: {} as DesignDoc },
+      create: (options) => {
+        frameOptions = options;
+        return frame;
+      },
+    });
+    frameOptions?.onReady?.(manifest, []);
+    applied({ rev: 4, result: 'live' }, 'apply-1');
+    const skipped = { schemaVersion: 1, globals: { gravity: 1 }, entities: {} };
+    const latest = { schemaVersion: 1, globals: { gravity: 2 }, entities: {} };
+    controller.applyDesign(4, skipped, []);
+    controller.applyDesign(4, skipped, []);
+    controller.applyDesign(4, latest, []);
+    applied({ rev: 4, result: 'live' }, 'apply-3');
+    expect(() => controller.captureDesign?.()).toThrow('Design update is not confirmed');
+    applied({ rev: 4, result: 'live' }, 'apply-4');
+    expect(controller.captureDesign?.()).toEqual({ rev: 4, buildId: 'build', doc: latest });
+    controller.dispose();
   });
 
   it('adapts validated room envelopes in both directions', () => {
@@ -896,7 +974,7 @@ describe('game frame adapter', () => {
     );
   });
 
-  it('advertises achievement events and forwards them before the game is ready', () => {
+  it('advertises scenes and achievements and forwards awards before the game is ready', () => {
     let frameOptions: GameFrameOptions | undefined;
     const onEvent = vi.fn();
     const controller = mountGameFrame({
@@ -922,7 +1000,7 @@ describe('game frame adapter', () => {
 
     const award = { op: 'award', key: 'open-crypt' };
     expect(controller.state().bridgeState).toBe('connecting');
-    expect(frameOptions?.capabilities).toEqual(['events.achievement']);
+    expect(frameOptions?.capabilities).toEqual(expect.arrayContaining(['scenes', 'events.achievement']));
     frameOptions?.onEvent?.('achievement', award);
     expect(onEvent).toHaveBeenCalledWith('achievement', award);
     controller.dispose();
@@ -1458,6 +1536,53 @@ describe('game frame adapter', () => {
     expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: 'first-frame-stalled' });
     opts?.onLoad?.({ t: 'load.frame', payload: {} });
     expect(controller.state()).toMatchObject({ bridgeState: 'ready', firstFrame: true });
+    controller.dispose();
+  });
+
+  it.each([
+    { phase: 'connecting', timeout: 20_000, code: 'load-stalled' },
+    { phase: 'ready', timeout: 60_000, code: 'first-frame-stalled' },
+  ])('pauses the startup timer while text entry is open during $phase', async ({ phase, timeout, code }) => {
+    vi.useFakeTimers();
+    let opts: GameFrameOptions | undefined;
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 0, doc: {} as DesignDoc },
+      create: (options) => {
+        opts = options;
+        return {
+          bridge: { dropped: 0 },
+          on: vi.fn(() => vi.fn()),
+          setMode: vi.fn(),
+          setSettings: vi.fn(),
+          send: vi.fn(),
+          dispose: vi.fn(),
+        };
+      },
+    });
+    const progress = (loaded: number) =>
+      opts?.onLoad?.({ t: 'load.progress', payload: { phase: 'ready', loaded, total: 4, cachedBytes: 0 } });
+    if (phase === 'ready') opts?.onReady?.(manifest, []);
+    else progress(1);
+    opts?.onTextEntryChange?.(true);
+    if (phase === 'ready')
+      opts?.onLoad?.({
+        t: 'load.done',
+        payload: { ms: 1, fetchedBytes: 4, cachedBytes: 0, fetchedFiles: 1, cachedFiles: 0, persisted: false },
+      });
+    else progress(2);
+
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(controller.state().bridgeState).toBe(phase);
+    opts?.onTextEntryChange?.(false);
+    await vi.advanceTimersByTimeAsync(timeout - 1);
+    expect(controller.state().bridgeState).toBe(phase);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: code });
     controller.dispose();
   });
 

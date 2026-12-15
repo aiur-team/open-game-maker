@@ -3,6 +3,13 @@ import type { PlayerSettings } from '@ogm/contracts';
 type Instance = { context: AudioContext; master: GainNode; running: boolean };
 const MAX_CONTEXTS = 8;
 
+function listenForUnlock(page: Window, signal: AbortSignal, unlock: (event?: Event) => void): void {
+  const options = { signal, capture: true };
+  page.addEventListener('pointerdown', unlock, options);
+  page.addEventListener('touchend', unlock, options);
+  page.addEventListener('keydown', unlock, options);
+}
+
 export function createJsLoopAudio(
   page: Window,
   makeContext = (options?: AudioContextOptions) => new AudioContext(options),
@@ -44,10 +51,7 @@ export function createJsLoopAudio(
     }
   }
 
-  const options = { signal: listeners.signal, capture: true };
-  page.addEventListener('pointerdown', unlock, options);
-  page.addEventListener('touchend', unlock, options);
-  page.addEventListener('keydown', unlock, options);
+  listenForUnlock(page, listeners.signal, unlock);
 
   function registered(context: AudioContext): Instance {
     const instance = contexts.get(context);

@@ -15,11 +15,7 @@ export interface AppDeps {
   qaReviewDaemon?: import('../qa/daemon.js').QaReviewDaemon;
   qaReviewDaemonLease?: string;
   /** Runs review Play checks asynchronously; missing means not checked. */
-  reviewPlayGate?: (
-    url: string,
-    cookie: string | undefined,
-    userId: string,
-  ) => import('../review-rounds/play-gate.js').ReviewPlayStatus;
+  reviewPlayGate?: (url: string, userId: string) => import('../review-rounds/play-gate.js').ReviewPlayStatus;
   reviewLiveVersion?: (game: import('../games/games.js').GameRow, ticket: string) => Promise<string>;
   config: {
     internalToken: string;
@@ -27,6 +23,7 @@ export interface AppDeps {
     jobTokenSecret: string;
     blobSigningKey: string;
     appOrigin: string;
+    previewOrigins?: readonly string[];
     publicOrigin: string;
     roomsInternalUrl: string;
     roomsInternalSecret: string;
@@ -43,10 +40,13 @@ export interface AppDeps {
     pcCoreRepo?: { owner: string; name: string };
     instanceOwnerId?: string;
     gamesRoot: string;
+    newGameLogoWorkspace?: string;
+    assetsRoot?: string;
     // Off until #1505 ships private releases and their backfill: the game's tested main build is its playable build.
     artifactReleaseGate?: boolean;
     gameReleaseCheck?: boolean;
     requireGameGrants?: boolean;
+    allowLegacyFrameAssets?: boolean;
     vapidKeyFile: string;
     assetWatchToken?: string;
     vapidSubject: string;
@@ -88,5 +88,11 @@ export interface AppDeps {
 }
 
 export type ApiBindings = {
-  Variables: { deps: AppDeps; principal: Principal; requestId: string; agentAuthenticated: boolean };
+  Variables: {
+    deps: AppDeps;
+    principal: Principal;
+    requestId: string;
+    agentAuthenticated: boolean;
+    sessionId?: string;
+  };
 };

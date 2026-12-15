@@ -1,6 +1,6 @@
 import { passkeyClient } from '@better-auth/passkey/client';
 import { createAuthClient } from 'better-auth/react';
-import { magicLinkClient } from 'better-auth/client/plugins';
+import { emailOTPClient, magicLinkClient } from 'better-auth/client/plugins';
 
 import { api, ApiError } from './client';
 import { clearViewAs } from './view-as';
@@ -12,7 +12,7 @@ export const authClient = createAuthClient({
   baseURL: window.location.origin,
   basePath: '/auth',
   fetchOptions: { customFetchImpl: authFetch },
-  plugins: [passkeyClient(), magicLinkClient()],
+  plugins: [passkeyClient(), magicLinkClient(), emailOTPClient()],
 });
 
 export type Session = typeof authClient.$Infer.Session;
@@ -73,8 +73,10 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
   }
 }
 
-export async function signOut(): Promise<void> {
-  const result = await authClient.signOut();
+export async function signOut(expectedSessionId?: string): Promise<void> {
+  const result = await authClient.signOut(
+    expectedSessionId ? { fetchOptions: { headers: { 'x-ogm-expected-session-id': expectedSessionId } } } : undefined,
+  );
   if (result.error) throw result.error;
   clearViewAs();
   navigate('/');

@@ -6,8 +6,23 @@ import './chat-assets.css';
 
 const classes = (...items: (string | undefined)[]) => items.filter(Boolean).join(' ');
 
-export function GlassTag({ className, ...props }: HTMLAttributes<HTMLSpanElement>) {
-  return <span {...props} className={classes('ogm-glass-tag', className)} />;
+export function GlassTag({
+  className,
+  tone,
+  size,
+  ...props
+}: HTMLAttributes<HTMLSpanElement> & { tone?: 'danger'; size?: 'sm' }) {
+  return (
+    <span
+      {...props}
+      className={classes(
+        'ogm-glass-tag',
+        tone && `ogm-tag-${tone}`,
+        size === 'sm' ? 'ogm-tag-sm' : undefined,
+        className,
+      )}
+    />
+  );
 }
 
 export function GlassMenuItem({
@@ -162,9 +177,20 @@ export function GlassAssetChip({ label, image, onRemove }: { label: string; imag
   );
 }
 
-export function GlassMenu({ label, className, ...props }: HTMLAttributes<HTMLDivElement> & { label: string }) {
+export function GlassMenu({
+  label,
+  layout = 'grid',
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { label: string; layout?: 'grid' | 'list' }) {
   return (
-    <GlassPane {...props} strong role="group" aria-label={label} className={classes('ogm-glass-menu', className)} />
+    <GlassPane
+      {...props}
+      strong
+      role="group"
+      aria-label={label}
+      className={classes('ogm-glass-menu', layout === 'list' ? 'ogm-menu-list' : undefined, className)}
+    />
   );
 }
 

@@ -6,6 +6,7 @@ export type AdjustInventoryAsset = {
   setIds: readonly string[];
   kind?: string | null;
   title?: string;
+  thumbnail?: string;
   usedInCount?: number;
 };
 

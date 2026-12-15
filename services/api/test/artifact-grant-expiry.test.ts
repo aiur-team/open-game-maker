@@ -14,6 +14,7 @@ const windowStart = Date.parse('2026-12-10T06:00:00.000Z');
 
 function owner() {
   const { deps, source } = setup();
+  deps.config.allowLegacyFrameAssets = true;
   insertBuild(deps, source, { id: buildId });
   deps.db
     .insert(schema.user)

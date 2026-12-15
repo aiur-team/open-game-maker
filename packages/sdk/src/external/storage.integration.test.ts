@@ -1,12 +1,12 @@
 import { envelope, gameManifestSchema, gameToHostSchema, type Envelope, type SaveData } from '@ogm/contracts';
 import { openHostBridge } from '@ogm/iframe-bridge';
-import { JSDOM } from 'jsdom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 import { bootExternalGame, createExternalStorage } from './index.js';
 import { makeMemfs, storageConfig } from './storage/test-fixture.js';
+import { bridgeWindows } from './boot-integration-fixture.js';
 
 const incoming = z.union([
   envelope('hello', z.looseObject({ protocol: z.number().int().min(1), manifest: gameManifestSchema })),
@@ -40,34 +40,11 @@ async function savedNativeData() {
 }
 
 async function launch() {
-  const hostDom = new JSDOM('', { url: 'https://app.test' });
-  const gameDom = new JSDOM('', { url: 'https://games.test' });
-  const hostWindow = hostDom.window;
-  const gameWindow = gameDom.window;
+  const { hostWindow, gameWindow } = bridgeWindows();
   cleanup.push(
     () => hostWindow.close(),
     () => gameWindow.close(),
   );
-  Object.defineProperty(gameWindow, 'parent', { value: hostWindow });
-  hostWindow.postMessage = ((data: unknown) => {
-    hostWindow.dispatchEvent(
-      new hostWindow.MessageEvent('message', {
-        data,
-        origin: 'https://games.test',
-        source: gameWindow as unknown as Window,
-      }),
-    );
-  }) as typeof hostWindow.postMessage;
-  gameWindow.postMessage = ((data: unknown, _origin: string, transfer?: Transferable[]) => {
-    gameWindow.dispatchEvent(
-      new gameWindow.MessageEvent('message', {
-        data,
-        origin: 'https://app.test',
-        source: hostWindow as unknown as Window,
-        ports: transfer as MessagePort[],
-      }),
-    );
-  }) as typeof gameWindow.postMessage;
   const messages: Envelope<string, unknown>[] = [];
   vi.stubGlobal('window', hostWindow);
   const host = openHostBridge({ contentWindow: gameWindow } as unknown as HTMLIFrameElement, {
@@ -119,6 +96,7 @@ async function launch() {
       resume,
       dispose() {},
       input: { bindings: {}, disableNativeReaders: () => () => {}, release() {} },
+      state: () => ({ tick: storageBeforeFirstTick.length }),
     },
   });
   cleanup.push(() => runtime.dispose());
@@ -136,6 +114,7 @@ async function launch() {
       saveSchema: 1,
       asyncSaves: true,
       importedSave: storageConfig.compatibility,
+      capabilities: expect.arrayContaining(['external-state-probe']),
     },
   });
   return {
@@ -206,6 +185,26 @@ it('can release a fresh adapter after a failed restore without adopting native b
   host.send({ v: 1, id: 'resume-empty', t: 'lifecycle.resume', payload: {} });
   await vi.waitFor(() => expect(messages.filter(({ t }) => t === 'load.frame')).toHaveLength(1));
   expect(storageBeforeFirstTick).toEqual([{ save: null, hero: undefined, bytes: undefined }]);
+});
+
+it('reports simulation state without serializing scoped saves into diagnostic or rewind history', async () => {
+  const { host, messages, runtime } = await launch();
+  expect(runtime.instance.serialize().data).toBeInstanceOf(Uint8Array);
+  const serialize = vi.spyOn(runtime.instance, 'serialize');
+  expect(runtime.hooks.renderGameToText().state).toBeNull();
+
+  host.send({ v: 1, id: 'resume-probe', t: 'lifecycle.resume', payload: {} });
+  await vi.waitFor(() => expect(messages.some(({ t }) => t === 'load.frame')).toBe(true));
+  runtime.hooks.advanceTime(2_000);
+  expect(runtime.clock.tick).toBeGreaterThanOrEqual(60);
+  const reply = await host.request({
+    v: 1,
+    id: 'read-probe',
+    t: 'test.renderGameToText',
+    payload: {},
+  });
+  expect(reply).toMatchObject({ t: 'test.result', payload: { ok: true, value: { state: { tick: 1 } } } });
+  expect(serialize).not.toHaveBeenCalled();
 });
 
 it('rejects conflicting save manifest declarations before starting any engine', async () => {

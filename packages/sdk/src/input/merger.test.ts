@@ -64,19 +64,7 @@ describe('InputMerger', () => {
     );
   });
 
-  it('clears and holds secondary controllers without clearing their network input', () => {
-    const { host, merger } = setup();
-    host({ playerIndex: 1, tick: 0, source: 'gamepad', actions: { jump: true } });
-    host({ playerIndex: 1, tick: 0, source: 'network', actions: { aim: true } });
-    merger.setLocalInputHeld(true, true);
-    host({ playerIndex: 1, tick: 0, source: 'gamepad', actions: { sprint: true } });
-    expect(merger.sample(1)[1]!.actions).toEqual({ aim: true });
-    merger.setLocalInputHeld(false);
-    host({ playerIndex: 1, tick: 2, source: 'gamepad', actions: { jump: true } });
-    expect(merger.sample(2)[1]!.actions).toEqual({ aim: true, jump: true });
-  });
-
-  it('does not leak a keyboard tap made while the editor holds gameplay input', () => {
+  it('drops directional taps during a local input hold and accepts fresh taps afterward', () => {
     const { canvas, merger } = setup();
     merger.setLocalInputHeld(true);
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
@@ -84,6 +72,22 @@ describe('InputMerger', () => {
     expect(merger.sample(1)[0]!.actions).toEqual({});
     merger.setLocalInputHeld(false);
     expect(merger.sample(2)[0]!.actions).toEqual({});
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }));
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA' }));
+    expect(merger.sample(3)[0]!.actions).toEqual({ move: { x: -1, y: 0 } });
+  });
+
+  it('requires a new key press after a local input hold', () => {
+    const { canvas, merger } = setup();
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    expect(merger.sample(1)[0]!.actions).toEqual({ move: { x: 0, y: -1 } });
+
+    merger.setLocalInputHeld(true);
+    merger.setLocalInputHeld(false);
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', repeat: true }));
+    expect(merger.sample(2)[0]!.actions).toEqual({});
+
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     expect(merger.sample(3)[0]!.actions).toEqual({ move: { x: 0, y: -1 } });
   });

@@ -39,6 +39,17 @@ export function healthFrameBuildMatches(
   try {
     const url = new URL(raw);
     const parts = url.pathname.split('/');
+    if (parts[1] === 'frame-bootstrap') {
+      if (
+        url.origin !== new URL(gamesOrigin).origin ||
+        parts.length !== 5 ||
+        parts[2] !== gameId ||
+        parts[4] !== 'index.html' ||
+        !parts[3]
+      )
+        return undefined;
+      return parts[3] === buildId;
+    }
     if (url.origin !== new URL(gamesOrigin).origin || !['d', 'g'].includes(parts[1] ?? '') || parts[2] !== gameId)
       return undefined;
     if (!parts[3] || parts[4] === undefined || (parts[1] === 'd' && (!parts[4] || parts[5] === undefined)))
@@ -127,7 +138,7 @@ export function expectedHealthHttpError(
     const url = new URL(raw);
     return (
       url.origin === new URL(app).origin &&
-      (((role === 'maker' || role === 'admin') &&
+      ((role !== 'player' &&
         actualRole === role &&
         method === 'GET' &&
         status === 401 &&
@@ -165,7 +176,13 @@ export function healthRoleMatches(
   game: { ownerId?: string },
 ): boolean {
   if (!me.user?.id || !game.ownerId) return false;
-  if (role === 'owner') return me.platformRole === 'qa' || (me.capability === 'creator' && me.user.id === game.ownerId);
+  // The owner leg's session is the QA admin's (#2953), unless the account is the game's own owner.
+  if (role === 'owner')
+    return (
+      me.platformRole === 'qa' ||
+      me.platformRole === 'admin' ||
+      (me.capability === 'creator' && me.user.id === game.ownerId)
+    );
   if (me.platformRole === 'qa' || me.user.id === game.ownerId) return false;
   if (role === 'player') return me.capability === 'player' && me.platformRole === 'none';
   if (role === 'maker') return me.capability === 'creator' && me.platformRole === 'none';

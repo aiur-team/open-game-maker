@@ -1,0 +1,113 @@
+.ogm-glass-composer {
+  --ogm-chat-card-fill: var(--card-fill, var(--ogm-glass-card-fill));
+  --ogm-chat-card-fill-hi: var(--card-fill-hi, var(--ogm-glass-card-fill-hi));
+  --ogm-chat-card-gloss: var(--card-gloss, var(--ogm-glass-card-gloss));
+  --ogm-role-focus: var(--ogm-role-chat);
+  --focus-ring: var(--ogm-role-chat);
+  --aiur-composer-bg: var(--ogm-chat-card-gloss), var(--ogm-chat-card-fill);
+  --aiur-composer-fg: var(--ogm-ink-ink);
+  --aiur-composer-muted: var(--ogm-component-composer-placeholder);
+  --aiur-composer-line: var(--ogm-component-border-light-tb);
+  --aiur-composer-button-bg: var(--ogm-glass-gloss), var(--ogm-component-orb-fill);
+  --aiur-composer-accent: var(--ogm-role-chat);
+  --aiur-composer-on-accent: var(--ogm-ink-dark);
+  --aiur-composer-focus: var(--ogm-role-chat);
+  --aiur-composer-radius: 26px;
+  --aiur-composer-font: var(--ogm-font-body);
+  --aiur-composer-shadow: var(--ogm-component-composer-shadow);
+  --aiur-composer-button-size: 40px;
+  --aiur-composer-caption-height: 66px;
+  --aiur-composer-padding: 6px;
+  --aiur-composer-text-size: 16px;
+  --aiur-composer-voice-color: var(--ogm-role-chat);
+  --aiur-composer-muted-wave: var(--ogm-component-composer-muted-wave);
+  --aiur-composer-glow-rim: var(--ogm-component-composer-glow-rim);
+}
+
+.ogm-glass-composer aiur-composer[data-live-call] {
+  --aiur-composer-voice-color: var(--ogm-role-agents);
+}
+
+.ogm-glass-composer aiur-composer::part(card) {
+  position: relative;
+  border: 0;
+  -webkit-backdrop-filter: var(--ogm-glass-blur);
+  backdrop-filter: var(--ogm-glass-blur);
+}
+
+.ogm-glass-composer aiur-composer::part(card)::before {
+  position: absolute;
+  inset: 0;
+  padding: var(--ogm-component-rim-width);
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+  background: var(--ogm-component-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  mask-composite: exclude;
+}
+
+.ogm-glass-composer aiur-composer::part(attach),
+.ogm-glass-composer aiur-composer::part(cancel),
+.ogm-glass-composer aiur-composer::part(mic),
+.ogm-glass-composer aiur-composer::part(voice),
+.ogm-glass-composer aiur-composer::part(stop),
+.ogm-glass-composer aiur-composer::part(send) {
+  border: 1px solid;
+  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
+  box-shadow: var(--ogm-component-orb-shadow);
+}
+
+.ogm-glass-composer aiur-composer::part(send),
+.ogm-glass-composer aiur-composer[data-recording]::part(stop),
+.ogm-glass-composer aiur-composer:is([data-recording], [data-live-call]):not([data-mic-muted])::part(mic) {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+  box-shadow:
+    var(--aiur-composer-glow-rim),
+    0 0 18px -2px var(--ogm-role-chat);
+}
+
+.ogm-glass-composer aiur-composer[data-mic-muted]::part(mic) {
+  color: var(--ogm-role-danger);
+  background: var(--ogm-glass-gloss), var(--ogm-chat-card-fill-hi);
+}
+
+.ogm-glass-composer aiur-composer[data-recording]::part(voice) {
+  color: var(--ogm-role-agents);
+  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-chat-card-fill-hi));
+}
+
+.ogm-glass-composer aiur-composer[data-live-call]::part(voice) {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-role-agents);
+  box-shadow:
+    var(--aiur-composer-glow-rim),
+    0 0 20px -2px var(--ogm-role-agents);
+}
+
+.ogm-glass-composer aiur-composer[data-send-disabled]::part(send) {
+  opacity: var(--ogm-component-disabled-opacity);
+}
+
+.ogm-glass-composer aiur-composer::part(attachment) {
+  min-height: 32px;
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-chat-card-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-hi));
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .edit-workspace-chat .ogm-glass-composer {
+    --aiur-composer-radius: 24px;
+    --aiur-composer-button-size: 36px;
+    --aiur-composer-caption-height: 44px;
+    --aiur-composer-padding: 4px;
+    --aiur-composer-text-size: 15px;
+  }
+}

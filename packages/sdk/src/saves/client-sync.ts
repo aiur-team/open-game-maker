@@ -1,0 +1,194 @@
+import { savesPath } from '@ogm/contracts/browser';
+
+import type { OutboxEntry, SaveSlotId } from './outbox.js';
+import type { PutResult } from './client-types.js';
+import { SaveClientBase } from './client-base.js';
+import { withSaveDeadline } from './deadline.js';
+
+const KEEPALIVE_LIMIT = 60 * 1024;
+const MAX_RETRY_MS = 60_000;
+const LEASE_RETRY_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 15_000;
+const SAVE_TRANSFER_TIMEOUT_MS = 55_000;
+
+export abstract class SaveClientSync<S> extends SaveClientBase<S> {
+  protected requestDrain(): void {
+    if (this.disposed || this.suspended) return;
+    if (this.draining) {
+      this.drainAgain = true;
+      return;
+    }
+    void this.drain(true).catch(() => undefined);
+  }
+
+  protected scheduleRetry(delay: number): void {
+    if (this.disposed || this.suspended) return;
+    const at = this.now() + delay;
+    if (this.retryTimer !== undefined && this.retryAt <= at) return;
+    if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
+    this.retryAt = at;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined;
+      this.retryAt = Infinity;
+      void this.drain();
+    }, delay);
+  }
+  protected async withDeadline<T>(
+    work: (signal: AbortSignal) => Promise<T>,
+    defaultTimeoutMs = REQUEST_TIMEOUT_MS,
+  ): Promise<T> {
+    return withSaveDeadline(work, this.cloud.options.requestTimeoutMs ?? defaultTimeoutMs, this.activeRequests);
+  }
+
+  protected async upload(entry: OutboxEntry, body: ArrayBuffer): Promise<{ response: Response; result: unknown }> {
+    return this.withDeadline(
+      async (signal) => {
+        const response = await this.cloud.fetcher(
+          `${this.cloud.options.baseUrl}${savesPath(entry.gameId, entry.slotId)}`,
+          {
+            method: 'PUT',
+            headers: entry.headers,
+            body,
+            signal,
+            keepalive: entry.hidden === true && entry.body.byteLength <= KEEPALIVE_LIMIT,
+          },
+        );
+        const result =
+          response.ok || response.status === 409 || response.status === 423 ? await response.json() : undefined;
+        return { response, result };
+      },
+      entry.headers['x-save-format'] === 'ogm-imported-v1' ? SAVE_TRANSFER_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+    );
+  }
+
+  protected async sendEntry(entry: OutboxEntry): Promise<PutResult> {
+    if (this.suspended || this.disposed) return { state: 'queued' };
+    this.sending.add(entry.key);
+    try {
+      return await this.sendEntryOnce(entry);
+    } finally {
+      this.sending.delete(entry.key);
+    }
+  }
+
+  protected async sendEntryOnce(entry: OutboxEntry): Promise<PutResult> {
+    try {
+      const body = entry.body.buffer.slice(
+        entry.body.byteOffset,
+        entry.body.byteOffset + entry.body.byteLength,
+      ) as ArrayBuffer;
+      const { response, result: payload } = await this.upload(entry, body);
+      if (response.ok) {
+        const result = payload as { revision: number };
+        await this.enqueueExclusive(async () => {
+          await this.cloud.options.outbox.acknowledge(entry, result.revision);
+          if (this.lineage(entry.slotId).has(entry.key)) {
+            this.heads.set(entry.slotId, result.revision);
+          }
+          this.transition(entry.slotId, 'saved_cloud');
+          this.lineage(entry.slotId).delete(entry.key);
+        });
+        return { state: 'saved_cloud', revision: result.revision };
+      }
+      if (response.status === 409) {
+        const result = payload as { headRevision: number };
+        const recorded = await this.enqueueExclusive(async () => {
+          if (
+            !(await this.cloud.options.outbox.recordConflict(entry.key, {
+              key: `${entry.key}:conflict`,
+              userId: entry.userId,
+              branchId: this.cloud.options.branchId,
+              headers: entry.headers,
+              gameId: entry.gameId,
+              slotId: entry.slotId,
+              label: `Copy from ${this.cloud.options.deviceId}`,
+              body: entry.body,
+              createdAt: entry.createdAt,
+            }))
+          )
+            return false;
+          this.conflictHeads.set(entry.slotId, result.headRevision);
+          this.transition(entry.slotId, 'conflict');
+          return true;
+        });
+        if (recorded) return { state: 'conflict', headRevision: result.headRevision };
+        this.requestDrain();
+        return { state: 'queued' };
+      }
+      if (response.status === 423) {
+        const result = payload as { heldBy: string | null };
+        const delay = this.cloud.options.leaseRetryMs ?? LEASE_RETRY_MS;
+        if (!(await this.cloud.options.outbox.reschedule(entry.key, this.now() + delay))) return { state: 'queued' };
+        this.blockedEntries.set(entry.slotId, entry.key);
+        this.scheduleRetry(delay);
+        this.transition(entry.slotId, 'read_only');
+        return { state: 'read_only', heldBy: result.heldBy };
+      }
+      if (response.status === 413 || response.status === 422) {
+        if (!(await this.cloud.options.outbox.getPending(entry.key))) return { state: 'queued' };
+        this.blockedEntries.set(entry.slotId, entry.key);
+        const state = response.status === 413 ? 'quota' : 'invalid';
+        this.transition(entry.slotId, state);
+        return { state };
+      }
+      if (response.status === 401 || response.status === 403) {
+        if (!(await this.cloud.options.outbox.getPending(entry.key))) return { state: 'queued' };
+        this.blockedEntries.set(entry.slotId, entry.key);
+        this.transition(entry.slotId, 'read_only');
+        return { state: 'read_only', heldBy: null };
+      }
+    } catch {
+      // The entry stays durable and is retried below.
+    }
+
+    const attempts = entry.attempts + 1;
+    const delay = Math.min(1_000 * 2 ** (attempts - 1), MAX_RETRY_MS);
+    if (!(await this.cloud.options.outbox.reschedule(entry.key, this.now() + delay, true))) return { state: 'queued' };
+    this.transition(entry.slotId, 'queued');
+    this.scheduleRetry(delay);
+    return { state: 'queued' };
+  }
+
+  async drain(force = false): Promise<void> {
+    if (this.settings.mode === 'local' || this.suspended || this.disposed) return;
+    if (this.draining) return this.draining;
+    this.draining = this.exclusive(async () => {
+      const blocked = new Set<SaveSlotId>();
+      for (const queued of await this.cloud.options.outbox.pending(this.scope())) {
+        if (this.suspended || this.disposed) break;
+        const entry = await this.cloud.options.outbox.getPending(queued.key);
+        if (this.suspended || this.disposed) break;
+        if (!entry) continue;
+        const blockedKey = this.blockedEntries.get(entry.slotId);
+        if (blockedKey && !(await this.cloud.options.outbox.getPending(blockedKey)))
+          this.transition(entry.slotId, 'idle');
+        if (this.suspended || this.disposed) break;
+        // Old, unscoped entries cannot be safely attributed to the signed-in account.
+        if (
+          entry.userId !== this.cloud.options.userId ||
+          entry.gameId !== this.cloud.options.gameId ||
+          entry.headers['x-save-branch'] !== this.cloud.options.branchId ||
+          entry.headers['x-save-user'] !== this.cloud.options.userId
+        )
+          continue;
+        if (blocked.has(entry.slotId) || ['conflict', 'quota', 'invalid'].includes(this.state(entry.slotId))) continue;
+        if (!force && entry.nextAttemptAt > this.now()) {
+          blocked.add(entry.slotId);
+          this.scheduleRetry(entry.nextAttemptAt - this.now());
+          continue;
+        }
+        const result = await this.sendEntry(entry);
+        if (result.state !== 'saved_cloud') blocked.add(entry.slotId);
+      }
+    });
+    try {
+      await this.draining;
+    } finally {
+      this.draining = undefined;
+      if (this.drainAgain && !this.disposed) {
+        this.drainAgain = false;
+        this.requestDrain();
+      }
+    }
+  }
+}

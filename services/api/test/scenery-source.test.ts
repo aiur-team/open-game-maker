@@ -1,18 +1,23 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
+import { buildIndex, writeIndex } from '@ogm/asset-cards';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BlobHash, BlobStore } from '@ogm/blob-store';
 import { schema } from '@ogm/db';
 import { emptyScene } from '@ogm/design-log';
+import { createApp } from '../src/app/app.js';
+import { sceneryRoutes } from '../src/scenery/routes.js';
 import { listSceneDocs, readSceneryFile, readScenerySource } from '../src/scenery/source.js';
 import { insertChatRow } from '../src/build-chat/store.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const roots: string[] = [];
+const LIBRARY_FIXTURE = fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url));
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
@@ -298,6 +303,37 @@ describe('no-build scenery source', () => {
       palette: { items: [{ prefab: 't3:fixture/models/tree', madeByGameMaker: true, aiGenerated: true }] },
     });
     expect(JSON.stringify(fallbackBody)).not.toContain(root);
+
+    const library = mkdtempSync(join(tmpdir(), 'ogm-fallback-library-'));
+    roots.push(library);
+    cpSync(LIBRARY_FIXTURE, library, { recursive: true });
+    const index = await buildIndex(library);
+    const thumb = await deps.blobStore.put(Buffer.from('fixture thumbnail'), 'image/webp');
+    index.collections['t1:kenney-music-loops@1.1']!.previews = { blob: { thumb: thumb.hash } };
+    await writeIndex(library, index);
+    rmSync(join(library, 'packs'), { recursive: true });
+    const track = 't1:kenney-music-loops/loops/night-patrol@1.1';
+    writeFileSync(
+      fallbackLockPath,
+      JSON.stringify({ ...fallbackLock, assets: [{ ...fallbackLock.assets[0], id: track }] }),
+    );
+    const indexedApp = createApp(deps).route('/api/v1', sceneryRoutes(library));
+    const indexedFallback = await indexedApp.request(fallbackUrl, { headers: asUser(ids.creator) });
+    expect(indexedFallback.status).toBe(200);
+    expect(await indexedFallback.json()).toMatchObject({
+      palette: {
+        items: [
+          {
+            prefab: track,
+            category: 'audio',
+            label: 'Night Patrol',
+            thumbnail: `/blobs/sha256/${thumb.hash.slice(7)}`,
+          },
+        ],
+      },
+    });
+    writeFileSync(fallbackLockPath, JSON.stringify(fallbackLock));
+
     const response = await app.request(url, { headers: asUser(ids.creator) });
     expect(response.status).toBe(200);
     const body = (await response.json()) as { assets: { url: string; sha256: string }[] };
@@ -608,5 +644,32 @@ describe('no-build scenery source', () => {
         await readSceneryFile({ root: source.root, lock: blobLock, assetId: id, path: entry.path, blobStore: blob }),
       ).toString(),
     ).toBe('locked model');
+  });
+
+  it('finds a library asset using only its published collection manifest and locked file', async () => {
+    const { root, blobStore } = fixture();
+    const source = await readScenerySource(root, 'games/fixture');
+    const entry = source.lock.assets[0]!;
+    const libraryId = 't1:kenney-mini-dungeon/tree@2.0';
+    const library = join(root, 'library');
+    cpSync(LIBRARY_FIXTURE, library, { recursive: true });
+    const index = await buildIndex(library);
+    index.collections['t1:kenney-mini-dungeon@2.0']!.collection_info!.pack_manifest =
+      'assets-local/inspiration/custom-location/pack.json';
+    await writeIndex(library, index);
+    rmSync(join(library, 'packs'), { recursive: true });
+    const extracted = join(library, 'inspiration/custom-location/2.0/extracted/models');
+    mkdirSync(extracted, { recursive: true });
+    writeFileSync(join(extracted, 'tree model.glb'), 'locked model');
+    const lock = { ...source.lock, assets: [{ ...entry, id: libraryId, source: 'library' as const }] };
+    const bytes = await readSceneryFile({
+      root: source.root,
+      lock,
+      assetId: libraryId,
+      path: entry.path,
+      assetsRoot: library,
+      blobStore,
+    });
+    expect(Buffer.from(bytes).toString()).toBe('locked model');
   });
 });

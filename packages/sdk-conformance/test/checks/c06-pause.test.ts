@@ -89,7 +89,9 @@ describe('C6 pause-halts', () => {
     const result = await c06Pause.run(ctx);
     expect(result).toMatchObject({ status: 'fail', detail: expect.stringContaining('before pause') });
   });
+});
 
+describe('C6 pause-halts', () => {
   it('rejects an external simulation whose pause flag changes but tick stays frozen', async () => {
     const ctx = fakeContext({ manifest: { capabilities: ['external-game', 'external-state-probe'] } });
     const open = ctx.open;

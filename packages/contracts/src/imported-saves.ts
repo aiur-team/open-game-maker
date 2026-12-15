@@ -18,6 +18,15 @@ export const ImportedSaveCompatibilitySchema = z.strictObject({
 });
 export type ImportedSaveCompatibility = z.infer<typeof ImportedSaveCompatibilitySchema>;
 
+export const importedSaveManifestFields = {
+  /** The SDK sets this when the game exports or hydrates native saves asynchronously. */
+  asyncSaves: z.boolean().optional(),
+  /** Exact native-save compatibility facts expected by an imported-game adapter. */
+  importedSave: ImportedSaveCompatibilitySchema.optional(),
+  /** Explicit predecessors the adapter can migrate to `importedSave`. */
+  importedSaveMigratesFrom: z.array(ImportedSaveCompatibilitySchema).max(8).optional(),
+};
+
 export function sameImportedSaveCompatibility(a: ImportedSaveCompatibility, b: ImportedSaveCompatibility): boolean {
   return (
     a.namespace === b.namespace &&

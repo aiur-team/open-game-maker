@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import { expect, it } from 'vitest';
 import { createApp } from '../src/app/app.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
+import { publishCatalog } from './publish-catalog.js';
 
 /*
  * #2157: the catalogue's filters are multi-select ("Characters + Roads shows both"), so a repeated parameter must
@@ -23,6 +24,19 @@ it('reads repeated kind, pack and style parameters as any-of filters', async () 
       join(root, 'catalog.json'),
       JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon', title: 'Mini Dungeon', vendor: 'Kenney' }] }),
     );
+    const cards = join(root, 'packs', 'kenney-mini-dungeon', 'cards');
+    const source = JSON.parse(readFileSync(join(cards, 'character-orc.card.json'), 'utf8'));
+    const tool = {
+      ...source,
+      id: 't1:kenney-mini-dungeon/weather-tool@2.0',
+      title: 'Snow tool',
+      kind: 'tool',
+      subkind: 'library',
+      legacy_metadata: true,
+      describe: { ...source.describe, style_family: 'any' },
+      tool: { capabilities: ['weather.snow'], styles: ['pixel-art', 'flat-cartoon'], runtime: ['browser'] },
+    };
+    writeFileSync(join(cards, 'weather-tool.card.json'), JSON.stringify(tool));
     const deps = makeDeps();
     installUsers(deps, [
       {
@@ -35,6 +49,7 @@ it('reads repeated kind, pack and style parameters as any-of filters', async () 
       },
     ]);
     const app = createApp(deps);
+    await publishCatalog(root);
     app.route(prefix, catalogRoutes({ assetsRoot: root }));
     const ids = async (query: string) => {
       const response = await app.request(`/api/catalog/assets?use=all&limit=100&${query}`, {
@@ -58,6 +73,23 @@ it('reads repeated kind, pack and style parameters as any-of filters', async () 
     const badTag = await app.request('/api/catalog/assets?tag=use:nope', { headers: asUser('u_multi') });
     expect(badTag.status).toBe(400);
     expect(await badTag.json()).toEqual({ error: 'invalid_tag' });
+
+    const toolResponse = await app.request('/api/catalog/assets?kind=tool&style=pixel-art', {
+      headers: asUser('u_multi'),
+    });
+    expect(toolResponse.status).toBe(200);
+    const toolBody = (await toolResponse.json()) as {
+      assets: { id: string; style: string; toolStyles?: string[] }[];
+      facets: { style: Record<string, number> };
+    };
+    expect(toolBody.assets.find((asset) => asset.id === tool.id)).toMatchObject({
+      style: 'any',
+      toolStyles: ['pixel-art', 'flat-cartoon'],
+    });
+    expect(toolBody.facets.style).toMatchObject({ 'pixel-art': 1, 'flat-cartoon': 1, any: 1 });
+    expect((await ids('kind=tool&style=any')).ids).toContain(tool.id);
+    expect((await ids('kind=tool&style=chunky-low-poly')).ids).not.toContain(tool.id);
+
     const editor = await app.request('/api/catalog/assets?editorKind=music&limit=1', { headers: asUser('u_multi') });
     expect(editor.status).toBe(200);
     expect(await editor.json()).toMatchObject({ editorFilterApplied: true });

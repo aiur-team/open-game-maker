@@ -53,9 +53,11 @@ const SIZES = ['small', 'medium', 'large', 'huge'] as const;
 const PAUSED = 'Build paused at its reservation: ask an admin to raise it, or trim';
 
 export const targetKey = (target: VoiceTarget) =>
-  target.kind === 'ticket'
-    ? `ticket:${target.game_id}${target.daemon ? `:${target.daemon}` : ''}:${target.ticket}`
-    : `${target.kind}:${target.kind === 'scope' ? target.session_id : target.kind === 'build' ? target.job_id : `${target.game_id}:${target.creator_id}${target.kind === 'edit' ? `:${target.session_id}` : ''}`}`;
+  target.kind === 'executor'
+    ? `executor:${target.creator_id}`
+    : target.kind === 'ticket'
+      ? `ticket:${target.game_id}${target.daemon ? `:${target.daemon}` : ''}:${target.ticket}`
+      : `${target.kind}:${target.kind === 'scope' ? target.session_id : target.kind === 'build' ? target.job_id : `${target.game_id}:${target.creator_id}${target.kind === 'edit' ? `:${target.session_id}` : ''}`}`;
 
 export const editAdmissionKey = (target: Extract<VoiceTarget, { kind: 'edit' }>) =>
   `voice-edit:${target.game_id}:${target.session_id}`;
@@ -129,7 +131,7 @@ function budgetText(deps: BriefingDeps, userId: string, now: Date): { remaining:
 
 export function jobFor(db: Db, target: VoiceTarget) {
   // A question session belongs to the game, not to one build.
-  if (target.kind === 'questions' || target.kind === 'ticket') return undefined;
+  if (target.kind === 'questions' || target.kind === 'ticket' || target.kind === 'executor') return undefined;
   if (target.kind === 'build') return db.select().from(schema.jobs).where(eq(schema.jobs.id, target.job_id)).get();
   if (target.kind === 'edit')
     return db
@@ -160,6 +162,18 @@ export function jobFor(db: Db, target: VoiceTarget) {
 
 export async function buildBriefing(deps: BriefingDeps, target: VoiceTarget): Promise<Briefing> {
   const now = (deps.now ?? (() => new Date()))();
+  if (target.kind === 'executor') {
+    return {
+      target_key: targetKey(target),
+      observed_at: now.toISOString(),
+      summary: 'The Executor',
+      current_task: 'Transcribe the creator',
+      next_steps: [],
+      questions: [],
+      extra: [{ title: 'Voice relay', text: 'Transcribe the creator. The Executor thread sends the replies.' }],
+      sections: [],
+    };
+  }
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, target.game_id)).get();
   const coreTicket = target.kind === 'ticket' && target.game_id === 'core';
   if (!game && target.kind !== 'scope' && !coreTicket) throw new Error(`unknown game ${target.game_id}`);

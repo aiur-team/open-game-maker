@@ -7,6 +7,43 @@ function quotaError() {
   return new DOMException('Imported game storage quota exceeded', 'QuotaExceededError');
 }
 
+function createStorageFacade(methods: Storage, current: () => Map<string, { value: string; bytes: number }>): Storage {
+  return new Proxy(methods, {
+    get(target, name, receiver) {
+      return typeof name === 'string' && !Reflect.has(target, name)
+        ? current().get(name)?.value
+        : Reflect.get(target, name, receiver);
+    },
+    set(_target, name, value) {
+      if (typeof name !== 'string') return false;
+      methods.setItem(name, value);
+      return true;
+    },
+    deleteProperty(_target, name) {
+      if (typeof name === 'string') methods.removeItem(name);
+      return true;
+    },
+    has(target, name) {
+      return Reflect.has(target, name) || (typeof name === 'string' && current().has(name));
+    },
+    ownKeys(target) {
+      return [...Reflect.ownKeys(target), ...[...current().keys()].filter((name) => !Reflect.has(target, name))];
+    },
+    getOwnPropertyDescriptor(target, name) {
+      const inherited = Reflect.getOwnPropertyDescriptor(target, name);
+      if (inherited || typeof name !== 'string' || Reflect.has(target, name)) return inherited;
+      const entry = current().get(name);
+      return entry && { configurable: true, enumerable: true, writable: true, value: entry.value };
+    },
+    defineProperty(_target, name, descriptor) {
+      if (typeof name !== 'string' || !('value' in descriptor) || descriptor.configurable !== true) return false;
+      methods.setItem(name, descriptor.value);
+      return true;
+    },
+    preventExtensions: () => false,
+  });
+}
+
 export function createLocalStorage(allowedKeys: readonly string[], byteLimit: number, entryLimit: number) {
   const allowed = new Set(allowedKeys);
   let values = new Map<string, { value: string; bytes: number }>();
@@ -68,42 +105,7 @@ export function createLocalStorage(allowedKeys: readonly string[], byteLimit: nu
   };
   for (const name of Object.keys(methods)) Object.defineProperty(methods, name, { enumerable: false });
 
-  const storage: Storage = new Proxy(methods, {
-    get(target, name, receiver) {
-      return typeof name === 'string' && !Reflect.has(target, name)
-        ? values.get(name)?.value
-        : Reflect.get(target, name, receiver);
-    },
-    set(_target, name, value) {
-      if (typeof name !== 'string') return false;
-      setItem(name, value);
-      return true;
-    },
-    deleteProperty(_target, name) {
-      if (typeof name === 'string') removeItem(name);
-      return true;
-    },
-    has(target, name) {
-      return Reflect.has(target, name) || (typeof name === 'string' && values.has(name));
-    },
-    ownKeys(target) {
-      return [...Reflect.ownKeys(target), ...[...values.keys()].filter((name) => !Reflect.has(target, name))];
-    },
-    getOwnPropertyDescriptor(target, name) {
-      const inherited = Reflect.getOwnPropertyDescriptor(target, name);
-      if (inherited || typeof name !== 'string' || Reflect.has(target, name)) return inherited;
-      const entry = values.get(name);
-      return entry && { configurable: true, enumerable: true, writable: true, value: entry.value };
-    },
-    defineProperty(_target, name, descriptor) {
-      if (typeof name !== 'string' || !('value' in descriptor) || descriptor.configurable !== true) return false;
-      setItem(name, descriptor.value);
-      return true;
-    },
-    preventExtensions() {
-      return false;
-    },
-  });
+  const storage = createStorageFacade(methods, () => values);
 
   return {
     storage,

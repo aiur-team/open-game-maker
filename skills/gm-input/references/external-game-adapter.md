@@ -37,17 +37,17 @@ Supply these hooks through `ExternalGameAdapter`.
   inputs on pause and disposal. `input.disableNativeReaders()` must disable the game's own keyboard and gamepad
   readers and hide the game's own touch-controller overlay before startup, then return a function restoring them on
   disposal. Preserve native canvas pointer and touch gestures; the scaffold does not capture those gestures.
-  An optional declared button `input.pauseAction` opens the OGM pause menu on a host that supports it. Physical Start
-  maps to that action. Closing the host menu sends a bounded Start press to the game. If the host does not provide
-  pause, the action is sent directly to its required binding. Escape opens the host pause menu.
-  Optional `input.gamepad` declares the physical binding for each action and control layout. A host must advertise
-  `host.externalGamepadMappings` to use these mappings; the adapter reports an error instead of guessing on older hosts.
+  Use an optional declared button `input.pauseAction` to forward Start to the game. On hosts with pause and menu
+  resume, physical Start opens the host menu and closing it sends a bounded Start press to the game. Other hosts
+  forward Start directly to the action's binding. Escape opens the menu on hosts with pause support.
+  Optional `input.gamepad` declares the physical binding for each action and control layout. Give the D-pad its own
+  `dpad` binding to read it. The adapter requires the host to advertise `host.externalGamepadMappings` for those layouts.
   A top-level standalone preview can use its keyboard; test physical gamepads inside an OGM host.
 - Optional `settings` and `viewport` hooks receive the latest host updates once startup has completed. Use `storage`
   for supported imported saves. Leave `manifest.saves` false for adapters that have no save integration. Named
-  snapshots, replay restoration, multiplayer and scenarios require their respective game integrations. Optional
-  `state()` returns JSON-safe
-  external simulation state with a finite numeric `tick` that advances during play. The SDK pause conformance check fails closed
+  snapshots, replay restoration, multiplayer and scenarios require their respective game integrations. In test builds,
+  optional `state()` returns JSON-safe simulation state with a finite numeric `tick` that advances during play.
+  The SDK pause conformance check fails closed
   without this probe and checks that it freezes on pause and advances after resume. An idle probe fails the check as
   inconclusive; arrange an active simulation for the test build when verifying a turn-based game. Do not expose private game data.
 

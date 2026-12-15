@@ -15,8 +15,10 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { isQaUser } from '../auth/qa-accounts.js';
 import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { invalidateDeviceRoomAccess } from '../rooms/device.js';
 import { claimDevice, mintClaimToken } from './pairing.js';
 import { deviceDisplayName, deviceResolver, devicesForUser, findDevice, renameDevice, revokeDevice } from './store.js';
 
@@ -56,6 +58,8 @@ export default new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     const deps = c.get('deps');
     if (!limits.get(deps)!.mint(principal.userId)) throw new HttpError(429, 'rate_limited');
+    // A paired device outlives a session, so a QA account never gets one (#2953).
+    if (isQaUser(deps.db, principal.userId)) throw new HttpError(403, 'forbidden');
     const request = await parseBody(c, PairTokenRequestSchema);
     const actor = actorFromPrincipal(principal);
     for (const gameId of new Set(request.gameIds)) requirePlayableGame(deps, actor, gameId);
@@ -81,10 +85,18 @@ export default new Hono<ApiBindings>()
     if (!device) throw new HttpError(404, 'device_not_found');
     return c.json(device);
   })
-  .delete('/me/devices/:deviceId', (c) => {
+  .delete('/me/devices/:deviceId', async (c) => {
     const principal = requirePrincipal(c, ['user']);
-    const revoked = revokeDevice(c.get('deps').db, principal.userId, c.req.param('deviceId'));
-    if (!revoked) throw new HttpError(404, 'device_not_found');
+    const deps = c.get('deps');
+    const deviceId = c.req.param('deviceId');
+    if (!revokeDevice(deps.db, principal.userId, deviceId)) {
+      /* Repeating the removal retries the rooms eviction that an outage interrupted. */
+      const device = findDevice(deps.db, deviceId);
+      if (device?.userId !== principal.userId || device.revokedAt === null) {
+        throw new HttpError(404, 'device_not_found');
+      }
+    }
+    await invalidateDeviceRoomAccess(deps, principal.userId, deviceId);
     return c.body(null, 204);
   })
   .get('/devices/me', (c) => {

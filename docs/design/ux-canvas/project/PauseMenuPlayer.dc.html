@@ -1,32 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html data-proto="PauseMenuPlayer" lang="en" data-ogm-theme="dark" data-menu-role="player">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play menu: player</title>
 <script src="./support.js"></script>
-<link rel="stylesheet" href="glass.css">
+<script src="./proto.js"></script>
+<script src="./menu-preview.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap">
+<link rel="stylesheet" href="./menu-design.css">
+<style>html,body{margin:0;background:#16151a}.g{position:relative;width:390px;height:844px;overflow:hidden}.g>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}</style>
 </head>
 <body>
 <x-dc>
-<helmet>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
-<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}</style>
-</helmet>
-<div class="g phone">
-<img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
-<div class="scrim"></div>
-<div class="sheet pane strong" style="top:auto">
-<div style="display:flex;align-items:center;gap:10px;padding:16px 14px 10px 20px">
-<h1 class="h1" style="flex:1">Paused</h1>
-<a class="orb go" href="PlayView.dc.html" aria-label="Resume" style="color:#1d1b16"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></a>
-</div>
-<div style="padding:0 14px 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;justify-items:center;padding-bottom:22px">
-<a class="orb lg" href="BugReport.dc.html" aria-label="Report a bug" style="color:#ff9b8f"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="8" width="10" height="12" rx="5"></rect><path d="M12 11v9M7 13H3M21 13h-4M7 18l-3 2M17 18l3 2M9.5 8a2.5 2.5 0 0 1 5 0"></path></svg></a>
-<a class="orb lg" href="Games.dc.html" aria-label="Exit"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></a>
-</div>
-</div>
+<div class="g">
+<img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="">
+<div class="mf mf-shade" role="dialog" aria-modal="true" aria-label="Paused"><div data-part="panel" data-studio-menu-boundary="true" class="ogm-glass-pane ogm-strong ogm-glass-sheet mf mf-panel" style="--mf-top: 281px;"><div class="mf-head"><h2>Goblin Cellar</h2></div><div class="mf-body"><div class="mf-pair"><button aria-label="Resume" onclick="location.href='PlayView.dc.html'" data-part="resume" type="button" class="ogm-glass-button ogm-tone-go ogm-size-lg ogm-glass-play"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6.5 5.5v13l11-6.5z" fill="currentColor"></path></svg></button><button aria-label="Leave game" onclick="location.href='Games.dc.html'" data-part="leave" type="button" class="ogm-glass-button ogm-tone-danger ogm-size-lg ogm-block ogm-retain-danger"><span class="icon" style="width: 28px; height: 28px;"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><g transform="scale(10.667)" stroke-width="1.8"><path d="M5 21V5l8-2v18l-8-2M5 21h11M16 8l4 4-4 4M20 12h-7"></path></g></g></svg></span></button></div><button data-part="restart" type="button" class="ogm-glass-button ogm-tone-glass ogm-size-md ogm-block"><span class="icon"><svg viewBox="-2 23 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M192 72v48h-48M190 118a72 72 0 1 0 4 72"></path></g></svg></span>Restart</button><div class="mf-quiet"><button aria-label="Sound" aria-expanded="false" data-part="sound" type="button" class="ogm-glass-orb ogm-tone-glass ogm-size-md"><span class="icon"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M40 100h36l52-44v144l-52-44H40ZM168 100a40 40 0 0 1 0 56M196 76a76 76 0 0 1 0 104"></path></g></svg></span></button><button aria-label="Report a bug" onclick="location.href='BugReport.dc.html'" type="button" class="ogm-glass-orb ogm-tone-glass ogm-size-md"><span class="icon"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M84 120a44 44 0 0 1 88 0v36a44 44 0 0 1-88 0ZM100 84a28 28 0 0 1 56 0M128 120v80M84 132H48M172 132h36M88 176l-32 20M168 176l32 20M92 96 64 76M164 96l28-20"></path></g></svg></span></button><button aria-label="More" type="button" class="ogm-glass-orb ogm-tone-glass ogm-size-md"><span class="icon"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M64 128h.01M128 128h.01M192 128h.01" stroke-width="28"></path></g></svg></span></button></div><div class="mf-sound" inert=""></div></div></div></div>
 </div>
 </x-dc>
+
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   renderVals() {

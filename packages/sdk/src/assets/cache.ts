@@ -108,7 +108,9 @@ const activePersistRequests = new WeakSet<object>();
 
 export function isPrivatePreviewUrl(url: string): boolean {
   try {
-    return /^\/(?:p\/[^/]+\/pv-[^/]+|d\/[^/]+\/[^/]+\/[^/]+)\//u.test(new URL(url).pathname);
+    return /^\/(?:p\/[^/]+\/pv-[^/]+|d\/[^/]+\/[^/]+\/[^/]+|frame-bootstrap\/[^/]+\/[^/]+)\//u.test(
+      new URL(url).pathname,
+    );
   } catch {
     return false;
   }
@@ -120,6 +122,10 @@ export async function prepare(
 ): Promise<PrepareResult | undefined> {
   const planUrl = absoluteUrl(options.plan);
   const privatePreview = isPrivatePreviewUrl(planUrl);
+  // The opaque frame's channel deliberately does not persist these bytes. A
+  // warm-up read would discard every response and the loader would fetch it
+  // again when the game actually needs it.
+  const authenticatedFrame = /^\/frame-bootstrap\/[^/]+\/[^/]+\//u.test(new URL(planUrl).pathname);
   const fetcher = dependencies.fetcher ?? globalThis.fetch;
   const response = await fetchAsset(fetcher, planUrl);
   if (response.status === 404) return undefined;
@@ -132,14 +138,16 @@ export async function prepare(
       (entry.assetPhasesByTier?.[options.tier]?.includes('boot') ?? true),
   );
   const run = async () => {
-    const ready = await fetchPhase(
-      selected.filter((entry) => entry.phase === 'ready'),
-      'ready',
-      planUrl,
-      options.send,
-      dependencies,
-      privatePreview,
-    );
+    const ready = authenticatedFrame
+      ? { fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0 }
+      : await fetchPhase(
+          selected.filter((entry) => entry.phase === 'ready'),
+          'ready',
+          planUrl,
+          options.send,
+          dependencies,
+          privatePreview,
+        );
     const storage = dependencies.storage ?? defaultStorageManager();
     const persisted = (await storage?.persisted?.().catch(() => null)) ?? null;
     const estimate = await storage?.estimate?.().catch(() => undefined);
@@ -173,7 +181,8 @@ export async function prepare(
       dependencies,
       privatePreview,
     );
-  void withOptionalLock(locks, CACHE_LOCK_NAME, { mode: 'shared' }, stream).catch(() => undefined);
+  if (!authenticatedFrame)
+    void withOptionalLock(locks, CACHE_LOCK_NAME, { mode: 'shared' }, stream).catch(() => undefined);
   return result;
 }
 

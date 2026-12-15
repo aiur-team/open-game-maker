@@ -17,7 +17,9 @@ into one run directory (`--out`, default `shots/qa`) so `gm qa look` sees the wh
 2. `gm qa drive --url <build> --journey games/<name>/qa/journeys/<j>.json`: plays one solo journey and records
    `journey.mp4` and `journey.gif`. A missing expect fails the journey and stops it there, with a `fail-<n>.png`; a
    console error while it plays fails it too.
-3. `gm qa room --url <build> --journey <room>.json --clients 2-4`: seat 0 (desktop) creates the room, the others
+3. `gm qa room --url <build> --journey <room>.json --clients 2 --storage-states <host-state>,<guest-state>`:
+   provide one Playwright storage state per client, each signed in as a distinct authorized user; keep these files outside
+   the repository. Seat 0 (desktop) creates the room, the others
    (phone, desktop, phone) join with what it read. Checks seats, the countdown within `countdownSpreadMs` on every
    client, seat 0's move seen by the others, and the last seat dropping and rejoining. Writes `room.png` (tiled) and
    `room.mp4` (stacked). `gm qa room --local` runs this game's local build through the seeded network simulator
@@ -32,7 +34,8 @@ into one run directory (`--out`, default `shots/qa`) so `gm qa look` sees the wh
    look was answered yes; an unanswered look, a look whose still changed since it was answered, or a missing clip
    reports `unchecked` (exit 1), not pass.
 
-The Executor runs all four against a game's newest build with `ops/bin/ogm-qa <slug>` on the host.
+The Executor runs all four against a game's newest build with
+`ops/bin/ogm-qa <slug> --storage-states <host-state>,<guest-state>` on the host.
 
 ## Every mode: `gm qa playtest`
 
@@ -49,8 +52,9 @@ When to run it in a round: `gm-playtest`.
 
 ## The real path
 
-"Working" means it boots on iPhone Safari (WebKit) through the signed-in prod app, as the owner and as a player
-(Kevin, 2026-11-29); Chromium QA alone never counts. After a publish, on the host:
+"Working" means it boots on iPhone Safari (WebKit) through the signed-in app, as the owner and as a player
+(Kevin, 2026-11-29); Chromium QA alone never counts. Automated checks open the tailnet preview (pre-prod staging,
+same API and games host as prod), never the public Netlify app (Kevin 2026-12-14, #2999). After a publish, on the host:
 
 - `gm qa health-check <game id> <build id> --role owner --device iphone --expect-build --out <dir>` opens the game
   from its real signed-in tile in iPhone WebKit with the owner's provisioned session
@@ -72,7 +76,7 @@ stills and clip as above. Text and selector steps target the game frame; coordin
 viewport, while pixel expectation regions are fractions of the game frame.
 Use `--viewport phone-landscape` for landscape, or `tablet` and `tablet-landscape` for tablet sizes.
 Review `journey-result.json` and the stills. An absent or expired session is a failure: on the host,
-refresh it through the normal magic-link flow with `ops/bin/ogm-qa-signin`. The session file is a credential; keep it
+refresh it on the host with `ops/bin/ogm-qa-signin` (QA accounts have no other sign-in). The session file is a credential; keep it
 private and outside the repository. This run does not test the deployed build or a physical phone.
 
 A milestone gate (`qa/gate`) fails without a `gm look sheet` per approved screen for the build under test; capture
@@ -83,6 +87,11 @@ the signed-in app with `gm run --frame app` (storage state from `ops/bin/ogm-qa-
 A journey is JSON in `games/<name>/qa/journeys/`. It follows a path of edges in the game's flow diagram
 (`design/flow/flow.md`), and the journeys together cover every edge. Points and regions are viewport fractions, so one journey fits both
 sizes. `{name}` is a value a `read` step saved; room journeys also have `{clients}` and `{seat}`.
+
+A handheld solo journey sets `"profile": "miyoo-mini-flip"` or another input profile ID from
+`packages/host/src/profiles/`. The profile sets the screen size and the available buttons and sticks. Use positional
+button names such as `"east"`, `"up"`, and `"menu"` so a journey works with the device's printed labels. Press a
+button in the first pad step after navigating to claim the fake controller on the host page.
 
 | Step | Does |
 | --- | --- |

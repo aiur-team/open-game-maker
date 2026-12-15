@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { Icon } from '../Icon';
 import { AssetTile, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 import { CatalogueIcon } from './CatalogueIcon';
-import { GlassButton } from './Glass';
+import { GlassButton, GlassRow } from './Glass';
 import { GlassOption } from './GlassMedia';
 import './new-game.css';
 
@@ -50,6 +50,7 @@ type AdjustTileProps = {
   kind?: string | null;
   usedInCount?: number;
   value?: WantChoice;
+  openLabel?: string;
   onOpen(): void;
   onChange(value: WantChoice): void;
 } & (
@@ -103,7 +104,7 @@ export function GlassAdjustTile(props: AdjustTileProps) {
           <button
             type="button"
             className="catalogue-image"
-            aria-label={`${props.drillCount ? 'Open' : 'Preview'} ${title}`}
+            aria-label={props.openLabel ?? `${props.drillCount ? 'Open' : 'Preview'} ${title}`}
             onClick={onOpen}
           >
             {image ? <img src={image} alt="" /> : kind && <CatalogueIcon name={kind} size={40} />}
@@ -124,6 +125,47 @@ export function GlassAdjustTile(props: AdjustTileProps) {
         </>
       )}
       <GlassWantButtons label={title} value={value} onChange={onChange} variant={variant ? 'adjust' : 'canvas'} />
+    </div>
+  );
+}
+
+export function GlassAdjustPackRow({
+  title,
+  image,
+  detail,
+  usedInCount,
+  value,
+  onOpen,
+  onChange,
+}: {
+  title: string;
+  image?: string | null;
+  detail?: string;
+  usedInCount?: number;
+  value?: WantChoice;
+  onOpen(): void;
+  onChange(value: WantChoice): void;
+}) {
+  return (
+    <GlassRow className="ogm-adjust-pack-row" data-choice={value}>
+      <GlassButton embedded tone="ghost" onClick={onOpen} aria-label={`Open ${title}`}>
+        <span className="ogm-summary-thumb">{image && <img src={image} alt="" />}</span>
+        <span className="ogm-summary-copy">
+          <b>{title}</b>
+          {detail && <small>{detail}</small>}
+        </span>
+      </GlassButton>
+      {usedInCount !== undefined && <UsedInBadge count={usedInCount} />}
+      <GlassWantButtons label={title} size="sm" value={value} onChange={onChange} />
+    </GlassRow>
+  );
+}
+
+export function GlassAssetCount({ label, icon, count }: { label: string; icon: string; count: number }) {
+  return (
+    <div className="ogm-asset-count" role="listitem" aria-label={`${label}: ${count}`}>
+      <CatalogueIcon name={icon} size={18} />
+      <b>{count}</b>
     </div>
   );
 }
@@ -167,17 +209,38 @@ export function GlassStepDots({
   step,
   total,
   appearance = 'canvas',
+  tone,
 }: {
   /** The current step, starting at 1. */
   step: number;
   total: number;
   appearance?: Appearance;
+  tone?: 'create';
 }) {
   return (
-    <div className="new-dots" data-appearance={appearance} role="img" aria-label={`Step ${step} of ${total}`}>
+    <div
+      className="new-dots"
+      data-tone={tone}
+      data-appearance={appearance}
+      role="img"
+      aria-label={`Step ${step} of ${total}`}
+    >
       {Array.from({ length: total }, (_, index) => (
         <i key={index} data-state={index + 1 < step ? 'done' : index + 1 === step ? 'current' : undefined} />
       ))}
+    </div>
+  );
+}
+
+export function GlassPickCapacity({ count, capacity }: { count: number; capacity: number }) {
+  return (
+    <div className="ogm-pick-capacity">
+      <span>Pick up to {capacity}</span>
+      <div role="img" aria-label={`${count} of ${capacity} picked`}>
+        {Array.from({ length: capacity }, (_, index) => (
+          <i key={index} data-filled={index < count} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -315,5 +378,44 @@ export function GlassFontTile({
         </>
       )}
     </div>
+  );
+}
+
+type FontStyleControl = { pressed: boolean; onClick?: () => void };
+
+export function GlassFontStyles({
+  label,
+  bold,
+  italic,
+}: {
+  label: string;
+  bold?: FontStyleControl;
+  italic?: FontStyleControl;
+}) {
+  return (
+    <span className="ogm-font-styles" role="group" aria-label={`${label} font style`}>
+      {bold && (
+        <GlassButton
+          aria-label={`Bold ${label}`}
+          tone={bold.pressed ? 'info' : 'glass'}
+          pressed={bold.pressed}
+          disabled={!bold.onClick}
+          onClick={bold.onClick}
+        >
+          <b>B</b>
+        </GlassButton>
+      )}
+      {italic && (
+        <GlassButton
+          aria-label={`Italic ${label}`}
+          tone={italic.pressed ? 'info' : 'glass'}
+          pressed={italic.pressed}
+          disabled={!italic.onClick}
+          onClick={italic.onClick}
+        >
+          <i>I</i>
+        </GlassButton>
+      )}
+    </span>
   );
 }

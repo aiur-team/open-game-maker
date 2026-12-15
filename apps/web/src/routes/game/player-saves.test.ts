@@ -346,3 +346,88 @@ it('refuses imported saves from another namespace before hydration', async () =>
     'incompatible',
   );
 });
+
+it('forwards the explicitly selected migration source instead of the current slot head', async () => {
+  mocks.reason.mockReturnValue('migration');
+  mocks.put.mockResolvedValue({ state: 'saved_local' });
+  const saves = new PlayerSaves({ userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' });
+  try {
+    await saves.write('game_one', 'auto', { saveSchemaVersion: 2, data: {} }, 5, {
+      branch: 'main',
+      buildId: 'build_one',
+      migratedFromRevision: 1,
+    });
+    expect(mocks.put).toHaveBeenCalledWith(
+      'auto',
+      expect.anything(),
+      expect.objectContaining({ ifMatch: 5, migratedFromRevision: 1 }),
+    );
+  } finally {
+    saves.dispose();
+  }
+});
+
+it('lets a migration without an explicit source follow its queued predecessor', async () => {
+  mocks.reason.mockReturnValue('migration');
+  mocks.put.mockResolvedValue({ state: 'saved_local' });
+  const saves = new PlayerSaves({ userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' });
+  try {
+    await saves.write('game_one', 'auto', { saveSchemaVersion: 2, data: {} }, 5, {
+      branch: 'main',
+      buildId: 'build_one',
+    });
+    expect(mocks.put.mock.calls[0]?.[2]).not.toHaveProperty('migratedFromRevision');
+  } finally {
+    saves.dispose();
+  }
+});
+
+it('keeps the running release id on queued saves', async () => {
+  mocks.put.mockResolvedValue({ state: 'saved_local' });
+  const saves = new PlayerSaves({ userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' });
+  try {
+    saves.setReleaseId('release_running');
+    await saves.write('game_one', 'auto', { saveSchemaVersion: 1, data: {} }, 5, {
+      branch: 'main',
+      buildId: 'build_one',
+    });
+    expect(mocks.put).toHaveBeenCalledWith(
+      'auto',
+      expect.anything(),
+      expect.objectContaining({ releaseId: 'release_running' }),
+    );
+  } finally {
+    saves.dispose();
+  }
+});
+
+it('loads a historical cloud revision without adopting a newer local snapshot', async () => {
+  const local = { saveSchemaVersion: 1, data: { version: 'local' } };
+  const older = { saveSchemaVersion: 1, data: { version: 'historical' } };
+  mocks.getOptionalSaves.mockResolvedValue({
+    available: true,
+    value: { slots: [{ slotId: 'auto', headRevision: 5 }] },
+  });
+  mocks.loadLocal.mockResolvedValue({ state: 'queued', headRevision: 5, save: local });
+  mocks.getSave.mockResolvedValue({ save: older, revision: 1 });
+  const saves = new PlayerSaves({ userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' });
+  try {
+    await saves.cloudList();
+    await expect(saves.read('game_one', 'auto', 1)).resolves.toEqual(older);
+    await saves.confirmRead('auto');
+    expect(mocks.getSave).toHaveBeenCalledWith(
+      'game_one',
+      'auto',
+      'user_one',
+      'main',
+      expect.any(AbortSignal),
+      1,
+      undefined,
+    );
+    expect(mocks.loadLocal).not.toHaveBeenCalled();
+    expect(mocks.cacheCloud).not.toHaveBeenCalled();
+    expect(mocks.confirmLocal).not.toHaveBeenCalled();
+  } finally {
+    saves.dispose();
+  }
+});

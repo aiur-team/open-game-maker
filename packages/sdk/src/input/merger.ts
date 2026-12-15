@@ -58,8 +58,7 @@ export class InputMerger {
   private readonly touch?: TouchInput;
   private readonly cleanupBridge?: () => void;
   private localPlayerIndex: number;
-  private localInputHeld = false;
-  private allLocalInputHeld = false;
+  private localInputHeld: 'all' | 'seat' | undefined;
   private pointerLockEnabled = true;
 
   constructor(private readonly options: InputMergerOptions) {
@@ -99,8 +98,17 @@ export class InputMerger {
       this.dropped += 1;
       return;
     }
-    if (frame.cancelPending) this.pendingPresses.get(frame.playerIndex)?.delete(frame.source);
-    this.setHeld(frame.playerIndex, frame.source, frame.actions, frame.cancelPending);
+    if (frame.cancelPending) {
+      this.pendingPresses.get(frame.playerIndex)?.delete(frame.source);
+      this.transient.get(frame.playerIndex)?.delete(frame.source);
+    }
+    const { actions, playerIndex, relativeLook, source } = frame;
+    if (source === 'pointer' && relativeLook && typeof actions[relativeLook] === 'object') {
+      const { [relativeLook]: motion, ...held } = actions;
+      if (!frame.cancelPending && motion)
+        this.addTransient(playerIndex, source, { [relativeLook]: motion }, relativeLook);
+      this.setHeld(playerIndex, source, held, frame.cancelPending);
+    } else this.setHeld(playerIndex, source, actions, frame.cancelPending);
   }
 
   setKeyboardMapping(mapping: RigInputMapping['keyboard']): void {
@@ -114,6 +122,17 @@ export class InputMerger {
       return;
     }
     this.addTransient(frame.playerIndex, frame.source, frame.actions);
+  }
+
+  acceptsInjectedFrame(frame: ActionFrame): boolean {
+    return this.validPlayer(frame.playerIndex) && !this.isHeld(frame.playerIndex, frame.source);
+  }
+
+  clearHostActions(playerIndex: number, source: Source, names: readonly string[]): void {
+    for (const state of [this.held, this.pendingPresses, this.transient]) {
+      const actions = state.get(playerIndex)?.get(source);
+      if (actions) for (const name of names) delete actions[name];
+    }
   }
 
   discardTransient(): void {
@@ -136,10 +155,10 @@ export class InputMerger {
   }
 
   setLocalInputHeld(held: boolean, allPlayers = false): void {
-    this.localInputHeld = held;
-    this.allLocalInputHeld = held && allPlayers;
-    this.pointer?.setPointerLock(this.pointerLockEnabled && !this.allLocalInputHeld);
-    this.resetLocalInput(allPlayers);
+    const previouslyHeldAll = this.localInputHeld === 'all';
+    this.localInputHeld = held ? (allPlayers ? 'all' : 'seat') : undefined;
+    this.pointer?.setPointerLock(this.pointerLockEnabled && this.localInputHeld !== 'all');
+    this.resetLocalInput(previouslyHeldAll || allPlayers);
   }
 
   focus(): void {
@@ -167,7 +186,8 @@ export class InputMerger {
   }
 
   sample(tick: number): ActionFrame[] {
-    const keyboardSample = this.localInputHeld ? undefined : this.keyboard?.sample();
+    const keyboardTaps = this.keyboard?.sample();
+    const keyboardSample = this.localInputHeld ? undefined : keyboardTaps;
     const players = new Set<number>([
       this.localPlayerIndex,
       ...this.held.keys(),
@@ -221,7 +241,7 @@ export class InputMerger {
 
   setPointerLock(enabled: boolean): void {
     this.pointerLockEnabled = enabled;
-    this.pointer?.setPointerLock(enabled && !this.allLocalInputHeld);
+    this.pointer?.setPointerLock(enabled && this.localInputHeld !== 'all');
   }
 
   dispose(): void {
@@ -238,14 +258,15 @@ export class InputMerger {
     return Number.isInteger(playerIndex) && playerIndex >= 0 && playerIndex < this.maxLocalPlayers;
   }
 
-  private inputHeld(playerIndex: number, source: Source): boolean {
+  private isHeld(playerIndex: number, source: Source): boolean {
     return (
-      source !== 'network' && (this.allLocalInputHeld || (this.localInputHeld && playerIndex === this.localPlayerIndex))
+      source !== 'network' &&
+      (this.localInputHeld === 'all' || (this.localInputHeld === 'seat' && playerIndex === this.localPlayerIndex))
     );
   }
 
   private setHeld(playerIndex: number, source: Source, actions: Actions, cancelPending = false): void {
-    if (this.inputHeld(playerIndex, source)) return;
+    if (this.isHeld(playerIndex, source)) return;
     const bySource = this.held.get(playerIndex) ?? new Map<Source, Actions>();
     const previous = bySource.get(source) ?? {};
     const presses: Actions = {};
@@ -264,13 +285,18 @@ export class InputMerger {
     this.held.set(playerIndex, bySource);
   }
 
-  private addTransient(playerIndex: number, source: Source, actions: Actions): void {
-    if (this.inputHeld(playerIndex, source)) return;
+  private addTransient(playerIndex: number, source: Source, actions: Actions, relativeLook = 'look'): void {
+    if (this.isHeld(playerIndex, source)) return;
     const bySource = this.transient.get(playerIndex) ?? new Map<Source, Actions>();
     const current = bySource.get(source) ?? {};
     for (const [action, value] of Object.entries(actions)) {
       const previous = current[action];
-      if (source === 'pointer' && action === 'look' && typeof previous === 'object' && typeof value === 'object') {
+      if (
+        source === 'pointer' &&
+        action === relativeLook &&
+        typeof previous === 'object' &&
+        typeof value === 'object'
+      ) {
         current[action] = { x: previous.x + value.x, y: previous.y + value.y };
       } else {
         current[action] = structuredClone(value);

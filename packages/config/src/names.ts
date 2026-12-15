@@ -43,6 +43,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'maximum child tickets in an automated New Game plan (default 1)',
   },
   {
+    name: 'OGM_NEW_GAME_LOGO_WORKSPACE',
+    unit: 'shared',
+    kind: 'path',
+    doc: 'private workspace shared by the API and mock broker for New Game logo requests',
+  },
+  {
     name: 'OGM_ANALYTICS_RETENTION_DAYS',
     unit: 'api',
     kind: 'int',
@@ -318,7 +324,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_QA_EMAILS',
     unit: 'api',
     kind: 'string',
-    doc: 'QA accounts whose mail stays in the admin inbox, for ops/bin/ogm-qa-signin (optional)',
+    doc: 'Addresses whose mail stays in the admin inbox and whose wins never unblock tickets (optional)',
   },
   {
     name: 'OGM_PREVIEW_ORIGINS',
@@ -383,6 +389,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     unit: 'shared',
     kind: 'bool',
     doc: 'deny public game and blob URLs; require scoped game grants (default true)',
+  },
+  {
+    name: 'OGM_ENFORCE_FRAME_ASSET_AUTH',
+    unit: 'shared',
+    kind: 'bool',
+    doc: 'disable legacy frame URLs in API and games-host after the authenticated web shell deploys',
   },
   {
     name: 'OGM_BUILDER_WORKSPACES_ROOT',

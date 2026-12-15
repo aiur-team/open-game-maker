@@ -202,7 +202,7 @@ export function writeQaReport(runDir: string, rules: readonly string[]): { verdi
       rows.push({ step: `${journey.skipped} later steps`, result: 'fail', detail: 'not run after the failure' });
     rows.push(...consoleRow(journey.console));
     rows.push(...questions.filter((q) => q.id.startsWith(`${journey.dir}#`)).map(lookRow));
-    section(`Journey ${journey.journey} (${journey.viewport})`, rows);
+    section(`Journey ${journey.journey} (${journey.profile ?? journey.viewport})`, rows);
     unchecked.push(...journey.unchecked.map((u) => `${journey.journey}: ${u}`));
   }
   for (const room of run.rooms) {

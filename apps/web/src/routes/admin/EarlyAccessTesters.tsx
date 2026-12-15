@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { GlassButton, GlassRow } from '../../components/glass/Glass';
+import { gameAccessKey } from '../../features/game-menu/family/GameTools';
 import { adminRequest } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -67,7 +68,10 @@ export function RemoveEarlyAccessTesterDialog({ tester, onClose }: { tester: Ear
     mutationFn: () =>
       adminRequest(`${earlyAccessPath(tester.gameId)}/${encodeURIComponent(tester.userId)}`, { method: 'DELETE' }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: earlyAccessQueryKey(tester.gameId), refetchType: 'all' });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: earlyAccessQueryKey(tester.gameId), refetchType: 'all' }),
+        client.invalidateQueries({ queryKey: gameAccessKey(tester.gameId) }),
+      ]);
       onClose();
     },
   });

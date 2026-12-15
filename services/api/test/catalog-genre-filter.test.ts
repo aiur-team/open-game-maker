@@ -8,6 +8,7 @@ import { expect, it } from 'vitest';
 import { createApp } from '../src/app/app.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
+import { publishCatalog } from './publish-catalog.js';
 
 /*
  * #1693: the New Game Sound step lists owned songs by artist and genre. A genre is the card's `describe.genre`, so the
@@ -35,6 +36,7 @@ it('counts and filters music by genre', async () => {
       },
     ]);
     const app = createApp(deps);
+    await publishCatalog(root);
     app.route(prefix, catalogRoutes({ assetsRoot: root }));
     const page = async (query: string) => {
       const response = await app.request(`/api/catalog/assets?use=all&limit=100&kind=music&${query}`, {

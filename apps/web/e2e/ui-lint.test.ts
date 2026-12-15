@@ -41,6 +41,7 @@ describe('UI library gate', () => {
       'apps/web/src/routes/Screen.css': glassRecipe,
       'apps/web/src/routes/Screen.tsx': 'export const S = () => <button className="mine">Go</button>;\n',
       'apps/web/src/components/glass/glass.css': glassRecipe,
+      'packages/host/src/components/glass/text-entry.ts': "const button = document.createElement('button');\n",
       'packages/host/src/overlay.ts': "const css = '.orb { backdrop-filter: blur(4px); }';\n",
       'apps/web/src/routes/Ok.css': '.y {\n  box-shadow: none;\n  color: var(--text);\n  display: grid;\n}\n',
       'apps/web/src/routes/Notes.tsx':

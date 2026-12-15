@@ -16,8 +16,10 @@ import {
 } from '@ogm/contracts';
 import { RateTable, validateDesignTx, validateInputFrame, verifyGrant, zeroPrivatePresence } from '@ogm/room-protocol';
 
+import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from './device-grant.js';
 import { canStart, mintEpoch, pauseAt, privateSeedFor, resumeAt, tickAt } from './epoch.js';
 import { type EndReason, postEnded, roomTimings, type RoomTimings } from './lifecycle.js';
+import { normalizePayload, payloadOf, restamp, withoutType } from './messages.js';
 import { recordDropped } from './metrics.js';
 import { type DropCode, type SeatRecord, recipientsFor } from './routing.js';
 import {
@@ -66,6 +68,7 @@ export type GameRoomOptions = {
   buildId: string;
   ownerId: string;
   maxPlayers: number;
+  initialPhase?: 'editing' | 'playing';
   /** `1` = the v1 editor relay; `2` = seats, teams, epochs and routing (#497 §4.2). Default 1. */
   protocol?: 1 | 2;
   /** Teams: `'none'` (every seat team 0) or `'alternate'` (seat n → team n % 2). */
@@ -127,6 +130,12 @@ function clientGrant(client: Client): RoomGrant {
 export class GameRoom extends Room<{ state: GameRoomState }> {
   /** Internal API: compare a reused room without granting additional access. */
   optionsForReuse() {
+    if (this.ending) return null;
+    const ownerSeat = this.isV2 ? seatOfUser(this.state, this.state.ownerId) : undefined;
+    const ownerCannotRejoin =
+      this.isV2 &&
+      (this.matchLateUsers.has(this.state.ownerId) ||
+        (ownerSeat ? ownerSeat.forfeited : lowestFreeSeat(this.state) === undefined));
     return {
       protocol: this.state.protocol,
       mode: this.authorityMode,
@@ -134,6 +143,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       spectators: this.spectatorsPolicy,
       pauseOnDisconnect: this.pauseOnDisconnect,
       rulesetHash: this.state.rulesetHash,
+      ...(ownerCannotRejoin ? { ownerCanRejoin: false } : {}),
     };
   }
   readonly droppedCounts: Record<string, number> = Object.create(null) as Record<string, number>;
@@ -149,6 +159,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private readonly lastSeenRev = new Map<string, number>();
   private readonly readyUsers = new Set<string>();
   private previousPhase: GameRoomState['phase'] = 'editing';
+  private initialPhase: 'editing' | 'playing' = 'editing';
   private idleTimer?: { clear(): void };
   private ending = false;
   private teamsPolicy: TeamPolicy = 'none';
@@ -188,6 +199,13 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     }
     if (options.data.protocol !== this.state.protocol) rejection({ code: 'PROTOCOL_MISMATCH' }, 409);
     if (this.isRevoked(grant)) rejection({ code: 'GRANT_REVOKED' }, 403);
+    if (this.ending) rejection({ code: 'ROOM_ENDED' }, 410);
+    const refused = deviceRefusal(grant, options.data.buildId, {
+      buildId: this.state.pin.buildId,
+      matchRoom: this.isV2 && this.initialPhase === 'playing' && this.state.phase === 'playing',
+    });
+    if (refused === 'GRANT_INVALID') rejection({ code: refused }, 401);
+    if (refused === 'BUILD_MISMATCH') rejection({ code: refused, expected: this.state.pin.toJSON() }, 409);
     if (options.data.buildId !== this.state.pin.buildId && options.data.buildId !== this.state.draft?.buildId) {
       rejection(
         {
@@ -243,6 +261,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.spectatorsPolicy = options.spectators ?? 'off';
     this.pauseOnDisconnect = options.pauseOnDisconnect ?? true;
     this.authorityMode = options.mode ?? 'host';
+    this.initialPhase = options.initialPhase ?? 'editing';
     const lead = options.startLeadMs;
     this.startLeadMs = lead === undefined ? LIMITS_V2.startLeadMs : Math.min(Math.max(lead, 500), 5_000);
     this.setState(
@@ -250,6 +269,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         pin: { gameId: options.gameId, branchId: options.branchId, buildId: options.buildId },
         ownerId: options.ownerId,
         maxPlayers,
+        initialPhase: this.initialPhase,
         protocol: options.protocol ?? PROTOCOL_VERSION_V1,
         teams: this.teamsPolicy,
         rulesetHash: options.rulesetHash ?? '',
@@ -391,6 +411,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         client.send('ended', { reason: 'revoked' });
         client.leave(4001);
       }
+    }
+  }
+
+  /* No forced leave: the seat is the account's, so it gets the ordinary rejoin window instead of a forfeit. */
+  evictDevices(deviceId?: string): void {
+    for (const client of this.clients.filter((each) => heldByDevice(clientGrant(each), deviceId))) {
+      client.send('ended', { reason: 'revoked' });
+      client.leave(4001);
     }
   }
 
@@ -551,7 +579,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       syncMembersFromSeats(this.state);
       this.lastSeenRev.set(grant.sub, this.lastSeenRev.get(grant.sub) ?? this.state.lastRev);
     }
-    if (grant.role === 'owner') this.state.editorSessionId = client.sessionId;
+    if (grant.role === 'owner' && !grant.deviceId) this.state.editorSessionId = client.sessionId;
     if (seat !== undefined) this.broadcastSeatEvent('net.seat.online', seat.seat);
     this.broadcastSeats();
 
@@ -1033,7 +1061,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.pausedAt = 0;
     this.state.seed = 0;
     this.clearTickTimer();
-    this.setPhase('editing');
+    this.setPhase(this.initialPhase);
     this.broadcast('net.start.cancel', { reason });
   }
 
@@ -1060,7 +1088,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.rejoinTimers.clear();
     releaseForfeited(this.state, this.teamsPolicy);
     syncMembersFromSeats(this.state);
-    this.setPhase('editing');
+    this.setPhase(this.initialPhase);
     this.broadcastSeats();
   }
 
@@ -1208,7 +1236,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private connectedOwnerSessions(): Client[] {
-    return this.clients.filter((client) => clientGrant(client).sub === this.state.ownerId);
+    return this.clients.filter((client) => {
+      const grant = clientGrant(client);
+      return grant.sub === this.state.ownerId && !grant.deviceId;
+    });
   }
 
   private handleEditorDeparture(client: Client): void {
@@ -1229,6 +1260,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     return (
       this.revokedJtis.has(grant.jti) ||
       this.revokedUsers.has(grant.sub) ||
+      isDeviceRevoked(grant) ||
       (grant.iat ?? 0) <= (this.invalidatedUsers.get(grant.sub) ?? -1)
     );
   }
@@ -1253,6 +1285,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   private setPhase(phase: GameRoomState['phase']): void {
     if (phase !== 'playing') this.clearMatchPause();
+    if (phase === 'editing' || phase === 'migrating') this.evictDevices();
     this.state.phase = phase;
     this.state.phaseAt = Date.now();
     if (phase === 'ended') this.matchAwayHolds.clear();
@@ -1339,42 +1372,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 }
 
-/** The sender's seat and event source are the room's, never the payload's (#497 §4.4). */
-function restamp(message: NetClientMessage, seat: number): NetClientMessage {
-  switch (message.t) {
-    case 'net.inputs':
-    case 'net.state':
-      return { ...message, seat };
-    case 'net.event':
-      return { ...message, from: seat };
-    default:
-      return message;
-  }
-}
-
-function payloadOf(message: { t: string }): object {
-  return Object.fromEntries(Object.entries(message).filter(([key]) => key !== 't'));
-}
-
-function normalizePayload(type: string, payload: unknown): object {
-  if (type !== 'input' || payload === null || typeof payload !== 'object') return payload as object;
-  const frame = (payload as { f?: unknown }).f;
-  if (frame === null || typeof frame !== 'object') return payload as object;
-  const source = frame as Record<string, unknown>;
-  return {
-    f: {
-      seq: source.seq,
-      tick: source.tick,
-      axes: source.axes,
-      buttons: source.buttons,
-    },
-  };
-}
-
-function withoutType(message: Extract<RoomClientMessage, { t: 'snapshot' | 'event' }>): object {
-  return message.t === 'snapshot'
-    ? { seq: message.seq, tick: message.tick, data: message.data }
-    : { seq: message.seq, data: message.data };
+export function revokeDevice(deviceId: string): void {
+  markDeviceRevoked(deviceId);
+  for (const room of liveRooms.values()) room.evictDevices(deviceId);
 }
 
 export function roomCount(): number {

@@ -1,14 +1,14 @@
-import { signIn } from '../auth-helpers.js';
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
 import { QA_VOICE_ISSUE, QA_VOICE_TITLE } from '../../src/qa/voice.js';
 import { sweepExpiredDrafts } from '../../src/game-drafts/cleanup.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
-import { readQaState } from '../../src/qa/state.js';
+import { createQaAiurClient, withQaAiur } from '../../src/qa/aiur.js';
+import { readQaState, updateQaState } from '../../src/qa/state.js';
 import { INTERNAL_TOKEN, makeApp, makeDeps } from '../helpers.js';
 
-const QA_EMAIL = 'qa@example.test';
+const QA_EMAIL = 'qa-health-maker@app.example.test';
 const VOICE_SECRET = 'ogm-test-voice-secret-0123456789abcdef';
 
 // The prod voice E2E (#879) tests build and New Game chat on QA-owned, dispatchless fixtures. The QA creator must get
@@ -29,15 +29,10 @@ async function voiceApp() {
   const session = (await (
     await internal('/internal/qa/session', { method: 'POST', body: JSON.stringify({ email: QA_EMAIL }) })
   ).json()) as { userId: string; gameId: string; cookie: { name: string; value: string } };
-  const fresh = await signIn(
-    app,
-    () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[],
-    QA_EMAIL,
-  );
   const asQa = (path: string, body: unknown) =>
     app.request(path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', cookie: fresh.session },
+      headers: { 'content-type': 'application/json', cookie: `${session.cookie.name}=${session.cookie.value}` },
       body: JSON.stringify(body),
     });
   return { app, deps, internal, session, asQa };
@@ -126,8 +121,24 @@ describe('QA voice fixtures (#879)', () => {
   });
 
   it('replaces a dead run’s fixtures and deletes their chats', async () => {
-    const { deps, internal, asQa } = await voiceApp();
+    const { deps, internal, asQa, session } = await voiceApp();
+    deps.aiurClientForGame = withQaAiur(
+      deps.db,
+      createQaAiurClient(deps.db, () => deps.blobStore),
+      deps.aiurClientForGame,
+    );
+    const conversation = `/api/v1/games/${session.gameId}/tickets/${QA_VOICE_ISSUE}/conversation`;
     await internal('/internal/qa/voice-fixtures', { method: 'POST', body: JSON.stringify({ run: 'dead-run' }) });
+    expect((await asQa(conversation, { id: 'dead-dictation', text: 'Dead run dictation' })).status).toBe(200);
+    const otherReceipt = {
+      kind: 'message' as const,
+      ticket: 'other-ticket',
+      id: 'unrelated-message',
+      at: new Date().toISOString(),
+      text: 'Unrelated ticket chat',
+      attachments: [],
+    };
+    updateQaState(deps.db, (state) => state.received.push(otherReceipt));
     const next = await internal('/internal/qa/voice-fixtures', {
       method: 'POST',
       body: JSON.stringify({ run: 'run-2' }),
@@ -135,8 +146,14 @@ describe('QA voice fixtures (#879)', () => {
     expect(next.status).toBe(201);
     expect(deps.db.select({ id: schema.jobs.id }).from(schema.jobs).all()).toEqual([{ id: 'j_qa-voice-run-2' }]);
     expect(deps.db.select().from(schema.gameDrafts).all()).toHaveLength(1);
+    expect(deps.db.select().from(schema.buildChatMessages).all()).toEqual([]);
+    expect(readQaState(deps.db)?.received).toEqual([otherReceipt]);
+    expect((await asQa(conversation, { id: 'current-dictation', text: 'Current run dictation' })).status).toBe(200);
     const currentDraftId = readQaState(deps.db)!.voiceDraftId!;
     expect((await internal('/internal/qa/voice-fixtures/dead-run', { method: 'DELETE' })).status).toBe(200);
+    expect(deps.db.select({ id: schema.buildChatMessages.id }).from(schema.buildChatMessages).all()).toEqual([
+      { id: 'current-dictation' },
+    ]);
     expect(deps.db.select({ id: schema.gameDrafts.id }).from(schema.gameDrafts).all()).toEqual([
       { id: currentDraftId },
     ]);
@@ -159,7 +176,10 @@ describe('QA voice fixtures (#879)', () => {
     expect((await internal('/internal/qa/voice-fixtures', { method: 'DELETE' })).status).toBe(200);
     expect(deps.db.select().from(schema.gameDrafts).all()).toEqual([]);
     expect(deps.db.select({ id: schema.jobs.id }).from(schema.jobs).all()).toEqual([{ id: 'j-other' }]);
+    expect(deps.db.select().from(schema.buildChatMessages).all()).toEqual([]);
+    expect(readQaState(deps.db)?.received).toEqual([otherReceipt]);
     await internal('/internal/qa/voice-fixtures', { method: 'POST', body: JSON.stringify({ run: 'run-2' }) });
+    expect((await asQa(conversation, { id: 'active-dictation', text: 'Active run dictation' })).status).toBe(200);
     deps.sqlite
       .prepare(`INSERT INTO build_chat_messages (id, job_id, at, actor, kind, text) VALUES (?, ?, ?, ?, ?, ?)`)
       .run('m-1', 'j_qa-voice-run-2', new Date().toISOString(), 'creator', 'text', 'Hello');
@@ -168,6 +188,7 @@ describe('QA voice fixtures (#879)', () => {
     expect(deps.db.select().from(schema.gameDrafts).all()).toEqual([]);
     expect(deps.db.select({ id: schema.jobs.id }).from(schema.jobs).all()).toEqual([{ id: 'j-other' }]);
     expect(deps.db.select().from(schema.buildChatMessages).all()).toEqual([]);
+    expect(readQaState(deps.db)?.received).toEqual([otherReceipt]);
     expect((await internal('/internal/qa/voice-fixtures/run-2')).status).toBe(404);
   });
 

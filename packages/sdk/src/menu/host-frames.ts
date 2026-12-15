@@ -12,6 +12,24 @@ let inputs: GameManifest['inputs'] | undefined;
 let bindings: MenuBindings | undefined;
 let layoutName: ControlsLayout = 'gameplay';
 const listeners = new Set<Listener>();
+const inputHolds = new Set<symbol>();
+const inputHoldListeners = new Set<() => void>();
+
+export function holdMenuInput(): () => void {
+  const hold = Symbol();
+  inputHolds.add(hold);
+  for (const listener of inputHoldListeners) listener();
+  return () => inputHolds.delete(hold);
+}
+
+export function menuInputHeld(): boolean {
+  return inputHolds.size > 0;
+}
+
+export function onMenuInputHold(listener: () => void): () => void {
+  inputHoldListeners.add(listener);
+  return () => inputHoldListeners.delete(listener);
+}
 
 export function setMenuActionKinds(next: ActionKinds): void {
   kinds = { ...next };
@@ -25,6 +43,10 @@ export function setMenuControlInputs(next: GameManifest['inputs']): void {
   setMenuControlLayout('gameplay');
 }
 
+export function hasMenuControlInputs(): boolean {
+  return inputs !== undefined;
+}
+
 export function setMenuControlLayout(layout: ControlsLayout): void {
   layoutName = layout;
   const sets = inputs?.controls;
@@ -33,8 +55,10 @@ export function setMenuControlLayout(layout: ControlsLayout): void {
     bindings = sets ? {} : undefined;
     return;
   }
-  const confirm = set.buttons.find((button) => button.icon === 'confirm')?.action ?? set.buttons[0]?.action;
   const back = set.buttons.find((button) => button.icon === 'back')?.action;
+  const confirm =
+    set.buttons.find((button) => button.icon === 'confirm' && button.action !== back)?.action ??
+    set.buttons.find((button) => button.icon !== 'back' && button.action !== back)?.action;
   bindings = { stick: set.stick, confirm, back };
 }
 

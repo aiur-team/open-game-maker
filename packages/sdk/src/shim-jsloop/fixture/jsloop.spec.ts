@@ -254,6 +254,21 @@ test('the opaque draft defers real Worker results in order until host resume and
   const { frame, pageErrors, external } = await start(page, { worker: true });
   const snapshot = () =>
     frame.evaluate(() => ({ ...window.__signalWorkerProbe, received: window.__signalWorker.received }));
+  await frame.evaluate(async () => {
+    const url = URL.createObjectURL(new Blob(['self.onmessage = () => self.postMessage(1)']));
+    const sdkWorker = new Worker(url);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        sdkWorker.onmessage = () => resolve();
+        sdkWorker.onerror = reject;
+        sdkWorker.postMessage(1);
+      });
+    } finally {
+      sdkWorker.terminate();
+      URL.revokeObjectURL(url);
+    }
+  });
+  expect(await snapshot()).toEqual({ messages: 0, received: [], terminated: 0 });
   await frame.evaluate(() => window.__signalWorker.send(1));
   await expect.poll(snapshot).toEqual({ messages: 1, received: [1], terminated: 0 });
   await send(page, 'lifecycle.pause');

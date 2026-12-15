@@ -86,15 +86,51 @@ describe('ogm-env-init', () => {
     expect(result.stdout).not.toContain(sharedSecret);
   });
 
-  it('keeps the artifact proof secret out of unrelated unit files', () => {
+  it.each([
+    ['api', 'games'],
+    ['games', 'api'],
+  ])('shares the artifact proof secret when initializing %s then %s', (first, second) => {
     const home = temporaryDirectory();
     const directory = join(home, '.config', 'ogm', 'env');
-    expect(runInitializer(home, 'api').status).toBe(0);
-    expect(readFileSync(join(directory, 'api.env'), 'utf8')).toMatch(/^OGM_ARTIFACT_PROOF_SECRET=[a-f0-9]{64}$/m);
-    for (const unit of ['games', 'rooms', 'intake', 'drive-sync', 'aiur']) {
+    const firstResult = runInitializer(home, first);
+    expect(firstResult.status, firstResult.stderr).toBe(0);
+    const firstFile = join(directory, `${first}.env`);
+    const secret = /^OGM_ARTIFACT_PROOF_SECRET=([a-f0-9]{64})$/m.exec(readFileSync(firstFile, 'utf8'))?.[1];
+    expect(secret).toBeDefined();
+    const secondResult = runInitializer(home, second);
+    expect(secondResult.status, secondResult.stderr).toBe(0);
+    expect(readFileSync(join(directory, `${second}.env`), 'utf8')).toContain(`OGM_ARTIFACT_PROOF_SECRET=${secret}`);
+    expect(firstResult.stdout + firstResult.stderr + secondResult.stdout + secondResult.stderr).not.toContain(secret);
+    for (const unit of ['rooms', 'intake', 'drive-sync', 'aiur', 'web']) {
       expect(runInitializer(home, unit).status).toBe(0);
       expect(readFileSync(join(directory, `${unit}.env`), 'utf8')).not.toContain('OGM_ARTIFACT_PROOF_SECRET=');
     }
+  });
+
+  it('does not reuse an artifact proof secret from an unrelated unit', () => {
+    const home = temporaryDirectory();
+    const directory = join(home, '.config', 'ogm', 'env');
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, 'rooms.env'), `OGM_ARTIFACT_PROOF_SECRET=${'b'.repeat(64)}\n`);
+    expect(runInitializer(home, 'games').status).toBe(0);
+    const output = readFileSync(join(directory, 'games.env'), 'utf8');
+    expect(output).toMatch(/^OGM_ARTIFACT_PROOF_SECRET=[a-f0-9]{64}$/m);
+    expect(output).not.toContain(`OGM_ARTIFACT_PROOF_SECRET=${'b'.repeat(64)}`);
+  });
+
+  it('refuses conflicting API and games proof secrets without printing them', () => {
+    const home = temporaryDirectory();
+    const directory = join(home, '.config', 'ogm', 'env');
+    mkdirSync(directory, { recursive: true });
+    const api = `OGM_ARTIFACT_PROOF_SECRET=${'a'.repeat(64)}\n`;
+    writeFileSync(join(directory, 'api.env'), api);
+    writeFileSync(join(directory, 'games.env'), `OGM_ARTIFACT_PROOF_SECRET=${'b'.repeat(64)}\n`);
+    const result = runInitializer(home, 'api', '--force');
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('artifact proof secrets in api.env and games.env do not match');
+    expect(result.stdout + result.stderr).not.toContain('a'.repeat(64));
+    expect(result.stdout + result.stderr).not.toContain('b'.repeat(64));
+    expect(readFileSync(join(directory, 'api.env'), 'utf8')).toBe(api);
   });
 
   it.each(['intake', 'drive-sync'])('creates %s files with their shared rows', (unit) => {

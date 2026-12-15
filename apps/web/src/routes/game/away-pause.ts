@@ -2,28 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
+import { clearAway, FOCUS_POLL_MS, readAway, scopedAway, storageKey, writeAway, type AwayScope } from './away-storage';
+import { useAwayEvents } from './use-away-events';
+export { FOCUS_POLL_MS, readAway, type AwayScope, type AwaySnapshot } from './away-storage';
+
 import type { GameFrameController } from '../../features/editor/frame';
-
-/** How often play checks for a lost focus it gets no event for: the iOS app switcher while the game frame has focus. */
-export const FOCUS_POLL_MS = 500;
-
-export type AwayScope = { userId: string; branch: string };
-export type AwaySnapshot = { buildId: string; userId?: string; branch?: string; save?: SaveData<unknown> };
-
-function scopedAway(
-  buildId: string,
-  save: SaveData<unknown> | undefined,
-  userId?: string,
-  branch?: string,
-): AwaySnapshot {
-  return {
-    buildId,
-    ...(userId === undefined || branch === undefined ? {} : { userId, branch }),
-    ...(save ? { save } : {}),
-  };
-}
-
-const storageKey = (gameId: string) => `ogm.away.${gameId}`;
 
 /** Track a background transition before the asynchronous game frame is mounted. */
 export function useEarlyAwayHold(
@@ -31,7 +14,9 @@ export function useEarlyAwayHold(
   gameId: string,
   hold: { current: boolean },
   openMenu: () => void,
+  playerId?: string,
 ): void {
+  const key = storageKey(gameId, playerId);
   const openRef = useRef(openMenu);
   openRef.current = openMenu;
   useLayoutEffect(() => {
@@ -46,7 +31,7 @@ export function useEarlyAwayHold(
       openRef.current();
       if (!gameId) return;
       try {
-        if (sessionStorage.getItem(storageKey(gameId)) === null) writeAway(gameId, { buildId: '' });
+        if (sessionStorage.getItem(key) === null) writeAway(key, { buildId: '' });
       } catch {
         // Storage is optional; the in-memory hold still applies.
       }
@@ -77,39 +62,7 @@ export function useEarlyAwayHold(
       clearTimeout(blurCheck);
       clearInterval(poll);
     };
-  }, [active, gameId, hold]);
-}
-
-export function readAway(gameId: string, buildId: string, scope?: AwayScope): AwaySnapshot | undefined {
-  try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(storageKey(gameId)) ?? 'null');
-    if (typeof value !== 'object' || value === null) return undefined;
-    const snapshot = value as Partial<AwaySnapshot>;
-    // A save from another build may not restore; the player then starts this build paused instead.
-    if (snapshot.buildId !== buildId) return { buildId };
-    if (scope && (!scope.userId || snapshot.userId !== scope.userId || snapshot.branch !== scope.branch))
-      return { buildId };
-    return { buildId, ...(snapshot.save ? { save: snapshot.save } : {}) };
-  } catch {
-    return undefined;
-  }
-}
-
-function writeAway(gameId: string, snapshot: AwaySnapshot): void {
-  try {
-    const safe = snapshot.save && isSaveBytes(snapshot.save.data) ? { buildId: snapshot.buildId } : snapshot;
-    sessionStorage.setItem(storageKey(gameId), JSON.stringify(safe));
-  } catch {
-    // A full or blocked store still pauses; only the reload restore is lost.
-  }
-}
-
-function clearAway(gameId: string): void {
-  try {
-    sessionStorage.removeItem(storageKey(gameId));
-  } catch {
-    // Nothing was stored.
-  }
+  }, [active, gameId, hold, key]);
 }
 
 type AwayPauseOptions = {
@@ -117,6 +70,7 @@ type AwayPauseOptions = {
   frame: GameFrameController | undefined;
   /** Empty for play sessions that pause without storing an away state. */
   gameId: string;
+  playerId?: string;
   buildId: string | undefined;
   /** Solo play keeps a snapshot for a reload; a room restores from the room instead. */
   solo: boolean;
@@ -136,6 +90,7 @@ type AwayPauseOptions = {
 export function useAwayPause({
   frame,
   gameId,
+  playerId,
   buildId,
   solo,
   menuOpen,
@@ -144,7 +99,8 @@ export function useAwayPause({
   releaseHold,
   captureSaves = true,
   scope,
-}: AwayPauseOptions): { onSavePersisted(save: SaveData<unknown>, restored?: boolean): void; resetAway(): void } {
+}: AwayPauseOptions) {
+  const key = storageKey(gameId, playerId);
   const scopeUser = scope?.userId;
   const scopeBranch = scope?.branch;
   const away = useRef(false);
@@ -164,7 +120,7 @@ export function useAwayPause({
   requestRoomPauseRef.current = requestRoomPause;
   const active = useRef<
     | {
-        gameId: string;
+        key: string;
         buildId: string | undefined;
         frame: GameFrameController | undefined;
         userId?: string;
@@ -173,19 +129,20 @@ export function useAwayPause({
     | undefined
   >(undefined);
   useLayoutEffect(() => {
-    active.current = { gameId, buildId, frame, userId: scopeUser, branch: scopeBranch };
+    active.current = { key, buildId, frame, userId: scopeUser, branch: scopeBranch };
     return () => {
       active.current = undefined;
     };
-  }, [gameId, buildId, frame, scopeUser, scopeBranch]);
+  }, [key, buildId, frame, scopeUser, scopeBranch]);
 
   useEffect(() => {
-    const key = `${gameId}\n${buildId}\n${scopeUser}\n${scopeBranch}`;
-    if (!gameId || !frame || buildId === undefined || !solo || restoredFor.current === key) return;
-    restoredFor.current = key;
+    const restoreKey = `${key}\n${buildId}\n${scopeUser}\n${scopeBranch}`;
+    if (!gameId || !frame || buildId === undefined || !solo || restoredFor.current === restoreKey) return;
+    restoredFor.current = restoreKey;
     const snapshot = readAway(
       gameId,
       buildId,
+      playerId,
       scopeUser === undefined ? undefined : { userId: scopeUser, branch: scopeBranch ?? '' },
     );
     restoredSave.current = snapshot?.save;
@@ -195,17 +152,17 @@ export function useAwayPause({
     away.current = true;
     frame.pause();
     openMenuRef.current();
-  }, [buildId, frame, gameId, solo, scopeUser, scopeBranch]);
+  }, [buildId, frame, gameId, key, playerId, solo, scopeUser, scopeBranch]);
 
   useEffect(() => {
     if (wasOpen.current && !menuOpen) {
       away.current = false;
       releaseHold?.();
       restoredSave.current = undefined;
-      if (!awaitingPersistence.current) clearAway(gameId);
+      if (!awaitingPersistence.current) clearAway(key);
     }
     wasOpen.current = menuOpen;
-  }, [gameId, menuOpen, releaseHold]);
+  }, [key, menuOpen, releaseHold]);
 
   useEffect(() => {
     if (!frame || buildId === undefined || !captureSaves) return;
@@ -214,75 +171,55 @@ export function useAwayPause({
       if (restoredSave.current) return;
       latestSave.current = { saveSchemaVersion, data };
       if ((away.current || awaitingPersistence.current) && solo)
-        writeAway(gameId, scopedAway(buildId, latestSave.current, scopeUser, scopeBranch));
+        writeAway(key, scopedAway(buildId, latestSave.current, scopeUser, scopeBranch));
     });
-  }, [buildId, captureSaves, frame, gameId, solo, scopeUser, scopeBranch]);
+  }, [buildId, captureSaves, frame, key, solo, scopeUser, scopeBranch]);
 
-  useEffect(() => {
-    if (!frame || buildId === undefined) return;
-    const keep = () => {
-      if (gameId && solo) writeAway(gameId, scopedAway(buildId, latestSave.current, scopeUser, scopeBranch));
-    };
-    const leave = () => {
-      away.current = true;
-      keep();
-      // React may not commit the menu while Safari is suspending the page.
-      // Stop the frame synchronously, before asking React to show the menu.
-      frame.pause();
-      if (!solo) requestRoomPauseRef.current?.();
-      openMenuRef.current();
-    };
-    let hadFocus = document.hasFocus();
-    const checkFocus = () => {
-      const focused = document.hasFocus();
-      // Only a change counts: a page that opened without focus (a background tab, a preview) is not leaving.
-      if (hadFocus && !focused) leave();
-      hadFocus = focused;
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') leave();
-    };
-    if (document.visibilityState === 'hidden') leave();
-    // A blur also fires when focus moves into the game frame; the deferred check tells the two apart.
-    let blurCheck: ReturnType<typeof setTimeout> | undefined;
-    const onBlur = () => {
-      blurCheck = setTimeout(checkFocus, 0);
-    };
-    const poll = setInterval(checkFocus, FOCUS_POLL_MS);
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', leave);
-    window.addEventListener('blur', onBlur);
-    return () => {
-      clearTimeout(blurCheck);
-      clearInterval(poll);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', leave);
-      window.removeEventListener('blur', onBlur);
-      // Play ended inside the app (edit mode, another screen): a later visit starts fresh. A reload never gets here.
-      if (away.current) {
-        away.current = false;
-        releaseHold?.();
-        if (!awaitingPersistence.current) clearAway(gameId);
-      }
-    };
-  }, [buildId, frame, gameId, solo, scopeUser, scopeBranch]);
+  useAwayEvents({
+    frame,
+    buildId,
+    gameId,
+    key,
+    solo,
+    scopeUser,
+    scopeBranch,
+    away,
+    latestSave,
+    awaitingPersistence,
+    requestRoomPauseRef,
+    openMenuRef,
+    releaseHold,
+  });
+  const isActiveFrame = useCallback(() => {
+    const current = active.current;
+    return (
+      current?.key === key &&
+      current.buildId === buildId &&
+      current.frame === frame &&
+      current.userId === scopeUser &&
+      current.branch === scopeBranch
+    );
+  }, [buildId, frame, key, scopeUser, scopeBranch]);
+  const onSaveSnapshot = useCallback(
+    (save: SaveData<unknown>) => {
+      if (!isActiveFrame() || !solo || buildId === undefined) return;
+      // A bridge-confirmed snapshot replaces the local recovery state even while the cloud write is pending.
+      const current = { saveSchemaVersion: save.saveSchemaVersion, data: save.data };
+      restoredSave.current = undefined;
+      latestSave.current = current;
+      awaitingPersistence.current = true;
+      writeAway(key, scopedAway(buildId, current, scopeUser, scopeBranch));
+    },
+    [buildId, isActiveFrame, key, solo, scopeUser, scopeBranch],
+  );
   const onSavePersisted = useCallback(
     (save: SaveData<unknown>, restored = false) => {
-      if (
-        !active.current ||
-        active.current.gameId !== gameId ||
-        active.current.buildId !== buildId ||
-        active.current.frame !== frame ||
-        active.current.userId !== scopeUser ||
-        active.current.branch !== scopeBranch
-      )
-        return;
-      if (!awaitingPersistence.current && !restored) return;
+      if (!isActiveFrame() || (!awaitingPersistence.current && !restored)) return;
       const current = { saveSchemaVersion: save.saveSchemaVersion, data: save.data };
       if (restored) {
         latestSave.current = current;
         if (away.current && solo && buildId !== undefined)
-          writeAway(gameId, scopedAway(buildId, current, scopeUser, scopeBranch));
+          writeAway(key, scopedAway(buildId, current, scopeUser, scopeBranch));
       } else if (
         current.data !== latestSave.current?.data &&
         (isSaveBytes(current.data) || JSON.stringify(current) !== JSON.stringify(latestSave.current))
@@ -290,16 +227,16 @@ export function useAwayPause({
         return;
       }
       awaitingPersistence.current = false;
-      if (!away.current) clearAway(gameId);
+      if (!away.current) clearAway(key);
     },
-    [buildId, frame, gameId, solo, scopeUser, scopeBranch],
+    [buildId, isActiveFrame, key, solo, scopeUser, scopeBranch],
   );
   const resetAway = useCallback(() => {
     away.current = false;
     restoredSave.current = undefined;
     latestSave.current = undefined;
     awaitingPersistence.current = false;
-    clearAway(gameId);
-  }, [gameId]);
-  return { onSavePersisted, resetAway };
+    clearAway(key);
+  }, [key]);
+  return { onSaveSnapshot, onSavePersisted, resetAway };
 }

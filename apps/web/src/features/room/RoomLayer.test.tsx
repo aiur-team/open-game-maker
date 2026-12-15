@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import type { RoomSessionSnapshot } from './session';
 import { RoomLayer } from './RoomLayer';
+import { fakeSession } from './testing/fake-session';
 
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockRejectedValue(new Error('offline')) }));
 
@@ -70,4 +71,84 @@ it('shows watcher state with a branch-id fallback and follows room phases', asyn
   );
   await waitFor(() => expect(rendered.onMode).toHaveBeenCalledWith('play'));
   expect(screen.queryByLabelText('Room status')).not.toBeInTheDocument();
+});
+
+it('lets an invitee ready up in the room until the scheduled match takes over', () => {
+  const client = new QueryClient();
+  const session = fakeSession();
+  const leave = vi.fn();
+  const hostSeat = {
+    seat: 0,
+    userId: 'owner',
+    name: 'Kim',
+    team: 0,
+    connected: true,
+    ready: false,
+    forfeited: false,
+    spectator: false,
+  };
+  const guestSeat = { ...hostSeat, seat: 1, userId: 'watcher', name: 'Sam' };
+  const show = (directEntry: boolean, hasStarted: boolean, ready = false, asHost = false) => (
+    <QueryClientProvider client={client}>
+      <RoomLayer
+        camera="follow"
+        directEntry={directEntry}
+        gameTitle="Goblin Cellar"
+        onCamera={vi.fn()}
+        onLeave={leave}
+        onMode={vi.fn()}
+        onSelection={vi.fn()}
+        session={session}
+        snapshot={{
+          ...watcher,
+          phase: 'playing',
+          ...(asHost
+            ? {
+                role: 'host',
+                you: { userId: 'owner', playerIndex: 0, sessionId: 'owner-session' },
+              }
+            : {}),
+          matchLobby: {
+            seats: [
+              { ...hostSeat, ready: asHost },
+              { ...guestSeat, ready },
+            ],
+            hasStarted,
+          },
+        }}
+      />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(show(false, false));
+  expect(screen.queryByRole('region', { name: 'Goblin Cellar room' })).not.toBeInTheDocument();
+
+  rerender(show(true, false));
+  const room = within(screen.getByRole('region', { name: 'Goblin Cellar room' }));
+  expect(room.getByRole('list', { name: 'Players' })).toHaveTextContent('Kim');
+  expect(room.getByRole('list', { name: 'Players' })).toHaveTextContent('Sam');
+  const ready = room.getByRole('button', { name: 'Ready' });
+  expect(room.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+  expect(ready).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(ready);
+  expect(session.sent()).toEqual([{ t: 'net.ready', ready: true }]);
+
+  rerender(show(true, false, true));
+  expect(ready).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(ready);
+  expect(session.sent().at(-1)).toEqual({ t: 'net.ready', ready: false });
+  fireEvent.click(room.getByRole('button', { name: 'Leave room' }));
+  expect(leave).toHaveBeenCalledOnce();
+
+  rerender(show(true, true));
+  expect(screen.queryByRole('region', { name: 'Goblin Cellar room' })).not.toBeInTheDocument();
+
+  rerender(show(false, false, true, true));
+  expect(screen.queryByRole('region', { name: 'Goblin Cellar room' })).not.toBeInTheDocument();
+  rerender(show(true, false, false, true));
+  expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+  rerender(show(true, false, true, true));
+  const start = screen.getByRole('button', { name: 'Start' });
+  expect(start).toBeEnabled();
+  fireEvent.click(start);
+  expect(session.sent().at(-1)).toEqual({ t: 'net.start.request' });
 });

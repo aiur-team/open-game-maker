@@ -76,7 +76,9 @@ describe('JS-loop checked transforms', () => {
       `optional ${operation} is unsupported`,
     );
   });
+});
 
+describe('JS-loop checked transforms', () => {
   it('keeps profiling clocks native and checks the explicit worker, alias and PWA sites', () => {
     const result = transform(
       `

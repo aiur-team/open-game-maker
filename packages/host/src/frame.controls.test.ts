@@ -1,54 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { HostBridge } from './bridge.js';
-import { createGameFrame, type GameFrameOptions } from './frame.js';
-import { GamepadPoller } from './gamepad.js';
+import { GamepadPoller, HOST_BUTTONS, type HostButton } from './gamepad.js';
 import { profileById } from './input-profile.js';
+import { manifest, phoneFrame } from './frame-controls.fixture.js';
 
 afterEach(() => {
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
-
-/** A phone-sized frame whose game declares a stick and three buttons, as Dusk Helm's does. */
-function phoneFrame(
-  options: Partial<Pick<GameFrameOptions, 'capabilities' | 'inputMapping' | 'inputProfile' | 'onSystemButton'>> = {},
-) {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
-  const container = document.createElement('div');
-  document.body.append(container);
-  const on = vi.spyOn(HostBridge.prototype, 'on');
-  const frame = createGameFrame({
-    container,
-    gamesOrigin: 'https://games.test',
-    appOrigin: 'https://app.test',
-    gameId: 'g',
-    buildId: 'b',
-    build: 'published',
-    mode: 'play',
-    playerIndex: 0,
-    capabilities: [],
-    role: () => 'owner',
-    ...options,
-  });
-  const ready = on.mock.calls.find(([type]) => type === 'ready')?.[1] as (payload: unknown) => void;
-  on.mockRestore();
-  const receive = (frame.bridge as unknown as { receive(message: unknown): void }).receive.bind(frame.bridge);
-  let id = 0;
-  /* `ready` goes straight to the host's handler: this manifest carries only the inputs under test. */
-  const game = (t: string, payload: unknown) =>
-    t === 'ready' ? ready(payload) : receive({ v: 1, id: `game-${++id}`, t, payload });
-  const layer = frame.iframe.nextElementSibling as HTMLElement;
-  const shown = (selector: string) => {
-    const control = layer.querySelector<HTMLElement>(selector);
-    return !layer.hidden && control !== null && control.style.visibility !== 'hidden';
-  };
-  return { frame, game, layer, shown };
-}
-
-const manifest = {
-  inputs: { actions: { move: 'stick', attack: 'button', use: 'button', cast: 'button', block: 'button' } },
-};
 
 it('uses the first D-pad press on a detected controller and resets the profile after disconnect', () => {
   const buttons = Array.from({ length: 17 }, (_, index) => ({
@@ -97,6 +56,117 @@ it('uses the shipped Miyoo profile dedicated Menu as another host Pause input', 
     frame.gamepads.poll(16);
     frame.gamepads.poll(32);
     expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 0, button: 'menu' });
+  } finally {
+    frame.dispose();
+  }
+});
+
+it('uses a connected controller profile for text entry before the controller claims a player', () => {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+  const pad = { index: 0, id: 'OGM profile trimui-smart-pro', connected: true, axes: [0, 0, 0, 0], buttons };
+  vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+  const { frame, game } = phoneFrame();
+  const { transport } = frame.bridge as unknown as { transport: { send(message: unknown): void } };
+  vi.spyOn(transport, 'send').mockImplementation(() => undefined);
+  try {
+    expect(frame.inputProfile().id).toBe('generic-standard');
+    game('host.textEntry.open', { kind: 'initials', maxLength: 3 });
+    buttons[1] = { pressed: true, touched: true, value: 1 };
+    frame.gamepads.poll(16);
+    expect(document.querySelector('dialog[open] [role="status"]')?.textContent).toBe('Entered text: Q');
+  } finally {
+    frame.dispose();
+  }
+});
+
+it.each([
+  { layout: 'legacy', controls: undefined },
+  {
+    layout: 'named',
+    controls: {
+      gameplay: {
+        layout: 'tap',
+        buttons: [
+          { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
+          { action: 'use', icon: 'use', label: 'Use', behavior: 'tap' },
+        ],
+      },
+    },
+  },
+])('honors portable pad positions with $layout controls and keeps Start for pause', ({ controls }) => {
+  let held: HostButton = 'west';
+  vi.stubGlobal('navigator', {
+    getGamepads: () => [
+      {
+        index: 0,
+        id: 'standard-fixture',
+        connected: true,
+        axes: [0, 0, 0, 0],
+        buttons: HOST_BUTTONS.map((button) => ({ pressed: button === held, value: Number(button === held) })),
+      },
+    ],
+  });
+  const onSystemButton = vi.fn();
+  const { frame, game } = phoneFrame({ inputMapping: { gamepad: { attack: 'north', use: 'west' } }, onSystemButton });
+  const send = vi.spyOn(frame.bridge, 'send');
+  try {
+    game('ready', {
+      protocol: 1,
+      manifest: {
+        inputs: { actions: { attack: 'button', use: 'button' }, ...(controls && { controls }) },
+        portable: { standard: 1, targets: ['web'], pad: { attack: 'west' } },
+      },
+      marks: [],
+    });
+    frame.gamepads.poll(16);
+    expect(send).toHaveBeenLastCalledWith(
+      'input.frame',
+      expect.objectContaining({ actions: { attack: true, use: false } }),
+    );
+
+    held = 'south';
+    frame.gamepads.poll(32);
+    expect(send).toHaveBeenLastCalledWith(
+      'input.frame',
+      expect.objectContaining({ actions: { attack: false, use: true } }),
+    );
+
+    held = 'start';
+    frame.gamepads.poll(48);
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 0, button: 'start' });
+    expect(send).toHaveBeenLastCalledWith(
+      'input.frame',
+      expect.objectContaining({ actions: { attack: false, use: false } }),
+    );
+  } finally {
+    frame.dispose();
+  }
+});
+
+it('preserves an analog portable trigger and ignores bindings for undeclared actions', () => {
+  const buttons = HOST_BUTTONS.map(() => ({ pressed: false, value: 0 }));
+  buttons[HOST_BUTTONS.indexOf('l2')] = { pressed: true, value: 0.75 };
+  vi.stubGlobal('navigator', {
+    getGamepads: () => [{ index: 0, id: 'standard-fixture', connected: true, axes: [0, 0, 0, 0], buttons }],
+  });
+  const onSystemButton = vi.fn();
+  const { frame, game } = phoneFrame({ onSystemButton });
+  const send = vi.spyOn(frame.bridge, 'send');
+  try {
+    game('ready', {
+      protocol: 1,
+      manifest: {
+        inputs: { actions: { throttle: 'axis' } },
+        portable: { pad: { throttle: 'l2', missing: 'select' } },
+      },
+      marks: [],
+    });
+    frame.gamepads.poll(16);
+    expect(send).toHaveBeenLastCalledWith('input.frame', expect.objectContaining({ actions: { throttle: 0.75 } }));
+
+    buttons[HOST_BUTTONS.indexOf('select')] = { pressed: true, value: 1 };
+    frame.gamepads.poll(32);
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('back', { deviceIndex: 0, button: 'select' });
   } finally {
     frame.dispose();
   }
@@ -522,213 +592,4 @@ it('shows the counts the game sends with its controls, greying a button at 0 (#2
   game('host.controls', { layout: 'gameplay' });
   expect(badge('cast')).toBeUndefined();
   frame.dispose();
-});
-
-it.each([
-  { route: 'the declared external pause action', hostOwnsPause: false },
-  { route: 'the host system handler', hostOwnsPause: true },
-])('routes physical Start to $route without a duplicate pause', ({ hostOwnsPause }) => {
-  let pressed = 9;
-  vi.stubGlobal('navigator', {
-    ...navigator,
-    getGamepads: () => [
-      {
-        id: 'test-pad',
-        index: 0,
-        connected: true,
-        mapping: 'standard',
-        timestamp: 0,
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 16 }, (_, index) => ({
-          pressed: index === pressed,
-          touched: false,
-          value: Number(index === pressed),
-        })),
-      },
-    ],
-  });
-  const onSystemButton = vi.fn();
-  const { frame, game } = phoneFrame({ onSystemButton, capabilities: hostOwnsPause ? ['host.pause'] : [] });
-  const send = vi.spyOn(frame.bridge, 'send');
-  game('ready', {
-    protocol: 1,
-    manifest: {
-      inputs: {
-        actions: { go: 'button', start: 'button' },
-        externalPauseAction: 'start',
-        controls: {
-          gameplay: { layout: 'tap', buttons: [{ action: 'go', icon: 'confirm', label: 'Go', behavior: 'tap' }] },
-        },
-      },
-    },
-    marks: [],
-  });
-  frame.gamepads.poll(100);
-  frame.gamepads.poll(125);
-  expect(send).toHaveBeenLastCalledWith(
-    'input.frame',
-    expect.objectContaining({ actions: hostOwnsPause ? { go: false } : { go: false, start: true } }),
-  );
-  if (hostOwnsPause) {
-    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 0, button: 'start' });
-  } else {
-    expect(onSystemButton).not.toHaveBeenCalled();
-  }
-  pressed = 0;
-  frame.gamepads.poll(200);
-  expect(send).toHaveBeenLastCalledWith(
-    'input.frame',
-    expect.objectContaining({ actions: hostOwnsPause ? { go: true } : { go: true, start: false } }),
-  );
-  frame.dispose();
-});
-
-it('uses external per-context gamepad bindings including analog axes without leaking gameplay into menus', () => {
-  let pressed = 5;
-  vi.stubGlobal('navigator', {
-    ...navigator,
-    getGamepads: () => [
-      {
-        id: 'test-pad',
-        index: 0,
-        connected: true,
-        mapping: 'standard',
-        timestamp: 0,
-        axes: [0.3, -0.7, 0, 0],
-        buttons: Array.from({ length: 16 }, (_, index) => ({
-          pressed: index === pressed,
-          touched: false,
-          value: index === 7 ? 0.8 : Number(index === pressed),
-        })),
-      },
-    ],
-  });
-  const { frame, game } = phoneFrame();
-  const send = vi.spyOn(frame.bridge, 'send');
-  game('ready', {
-    protocol: 1,
-    manifest: {
-      inputs: {
-        actions: { fire: 'button', throttle: 'axis', pitch: 'axis', confirm: 'button', start: 'button' },
-        externalPauseAction: 'start',
-        externalGamepadMappings: {
-          gameplay: { fire: 'rb', throttle: 'rt', pitch: 'leftStickY' },
-          menu: { confirm: 'a' },
-        },
-        controls: {
-          gameplay: { layout: 'tap', buttons: [{ action: 'fire', icon: 'attack', label: 'Fire', behavior: 'tap' }] },
-          menu: { layout: 'tap', buttons: [{ action: 'confirm', icon: 'confirm', label: 'OK', behavior: 'tap' }] },
-        },
-      },
-    },
-    marks: [],
-  });
-  frame.gamepads.poll(100);
-  expect(send).toHaveBeenLastCalledWith(
-    'input.frame',
-    expect.objectContaining({
-      actions: { fire: true, throttle: 0.8, pitch: -0.7, start: false },
-    }),
-  );
-  game('host.controls', { layout: 'menu' });
-  pressed = 0;
-  frame.gamepads.poll(200);
-  expect(send).toHaveBeenLastCalledWith(
-    'input.frame',
-    expect.objectContaining({
-      actions: { confirm: true, start: false },
-    }),
-  );
-  game('host.controls', { layout: 'none' });
-  frame.gamepads.poll(300);
-  expect(send).toHaveBeenLastCalledWith('input.frame', expect.objectContaining({ actions: { start: false } }));
-  frame.dispose();
-});
-
-it('accepts external gamepad mappings with unrelated input overrides', () => {
-  const { frame, game } = phoneFrame({ inputMapping: { touch: 'tap' } });
-  expect(() =>
-    game('ready', {
-      protocol: 1,
-      manifest: { inputs: { actions: { fire: 'button' }, externalGamepadMappings: { gameplay: { fire: 'a' } } } },
-      marks: [],
-    }),
-  ).not.toThrow();
-  frame.dispose();
-});
-
-it('keeps an external action on its declared binding when an override tries to use reserved Start', () => {
-  let pressed = 0;
-  vi.stubGlobal('navigator', {
-    ...navigator,
-    getGamepads: () => [
-      {
-        id: 'pad',
-        index: 0,
-        connected: true,
-        mapping: 'standard',
-        timestamp: 0,
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 16 }, (_, index) => ({
-          pressed: index === pressed,
-          value: Number(index === pressed),
-          touched: false,
-        })),
-      },
-    ],
-  });
-  const { frame, game } = phoneFrame({ inputMapping: { gamepad: { fire: 'start' } } });
-  const send = vi.spyOn(frame.bridge, 'send');
-  game('ready', {
-    protocol: 1,
-    manifest: {
-      inputs: {
-        actions: { fire: 'button', confirm: 'button', start: 'button' },
-        externalPauseAction: 'start',
-        externalGamepadMappings: { gameplay: { fire: 'rb', confirm: 'a' } },
-      },
-    },
-    marks: [],
-  });
-  frame.gamepads.poll(100);
-  expect(send).toHaveBeenLastCalledWith(
-    'input.frame',
-    expect.objectContaining({ actions: { fire: false, confirm: true, start: false } }),
-  );
-  pressed = 5;
-  frame.gamepads.poll(200);
-  expect(send).toHaveBeenLastCalledWith(
-    'input.frame',
-    expect.objectContaining({ actions: { fire: true, confirm: false, start: false } }),
-  );
-  frame.dispose();
-});
-
-it('keeps controls sent during mount and updates availability independently of counts', () => {
-  const { frame, game, layer } = phoneFrame();
-  const ready = { protocol: 1, manifest, marks: [], firstFrameSignal: true };
-  const controls = { layout: 'gameplay', badges: { use: 2, cast: 0 } };
-  const button = (action: string) => layer.querySelector<HTMLElement>(`[data-action="${action}"]`)!;
-  game('host.controls', { ...controls, disabled: { use: true } });
-  game('ready', ready);
-  game('load.frame', {});
-  expect(button('use').getAttribute('aria-disabled')).toBe('true');
-  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
-  game('host.controls', { ...controls, disabled: { cast: false } });
-  expect(button('use').hasAttribute('aria-disabled')).toBe(false);
-  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
-  expect(button('cast').getAttribute('aria-disabled')).toBe('true');
-  game('host.controls', { layout: 'gameplay', disabled: { use: true } });
-  expect(button('use').getAttribute('aria-disabled')).toBe('true');
-  expect(button('use').querySelector('[data-badge]')).toBeNull();
-  game('host.controls', { ...controls, disabled: { use: true } });
-  frame.dispose();
-
-  /* The shell replaces the frame on reload. */
-  const replacement = phoneFrame();
-  replacement.game('ready', ready);
-  const reloadedButton = replacement.layer.querySelector('[data-action="use"]')!;
-  expect(reloadedButton.hasAttribute('aria-disabled')).toBe(false);
-  expect(reloadedButton.querySelector('[data-badge]')).toBeNull();
-  replacement.frame.dispose();
 });

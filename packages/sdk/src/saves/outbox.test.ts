@@ -94,6 +94,9 @@ describe('save outbox', () => {
     expect((await outbox.getPending('second'))?.predecessorKey).toBe('first');
     outbox.close();
   });
+});
+
+describe('save outbox', () => {
   it('rolls back successor rebasing if acknowledgement cannot delete its predecessor', async () => {
     const outbox = await Outbox.open(databaseName());
     const base = {
@@ -156,6 +159,9 @@ describe('save outbox', () => {
     expect((await outbox.pending(scope)).map((entry) => entry.key)).toEqual(['first', 'second']);
     outbox.close();
   });
+});
+
+describe('save outbox', () => {
   it('rebases a queued migration source to the acknowledged offline predecessor', async () => {
     const outbox = await Outbox.open(databaseName());
     const base = {

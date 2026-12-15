@@ -1,5 +1,9 @@
 /** Bound even a request whose fetch or response body never settles after suspension. */
-export async function withDeadline<T>(signal: AbortSignal, request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+export async function withDeadline<T>(
+  signal: AbortSignal | undefined,
+  request: (signal: AbortSignal) => Promise<T>,
+  timeoutMs = 10_000,
+): Promise<T> {
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let abort = () => {};
@@ -8,19 +12,19 @@ export async function withDeadline<T>(signal: AbortSignal, request: (signal: Abo
       request(controller.signal),
       new Promise<never>((_, reject) => {
         abort = () => {
-          reject(signal.reason);
-          controller.abort(signal.reason);
+          reject(signal?.reason);
+          controller.abort(signal?.reason);
         };
-        if (signal.aborted) abort();
-        else signal.addEventListener('abort', abort, { once: true });
+        if (signal?.aborted) abort();
+        else signal?.addEventListener('abort', abort, { once: true });
         timeout = setTimeout(() => {
           reject(new Error('Request timed out'));
           controller.abort();
-        }, 10_000);
+        }, timeoutMs);
       }),
     ]);
   } finally {
     clearTimeout(timeout);
-    signal.removeEventListener('abort', abort);
+    signal?.removeEventListener('abort', abort);
   }
 }

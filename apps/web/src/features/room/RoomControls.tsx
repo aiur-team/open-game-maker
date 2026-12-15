@@ -1,7 +1,8 @@
+import type { RefObject } from 'react';
 import { api } from '../../lib/api/client';
 import type { AuthorityMode } from '@ogm/contracts/browser';
 import { pushToast } from '../../lib/notify/slice';
-import { InviteButton, type CreatedRoom } from './InviteButton';
+import { InviteButton, type CreatedRoom, type PendingRoomInvite } from './InviteButton';
 import { RoomBadge } from './RoomBadge';
 import type { RoomSession, RoomSessionSnapshot } from './session';
 
@@ -9,8 +10,11 @@ type RoomControlProps = {
   branchId: string;
   buildId?: string;
   gameId: string;
+  mode?: 'edit' | 'play';
   authorityMode?: AuthorityMode;
-  onRoomCreated?: (room: CreatedRoom) => void;
+  onRoomCreated?: (room: CreatedRoom) => boolean | void | Promise<boolean | void>;
+  pendingRoom?: RefObject<PendingRoomInvite | undefined>;
+  identityScope?: string;
   onRoomLeave?: () => void | Promise<void>;
   roomSession?: RoomSession;
   roomSnapshot?: RoomSessionSnapshot;
@@ -20,13 +24,17 @@ export function InviteRoomControl({
   branchId,
   buildId,
   gameId,
+  mode,
   authorityMode,
   onRoomCreated,
+  pendingRoom,
+  identityScope,
   roomSession,
   roomSnapshot,
 }: RoomControlProps) {
   if (buildId === undefined) return null;
   const activeRoomId = roomSnapshot?.status === 'connected' ? roomSession?.roomId : undefined;
+  if (activeRoomId && roomSnapshot?.role === 'peer') return null;
   return (
     <InviteButton
       branchId={branchId}
@@ -35,7 +43,10 @@ export function InviteRoomControl({
       authorityMode={authorityMode}
       maxPlayers={roomSnapshot?.maxPlayers}
       onRoomCreated={onRoomCreated}
+      pendingRoom={pendingRoom}
+      identityScope={identityScope}
       roomId={activeRoomId}
+      initialPhase={mode === 'edit' ? 'editing' : 'playing'}
     />
   );
 }

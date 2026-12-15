@@ -29,8 +29,8 @@ import {
   SaveQuotaExceeded,
   StaleRevision,
   getSaveRevision,
+  listSaveRevisionSummaries,
   findSaveReplay,
-  listCompatibleRevisions,
   listSaveSlots,
   putSaveRevision,
   type SaveSlotId,
@@ -47,6 +47,7 @@ const reasonSchema = z.enum(['pause', 'checkpoint', 'interval', 'hidden', 'manua
 const listQuery = z.object({
   schema: z.coerce.number().int().nonnegative().optional(),
   migratesFrom: z.coerce.number().int().nonnegative().optional(),
+  historyFor: slotSchema.optional(),
 });
 const revisionQuery = z.object({ revision: z.coerce.number().int().positive().optional() });
 const leaseBody = z
@@ -70,7 +71,11 @@ function playableGame(c: Parameters<typeof requirePrincipal>[0]): {
   principal: Extract<Principal, { kind: 'user' }>;
   gameId: string;
 } {
+  c.header('Cache-Control', 'private, no-store');
   const principal = requirePrincipal(c, ['user']);
+  const expectedUserId = c.req.header('x-ogm-expected-user-id');
+  if (expectedUserId !== undefined && expectedUserId !== principal.userId)
+    throw new HttpError(409, 'save_account_changed');
   const game = findVisibleGame(c.get('deps').db, routeParam(c, 'gameId'), actorFromPrincipal(principal));
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {
@@ -149,12 +154,30 @@ saves.get('/', (c) => {
   const { principal, gameId } = playableGame(c);
   requireSaveUser(c, principal);
   const query = parseQuery(c, listQuery);
-  const slots = listSaveSlots(c.get('deps').sqlite, principal.userId, gameId).map(({ headSchema, ...slot }) => {
+  const { sqlite } = c.get('deps');
+  const slots = listSaveSlots(sqlite, principal.userId, gameId).map(({ headSchema, ...slot }) => {
     const schema = query.schema ?? headSchema;
+    const revisions = listSaveRevisionSummaries(
+      sqlite,
+      principal.userId,
+      gameId,
+      slot.slotId,
+      query.historyFor === slot.slotId
+        ? { before: slot.headRevision, schema, migratesFrom: query.migratesFrom }
+        : undefined,
+    );
     return {
       ...slot,
+      releaseVersion: revisions.find((revision) => revision.revision === slot.headRevision)?.releaseVersion,
       status: deriveSaveStatus(headSchema, schema, query.migratesFrom),
-      olderCompatible: listCompatibleRevisions(c.get('deps').sqlite, principal.userId, gameId, slot.slotId, schema),
+      // The SDK consumes the revision numbers from this existing field.
+      olderCompatible: revisions.filter((revision) => revision.saveSchemaVersion <= schema).map((row) => row.revision),
+      earlierRevisions: revisions.flatMap(({ saveSchemaVersion, ...revision }) => {
+        const status = deriveSaveStatus(saveSchemaVersion, schema, query.migratesFrom);
+        return revision.revision < slot.headRevision && (status === 'ok' || status === 'needs_migration')
+          ? [{ ...revision, status }]
+          : [];
+      }),
     };
   });
   return c.json({ slots });
@@ -191,6 +214,46 @@ saves.get('/:slotId', (c) => {
   }
 });
 
+async function validateSavePayload(
+  payload: Uint8Array,
+  format: string | undefined,
+  saveSchemaVersion: number,
+): Promise<{ payload: Uint8Array; imported?: ImportedSave }> {
+  let imported: ImportedSave | undefined;
+  if (format === IMPORTED_FORMAT) {
+    try {
+      const bytes = await decodeImportedGzip(payload);
+      imported = await unpackImportedSave(bytes);
+      if (imported.saveSchemaVersion !== saveSchemaVersion) throw new Error('save schema mismatch');
+      payload = await encodeImportedGzip(bytes);
+    } catch {
+      throw new HttpError(422, 'invalid_save');
+    }
+  } else if (isImportedGzip(payload)) {
+    // The stored marker is server-owned and must always identify a validated bundle.
+    throw new HttpError(422, 'invalid_save');
+  }
+  return { payload, imported };
+}
+
+/** A migration source must be a retained revision owned by this player in this exact slot. */
+function requireMigrationSource(
+  c: Parameters<typeof requirePrincipal>[0],
+  userId: string,
+  gameId: string,
+  slotId: SaveSlotId,
+  revision: number | undefined,
+): void {
+  if (revision === undefined) return;
+  const source = c
+    .get('deps')
+    .sqlite.prepare<[string, string, SaveSlotId, number], { present: number }>(
+      'SELECT 1 AS present FROM save_revisions WHERE user_id = ? AND game_id = ? AND slot_id = ? AND revision = ?',
+    )
+    .get(userId, gameId, slotId, revision);
+  if (!source) throw new HttpError(422, 'invalid_save', undefined, { header: 'x-save-migrated-from' });
+}
+
 saves.put('/:slotId', async (c) => {
   const { principal, gameId } = playableGame(c);
   // A queued upload must not be replayed under a later browser login.
@@ -218,23 +281,10 @@ saves.put('/:slotId', async (c) => {
   const release = acquireImportedSavePermit(c.get('deps'), principal.userId);
   if (!release) return c.json({ error: 'save_busy' }, 429);
   try {
-    let payload = await readSaveBody(c.req.raw, maxBytes);
+    const bytes = await readSaveBody(c.req.raw, maxBytes);
     const saveSchemaVersion = nonnegativeHeader(c, 'x-save-schema');
     const branchId = branchHeader(c, gameId);
-    let imported: ImportedSave | undefined;
-    if (format === IMPORTED_FORMAT) {
-      try {
-        const bytes = await decodeImportedGzip(payload);
-        imported = await unpackImportedSave(bytes);
-        if (imported.saveSchemaVersion !== saveSchemaVersion) throw new Error('save schema mismatch');
-        payload = await encodeImportedGzip(bytes);
-      } catch {
-        throw new HttpError(422, 'invalid_save');
-      }
-    } else if (isImportedGzip(payload)) {
-      // The stored marker is server-owned and must always identify a validated bundle.
-      throw new HttpError(422, 'invalid_save');
-    }
+    const { payload, imported } = await validateSavePayload(bytes, format, saveSchemaVersion);
     const reason = reasonSchema.safeParse(requiredHeader(c, 'x-save-reason'));
     if (!reason.success) throw new HttpError(422, 'invalid_save', undefined, { header: 'x-save-reason' });
     const migratedFrom = c.req.header('x-save-migrated-from');
@@ -268,13 +318,14 @@ saves.put('/:slotId', async (c) => {
             !!imported &&
             (head.branchId !== branchId ||
               !sameImportedSaveCompatibility(previous.compatibility, imported.compatibility)));
-        const migration = reason.data === 'migration' && migratedFromRevision === head.revision;
+        const migration = reason.data === 'migration' && migratedFromRevision !== undefined;
         if (incompatible && !migration) {
           const laterReplay = findSaveReplay(c.get('deps').sqlite, replayInput);
           if (laterReplay !== undefined) return c.json({ revision: laterReplay });
           throw new StaleRevision(head.revision);
         }
       }
+      requireMigrationSource(c, principal.userId, gameId, slotId, migratedFromRevision);
       const result = putSaveRevision(c.get('deps').sqlite, {
         userId: principal.userId,
         gameId,

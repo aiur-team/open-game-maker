@@ -103,6 +103,19 @@ afterEach(() => {
 });
 
 describe('host-owned game audio', () => {
+  it('reconnects after a delayed bootstrap installs its audio listener', () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const postMessage = vi.spyOn(iframe.contentWindow!, 'postMessage').mockImplementation(() => undefined);
+    const app = fakeContext();
+    const output = hostAudioOutput(iframe, { context: app.context, destination: app.destination });
+    iframe.dispatchEvent(new Event('load'));
+    output.reconnect();
+    expect(postMessage).toHaveBeenCalledTimes(2);
+    expect(channels[0]!.port1.close).toHaveBeenCalledOnce();
+    output.stop();
+  });
+
   it('hands each loaded game document a port and tells it the app clock, so the game sees running audio', () => {
     const { postMessage, iframe, stop } = loadedGame();
     expect(postMessage).toHaveBeenCalledWith({ ogmAudioOutput: 'host' }, '*', [channels[0]!.port2]);

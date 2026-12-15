@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 
 import { createApp } from '../src/server.js';
+import { createArtifactProof } from '../src/artifact-proof.js';
 
 it('authorizes a live generation and pins its assets while the current build changes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'live-route-'));
@@ -57,6 +58,9 @@ it('authorizes a live generation and pins its assets while the current build cha
       appOrigin: 'https://app.example.test',
       version: 'test',
       workerScript: '',
+      artifactProofSecret: 'internal-proof-secret',
+      requireGameGrants: true,
+      allowLegacyFrameAssets: true,
       resolvePreview: async (game, token) => (authorized && game === 'demo' && token === alias ? accessId : null),
     });
     const response = await app.request(`/l/demo/${alias}/?scenario=yard`);
@@ -65,6 +69,31 @@ it('authorizes a live generation and pins its assets while the current build cha
     expect(url).toBe(`/l/demo/${alias}/${first}/index.html?scenario=yard`);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await (await app.request(url)).text()).toContain('first');
+    const internal = `/hl/demo/${accessId}/${first}/game.js`;
+    const proof = createArtifactProof('internal-proof-secret', 'GET', internal);
+    const headers = { 'x-ogm-artifact-proof': proof };
+    expect((await app.request(internal)).status).toBe(404);
+    expect((await app.request(internal.replace('game.js', 'index.html'), { headers })).status).toBe(404);
+    const internalResponse = await app.request(internal, { headers });
+    expect(internalResponse.headers.get('cache-control')).toBe('no-store');
+    expect(internalResponse.headers.get('x-ogm-transformed-integrity')).toBe('identity');
+    expect(await internalResponse.text()).toBe('first');
+    const internalHtml = `/hl/demo/${accessId}/${first}/index.html`;
+    const htmlResponse = await app.request(internalHtml, {
+      headers: { 'x-ogm-artifact-proof': createArtifactProof('internal-proof-secret', 'GET', internalHtml) },
+    });
+    expect(htmlResponse.headers.get('x-ogm-transformed-integrity')).toBe('unverifiable');
+    expect((await app.request(internal, { headers })).status).toBe(404);
+    const htmlPath = `/hl/demo/${accessId}/${first}/index.html?frameObserver=2&entryAudio=hold`;
+    const html = await app.request(htmlPath, {
+      headers: { 'x-ogm-artifact-proof': createArtifactProof('internal-proof-secret', 'GET', htmlPath) },
+    });
+    expect(await html.text()).toContain('__ogm_audio_output_v2.js');
+    const entryPath = `/hl/demo/${accessId}/${first}/__ogm_entry_audio_v1.js`;
+    const entry = await app.request(entryPath, {
+      headers: { 'x-ogm-artifact-proof': createArtifactProof('internal-proof-secret', 'GET', entryPath) },
+    });
+    expect(entry.status).toBe(200);
     await unlink(join(live, 'current'));
     await symlink(`versions/${second}`, join(live, 'current'));
     expect(await (await app.request(`/l/demo/${alias}/${first}/game.js`)).text()).toBe('first');
@@ -79,6 +108,14 @@ it('authorizes a live generation and pins its assets while the current build cha
     expect((await app.request(`/l/demo/${alias}/${first}/index.html`)).status).toBe(404);
     authorized = true;
     await unlink(grantPath);
+    const revokedPath = `/hl/demo/${accessId}/${first}/index.html`;
+    expect(
+      (
+        await app.request(revokedPath, {
+          headers: { 'x-ogm-artifact-proof': createArtifactProof('internal-proof-secret', 'GET', revokedPath) },
+        })
+      ).status,
+    ).toBe(404);
     expect((await app.request(`/l/demo/${alias}/`)).status).toBe(404);
     expect((await app.request(`/l/demo/lv-44444444-4444-4444-4444-444444444444/`)).status).toBe(404);
   } finally {

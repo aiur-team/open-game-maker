@@ -69,10 +69,15 @@ describe('frame-local imported storage', () => {
     const db = await request(first.indexedDB!.open('progress', 2));
     const write = db.transaction('players', 'readwrite');
     const committed = settled(write);
+    let canCaptureAtComplete = false;
+    write.oncomplete = () => {
+      canCaptureAtComplete = first.canCapture();
+    };
     await request(
       write.objectStore('players').put({ level: 7, last: new Date('2026-12-12'), bytes: Uint8Array.of(7) }, 'hero'),
     );
     expect(await committed).toBe('committed');
+    expect(canCaptureAtComplete).toBe(true);
     const abortedWrite = db.transaction('players', 'readwrite');
     const aborted = settled(abortedWrite);
     const changed = abortedWrite.objectStore('players').put({ level: 99 }, 'hero');
@@ -98,7 +103,9 @@ describe('frame-local imported storage', () => {
     const key = second.indexedDBKeyRange!.only('hero');
     expect(await request(read.get(key))).toEqual({ level: 7, last: new Date('2026-12-12'), bytes: Uint8Array.of(7) });
   });
+});
 
+describe('frame-local imported storage', () => {
   it('rejects unsupported IndexedDB keys, structured-clone values and oversized writes without changing a committed record', async () => {
     const storage = create({ ...base, indexedDB: storageConfig.indexedDB, byteLimit: 90 });
     expect(() => storage.indexedDB!.open('foreign')).toThrow(/undeclared/i);
@@ -113,6 +120,13 @@ describe('frame-local imported storage', () => {
     expect(() => store.put(Uint8Array.of(1, 2, 3).subarray(1), 'hero')).toThrow(
       'Unsupported imported IndexedDB record value',
     );
+    const shared = new Uint8Array(new SharedArrayBuffer(1));
+    expect(() => store.put(shared, 'hero')).toThrow(/unsupported/i);
+    const bytes = Uint8Array.of(1, 2, 3);
+    expect(() => store.put({ bytes, buffer: bytes.buffer }, 'hero')).toThrow(/unsupported/i);
+    expect(() => store.put({ buffer: bytes.buffer, bytes }, 'hero')).toThrow(/unsupported/i);
+    const resizable = Reflect.construct(ArrayBuffer, [3, { maxByteLength: 8 }]) as ArrayBuffer;
+    expect(() => store.put(resizable, 'hero')).toThrow(/unsupported/i);
     expect(() => store.put('あ'.repeat(100), 'hero')).toThrow(/quota/i);
     expect(() => store.openKeyCursor()).toThrow(/readonly/i);
     expect(await committed).toBe('committed');
@@ -155,6 +169,61 @@ describe('frame-local imported storage', () => {
       'wave 50'.padEnd(45, 'x'),
     );
   });
+});
+
+describe('frame-local imported storage', () => {
+  it('charges the existing record while a duplicate IndexedDB add is pending', async () => {
+    const storage = create({
+      ...base,
+      indexedDB: { ...storageConfig.indexedDB, stores: [{ name: 'players', keys: ['hero', 'rival'] }] },
+      byteLimit: 100,
+    });
+    const db = await request(storage.indexedDB!.open('progress'));
+    const initial = db.transaction('players', 'readwrite');
+    const initialDone = settled(initial);
+    const hero = 'a'.repeat(50);
+    initial.objectStore('players').put(hero, 'hero');
+    expect(await initialDone).toBe('committed');
+
+    const next = db.transaction('players', 'readwrite');
+    const nextDone = settled(next);
+    const store = next.objectStore('players');
+    const duplicate = store.add('small', 'hero');
+    duplicate.addEventListener('error', (event) => event.preventDefault(), { once: true });
+    expect(() => store.put('b'.repeat(45), 'rival')).toThrow(/quota/i);
+    expect(await nextDone).toBe('committed');
+    expect(duplicate.error?.name).toBe('ConstraintError');
+    const read = db.transaction('players').objectStore('players');
+    expect(await request(read.get('hero'))).toBe(hero);
+    expect(await request(read.get('rival'))).toBeUndefined();
+    await expect(storage.capture()).resolves.toHaveProperty('data');
+  });
+
+  it('charges a pending IndexedDB add even if a preceding transaction can delete the old record', async () => {
+    const storage = create({
+      ...base,
+      indexedDB: { ...storageConfig.indexedDB, stores: [{ name: 'players', keys: ['hero', 'rival'] }] },
+      byteLimit: 100,
+    });
+    const db = await request(storage.indexedDB!.open('progress'));
+    const initial = db.transaction('players', 'readwrite');
+    const initialDone = settled(initial);
+    const rival = 'r'.repeat(40);
+    initial.objectStore('players').put('small', 'hero');
+    initial.objectStore('players').put(rival, 'rival');
+    expect(await initialDone).toBe('committed');
+
+    const deletion = db.transaction('players', 'readwrite');
+    const deletionDone = settled(deletion);
+    deletion.objectStore('players').delete('hero');
+    const insert = db.transaction('players', 'readwrite');
+    const insertDone = settled(insert);
+    expect(() => insert.objectStore('players').add('b'.repeat(60), 'hero')).toThrow(/quota/i);
+    expect(await Promise.all([deletionDone, insertDone])).toEqual(['committed', 'committed']);
+    const read = db.transaction('players').objectStore('players');
+    expect(await request(read.get('hero'))).toBeUndefined();
+    expect(await request(read.get('rival'))).toBe(rival);
+  });
 
   it('keeps prior storage when compatibility, paths or a binary digest rejects a restore', async () => {
     const storage = create();
@@ -184,7 +253,9 @@ describe('frame-local imported storage', () => {
     expect(fs.readFile('/home/player/profile.dat')).toEqual(Uint8Array.of(7));
     expect((await storage.capture()).data).toEqual(snapshot.data);
   });
+});
 
+describe('frame-local imported storage', () => {
   it('rolls back attached MEMFS if IndexedDB aborts while applying the restore', async () => {
     const storage = create();
     const fs = makeMemfs();
@@ -231,6 +302,9 @@ describe('frame-local imported storage', () => {
       'Invalid imported MEMFS path',
     );
     expect(() => create({ ...base, memfs: { root: '/save', files: ['Name', 'name'] } })).toThrow(/duplicate/i);
+    expect(() => create({ ...base, memfs: { root: '/save', files: ['Slot', 'slot/profile.dat'] } })).toThrow(
+      /overlapping imported MEMFS paths/i,
+    );
     expect(() =>
       create({ ...base, localStorage: Array.from({ length: 257 }, (_value, index) => `entry-${index}`) }),
     ).toThrow(/entry limit/i);

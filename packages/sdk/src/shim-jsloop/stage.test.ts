@@ -107,7 +107,9 @@ describe('Node-only JS-loop stage', () => {
     });
     expect(await readFile(join(config.outputDir, 'jsloop.game.js'), 'utf8')).toContain('.worker("terrain"');
   }, 30_000);
+});
 
+describe('Node-only JS-loop stage', () => {
   it('emits the shared imported-save contract for a declared storage profile', async () => {
     const { config, pins } = await signalDrift(join(scratch, 'out'), sourceDir, true);
     await jsloopStage.stage({ ...config, manifest: { ...config.manifest, manualSaveSlots: true } }, pins);

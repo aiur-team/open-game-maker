@@ -6,10 +6,21 @@ import { authorizedGrant } from '../src/artifacts/authorized-grant.js';
 import sharp from 'sharp';
 
 vi.mock('../src/artifacts/authorized-grant.js', () => ({ authorizedGrant: vi.fn() }));
+vi.mock('../src/artifacts/current-session.js', () => ({ currentArtifactSession: () => true }));
+vi.mock('../src/artifacts/session-grants.js', () => ({ artifactEpoch: () => 'unchanged' }));
 
 const app = new Hono<ApiBindings>();
 app.use('*', async (c, next) => {
-  c.set('deps', { config: { gamesOrigin: 'https://games.example.test' } } as ApiBindings['Variables']['deps']);
+  c.set('deps', {
+    config: { gamesOrigin: 'https://games.example.test', artifactProofSecret: 'fixture-proof' },
+  } as ApiBindings['Variables']['deps']);
+  c.set('principal', {
+    kind: 'user',
+    userId: 'user',
+    displayName: 'Player',
+    platformRole: 'none',
+    capability: 'player',
+  });
   await next();
 });
 app.on(['GET', 'HEAD'], '/api/v1/artifacts/media/*', mediaProxy);
@@ -18,21 +29,20 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it('streams game media through the configured host with its grant and range intact', async () => {
+it('streams game media through the configured host with a proof header and range intact', async () => {
   const fetch = vi
     .fn()
     .mockResolvedValue(new Response('part', { status: 206, headers: { 'content-range': 'bytes 0-3/8' } }));
   vi.stubGlobal('fetch', fetch);
-  vi.mocked(authorizedGrant).mockResolvedValue('a'.repeat(43));
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
   const path = '/d/game/build/media/trailer.mp4';
   const response = await app.request(`/api/v1/artifacts/media${path}`, { headers: { range: 'bytes=0-3' } });
   expect(response.status).toBe(206);
   expect(await response.text()).toBe('part');
   expect(response.headers.get('content-range')).toBe('bytes 0-3/8');
   expect(response.headers.get('content-security-policy')).toContain('sandbox');
-  expect(fetch.mock.calls[0]![0].href).toBe(
-    `https://games.example.test/d/game/build/${'a'.repeat(43)}/media/trailer.mp4`,
-  );
+  expect(fetch.mock.calls[0]![0].href).toBe('https://games.example.test/h/game/build/media/trailer.mp4');
+  expect(fetch.mock.calls[0]![1].headers.get('x-ogm-artifact-proof')).toMatch(/^\d+\./u);
   expect(fetch.mock.calls[0]![1].headers.get('range')).toBe('bytes=0-3');
 });
 
@@ -41,16 +51,41 @@ it('rejects executable paths and upstream redirects', async () => {
     .fn()
     .mockResolvedValue(new Response(null, { status: 302, headers: { location: 'https://elsewhere.test' } }));
   vi.stubGlobal('fetch', fetch);
-  vi.mocked(authorizedGrant).mockResolvedValue('a'.repeat(43));
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
   expect((await app.request('/api/v1/artifacts/media/d/game/build/game.js')).status).toBe(404);
   expect(fetch).not.toHaveBeenCalled();
   expect((await app.request('/api/v1/artifacts/media/d/game/build/media/cover.png')).status).toBe(404);
   expect(fetch.mock.calls[0]![1].redirect).toBe('manual');
 });
 
+it('rejects file extensions that are inherited properties of the media type table', async () => {
+  const fetch = vi.fn(async () => new Response('non-media bytes'));
+  vi.stubGlobal('fetch', fetch);
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  for (const extension of ['constructor', '__proto__']) {
+    const response = await app.request(`/api/v1/artifacts/media/d/game/build/art/file.${extension}`);
+    expect(response.status).toBe(404);
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('accepts encoded image names while rejecting encoded separators and control characters', async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response('image'));
+  vi.stubGlobal('fetch', fetch);
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  const response = await app.request('/api/v1/artifacts/media/d/game/build/art/Caf%C3%A9%20Wall.PNG');
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toBe('image/png');
+  expect(fetch.mock.calls[0]![0].pathname).toBe('/h/game/build/art/Caf%C3%A9%20Wall.PNG');
+  expect((await app.request('/api/v1/artifacts/media/d/game/build/art/a%2Fb.png')).status).toBe(404);
+  for (const control of ['%00', '%1f', '%7f'])
+    expect((await app.request(`/api/v1/artifacts/media/d/game/build/art/a${control}b.png`)).status).toBe(404);
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
 it('does not turn an upstream grant denial into media access', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('not found', { status: 404 })));
-  vi.mocked(authorizedGrant).mockResolvedValue('b'.repeat(43));
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
   const path = '/d/game/build/media/cover.png';
   const response = await app.request(`/api/v1/artifacts/media${path}`);
   expect(response.status).toBe(404);
@@ -58,7 +93,7 @@ it('does not turn an upstream grant denial into media access', async () => {
 
 it('preserves an upstream temporary authorization failure without exposing its body', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('private upstream details', { status: 503 })));
-  vi.mocked(authorizedGrant).mockResolvedValue('b'.repeat(43));
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
   const response = await app.request('/api/v1/artifacts/media/d/game/build/media/cover.png');
   expect(response.status).toBe(503);
   expect(response.headers.get('retry-after')).toBe('1');
@@ -71,7 +106,7 @@ it('preserves an upstream temporary authorization failure without exposing its b
 it('does not fetch media after session access is revoked', async () => {
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
-  vi.mocked(authorizedGrant).mockResolvedValue(null);
+  vi.mocked(authorizedGrant).mockResolvedValue(false);
   expect((await app.request('/api/v1/artifacts/media/d/game/build/media/cover.png')).status).toBe(404);
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -82,7 +117,7 @@ it('bounds a legacy loading PNG without caching or forwarding a range', async ()
     .toBuffer();
   const fetch = vi.fn().mockResolvedValue(new Response(new Uint8Array(original), { status: 200 }));
   vi.stubGlobal('fetch', fetch);
-  vi.mocked(authorizedGrant).mockResolvedValue('a'.repeat(43));
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
   const response = await app.request('/api/v1/artifacts/media/d/game/build/media/loading.png?loadingPreview=1', {
     headers: { range: 'bytes=0-100' },
   });
@@ -104,7 +139,7 @@ it('queues simultaneous legacy loading-art conversions instead of dropping one',
     'fetch',
     vi.fn(async () => new Response(new Uint8Array(png))),
   );
-  vi.mocked(authorizedGrant).mockResolvedValue('a'.repeat(43));
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
   const responses = await Promise.all(
     [1, 2, 3].map(() => app.request('/api/v1/artifacts/media/d/game/build/media/loading.png?loadingPreview=1')),
   );

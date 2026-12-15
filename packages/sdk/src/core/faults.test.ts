@@ -2,16 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { installFaultRelay } from './faults.js';
 
+let stop: (() => void) | undefined;
+afterEach(() => stop?.());
+
+function relay() {
+  const report = vi.fn();
+  stop = installFaultRelay(window, report);
+  return report;
+}
+
 describe('installFaultRelay', () => {
-  let stop: (() => void) | undefined;
-  afterEach(() => stop?.());
-
-  function relay() {
-    const report = vi.fn();
-    stop = installFaultRelay(window, report);
-    return report;
-  }
-
   /* The shell can't see inside the game frame: these are the crashes Kevin only found by screenshot. */
   it('relays an uncaught error with its stack so the crash can be grouped by top frame', () => {
     const report = relay();
@@ -75,7 +75,9 @@ describe('installFaultRelay', () => {
     expect(sent).not.toContain('signature=secret');
     expect(sent).toContain('art.png');
   });
+});
 
+describe('installFaultRelay source sanitizing', () => {
   it.each(['sprite.png?signature=secret', 'sprite(2)?signature=secret'])(
     'removes query secrets from relative asset paths in exception messages and stacks',
     (path) => {

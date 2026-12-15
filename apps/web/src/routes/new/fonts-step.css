@@ -1,47 +1,157 @@
 .new-fonts {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 16px;
-  width: min(100%, 900px);
-  margin-inline: auto;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
 }
+
+.new-font-browser {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.new-font-slot-control {
+  display: none;
+}
+
 .new-font-sections {
   display: grid;
+  align-content: start;
+  align-items: start;
   gap: 22px;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
+
 .new-font-section {
   display: grid;
+  align-content: start;
   gap: 10px;
   min-width: 0;
 }
+
 .new-font-label {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-inline: 4px;
+}
+
+.new-font-label-text {
   display: flex;
   align-items: center;
   gap: 6px;
+  font: 800 11px/1 var(--ogm-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ogm-ink-muted);
 }
-.new-font-styles {
-  margin-left: auto;
-  display: flex;
-  gap: 6px;
-}
-.new-font-styles .ogm-glass-button {
-  min-width: 34px;
-  height: 28px;
-  padding: 0;
-}
-.new-font-search {
-  width: 100%;
-}
-.new-font-categories {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-}
-.new-font-categories .ogm-glass-button {
-  text-transform: capitalize;
+
+.new-font-label-text svg {
   flex: none;
 }
+
+.new-font-categories {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.new-font-categories > * {
+  flex: none;
+}
+
 .new-font-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+}
+
+@media (min-width: 1024px) {
+  .new-fonts {
+    --ogm-font-preview-height: 260px;
+    --ogm-font-preview-title-size: 72px;
+    --ogm-font-preview-subtitle-size: 22px;
+    gap: 24px;
+  }
+
+  .new-font-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px;
+  }
+}
+
+/* NgFontsLandscape keeps the preview beside the active font picker. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .new-fonts {
+    --ogm-font-preview-height: auto;
+    --ogm-font-preview-title-size: 40px;
+    --ogm-font-preview-subtitle-size: 15px;
+    grid-template-columns: minmax(0, min(330px, 42%)) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .new-fonts > .new-font-preview {
+    margin-block: 60px 14px;
+  }
+
+  .new-font-browser {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .new-font-slot-control {
+    display: block;
+    margin-inline-end: 58px;
+  }
+
+  .new-font-sections {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .new-font-section[data-active='false'] {
+    display: none;
+  }
+
+  .new-font-section {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .new-font-label {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 0;
+  }
+
+  .new-font-label[data-has-styles='false'],
+  .new-font-label-text {
+    display: none;
+  }
+
+  .new-font-section > .catalogue-search {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .new-font-section:has(.new-font-label[data-has-styles='true']) > .catalogue-search {
+    grid-column: 1;
+  }
+
+  .new-font-section > :is(.new-font-categories, .new-font-grid, p) {
+    grid-column: 1 / -1;
+  }
+
+  .new-font-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

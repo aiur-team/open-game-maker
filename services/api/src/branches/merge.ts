@@ -90,7 +90,7 @@ function controlsOf(manifest: GameManifest): ControlDecl[] {
   return (manifest as GameManifest & { controls?: ControlDecl[] }).controls ?? [];
 }
 
-/** The plan's source version: in the same game, or in the variant that offered it. */
+/** The plan's source version: in the same game, or in the fork that offered it. */
 function sourceBranchOf(sqlite: Sqlite, plan: MergePlan): Branch {
   return resolveBranch(sqlite, plan.sourceGameId ?? plan.gameId, plan.sourceBranchId);
 }
@@ -207,8 +207,8 @@ export async function createMergePlan(
 }
 
 /**
- * Plans a variant's offered change (revisions fromRev..toRev of one of its versions) into a version of the original.
- * The two games share no log, so the original's side is what it holds now wherever it differs from the variant's base.
+ * Plans a fork's offered change (revisions fromRev..toRev of one of its versions) into a version of the original.
+ * The two games share no log, so the original's side is what it holds now wherever it differs from the fork's base.
  */
 export async function createOfferMergePlan(
   sqlite: Sqlite,

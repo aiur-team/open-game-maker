@@ -30,6 +30,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  delete document.documentElement.dataset.ogmTheme;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -44,12 +45,20 @@ const open = () =>
   );
 const textSize = () => screen.getByRole('slider', { name: 'Text size' });
 
-it('persists text size and button side for the game host', () => {
+it('shows mirrored button-side icons and persists the selected side for the game host', () => {
   const changed = vi.fn();
   window.addEventListener('ogm:player-settings', changed);
   open();
+  const left = screen.getByRole('button', { name: 'Left' });
+  const right = screen.getByRole('button', { name: 'Right' });
+  expect(left.querySelector('circle')).toHaveAttribute('cx', '7.5');
+  expect(right.querySelector('circle')).toHaveAttribute('cx', '16.5');
+  expect(left.textContent).toBe('');
+  expect(right.textContent).toBe('');
   fireEvent.change(textSize(), { target: { value: '1.4' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Left' }));
+  fireEvent.click(left);
+  expect(left).toHaveAttribute('aria-pressed', 'true');
+  expect(right).toHaveAttribute('aria-pressed', 'false');
   expect(loadSettings()).toMatchObject({ textScale: 1.4, touchSide: 'left' });
   expect(changed).toHaveBeenCalled();
   window.removeEventListener('ogm:player-settings', changed);
@@ -73,8 +82,24 @@ it('refreshes displayed controls when another tab changes settings', () => {
 it('carries no sound, voice or credits settings', () => {
   open();
   expect(screen.getAllByRole('slider')).toHaveLength(1);
-  expect(screen.queryByRole('switch')).toBeNull();
-  expect(screen.queryByText(/music|effects|talk live|read replies|credits/i)).toBeNull();
+  expect(screen.getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-label'))).toEqual(['Light mode']);
+  expect(screen.queryByText(/music|effects|talk live|read repli(?:es|cas)|credits/i)).toBeNull();
+});
+
+it('switches and persists the app theme from settings', () => {
+  open();
+  fireEvent.click(screen.getByRole('switch', { name: 'Light mode' }));
+  expect(document.documentElement.dataset.ogmTheme).toBe('light');
+  expect(localStorage.getItem('ogm.theme')).toBe('light');
+  fireEvent.click(screen.getByRole('button', { name: 'Prism' }));
+  expect(document.documentElement.dataset.ogmTheme).toBe('prism');
+  expect(localStorage.getItem('ogm.theme')).toBe('prism');
+  const toggle = screen.getByRole('switch', { name: 'Light mode' });
+  fireEvent.click(toggle);
+  expect(document.documentElement.dataset.ogmTheme).toBe('dark');
+  // Turning light mode back on restores the last light palette.
+  fireEvent.click(toggle);
+  expect(document.documentElement.dataset.ogmTheme).toBe('prism');
 });
 
 it('builds its rows and Sign out from the UI library (core #2423)', () => {

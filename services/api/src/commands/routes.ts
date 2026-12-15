@@ -2,11 +2,13 @@ import { AiurHttpError } from '@ogm/aiur-client';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { schema } from '@ogm/db';
-import { eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import { CommandAnswerBody, decisionKeyFromMarker } from '@ogm/contracts';
 
+import { actorFromPrincipal } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
+import { reviewGames } from '../games/games.js';
 import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
@@ -104,23 +106,12 @@ export default new Hono<ApiBindings>()
   .get('/me/review-games', (c) => {
     const principal = requirePrincipal(c, ['user']);
     if (!isReviewAdmin(c.get('deps'), principal)) throw new HttpError(403, 'forbidden');
-    const games = c
-      .get('deps')
-      .db.select({
-        id: schema.games.id,
-        title: schema.games.title,
-        ownerId: schema.games.ownerId,
-        slug: schema.games.slug,
-      })
-      .from(schema.games)
-      .where(isNull(schema.games.delistedAt))
-      .all();
+    const games = reviewGames(c.get('deps').db, actorFromPrincipal(principal));
     return c.json({ games });
   })
   .get('/games/:gameId/commands', async (c) => {
-    requireCommandOwner(c);
+    const principal = requireCommandOwner(c);
     const game = authorizedReviewGame(c);
-    const principal = requirePrincipal(c, ['user']);
     // A product question waits for a voice session (#612); the game's inbox shows the decisions only.
     const page = await listGameCommandPage(c.get('deps'), game, principal);
     await logReviewFeedRefresh(

@@ -1,10 +1,10 @@
-import { JSDOM } from 'jsdom';
 import { envelope, gameManifestSchema, gameToHostSchema, type Envelope } from '@ogm/contracts';
 import { openHostBridge } from '@ogm/iframe-bridge';
 import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { bootExternalGame } from './index.js';
+import { bridgeWindows } from './boot-integration-fixture.js';
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 
 const gameHello = envelope('hello', z.looseObject({ protocol: z.number().int().min(1), manifest: gameManifestSchema }));
@@ -13,30 +13,7 @@ const incoming = z.union([gameHello, gameToHostSchema]);
 afterEach(() => vi.unstubAllGlobals());
 
 it('connects a synthetic external game to a real host bridge and pauses its simulation', async () => {
-  const hostDom = new JSDOM('', { url: 'https://app.test' });
-  const gameDom = new JSDOM('', { url: 'https://games.test' });
-  const hostWindow = hostDom.window;
-  const gameWindow = gameDom.window;
-  Object.defineProperty(gameWindow, 'parent', { value: hostWindow });
-  hostWindow.postMessage = ((data: unknown) => {
-    hostWindow.dispatchEvent(
-      new hostWindow.MessageEvent('message', {
-        data,
-        origin: 'https://games.test',
-        source: gameWindow as unknown as Window,
-      }),
-    );
-  }) as typeof hostWindow.postMessage;
-  gameWindow.postMessage = ((data: unknown, _origin: string, transfer?: Transferable[]) => {
-    gameWindow.dispatchEvent(
-      new gameWindow.MessageEvent('message', {
-        data,
-        origin: 'https://app.test',
-        source: hostWindow as unknown as Window,
-        ports: transfer as MessagePort[],
-      }),
-    );
-  }) as typeof gameWindow.postMessage;
+  const { hostDom, gameDom, hostWindow, gameWindow } = bridgeWindows();
 
   const messages: Envelope<string, unknown>[] = [];
   vi.stubGlobal('window', hostWindow);

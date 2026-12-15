@@ -52,7 +52,9 @@ const sdkExports = {
     requestPause: 1,
     back: { set: 1, on: 1 } satisfies Record<keyof NonNullable<HostApi['back']>, 1>,
     controls: { set: 1, glyph: 1 } satisfies Record<keyof NonNullable<HostApi['controls']>, 1>,
+    textEntry: { open: 1 } satisfies Record<keyof NonNullable<HostApi['textEntry']>, 1>,
     editor: { setPanels: 1 } satisfies Record<keyof NonNullable<HostApi['editor']>, 1>,
+    scenes: { list: 1, read: 1 } satisfies Record<keyof NonNullable<HostApi['scenes']>, 1>,
     runOptions: 1,
   } satisfies Record<keyof HostApi, unknown>,
   GameInstance: {
@@ -74,6 +76,7 @@ const sdkExports = {
     setSelection: 1,
     setCamera: 1,
     editorAction: 1,
+    loadScene: 1,
     editorArena: 1,
     net: 1,
     qa: 1,

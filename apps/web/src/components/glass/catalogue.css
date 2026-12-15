@@ -86,6 +86,11 @@
   background: color-mix(in srgb, var(--ogm-role-working) 26%, var(--ogm-component-button-fill));
   color: var(--ogm-component-white);
 }
+.catalogue-chip[data-outlined='true'][aria-pressed='true'] {
+  box-shadow:
+    var(--ogm-component-shadow-soft),
+    inset 0 0 0 2px var(--ogm-role-working);
+}
 
 .catalogue-search {
   position: relative;
@@ -98,6 +103,16 @@
   background: var(--ogm-component-field-fill);
   border: 1px solid var(--ogm-component-button-edge);
   font-size: 24px;
+}
+
+.ogm-pinned-nav .catalogue-search {
+  background: color-mix(in srgb, var(--ogm-ground-night) 55%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.ogm-pinned-nav .catalogue-search input::placeholder {
+  color: var(--ogm-ink-ink-2);
 }
 .catalogue-search input {
   flex: 1;
@@ -121,6 +136,12 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+.catalogue-search:has(input:focus-visible),
+.catalogue-dictate:focus-visible,
+.catalogue-chip:focus-visible {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
 }
 
 .catalogue-image-fallback {

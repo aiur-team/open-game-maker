@@ -71,6 +71,7 @@ export class PlayerSaves {
   private pendingWrites = 0;
   private notifiedOffline = false;
   private manifest?: SaveManifest;
+  private releaseId?: string;
   private readonly cloudHeads = new Map<SaveSlotId, number>();
   private readonly prepared = new Map<SaveSlotId, { save: SaveData<unknown>; revision?: number; local: boolean }>();
 
@@ -168,6 +169,10 @@ export class PlayerSaves {
     return this;
   }
 
+  setReleaseId(releaseId: string | undefined): void {
+    this.releaseId = releaseId;
+  }
+
   async cloudList(query?: SaveListQuery): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
     const result = await boundedRead((signal) => getOptionalSaves(this.scope.gameId, query, this.scope.userId, signal));
     if (result.available)
@@ -196,7 +201,7 @@ export class PlayerSaves {
         const { slotId } = local;
         const schema = local.save.saveSchemaVersion;
         const status =
-          query === undefined || query.schema === schema
+          query?.schema === undefined || query.schema === schema
             ? 'ok'
             : query.migratesFrom === schema
               ? 'needs_migration'
@@ -218,8 +223,14 @@ export class PlayerSaves {
     return { available: true, value: { slots: [...slots.values()] } };
   };
 
-  readonly read = async (_gameId: string, slotId: SaveSlotId): Promise<SaveData<unknown>> => {
-    const local = await this.local(slotId);
+  readonly read = async (
+    _gameId: string,
+    slotId: SaveSlotId,
+    requestedRevision?: number,
+  ): Promise<SaveData<unknown>> => {
+    const head = this.cloudHeads.get(slotId);
+    const historical = requestedRevision !== undefined && head !== undefined && requestedRevision < head;
+    const local = historical ? undefined : await this.local(slotId);
     let save: SaveData<unknown>;
     let revision: number | undefined;
     let cloudFetched = false;
@@ -227,7 +238,16 @@ export class PlayerSaves {
     else {
       try {
         const result = await boundedRead(
-          (signal) => getSaveWithRevision(this.scope.gameId, slotId, this.scope.userId, this.scope.branch, signal),
+          (signal) =>
+            getSaveWithRevision(
+              this.scope.gameId,
+              slotId,
+              this.scope.userId,
+              this.scope.branch,
+              signal,
+              requestedRevision,
+              this.manifest?.importedSave ? 30_000 : undefined,
+            ),
           // Imported save bodies can be much larger than JSON saves and slot metadata.
           this.manifest?.importedSave ? 30_000 : undefined,
         );
@@ -249,9 +269,11 @@ export class PlayerSaves {
       save.saveSchemaVersion !== this.manifest.migratesFrom
     )
       throw new Error('save incompatible');
-    if (revision !== undefined) this.cloudHeads.set(slotId, revision);
-    if (revision !== undefined) this.prepared.set(slotId, { save, revision, local: false });
-    else if (cloudFetched) await this.protectUnversioned(slotId);
+    if (historical) this.prepared.delete(slotId);
+    else if (revision !== undefined) {
+      this.cloudHeads.set(slotId, revision);
+      this.prepared.set(slotId, { save, revision, local: false });
+    } else if (cloudFetched) await this.protectUnversioned(slotId);
     return save;
   };
 
@@ -281,9 +303,12 @@ export class PlayerSaves {
           ifMatch: headRevision,
           durableOnly: true,
           advanceOwnHead: true,
+          releaseId: context.releaseId ?? this.releaseId,
           ...(reason === 'hidden' ? { hidden: true } : {}),
           ...(isSaveBytes(save.data) ? { expectedCompatibility: this.manifest!.importedSave } : {}),
-          ...(reason === 'migration' && headRevision ? { migratedFromRevision: headRevision } : {}),
+          ...(reason === 'migration' && context.migratedFromRevision !== undefined
+            ? { migratedFromRevision: context.migratedFromRevision }
+            : {}),
         },
       );
       if (
@@ -309,7 +334,7 @@ export class PlayerSaves {
       'auto',
       save,
       this.cloudHeads.get('auto') ?? local?.headRevision,
-      { branch: this.scope.branch, buildId: this.scope.buildId },
+      { branch: this.scope.branch, buildId: this.scope.buildId, releaseId: this.releaseId },
       true,
     );
   }

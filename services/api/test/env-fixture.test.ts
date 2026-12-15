@@ -16,6 +16,16 @@ it('requires a public API listener distinct from the private listener', () => {
   expect(() => loadApiEnv(makeApiEnv({ OGM_PUBLIC_API_PORT: undefined }))).toThrow(/OGM_PUBLIC_API_PORT/);
 });
 
+it('requires the artifact proof secret when the legacy frame transport is disabled', () => {
+  expect(() =>
+    loadApiEnv(makeApiEnv({ OGM_ENFORCE_FRAME_ASSET_AUTH: 'true', OGM_ARTIFACT_PROOF_SECRET: undefined })),
+  ).toThrow(/OGM_ARTIFACT_PROOF_SECRET/);
+  expect(
+    loadApiEnv(makeApiEnv({ OGM_ENFORCE_FRAME_ASSET_AUTH: 'true', OGM_ARTIFACT_PROOF_SECRET: 'test-proof-secret' }))
+      .OGM_ENFORCE_FRAME_ASSET_AUTH,
+  ).toBe(true);
+});
+
 it('accepts only a loopback core daemon URL and leaves missing core settings unset', () => {
   expect(loadApiEnv(makeApiEnv()).AIUR_API_URL).toBeUndefined();
   expect(

@@ -136,26 +136,30 @@ script must use the default `dist` directory. Release numbers can skip after a f
 tag cannot block the next release.
 
 After a successful publish, `gm publish` checks merged PRs since the last reviewed build and posts one prototype review
-for creator-visible changes. It captures the hosted build with `gm qa playtest --all-modes`; when capture fails, it
-posts any stills that were produced and marks the clip unchecked. A missing `## Prototype review` section posts the
+for creator-visible changes. It captures the uploaded production snapshot with `gm qa playtest --all-modes --dist`.
+When capture fails, it posts any stills that were produced and marks the clip unchecked. A missing `## Prototype review` section posts the
 play link with “Limitations not stated” and reports the merged PRs that need review notes. If every PR says
 `Prototype review: none`, no round is posted. The review links to the published build and carries current works,
 limitations and eligible decision ids. When the merged PRs' Play links name a `scenario=`, the latest one rides on the
 build, and the review card embeds that slice (`/g/<gameId>/play?build=<buildId>&scenario=<name>`) to play in place.
 
-The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link and `OGM_GAMES_ORIGIN` for scoped capture. Set
-`OGM_PUBLISH_BUILD_TIMEOUT_MS` in that file to change the production build deadline in milliseconds; it defaults to
-1,800,000 (30 minutes). A timed-out build reports its deadline directly and is not reported as missing `dist/` output.
+The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link. Set `OGM_PUBLISH_BUILD_TIMEOUT_MS` in that
+file to change the production build deadline. It defaults to 1,800,000 milliseconds (30 minutes). A timed-out build
+reports its deadline directly.
 
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
 
-For a review relay, add `--require-qa` to verify that the private storage state belongs to an operator-provisioned account with the read-only `qa` platform role. For a live preview that the QA role cannot access, `--require-session` verifies an already-authorized account instead. Any supplied storage state is checked for an active session, even without either flag; omit it for an anonymous check. The check fails closed if the required session is missing or expired, and reports access denial, a missing Play button and missing frame evidence separately. It does not grant access or change game visibility.
+For a review relay, add `--require-session` to verify that the private storage state belongs to a signed-in account that can open the link; the review page uses the fixed QA admin's. `--require-qa` also demands the read-only `qa` platform role, which no account can be given any more. Any supplied storage state is checked for an active session, even without either flag; omit it for an anonymous check. The check fails closed if the required session is missing or expired, and reports access denial, a missing Play button and missing frame evidence separately. It does not grant access or change game visibility.
 
 For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks ticket details, review reads and decoded media,
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
+
+`gm qa voice-e2e --target build|executor` checks voice in the deployed app. The default `build` target exercises New Game
+and ticket chat. The `executor` target exercises text, dictation and live voice in the pinned chat with an isolated
+owner session. See [voice QA setup](../ops/runbook.md#check-voice-on-prod) for the required session and fixtures.
 
 The post-publish check runs through `ops/bin/ogm-qa-review-hook`; it also plays the published game in the production
 shell with `gm qa play-check <game id> <build id> --out <dir>` in iPhone-size WebKit (first frame, first tap path, one input, and a 60-second crash watch; see the ops
@@ -203,6 +207,18 @@ For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
 waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
 
+## Export a game for a handheld
+
+```sh
+gm export handheld --fw spruce --player ./player --pak ./game.ogmpak --stamp ./game.json --out ./sd --zip ./sd.zip
+gm export handheld validate --fw spruce ./sd.zip
+```
+
+Choose `spruce`, `onion`, `minui`, or `allium`. Supply either `--out` or `--zip`, or both. The Player directory
+and matching game stamp are required for OGM games. Repeat `--pak` for each game and `--stamp` in the same order
+for OGM games. A ROM-only export takes the ROM pak and writes the cartridge and SRAM to the firmware's native folders.
+Copy the contents of the exported directory or ZIP to the SD-card root. The validator accepts either format.
+
 ## Verify a game
 
 Measure the second games-list load in a phone-sized browser with the QA account. The command reports the named game's
@@ -223,6 +239,8 @@ gm check [--body <file>] [--base <ref>] [--work-bundle <file>] [--pr <number>] [
 gm check static [--json]
 gm check hooks [--json]
 gm check controls [--json]
+gm check portable [--profile <profile>] [--json]
+gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
 gm check images [--json]
 gm check manifests [--json]
 gm check audio --file <audio-file> [--json]
@@ -304,6 +322,23 @@ inventory continue with a reported gate line.
 `gm check controls` validates the host control sets in `gm.manifest.json` and flags recognizable game-owned controller
 markup and lettered prompts. `gm check` runs it for games with a manifest. Source scanning cannot prove that arbitrary
 canvas drawing contains no controller; inspect the game as part of visual review.
+
+`gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
+`handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
+source, saves, scores, and any available `gm build assets` budget reports. Errors exit 1. Use `--json` for the
+`ok`, `profiles`, and `findings` fields, including diagnostic codes and source locations.
+
+`gm verify profile deck --game blobs` runs `qa/journeys/profile-deck.json` from the local game checkout against its built
+`dist/`. Author a solo QA journey with gamepad input and assertions about what happens after the input. The profile
+sets the viewports, pad mapping, CPU rate, and network state. Deck runs in both Chromium network states, with access
+limited to the installed build and its capture shell. Use `--dist <dir>` to verify a profile-specific build and
+`--standalone` for a self-contained build. Mini disables WebGL and loads `gm-mini-prelude.js` from the build when
+present. Use `--mini-shim <file>` to supply the browser prelude explicitly.
+
+The command writes screenshots and `profile-report.json` under `shots/profile/<profile>/`, or in `--out`. The report
+records each step, the smallest observed glyph, the sampled peak working set, and the bundle size. Provisional profile
+budgets warn at their nominal limit and fail at 1.25 times that limit. A stricter budget declared by the game is a hard
+cap. Use `--json` to return the report on stdout.
 
 `gm check` also rejects game descriptions longer than 30 characters or containing a line break. The CLI and internal
 operator registration check the local game manifest when present. Creator registration validates a supplied
@@ -746,6 +781,25 @@ that both match the `@ogm/contracts` schemas the publisher and API read. It also
 that carries one still builds. Exits 1 naming each missing or invalid file. Warns, without failing, for each host-drawn
 touch button with no icon in the manifest's `inputs.icons` (stderr `warning ...` lines; `warnings` in `--json`).
 
+## Export a browser game
+
+```text
+gm export html [--dist <directory>] [--mode personal|shareable] [--out <file>] [--single-file]
+```
+
+Packages a built game for offline Chromium play. Use the unpacked build directory with its `assets.lock.json` and
+`credits.json`. Build it with an SDK version that supports offline exports. The default input is `dist` and the default
+rights mode is `shareable`. Choose `personal` for your devices only when the asset export gate permits it. Missing rights,
+missing assets and mismatched asset digests stop the export before a file is created. Reference media through the build's
+asset inventory and place CSS resource URLs in the bundled stylesheets, so their inputs can be checked before export.
+
+Extract the ZIP and open `index.html` directly or serve the extracted directory over HTTP. The page includes the game,
+browser host controls and approved resources. `--single-file` writes an HTML file with embedded credits up to 24 MiB.
+The ZIP includes `credits.json` and `offline-export.json` and prints the output size.
+
+Custom game entrypoints signal the first rendered frame through `runtime.hooks.ready`. The offline host uses that signal
+to dismiss loading and show touch controls.
+
 ## Pause, resume and inspect build tickets
 
 ```text
@@ -949,6 +1003,8 @@ Matching collection cards remain searchable; the catalogue API marks them with `
 `--rights` filters effective rights as `cc0`, `credit`, `in-game`, or `no-ai` (neither style-reference nor vision-input use). `--pack`, `--style`, `--license`, and `--ai-generated` filter the shared catalogue index, inside or outside a game repo.
 `--tag use:tabletop` keeps assets from packs curation tagged for that use (`packages/asset-cards/data/pack-tags.json`),
 across every style; `gm assets facets` counts them under `tag`.
+Catalogue-only flags (`--pack`, `--style`, `--license`, `--tag`, `--rights`, `--ai-generated`) cannot be combined
+with specialist card filters such as `--kind tool/library`; the command reports an error instead of ignoring them.
 
 `--set` restricts results to one exact curated compatibility set, such as `smallscaleint`. Inside a game repository,
 the lockfile's family and compatible sets still apply unless the existing `--any-family --reason` escape is used.
@@ -1015,6 +1071,15 @@ included every pack is. Excludes always win. A pack's artist, styles and sub-pac
 (`artist`, falling back to the vendor; `styles` plus its style-family set; `subpacks` as `<pack>/<folder>`).
 `gm assets search` inside a game, or with `--game <slug>` from anywhere in the workspace, returns only in-scope assets;
 `--any-scope --reason "<why>"` searches outside it and logs the exception. `--allowed` searches the allowlist instead.
+Tool cards can also be discovered when the game selects art packs without selecting the `ogm-tools` collection.
+The game's style family and tool exclusions still apply; a selected art-pack set does not exclude tools that work on
+that set. Selecting tool sub-packs keeps their usual scope rules, and `--allowed` still requires an allowlisted tool.
+Explicit style and family filters match a tool's declared styles and its scalar catalogue family. An unspecified or
+`any` style is compatible with every game's family; a multi-style tool whose scalar family is `any` also remains under
+`any` for existing filters. Full catalogue API rows expose declared families in `toolStyles` when available.
+Readable catalogue snapshots with an older tool projection refresh in the background. Until refreshed, recovered
+tool capabilities may be missing and cards with unknown compatibility stay out of game-family matches.
+`gm packs index` can rebuild the snapshot immediately.
 
 ## Reference and vendor game assets
 

@@ -55,7 +55,7 @@ export async function requireReviewSession(context: BrowserContext, url: string,
   return body.user.id;
 }
 
-/** Observe the selected game's reads and artifact grant; unrelated game or telemetry denials are not boot evidence. */
+/** Observe the selected game's reads and frame authorization. */
 export function watchReviewAccess(page: Page, url: string, hasSession: boolean) {
   const target = new URL(url);
   const parts = target.pathname.split('/').filter(Boolean);
@@ -68,16 +68,22 @@ export function watchReviewAccess(page: Page, url: string, hasSession: boolean) 
     if (request.origin !== target.origin || !ref) return;
     const source = response.request();
     const path = request.pathname.split('/').filter(Boolean);
-    const grant = source.method() === 'POST' && request.pathname === '/api/v1/artifacts/grant';
-    let grantRef: string | undefined;
-    if (grant) {
+    const post = source.method() === 'POST';
+    const binding = post && request.pathname === '/api/v1/artifacts/frame-bindings';
+    const access = post && request.pathname === '/api/v1/artifacts/access';
+    let artifactRef: string | undefined;
+    if (binding || access) {
       try {
         const body: unknown = source.postDataJSON();
-        if (!body || typeof body !== 'object' || !('gameId' in body) || !('buildId' in body)) return;
-        if (typeof body.gameId !== 'string' || typeof body.buildId !== 'string') return;
-        const build = target.searchParams.get('build')?.trim();
-        if (build && body.buildId !== build) return;
-        grantRef = encodeURIComponent(body.gameId);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return;
+        const { game, build, kind, ticket, gameId, buildId } = body as Record<string, unknown>;
+        const live = parts[0] === 'live';
+        if (live ? !binding || kind !== 'live' || ticket !== parts[2] : binding && kind !== 'build') return;
+        const gameRef = binding ? game : gameId;
+        const buildRef = binding ? build : buildId;
+        const expected = target.searchParams.get(live ? 'generation' : 'build')?.trim();
+        if (typeof gameRef !== 'string' || typeof buildRef !== 'string' || (expected && buildRef !== expected)) return;
+        artifactRef = encodeURIComponent(gameRef);
       } catch {
         return;
       }
@@ -104,8 +110,8 @@ export function watchReviewAccess(page: Page, url: string, hasSession: boolean) 
           .catch(() => {}),
       );
     }
-    if (!resolve && !game && !grantRef) return;
-    const failureRef = grantRef ?? (resolve ? ref : path[3]!);
+    if (!resolve && !game && !artifactRef) return;
+    const failureRef = artifactRef ?? (resolve ? ref : path[3]!);
     // The app probes this optional endpoint and deliberately continues when a legacy build has none.
     if (response.status() === 404 && !resolve && path.length === 5 && path[4] === 'published') return;
     if (response.status() === 404) {

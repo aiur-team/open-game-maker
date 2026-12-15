@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { GlassPlayButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 
@@ -13,7 +14,8 @@ export function useReviewPlayGate(gameId: string, url: string | undefined) {
     queryFn: () =>
       api<Status>(`/games/${encodeURIComponent(gameId)}/review-play-check?url=${encodeURIComponent(url!)}`),
     enabled: Boolean(gameId && url && sessionId),
-    refetchInterval: 5000,
+    /* Fast only while a check is running; a verdict changes rarely. */
+    refetchInterval: ({ state }) => (state.data?.state === 'checking' ? 5000 : 30_000),
     retry: false,
   });
   const pending =
@@ -30,11 +32,5 @@ export function useReviewPlayGate(gameId: string, url: string | undefined) {
 
 export function CheckedPlayLink({ gameId, url }: { gameId: string; url: string }) {
   const gate = useReviewPlayGate(gameId, url);
-  return gate.checked ? (
-    <a className="review-deck-play tap-secondary" href={gate.url}>
-      Play
-    </a>
-  ) : (
-    <p role="status">Not checked on iPhone</p>
-  );
+  return gate.checked ? <GlassPlayButton href={gate.url} /> : <p role="status">Not checked on iPhone</p>;
 }

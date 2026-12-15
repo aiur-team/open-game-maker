@@ -52,8 +52,9 @@ Both `musicVolume` and `gameOptions` are optional for compatibility with older h
 The emitted JSON Schema checks option structure; cross-field checks for unique IDs, valid defaults, and number steps
 are enforced by the Zod manifest validator used by the SDK and host.
 
-Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in the game manifest to also offer
-player-selected slots in Settings. While a manual slot is selected, save events update that slot and the automatic save.
+Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in the game manifest to offer slots 1–3
+under **Menu → More → Saves**. **Save here** writes the running game's state to the chosen slot. Routine saves continue
+to update Auto save.
 For games declaring manual slots, the SDK captures a small image of the largest game canvas when the browser permits
 it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Automatic
 restore requires a build that can hold startup. For older synchronous builds that support the hold, startup accepts a
@@ -195,6 +196,14 @@ For a camera-based editable surface, add `editor.project` to manifest capabiliti
 `screenToWorld(nx, ny)` on the instance. The host supplies normalized frame coordinates; return a world-space position
 or `null` when the ray misses. The editor uses the result for placement and translation, preserving negative world
 coordinates. Games without the capability retain the legacy logical-coordinate mapping.
+
+### Opening saved scenes
+
+Implement `GameInstance.loadScene({ rev, doc })` to open a saved scene from the editor's Scenes strip. The SDK
+advertises the hook when the game is ready. Apply the document to the running game synchronously and validate anything
+the game requires before replacing its current scene. Throw if the document cannot be opened so the editor can report
+the failure. The hook receives the persisted scene revision. The game owns its save and design state.
+A scene-load request can contain up to 16,777,216 serialized characters, including the scene head and its envelope.
 
 ## Editor camera
 
@@ -356,6 +365,24 @@ quality down to off. The `gm-vfx` skill covers authoring effects by script and t
 ### Host Back button
 
 Every screen but the title and live play shows the host Back. An open `createMenu` menu gets it by itself; pass `rootScreen: true` on the title and on a choice that is part of live play (an upgrade draft), where Back would end the run. For a screen drawn without `createMenu`, call `host.back?.set({ enabled: true, label: 'Back' })` and register its action with `host.back?.on(() => ...)`. Back runs those handlers while enabled, else the menu's `onBack`, else the host reloads the game at its title, leaving any room first. Declare screens no mode's tap path passes through in the manifest's `screens` (`{ id, tap }`) so `gm qa play-check` and conformance C12 walk them. Mark `root: true` on a path that ends on the title (past a splash screen).
+
+### Host text entry
+
+Use the host's letter grid for initials, player names and codes. It accepts controller, keyboard and touch input.
+
+```ts
+const initials = await host.textEntry?.open({ kind: 'initials', maxLength: 3 });
+if (initials != null) saveInitials(initials);
+```
+
+Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. Initials and
+names use a QWERTY grid with Shift and Space. Name entry accepts hyphens and apostrophes from a physical keyboard. Code
+entry includes a number row. Pass `charset` to set the available keys and `initial` to prefill the entry. Declare the
+kinds your portable game uses in `portable.text`.
+
+Back deletes the last character and cancels an empty entry. Start accepts the current value. The host suspends the
+game's menu input while the grid has focus. Cancellation resolves to `null`. Hosts that lack text-entry support
+leave `host.textEntry` undefined.
 
 ### Editor developer panels
 

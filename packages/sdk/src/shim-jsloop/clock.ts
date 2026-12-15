@@ -11,6 +11,36 @@ const MAX_DELAY = 2_147_483_647;
 
 type Timer = { call: () => void; deadline: number; interval?: number };
 
+function invoke(driver: JsLoopFrameDriver, callback: () => void): void {
+  try {
+    callback();
+  } catch (error) {
+    driver.report(error);
+  }
+}
+
+function timerMethods(timers: Map<number, Timer>, allocate: () => number, now: () => number, schedule: () => void) {
+  function add(repeat: boolean, handler: (...args: unknown[]) => void, delay = 0, args: unknown[]): number {
+    if (typeof handler !== 'function') throw new TypeError('JS-loop timers require a function');
+    const milliseconds = Number.isFinite(delay) ? Math.min(MAX_DELAY, Math.max(0, delay)) : 0;
+    const id = allocate();
+    timers.set(id, {
+      call: () => handler(...args),
+      deadline: now() + milliseconds,
+      ...(repeat ? { interval: milliseconds } : {}),
+    });
+    schedule();
+    return id;
+  }
+  return {
+    setTimeout: (handler: (...args: unknown[]) => void, delay?: number, ...args: unknown[]) =>
+      add(false, handler, delay, args),
+    setInterval: (handler: (...args: unknown[]) => void, delay?: number, ...args: unknown[]) =>
+      add(true, handler, delay, args),
+    clearTimer: (id: number) => void timers.delete(id),
+  };
+}
+
 /** Only transformed game modules use this clock. Host timers and animation frames remain native. */
 export function createJsLoopClock(driver: JsLoopFrameDriver) {
   let raw = driver.now();
@@ -33,14 +63,6 @@ export function createJsLoopClock(driver: JsLoopFrameDriver) {
     }
   }
 
-  function invoke(callback: () => void): void {
-    try {
-      callback();
-    } catch (error) {
-      driver.report(error);
-    }
-  }
-
   function tick(timestamp: number): void {
     requested = undefined;
     if (disposed || paused) return;
@@ -59,14 +81,14 @@ export function createJsLoopClock(driver: JsLoopFrameDriver) {
         if (!timers.has(id)) continue;
         if (timer.interval === undefined) timers.delete(id);
         else timer.deadline = gameTime + timer.interval;
-        invoke(timer.call);
+        invoke(driver, timer.call);
       }
       for (const id of currentFrames) {
         if (paused || disposed) break;
         const callback = frames.get(id);
         if (!callback) continue;
         frames.delete(id);
-        invoke(() => callback(gameTime));
+        invoke(driver, () => callback(gameTime));
       }
     } finally {
       dispatching = false;
@@ -78,19 +100,6 @@ export function createJsLoopClock(driver: JsLoopFrameDriver) {
     if (disposed) throw new Error('JS-loop clock is disposed');
     if (frames.size + timers.size >= MAX_QUEUED) throw new RangeError('JS-loop callback budget exceeded');
     return ++nextId;
-  }
-
-  function addTimer(repeat: boolean, handler: (...args: unknown[]) => void, delay = 0, args: unknown[]): number {
-    if (typeof handler !== 'function') throw new TypeError('JS-loop timers require a function');
-    const milliseconds = Number.isFinite(delay) ? Math.min(MAX_DELAY, Math.max(0, delay)) : 0;
-    const id = allocate();
-    timers.set(id, {
-      call: () => handler(...args),
-      deadline: now() + milliseconds,
-      ...(repeat ? { interval: milliseconds } : {}),
-    });
-    schedule();
-    return id;
   }
 
   return {
@@ -105,15 +114,7 @@ export function createJsLoopClock(driver: JsLoopFrameDriver) {
     cancelAnimationFrame(id: number) {
       frames.delete(id);
     },
-    setTimeout(handler: (...args: unknown[]) => void, delay?: number, ...args: unknown[]) {
-      return addTimer(false, handler, delay, args);
-    },
-    setInterval(handler: (...args: unknown[]) => void, delay?: number, ...args: unknown[]) {
-      return addTimer(true, handler, delay, args);
-    },
-    clearTimer(id: number) {
-      timers.delete(id);
-    },
+    ...timerMethods(timers, allocate, now, schedule),
     setPaused(value: boolean) {
       if (paused === value || disposed) return;
       gameTime = now();

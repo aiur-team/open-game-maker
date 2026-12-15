@@ -6,6 +6,7 @@
 - Install exactly from the lockfile: `pnpm install --frozen-lockfile`.
 - Before committing, run `pnpm exec prettier --write <changed files>`; the installed pre-commit hook also formats and re-stages staged files.
 - Run the repository gates: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`.
+- The [core source size gate](scripts/source-size.mjs) caps JS, TS, CSS, C and headers, Python, `.sh`, and Elixir source files at 500 lines, JS and TS functions at 100, and React components at 250.
 - Test one package with `pnpm --filter @ogm/<pkg> test`; Python workers use `make test` after OGM-009.
 - Browser tests use Playwright on Chromium with `--use-angle=gl-egl --enable-gpu --ignore-gpu-blocklist`; set
   `GM_VERIFY_SOFTWARE_GL=1` for SwiftShader (CI does).
@@ -22,6 +23,7 @@ own button, card, modal, form-control or progress CSS. CI's UI library gate (`no
 a PR that adds a raw colour, a box-shadow or backdrop-filter recipe, or a raw control outside the library.
 Game-dev direction (how games, reviews, assets and the in-app agents work) lives only in `skills/` and `preferences/`:
 start from `skills/gm-core/SKILL.md`; the in-app agents' entry skills are `gm-new-game` and `gm-editor`.
+Before building anything: 1) check our skills (`gm skills search <words>`); 2) then check `skills/gm-core/references/external-resources.md` for a tool that fits; record in the workpad what you checked.
 
 ## New package
 

@@ -55,9 +55,12 @@ export function encodeStoredValue(value: unknown, limit: number): StoredValue {
       return ['date', input.toISOString()];
     }
     if (input instanceof Uint8Array || input instanceof ArrayBuffer) {
-      // A partial view also carries its offset and backing buffer through structured clone.
-      if (input instanceof Uint8Array && (input.byteOffset !== 0 || input.byteLength !== input.buffer.byteLength)) {
-        return invalid();
+      const buffer = input instanceof Uint8Array ? input.buffer : input;
+      // The wire format represents one fixed, unshared buffer per value.
+      if (!(buffer instanceof ArrayBuffer) || ('resizable' in buffer && buffer.resizable === true)) return invalid();
+      if (input instanceof Uint8Array) {
+        if (input.byteOffset !== 0 || input.byteLength !== buffer.byteLength || seen.has(buffer)) return invalid();
+        seen.add(buffer);
       }
       charge(Math.ceil(input.byteLength / 3) * 4);
       const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);

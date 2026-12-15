@@ -10,7 +10,6 @@ import {
   isGamePack,
   loadFamilies,
   FAMILIES_PATH,
-  INDEX_PATH,
   licenseFor,
   packCameras,
   packOf,
@@ -20,6 +19,7 @@ import {
   type ResolvedCard,
   type StyleFamilyApi,
 } from '@ogm/asset-cards';
+import { publishedCardStamp } from '@ogm/asset-cards/id-lookup';
 import type { BlobHash, BlobStore } from '@ogm/blob-store';
 import { loadEnv } from '@ogm/config';
 import {
@@ -34,7 +34,7 @@ import type { ApiBindings } from '../app/types.js';
 import { requirePrincipal } from '../app/principal.js';
 import { audioStyleRoutes } from './audio-styles.js';
 import { catalogAssetRoutes } from './assets.js';
-import { catalogCache } from './cache.js';
+import { catalogCache, type CatalogSource } from './cache.js';
 import { productionCatalog } from './production.js';
 import { streamMedia } from './byte-range.js';
 import { catalogMediaRoutes } from './media.js';
@@ -365,7 +365,7 @@ export function styleFamilyCache(assetsRoot: string | undefined, blobStore: Blob
       throw error;
     }
   };
-  const indexVersion = () => (assetsRoot ? fileVersion(join(assetsRoot, INDEX_PATH)) : Promise.resolve('none'));
+  const indexVersion = async () => (assetsRoot ? ((await publishedCardStamp(assetsRoot)) ?? 'missing') : 'none');
   return staleCache(
     async () => {
       const version = await indexVersion();
@@ -388,7 +388,7 @@ export function styleFamilyCache(assetsRoot: string | undefined, blobStore: Blob
 export function catalogRoutes(opts: {
   assetsRoot?: string;
   supportsPrivateTiles?: () => Promise<boolean>;
-  assets?: ReturnType<typeof catalogCache>;
+  assets?: () => Promise<CatalogSource | undefined>;
   styleCache?: () => ReturnType<typeof styleFamilyCache> | undefined;
 }): Hono<ApiBindings> {
   const assets = opts.assets ?? catalogCache(opts.assetsRoot);

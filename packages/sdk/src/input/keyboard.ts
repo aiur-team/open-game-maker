@@ -67,7 +67,7 @@ export class KeyboardInput {
     }
     if (!this.mapping[event.code]) return;
     if (!this.pressed.has(event.code)) {
-      // Focus can move from an editor button to the canvas while its key is still down.
+      // Focus can return to the canvas while a key from an overlay is still down.
       if (event.repeat) return;
       this.sinceSample.add(event.code);
     }

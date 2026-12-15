@@ -11,6 +11,8 @@ export type OutboxEntry = {
   tabId?: string;
   writerId?: string;
   predecessorKey?: string;
+  /** Keep a user-selected historical migration source when the write head advances. */
+  migrationSourceFixed?: boolean;
   gameId: string;
   slotId: SaveSlotId;
   headers: Record<string, string>;
@@ -142,7 +144,8 @@ export class Outbox {
       revision > baseline
     ) {
       entry.headers['if-match'] = String(revision);
-      if (entry.headers['x-save-reason'] === 'migration') entry.headers['x-save-migrated-from'] = String(revision);
+      if (entry.headers['x-save-reason'] === 'migration' && !entry.migrationSourceFixed)
+        entry.headers['x-save-migrated-from'] = String(revision);
       acknowledgedRevision = revision;
     }
     let prior: OutboxEntry | undefined;
@@ -227,7 +230,8 @@ export class Outbox {
         )
           continue;
         next.headers['if-match'] = String(revision);
-        if (next.headers['x-save-reason'] === 'migration') next.headers['x-save-migrated-from'] = String(revision);
+        if (next.headers['x-save-reason'] === 'migration' && !next.migrationSourceFixed)
+          next.headers['x-save-migrated-from'] = String(revision);
         delete next.predecessorKey;
         await pending.put(next);
       }

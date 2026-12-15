@@ -49,7 +49,7 @@ function parseRows(bytes: Uint8Array): unknown[][] {
   return value;
 }
 
-export function createExternalStorage(config: ExternalStorageConfig) {
+function validateStorageConfig(config: ExternalStorageConfig) {
   const { saveSchemaVersion } = config;
   if (!Number.isSafeInteger(saveSchemaVersion) || saveSchemaVersion < 0)
     throw new Error('Invalid imported save schema version');
@@ -67,6 +67,11 @@ export function createExternalStorage(config: ExternalStorageConfig) {
     throw new Error('Invalid imported storage quota');
   if (!config.localStorage && !config.indexedDB && !config.memfs)
     throw new Error('No imported storage backend declared');
+  const declaredEntries =
+    (config.localStorage?.length ?? 0) +
+    (config.memfs?.files.length ?? 0) +
+    (config.indexedDB?.stores.reduce((total, store) => total + store.keys.length, 0) ?? 0);
+  if (declaredEntries > entryLimit) throw new Error('Imported storage declarations exceed the entry limit');
   if (config.localStorage) namedKeys(config.localStorage, 'localStorage key');
   if (config.indexedDB) {
     const { name, version, stores } = config.indexedDB;
@@ -90,17 +95,102 @@ export function createExternalStorage(config: ExternalStorageConfig) {
     if (!root.startsWith('/') || !isPortableRelativeFile(root.slice(1)) || !files.every(isPortableRelativeFile)) {
       throw new Error('Invalid imported MEMFS path');
     }
-    namedKeys(
-      files.map((file) => file.normalize('NFC').toLowerCase()),
-      'MEMFS path',
-    );
+    const paths = files.map((file) => file.normalize('NFC').toLowerCase());
+    namedKeys(paths, 'MEMFS path');
+    if (paths.some((path) => paths.some((parent) => path.startsWith(`${parent}/`)))) {
+      throw new Error('Overlapping imported MEMFS paths');
+    }
   }
-  const declaredEntries =
-    (config.localStorage?.length ?? 0) +
-    (config.memfs?.files.length ?? 0) +
-    (config.indexedDB?.stores.reduce((total, store) => total + store.keys.length, 0) ?? 0);
-  if (declaredEntries > entryLimit) throw new Error('Imported storage declarations exceed the entry limit');
 
+  return { saveSchemaVersion, compatibility, byteLimit, entryLimit };
+}
+
+type StorageFile = { path: string; bytes: Uint8Array };
+type Files = StorageFile[];
+
+async function restoreBundle(
+  bytes: Uint8Array,
+  options: {
+    saveSchemaVersion: number;
+    compatibility: ImportedSaveCompatibility;
+    local?: ReturnType<typeof createLocalStorage>;
+    indexed?: ReturnType<typeof createIndexedStorage>;
+    memfs?: ReturnType<typeof createMemfsStorage>;
+    allowedNative: Set<string>;
+    requireActive(): void;
+    requireWithinLimit(files: StorageFile[], entries: number): void;
+  },
+): Promise<void> {
+  const { saveSchemaVersion, compatibility, local, indexed, memfs, allowedNative, requireActive, requireWithinLimit } =
+    options;
+  const bundle = await unpackImportedSave(bytes);
+  if (
+    bundle.saveSchemaVersion !== saveSchemaVersion ||
+    !sameImportedSaveCompatibility(bundle.compatibility, compatibility)
+  ) {
+    throw new Error('Imported storage save compatibility does not match');
+  }
+  requireWithinLimit(bundle.files, bundle.files.length);
+  const localEntries: StorageEntry[] = [];
+  const indexedEntries: IndexedEntry[] = [];
+  const nativeFiles = new Map<string, Uint8Array>();
+  for (const { path, bytes: fileBytes } of bundle.files) {
+    if (path === localPath && local) {
+      for (const row of parseRows(fileBytes)) {
+        if (row.length !== 2 || typeof row[0] !== 'string' || typeof row[1] !== 'string')
+          throw new Error('Invalid localStorage record');
+        localEntries.push([row[0], row[1]]);
+      }
+    } else if (path === indexedPath && indexed) {
+      for (const row of parseRows(fileBytes)) {
+        if (
+          row.length !== 3 ||
+          typeof row[0] !== 'string' ||
+          (typeof row[1] !== 'string' && typeof row[1] !== 'number')
+        )
+          throw new Error('Invalid IndexedDB record');
+        indexedEntries.push(row as unknown as IndexedEntry);
+      }
+    } else if (path.startsWith(memfsPrefix) && allowedNative.has(path.slice(memfsPrefix.length))) {
+      nativeFiles.set(path.slice(memfsPrefix.length), fileBytes);
+    } else throw new Error('Undeclared imported storage file');
+  }
+  requireWithinLimit(bundle.files, localEntries.length + indexedEntries.length + nativeFiles.size);
+  requireActive();
+  const unlock = local?.lock();
+  try {
+    const applyLocal = local?.prepare(localEntries);
+    const applyIndexed = indexed?.prepare(indexedEntries);
+    const undoNative = memfs?.restore(nativeFiles);
+    try {
+      await applyIndexed?.();
+      requireActive();
+      applyLocal?.();
+    } catch (error) {
+      try {
+        undoNative?.();
+      } catch (rollbackError) {
+        throw new AggregateError([error, rollbackError], 'Could not roll back imported storage restore', {
+          cause: rollbackError,
+        });
+      }
+      throw error;
+    }
+  } finally {
+    unlock?.();
+  }
+}
+
+function storageQuota(byteLimit: number, entryLimit: number) {
+  return (files: StorageFile[], entries: number) => {
+    if (entries > entryLimit || files.reduce((sum, file) => sum + file.bytes.byteLength, 0) > byteLimit) {
+      throw new DOMException('Imported storage save quota exceeded', 'QuotaExceededError');
+    }
+  };
+}
+
+export function createExternalStorage(config: ExternalStorageConfig) {
+  const { saveSchemaVersion, compatibility, byteLimit, entryLimit } = validateStorageConfig(config);
   const local = config.localStorage && createLocalStorage(config.localStorage, byteLimit, entryLimit);
   const indexed = config.indexedDB && createIndexedStorage(config.indexedDB, byteLimit, entryLimit);
   const memfs = config.memfs && createMemfsStorage(config.memfs.root, [...config.memfs.files].sort(), byteLimit);
@@ -130,12 +220,7 @@ export function createExternalStorage(config: ExternalStorageConfig) {
     return result;
   }
 
-  type Files = { path: string; bytes: Uint8Array }[];
-  function requireWithinLimit(files: Files, entries: number) {
-    if (entries > entryLimit || files.reduce((sum, file) => sum + file.bytes.byteLength, 0) > byteLimit) {
-      throw new DOMException('Imported storage save quota exceeded', 'QuotaExceededError');
-    }
-  }
+  const requireWithinLimit = storageQuota(byteLimit, entryLimit);
   async function save(files: Files): Promise<SaveData<Uint8Array>> {
     return { saveSchemaVersion, data: await packImportedSave({ saveSchemaVersion, compatibility, files }) };
   }
@@ -179,68 +264,18 @@ export function createExternalStorage(config: ExternalStorageConfig) {
         return Promise.reject(new Error('Imported storage save schema or bundle size is incompatible'));
       }
       const bytes = new Uint8Array(snapshot.data);
-      return enqueue(async () => {
-        const bundle = await unpackImportedSave(bytes);
-        if (
-          bundle.saveSchemaVersion !== saveSchemaVersion ||
-          !sameImportedSaveCompatibility(bundle.compatibility, compatibility)
-        ) {
-          throw new Error('Imported storage save compatibility does not match');
-        }
-        requireWithinLimit(bundle.files, bundle.files.length);
-        const localEntries: StorageEntry[] = [];
-        const indexedEntries: IndexedEntry[] = [];
-        const nativeFiles = new Map<string, Uint8Array>();
-        for (const { path, bytes } of bundle.files) {
-          if (path === localPath && local) {
-            for (const row of parseRows(bytes)) {
-              if (row.length !== 2 || typeof row[0] !== 'string' || typeof row[1] !== 'string')
-                throw new Error('Invalid localStorage record');
-              localEntries.push([row[0], row[1]]);
-            }
-          } else if (path === indexedPath && indexed) {
-            for (const row of parseRows(bytes)) {
-              if (
-                row.length !== 3 ||
-                typeof row[0] !== 'string' ||
-                (typeof row[1] !== 'string' && typeof row[1] !== 'number')
-              ) {
-                throw new Error('Invalid IndexedDB record');
-              }
-              // The scoped backend validates the declared key and codec before opening a write transaction.
-              indexedEntries.push(row as unknown as IndexedEntry);
-            }
-          } else if (path.startsWith(memfsPrefix) && allowedNative.has(path.slice(memfsPrefix.length))) {
-            nativeFiles.set(path.slice(memfsPrefix.length), bytes);
-          } else {
-            throw new Error('Undeclared imported storage file');
-          }
-        }
-        requireWithinLimit(bundle.files, localEntries.length + indexedEntries.length + nativeFiles.size);
-        requireActive();
-        const unlock = local?.lock();
-        try {
-          const applyLocal = local?.prepare(localEntries);
-          const applyIndexed = indexed?.prepare(indexedEntries);
-          const undoNative = memfs?.restore(nativeFiles);
-          try {
-            await applyIndexed?.();
-            requireActive();
-            applyLocal?.();
-          } catch (error) {
-            try {
-              undoNative?.();
-            } catch (rollbackError) {
-              throw new AggregateError([error, rollbackError], 'Could not roll back imported storage restore', {
-                cause: rollbackError,
-              });
-            }
-            throw error;
-          }
-        } finally {
-          unlock?.();
-        }
-      });
+      return enqueue(() =>
+        restoreBundle(bytes, {
+          saveSchemaVersion,
+          compatibility,
+          local,
+          indexed,
+          memfs,
+          allowedNative,
+          requireActive,
+          requireWithinLimit,
+        }),
+      );
     },
     dispose() {
       if (disposed) return;

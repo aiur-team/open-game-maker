@@ -27,6 +27,9 @@ state is safe to keep. Background practice (atomic writes, versioning, migration
   isolation: no restore from, and no writes to, the player's saves. A payload one schema older goes through `migrate`;
   older ones report that the snapshot cannot open. So `serialize()` must capture any moment a player can reach, not
   only checkpoints. Named snapshot links do not support imported binary bundles; player save slots still do.
+- A snapshot of unpublished editor changes requires draft access to the game, which includes QA accounts. A rollback can make a
+  player's link unavailable. Snapshots created before design capture cannot reopen safely because those records lack
+  the design shown at capture. Capture a new moment with the current app; a cached old app must refresh first.
 
 ## What to keep
 

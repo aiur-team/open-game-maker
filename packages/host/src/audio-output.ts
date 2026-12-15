@@ -18,6 +18,8 @@ export interface HostAudioOutputOptions {
 export interface HostAudioOutput {
   stop(): void;
   release(): void;
+  /** Reconnect after a delayed frame bootstrap has installed its audio listener. */
+  reconnect(): void;
 }
 
 type Target = { destination: number } | { node: number } | { param: [number, string] } | number | undefined;
@@ -59,6 +61,7 @@ export function hostAudioOutput(iframe: HTMLIFrameElement, output: HostAudioOutp
   };
   iframe.addEventListener('load', connect);
   return {
+    reconnect: connect,
     stop: () => {
       stopped = true;
       iframe.removeEventListener('load', connect);

@@ -1,210 +1,16 @@
 import type { EditorLibrary } from '@ogm/contracts/browser';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { notifyState } from '../../lib/notify/slice';
-
-type MockFrameState = {
-  bridgeState: 'connecting' | 'ready' | 'error';
-  dropped: number;
-  manifest?: unknown;
-  error?: string;
-  errorCode?: string;
-  load?: { phase: 'boot' | 'ready' | 'stream'; loaded: number; total: number; done: boolean };
-};
-
-type MockMountOptions = {
-  onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
-  onState?(state: MockFrameState): void;
-  onLoadDone?(measurement: { ms: number; fetchedBytes: number; cachedBytes: number }): void;
-  onLoadStalled?(measurement: { ms: number; fetchedBytes: number; cachedBytes: number }): void;
-};
-
-const editorApi = vi.hoisted(() => ({
-  NO_BUILD_ID: 'build_00000000000000000000000000',
-  acquireLease: vi.fn(),
-  getDesignSnapshot: vi.fn(),
-  getGame: vi.fn(),
-  getFallbackPalette: vi.fn(),
-  getEditorPreviews: vi.fn(),
-  getEditorStage: vi.fn(),
-  getPreviewDesign: vi.fn(),
-  getScenerySource: vi.fn(),
-  getOptionalPublished: vi.fn(),
-  getOptionalReapply: vi.fn(),
-  getOptionalSaves: vi.fn(),
-  getSave: vi.fn(),
-  heartbeatLease: vi.fn(),
-  listJobs: vi.fn(),
-  openTransactionStream: vi.fn(),
-  postTransaction: vi.fn(),
-  postAnalyticsEvent: vi.fn(),
-  putSave: vi.fn(),
-  releaseLease: vi.fn(),
-  requestDraftGrant: vi.fn(),
-  submitReapply: vi.fn(),
-}));
-
-const host = vi.hoisted(() => {
-  const controller = {
-    applyDesign: vi.fn(),
-    camera: vi.fn(),
-    dispose: vi.fn(),
-    onEvent: vi.fn(() => vi.fn()),
-    onPicked: vi.fn(() => vi.fn()),
-    onSaveLoadError: vi.fn(() => vi.fn()),
-    onSaveWrite: vi.fn((callback: (save: unknown) => void) => {
-      void callback;
-      return vi.fn();
-    }),
-    onScreen: vi.fn(() => vi.fn()),
-    pick: vi.fn(),
-    menuResume: vi.fn(),
-    pause: vi.fn(),
-    resume: vi.fn(),
-    select: vi.fn(),
-    sendRoomMessage: vi.fn(),
-    setMode: vi.fn(),
-    setSettings: vi.fn(),
-    validatePlacement: vi.fn().mockResolvedValue({ ok: true }),
-    state: vi.fn(() => ({ bridgeState: 'connecting' as const, dropped: 0 })),
-  };
-  return {
-    controller,
-    mountGameFrame: vi.fn((options?: MockMountOptions) => {
-      void options;
-      return controller;
-    }),
-  };
-});
-
-vi.mock('../../features/editor/api', () => editorApi);
-vi.mock('../../lib/api/capability', () => ({
-  useCreatorCapability: () => true,
-  useCapability: () => ({ data: { requireGameGrants: false } }),
-}));
-/* Previews are edited by the game maker who owns the game. */
-vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
-vi.mock('../admin/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../admin/api')>()),
-  useAdminMe: () => ({ data: { user: { id: 'owner' }, capability: 'creator', platformRole: 'none' } }),
-}));
-const branchList = vi.hoisted(() => ({ value: undefined as Array<{ id: string; name: string }> | undefined }));
-vi.mock('../games/useBranches', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../games/useBranches')>()),
-  useBranches: () => ({ data: branchList.value }),
-}));
-vi.mock('../../features/editor/frame', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../features/editor/frame')>()),
-  ...host,
-}));
-const preview = vi.hoisted(() => ({ mountSceneryPreview: vi.fn() }));
-vi.mock('../../features/editor/scenery-preview', () => preview);
-const fallbackAdmission = vi.hoisted(() => ({ admitJob: vi.fn() }));
-vi.mock('../../features/scope-chat/admit', () => fallbackAdmission);
-
-import { useDock } from '../../features/build-chat/dock';
-import { GameScreen } from './GameScreen';
-
-function GameMenuProbe() {
-  const { controls, open, setOpen } = useGameMenu();
-  return (
-    <aside data-testid="game-menu-probe">
-      <button type="button" aria-label="Menu" onClick={() => setOpen(!open)} />
-      {open && controls ? (
-        <div role="group" aria-label="Menu">
-          {controls.actions.map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              aria-label={action.label}
-              disabled={action.disabled}
-              onClick={() => {
-                if (action.checked === undefined) setOpen(false);
-                action.onSelect();
-              }}
-            />
-          ))}
-          {controls.extras}
-        </div>
-      ) : null}
-    </aside>
-  );
-}
-
-function renderGame(entry = '/g/game', client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[entry]}>
-        <GameMenuProvider>
-          <GameMenuProbe />
-          <Routes>
-            <Route path="/g/:gameId" element={<GameScreen />} />
-            <Route path="/all" element={<h1>Games destination</h1>} />
-          </Routes>
-        </GameMenuProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-}
-
-beforeEach(() => {
-  branchList.value = undefined;
-  preview.mountSceneryPreview.mockReturnValue(host.controller);
-  useDock.getState().reset();
-  editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', canEdit: true, ownerId: 'owner' });
-  editorApi.requestDraftGrant.mockResolvedValue({ grant: 'test-grant' });
-  editorApi.getFallbackPalette.mockResolvedValue({ mode: 'request', palette: { categories: [], items: [] } });
-  editorApi.getEditorPreviews.mockResolvedValue({ previews: [] });
-  editorApi.getEditorStage.mockResolvedValue({ stage: null });
-  editorApi.getScenerySource.mockRejectedValue(new Error('unavailable'));
-  editorApi.getPreviewDesign.mockResolvedValue({ rev: 0, doc: { schemaVersion: 1, globals: {}, entities: {} } });
-  fallbackAdmission.admitJob.mockResolvedValue({ kind: 'accepted', jobId: 'job' });
-  editorApi.getOptionalPublished.mockResolvedValue({ available: false });
-  editorApi.listJobs.mockResolvedValue({ jobs: [] });
-  editorApi.getDesignSnapshot.mockResolvedValue({
-    rev: 4,
-    buildId: 'build',
-    doc: { schemaVersion: 1, globals: {}, entities: {} },
-  });
-  editorApi.acquireLease.mockResolvedValue({
-    ok: true,
-    lease: { token: 3, expiresAt: '2026-11-02T03:00:00.000Z' },
-  });
-  editorApi.heartbeatLease.mockResolvedValue({
-    ok: true,
-    lease: { token: 3, expiresAt: '2026-11-02T03:01:00.000Z' },
-  });
-  editorApi.releaseLease.mockResolvedValue({
-    ok: true,
-    lease: { token: 3, expiresAt: '2026-11-02T03:01:00.000Z' },
-  });
-  editorApi.postTransaction.mockResolvedValue({ ok: true, rev: 5 });
-  editorApi.postAnalyticsEvent.mockResolvedValue({ accepted: 1, rejected: [] });
-  editorApi.openTransactionStream.mockReturnValue({
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    close: vi.fn(),
-  });
-  host.controller.state.mockReturnValue({ bridgeState: 'connecting', dropped: 0 });
-});
-
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-  delete window.__ogmHost;
-  Reflect.deleteProperty(host.controller, 'seekReplay');
-});
+import { editorApi, host, branchList, preview, fallbackAdmission, renderGame } from './GameScreen.preview.test.fixture';
+import { emptyScenery, plantedScenery } from './scenery-arrival.fixture';
 
 describe('GameScreen previews', () => {
-  it('obtains an owner grant before mounting a draft', async () => {
+  it('mounts drafts through authenticated frame assets', async () => {
     renderGame('/g/game?mode=edit');
-    await waitFor(() => expect(editorApi.requestDraftGrant).toHaveBeenCalledWith('game', 'build'));
     await waitFor(() =>
-      expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ draftGrant: 'test-grant' })),
+      expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ authenticatedAssets: true })),
     );
   });
   it('advances from an approved concept to a populated scenery diorama', async () => {
@@ -279,35 +85,18 @@ describe('GameScreen previews', () => {
       doc: { schemaVersion: 1, globals: {}, entities: {} },
     });
     editorApi.getEditorStage.mockResolvedValue({ stage: { kind: 'image', url: 'https://example.test/concept.webp' } });
-    const scene = {
-      version: 1,
-      items: [],
-      terrain: [],
-      lighting: 'warm-forest',
-      camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
-    };
-    editorApi.getScenerySource.mockResolvedValueOnce({ scene, assets: [] }).mockResolvedValue({
-      scene: {
-        ...scene,
-        items: [
-          {
-            id: 'tree',
-            assetId: 't3:fixture/tree',
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            scale: [1, 1, 1],
-            layer: 'mid',
-          },
-        ],
-      },
-      assets: [],
-    });
+    editorApi.getScenerySource.mockResolvedValueOnce(emptyScenery).mockResolvedValue(plantedScenery);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const view = renderGame('/g/game?mode=edit');
     await waitFor(
       () => expect(view.container.querySelector('img[src="https://example.test/concept.webp"]')).not.toBeNull(),
       { timeout: 8_000 },
     );
+    expect(preview.mountSceneryPreview).not.toHaveBeenCalled();
+    /* Scenery is polled twice a minute (#3002). */
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
     await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled(), { timeout: 8_000 });
+    vi.useRealTimers();
   }, 15_000);
   it('shows the interim limit and reset when a scope placement is refused', async () => {
     fallbackAdmission.admitJob.mockResolvedValueOnce({
@@ -365,14 +154,31 @@ describe('GameScreen previews', () => {
     });
     editorApi.getEditorPreviews.mockResolvedValue({
       previews: [
-        { ticket: '12', branchId: 'main', buildId: 'preview-1', accessId: 'pv-1', createdAt: '2026-11-13T00:00:00Z' },
+        {
+          ticket: '12',
+          branchId: 'main',
+          buildId: 'preview-11111111-1111-1111-1111-111111111111',
+          accessId: 'pv-1',
+          createdAt: '2026-11-13T00:00:00Z',
+        },
       ],
     });
     renderGame('/g/game?mode=edit');
     await waitFor(() =>
-      expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'pv-1', preview: true })),
+      expect(host.mountGameFrame).toHaveBeenCalledWith(
+        expect.objectContaining({
+          buildId: 'preview-11111111-1111-1111-1111-111111111111',
+          preview: true,
+          previewTicket: '12',
+          authenticatedAssets: true,
+        }),
+      ),
     );
-    expect(editorApi.getPreviewDesign).toHaveBeenCalledWith('game', '12', 'preview-1');
+    expect(editorApi.getPreviewDesign).toHaveBeenCalledWith(
+      'game',
+      '12',
+      'preview-11111111-1111-1111-1111-111111111111',
+    );
     expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument();
     expect(preview.mountSceneryPreview).not.toHaveBeenCalled();
     act(() =>
@@ -403,9 +209,18 @@ describe('GameScreen previews', () => {
         },
       }),
     );
-    await waitFor(() => expect(editorApi.getScenerySource).toHaveBeenCalledWith('game', 'main', 'preview-1'));
+    await waitFor(() =>
+      expect(editorApi.getScenerySource).toHaveBeenCalledWith(
+        'game',
+        'main',
+        'preview-11111111-1111-1111-1111-111111111111',
+      ),
+    );
     const item = await screen.findByRole('button', { name: 'Skeleton' });
-    expect(item.querySelector('img')).toHaveAttribute('src', 'http://127.0.0.1:10000/p/game/pv-1/art/skeleton.png');
+    expect(item.querySelector('img')).toHaveAttribute(
+      'src',
+      '/api/v1/artifacts/media/p/game/12/preview-11111111-1111-1111-1111-111111111111/art/skeleton.png',
+    );
     fireEvent.pointerDown(item, { pointerId: 1 });
     const canvas = screen.getByLabelText('Editor canvas');
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
@@ -422,7 +237,13 @@ describe('GameScreen previews', () => {
     });
     editorApi.getEditorPreviews.mockResolvedValue({
       previews: [
-        { ticket: '12', branchId: 'other', buildId: 'preview-1', accessId: 'pv-1', createdAt: '2026-11-13T00:00:00Z' },
+        {
+          ticket: '12',
+          branchId: 'other',
+          buildId: 'preview-11111111-1111-1111-1111-111111111111',
+          accessId: 'pv-1',
+          createdAt: '2026-11-13T00:00:00Z',
+        },
       ],
     });
     editorApi.getEditorStage.mockResolvedValue({ stage: { kind: 'image', url: 'https://example.test/concept.webp' } });
@@ -442,11 +263,21 @@ describe('GameScreen previews', () => {
     });
     editorApi.getEditorPreviews.mockResolvedValue({
       previews: [
-        { ticket: '12', branchId: 'b_side', buildId: 'preview-1', accessId: 'pv-1', createdAt: '2026-11-13T00:00:00Z' },
+        {
+          ticket: '12',
+          branchId: 'b_side',
+          buildId: 'preview-11111111-1111-1111-1111-111111111111',
+          accessId: 'pv-1',
+          createdAt: '2026-11-13T00:00:00Z',
+        },
       ],
     });
     renderGame('/g/game?v=b_side&mode=edit');
-    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'pv-1' })));
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenCalledWith(
+        expect.objectContaining({ buildId: 'preview-11111111-1111-1111-1111-111111111111' }),
+      ),
+    );
     act(() =>
       host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
         bridgeState: 'ready',
@@ -577,119 +408,6 @@ describe('GameScreen previews', () => {
     expect(screen.getByRole('button', { name: 'Chat' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Scenes' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Library' })).toBeVisible();
-  });
-  it('keeps an external preview and chat free of invented editing tools', async () => {
-    editorApi.getDesignSnapshot.mockResolvedValue({
-      rev: 0,
-      buildId: editorApi.NO_BUILD_ID,
-      doc: { schemaVersion: 1, globals: {}, entities: {} },
-    });
-    editorApi.getEditorPreviews.mockResolvedValue({
-      previews: [
-        { ticket: '12', branchId: 'main', buildId: 'preview-1', accessId: 'pv-1', createdAt: '2026-11-13T00:00:00Z' },
-      ],
-    });
-    Object.assign(host.controller, { seekReplay: vi.fn() });
-    const view = renderGame('/g/dusk-helm?mode=edit&scenes=fixture');
-    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
-    act(() =>
-      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
-        bridgeState: 'ready',
-        dropped: 0,
-        manifest: {
-          id: 'game',
-          capabilities: ['external-game', 'no-snapshot'],
-          palette: { categories: [], items: [] },
-          tools: [],
-          controls: [],
-          gizmos: {},
-          presentation: { minLogical: { w: 100, h: 100 } },
-          dimension: '2d',
-          view: 'main',
-          saves: false,
-        },
-      }),
-    );
-    await screen.findByRole('button', { name: 'Chat' });
-    expect(view.container.querySelector('.game-frame')).not.toBeNull();
-    expect(screen.queryByLabelText('Game editor')).toBeNull();
-    expect(screen.queryByLabelText('Library')).toBeNull();
-    expect(screen.queryByLabelText('Editor canvas')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Replay' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Scenes' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.queryByRole('button', { name: 'Share this moment' })).toBeNull();
-    expect(editorApi.getFallbackPalette).not.toHaveBeenCalled();
-  });
-  it('keeps external preview input active after replacing a preview with an editor tool selected', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const firstPreview = {
-      ticket: '12',
-      branchId: 'main',
-      buildId: 'preview-1',
-      accessId: 'pv-1',
-      createdAt: '2026-11-13T00:00:00Z',
-    };
-    editorApi.getDesignSnapshot.mockResolvedValue({
-      rev: 0,
-      buildId: editorApi.NO_BUILD_ID,
-      doc: { schemaVersion: 1, globals: {}, entities: {} },
-    });
-    editorApi.getEditorPreviews.mockResolvedValue({ previews: [firstPreview] });
-    renderGame('/g/game?mode=edit', client);
-    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'pv-1' })));
-    const manifest = {
-      id: 'game',
-      gizmos: {},
-      presentation: { minLogical: { w: 100, h: 100 } },
-      dimension: '2d',
-      view: 'main',
-      saves: false,
-    };
-    act(() =>
-      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
-        bridgeState: 'ready',
-        dropped: 0,
-        manifest: {
-          ...manifest,
-          capabilities: [],
-          palette: {
-            categories: [{ id: 'actors', label: 'Actors', kind: 'items' }],
-            items: [{ prefab: 'skeleton', label: 'Skeleton', category: 'actors' }],
-          },
-          tools: ['place'],
-        },
-      }),
-    );
-    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Skeleton' }), { pointerId: 1 });
-    expect(screen.getByLabelText('Editor canvas')).toBeInTheDocument();
-    expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');
-
-    act(() => {
-      client.setQueryData(['editor-previews', 'game'], {
-        previews: [{ ...firstPreview, buildId: 'preview-2', accessId: 'pv-2' }],
-      });
-    });
-    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'pv-2' })));
-    act(() =>
-      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
-        bridgeState: 'ready',
-        dropped: 0,
-        manifest: {
-          ...manifest,
-          capabilities: ['external-game', 'no-snapshot'],
-          palette: { categories: [], items: [] },
-          tools: [],
-        },
-      }),
-    );
-
-    expect(screen.queryByLabelText('Editor canvas')).toBeNull();
-    expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
-    const menu = screen.getByRole('button', { name: 'Menu' });
-    fireEvent.click(menu);
-    fireEvent.click(menu);
-    expect(host.controller.menuResume).toHaveBeenCalledOnce();
   });
   it('loads matching scenery thumbnail sources without restarting a running build', async () => {
     let finish!: (value: unknown) => void;
@@ -968,6 +686,72 @@ describe('GameScreen previews', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cave' }));
     await waitFor(() => expect(fallbackAdmission.admitJob).toHaveBeenCalledOnce());
     expect(fallbackAdmission.admitJob.mock.calls[0]?.[0].plan.summary).toContain('lighting to cave');
+    expect(fallbackAdmission.admitJob.mock.calls[0]?.[0].branchId).toBe('main');
+    expect(editorApi.postTransaction).not.toHaveBeenCalled();
+  });
+
+  it('disables agent lighting, fallback palette, and chat on a version without a build', async () => {
+    branchList.value = [{ id: 'b_side', name: 'side' }];
+    editorApi.getDesignSnapshot.mockResolvedValue({
+      rev: 0,
+      buildId: editorApi.NO_BUILD_ID,
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+    });
+    const lighting = {
+      version: 1,
+      items: [],
+      terrain: [],
+      lighting: 'warm-forest',
+      camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
+    };
+    editorApi.getScenerySource.mockResolvedValue({ scene: lighting, assets: [] });
+    editorApi.getFallbackPalette.mockResolvedValue({
+      mode: 'request',
+      palette: {
+        categories: [{ id: 'trees', label: 'Trees', kind: 'items' }],
+        items: [{ prefab: 't3:fixture/tree', label: 'Tree', category: 'trees' }],
+      },
+    });
+    const { container } = renderGame('/g/game?v=b_side&mode=edit');
+    await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled());
+    act(() =>
+      preview.mountSceneryPreview.mock.calls.at(-1)?.[3]({
+        bridgeState: 'ready',
+        dropped: 0,
+        manifest: {
+          capabilities: ['scenery'],
+          palette: { categories: [{ id: 'light', label: 'Light', kind: 'panel' }], items: [] },
+          tools: ['place'],
+          gizmos: {},
+          presentation: { minLogical: { w: 100, h: 100 } },
+          dimension: '3d',
+          view: 'fixed',
+        },
+      }),
+    );
+    const reason = 'Agent edits are only available on the main version.';
+    fireEvent.click(await screen.findByRole('button', { name: 'Trees' }));
+    const tree = screen.getByRole('button', { name: 'Tree' });
+    expect(tree).toBeDisabled();
+    expect(tree).toHaveAccessibleDescription(reason);
+    fireEvent.pointerDown(tree, { pointerId: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+    const cave = screen.getByRole('button', { name: 'Cave' });
+    expect(cave).toBeDisabled();
+    expect(cave).toHaveAccessibleDescription(reason);
+    fireEvent.click(cave);
+    const chat = screen.getByRole('button', { name: 'Chat' });
+    expect(chat).toBeDisabled();
+    expect(chat).toHaveAccessibleDescription(reason);
+    const hint = screen.getByText(reason);
+    expect(hint).toBeVisible();
+    expect(hint.closest('.game-stage')).not.toBeNull();
+    expect(container.querySelector('aiur-composer')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    const ask = await screen.findByRole('button', { name: 'Ask for a change' });
+    expect(ask).toBeDisabled();
+    expect(ask).toHaveAccessibleDescription(reason);
+    expect(fallbackAdmission.admitJob).not.toHaveBeenCalled();
     expect(editorApi.postTransaction).not.toHaveBeenCalled();
   });
 

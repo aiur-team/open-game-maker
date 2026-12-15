@@ -6,6 +6,7 @@ import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { buildUrl, outDir, outFlag, readJourneyFlag, urlFlag, withBrowser } from '../../qa.js';
 import { appFrame } from '../run/index.js';
+import { hostedBuild } from '../../qa-hosted.js';
 
 export const command: GmCommand = {
   name: 'qa drive',
@@ -49,6 +50,7 @@ export const command: GmCommand = {
     if (journey.kind === 'room')
       throw new UsageError(`${journey.name} is a room journey`, `gm qa room --journey ${String(flags.journey)}`);
     const dir = outDir(ctx, flags);
+    const hostedApp = url ? hostedBuild(ctx, url) : undefined;
     const { driveJourney } = await import('@ogm/gm-verify');
     const verify = await import('@ogm/gm-verify');
     const server = app ? await verify.serveStatic(`${ctx.cwd}/dist`, { game: true }) : undefined;
@@ -59,6 +61,7 @@ export const command: GmCommand = {
           outDir: dir,
           ...(viewport ? { viewport: viewport as ViewportName } : {}),
           ...(app ? { app } : {}),
+          ...(hostedApp ? { hostedApp } : {}),
           ...(flags['save-round-trip'] ? { saveRoundTrip: true } : {}),
         }),
       );

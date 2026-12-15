@@ -45,13 +45,6 @@
   "apps/web/src/features/bug-report/BugButton.tsx": {
     "own-progress-bar": 1
   },
-  "apps/web/src/features/build-chat/AiurComposer.tsx": {
-    "backdrop-filter": 2,
-    "box-shadow": 1
-  },
-  "apps/web/src/features/build-chat/Composer.tsx": {
-    "own-input": 1
-  },
   "apps/web/src/features/build-chat/conversation-modal.css": {
     "box-shadow": 1
   },
@@ -104,9 +97,6 @@
     "own-modal-sheet": 1,
     "own-toast": 3
   },
-  "apps/web/src/features/game-menu/family/MenuPanel.tsx": {
-    "own-modal-sheet": 1
-  },
   "apps/web/src/features/game-menu/family/SettingsPages.tsx": {
     "own-button": 1
   },
@@ -149,13 +139,8 @@
     "backdrop-filter": 3,
     "box-shadow": 2
   },
-  "apps/web/src/routes/admin/glass-users.css": {
-    "backdrop-filter": 1
-  },
   "apps/web/src/routes/admin/ui/catalogue.tsx": {
-    "own-button": 1,
-    "own-chip-tag": 1,
-    "own-toast": 1
+    "own-chip-tag": 1
   },
   "apps/web/src/routes/admin/ui/ui-library.css": {
     "backdrop-filter": 2
@@ -168,9 +153,6 @@
   },
   "apps/web/src/routes/game/GameScreen.tsx": {
     "raw-colour": 1
-  },
-  "apps/web/src/routes/game/PlatformHud.tsx": {
-    "own-button": 3
   },
   "apps/web/src/routes/game/edit-workspace.css": {
     "box-shadow": 1
@@ -214,10 +196,6 @@
   "apps/web/src/routes/new/StyleStep.tsx": {
     "own-button": 3
   },
-  "apps/web/src/routes/new/new.css": {
-    "backdrop-filter": 2,
-    "box-shadow": 1
-  },
   "apps/web/src/routes/review/review-screen.css": {
     "backdrop-filter": 1
   },
@@ -226,7 +204,7 @@
   },
   "apps/web/src/routes/title/title.css": {
     "backdrop-filter": 2,
-    "box-shadow": 3
+    "box-shadow": 2
   },
   "packages/host/src/overlay.ts": {
     "own-button": 2,

@@ -1,11 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
 
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
-import { GlassButton } from '../../components/glass';
+import { GlassButton, GlassPlayButton } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
 import { RoundMedia } from './RoundMedia';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
@@ -41,7 +40,7 @@ export function useReviewRounds(gameId: string) {
   return useQuery({
     queryKey: key(gameId),
     queryFn: () => api<{ rounds: Round[] }>(`/games/${encodeURIComponent(gameId)}/review-rounds`),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
 }
@@ -129,7 +128,7 @@ export function RoundCard({
       api<{ status: 'open' | 'pending' | 'sent'; nextPhase?: { phase: string; ticket: string }; newRound?: boolean }>(
         `/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(round.id)}/status`,
       ),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const needsPreview =
@@ -152,9 +151,7 @@ export function RoundCard({
       {round.playUrl ? (
         <p>
           {/* The build opens in the game's editor inside the app; a new tab would take a home-screen app to the browser. */}
-          <Link to={inAppPath(round.playUrl)} onClick={onPlay}>
-            Play this build
-          </Link>
+          <GlassPlayButton to={inAppPath(round.playUrl)} onClick={onPlay} />
         </p>
       ) : null}
       {round.playUnchecked ? (

@@ -7,7 +7,7 @@ import { SCENARIO_NAME, type ViewId } from '@ogm/contracts';
 import type { InputScript, VerifyReport } from '@ogm/gm-verify';
 import { isLoopbackUrl } from '@ogm/gm-verify/server';
 
-import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import {
   captureOutputPaths,
@@ -16,7 +16,6 @@ import {
   recordRunProvenance,
 } from '../../look/run-provenance.js';
 import { gameDir, rethrowAmbiguousGame } from '../../outbox.js';
-import { readEnvFile } from '../publish/index.js';
 
 const VIEWPORTS = [
   'touch',
@@ -156,15 +155,15 @@ function hasViteBuild(cwd: string): boolean {
 }
 
 /**
- * The signed-in app shell to capture in: `--app`, else `/play/<manifest id>` on OGM_APP_ORIGIN (the environment, then
- * the host's api.env), with the QA account's storage state (`--storage`, OGM_QA_STORAGE, ~/.config/ogm/qa/storage.json).
+ * The signed-in app shell to capture in: `--app`, else `/play/<manifest id>` on the QA app origin (qa-origin.ts: the tailnet
+ * preview, never the public app), with the QA account's storage state (`--storage`, OGM_QA_STORAGE, ~/.config/ogm/qa/storage.json).
  */
 export function appFrame(ctx: GmContext, flags: Record<string, unknown>): { url: string; storageState: string } {
   const home = ctx.home ?? homedir();
   let url = typeof flags.app === 'string' ? flags.app : undefined;
   if (url === undefined) {
     const envDir = ctx.env?.OGM_ENV_DIR || join(home, '.config', 'ogm', 'env');
-    const origin = ctx.env?.OGM_APP_ORIGIN || readEnvFile(join(envDir, 'api.env')).OGM_APP_ORIGIN;
+    const origin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, ctx.env?.OGM_APP_ORIGIN);
     if (!origin)
       throw new UsageError('no app origin to capture the app shell from', 'gm run --app https://<app>/play/<slug>');
     const id = manifestField(ctx, 'id');

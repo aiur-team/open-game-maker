@@ -16,14 +16,22 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { mkdtempSync } from 'node:fs';
 
+import {
+  AssetsLockSchema,
+  creditsFromLock,
+  UI_LIBRARY_LOCK_FILE,
+  UI_LIBRARY_PREVIEW_LOCK_FILE,
+  uiLibraryLockEvidence,
+} from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { createApp as createGamesHost } from '../../../games-host/src/server.js';
+import { createArtifactProof } from '../../../games-host/src/artifact-proof.js';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
 import previewRoutes from '../../src/previews/routes.js';
 import roundRoutes from '../../src/review-rounds/routes.js';
-import { answerPreview, listPreviewHistory, previewDirectory } from '../../src/previews/store.js';
+import { answerPreview, createPreview, listPreviewHistory, previewDirectory } from '../../src/previews/store.js';
 import { getRound, postRound, submitRound } from '../../src/review-rounds/store.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
 import type { AiurClient } from '@ogm/aiur-client';
@@ -33,9 +41,9 @@ import { daemonRowForGame } from '../../src/jobs/daemons.js';
 import { createApp } from '../../src/app/app.js';
 import { buildRoutes } from '../../src/builds/routes.js';
 import { mintPreviewToken } from '../../src/builds/preview-token.js';
+import { authorizedPreview } from '../../src/artifacts/authorized-preview.js';
 import { hookPreviewToken } from '../../src/internal/bundle.js';
 import { asUser, seedAccounts } from '../helpers.js';
-import { bindPreview, validPreview } from '../../src/artifacts/grants.js';
 import { builtFiles, ids, REPO, SECRET, SHA, world } from '../builds/fixtures.js';
 
 const archive = () => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', builtFiles(), '.']);
@@ -128,6 +136,87 @@ function enableTracks(deps: ReturnType<typeof setup>['deps']) {
 }
 
 describe('review round previews', () => {
+  it('rejects preview gallery media without matching locked rights and credits', async () => {
+    const { deps } = setup();
+    const files = builtFiles();
+    const manifest = JSON.parse(readFileSync(join(files, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(files, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/index.html' }));
+    mkdirSync(join(files, 'ui-library'));
+    writeFileSync(join(files, 'ui-library/index.html'), '<img src="image.png">');
+    writeFileSync(join(files, 'ui-library/image.png'), Buffer.from([1, 2, 3]));
+    const bytes = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', files, '.']);
+    await expect(createPreview(deps, ids.game, '12', SHA, bytes)).rejects.toThrow('manifest_invalid');
+  });
+
+  it('rejects a preview whose declared gallery is absent', async () => {
+    const { deps } = setup();
+    const files = builtFiles();
+    const manifest = JSON.parse(readFileSync(join(files, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(files, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/missing.html' }));
+    const bytes = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', files, '.']);
+    await expect(createPreview(deps, ids.game, '12', SHA, bytes)).rejects.toThrow('manifest_invalid');
+  });
+
+  it('preserves an authored file at the gallery verification path in a preview without a gallery', async () => {
+    const { deps } = setup();
+    const files = builtFiles();
+    writeFileSync(join(files, UI_LIBRARY_PREVIEW_LOCK_FILE), '{"runtime":true}');
+    const bytes = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', files, '.']);
+    const preview = await createPreview(deps, ids.game, '12', SHA, bytes);
+    const directory = previewDirectory(deps, ids.game, preview.buildId);
+    expect(readFileSync(join(directory, UI_LIBRARY_PREVIEW_LOCK_FILE), 'utf8')).toBe('{"runtime":true}');
+  });
+
+  it('keeps a declared gallery available without preloading it in the preview game', async () => {
+    const { deps } = setup();
+    const files = builtFiles();
+    const manifest = JSON.parse(readFileSync(join(files, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(files, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/index.html' }));
+    mkdirSync(join(files, 'ui-library'));
+    writeFileSync(join(files, 'ui-library/index.html'), '<img src="chip.png">');
+    const image = Buffer.from([1, 2, 3]);
+    const hash = (source: Uint8Array) => createHash('sha256').update(source).digest('hex');
+    const lock = AssetsLockSchema.parse({
+      version: 1,
+      family: 'any',
+      pov: 'side',
+      assets: [
+        {
+          id: 't3:fixtures/chip',
+          path: 'design/ui/chip.png',
+          sha256: hash(image),
+          license: 'CC0-1.0',
+          rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+          credit: {
+            pack: 'fixture',
+            title: 'Fixture',
+            source: { label: 'Fixture' },
+            licenseSource: 'LICENSE',
+            attribution: 'Creator',
+          },
+          added: '2026-11-01',
+        },
+      ],
+    });
+    const proof = uiLibraryLockEvidence([{ fileName: 'ui-library/chip.png', source: image }], lock, hash);
+    writeFileSync(join(files, 'ui-library/chip.png'), image);
+    writeFileSync(join(files, UI_LIBRARY_LOCK_FILE), JSON.stringify(proof));
+    writeFileSync(join(files, 'credits.json'), JSON.stringify(creditsFromLock(lock)));
+    writeFileSync(join(files, UI_LIBRARY_PREVIEW_LOCK_FILE), JSON.stringify(lock));
+    writeFileSync(join(files, 'assets.lock.json'), '{"runtime":true}');
+    const bytes = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', files, '.']);
+    const preview = await createPreview(deps, ids.game, '12', SHA, bytes);
+    const directory = previewDirectory(deps, ids.game, preview.buildId);
+    expect(readFileSync(join(directory, 'ui-library/index.html'), 'utf8')).toBe('<img src="chip.png">');
+    expect(readFileSync(join(directory, 'ui-library/chip.png'))).toEqual(image);
+    expect(readFileSync(join(directory, 'assets.lock.json'), 'utf8')).toBe('{"runtime":true}');
+    expect(existsSync(join(directory, UI_LIBRARY_PREVIEW_LOCK_FILE))).toBe(false);
+    const plan = JSON.parse(readFileSync(join(directory, 'assets/cache-plan.json'), 'utf8')) as {
+      entries: { sourcePath?: string }[];
+    };
+    expect(plan.entries.some((entry) => entry.sourcePath?.startsWith('ui-library/'))).toBe(false);
+  });
+
   it('keeps an existing preview reachable while refusing a new preview for a held ticket', async () => {
     const { deps, upload, list } = setup();
     expect((await upload()).status).toBe(201);
@@ -867,7 +956,7 @@ describe('review round previews', () => {
       headers: asUser(ids.user),
     });
     expect(await allowed.json()).toEqual({ state: 'checking' });
-    expect(gate).toHaveBeenCalledWith(target, undefined, ids.user);
+    expect(gate).toHaveBeenCalledWith(target, ids.user);
   });
   it('pins a live check to the current generation before scheduling it', async () => {
     const { app, deps } = setup(true);
@@ -880,7 +969,7 @@ describe('review round previews', () => {
       { headers: asUser(ids.user) },
     );
     expect(await response.json()).toEqual({ state: 'checking' });
-    expect(gate).toHaveBeenCalledWith(`${target}&generation=11111111-1111-1111-1111-111111111111`, undefined, ids.user);
+    expect(gate).toHaveBeenCalledWith(`${target}&generation=11111111-1111-1111-1111-111111111111`, ids.user);
   });
   it('records a verdict against the posted build and retains the prior build', async () => {
     const { deps, app, upload, answer, message, publishLog } = setup();
@@ -913,28 +1002,20 @@ describe('review round previews', () => {
       await app.request(`http://example.test/api/v1/games/${ids.game}/editor/previews`, {
         headers: { ...asUser(ids.user), cookie: 'session=test' },
       })
-    ).json()) as { previews: { accessId: string }[] };
+    ).json()) as { previews: { buildId: string; accessId?: string }[] };
+    expect(before.previews[0]).not.toHaveProperty('accessId');
     expect((await upload()).status).toBe(201);
     expect(existsSync(join(previewDirectory(deps, ids.game, first.buildId), 'index.html'))).toBe(true);
     const history = await listPreviewHistory(deps, ids.game);
     expect(history.map(({ buildId }) => buildId)).toEqual([first.buildId]);
-    const historyAccessId = bindPreview(
-      deps,
-      ids.game,
-      history[0]!.accessId,
-      ids.user,
-      new Headers({ cookie: 'session=test' }),
-    );
-    expect(historyAccessId).not.toBe(before.previews[0]?.accessId);
-    const host = createGamesHost({
-      root: deps.config.gamesRoot,
-      appOrigin: 'https://app.example.test',
-      version: 'test',
-      authorize: async ({ preview }) => !!preview,
-      resolvePreview: (game, accessId) => validPreview(deps, game, accessId),
-    });
-    expect((await host.request(`/p/${ids.game}/${before.previews[0]!.accessId}/index.html`)).status).toBe(404);
-    expect((await host.request(`/p/${ids.game}/${historyAccessId}/index.html`)).status).toBe(200);
+    const owner = {
+      kind: 'user',
+      userId: ids.user,
+      displayName: 'Owner',
+      platformRole: 'none',
+      capability: 'creator',
+    } as const;
+    expect(await authorizedPreview(deps, owner, ids.game, '12', first.buildId)).toBe(true);
   });
 });
 
@@ -1090,6 +1171,24 @@ syncBuiltinESMExports();
       execFileSync(process.execPath, [hook, 'create'], hookOptions);
       const token = (JSON.parse(readFileSync(join(workspace, '.gm/context/preview.json'), 'utf8')) as { token: string })
         .token;
+      const logo = await deps.blobStore.put(Buffer.from('selected logo'), 'image/png');
+      const logoRequest = randomUUID();
+      deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue');
+      deps.db
+        .insert(schema.newGameLogoRequests)
+        .values({
+          id: logoRequest,
+          ownerId: ids.user,
+          title: 'Castle Game',
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+        })
+        .run();
+      deps.db
+        .update(schema.games)
+        .set({ newGameLogo: { requestId: logoRequest, index: null } })
+        .where(eq(schema.games.id, ids.game))
+        .run();
       // The planner's creator is a signed-up maker (core#2272: no family membership to check).
       seedAccounts(deps, [
         { kind: 'user', userId: ids.user, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
@@ -1143,7 +1242,7 @@ syncBuiltinESMExports();
       await scanPreviewRelay(deps, home, async () => true);
       expect(JSON.parse(readFileSync(join(dir, `${contextRequest}.response`), 'utf8'))).toMatchObject({
         state: 'done',
-        result: expect.objectContaining({ request: 'j_planner' }),
+        result: expect.objectContaining({ request: 'j_planner', logoStatus: 'pending' }),
       });
       deps.registry.plannerBaseVerifier = vi.fn().mockResolvedValue(true);
       const submitChild = async (key: string) => {
@@ -1229,6 +1328,41 @@ syncBuiltinESMExports();
         state: 'done',
         result: { plannerChild: true, base: { branch: `ogm/planner-checkpoints/${SHA}`, sha: SHA }, answers: [] },
       });
+      const readLogo = async (ticket: string) => {
+        const id = randomUUID();
+        writeFileSync(
+          join(childDir, `${id}.json`),
+          JSON.stringify({
+            state: 'pending',
+            token: childToken,
+            ticket,
+            slug: 'castle-game',
+            sha: SHA,
+            branch: 'main',
+            kind: 'game-logo',
+          }),
+        );
+        await scanPreviewRelay(deps, home, async () => true);
+        return JSON.parse(readFileSync(join(childDir, `${id}.response`), 'utf8'));
+      };
+      expect(await readLogo('13')).toEqual({ state: 'done', result: { status: 'pending' } });
+      const setLogo = (status: 'failed' | 'ready') =>
+        deps.db
+          .update(schema.newGameLogoRequests)
+          .set({
+            status,
+            generated: status === 'ready' ? { hashes: [logo.hash], source: 'mock-broker/codex-cli' } : null,
+          })
+          .where(eq(schema.newGameLogoRequests.id, logoRequest))
+          .run();
+      setLogo('failed');
+      expect(await readLogo('13')).toEqual({ state: 'done', result: { status: 'failed' } });
+      setLogo('ready');
+      expect(await readLogo('13')).toEqual({
+        state: 'done',
+        result: { data: Buffer.from('selected logo').toString('base64') },
+      });
+      expect(await readLogo('12')).toEqual({ state: 'failed', error: 'preview upload refused' });
       const wrongTicket = randomUUID();
       writeFileSync(
         join(dir, `${wrongTicket}.json`),
@@ -1568,26 +1702,24 @@ syncBuiltinESMExports();
     expect(await hookPreviewToken(home)(token, deps)).toBeNull();
     rmSync(home, { recursive: true, force: true });
   });
-  it('keeps an answered preview available to its branch with a rotated access token', async () => {
+  it('keeps an answered preview available to its branch without an access token', async () => {
     const { deps, upload, list, editorList, answer } = setup();
     const build = (await (await upload('12', SECRET, archive(), 'branch-a')).json()) as { buildId: string };
-    const before = (await (await editorList()).json()) as { previews: { branchId: string; accessId: string }[] };
+    const before = (await (await editorList()).json()) as { previews: { branchId: string; accessId?: string }[] };
     expect(before.previews[0]?.branchId).toBe('branch-a');
     expect((await answer(build.buildId)).status).toBe(200);
     expect(((await (await list()).json()) as { previews: unknown[] }).previews).toHaveLength(0);
-    const after = (await (await editorList()).json()) as { previews: { branchId: string; accessId: string }[] };
+    const after = (await (await editorList()).json()) as { previews: { branchId: string; accessId?: string }[] };
     expect(after.previews[0]?.branchId).toBe('branch-a');
-    expect(after.previews[0]?.accessId).not.toBe(before.previews[0]?.accessId);
-    expect(existsSync(join(previewDirectory(deps, ids.game, build.buildId), 'index.html'))).toBe(true);
-    const host = createGamesHost({
-      root: deps.config.gamesRoot,
-      appOrigin: 'https://app.example.test',
-      version: 'test',
-      authorize: async ({ preview }) => !!preview,
-      resolvePreview: (game, accessId) => validPreview(deps, game, accessId),
+    expect(before.previews[0]).not.toHaveProperty('accessId');
+    expect(after.previews[0]).not.toHaveProperty('accessId');
+    deps.config.allowLegacyFrameAssets = true;
+    const compat = (await (await editorList()).json()) as { previews: unknown[] };
+    expect(compat.previews[0]).toMatchObject({
+      accessId: expect.stringMatching(/^pv-/u),
+      accessExpiresAt: expect.any(String),
     });
-    expect((await host.request(`/p/${ids.game}/${before.previews[0]!.accessId}/index.html`)).status).toBe(404);
-    expect((await host.request(`/p/${ids.game}/${after.previews[0]!.accessId}/index.html`)).status).toBe(200);
+    expect(existsSync(join(previewDirectory(deps, ids.game, build.buildId), 'index.html'))).toBe(true);
   });
   it('omits an old answered preview whose build was already removed', async () => {
     const { deps, upload, editorList, answer } = setup();
@@ -1749,7 +1881,10 @@ syncBuiltinESMExports();
     expect(response.status).toBe(201);
     const preview = (await response.json()) as { buildId: string; accessId?: string };
     expect(preview.accessId).toBeUndefined();
-    const accessId = ((await (await list()).json()) as { previews: { accessId: string }[] }).previews[0]!.accessId;
+    const listed = ((await (await list()).json()) as { previews: { buildId: string; accessId?: string }[] })
+      .previews[0]!;
+    expect(listed.buildId).toBe(preview.buildId);
+    expect(listed).not.toHaveProperty('accessId');
     expect(existsSync(join(deps.config.gamesRoot, '_a', `${hash}.png`))).toBe(false);
     expect(readFileSync(join(previewDirectory(deps, ids.game, preview.buildId), 'a', `${hash}.png`))).toEqual(bytes);
     const host = createGamesHost({
@@ -1757,43 +1892,35 @@ syncBuiltinESMExports();
       appOrigin: 'https://app.example.test',
       version: 'test',
       workerScript: '/missing',
-      authorize: async ({ preview }) => !!preview,
-      resolvePreview: (game, accessId) => validPreview(deps, game, accessId),
+      artifactProofSecret: 'fixture-proof',
     });
     expect((await host.request(`/g/${ids.game}/${preview.buildId}/index.html`)).status).toBe(404);
     expect((await host.request(`/a/${hash}.png`)).status).toBe(404);
-    const url = `/p/${ids.game}/${accessId}`;
-    const image = await host.request(`${url}/a/${hash}.png`);
+    const url = `/hp/${ids.game}/${preview.buildId}`;
+    const read = (path: string) =>
+      host.request(path, { headers: { 'x-ogm-artifact-proof': createArtifactProof('fixture-proof', 'GET', path) } });
+    expect((await host.request(`${url}/index.html`)).status).toBe(404);
+    const image = await read(`${url}/a/${hash}.png`);
     expect(image.status).toBe(200);
     expect(image.headers.get('cache-control')).toBe('no-store');
-    expect(image.headers.get('access-control-allow-origin')).toBe('*');
     expect(Buffer.from(await image.arrayBuffer())).toEqual(bytes);
-    const assetManifest = (await (await host.request(`${url}/assets/manifest.json`)).json()) as {
+    const assetManifest = (await (await read(`${url}/assets/manifest.json`)).json()) as {
       assets: { hero: { file: Record<string, string> } };
     };
     expect(assetManifest.assets.hero.file['*']).toBe(`../a/${hash}.png`);
-    const cachePlan = (await (await host.request(`${url}/assets/cache-plan.json`)).json()) as {
+    const cachePlan = (await (await read(`${url}/assets/cache-plan.json`)).json()) as {
       entries: { url: string }[];
     };
     expect(cachePlan.entries.some((entry) => entry.url === `../a/${hash}.png`)).toBe(true);
-    const html = await host.request(`${url}/index.html`);
+    const html = await read(`${url}/index.html`);
     expect(html.status).toBe(200);
     expect(await html.text()).toContain('<script src="./__ogm_preview_bootstrap.js"></script>');
-    const bootstrap = await host.request(`${url}/__ogm_preview_bootstrap.js`);
+    const bootstrap = await read(`${url}/__ogm_preview_bootstrap.js`);
     expect(bootstrap.status).toBe(200);
     expect(bootstrap.headers.get('cache-control')).toBe('no-store');
-    expect(bootstrap.headers.get('access-control-allow-origin')).toBe('*');
     expect(await bootstrap.text()).toContain("Object.defineProperty(navigator, 'locks'");
-    const metadataPath = join(deps.config.gamesRoot, '.previews', ids.game, '12.json');
-    const metadata = JSON.parse(readFileSync(metadataPath, 'utf8')) as Record<string, unknown>;
-    writeFileSync(metadataPath, JSON.stringify({ ...metadata, accessExpiresAt: '2000-01-01T00:00:00.000Z' }));
-    expect((await host.request(`${url}/index.html`)).status).toBe(404);
-    expect((await host.request(`${url}/__ogm_preview_bootstrap.js`)).status).toBe(404);
-    const renewed = ((await (await list()).json()) as { previews: { accessId: string }[] }).previews[0]!.accessId;
-    expect(renewed).not.toBe(accessId);
-    expect((await host.request(`/p/${ids.game}/${renewed}/index.html`)).status).toBe(200);
     expect((await upload()).status).toBe(201);
-    expect((await host.request(`/p/${ids.game}/${renewed}/index.html`)).status).toBe(404);
+    expect((await read(`${url}/index.html`)).status).toBe(200);
   });
   it('keeps preview upload and daemon routing working after the game is renamed', async () => {
     const { deps, upload } = setup();

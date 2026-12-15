@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +10,12 @@ import { GameMenuProvider, useGameMenuControls } from '../../app/GameMenu';
 import type { GameFrameController } from '../../features/editor/frame';
 import { PlatformHud } from './PlatformHud';
 import { rawControls } from '../../features/game-menu/raw-controls.testing';
+import { downloadDeckInstaller } from '../../features/handheld-export/downloadDeckInstaller';
+
+vi.mock('../../features/handheld-export/downloadDeckInstaller', () => ({
+  DECK_INSTALLER_NAME: 'ogm-deck-install.desktop',
+  downloadDeckInstaller: vi.fn(),
+}));
 
 const EXTRAS = { actions: [], extras: [<button key="invite" type="button" aria-label="Invite" />] };
 function Extras() {
@@ -62,6 +71,189 @@ afterEach(() => {
 });
 
 describe('PlatformHud pause panel', () => {
+  it('downloads the Steam Deck installer from More and shows the guide before resuming', async () => {
+    vi.mocked(downloadDeckInstaller).mockResolvedValueOnce(6144);
+    const onResume = vi.fn();
+    renderPaused({ build: 'published', playerOnly: true, onResume });
+
+    openPage('Download');
+    const panel = screen.getByRole('dialog', { name: 'Play on a handheld' });
+    const steamDeck = within(panel).getByRole('button', { name: 'Steam Deck' });
+    expect(steamDeck).toHaveFocus();
+    fireEvent.click(steamDeck);
+    expect(downloadDeckInstaller).toHaveBeenCalledOnce();
+    expect(await within(panel).findByText('ogm-deck-install.desktop')).toBeVisible();
+    expect(within(panel).getByText('6 KB')).toBeVisible();
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(3);
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Done' })).toHaveFocus());
+    expect(rawControls(panel)).toEqual([]);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Done' }));
+    expect(onResume).toHaveBeenCalledOnce();
+
+    cleanup();
+    renderPaused();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument();
+  });
+
+  it('keeps keyboard focus in Download when pressing noninteractive content', () => {
+    renderPaused({ build: 'published', playerOnly: true });
+    openPage('Download');
+    const panel = screen.getByRole('dialog', { name: 'Play on a handheld' });
+    const deck = within(panel).getByRole('button', { name: 'Steam Deck' });
+    const unavailable = within(panel).getByRole('button', { name: /Android handheld/ });
+    expect(unavailable).toBeDisabled();
+    unavailable.focus();
+    expect(deck).toHaveFocus();
+
+    expect(fireEvent.mouseDown(panel.parentElement!)).toBe(false);
+    expect(fireEvent.mouseDown(within(panel).getByRole('heading', { name: 'Play on a handheld' }))).toBe(false);
+    expect(fireEvent.mouseDown(deck)).toBe(true);
+    fireEvent.keyDown(deck, { key: 'ArrowLeft' });
+    expect(within(panel).getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('preserves browser keys and button activation with spatial navigation enabled', async () => {
+    init({ shouldFocusDOMNode: true });
+    try {
+      vi.mocked(downloadDeckInstaller).mockResolvedValueOnce(768);
+      renderPaused({ build: 'published' });
+      const more = screen.getByRole('button', { name: 'More' });
+      more.focus();
+      expect(fireEvent.keyDown(more, { key: 'ArrowLeft', altKey: true })).toBe(true);
+      expect(more).toHaveFocus();
+      expect(fireEvent.keyDown(more, { key: 'Enter' })).toBe(true);
+
+      fireEvent.click(more);
+      const download = screen.getByRole('button', { name: 'Download' });
+      download.focus();
+      expect(fireEvent.keyDown(download, { key: 'Enter' })).toBe(true);
+      fireEvent.click(download);
+      const panel = within(screen.getByRole('dialog', { name: 'Play on a handheld' }));
+      const deck = panel.getByRole('button', { name: 'Steam Deck' });
+      expect(fireEvent.keyDown(deck, { key: 'Enter' })).toBe(true);
+      fireEvent.click(deck);
+
+      const guide = await panel.findByRole('region', { name: 'Installation instructions' });
+      guide.focus();
+      expect(fireEvent.keyDown(guide, { key: 'ArrowDown' })).toBe(true);
+      const done = panel.getByRole('button', { name: 'Done' });
+      done.focus();
+      expect(fireEvent.keyDown(done, { key: 'Enter' })).toBe(true);
+    } finally {
+      destroy();
+    }
+  });
+
+  it('keeps pause navigation and the Deck guide reachable while resume is disabled', async () => {
+    vi.mocked(downloadDeckInstaller).mockResolvedValueOnce(768);
+    renderPaused({ build: 'published', playerOnly: true, resumeDisabled: true });
+    const more = screen.getByRole('button', { name: 'More' });
+    expect(more).toHaveFocus();
+    fireEvent.keyDown(more, { key: 'ArrowUp' });
+    expect(screen.getByRole('button', { name: 'Sound' })).toHaveFocus();
+    openPage('Download');
+    const panel = within(screen.getByRole('dialog', { name: 'Play on a handheld' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Steam Deck' }));
+
+    const guide = await panel.findByRole('region', { name: 'Installation instructions' });
+    expect(guide).toHaveAttribute('tabindex', '0');
+    const back = panel.getByRole('button', { name: 'Back' });
+    expect(back).toHaveFocus();
+    expect(fireEvent.keyDown(back, { key: 'Tab' })).toBe(true);
+    guide.focus();
+    expect(guide).toHaveFocus();
+    expect(fireEvent.keyDown(guide, { key: 'ArrowDown' })).toBe(true);
+    expect(fireEvent.keyDown(guide, { key: 'Tab' })).toBe(false);
+    expect(back).toHaveFocus();
+  });
+
+  it('keeps Deck download failures retryable and backs out one step at a time', async () => {
+    vi.mocked(downloadDeckInstaller).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(768);
+    renderPaused({ build: 'published' });
+
+    openPage('Download');
+    const panel = screen.getByRole('dialog', { name: 'Play on a handheld' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Steam Deck' }));
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Couldn’t download the installer.');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Steam Deck' }));
+    expect(await within(panel).findByText('768 B')).toBeVisible();
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    expect(within(panel).getByRole('button', { name: 'Steam Deck' })).toHaveFocus();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('dialog', { name: 'More' })).toBeVisible();
+  });
+
+  it('moves focus through the pause menus and cancels a pending installer when backing out', () => {
+    vi.mocked(downloadDeckInstaller).mockImplementationOnce(() => new Promise(() => undefined));
+    renderPaused({ build: 'published' });
+
+    const resume = screen.getByRole('button', { name: 'Resume' });
+    fireEvent.keyDown(resume, { key: 'ArrowUp' });
+    const more = screen.getByRole('button', { name: 'More' });
+    expect(more).toHaveFocus();
+    fireEvent.click(more);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Back' }), { key: 'ArrowUp' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Credits' }), { key: 'ArrowUp' });
+    const download = screen.getByRole('button', { name: 'Download' });
+    expect(download).toHaveFocus();
+    fireEvent.click(download);
+
+    const deck = screen.getByRole('button', { name: 'Steam Deck' });
+    fireEvent.click(deck);
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(back).toHaveFocus();
+    expect(deck).toBeDisabled();
+    fireEvent.click(deck);
+    const [signal] = vi.mocked(downloadDeckInstaller).mock.lastCall!;
+    expect(signal?.aborted).toBe(false);
+    fireEvent.keyDown(back, { key: 'Escape' });
+    expect(signal?.aborted).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'More' })).toBeVisible();
+  });
+
+  it('handles arrows and Escape on the game extras portaled into More', () => {
+    const frame = fakeFrame();
+    function PauseWithExtras() {
+      const [host, setHost] = useState<HTMLElement | null>(null);
+      return (
+        <>
+          <Extras />
+          <PlatformHud
+            build="published"
+            frame={frame}
+            gameId="game"
+            paused
+            saveContext={saveContext}
+            saves={false}
+            onMoreHost={setHost}
+            onResume={vi.fn()}
+          />
+          {host && createPortal(EXTRAS.extras, host)}
+        </>
+      );
+    }
+    render(
+      <GameMenuProvider>
+        <PauseWithExtras />
+      </GameMenuProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const panel = screen.getByRole('dialog', { name: 'More' });
+    const back = within(panel).getByRole('button', { name: 'Back' });
+    const invite = within(panel).getByRole('button', { name: 'Invite' });
+
+    fireEvent.keyDown(back, { key: 'ArrowUp' });
+    expect(invite).toHaveFocus();
+    fireEvent.keyDown(invite, { key: 'ArrowDown' });
+    expect(back).toHaveFocus();
+
+    fireEvent.keyDown(back, { key: 'ArrowUp' });
+    fireEvent.keyDown(invite, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  });
+
   // Ticket 2155 (approved design): a player gets the same menu; only the edit pencil needs edit access.
   it('gives players the same menu without the edit pencil', () => {
     const onLeave = vi.fn();
@@ -71,7 +263,7 @@ describe('PlatformHud pause panel', () => {
       within(panel)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toEqual(['Resume', 'Restart', 'Leave game', 'Sound', 'Report a bug', 'More']);
+    ).toEqual(['Resume', 'Leave game', 'Restart', 'Sound', 'Report a bug', 'More']);
     fireEvent.click(within(panel).getByRole('button', { name: 'Leave game' }));
     expect(onLeave).toHaveBeenCalledOnce();
   });
@@ -116,7 +308,7 @@ describe('PlatformHud pause panel', () => {
     const names = within(panel)
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label') ?? button.textContent);
-    expect(names).toEqual(['Resume', 'Restart', 'Leave game', 'Sound', 'Edit', 'Report a bug', 'More']);
+    expect(names).toEqual(['Resume', 'Leave game', 'Restart', 'Sound', 'Edit', 'Report a bug', 'More']);
     expect(within(panel).queryByRole('slider')).not.toBeInTheDocument();
     expect(within(panel).queryByRole('group', { name: 'Save slots' })).not.toBeInTheDocument();
   });
@@ -137,12 +329,12 @@ describe('PlatformHud pause panel', () => {
     expect(onResume).toHaveBeenCalledOnce();
   });
 
-  // Leave sat in the same green as Resume, so a tap meant to keep playing could end the game.
-  it('styles Leave as a secondary action, never like Resume', () => {
+  it('pairs the green Resume and red exit-door Leave controls', () => {
     renderPaused();
-
-    expect(screen.getByRole('button', { name: 'Resume' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
-    expect(screen.getByRole('button', { name: 'Leave game' })).toHaveClass('ogm-glass-button', 'ogm-tone-glass');
+    const resume = screen.getByRole('button', { name: 'Resume' });
+    const leave = screen.getByRole('button', { name: 'Leave game' });
+    expect(leave).toHaveClass('ogm-tone-danger', 'ogm-size-lg');
+    expect([...resume.parentElement!.children]).toEqual([resume, leave]);
   });
 
   // Kevin, 2026-11-30 (#1700): the OGM pause takes a glass look, so it is the approved OGM Glass sheet, not a solid card.
@@ -197,13 +389,18 @@ describe('PlatformHud pause panel', () => {
     renderPaused({ onFileBug, bugLog: () => 'game game' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-    const page = screen.getByRole('dialog', { name: 'File a bug' });
+    const page = screen.getByRole('dialog', { name: 'Report a bug' });
+    expect(within(page).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     fireEvent.change(within(page).getByRole('textbox', { name: 'Describe the issue' }), {
       target: { value: 'Frozen goblin' },
     });
     fireEvent.click(within(page).getByRole('button', { name: 'Send' }));
 
-    await waitFor(() => expect(onFileBug).toHaveBeenCalledWith('Frozen goblin', 'game game', expect.any(String), []));
+    await waitFor(() =>
+      expect(onFileBug).toHaveBeenCalledWith('Frozen goblin', 'game game', expect.any(String), [], undefined, {
+        signal: expect.any(AbortSignal),
+      }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     expect(screen.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   });

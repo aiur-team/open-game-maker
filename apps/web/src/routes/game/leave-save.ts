@@ -89,6 +89,9 @@ export function useFinalNativeCheckpoint(options: {
       frameState.startupSaveError ||
       !frameState.manifest?.saves ||
       !frameState.manifest.asyncSaves ||
+      (frameState.manifest.importedSave &&
+        frameState.manifest.capabilities.includes('external-game') &&
+        !frameState.firstFrame) ||
       !activeFrame ||
       !saves
     )
@@ -150,6 +153,7 @@ export function useReturnToRoot(options: {
   reloadWhenSolo: RefObject<boolean>;
   setSearchParams: SetURLSearchParams;
   setFrameAttempt: Dispatch<SetStateAction<number>>;
+  exitScenePlaytest?: () => void;
 }): () => Promise<void> {
   const {
     checkpoint,
@@ -161,6 +165,7 @@ export function useReturnToRoot(options: {
     reloadWhenSolo,
     setSearchParams,
     setFrameAttempt,
+    exitScenePlaytest,
   } = options;
   return useCallback(async () => {
     if (!(await checkpoint())) return;
@@ -185,6 +190,10 @@ export function useReturnToRoot(options: {
       );
       return;
     }
+    if (exitScenePlaytest) {
+      exitScenePlaytest();
+      return;
+    }
     setFrameAttempt((attempt) => attempt + 1);
   }, [
     checkpoint,
@@ -196,5 +205,6 @@ export function useReturnToRoot(options: {
     reloadWhenSolo,
     setSearchParams,
     setFrameAttempt,
+    exitScenePlaytest,
   ]);
 }

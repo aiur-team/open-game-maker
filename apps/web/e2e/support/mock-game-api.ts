@@ -5,6 +5,7 @@ import type { Page, Route } from '@playwright/test';
 import type { DesignDoc, Patch } from '@ogm/contracts/browser';
 
 import type { TransactionBody } from '../../src/features/editor/api';
+import { bridgeOrigin } from './visibility';
 
 export type ScriptedTransactionResult = 'conflict' | 'lease-lost' | 'success';
 
@@ -40,7 +41,6 @@ export async function installGameApi(
     const url = new URL(request.url());
     const path = url.pathname.slice('/api/v1'.length);
     if (path === '/me') return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
-    if (path === '/artifacts/grant' && request.method() === 'POST') return json(route, { grant: 'fixture-grant' });
     if (path === '/notifications/stream') return eventStream(route);
     if (path === '/notifications' && request.method() === 'GET') return json(route, []);
     if (path === '/games/game' && request.method() === 'GET') {
@@ -95,6 +95,8 @@ export async function installGameApi(
     return json(route, { error: 'not_mocked', path, method: request.method() }, 404);
   });
 
+  await installFrameAssetApi(page);
+
   return {
     attempts,
     transactions,
@@ -104,6 +106,44 @@ export async function installGameApi(
     },
     script: (...results) => scripted.push(...results),
   };
+}
+
+/** Model the app-origin frame binding and byte endpoints for synthetic game fixtures. */
+export async function installFrameAssetApi(page: Page): Promise<void> {
+  await page.route('**/api/v1/artifacts/**', async (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === '/api/v1/artifacts/access' && request.method() === 'POST') return json(route, { allowed: true });
+    if (/^\/api\/v1\/artifacts\/frame-bindings(?:\/renew)?$/u.test(pathname) && request.method() === 'POST')
+      return json(route, { binding: `fixture.${'a'.repeat(43)}`, renewInMs: 3_600_000 });
+    const match =
+      /^\/api\/v1\/artifacts\/(?:bytes\/([^/]+)\/([^/]+)|(?:preview-bytes|live-bytes)\/([^/]+)\/[^/]+\/([^/]+))\/(.+)$/u.exec(
+        pathname,
+      );
+    if (!match) return route.fallback();
+    if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.fulfill({ status: 405 });
+    const game = match[1] ?? match[3];
+    const build = match[2] ?? match[4];
+    const upstream = await route.fetch({ url: `${bridgeOrigin}/g/${game}/${build}/${match[5]}` });
+    const type = upstream.headers()['content-type'] ?? 'application/octet-stream';
+    const bytes = await upstream.body();
+    const body =
+      match[5] === 'index.html'
+        ? bytes
+            .toString('utf8')
+            .replaceAll('new URL(document.referrer).origin', JSON.stringify(new URL(request.url()).origin))
+        : bytes;
+    return route.fulfill({
+      status: upstream.status(),
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-ogm-asset-content-type': type,
+        'x-ogm-transformed-integrity': 'identity',
+        'cache-control': 'no-store',
+      },
+      body: request.method() === 'HEAD' ? '' : body,
+    });
+  });
 }
 
 function applyPatches(doc: DesignDoc, patches: readonly Patch[]): DesignDoc {

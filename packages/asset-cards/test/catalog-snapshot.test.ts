@@ -1,9 +1,11 @@
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   utimesSync,
@@ -14,15 +16,20 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { refreshCatalogSnapshot } from '../src/catalog-snapshot.js';
 import {
   CATALOG_SNAPSHOT_PATH,
   loadCatalog,
   loadIndex,
+  openPublishedCatalog,
   searchCatalogPage,
   searchCatalogue,
   writeCatalogSnapshot,
   type CatalogQuery,
 } from '../src/index.js';
+import { catalogCursorScope, encodeCatalogCursor } from '../src/catalog-cursor.js';
+import { isCatalogSnapshotPublished } from '../src/catalog-snapshot.js';
+import { buildIndex, INDEX_PATH, writeIndex } from '../src/build.js';
 import { FIXTURE, libraryCopy } from './helpers.js';
 
 // Searches rebuild the snapshot in a detached process that runs the built package (#2448).
@@ -92,6 +99,7 @@ const QUERIES: CatalogQuery[] = [
   { kind: 'music', editorKind: 'music' },
   { kind: 'sprite', use: 'in-game' },
   {},
+  { use: 'in-game' },
   { use: 'vision-input' },
   { gameFamily: 'chunky-low-poly' },
   { words: 'no such thing' },
@@ -234,8 +242,124 @@ describe('persisted catalogue search snapshot', () => {
     const catalogue = await loadCatalog(root, index);
     const later = new Date(started + 5_000);
     utimesSync(join(root, 'packs', 'loose-music', 'pack.json'), later, later);
-    expect(() => writeCatalogSnapshot(root, catalogue, index, started)).toThrow(/pack\.json changed/);
+    await expect(writeCatalogSnapshot(root, catalogue, index, started)).rejects.toThrow(/pack\.json changed/);
     expect(existsSync(join(root, CATALOG_SNAPSHOT_PATH))).toBe(false);
+  });
+
+  it('keeps the newer complete snapshot when an older build finishes late', async () => {
+    const root = library();
+    const started = Date.now();
+    const index = await loadIndex(root);
+    const older = await loadCatalog(root, index);
+    const newer = await loadCatalog(root, index);
+    await writeCatalogSnapshot(root, newer, index, started + 1);
+    await writeCatalogSnapshot(root, older, index, started);
+    expect(openPublishedCatalog(root)?.generation).toBe(newer.generation);
+    await writeCatalogSnapshot(root, older, { ...index }, started);
+    expect(openPublishedCatalog(root)?.generation).toBe(newer.generation);
+  });
+
+  it('detects a catalogue for an earlier JSON generation even if the new JSON is backdated', async () => {
+    const root = library();
+    const started = Date.now();
+    const index = await loadIndex(root);
+    const catalogue = await loadCatalog(root, index);
+    await writeCatalogSnapshot(root, catalogue, index, started);
+    expect(isCatalogSnapshotPublished(root)).toBe(true);
+
+    await writeIndex(root, await buildIndex(root), Date.now(), started - 1_000);
+    expect(statSync(join(root, INDEX_PATH)).mtimeMs).toBeLessThan(statSync(join(root, CATALOG_SNAPSHOT_PATH)).mtimeMs);
+    expect(isCatalogSnapshotPublished(root)).toBe(false);
+    expect(openPublishedCatalog(root)?.generation).toBe(catalogue.generation);
+  });
+
+  it('rejects and repairs a current-format catalogue missing its word index', async () => {
+    const root = library();
+    const started = Date.now();
+    const index = await loadIndex(root);
+    const catalogue = await loadCatalog(root, index);
+    const path = await writeCatalogSnapshot(root, catalogue, index, started);
+    const incomplete = join(root, 'index/incomplete.sqlite');
+    copyFileSync(path, incomplete);
+    const db = new DatabaseSync(incomplete);
+    db.exec("DROP TABLE words; UPDATE meta SET value = '9999999999999' WHERE key = 'built'");
+    db.close();
+    renameSync(incomplete, path);
+
+    expect(openPublishedCatalog(root)).toBeUndefined();
+    expect(isCatalogSnapshotPublished(root)).toBe(false);
+    await writeCatalogSnapshot(root, catalogue, index, started);
+    expect(isCatalogSnapshotPublished(root)).toBe(true);
+    expect((await openPublishedCatalog(root)?.snapshot.search({ words: 'orc' }, 1))?.assets).toHaveLength(1);
+  });
+
+  it('streams complete facets and restores the same ranked pages as the in-memory catalogue', async () => {
+    const root = library();
+    const started = Date.now();
+    const index = await loadIndex(root);
+    const catalogue = await loadCatalog(root, index);
+    await writeCatalogSnapshot(root, catalogue, index, started);
+    const published = openPublishedCatalog(root);
+    expect(published).toBeDefined();
+    for (const query of QUERIES) {
+      let cursor: string | undefined;
+      for (let page = 0; page < 3; page++) {
+        const expected = searchCatalogPage(catalogue, query, 2, cursor);
+        expect(JSON.parse(JSON.stringify(await published!.snapshot.search(query, 2, cursor)))).toEqual(
+          JSON.parse(JSON.stringify(expected)),
+        );
+        if (!expected.nextCursor) break;
+        cursor = expected.nextCursor;
+      }
+    }
+  });
+
+  it('returns complete facets for a ranked cursor far past the available rows', async () => {
+    const root = library();
+    const started = Date.now();
+    const index = await loadIndex(root);
+    const catalogue = await loadCatalog(root, index);
+    await writeCatalogSnapshot(root, catalogue, index, started);
+    const published = openPublishedCatalog(root)!;
+    const query = { words: 'orc' };
+    const cursor = encodeCatalogCursor(
+      { ordinary: 50_000_000, atlas: -1 },
+      catalogCursorScope(query, catalogue.generation),
+    );
+    const first = await published.snapshot.search(query, 1);
+    expect(first.assets).toHaveLength(1);
+    await expect(published.snapshot.search(query, 1, cursor)).resolves.toEqual({
+      ...first,
+      assets: [],
+      nextCursor: null,
+    });
+  });
+
+  it('pages browser title order and keeps concurrent catalogue row scans independent', async () => {
+    const root = library();
+    const started = Date.now();
+    const cards = await loadIndex(root);
+    await writeCatalogSnapshot(root, await loadCatalog(root, cards), cards, started);
+    const { snapshot } = openPublishedCatalog(root)!;
+    const query: CatalogQuery = { browse: { path: ['audio'], sort: 'za', mode: 'results' }, pack: 'loose-music' };
+    const first = await snapshot.search(query, 1);
+    expect(first.assets.map(({ title }) => title)).toEqual(['zanzibar theme']);
+    expect(first.nextCursor).toBeTruthy();
+    const second = await snapshot.search(query, 1, first.nextCursor!, false);
+    expect(second.assets.map(({ title }) => title)).toEqual(['forest walk']);
+    expect(second.nextCursor).toBeNull();
+
+    const left = snapshot.rows('loose-music')[Symbol.iterator]();
+    const right = snapshot.rows('loose-music')[Symbol.iterator]();
+    try {
+      expect(left.next().value?.asset.title).toBe('forest walk');
+      expect(right.next().value?.asset.title).toBe('forest walk');
+      expect(left.next().value?.asset.title).toBe('zanzibar theme');
+      expect(right.next().value?.asset.title).toBe('zanzibar theme');
+    } finally {
+      left.return?.();
+      right.return?.();
+    }
   });
 
   // Date.now() drops the fraction an mtime keeps: an input written in the same millisecond is not a change (#2378).
@@ -246,10 +370,12 @@ describe('persisted catalogue search snapshot', () => {
     utimesSync(join(root, 'catalog.json'), sameMillisecond, sameMillisecond);
     const index = await loadIndex(root);
     const catalogue = await loadCatalog(root, index);
-    expect(writeCatalogSnapshot(root, catalogue, index, started)).toBe(join(root, CATALOG_SNAPSHOT_PATH));
+    await expect(writeCatalogSnapshot(root, catalogue, index, started)).resolves.toBe(
+      join(root, CATALOG_SNAPSHOT_PATH),
+    );
     const nextMillisecond = (started + 1.25) / 1000;
     utimesSync(join(root, 'catalog.json'), nextMillisecond, nextMillisecond);
-    expect(() => writeCatalogSnapshot(root, catalogue, index, started)).toThrow(/catalog\.json changed/);
+    await expect(writeCatalogSnapshot(root, catalogue, index, started)).rejects.toThrow(/catalog\.json changed/);
   });
 
   it('rebuilds a damaged snapshot and finds a newly added card', async () => {
@@ -284,5 +410,17 @@ describe('persisted catalogue search snapshot', () => {
     expect(statSync(snapshot).mtimeMs).toBe(before);
     expect(await searchFresh(root, { words: 'zanzibar' }, 10)).toHaveLength(0);
     expect(statSync(snapshot).mtimeMs).toBeGreaterThan(before);
+  });
+
+  it('leaves a removed library absent when a queued refresh starts', async () => {
+    const root = libraryCopy();
+    vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      rmSync(root, { recursive: true, force: true });
+      await expect(refreshCatalogSnapshot(root, Date.now())).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(existsSync(root)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

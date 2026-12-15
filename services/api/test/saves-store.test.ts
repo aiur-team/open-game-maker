@@ -139,7 +139,9 @@ describe('save store', () => {
     expect(new StaleRevision(7)).toMatchObject({ headRevision: 7 });
     expect(getSaveRevision(deps.sqlite, ids.user, ids.game, 'auto')).toMatchObject({ revision: 1 });
   });
+});
 
+describe('save store', () => {
   it('keeps the newest five revisions plus migration ancestors', () => {
     const deps = setup();
     let head = 0;

@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +10,7 @@ import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js
 import { printJson } from '../../context.js';
 import { readPlaytestPlan } from '../../playtest-plan.js';
 import { buildUrl } from '../../qa.js';
+import { hostedBuild } from '../../qa-hosted.js';
 import { niceCapture } from '../run/index.js';
 import { rejectSymlinkDirectories, runChild } from '../capture/shell.js';
 
@@ -68,10 +70,19 @@ export const command: GmCommand = {
     }
     /* A scenario starts past the title, so no mode's taps apply: play it as its own mode. */
     if (scenario) plan = { ...plan, modes: [{ id: scenario.replace('/', '-'), taps: [] }] };
-    let source: { dist: string } | { url: string };
-    if (typeof flags.url === 'string') {
-      if (flags.dist !== undefined) throw new UsageError('--url and --dist conflict', 'gm help qa playtest');
-      source = { url: buildUrl({ url: flags.url.endsWith('/') ? flags.url : `${flags.url}/` }, 'playtest') };
+    if (typeof flags.url === 'string' && flags.dist !== undefined)
+      throw new UsageError('--url and --dist conflict', 'gm help qa playtest');
+    const url = typeof flags.url === 'string' ? buildUrl({ url: flags.url }, 'playtest') : undefined;
+    const hosted = url ? hostedBuild(ctx, url) : undefined;
+    let source:
+      { dist: string } | { url: string; credentialFile?: string; gamesOrigin?: string; requireAuthenticated?: boolean };
+    if (url) {
+      source = {
+        url: hosted?.url ?? (url.endsWith('/') ? url : `${url}/`),
+        ...(hosted
+          ? { gamesOrigin: new URL(url).origin, requireAuthenticated: hosted.requireAuthenticated === true }
+          : {}),
+      };
     } else {
       const dist = resolve(ctx.cwd, typeof flags.dist === 'string' ? flags.dist : resolve(game, 'dist'));
       for (const name of ['index.html', 'design/design.json'])
@@ -93,7 +104,14 @@ export const command: GmCommand = {
     const deadline = Date.now() + timeout * 1000;
     niceCapture();
     const slot = await acquireSlot({ runtimeDir: ctx.config.runtimeDir, signal: abort.signal });
+    let credentials: string | undefined;
     try {
+      if (hosted?.cookie && 'url' in source) {
+        credentials = mkdtempSync(resolve(tmpdir(), 'gm-playtest-auth-'));
+        const credentialFile = resolve(credentials, 'session.json');
+        writeFileSync(credentialFile, JSON.stringify(hosted.cookie), { mode: 0o600, flag: 'wx' });
+        source = { ...source, credentialFile };
+      }
       const play = (software: boolean) =>
         runChild(
           ctx.cwd,
@@ -131,6 +149,7 @@ export const command: GmCommand = {
         return code;
       }
     } finally {
+      if (credentials) rmSync(credentials, { recursive: true, force: true });
       slot.release();
       process.removeListener('SIGINT', stop);
       process.removeListener('SIGTERM', stop);

@@ -2,13 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassTag } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
 import { Ambient } from './Ambient';
 import { CogGlyph } from './CogGlyph';
 import { CogTools } from '../../features/game-menu/family/GameTools';
+import { GameModerationActions } from './GameModerationActions';
+import type { ModerationScope } from './useModerationDirectory';
 import { GameTrailer } from './GameTrailer';
 import { gameGenres, gameTags, genreIcon, tagArtwork, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
@@ -91,6 +93,8 @@ export function GameDetail({
   onEdit,
   editLoading = false,
   canManage = false,
+  moderation,
+  publishedVersion,
   onClose,
   sharedCover,
   onInitialContentSettled,
@@ -98,12 +102,14 @@ export function GameDetail({
 }: {
   game: GameSummary;
   sharedCover?: boolean;
-  onPlay(): void;
+  onPlay?(): void;
   onEdit?(): void;
   /** The editor is loading behind this list: every action waits so none can abandon the hold. */
   editLoading?: boolean;
   /** Whether the viewer may open the cog (Activity, Versions, and Access for the owner). */
   canManage?: boolean;
+  moderation?: ModerationScope;
+  publishedVersion?: string | null;
   onInitialContentSettled?(): void;
   initialContentKey?: string;
   onClose(): void;
@@ -112,7 +118,9 @@ export function GameDetail({
   const { description, tags, stats } = detailOf(game);
   const meta = stats.version && `v${stats.version}`;
   const edit = Boolean(onEdit && game.canEdit !== false);
-  const settings = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
+  const manageGame = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
+  const moderateGame = !game.id.startsWith('showcase:') ? moderation : undefined;
+  const settings = manageGame || Boolean(moderateGame);
   const cog = useRef<HTMLButtonElement>(null);
   const [cogOpen, setCogOpen] = useState(false);
   useEffect(() => setCogOpen(false), [game.id]);
@@ -132,7 +140,7 @@ export function GameDetail({
     >
       <Ambient game={game} />
       <div className="games-spotlight-media">
-        <span className="game-cover">
+        <span className="game-cover" data-coming-soon={game.releaseState === 'coming_soon' || undefined}>
           {sharedCover ? (
             <span data-cover-slot />
           ) : game.trailerUrl ? (
@@ -150,7 +158,11 @@ export function GameDetail({
               keepShown
             />
           )}
-          {game.releaseState === 'coming_soon' && <span className="game-new-badge">Coming soon</span>}
+          {game.delistedAt ? (
+            <span className="game-new-badge">Delisted</span>
+          ) : (
+            game.releaseState === 'coming_soon' && <span className="game-new-badge">Coming soon</span>
+          )}
         </span>
       </div>
       <GlassOrb ref={close} className="games-close" aria-label="Close game" onClick={onClose}>
@@ -158,7 +170,13 @@ export function GameDetail({
       </GlassOrb>
       <div className="games-spotlight-copy">
         <div className="games-title-row">
-          <h1>{game.title}</h1>
+          {(game.trailerUrl || game.logoInArt) && game.logoMeta && game.logoUrl ? (
+            <h1 aria-label={game.title}>
+              <img className="games-detail-logo" src={game.logoUrl} alt="" />
+            </h1>
+          ) : (
+            <h1>{game.title}</h1>
+          )}
           {stats.plays && (
             <GlassTag className="games-plays-pill">
               <Icon name="play" />
@@ -179,24 +197,17 @@ export function GameDetail({
             ))}
           </ul>
         )}
-        <div className="games-spotlight-actions" data-buttons={1 + Number(edit) + Number(settings)}>
-          <GlassButton
-            tone="go"
-            size="lg"
+        <div className="games-spotlight-actions">
+          <GlassPlayButton
             className="games-play"
-            aria-label={`Play ${game.title}`}
             onClick={onPlay}
-            disabled={editLoading || game.canPlay === false}
-          >
-            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-              <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
-            </svg>
-          </GlassButton>
+            disabled={editLoading || !onPlay || game.canPlay === false}
+          />
           {edit && (
             <GlassButton
               tone="glassy"
               accent="create"
-              size="lg"
+              size="sm"
               className="games-edit"
               aria-label="Edit"
               onClick={onEdit}
@@ -226,8 +237,19 @@ export function GameDetail({
               id: game.id,
               ownerId: game.ownerId,
               version: stats.version,
-              canManageAccess: game.canManageAccess,
+              canManageAccess: manageGame && game.canManageAccess,
             }}
+            managementTools={manageGame}
+            settings={
+              moderateGame ? (
+                <GameModerationActions
+                  key={JSON.stringify(moderateGame)}
+                  game={game}
+                  scope={moderateGame}
+                  publishedVersion={publishedVersion}
+                />
+              ) : undefined
+            }
             onEscape={() => {
               setCogOpen(false);
               cog.current?.focus();
@@ -235,7 +257,7 @@ export function GameDetail({
           />
         ) : null}
         {/* Decisions sit under the actions so Play and Edit keep their place however many are waiting. */}
-        {!game.id.startsWith('showcase:') && (
+        {!game.delistedAt && !game.id.startsWith('showcase:') && (
           <CommandsInbox
             gameId={game.id}
             slug={game.slug}

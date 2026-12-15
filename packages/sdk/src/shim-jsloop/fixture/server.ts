@@ -106,15 +106,18 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       const workers = path.startsWith('/worker/')
         ? `const NativeWorker = window.Worker;
 window.__signalWorkerProbe = { messages: 0, terminated: 0 };
+const stagedWorkers = new WeakSet();
 window.Worker = class extends NativeWorker {
   constructor(...args) {
     super(...args);
+    if (args[1]?.type !== 'classic') return;
+    stagedWorkers.add(this);
     this.addEventListener('message', (event) => {
       if (event.isTrusted) window.__signalWorkerProbe.messages++;
     }, true);
   }
   terminate() {
-    window.__signalWorkerProbe.terminated++;
+    if (stagedWorkers.has(this)) window.__signalWorkerProbe.terminated++;
     super.terminate();
   }
 };`

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { GlassButton } from '../../components/glass';
+import { awakeInterval } from '../../lib/awake';
 import type { PublishedCapability, PublishedRelease } from '../../features/editor/api';
 import { getOptionalPublished } from '../../features/editor/api';
 
@@ -62,13 +63,13 @@ export function UpdateIndicator({
       if (initialRef.current) apply(initialRef.current);
       else run();
     }
-    const interval = setInterval(run, 60_000);
+    const stop = awakeInterval(run, 60_000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') run();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      clearInterval(interval);
+      stop();
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [onError, poll, apply]);

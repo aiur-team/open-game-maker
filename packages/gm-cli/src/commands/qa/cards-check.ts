@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import {
   cardFailures,
@@ -41,18 +41,15 @@ export const command: GmCommand = {
     if (!(holdMs > 0 && loadMs > 0))
       throw new UsageError('--hold and --load must be positive', 'gm help qa cards-check');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
-    const api = readEnvFile(join(envDir, 'api.env'));
     // The QA session cookie goes only to the configured app.
-    if (!matchesConfiguredOrigin(app, api.OGM_APP_ORIGIN))
-      throw new UsageError('--app must match OGM_APP_ORIGIN in api.env', 'gm help qa cards-check');
+    if (!matchesConfiguredOrigin(app, qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir })))
+      throw new UsageError('--app must match the QA app origin (the tailnet preview)', 'gm help qa cards-check');
     const qa = readEnvFile(join(envDir, 'qa.env'));
     if (!(qa.OGM_QA_SESSION_COOKIE_NAME && qa.OGM_QA_SESSION_COOKIE)) {
       ctx.err(`qa cards-check: missing the QA session in ${envDir}/qa.env; run ops/bin/ogm-qa-session`);
       return EXIT.failed;
     }
-    /* Without a file, the cards are the QA account's own list, as the app serves it: its card art comes through its
-     * own draft grants (/d/). The internal QA route's cards point at /g/, which the
-     * grant-only games host refuses, so every card with art failed (2026-11-29) while Kevin's covers showed. */
+    /* Without a file, use the QA account's own list with authenticated app-origin card media. */
     let body: string;
     if (args[0]) body = readFileSync(resolve(ctx.cwd, args[0]), 'utf8');
     else {

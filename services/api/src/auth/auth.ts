@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import { bearer, magicLink } from 'better-auth/plugins';
+import { bearer } from 'better-auth/plugins';
 import { eq } from 'drizzle-orm';
 
 import { schema, type Db } from '@ogm/db';
@@ -13,9 +12,12 @@ import { normalizeEmail } from './access.js';
 import type { AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
-import { recordAgentProof } from './agent-proof.js';
+import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins, MAGIC_LINK_TTL_SEC } from './magic-link.js';
+import { AGENT_PROOF_PATHS, recordAgentProof } from './agent-proof.js';
+import { appPasskey } from './app-passkey.js';
+import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
 
-export const MAGIC_LINK_TTL_SEC = 15 * 60;
+export { MAGIC_LINK_TTL_SEC };
 export const MAGIC_LINK_RESPONSE = {
   status: true,
   message: 'If this address can sign in, a link is on its way',
@@ -46,7 +48,7 @@ export interface Auth {
   api: {
     getSession(input: { headers: Headers }): Promise<{
       user: { id: string; name: string; email: string; emailVerified?: boolean };
-      session: { id: string };
+      session: { id: string; createdAt: Date };
     } | null>;
   };
   // The QA account (#859) is created and signed in on the host, with no mail round trip.
@@ -58,7 +60,7 @@ export interface Auth {
         user: { email: string; name: string; emailVerified: boolean },
         source: { method: string },
       ): Promise<{ id: string }>;
-      createSession(userId: string): Promise<{ token: string; expiresAt: Date } | null>;
+      createSession(userId: string): Promise<{ id: string; token: string; expiresAt: Date } | null>;
     };
   }>;
 }
@@ -93,8 +95,7 @@ export function createAuth(deps: {
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
       : {};
-
-  return betterAuth({
+  const auth = betterAuth({
     appName: 'Open Game Maker',
     baseURL: appOrigin,
     basePath: '/auth',
@@ -111,35 +112,15 @@ export function createAuth(deps: {
       },
     }),
     emailAndPassword: { enabled: false },
+    disabledPaths: DISABLED_EMAIL_OTP_PATHS,
     user: {
       additionalFields: { nameSetupRequired: { type: 'boolean', required: false, input: false, defaultValue: true } },
     },
     session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
     socialProviders: google,
     plugins: [
-      magicLink({
-        expiresIn: MAGIC_LINK_TTL_SEC,
-        sendMagicLink: async ({ email, url, token }, ctx) => {
-          // A link asked for on a preview opens on that preview, so its session cookie lands where it was asked for.
-          const origin = ctx?.headers?.get('origin');
-          const { pathname, search } = new URL(url);
-          const link = origin && previewOrigins.includes(origin) ? new URL(`${pathname}${search}`, origin).href : url;
-          try {
-            await mail.send({
-              to: email,
-              subject: 'Your Open Game Maker sign-in link',
-              text: `Open this link to sign in (it works once, for 15 minutes):\n\n${link}\n`,
-            });
-          } catch {
-            db.delete(schema.verification)
-              .where(eq(schema.verification.identifier, `magic-link:${token}`))
-              .run();
-            log({ event: 'auth-magic-link-mail-failed', level: 'error' });
-            return;
-          }
-        },
-      }),
-      passkey({ rpID: new URL(appOrigin).hostname, rpName: 'Open Game Maker', origin: appOrigin }),
+      ...emailSignInPlugins({ db, mail, previewOrigins, log }),
+      appPasskey(appOrigin, previewOrigins),
       bearer(),
     ],
     hooks: {
@@ -149,7 +130,21 @@ export function createAuth(deps: {
           if (!magicLinkPerIp(clientIp(ctx.headers ?? new Headers())) || !magicLinkPerEmail(email)) {
             throw new APIError('TOO_MANY_REQUESTS', { message: 'too many sign-in links', code: 'RATE_LIMITED' });
           }
+          // QA accounts sign in only through the host's internal endpoint.
+          if (refusedQaSignIn(db, log, email, 'magic_link')) {
+            return ctx.json(MAGIC_LINK_RESPONSE);
+          }
           if (!isAllowed(email)) return ctx.json(MAGIC_LINK_RESPONSE);
+        }
+        if (ctx.path === '/sign-out') {
+          const expectedSessionId = ctx.headers?.get('x-ogm-expected-session-id');
+          if (expectedSessionId) {
+            // Read the same cookie as Better Auth's sign-out route. A revoked session can be signed out again.
+            const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+            const session = token && (await ctx.context.internalAdapter.findSession(token));
+            if (session && session.session.id !== expectedSessionId)
+              throw new APIError('CONFLICT', { code: 'SESSION_CHANGED', message: 'The signed-in session changed' });
+          }
         }
         // Signing in with a passkey has no session yet: only registration and passkey management need one.
         // The session-create hook below still refuses a passkey sign-in for an address off the allow-list.
@@ -175,16 +170,18 @@ export function createAuth(deps: {
       },
       session: {
         create: {
-          before: async (session) => {
+          before: async (session, context) => {
             const user = db
               .select({ email: schema.user.email })
               .from(schema.user)
               .where(eq(schema.user.id, session.userId))
               .get();
             if (!user || !isAllowed(user.email)) throw signInNotAllowed();
+            // Every sign-in route has a request path; the internal mint has none.
+            if (context?.path && refusedQaSignIn(db, log, user.email, context.path)) throw signInNotAllowed();
           },
           after: async (session, ctx) => {
-            if (ctx?.path === '/magic-link/verify' || ctx?.path === '/passkey/verify-authentication') {
+            if (AGENT_PROOF_PATHS.has(ctx?.path ?? '')) {
               recordAgentProof(db, session.id, session.userId);
             }
           },
@@ -198,4 +195,6 @@ export function createAuth(deps: {
     // Better Auth interpolates request values into messages, so only retain the stable severity.
     logger: createAuthLogger(log),
   });
+
+  return guardQaSessions(db, auth);
 }

@@ -6,6 +6,7 @@ import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 import { buildUrl, outDir, outFlag, readJourneyFlag, urlFlag, withBrowser } from '../../qa.js';
+import { hostedBuild } from '../../qa-hosted.js';
 
 const LINKS = ['clean', 'bad'] as const;
 /** The local run is gm-verify's multi-client scenario; it seats four unless `--clients` says otherwise. */
@@ -46,16 +47,16 @@ export const command: GmCommand = {
   name: 'qa room',
   summary: 'play one room with 2-4 phone and desktop clients: seats, synced countdown, moves, drop and rejoin',
   usage:
-    '--url <build> --journey <room.json> [--clients 2-4] [--out shots/qa] | --local [--link clean|bad] [--clients 2-4]' +
+    '--url <build> --journey <room.json> --storage-states <paths> [--clients 2-4] [--out shots/qa] | --local [--link clean|bad] [--clients 2-4]' +
     ' [--seed <n>] [--start <name>]',
   example:
-    'qa room --url https://<games-host>:10000/g/<game>/<build>/ --journey qa/journeys/online-2p.json --clients 2',
+    'qa room --url https://<games-host>:10000/g/<game>/<build>/ --journey qa/journeys/online-2p.json --clients 2 --storage-states <host-state>,<guest-state>',
   flags: {
     ...urlFlag,
     ...outFlag,
     journey: { type: 'string', help: 'a room journey JSON file' },
     clients: { type: 'number', help: 'how many clients, 2-4 (default 2; --local defaults to 4)' },
-    'storage-states': { type: 'string', help: 'comma-separated Playwright storage-state paths, one per client' },
+    'storage-states': { type: 'string', help: 'hosted rooms: one storage-state path per distinct authorized user' },
     local: { type: 'boolean', default: false, help: "this game's local build on the seeded network simulator" },
     link: { type: 'string', default: 'bad', help: 'with --local: clean, or bad (seeded latency, loss and a drop)' },
     seed: { type: 'string', help: "with --local: the link profile's seed" },
@@ -120,11 +121,15 @@ export const command: GmCommand = {
     if (storageStates && (storageStates.length !== clients || storageStates.some((path) => !path)))
       throw new UsageError('provide one storage state per client', 'gm help qa room');
     const resolvedStates = storageStates?.map((path) => resolve(ctx.cwd, path));
+    const app = hostedBuild(ctx, url, true);
+    if ((app && !resolvedStates) || (resolvedStates && new Set(resolvedStates).size !== clients))
+      throw new UsageError('provide a distinct authorized storage state per client', 'gm help qa room');
     const result = await withBrowser(ctx, (browser) =>
-      qaRoom(browser, url, journey, {
+      qaRoom(browser, app?.url ?? url, journey, {
         outDir: dir,
         clients,
         ...(resolvedStates ? { storageStates: resolvedStates } : {}),
+        ...(app ? { frameSelection: { expectedBuildUrl: url, allowLegacy: app.requireAuthenticated !== true } } : {}),
       }),
     );
     const shown = `${relative(ctx.cwd, dir) || '.'}/${journey.name}`;

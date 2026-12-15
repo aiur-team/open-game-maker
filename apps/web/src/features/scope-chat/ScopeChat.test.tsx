@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-control';
 import { MemoryRouter } from 'react-router';
-
 import type { AgreedScope, MemberAllowanceExceeded } from '@ogm/contracts';
 
 const mocks = vi.hoisted(() => ({
@@ -99,7 +99,7 @@ describe('ScopeChat offers', () => {
     );
     expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/signin?next=%2F&reauth=1');
   });
-  it('submits Finish only once when activated twice before React rerenders', async () => {
+  it('submits the plan only once when activated twice before React rerenders', async () => {
     const retain = vi.fn();
     mocks.scopeSession.mockReturnValue({
       sessionId: 's_1',
@@ -138,8 +138,8 @@ describe('ScopeChat offers', () => {
       </QueryClientProvider>,
     );
 
-    const finish = screen.getByRole('button', { name: 'Finish' });
-    expect(finish).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+    const finish = screen.getByRole('button', { name: 'Make the plan' });
+    expect(finish).toHaveClass('ogm-glass-button', 'ogm-tone-create', 'ogm-block');
     act(() => {
       fireEvent.click(finish);
       fireEvent.click(finish);
@@ -149,7 +149,7 @@ describe('ScopeChat offers', () => {
     await waitFor(() => expect(retain).toHaveBeenCalledTimes(1));
   });
 
-  it('leaves a failed Finish eligible for draft cleanup when the creator leaves', async () => {
+  it('leaves a failed plan eligible for draft cleanup when the creator leaves', async () => {
     const retain = vi.fn();
     mocks.scopeSession.mockReturnValue({
       sessionId: 's_1',
@@ -183,7 +183,7 @@ describe('ScopeChat offers', () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make the plan' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The build could not be started. Try again.');
     view.unmount();
 
@@ -223,7 +223,7 @@ describe('ScopeChat offers', () => {
       .mockResolvedValueOnce({ kind: 'accepted', jobId: 'j_1' });
     renderChat();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make the plan' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Queue for the reset' }));
 
     await waitFor(() => expect(mocks.admit).toHaveBeenCalledTimes(2));
@@ -243,13 +243,13 @@ describe('ScopeChat offers', () => {
     });
     renderChat();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make the plan' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Ask an admin' }));
 
     expect(await screen.findByText(/remain/)).toBeVisible();
     expect(mocks.api).toHaveBeenCalledWith('/budget/status');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Make the plan' })).toBeDisabled();
   });
 
   it('shows the refusal options again when an admin retry is refused', async () => {
@@ -264,7 +264,7 @@ describe('ScopeChat offers', () => {
     });
     renderChat();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make the plan' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Ask an admin' }));
     await screen.findByText(/remain/);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -291,7 +291,7 @@ describe('ScopeChat offers', () => {
     });
     renderChat();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make the plan' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Ask an admin' }));
     await screen.findByText(/remain/);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -323,7 +323,7 @@ describe('ScopeChat offers', () => {
     expect(element).not.toBeNull();
     expect(element).toHaveProperty('scope.conversation', '/api/v1/jobs/j_1/chat/messages');
     expect(element).toHaveProperty('scope.tickets', []);
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Make the plan' })).toBeVisible();
   });
 
   it('sends scope chat text through the aiur composer to the scope session', async () => {
@@ -347,12 +347,105 @@ describe('ScopeChat offers', () => {
     const { container } = renderChat();
     const composer = container.querySelector('aiur-composer') as AiurComposerElement;
     await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
-    expect(composer.shadowRoot?.querySelector('textarea')).toHaveAttribute('placeholder', 'Message the builder');
+    expect(composer.shadowRoot?.querySelector('textarea')).toHaveAttribute('placeholder', 'Type or talk');
     composer.value = 'Add a moonlit market';
     await composer.send();
 
     expect(send).toHaveBeenCalledWith('Add a moonlit market', undefined);
     getElement.mockRestore();
+  });
+
+  it('answers a linked choice through the draft command route and keeps it retryable after a failure', async () => {
+    vi.spyOn(customElements, 'get').mockImplementation((name) =>
+      name === AIUR_CONVERSATION_TAG ? undefined : CustomElementRegistry.prototype.get.call(customElements, name),
+    );
+    const jobId = 'draft:d_1';
+    const question = 'Is the fighting real-time or turn-based?';
+    const openSession = {
+      sessionId: 'd_1',
+      jobId,
+      turns: [
+        { id: 'm_1', who: 'you', text: 'Fight goblins at night.' },
+        {
+          id: 'm_2',
+          who: 'builder',
+          text: question,
+          quickReply: {
+            jobId,
+            command: {
+              decision_id: 'd_2',
+              version: 2,
+              question,
+              options: [
+                { id: 'real-time', label: 'Real-time' },
+                { id: 'turn-based', label: 'Turn-based' },
+              ],
+              status: 'open',
+            },
+          },
+        },
+      ],
+      status: 'open',
+      send: vi.fn(),
+      confirmQuickReply: vi.fn(),
+    };
+    mocks.scopeSession.mockReturnValue(openSession);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container, rerender } = render(chat(queryClient, 'new-draft'));
+    expect(screen.getByText(question)).toBeVisible();
+    expect(container.querySelector('aiur-composer')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Turn-based' })).not.toBeInTheDocument();
+
+    mocks.scopeSession.mockReturnValue({
+      ...openSession,
+      turns: openSession.turns.map((turn) =>
+        turn.quickReply
+          ? { ...turn, quickReply: { ...turn.quickReply, command: { ...turn.quickReply.command, decision_id: '' } } }
+          : turn,
+      ),
+    });
+    rerender(chat(queryClient, 'new-draft', true));
+    expect(screen.queryByRole('button', { name: 'Turn-based' })).not.toBeInTheDocument();
+
+    const log = screen.getByRole('log');
+    Object.defineProperty(log, 'scrollHeight', { value: 500 });
+    mocks.api.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(undefined);
+    mocks.scopeSession.mockReturnValue(openSession);
+    rerender(chat(queryClient, 'new-draft', true));
+    expect(log.scrollTop).toBe(500);
+
+    expect(screen.getByText('Fight goblins at night.')).toHaveClass('ogm-message-self');
+    const group = screen.getByRole('group', { name: question });
+    const option = screen.getByRole('button', { name: 'Turn-based' });
+    expect(group).toContainElement(option);
+    fireEvent.click(option);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your answer could not be sent.');
+    expect(option).toBeEnabled();
+
+    fireEvent.click(option);
+    await waitFor(() => expect(openSession.confirmQuickReply).toHaveBeenCalledWith(jobId, 'm_2', 'turn-based'));
+    mocks.scopeSession.mockReturnValue({
+      ...openSession,
+      turns: openSession.turns.map((turn) =>
+        turn.quickReply
+          ? {
+              ...turn,
+              quickReply: {
+                ...turn.quickReply,
+                command: { ...turn.quickReply.command, status: 'answered', option_id: 'turn-based' },
+              },
+            }
+          : turn,
+      ),
+    });
+    rerender(chat(queryClient, 'new-draft', true));
+    expect(await screen.findByText('Turn-based', { selector: '.ogm-message-self' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Turn-based' })).not.toBeInTheDocument();
+    expect(mocks.api).toHaveBeenCalledWith('/jobs/draft%3Ad_1/commands/m_2/answer', {
+      method: 'POST',
+      json: { option_id: 'turn-based', expected_version: 2 },
+      reauthenticate: true,
+    });
   });
 
   // Kevin never saw an input while the builder was connecting (2026-12-10). The bar is there from the first moment.
@@ -430,7 +523,7 @@ describe('ScopeChat offers', () => {
     await waitFor(() =>
       expect(composer.shadowRoot?.querySelector<HTMLButtonElement>('[part="mic"]')?.hidden).toBe(false),
     );
-    expect(screen.queryByRole('button', { name: /read replies aloud/i })).toBeNull();
+    expectNoStandingSoundControl();
     // Switching to two-way voice before the builder joins says so instead of hiding the switch.
     const voice = composer.adapters.voice;
     expect(voice).toBeDefined();
@@ -483,12 +576,13 @@ function renderChat(gameId = 'g_1') {
   return render(chat(queryClient, gameId));
 }
 
-function chat(queryClient: QueryClient, gameId = 'g_1') {
+function chat(queryClient: QueryClient, gameId = 'g_1', canAnswerCommands = false) {
   return (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <ScopeChat
           gameId={gameId}
+          canAnswerCommands={canAnswerCommands}
           choices={{
             genre: 'Adventure',
             vibe: 'Cozy',

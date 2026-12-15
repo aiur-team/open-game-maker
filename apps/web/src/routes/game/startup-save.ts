@@ -29,6 +29,7 @@ export function saveOptions(
   awayHold?: { current: boolean },
   onRestoreError?: (error: unknown) => void,
   playerSaves?: PlayerSaves,
+  expectedUserId?: string,
 ) {
   return {
     startupRestore: async (manifest: GameManifest) => {
@@ -60,7 +61,9 @@ export function saveOptions(
             };
       let result;
       try {
-        result = playerSaves ? await playerSaves.cloudList(query) : await getOptionalSaves(gameId, query);
+        result = playerSaves
+          ? await playerSaves.cloudList(query)
+          : await getOptionalSaves(gameId, query, expectedUserId);
       } catch (error) {
         if (!local || (error instanceof ApiError && error.status < 500)) throw error;
         return useLocal();
@@ -72,7 +75,9 @@ export function saveOptions(
         return undefined;
       }
       if (!saveSlotLoadable(slot)) throw new Error('save incompatible');
-      const save = playerSaves ? await playerSaves.read(gameId, 'auto') : await getSave(gameId, 'auto');
+      const save = playerSaves
+        ? await playerSaves.read(gameId, 'auto')
+        : await getSave(gameId, 'auto', undefined, expectedUserId);
       if (!playerSaves) await assertImportedSaveCompatible(save, manifest);
       return room.current === undefined ? save : undefined;
     },

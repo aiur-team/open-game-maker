@@ -17,8 +17,7 @@
   .review-screen-step,
   .review-screen-voice,
   .review-deck-thumb,
-  .review-deck-undo,
-  .review-deck-replay
+  .review-deck-undo
 ):where(:not([hidden])) {
   display: grid;
   place-content: center;
@@ -51,4 +50,10 @@
 :where(button[aria-label], a[aria-label]) > :where(.icon) > :where(svg) {
   display: block;
   margin-inline: auto;
+}
+
+.ogm-glass-button.ogm-tone-danger.ogm-retain-danger:disabled,
+.ogm-glass-button.ogm-tone-danger.ogm-retain-danger[aria-disabled='true'] {
+  opacity: 0.75;
+  filter: none;
 }

@@ -59,7 +59,6 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes('/artifacts/grant')) return Response.json({ grant: 'grant' });
       // The deck loads and saves its vote drafts beside the game's design (#631).
       if (url.includes('/review-drafts')) {
         return new Response(JSON.stringify({ drafts: [] }), { headers: { 'content-type': 'application/json' } });
@@ -127,7 +126,7 @@ describe('playable review cards', () => {
     expect(mounts[0]!.pause).not.toHaveBeenCalled();
     await advance(100);
     expect(mounts[0]!.pause).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Play Slow again' })).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
+    expect(screen.getByRole('button', { name: 'Play' })).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
 
     // Judging moves on, and the next option's slice starts on its own with its lead-in move.
     fireEvent.click(screen.getByRole('button', { name: 'Like' }));
@@ -135,7 +134,7 @@ describe('playable review cards', () => {
     expect(mounts[0]!.disposed).toBe(true);
     expect(mounts.at(-1)!.options.params).toEqual({ scenario: 'sandbox', speed: 'medium', lead_in: 'one-chain' });
     // The new card plays: the last card's pause and "play again" do not carry over to it.
-    expect(screen.queryByRole('button', { name: 'Play Medium again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Compare every option' })).toBeNull();
   });
 
@@ -174,13 +173,13 @@ describe('playable review cards', () => {
     ready(0);
     await advance(8_000);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play Slow again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     await advance(0);
 
     expect(mounts[0]!.disposed).toBe(true);
     expect(mounts).toHaveLength(2);
     expect(mounts[1]!.options.params).toEqual({ scenario: 'sandbox', speed: 'slow' });
-    expect(screen.queryByRole('button', { name: 'Play Slow again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
   });
 
   it('compares every option in turn, each for its own seconds, naming the one on screen', async () => {
@@ -209,8 +208,12 @@ describe('playable review cards', () => {
     ready(mounts.length - 1);
     await advance(4_000);
     expect(mounts.at(-1)!.pause).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Play Slow again' })).toBeTruthy();
     // Comparing is a look, not a verdict: the deck is still on its first card.
     expect(screen.getByText('1 of 3')).toBeTruthy();
+    const replay = screen.getByRole('button', { name: 'Play' });
+    expect(replay).toHaveAccessibleDescription('Slow');
+    fireEvent.click(replay);
+    await advance(0);
+    expect(mounts.at(-1)!.options.params).toMatchObject({ speed: 'slow' });
   });
 });

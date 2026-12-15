@@ -73,6 +73,14 @@ describe('review deck drafts', () => {
     expect(await list(ids.owner)).toEqual([{ key: KEY, deck: twoVotes, updated_at: expect.any(String) }]);
   });
 
+  it('stores a picture choice without changing the existing votes', async () => {
+    const { put, list } = await setup();
+    const draft = { ...twoVotes, picture: 'mo', note: 'Keep the torch readable', reReview: true };
+
+    expect((await put(ids.owner, draft)).status).toBe(204);
+    expect(await list(ids.owner)).toEqual([{ key: KEY, deck: draft, updated_at: expect.any(String) }]);
+  });
+
   it('keeps each creator’s votes their own', async () => {
     const { deps } = await setup();
 

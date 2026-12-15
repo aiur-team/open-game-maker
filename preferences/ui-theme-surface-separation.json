@@ -1,0 +1,16 @@
+{
+  "id": "ui-theme-surface-separation",
+  "date": "2026-12-11",
+  "quote": "orange on orange is a little hard, we just need to be minful on light mode that background colors will interfere more with foreground. we could solve this with slight soubtle borders and/or shadows",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2489#issuecomment-7636919332",
+  "scope": "role:ui",
+  "topic": "ui-theme-surface-separation",
+  "value": "subtle-light-keylines-and-shadows",
+  "owner_ticket": 2489,
+  "compatible_with": ["ui-theme-backgrounds", "ui-theme-background-motion"],
+  "check": {
+    "kind": "review-only",
+    "reason": "Token tests sample contrast. A reviewer must inspect the rendered edges where similarly tinted content and moving backgrounds meet."
+  },
+  "status": "active"
+}

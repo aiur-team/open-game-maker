@@ -172,7 +172,9 @@ describe('JS-loop runtime', () => {
     await second.loaded;
     second.dispose();
   });
+});
 
+describe('JS-loop runtime', () => {
   it('holds on a failed restore/provider and disposes a provider arriving after teardown', async () => {
     const { host } = hostFixture({
       kind: 'pending',
@@ -243,7 +245,9 @@ describe('JS-loop runtime', () => {
     ]);
     expect(input.getGamepads()).toEqual([]);
   });
+});
 
+describe('JS-loop runtime', () => {
   it('keeps audio at zero until user activation and follows host volume, mute and pause', async () => {
     const activation = { isActive: false };
     vi.stubGlobal('navigator', { userActivation: activation });

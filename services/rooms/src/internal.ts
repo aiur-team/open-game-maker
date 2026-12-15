@@ -6,7 +6,7 @@ import { healthResponse } from '@ogm/health';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import { type GameRoom, roomCount } from './game-room.js';
+import { type GameRoom, revokeDevice, roomCount } from './game-room.js';
 import { droppedSnapshot } from './metrics.js';
 
 const createRoomBody = z
@@ -15,6 +15,7 @@ const createRoomBody = z
     branchId: z.string().min(1),
     buildId: z.string().min(1),
     ownerId: z.string().min(1),
+    initialPhase: z.enum(['playing', 'editing']).optional(),
     maxPlayers: z.number().int().optional(),
     /* Protocol 2 room options (#497 §4.7). All optional: a v1 create is byte-identical to today's. */
     protocol: z.union([z.literal(1), z.literal(2)]).optional(),
@@ -84,6 +85,11 @@ export function createInternalApp(options: InternalAppOptions): Hono {
     }
   });
 
+  app.post('/internal/devices/:deviceId/revoke', (context) => {
+    revokeDevice(context.req.param('deviceId'));
+    return context.body(null, 204);
+  });
+
   app.get('/internal/rooms/:roomId/options', async (context) => {
     try {
       const result = await matchMaker.remoteRoomCall<GameRoom, 'optionsForReuse'>(
@@ -91,7 +97,7 @@ export function createInternalApp(options: InternalAppOptions): Hono {
         'optionsForReuse',
         [],
       );
-      return context.json(result);
+      return result === null ? context.body(null, 404) : context.json(result);
     } catch {
       return context.body(null, 404);
     }

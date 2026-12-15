@@ -2,13 +2,18 @@ import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
 import { HostBridge } from './bridge.js';
 import { createGameFrame, type GameFrameOptions } from './frame.js';
+import { profileById } from './input-profile.js';
 
 afterEach(() => {
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
 
-function externalFrame(axes: number[], pressed: number[], inputMapping?: GameFrameOptions['inputMapping']) {
+function externalFrame(
+  axes: number[],
+  pressed: number[],
+  options: Partial<Pick<GameFrameOptions, 'capabilities' | 'inputMapping' | 'inputProfile' | 'onSystemButton'>> = {},
+) {
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   vi.stubGlobal('navigator', {
     ...navigator,
@@ -42,7 +47,7 @@ function externalFrame(axes: number[], pressed: number[], inputMapping?: GameFra
     playerIndex: 0,
     capabilities: [],
     role: () => 'owner',
-    ...(inputMapping ? { inputMapping } : {}),
+    ...options,
   });
   onTestFinished(() => frame.dispose());
   const ready = on.mock.calls.find(([type]) => type === 'ready')?.[1] as (payload: unknown) => void;
@@ -59,7 +64,7 @@ function externalFrame(axes: number[], pressed: number[], inputMapping?: GameFra
 
 it('ignores external controller overrides incompatible with the declared action kind', () => {
   const { frame, send, ready } = externalFrame([0.3, -0.7, 0.4, 0], [0, 1, 12], {
-    gamepad: { fire: 'leftStick', aim: 'south', pitch: 'dpad', yaw: 'rightStick' },
+    inputMapping: { gamepad: { fire: 'faceDiamond', aim: 'faceDiamond', pitch: 'dpad', yaw: 'rightStick' } },
   });
   ready({
     actions: { fire: 'button', aim: 'stick', pitch: 'axis', yaw: 'axis', toString: 'button' },
@@ -72,7 +77,58 @@ it('ignores external controller overrides incompatible with the declared action 
 
   expect(send).toHaveBeenLastCalledWith(
     'input.frame',
-    expect.objectContaining({ actions: { fire: true, aim: { x: 0, y: -1 }, pitch: -0.7, yaw: 0.4, toString: true } }),
+    expect.objectContaining({
+      actions: { fire: true, aim: { x: Math.SQRT1_2, y: Math.SQRT1_2 }, pitch: -0.7, yaw: 0.4, toString: true },
+    }),
+  );
+});
+
+it('routes external Start to host pause and leaves an explicitly mapped stick independent of the D-pad', () => {
+  const onSystemButton = vi.fn();
+  const pressed = [9, 12, 0];
+  const { frame, send, ready } = externalFrame([0.3, 0, 0, 0], pressed, {
+    capabilities: ['host.pause', 'host.menuResume'],
+    inputMapping: { gamepad: { jump: 'menu' } },
+    inputProfile: profileById('miyoo-mini-flip')!,
+    onSystemButton,
+  });
+  ready({
+    actions: { move: 'stick', jump: 'button', start: 'button' },
+    externalPauseAction: 'start',
+    externalGamepadMappings: { gameplay: { move: 'leftStick', jump: 'a' } },
+  });
+
+  frame.gamepads.poll(10);
+  frame.gamepads.poll(20);
+
+  expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 3, button: 'start' });
+  expect(send).toHaveBeenLastCalledWith(
+    'input.frame',
+    expect.objectContaining({ actions: { move: { x: 0.3, y: 0 }, jump: true } }),
+  );
+  pressed[0] = 16;
+  frame.gamepads.poll(30);
+  expect(onSystemButton).toHaveBeenCalledTimes(2);
+  expect(onSystemButton).toHaveBeenLastCalledWith('pause', { deviceIndex: 3, button: 'menu' });
+});
+
+it('forwards external Start through a named layout when the system callback only handles Back', () => {
+  const onSystemButton = vi.fn();
+  const { frame, send, ready } = externalFrame([], [8, 9], { onSystemButton });
+  ready({
+    actions: { go: 'button', start: 'button' },
+    externalPauseAction: 'start',
+    controls: {
+      gameplay: { layout: 'tap', buttons: [{ action: 'go', icon: 'confirm', label: 'Go', behavior: 'tap' }] },
+    },
+  });
+
+  frame.gamepads.poll(10);
+
+  expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('back', { deviceIndex: 3, button: 'select' });
+  expect(send).toHaveBeenLastCalledWith(
+    'input.frame',
+    expect.objectContaining({ actions: { go: false, start: true } }),
   );
 });
 

@@ -18,6 +18,7 @@
     "./vocabulary": "./dist/vocabulary.js",
     "./bridge": "./dist/bridge.js",
     "./game": "./dist/game.js",
+    "./owned-data": "./dist/owned-data.js",
     "./game-source": "./dist/game-source.js",
     "./input": "./dist/input.js",
     "./host-buttons": "./dist/host-buttons.js",
@@ -31,7 +32,13 @@
     },
     "./schemas/*": "./schemas/*",
     "./fixtures/*": "./fixtures/*",
-    "./scenery": "./dist/scenery.js"
+    "./scenery": "./dist/scenery.js",
+    "./index": null,
+    "./binary": null,
+    "./*.generated": null,
+    "./bin/*": null,
+    "./internal/*": null,
+    "./*": "./dist/*.js"
   },
   "bin": {
     "validate-cards": "bin/validate-cards.mjs"

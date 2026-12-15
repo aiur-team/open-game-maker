@@ -384,7 +384,7 @@
   position: fixed;
   z-index: 20;
   right: max(16px, calc(var(--safe-r) + 16px));
-  bottom: max(24px, calc(var(--safe-b) + 16px));
+  bottom: max(24px, calc(var(--safe-b) + 16px), var(--executor-chat-clearance, 0px));
   transition: transform 0.5s var(--games-ease);
 }
 

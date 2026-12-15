@@ -88,7 +88,9 @@ describe('imported save bundles', () => {
       }),
     ).rejects.toThrow();
   });
+});
 
+describe('imported save bundles', () => {
   it('checks compatibility metadata and the full decoded-size limit', async () => {
     const encoded = await packImportedSave({
       saveSchemaVersion: 1,

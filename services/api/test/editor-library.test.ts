@@ -1,15 +1,27 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import sharp from 'sharp';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CARD_INDEX_VERSION } from '@ogm/asset-cards';
+import { buildIndex, cardFiles, INDEX_PATH, loadIndex, readIndexJson, writeIndex } from '@ogm/asset-cards';
+import { ID_INDEX_PATH } from '@ogm/asset-cards/id-lookup';
 import { schema } from '@ogm/db';
 
 import { createApp } from '../src/app/app.js';
 import { editorLibraryRoutes, prefix } from '../src/editor-library/routes.js';
 import { asUser, installUsers, makeDeps, type TestUser } from './helpers.js';
+
+vi.mock('@ogm/asset-cards', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@ogm/asset-cards')>();
+  return {
+    ...actual,
+    cardFiles: vi.fn(actual.cardFiles),
+    loadIndex: vi.fn(actual.loadIndex),
+    readIndexJson: vi.fn(actual.readIndexJson),
+  };
+});
 
 const roots: string[] = [];
 afterEach(() => {
@@ -47,19 +59,54 @@ function card(id: string, title: string, extra: Record<string, unknown> = {}) {
     kind: 'sprite',
     subkind: 'tile',
     collection: id.replace(/\/.*@/, '@'),
-    describe: {},
     provenance: {},
-    resolved: {
-      license: 'LicenseRef-test',
-      rights: { uses: ['in-game'], audience: 'private', redistribution: 'in-build' },
-      provenance: {},
-      set: 'iso-set',
-    },
+    image: { width_px: 1, height_px: 1, has_alpha: true },
+    sprite: { drawn_view: 'iso' },
+    source: { files: [{ path: 'piece.png', sha256: `sha256:${'a'.repeat(64)}`, bytes: 1, format: 'png' }] },
+    previews: { thumb: 'private/previews/fence.webp' },
     ...extra,
   };
 }
 
-function fixture() {
+function collection(pack: string, title: string, set?: string) {
+  const rights = { uses: ['in-game'], audience: 'public', redistribution: 'free' };
+  return {
+    schema: 'ogm.asset-card/1.0',
+    vocab: '2026-10-27',
+    id: `t1:${pack}@1`,
+    card_type: 'collection',
+    status: 'measured',
+    title,
+    license: 'CC0-1.0',
+    rights: {
+      ...rights,
+      basis: [
+        {
+          ...rights,
+          type: 'license',
+          license: 'CC0-1.0',
+          ref: 'LICENSE',
+          set_by: { role: 'intake-code' },
+          confirmed_by: 'fixture',
+          date: '2026-11-01',
+        },
+      ],
+    },
+    provenance: {},
+    ...(set ? { describe: { set } } : {}),
+    collection_info: { vendor: 'fixture', version: '1', origin: 'agent-made', counts: { sprite: 1 } },
+  };
+}
+
+const fenceId = 't1:rural/tiles/fence-a1@1';
+
+async function publish(assets: string) {
+  const index = await buildIndex(assets);
+  expect(index.errors).toEqual([]);
+  await writeIndex(assets, index);
+}
+
+async function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'ogm-editor-library-'));
   roots.push(root);
   const checkout = join(root, 'checkout');
@@ -71,48 +118,30 @@ function fixture() {
     JSON.stringify({ version: 1, family: 'pixel-art', pov: 'iso', assets: [lockEntry('t1:farm/props/crate@1')] }),
   );
   const assets = join(root, 'assets');
-  mkdirSync(join(assets, 'index'), { recursive: true });
   mkdirSync(join(assets, 'private', 'previews'), { recursive: true });
   writeFileSync(join(assets, 'private', 'previews', 'fence.webp'), THUMB);
   writeFileSync(join(root, 'secret.webp'), new Uint8Array([1]));
   symlinkSync(join(root, 'secret.webp'), join(assets, 'private', 'previews', 'escape.webp'));
-  writeFileSync(
-    join(assets, 'index', 'cards.index.json'),
-    JSON.stringify({
-      version: CARD_INDEX_VERSION,
-      soundSets: [],
-      built: '2026-11-23T00:00:00Z',
-      vocab: '2026-10-27',
-      collections: {},
-      errors: [],
-      inputs: [],
-      cards: [
-        card('t1:rural/tiles/fence-a1@1', 'Fence A1', { previews: { thumb: 'private/previews/fence.webp' } }),
-        card('t1:rural/tiles/escape@1', 'Wall Z1', { previews: { thumb: 'private/previews/escape.webp' } }),
-        card('t1:rural/tiles/tree-z1@1', 'Tree Z1', {
-          previews: { thumb: 'private/previews/fence.webp' },
-          generation: { method: 'ai' },
-        }),
-        card('t1:farm/props/crate@1', 'Crate', {
-          previews: { thumb: 'private/previews/fence.webp' },
-          resolved: {
-            license: 'x',
-            rights: { uses: ['in-game'], audience: 'private', redistribution: 'in-build' },
-            provenance: {},
-          },
-        }),
-        card('t1:other/tiles/tree@1', 'Tree A1', {
-          previews: { thumb: 'private/previews/fence.webp' },
-          resolved: {
-            license: 'x',
-            rights: { uses: ['in-game'], audience: 'private', redistribution: 'in-build' },
-            provenance: {},
-            set: 'other-set',
-          },
-        }),
-      ],
-    }),
-  );
+  for (const [pack, title, set] of [
+    ['rural', '2D HD Rural Tileset v1', 'iso-set'],
+    ['farm', 'Farm Décor'],
+    ['other', 'Other', 'other-set'],
+  ] as const) {
+    const dir = join(assets, 'packs', pack);
+    mkdirSync(join(dir, 'cards'), { recursive: true });
+    writeFileSync(join(dir, 'collection.card.json'), JSON.stringify(collection(pack, title, set)));
+  }
+  for (const asset of [
+    card(fenceId, 'Fence A1'),
+    card('t1:rural/tiles/escape@1', 'Wall Z1', { previews: { thumb: 'private/previews/escape.webp' } }),
+    card('t1:rural/tiles/tree-z1@1', 'Tree Z1', { generation: { method: 'ai', tool: 'fixture' } }),
+    card('t1:farm/props/crate@1', 'Crate'),
+    card('t1:other/tiles/tree@1', 'Tree A1'),
+  ]) {
+    const [, pack, name] = /^t1:([^/]+)\/[^/]+\/([^@]+)@1$/.exec(asset.id)!;
+    writeFileSync(join(assets, 'packs', pack!, 'cards', `${name}.card.json`), JSON.stringify(asset));
+  }
+  await publish(assets);
   return { checkout, assets };
 }
 
@@ -167,7 +196,7 @@ const thumbUrl = (card: string) => `${libraryUrl}/thumb?card=${encodeURIComponen
 
 describe('map maker asset library', () => {
   it("lists the game's style set for its editors only, without library paths", async () => {
-    const { checkout, assets } = fixture();
+    const { checkout, assets } = await fixture();
     const app = appWith(checkout, assets);
 
     expect((await app.request(libraryUrl)).status).toBe(401);
@@ -184,6 +213,10 @@ describe('map maker asset library', () => {
         { id: 'nature', label: 'Nature' },
         { id: 'props', label: 'Props' },
       ],
+      packs: [
+        { id: 'farm', label: 'Farm Décor' },
+        { id: 'rural', label: 'Rural' },
+      ],
     });
     /* The whole set, plus the packs the game's assets.lock already uses; never another set's pieces. */
     expect(body.items.map((item: { id: string }) => item.id)).toEqual([
@@ -195,8 +228,68 @@ describe('map maker asset library', () => {
     expect(JSON.stringify(body)).not.toContain('previews');
   });
 
+  it('serves the published library during a rewrite without loading JSON or walking cards', async () => {
+    const { checkout, assets } = await fixture();
+    const app = appWith(checkout, assets);
+    const headers = asUser(ids.creator);
+    const readFence = async () => {
+      const response = await app.request(libraryUrl, { headers });
+      expect(response.status).toBe(200);
+      const { items } = (await response.json()) as { items: { id: string; label: string }[] };
+      return items.find((item) => item.id === fenceId)?.label;
+    };
+    vi.mocked(cardFiles).mockClear();
+    vi.mocked(loadIndex).mockClear();
+    vi.mocked(readIndexJson).mockClear();
+
+    // The next JSON generation can be in flight while the last sidecar is still serving requests.
+    const jsonIndex = join(assets, INDEX_PATH);
+    const packs = join(assets, 'packs');
+    const savedPacks = join(assets, 'unavailable-packs');
+    renameSync(jsonIndex, join(assets, 'index', '.cards.index.in-progress'));
+    renameSync(packs, savedPacks);
+    expect.soft(await readFence()).toBe('Fence A1');
+    expect(existsSync(jsonIndex)).toBe(false);
+    renameSync(savedPacks, packs);
+    writeFileSync(join(assets, 'packs/rural/cards/fence-a1.card.json'), JSON.stringify(card(fenceId, 'Fence B2')));
+    expect.soft(await readFence()).toBe('Fence A1');
+    await publish(assets);
+    expect.soft(await readFence()).toBe('Fence B2');
+    expect.soft(cardFiles).not.toHaveBeenCalled();
+    expect.soft(loadIndex).not.toHaveBeenCalled();
+    expect.soft(readIndexJson).not.toHaveBeenCalled();
+  });
+
+  it('builds a fresh style-set and pack library without hydrating full card payloads', async () => {
+    const { checkout, assets } = await fixture();
+    const db = new DatabaseSync(join(assets, ID_INDEX_PATH));
+    try {
+      db.exec('DELETE FROM payloads');
+    } finally {
+      db.close();
+    }
+    const app = appWith(checkout, assets);
+    const headers = asUser(ids.creator);
+
+    const response = await app.request(libraryUrl, { headers });
+    expect(response.status).toBe(200);
+    const library = await response.json();
+    expect(library.set).toBe('iso-set');
+    expect(library.items.map((item: { id: string }) => item.id)).toEqual([
+      fenceId,
+      't1:rural/tiles/escape@1',
+      't1:rural/tiles/tree-z1@1',
+      't1:farm/props/crate@1',
+    ]);
+    expect(library.packs).toEqual([
+      { id: 'farm', label: 'Farm Décor' },
+      { id: 'rural', label: 'Rural' },
+    ]);
+    expect((await app.request(thumbUrl(fenceId), { headers })).status).toBe(200);
+  });
+
   it('serves a thumbnail only by a card id in the library, and never a file outside the asset root', async () => {
-    const { checkout, assets } = fixture();
+    const { checkout, assets } = await fixture();
     const app = appWith(checkout, assets);
     const headers = asUser(ids.creator);
 
@@ -215,7 +308,7 @@ describe('map maker asset library', () => {
   });
 
   it('cuts a piece out of its transparent canvas, so a wall drawn in one corner fills its tile', async () => {
-    const { checkout, assets } = fixture();
+    const { checkout, assets } = await fixture();
     /* A 128x256 iso tile whose only drawing is a 20x30 piece near the bottom left. */
     const piece = await sharp({ create: { width: 20, height: 30, channels: 4, background: '#806040' } })
       .png()
@@ -236,14 +329,14 @@ describe('map maker asset library', () => {
   });
 
   it('finds the checkout of a game that shares its repository with other games', async () => {
-    const { checkout, assets } = fixture();
+    const { checkout, assets } = await fixture();
     const app = appWith(checkout, assets, true);
 
     expect((await app.request(libraryUrl, { headers: asUser(ids.creator) })).status).toBe(200);
   });
 
   it('keeps AI-made pieces in the editor library', async () => {
-    const { checkout, assets } = fixture();
+    const { checkout, assets } = await fixture();
     const app = appWith(checkout, assets);
     const headers = asUser(ids.creator);
     const listed = async () =>
@@ -256,7 +349,7 @@ describe('map maker asset library', () => {
   });
 
   it('reports the library unavailable when the host has no asset library', async () => {
-    const { checkout } = fixture();
+    const { checkout } = await fixture();
     const app = appWith(checkout, undefined);
 
     expect((await app.request(libraryUrl, { headers: asUser(ids.creator) })).status).toBe(404);

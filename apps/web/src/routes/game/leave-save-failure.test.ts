@@ -58,6 +58,39 @@ it('keeps a transition pending until the final snapshot is durable', async () =>
   view.unmount();
 });
 
+it('allows leaving a storage-backed import while its first frame is still loading', async () => {
+  const captureSave = vi.fn().mockRejectedValue(new Error('engine still loading'));
+  const checkpoint = vi.fn();
+  const lockMenu = vi.fn();
+  const view = renderHook(() =>
+    useFinalNativeCheckpoint({
+      routeKey: 'current',
+      frame: { current: { pause: vi.fn(), captureSave } as unknown as GameFrameController },
+      frameState: {
+        bridgeState: 'ready',
+        dropped: 0,
+        manifest: {
+          saves: true,
+          asyncSaves: true,
+          capabilities: ['external-game'],
+          importedSave: { format: 'scoped-storage-v1' },
+        } as never,
+      },
+      saves: { checkpoint } as unknown as PlayerSaves,
+      mode: 'play',
+      isSlice: false,
+      scenario: null,
+      freshStart: false,
+      openMenu: vi.fn(),
+      lockMenu,
+    }),
+  );
+  await expect(view.result.current.checkpoint()).resolves.toBe(true);
+  expect(captureSave).not.toHaveBeenCalled();
+  expect(checkpoint).not.toHaveBeenCalled();
+  expect(lockMenu).not.toHaveBeenCalled();
+});
+
 it('finishes saving without resuming the old navigation after a route change', async () => {
   let finish!: () => void;
   const save = { saveSchemaVersion: 1, data: { level: 5 } };

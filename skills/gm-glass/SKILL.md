@@ -18,14 +18,17 @@ requires of a mock round.
 Match the artboard exactly: layout, spacing, sizes, colours, type, radii and glass effects (preference
 `approved-design-parity`: "i care about replicating even the smallest details"). Build from the shared components in
 `apps/web/src/components/glass/` and the generated tokens; after editing `tokens.json`, run
-`node apps/web/tools/generate-glass-tokens.mjs` and commit the regenerated `apps/web/src/glass-tokens.css` (`--check`
-verifies it is current). Never create a competing design system or change a game's own art to match app chrome.
+`node apps/web/tools/generate-glass-tokens.mjs` and commit any changes to the generated
+`apps/web/src/glass-tokens.css` and `apps/web/public/glass-pointer-tokens.css` (`--check` verifies both). Never create
+a competing design system or change a game's own art to match app chrome.
 
 For web craft, load the [impeccable skill](../vendor/impeccable/impeccable/SKILL.md) (`critique`, `audit`, `polish`,
 `layout`, `typeset`, `adapt`; gm-core sets its environment). The artboard and the creator's decisions win over its
 suggestions.
 
 ## Library upkeep
+
+For core UI, the [source size gate](https://github.com/its-everdred/open-game-maker/blob/main/scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
 
 Find components in the catalogue at `/admin/ui` and the rules in `docs/design/ui-library.md` (core #2422): never write
 your own button, card, modal, form-control or progress CSS on a screen; add a missing variant to the library and its

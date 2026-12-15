@@ -57,179 +57,204 @@ export function launchJsLoop(config: JsLoopConfigV1, host: ShimHostV1, options: 
   const page = window;
   const key = Symbol.for(JSLOOP_BRIDGE_KEY);
   if (Reflect.has(page, key)) throw new Error('A JS-loop game is already attached to this frame');
+  return new JsLoopSession(validated, host, options, page, key);
+}
 
-  const listeners = new AbortController();
-  const report = (error: unknown) => {
-    if (typeof page.reportError === 'function') page.reportError(error);
-    else
-      queueMicrotask(() => {
-        throw error;
-      });
-  };
-  const clock = createJsLoopClock({
-    now: () => performance.now(),
-    request: (callback) => page.requestAnimationFrame(callback),
-    cancel: (id) => page.cancelAnimationFrame(id),
-    report,
-  });
-  const workers = createJsLoopWorkerScope(options.workerSources ?? {}, {
-    open: (source, settings) => new Worker(source, settings),
-    revoke: (url) => URL.revokeObjectURL(url),
-    defer: (callback) => queueMicrotask(callback),
-    report,
-  });
-  const input = createJsLoopInput(validated.bindings, clock, page);
-  const audio = createJsLoopAudio(page);
-  const { signal } = listeners;
-  let disposed = false;
-  let loadedEntry = false;
-  let importing = false;
-  let drew = false;
-  let reported = false;
-  let hostPaused = options.startPaused ?? false;
-  let storage: JsLoopStorageScope | undefined;
-  const cleanups: Array<() => void> = [];
+class JsLoopSession implements JsLoopRuntime {
+  readonly loaded: Promise<void>;
+  readonly dispatchInput: JsLoopRuntime['dispatchInput'];
+  readonly setVolume: JsLoopRuntime['setVolume'];
+  private readonly listeners = new AbortController();
+  private readonly cleanups: Array<() => void> = [];
+  private readonly clock: ReturnType<typeof createJsLoopClock>;
+  private readonly workers: ReturnType<typeof createJsLoopWorkerScope>;
+  private readonly input: ReturnType<typeof createJsLoopInput>;
+  private readonly audio: ReturnType<typeof createJsLoopAudio>;
+  private readonly bridge: object;
+  private disposed = false;
+  private loadedEntry = false;
+  private importing = false;
+  private drew = false;
+  private reported = false;
+  private hostPaused: boolean;
+  private storage: JsLoopStorageScope | undefined;
 
-  function resize(): boolean {
-    return fitCanvases(validated.viewport, host.viewport.current(), page);
+  constructor(
+    private readonly config: Config,
+    private readonly host: ShimHostV1,
+    private readonly options: JsLoopBootOptions,
+    private readonly page: Window,
+    private readonly key: symbol,
+  ) {
+    const report = (error: unknown) => {
+      if (typeof page.reportError === 'function') page.reportError(error);
+      else
+        queueMicrotask(() => {
+          throw error;
+        });
+    };
+    this.clock = createJsLoopClock({
+      now: () => performance.now(),
+      request: (callback) => page.requestAnimationFrame(callback),
+      cancel: (id) => page.cancelAnimationFrame(id),
+      report,
+    });
+    this.workers = createJsLoopWorkerScope(options.workerSources ?? {}, {
+      open: (source, settings) => new Worker(source, settings),
+      revoke: (url) => URL.revokeObjectURL(url),
+      defer: (callback) => queueMicrotask(callback),
+      report,
+    });
+    this.input = createJsLoopInput(config.bindings, this.clock, page);
+    this.audio = createJsLoopAudio(page);
+    this.dispatchInput = this.input.dispatch;
+    this.setVolume = this.audio.setVolume;
+    this.hostPaused = options.startPaused ?? false;
+    const getStorage = () => {
+      if (!this.storage) throw new Error('JS-loop storage was not provisioned for this frame');
+      return this.storage.storage;
+    };
+    const afterDraw = <T>(draw: () => T): T => {
+      const result = draw();
+      this.drew = true;
+      this.reportFrame();
+      if (!this.disposed && !this.isPaused()) options.renderedFrame?.();
+      return result;
+    };
+    this.bridge = {
+      clock: this.clock,
+      input: this.input,
+      audio: this.audio,
+      worker: this.workers.create,
+      get storage(): Storage {
+        return getStorage();
+      },
+      afterDraw,
+    };
+    Object.defineProperty(page, key, { value: this.bridge, configurable: true });
+    try {
+      this.subscribe();
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+    this.loaded = this.load().catch((error: unknown) => {
+      this.dispose();
+      throw error;
+    });
+    // The lifecycle owner may inspect or attach this promise after the frame was created.
+    void this.loaded.catch(() => undefined);
   }
 
-  function held(): boolean {
-    return hostPaused || page.document.visibilityState === 'hidden';
+  private resize(): boolean {
+    return fitCanvases(this.config.viewport, this.host.viewport.current(), this.page);
   }
 
-  function isPaused(): boolean {
-    return !loadedEntry || held();
+  private held(): boolean {
+    return this.hostPaused || this.page.document.visibilityState === 'hidden';
   }
 
-  function reportFrame(): void {
-    if (!reported && !disposed && drew && !isPaused() && resize()) {
-      host.ready();
-      reported = true;
+  private isPaused(): boolean {
+    return !this.loadedEntry || this.held();
+  }
+
+  private reportFrame(): void {
+    if (!this.reported && !this.disposed && this.drew && !this.isPaused() && this.resize()) {
+      this.host.ready();
+      this.reported = true;
     }
   }
 
-  function sync(): void {
-    const paused = isPaused();
-    input.setPaused(paused);
-    audio.setPaused(paused);
+  private readonly sync = (): void => {
+    const paused = this.isPaused();
+    this.input.setPaused(paused);
+    this.audio.setPaused(paused);
     // Module evaluation may await a game timer after storage has been provisioned.
-    clock.setPaused(held() || (!importing && !loadedEntry));
-    workers.setPaused(held());
-    reportFrame();
-  }
-
-  const bridge = {
-    clock,
-    input,
-    audio,
-    worker: workers.create,
-    get storage(): Storage {
-      if (!storage) throw new Error('JS-loop storage was not provisioned for this frame');
-      return storage.storage;
-    },
-    afterDraw<T>(draw: () => T): T {
-      const result = draw();
-      drew = true;
-      reportFrame();
-      if (!disposed && !isPaused()) options.renderedFrame?.();
-      return result;
-    },
+    this.clock.setPaused(this.held() || (!this.importing && !this.loadedEntry));
+    this.workers.setPaused(this.held());
+    this.reportFrame();
   };
-  Object.defineProperty(page, key, { value: bridge, configurable: true });
 
-  function detachBridge(): void {
-    if (!importing && Reflect.get(page, key) === bridge) Reflect.deleteProperty(page, key);
+  private detachBridge(): void {
+    if (!this.importing && Reflect.get(this.page, this.key) === this.bridge)
+      Reflect.deleteProperty(this.page, this.key);
   }
 
-  function dispose(): void {
-    if (disposed) return;
-    disposed = true;
-    listeners.abort();
-    workers.dispose();
-    for (const cleanup of cleanups.splice(0)) cleanup();
-    input.dispose();
-    clock.dispose();
-    audio.dispose();
-    storage?.dispose();
-    detachBridge();
-  }
+  readonly dispose = (): void => {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.listeners.abort();
+    this.workers.dispose();
+    for (const cleanup of this.cleanups.splice(0)) cleanup();
+    this.input.dispose();
+    this.clock.dispose();
+    this.audio.dispose();
+    this.storage?.dispose();
+    this.detachBridge();
+  };
 
-  async function load(): Promise<void> {
-    host.loadProgress({ phase: 'boot', loaded: 0, total: 1, cachedBytes: 0 });
-    const { startupRestore } = host;
+  private async load(): Promise<void> {
+    this.host.loadProgress({ phase: 'boot', loaded: 0, total: 1, cachedBytes: 0 });
+    const { startupRestore } = this.host;
     const previous = startupRestore?.kind === 'pending' ? await startupRestore.wait() : startupRestore?.save;
-    if (disposed) return;
-    if (validated.storage) {
-      if (!options.prepareStorage) throw new Error('JS-loop declared storage requires the per-frame storage provider');
-      const scope = await options.prepareStorage(validated.storage.keys, previous);
-      if (disposed) {
+    if (this.disposed) return;
+    if (this.config.storage) {
+      if (!this.options.prepareStorage)
+        throw new Error('JS-loop declared storage requires the per-frame storage provider');
+      const scope = await this.options.prepareStorage(this.config.storage.keys, previous);
+      if (this.disposed) {
         scope.dispose();
         return;
       }
-      storage = scope;
+      this.storage = scope;
     } else if (previous) {
       throw new Error('JS-loop has no declared storage for the selected save');
     }
-    resize();
-    const url = new URL(validated.entry, page.document.baseURI).href;
-    importing = true;
-    sync();
+    this.resize();
+    const url = new URL(this.config.entry, this.page.document.baseURI).href;
+    this.importing = true;
+    this.sync();
     try {
-      await (options.loadEntry ?? ((entry) => import(/* @vite-ignore */ entry)))(url);
+      await (this.options.loadEntry ?? ((entry) => import(/* @vite-ignore */ entry)))(url);
     } finally {
-      importing = false;
-      if (disposed) detachBridge();
+      this.importing = false;
+      if (this.disposed) this.detachBridge();
     }
-    if (disposed) return;
-    loadedEntry = true;
-    sync();
+    if (this.disposed) return;
+    this.loadedEntry = true;
+    this.sync();
   }
 
-  try {
-    cleanups.push(host.settings.onChange(audio.setVolume), host.onInput(input.dispatch));
-    cleanups.push(
-      host.viewport.onChange(() => {
-        resize();
-        reportFrame();
+  private subscribe(): void {
+    this.cleanups.push(this.host.settings.onChange(this.audio.setVolume), this.host.onInput(this.input.dispatch));
+    this.cleanups.push(
+      this.host.viewport.onChange(() => {
+        this.resize();
+        this.reportFrame();
       }),
     );
-    page.addEventListener(
+    const { signal } = this.listeners;
+    this.page.addEventListener(
       'resize',
       () => {
-        resize();
-        reportFrame();
+        this.resize();
+        this.reportFrame();
       },
       { signal },
     );
-    page.document.addEventListener('visibilitychange', sync, { signal });
-    page.addEventListener(
+    this.page.document.addEventListener('visibilitychange', this.sync, { signal });
+    this.page.addEventListener(
       'pagehide',
       (event) => {
-        if (!event.persisted) dispose();
+        if (!event.persisted) this.dispose();
       },
       { signal },
     );
-  } catch (error) {
-    dispose();
-    throw error;
   }
-  const loaded = load().catch((error: unknown) => {
-    dispose();
-    throw error;
-  });
-  // The lifecycle owner may inspect or attach this promise after the frame was created.
-  void loaded.catch(() => undefined);
 
-  return {
-    loaded,
-    setPaused(paused) {
-      if (disposed) return;
-      hostPaused = paused;
-      sync();
-    },
-    dispatchInput: input.dispatch,
-    setVolume: audio.setVolume,
-    dispose,
+  readonly setPaused = (paused: boolean): void => {
+    if (this.disposed) return;
+    this.hostPaused = paused;
+    this.sync();
   };
 }
