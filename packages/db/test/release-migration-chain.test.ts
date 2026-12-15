@@ -8,7 +8,11 @@ import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
 
 const testFlagMigration = '20261215000000_game_test_flag.sql';
-const releaseMigrations = ['20261215000001_release_changelog.sql', '20261215000002_release_changelog_backfills.sql'];
+const remainingMigrations = [
+  '20261215000001_release_changelog.sql',
+  '20261215000002_release_changelog_backfills.sql',
+  '20261215205305_game_imports.sql',
+];
 
 it('chains the changelog snapshots after the game test flag without reverting earlier schemas', () => {
   const snapshot = (stamp: string) =>
@@ -59,7 +63,7 @@ it('upgrades a database already on the test flag and preserves offers and QA tag
         VALUES ('qa', 'QA', 'qa@example.com', 1, 0, 0);
     `);
     const offers = sqlite.prepare('SELECT * FROM fork_offers').all();
-    expect(migrate({ sqlite }).applied).toEqual(releaseMigrations);
+    expect(migrate({ sqlite }).applied).toEqual(remainingMigrations);
     expect(sqlite.prepare('SELECT * FROM fork_offers').all()).toEqual(offers);
     expect(sqlite.prepare("SELECT test FROM games WHERE id = 'original'").pluck().get()).toBe(1);
     sqlite.exec(`INSERT INTO games (id, owner_id, title, visibility, repo_visibility, created_at)

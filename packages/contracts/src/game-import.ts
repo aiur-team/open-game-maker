@@ -94,7 +94,12 @@ export const ImportStageReceipt = z.strictObject({
 });
 export type ImportStageReceipt = z.infer<typeof ImportStageReceipt>;
 
-const sourceIdentity = z.strictObject({ repository, id: repositoryId, revision: gitRevision });
+export const ImportSourceIdentity = z.strictObject({ repository, id: repositoryId, revision: gitRevision });
+const sourceIdentity = z
+  .strictObject({ repository, id: repositoryId.optional(), revision: gitRevision.optional() })
+  .refine(({ id, revision }) => (id === undefined) === (revision === undefined), {
+    message: 'source repository ID and pinned revision must be supplied together',
+  });
 const targetIdentity = z.strictObject({
   repository,
   id: repositoryId.optional(),
@@ -102,18 +107,15 @@ const targetIdentity = z.strictObject({
   visibility: z.literal('private'),
 });
 
-export const ImportRunView = z
+const runRevision = z.number().int().nonnegative();
+const leaseToken = z.uuid();
+
+export const ImportRunProgress = z
   .strictObject({
-    schemaVersion: z.literal(1),
-    revision: z.number().int().nonnegative(),
-    id: ImportRunId,
     status: ImportStatus,
     currentStage: ImportStage,
     source: sourceIdentity,
     target: targetIdentity,
-    attempt: z.number().int().nonnegative(),
-    cancelRequested: z.boolean(),
-    updatedAt: IsoTime,
     blockers: z.array(ImportBlocker).max(ImportStage.options.length),
     receipts: z.array(ImportStageReceipt).max(ImportStage.options.length),
     gameId: z.templateLiteral(['g_', z.uuid()]).optional(),
@@ -127,7 +129,34 @@ export const ImportRunView = z
       ),
     { path: ['receipts'], message: 'receipts must be in stage order' },
   );
+export type ImportRunProgress = z.infer<typeof ImportRunProgress>;
+
+export const ImportRunView = ImportRunProgress.safeExtend({
+  schemaVersion: z.literal(1),
+  revision: runRevision,
+  id: ImportRunId,
+  attempt: z.number().int().nonnegative(),
+  cancelRequested: z.boolean(),
+  updatedAt: IsoTime,
+});
 export type ImportRunView = z.infer<typeof ImportRunView>;
+
+export const ImportIdempotencyKey = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[\x21-\x7e]+$/u);
+export const ImportRunClaimRequest = z.strictObject({ revision: runRevision });
+export const ImportRunWork = z.strictObject({ run: ImportRunView, request: ImportRequest });
+export const ImportRunClaim = ImportRunWork.extend({
+  lease: z.strictObject({ token: leaseToken, expiresAt: IsoTime }),
+});
+export const ImportRunReceiptUpdate = z.strictObject({
+  revision: runRevision,
+  leaseToken,
+  progress: ImportRunProgress,
+});
+export type ImportRunReceiptUpdate = z.infer<typeof ImportRunReceiptUpdate>;
 
 const runProjection = z.object({
   ...ImportRunView.shape,
@@ -138,6 +167,6 @@ const runProjection = z.object({
 });
 
 /** Select public fields from a run record and validate their values before emitting them. */
-export function projectImportRunView(input: ImportRunView): ImportRunView {
+export function projectImportRunView(input: unknown): ImportRunView {
   return ImportRunView.parse(runProjection.parse(input));
 }

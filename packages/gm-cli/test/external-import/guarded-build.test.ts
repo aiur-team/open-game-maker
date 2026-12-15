@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
 import { gameManifestSchema } from '@ogm/contracts/game';
@@ -96,6 +96,33 @@ it.skipIf(process.platform !== 'linux')(
     }
   },
 );
+
+it.skipIf(process.platform !== 'linux')('keeps a cancelled build from promoting its artifact or receipt', async () => {
+  const { checkout, source, recipe, env } = standalone();
+  const step = vi
+    .spyOn(processes, 'runRecipeStep')
+    .mockImplementation(async (_command, _args, cwd, _env, _timeout, phase) => {
+      if (phase !== 'build') return;
+      mkdirSync(join(cwd, 'dist'));
+      writeFileSync(join(cwd, 'dist/index.html'), '<title>Fixture</title>');
+    });
+  try {
+    const beforeArtifactPromotion = vi.fn(async () => {
+      expect(step).toHaveBeenCalledTimes(2);
+      throw new Error('claim cancelled');
+    });
+    await expect(
+      buildStandaloneImport(checkout, source, recipe, env, {
+        sandboxBinary: process.execPath,
+        beforeArtifactPromotion,
+      }),
+    ).rejects.toThrow('claim cancelled');
+    expect(existsSync(join(checkout, 'dist'))).toBe(false);
+    expect(existsSync(join(checkout, '.git/ogm-standalone-import-build.json'))).toBe(false);
+  } finally {
+    step.mockRestore();
+  }
+});
 
 it('rechecks the pinned independent origin, tracked evidence, and exact artifact', () => {
   const { checkout, source, recipe, env } = standalone();

@@ -191,12 +191,12 @@ export async function prepareCandidate(input: StageInput, setup: CandidateSetup,
     ]);
     const candidate = { revision, coreRevision: rendered.coreRevision, adapterDigest: rendered.adapterDigest };
     try {
-      disableImportActions(input, env);
+      await disableImportActions(input, env);
     } catch (error) {
       if (error instanceof ImportBlocked) throw error;
       throw new ImportBlocked('host_required');
     }
-    input.beginWrite(candidate);
+    await input.beginWrite(candidate);
     candidateGit(cwd, env, [
       'push',
       '--force-with-lease=refs/heads/main:',

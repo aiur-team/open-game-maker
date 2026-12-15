@@ -1,11 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { ImportRequest, ImportStage, type ImportBlocker, type ImportRunView } from '@ogm/contracts';
+import { ImportRequest, ImportStage, type ImportBlocker, type ImportSourceIdentity } from '@ogm/contracts';
 import { z } from 'zod';
 
 import { inferRecipe, isImportEvidencePath, type SourceSnapshot } from './plan-source.js';
 
-export type SourceReader = (upstreamUrl: string, expected?: ImportRunView['source']) => Promise<SourceSnapshot>;
+export type SourceReader = (
+  upstreamUrl: string,
+  expected?: z.infer<typeof ImportSourceIdentity>,
+) => Promise<SourceSnapshot>;
 
 function sortedEntries(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortedEntries);

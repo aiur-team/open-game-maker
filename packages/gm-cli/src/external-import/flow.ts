@@ -2,6 +2,7 @@ import {
   ImportRequest,
   ImportRunId,
   ImportRunView,
+  ImportSourceIdentity,
   projectImportRunView,
   ImportBlocker,
   type ImportStage,
@@ -50,6 +51,7 @@ const reconcileFirst = new Set<Stage>(['provision', 'adapt', 'register']);
 export type ImportRecord = {
   plan: ImportPlan;
   view: ImportRunView;
+  apiManaged?: true;
   rights?: RightsApproval;
   results: Partial<Results>;
   intent?: { stage: Stage; digest: string; writeStarted?: true; candidate?: Results['adapt'] };
@@ -58,7 +60,7 @@ export type ImportRecord = {
 const storedPlan = z.strictObject({
   id: ImportRunId,
   request: ImportRequest,
-  source: ImportRunView.shape.source,
+  source: ImportSourceIdentity,
   treeDigest: sha256,
   evidence: z.record(z.string().max(500), sha256).refine((value) => Object.keys(value).length <= 50),
   target: z.strictObject({
@@ -86,6 +88,7 @@ export function parseImportRecord(value: unknown): ImportRecord {
     .strictObject({
       plan: storedPlan,
       view: ImportRunView,
+      apiManaged: z.literal(true).optional(),
       results: z.strictObject(outcomes).partial(),
       rights: RightsApproval.optional(),
       intent: z
@@ -129,7 +132,8 @@ export interface ImportStore {
 
 export type StageInput = Readonly<ImportRecord> & {
   claimDigest: string;
-  beginWrite: (candidate?: Results['adapt']) => void;
+  beforeSideEffect: () => Promise<void>;
+  beginWrite: (candidate?: Results['adapt']) => Promise<void>;
 };
 export type StagePort<S extends Stage> = {
   run: (input: StageInput) => Promise<Results[S]>;
@@ -145,6 +149,15 @@ export class ImportBlocked extends Error {
     super(code);
   }
 }
+
+class ImportCheckpointRefused extends ImportBlocked {
+  constructor(readonly failure: unknown) {
+    super('import_busy');
+  }
+}
+
+type Checkpoint = (view: ImportRunView) => Promise<void>;
+type ImportOptions = { store: ImportStore; readSource: SourceReader; ports: ImportPorts; rights?: unknown };
 
 export function initialImport(plan: ImportPlan, now = new Date().toISOString()): ImportRecord {
   const { id, source, target, blockers } = plan;
@@ -229,7 +242,13 @@ function validateResult<S extends Stage>(record: ImportRecord, stage: S, result:
   return parsed;
 }
 
-async function executeStage<S extends Stage>(store: ImportStore, record: ImportRecord, stage: S, port: StagePort<S>) {
+async function executeStage<S extends Stage>(
+  store: ImportStore,
+  record: ImportRecord,
+  stage: S,
+  port: StagePort<S>,
+  checkpoint?: Checkpoint,
+) {
   const claimDigest = digest([record.plan.id, record.plan.planDigest, stage, record.rights, record.results]);
   const pending = record.intent?.stage === stage;
   if (pending && record.intent?.digest !== claimDigest) {
@@ -239,11 +258,21 @@ async function executeStage<S extends Stage>(store: ImportStore, record: ImportR
   const reconcile = pending && record.intent?.writeStarted === true;
   if (!pending) record.intent = { stage, digest: claimDigest };
   update(store, record, { currentStage: stage, status: 'running', blockers: [] });
+  await checkpoint?.(record.view);
+  const beforeSideEffect = async () => {
+    try {
+      await checkpoint?.(record.view);
+    } catch (error) {
+      throw new ImportCheckpointRefused(error);
+    }
+  };
   const input: StageInput = {
     ...record,
     claimDigest,
-    beginWrite(candidate) {
+    beforeSideEffect,
+    async beginWrite(candidate) {
       if (!reconcileFirst.has(stage) || record.intent?.writeStarted) throw new Error('write intent cannot be replaced');
+      await beforeSideEffect();
       if (stage === 'adapt') record.intent!.candidate = outcomes.adapt.parse(candidate);
       record.intent!.writeStarted = true;
       store.save(record);
@@ -253,6 +282,7 @@ async function executeStage<S extends Stage>(store: ImportStore, record: ImportR
   try {
     result = reconcile ? await port.reconcile?.(input) : await port.run(input);
   } catch (error) {
+    if (error instanceof ImportCheckpointRefused) throw error.failure;
     const known = error instanceof ImportBlocked;
     const uncertain = record.intent?.writeStarted === true && !(known && error.writeRefused);
     if (known && !uncertain) delete record.intent;
@@ -280,60 +310,69 @@ async function executeStage<S extends Stage>(store: ImportStore, record: ImportR
   return true;
 }
 
-export async function runImport(
-  id: string,
-  options: { store: ImportStore; readSource: SourceReader; ports: ImportPorts; rights?: unknown },
-): Promise<ImportRunView> {
+export async function runImport(id: string, options: ImportOptions): Promise<ImportRunView> {
   ImportRunId.parse(id);
-  const { store, readSource, ports } = options;
+  const { store } = options;
   return store.lock(id, async () => {
     const record = store.read(id);
-    const result = () => projectImportRunView(record.view);
-    if (record.view.status === 'complete' || record.view.status === 'cancelled') return result();
-    if (record.view.cancelRequested) {
-      update(store, record, { status: 'cancelled', blockers: [] });
-      return result();
-    }
-    if (!record.plan.candidate) {
-      block(store, record, 'inspect', 'recipe_needs_input');
-      return result();
-    }
-    const approval = await approvedRights(
-      record.plan,
-      options.rights === undefined ? record.rights : options.rights,
-      readSource,
-    );
-    if (approval === 'source_unavailable') {
-      block(store, record, 'rights', approval);
-      return result();
-    }
-    if (!approval || (record.rights && digest(record.rights) !== digest(approval))) {
-      block(store, record, 'rights', 'rights_review_required');
-      return result();
-    }
-    record.rights = approval;
-    const view = record.view;
-    const attempt = view.attempt + 1;
-    if (!view.receipts.some(({ stage }) => stage === 'rights')) {
-      update(store, record, {
-        attempt,
-        status: 'running',
-        blockers: [],
-        receipts: [
-          ...view.receipts,
-          {
-            stage: 'rights',
-            outcome: 'passed',
-            attempt,
-            at: new Date().toISOString(),
-            evidenceDigest: digest(approval),
-          },
-        ],
-      });
-    } else update(store, record, { attempt, status: 'running', blockers: [] });
-    for (const stage of stages) {
-      if (!record.results[stage] && !(await executeStage(store, record, stage, ports[stage]))) break;
-    }
-    return result();
+    if (record.apiManaged) throw new ImportBlocked('import_busy');
+    return runImportRecord(record, options);
   });
+}
+
+/** Execute with the caller holding the local run lock. */
+export async function runImportRecord(
+  record: ImportRecord,
+  options: ImportOptions & { checkpoint?: Checkpoint; attempt?: number },
+): Promise<ImportRunView> {
+  const { store, readSource, ports, checkpoint } = options;
+  const result = () => projectImportRunView(record.view);
+  if (record.view.status === 'complete' || record.view.status === 'cancelled') return result();
+  if (record.view.cancelRequested) {
+    update(store, record, { status: 'cancelled', blockers: [] });
+    return result();
+  }
+  if (!record.plan.candidate) {
+    block(store, record, 'inspect', 'recipe_needs_input');
+    await checkpoint?.(record.view);
+    return result();
+  }
+  const approval = await approvedRights(
+    record.plan,
+    options.rights === undefined ? record.rights : options.rights,
+    readSource,
+  );
+  if (approval === 'source_unavailable' || !approval || (record.rights && digest(record.rights) !== digest(approval))) {
+    block(store, record, 'rights', approval === 'source_unavailable' ? approval : 'rights_review_required');
+    await checkpoint?.(record.view);
+    return result();
+  }
+  record.rights = approval;
+  const view = record.view;
+  const attempt = options.attempt ?? view.attempt + 1;
+  if (!view.receipts.some(({ stage }) => stage === 'rights')) {
+    update(store, record, {
+      attempt,
+      status: 'running',
+      blockers: [],
+      receipts: [
+        ...view.receipts,
+        {
+          stage: 'rights',
+          outcome: 'passed',
+          attempt,
+          at: new Date().toISOString(),
+          evidenceDigest: digest(approval),
+        },
+      ],
+    });
+    await checkpoint?.(record.view);
+  } else update(store, record, { attempt, status: 'running', blockers: [] });
+  for (const stage of stages) {
+    if (record.results[stage]) continue;
+    const advanced = await executeStage(store, record, stage, ports[stage], checkpoint);
+    await checkpoint?.(record.view);
+    if (!advanced) break;
+  }
+  return result();
 }
