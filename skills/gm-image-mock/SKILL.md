@@ -30,7 +30,7 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
 - **Every image is marked AI-generated in its metadata and carries its record** (creator, 2026-11-21; never as a
   visible badge on app screens, preference `ai-asset-markers`, 2026-12-01): commit the broker's
   `<out>/<id>.json` beside the PNG (kind, model, cost, refs, prompt, time); the review page prints it under the image.
-  Each image mock also returns `<id>-nb3.png`, Nano Banana 3 on the same prompt and refs (Kevin 2026-12-08 bake-off, daily cap): show both on the review card, labelled by model, each with its US dollar cost (receipt `cost_usd`; a Codex image's is the API-equivalent est., shown with `codex_week_pct`, the weekly window before/after; preference `image-model-and-bakeoff-cost`).
+  Each master image mock also returns `<id>-nb3.png`, Nano Banana 3 on the same prompt and refs (Kevin 2026-12-08 bake-off; since 12-15 at most 4 per ticket per day, and sheets, frames, variants, strips and walk cycles skip it: compare the masters, then make the rest on the winning arm; `--bakeoff off|on` overrides, receipt `bakeoff.skipped` says why): show both on the review card, labelled by model, each with its US dollar cost (receipt `cost_usd`; a Codex image's is the API-equivalent est., shown with `codex_week_pct`, the weekly window before/after; preference `image-model-and-bakeoff-cost`).
   A round that recreates or varies an existing asset shows the original beside every candidate.
 - Functional controls stay where they are (preference `preserve-functional-controls`).
 
