@@ -80,6 +80,17 @@ class PixelDrops(unittest.TestCase):
         self.assertEqual(card['image']['width_px'], 64)
         self.assertEqual(len(card['source']['files']), 3)
 
+    def test_gothicvania_keeps_the_topdown_tiny_rpg_art_separate(self):
+        cards = self.cards('ansimuz-gothicvania-legacy', {
+            'Gothicvania/TinyRPG/Objects/chest.png': png(32, 32),
+            'Gothicvania/Cemetery/Objects/grave.png': png(32, 32),
+        })
+        views = {card['source']['files'][0]['path']: card['sprite']['drawn_view'] for card in cards.values()}
+        self.assertEqual(views, {
+            'Gothicvania/TinyRPG/Objects/chest.png': 'topdown',
+            'Gothicvania/Cemetery/Objects/grave.png': 'side',
+        })
+
     def test_numbered_files_that_are_not_animation_frames_stay_separate_items(self):
         # Same-size avatars and full effect sheets share a number pattern with frames but are different items.
         cards = self.cards('bdragon1727-1050-rpg-effects-free', {

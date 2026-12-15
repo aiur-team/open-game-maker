@@ -174,7 +174,7 @@
     "fidelity": "low-poly, textured atlas, more facets",
     "packs": {
       "primary": ["synty-sidekick-goblin-fighters", "synty-animation-goblin-locomotion"],
-      "extras": ["synty-interface-apocalypse-hud", "quaternius-fantasy-props-megakit", "quaternius-universal-base-characters", "quaternius-characters-fantasy-races", "quaternius-bestiary-dungeon-monsters", "quaternius-universal-animation-library-2"]
+      "extras": ["synty-interface-apocalypse-hud", "quaternius-fantasy-props-megakit", "quaternius-universal-base-characters", "quaternius-characters-fantasy-races", "quaternius-bestiary-dungeon-monsters", "quaternius-outfits-fantasy", "quaternius-universal-animation-library-2"]
     },
     "sets": [
       {

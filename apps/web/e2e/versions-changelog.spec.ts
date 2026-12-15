@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { artifactShot } from './support/artifact-shot';
 import { installGameApi } from './support/mock-game-api';
 
 const release = (id: string, version: string, seq: number, text: string) => ({
@@ -84,7 +85,7 @@ for (const viewport of [
       const versions = await menu.getByRole('list', { name: 'Versions' }).boundingBox();
       expect(versions!.y - (visibility!.y + visibility!.height)).toBeCloseTo(8, 0);
     }
-    await page.screenshot({ path: testInfo.outputPath('versions.png'), scale: 'css' });
+    await artifactShot(page, { path: testInfo.outputPath('versions.png'), scale: 'css' });
     await expect(menu.getByText('Added the boss arena', { exact: true })).toBeVisible();
     await expect(menu.getByText('Fixed the forest gate', { exact: true })).toBeVisible();
     await expect(menu.getByText('Added forest levels', { exact: true })).toBeVisible();
