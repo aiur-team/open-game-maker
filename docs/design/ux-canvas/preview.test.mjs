@@ -4,44 +4,9 @@ import { resolve } from 'node:path';
 
 import { expect, it } from 'vitest';
 
+import { preview } from './test-preview.mjs';
+
 const project = resolve('docs/design/ux-canvas/project');
-const runtime = readFileSync(resolve(project, 'support.js'), 'utf8');
-
-function preview(file, props = {}, connectedDoc) {
-  const parser = new DOMParser();
-  const location = new URL(file, 'https://preview.test/project/');
-  const parsed = parser.parseFromString(
-    readFileSync(resolve(project, '..', '.' + location.pathname), 'utf8'),
-    'text/html',
-  );
-  const doc = connectedDoc ?? parsed;
-  if (connectedDoc) {
-    doc.head.replaceChildren(...parsed.head.childNodes);
-    doc.body.replaceChildren(...parsed.body.childNodes);
-  }
-  const script = doc.querySelector('[data-dc-script]');
-  const spec = JSON.parse(script.getAttribute('data-props'));
-  for (const [name, value] of Object.entries(props)) {
-    spec[name].default = value;
-  }
-  script.setAttribute('data-props', JSON.stringify(spec));
-  class LocalRequest {
-    open(_method, path) {
-      this.path = new URL(path, location).pathname;
-    }
-    send() {
-      this.responseText = readFileSync(resolve(project, '..', '.' + this.path), 'utf8');
-      this.onload?.();
-    }
-  }
-  const start = new Function('window', 'document', 'location', 'XMLHttpRequest', 'DOMParser', runtime);
-  // Component scripts are compiled with new Function and read the outer browser location.
-  window.history.replaceState(null, '', location.pathname + location.search);
-  start({}, doc, location, LocalRequest, DOMParser);
-  if (doc.readyState === 'loading') doc.dispatchEvent(new Event('DOMContentLoaded'));
-  return doc.querySelector('x-dc');
-}
-
 it('labels the game menu and the copies artboard as Forks', () => {
   const menu = preview('EditMenu.dc.html');
   const fork = Array.from(menu.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Forks');

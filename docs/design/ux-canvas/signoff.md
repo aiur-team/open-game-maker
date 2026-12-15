@@ -262,3 +262,10 @@ Every artboard on this page is new in 1797068688-cfe1; r7 (1797091876-5469) chan
 | PlayerScoreQR, PlayerScoreQR640 (new) | changes requested, applied (r7); awaiting his look | "there's no QR" | applied: the Mini shows the claim QR after a high score (#2671) | r7 |
 | ScoreClaim, ScoreClaimed | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Score claim by QR: claim, claimed (#2671) | handheld |
 | ScoresFlagged | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Owner review: flagged scores (#2672) | handheld |
+
+## Game conversation review (#2973)
+
+[Game conversation states](project/Conversation.dc.html), the TicketChat link, and the NewGameChat plan boundary
+are awaiting Kevin's review. The presentation uses the shared ChatComposer. Review private history, the answer-only
+player path, and how the agent shows that work was proposed, queued, or refused. The prototype does not change
+production chat or grant any permissions.
