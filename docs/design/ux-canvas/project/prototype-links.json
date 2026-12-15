@@ -84,8 +84,14 @@
    "route": "menu orb (StudioMenu)"
   },
   {
-   "board": "AccessEntry",
+   "board": "GameSettings",
    "name": "Game settings",
+   "group": "Games",
+   "route": "/all (card open › settings cog)"
+  },
+  {
+   "board": "AccessEntry",
+   "name": "Game settings: card list with Download (#2664)",
    "group": "Games",
    "route": "/g/:gameId (settings cog)"
   },
@@ -120,10 +126,16 @@
    "gap": true
   },
   {
+   "board": "ForksTree",
+   "name": "Forks tree",
+   "group": "Games",
+   "route": "game settings › Forks (#2967)"
+  },
+  {
    "board": "Forks",
    "name": "Forks + contributions",
    "group": "Games",
-   "route": "none (variants → forks, #2966/#2967)"
+   "route": "forks tree › a fork (#2966/#2967)"
   },
   {
    "board": "Access",
@@ -189,24 +201,14 @@
    "route": "/new (players)"
   },
   {
-   "board": "NgAdjust",
-   "name": "New Game 6: adjust sets",
-   "group": "New Game",
-   "route": "/new (adjust)",
-   "variants": {
-    "landscape": "NgAdjustLandscape",
-    "desktop": "NgAdjustDesktop"
-   }
-  },
-  {
-   "board": "NgAdjustPacks",
-   "name": "New Game 6: packs in a set",
+   "board": "ProdNgAdjust",
+   "name": "New Game 6: assets (prod asset browser)",
    "group": "New Game",
    "route": "/new (adjust)"
   },
   {
-   "board": "NgAdjustAssets",
-   "name": "New Game 6: assets",
+   "board": "ProdNgAdjustPacks",
+   "name": "New Game 6: a pack (prod asset browser)",
    "group": "New Game",
    "route": "/new (adjust)"
   },
@@ -691,14 +693,8 @@
    "route": "/all/catalogue/asset/:assetId"
   },
   {
-   "board": "Settings",
+   "board": "ProdSettings",
    "name": "Settings",
-   "group": "Settings & admin",
-   "route": "/settings"
-  },
-  {
-   "board": "SettingsGithubOff",
-   "name": "Settings: GitHub not connected",
    "group": "Settings & admin",
    "route": "/settings"
   },
@@ -1038,7 +1034,16 @@
   "CatHome": "ABCatalogue",
   "CatAllowlist": "ABAllowlist",
   "NgFonts.html": "NgFonts",
-  "NewGameChat.html": "NewGameChat"
+  "NewGameChat.html": "NewGameChat",
+  "ExportMore": "AccessEntry",
+  "ChatB": "ChatA",
+  "NgAdjust": "ProdNgAdjust",
+  "NgAdjustPacks": "ProdNgAdjustPacks",
+  "NgAdjustAssets": "ProdNgAdjustPacks",
+  "NgAdjustLandscape": "ProdNgAdjust",
+  "NgAdjustDesktop": "ProdNgAdjust",
+  "Settings": "ProdSettings",
+  "SettingsGithubOff": "ProdSettings"
  },
  "links": {
   "Main": [
@@ -1046,10 +1051,6 @@
     "sel": "a",
     "text": "Start",
     "to": "SignIn"
-   },
-   {
-    "sel": "[aria-label=Menu]",
-    "to": "Settings"
    }
   ],
   "TitleSound": [
@@ -1061,10 +1062,6 @@
    {
     "sel": ".tap-sound",
     "to": "Main"
-   },
-   {
-    "sel": "[aria-label=Menu]",
-    "to": "Settings"
    }
   ],
   "TitleSoundLandscape": [
@@ -1179,8 +1176,8 @@
    },
    {
     "sel": "button",
-    "text": "Variants",
-    "to": "Forks"
+    "text": "Forks",
+    "to": "ForksTree"
    },
    {
     "sel": "a",
@@ -1204,7 +1201,7 @@
    {
     "sel": "button.u",
     "textStart": "Other versions",
-    "to": "Forks"
+    "to": "ForksTree"
    }
   ],
   "ProdReleasesGc": [
@@ -1235,7 +1232,7 @@
   "ABAllowlist": [
    {
     "sel": "[aria-label=Back]",
-    "to": "AccessEntry"
+    "to": "GameSettings"
    }
   ],
   "AssetScope": [
@@ -1262,20 +1259,6 @@
    {
     "sel": "[aria-label=Back]",
     "to": "ABAllowlist"
-   }
-  ],
-  "NgAdjust": [
-   {
-    "sel": "[aria-label^=Look]",
-    "to": "NgLook"
-   },
-   {
-    "sel": "[aria-label^=World]",
-    "to": "NgWorld"
-   },
-   {
-    "sel": "[aria-label^=Vibe]",
-    "to": "NgVibe"
    }
   ],
   "NgFonts": [
@@ -1763,20 +1746,6 @@
    {
     "sel": "[aria-label='Retry opening game']",
     "to": "PlayView"
-   }
-  ],
-  "Settings": [
-   {
-    "sel": "a",
-    "textStart": "Credits",
-    "to": "ProdSettingsCredits"
-   }
-  ],
-  "SettingsGithubOff": [
-   {
-    "sel": "a",
-    "textStart": "Credits",
-    "to": "ProdSettingsCredits"
    }
   ],
   "SettingsControls": [

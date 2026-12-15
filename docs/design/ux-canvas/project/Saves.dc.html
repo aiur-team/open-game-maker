@@ -17,18 +17,18 @@
    from a newer build says so and can't load. Tap a slot for its earlier compatible revisions. One accent: green. */
 .sv-hd{display:flex;align-items:center;gap:10px;padding:16px 12px 10px 18px}
 .sv-hd .h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sv{position:relative}
-.sv-list .sv{min-height:76px;padding:10px 10px 10px 12px}
-.sv-big::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+.sv-list{display:flex;flex-direction:column;gap:8px}
+.sv{position:relative;display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 10px 10px 12px;border-radius:18px;background:var(--card-gloss),var(--card-fill);color:var(--ink);text-decoration:none}
+.sv::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.sv .open{position:absolute;inset:0;outline-offset:-3px;z-index:0}
+.sv .open{position:absolute;inset:0;border-radius:inherit;z-index:0}
 .sv>*:not(.open){position:relative;z-index:1}
 .sv .no{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 20px/1 var(--display);background:rgba(242,234,214,.08);color:var(--ink)}
 .sv .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;pointer-events:none}
 .sv .t{font:600 17px/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sv .s{display:block;font:700 13px/1.2 var(--body);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv .s{font:700 13px/1.2 var(--body);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sv .ln{display:flex;flex-direction:column;gap:5px;min-width:0}
-.sv-land .sv-list .sv{min-height:62px;padding:8px 10px}.sv-land .sv .ln{flex-direction:row;align-items:center;gap:8px}
+.sv-land .sv{min-height:62px;padding:8px 10px}.sv-land .sv .ln{flex-direction:row;align-items:center;gap:8px}.sv-land .sv-list{gap:6px;--lgap:6px}
 .sv .st{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;align-self:flex-start;height:22px;padding:0 8px;border-radius:11px;background:rgba(242,234,214,.1);color:var(--ink-2);font:800 11.5px/1 var(--body)}
 .sv.off .no,.sv.off .t{opacity:.55}
 .sv .acts{display:flex;align-items:center;gap:6px}
@@ -36,7 +36,7 @@
 .sv .act.ic{width:40px;padding:0}
 .sv .act:disabled{opacity:.4;filter:saturate(.3)}
 .sv.empty .t{color:var(--muted)}
-.sv-big{display:flex;flex-direction:column;gap:14px;min-height:76px;padding:16px;border-radius:18px;background:var(--card-gloss),var(--card-fill);color:var(--ink)}
+.sv-big{flex-direction:column;align-items:stretch;gap:14px;padding:16px}
 .sv-big .top-l{display:flex;align-items:center;gap:12px}
 .sv-big .acts .act{flex:1;min-height:48px;font-size:16px}
 .sv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -68,7 +68,7 @@
 <a class="orb sm" href="PauseMenu.dc.html" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
 </div>
 <div style="{{bodyStyle}}">
-<div class="ulist sv-list">
+<div class="{{listCls}}">
 <sc-for list="{{slots}}" as="v" hint-placeholder-count="4"><div class="{{v.cls}}">
 <sc-if value="{{v.hasHistory}}" hint-placeholder-val="{{ true }}"><a class="open" href="SavesSlot.dc.html" aria-label="{{v.openLabel}}"></a></sc-if>
 <img class="shot" src="{{v.shot}}" alt=""><span class="fade" aria-hidden="true"></span>
@@ -123,7 +123,7 @@ class Component extends DCLogic {
       var loadable = r.status === 'ok' || r.status === 'needs_migration';
       var empty = r.status === 'empty';
       return {
-        cls: 'sv u' + (loadable || empty ? '' : ' off') + (empty ? ' empty' : ''),
+        cls: 'sv' + (loadable || empty ? '' : ' off') + (empty ? ' empty' : ''),
         shot: '/_blob/' + r.shot, name: r.name, meta: empty ? 'Empty' : r.meta,
         hasSt: !!stText[r.status], st: stText[r.status] || '',
         canLoad: loadable, noLoad: !loadable && !empty, hasHistory: r.id === '1',
@@ -135,6 +135,7 @@ class Component extends DCLogic {
       rootStyle: 'width:' + dims[0] + 'px;height:' + dims[1] + 'px',
       sheetStyle: sheet, bodyStyle: layout === 'landscape' ? 'padding:0 10px 10px' : 'padding:4px 14px 16px', hdStyle: layout === 'landscape' ? 'padding:8px 10px 6px 18px' : '',
       isList: view === 'list', isSlot: view === 'slot',
+      listCls: 'sv-list list',
       slots: slots
     };
   }
