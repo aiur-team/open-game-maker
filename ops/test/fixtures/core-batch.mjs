@@ -171,7 +171,7 @@ function mockGithub(args) {
     if (kind === 'commits' && operation === 'statuses') return paginated([]);
     if (kind === 'actions' && id === 'jobs') return { run_id: 500, run_attempt: 1 };
     if (path === 'actions/runs/500/attempts/1/jobs') {
-      return paginated({ jobs: state.hostedJobs ?? [{ name: 'gates', conclusion: 'failure' }] });
+      return paginated({ jobs: state.hostedJobs ?? [{ name: 'Open Games typecheck', conclusion: 'failure' }] });
     }
     if (kind === 'compare') {
       const [base, head] = id.split('...');
