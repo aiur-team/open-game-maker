@@ -1,4 +1,5 @@
 import type { AssetBrowserImage, AssetBrowserScope } from '../glass/asset-browser/types';
+import { ApiError } from '../../lib/api/client';
 
 const visualLooks = new Map([
   ['pixel', 'pixel-art'],
@@ -66,6 +67,66 @@ export function categoryTaxonomyThumbnail(
   const thumbnail = node?.thumbnail;
   if (!isRecord(thumbnail)) return undefined;
   const prefix = `/api/v1/games/${encodeURIComponent(gameId)}/assets/taxonomy/thumbnails/`;
+  const src = scopedThumbnailUrl(thumbnail.url, prefix);
+  if (!src) return undefined;
+  const src2x = scopedThumbnailUrl(thumbnail.url2x, prefix);
+  return { src, src2x: src2x !== src ? src2x : undefined, mode: 'cover' };
+}
+
+export async function catalogueTaxonomyThumbnails(signal: AbortSignal): Promise<unknown> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal.aborted) abort();
+  else signal.addEventListener('abort', abort, { once: true });
+  const timeout = setTimeout(abort, 10_000);
+  try {
+    const response = await fetch('/api/catalog/taxonomy/thumbnails', {
+      credentials: 'include',
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new ApiError(response.status, null);
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener('abort', abort);
+  }
+}
+
+const globalPackIndexes = new WeakMap<object, Map<string, unknown>>();
+
+function globalPackIndex(thumbnails: Record<string, unknown>): Map<string, unknown> {
+  let index = globalPackIndexes.get(thumbnails);
+  if (index) return index;
+  index = new Map();
+  for (const [key, thumbnail] of Object.entries(thumbnails)) {
+    try {
+      const path: unknown = JSON.parse(key);
+      if (!Array.isArray(path) || path.length !== 5 || path[0] !== 'visual') continue;
+      for (const short of [
+        [path[0], path[1], path[4]],
+        [path[0], path[1], path[4], path[3]],
+      ]) {
+        const lookup = JSON.stringify(short);
+        if (!index.has(lookup)) index.set(lookup, thumbnail);
+      }
+    } catch {
+      continue;
+    }
+  }
+  globalPackIndexes.set(thumbnails, index);
+  return index;
+}
+
+export function globalTaxonomyThumbnail(tree: unknown, browserPath: readonly string[]): AssetBrowserImage | undefined {
+  if (!isRecord(tree) || tree.version !== 1 || !isRecord(tree.thumbnails)) return undefined;
+  const path = thumbnailTaxonomyPath(browserPath);
+  if (!path) return undefined;
+  const key = JSON.stringify(path);
+  const thumbnail =
+    tree.thumbnails[key] ??
+    (path[0] === 'visual' && path.length >= 3 ? globalPackIndex(tree.thumbnails).get(key) : undefined);
+  if (!isRecord(thumbnail)) return undefined;
+  const prefix = '/api/catalog/taxonomy/thumbnails/';
   const src = scopedThumbnailUrl(thumbnail.url, prefix);
   if (!src) return undefined;
   const src2x = scopedThumbnailUrl(thumbnail.url2x, prefix);
