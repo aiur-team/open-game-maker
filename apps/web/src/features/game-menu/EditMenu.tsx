@@ -132,7 +132,7 @@ export function EditMenu({
   useEffect(() => {
     if (open) {
       // A hidden page drops focus to the document, where Escape would close the whole menu.
-      (view ? back : first).current?.focus();
+      if (view !== 'forks') (view ? back : first).current?.focus();
       return;
     }
     // Whatever closes the menu (a room's resume included) takes its review and tool layers with it.
@@ -301,6 +301,7 @@ export function EditMenu({
             tool={view}
             game={toolGame}
             onNavigate={onClose}
+            onBack={() => setView(undefined)}
             settings={
               <div className="mf-rows">
                 {switches.map((action) => (

@@ -181,6 +181,7 @@ export const BUTTONS_COLLECTION: Collection = {
           <GlassPlayButton />
           <GlassPlayButton size="lg" disabled />
           <GlassPlayButton wide />
+          <GlassPlayButton wide tone="glass" label="Play this fork" />
         </div>
       ),
     },

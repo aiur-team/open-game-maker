@@ -121,7 +121,8 @@ export function GameDetail({
   const edit = Boolean(onEdit && game.canEdit !== false);
   const manageGame = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
   const moderateGame = !game.id.startsWith('showcase:') ? moderation : undefined;
-  const settings = manageGame || Boolean(moderateGame);
+  const showForks = !game.id.startsWith('showcase:') && game.canPlay !== false;
+  const settings = manageGame || Boolean(moderateGame) || showForks;
   const cog = useRef<HTMLButtonElement>(null);
   const [cogOpen, setCogOpen] = useState(false);
   useEffect(() => setCogOpen(false), [game.id]);
@@ -241,6 +242,7 @@ export function GameDetail({
               canManageAccess: manageGame && game.canManageAccess,
             }}
             managementTools={manageGame}
+            showForks={showForks}
             settings={
               moderateGame ? (
                 <GameModerationActions

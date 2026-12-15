@@ -54,10 +54,36 @@ const allForks = {
   forkedFrom: { id: 'g0', title: 'Blobs VS Blocks' },
   forkReleaseId: 'r2',
   canOffer: false,
+  canManageForks: true,
+  history: [{ id: 'r2', version: '2', live: true }],
   offers: [] as object[],
   forks: [
-    { id: 'g2', title: 'Blobs Zen', creatorName: 'Ada', published: true },
-    { id: 'g3', title: 'Blobs Night', creatorName: 'Owner', published: false },
+    {
+      id: 'g2',
+      title: 'Blobs Zen',
+      creatorName: 'Ada',
+      published: true,
+      canPlay: true,
+      baseReleaseId: 'r2',
+      baseVersion: '2',
+      versionsAhead: 1,
+      features: [],
+      status: 'open',
+      mergedIntoReleaseId: null,
+    },
+    {
+      id: 'g3',
+      title: 'Blobs Night',
+      creatorName: 'Owner',
+      published: false,
+      canPlay: true,
+      baseReleaseId: 'r2',
+      baseVersion: '2',
+      versionsAhead: null,
+      features: [],
+      status: 'open',
+      mergedIntoReleaseId: null,
+    },
   ],
 };
 let forks_: object = allForks;
@@ -78,25 +104,33 @@ function renderCog(game: Partial<ToolGame> = {}) {
         JSON.stringify(
           init?.method === 'PUT'
             ? {}
-            : url.endsWith('/take')
-              ? { offer: {}, plan: { id: 'merge1', targetBranchId: 'b7' } }
-              : url.endsWith('/offers') || url.endsWith('/decline')
-                ? {}
-                : url.endsWith('/fork')
-                  ? forkStatus === 201
-                    ? { game: { id: 'g9' } }
-                    : { rights: [{ asset: 'pack/hero.png' }] }
-                  : url.endsWith('/forks')
-                    ? forks_
-                    : url.includes('/access')
-                      ? { users }
-                      : url.endsWith('/branches')
-                        ? { branches: branches_ }
-                        : url.endsWith('/builds')
-                          ? { builds: [] }
-                          : url.endsWith('/releases')
-                            ? { releases }
-                            : game_,
+            : url.endsWith('/budget/estimate')
+              ? {
+                  sizeClass: 'small',
+                  rangeUnits: [2, 4],
+                  confidence: 'low',
+                  fits: true,
+                  allowance: { rangePercent: [2, 4], remainingPercent: 40, overBalance: false },
+                }
+              : url.endsWith('/take')
+                ? { offer: {}, plan: { id: 'merge1', targetBranchId: 'b7' } }
+                : url.endsWith('/offers') || url.endsWith('/decline')
+                  ? {}
+                  : url.endsWith('/fork')
+                    ? forkStatus === 201
+                      ? { game: { id: 'g9' } }
+                      : { rights: [{ asset: 'pack/hero.png' }] }
+                    : url.endsWith('/forks')
+                      ? forks_
+                      : url.includes('/access')
+                        ? { users }
+                        : url.endsWith('/branches')
+                          ? { branches: branches_ }
+                          : url.endsWith('/builds')
+                            ? { builds: [] }
+                            : url.endsWith('/releases')
+                              ? { releases }
+                              : game_,
         ),
         {
           status: url.endsWith('/fork') ? forkStatus : 200,
@@ -156,7 +190,15 @@ it('explains the agent-edit limit on the version edit link', async () => {
 it('builds every tool from the UI library', async () => {
   forks_ = {
     ...allForks,
-    offers: [{ id: 'offer1', title: 'Chain', from: { id: 'g2', title: 'Blobs Zen' }, creatorName: 'Ada' }],
+    offers: [
+      {
+        id: 'offer1',
+        title: 'Chain',
+        from: { id: 'g2', title: 'Blobs Zen' },
+        creatorName: 'Ada',
+        estimateSummary: 'Add chain sounds',
+      },
+    ],
   };
   renderCog();
   const container = document.body;
@@ -178,8 +220,11 @@ it('builds every tool from the UI library', async () => {
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
-  expect(await screen.findByRole('button', { name: 'Decline Chain' })).toHaveClass('ogm-glass-orb');
-  expect(screen.getByRole('button', { name: /^Fork this game/ })).toHaveClass('ogm-glass-menu-item');
+  expect(screen.getByRole('button', { name: 'Back to game' })).toHaveFocus();
+  fireEvent.click(await screen.findByRole('button', { name: /Blobs Zen/ }));
+  expect(screen.getByRole('button', { name: 'Decline Chain' })).toHaveClass('ogm-glass-orb');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to forks' }));
+  expect(screen.getByRole('button', { name: /^Fork this game/ })).toHaveClass('ogm-glass-button');
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
@@ -345,11 +390,10 @@ it('lists the original and the forks, and makes your own version from the publis
   const { fetcher, path } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
   expect(await screen.findByRole('link', { name: /Blobs VS Blocks\s*Original/ })).toHaveAttribute('href', '/g/g0');
-  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Zen\s*Ada$/ })).toHaveAttribute(
-    'href',
-    '/g/g2?mode=play',
-  );
-  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Night.*Not published/ })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Blobs Zen/ }));
+  expect(screen.getByRole('button', { name: 'Play this fork' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to forks' }));
+  expect(screen.getByRole('button', { name: /Blobs Night/ })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Fork this game' }));
   await waitFor(() => expect(path()).toBe('/g/g9'));
   expect(fetcher).toHaveBeenCalledWith(
@@ -367,7 +411,7 @@ it('says why a game whose assets are protected cannot be copied', async () => {
 });
 
 it('offers no copy when the game cannot be copied', async () => {
-  forks_ = { forkedFrom: null, forkReleaseId: null, canOffer: false, forks: [], offers: [] };
+  forks_ = { ...allForks, forkedFrom: null, forkReleaseId: null, canOffer: false, forks: [], offers: [] };
   const { fetcher } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/v1/games/g1/forks', expect.anything()));
@@ -381,23 +425,26 @@ it("lists what was offered back, and reviews an offer in a new version's merge o
   forks_ = {
     ...allForks,
     offers: [
-      { id: 'offer1', title: 'Chain counter sound', from: { id: 'g2', title: 'Blobs Zen' }, creatorName: 'Ada' },
+      {
+        id: 'offer1',
+        title: 'Chain counter sound',
+        from: { id: 'g2', title: 'Blobs Zen' },
+        creatorName: 'Ada',
+        estimateSummary: 'Add chain sounds',
+      },
     ],
   };
   const { fetcher, path } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
-  const offered = await screen.findByRole('group', { name: 'Offered back' });
-  expect(offered).toHaveTextContent('Chain counter sound');
-  expect(offered).toHaveTextContent('From Blobs Zen');
-
-  fireEvent.click(within(offered).getByRole('button', { name: 'Decline Chain counter sound' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Blobs Zen/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Decline Chain counter sound' }));
   await waitFor(() =>
     expect(fetcher).toHaveBeenCalledWith(
       '/api/v1/games/g1/offers/offer1/decline',
       expect.objectContaining({ method: 'POST' }),
     ),
   );
-  fireEvent.click(within(offered).getByRole('button', { name: 'Review Chain counter sound' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Review offer' }));
   await waitFor(() => expect(path()).toBe('/g/g1/merge/merge1'));
   expect(fetcher).toHaveBeenCalledWith(
     '/api/v1/games/g1/offers/offer1/take',

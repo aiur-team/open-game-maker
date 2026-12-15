@@ -1,19 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { GlassMenuItem, GlassOrb, GlassPlayButton, GlassRow } from '../../../components/glass';
+import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api, ApiError } from '../../../lib/api/client';
+import { useSession } from '../../../lib/api/session';
+import { useViewAs } from '../../../lib/api/view-as';
+import { GlowBackdrop } from '../../commands-inbox/GlowBackdrop';
+import { ForkDetails } from './ForkDetails';
+import { ForksTree } from './ForksTree';
+import { forkNodes, normalizeForks, playerForks, type ForkOffer, type Forks } from './forks-types';
 
-type Offer = { id: string; title: string; from: { id: string; title: string }; creatorName: string };
-type Forks = {
-  forkedFrom: { id: string; title: string } | null;
-  forkReleaseId: string | null;
-  canOffer: boolean;
-  forks: Array<{ id: string; title: string; creatorName: string; published: boolean }>;
-  offers: Offer[];
-};
 type Version = { id: string; name: string; status: string; headRev: number };
 
 const gamePath = (gameId: string) => `/g/${encodeURIComponent(gameId)}`;
@@ -24,13 +22,23 @@ const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item mf-act';
  * The game this one was copied from, the published copies of it, and making your own copy. A copy's maker offers a
  * version's changes back; the original's owner reviews an offer in a new version (the merge screen) or declines it.
  */
-export function ForksTool({ gameId, onNavigate }: { gameId: string; onNavigate?(): void }) {
-  const forkTitleId = useId();
+export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNavigate?(): void; onBack?(): void }) {
+  const [selected, setSelected] = useState<string>();
+  const backRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (selected) backRef.current?.focus();
+  }, [selected]);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const session = useSession().data;
+  const userId = session?.user.id;
+  const sessionId = session?.session?.id;
+  const viewAs = useViewAs(userId);
+  const forksKey = ['game', gameId, 'forks', userId, sessionId] as const;
   const forks = useQuery({
-    queryKey: ['game', gameId, 'forks'],
-    queryFn: () => api<Forks>(`/games/${encodeURIComponent(gameId)}/forks`),
+    queryKey: forksKey,
+    enabled: Boolean(userId),
+    queryFn: async () => normalizeForks(await api<Forks>(`/games/${encodeURIComponent(gameId)}/forks`)),
   });
   const fork = useMutation({
     mutationFn: (releaseId: string) =>
@@ -41,24 +49,25 @@ export function ForksTool({ gameId, onNavigate }: { gameId: string; onNavigate?(
     onSuccess: async ({ game }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['games'] }),
-        queryClient.invalidateQueries({ queryKey: ['game', gameId, 'forks'] }),
+        queryClient.invalidateQueries({ queryKey: forksKey }),
       ]);
       onNavigate?.();
       navigate(`${gamePath(game.id)}?mode=edit`);
     },
   });
-  const data = forks.data;
+  const accessDenied = forks.error instanceof ApiError && [401, 403, 404].includes(forks.error.status);
+  const data = accessDenied ? undefined : forks.data && viewAs === 'player' ? playerForks(forks.data) : forks.data;
   const versions = useQuery({
-    queryKey: ['game', gameId, 'offerable-versions'],
+    queryKey: ['game', gameId, 'offerable-versions', userId, sessionId],
     queryFn: () => api<{ branches: Version[] }>(`/games/${encodeURIComponent(gameId)}/branches`),
-    enabled: data?.canOffer === true,
+    enabled: Boolean(userId) && data?.canOffer === true && viewAs !== 'player',
   });
   const offerable = (versions.data?.branches ?? []).filter(
     (branch) => branch.status === 'active' && branch.headRev > 0,
   );
   const offer = useMutation({
     mutationFn: (branchId: string) =>
-      api<Offer>(`/games/${encodeURIComponent(gameId)}/offers`, { method: 'POST', json: { branchId } }),
+      api<ForkOffer>(`/games/${encodeURIComponent(gameId)}/offers`, { method: 'POST', json: { branchId } }),
   });
   const [offered, setOffered] = useState<ReadonlySet<string>>(new Set());
   const review = useMutation({
@@ -68,7 +77,7 @@ export function ForksTool({ gameId, onNavigate }: { gameId: string; onNavigate?(
         { method: 'POST' },
       ),
     onSuccess: async ({ plan }) => {
-      await queryClient.invalidateQueries({ queryKey: ['game', gameId, 'forks'] });
+      await queryClient.invalidateQueries({ queryKey: forksKey });
       onNavigate?.();
       const target = new URLSearchParams({ target: plan.targetBranchId });
       navigate(`${gamePath(gameId)}/merge/${encodeURIComponent(plan.id)}?${target}`);
@@ -77,16 +86,77 @@ export function ForksTool({ gameId, onNavigate }: { gameId: string; onNavigate?(
   const decline = useMutation({
     mutationFn: (offerId: string) =>
       api(`/games/${encodeURIComponent(gameId)}/offers/${encodeURIComponent(offerId)}/decline`, { method: 'POST' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['game', gameId, 'forks'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: forksKey }),
   });
-  const deciding = review.isPending || decline.isPending;
+  const nodes = data ? forkNodes(data) : [];
+  const selectedFork = nodes.find((item) => item.id === selected);
+  const close = () => {
+    if (review.isPending) return;
+    if (selectedFork) setSelected(undefined);
+    else onBack?.();
+  };
+  const live = data?.history.find((release) => release.live);
   return (
-    <>
-      {forks.isPending ? <p className="mf-note">Loading…</p> : null}
-      {forks.isError ? <p role="alert">Forks unavailable</p> : null}
-      {data && (data.forkedFrom || data.forks.length > 0) ? (
-        <div className="mf-rows">
-          {data.forkedFrom ? (
+    <GlassDialog
+      title={selectedFork ? 'Fork details' : 'Forks'}
+      onClose={close}
+      className="mf fork-screen"
+      placement="fullscreen"
+      gameOverlay
+      renderHeading={(title, id) => (
+        <header className="fork-screen-head">
+          <GlassOrb
+            ref={backRef}
+            size="sm"
+            aria-label={selectedFork ? 'Back to forks' : 'Back to game'}
+            onClick={close}
+            disabled={review.isPending}
+          >
+            <Icon name="caretLeft" />
+          </GlassOrb>
+          <div>
+            <h2 id={id}>{title}</h2>
+            {data?.gameTitle && (
+              <p>
+                {data.gameTitle}
+                {live ? ` · main is v${live.version}` : ''}
+              </p>
+            )}
+          </div>
+        </header>
+      )}
+    >
+      <GlowBackdrop presentation="canvas" />
+      <div className="fork-screen-body">
+        {forks.isPending ? <p className="mf-note">Loading…</p> : null}
+        {forks.isError ? <p role="alert">Forks unavailable</p> : null}
+        {data && selectedFork ? (
+          <ForkDetails
+            key={selectedFork.id}
+            gameId={gameId}
+            userId={userId}
+            sessionId={sessionId}
+            fork={selectedFork}
+            offers={data.offers.filter((item) => item.from.id === selectedFork.id)}
+            history={data.history}
+            canManage={data.canManageForks}
+            deciding={review.isPending}
+            declining={decline.isPending}
+            onReview={(offerId) => review.mutate(offerId)}
+            onDecline={(offerId) => decline.mutate(offerId)}
+            onNavigate={onNavigate}
+          />
+        ) : data ? (
+          <ForksTree
+            history={data.history}
+            forks={nodes}
+            onSelect={(item) => setSelected(item.id)}
+            onFork={data.forkReleaseId ? () => fork.mutate(data.forkReleaseId!) : undefined}
+            forking={fork.isPending}
+          />
+        ) : null}
+        {data && !selectedFork && data.forkedFrom ? (
+          <div className="mf-rows">
             <Link className={ROW_LINK} to={gamePath(data.forkedFrom.id)} onClick={onNavigate}>
               <Icon name="games" />
               <span className="mf-grow">
@@ -94,106 +164,64 @@ export function ForksTool({ gameId, onNavigate }: { gameId: string; onNavigate?(
                 <small className="mf-sub">Original</small>
               </span>
             </Link>
-          ) : null}
-          {data.forks.map((fork) => (
-            <GlassRow key={fork.id} className="mf-act">
-              <GlassPlayButton
-                to={`${gamePath(fork.id)}?mode=play`}
-                aria-describedby={`${forkTitleId}-${fork.id}`}
-                onClick={onNavigate}
-              />
-              <span className="mf-grow" id={`${forkTitleId}-${fork.id}`}>
-                {fork.title}
-                <small className="mf-sub">
-                  {fork.published ? fork.creatorName : `${fork.creatorName} · Not published`}
-                </small>
-              </span>
-            </GlassRow>
-          ))}
-        </div>
-      ) : null}
-      {data && data.offers.length > 0 ? (
-        <div className="mf-rows" role="group" aria-label="Offered back">
-          {data.offers.map((item) => (
-            <GlassRow key={item.id} className="mf-act">
-              <Icon name="fork" />
-              <span className="mf-grow">
-                {item.title}
-                <small className="mf-sub">From {item.from.title}</small>
-              </span>
-              <GlassOrb
-                size="sm"
-                aria-label={`Decline ${item.title}`}
-                disabled={deciding}
-                onClick={() => decline.mutate(item.id)}
+          </div>
+        ) : null}
+        {review.isError ? (
+          <p role="alert">
+            {review.error instanceof ApiError && review.error.status === 422
+              ? 'This change uses assets your game’s players can’t have'
+              : 'Couldn’t open this change'}
+          </p>
+        ) : null}
+        {decline.isError ? <p role="alert">Couldn’t decline this change.</p> : null}
+        {data?.forkedFrom && !selectedFork && offerable.length > 0 ? (
+          <div className="mf-rows" role="group" aria-label={`Offer back to ${data.forkedFrom.title}`}>
+            {offerable.map((version) => (
+              <GlassMenuItem
+                key={version.id}
+                className="mf-act"
+                disabled={offer.isPending || offered.has(version.id)}
+                onClick={() =>
+                  offer.mutate(version.id, {
+                    onSuccess: () => setOffered((current) => new Set([...current, version.id])),
+                  })
+                }
               >
-                <Icon name="close" />
-              </GlassOrb>
-              <GlassOrb
-                size="sm"
-                aria-label={`Review ${item.title}`}
-                disabled={deciding}
-                onClick={() => review.mutate(item.id)}
-              >
-                <Icon name="compare" />
-              </GlassOrb>
-            </GlassRow>
-          ))}
+                <Icon name="send" />
+                <span className="mf-grow">
+                  {version.name === 'main' ? 'All my changes' : version.name}
+                  <small className="mf-sub">
+                    {offered.has(version.id) ? 'Offered' : `Offer to ${data.forkedFrom!.title}`}
+                  </small>
+                </span>
+              </GlassMenuItem>
+            ))}
+          </div>
+        ) : null}
+        {offer.isError ? (
+          <p role="alert">
+            {offer.error instanceof ApiError && offer.error.status === 422
+              ? 'This uses assets the original’s players can’t have'
+              : 'Couldn’t offer this change'}
+          </p>
+        ) : null}
+        {fork.isError ? (
+          <p role="alert">
+            {fork.error instanceof ApiError && fork.error.status === 422
+              ? 'This game uses assets that can’t be copied'
+              : 'Couldn’t create your fork'}
+          </p>
+        ) : null}
+      </div>
+      {data?.forkReleaseId && !selectedFork && nodes.length > 0 && (
+        <div className="fork-screen-footer">
+          <div className="fork-create">
+            <GlassButton tone="create" block disabled={fork.isPending} onClick={() => fork.mutate(data.forkReleaseId!)}>
+              {fork.isPending ? 'Creating fork…' : 'Fork this game'}
+            </GlassButton>
+          </div>
         </div>
-      ) : null}
-      {review.isError ? (
-        <p role="alert">
-          {review.error instanceof ApiError && review.error.status === 422
-            ? 'This change uses assets your game’s players can’t have'
-            : 'Couldn’t open this change'}
-        </p>
-      ) : null}
-      {data?.forkedFrom && offerable.length > 0 ? (
-        <div className="mf-rows" role="group" aria-label={`Offer back to ${data.forkedFrom.title}`}>
-          {offerable.map((version) => (
-            <GlassMenuItem
-              key={version.id}
-              className="mf-act"
-              disabled={offer.isPending || offered.has(version.id)}
-              onClick={() =>
-                offer.mutate(version.id, {
-                  onSuccess: () => setOffered((current) => new Set([...current, version.id])),
-                })
-              }
-            >
-              <Icon name="send" />
-              <span className="mf-grow">
-                {version.name === 'main' ? 'All my changes' : version.name}
-                <small className="mf-sub">
-                  {offered.has(version.id) ? 'Offered' : `Offer to ${data.forkedFrom!.title}`}
-                </small>
-              </span>
-            </GlassMenuItem>
-          ))}
-        </div>
-      ) : null}
-      {offer.isError ? (
-        <p role="alert">
-          {offer.error instanceof ApiError && offer.error.status === 422
-            ? 'This uses assets the original’s players can’t have'
-            : 'Couldn’t offer this change'}
-        </p>
-      ) : null}
-      {data?.forkReleaseId ? (
-        <div className="mf-rows">
-          <GlassMenuItem className="mf-act" disabled={fork.isPending} onClick={() => fork.mutate(data.forkReleaseId!)}>
-            <Icon name="fork" />
-            <span className="mf-grow">{fork.isPending ? 'Creating fork…' : 'Fork this game'}</span>
-          </GlassMenuItem>
-        </div>
-      ) : null}
-      {fork.isError ? (
-        <p role="alert">
-          {fork.error instanceof ApiError && fork.error.status === 422
-            ? 'This game uses assets that can’t be copied'
-            : 'Couldn’t create your fork'}
-        </p>
-      ) : null}
-    </>
+      )}
+    </GlassDialog>
   );
 }
