@@ -8,7 +8,7 @@ import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
-import { getGameAccess, listGames as listVisibleGames } from '../games/games.js';
+import { getGameAccess, listGames as listVisibleGames, listsGame } from '../games/games.js';
 import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { HttpError } from '../app/errors.js';
@@ -102,6 +102,7 @@ const routes = new Hono<ApiBindings>()
       ? deps.db.select().from(schema.games).all()
       : listVisibleGames(deps.db, actorFromPrincipal(principal));
     const visibleGameIds = games
+      .filter(listsGame(actorFromPrincipal(principal)))
       .filter(
         (game) =>
           admin ||
