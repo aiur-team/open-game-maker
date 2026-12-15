@@ -7,7 +7,7 @@ import { emailOTP, magicLink } from 'better-auth/plugins';
 import { and, eq, like, or } from 'drizzle-orm';
 
 import type { MailSender } from './mail.js';
-import { clientIp, createRateLimiter } from './rate-limit.js';
+import { clientIp, type createRateLimiter } from './rate-limit.js';
 
 export const MAGIC_LINK_TTL_SEC = 15 * 60;
 
@@ -27,8 +27,7 @@ export const DISABLED_EMAIL_OTP_PATHS = [
 ];
 
 // Three wrong guesses burn a code, so one client may not keep burning other people's.
-function codeTryLimit() {
-  const allow = createRateLimiter(10);
+function codeTryLimit(allow: ReturnType<typeof createRateLimiter>) {
   return {
     id: 'ogm-code-try-limit',
     hooks: {
@@ -54,9 +53,10 @@ export function emailSignInPlugins(deps: {
   db: Db;
   mail: MailSender;
   previewOrigins: string[];
+  codeTry: ReturnType<typeof createRateLimiter>;
   log: (line: Record<string, unknown>) => void;
 }) {
-  const { db, mail, previewOrigins, log } = deps;
+  const { db, mail, previewOrigins, log, codeTry } = deps;
   const codes = emailOTP({
     expiresIn: MAGIC_LINK_TTL_SEC,
     storeOTP: { hash: async (code) => hashCode(code) },
@@ -93,5 +93,5 @@ export function emailSignInPlugins(deps: {
       }
     },
   });
-  return [links, codes, codeTryLimit()] as const;
+  return [links, codes, codeTryLimit(codeTry)] as const;
 }

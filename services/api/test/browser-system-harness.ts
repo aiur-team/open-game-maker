@@ -13,29 +13,20 @@ import { completeBuildCache } from '../src/builds/cache-plan.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
+import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
 import { makeApp, makeDeps } from './helpers.js';
 
 const run = promisify(execFile);
 
 /** Start the actual API routes with a private database, mail outbox and filesystem. */
-export async function startBrowserSystem(appOrigin: string, editorBuildDirectory?: string, gamesOrigin?: string) {
+export async function startBrowserSystem(
+  appOrigin: string,
+  editorBuildDirectory?: string,
+  gamesOrigin?: string,
+  directApi?: DirectApiFixture,
+) {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-browser-system-'));
-  const overrides: Record<string, string> = {
-    TMPDIR: scratch,
-    OGM_APP_ORIGIN: appOrigin,
-    OGM_SESSION_SECRET: 'local-test-session-secret-0123456789',
-    OGM_WS_TOKEN_SECRET: 'local-test-websocket-secret-0123456789',
-    OGM_ALLOWED_EMAILS: 'player@example.test,peer@example.test',
-    OGM_MAINTAINER_EMAILS: '',
-    GOOGLE_CLIENT_ID: '',
-    GOOGLE_CLIENT_SECRET: '',
-    SMTP_URL: '',
-    SMTP_FROM: '',
-  };
-  // eslint-disable-next-line no-restricted-properties -- test-only auth setup reads its environment at startup.
-  const testEnvironment = process.env;
-  const previous = Object.fromEntries(Object.keys(overrides).map((key) => [key, testEnvironment[key]]));
-  Object.assign(testEnvironment, overrides);
+  const restoreEnv = setBrowserSystemEnv(scratch, appOrigin, directApi);
   let deps: ReturnType<typeof makeDeps> | undefined;
   let server: ReturnType<typeof serve> | undefined;
   let gamesServer: ReturnType<typeof serve> | undefined;
@@ -63,10 +54,7 @@ export async function startBrowserSystem(appOrigin: string, editorBuildDirectory
       try {
         deps?.sqlite.close();
       } finally {
-        for (const [key, value] of Object.entries(previous)) {
-          if (value === undefined) delete testEnvironment[key];
-          else testEnvironment[key] = value;
-        }
+        restoreEnv();
         rmSync(scratch, { recursive: true, force: true });
       }
     }
@@ -212,7 +200,7 @@ export async function startBrowserSystem(appOrigin: string, editorBuildDirectory
           })
           .run();
         const gameHost = createGamesHost({
-          appOrigin,
+          appOrigin: directApi?.previewOrigin ?? appOrigin,
           root: deps!.config.gamesRoot,
           version: 'test',
           workerScript: join(scratch, 'game-cache.js'),

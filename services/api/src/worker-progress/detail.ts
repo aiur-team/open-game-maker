@@ -149,13 +149,13 @@ export async function ticketDetailView(
     items.map(async (item, index) => {
       const hash = copies[index]!;
       if (hash === 'pending' || hash === 'failed') return [];
-      await sign(hash);
+      const url = await sign(hash);
       return [
         {
           id: item.id,
           kind: KIND[item.kind]!,
           blobId: hash,
-          url: new URL(`/blobs/sha256/${hash.slice(7)}`, deps.config.appOrigin).href,
+          url,
           caption: text(item.caption),
           capturedAt: text(item.created_at),
         },

@@ -1,5 +1,11 @@
 /*
   X-Robots-Tag: noindex, nofollow
+/_threaded
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/_threaded/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
 /sw.js
   Cache-Control: no-cache
 /town/*

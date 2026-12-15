@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import type { AssetBrowserImage, AssetBrowserScope } from '../glass/asset-browser/types';
 import { ApiError } from '../../lib/api/client';
 
@@ -30,7 +31,7 @@ function scopedThumbnailUrl(value: unknown, prefix: string): string | undefined 
   if (typeof value !== 'string' || !value.startsWith(prefix)) return undefined;
   const digest = value.slice(prefix.length);
   if (!/^[a-f0-9]{64}$/u.test(digest)) return undefined;
-  return new URL(value, 'https://catalogue.invalid').pathname === value ? value : undefined;
+  return new URL(value, 'https://catalogue.invalid').pathname === value ? apiUrl(value) : undefined;
 }
 
 export function categoryTaxonomyThumbnail(

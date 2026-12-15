@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+import { apiUrl } from './origin';
+
 export type ApiInit = RequestInit & { json?: unknown; reauthenticate?: boolean; maxResponseBytes?: number };
 
 export class ApiError extends Error {
@@ -34,7 +36,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
     headers.set('content-type', 'application/json');
     body = JSON.stringify(json);
   }
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await fetch(apiUrl(`/api/v1${path}`), {
     ...requestInit,
     body,
     credentials: 'include',
@@ -73,7 +75,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
 
 export function sse(path: string): EventSource {
   requireApiPath(path);
-  return new EventSource(`/api/v1${path}`);
+  return new EventSource(apiUrl(`/api/v1${path}`), { withCredentials: true });
 }
 
 function requireApiPath(path: string): void {

@@ -1,4 +1,5 @@
 import { poke, whileAwake } from '../../lib/awake';
+import { apiUrl } from '../../lib/api/origin';
 import type { BuildChatMessage } from '@ogm/contracts';
 
 export type StreamedChatMessage = Omit<BuildChatMessage, 'id' | 'kind'> & {
@@ -43,14 +44,14 @@ function reconcileMessages(
 }
 
 export function chatStreamUrl(jobId: string, since: number): string {
-  return `/api/v1/jobs/${encodeURIComponent(jobId)}/chat?since=${since}`;
+  return apiUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}/chat?since=${since}`);
 }
 
 export function subscribeChat(
   jobId: string,
   initialSince: number,
   onMessage: (message: StreamedChatMessage, sequence: number, live: boolean) => void,
-  makeEventSource: EventSourceFactory = (url) => new EventSource(url),
+  makeEventSource: EventSourceFactory = (url) => new EventSource(url, { withCredentials: true }),
 ): () => void {
   let since = initialSince;
   let source: EventSource | undefined;

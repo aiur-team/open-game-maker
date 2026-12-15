@@ -1,3 +1,4 @@
+import { fetchApiResource } from '../api/origin';
 import { ctx, node, notify, ramp, musicBus, sfxBus } from './context';
 
 // Swap a track by changing its file name: any file in public/art/music (tools/town.sh builds every Kenney Music Loops
@@ -30,7 +31,7 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<AudioBuffer | 
   const key = url ? name : `${dir}/${name}`;
   let file = files.get(key);
   if (!file) {
-    file = fetch(url ? name : `/art/${key}.mp3`)
+    file = (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`))
       .then((r) => {
         if (!r.ok || !r.headers.get('content-type')?.toLowerCase().startsWith('audio/')) {
           throw new MissingAssetError();

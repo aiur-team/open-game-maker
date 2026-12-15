@@ -6,6 +6,7 @@ import type { GameCommand } from '@ogm/contracts';
 
 import { GlassButton, GlassDialog, GlassNoteField, GlassOrb, GlassTextarea } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { apiMediaProps, apiResourceCredentials, apiResourceUrl } from '../../lib/api/origin';
 import { answerCommand } from './commands';
 import { markSent, saveDraft, useDeckDraft, useServerDrafts } from './drafts';
 import { answerOf, clipLength, deckCards, deckFinished, letterOf, mediaKindOf, withoutLinks } from './review';
@@ -251,22 +252,21 @@ function prefersReducedMotion(): boolean {
   return typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-// One audio element for the whole deck. A phone browser lets an element play from code once a gesture has played it,
-// so keeping the same element from card to card lets each voice start as its card appears. jsdom has no media engine
-// and a browser may refuse a play; either leaves the card's tap as the way in.
+// Reuse the audio element so a phone browser can start each card after a gesture has played the first one.
 function useDeckSound() {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [src, setSrc] = useState<string>();
   const load = useCallback((url: string): HTMLAudioElement | null => {
     const element = ref.current;
-    if (element !== null && element.getAttribute('src') !== url) {
-      element.setAttribute('src', url);
+    const source = apiResourceUrl(url);
+    if (element !== null && element.getAttribute('src') !== source) {
+      element.crossOrigin = apiResourceCredentials(source) ?? null;
+      element.setAttribute('src', source);
       setSrc(url);
     }
     return element;
   }, []);
-  // Starts the sound unless it is already playing.
   const play = useCallback(
     (url: string) => {
       const element = load(url);
@@ -274,7 +274,6 @@ function useDeckSound() {
     },
     [load],
   );
-  // Plays the sound again from its start.
   const replay = useCallback(
     (url: string) => {
       const element = load(url);
@@ -449,12 +448,12 @@ function DeckCard({
           className="review-deck-media"
           muted
           playsInline
-          poster={media.poster}
+          poster={apiResourceUrl(media.poster)}
           preload="metadata"
-          src={media.url}
+          {...apiMediaProps(media.url)}
         />
       ) : (
-        <img alt={card.label} className="review-deck-media" draggable={false} src={media.url} />
+        <img alt={card.label} className="review-deck-media" draggable={false} {...apiMediaProps(media.url)} />
       )}
 
       {/* Few words on a card: its letter, with the option's own label as the media's accessible name. A card
@@ -488,6 +487,7 @@ function threshold(node: HTMLElement): number {
 function MediaFullscreen({ card, onClose }: { card: Card; onClose(): void }) {
   const media = card.media;
   if (media === undefined || mediaKindOf(media) === 'audio') return null;
+  const poster = apiResourceUrl(media.poster);
   return (
     <GlassDialog
       title={withoutLinks(card.label)}
@@ -497,9 +497,9 @@ function MediaFullscreen({ card, onClose }: { card: Card; onClose(): void }) {
     >
       <div className="review-deck-fullscreen-media">
         {mediaKindOf(media) === 'video' ? (
-          <video aria-label={card.label} controls playsInline poster={media.poster} src={media.url} />
+          <video aria-label={card.label} controls playsInline poster={poster} {...apiMediaProps(media.url)} />
         ) : (
-          <img alt={card.label} src={media.url} />
+          <img alt={card.label} {...apiMediaProps(media.url)} />
         )}
       </div>
       <GlassButton aria-label="Close" className="review-deck-media-sheet-close" onClick={onClose}>

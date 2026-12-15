@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Internal app preview (#1660): serve a build staged by `deploy.sh --stage <dir>` the way Netlify serves the deployed
-// app (the same _redirects rules from redirects.mjs and the build's _headers), with /api, /auth and the web shell
-// proxied to this host's API. Binds 127.0.0.1 only; `ogm-ingress.sh` puts a tailnet-only `tailscale serve` in front.
+// Internal app preview (#1660): serve the staged app with its _headers, and keep API, auth, blobs and web-shell
+// checks on the preview origin. Binds 127.0.0.1 only; `ogm-ingress.sh` puts a tailnet-only `tailscale serve` in front.
 import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -10,7 +9,7 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { pathToFileURL, URL } from 'node:url';
 
-import { renderRedirects } from './redirects.mjs';
+import { previewRedirects } from './preview-redirects.mjs';
 
 /** `from to status[!]` lines; rules whose source is a whole origin (alias 301s) never match a path, so they are dropped. */
 export function parseRedirects(text) {
@@ -95,11 +94,11 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-export function createPreviewServer({ dir, api, origin }) {
+export function createPreviewServer({ dir, api }) {
   const current = resolve(dir);
   const apiTarget = new URL(api);
+  const rules = parseRedirects(previewRedirects(apiTarget.origin));
   let releaseRoot;
-  let rules = [];
   let headerBlocks = [];
   const staticFile = (root, path) => {
     try {
@@ -145,12 +144,7 @@ export function createPreviewServer({ dir, api, origin }) {
     if (root !== releaseRoot) {
       try {
         const headerFile = join(root, '_headers');
-        const headers = existsSync(headerFile) ? parseHeaders(readFileSync(headerFile, 'utf8')) : [];
-        const redirectsFile = join(root, '_redirects');
-        rules = parseRedirects(
-          existsSync(redirectsFile) ? readFileSync(redirectsFile, 'utf8') : renderRedirects(api, origin),
-        );
-        headerBlocks = headers;
+        headerBlocks = existsSync(headerFile) ? parseHeaders(readFileSync(headerFile, 'utf8')) : [];
       } catch {
         return res.writeHead(503, { 'cache-control': 'no-store' }).end('preview: build routing unavailable\n');
       }
@@ -175,14 +169,14 @@ export function createPreviewServer({ dir, api, origin }) {
       upstream.search = url.search;
       const forward = { ...req.headers, host: upstream.host };
       forward['x-forwarded-for'] = req.socket.remoteAddress ?? '127.0.0.1';
-      // Netlify sets this one itself on prod; a client-sent copy would pick the API's rate-limit key.
+      // Do not let a client-sent Netlify header select the API's rate-limit key.
       delete forward['x-nf-client-connection-ip'];
       if (req.headers.host) forward['x-forwarded-host'] = req.headers.host;
       const webShell = upstream.pathname.startsWith('/api/v1/web-shell/');
       if (webShell) forward.accept = 'application/vnd.ogm.web-shell-authorization';
       const send = upstream.protocol === 'https:' ? httpsRequest : httpRequest;
       const proxied = send(upstream, { method: req.method, headers: forward }, (answer) => {
-        // A web-shell 204 confirms access without loading HTML from Netlify.
+        // A web-shell 204 confirms access before the preview serves its own HTML.
         if (webShell && answer.statusCode >= 200 && answer.statusCode < 300) {
           answer.resume();
           const index = staticFile(root, '/index.html');
@@ -235,9 +229,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     process.stderr.write('usage: preview-server.mjs --dir <staged build> --port <n> --api <url> --origin <url>\n');
     process.exit(64);
   }
-  createPreviewServer({ dir: values.dir, api: values.api, origin: values.origin }).listen(
-    Number(values.port),
-    '127.0.0.1',
-    () => process.stdout.write(`preview: ${values.origin} serves ${values.dir} on 127.0.0.1:${values.port}\n`),
+  createPreviewServer({ dir: values.dir, api: values.api }).listen(Number(values.port), '127.0.0.1', () =>
+    process.stdout.write(`preview: ${values.origin} serves ${values.dir} on 127.0.0.1:${values.port}\n`),
   );
 }

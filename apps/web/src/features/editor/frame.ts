@@ -27,7 +27,7 @@ import type {
   TargetRef,
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
-
+import { apiUrl } from '../../lib/api/origin';
 import {
   dispatchGamepadEscape,
   gamepadHudDialog,
@@ -457,7 +457,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...(options.preview ? { preview: true } : {}),
       ...(options.live ? { live: true } : {}),
       ...(options.liveVersion ? { liveVersion: options.liveVersion } : {}),
-      ...(options.authenticatedAssets ? { authenticatedAssets: true } : {}),
+      ...(options.authenticatedAssets ? { authenticatedAssets: true, assetApiUrl: apiUrl } : {}),
       ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
       ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
       ...(options.snapshotId ? { snapshotId: options.snapshotId } : {}),

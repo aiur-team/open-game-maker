@@ -13,7 +13,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { modelFrame } from './map/model-projection';
-
+import { loadSceneModel } from './scene-media';
 const cache = new Map<string, Promise<string>>();
 const completed = new Set<string>();
 const waitingViewers = new Map<string, Set<() => boolean>>();
@@ -106,7 +106,7 @@ async function render(
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abort: (() => void) | undefined;
-  const loading = loader.loadAsync(url).then((gltf) => {
+  const loading = loadSceneModel(loader, url).then((gltf) => {
     if (expired) disposeModel(gltf.scene);
     return gltf;
   });

@@ -58,7 +58,11 @@ function testedTrailerUrl(
   prefix: string,
   tested?: TestedBuilds,
 ): string | undefined {
-  const url = media?.trailerUrl;
+  const rawUrl = media?.trailerUrl;
+  const url =
+    deps.config.publicApiOrigin && rawUrl?.startsWith(`${deps.config.publicApiOrigin}/api/`)
+      ? rawUrl.slice(deps.config.publicApiOrigin.length)
+      : rawUrl;
   if (!url?.startsWith(prefix)) return undefined;
   const match = /^([A-Za-z0-9_-]+)\/media\/trailer-landscape\.mp4$/u.exec(url.slice(prefix.length));
   if (!match) return undefined;
@@ -122,17 +126,18 @@ function cardPath(gameId: string, url: string): string {
 }
 
 /** Expose only card artwork; build files and all other game media still require host authorization. */
-export function publicCardMedia(gameId: string, media: Media | undefined): Media | undefined {
+export function publicCardMedia(gameId: string, media: Media | undefined, apiOrigin = ''): Media | undefined {
   if (!media) return undefined;
+  const browserPath = (url: string) => apiOrigin + cardPath(gameId, url);
   const safe = (url: string | undefined) =>
-    url && /\.(?:png|webp|avif)$/u.test(new URL(url).pathname) ? cardPath(gameId, url) : undefined;
+    url && /\.(?:png|webp|avif)$/u.test(new URL(url).pathname) ? browserPath(url) : undefined;
   const image = (value: Media['logoImage']) =>
     value && {
       ...value,
       sources: Object.fromEntries(
         Object.entries(value.sources).map(([format, entries]) => [
           format,
-          entries.map((entry) => ({ ...entry, path: cardPath(gameId, entry.path) })),
+          entries.map((entry) => ({ ...entry, path: browserPath(entry.path) })),
         ]),
       ) as typeof value.sources,
     };

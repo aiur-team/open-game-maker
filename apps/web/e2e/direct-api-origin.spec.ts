@@ -1,0 +1,156 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+import { startDirectOriginSystem } from './support/direct-origin-system';
+import { launchArgs } from './support/gpu';
+
+test.use({
+  ignoreHTTPSErrors: true,
+  serviceWorkers: 'block',
+  launchOptions: {
+    args: [
+      ...launchArgs(),
+      '--host-resolver-rules=MAP *.test 127.0.0.1',
+      '--no-proxy-server',
+      '--ignore-certificate-errors',
+    ],
+  },
+});
+
+type Stack = Awaited<ReturnType<typeof startDirectOriginSystem>>;
+type LoggedRequest = { origin: string; method: string; pathname: string };
+const backendPath = /^\/(api|auth|blobs)(\/|$)/u;
+
+async function enablePasskeys(page: Page, context: BrowserContext) {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+}
+
+async function signInPage(page: Page, context: BrowserContext, stack: Stack, usePreviewProxy: boolean) {
+  if (!usePreviewProxy) await enablePasskeys(page, context);
+  await page.goto(`${stack.appOrigin}/all`);
+  await page.getByLabel('Email').fill('player@example.test');
+  await page.getByRole('button', { name: 'Send sign-in link' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  const link = stack.system.outbox()[0]?.text.match(/https?:\/\/\S+/u)?.[0];
+  if (!link) throw new Error('No email link in the test outbox');
+  expect(new URL(link).origin).toBe(stack.backendOrigin);
+  await page.goto(link, { waitUntil: 'domcontentloaded' });
+  if (!usePreviewProxy) await page.getByRole('button', { name: 'Add a passkey' }).click();
+  await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+  const name = page.getByRole('heading', { name: 'Your name' });
+  await expect(name).toBeVisible();
+  await page.getByLabel('Name', { exact: true }).fill('Test player');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(name).toHaveCount(0);
+  const session = (await context.cookies(stack.backendOrigin)).find((cookie) => cookie.name.endsWith('session_token'));
+  expect(session).toMatchObject({
+    secure: true,
+    httpOnly: true,
+    sameSite: 'Lax',
+    domain: usePreviewProxy ? new URL(stack.appOrigin).hostname : '.ogm.test',
+  });
+  if (usePreviewProxy) {
+    expect((await context.cookies(stack.apiOrigin)).some((cookie) => cookie.name.endsWith('session_token'))).toBe(
+      false,
+    );
+  }
+}
+
+async function playGame(page: Page, stack: Stack, requests: LoggedRequest[]) {
+  const game = await stack.publishGame();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible();
+  const cover = page.locator('img.game-cover-image').first();
+  await expect(cover).toBeVisible();
+  await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
+  await page.goto(`${stack.appOrigin}/g/${game.gameId}`, { waitUntil: 'domcontentloaded' });
+  const frame = page.frameLocator('.game-frame iframe');
+  await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+  const played = page.frames().find((candidate) => candidate.url().startsWith(stack.gamesOrigin));
+  if (!played) throw new Error('The hosted game did not start');
+  expect(await played.evaluate(() => self.origin)).toBe('null');
+  expect(requests).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ origin: stack.backendOrigin, pathname: '/api/v1/me' }),
+      { origin: stack.backendOrigin, method: 'POST', pathname: '/api/v1/artifacts/frame-bindings' },
+      {
+        origin: stack.backendOrigin,
+        method: 'GET',
+        pathname: `/api/v1/artifacts/bytes/${game.gameId}/${game.buildId}/manifest.json`,
+      },
+      {
+        origin: stack.backendOrigin,
+        method: 'GET',
+        pathname: `/api/v1/artifacts/media/d/${game.gameId}/${game.buildId}/media/thumbnail.png`,
+      },
+      {
+        origin: stack.gamesOrigin,
+        method: 'POST',
+        pathname: `/frame-bootstrap/${game.gameId}/${game.buildId}/index.html`,
+      },
+    ]),
+  );
+}
+
+async function signOut(page: Page, context: BrowserContext, stack: Stack) {
+  await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  if (await more.isVisible()) await more.click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const cookies = await context.cookies(stack.backendOrigin);
+      return cookies.some((cookie) => cookie.name.endsWith('session_token'));
+    })
+    .toBe(false);
+}
+
+// The two configurations build the app separately. Keep them on one browser worker.
+test.describe.configure({ mode: 'default' });
+for (const usePreviewProxy of [false, true]) {
+  const mode = usePreviewProxy ? 'same-origin preview proxy' : 'sibling API';
+  test(`Games and opaque-frame play send backend traffic to the ${mode}`, async ({ page, context }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'One Chromium instance covers the origin boundary');
+    test.setTimeout(300_000);
+    const stack = await test.step('Build the app and start the HTTPS fixture', () =>
+      startDirectOriginSystem(usePreviewProxy));
+    const requests: LoggedRequest[] = [];
+    // Save origin, method and path only. Query strings can contain sign-in tokens.
+    page.on('request', (request) => {
+      const { origin, pathname } = new URL(request.url());
+      if (backendPath.test(pathname) || pathname.startsWith('/frame-bootstrap/')) {
+        requests.push({ origin, pathname, method: request.method() });
+      }
+    });
+    try {
+      await signInPage(page, context, stack, usePreviewProxy);
+      await playGame(page, stack, requests);
+      await signOut(page, context, stack);
+      if (!usePreviewProxy) {
+        await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Use a passkey' }).click();
+        await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+        await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible();
+      }
+      expect(
+        requests.filter(({ origin, pathname }) => backendPath.test(pathname) && origin !== stack.backendOrigin),
+      ).toEqual([]);
+    } finally {
+      const log = requests.map(({ origin, method, pathname }) => `${method} ${origin}${pathname}`).join('\n');
+      await testInfo.attach('backend request log', { body: log, contentType: 'text/plain' });
+      await page.close();
+      await stack.close();
+    }
+  });
+}

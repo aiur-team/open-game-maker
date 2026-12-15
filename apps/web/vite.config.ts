@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react';
 import { crossOriginIsolationHeaders, requestsIsolatedGameShell } from '@ogm/contracts';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 
-// OGM_API_PORT is a local developer override; production requests stay same-origin.
+// The local dev server keeps its same-origin proxy.
 // eslint-disable-next-line no-restricted-properties
 const apiPort = process.env.OGM_API_PORT ?? '8787';
 const apiTarget = `http://127.0.0.1:${apiPort}`;
@@ -64,10 +64,29 @@ function rawTownGzip(): Plugin {
   };
 }
 
+// Serve a separate copy of the static entry so the public site can opt in through path-based _headers.
+function threadedStaticEntry(): Plugin {
+  return {
+    name: 'ogm-threaded-static-entry',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const index = bundle['index.html'];
+        if (index?.type !== 'asset') throw new Error('missing built app shell');
+        this.emitFile({ type: 'asset', fileName: '_threaded/index.html', source: index.source });
+      },
+    },
+  };
+}
+
 function isolatedGameShell(): Plugin {
   const serve: Connect.NextHandleFunction = (req, res, next) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (requestsIsolatedGameShell(url.pathname, url.searchParams)) {
+    if (
+      /^\/_threaded(?:\/(?:index\.html)?)?$/u.test(url.pathname) ||
+      requestsIsolatedGameShell(url.pathname, url.searchParams)
+    ) {
       Object.entries(crossOriginIsolationHeaders).forEach(([name, value]) => res.setHeader(name, value));
       res.setHeader('Cache-Control', 'no-store');
     }
@@ -81,7 +100,7 @@ function isolatedGameShell(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), rawTownGzip(), showcaseScenes(), isolatedGameShell()],
+  plugins: [react(), rawTownGzip(), showcaseScenes(), isolatedGameShell(), threadedStaticEntry()],
   define: { __TOWN_BAKE__: JSON.stringify(townBake()) },
   server: {
     host: '127.0.0.1',

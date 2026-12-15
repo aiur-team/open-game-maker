@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import { createElement, useEffect, useRef, type ReactNode } from 'react';
 
 import type { CommandReview, GameCommand } from '@ogm/contracts';
@@ -31,7 +32,7 @@ export function gameScope(gameId: string, tickets: string[]): AiurEmbedScope {
   return {
     game: gameId,
     tickets: [...new Set(tickets)],
-    commands: `/api/v1/games/${game}/commands`,
+    commands: apiUrl(`/api/v1/games/${game}/commands`),
     conversation: '',
     stream: '',
   };
@@ -41,8 +42,8 @@ export function jobScope(gameId: string, jobId: string, ticket: string | null): 
   const job = encodeURIComponent(jobId);
   return {
     ...gameScope(gameId, ticket === null ? [] : [ticket]),
-    conversation: `/api/v1/jobs/${job}/chat/messages`,
-    stream: `/api/v1/jobs/${job}/chat`,
+    conversation: apiUrl(`/api/v1/jobs/${job}/chat/messages`),
+    stream: apiUrl(`/api/v1/jobs/${job}/chat`),
   };
 }
 
@@ -52,8 +53,8 @@ export function draftJobScope(draftId: string, jobId: string): AiurEmbedScope {
     game: draftId,
     tickets: [],
     commands: '',
-    conversation: `/api/v1/jobs/${job}/chat/messages`,
-    stream: `/api/v1/jobs/${job}/chat`,
+    conversation: apiUrl(`/api/v1/jobs/${job}/chat/messages`),
+    stream: apiUrl(`/api/v1/jobs/${job}/chat`),
   };
 }
 

@@ -1,7 +1,8 @@
+import { apiOrigin, apiUrl } from '../../lib/api/origin';
 import { ApiError } from '../../lib/api/client';
 
 async function catalogRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/catalog${path}`, { credentials: 'include', signal });
+  const response = await fetch(apiUrl(`/api/catalog${path}`), { credentials: 'include', signal });
   const text = await response.text();
   let body: unknown = text;
   try {
@@ -104,13 +105,24 @@ export function catalogueAsset(id: string, signal?: AbortSignal): Promise<Asset>
   return catalogRequest(`/assets/${encodeURIComponent(id)}`, signal);
 }
 
-export function catalogueMediaUrl(path?: string): string | undefined {
+function cataloguePath(url?: string): string | undefined {
+  const path = apiOrigin && url?.startsWith(`${apiOrigin}/`) ? url.slice(apiOrigin.length) : url;
   if (!path?.startsWith('/api/catalog/') || path.includes('\\')) return undefined;
   try {
     return new URL(path, 'https://catalogue.invalid').pathname.startsWith('/api/catalog/') ? path : undefined;
   } catch {
     return undefined;
   }
+}
+
+export function catalogueMediaUrl(url?: string): string | undefined {
+  const path = cataloguePath(url);
+  return path && apiUrl(path);
+}
+
+export function showcaseThumb(url: string | undefined) {
+  const path = cataloguePath(url);
+  return path?.startsWith('/api/catalog/style-sets/') ? { src: apiUrl(path), mode: 'cover' as const } : undefined;
 }
 
 export function previewUrl(asset: Pick<Asset, 'previews'>): string | undefined {
@@ -127,6 +139,7 @@ export function catalogueWaveform(
   path: string,
   signal?: AbortSignal,
 ): Promise<{ peaks?: number[]; pending?: boolean; retryAfterMs?: number }> {
-  if (!catalogueMediaUrl(path)) return Promise.reject(new Error('Invalid catalogue waveform URL'));
-  return catalogRequest(path.slice('/api/catalog'.length), signal);
+  const safePath = cataloguePath(path);
+  if (!safePath) return Promise.reject(new Error('Invalid catalogue waveform URL'));
+  return catalogRequest(safePath.slice('/api/catalog'.length), signal);
 }
