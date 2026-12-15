@@ -94,8 +94,7 @@ class PixelDrops(unittest.TestCase):
     def test_numbered_files_that_are_not_animation_frames_stay_separate_items(self):
         # Same-size avatars and full effect sheets share a number pattern with frames but are different items.
         cards = self.cards('bdragon1727-1050-rpg-effects-free', {
-            'UI/Human Avatars/Avatars_01.png': png(64, 64),
-            'UI/Human Avatars/Avatars_02.png': png(64, 64),
+            'UI/Human Avatars/Avatars_01.png': png(64, 64), 'UI/Human Avatars/Avatars_02.png': png(64, 64),
             'Free/Part 17/825.png': png(640, 576),
             'Free/Part 17/826.png': png(640, 576),
         })
@@ -131,15 +130,12 @@ class PixelDrops(unittest.TestCase):
         self.assertEqual(len(written), 1)
         self.assertTrue((pack / 'sheets' / 'contact.html').is_file())
 
-
     def test_kenney_scale_folders_are_one_item_and_vector_atlas_exports_and_store_shots_are_skipped(self):
         # Kenney ships each sprite at Default and Double scale, again as vector/atlas exports and with a store preview;
         # an agent searching for a button needs one card per button, not four, and never the preview.
         cards = self.cards('kenney-ui-pack-adventure', {
-            'PNG/Default/button_brown.png': png(48, 24),
-            'PNG/Double/button_brown.png': png(96, 48),
-            'Vector/button_brown.png': png(48, 24),
-            'Spritesheet/spritesheet-default.png': png(512, 512),
+            'PNG/Default/button_brown.png': png(48, 24), 'PNG/Double/button_brown.png': png(96, 48),
+            'Vector/button_brown.png': png(48, 24), 'Spritesheet/spritesheet-default.png': png(512, 512),
             'Preview.png': png(800, 600),
         })
         self.assertEqual(list(cards), ['button brown'])
