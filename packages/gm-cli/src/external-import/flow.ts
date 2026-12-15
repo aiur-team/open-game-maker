@@ -61,7 +61,10 @@ const storedPlan = z.strictObject({
   source: ImportRunView.shape.source,
   treeDigest: sha256,
   evidence: z.record(z.string().max(500), sha256).refine((value) => Object.keys(value).length <= 50),
-  target: z.strictObject({ repository: z.string(), visibility: z.literal('private') }),
+  target: z.strictObject({
+    repository: z.templateLiteral(['its-everdred/', ImportRequest.shape.slug]),
+    visibility: z.literal('private'),
+  }),
   candidate: z
     .strictObject({
       family: z.literal('vite'),
