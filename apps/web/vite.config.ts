@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 
@@ -26,6 +27,18 @@ function showcaseScenes(): Plugin {
   };
 }
 
+// tools/town.sh stages the title town's bake files at public/town-bake/<content hash>/ (#3003), so they are served
+// immutable; the app's poster URL names that hash. Without a staged town (CI) the old path stays.
+function townBake(): string {
+  try {
+    return (
+      readdirSync(resolve(import.meta.dirname, 'public/town-bake')).find((name) => /^[0-9a-f]{12}$/u.test(name)) ?? ''
+    );
+  } catch {
+    return '';
+  }
+}
+
 // The title town decompresses its own .gz files (models.bin.gz); Vite's static server would add Content-Encoding: gzip
 // and the browser would decompress them first. Serve them as plain bytes, as Netlify does.
 function rawTownGzip(): Plugin {
@@ -34,7 +47,7 @@ function rawTownGzip(): Plugin {
     (req, res, next) => {
       const path = decodeURIComponent((req.url ?? '').split('?')[0]!);
       const file = resolve(root, `.${path}`);
-      if (!path.startsWith('/town/') || !path.endsWith('.gz') || !file.startsWith(root + sep)) return next();
+      if (!/^\/town(-bake)?\//u.test(path) || !path.endsWith('.gz') || !file.startsWith(root + sep)) return next();
       readFile(file).then(
         (body) => {
           res.setHeader('Content-Type', 'application/gzip');
@@ -69,6 +82,7 @@ function isolatedGameShell(): Plugin {
 
 export default defineConfig({
   plugins: [react(), rawTownGzip(), showcaseScenes(), isolatedGameShell()],
+  define: { __TOWN_BAKE__: JSON.stringify(townBake()) },
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -79,7 +93,8 @@ export default defineConfig({
     },
   },
   build: {
-    sourcemap: true,
+    // Maps stay in dist/ for local debugging; deploy.sh leaves them out of the payload (#3003).
+    sourcemap: 'hidden',
     target: 'es2022',
   },
   test: {

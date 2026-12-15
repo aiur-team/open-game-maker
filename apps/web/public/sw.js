@@ -61,7 +61,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (/\/(town\/models|art)\//.test(url.pathname) && !url.pathname.includes('/bake/')) {
+  // town-bake/<hash>/ is content-addressed (#3003), so it joins the durable cache; the unhashed bake path does not.
+  if (
+    (/\/(town\/models|art)\//.test(url.pathname) && !url.pathname.includes('/bake/')) ||
+    url.pathname.startsWith('/town-bake/')
+  ) {
     const assetCache = caches.open(ASSETS);
     const network = assetCache.then(async (cache) => {
       const response = await fetch(request);
