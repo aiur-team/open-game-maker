@@ -31,7 +31,6 @@ import mock_broker as mb  # noqa: E402
 
 PNG = b'\x89PNG\r\n\x1a\n'
 
-
 def write(p: Path, data) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(data) if isinstance(data, bytes) else p.write_text(data if isinstance(data, str) else json.dumps(data))
@@ -50,6 +49,7 @@ def pack(slug, card_uses=None, pack_json=None):
 
 def setUpModule():
     (ROOT / 'state').mkdir(parents=True, exist_ok=True)
+    mb.IMAGE_MODEL = str(write(ROOT / 'image-model.json', {'model': 'test-model', 'effort': 'max'}))  # CI has no host file
     (WS / '.gm-mock' / 'requests').mkdir(parents=True, exist_ok=True)
     (WS / '.gm-mock' / 'done').mkdir(parents=True, exist_ok=True)
     LIB.mkdir(parents=True, exist_ok=True)

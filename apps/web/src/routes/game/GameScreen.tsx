@@ -1,5 +1,5 @@
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -44,7 +44,7 @@ import {
 import { EditorChrome } from '../../features/editor/EditorChrome';
 import { HintStrip } from '../../features/editor/HintStrip';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
-import { ReplayViewer } from '../../features/editor/ReplayViewer';
+import { ReplayControls } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
 import { persistAchievement } from '../../features/editor/hud/achievements-api';
@@ -541,7 +541,7 @@ export function GameScreen({
     queryKey: ['editor-previews', gameId],
     queryFn: () => getEditorPreviews(gameId),
     enabled: gameId !== '' && noBuild,
-    refetchInterval: 5_000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const candidatePreview = noBuild
@@ -594,7 +594,7 @@ export function GameScreen({
       ((noBuild && !waitingForPreview && !waitingForStage && !activePreview) ||
         (mode === 'edit' && (!!frameState.manifest?.capabilities.includes('scenery') || hasPaletteAssetIds))),
     retry: false,
-    refetchInterval: noBuild && !activePreview ? 5_000 : false,
+    refetchInterval: noBuild && !activePreview ? 30_000 : false,
   });
   const hasScenery =
     (scenerySource.data?.scene.items.length ?? 0) > 0 ||
@@ -740,7 +740,7 @@ export function GameScreen({
     enabled: isolatedSnapshot && designAccessReady && runningBuildId !== undefined && runningBuildId !== NO_BUILD_ID,
     retry: false,
     staleTime: 60_000,
-    refetchInterval: 60_000,
+    refetchInterval: () => (document.hidden ? false : 60_000),
     refetchIntervalInBackground: true,
   });
   const snapshotAccessUnavailable =
@@ -1703,7 +1703,7 @@ export function GameScreen({
           text,
           log: report.log,
           attempt,
-          captures: report.captures,
+          captures: report.captures && captures,
           replay: report.replay,
           ...(moment ? { snapshotLink: moment } : {}),
           omitScreenshot: Boolean(play),
@@ -2192,17 +2192,9 @@ export function GameScreen({
         />
       )}
       <div className="game-stage" ref={setStageElement}>
+        {mode === 'edit' && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
         {mode === 'edit' && frameController?.seekReplay ? (
-          <GlassButton
-            className="replay-viewer-toggle"
-            onClick={() => setReplayViewerOpen((open) => !open)}
-            aria-expanded={replayViewerOpen}
-          >
-            Replay
-          </GlassButton>
-        ) : null}
-        {mode === 'edit' && replayViewerOpen && frameController?.seekReplay ? (
-          <ReplayViewer frame={frameController} onClose={() => setReplayViewerOpen(false)} />
+          <ReplayControls frame={frameController} open={replayViewerOpen} onOpenChange={setReplayViewerOpen} />
         ) : null}
         {frameState.bridgeState === 'ready' &&
         frameState.firstFrame &&

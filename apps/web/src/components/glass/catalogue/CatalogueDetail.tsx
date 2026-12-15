@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { GlassButton } from '../Glass';
+import { GlassPinnedNav } from '../GlassPinnedNav';
 import './catalogue-detail.css';
 
 /** The approved catalogue detail frame; the caller supplies navigation and the selected player. */
@@ -20,7 +21,7 @@ export function CatalogueDetail({
 }) {
   return (
     <div className={`ogm-catalogue-detail${overlay ? ' ogm-catalogue-detail-overlay' : ''}`}>
-      <header className="ogm-catalogue-detail-header">
+      <GlassPinnedNav className="ogm-catalogue-detail-header">
         <GlassButton aria-label="Back" onClick={onBack}>
           <svg
             viewBox="0 0 24 24"
@@ -55,7 +56,7 @@ export function CatalogueDetail({
             <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
           </svg>
         </GlassButton>
-      </header>
+      </GlassPinnedNav>
       <div className="ogm-catalogue-detail-content">{children}</div>
     </div>
   );

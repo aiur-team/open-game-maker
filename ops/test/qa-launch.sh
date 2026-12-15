@@ -89,7 +89,7 @@ grep -Fq 'blobs build_7: ok' <<< "$game" || fail "the game-play row must record 
 grep -Fq 'real mobile role matrix through pause' <<< "$game" || fail "the real game-health matrix row is missing"
 grep -Fq '| S8 | dusk-helm |' <<< "$game" || fail "Coming Soon row"
 # Every prod check that writes names its write; read-only ones are not listed.
-assert_grep '- QA session: signs the dedicated QA creator in through a magic link (on a new host' "$report"
+assert_grep '- QA session: signs the dedicated QA creator in (on a new host' "$report"
 assert_grep '- consuming job refused at the limit: sets a weekly limit on the fenced QA account' "$report"
 assert_grep '- text, image and verdict to a running ticket: sends one text' "$report"
 assert_grep '- plays in the prod shell (Blobs Endless and CPU journeys): opens each published game as the QA account' "$report"

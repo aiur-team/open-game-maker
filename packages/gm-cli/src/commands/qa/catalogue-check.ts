@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { qaAppCookie } from '../../qa-app-routes.js';
 import { CatalogueBrowseHttpError, checkCatalogueBrowse } from '../../qa-catalogue-browse.js';
 import {
@@ -41,16 +41,16 @@ export const command: GmCommand = {
   summary: 'check phone catalogue browsing, asset listings and audio playback',
   usage: '[--app <app origin>] [--browse-only]',
   flags: {
-    app: { type: 'string', help: 'the configured app origin (default: OGM_APP_ORIGIN)' },
+    app: { type: 'string', help: 'the QA app origin (default: the tailnet preview)' },
     'browse-only': { type: 'boolean', help: 'run only the signed-in owner phone browse check' },
   },
   async run(ctx, args, flags) {
     if (args.length) throw new UsageError('unexpected argument', 'gm help qa catalogue-check');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
-    const api = readEnvFile(join(envDir, 'api.env'));
-    const requested = typeof flags.app === 'string' ? flags.app : (api.OGM_APP_ORIGIN ?? '');
-    if (!matchesConfiguredOrigin(requested, api.OGM_APP_ORIGIN))
-      throw new UsageError('--app must match OGM_APP_ORIGIN in api.env', 'gm help qa catalogue-check');
+    const configured = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir });
+    const requested = typeof flags.app === 'string' ? flags.app : configured;
+    if (!matchesConfiguredOrigin(requested, configured))
+      throw new UsageError('--app must match the QA app origin (the tailnet preview)', 'gm help qa catalogue-check');
     const app = new URL(requested).origin;
     const browseOnly = flags['browse-only'] === true;
     const owner = readEnvFile(join(envDir, 'qa-health-owner.env'));

@@ -316,12 +316,12 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   const remove = type.getByRole('button', { name: 'Remove user' });
   await expect(remove).toHaveClass(/ogm-tone-danger/);
   const done = type.getByRole('button', { name: 'Done' });
-  const [removeBox, doneBox, toggleBox] = await Promise.all([
-    remove.boundingBox(),
-    done.boundingBox(),
-    type.getByRole('group', { name: 'Type' }).boundingBox(),
-  ]);
-  if (!removeBox || !doneBox || !toggleBox) throw new Error('Role controls must be laid out');
+  const controls = [remove, done, type.getByRole('group', { name: 'Type' })]; // The sheet can still be moving.
+  await Promise.all(controls.map((control) => expect(control).toBeVisible()));
+  const [removeBox, doneBox, toggleBox] = await page.evaluate(
+    (elements) => elements.map((element) => element.getBoundingClientRect().toJSON() as DOMRect),
+    await Promise.all(controls.map((control) => control.elementHandle())),
+  );
   expect(removeBox.x).toBeLessThan(doneBox.x);
   expect(Math.abs(removeBox.y - doneBox.y)).toBeLessThanOrEqual(1);
   expect(removeBox.y).toBeGreaterThanOrEqual(toggleBox.y + toggleBox.height);

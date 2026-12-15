@@ -9,10 +9,27 @@
 }
 
 .executor-thread .build-chat-chat {
+  grid-row: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto auto;
   overflow: hidden;
+}
+
+.executor-thread .conversation-dialog-head {
+  position: absolute;
+  inset: 16px 16px auto;
+  min-height: 54px;
+}
+
+.executor-thread .conversation-dialog-head > h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.executor-thread .conversation-dialog-close {
+  z-index: 2;
 }
 
 .executor-thread-pointed {
@@ -51,6 +68,7 @@
 
 .executor-thread .build-chat-messages {
   min-height: 0;
+  padding-top: 62px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

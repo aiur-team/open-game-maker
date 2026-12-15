@@ -3,13 +3,14 @@ import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/b
 import type { SceneHead } from '@ogm/contracts/browser';
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
-import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
+import { POINTER_CONTROLS_CAPABILITY, type ActionFrame, type RigInputMapping } from '@ogm/contracts/input';
 import type { InputProfile } from '@ogm/contracts/input-profile';
 import type { OfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { navigateAssetFrame } from './asset-navigate.js';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
-import { bindControlSet, type PortablePad } from './binding.js';
+import type { PortablePad } from './binding.js';
+import { createFrameGamepadUpdater, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
@@ -94,6 +95,7 @@ export type GameFrameOptions = GameFrameSource & {
   audioOutput?: HostAudioOutputOptions;
   gateEntryAudio?: boolean;
   onRawKey?: (code: string, down: boolean) => void;
+  onPointerPauseRequest?: () => void;
   onError?: (failure: HostFailure) => void;
   /** The bridge closed the frame after an unrecoverable failure. */
   onFatal?: (failure: HostFailure) => void;
@@ -371,7 +373,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     hello: {
       protocol: SDK_PROTOCOL,
-      capabilities: [...new Set([...options.capabilities, 'haptics', 'host.textEntry'])],
+      capabilities: [...new Set([...options.capabilities, 'haptics', 'host.textEntry', POINTER_CONTROLS_CAPABILITY])],
       mode: options.mode,
       ...(options.startupHold ? { startupHold: true } : {}),
       build: options.build,
@@ -396,7 +398,9 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     : undefined;
   let arenaChanged = false;
   const sendTracked = <T extends HostType>(type: T, payload: HostPayload<T>) => {
+    if (type === 'lifecycle.pause') overlay.setPointerPaused(true);
     const id = bridge.sendTracked<HostType>(type, payload);
+    if (type === 'lifecycle.resume') overlay.setPointerPaused(false);
     if (id !== undefined && type === 'editor.arena') {
       arenaChanged = true;
       recorder?.markNonReplayable();
@@ -468,22 +472,24 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     if (!pendingReplayInputs) for (const waiter of replayInputWaiters) waiter();
   });
 
+  let presentation: GameManifest['presentation'] | undefined;
   const overlay = new TouchOverlay({
     layer,
     inputs: { actions: {} },
     touch: 'tap',
     playerIndex: options.playerIndex,
-    onFrame: (frame) => {
-      sendInputFrame(frame);
-    },
+    onPointerPauseRequest: options.onPointerPauseRequest,
+    pointerRect: () => pointerFrameRect(iframe, presentation),
+    onFrame: sendInputFrame,
   });
   overlay.setLoading(true);
   let activeProfile = options.inputProfile ?? profileFor('');
-  const onSystemButton = options.onSystemButton;
+  let pointerPad = 0;
   const gamepads = new GamepadPoller({
     onActivity: (at) => overlay.noteGamepadInput(at),
-    onSystemButton: onSystemButton && ((button, _playerIndex, input) => onSystemButton(button, input)),
+    onSystemButton: frameSystemButton(options, overlay, () => pointerPad),
     onConnection: (pads) => {
+      pointerPad = pads[0]?.playerIndex ?? 0;
       const next = options.inputProfile ?? profileFor(pads[0]?.id ?? '');
       if (next.id !== activeProfile.id) {
         activeProfile = next;
@@ -515,27 +521,14 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     options.onTextEntryChange?.(true);
   }
 
-  const updateGamepad = (contextChanged = false): void => {
-    gamepads.setSystemButtons({
-      // HX-01 calls a handheld's dedicated Menu its home button and reserves Start for pause on every profile.
-      pause: activeProfile.system.home === 'menu' ? [activeProfile.system.pause, 'menu'] : [activeProfile.system.pause],
-      back: activeProfile.system.back,
-    });
-    if (!controlInputs) return;
-    const controls = controlInputs.controls;
-    const selected = controls && Object.hasOwn(controls, controlLayout) ? controls[controlLayout] : undefined;
-    const rig = options.inputMapping?.gamepad;
-    if (!selected && !portablePad) return gamepads.setMapping(rig, controlInputs.actions, contextChanged);
-    const { actions, mapping } = bindControlSet({
-      set: selected,
-      actions: controlInputs.actions,
-      profile: activeProfile,
-      explicit: rig,
-      portablePad,
-    });
-    gamepads.setMapping(mapping, actions, contextChanged, false);
-  };
-  gamepads.onFrame(sendInputFrame);
+  const updateGamepad = createFrameGamepadUpdater(
+    gamepads,
+    () => [controlInputs, controlLayout, options.inputMapping?.gamepad, portablePad, activeProfile],
+    !options.onSystemButton && !!options.onPointerPauseRequest,
+  );
+  gamepads.onFrame((frame) => {
+    if (!overlay.acceptPointerGamepad(frame, pointerPad)) sendInputFrame(frame);
+  });
   const viewport = new ViewportTracker({
     container: options.container,
     send: (value) => {
@@ -561,6 +554,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     }
     legacySelfControls = legacyTouch === 'self';
     const normalizedManifest: GameManifest = { ...manifest, inputs };
+    presentation = manifest.presentation;
     controlInputs = inputs;
     portablePad = manifest.portable && 'pad' in manifest.portable ? manifest.portable.pad : undefined;
     updateGamepad();
@@ -588,9 +582,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   bridge.on('host.controls', ({ layout, badges, disabled }) => {
     const contextChanged = layout !== controlLayout;
     controlLayout = layout;
+    // Send any gamepad cancellation through the overlay that handled the held input.
+    updateGamepad(contextChanged);
     overlay.setLayout(layout);
     overlay.setButtonState({ badges, disabled });
-    updateGamepad(contextChanged);
   });
   bridge.on('load.done', (payload) => options.onLoad?.({ t: 'load.done', payload }));
   bridge.on('audio.relay', (payload) => options.onAudioRelay?.(payload));

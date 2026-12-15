@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
-import { GlassButton, GlassTag } from '../../../components/glass';
+import { Icon } from '../../../components/Icon';
+import { GlassButton, GlassOrb, GlassPinnedNav, GlassTag } from '../../../components/glass';
 import { archiveVersion, useBuilds, useVersionBranches } from './api';
 import { NewVersionDialog, versionError } from './NewVersionDialog';
 import { PublishSection } from './PublishSection';
@@ -53,26 +54,29 @@ export function VersionsScreen() {
 
   return (
     <section className="versioning-screen" aria-labelledby="versions-title">
-      <header className="versioning-head">
-        <GlassButton
-          size="lg"
+      <GlassPinnedNav className="versioning-head">
+        <GlassOrb
+          size="sm"
+          aria-label="Back"
           onClick={() => navigate(current ? `${gamePath}?v=${encodeURIComponent(current.id)}` : gamePath)}
         >
-          Back
-        </GlassButton>
+          <Icon name="caretLeft" />
+        </GlassOrb>
         <h1 id="versions-title">Versions</h1>
-        <GlassTag>{activeCount} of 5</GlassTag>
-        <GlassButton
-          size="lg"
-          className="version-new"
-          disabled={readOnly || !canCreateVersion(rows) || current?.status !== 'active'}
-          onClick={() => setCreating(true)}
-        >
-          New version from here
-        </GlassButton>
-      </header>
+      </GlassPinnedNav>
 
       <div className="versioning-body">
+        <div className="versioning-actions">
+          <GlassTag>{activeCount} of 5</GlassTag>
+          <GlassButton
+            size="lg"
+            className="version-new"
+            disabled={readOnly || !canCreateVersion(rows) || current?.status !== 'active'}
+            onClick={() => setCreating(true)}
+          >
+            New version from here
+          </GlassButton>
+        </div>
         <PublishSection gameId={gameId} main={main} builds={builds.data ?? []} readOnly={readOnly} />
         {branches.isPending || builds.isPending ? <p className="versioning-state">Loading versions…</p> : null}
         {branches.isError || builds.isError ? (

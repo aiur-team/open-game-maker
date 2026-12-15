@@ -4,8 +4,10 @@ import type { AgreedScope, ChatCommand, ScopeChoices } from '@ogm/contracts';
 
 import { ApiError } from '../../lib/api/client';
 import { reduceMessagesInArrivalOrder, type StreamedChatMessage } from '../build-chat/stream';
-import { createReplyReader } from '../voice-preferences/reply-reader';
+import { latestWins } from './latest-wins';
+import { isTransient } from './scope-errors';
 import { scopeTransport, type ScopeTransport } from './transport';
+import { awakeInterval } from '../../lib/awake';
 
 export type ScopeTurn = {
   id: string;
@@ -21,21 +23,6 @@ export type ScopeStatus = 'connecting' | 'open' | 'agreed' | 'unavailable' | 'er
  * retried while the screen still says Connecting.
  */
 export const CREATE_RETRY_DELAYS_MS = [2_000, 5_000, 10_000, 20_000] as const;
-
-/** A failure that a later attempt can fix: the API's own retryable refusal, a proxy timeout, or a dropped request. */
-export function isTransient(cause: unknown): boolean {
-  if (!(cause instanceof ApiError)) return cause instanceof TypeError;
-  return cause.status === 429 || cause.status === 502 || cause.status === 504 || isDraftScopeUnavailable(cause);
-}
-
-function isDraftScopeUnavailable(cause: ApiError): boolean {
-  return (
-    cause.status === 503 &&
-    Boolean(cause.body) &&
-    typeof cause.body === 'object' &&
-    (cause.body as { error?: unknown }).error === 'draft_scope_unavailable'
-  );
-}
 
 export function useScopeSession(gameId: string, choices: ScopeChoices, transport: ScopeTransport = scopeTransport) {
   const [sessionId, setSessionId] = useState<string>();
@@ -68,37 +55,29 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
 
   useEffect(() => {
     let current = true;
-    const reader = createReplyReader(0);
-    let refreshing = false;
     let stopStream: (() => void) | undefined;
-    let poll: ReturnType<typeof setInterval> | undefined;
+    let stopPoll: (() => void) | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let sessionIdForCleanup: string | undefined;
 
-    const refresh = async (id: string) => {
-      if (refreshing) return;
-      refreshing = true;
-      try {
-        const session = await transport.getSession(gameId, id);
-        if (!current) return;
-        if ((session.status === 'agreed' || session.status === 'promoted') && session.scope) {
-          const next = JSON.stringify(session.scope);
-          if (latestScope.current === next) return;
-          latestScope.current = next;
-          setScope(session.scope);
-          setStatus('agreed');
-          setError('');
-        } else if (session.status === 'abandoned') {
-          setStatus('error');
-          setError('This scope conversation was closed.');
-        } else {
-          setStatus('open');
-          setError('');
-        }
-      } finally {
-        refreshing = false;
+    const refresh = latestWins(async () => {
+      const session = await transport.getSession(gameId, sessionIdForCleanup!);
+      if (!current) return;
+      if ((session.status === 'agreed' || session.status === 'promoted') && session.scope) {
+        const next = JSON.stringify(session.scope);
+        if (latestScope.current === next) return;
+        latestScope.current = next;
+        setScope(session.scope);
+        setStatus('agreed');
+        setError('');
+      } else if (session.status === 'abandoned') {
+        setStatus('error');
+        setError('This scope conversation was closed.');
+      } else {
+        setStatus('open');
+        setError('');
       }
-    };
+    });
 
     const create = (retries: number) =>
       transport
@@ -114,6 +93,7 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     const pollFailed = (cause: unknown) => {
       if (!isTransient(cause)) handleError(cause);
     };
+    const reread = () => void refresh().catch(pollFailed);
     void create(0);
 
     function opened({ sessionId: createdSessionId, jobId: createdJobId }: { sessionId: string; jobId: string }) {
@@ -125,14 +105,13 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
       setSessionId(createdSessionId);
       setJobId(createdJobId);
       setStatus('open');
-      stopStream = transport.subscribe(createdJobId, (message, live) => {
-        if (current) {
-          if (live) reader.push(message);
-          addMessage(message);
-        }
+      stopStream = transport.subscribe(createdJobId, (message) => {
+        if (!current) return;
+        addMessage(message);
+        reread();
       });
-      void refresh(createdSessionId).catch(pollFailed);
-      poll = setInterval(() => void refresh(createdSessionId).catch(pollFailed), 2_000);
+      reread();
+      stopPoll = awakeInterval(reread, 30_000);
     }
 
     function handleError(cause: unknown) {
@@ -177,9 +156,8 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     return () => {
       current = false;
       clearTimeout(retry);
-      clearInterval(poll);
+      stopPoll?.();
       stopStream?.();
-      reader.dispose();
       if (sessionIdForCleanup && !retainDraft.current) {
         void transport.abandonSession(gameId, sessionIdForCleanup).catch(() => undefined);
       }

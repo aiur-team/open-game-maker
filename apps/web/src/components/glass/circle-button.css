@@ -51,3 +51,9 @@
   display: block;
   margin-inline: auto;
 }
+
+.ogm-glass-button.ogm-tone-danger.ogm-retain-danger:disabled,
+.ogm-glass-button.ogm-tone-danger.ogm-retain-danger[aria-disabled='true'] {
+  opacity: 0.75;
+  filter: none;
+}

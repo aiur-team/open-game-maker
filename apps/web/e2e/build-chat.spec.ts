@@ -1,74 +1,36 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 import { bridgeState } from './support/visibility';
 import { installComposerVoiceErrorFixtures } from './support/voice-error-fixtures';
-
-const jobId = 'j_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
-const imageId = `sha256:${'a'.repeat(64)}`;
-const secondId = `sha256:${'b'.repeat(64)}`;
-const clipId = `sha256:${'c'.repeat(64)}`;
-const imageUrl = `/blobs/sha256/${imageId.slice(7)}`;
-
-const job = {
-  id: jobId,
-  gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
-  branchId: 'main',
-  creatorId: 'u1',
-  kind: 'feature',
-  complexity: 3,
-  state: 'running',
-  pausedReason: null,
-  start: 'now',
-  startAt: null,
-  slot: 'edit',
-  plan: {
-    title: 'Add the moonlit door',
-    summary: 'Add a door to the forest room.',
-    scope: { included: ['door'], excluded: [] },
-    tickets: [{ key: 'OGM-TEST', skills: [], dependsOn: [], acceptanceCriteria: ['The door opens.'] }],
-  },
-  reservation: { sizeClass: 'medium', confidence: 'low' },
-  reservationUnits: 4,
-  usageUnits: 1.5,
-  reservationUsedPercent: 38,
-  aiurRepo: null,
-  aiurIssueNumber: 57,
-  idempotencyKey: null,
-  createdAt: '2026-11-01T09:00:00Z',
-  updatedAt: '2026-11-01T09:01:00Z',
-  terminalAt: null,
-  stage: 'building',
-  stageText: 'Building the door',
-  progressPercent: 50,
-};
-
-const messages = [
-  message('m_1', 'image', { text: 'First door sketch', media: media(imageId) }),
-  message('m_2', 'image', { text: 'Moonlit door sketch', media: media(secondId) }),
-  message('m_3', 'clip', {
-    text: 'The door swings open',
-    media: { ...media(clipId), poster_id: imageId, duration_ms: 4_000 },
-  }),
-  message('m_4', 'text', { text: 'I added the moonlight.' }),
-  message('m_5', 'progress', { actor: 'system', text: 'Door animation wired up' }),
-  message('m_6', 'command', {
-    text: 'Which door looks right?',
-    command: {
-      decision_id: '',
-      question: 'Which door looks right?',
-      options: [
-        { id: 'a', label: 'Wooden', media_id: 'm_1' },
-        { id: 'b', label: 'Iron', media_id: 'm_2' },
-      ],
-      recommend: 'a',
-      status: 'open',
-    },
-  }),
-];
+import { imageUrl, installBuildRoutes, job, jobId, json, openBuildChat } from './support/build-chat-fixtures';
 
 test.use({ serviceWorkers: 'block' });
+
+test('a paused build reason stays above scrolling messages', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true });
+  await installBuildRoutes(page);
+  await page.route('**/api/v1/jobs?gameId=*', (route) =>
+    json(route, {
+      jobs: [{ ...job, state: 'paused_budget', pausedReason: 'budget_exhausted' }],
+    }),
+  );
+  await page.goto('/all?test');
+  await openBuildChat(page);
+  await expect(page.locator('.build-chat-chat-head')).toHaveClass(/ogm-pinned-nav/);
+  const status = page.locator('.build-chat-paused');
+  await expect(status).toHaveText('Paused: budget used up');
+  await expect(status).toBeVisible();
+  await page.getByRole('log').evaluate((el) => (el.scrollTop = 140));
+  expect(
+    await status.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + 5, box.y + box.height / 2));
+    }),
+  ).toBe(true);
+});
 
 test('phone build dock opens the streamed chat and posts text once', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -79,6 +41,20 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveAttribute('data-building', 'true');
   await openBuildChat(page);
 
+  const nav = page.locator('.build-chat-chat-head');
+  await expect(nav).toHaveClass(/ogm-pinned-nav/);
+  expect(await nav.evaluate((el) => getComputedStyle(el, '::before').pointerEvents)).toBe('none');
+  const log = page.getByRole('log');
+  await log.evaluate((el) => (el.scrollTop = 140));
+  expect(
+    await log.evaluate((el) => {
+      const nav = document.querySelector('.build-chat-chat-head')!.getBoundingClientRect();
+      return [...el.querySelectorAll('.build-chat-row')].some((message) => {
+        const row = message.getBoundingClientRect();
+        return row.top < nav.bottom && row.bottom > nav.top;
+      });
+    }),
+  ).toBe(true);
   const title = page.locator('.build-chat-chat-head h3');
   await expect(title).toHaveText('Main version · Add the moonlit door');
   await expect(title).toHaveCSS('text-overflow', 'ellipsis');
@@ -133,6 +109,13 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
       ),
     )
     .toEqual({ dockState: 'chat', jobs: 1, messages: 7 });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const [panelBox, composerBox] = [await panel.boundingBox(), await composer.boundingBox()];
+  expect(panelBox).not.toBeNull();
+  expect(composerBox).not.toBeNull();
+  expect(composerBox!.y + composerBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height);
+  await expect(composer).toBeInViewport();
 
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.locator('.build-chat-landscape-list')).toBeVisible();
@@ -504,90 +487,6 @@ test('names a message the build chat could not send at 390x844', async ({ page }
   await page.screenshot({ path: testInfo.outputPath('send-500.png') });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'send', code: 'api_500' }));
 });
-
-async function installBuildRoutes(page: Page, options: { brokenPicker?: boolean; posts?: unknown[] } = {}) {
-  await page.route('**/blobs/sha256/*', (route) =>
-    route.fulfill({
-      path: route.request().url().endsWith(clipId.slice(7))
-        ? 'e2e/fixtures/tiny.mp4'
-        : 'public/proto/art/goblin-play.webp',
-    }),
-  );
-  await page.route('**/api/v1/games', (route) =>
-    json(route, {
-      games: options.brokenPicker
-        ? [
-            {
-              id: job.gameId,
-              title: { broken: true },
-              ownerId: job.creatorId,
-              repo: null,
-              createdAt: job.createdAt,
-            },
-          ]
-        : [{ id: job.gameId, title: 'Moonlit Door', ownerId: job.creatorId }],
-    }),
-  );
-  await page.route('**/api/v1/jobs?gameId=*', (route) => json(route, { jobs: [job] }));
-  await page.route('**/api/v1/jobs?state=active', (route) => json(route, { jobs: [] }));
-  await page.route('**/api/v1/budget/status', (route) => json(route, { unitLabel: 'coins' }));
-  await page.route('**/api/v1/voice/token', (route) => json(route, { error: 'unavailable' }, 503));
-  await page.route('**/api/v1/notifications/stream', (route) =>
-    route.fulfill({ status: 200, contentType: 'text/event-stream', body: ': connected\n\n' }),
-  );
-  await page.route('**/api/v1/jobs/*/commands/budget', (route) => json(route, { used: 1, max: 3 }));
-  await page.route('**/api/v1/jobs/*/chat*', async (route) => {
-    if (route.request().method() === 'POST') {
-      const body = route.request().postDataJSON() as { text: string };
-      options.posts?.push(body);
-      return json(route, message('m_7', 'text', { actor: 'creator', text: body.text, at: new Date().toISOString() }));
-    }
-    const body = messages
-      .map((value, index) => `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify(value)}\n`)
-      .join('\n');
-    await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `${body}\n` });
-  });
-  await page.route('**/media.example.test/**', async (route) =>
-    route.fulfill({ status: 200, contentType: 'video/mp4', body: '' }),
-  );
-}
-
-async function openBuildChat(page: Page) {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          type TestWindow = Window & { __ogmHost?: { get(name: string): unknown } };
-          return Boolean((window as TestWindow).__ogmHost?.get('jobs'));
-        }),
-      { timeout: 30_000 },
-    )
-    .toBe(true);
-  await page.evaluate((id) => {
-    type JobsApi = { open(jobId: string): void };
-    type TestWindow = Window & { __ogmHost?: { get(name: string): unknown } };
-    ((window as TestWindow).__ogmHost?.get('jobs') as JobsApi).open(id);
-  }, jobId);
-}
-
-function message(id: string, kind: string, overrides: Record<string, unknown>) {
-  return {
-    id,
-    job_id: jobId,
-    at: '2026-11-01T09:12:30Z',
-    actor: 'agent',
-    kind,
-    ...overrides,
-  };
-}
-
-function media(id: string) {
-  return { id, width: 640, height: 360 };
-}
-
-async function json(route: Route, body: unknown, status = 200) {
-  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-}
 
 test('build composer fits the shared controls through dictation and live voice', async ({ page }, testInfo) => {
   test.setTimeout(240_000);

@@ -107,6 +107,7 @@ vi.mock('../../features/scope-chat/admit', () => fallbackAdmission);
 
 import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
+import { emptyScenery, plantedScenery } from './scenery-arrival.fixture';
 
 function GameMenuProbe() {
   const { controls, open, setOpen } = useGameMenu();
@@ -277,35 +278,18 @@ describe('GameScreen previews', () => {
       doc: { schemaVersion: 1, globals: {}, entities: {} },
     });
     editorApi.getEditorStage.mockResolvedValue({ stage: { kind: 'image', url: 'https://example.test/concept.webp' } });
-    const scene = {
-      version: 1,
-      items: [],
-      terrain: [],
-      lighting: 'warm-forest',
-      camera: { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 },
-    };
-    editorApi.getScenerySource.mockResolvedValueOnce({ scene, assets: [] }).mockResolvedValue({
-      scene: {
-        ...scene,
-        items: [
-          {
-            id: 'tree',
-            assetId: 't3:fixture/tree',
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            scale: [1, 1, 1],
-            layer: 'mid',
-          },
-        ],
-      },
-      assets: [],
-    });
+    editorApi.getScenerySource.mockResolvedValueOnce(emptyScenery).mockResolvedValue(plantedScenery);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const view = renderGame('/g/game?mode=edit');
     await waitFor(
       () => expect(view.container.querySelector('img[src="https://example.test/concept.webp"]')).not.toBeNull(),
       { timeout: 8_000 },
     );
+    expect(preview.mountSceneryPreview).not.toHaveBeenCalled();
+    /* Scenery is polled twice a minute (#3002). */
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
     await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled(), { timeout: 8_000 });
+    vi.useRealTimers();
   }, 15_000);
   it('shows the interim limit and reset when a scope placement is refused', async () => {
     fallbackAdmission.admitJob.mockResolvedValueOnce({

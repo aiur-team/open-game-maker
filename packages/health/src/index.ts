@@ -1,6 +1,6 @@
-import { HealthResponse } from '@ogm/contracts';
+import { HealthResponse } from '@ogm/contracts/health';
 
-export type { HealthResponse } from '@ogm/contracts';
+export type { HealthResponse } from '@ogm/contracts/health';
 
 // The `GET /healthz` body every OGM service returns (contracts `health.v1`).
 export function healthResponse(input: {

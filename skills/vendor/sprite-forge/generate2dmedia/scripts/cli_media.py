@@ -755,11 +755,15 @@ class RouteChooser:
 def codex_argv(prefix: list[str], run_dir: Path, images: list[Path] | tuple = ()) -> list[str]:
     """codex exec for one image_gen call; ``images`` (copies inside run_dir) are attached to the prompt
     with --image, placed first so the option's values end at the next flag."""
-    argv = [*prefix, "exec"]
+    argv, effort = [*prefix, "exec"], "low"
+    pinned = Path.home() / ".config/ogm/image-model.json"  # Game Maker: one host setting for every Codex image path
+    if pinned.is_file():
+        setting = json.loads(pinned.read_text(encoding="utf-8"))
+        argv, effort = argv + ["-m", setting["model"]], setting["effort"]
     for image in images:
         argv += ["--image", str(image)]
     argv += ["--ignore-user-config", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
-            "--json", "--cd", str(run_dir), "-c", 'web_search="disabled"', "-c", 'model_reasoning_effort="low"',
+            "--json", "--cd", str(run_dir), "-c", 'web_search="disabled"', "-c", f'model_reasoning_effort="{effort}"',
             "-c", "features.image_generation=true", "-c", "features.code_mode_host=true",
             "-c", "developer_instructions=" + json.dumps(CODEX_INSTRUCTIONS)]
     for feature in CODEX_DISABLED:

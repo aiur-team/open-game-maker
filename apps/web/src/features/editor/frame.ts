@@ -1,3 +1,4 @@
+import { startupTimer } from './frame-startup-timer';
 import {
   createGameFrame,
   parseReplay,
@@ -40,6 +41,7 @@ import type { SceneRef } from '@ogm/contracts/browser';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings' | 'restoreSave'> & {
   iframe?: HTMLIFrameElement;
+  overlay?: Pick<GameFrame['overlay'], 'focusPointer'>;
   bridge: Pick<GameFrame['bridge'], 'dropped'>;
   /** Optional so a test double need not answer diagnostics; `netInfo()` reports `undefined` when it cannot ask. */
   request?: GameFrame['request'];
@@ -226,36 +228,12 @@ export type MountGameFrameOptions = {
   onAudioStart?(): void;
 };
 
-function startupTimer(isPaused: () => boolean) {
-  let pending: { callback: () => void; timeout: number } | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const stop = () => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-  };
-  const refresh = () => {
-    stop();
-    if (!pending || isPaused()) return;
-    const { callback, timeout } = pending;
-    timer = setTimeout(() => {
-      timer = undefined;
-      pending = undefined;
-      callback();
-    }, timeout);
-  };
-  return {
-    refresh,
-    active: () => pending !== undefined,
-    arm(callback: () => void, timeout: number) {
-      pending = { callback, timeout };
-      refresh();
-    },
-    clear() {
-      pending = undefined;
-      stop();
-    },
-  };
-}
+type PlacementRequest = {
+  prefab: string;
+  pose: Pose;
+  timeoutMs: number;
+  resolve(result: PlacementResult): void;
+};
 
 export function mountGameFrame(options: MountGameFrameOptions): GameFrameController {
   const trustedOrigin = new URL(options.gamesOrigin).origin;
@@ -320,12 +298,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     if (sceneGrantTimer !== undefined) clearTimeout(sceneGrantTimer);
     queuedSceneRequests.length = 0;
     for (const controller of sceneControllers) controller.abort();
-  };
-  type PlacementRequest = {
-    prefab: string;
-    pose: Pose;
-    timeoutMs: number;
-    resolve(result: PlacementResult): void;
   };
   const placementQueue: PlacementRequest[] = [];
   let activePlacement: (PlacementRequest & { timer: ReturnType<typeof setTimeout>; settled: boolean }) | undefined;
@@ -485,6 +457,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           }
         : {}),
       role: () => 'owner',
+      onPointerPauseRequest: options.onPauseRequest,
       /*
        * The handshake waits for the game's entry module to download and run. Over Funnel from a busy host that took
        * 7-12 s for Dusk Helm (2026-11-24) and 10 s showed "Try again" before the title; slow loads after the handshake
@@ -963,7 +936,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       }
       frame.setMode(mode);
     },
-    focusGame: () => frame.iframe?.focus(),
+    focusGame: () => {
+      if (!frame.overlay?.focusPointer()) frame.iframe?.focus();
+    },
     setSettings: (settings) => {
       currentSettings = settings;
       sendSettings();

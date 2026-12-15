@@ -24,6 +24,8 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud, mid-edge buttons with count and availability. StudioMenu uses the translucent 48 px GlassOrb with a 22 px hamburger, 14 px inside the top and right safe insets. The deeper glass fill keeps the icon legible over bright artwork. When the game exposes Back, it aligns with Menu. | #1420, #1394, #2395, #2582 |
 | Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`), held rings and nubs clear of mid-edge buttons | #1542, #2395 |
 | Handheld text entry | [PlayerName](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName), [PlayerName640](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName640) | approved | `host.textEntry` overlay, `packages/host/src/text-entry-view.ts` | #2711 |
+| Play view, virtual cursor | [Cursor](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-Cursor), [CursorDrag](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-CursorDrag), [CursorPad](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-CursorPad), [CursorPortrait](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-CursorPortrait) | R6 | Host `TouchOverlay`, preview in `/admin/ui#host-pointer` | #2701 |
+| Play view, PC control legend | [CursorPC](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-CursorPC) | R7 | Host `TouchOverlay` with declared PC bindings, preview in `/admin/ui#host-pointer` | #2701 |
 | Pause menu (play) | [PauseMenu](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseMenu) | existing | PlatformHud, game-menu/family | #1420, #2155 |
 | Game credits (pause menu; app Settings has no Credits row) | [PauseCredits](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseCredits) | existing | PlatformHud credits page, CreditsList | #2160 |
 | Steam Deck download and guide | [ExportDeck](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-ExportDeck), [ExportDeckDone](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-ExportDeckDone) | existing | PlatformHud → More → Download, `features/handheld-export/DeckExportSheet` | #2683 |
@@ -81,6 +83,9 @@ People links to All agents, Mail and Import a game. Mail and Import open full-wi
 
 Admins and maintainers use the game cog's Settings for release, early access and moderation. They can reopen Settings
 for a game marked Delisted in their Games library.
+
+**2026-12-14 (#2974).** Top navigation floats in place while lists scroll underneath. Use the shared pinned navigation
+and its transparent, click-through scroll edge on Games, Settings, Activity, Catalogue, Versions, menus and chat.
 
 ## Layout rules for screens without their own landscape or desktop artboard
 
@@ -150,4 +155,4 @@ In New Game, Genre shows “Pick up to 3” and three selection dots above Next.
 
 Sign In uses a light passkey button with dark text. In Games detail, the triangle opens Play and the pencil opens Edit. Tags wrap in landscape. A game cover uses the logo supplied by the game, including artwork with its logo baked in.
 
-Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Variants and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.
+Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Forks and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.

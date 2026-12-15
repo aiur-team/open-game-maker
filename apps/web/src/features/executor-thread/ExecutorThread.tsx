@@ -2,12 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { MAX_EXECUTOR_THREAD_ATTACHMENTS, type ChatAttachment, type CreatorCommand } from '@ogm/contracts/browser';
 
-import { GlassChatMessage, GlassDialog, GlassOrb, GlassPane, GlassPictureChoice } from '../../components/glass';
+import {
+  GlassChatMessage,
+  GlassDialog,
+  GlassOrb,
+  GlassPane,
+  GlassPictureChoice,
+  GlassPinnedNav,
+} from '../../components/glass';
 import { Conversation } from '../build-chat/Conversation';
 import { executorAssetDraftKey } from '../build-chat/asset-draft';
 import { codedError } from '../build-chat/composer-errors';
 import type { ExecutorVoicePoint, OpenExecutorVoice } from '../build-chat/voice';
-import { useExecutorReplyReader } from './useExecutorReplyReader';
 import { startExecutorVoiceSession } from './voice-session';
 import {
   closeThread,
@@ -71,7 +77,6 @@ export function ExecutorThread({
   const retry = useRef<{ key: string; id: string; after: number }>(undefined);
   const cropUpload = useRef<{ crop: Blob; attachment: Promise<ScreenshotAttachment> }>(undefined);
   const messages = threadMessages({ journal, queued, local });
-  useExecutorReplyReader(creatorId, open);
 
   if (!open) return null;
 
@@ -173,6 +178,11 @@ export function ExecutorThread({
       title={title}
       className="conversation-dialog executor-thread"
       onClose={closeThread}
+      renderHeading={(heading, id) => (
+        <GlassPinnedNav className="conversation-dialog-head">
+          <h2 id={id}>{heading}</h2>
+        </GlassPinnedNav>
+      )}
     >
       <GlassOrb className="conversation-dialog-close" size="sm" aria-label="Close" onClick={closeThread}>
         <Icon name="close" />
@@ -201,7 +211,6 @@ export function ExecutorThread({
             ) : null
           }
           composer={{
-            readAloud: true,
             jobId: 'executor-thread',
             assetDraftKey: executorAssetDraftKey,
             assetGame: context.game_id ? { id: context.game_id, name: title } : undefined,
