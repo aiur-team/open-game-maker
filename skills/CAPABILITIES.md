@@ -27,7 +27,7 @@ the match terms and the full mandatory game skill sets. [Machine-readable routes
 | Attacks, enemies or hit feel | `role:combat` | `gm-combat` defines combat behavior and `gm-game-feel` tunes the feedback. |
 | Rules, movement or controls | `role:gameplay` | `gm-input` handles controls and `gm-game-feel` handles response and feedback. |
 | Pacing, upgrades or onboarding | `role:progression` | `gm-progression` defines the progression and `gm-editor-tuning` exposes the values to test. |
-| Rooms, shared state or netcode | `role:multiplayer` | `gm-multiplayer-ready` covers multiplayer integration and `gm-qa` checks play. |
+| Rooms, shared state or netcode | `role:multiplayer` | `gm-multiplayer-ready` covers multiplayer integration and `gm-qa-multiplayer` proves a played match. |
 | Playtests and regression checks | `role:qa` | `gm-qa` covers journeys and `gm-playtest` exercises playable modes. |
 | Packs, adapters or variants | `role:assets` | `gm-pack-adapter` covers imports and `gm-asset-variants` adapts assets. |
 | New game scope, flow or plan | `role:game-design` | `gm-new-game` covers the game plan and `gm-research` checks references. |
