@@ -81,27 +81,30 @@ async function playGame(page: Page, stack: Stack, requests: LoggedRequest[]) {
   const played = page.frames().find((candidate) => candidate.url().startsWith(stack.gamesOrigin));
   if (!played) throw new Error('The hosted game did not start');
   expect(await played.evaluate(() => self.origin)).toBe('null');
-  expect(requests).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ origin: stack.backendOrigin, pathname: '/api/v1/me' }),
-      { origin: stack.backendOrigin, method: 'POST', pathname: '/api/v1/artifacts/frame-bindings' },
-      {
-        origin: stack.backendOrigin,
-        method: 'GET',
-        pathname: `/api/v1/artifacts/bytes/${game.gameId}/${game.buildId}/manifest.json`,
-      },
-      {
-        origin: stack.backendOrigin,
-        method: 'GET',
-        pathname: `/api/v1/artifacts/media/d/${game.gameId}/${game.buildId}/media/thumbnail.png`,
-      },
-      {
-        origin: stack.gamesOrigin,
-        method: 'POST',
-        pathname: `/frame-bootstrap/${game.gameId}/${game.buildId}/index.html`,
-      },
-    ]),
-  );
+  // The HTML can paint before its module finishes requesting the manifest.
+  await expect
+    .poll(() => requests, { timeout: 60_000 })
+    .toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ origin: stack.backendOrigin, pathname: '/api/v1/me' }),
+        { origin: stack.backendOrigin, method: 'POST', pathname: '/api/v1/artifacts/frame-bindings' },
+        {
+          origin: stack.backendOrigin,
+          method: 'GET',
+          pathname: `/api/v1/artifacts/bytes/${game.gameId}/${game.buildId}/manifest.json`,
+        },
+        {
+          origin: stack.backendOrigin,
+          method: 'GET',
+          pathname: `/api/v1/artifacts/media/d/${game.gameId}/${game.buildId}/media/thumbnail.png`,
+        },
+        {
+          origin: stack.gamesOrigin,
+          method: 'POST',
+          pathname: `/frame-bootstrap/${game.gameId}/${game.buildId}/index.html`,
+        },
+      ]),
+    );
 }
 
 async function signOut(page: Page, context: BrowserContext, stack: Stack) {
