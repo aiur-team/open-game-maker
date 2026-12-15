@@ -12,12 +12,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router';
 
-import {
-  JOB_STAGE_WORDS,
-  type CreatorCommand,
-  type MemberJob,
-  type QuestionSession as QueuedSession,
-} from '@ogm/contracts/browser';
+import { JOB_STAGE_WORDS, type MemberJob, type QuestionSession as QueuedSession } from '@ogm/contracts/browser';
 
 import { Icon } from '../components/Icon';
 import {
@@ -44,6 +39,7 @@ import { resetReviewDrafts } from '../features/commands-inbox/drafts';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
 import { budgetPauseLabel } from '../features/build-chat/job-status';
 import { DecisionDeck } from '../features/commands-inbox/DecisionDeck';
+import { useOwnedDecisionDeck } from '../features/commands-inbox/useOwnedDecisionDeck';
 import {
   useCoreReviewCommands,
   useCreatorCommands,
@@ -146,7 +142,7 @@ export function StudioMenu() {
     creatorId,
     admin.attested !== false && requireAdmin(admin.data ?? null) === 'ok',
   );
-  const reviewViewKey = `${creatorId ?? 'signed-out'}:${adminReviewGames.data ? 'all' : 'own'}:${admin.data?.capability ?? 'unknown'}`;
+  const reviewViewKey = `${creatorId ?? 'signed-out'}:${session?.session?.id ?? 'no-session'}:${adminReviewGames.data ? 'all' : 'own'}:${admin.data?.capability ?? 'unknown'}:${admin.data?.commandOwner ?? 'unknown'}`;
   const reviewPrincipal = fullMenu && session ? creatorId : undefined;
   const gamesForCovers = useGames(reviewPrincipal ? 'creator' : undefined);
   const canCreate = reviewPrincipal !== undefined;
@@ -167,8 +163,7 @@ export function StudioMenu() {
     finished: readonly FinishedWorker[];
   }>();
   const bugDraft = useBugDraft();
-  // The deck belongs to the creator who opened it: another account signed in on this device never sees it.
-  const [deck, setDeck] = useState<{ creatorId: string; command: CreatorCommand; gameScope?: string }>();
+  const [deck, setDeck] = useOwnedDecisionDeck(commandPrincipal, session?.session?.id, decisions.denied);
   const [questions, setQuestions] = useState<{ creatorId: string; session: QueuedSession }>();
   // `/all?menu=reviews[&review=<card>]` (#2275) opens the Tasks list, and that card, for the creator signed in.
   const [tasksLink, setTasksLink] = useState<{ creatorId: string; card?: string }>();
@@ -408,10 +403,6 @@ export function StudioMenu() {
       setTasksLink(undefined);
     }
   }, [open]);
-
-  useEffect(() => {
-    if (deck && deck.creatorId !== creatorId) setDeck(undefined);
-  }, [creatorId, deck]);
 
   useEffect(() => {
     if (questions && questions.creatorId !== creatorId) setQuestions(undefined);
@@ -677,7 +668,7 @@ export function StudioMenu() {
                             onClick={() => {
                               trigger.current?.focus();
                               close();
-                              if (creatorId) setDeck({ creatorId, command });
+                              if (creatorId) setDeck({ creatorId, sessionId: session?.session?.id, command });
                             }}
                           >
                             <strong>{command.summary ?? command.title}</strong>
@@ -764,7 +755,8 @@ export function StudioMenu() {
           trigger.current?.focus();
           close();
         }
-        if (creatorId) setDeck({ creatorId, command, ...(gameId ? { gameScope: gameId } : {}) });
+        if (creatorId)
+          setDeck({ creatorId, sessionId: session?.session?.id, command, ...(gameId ? { gameScope: gameId } : {}) });
       }}
       onQuestions={(session) => {
         if (!(window.innerWidth >= 900 && window.innerWidth > window.innerHeight)) {
@@ -1099,7 +1091,7 @@ export function StudioMenu() {
           }}
           onDecision={(command) => {
             close();
-            if (creatorId) setDeck({ creatorId, command });
+            if (creatorId) setDeck({ creatorId, sessionId: session?.session?.id, command });
           }}
           onAsk={
             threadAccess
@@ -1128,11 +1120,11 @@ export function StudioMenu() {
           commands={threadCommands}
           onOpenCommand={(command) => {
             closeThread();
-            setDeck({ creatorId, command });
+            setDeck({ creatorId, sessionId: session?.session?.id, command });
           }}
         />
       ) : null}
-      {deck && deck.creatorId === reviewPrincipal ? (
+      {deck ? (
         <DecisionDeck
           commands={
             deck.gameScope
