@@ -8,25 +8,23 @@ pair: publishing
 ---
 ## Play anywhere
 
-Play in a browser on phones, tablets and computers. Touch controls are built in; saves follow you between devices. The
-game menu includes controls and settings.
+Play on phones, tablets and computers with touch controls and cross-device saves. Find settings in the game menu.
 
 ## Bring your own game files
 
-In **Settings → Game files**, import a RollerCoaster Tycoon 2 ZIP or installation folder. Files stay on this device;
-delete them here or when signing out. A supported OpenRCT2 build is required.
+Import a RollerCoaster Tycoon 2 ZIP or folder in **Settings → Game files** using a supported OpenRCT2 build. Files stay
+on-device. Delete them here or at sign-out.
 
 ## Share
 
-Invite players with a link. Each game gets a short address.
+Invite players with your game's short link.
 
-In a game that supports snapshots, sign in and open **Menu → More → Share this moment** to share the current game state.
-A snapshot link opens the captured build and, when present, the scenario you were playing. Your regular save is kept separate.
+In supported games, sign in and choose **Menu → More → Share this moment**. The link reopens the build, moment and any
+scenario. Regular saves stay separate.
 
 ## Versions
 
-Every approved change becomes a version. Preview designs on a copy. Map maker saves update the shared scene. Agent edits
-need main.
+Approved changes become versions. Preview designs on a copy. Map maker saves update shared scenes. Agent edits require main.
 
 ## Forks
 
@@ -34,7 +32,7 @@ A fork is a separate game copied from a published release. Its maker can offer c
 
 ## Replay a run
 
-In supported games, open a session replay in the editor to revisit a run or jump to an event.
+In supported games, use editor replays to revisit a run or jump to an event.
 
 ## Handheld export
 
