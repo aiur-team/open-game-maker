@@ -39,6 +39,6 @@ describe('qaAppOrigin (#2999: QA never opens the public Netlify app)', () => {
     const dir = envDir('OGM_WEB_PREVIEW_ORIGIN=https://preview.ts.net:8444\n');
     expect(qaAppOrigin({ OGM_ENV_DIR: dir, OGM_QA_APP_ORIGIN: 'http://127.0.0.1:5173' })).toBe('http://127.0.0.1:5173');
     expect(qaAppOrigin({ OGM_ENV_DIR: envDir('', '') })).toBe('');
-    expect(isPublicAppOrigin('https://applekid.tailee0e71.ts.net:8444')).toBe(false);
+    expect(isPublicAppOrigin('https://preview.example:8444')).toBe(false);
   });
 });
