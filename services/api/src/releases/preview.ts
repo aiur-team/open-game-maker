@@ -1,14 +1,16 @@
-import type { ChangeNote } from '@ogm/contracts';
+import { ChangeNoteSchema, type ChangeNote } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, or } from 'drizzle-orm';
+import { BuildReleaseNotesSchema } from '../builds/release-notes.js';
 
 import type { AppDeps } from '../app/types.js';
 import { ReleaseError } from './errors.js';
+import { sanitizeChangelog } from './changelog-policy.js';
 import type { ReleaseRuntime } from './service.js';
 import { nextReleaseVersion } from './tag-reservations.js';
 
 export type Changelog = { summary: string; items: ChangeNote[] };
-export type PreparedChangelog = { changelog: Changelog; noteIds: string[] };
+export type PreparedChangelog = { changelog: Changelog; noteIds: string[]; impact: NonNullable<ChangeNote['impact']> };
 type BuildRow = typeof schema.builds.$inferSelect;
 
 function requireBuild(deps: AppDeps, gameId: string, buildId: string): BuildRow {
@@ -41,26 +43,108 @@ export function requireMainBuild(deps: AppDeps, gameId: string, buildId: string)
   return { build, game };
 }
 
-export async function releaseVersion(deps: AppDeps, runtime: ReleaseRuntime, gameId: string): Promise<string> {
-  return nextReleaseVersion(deps, runtime, gameId);
-}
-
 function lintText(text: string): string {
   const unsafe = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|(?:https?:\/\/|www\.)\S+|(^|\s)@[A-Z0-9_]+\b/i;
   return unsafe.test(text) ? '(edited)' : text.trim();
 }
 
-function assembleChangelog(deps: AppDeps, gameId: string): PreparedChangelog {
+function impactOf(notes: ChangeNote[]): NonNullable<ChangeNote['impact']> {
+  if (notes.some((note) => note.impact === 'major')) return 'major';
+  if (notes.some((note) => note.impact === 'minor' || (!note.impact && note.kind === 'add'))) return 'minor';
+  return 'patch';
+}
+
+function buildNotes(deps: AppDeps, gameId: string, buildId: string): ChangeNote[] {
+  const row = deps.db
+    .select({ notes: schema.builds.releaseNotesJson, sha: schema.builds.gitSha })
+    .from(schema.builds)
+    .where(and(eq(schema.builds.id, buildId), eq(schema.builds.gameId, gameId)))
+    .get();
+  if (!row?.notes) return [];
+  try {
+    const parsed = BuildReleaseNotesSchema.safeParse(JSON.parse(row.notes));
+    if (!parsed.success) throw new ReleaseError('release_notes_invalid', 422);
+    const { baseReleaseId, entries } = parsed.data;
+    const current = deps.sqlite
+      .prepare<[string], { id: string; seq: number; buildId: string; sha: string }>(
+        'SELECT r.id, r.seq, r.build_id AS buildId, b.git_sha AS sha FROM games g JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id JOIN builds b ON b.id = r.build_id WHERE g.id = ?',
+      )
+      .get(gameId);
+    if (current?.buildId === buildId || (entries.length === 0 && current?.sha === row.sha)) return [];
+    if ((current?.id ?? null) === baseReleaseId) return entries;
+    if (!current) throw new ReleaseError('release_notes_stale', 409);
+    const find = deps.sqlite.prepare<[string, string], { id: string; previous: string | null; json: string }>(
+      `SELECT r.id, r.predecessor_release_id AS previous, COALESCE(f.changelog_json, r.changelog_json) AS json
+       FROM releases r LEFT JOIN release_changelog_backfills f ON f.release_id = r.id
+       WHERE r.id = ? AND r.game_id = ?`,
+    );
+    const between: Array<{ json: string }> = [];
+    const visited = new Set<string>();
+    let cursor: string | null = current.id;
+    while (cursor !== baseReleaseId) {
+      if (!cursor || visited.has(cursor) || visited.size >= 10_000) throw new ReleaseError('release_notes_stale', 409);
+      visited.add(cursor);
+      const release = find.get(cursor, gameId);
+      if (!release) throw new ReleaseError('release_notes_stale', 409);
+      between.push(release);
+      cursor = release.previous;
+    }
+    const available = new Set(entries.map((note) => note.source).filter(Boolean));
+    const consumed = new Set<string>();
+    for (const release of between) {
+      const notes = ChangeNoteSchema.strict()
+        .array()
+        .safeParse((JSON.parse(release.json) as Changelog).items);
+      if (!notes.success || !notes.data.length) throw new ReleaseError('release_notes_stale', 409);
+      for (const note of notes.data) {
+        if (note.source && available.has(note.source)) {
+          const newer = entries.find((item) => item.source === note.source);
+          if (!note.revision || !newer?.revision || note.revision === newer.revision) consumed.add(note.source);
+          continue;
+        }
+        const matches = entries.filter(
+          (item) =>
+            item.source &&
+            !consumed.has(item.source) &&
+            item.text === note.text &&
+            item.kind === note.kind &&
+            item.impact === note.impact,
+        );
+        if (matches.length !== 1 || !note.source?.startsWith('commit:'))
+          throw new ReleaseError('release_notes_stale', 409);
+        consumed.add(matches[0]!.source!);
+      }
+    }
+    return entries.filter((note) => !note.source || !consumed.has(note.source));
+  } catch (error) {
+    if (error instanceof ReleaseError) throw error;
+    throw new ReleaseError('release_notes_invalid', 422);
+  }
+}
+
+function assembleChangelog(deps: AppDeps, gameId: string, buildId: string): PreparedChangelog {
+  const build = requireBuild(deps, gameId, buildId);
   const noteRows = deps.db
     .select()
     .from(schema.changeNotes)
-    .where(and(eq(schema.changeNotes.gameId, gameId), isNull(schema.changeNotes.releaseId)))
+    .where(
+      and(
+        eq(schema.changeNotes.gameId, gameId),
+        isNull(schema.changeNotes.releaseId),
+        build.jobId
+          ? or(isNull(schema.changeNotes.jobId), eq(schema.changeNotes.jobId, build.jobId))
+          : isNull(schema.changeNotes.jobId),
+      ),
+    )
     .orderBy(asc(schema.changeNotes.createdAt), asc(schema.changeNotes.id))
     .all();
   const notes = noteRows.map((note) => ({
     ...(note.jobId ? { jobId: note.jobId } : {}),
     ...(note.txId ? { txId: note.txId } : {}),
     kind: note.kind,
+    ...(note.source ? { source: note.source } : {}),
+    ...(note.impact ? { impact: note.impact } : {}),
+    ...(note.url ? { url: note.url } : {}),
     text: lintText(note.text),
   }));
   const latestPublish = deps.db
@@ -84,53 +168,47 @@ function assembleChangelog(deps: AppDeps, gameId: string): PreparedChangelog {
     )
     .all(gameId, afterRev)
     .map(({ id, label }) => ({ txId: id, kind: 'change' as const, text: lintText(label) }));
-  const seen = new Set<string>();
-  const items = [...notes, ...labels].filter(({ text }) => {
-    const key = text.trim().toLocaleLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
+  const seenSources = new Set<string>();
+  const seenText = new Set<string>();
+  const candidates = [
+    ...buildNotes(deps, gameId, buildId).map((note) => ({ ...note, text: lintText(note.text) })),
+    ...notes,
+    ...labels,
+  ];
+  const items = candidates.filter((note) => {
+    const text = note.text.trim().toLocaleLowerCase();
+    const source = 'source' in note ? note.source : undefined;
+    if (source ? seenSources.has(source) : seenText.has(text)) return false;
+    if (source) seenSources.add(source);
+    seenText.add(text);
     return true;
   });
   return {
     changelog: { summary: items[0]?.text ?? 'Updates', items },
     noteIds: noteRows.map(({ id }) => id),
-  };
-}
-
-function sanitizeChangelog(changelog: Changelog): Changelog {
-  return {
-    summary: lintText(changelog.summary),
-    items: changelog.items.map((item) => ({ ...item, text: lintText(item.text) })),
+    impact: impactOf(candidates),
   };
 }
 
 export async function preparePublish(
   deps: AppDeps,
-  runtime: ReleaseRuntime,
   gameId: string,
+  buildId: string,
   changelog?: Changelog,
 ): Promise<{ version: string; prepared: PreparedChangelog }> {
-  const prepared = changelog
-    ? {
-        changelog: sanitizeChangelog(changelog),
-        noteIds: deps.db
-          .select({ id: schema.changeNotes.id })
-          .from(schema.changeNotes)
-          .where(and(eq(schema.changeNotes.gameId, gameId), isNull(schema.changeNotes.releaseId)))
-          .all()
-          .map(({ id }) => id),
-      }
-    : assembleChangelog(deps, gameId);
-  return { version: await releaseVersion(deps, runtime, gameId), prepared };
+  const generated = assembleChangelog(deps, gameId, buildId);
+  const selected = sanitizeChangelog(deps, gameId, changelog ?? generated.changelog);
+  const selectedImpact = impactOf(selected.items);
+  const impacts = ['patch', 'minor', 'major'] as const;
+  const impact = impacts[Math.max(impacts.indexOf(generated.impact), impacts.indexOf(selectedImpact))]!;
+  const prepared = { ...generated, changelog: selected, impact };
+  return { version: nextReleaseVersion(deps, gameId, impact), prepared };
 }
 
-export async function publishPreview(
-  deps: AppDeps,
-  runtime: ReleaseRuntime,
-  input: { gameId: string; buildId: string },
-) {
-  requireMainBuild(deps, input.gameId, input.buildId);
-  const { version, prepared } = await preparePublish(deps, runtime, input.gameId);
+export async function publishPreview(deps: AppDeps, input: { gameId: string; buildId: string }) {
+  const { build } = requireMainBuild(deps, input.gameId, input.buildId);
+  if (!build.releaseNotesJson) throw new ReleaseError('release_notes_missing', 409);
+  const { version, prepared } = await preparePublish(deps, input.gameId, input.buildId);
   return { version, changelog: prepared.changelog };
 }
 

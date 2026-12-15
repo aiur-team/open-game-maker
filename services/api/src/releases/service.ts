@@ -1,3 +1,5 @@
+import { releaseResponse } from './release-response.js';
+export { listReleases, published } from './release-response.js';
 import type { Build, ChangeNote, Release } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { fold, reduce, type VersionCounts } from '@ogm/design-log';
@@ -24,7 +26,6 @@ import type { RightsReason } from './rights.js';
 import { reserveReleaseVersion } from './tag-reservations.js';
 import {
   canAutomaticallyPublish,
-  releaseCheck,
   releaseFailed,
   releaseSnapshotFailed,
   requireReleaseCheck,
@@ -36,6 +37,11 @@ type BuildRow = typeof schema.builds.$inferSelect;
 type ReleaseRow = typeof schema.releases.$inferSelect;
 type SnapshotRow = typeof schema.overrideSnapshots.$inferSelect;
 type PublishMode = 'automatic' | 'backfill';
+type ReleaseTagInput = { version: string; slug: string; sourceSha: string };
+
+function releaseTag(input: ReleaseTagInput) {
+  return { gitTag: `${input.slug}/v${input.version}`, sourceSha: input.sourceSha };
+}
 type ReleasePolicy = Pick<typeof schema.games.$inferSelect, 'visibility' | 'repoVisibility'>;
 
 const releasePolicyFields = {
@@ -79,24 +85,6 @@ function releaseSlug(game: { slug: string | null; id: string }): string {
   return game.slug ?? game.id;
 }
 
-function releaseResponse(row: ReleaseRow): Release {
-  return {
-    id: row.id,
-    gameId: row.gameId,
-    seq: row.seq,
-    version: row.version,
-    buildId: row.buildId,
-    snapshotId: row.snapshotId,
-    gitTag: row.gitTag,
-    kind: row.kind,
-    ...(row.restoresReleaseId ? { restoresReleaseId: row.restoresReleaseId } : {}),
-    ...(row.predecessorReleaseId ? { predecessorReleaseId: row.predecessorReleaseId } : {}),
-    changelog: JSON.parse(row.changelogJson) as Changelog,
-    publishedBy: row.publishedBy,
-    publishedAt: row.publishedAt,
-  };
-}
-
 function renderChangelog(changelog: Changelog): string {
   return `${changelog.summary}\n\n${changelog.items.map((item) => `- ${item.text}`).join('\n')}`.trim();
 }
@@ -107,6 +95,7 @@ export function registerBuild(
   gameId: string,
   input: Omit<typeof schema.builds.$inferInsert, 'id' | 'gameId' | 'status' | 'artifact' | 'createdAt'> & {
     changeNotes?: ChangeNote[];
+    releaseNotes?: { baseReleaseId: string | null; baseSha: string | null; entries: ChangeNote[] };
   },
 ): Build {
   requireGameBranch(deps, gameId, input.branchId);
@@ -116,6 +105,7 @@ export function registerBuild(
     gameId,
     branchId: input.branchId,
     gitSha: input.gitSha,
+    releaseNotesJson: input.releaseNotes ? JSON.stringify(input.releaseNotes) : null,
     jobId: input.jobId,
     sdkVersion: input.sdkVersion,
     saveSchemaVersion: input.saveSchemaVersion,
@@ -137,6 +127,9 @@ export function registerBuild(
             jobId: note.jobId ?? input.jobId,
             txId: note.txId,
             kind: note.kind,
+            source: note.source,
+            impact: note.impact,
+            url: note.url,
             text: note.text,
             createdAt,
           })),
@@ -284,7 +277,6 @@ function appendRelease(
   input: {
     gameId: string;
     expected: string | null;
-    version: string;
     buildId: string;
     snapshotId: string;
     kind: 'publish' | 'rollback';
@@ -292,15 +284,13 @@ function appendRelease(
     changelog: Changelog;
     actor: string;
     noteIds?: string[];
-    // The game's folder name under games/, so tags read `<slug>/v<version>` and never collide across games.
-    slug: string;
     policy?: ReleasePolicy;
     paidApisAtValidation?: boolean;
     requireListed?: boolean;
     mode?: PublishMode;
     designRev?: number;
     activeJobId?: string;
-  },
+  } & ReleaseTagInput,
 ): ReleaseRow {
   return deps.sqlite
     .transaction(() => {
@@ -367,7 +357,7 @@ function appendRelease(
         version: input.version,
         buildId: input.buildId,
         snapshotId: input.snapshotId,
-        gitTag: `${input.slug}/v${input.version}`,
+        ...releaseTag(input),
         kind: input.kind,
         restoresReleaseId: input.restoresReleaseId ?? null,
         predecessorReleaseId: input.expected,
@@ -482,6 +472,7 @@ export async function publish(
   if (input.requireListed && game.visibility !== 'listed') throw new ReleaseError('game_unpublished', 409);
   if ((input.mode && game.delistedAt !== null) || (input.mode === 'automatic' && !canAutomaticallyPublish(deps, game)))
     throw new ReleaseError('game_unpublished', 409);
+  if (input.mode !== 'backfill' && !build.releaseNotesJson) throw new ReleaseError('release_notes_missing', 409);
   const branch = requireGameBranch(deps, input.gameId, build.branchId);
   const gated = input.mode !== 'backfill' && deps.config.gameReleaseCheck;
   // An explicit publish can request a fresh check for an older build even if its automatic check was pending.
@@ -516,9 +507,9 @@ export async function publish(
     if (!current || current.publishedReleaseId !== expected) throw new ReleaseError('pointer_moved', 409);
     if (input.mode) requireSameReleasePolicy(game, current);
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
+    const { prepared } = await preparePublish(deps, input.gameId, input.buildId, input.changelog);
     const snapshot = await prepareSnapshot(deps, runtime, build, gated === true);
-    const { prepared } = await preparePublish(deps, runtime, input.gameId, input.changelog);
-    const version = reserveReleaseVersion(deps, runtime, input.gameId);
+    const version = reserveReleaseVersion(deps, input.gameId, prepared.impact);
     const result = await runtime.commit.execute({
       kind: 'release',
       gameId: input.gameId,
@@ -534,6 +525,7 @@ export async function publish(
         version,
         buildId: build.id,
         snapshotId: snapshot.id,
+        sourceSha: snapshot.foldSha!,
         kind: 'publish',
         changelog: prepared.changelog,
         noteIds: prepared.noteIds,
@@ -584,7 +576,7 @@ export async function rollback(
       sha: foldSha,
     });
     if (!restored.ok) throw new ReleaseError('gate_refused', 403, { verdict: restored.verdict });
-    const version = reserveReleaseVersion(deps, runtime, input.gameId);
+    const version = reserveReleaseVersion(deps, input.gameId, saves !== null && saves > 0 ? 'major' : 'patch');
     const result = await runtime.commit.execute({
       kind: 'release',
       gameId: input.gameId,
@@ -599,6 +591,7 @@ export async function rollback(
       version,
       buildId: target.buildId,
       snapshotId: target.snapshotId,
+      sourceSha: restored.sha,
       kind: 'rollback',
       restoresReleaseId: target.id,
       changelog,
@@ -612,34 +605,7 @@ export async function rollback(
   });
 }
 
-export function listReleases(deps: AppDeps, gameId: string): Release[] {
-  return deps.db
-    .select()
-    .from(schema.releases)
-    .where(eq(schema.releases.gameId, gameId))
-    .orderBy(schema.releases.seq)
-    .all()
-    .map(releaseResponse);
-}
-
-export function published(deps: AppDeps, gameId: string) {
-  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
-  if (!game?.publishedReleaseId) throw new ReleaseError('not_published', 404);
-  const release = deps.db.select().from(schema.releases).where(eq(schema.releases.id, game.publishedReleaseId)).get();
-  if (!release || releaseCheck(deps, release.buildId) === 'failed' || releaseFailed(deps, release.id))
-    throw new ReleaseError('not_published', 404);
-  return releaseResponse(release);
-}
-
-export function addChangeNote(
-  deps: AppDeps,
-  runtime: ReleaseRuntime,
-  input: { gameId: string; jobId: string; kind: ChangeNote['kind']; text: string },
-): ChangeNote {
-  const note = { id: stableId('note', runtime.now()), ...input, createdAt: runtime.now().toISOString() };
-  deps.db.insert(schema.changeNotes).values(note).run();
-  return { jobId: input.jobId, kind: input.kind, text: input.text };
-}
+export { addChangeNote } from './change-note.js';
 
 export function getBuild(deps: AppDeps, gameId: string, buildId: string): Build | undefined {
   const row = deps.db

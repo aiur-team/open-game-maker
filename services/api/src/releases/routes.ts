@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import type { ChangeNote } from '@ogm/contracts';
+import { ChangeNoteSchema, type ChangeNote } from '@ogm/contracts';
 import { deriveVersion } from '@ogm/design-log';
 import { authorize } from '@ogm/policy';
 
@@ -131,6 +132,10 @@ const note = z.object({
   jobId: z.string().optional(),
   txId: z.string().optional(),
   kind: z.enum(['fix', 'add', 'change', 'remove']),
+  source: ChangeNoteSchema.shape.source,
+  revision: ChangeNoteSchema.shape.revision,
+  impact: z.enum(['major', 'minor', 'patch']).optional(),
+  url: ChangeNoteSchema.shape.url,
   text: z.string().trim().min(1).max(500),
 });
 const buildBody = z
@@ -162,7 +167,14 @@ const rollbackBody = z.object({ releaseId: z.string().min(1) }).strict();
 const publishPreviewQuery = z.object({ buildId: z.string().min(1) }).strict();
 const rollbackPreviewQuery = z.object({ releaseId: z.string().min(1) }).strict();
 const changeNoteBody = z
-  .object({ jobId: z.string().optional(), kind: note.shape.kind, text: note.shape.text })
+  .object({
+    jobId: z.string().optional(),
+    kind: note.shape.kind,
+    source: note.shape.source,
+    impact: note.shape.impact,
+    url: note.shape.url,
+    text: note.shape.text,
+  })
   .strict();
 
 const routes = new Hono<ApiBindings>()
@@ -216,7 +228,7 @@ const routes = new Hono<ApiBindings>()
     const query = parseQuery(c, publishPreviewQuery);
     return releaseAction(
       c,
-      () => publishPreview(c.get('deps'), runtime(c), { gameId: c.req.param('gameId'), buildId: query.buildId }),
+      () => publishPreview(c.get('deps'), { gameId: c.req.param('gameId'), buildId: query.buildId }),
       200,
     );
   })
@@ -286,7 +298,8 @@ const routes = new Hono<ApiBindings>()
           ).href;
         }
       } else {
-        const etag = `"${release.id}"`;
+        const digest = createHash('sha256').update(JSON.stringify(release.changelog)).digest('hex').slice(0, 16);
+        const etag = `"${release.id}-${digest}"`;
         c.header('ETag', etag);
         c.header('Cache-Control', 'no-cache');
         if (c.req.header('if-none-match') === etag) return c.body(null, 304);
@@ -313,6 +326,9 @@ const routes = new Hono<ApiBindings>()
         gameId,
         jobId: principal.jobId,
         kind: body.kind as ChangeNote['kind'],
+        ...(body.source ? { source: body.source } : {}),
+        ...(body.impact ? { impact: body.impact } : {}),
+        ...(body.url ? { url: body.url } : {}),
         text: body.text,
       }),
       201,
