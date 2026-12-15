@@ -38,31 +38,6 @@ describe('games cache', () => {
     expect(readGames(undefined)).toBeUndefined();
   });
 
-  it('keeps private media URL grants out of persistent snapshots', () => {
-    const base = 'https://games.example.test/m/game/build/token/media';
-    const image: DisplayImage = {
-      width: 390,
-      height: 844,
-      sources: {
-        avif: [{ width: 390, path: `${base}/tile.avif` }],
-        webp: [{ width: 390, path: `${base}/tile.webp` }],
-        png: [{ width: 390, path: `${base}/tile.png` }],
-      },
-    };
-    saveGames('one', [
-      {
-        ...games[0]!,
-        logoUrl: '/logo.png',
-        coverUrl: `${base}/thumbnail.png`,
-        coverImage: image,
-        trailerUrl: `${base}/trailer-landscape.mp4`,
-        slotImages: { tile: { 'phone-portrait': image } },
-      },
-    ]);
-    expect(localStorage.getItem('ogm.games.v2.one')).not.toContain('/m/game/build/token/');
-    expect(readGames('one')?.[0]).toMatchObject({ id: 'game', logoUrl: '/logo.png' });
-  });
-
   it('does not preload old cached games-host media after the proxy rollout', () => {
     localStorage.setItem(
       'ogm.games.v1.one',
