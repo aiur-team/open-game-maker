@@ -101,20 +101,17 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
       body: bootstrapPreviewHtml(html),
     });
   });
-  await page.route('**/api/v1/artifacts/preview-bytes/**/bridge.js', (route) =>
-    route.fulfill({
-      contentType: 'application/octet-stream',
-      headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
-      body: gameScript,
-    }),
-  );
-  await page.route(`**/api/v1/artifacts/preview-bytes/**/${PREVIEW_BOOTSTRAP_FILE}`, (route) =>
-    route.fulfill({
-      contentType: 'application/octet-stream',
-      headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
-      body: PREVIEW_BOOTSTRAP,
-    }),
-  );
+  for (const [file, body] of [
+    ['bridge.js', () => gameScript],
+    [PREVIEW_BOOTSTRAP_FILE, () => PREVIEW_BOOTSTRAP],
+  ] as const)
+    await page.route(`**/api/v1/artifacts/preview-bytes/**/${file}`, (route) =>
+      route.fulfill({
+        contentType: 'application/octet-stream',
+        headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
+        body: body(),
+      }),
+    );
   await page.clock.install();
   await page.goto('/blobs/review');
   const card = page.getByRole('region', { name: 'Preview for ticket 42' });
