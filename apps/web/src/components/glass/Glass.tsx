@@ -12,6 +12,7 @@ import { Link, type LinkProps } from 'react-router';
 import { glassActivation } from './activation';
 import './glass.css';
 import './glass-card.css';
+import './glass-catalogue-button.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
@@ -34,6 +35,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   labelStyle?: 'display' | 'body';
   /** Use a pressable card, a labelled portrait still, or an icon pill that rounds in short landscape viewports. */
   shape?: 'pill' | 'card' | 'screenshot' | 'compact-orb';
+  /** The catalogue's darker secondary button material. */
+  material?: 'catalogue';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -49,6 +52,7 @@ export function GlassButton({
   rim = 'glass',
   labelStyle = 'display',
   shape = 'pill',
+  material,
   pressed,
   className,
   type = 'button',
@@ -71,6 +75,7 @@ export function GlassButton({
         retainDanger && 'ogm-retain-danger',
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
+        material === 'catalogue' && 'ogm-button-catalogue',
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         rim === 'tone' && 'ogm-rim-tone',
         labelStyle === 'body' && 'ogm-button-label-body',

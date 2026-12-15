@@ -1,0 +1,3 @@
+:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-button.ogm-button-catalogue {
+  --ogm-component-button-fill: var(--ogm-component-option-catalogue-fill);
+}
