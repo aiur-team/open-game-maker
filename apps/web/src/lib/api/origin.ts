@@ -16,7 +16,7 @@ function configuredOrigin(raw: string | undefined): string {
 }
 
 /** An empty origin keeps the development and tailnet proxy paths relative. */
-export const apiOrigin = configuredOrigin(import.meta.env.VITE_API_ORIGIN);
+export const apiOrigin = configuredOrigin(import.meta.env?.VITE_API_ORIGIN);
 
 export function apiUrl(path: string): string {
   return `${apiOrigin}${path}`;
