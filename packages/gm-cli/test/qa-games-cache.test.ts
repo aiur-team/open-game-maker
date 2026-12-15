@@ -45,6 +45,28 @@ describe('gm qa games-cache report', () => {
     expect(report.ok).toBe(true);
     expect(JSON.stringify(report)).not.toContain('secret');
   });
+  it('accepts a cached games-origin cover beside a no-store logo and redacts the card token', () => {
+    const logoUrl = 'https://app.example.test/logo.png';
+    const thumbnailUrl = 'https://games.example.test/m/g/build/secret/media/thumbnail.png';
+    const base = { status: 200, duration: 1 };
+    const logo = { ...base, url: logoUrl, transferSize: 100, cacheControl: 'no-store', cache: 'network' as const };
+    const thumbnail = {
+      ...base,
+      url: thumbnailUrl,
+      transferSize: 0,
+      cacheControl: 'private, max-age=31536000, immutable',
+      cache: 'cache (memory/disk unknown)' as const,
+    };
+    const report = buildGamesCacheReport({
+      ...fixture,
+      logoUrl,
+      thumbnailUrl,
+      resources: [logo, thumbnail],
+      firstResources: [logo, { ...thumbnail, transferSize: 100, cache: 'network' as const }],
+    });
+    expect(report.ok).toBe(true);
+    expect(JSON.stringify(report)).not.toContain('secret');
+  });
   it('counts only bytes for changed files after a no-op publish', () => {
     const previous = [
       { sourcePath: 'index.html', url: '/a/index-old.html', bytes: 120 },

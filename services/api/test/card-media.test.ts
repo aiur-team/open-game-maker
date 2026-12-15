@@ -166,6 +166,50 @@ it('serves a cover held in the shared blob store, only when the build names it',
   expect((await read(coverUrl.replace(sha256, 'f'.repeat(64)))).status).toBe(404);
 });
 
+it('never renews the session it rides on, and ends with its expiry', async () => {
+  const { deps, player, userId, card, read } = await fixture('coming_soon');
+  const url = (await card(player.session)).trailerUrl!;
+  const mine = eq(schema.session.userId, userId('kim@example.com'));
+  const expiresAt = () => deps.db.select().from(schema.session).where(mine).get()!.expiresAt.getTime();
+  // Old enough that an ordinary request would slide it another week.
+  const aged = new Date(Date.now() + 2 * 24 * 60 * 60_000);
+  deps.db.update(schema.session).set({ expiresAt: aged }).where(mine).run();
+  const before = expiresAt();
+  expect((await read(url)).status).toBe(200);
+  expect(expiresAt()).toBe(before);
+  deps.db
+    .update(schema.session)
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .where(mine)
+    .run();
+  expect((await read(url)).status).toBe(404);
+});
+
+it('fails closed, uncached, when the API cannot answer', async () => {
+  const { deps, player, card, buildId } = await fixture('coming_soon');
+  const url = (await card(player.session)).trailerUrl!;
+  const host = createGamesHost({
+    root: deps.config.gamesRoot,
+    appOrigin: deps.config.appOrigin,
+    version: 'test',
+    workerScript: join(deps.config.gamesRoot, ids.game, buildId, 'unused'),
+    authorize: async () => {
+      throw new Error('api down');
+    },
+  });
+  const response = await host.request(new URL(url).pathname);
+  expect(response.status).toBe(503);
+  expect(response.headers.get('retry-after')).toBe('1');
+  expect(response.headers.get('cache-control')).toBe('no-store');
+});
+
+it('lets a browser keep a coming soon card image', async () => {
+  const { app, player, card } = await fixture('coming_soon');
+  const image = await app.request((await card(player.session)).coverUrl!);
+  expect(image.status).toBe(200);
+  expect(image.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+});
+
 it('moves a card cover off the proxy too', async () => {
   const { buildId, owner, card, read, gamesOrigin } = await fixture('released');
   const { coverUrl } = await card(owner.session);

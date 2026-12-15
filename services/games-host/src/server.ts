@@ -16,6 +16,7 @@ import { bootstrapPreviewHtml, PREVIEW_BOOTSTRAP, PREVIEW_BOOTSTRAP_FILE } from 
 import { artifactBlobIndex } from './blob-index.js';
 import { isVerifiedAsset } from './verified-asset.js';
 import { AUDIO_DIAG_HTML, AUDIO_DIAG_JS } from './audio-diag.js';
+import type { AuthorizationRequest } from './authorization-check.js';
 import { mountCardMedia } from './card-media.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
 import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
@@ -38,13 +39,7 @@ export interface GamesHostOptions {
   requireGameGrants?: boolean;
   /** Keep authorization-scoped draft, preview and live paths during the app-shell rollout. */
   allowLegacyFrameAssets?: boolean;
-  authorize?: (request: {
-    gameId?: string;
-    buildId?: string;
-    blob?: string;
-    grant?: string;
-    preview?: string;
-  }) => Promise<boolean | { allowed: boolean; cacheable?: boolean }>;
+  authorize?: (request: AuthorizationRequest) => Promise<boolean | { allowed: boolean; cacheable?: boolean }>;
   onAuthorizationFailure?: (diagnostic: AuthorizationDiagnostic) => void;
   /** How long an allowed check is reused for the same request (default 10 s). Denials and failures are never reused. */
   authorizationReuseMs?: number;
@@ -224,7 +219,7 @@ export function createApp(options: GamesHostOptions): Hono {
     ['sandboxed.html', 'open.html'].includes(c.req.param('mode')) ? c.html(AUDIO_DIAG_HTML) : c.text('Not Found', 404),
   );
 
-  mountCardMedia(app, options, serveFile);
+  mountCardMedia(app, options.root, checkAuthorization, authFailure, serveFile);
   // The rollout never reopens public build or pack URLs.
   app.use('/g/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));
   app.use('/a/*', async (c, next) => (options.requireGameGrants ? c.text('Not Found', 404) : next()));

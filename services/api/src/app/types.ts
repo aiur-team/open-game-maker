@@ -98,5 +98,6 @@ export type ApiBindings = {
     requestId: string;
     agentAuthenticated: boolean;
     sessionId?: string;
+    keepSessionExpiry?: boolean;
   };
 };

@@ -7,7 +7,7 @@ import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { findGame } from './games.js';
 import { gameMedia } from './media.js';
-import type { DisplayImage } from '../builds/display-images.js';
+import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
 
 type Media = {
   logoUrl?: string;
@@ -126,16 +126,7 @@ export function publicCardMedia(gameId: string, media: Media | undefined): Media
   if (!media) return undefined;
   const safe = (url: string | undefined) =>
     url && /\.(?:png|webp|avif)$/u.test(new URL(url).pathname) ? cardPath(gameId, url) : undefined;
-  const image = (value: Media['logoImage']) =>
-    value && {
-      ...value,
-      sources: Object.fromEntries(
-        Object.entries(value.sources).map(([format, entries]) => [
-          format,
-          entries.map((entry) => ({ ...entry, path: cardPath(gameId, entry.path) })),
-        ]),
-      ) as typeof value.sources,
-    };
+  const image = (value: Media['logoImage']) => value && mapImagePaths(value, (path) => cardPath(gameId, path));
   const logoImage = image(media.logoImage);
   const coverImage = image(media.coverImage);
   return {

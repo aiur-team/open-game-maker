@@ -1,8 +1,8 @@
 import type { Principal } from '@ogm/contracts';
-import { Hono, type Context } from 'hono';
-import { principalMiddleware } from '../app/principal.js';
+import type { Context } from 'hono';
+import { resolvePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
-import type { DisplayImage } from '../builds/display-images.js';
+import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedCardTrailer } from './card-trailer.js';
 import { issueMediaGrant, readMediaGrant } from './session-grants.js';
@@ -35,15 +35,7 @@ export function directCardMedia<T extends CardMedia>(c: Context<ApiBindings>, ga
     if (!token) tokens.set(buildId, (token = issueMediaGrant(deps, session, principal.userId, gameId, buildId)));
     return `${origin}/m/${gameId}/${buildId}/${token}/${file}`;
   };
-  const image = (value: DisplayImage): DisplayImage => ({
-    ...value,
-    sources: Object.fromEntries(
-      Object.entries(value.sources).map(([format, entries]) => [
-        format,
-        entries.map((entry) => ({ ...entry, path: direct(entry.path) })),
-      ]),
-    ) as DisplayImage['sources'],
-  });
+  const image = (value: DisplayImage): DisplayImage => mapImagePaths(value, direct);
   return {
     ...game,
     ...(game.coverUrl ? { coverUrl: direct(game.coverUrl) } : {}),
@@ -66,22 +58,6 @@ export function directCardJson(c: Context<ApiBindings>, game: CardMedia & Record
   return c.json(directCardMedia(c, game));
 }
 
-async function sessionPrincipal(deps: AppDeps, headers: Headers): Promise<Principal | null> {
-  let principal: Principal | null = null;
-  const app = new Hono<ApiBindings>();
-  app.use(async (c, next) => {
-    c.set('deps', deps);
-    await next();
-  });
-  app.use(principalMiddleware());
-  app.get('/', (c) => {
-    principal = c.get('principal');
-    return c.body(null);
-  });
-  await app.request('http://127.0.0.1/', { headers });
-  return principal;
-}
-
 /** The games host asks this on every direct media request: the same rule the /api media proxy applies. */
 export async function allowsCardMedia(
   deps: AppDeps,
@@ -90,7 +66,7 @@ export async function allowsCardMedia(
   const { gameId, buildId, media, file } = request;
   const grant = readMediaGrant(deps, media, gameId, buildId);
   if (!grant) return false;
-  const principal = await sessionPrincipal(deps, grant.headers);
+  const principal = await resolvePrincipal(deps, grant.headers, true);
   if (principal?.kind !== 'user' || principal.userId !== grant.userId) return false;
   if (await authorizedGrant(deps, principal, gameId, buildId, grant.headers)) return true;
   return file === 'media/trailer-landscape.mp4' && !!(await authorizedCardTrailer(deps, principal, gameId, buildId));

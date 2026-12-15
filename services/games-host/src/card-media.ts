@@ -1,26 +1,24 @@
 import type { Context, Hono } from 'hono';
 
+import type { AuthorizationRequest } from './authorization-check.js';
 import { artifactBlobIndex, blobPath, buildDir, isComplete, lookupBuildFile } from './layout.js';
 
 const FILE =
   /^(?:media\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)?|a\/[0-9a-f]{64})\.(?:png|jpe?g|gif|webp|avif|svg|mp3|mp4)$/u;
 const TOKEN = /^[A-Za-z0-9_-]{43,2048}$/u;
 
-type Options = {
-  root: string;
-  authorize?: (request: {
-    gameId: string;
-    buildId: string;
-    media: string;
-    file: string;
-  }) => Promise<boolean | { allowed: boolean }>;
-};
+type Check = (
+  context: Context,
+  request: AuthorizationRequest,
+  fresh: boolean,
+) => Promise<'allowed' | 'denied' | 'unavailable'>;
+type Failure = (context: Context, result: 'denied' | 'unavailable') => Response;
 type ServeFile = (context: Context, file: string, headers: Record<string, string>) => Promise<Response>;
 
 /* A build's card art and trailer, fetched by the app straight from this origin instead of through its /api proxy
  * (Netlify bandwidth, 2026-12-14). The API puts a token in the URL that stays the same for one sign-in session, so a
  * browser's immutable copy is reused; access is still checked with the API on every request. Only media is served. */
-export function mountCardMedia(app: Hono, options: Options, serveFile: ServeFile): void {
+export function mountCardMedia(app: Hono, root: string, check: Check, failure: Failure, serveFile: ServeFile): void {
   const headers = (response: Response, cacheable: boolean): Response => {
     const result = new Response(response.body, response);
     for (const [name, value] of Object.entries({
@@ -41,23 +39,20 @@ export function mountCardMedia(app: Hono, options: Options, serveFile: ServeFile
     if (!TOKEN.test(token) || !FILE.test(name)) return context.text('Not Found', 404);
     let directory: string;
     try {
-      directory = buildDir(options.root, gameId, buildId);
+      directory = buildDir(root, gameId, buildId);
     } catch {
       return context.text('Not Found', 404);
     }
-    try {
-      const result = await options.authorize?.({ gameId, buildId, media: token, file: name });
-      if (!(typeof result === 'object' ? result.allowed : result)) return context.text('Not Found', 404);
-    } catch {
-      return context.text('Service Unavailable', 503, { 'Retry-After': '1' });
-    }
+    // Never a reused answer: signing out or losing access closes the URL at once.
+    const result = await check(context, { gameId, buildId, media: token, file: name }, true);
+    if (result !== 'allowed') return failure(context, result);
     if (!(await isComplete(directory))) return context.text('Not Found', 404);
     const lookup = await lookupBuildFile(directory, name).catch(() => undefined);
     if (!lookup) return context.text('Service Unavailable', 503);
     let file = 'path' in lookup ? lookup.path : null;
     if (file === null && name.startsWith('a/')) {
       const blob = name.slice(2);
-      if ((await artifactBlobIndex(directory, gameId, buildId)).names.has(blob)) file = blobPath(options.root, blob);
+      if ((await artifactBlobIndex(directory, gameId, buildId)).names.has(blob)) file = blobPath(root, blob);
     }
     return file === null
       ? context.text('Not Found', 404)

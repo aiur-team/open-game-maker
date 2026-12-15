@@ -1,3 +1,14 @@
+export type AuthorizationRequest = {
+  gameId?: string;
+  buildId?: string;
+  blob?: string;
+  grant?: string;
+  preview?: string;
+  /** A card media URL's token, with the file it asks for. */
+  media?: string;
+  file?: string;
+};
+
 /** Fail closed when the API cannot give an unambiguous authorization result. */
 export async function checkAuthorizationApi(
   origin: string,
