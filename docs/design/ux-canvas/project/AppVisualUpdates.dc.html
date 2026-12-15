@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Visual updates: request states</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f0e16}
+.board{box-sizing:border-box;width:1320px;min-height:960px;padding:18px 20px;color:var(--ink);font:700 14px var(--body)}
+.board-controls{display:flex;align-items:center;gap:18px;margin-bottom:14px}
+.board-group{display:flex;gap:4px;padding:4px;border:1px solid var(--rule);border-radius:var(--r-pill);background:var(--night-2)}
+.board-group input{position:absolute;opacity:0;width:1px;height:1px}
+.board-group label{cursor:pointer;border-radius:var(--r-pill);padding:8px 14px;color:var(--muted)}
+.board-group input:checked+label{background:var(--ink);color:var(--dark)}
+.board-group input:focus-visible+label{outline:3px solid var(--aqua);outline-offset:2px}
+.board-preview{display:flex;justify-content:center}
+.vu-screen{width:390px;height:844px;border-radius:38px;container-type:inline-size}
+x-dc:has(#layout-desktop:checked) .vu-screen{width:1280px;height:800px;border-radius:0}
+.vu-head{display:flex;align-items:center;justify-content:center;min-width:0;padding-top:4px}
+.vu-head .h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vu-body{position:absolute;inset:76px 14px 0;display:flex;flex-direction:column;gap:16px;overflow:auto;padding:4px 0 20px;scrollbar-color:var(--faint) transparent}
+.vu-body>*{flex:none}.vu-body .seg{width:100%}
+.vu-body .seg button:disabled{opacity:.5;cursor:not-allowed}
+.vu-state{display:none}
+x-dc:has(#state-populated:checked) .vu-populated,x-dc:has(#state-empty:checked) .vu-empty,x-dc:has(#state-loading:checked) .vu-loading,x-dc:has(#state-error:checked) .vu-error{display:block}
+.vu-feed{display:grid;gap:10px}
+.vu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+.vu{min-width:0;margin:0}
+.vu-art{display:grid;place-content:center;justify-items:center;gap:6px;width:100%;aspect-ratio:4/3;color:var(--ink-2);background:linear-gradient(145deg,#41404b,#26242e)}
+.vu.big .vu-art{aspect-ratio:16/11;background:linear-gradient(145deg,#514746,#2b2932)}
+.vu-grid .vu:nth-child(2) .vu-art{background:linear-gradient(145deg,#3d4648,#272a30)}
+.vu-grid .vu:nth-child(3) .vu-art{background:linear-gradient(145deg,#474050,#292631)}
+.vu-art span{font:700 11px var(--body)}
+.vu-grid .vu-art span{display:none}.vu-grid .vu-art svg{transform:translateY(-18px)}
+.vu figcaption{position:absolute;inset:auto 8px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;min-width:0}
+.vu-time{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px 0 7px;border-radius:12px;flex:none;font:800 12px/1 var(--body);font-variant-numeric:tabular-nums;color:var(--ink);background:rgba(15,14,22,.72);box-shadow:inset 0 0 0 1px var(--rule)}
+.vu-time svg{color:var(--muted)}
+.vu-ago,.vu-lane{font:700 12px/1.2 var(--body);color:var(--ink);text-shadow:0 1px 4px rgba(0,0,0,.9)}
+.vu-lane{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vu-grid .vu-lane{flex-basis:100%;margin:0}
+.vu-message{max-width:600px;margin:10vh auto 0;padding:26px;text-align:center}
+.vu-message .orb{margin:auto}.vu-message h2{margin:14px 0 8px;font:700 24px/1.15 var(--display)}
+.vu-message p{max-width:34ch;margin:0 auto;color:var(--muted)}
+.vu-message .btn{width:100%;max-width:320px;margin:20px auto 0}
+.vu-skeleton{border-radius:18px;aspect-ratio:4/3;background:linear-gradient(110deg,rgba(242,234,214,.06),rgba(242,234,214,.13),rgba(242,234,214,.06))}
+.vu-skeleton.big{aspect-ratio:16/11}.vu-skeleton-line{height:12px;width:45%;margin:12px;border-radius:var(--r-pill);background:rgba(242,234,214,.14)}
+@container (min-width:700px){
+  .vu-body{left:28px;right:28px;max-width:1060px;margin:auto;padding-top:10px}
+  .vu-body .seg{max-width:460px}
+  .vu-feed{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+  .vu-grid{gap:10px}.vu-message{margin:32px auto 0}
+}
+</style>
+</helmet>
+<div class="board">
+<div class="board-controls">
+<div class="board-group" role="group" aria-label="Preview size"><input id="layout-phone" type="radio" name="layout" checked><label for="layout-phone">Phone</label><input id="layout-desktop" type="radio" name="layout"><label for="layout-desktop">Desktop</label></div>
+<div class="board-group" role="group" aria-label="Preview state"><input id="state-populated" type="radio" name="state" checked><label for="state-populated">Populated</label><input id="state-empty" type="radio" name="state"><label for="state-empty">Empty</label><input id="state-loading" type="radio" name="state"><label for="state-loading">Loading</label><input id="state-error" type="radio" name="state"><label for="state-error">Error</label></div>
+</div>
+<div class="board-preview">
+<div class="g vu-screen">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<header class="top"><a class="orb" href="Activity.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div class="sp vu-head"><h1 class="h2">Forest road</h1></div><a class="orb" href="EditMenu.dc.html" aria-label="Menu, 1 needs you, 3 agents working at 55 percent"><span class="ring" aria-hidden="true" style="inset:-5px;background:conic-gradient(#d795e4 0 55%,rgba(215,149,228,.18) 55% 100%);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))"></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg><span class="dot">1</span></a></header>
+<main class="vu-body">
+<div class="seg" role="group" aria-label="Show"><button type="button" aria-pressed="true">This request</button><button type="button" aria-pressed="false" disabled title="Game-wide preview is not available">Dusk Helm</button></div>
+<section class="vu-state vu-populated" aria-label="Visual updates">
+<div class="vu-feed">
+<figure class="cover vu big"><div class="vu-art" role="img" aria-label="Sample still"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg><span>Sample still</span></div><figcaption><span class="vu-time"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="3.5"></circle><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path></svg>14:02</span><span class="vu-ago">3 min ago</span><span class="vu-lane">Tree clusters</span></figcaption></figure>
+<div class="vu-grid">
+<figure class="cover vu"><div class="vu-art" role="img" aria-label="Sample still"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg><span>Sample still</span></div><figcaption><span class="vu-time"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="3.5"></circle><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path></svg>13:41</span><span class="vu-ago">24 min ago</span><span class="vu-lane">Road layout</span></figcaption></figure>
+<figure class="cover vu"><div class="vu-art" role="img" aria-label="Sample still"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg><span>Sample still</span></div><figcaption><span class="vu-time"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="3.5"></circle><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path></svg>13:10</span><span class="vu-ago">55 min ago</span><span class="vu-lane">Road layout</span></figcaption></figure>
+<figure class="cover vu"><div class="vu-art" role="img" aria-label="Sample still"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg><span>Sample still</span></div><figcaption><span class="vu-time"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="3.5"></circle><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path></svg>12:36</span><span class="vu-ago">1 h ago</span><span class="vu-lane">Prototype</span></figcaption></figure>
+</div></div></section>
+<section class="vu-state vu-empty"><div class="pane vu-message"><div class="orb" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="m5 17 5-5 3 3 2-3 4 5"></path></svg></div><h2>No visual updates yet</h2><p>Stills from this request will appear here.</p></div></section>
+<section class="vu-state vu-loading" role="status" aria-label="Loading visual updates"><div class="vu-feed"><div class="vu-skeleton big"><div class="vu-skeleton-line"></div></div><div class="vu-grid"><div class="vu-skeleton"><div class="vu-skeleton-line"></div></div><div class="vu-skeleton"><div class="vu-skeleton-line"></div></div><div class="vu-skeleton"><div class="vu-skeleton-line"></div></div></div></div></section>
+<section class="vu-state vu-error"><div class="pane vu-message" role="alert"><div class="orb" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.8 20h18.4L12 3zM12 9v5M12 17h.01"></path></svg></div><h2>Couldn’t load visual updates</h2><p>Check your connection and try again.</p><button class="btn sm" type="button" onClick="{{retry}}">Try again</button></div></section>
+</main>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1320,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { retry: function () { document.getElementById('state-loading').click(); } };
+  }
+}
+</script>
+</body>
+</html>

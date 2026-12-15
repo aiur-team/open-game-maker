@@ -15,6 +15,36 @@ function attachMenuPreview(root, destination) {
   return script !== null;
 }
 
+it('shows each visual update state once and keeps capture metadata in newest-first order', () => {
+  const root = preview('AppVisualUpdates.dc.html');
+  expect(Array.from(root.querySelectorAll('.vu-state'), (state) => state.className)).toEqual([
+    'vu-state vu-populated',
+    'vu-state vu-empty',
+    'vu-state vu-loading',
+    'vu-state vu-error',
+  ]);
+  const captures = Array.from(root.querySelectorAll('.vu-populated figure'));
+  expect(captures.map((capture) => capture.querySelector('.vu-time').textContent.trim())).toEqual([
+    '14:02',
+    '13:41',
+    '13:10',
+    '12:36',
+  ]);
+  for (const capture of captures) {
+    expect(capture.querySelector('.vu-time svg')).not.toBeNull();
+    expect(capture.querySelector('.vu-ago')?.textContent.trim()).toBeTruthy();
+    expect(capture.querySelector('.vu-lane')?.textContent.trim()).toBeTruthy();
+  }
+  expect(root.querySelector('.seg button:last-child').disabled).toBe(true);
+});
+
+it('returns the visual update preview to loading when retry is selected', () => {
+  const root = preview('AppVisualUpdates.dc.html', {}, document);
+  root.querySelector('#state-error').click();
+  root.querySelector('.vu-error button').click();
+  expect(root.querySelector('#state-loading').checked).toBe(true);
+});
+
 it('labels the game menu and the copies artboard as Forks', () => {
   const menu = preview('EditMenu.dc.html');
   const fork = Array.from(menu.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Forks');
