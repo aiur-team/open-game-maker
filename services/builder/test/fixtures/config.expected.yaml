@@ -149,6 +149,7 @@ agent:
         - gm-core
         - gm-multiplayer-ready
         - gm-qa
+        - gm-qa-multiplayer
       role:game-design:
         - gm-core
         - gm-research

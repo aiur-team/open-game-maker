@@ -27,6 +27,9 @@ describe('qaAppOrigin (#2999: QA never opens the public Netlify app)', () => {
       'https://x.netlify.app',
       'https://app.example',
       'https://bare.example',
+      'https://app.example.:8444',
+      'https://weaver.makeopen.games.',
+      'https://x.netlify.app.',
     ])
       expect(() => qaAppOrigin({ OGM_ENV_DIR: dir }, origin)).toThrow(/refuses the public app/u);
     expect(qaAppOrigin({ OGM_ENV_DIR: dir, OGM_QA_ALLOW_PUBLIC: '1' }, 'https://app.example')).toBe(

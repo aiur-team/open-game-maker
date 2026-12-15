@@ -1,4 +1,5 @@
 import type { EnvKind } from './kinds.js';
+import { OGM_QA_ENV_NAMES } from './names-qa.js';
 
 export const OGM_ENV_UNITS = [
   'api',
@@ -230,18 +231,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'string',
     doc: 'instance owner user ID for operator game registration',
   },
-  {
-    name: 'OGM_QA_INSTANCE_REPO',
-    unit: 'api',
-    kind: 'string',
-    doc: 'separate owner/repository for games created by the QA account',
-  },
-  {
-    name: 'OGM_QA_AIUR_RELEASE_DIR',
-    unit: 'api',
-    kind: 'path',
-    doc: 'development Aiur release used only by the isolated review-daemon check',
-  },
+  ...OGM_QA_ENV_NAMES,
   {
     name: 'OGM_BUILDER_BOT_TOKEN',
     unit: 'api',

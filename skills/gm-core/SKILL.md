@@ -94,6 +94,7 @@ Every skill links here and to the index below; `gm help <command>` prints flags.
 | gm-build | Installing or building in the network-off sandbox. |
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
 | gm-qa | QA-ing a hosted build like a player: phone and desktop, journeys, rooms across devices, report. |
+| gm-qa-multiplayer | Playing a complete two-account match with crossed-state evidence and a side-by-side clip. |
 | gm-playtest | Before every Play link: the playtest pass on each playable rung, and the playtest notes a round ships with. |
 | gm-game-feel | Hit feedback, juice and controls feel: hit-stop, flash, shake, knockback, haptics, by tier. |
 | gm-combat | Attacks, defence, enemies, damage, i-frames, attack tokens and fair difficulty. |
