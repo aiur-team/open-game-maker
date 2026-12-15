@@ -424,13 +424,16 @@ test('updates the worker tracker without a reload', async ({ page }, testInfo) =
       },
     }),
   );
+  // The tracker polls every 30 s while awake (#3002): run the page clock to the next poll instead of waiting for it.
+  await page.clock.install();
   await page.goto('/all');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Activity', exact: true }).click();
   const builds = page.getByRole('region', { name: 'Activity' });
   await expect(builds.getByText('40%', { exact: true })).toBeVisible();
   percent = 80;
-  await expect(builds.getByText('80%', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.clock.fastForward(30_000);
+  await expect(builds.getByText('80%', { exact: true })).toBeVisible();
   const row = builds.getByRole('button', { name: /Moon gate/ });
   await expect(row).toBeVisible();
   await row.click();

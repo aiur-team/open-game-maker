@@ -115,6 +115,7 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
       body: PREVIEW_BOOTSTRAP,
     }),
   );
+  await page.clock.install();
   await page.goto('/blobs/review');
   const card = page.getByRole('region', { name: 'Preview for ticket 42' });
   await expect(card).toBeVisible();
@@ -139,7 +140,9 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
   await expect(card).toHaveCount(0);
   expect(answer).toEqual({ buildId: first, verdict: 'looks right', note: '  The jump feels good  ', reReview: false });
   buildId = second;
-  await expect(card).toBeVisible({ timeout: 10_000 });
+  // Previews poll every 30 s while awake (#3002): run the page clock to the next poll instead of waiting for it.
+  await page.clock.fastForward(30_000);
+  await expect(card).toBeVisible();
   await expect(card.locator('iframe')).not.toHaveAttribute('src');
   await expect
     .poll(() => page.frames().some((frame) => frame.url().includes(`/frame-bootstrap/${gameId}/${second}/index.html`)))
