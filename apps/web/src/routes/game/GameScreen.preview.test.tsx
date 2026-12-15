@@ -300,12 +300,17 @@ describe('GameScreen previews', () => {
       },
       assets: [],
     });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const view = renderGame('/g/game?mode=edit');
     await waitFor(
       () => expect(view.container.querySelector('img[src="https://example.test/concept.webp"]')).not.toBeNull(),
       { timeout: 8_000 },
     );
+    expect(preview.mountSceneryPreview).not.toHaveBeenCalled();
+    /* Scenery is polled twice a minute (#3002). */
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
     await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled(), { timeout: 8_000 });
+    vi.useRealTimers();
   }, 15_000);
   it('shows the interim limit and reset when a scope placement is refused', async () => {
     fallbackAdmission.admitJob.mockResolvedValueOnce({
