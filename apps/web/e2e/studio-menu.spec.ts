@@ -424,26 +424,26 @@ test('updates the worker tracker without a reload', async ({ page }, testInfo) =
       },
     }),
   );
+  await page.clock.install(); // The tracker polls every 30 s while awake (#3002): the test runs the clock to each poll.
   await page.goto('/all');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Activity', exact: true }).click();
   const builds = page.getByRole('region', { name: 'Activity' });
   await expect(builds.getByText('40%', { exact: true })).toBeVisible();
   percent = 80;
-  await expect(builds.getByText('80%', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.clock.fastForward(30_000);
+  await expect(builds.getByText('80%', { exact: true })).toBeVisible();
   const row = builds.getByRole('button', { name: /Moon gate/ });
-  await expect(row).toBeVisible();
-  await row.click();
+  await row.click(); // Waits for the row to be visible.
   await expect(row).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Building', { exact: true })).toBeVisible();
   await capturePhone(page, testInfo, 'worker-builds-expanded');
   await page.getByRole('button', { name: 'Close activity' }).click();
   complete = true;
   await expect(page.getByText('Moon gate is ready')).toHaveCount(0);
+  await page.clock.fastForward(30_000);
   await page.getByRole('button', { name: 'Activity', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Activity' }).getByText('Moon gate is ready')).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(builds.getByText('Moon gate is ready')).toBeVisible();
 });
 
 test('does not show a menu on the title', async ({ page }, testInfo) => {
