@@ -13,9 +13,9 @@ import { findVisibleGame, gameCreatorNames, type GameRow } from '../games/games.
 import type { ReleaseRuntime } from '../releases/service.js';
 import { ForkError } from './service.js';
 
-type OfferRow = typeof schema.variantOffers.$inferSelect;
+type OfferRow = typeof schema.forkOffers.$inferSelect;
 
-export type VariantOffer = {
+export type ForkOffer = {
   id: string;
   title: string;
   from: { id: string; title: string };
@@ -29,7 +29,7 @@ function isOwner(game: GameRow, actor: Actor): boolean {
   return game.ownerId === actor.userId || actor.platformRole === 'admin';
 }
 
-function offerViews(deps: AppDeps, rows: OfferRow[]): VariantOffer[] {
+function offerViews(deps: AppDeps, rows: OfferRow[]): ForkOffer[] {
   const sources = rows.map((row) =>
     deps.db.select().from(schema.games).where(eq(schema.games.id, row.sourceGameId)).get()!,
   );
@@ -56,15 +56,15 @@ async function requireOfferRights(
   if (rights.length) throw new ForkError('rights', 422, { rights });
 }
 
-/** A variant's owner offers a change of one of its versions (revisions fromRev..toRev, by default all of it) back. */
+/** A fork's owner offers a change of one of its versions (revisions fromRev..toRev, by default all of it) back. */
 export async function offerChange(
   deps: AppDeps,
   runtime: ReleaseRuntime,
   input: { gameId: string; branchId: string; fromRev?: number; toRev?: number; title?: string; actor: Actor },
-): Promise<VariantOffer> {
+): Promise<ForkOffer> {
   const copy = findVisibleGame(deps.db, input.gameId, input.actor);
   if (copy.ownerId !== input.actor.userId) throw new ForkError('not_owner', 403);
-  if (copy.forkedFromGameId === null) throw new ForkError('not_a_variant', 409);
+  if (copy.forkedFromGameId === null) throw new ForkError('not_a_fork', 409);
   const original = findVisibleGame(deps.db, copy.forkedFromGameId, input.actor);
   const branch = getBranch(deps.sqlite, copy.id, input.branchId);
   const fromRev = input.fromRev ?? 1;
@@ -74,13 +74,13 @@ export async function offerChange(
 
   const existing = deps.db
     .select()
-    .from(schema.variantOffers)
+    .from(schema.forkOffers)
     .where(
       and(
-        eq(schema.variantOffers.sourceBranchId, branch.id),
-        eq(schema.variantOffers.fromRev, fromRev),
-        eq(schema.variantOffers.toRev, toRev),
-        eq(schema.variantOffers.status, 'offered'),
+        eq(schema.forkOffers.sourceBranchId, branch.id),
+        eq(schema.forkOffers.fromRev, fromRev),
+        eq(schema.forkOffers.toRev, toRev),
+        eq(schema.forkOffers.status, 'offered'),
       ),
     )
     .get();
@@ -101,19 +101,19 @@ export async function offerChange(
     createdAt: now.toISOString(),
     decidedAt: null,
   };
-  deps.db.insert(schema.variantOffers).values(row).run();
+  deps.db.insert(schema.forkOffers).values(row).run();
   return offerViews(deps, [row])[0]!;
 }
 
 /** The changes offered back to this game and not yet decided: its owner's only. */
-export function pendingOffers(deps: AppDeps, gameId: string, actor: Actor): VariantOffer[] {
+export function pendingOffers(deps: AppDeps, gameId: string, actor: Actor): ForkOffer[] {
   const game = findVisibleGame(deps.db, gameId, actor);
   if (!isOwner(game, actor)) return [];
   const rows = deps.db
     .select()
-    .from(schema.variantOffers)
-    .where(and(eq(schema.variantOffers.targetGameId, game.id), eq(schema.variantOffers.status, 'offered')))
-    .orderBy(desc(schema.variantOffers.createdAt))
+    .from(schema.forkOffers)
+    .where(and(eq(schema.forkOffers.targetGameId, game.id), eq(schema.forkOffers.status, 'offered')))
+    .orderBy(desc(schema.forkOffers.createdAt))
     .all();
   return offerViews(deps, rows);
 }
@@ -123,8 +123,8 @@ function pendingOffer(deps: AppDeps, gameId: string, offerId: string, actor: Act
   if (!isOwner(game, actor)) throw new ForkError('not_owner', 403);
   const offer = deps.db
     .select()
-    .from(schema.variantOffers)
-    .where(and(eq(schema.variantOffers.id, offerId), eq(schema.variantOffers.targetGameId, game.id)))
+    .from(schema.forkOffers)
+    .where(and(eq(schema.forkOffers.id, offerId), eq(schema.forkOffers.targetGameId, game.id)))
     .get();
   if (!offer) throw new ForkError('offer_not_found', 404);
   if (offer.status !== 'offered') throw new ForkError('offer_decided', 409);
@@ -152,7 +152,7 @@ export async function takeOffer(
   deps: AppDeps,
   runtime: ReleaseRuntime,
   input: { gameId: string; offerId: string; actor: Actor },
-): Promise<{ offer: VariantOffer; plan: MergePlan }> {
+): Promise<{ offer: ForkOffer; plan: MergePlan }> {
   const { game, offer } = pendingOffer(deps, input.gameId, input.offerId, input.actor);
   const sourceBranch = getBranch(deps.sqlite, offer.sourceGameId, offer.sourceBranchId);
   await requireOfferRights(deps, runtime, sourceBranch.latestBuildId, game);
@@ -175,9 +175,9 @@ export async function takeOffer(
   }
   const decided = { status: 'taken' as const, targetBranchId: version.id, mergePlanId: plan.id };
   deps.db
-    .update(schema.variantOffers)
+    .update(schema.forkOffers)
     .set({ ...decided, decidedAt: runtime.now().toISOString() })
-    .where(eq(schema.variantOffers.id, offer.id))
+    .where(eq(schema.forkOffers.id, offer.id))
     .run();
   return { offer: offerViews(deps, [{ ...offer, ...decided }])[0]!, plan };
 }
@@ -186,12 +186,12 @@ export function declineOffer(
   deps: AppDeps,
   runtime: ReleaseRuntime,
   input: { gameId: string; offerId: string; actor: Actor },
-): VariantOffer {
+): ForkOffer {
   const { offer } = pendingOffer(deps, input.gameId, input.offerId, input.actor);
   deps.db
-    .update(schema.variantOffers)
+    .update(schema.forkOffers)
     .set({ status: 'declined', decidedAt: runtime.now().toISOString() })
-    .where(eq(schema.variantOffers.id, offer.id))
+    .where(eq(schema.forkOffers.id, offer.id))
     .run();
   return offerViews(deps, [{ ...offer, status: 'declined' }])[0]!;
 }

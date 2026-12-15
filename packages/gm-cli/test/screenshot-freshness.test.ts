@@ -63,6 +63,17 @@ describe('published screenshots', () => {
     expect(checkScreenshots(shots, log)).toContain('shot.png: missing or changed');
   });
 
+  it('says which view failed and why, without leaking the access URL', async () => {
+    const failed = captureScreenshots(setup(), 'blobs', build, sha, async () => ({
+      verdict: 'fail',
+      viewports: [
+        { viewport: 'desktop', still: 'open-desktop.png', failures: ['console error: 403 https://h/g?token=secret'] },
+      ],
+    }));
+    await expect(failed).rejects.toThrow('hosted build capture failed: desktop: console error: 403 <url>');
+    await expect(failed).rejects.not.toThrow('secret');
+  });
+
   it('keeps the prior complete capture when a new one fails', async () => {
     const root = setup();
     await captureScreenshots(root, 'blobs', build, sha, capture);

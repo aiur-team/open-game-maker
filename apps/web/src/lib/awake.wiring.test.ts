@@ -52,8 +52,9 @@ describe('a tab nobody is looking at', () => {
     feed.sse.mockReturnValueOnce(sources[0]).mockReturnValueOnce(sources[1]);
     renderHook(() => useNotificationFeed('owner'));
     sources[0]!.onopen!();
+    const read = feed.api.mock.calls.length;
     sources[0]!.onopen!();
-    expect(feed.api).toHaveBeenCalledTimes(4);
+    expect(feed.api).toHaveBeenCalledTimes(read);
     sources[0]!.emit('job.started', { title: 'Started' }, 'n_1');
 
     show('hidden');
