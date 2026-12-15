@@ -3,7 +3,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { captureScreenshots, checkScreenshots } from '../src/screenshot-freshness.js';
+import {
+  captureScreenshots,
+  checkLiveScreenshots,
+  checkScreenshots,
+  hasCurrentCapture,
+  readScreenshotInventory,
+  screenshotGames,
+} from '../src/screenshot-freshness.js';
 
 const sha = 'a'.repeat(40);
 const build = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
@@ -31,11 +38,11 @@ const capture = async (dir: string, views: string[]) => {
 
 describe('published screenshots', () => {
   const next = 'build_01BX5ZZKBKACTAV9WEVGEMMVS0';
-  function inventory(dir: string, builds: Record<string, string | null>) {
+  function inventory(dir: string, builds: Record<string, string | null>, extra = {}) {
     writeFileSync(join(dir, 'shot.png'), 'shot');
     const path = join(dir, 'screenshots.json');
     const sha256 = createHash('sha256').update('shot').digest('hex');
-    writeFileSync(path, JSON.stringify({ images: { 'shot.png': { sha256, builds } } }));
+    writeFileSync(path, JSON.stringify({ images: { 'shot.png': { sha256, builds, ...extra } } }));
     return path;
   }
 
@@ -61,6 +68,49 @@ describe('published screenshots', () => {
     inventory(root, { blobs: null });
     writeFileSync(join(root, 'shot.png'), 'other');
     expect(checkScreenshots(shots, log)).toContain('shot.png: missing or changed');
+  });
+
+  it('checks the serving release even when consecutive releases use the same build', () => {
+    const root = setup();
+    const shots = inventory(
+      root,
+      { blobs: build, 'dusk-helm': null },
+      {
+        buildShas: { blobs: sha },
+        releaseIds: { blobs: 'release-1' },
+        historical: ['dusk-helm'],
+      },
+    );
+    const serving = (releaseId: string) => new Map([['blobs', { id: build, gitSha: sha, releaseId }]]);
+    expect(screenshotGames(readScreenshotInventory(shots))).toEqual(['blobs']);
+    expect(checkLiveScreenshots(shots, serving('release-1'))).toEqual([]);
+    expect(checkLiveScreenshots(shots, serving('release-2'))).toEqual([
+      'shot.png: does not match the serving blobs release',
+    ]);
+    writeFileSync(join(root, 'shot.png'), 'changed');
+    expect(checkLiveScreenshots(shots, serving('release-1'))).toEqual(['shot.png: missing or changed']);
+  });
+
+  it('reuses complete private evidence only for the serving build and release', async () => {
+    const root = setup();
+    const serving = { id: build, gitSha: sha, releaseId: 'release-1' };
+    await captureScreenshots(root, 'blobs', build, sha, capture, serving.releaseId);
+    expect(hasCurrentCapture(root, 'blobs', serving)).toBe(true);
+    expect(hasCurrentCapture(root, 'blobs', { ...serving, releaseId: 'release-2' })).toBe(false);
+    const pointer = readFileSync(join(root, 'blobs', 'current'), 'utf8').trim();
+    writeFileSync(join(root, 'blobs', pointer, 'open-phone.png'), 'different');
+    expect(hasCurrentCapture(root, 'blobs', serving)).toBe(false);
+  });
+
+  it('says which view failed and why, without leaking the access URL', async () => {
+    const failed = captureScreenshots(setup(), 'blobs', build, sha, async () => ({
+      verdict: 'fail',
+      viewports: [
+        { viewport: 'desktop', still: 'open-desktop.png', failures: ['console error: 403 https://h/g?token=secret'] },
+      ],
+    }));
+    await expect(failed).rejects.toThrow('hosted build capture failed: desktop: console error: 403 <url>');
+    await expect(failed).rejects.not.toThrow('secret');
   });
 
   it('keeps the prior complete capture when a new one fails', async () => {

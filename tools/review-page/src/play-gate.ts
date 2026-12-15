@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { releasedPlayLink } from './published-play-link.ts';
 
 export type PlayGateConfig = { command: string; origins: string[]; storageState?: string; liveStorageState?: string };
 
@@ -6,7 +7,8 @@ export type PlayGateConfig = { command: string; origins: string[]; storageState?
 export function checkedPlay(url: string, config?: PlayGateConfig, record?: (report: unknown) => void): boolean {
   if (!config || !URL.canParse(url) || !config.origins.includes(new URL(url).origin)) return false;
   const target = new URL(url);
-  if (/^\/(?:g|play)\//u.test(target.pathname) && !target.searchParams.get('build')) return false;
+  const release = releasedPlayLink(url);
+  if (/^\/(?:g|play)\//u.test(target.pathname) && !target.searchParams.get('build') && !release) return false;
   const live = target.pathname.startsWith('/live/');
   const storageState = live ? (config.liveStorageState ?? config.storageState) : config.storageState;
   if (!storageState) {
@@ -20,16 +22,15 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
   }
   try {
     const args = ['qa', 'review-play', url, '--json'];
-    args.push(live ? '--require-session' : '--require-qa');
-    args.push('--storage-state', storageState);
+    args.push('--require-session', '--storage-state', storageState);
     const result = JSON.parse(execFileSync(config.command, args, { encoding: 'utf8', timeout: 12 * 60_000 })) as {
       url?: unknown;
       browser?: unknown;
       verdict?: unknown;
-      sessionRole?: unknown;
       sessionVerified?: unknown;
       durationMs?: unknown;
       generation?: unknown;
+      scenarioUnchecked?: unknown;
       viewport?: { width?: unknown; height?: unknown; deviceScaleFactor?: unknown; hasTouch?: unknown };
     };
     record?.(result);
@@ -37,7 +38,8 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
       result.url === url &&
       result.browser === 'webkit' &&
       result.verdict === 'pass' &&
-      (live ? result.sessionVerified === true : result.sessionRole === 'qa') &&
+      result.sessionVerified === true &&
+      (!release || result.scenarioUnchecked === undefined) &&
       typeof result.durationMs === 'number' &&
       result.durationMs >= 60_000 &&
       result.viewport?.width === 390 &&

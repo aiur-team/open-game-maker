@@ -11,12 +11,13 @@ import { issueSessionGrant } from '../src/artifacts/session-grants.js';
 import { setAllowedRole } from '../src/auth/allow-list.js';
 import { signIn } from './auth-helpers.js';
 import { createArtifactProofVerifier } from '@ogm/games-host/artifact-proof';
-import { INTERNAL_TOKEN, makeApp } from './helpers.js';
+import { makeApp } from './helpers.js';
+import { readOnlyQaCookie } from './qa/read-only-session.js';
 import { registerExistingGame } from '../src/games/register.js';
 import { gameMedia } from '../src/games/media.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { publish } from '../src/releases/service.js';
-import { designDoc, hash, ids, insertBuild, now, setup, sha } from './release-fixtures.js';
+import { classifiedBuild, designDoc, hash, ids, insertBuild, now, setup, sha } from './release-fixtures.js';
 
 const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 const blob = `${'a'.repeat(64)}.png`;
@@ -26,14 +27,7 @@ describe('artifact access', () => {
     const { deps, source } = setup();
     insertBuild(deps, source, { id: buildId });
     const { app } = await makeApp(deps);
-    const response = await app.request('/internal/qa/health-session', {
-      method: 'POST',
-      headers: { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'health-draft@example.test', role: 'qa' }),
-    });
-    expect(response.status).toBe(200);
-    const { cookie } = (await response.json()) as { cookie: { name: string; value: string } };
-    const headers = { cookie: `${cookie.name}=${cookie.value}`, 'content-type': 'application/json' };
+    const headers = { cookie: await readOnlyQaCookie(deps), 'content-type': 'application/json' };
     const grantResponse = await app.request('/api/v1/artifacts/access', {
       method: 'POST',
       headers,
@@ -279,7 +273,7 @@ describe('artifact access', () => {
         id: buildId,
         gameId: game.id,
         branchId,
-        gitSha: sha,
+        ...classifiedBuild(sha),
         sdkVersion: '1.0.0',
         saveSchemaVersion: 1,
         achievementCatalogHash: hash,

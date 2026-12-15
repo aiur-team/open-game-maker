@@ -119,6 +119,7 @@ export const BUTTONS_COLLECTION: Collection = {
         <>
           <div className="ui-demo-row">
             <GlassButton>Edit</GlassButton>
+            <GlassButton material="catalogue">Skip</GlassButton>
             <GlassButton labelStyle="body">Mark opened</GlassButton>
             <GlassButton tone="create">Create</GlassButton>
             <GlassButton tone="danger">Delete</GlassButton>
@@ -131,6 +132,9 @@ export const BUTTONS_COLLECTION: Collection = {
             </GlassButton>
             <GlassButton size="sheet">Sheet</GlassButton>
             <GlassButton disabled>Disabled</GlassButton>
+            <GlassButton tone="danger" retainDanger disabled>
+              Disabled danger
+            </GlassButton>
           </div>
           <div className="ui-demo-row">
             <GlassButton tone="glassy" accent="info">

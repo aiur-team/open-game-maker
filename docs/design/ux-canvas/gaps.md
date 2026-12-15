@@ -153,3 +153,15 @@ showed broken game images, a blank game frame or a white page. Prod loads those 
   - Review: `/qa-review/review` shows "Previews could not be loaded".
   - CatAllowlist: `/g/<goblin cellar>/assets` opens the game, because QA is a player there, not the owner.
 - BuildOrder has no route of its own: it renders inside the Activity build tracker.
+
+## Game conversation review (#2973)
+
+The [conversation artboard](project/Conversation.dc.html) uses the shared composer for the editor, in-game menu,
+games list and player entry points. It shows a greeting and reply with no work, history loading, a pending send,
+retry, reconnection with saved history, and a silent voice turn with Send disabled. The editor can see proposed,
+queued and refused work. The queued example links to TicketChat. The player example stays answer-only and links to
+the separate bug-report screen for owner review. NewGameChat keeps Make the plan as an explicit action.
+
+The proposed thread scope is private to the signed-in person and the selected game and branch. A queued work item is
+visible to people who can access that work. The rest of the conversation stays private. The artboard uses scripted
+responses and does not make requests to the game API.

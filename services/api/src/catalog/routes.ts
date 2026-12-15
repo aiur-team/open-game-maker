@@ -38,11 +38,10 @@ import { catalogCache, type CatalogSource } from './cache.js';
 import { productionCatalog } from './production.js';
 import { streamMedia } from './byte-range.js';
 import { catalogMediaRoutes } from './media.js';
+import { catalogThumbnailRoutes } from './taxonomy-thumbnails.js';
 import { waveformCache } from './waveforms.js';
-
 export type { StyleFamilyApi } from '@ogm/asset-cards';
 
-// The creation flow (OGM-074) reads this path; T09 §4 fixed it before the `/api/v1` convention.
 export const prefix = '/api/catalog';
 
 const CACHE_MS = 5 * 60_000;
@@ -434,6 +433,7 @@ export function catalogRoutes(opts: {
       // The Sound step's tiles and their 60 s montages (#357); the montage builder writes the files this reads.
       .route('/', audioStyleRoutes({ assetsRoot: opts.assetsRoot, prefix }))
       .route('/', catalogMediaRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))
+      .route('/', catalogThumbnailRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))
       .route('/', catalogAssetRoutes(assets, waveforms))
   );
 }

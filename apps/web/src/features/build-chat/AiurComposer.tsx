@@ -11,6 +11,7 @@ import { ComposerAssetInput } from './ComposerAssetInput';
 import { ComposerVoiceTranscript } from './ComposerVoiceTranscript';
 import { emptyVoiceTranscript, reduceVoiceTranscript, unpublishedVoiceTurns, voiceTurns } from './voice-transcript';
 import { VoiceLive } from './VoiceLive';
+import { keepVoiceProbed, useHoldAwake } from './voice-refresh';
 import { GlassComposerChrome } from '../../components/glass';
 import { ApiError } from '../../lib/api/client';
 import { composerLayout } from './composer-layout';
@@ -20,14 +21,11 @@ import { drawComposerWave } from './composer-wave';
 import {
   connectDictation,
   probeVoice,
-  voiceProbeFailure,
   voiceReconnectToken,
   type OpenExecutorVoice,
   type VoiceAvailability,
 } from './voice';
 import type { StreamedChatMessage } from './stream';
-import { beginLiveVoice } from '../voice-preferences/live';
-import { ReadAloudToggle } from '../voice-preferences/ReadAloudToggle';
 
 type Props = {
   jobId: string;
@@ -43,8 +41,6 @@ type Props = {
   onFailed?: (messageId: string) => void;
   uploadAttachment?: UploadAttachment;
   publishedChat?: readonly StreamedChatMessage[];
-  /** Conversations whose replies can be read aloud show that action here. */
-  readAloud?: boolean;
   draftRef?: RefObject<ComposerElement | null>;
   draftOnly?: boolean;
   placeholder?: string;
@@ -77,7 +73,6 @@ export function AiurComposer({
   uploadAttachment = uploadChatAttachment,
   publishedChat,
   reading = 'inline',
-  readAloud = false,
   draftRef,
   draftOnly = false,
   placeholder = 'Message',
@@ -100,7 +95,6 @@ export function AiurComposer({
   const assetsKey = assetDraftKey ?? instance;
   const voiceRef = useRef<VoiceClient | undefined>(undefined);
   const stopVoiceRef = useRef<(() => Promise<void>) | undefined>(undefined);
-  const releaseLiveRef = useRef<(() => void) | undefined>(undefined);
   const microphoneMuted = useRef(false);
   const toggleComposerMicrophone = useRef<() => void>(undefined);
   const voiceStarting = useRef(false);
@@ -149,6 +143,7 @@ export function AiurComposer({
   const [voiceStatus, setVoiceStatus] = useState<'connecting' | 'listening' | 'speaking'>('connecting');
   const [voiceTranscript, setVoiceTranscript] = useState(emptyVoiceTranscript);
   const showVoice = voiceStartedAt !== undefined && voiceFullScreen;
+  useHoldAwake(voiceStartedAt !== undefined);
   useEffect(() => {
     if (showVoice || !returnVoiceFocus.current) return;
     returnVoiceFocus.current = false;
@@ -157,36 +152,16 @@ export function AiurComposer({
   useEffect(
     () => () => {
       voiceRef.current?.end();
-      releaseLiveRef.current?.();
-      releaseLiveRef.current = undefined;
       cancelDictation.current?.();
     },
     [],
   );
   useEffect(() => {
-    let active = true;
     if (voiceTarget?.kind === 'edit' && lastVoiceSession.current !== voiceTarget.session_id) {
       lastVoiceSession.current = voiceTarget.session_id;
       lastAdmittedJob.current = undefined;
     }
-    voiceAvailability.current = { available: false, code: 'starting' };
-    const refresh = () => {
-      if (voiceTarget)
-        void probeVoice(voiceTarget)
-          .then((value) => {
-            if (active) voiceAvailability.current = value;
-          })
-          .catch((error: unknown) => {
-            /* A failed refresh keeps a token that still works. */
-            if (active && !voiceAvailability.current.available) voiceAvailability.current = voiceProbeFailure(error);
-          });
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 240_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
+    return keepVoiceProbed(voiceTarget, voiceAvailability);
   }, [voiceTarget]);
   useEffect(() => {
     const element = ref.current;
@@ -479,8 +454,6 @@ export function AiurComposer({
                   showVoiceError('send', 'delivery_unknown', 'The first voice turn was not acknowledged.', guidance);
                 };
                 voiceStarting.current = true;
-                const releaseLive = beginLiveVoice();
-                releaseLiveRef.current = releaseLive;
                 voiceRef.current = voice;
                 const resetVoice = () => {
                   if (voiceRef.current !== voice) return;
@@ -499,8 +472,6 @@ export function AiurComposer({
                 voice.on('ended', (frame) => {
                   if (frame.reason === 'transport_lost') setError('Live voice disconnected. Try again.');
                   executorSession?.close();
-                  releaseLive();
-                  if (releaseLiveRef.current === releaseLive) releaseLiveRef.current = undefined;
                   if (openingPending && openingAttempted) {
                     openingOutcomeUnknown(expirationMessage);
                   } else {
@@ -575,8 +546,6 @@ export function AiurComposer({
                   await voice.startFromGesture();
                 } catch (error) {
                   executorSession?.close();
-                  releaseLive();
-                  if (releaseLiveRef.current === releaseLive) releaseLiveRef.current = undefined;
                   voice.end();
                   resetVoice();
                   throw error;
@@ -807,7 +776,6 @@ export function AiurComposer({
             game={assetGame}
           />
         </GlassComposerChrome>
-        {readAloud && <ReadAloudToggle />}
         {error && <p role="alert">{error}</p>}
       </div>
       {showVoice && (

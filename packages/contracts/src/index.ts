@@ -81,3 +81,6 @@ export * from './executor-thread.js';
 export * from './wasm-runtime.js';
 export * from './ui-library.js';
 export * from './game-csp.js';
+export * from './report-approval.js';
+export * from './imported-saves.js';
+export * from './game-import.js';

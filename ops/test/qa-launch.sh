@@ -46,7 +46,7 @@ require('node:fs').writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.s
 NODE
 PNPM
 mkdir -p "$scratch/bin"
-for check in ogm-qa-session ogm-qa-signin qa-energy-budget ogm-qa-paid-apis ogm-qa-game-boot ogm-qa-game-play ogm-qa-game-health ogm-qa-coming-soon; do
+for check in ogm-qa-session ogm-qa-signin qa-energy-budget ogm-qa-paid-apis ogm-qa-test-games ogm-qa-game-boot ogm-qa-game-play ogm-qa-game-health ogm-qa-coming-soon; do
   cat > "$scratch/bin/$check" << CHECK
 #!/usr/bin/env bash
 echo "$check \$*" >> "\$OGM_TEST_CALLS"
@@ -89,7 +89,7 @@ grep -Fq 'blobs build_7: ok' <<< "$game" || fail "the game-play row must record 
 grep -Fq 'real mobile role matrix through pause' <<< "$game" || fail "the real game-health matrix row is missing"
 grep -Fq '| S8 | dusk-helm |' <<< "$game" || fail "Coming Soon row"
 # Every prod check that writes names its write; read-only ones are not listed.
-assert_grep '- QA session: signs the dedicated QA creator in through a magic link (on a new host' "$report"
+assert_grep '- QA session: signs the dedicated QA creator in (on a new host' "$report"
 assert_grep '- consuming job refused at the limit: sets a weekly limit on the fenced QA account' "$report"
 assert_grep '- text, image and verdict to a running ticket: sends one text' "$report"
 assert_grep '- plays in the prod shell (Blobs Endless and CPU journeys): opens each published game as the QA account' "$report"

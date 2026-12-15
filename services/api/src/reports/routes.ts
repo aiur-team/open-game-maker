@@ -53,6 +53,7 @@ import { completeTriage, DIAGNOSTICS_MAX_BYTES, storeDiagnostics } from './triag
 import { activeEnergyProbe, isEnergyProbe } from '../qa/energy-probe.js';
 import { cleanupEnergyProbeReport } from '../qa/energy-report.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
+import { playableReportGame } from './viewer.js';
 
 const BUNDLE_TYPES = new Set(['application/octet-stream', 'application/json', 'application/gzip']);
 
@@ -258,7 +259,7 @@ const routes = new Hono<ApiBindings>()
           principal.capability === 'creator' &&
           principal.platformRole !== 'qa' &&
           c.get('agentAuthenticated')
-            ? { qaOrigin: deps.config.appOrigin }
+            ? { qaOrigin: deps.config.publicApiOrigin ?? deps.config.appOrigin }
             : {}),
         });
         const { report, signature: sig } = intake;
@@ -390,21 +391,15 @@ const routes = new Hono<ApiBindings>()
       .from(schema.reports)
       .where(and(eq(schema.reports.id, c.req.param('id')), eq(schema.reports.reporterId, principal.userId)))
       .get();
+    if (c.req.query('context') === '1' && !own) throw new HttpError(404, 'not_found');
     if (!own) requireAuthorization(admin);
     const report = own ?? findReport(deps.db, c.req.param('id'));
-    if (!admin.ok) {
-      const actor = actorFromPrincipal(principal);
-      const game = findVisibleGame(deps.db, report.gameId, actor);
-      requireAuthorization(
-        authorize(actor, 'game.play', {
-          gameId: game.id,
-          ownerId: game.ownerId,
-          visibility: game.visibility,
-          releaseState: game.releaseState,
-          granted: hasGameGrant(deps.db, game.id, actor.userId),
-          gameAccess: getGameAccess(deps.db, game.id, actor.userId),
-        }),
-      );
+    if (!admin.ok || c.req.query('context') === '1') {
+      const game = playableReportGame(deps, report.gameId, principal);
+      if (c.req.query('context') === '1') {
+        c.header('Cache-Control', 'private, no-store');
+        return c.json({ gameId: game.id, gameTitle: game.title, gameSlug: game.slug });
+      }
     }
     c.header('Cache-Control', 'private, no-store');
     return c.json({

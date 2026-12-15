@@ -25,7 +25,6 @@ const PRIVATE_IN_BUILD = { ...PUBLIC_FREE, audience: 'private', redistribution: 
 const LICENSES = JSON.parse(
   readFileSync(new URL('../../asset-cards/data/licenses.json', import.meta.url), 'utf8'),
 ) as LicenseRow[];
-
 const EXPECTED_BLOCKERS: Record<string, Record<ExportMode, RightsBlocker['code'] | null>> = {
   'CC-BY-4.0': { personal: null, shareable: null },
   'CC-BY-ND-4.0': { personal: null, shareable: null },
@@ -40,6 +39,7 @@ const EXPECTED_BLOCKERS: Record<string, Record<ExportMode, RightsBlocker['code']
   'LicenseRef-limezu-standard': { personal: 'not-personal-ok', shareable: 'private-audience' },
   'LicenseRef-pixelfrog-enemy': { personal: 'no-redistribution', shareable: 'no-redistribution' },
   'LicenseRef-pixelfrog-free': { personal: null, shareable: null },
+  'LicenseRef-pixelfrog-warfare': { personal: 'no-redistribution', shareable: 'no-redistribution' },
   'LicenseRef-Pixabay-Content-License': { personal: 'unconfirmed-license', shareable: 'unconfirmed-license' },
   'LicenseRef-smallscaleint-itch': { personal: 'not-personal-ok', shareable: 'private-audience' },
   'LicenseRef-sidetrax-royalty-free': { personal: 'not-personal-ok', shareable: 'private-audience' },

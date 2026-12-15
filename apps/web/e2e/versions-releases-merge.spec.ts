@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installVersioningRoutes } from './fixtures/versioning-routes';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -91,9 +92,9 @@ test('plays the live and kept releases, older ones are history only', async ({ p
   await expect(page.getByRole('button', { name: 'Roll back to 1.9.0' })).toHaveCount(0);
   const play = kept.getByRole('button', { name: 'Play', exact: true });
   if (testInfo.project.name === 'phone') await expectTarget(play, 44);
-  await page.screenshot({ path: testInfo.outputPath('releases-live.png') });
+  await artifactShot(page, { path: testInfo.outputPath('releases-live.png') });
   await history.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('releases-history.png') });
+  await artifactShot(page, { path: testInfo.outputPath('releases-history.png') });
 
   await play.click();
   await expect(page).toHaveURL(/\/g\/game\?build=build_old$/);

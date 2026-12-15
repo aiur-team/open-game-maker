@@ -11,8 +11,15 @@ import {
   readdirSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
 
 import { CommandError } from '../command.js';
+
+export const artifactSchema = z.strictObject({
+  path: z.string(),
+  algorithm: z.enum(['sha256-tree-v1', 'sha256-tree-v2']),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+});
 
 // Every path component is checked, so an artifact cannot follow a symlink out of the checkout.
 export function artifactDigest(checkout: string, artifact: string): string {

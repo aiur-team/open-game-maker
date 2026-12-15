@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import type { AssetDislike } from '@ogm/contracts';
 import { ApiError } from '../../lib/api/client';
 import { audioSource, catalogueMediaUrl, previewUrl, type Asset } from '../../routes/catalogue/api';
@@ -57,7 +58,7 @@ export function browserAllowed(list: AllowlistResult): BrowserAllowed {
 }
 
 export async function browserPage(input: BrowseParams, cursor?: string, signal?: AbortSignal): Promise<BrowserPage> {
-  const response = await fetch('/api/catalog/browser', {
+  const response = await fetch(apiUrl('/api/catalog/browser'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'content-type': 'application/json' },

@@ -31,6 +31,7 @@ export function atlasTaxonomy(collection: ResolvedCard, sets: ReadonlyMap<string
     kind: 'sprite',
     subkind: 'item',
     pixelArt: true,
+    drawnView: 'none',
     styleFamily: collection.resolved.style_family,
     set: collection.resolved.set ?? sets.get(ATLAS_PACK),
     license: collection.resolved.license,

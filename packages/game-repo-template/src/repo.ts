@@ -1,7 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
+import { AssetsLockSchema, gameManifestSchema, renderCredits, type AssetsLock } from '@ogm/contracts';
+
+import type { CorePinBundle } from './core-pin.js';
+import { renderDaemonFiles } from './daemon-files.js';
 import { fill, isExecutable, readTemplate, WORKSPACE_ROOT } from './files.js';
 import { LABELS, type TemplateLabel } from './labels.js';
 
@@ -74,4 +79,109 @@ function scaffold(engine: Engine, root: string, values: Record<string, string>):
     { path: 'pnpm-lock.yaml', content: readTemplate('scaffold-pnpm-lock.yaml') },
     { path: '.npmrc', content: readTemplate('npmrc') },
   ];
+}
+
+export type StandaloneCtx = {
+  slug: string;
+  title: string;
+  repo: string;
+  port: number;
+  pin: CorePinBundle;
+  // Licensed blob references the host stages and verifies; the bytes never enter the repository.
+  assets?: AssetsLock['assets'];
+};
+export type StandaloneFile = { path: string; content: string | Uint8Array; mode?: FileMode };
+export type StandaloneTemplate = Omit<RepoTemplate, 'files'> & { files: StandaloneFile[] };
+
+const STANDALONE_FILES = [
+  ['.github/pull_request_template.md', 'pull_request_template.md'],
+  ['.github/workflows/ci.yml', 'standalone/ci.yml'],
+  ['.gitignore', 'standalone/gitignore'],
+  ['RIGHTS.md', 'standalone/RIGHTS.md'],
+  ['design/design.json', 'standalone/design/design.json'],
+  ['index.html', 'standalone/index.html'],
+  ['scripts/bump-core.sh', 'standalone/scripts/bump-core.sh'],
+  ['scripts/stage.ts', 'standalone/scripts/stage.ts'],
+  ['src/adapter.ts', 'standalone/src/adapter.ts'],
+  ['src/main.ts', 'standalone/src/main.ts'],
+  ['tests/conformance.test.ts', 'standalone/tests/conformance.test.ts'],
+  ['tsconfig.json', 'standalone/tsconfig.json'],
+  ['vite.config.ts', 'standalone/vite.config.ts'],
+  ['vitest.config.ts', 'standalone/vitest.config.ts'],
+] as const;
+const UPSTREAM = 'upstream/engine.ts';
+const LOCK_FIELDS = 'phase id sha256 path source files license rights credit meta derived_from set added'.split(' ');
+const RIGHTS_FIELDS = 'uses audience redistribution attribution'.split(' ');
+// The lock is committed, so no string in it names a host path, carries a signed or credentialed URL, or is a token.
+const PRIVATE_VALUE =
+  /\/(?:home|Users|root)\/|^(?:\/|~\/|\\\\|[a-z]:[\\/])|\bfile:\/|:\/\/(?:[^\s?#]*\?|[^\s#]*#\S*=|[^\s/?#]*@)|gh[pousr]_|github_pat_|PRIVATE KEY/i;
+const CORE_REPOSITORY = 'https://github.com/its-everdred/open-game-maker';
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+const strings = (value: unknown): string[] =>
+  typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
+
+/** One game at the root of its own repository, pinned to the core release in `ctx.pin`. */
+export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate {
+  const { slug, title, repo, port, pin } = ctx;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 48) throw new Error(`invalid game slug: ${slug}`);
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo)) throw new Error(`invalid repository: ${repo}`);
+  if (title.trim() === '') throw new Error('a game needs a title');
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(`invalid server port: ${port}`);
+
+  const lock = AssetsLockSchema.parse({ version: 1, family: 'any', pov: 'side', assets: ctx.assets ?? [] });
+  const loose = lock.assets.find((entry) => entry.source !== 'blob');
+  if (loose) throw new Error(`${loose.id}: a standalone game records licensed assets as blob references`);
+  const extra = lock.assets.flatMap((entry) => [
+    ...Object.keys(entry).filter((key) => !LOCK_FIELDS.includes(key)),
+    ...Object.keys(entry.rights).filter((key) => !RIGHTS_FIELDS.includes(key)),
+  ]);
+  if (extra.length || strings(lock.assets).some((value) => PRIVATE_VALUE.test(value))) {
+    throw new Error(`asset entries carry private data: ${extra.join(', ') || 'a host path, signed URL or token'}`);
+  }
+
+  const upstream = pin.upstream.content;
+  const manifest = gameManifestSchema.parse({
+    ...JSON.parse(readTemplate('standalone/gm.manifest.json')),
+    id: slug,
+    title,
+  });
+  const source = {
+    upstream: {
+      repository: CORE_REPOSITORY,
+      revision: pin.sha,
+      path: pin.upstream.path,
+      license: 'CC0-1.0',
+      files: { [UPSTREAM]: sha256(upstream) },
+    },
+    toolchain: { node: '24.14.0', pnpm: '10.33.0' },
+  };
+
+  const files: StandaloneFile[] = [
+    ...STANDALONE_FILES.map(([path, template]) => ({
+      path,
+      content: readTemplate(template),
+      ...(path.endsWith('.sh') ? { mode: '100755' as const } : {}),
+    })),
+    {
+      path: '.aiur/config.example',
+      content: fill(readTemplate('standalone/aiur-config.example'), { repo, port: `${port}` }),
+    },
+    { path: '.aiur/prompt.md.liquid', content: renderDaemonFiles().prompt },
+    { path: 'AGENTS.md', content: fill(readTemplate('standalone/AGENTS.md'), { slug }) },
+    { path: 'CREDITS.md', content: renderCredits(lock) },
+    { path: 'assets.lock.json', content: json(lock) },
+    { path: 'gm.manifest.json', content: json(manifest) },
+    { path: 'package.json', content: json({ ...pin.manifest, name: slug }) },
+    { path: 'pnpm-lock.yaml', content: pin.lock },
+    { path: 'source.json', content: json(source) },
+    { path: UPSTREAM, content: upstream },
+    ...pin.files,
+  ];
+  return {
+    files: files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+    labels: LABELS.map((label) => ({ ...label })),
+    requiredChecks: [...REQUIRED_CHECKS],
+  };
 }

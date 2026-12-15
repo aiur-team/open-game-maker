@@ -1,18 +1,19 @@
 import { passkeyClient } from '@better-auth/passkey/client';
 import { createAuthClient } from 'better-auth/react';
-import { magicLinkClient } from 'better-auth/client/plugins';
+import { emailOTPClient, magicLinkClient } from 'better-auth/client/plugins';
 
 import { api, ApiError } from './client';
+import { apiOrigin, apiUrl } from './origin';
 import { clearViewAs } from './view-as';
 
 export const REPO_VISIBILITY_KEY = 'ogm.repoVisibility';
 export const AUTH_REQUEST_TIMEOUT_MS = 30_000;
 
 export const authClient = createAuthClient({
-  baseURL: window.location.origin,
+  baseURL: apiOrigin || window.location.origin,
   basePath: '/auth',
   fetchOptions: { customFetchImpl: authFetch },
-  plugins: [passkeyClient(), magicLinkClient()],
+  plugins: [passkeyClient(), magicLinkClient(), emailOTPClient()],
 });
 
 export type Session = typeof authClient.$Infer.Session;
@@ -24,7 +25,7 @@ export function useSession() {
 }
 
 export async function getAuthCapabilities(): Promise<AuthCapabilities> {
-  const response = await authFetch('/auth/providers');
+  const response = await authFetch(apiUrl('/auth/providers'));
   const body = (await readResponse(response)) as AuthCapabilities | undefined;
   if (!response.ok) throw new ApiError(response.status, body);
   return body ?? { providers: [] };
@@ -33,7 +34,7 @@ export async function getAuthCapabilities(): Promise<AuthCapabilities> {
 export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : input.toString(), window.location.origin);
   const retryable =
-    url.origin === window.location.origin &&
+    url.origin === (apiOrigin || window.location.origin) &&
     [
       '/auth/providers',
       '/auth/sign-in/magic-link',

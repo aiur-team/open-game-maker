@@ -33,6 +33,11 @@ set in `gm.lock.json` and pins the exact `@gm/pack-<set>` version.
 
 ## Import an external game
 
+`gm games import <github-url> --slug <slug> --dry-run --json` inspects the pinned source and saves a local plan. On the
+Executor host, `gm games import --apply <plan-id> --rights <file> --host <file>` starts the reviewed private draft.
+Use `gm games import --resume <run-id> --host <file>` to continue and `gm games import-status --run <run-id> --json`
+to read the progress and receipts. See the [private import and host setup steps](external-game-import.md).
+
 `gm games import --recipe <file> --owner <github-owner> --checkout <new-path>` forks a pinned external repository.
 `gm games supported [<game-id>] --catalog <file>` lists or inspects supported releases from an authenticated catalog
 export. Add `--catalog <file> --entry <game-id> --release <version>` to `gm games import` to check the selected
@@ -149,7 +154,11 @@ reports its deadline directly.
 
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
 
-For a review relay, add `--require-qa` to verify that the private storage state belongs to an operator-provisioned account with the read-only `qa` platform role. For a live preview that the QA role cannot access, `--require-session` verifies an already-authorized account instead. Any supplied storage state is checked for an active session, even without either flag; omit it for an anonymous check. The check fails closed if the required session is missing or expired, and reports access denial, a missing Play button and missing frame evidence separately. It does not grant access or change game visibility.
+For a pinned draft review link, run `gm qa preview-play <pinned-review-url> [--json]` on the API host. The API opens the
+specified build and scenario on the tailnet preview as the fixed QA admin and revokes its session after the check.
+See [Review Play checks](../ops/review-play-check.md#check-a-pinned-draft-before-sending-it-for-review).
+
+For a review relay, add `--require-session` to verify that the private storage state belongs to a signed-in account that can open the link; the review page uses the fixed QA admin's. `--require-qa` also demands the read-only `qa` platform role, which no account can be given any more. Any supplied storage state is checked for an active session, even without either flag; omit it for an anonymous check. The check fails closed if the required session is missing or expired, and reports access denial, a missing Play button and missing frame evidence separately. It does not grant access or change game visibility.
 
 For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks ticket details, review reads and decoded media,
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that

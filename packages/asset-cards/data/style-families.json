@@ -174,7 +174,7 @@
     "fidelity": "low-poly, textured atlas, more facets",
     "packs": {
       "primary": ["synty-sidekick-goblin-fighters", "synty-animation-goblin-locomotion"],
-      "extras": ["synty-interface-apocalypse-hud", "quaternius-fantasy-props-megakit", "quaternius-universal-base-characters", "quaternius-characters-fantasy-races", "quaternius-bestiary-dungeon-monsters", "quaternius-universal-animation-library-2"]
+      "extras": ["synty-interface-apocalypse-hud", "quaternius-fantasy-props-megakit", "quaternius-universal-base-characters", "quaternius-characters-fantasy-races", "quaternius-bestiary-dungeon-monsters", "quaternius-outfits-fantasy", "quaternius-universal-animation-library-2"]
     },
     "sets": [
       {
@@ -421,16 +421,21 @@
     "sets": [
       {
         "id": "pixelfrog-tiny-swords",
-        "label": "Tiny Swords",
+        "label": "Drawn",
         "vendors": ["pixelfrog"],
         "traits": {
           "tile_grid": "64x64 px",
-          "palette": "bright fantasy pixel palette",
+          "palette": "bright fantasy pixel palette with faction colors",
           "outline_style": "dark pixel outlines",
           "perspective": "topdown",
-          "judgment": "The Free Pack and Enemy Pack are companion parts of Pixel Frog's Tiny Swords set; Warfare is reserved for a future verified import."
+          "judgment": "Pixel Frog's Free Pack, Enemy Pack, and Warfare use the same top-down view, bold outlines, and Tiny Swords scale."
         },
-        "packs": [{ "id": "pixelfrog-tiny-swords" }, { "id": "pixelfrog-tiny-swords-enemy" }]
+        "packs": [
+          { "id": "pixelfrog-tiny-swords", "compatible_with": ["pixelfrog-tiny-swords-enemy", "pixelfrog-tiny-swords-warfare"] },
+          { "id": "pixelfrog-tiny-swords-enemy", "compatible_with": ["pixelfrog-tiny-swords", "pixelfrog-tiny-swords-warfare"] },
+          { "id": "pixelfrog-tiny-swords-warfare", "compatible_with": ["pixelfrog-tiny-swords", "pixelfrog-tiny-swords-enemy"] }
+        ],
+        "showcase_pack": "pixelfrog-tiny-swords"
       },
       {
         "id": "angais-pixel-art-atlas",

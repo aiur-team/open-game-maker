@@ -6,6 +6,7 @@ import type { EditorLibrary, EditorLibraryItem } from '@ogm/contracts/browser';
 import { Icon } from '../../../components/Icon';
 import { GlassButton, GlassInput, GlassPane, GlassSegmented } from '../../../components/glass';
 import { api } from '../../../lib/api/client';
+import { apiMediaProps, apiUrl } from '../../../lib/api/origin';
 import {
   chooseBrowse,
   chooseGroup,
@@ -60,7 +61,7 @@ function libraryOrEmpty(value: unknown): EditorLibrary {
 }
 
 export function libraryThumbUrl(gameId: string, card: string): string {
-  return `/api/v1/games/${encodeURIComponent(gameId)}/editor/library/thumb?card=${encodeURIComponent(card)}`;
+  return apiUrl(`/api/v1/games/${encodeURIComponent(gameId)}/editor/library/thumb?card=${encodeURIComponent(card)}`);
 }
 
 /**
@@ -252,7 +253,7 @@ export function AssetLibrary({
       {drag ? (
         <img
           className="asset-library-ghost"
-          src={libraryThumbUrl(gameId, drag.id)}
+          {...apiMediaProps(libraryThumbUrl(gameId, drag.id))}
           alt=""
           style={{ left: drag.x, top: drag.y }}
         />
@@ -387,7 +388,7 @@ function LibraryGrid({
             >
               <span className="asset-library-picture" style={{ height: picture }}>
                 <img
-                  src={settled || shownPictures.has(pictureUrl) ? pictureUrl : undefined}
+                  {...apiMediaProps(settled || shownPictures.has(pictureUrl) ? pictureUrl : undefined)}
                   alt=""
                   loading="lazy"
                   decoding="async"

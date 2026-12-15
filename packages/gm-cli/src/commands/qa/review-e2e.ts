@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { withBrowser } from '../../qa.js';
 import { reviewE2e } from '../../qa-review-e2e.js';
@@ -28,7 +28,7 @@ export const command: GmCommand = {
   example: 'qa review-e2e --sha 56d3dc1a2',
   flags: {
     sha: { type: 'string', help: 'the deployed web commit, which names the stills folder (default: this checkout)' },
-    origin: { type: 'string', help: 'the app origin (default: OGM_APP_ORIGIN in api.env)' },
+    origin: { type: 'string', help: 'the app origin (default: the QA origin, the tailnet preview)' },
     api: { type: 'string', help: 'the API the host reaches (default: http://127.0.0.1:<OGM_API_PORT>)' },
     out: { type: 'string', help: 'stills folder (default: assets-local/review/app/qa-e2e/<sha>)' },
     'inject-regression': { type: 'boolean', help: 'test only: hide the round note box, which the run must catch' },
@@ -41,7 +41,7 @@ export const command: GmCommand = {
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
     const api = readEnvFile(join(envDir, 'api.env'));
     const qa = readEnvFile(join(envDir, 'qa.env'));
-    const origin = ((flags.origin as string | undefined) ?? api.OGM_APP_ORIGIN ?? '').replace(/\/$/, '');
+    const origin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, flags.origin as string | undefined);
     const apiUrl =
       (flags.api as string | undefined) ?? (api.OGM_API_PORT ? `http://127.0.0.1:${api.OGM_API_PORT}` : '');
     const done = (code: number) => {

@@ -39,7 +39,9 @@ class Audit(unittest.TestCase):
         music = self.lib / "packs" / "music-loops"
         write(music / "pack.json", {"id": "music-loops"})
         write(music / "collection.card.json", {"status": "draft"})
-        write(music / "cards" / "x" / "t.card.json", {"status": "tagged"})
+        write(music / "cards" / "x" / "t.card.json",
+              {"status": "tagged", "kind": "audio", "subkind": "music/loop",
+               "describe": {"moods": ["calm"], "genre": ["ambient"]}})
         packs.append({"id": "music-loops", "category": "audio"})
         # A 3D pack that was unpacked but never carded, and is not in the catalog.
         raw = self.lib / "packs" / "raw-models"
@@ -79,6 +81,28 @@ class Audit(unittest.TestCase):
         self.assertEqual(missing["music-loops"], [])
         self.assertEqual(missing["raw-models"], ["catalog", "card"])
         self.assertEqual(missing["draft-tiles"], ["tags", "item-cards", "lineup", "set"])
+
+    def test_measured_music_tags_are_checked_on_all_tracks(self):
+        cards = self.lib / "packs" / "music-loops" / "cards"
+        first = cards / "x" / "t.card.json"
+        second = cards / "y" / "u.card.json"
+        track = {"status": "measured", "kind": "audio", "subkind": "music/track"}
+        write(second, track)
+        self.assertIn("tags", next(p for p in self.report()["packs"] if p["id"] == "music-loops")["missing"])
+        write(first, {**track, "describe": {"moods": ["calm"]}})
+        write(second, {**track, "status": "tagged", "describe": {"genre": ["ambient"]}})
+        self.assertIn("tags", next(p for p in self.report()["packs"] if p["id"] == "music-loops")["missing"])
+        describe = {"moods": ["calm"], "genre": ["ambient"]}
+        write(first, {**track, "describe": describe})
+        write(second, {**track, "describe": describe})
+        self.assertEqual(next(p for p in self.report()["packs"] if p["id"] == "music-loops")["missing"], [])
+
+    def test_mixed_audio_pack_needs_collection_tags(self):
+        pack = self.lib / "packs" / "music-loops"
+        write(pack / "cards" / "x" / "sfx.card.json", {"status": "tagged", "kind": "audio", "subkind": "sfx/other"})
+        self.assertIn("tags", next(p for p in self.report()["packs"] if p["id"] == "music-loops")["missing"])
+        write(pack / "collection.card.json", {"status": "tagged"})
+        self.assertEqual(next(p for p in self.report()["packs"] if p["id"] == "music-loops")["missing"], [])
 
     def test_downloads_and_drops_not_in_the_library_are_listed(self):
         r = self.report()

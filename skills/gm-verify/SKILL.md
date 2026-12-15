@@ -27,7 +27,9 @@ unchecked unless they were actually checked.
 - A change to a gate or tool (`gm look check`, `gm check`, the SDK, capture) is run against a real published game's dist and
   degrades gracefully when its input is missing.
 - Merged is not shipped: a creator-facing change is done when it runs on prod and its flow passes a scripted prod check
-  or the creator's phone (Kevin, 2026-11-28; the real path is gm-qa's).
+  or the creator's phone (Kevin, 2026-11-28; the real path is gm-qa's). The scripted "prod" check runs on the tailnet
+  preview (web.env `OGM_WEB_PREVIEW_ORIGIN`, pre-prod staging), every other check on a local build; never on
+  weaver.makeopen.games, makeopen.games or *.netlify.app (Kevin 2026-12-14; `qaAppOrigin` refuses them).
 
 ## Shell input
 

@@ -8,8 +8,11 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { parseEmailList } from '../auth/access.js';
 import { authContextFor } from '../auth/routes.js';
-import { ensureQaAccount, mintQaSession } from './account.js';
+import { QA_ACCOUNT_ROLES } from '../auth/qa-accounts.js';
+import { ensureQaAccount } from './account.js';
+import { mintQaSession } from './fixed-accounts.js';
 import { healthSession } from './health-account.js';
+import { runPinnedPreviewPlay } from './preview-play.js';
 import { activeEnergyProbe, beginEnergyProbe, endEnergyProbe } from './energy-probe.js';
 import { cardGames } from './cards.js';
 import { deleteTicketFixtures, seedTicketFixtures } from './tickets.js';
@@ -25,10 +28,9 @@ import { deleteQaNewGame, listNewQaGames, newGameQaReport } from './unprovisione
 export const prefix = '/internal/qa';
 
 const RUN = /^[a-z0-9-]{1,40}$/u;
-const SessionBody = z.object({ email: z.string().email(), provisionOnly: z.boolean().optional() }).strict();
-const HealthSessionBody = z
-  .object({ email: z.string().email(), role: z.enum(['qa', 'player', 'maker', 'admin']) })
-  .strict();
+const SessionBody = z.object({ email: z.string().email() }).strict();
+const HealthSessionBody = z.object({ email: z.string().email(), role: z.enum(QA_ACCOUNT_ROLES) }).strict();
+const PreviewPlayBody = z.object({ url: z.string().max(2048) }).strict();
 const Base64 = z.string().min(1).max(4_000_000);
 const RunBody = z.object({ run: z.string().regex(RUN) }).strict();
 const DaemonLease = z.object({ lease: z.string().regex(/^[a-f0-9]{32}$/u) }).strict();
@@ -192,21 +194,14 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const auth = authContextFor(deps);
     if (!auth) throw new HttpError(503, 'auth_unavailable');
-    const state = await ensureQaAccount(deps.db, auth.auth, {
+    const state = ensureQaAccount(deps.db, {
       email: body.email,
+      appOrigin: deps.config.appOrigin,
       maintainers: parseEmailList(auth.env.OGM_MAINTAINER_EMAILS),
+      log: deps.log,
     });
     c.header('cache-control', 'no-store');
-    if (body.provisionOnly) {
-      const context = await auth.auth.$context;
-      return c.json({
-        userId: state.userId,
-        email: state.email,
-        gameId: state.gameId,
-        cookieName: context.authCookies.sessionToken.name,
-      });
-    }
-    const session = await mintQaSession(auth.auth, state.userId);
+    const session = await mintQaSession(deps.db, auth.auth, state.userId, deps.log, { agentProof: true });
     return c.json({ userId: state.userId, email: state.email, gameId: state.gameId, ...session });
   })
   .post('/health-session', async (c) => {
@@ -217,10 +212,18 @@ export default new Hono<ApiBindings>()
     if (!auth) throw new HttpError(503, 'auth_unavailable');
     const session = await healthSession(deps.db, auth.auth, {
       ...body,
+      appOrigin: deps.config.appOrigin,
       maintainers: parseEmailList(auth.env.OGM_MAINTAINER_EMAILS),
+      log: deps.log,
     });
     c.header('cache-control', 'no-store');
     return c.json(session);
+  })
+  .post('/preview-play', bodyLimit({ maxSize: 4096 }), async (c) => {
+    requireOperator(c);
+    const { url } = await parseBody(c, PreviewPlayBody);
+    c.header('cache-control', 'no-store');
+    return c.json(await runPinnedPreviewPlay(c.get('deps'), url, c.req.raw.signal));
   })
   .post('/review-fixtures', bodyLimit({ maxSize: 12_000_000 }), async (c) => {
     requireOperator(c);

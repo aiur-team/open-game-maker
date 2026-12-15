@@ -1,0 +1,64 @@
+{
+  "rules": [
+    {
+      "packs": [
+        "smallscaleint-2d-desert-fantasy-tileset",
+        "smallscaleint-fantasy-tileset-2d-isometric",
+        "smallscaleint-2d-hd-zombie-interior-tiles"
+      ],
+      "pattern": "^characters/[^/]+/[^/]+[.]png$",
+      "subkind": "character"
+    },
+    {
+      "packs": [
+        "smallscaleint-2d-character-pack-1",
+        "smallscaleint-2d-character-pack-2",
+        "smallscaleint-2d-hd-character-pack-1",
+        "smallscaleint-2d-hd-barbarian-pack-1"
+      ],
+      "pattern": "^(?:spritesheets/(?:with[ -]?shadows?/|without[ -]?shadows?/|shadowless/)?[^/]+/[^/]+|[^/]+/[^/]+/(?:e|n|ne|nw|s|se|sw|w)/[0-9]+)[.]png$",
+      "subkind": "character"
+    },
+    {
+      "packs": [
+        "smallscaleint-2d-desert-fantasy-tileset",
+        "smallscaleint-fantasy-tileset-2d-isometric",
+        "smallscaleint-2d-hd-zombie-interior-tiles"
+      ],
+      "pattern": "(?:^|/)(?:equipment|projectiles)/.+[.]png$",
+      "subkind": "item"
+    },
+    {
+      "packs": [
+        "smallscaleint-2d-desert-fantasy-tileset",
+        "smallscaleint-fantasy-tileset-2d-isometric",
+        "smallscaleint-2d-hd-zombie-interior-tiles",
+        "smallscaleint-2d-hd-zombie-rural-tileset",
+        "smallscaleint-2d-hd-zombie-city-tileset"
+      ],
+      "pattern": "^(?:environment/(?:sprites/)?|isometric tiles/|tiles/)(?:ground|tree|flora|wallflora|wall|roof|door|window|stairs|cliff|floor|water)(?: ?[a-z])?[0-9]+(?:_[ensw])?[.]png$",
+      "subkind": "environment"
+    },
+    {
+      "packs": [
+        "smallscaleint-2d-desert-fantasy-tileset",
+        "smallscaleint-fantasy-tileset-2d-isometric",
+        "smallscaleint-2d-hd-zombie-interior-tiles",
+        "smallscaleint-2d-hd-zombie-rural-tileset",
+        "smallscaleint-2d-hd-zombie-city-tileset"
+      ],
+      "pattern": "^(?:environment/(?:sprites/)?|isometric tiles/|tiles/)chest(?: ?[a-z])?[0-9]+(?:_[ensw])?[.]png$",
+      "subkind": "item"
+    },
+    {
+      "packs": ["smallscaleint-2d-hd-zombie-rural-tileset"],
+      "pattern": "^isometric tiles/object(?:12|14|15)_[ensw][.]png$",
+      "subkind": "environment"
+    },
+    {
+      "packs": ["smallscaleint-2d-hd-zombie-rural-tileset"],
+      "pattern": "^isometric tiles/object(?!(?:12|14|15)_)(?:[1-9]|[1-3][0-9]|4[0-4])_[ensw][.]png$",
+      "subkind": "item"
+    }
+  ]
+}

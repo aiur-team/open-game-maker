@@ -17,9 +17,10 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { markOpened } from '../auth/mail-admin-inbox.js';
+import { qaUserIds, withoutQaInvitations } from '../auth/qa-accounts.js';
 import { allowanceRemaining } from '../budget/allowance.js';
 import { BUDGET_SETTINGS_ID, getBudgetSettings } from '../budget/settings.js';
-import { findGame, findVisibleGame, gameResponse } from '../games/games.js';
+import { findGame, findVisibleGame, gameResponse, listsGame } from '../games/games.js';
 import { registerExistingGame } from '../games/register.js';
 import { invitationResponse } from '../invites/invites.js';
 import { budgetAccount, budgetAccounts, budgetDefaults, budgetOverview } from '../budget/accounts.js';
@@ -86,7 +87,7 @@ const routes = new Hono<ApiBindings>()
       .from(schema.invitations)
       .orderBy(desc(schema.invitations.createdAt))
       .all();
-    return c.json({ invitations: invitations.map(invitationResponse) });
+    return c.json({ invitations: withoutQaInvitations(c.get('deps').db, invitations).map(invitationResponse) });
   })
   .delete('/invites/:id', (c) => {
     admin(c, 'admin.members.manage');
@@ -162,7 +163,7 @@ const routes = new Hono<ApiBindings>()
     return c.json(budgetOverview(c.get('deps'), new Date()));
   })
   .get('/games', (c) => {
-    admin(c, 'game.delist');
+    const listed = listsGame(admin(c, 'game.delist'));
     const query = parseQuery(c, z.object({ includeDelisted: flag }));
     const games = c
       .get('deps')
@@ -180,24 +181,28 @@ const routes = new Hono<ApiBindings>()
       .orderBy(desc(schema.games.createdAt))
       .all();
     return c.json({
-      games: games.map(({ game, publishedReleaseId, publishedVersion }) => ({
-        ...gameResponse(game),
-        publishedReleaseId,
-        publishedVersion,
-      })),
+      games: games
+        .filter(({ game }) => listed(game))
+        .map(({ game, publishedReleaseId, publishedVersion }) => ({
+          ...gameResponse(game),
+          publishedReleaseId,
+          publishedVersion,
+        })),
     });
   })
   .get('/games/:id/early-access', (c) => {
     admin(c, 'admin.members.manage');
     const db = c.get('deps').db;
     const game = findGame(db, c.req.param('id'));
+    const qa = qaUserIds(db);
     return c.json({
       userIds: db
         .select({ userId: schema.gameEarlyAccess.userId })
         .from(schema.gameEarlyAccess)
         .where(eq(schema.gameEarlyAccess.gameId, game.id))
         .all()
-        .map((row) => row.userId),
+        .map((row) => row.userId)
+        .filter((userId) => !qa.has(userId)),
     });
   })
   .post('/games/:id/early-access', async (c) => {
@@ -339,8 +344,8 @@ const routes = new Hono<ApiBindings>()
     return c.json({ flag: response }, 201);
   })
   .get('/builds', async (c) => {
-    admin(c, 'admin.analytics.read');
-    return c.json({ builds: await instanceBuilds(c.get('deps')) });
+    const actor = admin(c, 'admin.analytics.read');
+    return c.json({ builds: await instanceBuilds(c.get('deps'), actor) });
   })
   .get('/intake', (c) => {
     admin(c, 'admin.settings.set');

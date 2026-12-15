@@ -6,6 +6,7 @@ import type { CreateJobRequest } from '@ogm/contracts';
 import type { Report } from '../src/features/bug-report/send';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi, installGameApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 type GameHook = { bridgeState: string };
 type FixtureHook = { messages: Array<{ t: string }>; send(type: string, payload: object): void };
@@ -75,7 +76,7 @@ async function installMenuData(page: Page) {
       });
     if (path === '/games/game/builds') return json({ builds: [{ id: 'b_3', branchId: 'main', status: 'tested' }] });
     if (path === '/games/game/releases') return json({ releases: [] });
-    if (path === '/games/game/variants')
+    if (path === '/games/game/forks')
       return json({
         forkedFrom: null,
         forkReleaseId: 'rel_1',
@@ -88,7 +89,7 @@ async function installMenuData(page: Page) {
             creatorName: 'Ada',
           },
         ],
-        variants: [
+        forks: [
           { id: 'g_night', title: 'Goblin Cellar Night', creatorName: 'Ada', published: true },
           { id: 'g_mine', title: 'Goblin Cellar Zen', creatorName: 'Kevin', published: false },
         ],
@@ -211,8 +212,7 @@ for (const viewport of viewports) {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Tasks, 1 open' })).toBeVisible();
     await page.waitForTimeout(800);
-    await page.screenshot({ path: testInfo.outputPath(`edit-menu-${viewport.name}.png`), timeout: 400_000 });
-
+    await artifactShot(page, { path: testInfo.outputPath(`edit-menu-${viewport.name}.png`), timeout: 400_000 });
     await dialog.getByRole('button', { name: 'Tasks, 1 open' }).click();
     const reviews = page.getByRole('dialog', { name: 'Tasks' });
     await expect(reviews).toContainText('Liquid orbs, round 4');
@@ -227,19 +227,19 @@ for (const viewport of viewports) {
     await dialog.getByRole('button', { name: /^Main/ }).click();
     await expect(dialog.getByRole('button', { name: /^Publish/ })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Back' }).click();
-    // Ticket 1455: the game's copies and Make my own version open in place too.
-    await dialog.getByRole('button', { name: /^Variants/ }).click();
-    const variant = dialog.getByRole('link', { name: 'Play', exact: true }).first();
-    await expect(variant).toHaveAccessibleDescription(/Goblin Cellar Night/);
-    await expect(dialog.getByRole('button', { name: 'Make my own version' })).toBeEnabled();
+    // Ticket 1455: the game's copies and Fork this game open in place too.
+    await dialog.getByRole('button', { name: /^Forks/ }).click();
+    const firstCopy = dialog.getByRole('link', { name: 'Play', exact: true }).first();
+    await expect(firstCopy).toHaveAccessibleDescription(/Goblin Cellar Night/);
+    await expect(dialog.getByRole('button', { name: 'Fork this game' })).toBeEnabled();
     // Ticket 2340: a change offered back by a copy's maker waits under Offered back.
     await expect(dialog.getByRole('button', { name: 'Review Chain counter sound' })).toBeEnabled();
     await page.waitForTimeout(400);
-    await page.screenshot({ path: testInfo.outputPath(`edit-variants-${viewport.name}.png`), timeout: 400_000 });
+    await artifactShot(page, { path: testInfo.outputPath(`edit-forks-${viewport.name}.png`), timeout: 400_000 });
     await dialog.getByRole('button', { name: 'Back' }).click();
     await dialog.getByRole('button', { name: 'More' }).click();
     await expect(dialog.getByRole('link', { name: /^Minerals .*Gas / })).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath(`edit-more-${viewport.name}.png`), timeout: 400_000 });
+    await artifactShot(page, { path: testInfo.outputPath(`edit-more-${viewport.name}.png`), timeout: 400_000 });
     await dialog.getByRole('button', { name: 'Back' }).click();
     await dialog.getByRole('button', { name: 'Close menu' }).click();
     await expect(dialog).toBeHidden();
@@ -284,7 +284,7 @@ for (const viewport of viewports) {
     await expect.poll(() => fixtureMessages(page)).toContain('lifecycle.pause');
     await dialog.getByRole('button', { name: 'Sound', exact: true }).click();
     await expect(dialog.getByRole('button', { name: /^(Mute|Unmute)$/ })).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath(`play-menu-${viewport.name}.png`), timeout: 400_000 });
+    await artifactShot(page, { path: testInfo.outputPath(`play-menu-${viewport.name}.png`), timeout: 400_000 });
 
     const report = dialog.getByRole('button', { name: 'Report a bug' });
     await report.click();
@@ -323,7 +323,7 @@ for (const viewport of viewports) {
     await send.focus();
     await page.keyboard.press('Tab');
     await expect(cancel).toBeFocused();
-    await page.screenshot({ path: testInfo.outputPath(`play-bug-${viewport.name}.png`), timeout: 400_000 });
+    await artifactShot(page, { path: testInfo.outputPath(`play-bug-${viewport.name}.png`), timeout: 400_000 });
     if (viewport.name === 'portrait') {
       await typed.press('Enter');
     } else {

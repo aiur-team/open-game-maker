@@ -83,7 +83,7 @@ it('carries no sound, voice or credits settings', () => {
   open();
   expect(screen.getAllByRole('slider')).toHaveLength(1);
   expect(screen.getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-label'))).toEqual(['Light mode']);
-  expect(screen.queryByText(/music|effects|talk live|read replies|credits/i)).toBeNull();
+  expect(screen.queryByText(/music|effects|talk live|read repli(?:es|cas)|credits/i)).toBeNull();
 });
 
 it('switches and persists the app theme from settings', () => {

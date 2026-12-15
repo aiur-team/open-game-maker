@@ -1,6 +1,7 @@
 import type { Sqlite } from '@ogm/db';
 
 export const DEFAULT_LEASE_TTL_MS = 120_000;
+const RELEASED_AT = '1970-01-01T00:00:00.000Z';
 
 type LeaseKey = { gameId: string; branchId: string };
 type LeaseHolder = LeaseKey & { userId: string; sessionId: string };
@@ -95,7 +96,9 @@ export function heartbeatLease(
        WHERE game_id = ? AND branch_id = ? AND holder_user_id = ?
          AND session_id = ? AND token = ? AND expires_at > ?`,
     )
-    .run(nextExpiry, holder.gameId, holder.branchId, holder.userId, holder.sessionId, holder.token, now.toISOString());
+    /* A sleeping tab stops its heartbeats. Its lapsed lease revives while nobody else has taken it (the token is
+       unchanged); a released one, dated at the epoch, stays released. */
+    .run(nextExpiry, holder.gameId, holder.branchId, holder.userId, holder.sessionId, holder.token, RELEASED_AT);
   if (result.changes !== 1) throw new LeaseMismatch();
   return { token: holder.token, expiresAt: nextExpiry };
 }
@@ -105,10 +108,10 @@ export function releaseLease(sqlite: Sqlite, holder: FencedLeaseHolder): boolean
     sqlite
       .prepare(
         `UPDATE edit_leases
-         SET expires_at = '1970-01-01T00:00:00.000Z'
+         SET expires_at = ?
          WHERE game_id = ? AND branch_id = ? AND holder_user_id = ? AND session_id = ? AND token = ?`,
       )
-      .run(holder.gameId, holder.branchId, holder.userId, holder.sessionId, holder.token).changes === 1
+      .run(RELEASED_AT, holder.gameId, holder.branchId, holder.userId, holder.sessionId, holder.token).changes === 1
   );
 }
 

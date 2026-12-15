@@ -16,14 +16,13 @@ it('requires a public API listener distinct from the private listener', () => {
   expect(() => loadApiEnv(makeApiEnv({ OGM_PUBLIC_API_PORT: undefined }))).toThrow(/OGM_PUBLIC_API_PORT/);
 });
 
-it('requires the artifact proof secret when the legacy frame transport is disabled', () => {
+it.each([undefined, ''])('requires the artifact proof secret while legacy frame transport is enabled', (secret) => {
   expect(() =>
-    loadApiEnv(makeApiEnv({ OGM_ENFORCE_FRAME_ASSET_AUTH: 'true', OGM_ARTIFACT_PROOF_SECRET: undefined })),
-  ).toThrow(/OGM_ARTIFACT_PROOF_SECRET/);
+    loadApiEnv(makeApiEnv({ OGM_ENFORCE_FRAME_ASSET_AUTH: 'false', OGM_ARTIFACT_PROOF_SECRET: secret })),
+  ).toThrow(/OGM_ARTIFACT_PROOF_SECRET.*~\/\.config\/ogm\/env\/api\.env/);
   expect(
-    loadApiEnv(makeApiEnv({ OGM_ENFORCE_FRAME_ASSET_AUTH: 'true', OGM_ARTIFACT_PROOF_SECRET: 'test-proof-secret' }))
-      .OGM_ENFORCE_FRAME_ASSET_AUTH,
-  ).toBe(true);
+    loadApiEnv(makeApiEnv({ OGM_ENFORCE_FRAME_ASSET_AUTH: 'false', OGM_ARTIFACT_PROOF_SECRET: 'test-proof-secret' })),
+  ).toMatchObject({ OGM_ENFORCE_FRAME_ASSET_AUTH: false, OGM_ARTIFACT_PROOF_SECRET: 'test-proof-secret' });
 });
 
 it('accepts only a loopback core daemon URL and leaves missing core settings unset', () => {

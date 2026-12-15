@@ -59,11 +59,13 @@ it('holds the list until the editor is ready without mounting title or requestin
   );
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled();
+  expect(document.querySelector('.games-backdrop')).toHaveAttribute('data-paused', 'true');
   expect(screen.queryByText('Title screen')).toBeNull();
   expect(music.set).not.toHaveBeenCalledWith('title');
   expect(screen.getByText('Editor frame').parentElement).toHaveStyle({ opacity: '0' });
   act(() => finish?.());
   expect(screen.queryByText('Loading…')).toBeNull();
+  expect(document.querySelector('.games-backdrop')).toBeNull();
 });
 
 it('keeps the editor mounted when opening and leaving a nested page', async () => {

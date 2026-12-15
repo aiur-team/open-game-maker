@@ -52,8 +52,9 @@ When to run it in a round: `gm-playtest`.
 
 ## The real path
 
-"Working" means it boots on iPhone Safari (WebKit) through the signed-in prod app, as the owner and as a player
-(Kevin, 2026-11-29); Chromium QA alone never counts. After a publish, on the host:
+"Working" means it boots on iPhone Safari (WebKit) through the signed-in app, as the owner and as a player
+(Kevin, 2026-11-29); Chromium QA alone never counts. Automated checks open the tailnet preview (pre-prod staging,
+same API and games host as prod), never the public Netlify app (Kevin 2026-12-14, #2999). After a publish, on the host:
 
 - `gm qa health-check <game id> <build id> --role owner --device iphone --expect-build --out <dir>` opens the game
   from its real signed-in tile in iPhone WebKit with the owner's provisioned session
@@ -75,7 +76,7 @@ stills and clip as above. Text and selector steps target the game frame; coordin
 viewport, while pixel expectation regions are fractions of the game frame.
 Use `--viewport phone-landscape` for landscape, or `tablet` and `tablet-landscape` for tablet sizes.
 Review `journey-result.json` and the stills. An absent or expired session is a failure: on the host,
-refresh it through the normal magic-link flow with `ops/bin/ogm-qa-signin`. The session file is a credential; keep it
+refresh it on the host with `ops/bin/ogm-qa-signin` (QA accounts have no other sign-in). The session file is a credential; keep it
 private and outside the repository. This run does not test the deployed build or a physical phone.
 
 A milestone gate (`qa/gate`) fails without a `gm look sheet` per approved screen for the build under test; capture
@@ -124,7 +125,7 @@ A local scenario in WebKit: `gm perf --frames --scenario <name> --browser webkit
 
 - Name the worst visible defect first, from the stills and the clip, not from the step list. Use gm-playtest's
   playtest-notes block, so hosted QA and the local playtest share one report format.
-- A room run proves rooms between browsers on one host. List WAN latency and a real phone as unchecked.
+- For a full two-account match with crossed-state evidence and a side-by-side clip, use `gm-qa-multiplayer`. A room run proves rooms between browsers on one host. List WAN latency and a real phone as unchecked.
 - `unchecked` in the report (no ffmpeg, an unanswered look) is not green: say what was not checked.
 - After a publish that changes what the creator can do or see, the build's prototype review must be raised with
   this hosted build's play link and the run's clip, and its works and limitation lines must hold on the hosted

@@ -1,3 +1,4 @@
+import { apiMediaProps } from '../../lib/api/origin';
 import { useState } from 'react';
 import './glass-asset-flag.css';
 
@@ -79,7 +80,7 @@ export function GlassAssetFlag({
             aria-pressed={selected === item.id}
             onClick={() => setSelected(item.id)}
           >
-            {item.image && <img src={item.image} alt="" />}
+            {item.image && <img {...apiMediaProps(item.image)} alt="" />}
             <span className="ogm-asset-flag-shade" />
             <span className="ogm-asset-flag-name">{item.title}</span>
             {selected === item.id && (

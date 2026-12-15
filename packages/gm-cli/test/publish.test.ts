@@ -23,6 +23,7 @@ import { ORC, preparedLibrary } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 import { isTestPath } from '../src/pr-review-check.js';
 import { ReviewSubmission } from '@ogm/contracts';
+import { operatorGame, writeGame } from './publish-game-fixture.js';
 
 const TOKEN = 'internal-token-for-publish-tests';
 
@@ -56,6 +57,7 @@ let familyOnlySha: string;
 let hostMediaSha: string;
 let gameVisibility: 'listed' | 'private' = 'private';
 let gameRepoPath = 'games/blobs';
+let fixturePublishedSha: string;
 let slowSha: string;
 let failingTestSha: string;
 let hostTimeoutSha: string;
@@ -79,41 +81,6 @@ function gameCommit(message: string): void {
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, encoding: 'utf8' }).trim();
-}
-
-/* A game folder whose build script records the flags and the environment it ran with, and writes a publishable dist/. */
-function writeGame(repo: string, marker: string): void {
-  const game = join(repo, 'games', 'blobs');
-  mkdirSync(join(game, 'design'), { recursive: true });
-  writeFileSync(
-    join(game, 'build.sh'),
-    [
-      'set -eu',
-      'if [[ -n ${ASSET_CACHE_SENTINEL:-} ]]; then test ! -e .gm/cache/assets/sentinel; fi',
-      'printf "%s\\n" "$*" > "$BUILD_ARGS_LOG"',
-      /* What the asset cache held when the build began, then a new entry and a symlink a build could leave in it. */
-      'ls -A "$GM_ASSET_CACHE_DIR" > "$BUILD_ARGS_LOG.cache"',
-      'mkdir -p "$GM_ASSET_CACHE_DIR/entry" && printf built > "$GM_ASSET_CACHE_DIR/entry/result.json"',
-      'ln -sf /etc/hostname "$GM_ASSET_CACHE_DIR/link"',
-      'printf "token=%s github=%s mode=%s assets=%s\\n" "${OGM_INTERNAL_TOKEN:-}" "${GITHUB_TOKEN:-}" "$NODE_ENV" "${OGM_ASSETS_ROOT:-}" > "$BUILD_ENV_LOG"',
-      'mkdir -p dist/design dist/assets dist/ui-library',
-      `printf '<!doctype html><script type="module" src="./assets/main.js"></script><!-- ${marker} -->\\n' > dist/index.html`,
-      'printf "console.log(1)\\n" > dist/assets/main.js',
-      `printf '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/index.html"}\\n' > dist/manifest.json`,
-      `printf '<!doctype html><title>Game UI gallery</title>\\n' > dist/ui-library/index.html`,
-      `printf '{"schemaVersion":1,"globals":{},"entities":{}}\\n' > dist/design/design.json`,
-      `printf '{"version":1,"packs":[]}\\n' > dist/credits.json`,
-      '',
-    ].join('\n'),
-  );
-  writeFileSync(
-    join(game, 'package.json'),
-    '{"name":"blobs","private":true,"scripts":{"build":"sh build.sh","test":"test -f dist/index.html"}}\n',
-  );
-  writeFileSync(join(game, 'gm.manifest.json'), '{"id":"blobs","capabilities":[]}\n');
-  writeFileSync(join(game, 'manifest.json'), '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/stale.html"}\n');
-  writeFileSync(join(game, 'design', 'design.json'), '{"schemaVersion":1,"globals":{},"entities":{}}\n');
-  writeFileSync(join(repo, '.gitignore'), 'node_modules/\ndist/\n');
 }
 
 function writeStandaloneGame(repo: string): void {
@@ -408,21 +375,7 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
           }),
         );
       if (request.method === 'GET' && request.url === '/internal/operator/games/blobs') {
-        return json(
-          200,
-          JSON.stringify({
-            game: {
-              id: 'g_blobs',
-              slug: 'blobs',
-              title: 'Blobs',
-              repo: { owner: 'O', name: 'Games', path: gameRepoPath },
-            },
-            visibility: gameVisibility,
-            daemon: { port: 4011, checkoutPath: checkout, unit: 'ogm-aiur@blobs.service', status: 'running' },
-            branch: { id: 'b_main', name: 'main', latestBuildId: null },
-            build: null,
-          }),
-        );
+        return json(200, JSON.stringify(operatorGame(gameRepoPath, gameVisibility, checkout, fixturePublishedSha)));
       }
       if (
         request.method === 'GET' &&
@@ -487,6 +440,8 @@ function hostHome(
 }
 
 async function publish(argv: string[], options: { home?: string; cwd?: string; env?: Record<string, string> } = {}) {
+  const shaIndex = argv.indexOf('--sha');
+  fixturePublishedSha = shaIndex >= 0 ? argv[shaIndex + 1]! : git(origin, 'rev-parse', 'refs/heads/main');
   const logs = tempDir('gm-publish-logs-');
   const home = options.home ?? hostHome();
   const env = {

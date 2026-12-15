@@ -1,0 +1,14 @@
+# Sample only. The Executor writes the real .aiur/config, hooks and prompt.md in the host daemon directory.
+tracker:
+  kind: github
+  base_branch: main
+  github:
+    repo: {{repo}}
+    label_prefix: agent
+server:
+  host: 127.0.0.1
+  port: {{port}}
+workspace:
+  root: <workspace-root>
+hooks_file: hooks
+prompt_file: prompt.md

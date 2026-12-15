@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { GlassButton, GlassInput, GlassPane } from '../../components/glass/Glass';
 import { GlassField } from '../../components/glass/GlassForms';
 import { authClient, authErrorMessage, getAuthCapabilities, safeNext, useSession } from '../../lib/api/auth';
+import { CheckEmail, readSentEmail, storeSentEmail } from './CheckEmail';
 import { PasskeyOffer } from './PasskeyOffer';
 import './signin.css';
 
@@ -12,7 +13,7 @@ type Method = 'magic-link' | 'passkey' | 'google';
 export function SignInScreen() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  // Google callbacks and passkeys belong to the production origin. Preview magic links use this page's origin.
+  // Google callbacks belong to the production origin. Preview magic links, codes and passkeys use this page's origin.
   const preview = import.meta.env.VITE_WEB_PREVIEW === '1';
   const next = safeNext(params.get('next'), '/all');
   const fromInvite = next.startsWith('/join/') || next.startsWith('/welcome');
@@ -26,9 +27,11 @@ export function SignInScreen() {
   const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(preview ? false : null);
   const [passkeyAvailable, setPasskeyAvailable] = useState<boolean | null>(null);
   const [pending, setPending] = useState<Method | null>(null);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState(readSentEmail);
   const [error, setError] = useState('');
   const mounted = useRef(true);
+  // The session can refresh before the code step has moved on, which must not skip the link's passkey offer.
+  const codeSigningIn = useRef(false);
   const finish = useCallback(() => navigate(next, { replace: true }), [navigate, next]);
 
   useEffect(() => {
@@ -55,7 +58,7 @@ export function SignInScreen() {
   }, [preview]);
 
   useEffect(() => {
-    if (preview || !('PublicKeyCredential' in window)) {
+    if (!('PublicKeyCredential' in window)) {
       setPasskeyAvailable(false);
       return;
     }
@@ -72,18 +75,24 @@ export function SignInScreen() {
     return () => {
       current = false;
     };
-  }, [fromInvite, googleAvailable, preview, session, sessionPending]);
+  }, [fromInvite, googleAvailable, session, sessionPending]);
 
   useEffect(() => {
-    if (!sessionPending && session && !magicCompleted && !reauth) finish();
+    if (!sessionPending && session && !magicCompleted && !reauth && !codeSigningIn.current) finish();
   }, [finish, magicCompleted, reauth, session, sessionPending]);
 
   useEffect(() => {
-    if (!sessionPending && session && magicCompleted && passkeyAvailable === false) finish();
-  }, [finish, magicCompleted, passkeyAvailable, session, sessionPending]);
+    if (!sessionPending && session && magicCompleted && (preview || passkeyAvailable === false)) finish();
+  }, [finish, magicCompleted, passkeyAvailable, preview, session, sessionPending]);
+
+  // A signed-in visit ends the wait, however it happened: the link, the code or a passkey.
+  useEffect(() => {
+    if (session && (!reauth || magicCompleted)) storeSentEmail(null);
+  }, [magicCompleted, reauth, session]);
 
   if (sessionPending || (session && !reauth && (!magicCompleted || passkeyAvailable === null))) return null;
-  if (session && magicCompleted && passkeyAvailable) return <PasskeyOffer onDone={finish} />;
+  /* Previews use the app's passkeys; enrolment stays on the app itself. */
+  if (session && magicCompleted && passkeyAvailable && !preview) return <PasskeyOffer onDone={finish} />;
   if (session && magicCompleted) return null;
   if (googleAvailable === null) return null;
 
@@ -101,33 +110,42 @@ export function SignInScreen() {
     }
   }
 
-  async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function requestLink(to: string) {
     const callback = new URL('/signin', window.location.origin);
     callback.searchParams.set('next', next);
     callback.searchParams.set('magic', '1');
     if (reauth) callback.searchParams.set('reauth', '1');
-    const submittedEmail = email;
-    await run('magic-link', async () => {
-      const result = await authClient.signIn.magicLink({ email: submittedEmail, callbackURL: callback.href });
-      if (!result.error && mounted.current) setSentTo(submittedEmail);
-      return result;
-    });
+    const result = await authClient.signIn.magicLink({ email: to, callbackURL: callback.href });
+    if (!result.error) storeSentEmail(to);
+    if (!result.error && mounted.current) setSentTo(to);
+    return result;
+  }
+
+  function sendMagicLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void run('magic-link', () => requestLink(email));
+  }
+
+  // A typed code finishes exactly like the link: same destination, same passkey offer.
+  // The code step stays up until the refreshed session arrives, so the email form does not flash back.
+  function completeCode() {
+    const search = new URLSearchParams({ next, magic: '1', ...(reauth ? { reauth: '1' } : {}) });
+    void navigate(`/signin?${search}`, { replace: true });
   }
 
   if (sentTo) {
     return (
-      <main className="auth-screen signin-screen">
-        <GlassPane strong className="auth-card">
-          <div role="status">
-            <h1>Check your email</h1>
-            <p>Open the sign-in link we sent to {sentTo}.</p>
-          </div>
-          <GlassButton tone="ghost" size="sm" block onClick={() => setSentTo(null)}>
-            Use another email
-          </GlassButton>
-        </GlassPane>
-      </main>
+      <CheckEmail
+        email={sentTo}
+        linkFailed={params.has('error') && params.get('magic') === '1'}
+        onResend={() => requestLink(sentTo)}
+        onSigningIn={(busy) => (codeSigningIn.current = busy)}
+        onSignedIn={completeCode}
+        onChangeEmail={() => {
+          storeSentEmail(null);
+          setSentTo(null);
+        }}
+      />
     );
   }
 
@@ -173,8 +191,8 @@ export function SignInScreen() {
                 void run('google', () =>
                   authClient.signIn.social({
                     provider: 'google',
-                    callbackURL: next,
-                    errorCallbackURL: `${errorCallback.pathname}${errorCallback.search}`,
+                    callbackURL: new URL(next, window.location.origin).href,
+                    errorCallbackURL: errorCallback.href,
                   }),
                 )
               }
@@ -201,12 +219,11 @@ export function SignInScreen() {
       <GlassPane strong className="auth-card">
         <h1>Sign in</h1>
         <p>Access is by invitation. Request access.</p>
-        <form className="signin-form" onSubmit={(event) => void sendMagicLink(event)}>
+        <form className="signin-form" onSubmit={sendMagicLink}>
           <GlassField id="signin-email" label="Email">
             <GlassInput
               id="signin-email"
-              autoComplete={fromInvite || preview ? 'email' : 'email webauthn'}
-
+              autoComplete={fromInvite ? 'email' : 'email webauthn'}
               required
               type="email"
               value={email}

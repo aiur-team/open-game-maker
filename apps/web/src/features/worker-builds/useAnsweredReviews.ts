@@ -1,6 +1,7 @@
 import type { CommandReviewEntry } from '@ogm/contracts';
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api/client';
+import { awakeInterval } from '../../lib/awake';
 import { queryClient } from '../../app/query';
 import { commandSource, type ReviewCommand } from './review-command';
 import type { WorkerReview } from './useWorkerReviews';
@@ -59,10 +60,10 @@ export function useAnsweredReviews(_reviews: readonly WorkerReview[], commands: 
       );
     };
     refresh();
-    const timer = window.setInterval(refresh, 5_000);
+    const stop = awakeInterval(refresh, 30_000);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [gameIds.join('\u0000')]);
   const savedCommands = gameIds.flatMap((gameId): AnsweredCommand[] => {

@@ -12,6 +12,7 @@ import { Link, type LinkProps } from 'react-router';
 import { glassActivation } from './activation';
 import './glass.css';
 import './glass-card.css';
+import './glass-catalogue-button.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
@@ -25,6 +26,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   block?: boolean;
   /** Set false to keep the fill without the coloured action shadow. */
   glow?: boolean;
+  /** Keep a disabled danger action visibly red. */
+  retainDanger?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   /** Use the selected tone's border and elevation instead of the default glass rim. */
@@ -32,6 +35,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   labelStyle?: 'display' | 'body';
   /** Use a pressable card, a labelled portrait still, or an icon pill that rounds in short landscape viewports. */
   shape?: 'pill' | 'card' | 'screenshot' | 'compact-orb';
+  /** The catalogue's darker secondary button material. */
+  material?: 'catalogue';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -41,11 +46,13 @@ export function GlassButton({
   compactLandscape,
   block,
   glow,
+  retainDanger,
   embedded,
   accent,
   rim = 'glass',
   labelStyle = 'display',
   shape = 'pill',
+  material,
   pressed,
   className,
   type = 'button',
@@ -65,8 +72,10 @@ export function GlassButton({
         compactLandscape && 'ogm-landscape-compact',
         block && 'ogm-block',
         glow === false && 'ogm-no-action-glow',
+        retainDanger && 'ogm-retain-danger',
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
+        material === 'catalogue' && 'ogm-button-catalogue',
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         rim === 'tone' && 'ogm-rim-tone',
         labelStyle === 'body' && 'ogm-button-label-body',
@@ -136,6 +145,7 @@ export function GlassOrb({
 }
 
 type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
+  'aria-label'?: string;
   wide?: boolean;
   to?: never;
   href?: never;
@@ -170,13 +180,13 @@ export function GlassPlayButton({ className, size = 'md', wide, ...props }: Play
   }
   if (wide) {
     return (
-      <GlassButton {...props} className={playClass} tone="go" size="lg" aria-label="Play">
+      <GlassButton {...props} className={playClass} tone="go" size="lg" aria-label={props['aria-label'] ?? 'Play'}>
         {icon}
       </GlassButton>
     );
   }
   return (
-    <GlassOrb {...props} className={playClass} tone="go" size={size} aria-label="Play">
+    <GlassOrb {...props} className={playClass} tone="go" size={size} aria-label={props['aria-label'] ?? 'Play'}>
       {icon}
     </GlassOrb>
   );

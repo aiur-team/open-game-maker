@@ -1,5 +1,6 @@
 dist/
 public/town/
+public/town-bake/
 public/art/
 .netlify/
 test-results/

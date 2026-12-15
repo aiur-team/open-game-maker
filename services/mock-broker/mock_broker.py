@@ -15,6 +15,7 @@ Host paths come from the environment (~/.config/ogm/env/mock-broker.env):
   MOCK_STATE_DIR     log and lock (default ~/.local/state/ogm/mock-broker); MOCK_LOG overrides the log file
   MOCK_SECRETS_ENV   file holding OPENROUTER_API_KEY / ELEVENLABS_API_KEY (default ~/.aiur/.env)
   MOCK_CODEX_BIN, MOCK_CODEX_HOME  the signed-in Codex CLI used for images
+  MOCK_IMAGE_MODEL   the Codex model, effort and API prices for every image (default ~/.config/ogm/image-model.json)
 """
 import base64, glob, hashlib, importlib.util, json, os, re, subprocess, sys, time, urllib.request, datetime
 
@@ -133,6 +134,29 @@ def used_today():
 
 CODEX_HOME = os.environ.get('MOCK_CODEX_HOME') or os.path.join(HOME, '.aiur/accounts/codex/gamebuilder')
 CODEX_BIN = os.environ.get('MOCK_CODEX_BIN') or 'codex'
+IMAGE_MODEL = os.environ.get('MOCK_IMAGE_MODEL') or os.path.join(HOME, '.config/ogm/image-model.json')
+
+def image_model():
+    """Kevin 2026-12-14: mocks and image generation always use the most powerful model; one host file sets it."""
+    with open(IMAGE_MODEL, encoding='utf-8') as f:
+        return json.load(f)
+
+def codex_usage(thread, im):
+    """Tokens, API-equivalent USD (est.) and the Codex weekly window first/last, from the thread's rollout, so every
+    bake-off arm can show a dollar cost. The window is the whole account's in whole percents: 0 means under 1%."""
+    f = (glob.glob(os.path.join(CODEX_HOME, 'sessions', '*', '*', '*', '*%s*.jsonl' % thread)) or [None])[0]
+    ev = []
+    for l in open(f) if f else []:
+        if '"token_count"' in l: ev.append(json.loads(l)['payload'])
+    pct = [((e.get('rate_limits') or {}).get('primary') or {}).get('used_percent') for e in ev]
+    t = ((ev[-1].get('info') or {}).get('total_token_usage') or {}) if ev else {}
+    price = im.get('api_usd_per_mtok', {}).get(im['model'])
+    cached = t.get('cached_input_tokens', 0); fresh = t.get('input_tokens', 0) - cached; out = t.get('output_tokens', 0)
+    usd = round((fresh * price[0] + cached * price[1] + out * price[2]) / 1e6, 4) if price and t else None
+    return {'cost_usd_est': usd, 'cost_note': 'API-equivalent est., model tokens only (image tool tokens not reported)',
+            'tokens': {'input': t.get('input_tokens'), 'cached': cached, 'output': out},
+            'codex_week_pct': [pct[0] if pct else None, pct[-1] if pct else None]}
+
 SIZES = {'9:16': '1024x1536', '2:3': '1024x1536', '16:9': '1536x1024', '3:2': '1536x1024', '1:1': '1024x1024'}
 
 def generate(req, refs):
@@ -144,8 +168,9 @@ def generate(req, refs):
     prompt = (req['prompt'] + '\n\nThe attached images are the real assets and approved direction: keep them exactly. Aspect ratio '
               + req.get('aspect', '9:16') + ' (' + SIZES.get(req.get('aspect', '9:16'), '1024x1536') + '). Use your native image '
               'generation tool to make ONE image: the game screen only, no text outside the game UI, no watermark.')
+    im = image_model()
     cmd = [CODEX_BIN, 'exec', '--skip-git-repo-check', '--json', '-c', 'features.image_generation=true',
-           '-c', 'model_reasoning_effort="low"', '-c', 'web_search="disabled"']
+           '-m', im['model'], '-c', 'model_reasoning_effort="%s"' % im['effort'], '-c', 'web_search="disabled"']
     for r in refs[:8]: cmd += ['--image', r]
     cmd += ['-']
     env = dict(os.environ, CODEX_HOME=CODEX_HOME, PATH=(os.path.dirname(CODEX_BIN) + ':' if os.path.dirname(CODEX_BIN) else '') + os.environ.get('PATH', ''))
@@ -154,7 +179,8 @@ def generate(req, refs):
     imgs = sorted(_glob.glob(os.path.join(CODEX_HOME, 'generated_images', m[1], '*.png'))) if m else []
     if res.returncode != 0 or not imgs:
         raise RuntimeError('codex image failed (exit %s): %s' % (res.returncode, (res.stderr or res.stdout)[-300:]))
-    return open(imgs[-1], 'rb').read(), 0.0, 'codex-cli', 'codex image_gen'
+    use = codex_usage(m[1], im)
+    return open(imgs[-1], 'rb').read(), use.pop('cost_usd_est'), 'codex:%s/%s' % (im['model'], im['effort']), 'codex image_gen', use
 
 def verify_logo_reference_cards(sources):
     """Only use the reference cards whose exact contents the API authorized."""
@@ -200,9 +226,10 @@ def generate_logo_sheet(req, refs, timeout):
     with tempfile.TemporaryDirectory(prefix='mock-logo-', dir=os.path.expanduser('~/.cache')) as directory:
         # A fresh home isolates local configuration. Disable account-scoped apps and other non-image tools explicitly.
         os.symlink(auth, os.path.join(directory, 'auth.json'))
-        command = [CODEX_BIN, 'exec', '--skip-git-repo-check', '--json', '--sandbox', 'read-only',
+        im = image_model()
+        command = [CODEX_BIN, 'exec', '--skip-git-repo-check', '--json', '--sandbox', 'read-only', '-m', im['model'],
                    '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
-                   '-c', 'model_reasoning_effort="low"', '-c', 'cli_auth_credentials_store="file"',
+                   '-c', 'model_reasoning_effort="%s"' % im['effort'], '-c', 'cli_auth_credentials_store="file"',
                    '--enable', 'image_generation']
         for feature in ('shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'hooks', 'computer_use', 'browser_use',
                         'browser_use_external', 'in_app_browser', 'multi_agent', 'multi_agent_v2'):
@@ -395,17 +422,19 @@ def handle(ws, f):
             remaining = deadline - t0
             if remaining <= 0:
                 raise RuntimeError('queued logo request expired')
-            png, cost, model, said = generate_logo_sheet(req, refs, min(900, remaining))
+            png, cost, model, said, *use = generate_logo_sheet(req, refs, min(900, remaining))
         else:
-            png, cost, model, said = generate(req, refs)
+            png, cost, model, said, *use = generate(req, refs)
         secs = round(time.time() - t0, 1)
         os.makedirs(out, exist_ok=True); name = re.sub(r'[^A-Za-z0-9_.-]', '_', rid) + '.png'
         open(os.path.join(out, name), 'wb').write(png)
         result = {'ok': True, 'file': name, 'model': model, 'cost_usd': cost, 'seconds': secs, 'model_text': (said or '')[:500], 'refs': req.get('refs', [])}
+        result.update(use[0] if use else {})
         if not logo:
             result['bakeoff'] = bakeoff(ws, req, refs, out, name)
         write_receipt(done, result)
-        log('ok %s %s model=%s cost=%s secs=%s' % (ws, rid, model, cost, secs))
+        log('ok %s %s model=%s cost=%s secs=%s tokens=%s week_pct=%s' % (ws, rid, model, cost, secs,
+            json.dumps(result.get('tokens')), result.get('codex_week_pct')))
     except Exception as e:
         write_receipt(done, {'ok': False, 'error': str(e)[:500]})
         reason = type(e).__name__ if logo else str(e)[:200]
