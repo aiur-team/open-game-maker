@@ -20,6 +20,9 @@ delete them here or when signing out. A supported OpenRCT2 build is required.
 
 Invite players with a link. Each game gets a short address.
 
+In a game that supports snapshots, sign in and open **Menu → More → Share this moment** to share the current game state.
+A snapshot link opens the captured build and, when present, the scenario you were playing. Your regular save is kept separate.
+
 ## Versions
 
 Every approved change becomes a version. Preview designs on a copy. Map maker saves update the shared scene. Agent edits

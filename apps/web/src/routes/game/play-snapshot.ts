@@ -57,6 +57,7 @@ export async function captureSnapshot(input: {
   gameId: string;
   buildId: string;
   name: string;
+  scenario?: string;
   omitThumbnail?: boolean;
   signal?: AbortSignal;
   capture(): Promise<SaveData<unknown>>;
@@ -79,7 +80,7 @@ export async function captureSnapshot(input: {
     ...(input.playingDesign ? { playingDesign: input.playingDesign } : {}),
     ...(input.snapshotPermit ? { snapshotPermit: input.snapshotPermit } : {}),
   });
-  return snapshotPlayLink(input.origin ?? window.location.origin, snapshot);
+  return snapshotPlayLink(input.origin ?? window.location.origin, snapshot, input.scenario);
 }
 
 type LinkNavigator = NonNullable<Parameters<typeof shareInvite>[1]>;

@@ -1615,7 +1615,6 @@ export function GameScreen({
     runningRelease?.version ??
     (lastRunningRelease?.buildId === runningBuildId ? lastRunningRelease?.version : undefined);
   const canCaptureSnapshot = !snapshotsUnavailable && !frameState.manifest?.importedSave;
-  /** Keeps this moment of play as a named snapshot (#2330) and returns its link; rejects when it cannot. */
   const keepMoment = useCallback(
     async (name: string, options?: { omitThumbnail?: boolean; signal?: AbortSignal }): Promise<string> => {
       const frame = frameRef.current;
@@ -1638,6 +1637,7 @@ export function GameScreen({
         gameId,
         buildId: runningBuildId,
         name,
+        scenario: scenario ?? undefined,
         ...options,
         capture: async () => {
           const save = await frame.captureSave!();
@@ -1673,7 +1673,7 @@ export function GameScreen({
           : {}),
       });
     },
-    [canCaptureDraft, canCaptureSnapshot, gameId, playtestHead, runningBuildId, sceneFrame, snapshotId],
+    [canCaptureDraft, canCaptureSnapshot, gameId, playtestHead, runningBuildId, scenario, sceneFrame, snapshotId],
   );
   const readBugLog = useCallback(
     () => bugLog({ gameId, buildId: runningBuildId, mode, frame: frameState }),
@@ -1845,7 +1845,6 @@ export function GameScreen({
     ],
   );
   const preferenceAction = useGamePreferenceActions({ gameId, game: game.data, mode, canEdit, queryClient });
-  /* Keep this moment: a link that reopens the game here, on this build, without touching anyone's save (#2330). */
   const snapshotAction = useMemo(
     () =>
       signedIn && roomId === undefined && canCaptureSnapshot

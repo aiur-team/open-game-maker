@@ -8,7 +8,7 @@ const LOG_HEADER =
   /\n\n(?=(?:Snapshot: https?:\/\/[^\n]+\n)?(?:time \d{4}-\d\d-\d\dT[^\n]+\n)?game [^\n]+\nbuild [^\n]+\nmode (?:play|edit)(?:\n|$))/gu;
 const TRUNCATED_HEADER =
   /\n\n(?=(?:Snapshot: https?:\/\/[^\n]+\n)?time \d{4}-\d\d-\d\dT[^\n]+\ngame [^\n]+\nbuild [^\n]+(?:\nmode[^\n]*)?$)/u;
-const SNAPSHOT_ONLY = /\n\n(?=Snapshot: https?:\/\/[^\n]+\?build=[^&\s]+&snapshot=[^&\s]+$)/u;
+const SNAPSHOT_ONLY = /\n\n(?=Snapshot: https?:\/\/[^\n]+\?build=[^&\s]+&snapshot=[^&\s]+(?:&scenario=[^&\s]+)?$)/u;
 const FIELDS = [
   'bridge error',
   'last error',

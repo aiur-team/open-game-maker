@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { DesignDocSchema, IsoTimeSchema, RevisionSchema, Sha256Schema, StableIdSchema } from './design-log.js';
+import { SCENARIO_NAME } from './game-manifest-fields.js';
 
 const saveStatusSchema = z.enum(['ok', 'needs_migration', 'unsupported_old', 'incompatible_after_rollback']);
 const saveThumbnailSchema = z
@@ -189,10 +190,15 @@ export function snapshotsPath(gameId: string, snapshotId?: string): string {
   return snapshotId === undefined ? base : `${base}/${encodeURIComponent(snapshotId)}`;
 }
 
-/** The link that reopens a snapshot: its game on its build, with the snapshot's payload mounted. */
-export function snapshotPlayLink(origin: string, snapshot: Pick<PlaySnapshot, 'gameId' | 'buildId' | 'id'>): string {
+/** Reopens the captured payload on its build with the originating scenario, if any. */
+export function snapshotPlayLink(
+  origin: string,
+  snapshot: Pick<PlaySnapshot, 'gameId' | 'buildId' | 'id'>,
+  scenario?: string,
+): string {
   const url = new URL(`/g/${encodeURIComponent(snapshot.gameId)}`, origin);
   url.searchParams.set('build', snapshot.buildId);
   url.searchParams.set('snapshot', snapshot.id);
+  if (scenario && SCENARIO_NAME.test(scenario)) url.searchParams.set('scenario', scenario);
   return url.href;
 }

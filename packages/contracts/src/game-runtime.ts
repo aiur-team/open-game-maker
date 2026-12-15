@@ -64,6 +64,8 @@ export interface GameInstance<D, S> {
   restore(save: SaveData<S>): void;
   /** Optional native hydration; resolves only after the game can read the restored state. */
   restoreAsync?(save: SaveData<S>): Promise<void>;
+  /** Runs synchronously after a save is successfully applied during the startup hold, before the SDK acknowledges it. */
+  onStartupRestored?(save: SaveData<S>): void;
   migrate?(prev: SaveData<unknown>): SaveData<S>;
   /** Optional native migration for formats whose conversion or digesting is asynchronous. */
   migrateAsync?(prev: SaveData<unknown>): Promise<SaveData<S>>;

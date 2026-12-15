@@ -13,8 +13,8 @@ describe('report display', () => {
     expect(reportDevice('unknown')).toBeUndefined();
   });
 
-  it('separates a snapshot retained when the description fills the report', () => {
-    const snapshot = 'https://example.test/g/cellar?build=build_1&snapshot=snap_1';
+  it.each(['', '&scenario=combat%2Fgoblin-cave'])('separates a snapshot with suffix %s in a full report', (suffix) => {
+    const snapshot = `https://example.test/g/cellar?build=build_1&snapshot=snap_1${suffix}`;
     expect(reportDescription(`Long description\n\nSnapshot: ${snapshot}`)).toEqual({
       text: 'Long description',
       diagnostics: [{ key: 'Snapshot', value: snapshot }],
