@@ -118,7 +118,7 @@ export function reviewGames(db: Db, actor: Actor) {
     .where(isNull(schema.games.delistedAt))
     .all()
     .filter(listsGame(actor))
-    .map(({ test: _, ...game }) => game);
+    .map(({ id, title, ownerId, slug }) => ({ id, title, ownerId, slug }));
 }
 
 // The games list for any account: every listed game (coming soon cards included), the caller's own games and games they

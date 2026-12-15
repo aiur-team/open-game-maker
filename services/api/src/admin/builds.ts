@@ -58,9 +58,9 @@ export async function instanceBuilds(deps: AppDeps, actor: Actor): Promise<Admin
   );
   const emails = await emailsFor(deps, [...new Set(rows.map((row) => row.creatorId))]);
 
-  return rows.map(({ job, stage, stageText, game: { test: _, ...game }, creatorId }) => ({
+  return rows.map(({ job, stage, stageText, game: { id, title, ownerId, visibility, delistedAt }, creatorId }) => ({
     job: { ...job, stage: stage as AdminBuild['job']['stage'], stageText },
-    game,
+    game: { id, title, ownerId, visibility, delistedAt },
     member: { userId: creatorId, email: emails.get(creatorId) ?? null },
     retries: retries.get(job.id) ?? 0,
   }));
