@@ -6,6 +6,8 @@
  * sets are replayed, never arbitrary calls.
  */
 
+import { createSourceScheduling } from './audio-source-scheduling.js';
+
 export interface HostAudioOutputOptions {
   context: AudioContext;
   destination: AudioNode;
@@ -83,9 +85,8 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
   const buffers = new Map<number, Promise<AudioBuffer | null>>();
   const sources = new Set<AudioScheduledSourceNode>();
   const ended: number[] = [];
-  const startsAt = new WeakMap<AudioNode, number>();
-  let started = false;
   let closed = false;
+  const scheduling = createSourceScheduling(context, sources, () => closed, output.onStart);
 
   const post = (message: unknown) => {
     if (!closed) port.postMessage(message);
@@ -116,30 +117,6 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
     const value = owner ? (owner as unknown as Record<string, unknown>)[ref[1]] : undefined;
     return value instanceof AudioParam ? value : undefined;
   };
-  const signal = (source: AudioNode) => {
-    if (started) return;
-    const buffer = source instanceof AudioBufferSourceNode ? source.buffer : null;
-    if (source instanceof AudioBufferSourceNode && (!buffer || buffer.duration <= 0.05)) return;
-    /* A sound scheduled for later signals when it plays, so the loading music does not fade into silence. */
-    const wait = (startsAt.get(source) ?? 0) - context.currentTime;
-    if (wait > 0.05) {
-      setTimeout(() => {
-        startsAt.delete(source);
-        if (!closed && sources.has(source as AudioScheduledSourceNode)) signal(source);
-      }, wait * 1000);
-      return;
-    }
-    started = true;
-    output.onStart?.();
-  };
-  const setBuffer = (source: AudioNode, id: number) => {
-    void buffers.get(id)?.then((buffer) => {
-      if (closed || !buffer || !(source instanceof AudioBufferSourceNode) || source.buffer) return;
-      source.buffer = buffer;
-      if (sources.has(source)) signal(source);
-    });
-  };
-
   const apply = (op: Op) => {
     const [kind, id] = op;
     if (kind === 'context' && typeof id === 'number' && !outs.has(id)) {
@@ -180,7 +157,7 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
       )
         return;
       if (value && typeof value === 'object' && typeof (value as { buffer?: unknown }).buffer === 'number') {
-        setBuffer(owner, (value as { buffer: number }).buffer);
+        scheduling.assign(owner, buffers.get((value as { buffer: number }).buffer));
         return;
       }
       try {
@@ -192,18 +169,7 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
       const owner = node(id);
       const [, , name, args] = op;
       if (!(owner instanceof AudioNode) || typeof name !== 'string' || !NODE_METHODS.has(name)) return;
-      const method = (owner as unknown as Record<string, unknown>)[name];
-      if (typeof method !== 'function') return;
-      try {
-        method.apply(owner, resolve(Array.isArray(args) ? args : []) as unknown[]);
-      } catch {
-        return;
-      }
-      if (name === 'start' && owner instanceof AudioScheduledSourceNode) {
-        sources.add(owner);
-        if (Array.isArray(args) && typeof args[0] === 'number') startsAt.set(owner, args[0]);
-        signal(owner);
-      }
+      scheduling.call(owner, name, resolve(Array.isArray(args) ? args : []) as unknown[], () => node(id) === owner);
     } else if (kind === 'param') {
       const target = param(id);
       const [, , name, args] = op;
@@ -238,8 +204,8 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
       out?.gain.setTargetAtTime(op[2] === 'running' ? 1 : 0, context.currentTime, 0.02);
     } else if (kind === 'free' && typeof id === 'number') {
       const freed = nodes.get(id);
-      /* A playing source stays until it ends: the frame dropping its handle must not cut the sound. */
-      if (!(freed instanceof AudioScheduledSourceNode && sources.has(freed))) nodes.delete(id);
+      /* Releasing a frame handle must not cut a sound that is playing or waiting for its buffer. */
+      if (!scheduling.owns(freed)) nodes.delete(id);
       buffers.delete(id);
     } else if (kind === 'encoded' && typeof id === 'number' && op[2] instanceof ArrayBuffer) {
       buffers.set(

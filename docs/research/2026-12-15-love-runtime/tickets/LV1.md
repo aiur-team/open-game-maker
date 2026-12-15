@@ -1,0 +1,42 @@
+# LV1 — Record the narrowed asset rule: small game-owned assets may live in the game repo
+
+**Kind:** implementation · **Complexity:** 1 · **Estimate:** 1.0 agent-days · **Lane:** assets
+**Depends on:** none · **Serializes with:** none · **Gates:** Kevin decision taken 2026-12-15 · **Tracker:** held (`hold:kevin-review`)
+
+[Pack index](../README.md) · [Plan](../plan.md) · [Requirements](../requirements.md) · [Build order](../build-order.md)
+
+## Outcome
+
+D-ASSETS-REFERENCE is narrowed to its original purpose: the instance asset library (licensed packs, several terabytes) stays on the host and game repos only reference it. **Game-owned** assets that are small and compact may live in the game's own repo: files the game or its agents generate, and files an external game's upstream ships. Heavy assets go to the host blob store.
+
+## Scope
+
+- Add a dated amendment under D-ASSETS-REFERENCE in `docs/plans/ogm-v1-build/decisions.md:76` quoting Kevin (2026-12-15): "If a game is able to generate its own assets and they are small and compact enough that it makes more sense to keep it in GitHub, that's totally fine. The only reason why I had this guardrail initially was because I had several terabytes worth of game assets that I wanted accessible to Open Game Maker, that I just wanted to live on a computer and not ship in the repo." Keep the original reason and state the new boundary.
+- ~~Add the preference and run `gm prefs sync`~~: done in the spike PR (`preferences/game-owned-assets-in-repo.json`, owner #3102).
+- Write `docs/reference/game-assets-in-repo.md`: (a) game-owned, small → `vendored` in the repo; (b) library pack assets → `library` reference, never copied; (c) heavy game-owned → host blob by hash; (d) private or proprietary → host blob (Loki) or player-owned data (`docs/reference/owned-game-data.md`). Threshold default: 25 MiB per file (existing `sizeRule`), 64 MiB vendored per game (OQ-3).
+- Update text that repeats the old rule: open-games `README.md` ("games commit `assets.lock.json` references instead of binary asset files"), `packages/game-repo-template/templates/standalone/AGENTS.md:19` ("blob references only"), and `gm-assets`/`gm-core` skill text where it states it.
+
+## Non-goals
+
+No code (LV2). Library pack assets stay out of repos.
+
+## Reuse target
+
+`docs/plans/ogm-v1-build/decisions.md:76`; [asset-hosting](../prior-art/asset-hosting.md) for why GitHub is not hot-linked to players.
+
+## Acceptance
+
+- [ ] Amendment quotes Kevin with date; scope is every game; library assets explicitly stay on the host
+- [ ] Reference doc lists the four classes with an example each
+- [x] Preference entry passes `gm prefs check` (validated in the spike PR)
+
+## Test scenarios
+
+| Scenario | Input | Expected |
+|---|---|---|
+| Prefs | `gm prefs check` | passes |
+
+## Before building
+
+Evidence was read at OGM main `aeb5922e9` and reviewed adversarially; refresh paths at pickup. A per-ticket deep dive
+(`research-spike` step 3) writes `docs/research/LV1.md` before implementation is released.
