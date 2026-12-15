@@ -32,3 +32,6 @@ attack observation has `{ id, from, to }`: the same event or state message must 
 different sender and recipient seats. Do not return a pass for an arbitrary screen change. The Blobs journey observes
 its actual `net.state` bridge messages and reads incoming or landed garbage from the published seat snapshot; it does not
 change game state or require test hooks.
+
+## Other skills and tools
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm qa multiplayer`.
