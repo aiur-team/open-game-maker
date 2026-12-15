@@ -2,6 +2,7 @@
 """Count project files and list assets without a canvas source reference."""
 
 import argparse
+import json
 from html import unescape
 from pathlib import Path
 from urllib.parse import unquote
@@ -18,6 +19,19 @@ MEDIA_SUFFIXES = {
 def is_source(path):
     name = path.name.lower()
     return name == "canvas.json" or name.endswith((".dc.html", ".css", ".js"))
+
+
+def check_export(project):
+    manifest = project / "canvas.json"
+    try:
+        boards = json.loads(manifest.read_text(encoding="utf-8"))["boards"]
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError) as error:
+        raise ValueError(f"expected a valid canvas.json in {project}: {error}") from error
+    if not isinstance(boards, dict):
+        raise ValueError("expected artboards in the canvas.json boards object")
+    missing = sorted(board for board in boards if not (project / board).is_file())
+    if missing:
+        raise ValueError(f"incomplete canvas export, missing artboards: {', '.join(missing)}")
 
 
 def scan(project):
@@ -44,6 +58,10 @@ def main():
     args = parser.parse_args()
     if not args.project_dir.is_dir():
         parser.error(f"project directory does not exist: {args.project_dir}")
+    try:
+        check_export(args.project_dir)
+    except ValueError as error:
+        parser.error(str(error))
 
     count, unreferenced = scan(args.project_dir)
     print(f"{count} own files")

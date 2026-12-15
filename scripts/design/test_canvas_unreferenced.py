@@ -9,6 +9,34 @@ CHECKER = Path(__file__).with_name("canvas-unreferenced.py")
 
 
 class CanvasUnreferencedTest(unittest.TestCase):
+    def test_rejects_a_partial_export_without_the_project_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            (project / "orphan.png").touch()
+            result = subprocess.run(
+                [sys.executable, str(CHECKER), str(project)],
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("canvas.json", result.stderr)
+
+    def test_rejects_an_export_with_a_missing_registered_artboard(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            (project / "canvas.json").write_text('{"boards": {"Missing.dc.html": {}}}', encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(CHECKER), str(project)],
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("Missing.dc.html", result.stderr)
+
     def test_counts_own_files_and_protects_references_in_every_source_type(self):
         with tempfile.TemporaryDirectory() as directory:
             export = Path(directory)
@@ -17,7 +45,7 @@ class CanvasUnreferencedTest(unittest.TestCase):
                 "project/Board.dc.html": '<img src="./assets/scene.jpg">',
                 "project/styles/main.css": 'audio { src: url("preview%20song.mp3") }',
                 "project/runtime.js": 'const name = "dynamic-tile";',
-                "project/canvas.json": '{"cover": "cover.webp"}',
+                "project/canvas.json": '{"boards": {"Board.dc.html": {}}, "cover": "cover.webp"}',
                 "project/prototype-links.json": '{"example": "abandoned.png"}',
                 "project/assets/scene.jpg": "media",
                 "project/previews/preview song.mp3": "media",

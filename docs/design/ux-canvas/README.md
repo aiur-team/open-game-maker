@@ -37,6 +37,7 @@ sync would go over 480 own files, archive unreferenced assets and aim for 470 or
 single artboard in its `<helmet>` or script block. Small artboard families can also share an existing stylesheet.
 
 The checker scans `.dc.html`, `.css`, `.js` and `canvas.json` across the entire project, including Archive boards.
+It requires the project manifest and every artboard listed there before reporting candidates.
 It looks for assets in `assets/`, `previews/` and `prod/` and media files anywhere under `project/`. It lists an asset
 only when its project-relative path, basename and stem are all absent. Review the list for references assembled
 dynamically before pruning. Copy each selected file to a durable archive outside the project, preserving its path in
