@@ -1,0 +1,6 @@
+[
+  { "shard": "web 1/2", "suite": "web", "filter": "--filter=@ogm/web", "web_shard": "1/2" },
+  { "shard": "web 2/2", "suite": "web", "filter": "--filter=@ogm/web", "web_shard": "2/2" },
+  { "shard": "gm-cli", "suite": "gm-cli", "filter": "--filter=@ogm/gm-cli" },
+  { "shard": "packages", "suite": "packages", "filter": "--filter=!@ogm/web --filter=!@ogm/gm-cli" }
+]
