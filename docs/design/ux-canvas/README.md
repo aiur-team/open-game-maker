@@ -48,15 +48,16 @@ Run the browserless preview and handoff regression tests from the repository roo
 pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs
 ```
 
+`export.test.mjs` lists any missing `_blob/` files alongside the project files that reference them.
+
 ## Files kept out of git (over 1 MB)
 
 These files are on the host, at the same paths under `~/games/open-game-maker-2000/assets-local/design/ux-canvas/`:
 
 - `_blob/cf800d793cb7c2159afcaaa5b1aeb355` (Goblin Cellar logo)
-- `_blob/cba57211a7252590dd9c2d98e1da74a3` (Goblin Cellar thumbnail)
 - `project/previews/0fe5d59178ed.mp3`, `1e77b1e1b727.mp3` and `23ab977124ca.mp3` (NgMusic previews)
 
-Copy them in to see those images and hear those tracks.
+Copy in the previews to hear those tracks offline.
 
 ## Pages → artboards
 
