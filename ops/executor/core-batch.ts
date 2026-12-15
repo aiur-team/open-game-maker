@@ -40,7 +40,7 @@ const dryRun = options.includes('--dry-run');
 const includePC = options.includes('--include-pc');
 const maxSize = Number(process.env.CORE_BATCH_MAX_SIZE ?? 4);
 const protectedPath =
-  /^(?:\.github\/|\.claude\/|\.codex\/|executor\/|ops\/executor\/core-batch|scripts\/[^/]*merge)|(?:^|\/)(?:\.env[^/]*|AGENTS\.md|CLAUDE\.md)$|(?:^|\/)skills\//;
+  /^(?:\.github\/|\.claude\/|\.codex\/|executor\/|ops\/executor\/(?:core-batch|host-steps\.ts$|ship-on-green\.ts$)|scripts\/[^/]*merge)|(?:^|\/)(?:\.env[^/]*|AGENTS\.md|CLAUDE\.md)$|(?:^|\/)skills\//;
 const scratchGitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
 let scratch = '';
 
@@ -268,11 +268,11 @@ function handlePending(batch: Batch, open: Pull[]) {
   }
   const repo = newScratch();
   git(repo, 'fetch', '-q', '--no-tags', '--', remoteUrl(), `refs/heads/${batch.branch}:refs/heads/batch`);
-  if (git(repo, 'rev-parse', 'refs/heads/batch') !== batch.head || !isAncestor(repo, batch.base, batch.head)) {
-    retire(batch, pr);
-    return;
-  }
-  const embedded = embeddedPull(repo, batch.base, batch.head, batch.members, github.pulls());
+  if (git(repo, 'rev-parse', 'refs/heads/batch') !== batch.head || !isAncestor(repo, batch.base, batch.head))
+    return retire(batch, pr);
+  const currentPulls = github.pulls();
+  if (!github.hostStepsReady(batch.members, currentPulls)) return retire(batch, pr);
+  const embedded = embeddedPull(repo, batch.base, batch.head, batch.members, currentPulls);
   if (embedded) {
     console.log(`Batch carries unselected PR #${embedded.number}`);
     retire(batch, pr);
