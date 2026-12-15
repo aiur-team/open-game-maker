@@ -61,6 +61,49 @@ describe('job graph', () => {
     expect(commands('browser')).toContain('test_args=("${test_files[@]}")');
     expect(commands('browser')).not.toContain('test_args=(--');
   });
+
+  it('installs the browser capture tools on CI and propagates installation failures', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gm-browser-setup-'));
+    const log = join(dir, 'calls');
+    const setup = JSON.parse(readFileSync(join(root, 'packages/gm-cli/package.json'), 'utf8')).scripts[
+      'pretest:browser'
+    ] as string;
+    try {
+      writeFileSync(log, '');
+      writeFileSync(
+        join(dir, 'pnpm'),
+        '#!/bin/sh\nprintf "playwright\\n" >> "$SETUP_LOG"\nexit "$PLAYWRIGHT_STATUS"\n',
+        {
+          mode: 0o755,
+        },
+      );
+      writeFileSync(join(dir, 'sudo'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$SETUP_LOG"\nexit "$SETUP_STATUS"\n', {
+        mode: 0o755,
+      });
+      const run = (ci: string, status = '0', playwrightStatus = '0') =>
+        spawnSync('/bin/sh', ['-c', setup], {
+          env: { PATH: dir, CI: ci, SETUP_LOG: log, SETUP_STATUS: status, PLAYWRIGHT_STATUS: playwrightStatus },
+        });
+      expect(run('').status).toBe(0);
+      expect(readFileSync(log, 'utf8')).toBe('');
+      expect(run('1').status).toBe(0);
+      expect(readFileSync(log, 'utf8')).toContain('apt-get install -y --no-install-recommends ffmpeg=7:6.1.1-3ubuntu5');
+      expect(run('1', '7').status).toBe(7);
+      writeFileSync(log, '');
+      expect(run('1', '0', '9').status).toBe(9);
+      expect(readFileSync(log, 'utf8')).toBe('playwright\n');
+      writeFileSync(join(dir, 'ffmpeg'), '#!/bin/sh\n', { mode: 0o755 });
+      writeFileSync(log, '');
+      expect(run('1').status).toBe(0);
+      expect(readFileSync(log, 'utf8')).toContain('ffmpeg=7:6.1.1-3ubuntu5');
+      writeFileSync(join(dir, 'ffprobe'), '#!/bin/sh\n', { mode: 0o755 });
+      writeFileSync(log, '');
+      expect(run('1').status).toBe(0);
+      expect(readFileSync(log, 'utf8')).toBe('playwright\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('required', () => {
