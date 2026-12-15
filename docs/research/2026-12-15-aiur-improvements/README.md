@@ -42,3 +42,10 @@ Every Claude artifact and local research write-up about aiur's problems and prop
 ## Left out on purpose
 
 Dashboard and UI mocks (aiur Dashboard, all pages, Workflows/gateways, voice page, the "Aiur" design system), live queue boards (aiur build queue, aiur Build Queue), the stale Usage Monitor snapshot, the Dec 7 standup board and the "See what OGM and Aiur shipped" changelog: they show screens or status, not problems or proposals.
+
+## Added 2026-12-15 13:05Z
+
+- `artifact-locations.md`: every aiur artifact on both Claude logins, newest first. Marks the newest architecture doc (Aiur Replaceable Core, 12-08) and the current dashboard design canvas (12-04; a mock, there is no live dashboard artifact).
+- `aiur-dashboard-design.md`: the aiur screens of that dashboard canvas as text, with its open design questions.
+- `nuc-findings/`: NUC findings that were never checked in. Lessons (~120), alerts (15,244 over 14 days, by kind), incidents, Codex-driver run outcomes, velocity, and copies of agent reports. Start at `nuc-findings/README.md`.
+- `exhibits/`: copies of the driver and workaround scripts the brief cites (codex-launch, fleet-tick, claude-headless, unstick, …). Where the brief names an exhibit file, it is in `exhibits/`.

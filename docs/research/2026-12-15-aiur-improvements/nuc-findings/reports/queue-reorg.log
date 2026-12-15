@@ -1,0 +1,65 @@
+Both daemons are reorganised, but the board is **not published**. My session has no artifacts publish tool, so you need to publish `index.html` and `cards.json` from `~/.local/state/ogm/scratch/queue-board/` to GogckeBqynUrnP5Z4fw4Qs yourself (`get_artifact` for base_version, patch mode). There is no new board version number until you do.
+
+**Features created (name → open tickets, tier)**
+
+Cross-repo features use the same slug in both daemons and show as one card on the board.
+
+| Tier | Feature | Open tickets |
+|---|---|---|
+| P0 | `play-blockers`: Preview, sign-in and play blockers | 9 (core 2937, 2939, 2940, 2945, 2946, 2965, 2948, 2973; og 1821) |
+| P0 | `qa-clutter`: Tasks and QA clutter | 3 (2950, 2953, 2975) |
+| P1 | `blobs-online`: Blobs online multiplayer | 2 (og 1528, core 2976) |
+| P1 | `bo-45`: Blobs VS Blocks finish (reused) | 7 |
+| P1 | `goblin-cellar`: Goblin Cellar finish | 6 listed, of which 2 show as shipped and are hidden on the board |
+| P2 | `launch-new-game`: New Game end to end (reused) | 2 |
+| P2 | `launch-chats`: Agent chat and voice (reused) | 5 |
+| P2 | `asset-catalogue` | 13 |
+| P2 | `design-pages`: Claude Design pages in app | 12 |
+| P2 | `app-ui-polish` | 8 |
+| P2 | `launch-energy`: Minerals and Gas (reused) | 2 |
+| P2 | `launch-site`: Site and docs (reused) | 1 |
+| Later | `qa-ops`: QA checks, CI and ops | 15 |
+| Later | `code-splits` | 10 |
+| Later | `external-games` | 19 |
+| Later | `house-of-loki` | 5 |
+| Later | `restorebound` | 3 |
+| Later | `handheld` | 26 |
+| Later | `editor-maps` | 2 |
+| Later | `skills-tooling` | 4 |
+| Later | `art-pipeline` | 6 |
+| Later | `bo-1`: Dusk Helm (later) | 33; hold labels unchanged |
+
+- Every open ticket in both repos that has no hold label and isn't an epic is in exactly one feature. That includes tickets filed while I worked (core 2977, 2979, 2980, 2987, 2989).
+- Tickets on hold and epics are in no build queue.
+- `refresh.py` prints an `UNGROUPED` line for any new ticket that still needs a feature.
+
+**New tickets**
+- Core #2976: the `gm-qa-multiplayer` skill. Playwright drives two browser contexts signed in as two fixed QA accounts, plays a scripted match with assertions, and records a side-by-side clip.
+- Open-Games #1910: Goblin Cellar natural standing walls in every wall set, using your 12-12 and 12-13 words. It notes that PR #1891 restored walls but no round reached you.
+- Open-Games #1528 extended rather than duplicated. It now covers a two-account match on both the tailnet preview and prod, and fixing whatever fails. I lifted its regression hold and pause: the conditions on it were met when Open-Games #1854 closed on 12-13.
+
+**Queue order read back from `aiur-main queue show`**
+- Core: play-blockers > qa-clutter > blobs-online > launch-new-game > launch-chats > asset-catalogue > design-pages > app-ui-polish > launch-energy > launch-site > qa-ops > code-splits > external-games > handheld > editor-maps > skills-tooling > art-pipeline > then the old lists.
+- Games: play-blockers > blobs-online > bo-45 > goblin-cellar > qa-ops > house-of-loki > restorebound > handheld > bo-1 > then the old lists.
+- All new lists start on `pr_opened`, so they run in parallel.
+- The old phase lists had their closed tickets removed and now rank last. They hold only tickets on hold: core 2159 and 340, Open-Games 1532 and 1249.
+- Two small order drifts: `restorebound` reads 1908 before 1906, and `bo-1` has 994 first. These are probably dispatch-time moves; I haven't corrected them.
+
+**Board**
+- One card per feature, each showing its P-tier, a shipped/total bar, and ticket rows. Shipped tickets and empty features are gone, and there is no detail text.
+- You can drag a whole card, drag a row into another card, or drag a row out to stand on its own. The MVP line defaults to after the last P1 card.
+- Done saves the order, which tickets are in each card, and notes.
+- Tested in Playwright at 390px and desktop with no console errors, covering card drag, row-between-cards, row-out and the saved submission. The local server is stopped.
+- In that test, Playwright's built-in drag call didn't move a whole card, but a plain mouse drag did, so I relied on mouse drags.
+- `apply-board.py` writes a submission back to aiur and prints each change (feature move, solo list, queue reorder, set rank). A dry run on a test submission produced the right changes. `refresh.py` runs it automatically when a new submission arrives.
+- The shipped/total bar counts every ticket the feature has ever had. Blobs VS Blocks finish shows 31 shipped from older work, which makes the MVP bar read 33/58.
+
+**CLI gaps** (each logged with `aiur-incident`)
+- **No queue–feature link, no cross-repo feature:** the CLI can't tie a queue to a feature, and a feature can't hold the other daemon's tickets. Worked around with queue name = feature slug in each daemon.
+- **Moving between queues:** a ticket already in another queue is refused, so a move is a remove plus an add, which rewrites its queued label on GitHub.
+- **No queue delete:** stale empty lists stay listed.
+- **Flag help:** `--help` on queue and feature verbs lists only the verbs, not their flags.
+- **Build Order feature labels:** `feature edit --label` on `bo-45` and `bo-1` reports success but changes nothing. The board shows the names "Blobs VS Blocks finish" and "Dusk Helm (later)" from its own order file instead.
+
+Writes were slow at load ~95. Several RPCs returned "outcome unknown", so I re-ran the script, which skips anything already applied, and confirmed the final state with `queue show`. A summary is appended to `executor/handoff.md`, and backups of the old board files are `*.bak-20261214b`.
+exit=0 research-ticket queue-reorg

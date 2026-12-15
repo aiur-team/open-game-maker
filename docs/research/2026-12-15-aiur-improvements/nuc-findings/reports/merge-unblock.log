@@ -1,0 +1,102 @@
+Main CI has been red since 12-12, and no PR could get a green `required` check because of it. The cause right now is one size-check line: the ExecutorThread test is 456 lines against a 455 allowance, and every PR fails `workspace` on it. My fix is PR #3024. On its CI run, 6 jobs have passed; `workspace`, web 1/2 and gm-cli are still running, and a background waiter is watching for the result.
+
+Several PRs were merged with `required` red (#3006, #2908, #2905, #2994). The repo rules let the admin role merge past the check; I don't know which agent or person did it. Merging on red is part of why main stays red.
+
+## PRs and outcomes
+- **Holds:** I took `hold-for-backlog` off 15 PRs. None had a `hold-for-look` label. I put the hold back on #2531 only: Kevin parked its ticket until the Editor v2 work (#2871) lands.
+- **#2910** (split browser capture diagnostics): rebased onto main and force-pushed. Main had changed the function this PR moves, so the moved copy now carries main's version. The package's typecheck and lint pass; its tests pass except 5 timeouts in a handheld test file this PR doesn't touch. Ticket moved from rework to ci-wait.
+- **#2913** (split the game contract): merged main into it and pushed. Main had added two scene-loading entries to the contract; they now live in the new file the split created. Contracts typecheck and 669 tests pass. Ticket moved to ci-wait.
+- **#2914** (split admin UI catalogue): conflict too big to resolve. Main changed about 20 entries and already split part of the file. Sent back: redo the split from current main. The aiur rework call timed out, so the instructions are a comment on the ticket and the PR; the ticket already had the rework label.
+- **#2763** (save redirect for imported games): sent back to merge main and resolve 26 conflicting files. This branch already contains the work of #2568 and #2534, so it lands first.
+- **#2568, #2534:** closed as carried by #2763. Their tickets are now blocked by #2763's ticket, labelled todo, and get checked against main once it merges.
+- **#2770** (JavaScript game shim): builds on #2763, so it waits for it. Its ticket is now blocked by #2763's ticket.
+- **#2755** (pointer control set): sent back to resolve 13 conflicting files against main.
+- **#2807, #2809, #2813** (portable games): each targets an old prerequisite branch, not main, so CI never ran. Sent back to rebuild on current main and change the PR target to main.
+- **#2998** (images on the strongest model): failing on its own, because a test needed a settings file that CI doesn't have. I fixed the test, and the broker tests and the Python test suite pass. The fix is committed but not pushed; I'll push it once #3024 merges.
+- **Left alone:**
+  - `pc/*` PRs (#2982–#2985, #2990), which belong to the PC.
+  - #2978, #2992 and the PRs for tickets 2937 and 2948, which have live workers.
+  - #2858 and #2864, which PC workers hold.
+  - Drafts waiting on aiur, a design or Kevin's notes (#2935, #2175, #2171).
+- **Older red PRs** (#2911, #2943, #2947, #2981, #2991, #3004, #2941, #2560): their failures are main's, not their own. Rerunning won't help, because a rerun tests the same old main. Each needs main merged in (or a close and reopen) after #3024 lands. I told merge-train that in its PC notes file.
+- **14 queued CI runs cancelled.** They could only fail on the size line, and they were holding runners #3024 needed.
+
+## Why merges are slow
+- **Main red:** in the last 24 hours there were 148 CI runs. One PR run went green; no main run did.
+- **No early stop:** a size or format check fails in about 30 seconds, but the four browser-test jobs run on for about 30 minutes anyway.
+- **Not enough runners:** GitHub allows about 20 jobs at once and each run is 11 jobs, so jobs queued 8–16 minutes, up to 42.
+- **The gm-cli browser tests take 30.5 minutes** (median) and are the slowest step. Three test files take 21 of those minutes.
+- **Every PR runs every browser test suite**, and five jobs each rebuild the whole workspace.
+
+The full analysis and proposal are in `docs/research/2026-12-14-merge-throughput.md`, committed and pushed on `research`. I expect the fixes to cut a green run from about 31 minutes to about 12–14.
+
+## Tickets filed (priority:1)
+- #3022, fixed by PR #3024: main red on the ExecutorThread size line.
+- #3025: run the quick checks first and stop the run when they fail; skip the voice and handheld jobs without taking a runner.
+- #3026: split the gm-cli browser tests three ways and speed up the two slowest files.
+- #3027: run only the browser suites a PR affects, and build the workspace once.
+
+When #3024's result arrives: on green I merge it, push #2998 and bring the older red PRs up to date with main, one at a time. On red I read the failure and fix it.
+
+#3024 merged green, so main's size check passes again. Since then I've pushed:
+- the #2998 test fix;
+- a fresh merge of main into #2943, #2947, #2981 and #2991, whose failures were all main's;
+- a fresh merge of main into #2910 and #2913, whose earlier runs I had cancelled.
+
+A background waiter is tracking `required` on those 7 PRs. #2911 had already been merged at 22:00Z on a red `required`. I skipped #3004 because aiur is retrying its ticket and may start a worker on it. I'll merge each PR that goes green, unless merge-train gets there first, and handle each one that's still red when the waiter reports.
+
+Update since the last report:
+
+- **#2998** (images on the strongest model) was still red on its own: my earlier test fix pushed the broker test file 21 lines over its size allowance. I moved the image cost test into its own file and cut the fixture to one line. The original file is back at 573 lines, both test files pass, and the change is pushed.
+- **#3029** (raise the `workspace` job timeout to 60 minutes) conflicted with main. Someone had already merged "Gate CI heavy jobs on fast checks", which is my ticket #3025, now closed as done. I set 60 minutes on main's new layout and pushed.
+- **#3004** (QA test games stay hidden) now conflicts with main on a database migration file. Its ticket is claimed and aiur is retrying it, so I didn't push; the worker will need to renumber the migration. I left that ask on the ticket and the PR.
+- **#2910** (split browser capture diagnostics) was merged at 22:15Z with `required` red, past the check. That makes six PRs merged red today, including #2911, so main may still be red from those merges.
+
+A background waiter is watching `required` on #2998, #2943, #2947, #2981, #2991 and #2913; the Actions queue is still slow. I'll merge each PR that goes green and handle each one still red when the waiter reports.
+
+The core PR queue is clear: the fix for main's CI went in, everything stuck behind it has merged on a green `required` check, and each PR still open is assigned to someone with a reason. I stopped at about 3h50 of the 4-hour limit.
+
+**Main CI**
+- **Cause:** main had been red since 12-12. The last failure was one size-check line (an ExecutorThread test 456 lines against a 455 allowance), so every PR's `workspace` job failed and no PR could pass `required`.
+- **Fix:** I opened ticket #3022 and fix PR #3024. To get it runners sooner, I cancelled 14 queued runs that could only fail on that line. #3024 passed and merged.
+- **Reruns don't help after a main fix.** `gh run rerun` tests the old merge commit again. A PR only picks up the fix when main is merged into it, or when it is closed and reopened.
+- **Main status now:** a test failed on main once since #3024: the phone run of "walks Settings, Admin and Users" in `admin.spec`. The same test passes on PR runs, so it looks flaky. A newer main run is still in progress, so I haven't seen main go green yet.
+
+**PRs**
+- **Merged on green:**
+  - #3024: the main fix.
+  - #2998: images on the strongest model. It was failing on its own: a test needed a host settings file CI doesn't have, then went over the size limit. I fixed both.
+  - #2913: game contract split. I resolved its conflict with main.
+  - #2943, #2947, #2981, #2991: their failures were main's; I merged main into each.
+  - #3029: workspace timeout raised to 60 minutes. I resolved its conflict with main's new CI layout.
+- **Merged past a red `required`** (the admin role can merge past the check): #2910 (after I rebased it), #2911, #2905, #2908, #2994 and #3006. These are what kept main red. I didn't merge any of them, and I don't know which agent or person did.
+- **Holds:** I removed `hold-for-backlog` from 15 PRs. I put it back on #2531, because Kevin parked that ticket until the Editor v2 work (#2871) lands. No PR had `hold-for-look`.
+- **Sent back to their workers** (dispatch is held, so these wait for it to resume):
+  - #2914: redo the admin catalogue split from current main.
+  - #2763: resolve 26 conflicting files. It already contains the work of #2568 and #2534, so it lands first.
+  - #2755: resolve 13 conflicting files.
+  - #2807, #2809, #2813: they target a prerequisite branch about 1,350 commits behind main, so CI never ran. Rebuild them on main.
+- **Closed:** #2568 and #2534, as carried by #2763. Their tickets, and #2770's, are now blocked by #2763's ticket.
+- **Left a note, no push:** #3004 has a database-migration conflict, and aiur has its ticket claimed and is retrying it. The ask is on the ticket and the PR.
+- **Left alone:**
+  - `pc/*` PRs, which the PC owns.
+  - PRs with live workers.
+  - #3036, which an Executor session opened minutes ago.
+  - Drafts waiting on aiur, a design or Kevin's notes: #2935, #2175, #2171.
+
+**Why merges are slow**
+- **Main red:** in the 24 hours before the fix, 1 of 148 CI runs went green on a PR, and none on main.
+- **No early stop:** a quick check failing in 30 seconds still left the four browser-test jobs running for about 30 minutes.
+- **Not enough runners:** GitHub allows about 20 jobs at once and each run is 11, so jobs queued 8–16 minutes, up to 42.
+- **The gm-cli browser tests are the slowest job,** at 30.5 minutes (median). Three test files take 21 of those minutes.
+- **Every PR runs every browser suite,** and five jobs each rebuild the whole workspace.
+- **Main runs never finish:** merges come faster than a run, so 12 main runs in a row were cancelled as superseded before finishing.
+
+The write-up is in `docs/research/2026-12-14-merge-throughput.md`, committed and pushed on `research`. I expect the fixes to cut a green run from about 31 minutes to about 12–14.
+
+**Tickets filed (priority:1)**
+- #3022: main's size-check failure, fixed by #3024.
+- #3025: run the quick checks first and stop the run when they fail. Someone else has already merged this one.
+- #3026: split the gm-cli browser tests three ways and speed up the two slowest files.
+- #3027: run only the browser suites a PR affects, and build the workspace once.
+exit=0 research-ticket merge-unblock

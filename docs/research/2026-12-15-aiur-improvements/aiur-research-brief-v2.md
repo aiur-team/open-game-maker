@@ -1,5 +1,7 @@
 # Research brief v2: make aiur stable and modular enough to come back (2026-12-15)
 
+> Exhibit scripts named below are in `exhibits/` beside this file; NUC findings not covered here are in `nuc-findings/`; artifact URLs in `artifact-locations.md`.
+
 You are researching how to improve aiur, the agent-fleet runner in the aiur-team/aiur repo. aiur dispatches Codex and Claude workers onto GitHub tickets and moves each ticket through a label state machine (`agent:todo`, `agent:in-progress`, `agent:ci-wait`, `agent:error` and so on).
 
 ## Why this research exists

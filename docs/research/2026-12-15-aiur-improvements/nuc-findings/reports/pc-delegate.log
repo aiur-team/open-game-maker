@@ -1,0 +1,50 @@
+The PC core daemon is back on aiur main, but it isn't working yet: it has dispatched none of the six tickets I moved to it. The PC aiur session still has to be told over Khala, and the main Executor needs to do that.
+
+**PC state**
+- **Before:** the core daemon (`pc:*` labels) was stopped. Its aiur build was 87 commits behind main and its core checkout 331 commits behind. The NUC stand-down script had no timer or unit left; it ran once on 11-23. The PC aiur Claude session was alive in tmux `0:1.1`.
+- **After:**
+  - I renamed the stand-down script to `pc-stand-down.sh.disabled-20261214`.
+  - I updated both PC checkouts; the local config is kept.
+  - The PC daemon now runs aiur main f27f959aa6, capped at 4 agents (was 16).
+  - Two fixes on the way:
+    - The PC's `npm`/`npx` links were broken and killed the build. I replaced them with small wrapper scripts and kept the old links as `.bak`.
+    - The daemon's fallback GitHub token returns 401. I switched it to the OGM GitHub App, the same one the NUC uses, by copying `core-app.env.off` to `core-app.env`.
+- **Blocker:** dispatch authorization now passes, but the daemon never gets a CPU or load reading, so its load control never lets a worker start. I logged it as an aiur incident (`dispatch_capacity_sample_unavailable`). The PC's CI readiness check also still returns 403.
+
+**Tickets moved to the PC:** six P2 UI/UX tickets, all design-approved, each commented:
+- pinned top nav blur (#2974)
+- game menu Play/Leave (#2971)
+- versions and changelogs (#2969)
+- bug report card (#2968)
+- forks page (#2967)
+- rename variants to forks (#2966)
+
+The NUC keeps P0 (stuck blur, home-screen sign-in, CSP, main CI red, QA visibility), New Game, chat and ops. If the PC isn't dispatching within the hour, the six should come back to the NUC; the handoff says so.
+
+**Account order**
+- **NUC** (core and Open-Games): Claude is <claude-login-1> only (was <claude-login-1> then <login-2>). Backend order is unchanged: Sonnet first, then Codex.
+- **PC:** Codex first, then <claude-login-1>. <login-2> is removed.
+- The Codex login on both machines is <login-2>'s ChatGPT account.
+
+**Usage now (15:30Z)**
+
+| Account | Used | Resets |
+|---|---|---|
+| Codex | 91–92 % (NUC meter stale since 05:26Z; the PC's read 92 %) | 12-19 ~19:05Z |
+| <claude-login-1> | 76 % | 12-18 09:00Z |
+| <login-2> (Claude) | 1 % | 12-18 00:59Z |
+
+Codex and <claude-login-1> are the only workers left. Codex resets after Friday's deadline, so <claude-login-1>'s remaining 24 % covers both machines until Thursday 09:00Z. That is why the PC batch is small.
+
+**Usage watch:** `usage-watch.sh` now runs hourly from `ogm-usage-watch.timer` and logs to `~/.local/state/ogm/usage-watch.log`. At 85 % or a reset it writes an alert to the scratchpad `aiur-replies.md`. It has already flagged Codex at 91 %.
+
+**Handing off**
+- **Khala not sent:** this session has no Khala connection. The PC session's input box also held unsent text, possibly Kevin's, so I typed nothing there. The full note and the blocker are on the PC at `~/nuc-direction/2026-12-14-pc-delegation.md`, and the handoff asks the main Executor to relay them over Khala.
+- **Logged in the handoff, not fixed:** the NUC core build reports "NOT ON MAIN (331 commits ahead)", and NUC load is about 109.
+
+The 15-minute background wait has ended, and the PC daemon still hasn't started any of the six tickets. It shows 0 agents running, its load-control ceiling is stuck at 1 while it waits for its first pressure reading, and no Executor is attached.
+
+So the blocker from my summary stands. The main Executor needs to pass it to the PC aiur session over Khala. If the PC still isn't dispatching within the hour, the six tickets should go back to the NUC, as the handoff says.
+
+Nothing new: that was the second waiter, which only watched the first one's output. The PC daemon still hasn't started any of the six tickets, so the blocker and the take-back-within-the-hour plan in the handoff still apply.
+exit=0 research-ticket pc-delegate

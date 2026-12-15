@@ -1,0 +1,5 @@
+#!/bin/sh
+# aiur claude backend command: aiur-claude resolves `claude` from PATH, so put the headless shim first.
+PATH=/home/orangekid/.aiur/repo/its-everdred/open-game-maker-2000/executor/claude-headless/bin:$PATH
+export PATH
+exec /home/orangekid/.nvm/versions/node/v24.14.0/bin/aiur-claude "$@"

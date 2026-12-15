@@ -1,0 +1,61 @@
+I stopped at the 4-hour mark. At 00:29Z the account also hit GitHub's API rate limit (403), so I stopped my pollers to keep the aiur daemons' GitHub calls working. Automerge will merge whatever turns green from here. Another agent, merge-unblock, worked the same backlog, so several of the merges below were automerge's or its, not mine.
+
+## Why main stayed red after the fix
+- **#2988 (the main-red fix)** merged at 20:30Z. Main was still red for two more reasons:
+  - A source-size limit failed on every run: one test block was a single line over. The merge-unblock agent fixed it in #3024 (merged 22:41Z).
+  - A timing-sensitive focus test ("Flag abuse" in the game moderation tests) failed two main runs in a row. It passed on #2988's own run.
+- **Close/reopen doesn't always retest against current main.** Done right after a merge, GitHub reuses the PR's old test merge. My first batch of reruns at 21:13 was tested against main from before #2988 and failed for nothing. Before cycling a PR, check that GitHub's test merge for it includes the fix. I posted this to the shared PC file.
+
+## Merged
+- **P0 play-blockers:** #2994 (loading game files through the frame, the preview CSP fix) and #2992 (blur stuck over the top bar after switching apps).
+- **PC branches:** #2985 (clearer player bug reports) and #2984 (game variants renamed to forks).
+- **The rest:**
+  - #2947 (screenshot capture of published builds)
+  - #2943 (names changed inputs when a backfill fails; one flaky failed job rerun)
+  - #2913 (game contract split)
+  - #2978 (Aiur Build Activity proxy)
+  - #2995 (read-aloud button removed from chats)
+  - #2996 (standalone game template)
+  - #3023 (Editor v2 round 13 verdicts)
+  - #3024 (the source-size fix)
+  - the splits #2906, #2909 and #2912
+- #2905, #2908, #2910 and #2911 are no longer open. I couldn't confirm whether they merged or closed because of the rate limit.
+- #3010 (sign-in with an emailed code, the #2948 fix) is no longer open either. I didn't merge it and couldn't check how it closed.
+
+## Closed or sent back
+- **Closed as superseded by #2933:** #2848 (start or join a match from the handheld library) and #2841 (R8 Mini Player library). Both tickets were already closed for #2933.
+- **Sent back to rebase on main:** tickets #2704 and #2700 (PRs #2770 and #2763). They were stuck in ci-wait and couldn't take a turn. Both now show rework and will start when a slot frees.
+- **Already in rework from the merge lane:** #2914, #2755 and #2534/#2568 (the last two are no longer open).
+- **Told the PC (shared file):** its PRs conflicted (it rebased #2983, #2984 and #2985), and now #2982 conflicts again.
+
+## Still waiting
+- **Runs in progress:** #2983 (pinned navigation over scrolling content), #2991 (handheld joins rooms with its device grant), #2981 (external resources list), #2998 (images on the strongest model) and #3008 (town bake and cached art). They merge on green.
+- **#2982 (game menu actions):** CI is green but it now conflicts with main. The PC needs to rebase it.
+- **#3004 (QA test games hidden from others' lists):** now conflicts. I didn't send ticket #2950 back before the rate limit hit, so it needs a rework.
+- **#3014 (QA opens the tailnet preview):** red on several jobs, including its PR-body check, which looks like its own problem. It's an Executor PR.
+- **#3029 (workspace job timeout raised to 60 minutes):** red because its run tested old main. It needs a close/reopen once its test merge includes the fix.
+- **#3032 (stop review play checks opening prod as the viewer):** new, not started.
+- **Conflicting, with tickets already sent back:** #2914, #2770, #2763 and #2755.
+- **Actions is the bottleneck.** The 20-job runner limit means a run takes 45 minutes to 1.5 hours. About 15 runs were queued at once.
+
+## Drafts left alone
+- #2990: waits on Kevin's Versions card, and now also conflicts.
+- #2941 (bake-off arm costs): waits on Executor host steps (smoke-test and collect each arm).
+- #2935 (actual usage charges): an empty draft blocked on #2939 and aiur.
+- #2864 and #2858 (handheld save QR): a Codex worker on the PC owns them.
+- #2560 (idle API work): ticket in rework after main-red failures.
+- #2175: ticket is on hold until aiur has Workflows.
+- #2171: ticket in rework on Kevin's usage-view note.
+- #2531: Kevin parked it until after Editor v2.
+- #2807, #2809, #2813: someone converted these back to drafts during the run.
+- #3030 and #3031: new research drafts.
+
+## Open-Games drafts (not touched; they merge only through og-batch)
+- #1898 (Blobs mini audio director): ticket in human-review.
+- #1873, #1871 (cloud portable-games drafts): tickets waiting to be picked up.
+- #1868 (Goblin Cellar portable): same, and it conflicts.
+- #1806 (Dusk Helm cave lighting): ticket in progress.
+- #1510 (bake-off pause screen): hold:bakeoff-no-merge.
+- #1591, #1116 and #298: stale, their tickets are closed (#298 also conflicts), so each can be closed.
+- #1566 (game and pack context docs, an Executor branch): no ticket.
+exit=0 research-ticket merge-train

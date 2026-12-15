@@ -1,0 +1,10 @@
+#!/bin/sh
+# Headless claude for aiur workers (2026-11-22): the installed aiur-claude is 1.3.0 and passes no isolation flags, so
+# user-scope settings loaded khala's claude-wake Stop hook, which held `claude --print` open after its result until
+# aiur's 20-min stall kill (every stall 06:05Z-08:29Z ends "Stop hook ... exitCode 143"). Add isolation unless the
+# caller (aiur-claude >= 1.3.1) already passes it. Runs the hard-linked binary from ../stable.
+case " $* " in
+  *" --setting-sources "*) exec /home/orangekid/.aiur/repo/its-everdred/open-game-maker-2000/executor/claude-headless/stable/claude "$@" ;;
+esac
+exec /home/orangekid/.aiur/repo/its-everdred/open-game-maker-2000/executor/claude-headless/stable/claude \
+  --setting-sources project,local --strict-mcp-config "$@"

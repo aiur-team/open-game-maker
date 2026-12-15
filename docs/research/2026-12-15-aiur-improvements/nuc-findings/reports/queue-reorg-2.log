@@ -1,0 +1,24 @@
+House of Loki and RestoreBound now come right after the P2 core block in both daemons, and the MVP line sits directly above Dusk Helm. **The board is not published, though.** This session has no artifacts tool either, so you'll need to publish it.
+
+**Publish:** send `index.html` and `cards.json` from `~/.local/state/ogm/scratch/queue-board/` to slug `7ffdb532-d542-43de-a06b-1e93ce636884`: get the base_version from `get_artifact`, then use patch mode. The previous agent's handoff named a different board, `GogckeBqynUrnP5Z4fw4Qs`. I used the slug you gave me; check which one Kevin is actually looking at.
+
+**New queue order, read back from `aiur-main queue show`**
+- **Core:** play-blockers > qa-clutter > blobs-online > launch-new-game > launch-chats > asset-catalogue > design-pages > app-ui-polish > launch-energy > launch-site > **house-of-loki** > external-games > handheld > qa-ops > code-splits > editor-maps > skills-tooling > art-pipeline. Core has no RestoreBound tickets and no Dusk Helm list. The old phase lists come after these, as before.
+- **Games:** play-blockers > blobs-online > bo-45 > goblin-cellar > **house-of-loki** > **restorebound** > handheld > qa-ops > **bo-1 (Dusk Helm)**, then the old phase lists. Games has no tickets in the other later features.
+- **Board:** P0, P1 and P2 as before > House of Loki > RestoreBound > other games (external-games, handheld) > the other later features > **MVP line** > Dusk Helm.
+
+**What I moved so "all their open tickets" sit in the two features**
+- **House of Loki** gained core #1855 (the Game Boy Advance emulator wrapper taken from its adapter, which the move to its own repo waits on), core #2834 (the handheld save QR import for its cartridge saves) and games #1840 (ROM passthrough export).
+- **RestoreBound** gained games #1844 and #1845, its two handheld-port tickets. Its order is now the sprite bake-off (#1908), then the redraw follow-up (#1909), then Christmas release readiness (#1906), then the two handheld tickets.
+- Core #2834 and games #1840 dropped out of every queue the first time; I re-added them. Both now show in house-of-loki as "unresolved" until the GitHub label write catches up.
+- The refresh shows no tickets left without a feature.
+
+**MVP line:** I couldn't read Kevin's own submission, because it lives on the artifact and this session can't reach it. Instead I wrote a new Executor submission that puts the line directly above Dusk Helm (`subs/submissions/2026-12-14T18-00-00Z-executor.json`) and applied it. It is the newest file there, so it replaces his random placement locally. If his submission gets synced down later with a newer timestamp, it would move the line back.
+
+**Needs attention**
+- **RestoreBound isn't running:** its games queue reads "STALLED >1h with free slots". The bake-off (#1908) can start but isn't being dispatched.
+- **House of Loki's repo move is blocked outside its feature:** the move (#1358) also waits on core #2697 and #2698, which are in external-games, now the next feature down.
+- **Core writes may be paused:** the core queue read `writes_paused` when I started, yet the changes I made there did land.
+
+I added one line to the end of `handoff.md`, including the publish step that is still owed.
+exit=0 research-ticket queue-reorg-2

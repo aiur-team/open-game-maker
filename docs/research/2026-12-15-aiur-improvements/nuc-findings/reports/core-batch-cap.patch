@@ -1,0 +1,36 @@
+diff --git a/ops/executor/core-batch.ts b/ops/executor/core-batch.ts
+--- a/ops/executor/core-batch.ts
++++ b/ops/executor/core-batch.ts
+@@ -37,6 +37,7 @@
+ const options = process.argv.slice(2);
+ const dryRun = options.includes('--dry-run');
+ const includePC = options.includes('--include-pc');
++const maxSize = Number(process.env.CORE_BATCH_MAX_SIZE ?? Number.MAX_SAFE_INTEGER);
+ const protectedPath =
+   /^(?:\.github\/|\.claude\/|\.codex\/|executor\/|ops\/executor\/core-batch|scripts\/[^/]*merge)|(?:^|\/)(?:\.env[^/]*|AGENTS\.md|CLAUDE\.md)$|(?:^|\/)skills\//;
+ const scratchGitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
+@@ -502,7 +503,7 @@
+     return { head: parent, members: prefix, localLog: passingLog };
+   }
+ 
+-  const result = bisect([], base, approved);
++  const result = bisect([], base, approved.slice(0, maxSize));
+   if (!result.members.length) return;
+   if (remoteMain() !== base) throw new Error('main advanced after CI; discarded the tested union');
+   const batch: Batch = { branch: batchBranch + id, base, ...result, includePC };
+@@ -515,8 +516,14 @@
+   if (options.some((arg) => arg !== '--dry-run' && arg !== '--include-pc')) {
+     throw new Error('usage: core-batch.sh [--dry-run] [--include-pc]');
+   }
++  if (!Number.isSafeInteger(maxSize) || maxSize < 1) {
++    throw new Error('CORE_BATCH_MAX_SIZE must be a positive integer');
++  }
++  const batch = readState<Batch>(pending);
++  if (batch && !dryRun && batch.members.length > maxSize) {
++    throw new Error('Pending core batch exceeds CORE_BATCH_MAX_SIZE');
++  }
+   const open = github.pulls();
+-  const batch = readState<Batch>(pending);
+   if (batch && !dryRun) {
+     handlePending(batch, open);
+     return;

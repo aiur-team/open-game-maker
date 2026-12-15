@@ -1,0 +1,5 @@
+#!/bin/sh
+# Headless Claude for aiur workers: user-scope settings (khala's claude-wake asyncRewake Stop hook, remind hooks,
+# user plugins/MCP) kept `claude --print` alive after the turn's result until aiur's 20-min stall kill (2026-11-21).
+exec /home/orangekid/.nvm/versions/node/v24.14.0/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe \
+  --setting-sources project --strict-mcp-config "$@"
