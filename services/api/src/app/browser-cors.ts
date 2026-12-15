@@ -73,13 +73,14 @@ export function browserCors(): MiddlewareHandler<ApiBindings> {
     const site = c.req.header('sec-fetch-site');
     if (origin === new URL(config.appOrigin).origin && (!site || site === 'same-site')) return allow(c, next);
 
-    c.header('Vary', 'Origin', { append: true });
     if (
       (c.req.method === 'OPTIONS' && c.req.header('access-control-request-method')) ||
       (!safeMethods.has(c.req.method) && (origin || site === 'same-site' || site === 'cross-site'))
     ) {
+      c.header('Vary', 'Origin', { append: true });
       return c.notFound();
     }
     await next();
+    c.header('Vary', 'Origin', { append: true });
   };
 }

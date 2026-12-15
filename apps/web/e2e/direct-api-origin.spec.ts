@@ -120,39 +120,51 @@ async function signOut(page: Page, context: BrowserContext, stack: Stack) {
 
 // The two configurations build the app separately. Keep them on one browser worker.
 test.describe.configure({ mode: 'default' });
+test.skip(({ isMobile }) => isMobile, 'One Chromium instance covers the origin boundary');
 for (const usePreviewProxy of [false, true]) {
   const mode = usePreviewProxy ? 'same-origin preview proxy' : 'sibling API';
-  test(`Games and opaque-frame play send backend traffic to the ${mode}`, async ({ page, context }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop', 'One Chromium instance covers the origin boundary');
-    test.setTimeout(480_000);
-    const stack = await test.step('Build the app and start the HTTPS fixture', () =>
-      startDirectOriginSystem(usePreviewProxy));
-    const requests: LoggedRequest[] = [];
-    // Save origin, method and path only. Query strings can contain sign-in tokens.
-    page.on('request', (request) => {
-      const { origin, pathname } = new URL(request.url());
-      if (backendPath.test(pathname) || pathname.startsWith('/frame-bootstrap/')) {
-        requests.push({ origin, pathname, method: request.method() });
-      }
-    });
-    try {
-      await signInPage(page, context, stack, usePreviewProxy);
-      await playGame(page, stack, requests);
-      await signOut(page, context, stack);
-      if (!usePreviewProxy) {
-        await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
-        await page.getByRole('button', { name: 'Use a passkey' }).click();
-        await expect(page).toHaveURL(`${stack.appOrigin}/all`);
-        await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible();
-      }
-      expect(
-        requests.filter(({ origin, pathname }) => backendPath.test(pathname) && origin !== stack.backendOrigin),
-      ).toEqual([]);
-    } finally {
-      const log = requests.map(({ origin, method, pathname }) => `${method} ${origin}${pathname}`).join('\n');
-      await testInfo.attach('backend request log', { body: log, contentType: 'text/plain' });
-      await page.close();
-      await stack.close();
-    }
+  const scenario = test.extend<{ stack: Stack }>({
+    stack: [
+      async ({}, use) => {
+        const stack = await startDirectOriginSystem(usePreviewProxy);
+        try {
+          await use(stack);
+        } finally {
+          await stack.close();
+        }
+      },
+      { timeout: 600_000 },
+    ],
   });
+  scenario(
+    `Games and opaque-frame play send backend traffic to the ${mode}`,
+    async ({ stack, page, context }, testInfo) => {
+      test.setTimeout(180_000);
+      const requests: LoggedRequest[] = [];
+      // Save origin, method and path only. Query strings can contain sign-in tokens.
+      page.on('request', (request) => {
+        const { origin, pathname } = new URL(request.url());
+        if (backendPath.test(pathname) || pathname.startsWith('/frame-bootstrap/')) {
+          requests.push({ origin, pathname, method: request.method() });
+        }
+      });
+      try {
+        await signInPage(page, context, stack, usePreviewProxy);
+        await playGame(page, stack, requests);
+        await signOut(page, context, stack);
+        if (!usePreviewProxy) {
+          await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
+          await page.getByRole('button', { name: 'Use a passkey' }).click();
+          await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+          await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible();
+        }
+        expect(
+          requests.filter(({ origin, pathname }) => backendPath.test(pathname) && origin !== stack.backendOrigin),
+        ).toEqual([]);
+      } finally {
+        const log = requests.map(({ origin, method, pathname }) => `${method} ${origin}${pathname}`).join('\n');
+        await testInfo.attach('backend request log', { body: log, contentType: 'text/plain' });
+      }
+    },
+  );
 }

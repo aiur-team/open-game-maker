@@ -18,6 +18,18 @@ import { makeApp, makeDeps } from './helpers.js';
 
 const run = promisify(execFile);
 
+async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined) {
+  if (!directApi) return (await makeApp(deps)).app.fetch;
+  // Browser preparation builds the API. Use its executable routes so Playwright does not transform the full API tree.
+  const [{ createApp, scanRoutes }, { publicFetch }] = await Promise.all([
+    import('../dist/app/app.js'),
+    import('../dist/app/public-fetch.js'),
+  ]);
+  const app = createApp(deps);
+  await scanRoutes(app, { deps });
+  return publicFetch(app.fetch, deps.config.internalToken);
+}
+
 /** Start the actual API routes with a private database, mail outbox and filesystem. */
 export async function startBrowserSystem(
   appOrigin: string,
@@ -64,8 +76,8 @@ export async function startBrowserSystem(
     deps.config.appOrigin = appOrigin;
     if (gamesOrigin) deps.config.gamesOrigin = gamesOrigin;
     deps.reviewLogPath = join(scratch, 'review-feed.log');
-    const { app } = await makeApp(deps);
-    server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
+    const fetchRequest = await fixtureFetch(deps, directApi);
+    server = serve({ fetch: fetchRequest, hostname: '127.0.0.1', port: 0 });
     await new Promise<void>((resolve, reject) => {
       server!.once('listening', resolve);
       server!.once('error', reject);
