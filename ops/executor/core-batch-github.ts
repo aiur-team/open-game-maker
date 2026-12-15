@@ -49,6 +49,7 @@ const requiredJobs = new Set([
   'detect changes',
   'PR body check',
   'gates',
+  'build',
   'workspace',
   'ops shell tests',
   'voice host',
