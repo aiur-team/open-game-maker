@@ -17,7 +17,7 @@ describe('Ambient', () => {
     const { container } = render(<Ambient game={{ ...game, trailerUrl: '/trailer.mp4' }} />);
     expect(container.querySelector('video')).toHaveAttribute('src', '/trailer.mp4');
     expect(container.querySelector('video')?.muted).toBe(true);
-    expect(container.querySelector('video')).toHaveAttribute('preload', 'metadata');
+    expect(container.querySelector('video')).toHaveAttribute('preload', 'none');
     expect(container.querySelector('video')).toHaveAttribute('crossorigin', 'anonymous');
   });
 

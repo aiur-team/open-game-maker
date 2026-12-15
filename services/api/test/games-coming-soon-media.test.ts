@@ -10,7 +10,13 @@ import { testedTrailerBuilds } from '../src/games/public-card.js';
 import { signIn } from './auth-helpers.js';
 import { makeApp } from './helpers.js';
 import { readOnlyQaCookie } from './qa/read-only-session.js';
-import { ids, insertBuild, now, proxiedTrailer, setup } from './release-fixtures.js';
+import { ids, insertBuild, now, setup } from './release-fixtures.js';
+
+function proxiedTrailer(card: Record<string, unknown>): Record<string, unknown> {
+  if (typeof card.trailerUrl !== 'string') return card;
+  const trailerUrl = card.trailerUrl.replace(/^.*\/m\/([^/]+)\/([^/]+)\/[^/]+\//u, '/api/v1/artifacts/media/d/$1/$2/');
+  return { ...card, trailerUrl };
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -132,7 +138,7 @@ it.each([
       const card = await read(session);
       expect(card.releaseState).toBe('coming_soon');
       expect(card.trailerUrl).toBe(expectedUrl);
-      expect(card.coverUrl).toMatch(/^\/api\/v1\/games\/.*\/card-image\//u);
+      expect(card.coverUrl).toEqual(expect.stringContaining(`${deps.config.gamesOrigin}/m/${ids.game}/${buildId}/`));
       const media = await app.request(expectedUrl, { headers: { cookie: session } });
       expect(media.status).toBe(200);
       expect(media.headers.get('content-type')).toBe('video/mp4');
@@ -143,7 +149,7 @@ it.each([
     const publicCard = games.find((game) => game.id === ids.game)!;
     expect(publicCard.canPlay).toBe(false);
     expect(publicCard).not.toHaveProperty('trailerUrl');
-    expect(await (await app.request(publicCard.coverUrl as string)).text()).toBe('card image');
+    expect(await (await host.request(publicCard.coverUrl as string)).text()).toBe('card image');
     expect((await app.request(`/api/v1/games/${ids.game}`, { headers: { cookie: stranger.session } })).status).toBe(
       403,
     );
@@ -205,7 +211,7 @@ it.each([
     const partial = await app.request(expectedUrl, { headers: { cookie: player.session, range: 'bytes=0-6' } });
     expect(partial.status).toBe(206);
     expect(partial.headers.get('content-range')).toBe('bytes 0-6/13');
-    expect(partial.headers.get('cache-control')).toContain('immutable');
+    expect(partial.headers.get('cache-control')).toBe('no-store');
     expect(await partial.text()).toBe('trailer');
     expect(fetchFromHost).toHaveBeenCalledTimes(legacy ? 0 : 1);
     if (!legacy)

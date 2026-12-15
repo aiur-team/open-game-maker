@@ -16,7 +16,7 @@ type Failure = (context: Context, result: 'denied' | 'unavailable') => Response;
 type ServeFile = (context: Context, file: string, headers: Record<string, string>) => Promise<Response>;
 
 /* A build's card art and trailer, fetched by the app straight from this origin instead of through its /api proxy
- * (Netlify bandwidth, 2026-12-14). The API puts a token in the URL that stays the same for one sign-in session, so a
+ * (Netlify bandwidth, 2026-12-14). The API puts a token in the URL that stays the same within an issuance window, so a
  * browser's immutable copy is reused; access is still checked with the API on every request. Only media is served. */
 export function mountCardMedia(app: Hono, root: string, check: Check, failure: Failure, serveFile: ServeFile): void {
   const headers = (response: Response, cacheable: boolean): Response => {

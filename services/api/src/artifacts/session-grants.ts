@@ -142,30 +142,60 @@ export function readOperatorGrant(deps: AppDeps, token: string, game: string, bu
   }
 }
 
-type MediaPayload = { kind: 'media'; session: string; user: string; game: string; build: string };
+type MediaPayload = Omit<Payload, 'kind' | 'release' | 'snapshot'> & { kind: 'media'; file: string; cardArt: boolean };
+type MediaFile = { game: string; build: string; file: string };
 
-/* The credential in a card art or trailer URL on the games origin. It carries no expiry, so the URL (and the browser's
- * immutable copy) stays the same for one sign-in session; signing out ends it, and the caller rechecks access. */
-export function issueMediaGrant(deps: AppDeps, session: string, user: string, game: string, build: string): string {
-  return seal(deps, { kind: 'media', session, user, game, build } satisfies MediaPayload);
+/** One media file per URL, stable for the same session, permissions and issuance window. */
+export function mediaGrantIssuer(deps: AppDeps, session: string, user: string, game: string) {
+  const userEpoch = artifactEpoch(deps.db, 'user', user);
+  const gameEpoch = artifactEpoch(deps.db, 'game', game);
+  const expires = sessionGrantExpiry(Date.now());
+  return (build: string, file: string, cardArt: boolean): string =>
+    seal(deps, {
+      kind: 'media',
+      session,
+      user,
+      game,
+      build,
+      file,
+      cardArt,
+      userEpoch,
+      gameEpoch,
+      expires,
+    } satisfies MediaPayload);
 }
 
 export function readMediaGrant(
   deps: AppDeps,
   token: string,
-  game: string,
-  build: string,
-): { userId: string; headers: Headers } | null {
+  { game, build, file }: MediaFile,
+): { userId: string; headers: Headers; cardArt: boolean } | null {
   try {
     const payload = unseal(deps, token) as Partial<MediaPayload> | null;
-    if (payload?.kind !== 'media' || payload.game !== game || payload.build !== build) return null;
+    if (
+      payload?.kind !== 'media' ||
+      payload.game !== game ||
+      payload.build !== build ||
+      payload.file !== file ||
+      typeof payload.expires !== 'number' ||
+      payload.expires <= Date.now() ||
+      typeof payload.user !== 'string' ||
+      typeof payload.session !== 'string' ||
+      payload.userEpoch !== artifactEpoch(deps.db, 'user', payload.user) ||
+      payload.gameEpoch !== artifactEpoch(deps.db, 'game', game)
+    )
+      return null;
     const session = deps.db
       .select()
       .from(schema.session)
-      .where(and(eq(schema.session.id, payload.session!), eq(schema.session.userId, payload.user!)))
+      .where(and(eq(schema.session.id, payload.session), eq(schema.session.userId, payload.user)))
       .get();
     if (!session || session.expiresAt.getTime() <= Date.now()) return null;
-    return { userId: session.userId, headers: new Headers({ authorization: `Bearer ${session.token}` }) };
+    return {
+      userId: session.userId,
+      headers: new Headers({ authorization: `Bearer ${session.token}` }),
+      cardArt: payload.cardArt === true,
+    };
   } catch {
     return null;
   }

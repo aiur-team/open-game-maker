@@ -86,7 +86,8 @@ export function createApp(options: GamesHostOptions): Hono {
         const check = options.authorize!(request)
           .then((response) => {
             const result = typeof response === 'boolean' ? { allowed: response } : response;
-            if (result.allowed && reuseMs > 0) allowedUntil.set(key, { until: Date.now() + reuseMs, result });
+            if (result.allowed && reuseMs > 0 && !request.media)
+              allowedUntil.set(key, { until: Date.now() + reuseMs, result });
             else if (!result.allowed) allowedUntil.delete(key);
             return result;
           })

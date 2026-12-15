@@ -178,7 +178,7 @@ const routes = new Hono<ApiBindings>()
     c.header('Content-Type', image.type);
     c.header('Content-Security-Policy', "default-src 'none'; sandbox");
     c.header('X-Content-Type-Options', 'nosniff');
-    c.header('Cache-Control', 'private, max-age=31536000, immutable'); // The token names one build's file.
+    c.header('Cache-Control', 'no-store');
     return c.body(new Uint8Array(image.bytes));
   })
   .get('/games/:id/new-game-logo/:file', async (c) => {

@@ -6,7 +6,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { findGame } from './games.js';
-import { gameMedia } from './media.js';
+import { gameMedia, gameMediaBuilds } from './media.js';
 import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
 
 type Media = {
@@ -121,6 +121,32 @@ function cardPath(gameId: string, url: string): string {
   return `/api/v1/games/${encodeURIComponent(gameId)}/card-image/${Buffer.from(url).toString('base64url')}`;
 }
 
+/** Coming-soon artwork exposes only the images selected for the card, including shared display variants. */
+export async function isSelectedCardImage(
+  deps: AppDeps,
+  gameId: string,
+  buildId: string,
+  file: string,
+): Promise<boolean> {
+  const selected = () => {
+    const game = findGame(deps.db, gameId);
+    return (
+      game.delistedAt === null &&
+      game.releaseState === 'coming_soon' &&
+      gameMediaBuilds(deps, [gameId])[0]?.buildId === buildId
+    );
+  };
+  if (!selected() || !/\.(?:png|webp|avif)$/u.test(file)) return false;
+  const media = (await gameMedia(deps, [gameId])).get(gameId);
+  if (!media || !selected()) return false;
+  const origin = deps.config.gamesOrigin.replace(/\/$/u, '');
+  const path = file.startsWith('a/') ? file : `g/${gameId}/${buildId}/${file}`;
+  const url = `${origin}/${path}`;
+  if (!cardUrls(media).includes(url)) return false;
+  await resolveCardImage(deps, gameId, url);
+  return selected();
+}
+
 /** Expose only card artwork; build files and all other game media still require host authorization. */
 export function publicCardMedia(gameId: string, media: Media | undefined): Media | undefined {
   if (!media) return undefined;
@@ -154,6 +180,16 @@ export async function readPublicCardImage(
   const media = (await gameMedia(deps, [gameId])).get(gameId);
   const url = Buffer.from(token, 'base64url').toString('utf8');
   if (!media || !cardUrls(media).includes(url)) throw new HttpError(404, 'image_not_found');
+  const { path, type } = await resolveCardImage(deps, gameId, url);
+  return {
+    bytes: await readFile(path).catch(() => {
+      throw new HttpError(404, 'image_not_found');
+    }),
+    type,
+  };
+}
+
+async function resolveCardImage(deps: AppDeps, gameId: string, url: string): Promise<{ path: string; type: string }> {
   const parsed = new URL(url);
   if (parsed.origin !== new URL(deps.config.gamesOrigin).origin) throw new HttpError(404, 'image_not_found');
   const extension = extname(parsed.pathname);
@@ -171,7 +207,7 @@ export async function readPublicCardImage(
     if (!path) throw new Error('invalid path');
     const info = await stat(path);
     if (!info.isFile() || info.size > 16 * 1024 * 1024) throw new Error('invalid image');
-    return { bytes: await readFile(path), type };
+    return { path, type };
   } catch {
     throw new HttpError(404, 'image_not_found');
   }

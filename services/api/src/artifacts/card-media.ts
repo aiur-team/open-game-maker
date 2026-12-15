@@ -3,9 +3,11 @@ import type { Context } from 'hono';
 import { resolvePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
+import { gameMediaBuilds } from '../games/media.js';
+import { isSelectedCardImage } from '../games/public-card.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedCardTrailer } from './card-trailer.js';
-import { issueMediaGrant, readMediaGrant } from './session-grants.js';
+import { mediaGrantIssuer, readMediaGrant } from './session-grants.js';
 
 const PROXIED = /^\/api\/v1\/artifacts\/media\/d\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/((?:media|a)\/.+)$/u;
 
@@ -26,14 +28,24 @@ export function directCardMedia<T extends CardMedia>(c: Context<ApiBindings>, ga
   const principal = c.get('principal');
   const session = c.get('sessionId');
   if (principal.kind !== 'user' || !session) return game;
-  const origin = deps.config.gamesOrigin.replace(/\/$/u, '');
-  const tokens = new Map<string, string>();
+  const origin = new URL(deps.config.gamesOrigin).origin;
+  const cardImagePrefix = `/api/v1/games/${encodeURIComponent(game.id)}/card-image/`;
+  let issue: ReturnType<typeof mediaGrantIssuer> | undefined;
+  let cardBuild: string | null | undefined;
+  const mediaUrl = (build: string, file: string, cardArt: boolean) => {
+    issue ??= mediaGrantIssuer(deps, session, principal.userId, game.id);
+    return `${origin}/m/${game.id}/${build}/${issue(build, file, cardArt)}/${file}`;
+  };
   const direct = (url: string): string => {
     const [, gameId, buildId, file] = PROXIED.exec(url) ?? [];
-    if (gameId !== game.id || !buildId || !file) return url;
-    let token = tokens.get(buildId);
-    if (!token) tokens.set(buildId, (token = issueMediaGrant(deps, session, principal.userId, gameId, buildId)));
-    return `${origin}/m/${gameId}/${buildId}/${token}/${file}`;
+    if (gameId === game.id && buildId && file) return mediaUrl(buildId, file, false);
+    if (!url.startsWith(cardImagePrefix)) return url;
+    cardBuild ??= gameMediaBuilds(deps, [game.id])[0]?.buildId ?? null;
+    if (!cardBuild) return url;
+    const source = Buffer.from(url.slice(cardImagePrefix.length), 'base64url').toString('utf8');
+    const prefix = `${origin}/g/${game.id}/${cardBuild}/`;
+    if (source.startsWith(prefix)) return mediaUrl(cardBuild, source.slice(prefix.length), true);
+    return source.startsWith(`${origin}/a/`) ? mediaUrl(cardBuild, source.slice(origin.length + 1), true) : url;
   };
   const image = (value: DisplayImage): DisplayImage => mapImagePaths(value, direct);
   return {
@@ -64,10 +76,14 @@ export async function allowsCardMedia(
   request: { gameId: string; buildId: string; media: string; file: string },
 ): Promise<boolean> {
   const { gameId, buildId, media, file } = request;
-  const grant = readMediaGrant(deps, media, gameId, buildId);
+  const resource = { game: gameId, build: buildId, file };
+  const grant = readMediaGrant(deps, media, resource);
   if (!grant) return false;
   const principal = await resolvePrincipal(deps, grant.headers, true);
   if (principal?.kind !== 'user' || principal.userId !== grant.userId) return false;
-  if (await authorizedGrant(deps, principal, gameId, buildId, grant.headers)) return true;
-  return file === 'media/trailer-landscape.mp4' && !!(await authorizedCardTrailer(deps, principal, gameId, buildId));
+  const allowed = grant.cardArt
+    ? await isSelectedCardImage(deps, gameId, buildId, file)
+    : (await authorizedGrant(deps, principal, gameId, buildId, grant.headers)) ||
+      (file === 'media/trailer-landscape.mp4' && !!(await authorizedCardTrailer(deps, principal, gameId, buildId)));
+  return allowed && readMediaGrant(deps, media, resource) !== null;
 }

@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { schema } from '@ogm/db';
 import { blobPath } from '@ogm/games-host/layout';
 import { eq } from 'drizzle-orm';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
+import { invalidateArtifactGrants, SESSION_GRANT_WINDOW_MS } from '../src/artifacts/session-grants.js';
 import { setAllowedRole } from '../src/auth/allow-list.js';
 import { signIn } from './auth-helpers.js';
 import { makeApp } from './helpers.js';
@@ -69,7 +70,7 @@ async function fixture(releaseState: 'coming_soon' | 'released') {
   return { deps, app, host, buildId, owner, player, userId, card, read, gamesOrigin };
 }
 
-it('serves a gated trailer from the games origin, cacheable under one URL per session', async () => {
+it('serves a gated trailer from the games origin under a stable private cache key', async () => {
   const { buildId, player, card, read, gamesOrigin, host } = await fixture('coming_soon');
   const url = (await card(player.session)).trailerUrl!;
   expect(url.startsWith(`${gamesOrigin}/m/${ids.game}/${buildId}/`)).toBe(true);
@@ -104,20 +105,38 @@ it('serves a gated trailer from the games origin, cacheable under one URL per se
   expect((await host.request(`/g/${ids.game}/${buildId}/media/trailer-landscape.mp4`)).status).toBe(404);
 });
 
-it('ends a card URL with lost access and with the sign-in session', async () => {
+it('revokes a card URL when access changes or a session ends', async () => {
   const { deps, player, userId, card, read } = await fixture('coming_soon');
   const url = (await card(player.session)).trailerUrl!;
   expect((await read(url)).status).toBe(200);
   const access = deps.db.select().from(schema.gameEarlyAccess).all();
   deps.db.delete(schema.gameEarlyAccess).run();
+  invalidateArtifactGrants(deps.db, 'game', ids.game);
   expect((await read(url)).status).toBe(404);
   deps.db.insert(schema.gameEarlyAccess).values(access).run();
-  expect((await read(url)).status).toBe(200);
+  expect((await read(url)).status).toBe(404);
+  const next = (await card(player.session)).trailerUrl!;
+  expect(next).not.toBe(url);
+  expect((await read(next)).status).toBe(200);
   deps.db
     .delete(schema.session)
     .where(eq(schema.session.userId, userId('kim@example.com')))
     .run();
-  expect((await read(url)).status).toBe(404);
+  expect((await read(next)).status).toBe(404);
+});
+
+it('expires a media URL even when the sign-in session is still active', async () => {
+  const { player, card, read } = await fixture('coming_soon');
+  const url = (await card(player.session)).trailerUrl!;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * SESSION_GRANT_WINDOW_MS);
+  try {
+    expect((await read(url)).status).toBe(404);
+    const next = (await card(player.session)).trailerUrl!;
+    expect(next).not.toBe(url);
+    expect((await read(next)).status).toBe(200);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 it('serves a cover held in the shared blob store, only when the build names it', async () => {
@@ -203,11 +222,16 @@ it('fails closed, uncached, when the API cannot answer', async () => {
   expect(response.headers.get('cache-control')).toBe('no-store');
 });
 
-it('lets a browser keep a coming soon card image', async () => {
-  const { app, player, card } = await fixture('coming_soon');
-  const image = await app.request((await card(player.session)).coverUrl!);
+it('serves only selected coming soon artwork on the games origin', async () => {
+  const { deps, player, card, read, gamesOrigin } = await fixture('coming_soon');
+  const url = (await card(player.session)).coverUrl!;
+  expect(url.startsWith(`${gamesOrigin}/m/`)).toBe(true);
+  const image = await read(url);
   expect(image.status).toBe(200);
   expect(image.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+  expect((await read(url.replace('thumbnail.png', 'trailer-landscape.mp4'))).status).toBe(404);
+  deps.db.update(schema.games).set({ delistedAt: new Date().toISOString() }).where(eq(schema.games.id, ids.game)).run();
+  expect((await read(url)).status).toBe(404);
 });
 
 it('moves a card cover off the proxy too', async () => {
@@ -218,4 +242,5 @@ it('moves a card cover off the proxy too', async () => {
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toBe('image/png');
   expect(await response.text()).toBe('card image');
+  expect((await read(coverUrl!.replace('thumbnail.png', 'trailer-landscape.mp4'))).status).toBe(404);
 });
