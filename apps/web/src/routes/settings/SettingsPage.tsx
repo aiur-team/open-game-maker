@@ -2,7 +2,7 @@ import { useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { StudioPageHeader } from '../../app/StudioChrome';
 import { Icon } from '../../components/Icon';
-import { GlassOrb } from '../../components/glass';
+import { GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { useControllerNavigation } from '../../lib/input/controller-navigation';
 import kit from '../glass-kit.module.css';
 import './settings.css';
@@ -39,12 +39,12 @@ export function SettingsPage({
       {alignWithMenu ? (
         <StudioPageHeader title={title} onBack={goBack} />
       ) : (
-        <header className="settings-glass-header">
+        <GlassPinnedNav className="settings-glass-header">
           <GlassOrb size="sm" aria-label="Back" onClick={goBack}>
             <Icon name="caretLeft" />
           </GlassOrb>
           <h1>{title}</h1>
-        </header>
+        </GlassPinnedNav>
       )}
       <div className="settings-glass-content">{children}</div>
     </div>

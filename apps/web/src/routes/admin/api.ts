@@ -79,7 +79,7 @@ export function useAdminMe(enabled = true) {
     retry: (count, error) => !(error instanceof ApiError && [401, 403].includes(error.status)) && count < 1,
     enabled: enabled && Boolean(userId),
     refetchOnMount: 'always',
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   useEffect(() => {
     if (!enabled || !userId) return;

@@ -87,6 +87,7 @@ describe('GET /api/v1/notifications/stream', () => {
       ok: true,
     });
 
+    expect(await readChunk(reader)).toMatch(/^retry: 30000\nid: since:\S+\nevent: cursor\n/);
     const frame = await readChunk(reader);
     expect(frame).toMatch(/^id: n_/);
     expect(frame).toContain('\nevent: build.done\n');
@@ -129,5 +130,54 @@ describe('GET /api/v1/notifications/stream', () => {
     const sameMillisecondReplay = await readUntil(sameMillisecondReader, (text) => text.includes(third.id));
     expect(sameMillisecondReplay).not.toContain(second.id);
     await sameMillisecondReader.cancel();
+  });
+
+  it('marks a fresh stream with the newest id and replays from the query after it', async () => {
+    const { app, deps } = await setup();
+    const insert = (title: string, second: number) =>
+      insertNotification(
+        deps.sqlite,
+        { userId: user.userId, kind: 'build.done', title, body: title },
+        { now: new Date(Date.UTC(2026, 10, 1, 12, 0, second)) },
+      );
+    const seen = insert('seen', 0);
+
+    const fresh = await app.request('/api/v1/notifications/stream', { headers: { 'x-test-user': 'one' } });
+    const reader = fresh.body!.getReader();
+    expect(await readChunk(reader)).toBe(`retry: 30000\nid: ${seen.id}\nevent: cursor\ndata: ${seen.id}\n\n`);
+    await reader.cancel();
+
+    const missed = insert('missed', 1);
+    const resumed = await app.request(`/api/v1/notifications/stream?lastEventId=${seen.id}`, {
+      headers: { 'x-test-user': 'one' },
+    });
+    const resumedReader = resumed.body!.getReader();
+    const replay = await readUntil(resumedReader, (text) => text.includes(missed.id));
+    expect(replay).not.toContain(seen.id);
+    await resumedReader.cancel();
+  });
+});
+
+describe('a notification stream with nothing to replay yet', () => {
+  it('gives a user with no notifications a cursor that replays what arrives later', async () => {
+    const { app, deps } = await setup();
+    const headers = { 'x-test-user': 'one' };
+    const first = await app.request('/api/v1/notifications/stream', { headers });
+    const reader = first.body!.getReader();
+    const cursor = /data: (since:\S+)/.exec(await readChunk(reader))![1]!;
+    await reader.cancel();
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const missed = insertNotification(deps.sqlite, {
+      userId: user.userId,
+      kind: 'build.done',
+      title: 'Ready',
+      body: 'Ready',
+      url: '/games',
+    });
+    const resumed = await app.request(`/api/v1/notifications/stream?lastEventId=${cursor}`, { headers });
+    const replay = resumed.body!.getReader();
+    expect(await readUntil(replay, (text) => text.includes(missed.id))).toContain(missed.id);
+    await replay.cancel();
   });
 });

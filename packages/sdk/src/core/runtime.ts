@@ -30,7 +30,8 @@ export interface Runtime<D, S> {
   /** Called once per drawn frame; `alpha` (0 to 1) is how far the clock is into the next fixed step. */
   onFrame(callback: FrameListener): () => void;
   onStep(callback: StepListener): () => void;
-  onHostInputConsumed(listener: (frames: ActionFrame[], tick: number, applied: boolean) => void): () => void;
+  /** Opt into replay and test inputs without forwarding them to live-only input observers. */
+  onHostInputConsumed(listener: HostInputListener, options?: { includeInjected?: boolean }): () => void;
   onNet(callback: (type: string, payload: unknown) => void): () => void;
   attachInput(options: RuntimeInputOptions): InputMerger;
   setRenderInfoProvider(provider: () => RenderInfo): void;
@@ -44,6 +45,7 @@ export type RuntimeInputOptions = Omit<InputMergerOptions, 'bridge' | 'localPlay
 };
 
 type ActionRelease = { source: ActionFrame['source']; value: ActionValue };
+type HostInputListener = (frames: ActionFrame[], tick: number, applied: boolean) => void;
 
 const zeroRenderInfo = (): RenderInfo => ({
   calls: 0,
@@ -62,7 +64,8 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private currentMode: GameMode;
   private readonly frameListeners = new Set<FrameListener>();
   private readonly stepListeners = new Set<StepListener>();
-  private readonly hostInputListeners = new Set<(frames: ActionFrame[], tick: number, applied: boolean) => void>();
+  private readonly hostInputListeners = new Set<HostInputListener>();
+  private readonly injectedInputListeners = new Set<HostInputListener>();
   private readonly netListeners = new Set<(type: string, payload: unknown) => void>();
   private readonly cleanupCallbacks = new Set<() => void>();
   private renderInfoProvider: () => RenderInfo = zeroRenderInfo;
@@ -109,17 +112,17 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       }),
     );
     this.clock.onStep((_dt, frames) => {
-      if (this.inputMerger && !this.replayingInput) {
-        const hostFrames = this.pendingHostFrames.splice(0);
-        for (const listener of this.hostInputListeners) listener(hostFrames, this.clock.tick, true);
+      const hostFrames = this.replayingInput ? undefined : this.pendingHostFrames.splice(0);
+      if (hostFrames) for (const listener of this.hostInputListeners) listener(hostFrames, this.clock.tick, true);
+      const merger = this.replayingInput ? undefined : this.inputMerger;
+      const injected = merger ? frames.filter((frame) => merger.acceptsInjectedFrame(frame)) : frames;
+      if (injected.length)
+        for (const listener of this.injectedInputListeners) listener([...injected], this.clock.tick, true);
+      if (this.inputMerger && hostFrames) {
         for (const frame of hostFrames) this.inputMerger.acceptHostFrame(frame);
         for (const frame of frames.splice(0)) this.inputMerger.inject(frame);
         frames.push(...this.inputMerger.sample(this.clock.tick));
-      } else if (!this.replayingInput) {
-        const hostFrames = this.pendingHostFrames.splice(0);
-        for (const listener of this.hostInputListeners) listener(hostFrames, this.clock.tick, true);
-        frames.push(...hostFrames);
-      }
+      } else if (hostFrames) frames.push(...hostFrames);
       if (!this.replayingInput && this.pendingLocalReleases.size) {
         const releases: ActionFrame[] = [];
         for (const release of this.pendingLocalReleases.values()) {
@@ -172,9 +175,13 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     return () => this.stepListeners.delete(callback);
   }
 
-  onHostInputConsumed(listener: (frames: ActionFrame[], tick: number, applied: boolean) => void): () => void {
+  onHostInputConsumed(listener: HostInputListener, options?: { includeInjected?: boolean }): () => void {
     this.hostInputListeners.add(listener);
-    return () => this.hostInputListeners.delete(listener);
+    if (options?.includeInjected) this.injectedInputListeners.add(listener);
+    return () => {
+      this.hostInputListeners.delete(listener);
+      this.injectedInputListeners.delete(listener);
+    };
   }
 
   onNet(callback: (type: string, payload: unknown) => void): () => void {
@@ -212,6 +219,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   }
 
   setLocalInputHeld(held: boolean, allPlayers = false): void {
+    const wasHeld = this.localInputHeld !== undefined;
     const resetAllPlayers = allPlayers || this.localInputHeld === 'all';
     this.localInputHeld = held ? (allPlayers ? 'all' : 'seat') : undefined;
     this.releaseTrackedActions ||= held && allPlayers && this.localActionReleases.size > 0;
@@ -223,7 +231,8 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
         this.pendingHostFrames.splice(i, 1);
       }
     }
-    if (discarded.length) for (const listener of this.hostInputListeners) listener(discarded, this.clock.tick, false);
+    if (discarded.length || (held && !wasHeld))
+      for (const listener of this.hostInputListeners) listener(discarded, this.clock.tick, false);
     this.inputMerger?.setLocalInputHeld(held, allPlayers);
   }
 
@@ -420,7 +429,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     attempt(() => this.inputMerger?.dispose());
     this.inputMerger = undefined;
     this.hostInputListeners.clear();
-    this.hostInputListeners.clear();
+    this.injectedInputListeners.clear();
     this.pendingHostFrames.length = 0;
     attempt(() => this.netController?.dispose());
     this.netController = undefined;

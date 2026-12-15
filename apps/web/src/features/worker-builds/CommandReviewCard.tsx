@@ -132,7 +132,7 @@ export function CommandReviewCard({
     queryKey: ['core-review-state', commandSource(command), command.ticket],
     enabled: saved && statePath !== undefined,
     queryFn: () => api<{ state: string }>(statePath!),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const send = async (

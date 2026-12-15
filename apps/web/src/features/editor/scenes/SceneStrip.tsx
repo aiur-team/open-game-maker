@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Icon } from '../../../components/Icon';
+import { awakeTimeout } from '../../../lib/awake';
 import { GlassOrb, GlassPane } from '../../../components/glass';
 import { ApiError } from '../../../lib/api/client';
 import { pushToast } from '../../../lib/notify/slice';
@@ -84,7 +85,7 @@ export function SceneStrip({
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let current = true;
-    let retry: ReturnType<typeof setTimeout> | undefined;
+    let retry: (() => void) | undefined;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let request: AbortController | undefined;
     setCreating(false);
@@ -101,7 +102,7 @@ export function SceneStrip({
             setScenes(loaded ?? []);
             setUnavailable(loaded === undefined);
             setLoading(false);
-            if (loaded === undefined) retry = setTimeout(refresh, 5_000);
+            if (loaded === undefined) retry = awakeTimeout(refresh, 5_000);
           }
         })
         .finally(() => {
@@ -112,7 +113,7 @@ export function SceneStrip({
     refresh();
     return () => {
       current = false;
-      if (retry !== undefined) clearTimeout(retry);
+      retry?.();
       if (timeout !== undefined) clearTimeout(timeout);
       request?.abort();
       createRequest.current?.abort();

@@ -91,6 +91,9 @@
   position: relative;
 }
 .settings-glass > .settings-glass-header {
+  position: sticky;
+  top: var(--safe-t, 0px);
+  z-index: 5;
   display: grid;
   grid-template-columns: 48px 1fr 48px;
   padding-bottom: 0;

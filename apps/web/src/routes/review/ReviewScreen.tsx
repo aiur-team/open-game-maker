@@ -22,7 +22,7 @@ import { ReviewDeck } from '../../features/commands-inbox/ReviewDeck';
 import { ReportReview, type ReportVerdict } from '../../features/commands-inbox/ReportReview';
 import { ReviewRows } from '../../features/commands-inbox/ReviewRows';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { useMyJobs } from '../../features/build-chat/jobs';
 import { reviewTitle } from './title';
 import { PreviewReviews, usePreviews } from './PreviewReviews';
@@ -86,7 +86,7 @@ function ReviewFrame({ head, children }: { head?: ReactNode; children?: ReactNod
   return (
     <div className="review-screen">
       <GlowBackdrop presentation={head ? 'studio' : 'canvas'} />
-      {head && <header className="review-screen-head">{head}</header>}
+      {head && <GlassPinnedNav className="review-screen-head">{head}</GlassPinnedNav>}
       {children}
     </div>
   );

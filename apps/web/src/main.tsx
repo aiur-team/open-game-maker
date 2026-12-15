@@ -13,15 +13,18 @@ import { flushQueue, installErrorCapture } from './features/bug-report';
 import { installTextScale } from './features/settings/text-scale';
 import { installTheme } from './features/settings/theme';
 import { installTelemetry } from './features/telemetry/telemetry';
+import { watchAwake } from './lib/awake';
 import { initFocus, startGamepadPoller } from './lib/input';
 import { watchPlayDocument } from './routes/game/play-document';
 import './tokens.css';
 import './app/chrome.css';
+import './app/pinned-chrome.css';
 import './app/reviews.css';
 
 applyHashRedirect();
 installTextScale();
 installTheme();
+watchAwake();
 
 const router = createAppRouter();
 watchPlayDocument(router, new URL(window.location.href), () => window.location.reload());

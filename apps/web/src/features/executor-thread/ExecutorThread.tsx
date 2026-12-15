@@ -2,7 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { MAX_EXECUTOR_THREAD_ATTACHMENTS, type ChatAttachment, type CreatorCommand } from '@ogm/contracts/browser';
 
-import { GlassChatMessage, GlassDialog, GlassOrb, GlassPane, GlassPictureChoice } from '../../components/glass';
+import {
+  GlassChatMessage,
+  GlassDialog,
+  GlassOrb,
+  GlassPane,
+  GlassPictureChoice,
+  GlassPinnedNav,
+} from '../../components/glass';
 import { Conversation } from '../build-chat/Conversation';
 import { executorAssetDraftKey } from '../build-chat/asset-draft';
 import { codedError } from '../build-chat/composer-errors';
@@ -171,6 +178,11 @@ export function ExecutorThread({
       title={title}
       className="conversation-dialog executor-thread"
       onClose={closeThread}
+      renderHeading={(heading, id) => (
+        <GlassPinnedNav className="conversation-dialog-head">
+          <h2 id={id}>{heading}</h2>
+        </GlassPinnedNav>
+      )}
     >
       <GlassOrb className="conversation-dialog-close" size="sm" aria-label="Close" onClick={closeThread}>
         <Icon name="close" />

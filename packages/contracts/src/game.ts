@@ -9,7 +9,8 @@ import {
   scenarioNameSchema,
   wasmRuntimeSchema,
 } from './game-manifest-fields.js';
-import { controlSetSchema, MAX_PLAYERS, touchIconSchema, viewIdSchema } from './input.js';
+import { MAX_PLAYERS, viewIdSchema } from './input.js';
+import { gameInputSchema } from './game-input.js';
 import { netManifestSchema } from './net.js';
 import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
@@ -127,19 +128,7 @@ export const gameManifestSchema = z.looseObject({
     .optional(),
   /** Opt in only when every source of game randomness uses the host seeded RNG. */
   deterministic: z.literal(true).optional(),
-  inputs: z.looseObject({
-    actions: z.record(z.string().min(1).max(32), z.enum(['button', 'axis', 'stick'])),
-    /** Self-drawn controller overlays are forbidden. */
-    touch: z.never().optional(),
-    /** Named screen or context control sets, selected through host.controls. */
-    controls: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u), controlSetSchema).optional(),
-    /** The icon each host touch button shows; an undeclared button gets one picked from its action's name. */
-    icons: z.record(z.string().min(1).max(32), touchIconSchema).optional(),
-    /** Gameplay touch buttons grouped at the left and right edges, in display order. */
-    touchGroups: z
-      .object({ left: z.array(z.string().min(1).max(32)).max(2), right: z.array(z.string().min(1).max(32)).max(2) })
-      .optional(),
-  }),
+  inputs: gameInputSchema,
   presentation: z.looseObject({
     orientation: z.enum(['landscape', 'portrait', 'any']),
     minLogical: z.looseObject({ w: z.number().positive(), h: z.number().positive() }),

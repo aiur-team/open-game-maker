@@ -50,6 +50,8 @@ export const actionFrameSchema = z.looseObject({
     .optional(),
   /** Release pending input when the host changes or hides a control set. */
   cancelPending: z.boolean().optional(),
+  /** The named action carrying relative mouse motion for this input sample. */
+  relativeLook: z.string().min(1).max(32).optional(),
   actions: z
     .record(z.string().min(1).max(32), actionValueSchema)
     .refine((actions) => Object.keys(actions).length <= MAX_ACTIONS_PER_FRAME, {
@@ -76,6 +78,64 @@ export type RigInputMapping = z.infer<typeof rigInputMappingSchema>;
  */
 export const controlsLayoutSchema = z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u);
 export type ControlsLayout = z.infer<typeof controlsLayoutSchema>;
+
+export const POINTER_CONTROLS_CAPABILITY = 'host.pointerControls.v1';
+
+const pointerAction = z.string().min(1).max(32);
+export const pointerControlsSchema = z
+  .strictObject({
+    position: pointerAction,
+    primary: pointerAction,
+    secondary: pointerAction,
+    drag: pointerAction,
+    zoom: pointerAction,
+  })
+  .refine((pointer) => new Set(Object.values(pointer)).size === 5, 'Pointer action IDs must be distinct');
+export type PointerControls = z.infer<typeof pointerControlsSchema>;
+
+const pcPointerControlsSchema = z.strictObject({ walk: pointerAction, look: pointerAction });
+export type PcPointerControls = z.infer<typeof pcPointerControlsSchema>;
+
+const pointerActionKinds = {
+  position: 'stick',
+  primary: 'button',
+  secondary: 'button',
+  drag: 'button',
+  zoom: 'axis',
+} as const;
+const pointerActionFields = Object.keys(pointerActionKinds) as (keyof PointerControls)[];
+
+export function validatePointerControlActions(
+  inputs: {
+    actions: Record<string, string>;
+    controls?: Record<string, { pointer?: PointerControls; pc?: PcPointerControls }>;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  for (const [name, { pointer, pc }] of Object.entries(inputs.controls ?? {})) {
+    if (!pointer) continue;
+    for (const field of pointerActionFields) {
+      const expected = pointerActionKinds[field];
+      if (inputs.actions[pointer[field]] !== expected) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['controls', name, 'pointer', field],
+          message: `Pointer ${field} must name a declared ${expected} action`,
+        });
+      }
+    }
+    if (!pc) continue;
+    for (const field of ['walk', 'look'] as const) {
+      if (inputs.actions[pc[field]] !== 'stick') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['controls', name, 'pc', field],
+          message: `PC ${field} must name a declared stick action`,
+        });
+      }
+    }
+  }
+}
 
 /** The shared icons the host touch overlay draws on its buttons; a manifest maps button actions to them. */
 export const touchIconSchema = z.enum([
@@ -145,6 +205,11 @@ const controlButtonShape = {
 
 const controlSetShape = {
   layout: z.enum(['stick', 'two-stick', 'dpad', 'tap']),
+  /** A pointer set keeps the tap layout so hosts predating pointer support can still read it. */
+  kind: z.literal('pointer').optional(),
+  pointer: pointerControlsSchema.optional(),
+  /** Desktop pointer sets can use named walk and relative look actions. */
+  pc: pcPointerControlsSchema.optional(),
   stick: z.string().min(1).max(32).optional(),
   secondStick: z.string().min(1).max(32).optional(),
   /** `floating` (the default) re-centres the first stick under the thumb anywhere in its zone; `fixed` keeps it put. */
@@ -161,32 +226,61 @@ const controlSetShape = {
   secondStickTap: z.string().min(1).max(32).optional(),
 };
 
+function validatePointerSet(
+  set: { layout: string; kind?: 'pointer'; pointer?: PointerControls; pc?: PcPointerControls },
+  ctx: z.RefinementCtx,
+): void {
+  if ((set.kind === 'pointer') !== !!set.pointer) {
+    ctx.addIssue({ code: 'custom', path: ['pointer'], message: 'Pointer metadata and kind must be declared together' });
+  }
+  if (set.kind === 'pointer' && set.layout !== 'tap') {
+    ctx.addIssue({ code: 'custom', path: ['layout'], message: 'Pointer controls require the tap layout' });
+  }
+  if (set.pc) {
+    if (!set.pointer) ctx.addIssue({ code: 'custom', path: ['pc'], message: 'PC controls require a pointer set' });
+    else if (new Set([...Object.values(set.pointer), set.pc.walk, set.pc.look]).size !== 7)
+      ctx.addIssue({ code: 'custom', path: ['pc'], message: 'PC and cursor action IDs must be distinct' });
+  }
+}
+
 /**
  * A named set describes the controls the host presents on one game screen or context. Strict, so a build catches a
  * misspelt key; the host reads published manifests with `hostControlSetSchema`.
  */
-export const controlSetSchema = z.strictObject({
-  ...controlSetShape,
-  buttons: z.array(z.strictObject(controlButtonShape)).max(5),
-});
+export const controlSetSchema = z
+  .strictObject({
+    ...controlSetShape,
+    buttons: z.array(z.strictObject(controlButtonShape)).max(5),
+  })
+  .superRefine(validatePointerSet);
 export type ControlSet = z.infer<typeof controlSetSchema>;
+
+const hostControlKindSchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .transform((kind): 'pointer' | undefined => (kind === 'pointer' ? kind : undefined));
+hostControlKindSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
 
 /**
  * The host's read of a control set: keys it does not know (a game built on a newer core than the deployed web app)
  * pass through and are ignored, so the game plays with today's controls; known keys keep their types (core #2352).
  */
-export const hostControlSetSchema = z.looseObject({
-  ...controlSetShape,
-  buttons: z
-    .array(
-      z.looseObject({
-        ...controlButtonShape,
-        icon: hostTouchIconSchema,
-        position: hostButtonPositionSchema.optional(),
-      }),
-    )
-    .max(5),
-});
+export const hostControlSetSchema = z
+  .looseObject({
+    ...controlSetShape,
+    kind: hostControlKindSchema.optional(),
+    buttons: z
+      .array(
+        z.looseObject({
+          ...controlButtonShape,
+          icon: hostTouchIconSchema,
+          position: hostButtonPositionSchema.optional(),
+        }),
+      )
+      .max(5),
+  })
+  .superRefine(validatePointerSet);
 export type HostControlSet = z.infer<typeof hostControlSetSchema>;
 
 const knownSetKeys = new Set([...Object.keys(controlSetShape), 'buttons']);

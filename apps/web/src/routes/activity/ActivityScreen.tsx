@@ -7,7 +7,14 @@ import type { TicketDetailView } from '../../features/worker-builds/TicketDetail
 import type { Round } from '../review/RoundReviews';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassEmptyState, GlassOrb, GlassPane, GlassSegmented, GlassSelect } from '../../components/glass';
+import {
+  GlassButton,
+  GlassEmptyState,
+  GlassOrb,
+  GlassPinnedNav,
+  GlassSegmented,
+  GlassSelect,
+} from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { isTerminal } from '../../features/build-chat/jobs';
 import { openConversation } from '../../features/build-chat/conversation';
@@ -20,6 +27,7 @@ import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
 import { activityTime, activityWithPlan } from './activity-order';
+import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
 import './activity.css';
@@ -109,7 +117,7 @@ export function ActivityScreen() {
         ),
       refetchInterval: (query: Query<TicketDetailView>) =>
         query.state.status === 'error' || query.state.data?.running || query.state.data?.mediaPending
-          ? 15_000
+          ? 30_000
           : 300_000,
       retry: false,
     })),
@@ -315,7 +323,7 @@ export function ActivityScreen() {
   return (
     <div className="activity-screen" data-view={view} onKeyDown={activateGlassOnEnter}>
       <GlowBackdrop presentation="canvas" />
-      <header className="activity-header">
+      <GlassPinnedNav className="activity-header">
         <GlassOrb
           aria-label="Back"
           onClick={() =>
@@ -359,7 +367,7 @@ export function ActivityScreen() {
             />
           </div>
         )}
-      </header>
+      </GlassPinnedNav>
       {creatorId && (
         <div className="activity-content">
           {loading && <p role="status">Loading activity…</p>}
@@ -469,15 +477,3 @@ const jobStatus = (job: MemberJob) =>
       : jobBucket(job) === 'next'
         ? 'Queued'
         : 'Working';
-
-function ActivityError({ text, onRetry }: { text: string; onRetry(): void }) {
-  return (
-    <GlassPane className="activity-error" role="alert">
-      <Icon name="bug" />
-      <span>{text}</span>
-      <GlassOrb size="sm" aria-label="Retry" onClick={onRetry}>
-        <Icon name="replay" />
-      </GlassOrb>
-    </GlassPane>
-  );
-}

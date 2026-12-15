@@ -51,6 +51,7 @@ export function startExecutorVoiceSession(
     read(useThreadStore.getState());
   };
   const unsubscribe = useThreadStore.subscribe(read);
+  useThreadStore.setState({ voice: true });
   return {
     point,
     delivered(frame) {
@@ -86,6 +87,7 @@ export function startExecutorVoiceSession(
       if (closed) return;
       closed = true;
       unsubscribe();
+      useThreadStore.setState({ voice: false });
       cancelSpeech(owner);
       onClose();
     },

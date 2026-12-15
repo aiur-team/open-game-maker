@@ -158,6 +158,21 @@
   height: 160px;
   max-width: 360px;
 }
+
+.ui-demo-nav-scroll {
+  height: 160px;
+  overflow-y: auto;
+}
+
+.ui-demo-pinned-nav {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px;
+}
 .ui-demo-asset-browser {
   height: 384px;
 }
