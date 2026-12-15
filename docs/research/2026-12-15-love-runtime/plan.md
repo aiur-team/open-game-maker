@@ -60,7 +60,7 @@ shim-mgba ── uses LV5 helpers now; becomes a prebuilt-profile preset in #269
 - **Input.** Host actions become synthetic DOM key events on a private element (shared key-edge helper, LV5), with
   physical pads masked and Safari's keypad-code arrows normalised. The game's own on-screen stick is hidden by an
   adapter hook; its tap UI, pinch and drag stay (`docs/reference/external-game-adapter.md`).
-- **Assets.** The game's files stay in its repo: `ogm/source.json` pins every file under `game/` by sha256, stage
+- **Assets.** Per the narrowed rule (REQ-10: small game-owned assets may live in any game's repo; the asset library stays on the host), the game's files stay in its repo: `ogm/source.json` pins every file under `game/` by sha256, stage
   zips them into `game.love`, and `assets.lock.json` records them as `vendored` with licence and provenance
   (REQ-10). The love.js runtime (about 5 MB, identical for every LÖVE game) is a pinned core input, staged once.
 
@@ -76,11 +76,11 @@ complexity scale in `build-order`. Uncertainty is ±40% until LV6's first-hour c
 
 | Group | Tickets | Agent-days |
 |---|---|---|
-| Asset policy and template | LV1, LV2, LV10 | 4.0 |
+| Asset rule (all games) and template | LV1, LV2, LV10 | 5.5 |
 | Emscripten family revival and shared helpers (Loki benefits) | LV3, LV4, LV5 | 4.0 |
 | Prebuilt profile, LÖVE preset, fixture, text entry | LV6, LV7, LV8, LV9 | 9.5 |
 | Game adapter, tests, private draft, upstream PR | PM1–PM6 | 7.0 |
-| **Total** |  | **24.5** |
+| **Total** |  | **26** |
 
 Critical path: LV3 → LV4 → LV6 → LV7 → PM1 → PM2 → PM4 → PM5 = 14 agent-days, so about **3 calendar weeks** with two or
 three agents in parallel, **if #2698 lands in that window** (it is already queued at priority 1 for Loki). Not counted:

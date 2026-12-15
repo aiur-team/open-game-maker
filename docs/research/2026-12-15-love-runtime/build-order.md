@@ -8,8 +8,8 @@ ticket has owner files and acceptance.
 
 | ID | Title | Repo | Cx | Agent-days | Depends on |
 |---|---|---|---|---|---|
-| [LV1](tickets/LV1.md) | Decide: external games keep upstream asset bytes in their repo | core | 1 | 0.5 | — |
-| [LV2](tickets/LV2.md) | Vendored upstream assets in standalone repos | core | 2 | 1.5 | LV1 |
+| [LV1](tickets/LV1.md) | Record the narrowed asset rule: small game-owned assets may live in the game repo | core | 1 | 1.0 | — |
+| [LV2](tickets/LV2.md) | Vendored game-owned assets in game repos | core | 2 | 2.5 | LV1 |
 | [LV3](tickets/LV3.md) | Revive the Emscripten shim (#2703) on current main | core | 2 | 1.0 | — |
 | [LV4](tickets/LV4.md) | One adapter glue from ShimAdapterV1 to bootExternalGame | core | 2 | 1.0 | LV3 |
 | [LV5](tickets/LV5.md) | Shared web-runtime helpers extracted from shim-mgba and shim-jsloop | core | 3 | 2.0 | — |
@@ -25,7 +25,7 @@ ticket has owner files and acceptance.
 | **PM5** | **Capstone: private draft live, cloud save on two devices, iPhone QA** | game (private) | 3 | 2.0 | PM4, LV9, **#2698** |
 | PM6 | Upstream PR to the original repo | game (private) | 1 | 0.5 | PM5 |
 
-Total **24.5 agent-days** (±40%), excluding #2698 (already queued for Loki) and Kevin's device QA.
+Total **26 agent-days** (±40%), excluding #2698 (already queued for Loki) and Kevin's device QA.
 
 ## Waves
 
@@ -57,7 +57,8 @@ LV2 and LV10 both edit `packages/game-repo-template/src/repo.ts` and are ordered
 | LV5 | shim-mgba's first-frame, viewport and glue-patch code becomes the shared implementation (no Loki change; same exports) |
 | LV4 | the glue Loki's mGBA adapter needs when #2699 moves it onto `bootExternalGame` |
 | LV6 | the prebuilt profile EmulatorJS/mGBA fits (classic glue, stage patches, IDBFS→MEMFS, pause handle); proposed `suggested_after` for #2699 (OQ-2) |
-| LV2, LV10 | the vendored/overlay rules for any external repo that keeps its own files |
+| LV1, LV2 | the narrowed asset rule for every game: small generated or upstream assets can live in the repo; the asset library stays on the host |
+| LV10 | the overlay layout for any external repo that keeps its own files |
 | #2698 | shared blocker: both Loki's move and PM5 need standalone publish |
 
 ## Discovery policy

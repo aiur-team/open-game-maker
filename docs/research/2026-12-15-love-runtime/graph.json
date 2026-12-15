@@ -30,10 +30,10 @@
   "tickets": [
     {
       "id": "LV1",
-      "title": "Decide: external games keep upstream asset bytes in their repo",
+      "title": "Record the narrowed asset rule: small game-owned assets may live in the game repo",
       "lane": "assets",
       "complexity": 1,
-      "estimate_agent_days": 0.5,
+      "estimate_agent_days": 1.0,
       "depends_on": [],
       "serializes_with": [],
       "suggested_after": [],
@@ -46,10 +46,10 @@
     },
     {
       "id": "LV2",
-      "title": "Vendored upstream assets in standalone repos",
+      "title": "Vendored game-owned assets in game repos",
       "lane": "assets",
       "complexity": 2,
-      "estimate_agent_days": 1.5,
+      "estimate_agent_days": 2.5,
       "depends_on": [
         "LV1"
       ],
