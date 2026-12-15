@@ -1,5 +1,12 @@
 # Design parity: tickets to correct, close and file
 
+**Applied 2026-12-14.** Design lines fixed on the 23 open tickets (#2948, #2966 and #2968 had closed). Acceptance
+replaced on #2971, #2969, #2934, #2158, #2844 and #2933; #2968 had closed, so its additions are follow-up #3051.
+#2977 closed (matches); #2929 left open (background matches, pack rows unproven). #2539 → follow-up #3050 (base
+Resources board added to #2158); #2582 → follow-up #3038 (D2). Drafts: D1 #3037, D2 #3038, D3 #3039, D4 #3040,
+D5 #3041, D6 #3042, D7 #3043, D8 #3044, D9 #3045, D10 #3046, D11 #3047, D12 #3048, D13 #3049. All filed held
+(hold:pr-freeze, no agent:todo).
+
 Canvas "OGM app: full UX" (2ekq1AipAUJgJveNDJxRRr, local mirror re-exported 2026-12-12) against the tailnet preview
 (https://applekid.tailee0e71.ts.net:8444, build bf7a60378, 2 commits behind origin/main 19fcc077c), captured 2026-12-14
 at 390x844 DSF 2 as the QA maker (owner of "QA Review" only; player on Goblin Cellar and Blobs; not admin). Per-board

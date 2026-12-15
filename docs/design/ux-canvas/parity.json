@@ -10,12 +10,10 @@
   ],
   "covering_tickets": [
    2966,
-   2933
+   2933,
+   3037
   ],
-  "uncovered": [
-   "Game settings as a bottom-sheet card list with status sublines (design AccessEntry) instead of the inline 2x2 tile grid",
-   "Download row in game settings"
-  ],
+  "uncovered": [],
   "note": "gaps.md recorded pick 'prod' (#2041 approved settings design), but the r7 canvas changed AccessEntry to card lists plus Download; the two conflict and need Kevin's call. Captured on QA Review (QA account owns only that game)."
  },
  "ExportMorePlayer": {
@@ -25,11 +23,10 @@
    "Player's opened game card has no settings cog at all, so there is no player settings sheet and no Download row"
   ],
   "covering_tickets": [
-   2933
+   2933,
+   3037
   ],
-  "uncovered": [
-   "Player settings cog with a Download row (or confirm it is dropped now that #2933 replaced the native handheld export)"
-  ],
+  "uncovered": [],
   "note": "Handheld export tickets (#2664 etc.) were closed as superseded by #2933 on 12-14; the design still shows a Download row."
  },
  "Versions": {
@@ -110,10 +107,10 @@
    "Prod has a 16th option 'Tabletop' (design 15 options)",
    "Otherwise matches: tile grid, Pick up to 3 dots, Skip and arrow"
   ],
-  "covering_tickets": [],
-  "uncovered": [
-   "New Game steps: drop the GM logo and menu orb from the header so Back sits level with the title (as #2934 asks for the sound step)"
+  "covering_tickets": [
+   2934
   ],
+  "uncovered": [],
   "note": "#2580 closed (merged). Tabletop may be newer than the board; flag for the canvas."
  },
  "NgVibe": {
@@ -133,10 +130,10 @@
    "Prod tiles show a line icon on an empty card; design shows each family's art thumbnail with a pack count badge",
    "Prod has no 'AI-generated' toggle row above Skip/Next"
   ],
-  "covering_tickets": [],
-  "uncovered": [
-   "New Game Look step: family art thumbnails on each tile and the AI-generated toggle (design NgLook)"
+  "covering_tickets": [
+   3042
   ],
+  "uncovered": [],
   "note": "#2580 (closed) claimed New Game parity; the art may be missing because of catalogue thumbnails under load. Recheck when the host is idle before filing."
  },
  "NgWorld": {
@@ -168,11 +165,10 @@
    "No 'Sign-in' section listing passkeys (with Add) and email link anywhere in prod"
   ],
   "covering_tickets": [
-   2948
+   2948,
+   3041
   ],
-  "uncovered": [
-   "Sign-in methods section (passkeys with Add, email link) in the account area (design Account)"
-  ],
+  "uncovered": [],
   "note": "gaps.md marked Account shipped-matches via SettingsAccount.tsx; the role/view-as half is in /settings, but the board's own screen and sign-in methods are not. #2948 is about passkeys on the preview, not this section."
  },
  "Join": {
@@ -225,12 +221,11 @@
    "Prod showed 'Generating logos...' and in an earlier probe 'Logos couldn't be generated' with Retry: no logo was produced for the QA account during this pass"
   ],
   "covering_tickets": [
-   2590
+   2590,
+   3049,
+   2934
   ],
-  "uncovered": [
-   "New Game logo step: GM logo and menu orb removed from the header (same header rule as #2934)",
-   "Logo generation failed for the QA account on the preview (Logos couldn't be generated): check the image path from the preview"
-  ],
+  "uncovered": [],
   "note": "#2590 closed (merged). The failed generation may be a QA-account budget or broker limit; verify before filing."
  },
  "NewGameChat": {
@@ -366,7 +361,9 @@
   "differences": [
    "QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared"
   ],
-  "covering_tickets": [],
+  "covering_tickets": [
+   3050
+  ],
   "uncovered": [],
   "note": "Admin-only: needs an admin session; the only internal QA sign-in is the non-admin QA maker (#2953). Code: routes/admin has the route for this board (#2583 and #2621 closed with merged PRs). Prod capture shows the redirect to the games list."
  },
@@ -408,9 +405,7 @@
    2966,
    2975
   ],
-  "uncovered": [
-   "Maker in-game menu: an Edit (pencil) orb in the orb row (design PauseMenu); verify on a running game the QA maker can edit"
-  ],
+  "uncovered": [],
   "note": "Not fully reachable. Compare PauseMenuPlayer for the running-game menu. On Goblin Cellar the pre-boot menu is titled with the game name, so the 'Menu' title shows only until the game's manifest loads (also seen briefly on Goblin Cellar); QA Review never loads one."
  },
  "PauseMenuPlayer": {
@@ -437,11 +432,10 @@
   ],
   "covering_tickets": [
    2395,
-   2521
+   2521,
+   3048
   ],
-  "uncovered": [
-   "Play view: a visible resting stick (glass pad) instead of an invisible floating zone, as the board draws it; or record on the canvas that sticks float and stay hidden until touched"
-  ],
+  "uncovered": [],
   "note": "Gameplay reached after ~45 s at load ~60 (a first capture after 9 s was black: #2993). gaps.md marked PlayView shipped-matches from the host overlay; the visible-stick difference is new from this capture. #2395 covers heart/flame mid-left/right buttons."
  },
  "BugReport": {
@@ -454,11 +448,10 @@
    "No errors chip (Goblin Cellar had no errors, so this may be state)"
   ],
   "covering_tickets": [
-   1802
+   1802,
+   3038
   ],
-  "uncovered": [
-   "Report a bug: voice-first input (record button, waveform, keyboard toggle, spoken words as a bubble with live status) and the -5 s / -10 s screenshots (design BugReport, signed off 'Canvas')"
-  ],
+  "uncovered": [],
   "note": "Before the game is ready, Report a bug opens a different, smaller 'File a bug' panel inside the app menu (captured in the first run). The running-game sheet is close to the board."
  },
  "ReportReviewList": {
@@ -470,7 +463,8 @@
   ],
   "covering_tickets": [
    2968,
-   1426
+   1426,
+   3051
   ],
   "uncovered": [],
   "note": "Data-limited: QA Review has no open bug reports. The empty state itself differs: design has no empty state; prod's copy reads like an error."
@@ -503,11 +497,10 @@
   ],
   "covering_tickets": [
    2616,
-   2489
+   2489,
+   3040
   ],
-  "uncovered": [
-   "Settings: Sound section (Music, Effects), Voice section (Talk live with agents, Read replies aloud), S/M/L text size, Minerals/Gas bars on the Resources row, Credits row (design Settings)"
-  ],
+  "uncovered": [],
   "note": "Conflict: gaps.md recorded the pick 'prod layout' for Settings (#2041), but the board was redrawn in the held pass (#2616) and wave 3 sign-off. Kevin should confirm which wins before a worker builds it. #2583 (Settings parity) closed with PR merged."
  },
  "SettingsControls": {
@@ -518,11 +511,11 @@
    "Rest of the board repeats the Settings differences (Sound, Voice, S/M/L text, Minerals/Gas bars, Credits)"
   ],
   "covering_tickets": [
-   2933
+   2933,
+   3039,
+   3040
   ],
-  "uncovered": [
-   "On-screen controls Auto/Show/Hide in Settings (design SettingsControls), if still wanted now that #2640 was closed as superseded by #2933"
-  ],
+  "uncovered": [],
   "note": "#2640 closed 12-14 as superseded by #2933 (full web app on handhelds)."
  },
  "Resources": {
@@ -535,11 +528,10 @@
   ],
   "covering_tickets": [
    2158,
-   1429
+   1429,
+   3050
   ],
-  "uncovered": [
-   "Resources screen by context (game / all games / admin) with Working now cost cards and Previous work (design Resources, ResourcesGames, ResourcesAdmin)"
-  ],
+  "uncovered": [],
   "note": "#2539 (Resources by context) was closed 12-14 as 'replaced by Editor v2 (#2871)', which does not carry this screen: the closure looks wrong. #2158 (usage view, open) covers only part."
  },
  "ResourcesGames": {
@@ -549,11 +541,10 @@
    "Same prod screen as Resources: no all-games context, no per-game rows or work cards"
   ],
   "covering_tickets": [
-   2158
+   2158,
+   3050
   ],
-  "uncovered": [
-   "Resources: all-games context (design ResourcesGames)"
-  ],
+  "uncovered": [],
   "note": "Prod capture is the Resources one (same route, no context switch in prod). See Resources."
  },
  "ImportDrop": {
@@ -618,10 +609,10 @@
    "Design adds the version line, description, tag chips (Puzzle/Versus/Online), a wide green Play button and a gold Edit (pencil) button",
    "No Edit button in prod for the owner here (QA Review's setup failed, which may hide it)"
   ],
-  "covering_tickets": [],
-  "uncovered": [
-   "Opened game card: wide Play button, Edit button, version line, description and tag chips (design GamesOpen); recheck on a game with a description and tags before filing"
+  "covering_tickets": [
+   3044
   ],
+  "uncovered": [],
   "note": "gaps.md marked GamesOpen shipped-matches from GameDetail.tsx (Close, tags, Play, Edit, cog), so the missing parts may be data-driven: QA Review has no description, tags or build. Needs an owner capture on a real game."
  },
  "GamesOpenPlayer": {
@@ -632,11 +623,10 @@
    "Design: wide Play button, description, tag chips and a settings cog (with Download, see ExportMorePlayer)"
   ],
   "covering_tickets": [
-   2933
+   2933,
+   3044
   ],
-  "uncovered": [
-   "Player's opened card: wide Play button and description/tags (design GamesOpenPlayer), if Goblin Cellar has them set"
-  ],
+  "uncovered": [],
   "note": "Captured as a player on Goblin Cellar."
  },
  "ABAllowlist": {
@@ -649,11 +639,10 @@
    "Prod took over 100 s to answer the catalogue request (POST /api/catalog/browser, 101.5 s measured at host load ~60)"
   ],
   "covering_tickets": [
-   2538
+   2538,
+   3045
   ],
-  "uncovered": [
-   "Catalogue browser API takes ~100 s under host load: every asset-browser surface (allowlist, catalogue, New Game adjust/fonts/sound) sits on 'Loading assets...'"
-  ],
+  "uncovered": [],
   "note": "#2538 (one asset browser) closed with PR merged. Data-limited."
  },
  "Main": {
@@ -665,11 +654,10 @@
    "Prod title has no menu orb at top right; the board has one"
   ],
   "covering_tickets": [
-   2977
+   2977,
+   3047
   ],
-  "uncovered": [
-   "Title screen menu orb (top right) as on the board, or drop it from the board"
-  ],
+  "uncovered": [],
   "note": "The logo comes from InstanceLogo (/brand/logo.webp), an instance asset; the board's '2000' logo may simply be older art. Confirm with Kevin which logo is current before changing either side. #2977 is a canvas-side change (drop tinted Start) and needs no prod work: close once the canvas records Start = A."
  },
  "TitleSound": {
@@ -679,7 +667,9 @@
    "Same title as Main; the 'Tap for sound' pill did not render because the capture browser allowed autoplay (prod renders it when sound is blocked, TitleScreen.tsx)",
    "Same logo ('2000' banner) and menu-orb differences as Main"
   ],
-  "covering_tickets": [],
+  "covering_tickets": [
+   3047
+  ],
   "uncovered": [],
   "note": "Capture artifact for the pill; code shows it is built."
  },
@@ -940,11 +930,11 @@
    "The asset list took ~100 s to load"
   ],
   "covering_tickets": [
-   2538
+   2538,
+   3043,
+   2934
   ],
-  "uncovered": [
-   "New Game Adjust step: like/dislike under each set tile, licence badges, Sprites/Models/Animations tabs, dropdown filters, likes count bar with the Next arrow at the bottom, no GM logo (design NgAdjust)"
-  ],
+  "uncovered": [],
   "note": "gaps.md marked NgAdjust shipped-matches (AdjustStep.tsx), but prod now renders the one asset browser (#2538) here, which replaced the adjust layout. Needs Kevin's call: the asset-browser version or the board. #2580 (New Game parity) closed."
  },
  "NgFonts": {
@@ -956,11 +946,10 @@
    "Tiles carry a 'NoAI' badge where the board shows 'OFL'; some font names show raw braces ('{PixelFlag}', '{Weymouth Ribbon}')",
    "First run: 'Loading fonts...' never finished within 200 s at host load ~60"
   ],
-  "covering_tickets": [],
-  "uncovered": [
-   "Fonts step: font names shown with raw braces ('{PixelFlag}'); licence badge reads NoAI where the board shows OFL (check which is right)",
-   "Fonts step load time (3-4 min on the preview at load ~60), with the catalogue API slowness (draft D9)"
+  "covering_tickets": [
+   3045
   ],
+  "uncovered": [],
   "note": "Capture from the second, longer run. NgFonts prod capture = NgFontsPicked capture."
  },
  "NgSoundA": {
@@ -972,7 +961,8 @@
    "Skip button is more transparent in prod"
   ],
   "covering_tickets": [
-   2934
+   2934,
+   3045
   ],
   "uncovered": [],
   "note": "#2934 (open) covers the logo, Back position and Skip opacity."
@@ -986,7 +976,8 @@
    "The catalogue request took ~100 s"
   ],
   "covering_tickets": [
-   2844
+   2844,
+   3045
   ],
   "uncovered": [],
   "note": "#2844 (catalogue matches the approved design) is open; this level already matches."
@@ -1267,7 +1258,8 @@
    "Rest as Settings: no Sound or Voice sections, slider instead of S/M/L, no Minerals/Gas bars, no Credits; prod adds Role pills, View the app as, Light mode, Devices, Activity, Game files, Sign out"
   ],
   "covering_tickets": [
-   2616
+   2616,
+   3040
   ],
   "uncovered": [],
   "note": "The GitHub-off row itself is done (#2616 closed, PR #2728 merged); the remaining differences are Settings-wide (see Settings)."
@@ -1303,7 +1295,8 @@
    "As ReportReviewText: no data; the 'next decision' flow after an answer could not be exercised"
   ],
   "covering_tickets": [
-   2968
+   2968,
+   3051
   ],
   "uncovered": [],
   "note": "Prod capture reused from ReportReview."
@@ -1315,7 +1308,8 @@
    "As ReportReviewText: the Needs-info-sent state could not be exercised"
   ],
   "covering_tickets": [
-   2968
+   2968,
+   3051
   ],
   "uncovered": [],
   "note": "Prod capture reused from ReportReview."
@@ -1327,11 +1321,10 @@
    "No player-facing 'more details needed' notification screen found in prod (no route; QA has no reports)"
   ],
   "covering_tickets": [
-   2968
+   2968,
+   3051
   ],
-  "uncovered": [
-   "Player side of 'Needs info': the notification and reply screen asking the player for more details (design ReportNeedsInfoPlayer), unless #2968 is widened to cover it"
-  ],
+  "uncovered": [],
   "note": "#2968's body covers the owner's review card only."
  },
  "ReportNeedsInfoRetry": {
@@ -1341,11 +1334,10 @@
    "No player screen to retry opening the game from a needs-info notification"
   ],
   "covering_tickets": [
-   2968
+   2968,
+   3051
   ],
-  "uncovered": [
-   "Player 'retry opening the game' step from a needs-info notification (design ReportNeedsInfoRetry)"
-  ],
+  "uncovered": [],
   "note": ""
  },
  "TicketChat": {
@@ -1380,11 +1372,10 @@
    "Prod marks Steam Deck live; the board's ExportDevice still shows it as Soon (ExportDeck shows it live)"
   ],
   "covering_tickets": [
-   2933
+   2933,
+   3037
   ],
-  "uncovered": [
-   "Move Download from the in-game More to the game settings cog (owner and player), per Kevin 12-12 (design AccessEntry, ExportMorePlayer, GameMore)"
-  ],
+  "uncovered": [],
   "note": "The picker itself is done. The handheld tickets that would have moved it (#2664) were closed as superseded by #2933."
  },
  "ExportChecking": {
@@ -1518,10 +1509,11 @@
    "Accessibility and Invite are prod-only rows"
   ],
   "covering_tickets": [
-   2933
+   2933,
+   3037
   ],
   "uncovered": [
-   "In-game More: remove Download (it belongs to the game settings cog per Kevin 12-12), add a close X, plain icons; decide Accessibility and Invite on the canvas (design GameMore)"
+   "In-game More: add a close X and plain icons; decide Accessibility and Invite on the canvas (design GameMore); Download's move is #3037"
   ],
   "note": "Before the game is ready the More panel is the app menu family's (Activity, Share this moment, Join room, Settings, Minerals, Sign out, Invite, Catalogue), which also differs."
  },
@@ -1534,11 +1526,10 @@
   ],
   "covering_tickets": [
    2933,
-   2395
+   2395,
+   3039
   ],
-  "uncovered": [
-   "In-game Controls page: list the game's declared controls with glyphs, plus On-screen Auto/Show/Hide and button side (design GameControls)"
-  ],
+  "uncovered": [],
   "note": "#2640 (On-screen controls setting) closed 12-14 as superseded by #2933, which does not name this page."
  },
  "Saves": {
@@ -1583,10 +1574,10 @@
    "Prod has no rig toggle (person/skeleton pills) at the stage's top right",
    "Prod clip rows have no thumbnails; design rows show a pose thumbnail"
   ],
-  "covering_tickets": [],
-  "uncovered": [
-   "Catalogue animation detail: clip thumbnails in the list and the rig toggle on the stage (design CatAnim); low priority"
+  "covering_tickets": [
+   3046
   ],
+  "uncovered": [],
   "note": "Different asset than the board (KayKit rig vs Quaternius UAL)."
  },
  "CatAudio": {
@@ -1618,11 +1609,10 @@
    "The map image does not load in prod: the stage is empty, a broken-image alt text shows at top left and the card thumbnail is blank"
   ],
   "covering_tickets": [
-   2844
+   2844,
+   3046
   ],
-  "uncovered": [
-   "Catalogue map detail: the map image and its thumbnail fail to load (ProFantasy CC3 'Globe example')"
-  ],
+  "uncovered": [],
   "note": "#2844 lists 'no images load' for the catalogue; check whether maps are in its scope, else file."
  },
  "AgentChat": {
@@ -1734,7 +1724,8 @@
    "No art loads on the tiles; no like/dislike controls"
   ],
   "covering_tickets": [
-   2538
+   2538,
+   3043
   ],
   "uncovered": [],
   "note": "Same decision as NgAdjust (board vs one asset browser), see draft D7. Took several minutes to load at host load ~60."
@@ -1747,7 +1738,8 @@
    "Prod capture reused from NgAdjustPacks"
   ],
   "covering_tickets": [
-   2538
+   2538,
+   3043
   ],
   "uncovered": [],
   "note": "Same decision as NgAdjust (draft D7)."
@@ -1758,7 +1750,9 @@
   "differences": [
    "Same screen as NgFonts; the picked state (search 'medieval', a selected tile, preview in the picked font) was not exercised"
   ],
-  "covering_tickets": [],
+  "covering_tickets": [
+   3045
+  ],
   "uncovered": [],
   "note": "Picked state not captured."
  },
