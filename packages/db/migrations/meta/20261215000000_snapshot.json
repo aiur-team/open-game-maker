@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "14368f78-2b74-4574-8bfa-73167713ff6e",
-  "prevId": "2727c65c-f308-4437-9056-9dc78d910421",
+  "id": "89ac397b-5092-4bde-8374-96de5dd01397",
+  "prevId": "7c4ddbe3-0c33-4cdc-85fe-cdf45fefb850",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -460,6 +460,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "test": {
+          "name": "test",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {
@@ -5602,13 +5610,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "release_notes_json": {
-          "name": "release_notes_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "job_id": {
           "name": "job_id",
           "type": "text",
@@ -5769,27 +5770,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "impact": {
-          "name": "impact",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "text": {
@@ -5974,40 +5954,6 @@
         }
       }
     },
-    "release_changelog_backfills": {
-      "name": "release_changelog_backfills",
-      "columns": {
-        "release_id": {
-          "name": "release_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "changelog_json": {
-          "name": "changelog_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "release_changelog_backfills_release_id_releases_id_fk": {
-          "name": "release_changelog_backfills_release_id_releases_id_fk",
-          "tableFrom": "release_changelog_backfills",
-          "tableTo": "releases",
-          "columnsFrom": ["release_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "releases": {
       "name": "releases",
       "columns": {
@@ -6058,13 +6004,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "source_sha": {
-          "name": "source_sha",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "kind": {
@@ -8364,24 +8303,12 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "version": {
-          "name": "version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
         "release_tag_reservations_game_number_unique": {
           "name": "release_tag_reservations_game_number_unique",
           "columns": ["game_id", "number"],
-          "isUnique": true
-        },
-        "release_tag_reservations_game_version_unique": {
-          "name": "release_tag_reservations_game_version_unique",
-          "columns": ["game_id", "version"],
           "isUnique": true
         }
       },

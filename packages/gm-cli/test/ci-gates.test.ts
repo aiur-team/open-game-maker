@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,8 @@ import { parse } from 'yaml';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const { jobs } = parse(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'));
 type Step = { id?: string; name?: string; run?: string };
+const noShards = '{"include":[]}';
+const someShards = '{"include":[{"shard":"web 1/2","suite":"web"}]}';
 const commands = (job: string) => (jobs[job].steps as Step[]).map((step) => step.run ?? '').join('\n');
 
 describe('job graph', () => {
@@ -24,26 +26,56 @@ describe('job graph', () => {
       expect(commands('gates')).toContain(gate);
       expect(commands('workspace')).not.toContain(gate);
     }
-    for (const job of ['browser', 'ops', 'workspace']) expect([jobs[job].needs].flat()).toContain('gates');
+    // The workspace is built once after the gates; the heavy jobs unpack that build (#3027).
+    expect([jobs.build.needs].flat()).toContain('gates');
+    expect(commands('build')).toContain('run build');
+    for (const job of ['browser', 'ops', 'workspace']) {
+      expect([jobs[job].needs].flat()).toContain('build');
+      expect(commands(job)).not.toContain('run build');
+      expect((jobs[job].steps as { uses?: string }[]).map((step) => step.uses)).toContain(
+        './.github/actions/restore-build',
+      );
+    }
   });
 
   it('skips the path-filtered jobs at job level', () => {
     expect(jobs.voice_host.if).toBe("needs.changes.outputs.voice_host != 'false'");
     expect(jobs.handheld_runtime.if).toBe("needs.changes.outputs.handheld != 'false'");
+    expect(jobs.browser.if).toBe(`needs.changes.outputs.browser_matrix != '${noShards}'`);
+  });
+
+  it('assigns every gm-cli browser file to exactly one explicit shard', () => {
+    const shards = JSON.parse(readFileSync(join(root, '.github/browser-shards.json'), 'utf8')) as {
+      suite: string;
+      test_files?: string;
+    }[];
+    const listed = shards
+      .filter((shard) => shard.suite === 'gm-cli')
+      .flatMap((shard) => shard.test_files?.split(' ') ?? []);
+    const files = readdirSync(join(root, 'packages/gm-cli/test'))
+      .filter((file) => file.endsWith('.browser.test.ts'))
+      .map((file) => `test/${file}`);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(listed.sort()).toEqual(files.sort());
+    expect(commands('browser')).toContain('BROWSER_TEST_FILES');
+    expect(commands('browser')).toContain('test_args=("${test_files[@]}")');
+    expect(commands('browser')).not.toContain('test_args=(--');
   });
 });
 
 describe('required', () => {
   const script = (jobs.required.steps as Step[])[0].run ?? '';
   // The step's own env block, as [variable, job it reads], so a miswired variable fails too.
-  const env = Object.entries((jobs.required.steps as { env: Record<string, string> }[])[0].env).map(
-    ([variable, value]) => [variable, /needs\.(\w+)\.result/.exec(value)?.[1] ?? ''],
-  );
+  const env = Object.entries((jobs.required.steps as { env: Record<string, string> }[])[0].env)
+    .filter(([, value]) => value.includes('.result'))
+    .map(([variable, value]) => [variable, /needs\.(\w+)\.result/.exec(value)?.[1] ?? '']);
   const needs: string[] = jobs.required.needs;
   const skippable = ['voice_host', 'handheld_runtime'];
-  const run = (overrides: Record<string, string>) => {
+  const run = (overrides: Record<string, string>, browserMatrix = someShards) => {
     const results = Object.fromEntries(env.map(([variable, job]) => [variable, overrides[job] ?? 'success']));
-    return spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, ...results } }).status;
+    return spawnSync('bash', ['-e', '-c', script], {
+      env: { PATH: process.env.PATH, BROWSER_MATRIX: browserMatrix, ...results },
+    }).status;
   };
 
   it('passes when only the path-filtered jobs are skipped', () => {
@@ -51,6 +83,13 @@ describe('required', () => {
     expect(needs).toContain('gates');
     expect(run({})).toBe(0);
     expect(run({ voice_host: 'skipped', handheld_runtime: 'skipped' })).toBe(0);
+  });
+
+  it('passes a browser skip only when detection selected no shard', () => {
+    expect(run({ browser: 'skipped' }, noShards)).toBe(0);
+    expect(run({ browser: 'skipped' }, someShards)).toBe(1);
+    expect(run({ browser: 'skipped', changes: 'failure' }, noShards)).toBe(1);
+    expect(run({ browser: 'skipped' }, '')).toBe(1);
   });
 
   it('fails on a failed gate or any other skipped or failed job', () => {
@@ -87,6 +126,16 @@ describe('change detection', () => {
   };
 
   cpSync(join(root, '.github/scripts'), join(scratch, '.github/scripts'), { recursive: true });
+  cpSync(join(root, '.github/browser-shards.json'), join(scratch, '.github/browser-shards.json'));
+  // The two packages with their own browser suite, and one in the packages suite.
+  for (const [dir, name] of [
+    ['packages/web', '@ogm/web'],
+    ['packages/gm-cli', '@ogm/gm-cli'],
+    ['packages/host', '@gm/host'],
+  ]) {
+    mkdirSync(join(scratch, dir), { recursive: true });
+    writeFileSync(join(scratch, dir, 'package.json'), JSON.stringify({ name, scripts: { 'test:browser': 'x' } }));
+  }
   mkdirSync(join(scratch, 'ops'));
   writeFileSync(join(scratch, 'ops/voice-paths'), 'services/voice-host/\n');
   writeFileSync(join(scratch, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
@@ -116,13 +165,22 @@ describe('change detection', () => {
       readFileSync(output, 'utf8')
         .trim()
         .split('\n')
-        .map((line) => line.split('=')),
+        .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
     );
   };
 
   it('filters a docs-only pull request but runs every job on a main push', () => {
-    expect(detect('pull_request')).toMatchObject({ voice_host: 'false', handheld: 'false' });
-    expect(detect('push')).toMatchObject({ browser: 'true', voice_host: 'true', handheld: 'true' });
+    expect(detect('pull_request')).toMatchObject({ browser_matrix: noShards, voice_host: 'false', handheld: 'false' });
+    const push = detect('push');
+    expect(push).toMatchObject({ voice_host: 'true', handheld: 'true' });
+    expect(JSON.parse(push.browser_matrix!).include.map((shard: { shard: string }) => shard.shard)).toEqual([
+      'web 1/2',
+      'web 2/2',
+      'gm-cli 1/3',
+      'gm-cli 2/3',
+      'gm-cli 3/3',
+      'packages',
+    ]);
   });
 
   it('turns the path filters on for a pull request that touches those paths', () => {
@@ -131,5 +189,11 @@ describe('change detection', () => {
       writeFileSync(join(scratch, path, 'changed'), 'changed\n');
     }
     expect(detect('pull_request', commit('native change'))).toMatchObject({ voice_host: 'true', handheld: 'true' });
+  });
+
+  it('selects only the browser shards whose suite a pull request touches', () => {
+    writeFileSync(join(scratch, 'packages/web/changed'), 'changed\n');
+    const shards = JSON.parse(detect('pull_request', commit('web change')).browser_matrix!).include;
+    expect(shards.map((shard: { shard: string }) => shard.shard)).toEqual(['web 1/2', 'web 2/2']);
   });
 });

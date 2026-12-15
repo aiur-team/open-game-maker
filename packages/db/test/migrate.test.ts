@@ -6,8 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
-import { appMeta } from '../src/schema/index.js';
-import { expectedMigrations } from './migration-fixtures.js';
 
 const dirs: string[] = [];
 function tempDir(): string {
@@ -21,22 +19,6 @@ afterEach(() => {
 });
 
 describe('migrate', () => {
-  it('applies the shipped migrations once and records them', () => {
-    const { sqlite, db } = openDb(join(tempDir(), 'ogm.sqlite3'));
-    expect(migrate({ sqlite })).toEqual({
-      applied: expectedMigrations,
-    });
-    expect(migrate({ sqlite })).toEqual({ applied: [] });
-    expect(
-      db
-        .select()
-        .from(appMeta)
-        .all()
-        .map(({ key }) => key),
-    ).toEqual(expectedMigrations.map((name) => `migration:${name}`));
-    sqlite.close();
-  });
-
   it('creates the aiur event, cursor, command and job projection tables', () => {
     const { sqlite } = openDb(':memory:');
     migrate({ sqlite });

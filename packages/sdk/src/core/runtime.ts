@@ -10,6 +10,14 @@ import { InputMerger, type InputMergerOptions } from '../input/merger.js';
 import type { GmNet, NetController, NetDiagnostics, NetPlayer } from '../net/index.js';
 
 export type BuildKind = 'draft' | 'test' | 'published';
+
+declare const __GM_BUILD__: BuildKind | undefined;
+
+export function resolveBuildKind(requested?: BuildKind): BuildKind {
+  const compiled = typeof __GM_BUILD__ === 'undefined' ? 'draft' : __GM_BUILD__;
+  return compiled === 'published' ? compiled : (requested ?? compiled);
+}
+
 export type GameMode = 'play' | 'edit';
 export type RenderInfo = ReturnType<GmTestHooks['renderInfo']>;
 export type RuntimeRenderInfo = RenderInfo & { net: NetDiagnostics };
@@ -29,9 +37,13 @@ export interface Runtime<D, S> {
   readonly send: RuntimeSender;
   /** Called once per drawn frame; `alpha` (0 to 1) is how far the clock is into the next fixed step. */
   onFrame(callback: FrameListener): () => void;
+  /** Notify frame listeners after an external renderer has drawn. */
+  render(dt?: number): void;
   onStep(callback: StepListener): () => void;
   /** Opt into replay and test inputs without forwarding them to live-only input observers. */
   onHostInputConsumed(listener: HostInputListener, options?: { includeInjected?: boolean }): () => void;
+  /** Observe physical host input before it is sampled or discarded while paused. */
+  onRawHostInput(listener: (frame: ActionFrame) => void): () => void;
   onNet(callback: (type: string, payload: unknown) => void): () => void;
   attachInput(options: RuntimeInputOptions): InputMerger;
   setRenderInfoProvider(provider: () => RenderInfo): void;
@@ -66,6 +78,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private readonly stepListeners = new Set<StepListener>();
   private readonly hostInputListeners = new Set<HostInputListener>();
   private readonly injectedInputListeners = new Set<HostInputListener>();
+  private readonly rawInputListeners = new Set<(frame: ActionFrame) => void>();
   private readonly netListeners = new Set<(type: string, payload: unknown) => void>();
   private readonly cleanupCallbacks = new Set<() => void>();
   private renderInfoProvider: () => RenderInfo = zeroRenderInfo;
@@ -184,6 +197,11 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     };
   }
 
+  onRawHostInput(listener: (frame: ActionFrame) => void): () => void {
+    this.rawInputListeners.add(listener);
+    return () => this.rawInputListeners.delete(listener);
+  }
+
   onNet(callback: (type: string, payload: unknown) => void): () => void {
     this.netListeners.add(callback);
     return () => this.netListeners.delete(callback);
@@ -206,7 +224,16 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   }
 
   acceptHostFrame(frame: ActionFrame): void {
+    for (const listener of this.rawInputListeners) listener(frame);
     if (this.clock.paused) return;
+    if (
+      frame.source !== 'network' &&
+      (this.localInputHeld === 'all' ||
+        (this.localInputHeld === 'seat' && frame.playerIndex === this.currentLocalPlayerIndex))
+    ) {
+      for (const listener of this.hostInputListeners) listener([frame], this.clock.tick, false);
+      return;
+    }
     if (frame.source !== 'network') this.localInputPlayers.add(frame.playerIndex);
     this.pendingHostFrames.push(frame);
   }
@@ -430,6 +457,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.inputMerger = undefined;
     this.hostInputListeners.clear();
     this.injectedInputListeners.clear();
+    this.rawInputListeners.clear();
     this.pendingHostFrames.length = 0;
     attempt(() => this.netController?.dispose());
     this.netController = undefined;

@@ -7,11 +7,13 @@ import {
   gameOptionsSchema,
   gameScreensSchema,
   scenarioNameSchema,
+  uiLibraryPathSchema,
   wasmRuntimeSchema,
 } from './game-manifest-fields.js';
 import { MAX_PLAYERS, viewIdSchema } from './input.js';
 import { gameInputSchema } from './game-input.js';
 import { netManifestSchema } from './net.js';
+import { importedSaveManifestFields } from './imported-saves.js';
 import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
 
@@ -33,11 +35,13 @@ export {
 } from './game-editor.js';
 export {
   backScreens,
+  GAME_BUILD_MAX_ARCHIVE_ENTRIES,
   GAME_DESCRIPTION_MAX_LENGTH,
   gameDescriptionSchema,
   gameMenusSchema,
   SCENARIO_NAME,
   scenarioNameSchema,
+  uiLibraryPathSchema,
   wasmRuntimeSchema,
 } from './game-manifest-fields.js';
 export {
@@ -69,13 +73,6 @@ export type { TextEntryOptions } from './portable.js';
 
 /* Manifest strings are rendered as text by consumers (A4 §4 rule 3); caps keep them bounded. */
 const title = z.string().min(1).max(80);
-
-export const uiLibraryPathSchema = z
-  .string()
-  .max(1024)
-  .regex(/^ui-library\/(?!\.)[^/\\?#%\p{Cc}]+\.html$/u);
-
-export const GAME_BUILD_MAX_ARCHIVE_ENTRIES = 20_000;
 
 /** A4 §6 `core.manifest` fields plus the B7 §3 minimum additions. */
 export const gameManifestSchema = z.looseObject({
@@ -167,6 +164,7 @@ export const gameManifestSchema = z.looseObject({
    */
   saveSchema: z.number().int().nonnegative().optional(),
   migratesFrom: z.number().int().nonnegative().optional(),
+  ...importedSaveManifestFields,
   /** Netcode v2 (`net.ts`). Absent means host authority, which is every build written before v2. */
   net: netManifestSchema.optional(),
   /** Maximum player count declared by the game. */

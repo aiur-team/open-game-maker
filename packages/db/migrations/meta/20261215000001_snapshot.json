@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "2727c65c-f308-4437-9056-9dc78d910421",
-  "prevId": "7c4ddbe3-0c33-4cdc-85fe-cdf45fefb850",
+  "prevId": "89ac397b-5092-4bde-8374-96de5dd01397",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -460,6 +460,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "test": {
+          "name": "test",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {
