@@ -521,7 +521,7 @@ export const command: GmCommand = {
       if (facts.listed && restricted.length > 0) {
         await failCheck('asset lock');
         throw new CommandError(
-          `a listed game cannot ship assets whose pack forbids redistribution:\n${restricted.join('\n')}\nTry: make the game private, or replace them`,
+          `asset rights prohibit redistribution to this catalogue:\n${restricted.join('\n')}\nTry: use assets with redistribution rights, or publish from a private repository with game grants and private asset audience`,
         );
       }
       const missingAssets = unlisted(listed, await scanReferences(game));

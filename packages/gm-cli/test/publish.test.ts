@@ -1694,7 +1694,7 @@ describe('gm publish', () => {
   });
 });
 
-const listedRightsRefusal = 'a listed game cannot ship assets whose pack forbids redistribution';
+const listedRightsRefusal = 'asset rights prohibit redistribution to this catalogue';
 
 function expectAssetLockRefusal(run: Awaited<ReturnType<typeof publish>>, message = listedRightsRefusal) {
   expect(run.code).toBe(1);
