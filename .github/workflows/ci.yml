@@ -34,7 +34,7 @@ jobs:
       actions: read
       contents: read
     outputs:
-      browser: ${{ steps.detect.outputs.browser }}
+      browser_matrix: ${{ steps.detect.outputs.browser_matrix }}
       voice_host: ${{ steps.detect.outputs.voice_host }}
       main_base: ${{ steps.detect.outputs.main_base }}
       handheld: ${{ steps.detect.outputs.handheld }}
@@ -52,11 +52,6 @@ jobs:
           MQ_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: |
-          # Every package with browser tests, its workspace dependencies and the shared inputs (#2220).
-          # A plain assignment so a script failure fails the step (an empty list would diff the whole tree).
-          browser_path_list=$(node .github/scripts/browser-paths.mjs)
-          mapfile -t browser_paths <<< "$browser_path_list"
-
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             base="$PR_BASE_SHA"
             head="$PR_HEAD_SHA"
@@ -76,13 +71,16 @@ jobs:
             diff_available=true
           fi
 
+          # The browser shards whose suite the diff can affect (#3027): a suite's packages, their workspace
+          # dependencies and the shared inputs (lockfile, vendored code, CI). Main pushes and the merge queue run all.
+          # Plain assignments so a script failure fails the step instead of running or skipping everything.
           if [[ "$EVENT_NAME" != "pull_request" || "$diff_available" != "true" ]]; then
-            echo "browser=true" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet "$base" "$head" -- "${browser_paths[@]}"; then
-            echo "browser=false" >> "$GITHUB_OUTPUT"
+            browser_matrix=$(node .github/scripts/browser-suites.mjs matrix .github/browser-shards.json --all < /dev/null)
           else
-            echo "browser=true" >> "$GITHUB_OUTPUT"
+            changed=$(git diff --name-only "$base...$head")
+            browser_matrix=$(node .github/scripts/browser-suites.mjs matrix .github/browser-shards.json <<< "$changed")
           fi
+          echo "browser_matrix=$browser_matrix" >> "$GITHUB_OUTPUT"
 
           # A main push runs every job; the path filters only skip jobs on PRs and the merge queue.
           if [[ "$EVENT_NAME" == "push" || "$diff_available" != "true" ]]; then
@@ -257,9 +255,39 @@ jobs:
           fi
           node apps/web/tools/ui-lint.mjs "${args[@]}"
 
+  build:
+    # The workspace is built once per run; workspace, browser and ops unpack this artifact instead of rebuilding (#3027).
+    name: build
+    needs: gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
+      - name: Pack build outputs
+        run: |
+          # Every ignored file outside node_modules is a build output: dist, tsbuildinfo, generated indexes.
+          git ls-files -z --others --ignored --exclude-standard | grep -zv -e '^node_modules/' -e '/node_modules/' > "$RUNNER_TEMP/outputs"
+          tr '\0' '\n' < "$RUNNER_TEMP/outputs" | cut -d/ -f1-2 | sort | uniq -c
+          tar -czf "$RUNNER_TEMP/workspace-build.tgz" --null -T "$RUNNER_TEMP/outputs"
+          ls -lh "$RUNNER_TEMP/workspace-build.tgz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: workspace-build
+          path: ${{ runner.temp }}/workspace-build.tgz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
   workspace:
     name: workspace
-    needs: gates
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -272,34 +300,25 @@ jobs:
       - name: Enable pnpm
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/restore-build
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
       - name: Core package publish dry run
         run: node packages/core-release/dist/bin.js publish --root . --dry-run
       - run: node .github/scripts/smoke-workspace.mjs
 
   browser:
     name: browser tests (${{ matrix.shard }})
-    needs: [changes, gates]
+    needs: [changes, build]
+    # Only the shards whose suite the change can affect (#3027); none takes no runner at all.
+    if: needs.changes.outputs.browser_matrix != '{"include":[]}'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        # Four runners side by side, each well under the limit (#1697): the web Playwright suite (~27 min on one
-        # runner) in two halves, the gm-cli suite (~24 min) alone, and every other package (~9 min).
-        include:
-          - shard: web 1/2
-            filter: '--filter=@ogm/web'
-            web_shard: '1/2'
-          - shard: web 2/2
-            filter: '--filter=@ogm/web'
-            web_shard: '2/2'
-          - shard: gm-cli
-            filter: '--filter=@ogm/gm-cli'
-          - shard: packages
-            filter: '--filter=!@ogm/web --filter=!@ogm/gm-cli'
+      # The shards are listed in .github/browser-shards.json (#1697: the web Playwright suite in two halves, gm-cli
+      # alone, every other package together), each with the suite whose changes select it.
+      matrix: ${{ fromJSON(needs.changes.outputs.browser_matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -308,18 +327,12 @@ jobs:
       - name: Enable pnpm
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
+      - uses: ./.github/actions/restore-build
       - name: Browser tests (packages that declare test:browser)
         env:
-          BROWSER_CHANGED: ${{ needs.changes.outputs.browser }}
           BROWSER_FILTER: ${{ matrix.filter }}
           OGM_WEB_E2E_SHARD: ${{ matrix.web_shard }}
         run: |
-          if [[ "$BROWSER_CHANGED" != "true" ]]; then
-            echo "browser tests skipped: no browser-relevant paths changed"
-            exit 0
-          fi
-
           browser_package=$(grep -rls '"test:browser"' --include=package.json apps packages services skills templates 2>/dev/null | head -n 1)
           if [[ -n "$browser_package" ]]; then
             pnpm --dir "$(dirname "$browser_package")" exec playwright install --with-deps chromium
@@ -331,7 +344,7 @@ jobs:
 
   ops:
     name: ops shell tests
-    needs: gates
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -342,7 +355,7 @@ jobs:
       - name: Enable pnpm
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
+      - uses: ./.github/actions/restore-build
       - name: Install Chromium
         run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)
@@ -440,7 +453,7 @@ jobs:
 
   required:
     name: required
-    needs: [changes, pr_body, gates, workspace, browser, ops, voice_host, handheld_runtime]
+    needs: [changes, pr_body, gates, build, workspace, browser, ops, voice_host, handheld_runtime]
     # Report dependency failures on active runs and let cancelled runs release the concurrency slot.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -450,18 +463,25 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           PR_BODY_RESULT: ${{ needs.pr_body.result }}
           GATES_RESULT: ${{ needs.gates.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
+          BROWSER_MATRIX: ${{ needs.changes.outputs.browser_matrix }}
           OPS_RESULT: ${{ needs.ops.result }}
           VOICE_HOST_RESULT: ${{ needs.voice_host.result }}
           HANDHELD_RESULT: ${{ needs.handheld_runtime.result }}
         run: |
-          # Only the two path-filtered jobs may be skipped.
+          # Only the path-filtered jobs may be skipped. Browser counts as skipped on purpose only when detection
+          # selected no shard; a skip from a failed dependency still fails here (#3027).
           path_filtered_ok() { [[ "$1" == "success" || "$1" == "skipped" ]]; }
+          browser_ok() {
+            [[ "$BROWSER_RESULT" == "success" ]] && return 0
+            [[ "$BROWSER_RESULT" == "skipped" && "$CHANGES_RESULT" == "success" ]] && jq -e '.include == []' <<< "$BROWSER_MATRIX" > /dev/null
+          }
 
-          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$BROWSER_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT"; then
+          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT"; then
             exit 0
           fi
 
-          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT workspace=$WORKSPACE_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT" >&2
+          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT" >&2
           exit 1
