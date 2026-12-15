@@ -9,7 +9,7 @@
   "owner_ticket": 2950,
   "check": {
     "kind": "review-only",
-    "reason": "services/api/test/games-test-flag.test.ts and the post-deploy ops/bin/ogm-qa-test-games cover the lists; a reviewer confirms agents create test games only through the QA account."
+    "reason": "Tests cover the lists; review: agents make test games only through the QA account."
   },
   "status": "active"
 }
