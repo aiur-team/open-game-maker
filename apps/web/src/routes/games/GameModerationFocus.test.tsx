@@ -45,7 +45,7 @@ it.each(['delist', 'relist'] as const)(
     fireEvent.click(listing);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Flag abuse' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Flag abuse' })).toHaveFocus());
     rerender(actions(updated));
     const nextListing = screen.getByRole('button', { name: updatedLabel });
     expect(nextListing).toBeVisible();
