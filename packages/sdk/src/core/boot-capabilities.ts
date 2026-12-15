@@ -13,11 +13,16 @@ export function configureHostCapabilities(
   host.setCapabilities(
     replayMode ? capabilities.filter((capability) => capability !== 'host.textEntry') : capabilities,
   );
-  if (
-    !headless &&
-    inputs.controls?.gameplay?.kind === 'pointer' &&
-    !host.capabilities.has(POINTER_CONTROLS_CAPABILITY)
-  ) {
-    throw new Error('This game requires an Open Game Maker host with pointer controls.');
-  }
+  const error = headless ? undefined : missingPointerControls(host.capabilities, inputs);
+  if (error) throw error;
+}
+
+/** The pointer control set needs host support when a game runs inside an interactive frame. */
+export function missingPointerControls(
+  capabilities: ReadonlySet<string>,
+  inputs: GameManifest['inputs'],
+): Error | undefined {
+  if (inputs.controls?.gameplay?.kind === 'pointer' && !capabilities.has(POINTER_CONTROLS_CAPABILITY))
+    return new Error('This game requires an Open Game Maker host with pointer controls.');
+  return undefined;
 }

@@ -48,6 +48,9 @@ it('binds shared-repository jobs to their registered daemon', async () => {
     slug: 'castle-game',
     visibility: 'private',
     repositoryHash: createHash('sha256').update(REPO.toLowerCase()).digest('hex'),
+    publishedSha: null,
+    publishedReleaseId: null,
+    publishedTag: null,
   });
   addDaemon('castle-game', 4102);
   expect((await request('shared-game')).status).toBe(404);

@@ -17,7 +17,7 @@ import { registerExistingGame } from '../src/games/register.js';
 import { gameMedia } from '../src/games/media.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { publish } from '../src/releases/service.js';
-import { designDoc, hash, ids, insertBuild, now, setup, sha } from './release-fixtures.js';
+import { classifiedBuild, designDoc, hash, ids, insertBuild, now, setup, sha } from './release-fixtures.js';
 
 const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 const blob = `${'a'.repeat(64)}.png`;
@@ -273,7 +273,7 @@ describe('artifact access', () => {
         id: buildId,
         gameId: game.id,
         branchId,
-        gitSha: sha,
+        ...classifiedBuild(sha),
         sdkVersion: '1.0.0',
         saveSchemaVersion: 1,
         achievementCatalogHash: hash,
