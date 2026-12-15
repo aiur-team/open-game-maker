@@ -1116,13 +1116,15 @@ files (`*.test.*`, `*.spec.*`) are not read. `gm assets unused` lists entries wh
 any more; an id built at runtime in a template literal (`` `t3:${game}/voice/${line}` ``) counts as naming every entry
 it can match, but it never fails a build.
 
-The instance is family-only, so an owned asset whose pack forbids redistribution (`redistribution: none`) may be used
-by any private game: one whose repository is private and whose lock does not say `"audience": "public"` (an absent
-`audience` means private). Its builds are served only behind login. `gm assets use`, `gm check assets`,
-`gm build assets` and the commit check refuse it in a public game, naming the entry; it is never vendored. The lock
-keeps each entry's licence and rights, so a later export or public release checks them again. `gm publish`, and the API's publish and rollback, refuse a listed game's build holding such entries; the API refuses to
-list a game (or release a coming-soon one) while its source lock or its live release holds them, naming each. The
-pack's rights record is never changed.
+An owned asset whose pack forbids redistribution (`redistribution: none`) may be used in a private repository
+whose lock has a private or omitted `audience`. `gm assets use`, `gm check assets`, `gm build assets` and the commit
+check enforce these restrictions. The asset stays in the library or blob store, and its lock entry carries the
+licence and rights for later release and export checks.
+
+For listed games, `gm publish` allows these assets when the operator API confirms that delivery requires game
+grants. Each restricted asset must declare private rights in a manifest with a private or omitted audience,
+including loading art and host media. `gm publish` refuses these assets for unscoped listed games and when an
+older API omits the grant setting. The release and listing API also check the asset manifests' audience and rights.
 
 `gm assets used-in` reads the same code and prints where each listed asset is used: `<id>  <game>  <file>:<line>`, or
 one `{ id, usedIn: [{ game, file, line }] }` object per asset with `--json`. Inside a game it reads that game; in an

@@ -1,15 +1,83 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export function operatorGame(path: string, visibility: 'listed' | 'private', checkout: string, publishedSha: string) {
+export type ListedGame = { repoVisibility: 'public' | 'private'; requireGameGrants: boolean | undefined };
+
+export function operatorGame(path: string, checkout: string, publishedSha: string, listedGame?: ListedGame) {
   return {
-    game: { id: 'g_blobs', slug: 'blobs', title: 'Blobs', repo: { owner: 'O', name: 'Games', path } },
-    visibility,
+    game: {
+      id: 'g_blobs',
+      slug: 'blobs',
+      title: 'Blobs',
+      repoVisibility: listedGame?.repoVisibility ?? 'public',
+      repo: { owner: 'O', name: 'Games', path },
+    },
+    visibility: listedGame ? 'listed' : 'private',
+    requireGameGrants: listedGame?.requireGameGrants,
     daemon: { port: 4011, checkoutPath: checkout, unit: 'ogm-aiur@blobs.service', status: 'running' },
     branch: { id: 'b_main', name: 'main', latestBuildId: null },
     build: null,
     publishedBuild: { releaseId: 'rel_fixture', gitSha: publishedSha, gitTag: 'blobs/v1.0.0' },
   };
+}
+
+export const restrictedAsset = 't3:blobs/fixture-audio';
+
+export function git(cwd: string, ...args: string[]): string {
+  return execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, encoding: 'utf8' }).trim();
+}
+
+export function writePublishRightsFixtures(repo: string, blobRoot: string) {
+  const bytes = 'synthetic family-only audio';
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const blobs = join(blobRoot, 'blobs', 'sha256');
+  mkdirSync(blobs, { recursive: true });
+  writeFileSync(join(blobs, sha256), bytes);
+
+  const game = join(repo, 'games', 'blobs');
+  const lockPath = join(game, 'assets.lock.json');
+  const hostMedia = join(game, 'host-media');
+  const entry = {
+    id: restrictedAsset,
+    sha256,
+    path: 'audio/fixture.ogg',
+    source: 'blob',
+    license: 'LicenseRef-made-by-agent',
+    rights: { uses: ['in-game'], audience: 'private', redistribution: 'none', attribution: null },
+    credit: {
+      pack: 'blobs:fixture',
+      title: 'Publish rights fixture',
+      licenseSource: 'Synthetic test data',
+      attribution: 'none required',
+      source: { label: 'test fixture' },
+    },
+    added: '2026-12-06',
+  };
+  const lock = { version: 1, family: 'any', pov: 'side', audience: 'private' };
+  const commit = (message: string) => {
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', message);
+    return git(repo, 'rev-parse', 'HEAD');
+  };
+
+  git(repo, 'switch', '-qc', 'publish-rights', 'main');
+  writeFileSync(lockPath, JSON.stringify({ ...lock, assets: [entry] }));
+  const privateLock = commit('private asset lock');
+  const publicAsset = { ...entry, rights: { ...entry.rights, audience: 'public' } };
+  writeFileSync(lockPath, JSON.stringify({ ...lock, assets: [publicAsset] }));
+  const publicEntry = commit('public asset entry');
+  writeFileSync(lockPath, JSON.stringify({ ...lock, audience: 'public', assets: [entry] }));
+  const publicLock = commit('public asset lock');
+  writeFileSync(lockPath, JSON.stringify({ ...lock, assets: [] }));
+  mkdirSync(hostMedia);
+  const hostLock = join(hostMedia, 'assets.lock.json');
+  writeFileSync(hostLock, JSON.stringify({ assets: [entry] }));
+  const privateHost = commit('private host media');
+  writeFileSync(hostLock, JSON.stringify({ audience: 'public', assets: [entry] }));
+  const publicHost = commit('public host media');
+  return { privateLock, publicEntry, publicLock, privateHost, publicHost };
 }
 
 /* A game folder whose build script records the flags and the environment it ran with, and writes a publishable dist/. */

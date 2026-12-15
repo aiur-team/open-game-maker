@@ -42,13 +42,8 @@ import {
 import { publishBuildHash } from '../../publish-build-hash.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { readFacts } from '../../publish-facts.js';
-import {
-  legacyBlobGrants,
-  readPublishInventory,
-  readPublishLock,
-  stagePublishAssets,
-  stagingError,
-} from '../../publish-assets.js';
+import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
+import { readPublishInventory } from '../../publish-inventory.js';
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
@@ -515,12 +510,8 @@ export const command: GmCommand = {
       let listed: string[];
       let restricted: string[];
       try {
-        const lock = await readPublishLock(game);
-        listed = lock?.assets.map((entry) => entry.id) ?? [];
-        /* Host media and loading art ship too, from their own manifests. */
-        restricted = ((await readPublishInventory(game))?.assets ?? [])
-          .filter((entry) => entry.rights.redistribution === 'none')
-          .map((entry) => entry.id);
+        const allowPrivateAudience = facts.requireGameGrants && facts.repoVisibility === 'private';
+        ({ gameAssetIds: listed, restricted } = await readPublishInventory(game, allowPrivateAudience));
       } catch (error) {
         await failCheck('asset lock');
         throw new CommandError(

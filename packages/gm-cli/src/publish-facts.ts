@@ -7,8 +7,8 @@ export type Facts = {
   slug: string;
   repoPath: string;
   repoVisibility: 'public' | 'private';
-  /** Listed in the public catalogue; a private game is not. */
   listed: boolean;
+  requireGameGrants: boolean;
   checkout: string;
   repo: { owner: string; name: string };
   lastReviewedSha: string | null;
@@ -35,6 +35,7 @@ export async function readFacts(api: string, token: string, slug: string, reques
       repo?: { path?: string | null; owner?: string | null; name?: string | null };
     };
     visibility?: 'listed' | 'private';
+    requireGameGrants?: boolean;
     daemon?: { checkoutPath?: string | null } | null;
     latestPrototypeReview?: { sha?: string } | null;
     build?: { gitSha?: string } | null;
@@ -69,6 +70,7 @@ export async function readFacts(api: string, token: string, slug: string, reques
     repoPath,
     repoVisibility: answer.game?.repoVisibility === 'private' ? 'private' : 'public',
     listed: answer.visibility === 'listed',
+    requireGameGrants: answer.requireGameGrants === true,
     checkout: answer.daemon?.checkoutPath ?? '',
     repo: { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' },
     lastReviewedSha: answer.latestPrototypeReview?.sha ?? null,

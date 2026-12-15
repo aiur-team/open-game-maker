@@ -10,6 +10,22 @@ import { makeUpload } from './release-check-fixture.js';
 const game = '/internal/operator/games/castle-game';
 const headers = { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' };
 
+it.each([
+  [true, true],
+  [false, false],
+  [undefined, false],
+])('reports whether the listed catalogue requires game grants (%s)', async (configured, requireGameGrants) => {
+  const { deps } = setup();
+  if (configured === undefined) delete deps.config.requireGameGrants;
+  else deps.config.requireGameGrants = configured;
+  deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
+  const { app } = await makeApp(deps);
+
+  const response = await app.request(game, { headers });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ visibility: 'listed', requireGameGrants });
+});
+
 it('reports the serving build while a newer candidate is pending and after a rollback', async () => {
   const { deps, runtime } = setup();
   deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
