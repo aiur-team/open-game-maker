@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { schema } from '@ogm/db';
 import type { AppDeps } from '../app/types.js';
 import { isQaUser } from '../auth/qa-accounts.js';
-import { previewPlaySession } from './play-session.js';
+import { checkPreviewPlay } from './play-session.js';
 
 export type ReviewPlayVerdict = {
   verdict: 'pass' | 'fail';
@@ -82,36 +82,25 @@ export function reviewPlayGate(deps: AppDeps, url: string, userId: string): Revi
     const preview = deps.config.previewOrigins?.[0];
     if (!preview) return { state: 'unchecked' };
     gate = createReviewPlayGate(deps.config.appOrigin, async (target) => {
-      const verify = await import('@ogm/gm-verify');
-      const slot = await verify.acquireSlot();
-      try {
-        /* A broken host setup otherwise reads as a broken build: the queue only records `fail`. */
-        const opened = await previewPlaySession(deps, preview, target).catch((error: Error) => {
-          deps.log({ event: 'review-play-check-setup-failed', level: 'warn', reason: error.message });
-          throw error;
-        });
-        const checked = await verify.checkReviewPlay(opened.url, undefined, opened.cookie).finally(opened.end);
-        const result = { ...checked, url: target };
-        const key = `review:play-check:${createHash('sha256').update(target).digest('hex')}`;
-        const value = JSON.stringify({
-          browser: result.browser,
-          verdict: result.verdict,
-          reason: result.reason === 'WebKit tab crash' ? result.reason : result.reason ? 'check failed' : undefined,
-          durationMs: result.durationMs,
-          generation: result.generation,
-          peakJsHeapBytes: result.peakJsHeapBytes,
-          peakDecodedImageBytes: result.peakDecodedImageBytes,
-          checkedAt: new Date().toISOString(),
-        });
-        deps.db
-          .insert(schema.appMeta)
-          .values({ key, value })
-          .onConflictDoUpdate({ target: schema.appMeta.key, set: { value } })
-          .run();
-        return result;
-      } finally {
-        slot.release();
-      }
+      const checked = await checkPreviewPlay(deps, preview, target);
+      const result = { ...checked, url: target };
+      const key = `review:play-check:${createHash('sha256').update(target).digest('hex')}`;
+      const value = JSON.stringify({
+        browser: result.browser,
+        verdict: result.verdict,
+        reason: result.reason === 'WebKit tab crash' ? result.reason : result.reason ? 'check failed' : undefined,
+        durationMs: result.durationMs,
+        generation: result.generation,
+        peakJsHeapBytes: result.peakJsHeapBytes,
+        peakDecodedImageBytes: result.peakDecodedImageBytes,
+        checkedAt: new Date().toISOString(),
+      });
+      deps.db
+        .insert(schema.appMeta)
+        .values({ key, value })
+        .onConflictDoUpdate({ target: schema.appMeta.key, set: { value } })
+        .run();
+      return result;
     });
     instances.set(deps, gate);
   }
