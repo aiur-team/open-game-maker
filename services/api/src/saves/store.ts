@@ -5,6 +5,7 @@ import { SaveSlotSchema } from '@ogm/contracts';
 import type { SaveRevision, SaveRevisionSummary, SaveSlot } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
 
+import { isImportedGzip } from './imported-gzip.js';
 import { assertPlayLease } from './lease.js';
 
 export type SaveSlotId = SaveSlot['slotId'];
@@ -26,7 +27,19 @@ export type PutSaveRevisionInput = {
   label?: string;
   migratedFromRevision?: number;
   now?: Date;
+  /** Test seam; API callers use the instance defaults. */
+  quota?: SaveQuota;
 };
+
+export type SaveQuota = { game: number; user: number; instance: number };
+const DEFAULT_QUOTA: SaveQuota = { game: 256 * 1024 ** 2, user: 512 * 1024 ** 2, instance: 2 * 1024 ** 3 };
+
+export class SaveQuotaExceeded extends Error {
+  constructor() {
+    super('save quota exceeded');
+    this.name = 'SaveQuotaExceeded';
+  }
+}
 
 type RevisionRow = {
   user_id: string;
@@ -60,9 +73,10 @@ export type StoredSaveSlot = {
 };
 
 function saveThumbnail(payload: Buffer | null): string | undefined {
-  if (payload === null) return undefined;
+  if (payload === null || isImportedGzip(payload)) return undefined;
   try {
-    const parsed: unknown = JSON.parse(gunzipSync(payload, { maxOutputLength: 8 * 1024 * 1024 }).toString('utf8'));
+    const decoded = gunzipSync(payload, { maxOutputLength: 8 * 1024 * 1024 });
+    const parsed: unknown = JSON.parse(decoded.toString('utf8'));
     const thumbnail =
       typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>).thumbnail : undefined;
     const result = SaveSlotSchema.shape.thumbnail.safeParse(thumbnail);
@@ -86,6 +100,31 @@ export class SaveNotFound extends Error {
   }
 }
 
+/** Idempotency is checked after the lease, before any current-head compatibility rule. */
+export function findSaveReplay(
+  sqlite: Sqlite,
+  input: {
+    userId: string;
+    gameId: string;
+    slotId: SaveSlotId;
+    deviceId: string;
+    clientSeq: number;
+    now?: Date;
+  },
+): number | undefined {
+  assertPlayLease(sqlite, {
+    userId: input.userId,
+    gameId: input.gameId,
+    deviceId: input.deviceId,
+    now: input.now ?? new Date(),
+  });
+  return sqlite
+    .prepare<[string, string, SaveSlotId, string, number], { revision: number }>(
+      `SELECT revision FROM save_revisions WHERE user_id = ? AND game_id = ? AND slot_id = ? AND device_id = ? AND client_seq = ?`,
+    )
+    .get(input.userId, input.gameId, input.slotId, input.deviceId, input.clientSeq)?.revision;
+}
+
 function revisionFromRow(row: RevisionRow): SaveRevision {
   return {
     userId: row.user_id,
@@ -106,23 +145,36 @@ function revisionFromRow(row: RevisionRow): SaveRevision {
   };
 }
 
+function prunableBytes(sqlite: Sqlite, input: PutSaveRevisionInput, revision: number): number {
+  return (
+    sqlite
+      .prepare<[string, string, SaveSlotId, number, string, string, SaveSlotId, number], { bytes: number }>(
+        `SELECT COALESCE(SUM(length(payload)), 0) AS bytes FROM save_revisions
+     WHERE user_id = ? AND game_id = ? AND slot_id = ? AND revision <= ? AND migrated_from_revision IS NULL
+       AND revision NOT IN (
+         SELECT migrated_from_revision FROM save_revisions
+         WHERE user_id = ? AND game_id = ? AND slot_id = ? AND migrated_from_revision IS NOT NULL
+       ) AND revision != ?`,
+      )
+      .get(
+        input.userId,
+        input.gameId,
+        input.slotId,
+        revision - 5,
+        input.userId,
+        input.gameId,
+        input.slotId,
+        input.migratedFromRevision ?? -1,
+      )?.bytes ?? 0
+  );
+}
+
 export function putSaveRevision(sqlite: Sqlite, input: PutSaveRevisionInput): { revision: number; replayed: boolean } {
   const now = input.now ?? new Date();
   return sqlite
     .transaction(() => {
-      assertPlayLease(sqlite, {
-        userId: input.userId,
-        gameId: input.gameId,
-        deviceId: input.deviceId,
-        now,
-      });
-      const replay = sqlite
-        .prepare<[string, string, SaveSlotId, string, number], { revision: number }>(
-          `SELECT revision FROM save_revisions
-           WHERE user_id = ? AND game_id = ? AND slot_id = ? AND device_id = ? AND client_seq = ?`,
-        )
-        .get(input.userId, input.gameId, input.slotId, input.deviceId, input.clientSeq);
-      if (replay) return { revision: replay.revision, replayed: true };
+      const replay = findSaveReplay(sqlite, { ...input, now });
+      if (replay !== undefined) return { revision: replay, replayed: true };
 
       sqlite
         .prepare(
@@ -145,6 +197,22 @@ export function putSaveRevision(sqlite: Sqlite, input: PutSaveRevisionInput): { 
       if (input.ifMatch !== headRevision) throw new StaleRevision(headRevision);
 
       const revision = headRevision + 1;
+      const prunable = prunableBytes(sqlite, input, revision);
+      const totals = sqlite
+        .prepare<[string, string, string], { instance: number; user: number; game: number }>(
+          `SELECT COALESCE(SUM(length(payload)), 0) AS instance,
+                COALESCE(SUM(CASE WHEN user_id = ? THEN length(payload) ELSE 0 END), 0) AS user,
+                COALESCE(SUM(CASE WHEN user_id = ? AND game_id = ? THEN length(payload) ELSE 0 END), 0) AS game
+         FROM save_revisions`,
+        )
+        .get(input.userId, input.userId, input.gameId)!;
+      const quota = input.quota ?? DEFAULT_QUOTA;
+      if (
+        totals.instance - prunable + input.payload.byteLength > quota.instance ||
+        totals.user - prunable + input.payload.byteLength > quota.user ||
+        totals.game - prunable + input.payload.byteLength > quota.game
+      )
+        throw new SaveQuotaExceeded();
       sqlite
         .prepare(
           `INSERT INTO save_revisions
@@ -180,7 +248,7 @@ export function putSaveRevision(sqlite: Sqlite, input: PutSaveRevisionInput): { 
       sqlite
         .prepare(
           `DELETE FROM save_revisions
-           WHERE user_id = ? AND game_id = ? AND slot_id = ? AND revision <= ?
+           WHERE user_id = ? AND game_id = ? AND slot_id = ? AND revision <= ? AND migrated_from_revision IS NULL
              AND revision NOT IN (
                SELECT migrated_from_revision FROM save_revisions
                WHERE user_id = ? AND game_id = ? AND slot_id = ? AND migrated_from_revision IS NOT NULL

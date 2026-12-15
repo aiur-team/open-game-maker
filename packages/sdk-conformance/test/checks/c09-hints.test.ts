@@ -27,4 +27,16 @@ describe('C9 override-hints', () => {
     const result = await c09Hints.run(fakeContext());
     expect(result).toMatchObject({ status: 'unchecked', detail: expect.stringContaining('1 folded overrides') });
   });
+
+  it('does not compare unrelated external simulation state when there are no editor controls', async () => {
+    const ctx = fakeContext({
+      controls: [],
+      nondeterministic: true,
+      manifest: { capabilities: ['external-game'] },
+    });
+    const result = await c09Hints.run(ctx);
+    expect(result).toMatchObject({ status: 'unchecked', detail: expect.stringContaining('no editor controls') });
+    const renamed = await c09Hints.run({ ...ctx, previous });
+    expect(renamed).toMatchObject({ status: 'fail', detail: expect.stringContaining('player.walk') });
+  });
 });

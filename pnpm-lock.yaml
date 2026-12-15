@@ -703,6 +703,9 @@ importers:
       '@ogm/iframe-bridge':
         specifier: workspace:*
         version: link:../iframe-bridge
+      fake-indexeddb:
+        specifier: 6.2.5
+        version: 6.2.5
       fastnoise-lite:
         specifier: 1.1.1
         version: 1.1.1
@@ -737,9 +740,6 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
-      fake-indexeddb:
-        specifier: 6.2.5
-        version: 6.2.5
       jsdom:
         specifier: 27.4.0
         version: 27.4.0(@noble/hashes@2.4.0)

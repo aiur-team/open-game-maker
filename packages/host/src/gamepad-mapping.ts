@@ -13,9 +13,9 @@ export const DPAD_DIRECTIONS: readonly HostButton[] = Object.values(DPAD_BUTTONS
 export const FACE_DIRECTIONS = Object.values(FACE_BUTTONS);
 
 // Track each physical axis so a horizontal-only binding can recover independently.
-export const STICK_AXES = { leftStick: 0, leftStickY: 1, rightStick: 2, rightStickY: 3 } as const;
+export const STICK_AXES = { leftStickX: 0, leftStickY: 1, rightStickX: 2, rightStickY: 3 } as const;
 export type StickAxis = keyof typeof STICK_AXES;
-export type PhysicalBinding = HostButton | StickAxis;
+export type PhysicalBinding = HostButton | StickAxis | 'leftStick' | 'rightStick';
 export const PHYSICAL_BINDINGS: PhysicalBinding[] = [...(Object.keys(STICK_AXES) as StickAxis[]), ...HOST_BUTTONS];
 
 export function normalizeDiagonal({ x, y }: { x: number; y: number }): { x: number; y: number } {
