@@ -40,6 +40,7 @@ const EXPECTED_BLOCKERS: Record<string, Record<ExportMode, RightsBlocker['code']
   'LicenseRef-limezu-standard': { personal: 'not-personal-ok', shareable: 'private-audience' },
   'LicenseRef-pixelfrog-enemy': { personal: 'no-redistribution', shareable: 'no-redistribution' },
   'LicenseRef-pixelfrog-free': { personal: null, shareable: null },
+  'LicenseRef-pixelfrog-warfare': { personal: 'no-redistribution', shareable: 'no-redistribution' },
   'LicenseRef-Pixabay-Content-License': { personal: 'unconfirmed-license', shareable: 'unconfirmed-license' },
   'LicenseRef-smallscaleint-itch': { personal: 'not-personal-ok', shareable: 'private-audience' },
   'LicenseRef-sidetrax-royalty-free': { personal: 'not-personal-ok', shareable: 'private-audience' },
