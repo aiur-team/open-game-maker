@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { awakeInterval, holdAwake } from '../../lib/awake';
+import { awakeInterval, holdAwake, isAwake } from '../../lib/awake';
 import { probeVoice, voiceProbeFailure, type VoiceAvailability } from './voice';
 
 /* A token lasts 300 s. A tab that slept past that asks for a new one at the tap instead of using a dead one. */
@@ -28,6 +28,8 @@ export function keepVoiceProbed(
           clearTimeout(stale);
           stale = setTimeout(() => {
             availability.current = { available: false, code: 'starting' };
+            /* Stale while awake means the last refresh failed: try again now. A sleeping tab refreshes on wake. */
+            if (isAwake()) refresh();
           }, TOKEN_STALE_MS);
         })
         .catch((error: unknown) => {

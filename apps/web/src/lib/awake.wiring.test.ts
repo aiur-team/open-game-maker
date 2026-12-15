@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../app/query';
 import { subscribeChat } from '../features/build-chat/stream';
-import { useHoldAwake } from '../features/build-chat/voice-refresh';
+import type { VoiceAvailability } from '../features/build-chat/voice';
+import { keepVoiceProbed, useHoldAwake } from '../features/build-chat/voice-refresh';
 import { LeaseController } from '../features/editor/lease';
 import { connectTransactionStream } from '../features/editor/stream';
 import { useThreadPolling, useThreadStore } from '../features/executor-thread/thread';
@@ -121,6 +122,20 @@ describe('calls, idle wakes and the lease', () => {
     expect(feed.api.mock.calls.length).toBe(before + 1);
     useThreadStore.setState({ voice: false });
     unmount();
+  });
+
+  it('asks for a voice token again when a failed refresh left it stale', async () => {
+    const token = { token: 't', url: 'wss://voice', expires_at: '2030-01-01T00:00:00.000Z' };
+    const probes = feed.api.mockResolvedValueOnce(token as never).mockRejectedValueOnce(new Error('offline'));
+    probes.mockResolvedValue(token as never);
+    const availability = { current: { available: false } as VoiceAvailability };
+    const stop = keepVoiceProbed({ kind: 'executor', game_id: 'core', creator_id: 'owner' }, availability);
+    for (let minute = 0; minute < 5; minute += 1) {
+      window.dispatchEvent(new Event('pointerdown'));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+    }
+    expect(availability.current.available).toBe(true);
+    stop();
   });
 
   it('stays awake for the length of a voice call', async () => {
