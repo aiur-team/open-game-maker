@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +42,24 @@ describe('job graph', () => {
     expect(jobs.voice_host.if).toBe("needs.changes.outputs.voice_host != 'false'");
     expect(jobs.handheld_runtime.if).toBe("needs.changes.outputs.handheld != 'false'");
     expect(jobs.browser.if).toBe(`needs.changes.outputs.browser_matrix != '${noShards}'`);
+  });
+
+  it('assigns every gm-cli browser file to exactly one explicit shard', () => {
+    const shards = JSON.parse(readFileSync(join(root, '.github/browser-shards.json'), 'utf8')) as {
+      suite: string;
+      test_files?: string;
+    }[];
+    const listed = shards
+      .filter((shard) => shard.suite === 'gm-cli')
+      .flatMap((shard) => shard.test_files?.split(' ') ?? []);
+    const files = readdirSync(join(root, 'packages/gm-cli/test'))
+      .filter((file) => file.endsWith('.browser.test.ts'))
+      .map((file) => `test/${file}`);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(listed.sort()).toEqual(files.sort());
+    expect(commands('browser')).toContain('BROWSER_TEST_FILES');
+    expect(commands('browser')).toContain('test_args=("${test_files[@]}")');
+    expect(commands('browser')).not.toContain('test_args=(--');
   });
 });
 
@@ -158,7 +176,9 @@ describe('change detection', () => {
     expect(JSON.parse(push.browser_matrix!).include.map((shard: { shard: string }) => shard.shard)).toEqual([
       'web 1/2',
       'web 2/2',
-      'gm-cli',
+      'gm-cli 1/3',
+      'gm-cli 2/3',
+      'gm-cli 3/3',
       'packages',
     ]);
   });

@@ -316,8 +316,8 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      # The shards are listed in .github/browser-shards.json (#1697: the web Playwright suite in two halves, gm-cli
-      # alone, every other package together), each with the suite whose changes select it.
+      # The shards are listed in .github/browser-shards.json (#1697: web in two halves, #3026: gm-cli in three
+      # duration-weighted groups, and every other package together), each with the suite whose changes select it.
       matrix: ${{ fromJSON(needs.changes.outputs.browser_matrix) }}
     steps:
       - uses: actions/checkout@v4
@@ -331,13 +331,19 @@ jobs:
       - name: Browser tests (packages that declare test:browser)
         env:
           BROWSER_FILTER: ${{ matrix.filter }}
+          BROWSER_TEST_FILES: ${{ matrix.test_files }}
           OGM_WEB_E2E_SHARD: ${{ matrix.web_shard }}
         run: |
           browser_package=$(grep -rls '"test:browser"' --include=package.json apps packages services skills templates 2>/dev/null | head -n 1)
           if [[ -n "$browser_package" ]]; then
             pnpm --dir "$(dirname "$browser_package")" exec playwright install --with-deps chromium
             read -r -a filters <<< "$BROWSER_FILTER"
-            pnpm -r --workspace-concurrency=1 "${filters[@]}" --if-present run test:browser
+            test_args=()
+            if [[ -n "$BROWSER_TEST_FILES" ]]; then
+              read -r -a test_files <<< "$BROWSER_TEST_FILES"
+              test_args=("${test_files[@]}")
+            fi
+            pnpm -r --workspace-concurrency=1 "${filters[@]}" --if-present run test:browser "${test_args[@]}"
           else
             echo "no browser tests"
           fi
