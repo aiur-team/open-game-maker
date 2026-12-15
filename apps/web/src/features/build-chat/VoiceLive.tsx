@@ -6,6 +6,7 @@ import {
   GlassVoiceOrb,
   GlassVoiceTimer,
 } from '../../components/glass';
+import { holdAwake } from '../../lib/awake';
 import { useSpokenCaption, type ReplyPlayback } from './spoken-captions';
 import './voice-live.css';
 
@@ -37,6 +38,9 @@ export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onCh
   const transcript = useRef<HTMLDivElement>(null);
   const followTranscript = useRef(true);
   const spoken = useSpokenCaption(turns, playback);
+
+  /* A hands-free call has no input to watch, and its replies still have to arrive. */
+  useEffect(() => holdAwake(), []);
 
   useEffect(() => {
     if (startedAt === undefined) return;

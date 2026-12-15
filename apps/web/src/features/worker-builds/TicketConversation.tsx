@@ -84,7 +84,7 @@ export function TicketConversation({
       }>(path),
     retry: false,
     refetchOnMount: 'always',
-    refetchInterval: 15000,
+    refetchInterval: 30_000,
   });
   const chatError = conversation.error instanceof ApiError ? conversation.error : undefined;
   const errorBody = chatError?.body;
@@ -107,7 +107,7 @@ export function TicketConversation({
         `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket.ticket)}/detail?activity=1`,
       ),
     staleTime: 0,
-    refetchInterval: (query) => (query.state.data?.running || query.state.data?.mediaPending ? 15_000 : 300_000),
+    refetchInterval: (query) => (query.state.data?.running || query.state.data?.mediaPending ? 30_000 : 300_000),
     retry: false,
   });
   async function deliver(message: { text: string; id: string; attachments?: string[] }) {

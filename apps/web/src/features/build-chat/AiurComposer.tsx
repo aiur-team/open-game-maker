@@ -11,6 +11,7 @@ import { ComposerAssetInput } from './ComposerAssetInput';
 import { ComposerVoiceTranscript } from './ComposerVoiceTranscript';
 import { emptyVoiceTranscript, reduceVoiceTranscript, unpublishedVoiceTurns, voiceTurns } from './voice-transcript';
 import { VoiceLive } from './VoiceLive';
+import { keepVoiceProbed } from './voice-refresh';
 import { GlassComposerChrome } from '../../components/glass';
 import { ApiError } from '../../lib/api/client';
 import { composerLayout } from './composer-layout';
@@ -20,7 +21,6 @@ import { drawComposerWave } from './composer-wave';
 import {
   connectDictation,
   probeVoice,
-  voiceProbeFailure,
   voiceReconnectToken,
   type OpenExecutorVoice,
   type VoiceAvailability,
@@ -156,29 +156,11 @@ export function AiurComposer({
     [],
   );
   useEffect(() => {
-    let active = true;
     if (voiceTarget?.kind === 'edit' && lastVoiceSession.current !== voiceTarget.session_id) {
       lastVoiceSession.current = voiceTarget.session_id;
       lastAdmittedJob.current = undefined;
     }
-    voiceAvailability.current = { available: false, code: 'starting' };
-    const refresh = () => {
-      if (voiceTarget)
-        void probeVoice(voiceTarget)
-          .then((value) => {
-            if (active) voiceAvailability.current = value;
-          })
-          .catch((error: unknown) => {
-            /* A failed refresh keeps a token that still works. */
-            if (active && !voiceAvailability.current.available) voiceAvailability.current = voiceProbeFailure(error);
-          });
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 240_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
+    return keepVoiceProbed(voiceTarget, voiceAvailability);
   }, [voiceTarget]);
   useEffect(() => {
     const element = ref.current;

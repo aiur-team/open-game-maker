@@ -109,7 +109,7 @@ export function ActivityScreen() {
         ),
       refetchInterval: (query: Query<TicketDetailView>) =>
         query.state.status === 'error' || query.state.data?.running || query.state.data?.mediaPending
-          ? 15_000
+          ? 30_000
           : 300_000,
       retry: false,
     })),

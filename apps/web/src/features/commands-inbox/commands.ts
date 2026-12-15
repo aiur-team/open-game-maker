@@ -12,7 +12,7 @@ import { useMissingMedia } from '../worker-builds/MissingMedia';
 // The game's open aiur Commands (M3). Polling matches the build list: a Command opened by a running agent shows up
 // without a reload.
 const POLL_MS = 30_000;
-export const REVIEW_POLL_MS = 15_000;
+export const REVIEW_POLL_MS = 30_000;
 const EMPTY: GameCommand[] = [];
 
 export const gameCommandsQueryKey = (gameId: string) => ['game-commands', gameId] as const;

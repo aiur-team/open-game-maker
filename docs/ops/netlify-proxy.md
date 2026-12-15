@@ -62,6 +62,19 @@ authenticate with a token, never a cookie: `POST /auth/ws-token` (an `ogw1` sess
 (OGM-050) or the voice token (OGM-085). Native or CLI callers can send `Authorization: Bearer <session token>` (the
 `set-auth-token` response header) instead of the cookie.
 
+## Request budget
+
+Each proxied request is billed, so the web app keeps quiet when nobody is looking (`apps/web/src/lib/awake.ts`):
+
+- A hidden tab stops every poller and closes its streams. On return, stale data is read at once.
+- A visible tab untouched for two minutes stops polling too and keeps only the notification stream (and, in the
+  editor, nothing else: the edit lease lapses and revives on the next touch unless someone else took it). A live voice
+  call keeps the tab awake.
+- Pollers in a tab being used run every 30 s or slower; short waits (a logo, a Play check, copying media) stay faster.
+- The notification stream asks the browser to wait 30 s before reconnecting, and resumes from the last event id.
+
+[api-own-origin.md](api-own-origin.md) covers leaving the proxy altogether.
+
 ## Rate limits
 
 Magic-link sends allow 10 an hour per client address (`x-nf-client-connection-ip`, then the first `x-forwarded-for`

@@ -40,7 +40,7 @@ export function useReviewRounds(gameId: string) {
   return useQuery({
     queryKey: key(gameId),
     queryFn: () => api<{ rounds: Round[] }>(`/games/${encodeURIComponent(gameId)}/review-rounds`),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
 }
@@ -128,7 +128,7 @@ export function RoundCard({
       api<{ status: 'open' | 'pending' | 'sent'; nextPhase?: { phase: string; ticket: string }; newRound?: boolean }>(
         `/games/${encodeURIComponent(gameId)}/review-rounds/${encodeURIComponent(round.id)}/status`,
       ),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const needsPreview =

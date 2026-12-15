@@ -23,6 +23,7 @@ type NotifyRuntime = {
   deliverStored: (notification: Notification, options?: { retryFailures?: boolean }) => Promise<void>;
 };
 
+const STREAM_RETRY_MS = 30_000;
 const runtimes = new WeakMap<AppDeps, NotifyRuntime>();
 const subscriptionEndpoint = z.object({ endpoint: z.string().url() });
 const notificationQuery = z.object({
@@ -64,8 +65,10 @@ function userId(c: Parameters<typeof requirePrincipal>[0]): string {
 function notificationStream(c: Parameters<typeof streamSSE>[0], deps: AppDeps, id: string) {
   const runtime = getNotifyRuntime(deps);
   if (!runtime.stream.canAttach(id)) throw new HttpError(503, 'too_many_streams');
-  const lastId = c.req.header('last-event-id');
+  /* A new EventSource cannot set the header, so a tab coming back passes the id in the query. */
+  const lastId = c.req.header('last-event-id') ?? c.req.query('lastEventId');
   const replay = lastId ? replayNotifications(deps.sqlite, id, lastId) : [];
+  const newest = lastId ? undefined : listNotifications(deps.sqlite, id, { limit: 1 })[0];
 
   return streamSSE(c, async (stream) => {
     let finish!: () => void;
@@ -86,6 +89,10 @@ function notificationStream(c: Parameters<typeof streamSSE>[0], deps: AppDeps, i
       },
     };
 
+    /*
+     * Each reconnect is a billed proxy request, so the browser waits before one. The id marks where to replay from.
+     */
+    void writer.write(`retry: ${STREAM_RETRY_MS}\n${newest ? `id: ${newest.id}\n` : ''}\n`);
     for (const notification of replay) void writer.write(formatSseFrame(notification));
     const detach = runtime.stream.attach(id, writer);
     stream.onAbort(finish);
