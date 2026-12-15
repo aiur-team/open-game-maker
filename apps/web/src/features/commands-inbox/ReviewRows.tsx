@@ -43,7 +43,9 @@ function ReviewRow({ command, href, actions }: { command: GameCommand; href: str
 export function ReviewRowLink({ command, href }: { command: GameCommand; href: string }) {
   const draft = useReviewDraft(command);
   const state = draftState(draft);
-  const title = reviewTitle(withoutLinks(command.title));
+  const title = command.report
+    ? `Bug report · ${command.report.text.replace(/\s+/gu, ' ').trim() || 'No description provided'}`
+    : reviewTitle(withoutLinks(command.title));
   const total = command.options.length;
   const done = total === 0 ? 0 : Math.min(draft.deck.cards.length, total) / total;
   return (

@@ -20,13 +20,11 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
   }
   try {
     const args = ['qa', 'review-play', url, '--json'];
-    args.push(live ? '--require-session' : '--require-qa');
-    args.push('--storage-state', storageState);
+    args.push('--require-session', '--storage-state', storageState);
     const result = JSON.parse(execFileSync(config.command, args, { encoding: 'utf8', timeout: 12 * 60_000 })) as {
       url?: unknown;
       browser?: unknown;
       verdict?: unknown;
-      sessionRole?: unknown;
       sessionVerified?: unknown;
       durationMs?: unknown;
       generation?: unknown;
@@ -37,7 +35,7 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
       result.url === url &&
       result.browser === 'webkit' &&
       result.verdict === 'pass' &&
-      (live ? result.sessionVerified === true : result.sessionRole === 'qa') &&
+      result.sessionVerified === true &&
       typeof result.durationMs === 'number' &&
       result.durationMs >= 60_000 &&
       result.viewport?.width === 390 &&

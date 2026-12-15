@@ -8514,8 +8514,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "variant_offers": {
-      "name": "variant_offers",
+    "fork_offers": {
+      "name": "fork_offers",
       "columns": {
         "id": {
           "name": "id",
@@ -8610,57 +8610,57 @@
         }
       },
       "indexes": {
-        "variant_offers_target_game_index": {
-          "name": "variant_offers_target_game_index",
+        "fork_offers_target_game_index": {
+          "name": "fork_offers_target_game_index",
           "columns": ["target_game_id", "status"],
           "isUnique": false
         },
-        "variant_offers_source_game_index": {
-          "name": "variant_offers_source_game_index",
+        "fork_offers_source_game_index": {
+          "name": "fork_offers_source_game_index",
           "columns": ["source_game_id"],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "variant_offers_source_game_id_games_id_fk": {
-          "name": "variant_offers_source_game_id_games_id_fk",
-          "tableFrom": "variant_offers",
+        "fork_offers_source_game_id_games_id_fk": {
+          "name": "fork_offers_source_game_id_games_id_fk",
+          "tableFrom": "fork_offers",
           "tableTo": "games",
           "columnsFrom": ["source_game_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "variant_offers_source_branch_id_branches_id_fk": {
-          "name": "variant_offers_source_branch_id_branches_id_fk",
-          "tableFrom": "variant_offers",
+        "fork_offers_source_branch_id_branches_id_fk": {
+          "name": "fork_offers_source_branch_id_branches_id_fk",
+          "tableFrom": "fork_offers",
           "tableTo": "branches",
           "columnsFrom": ["source_branch_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "variant_offers_target_game_id_games_id_fk": {
-          "name": "variant_offers_target_game_id_games_id_fk",
-          "tableFrom": "variant_offers",
+        "fork_offers_target_game_id_games_id_fk": {
+          "name": "fork_offers_target_game_id_games_id_fk",
+          "tableFrom": "fork_offers",
           "tableTo": "games",
           "columnsFrom": ["target_game_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "variant_offers_target_branch_id_branches_id_fk": {
-          "name": "variant_offers_target_branch_id_branches_id_fk",
-          "tableFrom": "variant_offers",
+        "fork_offers_target_branch_id_branches_id_fk": {
+          "name": "fork_offers_target_branch_id_branches_id_fk",
+          "tableFrom": "fork_offers",
           "tableTo": "branches",
           "columnsFrom": ["target_branch_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "variant_offers_merge_plan_id_merge_plans_id_fk": {
-          "name": "variant_offers_merge_plan_id_merge_plans_id_fk",
-          "tableFrom": "variant_offers",
+        "fork_offers_merge_plan_id_merge_plans_id_fk": {
+          "name": "fork_offers_merge_plan_id_merge_plans_id_fk",
+          "tableFrom": "fork_offers",
           "tableTo": "merge_plans",
           "columnsFrom": ["merge_plan_id"],
           "columnsTo": ["id"],
@@ -8671,17 +8671,17 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
-        "variant_offers_range_check": {
-          "name": "variant_offers_range_check",
-          "value": "\"variant_offers\".\"from_rev\" >= 1 AND \"variant_offers\".\"to_rev\" >= \"variant_offers\".\"from_rev\""
+        "fork_offers_range_check": {
+          "name": "fork_offers_range_check",
+          "value": "\"fork_offers\".\"from_rev\" >= 1 AND \"fork_offers\".\"to_rev\" >= \"fork_offers\".\"from_rev\""
         },
-        "variant_offers_status_check": {
-          "name": "variant_offers_status_check",
-          "value": "\"variant_offers\".\"status\" IN ('offered', 'taken', 'declined')"
+        "fork_offers_status_check": {
+          "name": "fork_offers_status_check",
+          "value": "\"fork_offers\".\"status\" IN ('offered', 'taken', 'declined')"
         },
-        "variant_offers_distinct_games_check": {
-          "name": "variant_offers_distinct_games_check",
-          "value": "\"variant_offers\".\"source_game_id\" <> \"variant_offers\".\"target_game_id\""
+        "fork_offers_distinct_games_check": {
+          "name": "fork_offers_distinct_games_check",
+          "value": "\"fork_offers\".\"source_game_id\" <> \"fork_offers\".\"target_game_id\""
         }
       }
     },
@@ -9062,7 +9062,9 @@
   "enums": {},
   "_meta": {
     "schemas": {},
-    "tables": {},
+    "tables": {
+      "\"variant_offers\"": "\"fork_offers\""
+    },
     "columns": {}
   },
   "internal": {

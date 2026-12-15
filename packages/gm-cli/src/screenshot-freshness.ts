@@ -14,6 +14,9 @@ export function validateIdentity(slug: string, buildId: string, sha: string): vo
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('build sha must be a full lowercase commit SHA');
 }
 
+/** Hosted frame URLs carry access grants, so failure text never carries a URL. */
+export const withoutUrls = (text: string) => text.replace(/\b(?:https?|wss?):\/\/\S+/g, '<url>');
+
 /** Write only a complete, passing capture. Existing evidence remains usable on capture failure. */
 export async function captureScreenshots(
   root: string,
@@ -28,7 +31,10 @@ export async function captureScreenshots(
   const staging = mkdtempSync(join(game, '.capture-'));
   try {
     const result = await capture(staging, [...SCREENSHOT_VIEWS]);
-    if (result.verdict !== 'pass') throw new Error('hosted build capture failed');
+    if (result.verdict !== 'pass') {
+      const why = result.viewports.flatMap((item) => item.failures.map((failure) => `${item.viewport}: ${failure}`));
+      throw new Error(`hosted build capture failed: ${withoutUrls(why.join('; '))}`);
+    }
     const images: Record<string, string> = {};
     for (const view of SCREENSHOT_VIEWS) {
       const entry = result.viewports.find((item) => item.viewport === view);

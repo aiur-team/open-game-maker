@@ -755,14 +755,7 @@
   align-items: center;
 }
 
-/* Keeps the strip under the play and menu buttons clear of the frame. */
-.game-stage-area[data-edit-frame]::before {
-  content: '';
-  flex: none;
-  height: var(--edit-bar);
-}
-
-/* The preview fills the rest of the page, so the game lays out for the space it really has. */
+/* The preview fills the page beneath the floating controls. */
 .game-stage-area[data-edit-frame] .game-stage {
   flex: 1;
   width: 100%;

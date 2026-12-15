@@ -48,6 +48,7 @@ const interruptedCheck = new Set(['cancelled', 'timed_out', 'stale', 'startup_fa
 const requiredJobs = new Set([
   'detect changes',
   'PR body check',
+  'gates',
   'workspace',
   'ops shell tests',
   'voice host',

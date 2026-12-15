@@ -175,7 +175,7 @@ it('builds the versions screen, its rows and the new-version dialog from the UI 
   expect(screen.getByRole('article', { name: 'main version' })).not.toHaveClass('ogm-tint');
   expect(screen.getByText('2 of 5')).toHaveClass('ogm-glass-tag');
   expect(screen.getByRole('button', { name: 'Publish' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
-  expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-button');
+  expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
   expect(rawControls()).toEqual([]);
 
   fireEvent.click(screen.getByRole('button', { name: 'New version from here' }));

@@ -99,7 +99,7 @@ them; the file list below is where to look for them.
 | `features/game-menu/family/PlayRoot.tsx` | GlassButton, GlassOrb | – |
 | `features/game-menu/family/SettingsPages.tsx` | GlassButton, GlassSwitch, GlassRow, GlassSlider, GlassSelect, GlassPane, GlassSegmented, GlassOrb, GlassPlayButton | button: 104 |
 | `features/game-menu/family/Sound.tsx` | GlassRow, GlassSlider, GlassButton | – |
-| `features/game-menu/family/VariantsTool.tsx` | GlassRow, GlassPlayButton, GlassOrb, GlassMenuItem | – |
+| `features/game-menu/family/ForksTool.tsx` | GlassRow, GlassPlayButton, GlassOrb, GlassMenuItem | – |
 | `features/game-menu/family/VersionsTool.tsx` | GlassRow, GlassPlayButton, GlassMenuItem, GlassSegmented, GlassStatus | – |
 | `features/handheld-export/DeckExportSheet.tsx` | GlassRow, GlassSheet, GlassOrb, GlassOption, GlassStatus, GlassButton | – |
 | `features/owned-data/OwnedDataImportForm.tsx` | GlassSegmented, GlassField, GlassInput, GlassButton | – |
@@ -115,7 +115,6 @@ them; the file list below is where to look for them.
 | `features/scope-chat/ScopeQuickReply.tsx` | GlassChatMessage, GlassButton | – |
 | `features/settings/TextSizeSlider.tsx` | GlassSlider | – |
 | `features/settings/ThemeControls.tsx` | GlassSwitch, GlassSegmented | – |
-| `features/voice-preferences/ReadAloudToggle.tsx` | GlassOrb | – |
 | `features/worker-builds/ActivityBuildOrder.tsx` | GlassStatus, GlassTag, GlassPane | – |
 | `features/worker-builds/AnsweredReviewCard.tsx` | GlassMenuItem, GlassRow | – |
 | `features/worker-builds/BuildOrder.tsx` | GlassOrb, GlassSelect, GlassPane, GlassProgress, GlassButton | – |

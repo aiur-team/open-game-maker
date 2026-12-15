@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
-import { GlassButton, GlassMenuItem, GlassOrb, GlassStatus, GlassToast } from '../../components/glass';
+import { GlassButton, GlassMenuItem, GlassOrb, GlassPinnedNav, GlassStatus, GlassToast } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
@@ -342,7 +342,7 @@ export function NeedsYou({
             }}
           >
             <GlowBackdrop />
-            <header>
+            <GlassPinnedNav>
               <GlassOrb
                 ref={back}
                 aria-label="Back to menu"
@@ -369,7 +369,7 @@ export function NeedsYou({
               </GlassOrb>
               <h2>Tasks</h2>
               <span>{count}</span>
-            </header>
+            </GlassPinnedNav>
             {error ? <p role="alert">Could not load all tasks.</p> : incomplete ? <p>Loading tasks…</p> : null}
             {[...groups].map(([id, items]) => (
               <section

@@ -53,6 +53,11 @@
     "cancelPending": {
       "type": "boolean"
     },
+    "relativeLook": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
     "actions": {
       "type": "object",
       "propertyNames": {

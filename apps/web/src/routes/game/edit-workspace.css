@@ -23,6 +23,17 @@
   min-height: 0;
 }
 
+.editor-scroll-edge {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: var(--edit-bar);
+}
+
+.game-stage-area[data-edit-frame] .replay-viewer-toggle {
+  top: calc(var(--edit-bar) + 18px);
+}
+
 .edit-workspace.is-playing,
 .edit-workspace.is-playing .edit-workspace-game {
   display: contents;
@@ -180,4 +191,11 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   max-width: 100%;
   max-height: 35vh;
   overflow: auto;
+}
+
+/* The editor's chat controls stay above its scrolling message list. */
+.edit-workspace-chat .build-chat-chat:has(> .build-chat-tabs) .build-chat-messages {
+  margin-top: -48px;
+  max-height: none;
+  padding-top: 56px;
 }

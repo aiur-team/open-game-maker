@@ -1,4 +1,3 @@
-import { initialReleaseFields } from '../builds/release-notes.js';
 import { mkdir, realpath, rmdir, symlink, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
@@ -11,12 +10,14 @@ import { and, eq } from 'drizzle-orm';
 import { copyCatalog } from '../achievements/catalog.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { initialReleaseFields } from '../builds/release-notes.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
 import { findVisibleGame, gameCreatorNames, getGameAccess, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
 import type { RightsReason } from '../releases/rights.js';
 import type { ReleaseRuntime } from '../releases/service.js';
+import { buildResponse } from './build-response.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
 
@@ -42,23 +43,6 @@ export type ForkResult = {
   build: Build;
   release: null;
 };
-
-function buildResponse(row: BuildRow): Build {
-  return {
-    id: row.id,
-    gameId: row.gameId,
-    branchId: row.branchId,
-    gitSha: row.gitSha,
-    ...(row.jobId ? { jobId: row.jobId } : {}),
-    sdkVersion: row.sdkVersion,
-    saveSchemaVersion: row.saveSchemaVersion,
-    ...(row.migratesFromSchema === null ? {} : { migratesFromSchema: row.migratesFromSchema }),
-    achievementCatalogHash: row.achievementCatalogHash,
-    status: row.status,
-    artifact: row.artifact,
-    createdAt: row.createdAt,
-  };
-}
 
 // A delisted game is its owner's and admin's only, so nobody else may fork it.
 function requireGame(deps: AppDeps, sourceGameId: string, actor: Actor) {
@@ -230,18 +214,18 @@ export async function forkGame(
   };
 }
 
-export type VariantsResult = {
+export type ForksResult = {
   /** The game this one was copied from, when the caller may see it. */
   forkedFrom: { id: string; title: string } | null;
-  /** The release "Make my own version" copies: set only when the caller may fork this game now. */
+  /** The release "Fork this game" copies: set only when the caller may fork this game now. */
   forkReleaseId: string | null;
   /** Whether the caller may offer a change of this copy back to its original: they made the copy and can see it. */
   canOffer: boolean;
-  variants: Array<{ id: string; title: string; creatorName: string; published: boolean }>;
+  forks: Array<{ id: string; title: string; creatorName: string; published: boolean }>;
 };
 
 /**
- * The game's variants: copies made from it. Another maker's copy shows once it has a live release that the caller may
+ * The game's forks: copies made from it. Another maker's copy shows once it has a live release that the caller may
  * play (it is listed, or they were given access); the caller's own copies show from the start, so a maker finds the
  * one they just made.
  */
@@ -256,15 +240,15 @@ function forkableRelease(deps: AppDeps, gameId: string, releaseId: string): bool
   }
 }
 
-export function listVariants(deps: AppDeps, gameId: string, actor: Actor): VariantsResult {
+export function listForks(deps: AppDeps, gameId: string, actor: Actor): ForksResult {
   const game = findVisibleGame(deps.db, gameId, actor);
   const admin = actor.platformRole === 'admin';
-  const variants = listGames(deps.db, actor).filter(
+  const forks = listGames(deps.db, actor).filter(
     (row) =>
       row.forkedFromGameId === game.id && (row.publishedReleaseId !== null || row.ownerId === actor.userId || admin),
   );
-  const names = gameCreatorNames(deps.db, variants);
-  let forkedFrom: VariantsResult['forkedFrom'] = null;
+  const names = gameCreatorNames(deps.db, forks);
+  let forkedFrom: ForksResult['forkedFrom'] = null;
   if (game.forkedFromGameId !== null) {
     try {
       const original = findVisibleGame(deps.db, game.forkedFromGameId, actor);
@@ -288,7 +272,7 @@ export function listVariants(deps: AppDeps, gameId: string, actor: Actor): Varia
     forkedFrom,
     forkReleaseId: canFork ? game.publishedReleaseId : null,
     canOffer: forkedFrom !== null && game.ownerId === actor.userId,
-    variants: variants.map((row) => ({
+    forks: forks.map((row) => ({
       id: row.id,
       title: row.title,
       creatorName: names.get(row.id) ?? 'Player',

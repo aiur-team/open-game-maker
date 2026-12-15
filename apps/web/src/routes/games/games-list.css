@@ -12,19 +12,6 @@
   --r-lg: 20px;
 }
 
-/* The top controls sit in their own strip, off the game art. */
-.games-screen::before {
-  position: fixed;
-  z-index: 5;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: var(--bar);
-  background: var(--games-bar-fade);
-  content: '';
-  pointer-events: none;
-}
-
 .games-screen .games-floor {
   padding-bottom: 0;
 }

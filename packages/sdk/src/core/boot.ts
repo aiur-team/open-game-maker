@@ -1,3 +1,4 @@
+import { configureHostCapabilities } from './boot-capabilities.js';
 import { missingWasmRequirement } from '@ogm/contracts/browser';
 import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
 import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, Viewport } from '@ogm/contracts/game';
@@ -288,10 +289,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     onRestored: invalidateSaveThumbnail,
   });
   try {
-    const capabilities = hello.payload.capabilities;
-    host.setCapabilities(
-      replayMode ? capabilities.filter((capability) => capability !== 'host.textEntry') : capabilities,
-    );
+    configureHostCapabilities(host, hello.payload.capabilities, replayMode, module.manifest.inputs, options.headless);
     const initialDesign = module.designSchema.parse({});
     designState.current = structuredClone(initialDesign);
     const scenario = startScenario(module, typeof location === 'undefined' ? '' : location.search);

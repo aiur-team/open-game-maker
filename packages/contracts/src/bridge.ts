@@ -1,3 +1,4 @@
+import { hostGameInputSchema } from './game-input.js';
 import { z } from 'zod';
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
@@ -15,14 +16,7 @@ import {
   wasmRuntimeSchema,
 } from './game.js';
 import { SceneHeadSchema, SceneRefSchema } from './scene.js';
-import {
-  actionFrameSchema,
-  controlsLayoutSchema,
-  hostControlSetSchema,
-  hostTouchIconSchema,
-  insetsSchema,
-  MAX_PLAYERS,
-} from './input.js';
+import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
   netEventPayloadSchema,
@@ -352,13 +346,7 @@ const readyManifestSchema = builtGameManifestSchema.extend({
   wasmRuntime: compatibleManifestField(wasmRuntimeSchema),
   ownedData: compatibleManifestField(ownedDataSchema),
   // Published builds embed their original manifest and cannot be rewritten. New manifests still reject this field.
-  inputs: gameManifestSchema.shape.inputs.extend({
-    touch: z.literal('self').optional(),
-    // A game built on a newer core may declare control keys this web app predates; it plays without them (#2352).
-    controls: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u), hostControlSetSchema).optional(),
-    // Likewise an icon this app predates draws the neutral `action` icon (#2395).
-    icons: z.record(z.string().min(1).max(32), hostTouchIconSchema).optional(),
-  }),
+  inputs: hostGameInputSchema,
   logo: gameManifestSchema.shape.logo.unwrap().or(sharedMedia('png|webp|svg')).optional(),
   loading: z
     .looseObject({
