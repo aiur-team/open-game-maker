@@ -1,191 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Envelope, HostToGame } from '@ogm/contracts/bridge';
 import type { SceneHead } from '@ogm/contracts/browser';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
-import type { Bridge, BridgeStats, HostBridgeOptions as TransportOptions } from '@ogm/iframe-bridge';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { canApply, HostBridge, type HostBridgeOptions } from './bridge.js';
-
-const hello: Extract<HostToGame, { t: 'hello' }>['payload'] = {
-  protocol: 1,
-  capabilities: [],
-  mode: 'play',
-  build: 'draft',
-  playerIndex: 0,
-};
+import { canApply, type HostBridgeOptions } from './bridge.js';
+import { harness, ready } from './bridge.fixture.js';
 
 const liveHandshakes = join(process.cwd(), '../contracts/fixtures/live-builds/bridge');
-
-function ready(id = 'ready-1', portable?: unknown): Envelope<'ready', unknown> {
-  return {
-    v: 1,
-    id,
-    t: 'ready',
-    payload: {
-      protocol: 1,
-      manifest: {
-        id: 'host-test',
-        sdk: '^1.0.0',
-        title: 'Host Test',
-        inputs: { actions: { move: 'stick', jump: 'button' } },
-        presentation: { orientation: 'landscape', minLogical: { w: 640, h: 360 }, fit: 'responsive' },
-        view: 'iso',
-        dimension: '3d',
-        capabilities: [],
-        palette: { categories: [], items: [] },
-        tools: [],
-        gizmos: {},
-        saves: false,
-        overrides: { aliases: {}, retired: [] },
-        ...(portable === undefined ? {} : { portable }),
-      },
-      marks: [['boot', 1]],
-    },
-  };
-}
-
-function harness(
-  role: () => 'owner' | 'editor' | 'player' | 'watcher',
-  options: Partial<
-    Pick<
-      HostBridgeOptions,
-      | 'authenticatedBoot'
-      | 'monitorIntervalMs'
-      | 'now'
-      | 'onFatal'
-      | 'onSceneStartupProgress'
-      | 'onTextEntry'
-      | 'ownedData'
-      | 'readyTimeoutMs'
-    >
-  > = {},
-  captureUnavailable = false,
-  captureResponse?: unknown,
-) {
-  let inbound!: TransportOptions['onMessage'];
-  let validator!: TransportOptions['validate'];
-  let sentHello!: TransportOptions['hello'];
-  const sent: Envelope<string, unknown>[] = [];
-  const requests: Envelope<string, unknown>[] = [];
-  const requestTimeouts: (number | undefined)[] = [];
-  const stats: BridgeStats = { dropped: { tooLarge: 0, rateLimited: 0, invalid: 0 }, sent: 0, received: 0 };
-  const close = vi.fn();
-  const transport: Bridge = {
-    ready: Promise.resolve(),
-    send: (message) => {
-      sent.push(message);
-      stats.sent += 1;
-    },
-    request: async <R>(message: Envelope<string, unknown>, timeout?: number) => {
-      requests.push(message);
-      requestTimeouts.push(timeout);
-      if (message.t === 'capture.still' && captureUnavailable) throw new Error('capture unavailable');
-      if (message.t === 'capture.still' && captureResponse !== undefined)
-        return { ...(captureResponse as object), replyTo: message.id } as R;
-      if (message.t === 'save.capture')
-        return (
-          captureResponse === undefined
-            ? {
-                v: 1,
-                id: 'snapshot-1',
-                replyTo: message.id,
-                t: 'save.captured',
-                payload: { save: { saveSchemaVersion: 2, data: { room: 4 } } },
-              }
-            : { ...(captureResponse as object), replyTo: message.id }
-        ) as R;
-      if (message.t === 'lifecycle.suspend')
-        return (captureResponse ?? {
-          v: 1,
-          id: 'suspend-1',
-          t: 'lifecycle.suspend.ack',
-          payload: {},
-          replyTo: message.id,
-        }) as R;
-      if (message.t === 'report.capture')
-        return {
-          v: 1,
-          id: 'capture-1',
-          replyTo: message.id,
-          t: 'report.captured',
-          payload: { screenshot: 'data:image/webp;base64,UklGRg==' },
-        } as R;
-      if (message.t === 'editor.scene.load')
-        return {
-          v: 1,
-          id: 'scene-loaded',
-          t: 'editor.scene.loaded',
-          payload: { ok: true },
-          replyTo: message.id,
-        } as R;
-      return (
-        message.t === 'capture.still'
-          ? {
-              v: 1,
-              id: 'capture-1',
-              replyTo: message.id,
-              t: 'capture.frame',
-              payload: { image: 'data:image/webp;base64,YWJj', capturedAt: 1_000 },
-            }
-          : message.t === 'save.restore'
-            ? { v: 1, id: 'restored-1', replyTo: message.id, t: 'save.restored', payload: { save: message.payload } }
-            : message.t === 'editor.project'
-              ? {
-                  v: 1,
-                  id: 'projected-1',
-                  replyTo: message.id,
-                  t: 'editor.projected',
-                  payload: { position: [2, 0, -1] },
-                }
-              : message.t === 'editor.pick'
-                ? {
-                    v: 1,
-                    id: 'picked-1',
-                    replyTo: message.id,
-                    t: 'editor.picked',
-                    payload: { targets: [{ kind: 'entity', id: 'tree' }] },
-                  }
-                : {
-                    v: 1,
-                    id: 'result-1',
-                    replyTo: message.id,
-                    t: 'test.result',
-                    payload: { ok: true, value: { rendered: true } },
-                  }
-      ) as R;
-    },
-    close,
-    stats: () => stats,
-  };
-  const bridge = new HostBridge({
-    iframe: document.createElement('iframe'),
-    origin: 'https://games.test',
-    hello,
-    role,
-    monitorIntervalMs: 0,
-    ...options,
-    transportFactory: (_iframe, options) => {
-      inbound = options.onMessage;
-      validator = options.validate;
-      sentHello = options.hello;
-      return transport;
-    },
-  });
-  return {
-    bridge,
-    close,
-    inbound: (value: unknown) => inbound(value as Envelope<string, unknown>),
-    validator,
-    sentHello,
-    sent,
-    requests,
-    requestTimeouts,
-    stats,
-  };
-}
 
 afterEach(() => vi.useRealTimers());
 
@@ -546,34 +369,21 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
-  it('waits for the matching suspend acknowledgement within the portable flush budget', async () => {
-    const { bridge, inbound, requests, requestTimeouts } = harness(() => 'player');
-    inbound(ready());
-    await bridge.whenReady;
-    try {
-      await expect(bridge.suspend()).resolves.toBeUndefined();
-      expect(requests.at(-1)).toMatchObject({ t: 'lifecycle.suspend', payload: {} });
-      expect(requestTimeouts.at(-1)).toBe(250);
-    } finally {
-      bridge.close();
-    }
-  });
-
-  it('rejects an acknowledgement for a different suspend request', async () => {
-    const { bridge, inbound } = harness(() => 'player', {}, false, {
+  it('reports a failed asynchronous hydration to the host as well as rejecting the request', async () => {
+    const failure = { code: 'save_restore_failed', message: 'Native restore failed' };
+    const { bridge, inbound } = harness(() => 'owner', {}, false, undefined, {
       v: 1,
-      id: 'other-ack',
-      replyTo: 'another-request',
-      t: 'lifecycle.suspend.ack',
-      payload: {},
+      id: 'failure',
+      t: 'error',
+      payload: failure,
     });
+    const listener = vi.fn();
+    bridge.onError(listener);
     inbound(ready());
     await bridge.whenReady;
-    try {
-      await expect(bridge.suspend()).rejects.toThrow('Suspend was not acknowledged');
-    } finally {
-      bridge.close();
-    }
+    await expect(bridge.restoreSave({ saveSchemaVersion: 1, data: {} })).rejects.toThrow('Native restore failed');
+    expect(listener).toHaveBeenCalledWith(failure);
+    bridge.close();
   });
 
   it('requests a screenshot from the running game', async () => {

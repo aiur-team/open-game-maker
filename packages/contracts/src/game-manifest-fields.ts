@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+export const uiLibraryPathSchema = z
+  .string()
+  .max(1024)
+  .regex(/^ui-library\/(?!\.)[^/\\?#%\p{Cc}]+\.html$/u);
+export const GAME_BUILD_MAX_ARCHIVE_ENTRIES = 20_000;
+
 /* Manifest labels are rendered as text by consumers (A4 §4 rule 3); the cap keeps them bounded. */
 export const manifestLabelSchema = z.string().min(1).max(200);
 

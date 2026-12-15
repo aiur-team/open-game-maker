@@ -3,14 +3,14 @@ import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/b
 import type { SceneHead } from '@ogm/contracts/browser';
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
-import { POINTER_CONTROLS_CAPABILITY, type ActionFrame, type RigInputMapping } from '@ogm/contracts/input';
+import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 import type { InputProfile } from '@ogm/contracts/input-profile';
 import type { OfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { navigateAssetFrame } from './asset-navigate.js';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import type { PortablePad } from './binding.js';
-import { createFrameGamepadUpdater, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
+import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
@@ -115,7 +115,7 @@ export interface GameFrame {
   sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
-  restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
+  restoreSave?: HostBridge['restoreSave'];
   captureReport(): Promise<string | undefined>;
   captureSave(payload?: HostPayload<'save.capture'>): Promise<HostPayload<'save.restore'>>;
   captureReplay(): Promise<ReplayRecord | undefined>;
@@ -373,7 +373,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     hello: {
       protocol: SDK_PROTOCOL,
-      capabilities: [...new Set([...options.capabilities, 'haptics', 'host.textEntry', POINTER_CONTROLS_CAPABILITY])],
+      capabilities: frameCapabilities(options.capabilities),
       mode: options.mode,
       ...(options.startupHold ? { startupHold: true } : {}),
       build: options.build,
@@ -521,11 +521,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     options.onTextEntryChange?.(true);
   }
 
-  const updateGamepad = createFrameGamepadUpdater(
-    gamepads,
-    () => [controlInputs, controlLayout, options.inputMapping?.gamepad, portablePad, activeProfile],
-    !options.onSystemButton && !!options.onPointerPauseRequest,
-  );
+  const gamepadState = () => [controlInputs, controlLayout, portablePad, activeProfile] as const;
+  const updateGamepad = createFrameGamepadUpdater(gamepads, options, gamepadState);
   gamepads.onFrame((frame) => {
     if (!overlay.acceptPointerGamepad(frame, pointerPad)) sendInputFrame(frame);
   });

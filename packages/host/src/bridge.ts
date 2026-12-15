@@ -1,6 +1,5 @@
 import {
   SDK_PROTOCOL,
-  gameHelloSchema,
   gameToHostSchema,
   hostToGameSchema,
   type Envelope,
@@ -9,7 +8,6 @@ import {
 } from '@ogm/contracts/bridge';
 import type { SceneHead } from '@ogm/contracts/browser';
 import type { TextEntryOptions } from '@ogm/contracts/game';
-import { gameManifestSchema } from '@ogm/contracts/game';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
@@ -17,7 +15,8 @@ import {
   type Bridge,
   type HostBridgeOptions as TransportOptions,
 } from '@ogm/iframe-bridge';
-import { z } from 'zod';
+
+import { ignoredStartBindings, parseInbound, type InboundEnvelope } from './bridge-inbound.js';
 
 export type Role = 'owner' | 'editor' | 'player' | 'watcher';
 export type HostFailure = { code: string; message: string };
@@ -63,48 +62,6 @@ const editorMessages = new Set<HostToGame['t']>([
   'editor.scene.load',
   'editor.arena',
 ]);
-
-const readyPadEnvelope = z.looseObject({
-  t: z.literal('ready'),
-  payload: z.looseObject({
-    manifest: z.looseObject({
-      portable: z.looseObject({ pad: z.record(z.string(), z.unknown()) }),
-    }),
-  }),
-});
-const ignoredStartBindings = Symbol('ignoredStartBindings');
-type InboundEnvelope = Envelope<string, unknown> & { [ignoredStartBindings]?: string[] };
-
-function parseInbound(raw: unknown): InboundEnvelope | null {
-  const message = gameToHostSchema.safeParse(raw);
-  if (message.success && (message.data.t !== 'ready' || message.data.payload.manifest.portable)) {
-    return message.data;
-  }
-  // The wire schema drops invalid optional fields. Inspect the original pad before losing its valid bindings.
-  const ready = readyPadEnvelope.safeParse(raw);
-  if (ready.success) {
-    const { payload } = ready.data;
-    const { manifest } = payload;
-    const { portable } = manifest;
-    const startActions = Object.keys(portable.pad).filter((action) => portable.pad[action] === 'start');
-    if (startActions.length) {
-      const pad = { ...portable.pad };
-      // Validate the action names and other values with a legal placeholder before removing Start.
-      for (const action of startActions) pad[action] = 'south';
-      if (gameManifestSchema.shape.portable.safeParse({ ...portable, pad }).success) {
-        for (const action of startActions) delete pad[action];
-        const recovered = gameToHostSchema.safeParse({
-          ...ready.data,
-          payload: { ...payload, manifest: { ...manifest, portable: { ...portable, pad } } },
-        });
-        if (recovered.success) return { ...recovered.data, [ignoredStartBindings]: startActions };
-      }
-    }
-  }
-  if (message.success) return message.data;
-  const hello = gameHelloSchema.safeParse(raw);
-  return hello.success ? hello.data : null;
-}
 
 export class HostBridge {
   readonly whenReady: Promise<ReadyPayload>;
@@ -271,17 +228,34 @@ export class HostBridge {
     }
   }
 
-  async restoreSave(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>> {
+  async restoreSave(
+    payload: HostPayload<'save.restore'>,
+    options?: { allowLegacyAck?: boolean },
+  ): Promise<HostPayload<'save.restore'>> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
     const parsed = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'save.restore', payload });
-    const reply = await this.transport.request<Envelope<string, unknown>>(
-      parsed,
-      this.options.requestTimeoutMs ?? 10_000,
-    );
+    let reply: Envelope<string, unknown>;
+    try {
+      reply = await this.transport.request<Envelope<string, unknown>>(
+        parsed,
+        this.options.requestTimeoutMs ?? (this.readyPayload.manifest.asyncSaves ? 55_000 : 10_000),
+      );
+    } catch (error) {
+      if (this.readyPayload.manifest.asyncSaves)
+        this.report({ code: 'save_restore_failed', message: 'Save restore did not finish' });
+      throw error;
+    }
     const result = gameToHostSchema.safeParse(reply);
-    if (!result.success || result.data.t !== 'save.restored' || !result.data.payload.save)
-      throw new Error('Save restore was not confirmed');
-    return this.saveForHost(result.data.payload.save);
+    if (result.success && result.data.t === 'error') {
+      const failure = this.failureForHost(result.data.payload);
+      this.report(failure);
+      throw new Error(failure.message);
+    }
+    if (!result.success || result.data.t !== 'save.restored') throw new Error('Save restore was not confirmed');
+    if (result.data.payload.save) return this.saveForHost(result.data.payload.save);
+    // Startup needs the receipt alone. Manual loads use the returned state after any migration.
+    if (options?.allowLegacyAck) return this.saveForHost(payload);
+    throw new Error('Save restore was not confirmed');
   }
 
   /** Request the game's final save flush before the host suspends. */
@@ -299,7 +273,10 @@ export class HostBridge {
   async captureSave(payload: HostPayload<'save.capture'> = {}): Promise<HostPayload<'save.restore'>> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
     const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'save.capture', payload });
-    const reply = await this.transport.request<Envelope<string, unknown>>(request, 2000);
+    const reply = await this.transport.request<Envelope<string, unknown>>(
+      request,
+      this.readyPayload.manifest.asyncSaves ? 55_000 : 2000,
+    );
     const result = gameToHostSchema.safeParse(reply);
     if (result.success && result.data.t === 'save.captured') {
       if (payload.forAutoSave && !result.data.payload.autoSaveReady) {

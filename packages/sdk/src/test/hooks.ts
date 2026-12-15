@@ -69,6 +69,7 @@ export class SdkHooks<D, S> implements RuntimeHooks {
     private readonly runtime: RuntimeImpl<D, S>,
     private readonly manifest: GameManifest,
     marks: [string, number][],
+    private readonly textState?: () => unknown,
   ) {
     this.marks = marks;
     this.captureKeyframe();
@@ -109,7 +110,7 @@ export class SdkHooks<D, S> implements RuntimeHooks {
     if (!Number.isFinite(ms) || ms < 0) throw new RangeError('render time must be a non-negative finite number');
     const targetTick = Math.floor((ms + 1e-9) / STEP_MS);
     const oldestKeyframe = this.keyframes[0];
-    if (targetTick < this.runtime.clock.tick && oldestKeyframe && targetTick < oldestKeyframe.tick) {
+    if (targetTick < this.runtime.clock.tick && (!oldestKeyframe || targetTick < oldestKeyframe.tick)) {
       throw new RangeError('render time predates retained rewind history');
     }
 
@@ -167,7 +168,7 @@ export class SdkHooks<D, S> implements RuntimeHooks {
           : '3d world, x right, y up, z toward camera, metres',
       tick: this.runtime.clock.tick,
       mode: this.runtime.mode,
-      state: structuredClone(this.runtime.instance.serialize().data),
+      state: structuredClone(this.textState ? this.textState() : this.runtime.instance.serialize().data),
       rngState: this.runtime.rng.snapshot(),
       players: structuredClone(this.runtime.players),
       net: {
@@ -245,6 +246,7 @@ export class SdkHooks<D, S> implements RuntimeHooks {
   }
 
   private captureKeyframe(): void {
+    if (this.manifest.capabilities.includes('no-snapshot')) return;
     this.keyframes.push({
       tick: this.runtime.clock.tick,
       rng: this.runtime.rng.snapshot(),

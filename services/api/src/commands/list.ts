@@ -7,7 +7,7 @@ import { GameCommand, type CreatorCommandsPage, type GameCommandsPage, type Prin
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { getChatRow, listCommands, parseCommand, type MediaSigner } from '../build-chat/store.js';
-import { getGameAccess, hasGameGrant, listGames, type GameRow } from '../games/games.js';
+import { getGameAccess, hasGameGrant, listGames, listsGame, type GameRow } from '../games/games.js';
 import { listJobs } from '../jobs/repo.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { gameCommandsFromAiur } from './aiur.js';
@@ -310,7 +310,7 @@ export async function listCreatorCommands(
   const actor = actorFromPrincipal(principal);
   const games =
     includeQuestions && !ownOnly && isReviewAdmin(deps, principal)
-      ? deps.db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all()
+      ? deps.db.select().from(schema.games).where(isNull(schema.games.delistedAt)).all().filter(listsGame(actor))
       : listGames(deps.db, actor).filter(
           (game) =>
             (!ownOnly ||

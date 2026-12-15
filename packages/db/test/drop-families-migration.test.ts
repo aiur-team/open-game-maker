@@ -60,12 +60,13 @@ it('drops families and family_members and keeps every game, grant, access row, a
       '20261213035613_room_share_codes.sql',
       '20261213152114_new_game_logos.sql',
       '20261214154816_fork_offers.sql',
+      '20261215000000_game_test_flag.sql',
     ]);
 
     expect(rows()).toEqual({
       ...before,
       invitations: before.invitations!.map((row) => ({ ...row, room_code: null })),
-      games: before.games!.map((row) => ({ ...row, new_game_logo: null })),
+      games: before.games!.map((row) => ({ ...row, new_game_logo: null, test: 0 })),
     });
     expect(sqlite.prepare('SELECT sum(amount_micro_usd) FROM budget_ledger').pluck().get()).toBe(1000);
     expect(
