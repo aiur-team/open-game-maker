@@ -18,6 +18,12 @@ const repository = z.object({
   description: z.string().nullable(),
 });
 
+class GitHubImportError extends Error {
+  constructor(readonly status: number) {
+    super('GitHub import operation did not return success');
+  }
+}
+
 export function github(env: Environment, endpoint: string, method = 'GET', fields: string[] = []): unknown {
   const response = spawnSync(
     'gh',
@@ -32,7 +38,7 @@ export function github(env: Environment, endpoint: string, method = 'GET', field
   const boundary = /\r?\n\r?\n/u.exec(response.stdout ?? '');
   const status = /^HTTP\/\S+ (\d{3})\b/u.exec(response.stdout ?? '')?.[1];
   if (status === '404' && method === 'GET') return undefined;
-  if (response.status !== 0 || !boundary || !status) throw new Error('GitHub import operation did not return success');
+  if (response.status !== 0 || !boundary || !status) throw new GitHubImportError(boundary ? Number(status) : 0);
   const body = response.stdout.slice(boundary.index + boundary[0].length).trim();
   return body ? JSON.parse(body) : null;
 }
@@ -62,16 +68,22 @@ export function createRepository(input: StageInput, env: Environment) {
   const account = z.object({ login: z.string() }).parse(github(env, 'user'));
   if (account.login.toLowerCase() !== owner) throw new ImportBlocked('host_required');
   input.beginWrite();
-  github(env, 'user/repos', 'POST', [
-    '-f',
-    `name=${name}`,
-    '-F',
-    'private=true',
-    '-F',
-    'auto_init=false',
-    '-f',
-    `description=${marker(input)}`,
-  ]);
+  try {
+    github(env, 'user/repos', 'POST', [
+      '-f',
+      `name=${name}`,
+      '-F',
+      'private=true',
+      '-F',
+      'auto_init=false',
+      '-f',
+      `description=${marker(input)}`,
+    ]);
+  } catch (error) {
+    if (error instanceof GitHubImportError && (error.status === 401 || error.status === 403))
+      throw new ImportBlocked('host_required', true);
+    throw error;
+  }
   const created = identifyRepository(input, env);
   if (!created) throw new Error('cannot reconcile repository creation');
   return created;

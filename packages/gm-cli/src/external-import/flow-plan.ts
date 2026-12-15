@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { ImportRequest, type ImportBlocker, type ImportRunView } from '@ogm/contracts';
+import { ImportRequest, ImportStage, type ImportBlocker, type ImportRunView } from '@ogm/contracts';
 import { z } from 'zod';
 
-import { inferRecipe, type SourceSnapshot } from './plan-source.js';
+import { inferRecipe, isImportEvidencePath, type SourceSnapshot } from './plan-source.js';
 
 export type SourceReader = (upstreamUrl: string, expected?: ImportRunView['source']) => Promise<SourceSnapshot>;
 
@@ -24,21 +24,8 @@ export const digest = (value: unknown) =>
     .update(JSON.stringify(sortedEntries(value)))
     .digest('hex');
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
-const relativeEvidence = z
-  .string()
-  .min(1)
-  .max(500)
-  .refine(
-    (path) =>
-      !/^[a-z]:|\\/iu.test(path) &&
-      !Array.from(path).some((character) => {
-        const code = character.codePointAt(0)!;
-        return code < 32 || code === 127;
-      }),
-  )
-  .refine((path) =>
-    path.split('/').every((part) => part && part !== '.' && part !== '..' && part.toLowerCase() !== '.git'),
-  );
+const relativeEvidence = z.string().refine(isImportEvidencePath);
+export const importHostStages = ImportStage.options.filter((stage) => stage !== 'inspect' && stage !== 'rights');
 
 export const RightsApproval = z.strictObject({
   planDigest: sha256,
@@ -71,7 +58,7 @@ export async function planImport(input: ImportRequest, readSource: SourceReader)
     ...content,
     planDigest: digest(content),
     blockers,
-    hostSteps: ['provision', 'adapt', 'build', 'conformance', 'register', 'complete'] as const,
+    hostSteps: importHostStages,
   };
 }
 
@@ -79,7 +66,7 @@ export async function approvedRights(
   plan: ImportPlan,
   supplied: unknown,
   readSource: SourceReader,
-): Promise<RightsApproval | null> {
+): Promise<RightsApproval | 'source_unavailable' | null> {
   const approval = RightsApproval.safeParse(supplied);
   if (!approval.success || approval.data.planDigest !== plan.planDigest) return null;
   const { evidence } = approval.data;
@@ -96,6 +83,6 @@ export async function approvedRights(
     const observed = await snapshot.evidence(Object.keys(evidence));
     return Object.entries(evidence).every(([path, checksum]) => observed[path] === checksum) ? approval.data : null;
   } catch {
-    return null;
+    return 'source_unavailable';
   }
 }

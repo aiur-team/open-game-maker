@@ -56,6 +56,11 @@ describe('game import contracts', () => {
     },
   );
 
+  it('uses the game manifest title limit when admitting a plan', () => {
+    expect(ImportRequest.parse({ ...request, title: `  ${'a'.repeat(80)}  ` }).title).toHaveLength(80);
+    expect(ImportRequest.safeParse({ ...request, title: 'a'.repeat(81) }).success).toBe(false);
+  });
+
   it('pins the public stages and run statuses', () => {
     expect(ImportStage.options).toEqual([
       'inspect',

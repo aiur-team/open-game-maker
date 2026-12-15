@@ -3,12 +3,19 @@ import {
   ImportRunId,
   ImportRunView,
   projectImportRunView,
-  type ImportBlocker,
+  ImportBlocker,
   type ImportStage,
 } from '@ogm/contracts';
 import { z } from 'zod';
 
-import { approvedRights, digest, type ImportPlan, RightsApproval, type SourceReader } from './flow-plan.js';
+import {
+  approvedRights,
+  digest,
+  importHostStages,
+  type ImportPlan,
+  RightsApproval,
+  type SourceReader,
+} from './flow-plan.js';
 import { RecipeSignalsSchema } from './plan-recipe.js';
 import { recipeSchema } from './recipe.js';
 export { planImport } from './flow-plan.js';
@@ -37,7 +44,7 @@ const outcomes = {
 
 type Stage = keyof typeof outcomes;
 type Results = { [S in Stage]: z.infer<(typeof outcomes)[S]> };
-const stages: Stage[] = ['provision', 'adapt', 'build', 'conformance', 'register', 'complete'];
+const stages: Stage[] = importHostStages;
 const reconcileFirst = new Set<Stage>(['provision', 'adapt', 'register']);
 
 export type ImportRecord = {
@@ -65,15 +72,10 @@ const storedPlan = z.strictObject({
     .nullable(),
   signals: RecipeSignalsSchema,
   planDigest: sha256,
-  blockers: z.array(z.strictObject({ code: z.string(), stage: z.string() })).max(2),
-  hostSteps: z.tuple([
-    z.literal('provision'),
-    z.literal('adapt'),
-    z.literal('build'),
-    z.literal('conformance'),
-    z.literal('register'),
-    z.literal('complete'),
-  ]),
+  blockers: z.array(ImportBlocker).max(2),
+  hostSteps: z
+    .array(z.enum(stages))
+    .refine((steps) => steps.length === stages.length && steps.every((stage, index) => stage === stages[index])),
 });
 
 export function parseImportRecord(value: unknown): ImportRecord {
@@ -93,7 +95,7 @@ export function parseImportRecord(value: unknown): ImportRecord {
         .optional(),
     })
     .parse(value);
-  const record = raw as ImportRecord;
+  const record: ImportRecord = raw;
   const { id, planDigest, request, source, treeDigest, evidence, target, candidate, signals } = record.plan;
   const content = { request, source, treeDigest, evidence, target, candidate, signals };
   if (
@@ -133,7 +135,10 @@ export type StagePort<S extends Stage> = {
 export type ImportPorts = { [S in Stage]: StagePort<S> };
 
 export class ImportBlocked extends Error {
-  constructor(readonly code: ImportBlocker['code']) {
+  constructor(
+    readonly code: ImportBlocker['code'],
+    readonly writeRefused = false,
+  ) {
     super(code);
   }
 }
@@ -246,7 +251,7 @@ async function executeStage<S extends Stage>(store: ImportStore, record: ImportR
     result = reconcile ? await port.reconcile?.(input) : await port.run(input);
   } catch (error) {
     const known = error instanceof ImportBlocked;
-    const uncertain = record.intent?.writeStarted === true;
+    const uncertain = record.intent?.writeStarted === true && !(known && error.writeRefused);
     if (known && !uncertain) delete record.intent;
     block(
       store,
@@ -295,6 +300,10 @@ export async function runImport(
       options.rights === undefined ? record.rights : options.rights,
       readSource,
     );
+    if (approval === 'source_unavailable') {
+      block(store, record, 'rights', approval);
+      return result();
+    }
     if (!approval || (record.rights && digest(record.rights) !== digest(approval))) {
       block(store, record, 'rights', 'rights_review_required');
       return result();

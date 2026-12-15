@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 import { z } from 'zod';
 
 import type { GmContext } from '../command.js';
-import { runRegistration } from '../commands/games/register.js';
+import { RegistrationRejected, runRegistration } from '../commands/games/register.js';
 import { hostEnv, request } from '../commands/publish/index.js';
 import { git } from './checkout.js';
 import { candidateGit, createRepository, identifyRepository, targetHead } from './flow-repository.js';
@@ -182,25 +182,47 @@ function registrationInputs(input: StageInput, ctx: GmContext, file: string | un
   return { checkout, daemonPort };
 }
 
+function registrationRefusal(error: unknown): ImportBlocked | undefined {
+  if (!(error instanceof RegistrationRejected) || error.status !== 409) return;
+  let code: unknown;
+  try {
+    code = JSON.parse(error.body).error;
+  } catch {
+    return;
+  }
+  if (code === 'daemon_port_taken' || code === 'repo_daemon_ambiguous' || code === 'owner_ambiguous')
+    return new ImportBlocked('host_required', true);
+  if (
+    code === 'game_slug_taken' ||
+    code === 'game_repo_already_registered' ||
+    code === 'game_daemon_already_registered'
+  )
+    return new ImportBlocked('repository_collision', true);
+}
+
 function registrationPort(ctx: GmContext, file: string | undefined): ImportPorts['register'] {
   return {
     async run(input) {
       const { checkout, daemonPort } = registrationInputs(input, ctx, file);
       if (await findRegistration(input, ctx, checkout, daemonPort)) throw new ImportBlocked('repository_collision');
-      await runRegistration(
-        { ...ctx, out: () => {}, err: () => {}, json: true },
-        [input.plan.request.slug],
-        {
-          repo: input.plan.target.repository,
-          folder: '.',
-          title: input.plan.request.title,
-          visibility: 'private',
-          'repo-visibility': 'private',
-          'create-only': true,
-          checkout,
-        },
-        input.beginWrite,
-      );
+      try {
+        await runRegistration(
+          { ...ctx, out: () => {}, err: () => {}, json: true },
+          [input.plan.request.slug],
+          {
+            repo: input.plan.target.repository,
+            folder: '.',
+            title: input.plan.request.title,
+            visibility: 'private',
+            'repo-visibility': 'private',
+            'create-only': true,
+            checkout,
+          },
+          input.beginWrite,
+        );
+      } catch (error) {
+        throw registrationRefusal(error) ?? error;
+      }
       const registration = await findRegistration(input, ctx, checkout, daemonPort);
       if (!registration) throw new Error('registration outcome is unknown');
       return registration;

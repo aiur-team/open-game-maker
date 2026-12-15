@@ -47,6 +47,15 @@ function registrationPort(checkout: string, repository: string): number {
   return port as number;
 }
 
+export class RegistrationRejected extends CommandError {
+  constructor(
+    readonly status: number,
+    readonly body: string,
+  ) {
+    super(`registration failed (HTTP ${status}): ${body}`);
+  }
+}
+
 export async function runRegistration(
   ctx: GmContext,
   args: string[],
@@ -116,7 +125,7 @@ export async function runRegistration(
     signal: AbortSignal.timeout(20_000),
   });
   if (response.status !== 200 && response.status !== 201)
-    throw new CommandError(`registration failed (HTTP ${response.status}): ${response.body}`);
+    throw new RegistrationRejected(response.status, response.body);
   let game: unknown;
   try {
     game = JSON.parse(response.body);

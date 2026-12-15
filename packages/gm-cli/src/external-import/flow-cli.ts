@@ -62,6 +62,8 @@ function printPlan(ctx: GmContext, plan: ImportPlan): void {
 
 function importNextAction(view: ImportRunView): string {
   switch (view.blockers[0]?.code) {
+    case 'source_unavailable':
+      return 'Resume once GitHub source evidence is available.';
     case 'recipe_needs_input':
       return 'Resolve the recipe signals and make a fresh URL plan.';
     case 'rights_review_required':

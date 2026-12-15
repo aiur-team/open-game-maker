@@ -34,8 +34,10 @@ const batchSize = 6;
 
 const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-function safePath(path: string): boolean {
+export function isImportEvidencePath(path: string): boolean {
   return (
+    path.length > 0 &&
+    path.length <= 500 &&
     !/^[a-z]:|\\/iu.test(path) &&
     !Array.from(path).some((character) => {
       const code = character.codePointAt(0)!;
@@ -158,7 +160,7 @@ function unsupportedTree(entries: TreeEntry[]): boolean {
   for (const entry of entries) {
     const path = entry.path.toLowerCase();
     if (
-      !safePath(path) ||
+      !isImportEvidencePath(path) ||
       seen.has(path) ||
       path.endsWith('/.gitmodules') ||
       path === '.gitmodules' ||

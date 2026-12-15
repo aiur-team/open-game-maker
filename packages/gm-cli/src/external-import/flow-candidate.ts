@@ -1,13 +1,15 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 
 import { gameManifestSchema } from '@ogm/contracts';
 import { renderStandaloneTemplate, type StandaloneFile } from '@ogm/game-repo-template';
 import { assembleCorePin } from '@ogm/game-repo-template/core-pin';
 
-import type { Environment } from './checkout.js';
+import { isolatedGitEnvironment, type Environment } from './checkout.js';
 import { digest } from './flow-plan.js';
 import { candidateGit, disableImportActions, targetHead } from './flow-repository.js';
 import { ImportBlocked, type StageInput } from './flow.js';
@@ -15,6 +17,7 @@ import { parseRecipe } from './recipe.js';
 
 export const recipePath = 'ogm.import-recipe.json';
 const externalSourcePath = 'upstream/source';
+const execute = promisify(execFile);
 const overlayPaths = ['index.html', 'src/main.ts', 'src/adapter.ts', 'vite.config.ts'] as const;
 const checksum = (contents: string | Uint8Array) => createHash('sha256').update(contents).digest('hex');
 
@@ -61,7 +64,18 @@ async function renderCandidate(input: StageInput, setup: CandidateSetup, env: En
     typeof assembleCorePin
   >[0]['manifest'];
   if (manifest.packageManager !== `pnpm@${input.plan.candidate!.version}`) throw new ImportBlocked('host_required');
+  const deadline = AbortSignal.timeout(10 * 60_000);
   const pin = await assembleCorePin({
+    async run(file, args, options) {
+      const { stdout, stderr } = await execute(file, [...args], {
+        cwd: options.cwd,
+        env: { ...isolatedGitEnvironment(env), ...options.env },
+        signal: deadline,
+        encoding: 'utf8',
+        maxBuffer: 4 * 1024 * 1024,
+      });
+      return { code: 0, stdout, stderr };
+    },
     coreRoot: setup.coreRoot,
     manifest,
     lock: reviewedFile(setup.adapter, 'pnpm-lock.yaml'),

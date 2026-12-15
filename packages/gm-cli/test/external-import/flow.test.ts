@@ -272,6 +272,40 @@ hostTest('retries preparation after an error before the external write starts', 
   expect(host.actions.filter((action) => action.includes('repo'))).toEqual(['create repo']);
 });
 
+hostTest('retries registration only after the API definitively refuses the write', async () => {
+  const { readSource } = fixture();
+  const plan = await planImport(request, readSource);
+  const dir = join(tempDir(), 'imports');
+  const store = new FileImportStore(dir);
+  store.save(initialImport(plan));
+  const { actions, ports } = recordingHost();
+  ports.register.run = vi.fn(ports.register.run).mockImplementationOnce(async (input) => {
+    input.beginWrite();
+    throw new ImportBlocked('host_required', true);
+  });
+
+  const first = await runImport(plan.id, { store, readSource, ports, rights: approval(plan) });
+  expect(first.blockers).toEqual([{ stage: 'register', code: 'host_required' }]);
+  expect(store.read(plan.id).intent).toBeUndefined();
+  const view = await runImport(plan.id, { store: new FileImportStore(dir), readSource, ports });
+  expect(view.status).toBe('complete');
+  expect(actions.filter((action) => action.includes('register') || action.includes('registration'))).toEqual([
+    'register root',
+  ]);
+});
+
+hostTest('reports a source outage before any write and preserves the reviewed plan', async () => {
+  const { readSource } = fixture();
+  const plan = await planImport(request, readSource);
+  const store = new FileImportStore(join(tempDir(), 'imports'));
+  store.save(initialImport(plan));
+  const { actions, ports } = recordingHost();
+  readSource.mockRejectedValueOnce(new Error('GitHub unavailable'));
+  const blocked = await runImport(plan.id, { store, readSource, ports, rights: approval(plan) });
+  expect(blocked.blockers).toEqual([{ stage: 'rights', code: 'source_unavailable' }]);
+  expect(actions).toEqual([]);
+});
+
 hostTest('reconciles uncertain creation read-only and preserves an unidentified repository', async () => {
   const { readSource } = fixture();
   const plan = await planImport(request, readSource);

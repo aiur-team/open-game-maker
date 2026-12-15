@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { IsoTime } from './api.js';
 import { isReservedGameSlug } from './game-links.js';
+import { gameManifestSchema } from './game.js';
 
 const owner = '[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?';
 const repositoryName = '(?!\\.{1,2}(?:/|$))[a-z0-9._-]{1,100}';
@@ -45,7 +46,7 @@ export const ImportRequest = z.strictObject({
     .max(48)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)
     .refine((slug) => !isReservedGameSlug(slug), 'slug is reserved'),
-  title: z.string().trim().min(1).max(200),
+  title: z.string().trim().pipe(gameManifestSchema.shape.title),
 });
 export type ImportRequest = z.infer<typeof ImportRequest>;
 
