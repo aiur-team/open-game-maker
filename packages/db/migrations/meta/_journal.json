@@ -561,6 +561,13 @@
       "when": 1797175274102,
       "tag": "20261213152114_new_game_logos",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "6",
+      "when": 1797263296663,
+      "tag": "20261214154816_fork_offers",
+      "breakpoints": true
     }
   ]
 }
