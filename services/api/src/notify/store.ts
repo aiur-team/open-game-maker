@@ -129,9 +129,12 @@ export function listNotifications(
 }
 
 export function replayNotifications(sqlite: Sqlite, userId: string, lastId: string, limit = 100): Notification[] {
-  const anchor = sqlite
-    .prepare('SELECT created_at AS createdAt, rowid AS rowId FROM notifications WHERE id = ? AND user_id = ?')
-    .get(lastId, userId) as { createdAt: string; rowId: number } | undefined;
+  /* `since:<time>` is the cursor of a stream opened before the user had any notification. */
+  const anchor = lastId.startsWith('since:')
+    ? { createdAt: lastId.slice('since:'.length), rowId: 0 }
+    : (sqlite
+        .prepare('SELECT created_at AS createdAt, rowid AS rowId FROM notifications WHERE id = ? AND user_id = ?')
+        .get(lastId, userId) as { createdAt: string; rowId: number } | undefined);
   if (!anchor) return [];
 
   return (
