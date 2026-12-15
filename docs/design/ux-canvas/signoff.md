@@ -265,3 +265,10 @@ Every artboard on this page is new in 1797068688-cfe1; r7 (1797091876-5469) chan
 | PlayerScoreQR, PlayerScoreQR640 (new) | changes requested, applied (r7); awaiting his look | "there's no QR" | applied: the Mini shows the claim QR after a high score (#2671) | r7 |
 | ScoreClaim, ScoreClaimed | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Score claim by QR: claim, claimed (#2671) | handheld |
 | ScoresFlagged | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Owner review: flagged scores (#2672) | handheld |
+
+## Game conversation review (#2973)
+
+[Game conversation states](project/Conversation.dc.html) was approved with a change on 2026-12-15, as relayed by
+NUC-GM. Kevin asked to consolidate the duplicate states. The board now groups the examples under Chat, Work
+decision, Delivery, and Voice silence. The player view omits Work decision. The shared ChatComposer, TicketChat
+link, and explicit NewGameChat plan action are retained. This pass changes the prototype only.
