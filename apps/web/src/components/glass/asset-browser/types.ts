@@ -34,6 +34,7 @@ export type AssetBrowserCategory = {
   icon?: string;
   thumb?: AssetBrowserImage;
   thumbnail?: AssetBrowserImage;
+  thumbnailRevision?: string | number;
   thumbnailPending?: boolean;
   images?: readonly AssetBrowserImage[];
   varied?: boolean;

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -69,10 +70,10 @@ test('edits a painted backdrop and its cut-out items', async ({ page }, testInfo
   await page.getByLabel('Game editor').click();
   await expect(page.getByLabel('Scene items')).toContainText('forest', { timeout: 30_000 });
   await expect(page.locator('.game-frame canvas')).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('painted-before.png') });
+  await artifactShot(page, { path: testInfo.outputPath('painted-before.png') });
   await page.getByRole('button', { name: 'clearing', exact: true }).click();
   await expect(page.getByLabel('Scene items')).toContainText('clearing');
-  await page.screenshot({ path: testInfo.outputPath('painted-after.png') });
+  await artifactShot(page, { path: testInfo.outputPath('painted-after.png') });
   const canvas = page.getByLabel('Editor canvas');
   const bounds = (await canvas.boundingBox())!;
   const scale = Math.min(bounds.width / 640, bounds.height / 480);

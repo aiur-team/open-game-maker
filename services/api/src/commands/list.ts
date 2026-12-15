@@ -6,9 +6,8 @@ import { GameCommand, type CreatorCommandsPage, type GameCommandsPage, type Prin
 
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
-import { getChatRow, listCommands, parseCommand, type MediaSigner } from '../build-chat/store.js';
+import { getChatRow, parseCommand, type MediaSigner } from '../build-chat/store.js';
 import { getGameAccess, hasGameGrant, listGames, listsGame, type GameRow } from '../games/games.js';
-import { listJobs } from '../jobs/repo.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { gameCommandsFromAiur } from './aiur.js';
 import { withPhases } from './advance.js';
@@ -17,6 +16,7 @@ import { isCreatorCommand } from './audience.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { inboxDismissals, questionSnapshot } from './dismissals.js';
 import { reportApprovalCommands } from '../reports/approval.js';
+import { localCommandJobs } from './local.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 
@@ -44,13 +44,13 @@ async function resolveGameCommands(
   const commands: GameCommand[] = [];
   const unverifiable = new Set<string>();
   const locallyRequiresPlay = new Set<string>();
-  const jobs = listJobs(deps.db, game.id);
+  const jobs = localCommandJobs(deps, game.id);
   const jobTickets = new Set(
     jobs.flatMap((job) => (job.aiurIssueNumber === null ? [] : [String(job.aiurIssueNumber)])),
   );
 
   for (const job of jobs) {
-    for (const row of listCommands(deps.sqlite, job.id)) {
+    for (const row of job.commands) {
       const stored = parseCommand(row);
       // A Command is answerable only once aiur's decision is correlated (decision id and version known).
       if (!stored || stored.status !== 'open') continue;

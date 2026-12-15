@@ -3,6 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 import { installComposerVoiceErrorFixtures } from './support/voice-error-fixtures';
+import { artifactShot } from './support/artifact-shot';
 
 // #1223: on Kevin's iPhone every edit-page composer failure read "Message or voice could not be started." and never
 // reached the API. Each forced failure must name its cause on screen and post it to the client-error report.
@@ -20,7 +21,7 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
 
   await voice.click();
   await expect(alert).toHaveText(/^Microphone blocked\..*Safari.*\(dictation: mic_denied\)$/);
-  await page.screenshot({ path: testInfo.outputPath('edit-mic-denied.png') });
+  await artifactShot(page, { path: testInfo.outputPath('edit-mic-denied.png') });
   await expect
     .poll(() => reports)
     .toContainEqual(expect.objectContaining({ action: 'dictation', code: 'mic_denied', target_kind: 'edit' }));
@@ -28,7 +29,7 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
   await voice.click();
   await composer.getByRole('button', { name: 'Talk live', exact: true }).click();
   await expect(alert).toHaveText('Voice unavailable. (voice: api_403)');
-  await page.screenshot({ path: testInfo.outputPath('edit-token-403.png') });
+  await artifactShot(page, { path: testInfo.outputPath('edit-token-403.png') });
   await expect
     .poll(() => reports)
     .toContainEqual(expect.objectContaining({ action: 'voice', code: 'api_403', target_kind: 'edit' }));
@@ -36,7 +37,7 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
   await composer.locator('textarea').fill('Make the goblins faster');
   await composer.locator('textarea').press('Enter');
   await expect(alert).toHaveText('Message not sent. (send: api_500)');
-  await page.screenshot({ path: testInfo.outputPath('edit-admission-500.png') });
+  await artifactShot(page, { path: testInfo.outputPath('edit-admission-500.png') });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'send', code: 'api_500' }));
 });
 

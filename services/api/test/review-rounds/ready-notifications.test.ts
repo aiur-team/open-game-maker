@@ -76,6 +76,47 @@ it('sends one durable notification per creator for each batch of new rounds and 
   ]);
 });
 
+it('looks up the latest round once per game or ticket and refreshes it on the next scan', async () => {
+  const deps = makeDeps();
+  seedDesignGame(deps);
+  const row = {
+    gameId: GAME,
+    phase: 'mock',
+    category: 'art' as const,
+    sha: 'a'.repeat(40),
+    media: '[]',
+    postedAt: NOW,
+  };
+  for (let i = 1; i <= 20; i++) {
+    postRound(deps.db, { ...row, id: `published-${i}`, track: 'prototype-publish', ticket: `${100 + i}`, round: i });
+    postRound(deps.db, { ...row, id: `ticket-${i}`, track: 'art', ticket: '42', round: i });
+  }
+  postRound(deps.db, { ...row, id: 'answered-old', track: 'art', ticket: '43', round: 21 });
+  postRound(deps.db, { ...row, id: 'answered-new', track: 'art', ticket: '43', round: 22 });
+  answerRound(deps.db, GAME, 'answered-new', { verdict: 'approved', notes: null, source: 'command', at: NOW });
+
+  const prepare = vi.spyOn(deps.sqlite, 'prepare');
+  const deliver = vi.fn(async () => {});
+  const notify = createReadyReviewNotifier(deps, { commands: async () => [], deliver, now: () => new Date(NOW) });
+  try {
+    await notify();
+    const latestQueries = () =>
+      prepare.mock.calls.filter(([query]) => /review_rounds/i.test(query) && /order by julianday/i.test(query));
+    expect(latestQueries()).toHaveLength(3);
+    const [first] = listNotifications(deps.sqlite, OWNER, {});
+    expect(JSON.parse(String(first!.data!.keys))).toEqual([`round:${GAME}:published-20`, `round:${GAME}:ticket-20`]);
+
+    postRound(deps.db, { ...row, id: 'published-21', track: 'prototype-publish', ticket: '121', round: 21 });
+    await notify();
+    expect(latestQueries()).toHaveLength(6);
+    expect(deliver).toHaveBeenCalledTimes(2);
+    const [second] = listNotifications(deps.sqlite, OWNER, {});
+    expect(JSON.parse(String(second!.data!.keys))).toEqual([`round:${GAME}:published-21`]);
+  } finally {
+    prepare.mockRestore();
+  }
+});
+
 it('discovers an open creator Command through the production game inbox', async () => {
   const deps = makeDeps();
   seedDesignGame(deps);

@@ -28,6 +28,7 @@ import smallscaleint
 import smallscaleint_thumbnails
 import limezu_layout
 import limezu_source_cards
+from collection_views import collection_view
 import tinyrpg_layout
 import ansimuz_fx
 import caseportman_sfx
@@ -355,19 +356,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             out["flags"] = ["missing-preview"]
     legacy_iso = out["describe"].get("style_family") == "isometric-2d"
     smallscaleint.decorate_collection(out, pid, pj.parent)
-    views = out["describe"].get("pov_fit", [])
-    drawn_view = (t or {}).get("view")
-    if not drawn_view and legacy_iso and all(view == "iso" for view in views) and "top-down" not in pid and "topdown" not in pid:
-        drawn_view = "iso"
-    if drawn_view:
-        out["collection_info"]["drawn_view"] = drawn_view
-        out["provenance"]["collection_info.drawn_view"] = {
-            "by": "code", "tool": TOOL, "at": NOW, "input": "unambiguous legacy drawn view",
-        }
-    elif t is None and intake_credit_confirmed and "drawn_view" in old_info:
-        out["collection_info"]["drawn_view"] = old_info["drawn_view"]
-        if "collection_info.drawn_view" in old["provenance"]:
-            out["provenance"]["collection_info.drawn_view"] = old["provenance"]["collection_info.drawn_view"]
+    collection_view(out, pid, t, legacy_iso, intake_credit_confirmed, old, NOW, TOOL)
     if out["describe"].get("style_family") == "isometric-2d":
         out["describe"].pop("style_family")
         out["provenance"].pop("describe.style_family", None)
@@ -479,7 +468,7 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
                 paths = [smallscaleint.card_path(pj.parent, item) for item in cards]
                 if len(paths) != len(set(paths)):
                     raise ValueError(f'duplicate item card path in {pid}')
-                items[pid] = preserve_item_locks(pj.parent, cards)
+                items[pid] = preserve_item_locks(pj.parent, limezu_source_cards.preserve_views(pj.parent, cards) if is_source else cards)
         except (KeyError, OSError, ValueError, json.JSONDecodeError) as e:
             errors[pid] = [str(e).strip('"')]
     smallscale_items = {pid: cards for pid, cards in items.items() if pid in smallscaleint.PACKS}
