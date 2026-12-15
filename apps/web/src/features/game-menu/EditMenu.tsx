@@ -140,7 +140,6 @@ export function EditMenu({
     setSoundOpen(false);
     setReview(undefined);
   }, [open, view]);
-
   const escape = (event: KeyboardEvent<HTMLDivElement>) => {
     // A dialog portalled out of the menu handles its own keys.
     if (!event.currentTarget.contains(event.target as Node)) return;

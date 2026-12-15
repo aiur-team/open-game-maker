@@ -12,12 +12,13 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { initialReleaseFields } from '../builds/release-notes.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
-import { findVisibleGame, gameCreatorNames, getGameAccess, listGames, type GameRow } from '../games/games.js';
+import { findVisibleGame, gameCreatorNames, getGameAccess, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
 import type { RightsReason } from '../releases/rights.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { buildResponse } from './build-response.js';
+import { canManageForks } from './permissions.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
 
@@ -31,14 +32,6 @@ export class ForkError extends Error {
     this.name = 'ForkError';
   }
 }
-
-export function canManageForks(game: GameRow, actor: Actor): boolean {
-  return (
-    (game.ownerId === actor.userId || actor.platformRole === 'admin') &&
-    authorize(actor, 'game.edit', { ownerId: game.ownerId }).ok
-  );
-}
-
 export type ForkResult = {
   game: {
     id: string;

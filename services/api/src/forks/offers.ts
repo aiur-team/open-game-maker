@@ -12,7 +12,8 @@ import { stableId } from '../design/store.js';
 import { findVisibleGame, gameCreatorNames, getGameAccess, type GameRow } from '../games/games.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { canPlayGame, publishedFork } from './fork-tree.js';
-import { canManageForks, ForkError } from './service.js';
+import { canManageForks } from './permissions.js';
+import { ForkError } from './service.js';
 
 type OfferRow = typeof schema.forkOffers.$inferSelect;
 

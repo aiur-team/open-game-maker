@@ -7,7 +7,8 @@ import { getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
 import { listReleases, releaseResponse } from '../releases/release-response.js';
 import { releaseCheck, releaseFailed } from '../releases/release-check-store.js';
 import type { ForkOffer } from './offers.js';
-import { canManageForks, type ForksResult } from './service.js';
+import { canManageForks } from './permissions.js';
+import type { ForksResult } from './service.js';
 
 type Fork = ForksResult['forks'][number];
 

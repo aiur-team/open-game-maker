@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
@@ -193,7 +193,8 @@ for (const { state, width, height } of captures) {
     const screenshot = testInfo.outputPath(`${state}-${width}x${height}.png`);
     await page.evaluate(() => document.fonts.ready);
     await artifactShot(page, { path: screenshot, scale: 'css', animations: 'disabled' });
-    await testInfo.attach(`${state} ${width}x${height}`, { path: screenshot, contentType: 'image/png' });
+    if (existsSync(screenshot))
+      await testInfo.attach(`${state} ${width}x${height}`, { path: screenshot, contentType: 'image/png' });
     finishTake?.();
   });
 }
