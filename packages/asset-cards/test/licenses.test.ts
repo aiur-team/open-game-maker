@@ -124,3 +124,13 @@ describe('licence table', () => {
     }
   });
 });
+
+it('keeps the owned Warfare expansion private and available for local game use', () => {
+  const license = licenseFor('LicenseRef-pixelfrog-warfare');
+  expect(license).toMatchObject({
+    processing: 'local-only',
+    ceiling: { audience: 'private', redistribution: 'none', attribution: null },
+    confirmed: { by: 'kevin', on: '2026-10-30' },
+  });
+  expect(license?.ceiling.uses).toContain('in-game');
+});
