@@ -30,7 +30,7 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
 - **Every image is marked AI-generated in its metadata and carries its record** (creator, 2026-11-21; never as a
   visible badge on app screens, preference `ai-asset-markers`, 2026-12-01): commit the broker's
   `<out>/<id>.json` beside the PNG (kind, model, cost, refs, prompt, time); the review page prints it under the image.
-  Compare the masters, then use the chosen model for their derivatives (preference `mock-bakeoff-size`). The Executor broker defaults to four paid comparisons per ticket per UTC day and skips derivative names in `--bakeoff auto`. See [the broker contract](references/broker.md) for `on`, `off` and receipt fields.
+  Compare the masters and skip paid comparisons on their derivatives (preference `mock-bakeoff-size`). The Executor broker defaults to four paid comparisons per ticket per UTC day and skips derivative names in `--bakeoff auto`. See [the broker contract](references/broker.md) for `on`, `off` and receipt fields.
   When the comparison succeeds, show `<id>-nb3.png` beside the primary on the review card. Label each by model and US dollar cost (receipt `cost_usd`). A Codex image uses the API-equivalent estimate and its weekly window before/after (`codex_week_pct`, preference `image-model-and-bakeoff-cost`).
   A round that recreates or varies an existing asset shows the original beside every candidate.
 - Functional controls stay where they are (preference `preserve-functional-controls`).
