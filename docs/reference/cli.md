@@ -995,10 +995,10 @@ gm packs tag --kind audio --only drive-barbarian-chiptune --workers 4 --json
 ## Search the asset library
 
 ```text
-gm assets search <words...> [--family <id>] [--set <id>] [--kind <kind/subkind>] [--pov <id>] [--use <use>]
+gm assets search [<words...>] [--family <id>] [--set <id>] [--kind <kind/subkind>] [--pov <id>] [--use <use>]
                  [--pack <id>] [--style <id>] [--license <id>] [--tag <use-tag>] [--rights <category>]
                  [--ai-generated] [--directions <count>] [--exclude-ai-generated] [--allowed]
-                 [--game <slug>] [--any-scope --reason <why>]
+                 [--game <slug>] [--any-scope --reason <why>] [--limit <n>] [--offset <n>]
 ```
 
 Catalogue searches accept `--kind sprite`, `sheet`, `model`, `animation`, `map`, `tile`, `effect`, `music`, `sfx`,
@@ -1014,6 +1014,11 @@ Matching collection cards remain searchable; the catalogue API marks them with `
 across every style; `gm assets facets` counts them under `tag`.
 Catalogue-only flags (`--pack`, `--style`, `--license`, `--tag`, `--rights`, `--ai-generated`) cannot be combined
 with specialist card filters such as `--kind tool/library`; the command reports an error instead of ignoring them.
+
+To inventory a pack, omit the words, for example `gm assets search --pack <id> --kind model --limit 20`. Follow
+the `--offset` shown on stderr when the catalogue has another page. With `--json`, search still emits one JSON object
+per result on stdout. Repeat with the next offset until a page has fewer results than the limit. If search warns
+that the snapshot is stale, check the installed pack before treating an empty result as a missing piece.
 
 `--set` restricts results to one exact curated compatibility set, such as `smallscaleint`. Inside a game repository,
 the lockfile's family and compatible sets still apply unless the existing `--any-family --reason` escape is used.

@@ -33,6 +33,24 @@ whenever another pack has the kind. For a variety lineup of one kind across the 
 `gm assets sheet <ids...> --collections --type <kind> --out <file>` (one numbered image per pack, up to 120 ids).
 A scene's palette is several kinds per category from more than one pack, not the first pack's first ten.
 
+## Check the pack before making a piece
+
+Write the physical need first: footprint, height, joints or edges it has to meet, and the camera it will be seen from.
+Inventory the game's selected pack and permitted siblings before proposing new art. Search one name or synonym at a
+time (for a cliff, try `cliff`, `rock`, `ledge`, `slope`, and `wall`), then browse each whole pack without keywords
+to catch missing tags. For example, `gm assets search wall --pack kenney-modular-cave-kit --limit 50` finds likely
+matches. `gm assets search --pack kenney-modular-cave-kit --limit 50` starts the inventory. Follow the next-page
+offset until the last page. Use `gm assets info <id>` to check card facts and rights, and `gm assets sheet <id...>`
+or local renders to inspect the nearest fits. Check file-only rows against the pack inventory too. If the catalogue
+is stale or a pack could not be read, verify its local cards and inventory before calling the piece missing.
+Inventory within the game's asset scope even when its allowlist contains a smaller selection. Apply the allowlist
+when choosing sources to use in the game.
+
+Record the need, pack IDs, searches, originals inspected, and what each could serve in the workpad. Use an existing
+piece or the pack's assembler whenever it fits. A decision to make a piece names the missing footprint, shape or
+connection and why the closest originals can't fill it. Take that gap into
+[the pack-matching bake-off](../gm-asset-variants/SKILL.md#pack-matching-bake-off).
+
 ## Environment assets
 
 Apply [natural environments](https://github.com/its-everdred/open-game-maker/blob/main/preferences/natural-environments.json)
