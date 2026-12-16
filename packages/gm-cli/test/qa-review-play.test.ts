@@ -170,6 +170,21 @@ it('preserves custom state when sign-in fails after writing staged storage', asy
   expect(ctx.err).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('could not renew'));
 });
 
+it('keeps a valid editor state for a following live check when a preview needs QA', async () => {
+  const state = join(testTempDir('gm-cli-'), 'review-and-live.json');
+  writeFileSync(state, 'valid editor state', { mode: 0o600 });
+  execFile.mockImplementationOnce((_, args: string[], _options, callback) => {
+    writeFileSync(args.at(-1)!, 'fresh QA state', { mode: 0o600 });
+    callback(null);
+  });
+  checkReviewPlay
+    .mockResolvedValueOnce({ verdict: 'fail', failure: 'qa_role_required' })
+    .mockResolvedValueOnce({ verdict: 'pass', sessionRole: 'qa' });
+
+  expect(await command.run(qaContext(), [preview], { 'storage-state': state, 'require-qa': true })).toBe(0);
+  expect(readFileSync(state, 'utf8')).toBe('valid editor state');
+});
+
 it('reports the final failure when the refreshed session also expires', async () => {
   const ctx = qaContext();
   const expired = { verdict: 'fail', failure: 'session_expired' };

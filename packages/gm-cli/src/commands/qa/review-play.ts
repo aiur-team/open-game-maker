@@ -99,7 +99,9 @@ export const command: GmCommand = {
           result.failure === 'session_missing' ||
           result.failure === 'qa_role_required');
       if (expiredDefaultState || needsQaSession) {
-        const customState = needsQaSession && state ? resolve(ctx.cwd, state) : undefined;
+        // A verified session for another role may still serve an editor-only live check.
+        const customState =
+          needsQaSession && state && result.failure !== 'qa_role_required' ? resolve(ctx.cwd, state) : undefined;
         const saveTo = customState === managedState ? undefined : customState;
         result = (await retryAsQa(ctx, url, target, verify.checkReviewPlay, saveTo)) ?? result;
       }

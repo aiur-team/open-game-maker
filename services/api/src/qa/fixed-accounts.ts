@@ -24,8 +24,9 @@ export function ensureFixedQaAccount(
   if (email !== qaAccountEmail(input.role, input.appOrigin)) throw refuse('qa_email_not_fixed');
   if (input.maintainers.has(email)) throw refuse('qa_email_in_use');
   // The marker grants platform QA access while the underlying allow-list role stays player.
-  const qa = input.role === 'qa';
-  const allowListRole = qa ? 'player' : input.role;
+  const { role } = input;
+  const qa = role === 'qa';
+  const allowListRole = qa ? 'player' : role;
   return db.transaction((tx) => {
     const allowed = tx.select().from(schema.allowedUsers).where(eq(schema.allowedUsers.email, email)).get();
     const user = tx
