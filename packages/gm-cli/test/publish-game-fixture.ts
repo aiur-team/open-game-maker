@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type ListedGame = { repoVisibility: 'public' | 'private'; requireGameGrants: boolean | undefined };
+export type ListedGame = { repoVisibility: 'public' | 'private'; instanceAudience?: 'public' | 'private' };
 
 export function operatorGame(path: string, checkout: string, publishedSha: string, listedGame?: ListedGame) {
   return {
@@ -15,7 +15,8 @@ export function operatorGame(path: string, checkout: string, publishedSha: strin
       repo: { owner: 'O', name: 'Games', path },
     },
     visibility: listedGame ? 'listed' : 'private',
-    requireGameGrants: listedGame?.requireGameGrants,
+    requireGameGrants: listedGame ? true : undefined,
+    instanceAudience: listedGame?.instanceAudience,
     daemon: { port: 4011, checkoutPath: checkout, unit: 'ogm-aiur@blobs.service', status: 'running' },
     branch: { id: 'b_main', name: 'main', latestBuildId: null },
     build: null,

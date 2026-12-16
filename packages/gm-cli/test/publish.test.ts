@@ -436,10 +436,10 @@ async function publish(argv: string[], options: { home?: string; cwd?: string; e
 
 async function publishListed(
   sha: string,
-  requireGameGrants: boolean | undefined,
+  instanceAudience: ListedGame['instanceAudience'],
   repoVisibility: ListedGame['repoVisibility'] = 'private',
 ) {
-  listedGame = { requireGameGrants, repoVisibility };
+  listedGame = { instanceAudience, repoVisibility };
   const previousUpload = uploadAnswer;
   uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_family","buildId":"build_family"}' };
   try {
@@ -1711,19 +1711,19 @@ function expectPublished(run: Awaited<ReturnType<typeof publish>>) {
   );
 }
 
-it('publishes private assets when the listed game requires grants and has a private repository', async () => {
-  expectAssetLockRefusal(await publishListed(rightsShas.publicLock, true), 'audience public');
-  expectAssetLockRefusal(await publishListed(rightsShas.publicEntry, true));
-  expectAssetLockRefusal(await publishListed(rightsShas.privateLock, false));
-  expectAssetLockRefusal(await publishListed(rightsShas.privateLock, undefined));
-  expectAssetLockRefusal(await publishListed(rightsShas.privateLock, true, 'public'));
-  expectPublished(await publishListed(rightsShas.privateLock, true));
+it('publishes private assets from a public repository on a private instance', async () => {
+  expectAssetLockRefusal(await publishListed(rightsShas.publicLock, 'private'), 'audience public');
+  expectAssetLockRefusal(await publishListed(rightsShas.publicEntry, 'private'));
+  expectPublished(await publishListed(rightsShas.privateLock, 'private', 'public'));
 });
-
-it('publishes private host media when the listed game requires grants and refuses public host media', async () => {
-  expectAssetLockRefusal(await publishListed(rightsShas.publicHost, true));
-  expectAssetLockRefusal(await publishListed(rightsShas.publicGameWithPrivateHost, true));
-  expectPublished(await publishListed(rightsShas.privateHost, true));
+it('refuses private assets on a public instance even from a private repository', async () => {
+  expectAssetLockRefusal(await publishListed(rightsShas.privateLock, 'public'));
+  expectAssetLockRefusal(await publishListed(rightsShas.privateLock, undefined));
+});
+it('publishes private host media on a private instance and refuses public host media', async () => {
+  expectAssetLockRefusal(await publishListed(rightsShas.publicHost, 'private'));
+  expectAssetLockRefusal(await publishListed(rightsShas.publicGameWithPrivateHost, 'private'));
+  expectPublished(await publishListed(rightsShas.privateHost, 'private', 'public'));
   const archive = join(tempDir('gm-publish-archive-'), 'upload.tgz');
   writeFileSync(archive, requests.find((request) => request.url === '/internal/operator/games/blobs/builds')!.body);
   for (const file of ['host-media/assets.lock.json', 'loading-assets.json']) {

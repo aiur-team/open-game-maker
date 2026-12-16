@@ -501,9 +501,9 @@ export const command: GmCommand = {
       };
       let listed: string[];
       let restricted: string[];
+      const privateDelivery = facts.listed && facts.instanceAudience === 'private';
       try {
-        const allowPrivateAudience = facts.requireGameGrants && facts.repoVisibility === 'private';
-        ({ gameAssetIds: listed, restricted } = await readPublishInventory(game, allowPrivateAudience));
+        ({ gameAssetIds: listed, restricted } = await readPublishInventory(game, privateDelivery));
       } catch (error) {
         await failCheck('asset lock');
         throw new CommandError(
@@ -513,7 +513,7 @@ export const command: GmCommand = {
       if (facts.listed && restricted.length > 0) {
         await failCheck('asset lock');
         throw new CommandError(
-          `asset rights prohibit redistribution to this catalogue:\n${restricted.join('\n')}\nTry: use assets with redistribution rights, or publish from a private repository with game grants and private asset audience`,
+          `asset rights prohibit redistribution to this catalogue:\n${restricted.join('\n')}\nUse assets with redistribution rights, or use private-audience assets on a private instance.`,
         );
       }
       const missingAssets = unlisted(listed, await scanReferences(game));
@@ -568,7 +568,7 @@ export const command: GmCommand = {
           stagedAssets,
           assetsRoot ?? null,
           standalone ? null : (blobRoot ?? null),
-          facts.repoVisibility,
+          privateDelivery ? 'private' : facts.repoVisibility,
           standalone ? undefined : await legacyBlobGrants(game),
           publishIndexCache,
         );

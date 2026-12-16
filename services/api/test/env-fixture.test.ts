@@ -16,6 +16,17 @@ it('requires a public API listener distinct from the private listener', () => {
   expect(() => loadApiEnv(makeApiEnv({ OGM_PUBLIC_API_PORT: undefined }))).toThrow(/OGM_PUBLIC_API_PORT/);
 });
 
+it('defaults the instance audience to public and validates explicit values', () => {
+  expect(loadApiEnv(makeApiEnv())).toMatchObject({ OGM_INSTANCE_AUDIENCE: 'public' });
+  expect(loadApiEnv(makeApiEnv({ OGM_INSTANCE_AUDIENCE: 'private' }))).toMatchObject({
+    OGM_INSTANCE_AUDIENCE: 'private',
+  });
+  expect(() => loadApiEnv(makeApiEnv({ OGM_INSTANCE_AUDIENCE: 'local' }))).toThrow(/OGM_INSTANCE_AUDIENCE/);
+  expect(() => loadApiEnv(makeApiEnv({ OGM_INSTANCE_AUDIENCE: 'private', OGM_REQUIRE_GAME_GRANTS: 'false' }))).toThrow(
+    /OGM_INSTANCE_AUDIENCE.*OGM_REQUIRE_GAME_GRANTS/,
+  );
+});
+
 it.each([undefined, ''])('requires the artifact proof secret while legacy frame transport is enabled', (secret) => {
   expect(() =>
     loadApiEnv(makeApiEnv({ OGM_ENFORCE_FRAME_ASSET_AUTH: 'false', OGM_ARTIFACT_PROOF_SECRET: secret })),
