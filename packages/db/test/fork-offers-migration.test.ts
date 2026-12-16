@@ -42,6 +42,8 @@ it.each([false, true])('renames offers and preserves existing foreign key violat
       '20261215000000_game_test_flag.sql',
       '20261215000001_release_changelog.sql',
       '20261215000002_release_changelog_backfills.sql',
+      '20261215205305_game_imports.sql',
+      '20261215205306_game_conversation.sql',
     ]);
     expect(sqlite.prepare('SELECT * FROM fork_offers').all()).toEqual(oldRows);
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'variant_offers%'").all()).toEqual([]);

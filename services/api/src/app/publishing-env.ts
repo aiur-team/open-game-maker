@@ -1,0 +1,28 @@
+import { ConfigError, type EnvValues } from '@ogm/config';
+
+export const publishingEnvSpec = {
+  OGM_ARTIFACT_RELEASE_GATE: { kind: 'bool', required: false },
+  OGM_GAME_RELEASE_CHECK: { kind: 'bool', required: false },
+  OGM_REQUIRE_GAME_GRANTS: { kind: 'bool', required: false },
+  OGM_INSTANCE_AUDIENCE: { kind: 'string', default: 'public' },
+} as const;
+
+export function validatePublishingEnv(env: EnvValues<typeof publishingEnvSpec>): {
+  OGM_INSTANCE_AUDIENCE: 'public' | 'private';
+} {
+  const audience = env.OGM_INSTANCE_AUDIENCE;
+  if (audience !== 'public' && audience !== 'private') {
+    throw new ConfigError('api', [], [{ name: 'OGM_INSTANCE_AUDIENCE', reason: 'expected public or private' }]);
+  }
+  if (audience === 'private' && env.OGM_REQUIRE_GAME_GRANTS === false) {
+    throw new ConfigError('api', [], [{ name: 'OGM_INSTANCE_AUDIENCE', reason: 'requires OGM_REQUIRE_GAME_GRANTS' }]);
+  }
+  if (env.OGM_GAME_RELEASE_CHECK && !env.OGM_ARTIFACT_RELEASE_GATE) {
+    throw new ConfigError(
+      'api',
+      [],
+      [{ name: 'OGM_GAME_RELEASE_CHECK', reason: 'requires OGM_ARTIFACT_RELEASE_GATE; backfill and rehearse first' }],
+    );
+  }
+  return { OGM_INSTANCE_AUDIENCE: audience };
+}

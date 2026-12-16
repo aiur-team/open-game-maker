@@ -1,3 +1,5 @@
+export { replaceAnchors, replaceOnce } from './stage-patch.js';
+
 /** Root-relative file identity. The family validates containment and bytes before staging. */
 export interface ShimStageFileV1 {
   readonly path: string;

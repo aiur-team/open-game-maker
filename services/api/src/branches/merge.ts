@@ -195,6 +195,7 @@ export async function createMergePlan(
     id: options.id ?? stableId('merge', now),
     gameId: input.gameId,
     sourceBranchId: sourceBranch.id,
+    sourceHeadRev: sourceBranch.headRev,
     targetBranchId: targetBranch.id,
     baseRev: fork.baseRev,
     auto: merge.auto,

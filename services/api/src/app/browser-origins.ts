@@ -1,0 +1,21 @@
+import type { AppDeps } from './types.js';
+
+export function isPublicApiRequest(config: AppDeps['config'], requestUrl: string): boolean {
+  return !!config.publicApiOrigin && new URL(requestUrl).host === new URL(config.publicApiOrigin).host;
+}
+
+export function publicResourceRoot(config: AppDeps['config'], request: Request): string {
+  return isPublicApiRequest(config, request.url) ? config.publicApiOrigin! : '';
+}
+
+/** Preserve the origin of the same-origin preview proxy in absolute media links. */
+export function resourceOrigin(config: AppDeps['config'], request: Request): string {
+  if (isPublicApiRequest(config, request.url)) return config.publicApiOrigin!;
+  const url = new URL(request.url);
+  const host = request.headers.get('x-forwarded-host');
+  const preview = config.previewOrigins?.find((origin) => {
+    const previewUrl = new URL(origin);
+    return previewUrl.origin === url.origin || previewUrl.host === host;
+  });
+  return preview ?? config.appOrigin;
+}

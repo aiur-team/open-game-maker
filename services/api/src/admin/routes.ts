@@ -8,12 +8,10 @@ import { z } from 'zod';
 
 import { daemonPaths, unitName } from '@ogm/builder';
 import { schema } from '@ogm/db';
-import { authorize, type Action, type Actor } from '@ogm/policy';
+import type { Actor } from '@ogm/policy';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
-import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
-import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { markOpened } from '../auth/mail-admin-inbox.js';
@@ -25,6 +23,8 @@ import { registerExistingGame } from '../games/register.js';
 import { invitationResponse } from '../invites/invites.js';
 import { budgetAccount, budgetAccounts, budgetDefaults, budgetOverview } from '../budget/accounts.js';
 import { mailRecipients } from './emails.js';
+import { admin } from './authorization.js';
+import { gameImportRoutes } from './game-imports.js';
 import { instanceBuilds } from './builds.js';
 import { readIntake } from './intake-status.js';
 import {
@@ -51,18 +51,6 @@ function mailToRecipient(recipients: string[]) {
   return inArray(sql`lower(${schema.mailOutbox.to})`, recipients);
 }
 
-// Without an `ownerId`, `game.delist` is admin-only, so a game's owner cannot relist what an admin delisted.
-function admin(c: Context<ApiBindings>, action: Action): Actor {
-  const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
-  requireAuthorization(authorize(actor, action));
-  // The browser's session state can lag behind the credentials sent with this request.
-  const expectedUserId = c.req.header('x-ogm-expected-user-id');
-  if (expectedUserId !== undefined && expectedUserId !== actor.userId) {
-    throw new HttpError(409, 'admin_account_changed');
-  }
-  return actor;
-}
-
 /* Admin > Games lists every game to a platform admin, so its row actions must reach them too. */
 function oversightGame(db: Parameters<typeof findGame>[0], actor: Actor, id: string) {
   return actor.platformRole !== 'none' ? findGame(db, id) : findVisibleGame(db, id, actor);
@@ -78,6 +66,7 @@ function budgetChanged(c: Context<ApiBindings>, userIds: string[]): void {
 }
 
 const routes = new Hono<ApiBindings>()
+  .route('/game-imports', gameImportRoutes)
   // Every play and room invitation on the instance; any admin may revoke one.
   .get('/invites', (c) => {
     admin(c, 'admin.members.manage');
@@ -279,6 +268,7 @@ const routes = new Hono<ApiBindings>()
       repo: body.repo,
       daemon: { ...body.daemon, unit, envFile },
       ...(body.visibility === undefined ? {} : { visibility: body.visibility }),
+      instanceAudience: deps.config.instanceAudience,
       repoVisibility: body.repoVisibility,
     });
     // The daemon row is the registration's other half: the operator sees which port and checkout now answer for it.

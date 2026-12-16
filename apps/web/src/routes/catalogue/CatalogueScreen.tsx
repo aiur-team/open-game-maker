@@ -114,7 +114,12 @@ export function CatalogueScreen() {
   );
   const context =
     gameId && game.data && game.data.canEdit !== false
-      ? { id: game.data.id, name: game.data.title, image: game.data.coverUrl ?? game.data.logoUrl }
+      ? {
+          id: game.data.id,
+          name: game.data.title,
+          image: game.data.coverUrl ?? game.data.logoUrl,
+          comingSoonLogo: game.data.releaseState === 'coming_soon' && !game.data.coverUrl && !!game.data.logoUrl,
+        }
       : undefined;
   const returnBranch = from ? new URL(from, window.location.origin).searchParams.get('v')?.trim() || 'main' : 'main';
   const branches = useBranches(context && returnBranch !== 'main' ? context.id : null);

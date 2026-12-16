@@ -26,8 +26,8 @@
   scroll-margin-top: var(--bar);
 }
 
-/* Coming soon: the art and logo show in grey; the Coming soon badge keeps its colour. */
-.game-cover[data-coming-soon] > :not(.game-new-badge) {
+/* Coming soon: cover art is grey; the badge and separate logo keep their colour. */
+.game-cover[data-coming-soon] > :not(.game-new-badge, .game-logo, :has(.game-logo)) {
   filter: grayscale(1);
 }
 

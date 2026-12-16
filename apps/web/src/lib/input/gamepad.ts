@@ -1,4 +1,5 @@
-import { TEXT_ENTRY_CLOSED_EVENT } from '@gm/host';
+import { profileFor, resolveConfirm, TEXT_ENTRY_CLOSED_EVENT } from '@gm/host';
+import { activeControl } from './focus-dom';
 
 // The app's only gamepad reader. Every animation frame it hands a snapshot of each pad to onFrame subscribers (OGM-075
 // forwards them into a game) and, while no game is in play mode, turns presses into the key presses the menus already
@@ -17,13 +18,14 @@ type PadState = {
   buttons: boolean[];
   held: Partial<Record<Dir, { since: number; last: number; blocked?: true }>>;
   menuHandledStart?: boolean;
+  keyTargets: Map<number, { key: string; target: Element }>;
 };
 
 const DEAD_ZONE = 0.5;
 const REPEAT_AFTER = 400;
 const REPEAT_EVERY = 120;
 const START_BUTTON = 9;
-const BUTTON_KEYS: Record<number, string> = { 0: 'Enter', 1: 'Escape', [START_BUTTON]: 'Escape' };
+const SELECT_BUTTON = 8;
 const ZONE_BUTTONS: Record<number, 'prev' | 'next'> = { 4: 'prev', 5: 'next' };
 export const ZONE_EVENT = 'ogm:zone';
 
@@ -80,16 +82,33 @@ export function startGamepadPoller(): () => void {
     stopped = true;
     cancelAnimationFrame(raf);
     document.removeEventListener(TEXT_ENTRY_CLOSED_EVENT, reseedAfterTextEntry);
+    for (const state of pads.values()) releaseKeys(state);
     pads.clear();
   };
 }
 
 function poll(t: number, seedHeld = false): void {
   const connected = new Set<number>();
+  let gamepads: (Gamepad | null)[];
+  try {
+    gamepads = [...(navigator.getGamepads?.() ?? [])];
+  } catch {
+    gamepads = [];
+  }
+  if (!gamepads.some(Boolean)) {
+    for (const state of pads.values()) releaseKeys(state);
+    pads.clear();
+    return;
+  }
   let textEntryOwnsPad = seedHeld;
-  // A menu event can open the dialog synchronously, midway through this poll.
-  const padCaptured = () => (textEntryOwnsPad ||= document.querySelector('dialog[data-gm-text-entry][open]') !== null);
-  for (const pad of navigator.getGamepads?.() ?? []) {
+  const keyboardOpen = document.querySelector('[data-controller-keyboard]') !== null;
+  // A menu event can open or close a text entry synchronously, midway through this poll.
+  const padCaptured = () =>
+    (textEntryOwnsPad ||=
+      document.querySelector('dialog[data-gm-text-entry][open]') !== null ||
+      (document.querySelector('[data-controller-keyboard]') !== null) !== keyboardOpen);
+  let keyboardAction = false;
+  for (const pad of gamepads) {
     if (!pad) continue;
     connected.add(pad.index);
     const snapshot: GamepadSnapshot = {
@@ -97,30 +116,58 @@ function poll(t: number, seedHeld = false): void {
       axes: [...pad.axes],
       buttons: pad.buttons.map((b) => ({ pressed: b.pressed, value: b.value })),
       t,
-      captured: padCaptured(),
+      captured: padCaptured() || keyboardOpen,
     };
     subscribers.forEach((cb) => cb(snapshot));
 
-    const state: PadState = pads.get(pad.index) ?? { buttons: [], held: {} };
+    const state: PadState = pads.get(pad.index) ?? { buttons: [], held: {}, keyTargets: new Map() };
     pads.set(pad.index, state);
     const pressed = snapshot.buttons.map((b) => b.pressed);
+    for (const [index, held] of state.keyTargets) {
+      if (pressed[index]) continue;
+      releaseKey(held);
+      state.keyTargets.delete(index);
+    }
     if (snapshot.captured || !pressed[START_BUTTON]) state.menuHandledStart = false;
     if (!playMode) {
+      const confirm = resolveConfirm(profileFor(pad.id ?? ''));
       for (const [i, down] of pressed.entries()) {
-        if (!down || state.buttons[i] || (!BUTTON_KEYS[i] && !ZONE_BUTTONS[i])) continue;
-        if (padCaptured()) break;
-        if (i === START_BUTTON && [...startOwners].some((isPlaying) => isPlaying())) continue;
-        if (BUTTON_KEYS[i]) {
-          const handled = press(BUTTON_KEYS[i]);
+        const buttonKey =
+          i === (confirm === 'east' ? 1 : 0)
+            ? 'Enter'
+            : i === (confirm === 'east' ? 0 : 1) || i === START_BUTTON || i === SELECT_BUTTON
+              ? 'Escape'
+              : undefined;
+        if (!down || state.buttons[i] || (!buttonKey && !ZONE_BUTTONS[i])) continue;
+        if (padCaptured() || keyboardAction) break;
+        if (i === START_BUTTON && !keyboardOpen && [...startOwners].some((isPlaying) => isPlaying())) continue;
+        if (
+          i === SELECT_BUTTON &&
+          !keyboardOpen &&
+          [...startOwners].some((isPlaying) => isPlaying()) &&
+          !gamepadHudDialog()
+        )
+          continue;
+        if (buttonKey) {
+          const key =
+            i === START_BUTTON && document.querySelector('[data-controller-keyboard]') ? 'GamepadStart' : buttonKey;
+          const target = activeControl(document) ?? document.body;
+          const handled = press(key, target);
+          state.keyTargets.set(i, { key, target });
           if (i === START_BUTTON) state.menuHandledStart = handled;
+          if (keyboardOpen) keyboardAction = true;
         } else if (ZONE_BUTTONS[i]) window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: ZONE_BUTTONS[i] }));
       }
     }
     if (playMode) state.held = {};
-    else directions(snapshot, pressed, state, t, padCaptured);
+    else directions(snapshot, pressed, state, t, () => keyboardAction || padCaptured());
     state.buttons = pressed;
   }
-  for (const index of pads.keys()) if (!connected.has(index)) pads.delete(index);
+  for (const [index, state] of pads) {
+    if (connected.has(index)) continue;
+    releaseKeys(state);
+    pads.delete(index);
+  }
 }
 
 function directions(
@@ -157,20 +204,36 @@ function directions(
   }
 }
 
-function press(key: string, target = document.activeElement ?? document.body): boolean {
-  const event = new KeyboardEvent('keydown', {
+function keyEvent(type: 'keydown' | 'keyup', key: string): KeyboardEvent {
+  const event = new KeyboardEvent(type, {
     key,
     code: key === 'Escape' ? key : '',
     bubbles: true,
     cancelable: true,
+    composed: true,
   });
+  Object.defineProperty(event, 'ogmGamepad', { value: true });
+  return event;
+}
+
+function releaseKey({ key, target }: { key: string; target: Element }): void {
+  if (target.isConnected) target.dispatchEvent(keyEvent('keyup', key));
+}
+
+function releaseKeys(state: PadState): void {
+  for (const held of state.keyTargets.values()) releaseKey(held);
+  state.keyTargets.clear();
+}
+
+function press(key: string, target = activeControl(document) ?? document.body): boolean {
+  const event = keyEvent('keydown', key);
   target.dispatchEvent(event);
   // a synthetic Enter has no default action: activate the focused control the way a real one would
   if (
     key === 'Enter' &&
     !event.defaultPrevented &&
     target instanceof HTMLElement &&
-    target.matches('button, a[href], [role="button"]')
+    target.matches('button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]')
   ) {
     target.click();
   }

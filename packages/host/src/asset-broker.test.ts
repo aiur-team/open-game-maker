@@ -29,7 +29,7 @@ it('fetches only a selected build and transfers bytes through the port', async (
   port.receive({ id: 'one', path: 'assets/caf%C3%A9%20theme.ogg' });
   await vi.waitFor(() => expect(port.postMessage.mock.calls.some(([message]) => message.status === 200)).toBe(true));
   expect(fetch.mock.calls[0]![0]).toBe('/api/v1/artifacts/bytes/game/build/assets/caf%C3%A9%20theme.ogg');
-  expect(fetch.mock.calls[0]![1]).toMatchObject({ credentials: 'same-origin', cache: 'no-store', redirect: 'error' });
+  expect(fetch.mock.calls[0]![1]).toMatchObject({ credentials: 'include', cache: 'no-store', redirect: 'error' });
   const [message, transfer] = port.postMessage.mock.calls.find(([message]) => message.status === 200)!;
   expect(message).toMatchObject({ id: 'one', status: 200 });
   expect(new TextDecoder().decode(message.body)).toBe('asset');
@@ -76,7 +76,8 @@ it.each([undefined, 'snap_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'])(
   },
 );
 
-it('coalesces binding renewal before serving concurrent asset requests', async () => {
+it('renews on the configured API origin before serving concurrent asset requests', async () => {
+  const origin = 'https://api.example.test';
   const oldToken = `old.${'a'.repeat(43)}`;
   const newToken = `new.${'b'.repeat(43)}`;
   let finish!: (value: Response) => void;
@@ -87,14 +88,19 @@ it('coalesces binding renewal before serving concurrent asset requests', async (
     .mockImplementation(async () => new Response('asset'));
   vi.stubGlobal('fetch', fetch);
   const port = new Port();
-  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'build', { frameBinding: true });
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'build', {
+    frameBinding: true,
+    assetApiUrl: (path) => origin + path,
+  });
   port.receive({ id: 'one', path: 'one.js' });
   port.receive({ id: 'two', path: 'two.js' });
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  expect(fetch.mock.calls[1]![0]).toBe('/api/v1/artifacts/frame-bindings/renew');
+  expect(fetch.mock.calls[1]![0]).toBe(origin + '/api/v1/artifacts/frame-bindings/renew');
   expect(new Headers(fetch.mock.calls[1]![1].headers).get('x-ogm-frame-binding')).toBe(oldToken);
   finish(Response.json({ binding: newToken, renewInMs: 3_600_000 }));
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+  expect(fetch.mock.calls.map(([url]) => new URL(url).origin)).toEqual([origin, origin, origin, origin]);
+  expect(fetch.mock.calls.every(([, init]) => init.credentials === 'include')).toBe(true);
   expect(
     fetch.mock.calls.slice(2).every(([, init]) => new Headers(init.headers).get('x-ogm-frame-binding') === newToken),
   ).toBe(true);

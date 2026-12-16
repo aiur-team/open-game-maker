@@ -54,7 +54,7 @@ watch_hash=$(sha256sum "$watch_env" | cut -d' ' -f1)
 unit_dir=$config_home/systemd/user
 [[ -x $repo/ops/bin/ogm-run ]] || fail "ogm-run should be executable"
 unit_count=$(find "$unit_dir" -maxdepth 1 -type f | wc -l)
-assert_eq "46" "$unit_count" "installer should render all unit files"
+assert_eq "48" "$unit_count" "installer should render all unit files"
 
 # No API ports in api.env yet: no sockets, and the API keeps binding its ports itself (#2377).
 [[ ! -e $unit_dir/ogm-api.socket && ! -e $unit_dir/ogm-api-public.socket ]] || fail 'sockets need the API ports'
@@ -174,6 +174,20 @@ assert_grep 'WantedBy=timers.target' "$unit_dir/ogm-web-deploy-nightly.timer"
 assert_grep 'Slice=ogm-heavy.slice' "$unit_dir/ogm-web-deploy-nightly.service"
 assert_grep 'EnvironmentFile=%h/.config/ogm/env/web-deploy.env' "$unit_dir/ogm-web-deploy-nightly.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-web-deploy-nightly" "$unit_dir/ogm-web-deploy-nightly.service"
+assert_grep 'OnCalendar=hourly' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'Persistent=true' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'RandomizedDelaySec=120' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'FixedRandomDelay=true' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'AccuracySec=1us' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+assert_grep 'WantedBy=timers.target' "$unit_dir/ogm-netlify-bandwidth-watch.timer"
+netlify_service=$unit_dir/ogm-netlify-bandwidth-watch.service
+assert_grep 'Type=oneshot' "$netlify_service"
+assert_grep 'EnvironmentFile=-%h/.config/ogm/env/api.env' "$netlify_service"
+assert_grep 'EnvironmentFile=-%h/.config/ogm/env/qa-hook.env' "$netlify_service"
+assert_grep 'EnvironmentFile=%h/.config/ogm/env/netlify-bandwidth-watch.env' "$netlify_service"
+assert_grep "ExecStart=$repo/ops/bin/ogm-netlify-bandwidth-watch" "$netlify_service"
+assert_grep 'NoNewPrivileges=yes' "$netlify_service"
+assert_grep 'UMask=0077' "$netlify_service"
 
 node_dir=$(dirname -- "$(type -P node)")
 for file in "$unit_dir"/*.service; do

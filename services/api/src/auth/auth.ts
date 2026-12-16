@@ -4,7 +4,6 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { bearer } from 'better-auth/plugins';
-import { eq } from 'drizzle-orm';
 
 import { schema, type Db } from '@ogm/db';
 
@@ -13,7 +12,7 @@ import type { AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins, MAGIC_LINK_TTL_SEC } from './magic-link.js';
-import { AGENT_PROOF_PATHS, recordAgentProof } from './agent-proof.js';
+import { databaseHooks, signInNotAllowed } from './ownership-hooks.js';
 import { appPasskey } from './app-passkey.js';
 import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
 
@@ -39,14 +38,11 @@ const PASSKEY_SIGN_IN_PATHS = new Set([
   '/passkey/authenticate',
 ]);
 
-const signInNotAllowed = () =>
-  new APIError('FORBIDDEN', { message: 'sign in is not allowed', code: 'SIGN_IN_NOT_ALLOWED' });
-
 // The two surfaces the API uses; the full inferred type drags in WebAuthn types this package cannot name.
 export interface Auth {
   handler(request: Request): Promise<Response>;
   api: {
-    getSession(input: { headers: Headers }): Promise<{
+    getSession(input: { headers: Headers; query?: { disableRefresh?: boolean } }): Promise<{
       user: { id: string; name: string; email: string; emailVerified?: boolean };
       session: { id: string; createdAt: Date };
     } | null>;
@@ -78,26 +74,51 @@ export function parsePreviewOrigins(list: string | undefined): string[] {
     });
 }
 
-export function createAuth(deps: {
+type AuthDeps = {
   db: Db;
   env: AuthEnv;
   mail: MailSender;
   // Read at call time: an address added or removed in the app changes the next request, not the next boot.
   isAllowed: (email: string) => boolean;
   log: (line: Record<string, unknown>) => void;
-}): Auth {
+};
+
+type RateLimit = ReturnType<typeof createRateLimiter>;
+type AuthLimits = { magicLinkPerIp: RateLimit; magicLinkPerEmail: RateLimit; codeTry: RateLimit };
+
+export function createAuth(deps: AuthDeps): Auth {
+  const limits = {
+    magicLinkPerIp: createRateLimiter(10),
+    magicLinkPerEmail: createRateLimiter(10),
+    codeTry: createRateLimiter(10),
+  };
+  const proxy = createAuthInstance(deps, limits);
+  const publicApi = deps.env.publicApi;
+  if (!publicApi) return proxy;
+  const direct = createAuthInstance(deps, limits, publicApi);
+  const publicHost = new URL(publicApi.origin).host;
+  return {
+    ...proxy,
+    // The public reverse proxy preserves Host; the preview proxy uses the loopback API host.
+    handler: (request) => (new URL(request.url).host === publicHost ? direct : proxy).handler(request),
+  };
+}
+
+function createAuthInstance(
+  deps: AuthDeps,
+  { magicLinkPerIp, magicLinkPerEmail, codeTry }: AuthLimits,
+  publicApi?: NonNullable<AuthEnv['publicApi']>,
+): Auth {
   const { db, env, mail, isAllowed, log } = deps;
   const appOrigin = new URL(env.OGM_APP_ORIGIN).origin;
   const previewOrigins = parsePreviewOrigins(env.OGM_PREVIEW_ORIGINS);
-  const magicLinkPerIp = createRateLimiter(10);
-  const magicLinkPerEmail = createRateLimiter(10);
   const google =
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
       : {};
   const auth = betterAuth({
     appName: 'Open Game Maker',
-    baseURL: appOrigin,
+    baseURL: publicApi?.origin ?? appOrigin,
     basePath: '/auth',
     secret: env.OGM_SESSION_SECRET,
     trustedOrigins: [appOrigin, ...previewOrigins],
@@ -119,7 +140,7 @@ export function createAuth(deps: {
     session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
     socialProviders: google,
     plugins: [
-      ...emailSignInPlugins({ db, mail, previewOrigins, log }),
+      ...emailSignInPlugins({ db, mail, previewOrigins: publicApi ? [] : previewOrigins, log, codeTry }),
       appPasskey(appOrigin, previewOrigins),
       bearer(),
     ],
@@ -159,36 +180,9 @@ export function createAuth(deps: {
         }
       }),
     },
-    databaseHooks: {
-      user: {
-        create: {
-          before: async (user) => {
-            if (!isAllowed(user.email)) throw signInNotAllowed();
-            return { data: user };
-          },
-        },
-      },
-      session: {
-        create: {
-          before: async (session, context) => {
-            const user = db
-              .select({ email: schema.user.email })
-              .from(schema.user)
-              .where(eq(schema.user.id, session.userId))
-              .get();
-            if (!user || !isAllowed(user.email)) throw signInNotAllowed();
-            // Every sign-in route has a request path; the internal mint has none.
-            if (context?.path && refusedQaSignIn(db, log, user.email, context.path)) throw signInNotAllowed();
-          },
-          after: async (session, ctx) => {
-            if (AGENT_PROOF_PATHS.has(ctx?.path ?? '')) {
-              recordAgentProof(db, session.id, session.userId);
-            }
-          },
-        },
-      },
-    },
+    databaseHooks: databaseHooks(deps),
     advanced: {
+      ...(publicApi && { useSecureCookies: true, crossSubDomainCookies: { enabled: true, domain: publicApi.domain } }),
       database: { generateId: ({ model }) => (model === 'user' ? `u_${randomUUID()}` : randomUUID()) },
     },
     telemetry: { enabled: false },

@@ -223,10 +223,10 @@ export function updateCommand(sqlite: Sqlite, id: string, patch: Partial<StoredC
 
 export async function toMessage(
   row: ChatRow,
-  appOrigin: string,
+  origin: string,
   attachments: ChatAttachment[] = [],
 ): Promise<BuildChatMessage> {
-  const blobUrl = (hash: string) => `${appOrigin.replace(/\/$/u, '')}/blobs/sha256/${hash.slice(7)}`;
+  const blobUrl = (hash: string) => new URL(`/blobs/sha256/${hash.slice(7)}`, origin).href;
   const media =
     row.mediaHash === null || row.width === null || row.height === null
       ? undefined

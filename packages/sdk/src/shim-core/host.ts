@@ -2,6 +2,7 @@ import type { SaveData } from '@ogm/contracts';
 
 import type { Runtime } from '../core/runtime.js';
 import type { ShimHostV1, ShimLoadReportV1, ShimStartupRestoreV1 } from './contract.js';
+import { shimErrorMessage } from './error.js';
 
 type SdkRuntime = Runtime<unknown, unknown>;
 type ShimRuntimeHost = Pick<SdkRuntime, 'onStep' | 'send'> & {
@@ -87,6 +88,10 @@ export function createShimHostV1<Save>(
       ),
     loadProgress(progress) {
       if (!disposed && !frameReported) runtime.send('load.progress', progress);
+    },
+    reportError(kind, code) {
+      if (disposed) return;
+      runtime.send('error', { code: code ?? 'runtime_failed', message: shimErrorMessage(kind, code) });
     },
     ready() {
       if (disposed || frameReported) return;

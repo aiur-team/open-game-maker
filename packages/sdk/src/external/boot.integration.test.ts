@@ -70,6 +70,7 @@ it('connects a synthetic external game to a real host bridge and pauses its simu
   });
   await host.ready;
   await vi.waitFor(() => expect(messages.some((item) => item.t === 'ready')).toBe(true));
+  expect(runtime.hooks.renderGameToText()).toMatchObject({ state: null, stateUnavailable: true });
   expect(messages.some((item) => item.t === 'load.frame')).toBe(false);
   gameWindow.dispatchEvent(new gameWindow.KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
   await vi.waitFor(() => expect(messages.some((item) => item.t === 'host.pause')).toBe(true));

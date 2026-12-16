@@ -61,6 +61,16 @@ const routes = new Hono<ApiBindings>()
     const body = await parseBody(c, CreateJobRequest);
     if (body.kind === 'scope') throw new HttpError(403, 'scope_job_not_allowed');
     const deps = c.get('deps');
+    if (body.idempotencyKey?.startsWith('chat:')) {
+      const turn = deps.config.gameConversationEnabled
+        ? true
+        : deps.db
+            .select({ id: schema.gameConversationTurns.id })
+            .from(schema.gameConversationTurns)
+            .where(eq(schema.gameConversationTurns.id, body.idempotencyKey.slice('chat:'.length)))
+            .get();
+      if (turn) throw new HttpError(403, 'reserved_idempotency_key');
+    }
     try {
       const bindReportCaptures =
         body.kind === 'feature' && body.branchId === 'main'

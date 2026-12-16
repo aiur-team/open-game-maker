@@ -1,5 +1,5 @@
 import type { GameManifest } from '@ogm/contracts/game';
-import { POINTER_CONTROLS_CAPABILITY } from '@ogm/contracts/input';
+import { POINTER_CONTROLS_CAPABILITY, TOUCH_CONTROLS_CAPABILITY } from '@ogm/contracts/input';
 import type { InputProfile } from '@ogm/contracts/input-profile';
 
 import type { PortablePad } from './binding.js';
@@ -15,7 +15,9 @@ export function frameCapabilities(capabilities: string[]): string[] {
       ...capabilities,
       'haptics',
       'host.textEntry',
+      'host.inputModality',
       POINTER_CONTROLS_CAPABILITY,
+      TOUCH_CONTROLS_CAPABILITY,
       'host.externalGamepadMappings',
     ]),
   ];

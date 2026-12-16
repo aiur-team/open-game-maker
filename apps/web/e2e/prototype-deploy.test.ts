@@ -68,6 +68,7 @@ describe('prototype deploy staging', () => {
 
     const index = await readFile(join(destination, 'index.html'), 'utf8');
     expect(index).toMatch(/^<!doctype html>\n<html lang="en">/);
+    expect(index).toContain('<base href="/proto/">');
     expect(index).toContain('<main>prototype</main>');
     expect(index).toContain('<title>Open Game Maker</title>');
     expect(index).not.toContain(`Maker ${'2000'}`);

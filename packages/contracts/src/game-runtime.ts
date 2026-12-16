@@ -7,6 +7,7 @@ import type { GameManifest } from './game.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
 import { vec3Schema } from './input.js';
 import type { TextEntryOptions } from './portable.js';
+import type { ExternalTextInputRequest } from './external-game.js';
 import type { SceneHead, SceneRef } from './scene.js';
 
 export const poseSchema = z.looseObject({ position: vec3Schema, rotationY: z.number().optional() });
@@ -64,6 +65,8 @@ export interface GameInstance<D, S> {
   restore(save: SaveData<S>): void;
   /** Optional native hydration; resolves only after the game can read the restored state. */
   restoreAsync?(save: SaveData<S>): Promise<void>;
+  /** Runs synchronously after a save is successfully applied during the startup hold, before the SDK acknowledges it. */
+  onStartupRestored?(save: SaveData<S>): void;
   migrate?(prev: SaveData<unknown>): SaveData<S>;
   /** Optional native migration for formats whose conversion or digesting is asynchronous. */
   migrateAsync?(prev: SaveData<unknown>): Promise<SaveData<S>>;
@@ -106,6 +109,8 @@ export interface GmTestHooks {
     tick: number;
     mode: 'play' | 'edit';
     state: unknown;
+    /** The runtime cannot expose diagnostic state for this snapshot. */
+    stateUnavailable?: boolean;
     players: unknown[];
     rngState?: { seed: number; state: number };
   };
@@ -136,6 +141,7 @@ export type PlayerSettings = {
   musicVolume?: number;
   haptics?: boolean;
   touchSide?: 'left' | 'right';
+  onScreenControls?: 'auto' | 'show' | 'hide';
   textScale: number;
   reduceMotion: boolean;
   /** No full-screen flashes (photosensitivity); the SDK feel module reads it. */
@@ -190,6 +196,8 @@ export interface HostApi {
   runOptions?(options: { title: string; options: readonly string[] }): Promise<boolean>;
   /** Open the host's text grid. Resolves with the accepted text, or null on cancellation. */
   textEntry?: { open(options: TextEntryOptions): Promise<string | null> };
+  /** Requests from an imported game; host implementations may choose how to present them. */
+  external?: { openURL(url: string): void; textInput(request: ExternalTextInputRequest): void };
   /**
    * The host Back button. An open `createMenu` menu shows it without being asked, unless it is the `rootScreen`;
    * enable it for any other screen. Back runs these handlers while enabled, else the menu's `onBack`, else the game

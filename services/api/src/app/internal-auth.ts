@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 
 import type { Context } from 'hono';
 
+import { HttpError } from './errors.js';
 import type { ApiBindings } from './types.js';
 
 export function sameSecret(given: string, expected: string): boolean {
@@ -14,6 +15,10 @@ export function sameSecret(given: string, expected: string): boolean {
 export function hasInternalCredential(c: Context<ApiBindings>): boolean {
   const given = c.req.header('x-ogm-internal');
   return given !== undefined && given !== '' && sameSecret(given, c.get('deps').config.internalToken);
+}
+
+export function requireOperator(c: Context<ApiBindings>): void {
+  if (!hasInternalCredential(c)) throw new HttpError(401, 'unauthenticated');
 }
 
 // "Bearer <token>" from the Authorization header, or null when the header is absent or not a bearer.

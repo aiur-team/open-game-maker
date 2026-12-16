@@ -24,6 +24,12 @@ describe('glass controls', () => {
     expect(screen.getByRole('button', { name: 'Pill' })).not.toHaveClass('ogm-shape-card');
     expect(screen.getByRole('button', { name: 'Filters' })).toHaveClass('ogm-glass-orb', 'ogm-tone-info');
   });
+  it('offers catalogue material without forwarding it to the native button', () => {
+    render(<GlassButton material="catalogue">Skip</GlassButton>);
+    const button = screen.getByRole('button', { name: 'Skip' });
+    expect(button).toHaveClass('ogm-button-catalogue');
+    expect(button).not.toHaveAttribute('material');
+  });
   it('keeps embedded buttons native and marks their material variant', () => {
     render(<GlassButton embedded>Attach</GlassButton>);
     expect(screen.getByRole('button', { name: 'Attach' })).toHaveClass('ogm-embedded');

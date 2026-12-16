@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import { Outbox, SaveClient } from '@gm/sdk/saves';
 import {
   isSaveBytes,
@@ -42,6 +43,18 @@ export async function assertImportedSaveCompatible(
 }
 
 type SaveManifest = Pick<GameManifest, 'importedSave' | 'importedSaveMigratesFrom' | 'migratesFrom' | 'saveSchema'>;
+type SaveOrder = { stream: string; sequence: number };
+export type SaveWriteOrdering = Pick<
+  PlayerSaves,
+  'writeGeneration' | 'waitForCheckpoint' | 'isSuperseded' | 'registerFrame' | 'writeForFrame'
+>;
+
+function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
+  const order = (save as SaveData<unknown> & { _ogmOrder?: SaveOrder })._ogmOrder;
+  return order && typeof order.stream === 'string' && Number.isSafeInteger(order.sequence) && order.sequence > 0
+    ? order
+    : undefined;
+}
 
 async function boundedRead<T>(work: (signal: AbortSignal) => Promise<T>, timeoutMs = 5_000): Promise<T> {
   const controller = new AbortController();
@@ -69,6 +82,14 @@ export class PlayerSaves {
   private suspended = false;
   private activation = 0;
   private pendingWrites = 0;
+  private readonly activeWrites = new Set<Promise<unknown>>();
+  private generation = 0;
+  private readonly durableOrders = new Map<string, number>();
+  private readonly closedStreams = new Set<string>();
+  private readonly frameRanks = new WeakMap<object, number>();
+  private nextFrameRank = 0;
+  private durableFrameRank = 0;
+  private checkpointBarrier: Promise<void> = Promise.resolve();
   private notifiedOffline = false;
   private manifest?: SaveManifest;
   private releaseId?: string;
@@ -84,7 +105,7 @@ export class PlayerSaves {
         throw new Error('save client closed');
       }
       return new SaveClient({
-        baseUrl: '/api/v1',
+        baseUrl: apiUrl('/api/v1'),
         userId: this.scope.userId,
         gameId: this.scope.gameId,
         deviceId: saveDeviceId(),
@@ -111,7 +132,7 @@ export class PlayerSaves {
       const headers = new Headers(init.headers);
       const key = headers.get('idempotency-key') ?? '';
       const deviceId = key.slice(0, key.lastIndexOf(':'));
-      const lease = await fetch(`/api/v1${savesPath(this.scope.gameId)}/lease`, {
+      const lease = await fetch(apiUrl(`/api/v1${savesPath(this.scope.gameId)}/lease`), {
         method: 'POST',
         credentials: 'include',
         signal: init.signal,
@@ -277,7 +298,7 @@ export class PlayerSaves {
     return save;
   };
 
-  readonly write = async (
+  private readonly writeNow = async (
     gameId: string,
     slotId: SaveSlotId,
     save: SaveData<unknown>,
@@ -294,11 +315,13 @@ export class PlayerSaves {
     this.pendingWrites += 1;
     try {
       const reason = saveReason(save);
+      const persisted = { ...save };
+      Reflect.deleteProperty(persisted, '_ogmOrder');
       const result = await (
         await this.client()
       ).put(
         slotId,
-        { ...save, reason },
+        { ...persisted, reason },
         {
           ifMatch: headRevision,
           durableOnly: true,
@@ -326,17 +349,96 @@ export class PlayerSaves {
     }
   };
 
-  /** Persist a final native snapshot before the frame is explicitly closed. */
-  async checkpoint(save: SaveData<unknown>): Promise<void> {
-    const local = await this.local('auto');
-    await this.write(
-      this.scope.gameId,
-      'auto',
-      save,
-      this.cloudHeads.get('auto') ?? local?.headRevision,
-      { branch: this.scope.branch, buildId: this.scope.buildId, releaseId: this.releaseId },
-      true,
+  readonly write = (...args: Parameters<PlayerSaves['writeNow']>): Promise<unknown> => {
+    const result = this.writeNow(...args);
+    this.activeWrites.add(result);
+    void result.then(
+      () => this.activeWrites.delete(result),
+      () => this.activeWrites.delete(result),
     );
+    return result;
+  };
+
+  readonly writeForFrame = (
+    frame: object,
+    generation: number | undefined,
+    ...args: Parameters<PlayerSaves['writeNow']>
+  ): Promise<unknown> => {
+    const rank = this.registerFrame(frame);
+    return this.serializeMutation(async () => {
+      if (rank < this.durableFrameRank) throw new Error('save frame retired');
+      const superseded = this.isSuperseded(args[2], frame);
+      if (
+        superseded === true ||
+        (superseded === undefined && generation !== undefined && generation !== this.generation)
+      )
+        throw new Error('save superseded');
+      const value = await this.write(...args);
+      this.durableFrameRank = Math.max(this.durableFrameRank, rank);
+      return value;
+    });
+  };
+
+  readonly writeGeneration = () => this.generation;
+  readonly registerFrame = (frame: object) => {
+    if (!this.frameRanks.has(frame)) this.frameRanks.set(frame, ++this.nextFrameRank);
+    return this.frameRanks.get(frame)!;
+  };
+  readonly isSuperseded = (save: SaveData<unknown>, frame?: object): boolean | undefined => {
+    const rank = frame ? this.registerFrame(frame) : undefined;
+    if (rank !== undefined && rank < this.durableFrameRank) return true;
+    const order = saveOrder(save);
+    if (!order) return rank !== undefined && rank > this.durableFrameRank ? false : undefined;
+    const durable = this.durableOrders.get(order.stream) ?? 0;
+    // LÖVE restores only before startup, so a later retry of its migration predates any captured running state.
+    const oldMigration =
+      durable > 0 &&
+      this.manifest?.importedSave?.engine === 'love-11.5' &&
+      (save as SaveData<unknown> & { reason?: string }).reason === 'migration';
+    return this.closedStreams.has(order.stream) || order.sequence <= durable || oldMigration;
+  };
+
+  readonly waitForCheckpoint = async () => {
+    let observed: Promise<void>;
+    do {
+      observed = this.checkpointBarrier;
+      await observed;
+    } while (observed !== this.checkpointBarrier);
+  };
+
+  private serializeMutation<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.checkpointBarrier.then(work);
+    this.checkpointBarrier = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  /** Persist a final native snapshot before the frame is explicitly closed. */
+  async checkpoint(save: SaveData<unknown>, options?: { closing?: boolean; frame?: object }): Promise<void> {
+    const rank = options?.frame ? this.registerFrame(options.frame) : undefined;
+    return this.serializeMutation(async () => {
+      if (rank !== undefined && rank < this.durableFrameRank) throw new Error('save frame retired');
+      await Promise.allSettled([...this.activeWrites]);
+      if (rank !== undefined && rank < this.durableFrameRank) throw new Error('save frame retired');
+      const local = await this.local('auto');
+      await this.write(
+        this.scope.gameId,
+        'auto',
+        save,
+        this.cloudHeads.get('auto') ?? local?.headRevision,
+        { branch: this.scope.branch, buildId: this.scope.buildId, releaseId: this.releaseId },
+        true,
+      );
+      const order = saveOrder(save);
+      if (order) {
+        this.durableOrders.set(order.stream, Math.max(order.sequence, this.durableOrders.get(order.stream) ?? 0));
+      }
+      if (rank !== undefined) this.durableFrameRank = Math.max(this.durableFrameRank, rank);
+      if (order && options?.closing) this.closedStreams.add(order.stream);
+      this.generation += 1;
+    });
   }
 
   private closeIfIdle(): void {

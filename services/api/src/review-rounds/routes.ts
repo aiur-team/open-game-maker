@@ -1,3 +1,4 @@
+import { resourceOrigin } from '../app/browser-origins.js';
 import { dismissalDeadline } from './dismissal-deadline.js';
 import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -17,7 +18,6 @@ import { logReviewFeedRefresh } from './feed-log.js';
 import { requireCommandOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from './older-feedback.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
-
 export const prefix = '/api/v1';
 const Answer = z
   .object({
@@ -164,7 +164,7 @@ export default new Hono<ApiBindings>()
               ...(item.role === 'target' ? { role: item.role } : {}),
               ...(item.meta === undefined ? {} : { meta: item.meta }),
               id: item.ref,
-              url: new URL(`/blobs/sha256/${item.ref.slice(7)}`, deps.config.appOrigin).href,
+              url: `${resourceOrigin(deps.config, c.req.raw).replace(/\/$/u, '')}/blobs/sha256/${item.ref.slice(7)}`,
             })),
         );
         const build = media.find((item) => item.kind === 'build');

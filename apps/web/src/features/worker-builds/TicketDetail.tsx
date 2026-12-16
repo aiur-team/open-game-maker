@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Icon } from '../../components/Icon';
 import { api } from '../../lib/api/client';
+import { apiMediaProps } from '../../lib/api/origin';
 import { blobUrl } from '../../lib/blob-url';
 import { TicketScenes } from './TicketScenes';
 import '../build-chat/conversation-modal.css';
@@ -149,10 +150,12 @@ export function TicketMedia({ media }: { media: TicketDetailView['media'] }) {
       {media.map((item) => (
         <li key={item.id} className={`ticket-detail-${item.kind}`}>
           <figure>
-            {item.kind === 'image' && <img src={blobUrl(item.blobId)} alt={item.caption ?? ''} loading="lazy" />}
+            {item.kind === 'image' && (
+              <img {...apiMediaProps(blobUrl(item.blobId))} alt={item.caption ?? ''} loading="lazy" />
+            )}
             {item.kind === 'video' && (
               <video
-                src={blobUrl(item.blobId)}
+                {...apiMediaProps(blobUrl(item.blobId))}
                 controls
                 playsInline
                 muted
@@ -161,7 +164,12 @@ export function TicketMedia({ media }: { media: TicketDetailView['media'] }) {
               />
             )}
             {item.kind === 'audio' && (
-              <audio src={blobUrl(item.blobId)} controls preload="metadata" aria-label={item.caption ?? undefined} />
+              <audio
+                {...apiMediaProps(blobUrl(item.blobId))}
+                controls
+                preload="metadata"
+                aria-label={item.caption ?? undefined}
+              />
             )}
             {item.caption && <figcaption>{item.caption}</figcaption>}
           </figure>

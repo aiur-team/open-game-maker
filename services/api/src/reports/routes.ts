@@ -259,7 +259,7 @@ const routes = new Hono<ApiBindings>()
           principal.capability === 'creator' &&
           principal.platformRole !== 'qa' &&
           c.get('agentAuthenticated')
-            ? { qaOrigin: deps.config.appOrigin }
+            ? { qaOrigin: deps.config.publicApiOrigin ?? deps.config.appOrigin }
             : {}),
         });
         const { report, signature: sig } = intake;

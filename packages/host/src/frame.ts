@@ -11,6 +11,9 @@ import { navigateAssetFrame } from './asset-navigate.js';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import type { PortablePad } from './binding.js';
 import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
+import { observedInput, wireInput } from './frame-input.js';
+import { wireFrameEvents, type ExternalRequest } from './frame-events.js';
+import { frameCloser } from './frame-close.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
@@ -20,14 +23,14 @@ import { SettingsController, type Settings } from './settings.js';
 import { mountTextEntry } from './text-entry-view.js';
 import { ViewportTracker } from './viewport.js';
 import { ReplayRecorder, type ReplayRecord } from './replay.js';
-import { configureOwnedDataFrame, ownedDataBuildApproved, type OwnedDataFrameLaunch } from './owned-data.js';
+import { configureOwnedDataFrame, ownedDataFrameAllowed, type OwnedDataFrameLaunch } from './owned-data.js';
+import { navigateFrameAssets } from './owned-data-authenticated.js';
 
 type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;
 type GameType = GameToHost['t'];
 type HostPayload<T extends HostType> = Extract<HostToGame, { t: T }>['payload'];
 type GamePayload<T extends GameType> = Extract<GameToHost, { t: T }>['payload'];
 type AudioRelayPayload = Extract<GameToHost, { t: 'audio.relay' }>['payload'];
-
 export type GameLoadEvent =
   | Pick<Extract<GameToHost, { t: 'load.progress' }>, 't' | 'payload'>
   | Pick<Extract<GameToHost, { t: 'load.done' }>, 't' | 'payload'>
@@ -36,10 +39,10 @@ export type GameLoadEvent =
 type GameFrameSource =
   | { gamesOrigin: string; offlineDocument?: never }
   | { gamesOrigin?: never; offlineDocument: (identity: OfflineFrameIdentity) => string };
-
 export type GameFrameOptions = GameFrameSource & {
   container: HTMLElement;
   appOrigin?: string;
+  assetApiUrl?: (path: string) => string;
   gameId: string;
   buildId: string;
   /** A scoped preview capability, served outside the published-build service worker scope. */
@@ -88,6 +91,7 @@ export type GameFrameOptions = GameFrameSource & {
   onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
+  onExternalRequest?: (request: ExternalRequest) => void;
   onAudioRelay?: (payload: AudioRelayPayload) => void;
   /** Play the game's sound on this AudioContext instead of inside the frame (#1636, #1668: on iPhone a game frame's own
    * Web Audio cannot start without a tap inside it). The games host's injected audio-output script mirrors the game's
@@ -196,23 +200,9 @@ function hostedSource(options: GameFrameOptions, origin: string, isPreview: bool
 
 export function createGameFrame(options: GameFrameOptions): GameFrame {
   const { ownedData } = options;
-  if (
-    ownedData &&
-    (options.authenticatedAssets ||
-      options.offlineDocument !== undefined ||
-      options.preview ||
-      options.live ||
-      options.mode !== 'play' ||
-      options.build !== 'published' ||
-      options.replay ||
-      options.audioOutput ||
-      options.gateEntryAudio ||
-      Object.keys(options.params ?? {}).length > 0 ||
-      !ownedDataBuildApproved(ownedData, options.gameId, options.buildId, options.draftGrant))
-  )
-    throw new HostError('owned-data-build');
-  const isPreview = !!(options.preview || options.live || options.draftGrant);
   const authenticated = options.authenticatedAssets === true;
+  if (!ownedDataFrameAllowed(options, authenticated, ownedData)) throw new HostError('owned-data-build');
+  const isPreview = !!(options.preview || options.live || options.draftGrant);
   if (authenticated && options.offlineDocument !== undefined) throw new TypeError('unexpected offline document');
   if (authenticated && options.live && !options.liveTicket) throw new TypeError('missing live ticket');
   if (authenticated && options.preview && !options.previewTicket) throw new TypeError('missing preview ticket');
@@ -236,8 +226,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     'sandbox',
     isOpaque ? 'allow-scripts allow-pointer-lock' : 'allow-scripts allow-same-origin allow-pointer-lock',
   );
-  /* Opaque previews and srcdoc frames match no specific origin in the permissions policy. WebKit requires
-   * the wildcard for getGamepads() in these frames. A game-owned fullscreen element would cover the host controls. */
+  /* WebKit needs a getGamepads wildcard for opaque frames; game fullscreen would cover the host controls. */
   const isolationPermission = options.wasmThreads ? '; cross-origin-isolated *' : '';
   iframe.setAttribute('allow', `autoplay *; fullscreen 'none'; gamepad *${isolationPermission}`);
   iframe.setAttribute('referrerpolicy', 'origin');
@@ -249,16 +238,21 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   if (origins) {
     const source = hostedSource(options, gameOrigin, isPreview, authenticated);
     if (authenticated) {
-      navigation = navigateAssetFrame(iframe, {
-        gamesOrigin: gameOrigin,
-        gameId: options.gameId,
-        buildId: options.buildId,
-        params: source.searchParams,
-        onProgress: () => reportAuthenticatedProgress(),
-        ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
-        ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
-        ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),
-      });
+      navigation = navigateFrameAssets(
+        iframe,
+        options,
+        source,
+        origins.appOrigin,
+        ownedData,
+        () => reportAuthenticatedProgress(),
+        () => {
+          try {
+            options.onError?.({ code: 'owned-data-frame', message: 'The game could not start.' });
+          } finally {
+            dispose();
+          }
+        },
+      );
     } else if (ownedData) stopOwnedData = configureOwnedDataFrame(iframe, source, origins.appOrigin, ownedData);
     else iframe.src = source.href;
   } else if (options.offlineDocument) {
@@ -284,7 +278,6 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const layer = document.createElement('div');
   wrapper.append(iframe, layer);
   options.container.append(wrapper);
-
   let sdkSignalsFrame: boolean | undefined;
   let pendingObservedFrame = false;
   let classicsAcknowledged = false;
@@ -317,6 +310,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       }
       return;
     }
+    if (observedInput(event, overlay)) return;
     if (typeof event.data !== 'object' || event.data === null || event.data.type !== 'ogm.frame.ready.v2') return;
     if (sdkSignalsFrame === undefined) pendingObservedFrame = true;
     else if (!sdkSignalsFrame) firstFrame();
@@ -328,7 +322,6 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     overlay.setLoading(false);
     options.onLoad?.({ t: 'load.frame', payload: {} });
   };
-
   let disposed = false;
   let closeTextEntry: ((value: string | null) => void) | undefined;
   let textEntryUsed = false;
@@ -346,8 +339,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     gamepads.stop();
     overlay.dispose();
     viewport.dispose();
-    bridge.close();
-    wrapper.remove();
+    closeFrame.close();
   };
   const bridge = new HostBridge({
     iframe,
@@ -381,6 +373,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       tier: options.tier,
     },
   });
+  const closeFrame = frameCloser(bridge, wrapper);
   reportAuthenticatedProgress = () => bridge.noteAuthenticatedBootProgress();
   const recorder = options.replay
     ? new ReplayRecorder(
@@ -481,12 +474,13 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     onPointerPauseRequest: options.onPointerPauseRequest,
     pointerRect: () => pointerFrameRect(iframe, presentation),
     onFrame: sendInputFrame,
+    onTouchInput: () => gamepads.seedActivity(),
   });
   overlay.setLoading(true);
   let activeProfile = options.inputProfile ?? profileFor('');
   let pointerPad = 0;
   const gamepads = new GamepadPoller({
-    onActivity: (at) => overlay.noteGamepadInput(at),
+    onActivity: (at, fresh) => overlay.noteGamepadInput(at, fresh),
     onSystemButton: frameSystemButton(options, overlay, () => pointerPad),
     onConnection: (pads) => {
       pointerPad = pads[0]?.playerIndex ?? 0;
@@ -535,8 +529,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   });
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
-
   bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave, sceneLoading }) => {
+    closeFrame.ready(manifest.asyncSaves === true);
     if (!textEntryUsed) {
       if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
       void recordKeyframe();
@@ -564,8 +558,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     settings.resend();
     options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true, sceneLoading);
   });
-  bridge.on('haptics.pulse', ({ pattern }) => haptics.pulse(pattern));
-  bridge.on('save.write', (payload) => options.onSaveWrite?.(payload));
+  wireFrameEvents(bridge, haptics, options);
   bridge.on('event', ({ kind, payload }) => {
     if (recorder) recorder.event(recorder.latestTick, kind, payload);
     options.onEvent?.(kind, payload);
@@ -586,10 +579,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   });
   bridge.on('load.done', (payload) => options.onLoad?.({ t: 'load.done', payload }));
   bridge.on('audio.relay', (payload) => options.onAudioRelay?.(payload));
-  bridge.on('input.rawKey', ({ code, down }) => {
-    overlay.noteKeyboardInput();
-    options.onRawKey?.(code, down);
-  });
+  wireInput(bridge, overlay, options.onRawKey);
   updateGamepad();
   gamepads.setMode(options.mode === 'edit' ? 'edit' : 'play');
   overlay.setEnabled(options.mode === 'play');
@@ -643,6 +633,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     setSettings: (value) => {
       haptics.setSettings(value);
       overlay.setTouchSide(value.touchSide ?? 'right');
+      overlay.setOnScreenControls(value.onScreenControls ?? 'auto');
       settings.set(value);
     },
     releaseAudio: () => audioOutput?.release(),

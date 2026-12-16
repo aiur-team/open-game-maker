@@ -1,3 +1,4 @@
+import { apiUrl } from '../api/origin';
 import { useHostStore } from '../../app/store';
 
 export type Toast = {
@@ -84,7 +85,7 @@ export function readUpdates(gameId?: string): void {
     const epoch = ownerEpoch;
     void Promise.all(
       pending.map((update) =>
-        fetch(`/api/v1/notifications/${encodeURIComponent(update.asset!.noticeId)}/read`, {
+        fetch(apiUrl(`/api/v1/notifications/${encodeURIComponent(update.asset!.noticeId)}/read`), {
           method: 'POST',
           credentials: 'include',
           signal: AbortSignal.timeout(10_000),

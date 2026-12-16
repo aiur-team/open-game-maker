@@ -6,13 +6,8 @@ import * as assetCards from '@ogm/asset-cards';
 import type { LicenseRow } from '@ogm/asset-cards';
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
 
-import {
-  exportBlockers,
-  toExportBlocker,
-  type ExportMode,
-  type ExportSource,
-  type RightsBlocker,
-} from '../src/assets-export/plan.js';
+import { exportBlockers, toExportBlocker, type ExportSource } from '../src/assets-export/plan.js';
+import { EXPECTED_BLOCKERS } from './export-blocker-expectations.js';
 
 const MODES = ['personal', 'shareable'] as const;
 const PUBLIC_FREE: LockEntry['rights'] = {
@@ -25,30 +20,6 @@ const PRIVATE_IN_BUILD = { ...PUBLIC_FREE, audience: 'private', redistribution: 
 const LICENSES = JSON.parse(
   readFileSync(new URL('../../asset-cards/data/licenses.json', import.meta.url), 'utf8'),
 ) as LicenseRow[];
-
-const EXPECTED_BLOCKERS: Record<string, Record<ExportMode, RightsBlocker['code'] | null>> = {
-  'CC-BY-4.0': { personal: null, shareable: null },
-  'CC-BY-ND-4.0': { personal: null, shareable: null },
-  'CC-BY-SA-4.0': { personal: null, shareable: null },
-  'CC0-1.0': { personal: null, shareable: null },
-  'LicenseRef-ansimuz-free': { personal: null, shareable: null },
-  'LicenseRef-caseportman-royalty-free': { personal: 'unconfirmed-license', shareable: 'unconfirmed-license' },
-  'LicenseRef-hattap-commercial': { personal: 'not-personal-ok', shareable: 'private-audience' },
-  'LicenseRef-itch-custom': { personal: 'unconfirmed-license', shareable: 'unconfirmed-license' },
-  'LicenseRef-kevin-owned': { personal: 'not-personal-ok', shareable: 'private-audience' },
-  'LicenseRef-limezu-commercial': { personal: 'not-personal-ok', shareable: 'private-audience' },
-  'LicenseRef-limezu-standard': { personal: 'not-personal-ok', shareable: 'private-audience' },
-  'LicenseRef-pixelfrog-enemy': { personal: 'no-redistribution', shareable: 'no-redistribution' },
-  'LicenseRef-pixelfrog-free': { personal: null, shareable: null },
-  'LicenseRef-Pixabay-Content-License': { personal: 'unconfirmed-license', shareable: 'unconfirmed-license' },
-  'LicenseRef-smallscaleint-itch': { personal: 'not-personal-ok', shareable: 'private-audience' },
-  'LicenseRef-sidetrax-royalty-free': { personal: 'not-personal-ok', shareable: 'private-audience' },
-  'LicenseRef-Sonniss-GDC': { personal: 'unconfirmed-license', shareable: 'unconfirmed-license' },
-  'LicenseRef-synty-personal': { personal: 'not-personal-ok', shareable: 'private-audience' },
-  MIT: { personal: null, shareable: null },
-  NOASSERTION: { personal: 'noassertion', shareable: 'noassertion' },
-  'OFL-1.1': { personal: null, shareable: null },
-};
 
 function entry(overrides: Partial<LockEntry> = {}): LockEntry {
   return {

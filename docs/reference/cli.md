@@ -33,6 +33,11 @@ set in `gm.lock.json` and pins the exact `@gm/pack-<set>` version.
 
 ## Import an external game
 
+`gm games import <github-url> --slug <slug> --dry-run --json` inspects the pinned source and saves a local plan. On the
+Executor host, `gm games import --apply <plan-id> --rights <file> --host <file>` starts the reviewed private draft.
+Use `gm games import --resume <run-id> --host <file>` to continue and `gm games import-status --run <run-id> --json`
+to read the progress and receipts. See the [private import and host setup steps](external-game-import.md).
+
 `gm games import --recipe <file> --owner <github-owner> --checkout <new-path>` forks a pinned external repository.
 `gm games supported [<game-id>] --catalog <file>` lists or inspects supported releases from an authenticated catalog
 export. Add `--catalog <file> --entry <game-id> --release <version>` to `gm games import` to check the selected
@@ -541,8 +546,8 @@ reason. Removing a declaration without a retirement entry fails the changed-scop
 
 `gm look check --changed` gates the PR on changed stills and targets against `origin/main` (or the supplied base), plus repeatable `--screen` IDs. Other failures are reported as inherited and do not fail the gate. Git-ignored renders cannot be attributed by a diff: the scope selects this ticket's renders, and other renders are reported as inherited. Visual path and game entry-point changes require a current `design/look-scope.json`: after committing visual changes, capturing fresh stills with `gm run --verify-source`, and committing any tracked stills, use `gm look scope add <screen> --still <png>` for each screen and its looked-at stills, then commit the manifest. CI can replay its recorded images, answers and look references. The manifest is reviewable evidence, not a cryptographically authenticated broker signature. `--all` audits everything. `gm look check` gates on the vision look requests (`gm-image-mock`, `request-mock.py --kind look`), which log
 each answer or broker error to `.gm-mock/looks.jsonl` with the git blob id of every image they judged. It judges each
-`tN.png` still committed at HEAD in the game folder (outside `review/`, which holds PR evidence), or, when none is committed (an instance repository ignores
-`*.png`), each `tN.png` rendered there. The newest look on exactly those bytes decides: its answer's last line must be
+`tN.png` still committed at HEAD in the game folder (outside `review/`, which holds PR evidence), or, when none is committed (the instance scaffold ignores
+`shots/`), each `tN.png` rendered there. The newest look on exactly those bytes decides: its answer's last line must be
 `VERDICT: pass`. A `VERDICT: fail`, an answer that does not end in a verdict, no look on those bytes, or no stills at all
 exits 1. A broker error or timeout (for example a 402) is reported as `blocked` and also exits 1; it is never a pass.
 For a failed look, the check prints the answer so its reported differences can guide the next fixes. New look requests
@@ -1101,8 +1106,9 @@ absent fields from the asset or collection card. Explicit blank or invalid manif
 licence must agree with the card. Every accepted entry copies the combined metadata into the lock and regenerates
 `CREDITS.md`; incomplete combined metadata is refused. `gm check assets` rejects older or hand-edited entries that omit
 it. Each entry also names the curated set its pack belongs to (`set`), when it has one.
-Pixel Art Atlas rows are the exception to reference-only use: the selected 16x16 row and nearest-neighbour 2x and 4x
-PNGs are materialized into the game automatically, while the other 1.4 million rows remain in the library arrays.
+Currently Pixel Art Atlas use automatically materializes the selected 16x16 row and nearest-neighbour 2x and 4x
+PNGs into the game, while the other 1.4 million rows remain in the library arrays. This behavior predates the asset
+policy: do not use Pixel Art Atlas rows while the command automatically copies library pack bytes into the game.
 
 `assets.lock.json` is the game's asset list: the build ships only what it lists. `gm check assets`, and so
 `gm build assets` and `gm publish`, fail on an asset id that the game's `src/` or `index.html` names in a string
@@ -1111,13 +1117,18 @@ files (`*.test.*`, `*.spec.*`) are not read. `gm assets unused` lists entries wh
 any more; an id built at runtime in a template literal (`` `t3:${game}/voice/${line}` ``) counts as naming every entry
 it can match, but it never fails a build.
 
-The instance is family-only, so an owned asset whose pack forbids redistribution (`redistribution: none`) may be used
-by any private game: one whose repository is private and whose lock does not say `"audience": "public"` (an absent
-`audience` means private). Its builds are served only behind login. `gm assets use`, `gm check assets`,
-`gm build assets` and the commit check refuse it in a public game, naming the entry; it is never vendored. The lock
-keeps each entry's licence and rights, so a later export or public release checks them again. `gm publish`, and the API's publish and rollback, refuse a listed game's build holding such entries; the API refuses to
-list a game (or release a coming-soon one) while its source lock or its live release holds them, naming each. The
-pack's rights record is never changed.
+An owned asset whose pack forbids redistribution (`redistribution: none`) may be used in a private repository
+whose lock has a private or omitted `audience`. `gm assets use`, `gm check assets`, `gm build assets` and the commit
+check enforce these restrictions. The asset stays in the library or blob store, and its lock entry carries the
+licence and rights for later release and export checks.
+
+For listed games, `gm publish` and the release API use the instance audience configured through
+[`OGM_INSTANCE_AUDIENCE`](../ops/runbook.md#env-files-and-rotation). A private instance requires game grants and
+applies private delivery rules to builds from any source repository. The game lock and each manifest carrying a
+restricted asset must have a private or omitted audience. Each restricted entry must declare private rights. This
+applies to game assets, loading art, and host media. The default public audience refuses these assets in listed
+releases. Coming-soon card artwork requires sign-in and catalogue access when the selected build's archived
+manifests record restricted assets.
 
 `gm assets used-in` reads the same code and prints where each listed asset is used: `<id>  <game>  <file>:<line>`, or
 one `{ id, usedIn: [{ game, file, line }] }` object per asset with `--json`. Inside a game it reads that game; in an
@@ -1133,9 +1144,10 @@ budget. For compatibility, `loading-assets.json` remains readable in the same fo
 inventories alongside `assets.lock.json` and applies the same authorization and rights checks; conflicting entries
 with the same id are rejected.
 
-Use `gm assets vendor` to materialise an already-locked asset under `assets/`; the command verifies every pinned hash
-and updates the lock source to `vendored`. Only assets whose effective rights allow free redistribution can be
-vendored. The command names each refused id and leaves that entry as a library or blob reference.
+[The asset policy](game-assets-in-repo.md) keeps library pack bytes on the host: do not copy them with `gm assets vendor`
+or `gm assets use --vendor`. Currently, `vendor` materialises locked files under `assets/` after verifying their pinned
+hashes; `use --vendor` copies catalogue files and records their hashes in the lock. Both refuse entries whose rights do
+not allow free redistribution. The game-owned vendoring workflow remains tracked by [#3103](https://github.com/its-everdred/open-game-maker/issues/3103).
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its

@@ -29,16 +29,14 @@ export function main(environment: NodeJS.ProcessEnv = env, options: { readRuntim
     options.readRuntime ??
     (() => readFileSync(fileURLToPath(import.meta.resolve('@gm/host/frame-runtime-bundle')), 'utf8'));
   const frameRuntimeSource = loadFrameRuntime(readRuntime, config.enforceFrameAssetAuth);
-  const check = async (
-    request: object,
-  ): Promise<{ allowed: boolean; cacheable?: boolean; previewAccessId?: string }> => {
+  const check = async (request: object) => {
     if (!config.apiInternalUrl) throw new Error('authorization service unavailable');
     return checkAuthorizationApi(config.apiInternalUrl, request);
   };
   const app = createApp({
     appOrigin: config.appOrigin,
     root: config.root,
-    version: readGitVersion(),
+    version: readGitVersion(fileURLToPath(new URL('../../..', import.meta.url))),
     workerScript: config.workerScript,
     frameRuntimeSource,
     releaseGate: config.releaseGate,

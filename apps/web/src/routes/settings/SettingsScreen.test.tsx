@@ -178,3 +178,15 @@ it('keeps Private selected if browser storage is unavailable', async () => {
   expect(screen.getByRole('button', { name: 'Private', pressed: true })).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Could not save the default game visibility.');
 });
+
+it('persists on-screen control visibility and disables the side selector while hidden', () => {
+  open();
+  const modes = screen.getByRole('group', { name: 'On-screen controls' });
+  expect(within(modes).getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(within(modes).getByRole('button', { name: 'Hide' }));
+  expect(loadSettings()).toMatchObject({ onScreenControls: 'hide' });
+  expect(screen.getByRole('button', { name: 'Left' })).toBeDisabled();
+  fireEvent.click(within(modes).getByRole('button', { name: 'Show' }));
+  expect(loadSettings()).toMatchObject({ onScreenControls: 'show' });
+  expect(screen.getByRole('button', { name: 'Left' })).toBeEnabled();
+});

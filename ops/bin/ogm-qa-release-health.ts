@@ -1,10 +1,27 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { readApiEnv, releaseChecksEnabled } from './release-check-host.ts';
+
+function lockDatabase(path: string): { path: string; fd: number } {
+  const canonical = realpathSync(path);
+  let fd: number;
+  try {
+    fd = openSync(`${canonical}.qa-release-health.lock`, 'a', 0o600);
+  } catch {
+    throw new LockUnavailable();
+  }
+  const result = spawnSync('flock', ['-n', '-E', '75', '3'], { stdio: ['ignore', 'ignore', 'ignore', fd] });
+  if (result.status !== 0 || result.error) {
+    closeSync(fd);
+    if (result.status === 75 && !result.error) throw new HostStarvation();
+    throw new LockUnavailable();
+  }
+  return { path: canonical, fd };
+}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -16,8 +33,10 @@ async function main(): Promise<void> {
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const dbPath = join(api.OGM_DATA_DIR, 'ogm.sqlite3');
   if (!existsSync(dbPath)) throw new Error('database unavailable');
-  const db = new DatabaseSync(dbPath);
+  const lock = lockDatabase(dbPath);
+  let db: DatabaseSync | undefined;
   try {
+    db = new DatabaseSync(lock.path);
     const health = process.env.OGM_QA_GAME_HEALTH || join(repo, 'ops/bin/ogm-qa-game-health');
     const saved = db.prepare('select value from game_health_cursors where name = ?').get('release') as
       { value: number } | undefined;
@@ -61,7 +80,7 @@ async function main(): Promise<void> {
           throw new Error('could not report superseded release');
         return;
       }
-      check(health, ['--repo', repo, '--game', row.gameId, '--build', row.buildId]);
+      check(health, ['--repo', repo, '--game', row.gameId, '--build', row.buildId], lock.fd, api);
     });
     const activationCursor =
       (
@@ -90,18 +109,24 @@ async function main(): Promise<void> {
         )
           throw new Error('could not report unavailable activation');
       } else {
-        check(health, ['--repo', repo, '--game', activation.gameId]);
+        check(health, ['--repo', repo, '--game', activation.gameId], lock.fd, api);
       }
     });
     if (releaseStatus === 1 || activationStatus === 1) throw new Error('health run did not finish');
     if (releaseStatus === 75 || activationStatus === 75) throw new HostStarvation();
   } finally {
-    db.close();
+    try {
+      db?.close();
+    } finally {
+      closeSync(lock.fd);
+    }
   }
 }
 
-function check(health: string, args: string[]): void {
-  const result = spawnSync(health, args, { stdio: 'inherit' });
+function check(health: string, args: string[], fd: number, api: ReturnType<typeof readApiEnv>): void {
+  if (JSON.stringify(readApiEnv()) !== JSON.stringify(api)) throw new Error('release health configuration changed');
+  const result = spawnSync(health, args, { stdio: ['inherit', 'inherit', 'inherit', fd] });
+  if (JSON.stringify(readApiEnv()) !== JSON.stringify(api)) throw new Error('release health configuration changed');
   // A failed game check writes a P0 itself; an inconclusive or interrupted check stays queued.
   if (result.status === 75 && !result.error) throw new HostStarvation();
   if (result.error || result.status === null || ![0, 1, 3].includes(result.status))
@@ -160,6 +185,7 @@ async function reportFailure(message = 'P0 release health sweep failed; retrying
   }
 }
 class HostStarvation extends Error {}
+class LockUnavailable extends Error {}
 async function run(): Promise<number> {
   let status = 0;
   try {
@@ -171,7 +197,9 @@ async function run(): Promise<number> {
       );
       status = 75;
     } else {
-      await reportFailure();
+      await reportFailure(
+        error instanceof LockUnavailable ? 'P0 release health lock unavailable; retrying next minute' : undefined,
+      );
       status = 1;
     }
   }

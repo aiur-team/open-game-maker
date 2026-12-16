@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'react';
 
+import { apiMediaProps } from '../../lib/api/origin';
 import { CatalogueIcon } from './CatalogueIcon';
 import { GlassButton, GlassPane } from './Glass';
 import './logo.css';
@@ -12,7 +13,7 @@ export function GlassLogoPreview({
 }: HTMLAttributes<HTMLDivElement> & { logo?: string; title: string }) {
   return (
     <GlassPane {...props} className={['ogm-logo-preview', className].filter(Boolean).join(' ')}>
-      {logo && <img className="ogm-logo-artwork" src={logo} alt={`${title} logo`} />}
+      {logo && <img className="ogm-logo-artwork" {...apiMediaProps(logo)} alt={`${title} logo`} />}
     </GlassPane>
   );
 }
@@ -30,7 +31,7 @@ export function GlassLogoOption({
 }) {
   return (
     <GlassButton className="ogm-logo-option" shape="card" aria-label={label} aria-pressed={selected} onClick={onSelect}>
-      <img className="ogm-logo-artwork" src={logo} alt="" />
+      <img className="ogm-logo-artwork" {...apiMediaProps(logo)} alt="" />
     </GlassButton>
   );
 }

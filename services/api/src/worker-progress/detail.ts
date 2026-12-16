@@ -14,6 +14,8 @@ type MediaKind = 'image' | 'video' | 'audio';
 // a Command's, so the browser never holds an aiur credential and a clip gets the blob route's range reads.
 export type TicketDetailView = {
   ticket: string;
+  // Aiur's snapshot version. OGM media copies can finish without a new Aiur snapshot.
+  version?: string;
   title: string;
   status: string;
   phase: string | null;
@@ -32,6 +34,7 @@ export type TicketDetailView = {
   }[];
   // Files still copying: the panel polls until none are left, even for a closed ticket.
   mediaPending: number;
+  mediaFailed?: boolean;
   timeline: { at: string; kind: string; label: string | null; quote: string | null }[];
 };
 
@@ -115,6 +118,17 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+function thumbnailItems(media: TicketDetailMedia[]): TicketDetailMedia[] {
+  const images = media.filter((item) => KIND[item.kind] === 'image' || KIND[item.kind] === 'video');
+  const dated = images.filter((item) => Number.isFinite(Date.parse(text(item.created_at) ?? '')));
+  const latest = dated.length
+    ? dated.reduce((best, item) =>
+        Date.parse(text(item.created_at)!) >= Date.parse(text(best.created_at)!) ? item : best,
+      )
+    : images.at(-1);
+  return latest ? [latest] : [];
+}
+
 function githubLink(value: unknown, kind: 'issues' | 'pull'): string | null {
   if (typeof value !== 'string') return null;
   try {
@@ -142,20 +156,23 @@ export async function ticketDetailView(
   ticket: string,
   sign: MediaSigner,
   read: TicketDetail,
+  thumbnailOnly = false,
 ): Promise<TicketDetailView> {
-  const items = read.media.filter((item) => KIND[item.kind] !== undefined).slice(-MAX_DETAIL_MEDIA);
+  const items = thumbnailOnly
+    ? thumbnailItems(read.media)
+    : read.media.filter((item) => KIND[item.kind] !== undefined).slice(-MAX_DETAIL_MEDIA);
   const copies = await Promise.all(items.map((item) => withinWait(copied(deps, client, ticket, item))));
   const media = await Promise.all(
     items.map(async (item, index) => {
       const hash = copies[index]!;
       if (hash === 'pending' || hash === 'failed') return [];
-      await sign(hash);
+      const url = await sign(hash);
       return [
         {
           id: item.id,
           kind: KIND[item.kind]!,
           blobId: hash,
-          url: new URL(`/blobs/sha256/${hash.slice(7)}`, deps.config.appOrigin).href,
+          url,
           caption: text(item.caption),
           capturedAt: text(item.created_at),
         },
@@ -165,6 +182,7 @@ export async function ticketDetailView(
   const prUrl = read.pr ? githubLink(read.pr.url, 'pull') : null;
   return {
     ticket,
+    version: read.version,
     title: read.title,
     status: read.status,
     phase: text(read.phase),
@@ -178,12 +196,11 @@ export async function ticketDetailView(
         : null,
     media: media.flat(),
     mediaPending: copies.filter((copy) => copy === 'pending').length,
-    timeline: read.timeline.map((entry) => ({
-      at: entry.at,
-      kind: entry.kind,
-      label: text(entry.label),
-      quote: text(entry.detail?.quote),
-    })),
+    ...(thumbnailOnly ? { mediaFailed: copies.some((copy) => copy === 'failed') } : {}),
+    // The browser timeline formats the time of each event. Undated daemon events have no time to display.
+    timeline: read.timeline.flatMap(({ at, kind, label, detail }) =>
+      at === null ? [] : [{ at, kind, label: text(label), quote: text(detail?.quote) }],
+    ),
   };
 }
 

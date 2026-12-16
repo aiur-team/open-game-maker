@@ -12,6 +12,8 @@ import { Link, type LinkProps } from 'react-router';
 import { glassActivation } from './activation';
 import './glass.css';
 import './glass-card.css';
+import './glass-catalogue-button.css';
+import './glass-quiet-orb.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
@@ -34,6 +36,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   labelStyle?: 'display' | 'body';
   /** Use a pressable card, a labelled portrait still, or an icon pill that rounds in short landscape viewports. */
   shape?: 'pill' | 'card' | 'screenshot' | 'compact-orb';
+  /** The catalogue's darker secondary button material. */
+  material?: 'catalogue';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -49,6 +53,7 @@ export function GlassButton({
   rim = 'glass',
   labelStyle = 'display',
   shape = 'pill',
+  material,
   pressed,
   className,
   type = 'button',
@@ -71,6 +76,7 @@ export function GlassButton({
         retainDanger && 'ogm-retain-danger',
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
+        material === 'catalogue' && 'ogm-button-catalogue',
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         rim === 'tone' && 'ogm-rim-tone',
         labelStyle === 'body' && 'ogm-button-label-body',
@@ -84,7 +90,7 @@ export function GlassButton({
 type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   'aria-label': string;
   ref?: Ref<HTMLButtonElement>;
-  tone?: 'glass' | 'go' | 'create' | 'info' | 'danger' | 'live';
+  tone?: 'glass' | 'go' | 'create' | 'info' | 'danger' | 'live' | 'quiet';
   size?: Size | 'fab';
   badge?: ReactNode;
   /** Set false to keep the fill without the coloured action shadow. */
@@ -142,15 +148,26 @@ export function GlassOrb({
 type PlayButtonProps = Omit<OrbProps, 'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone'> & {
   'aria-label'?: string;
   wide?: boolean;
+  label?: string;
+  tone?: 'glass' | 'go';
   to?: never;
   href?: never;
 };
-type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & { wide?: never } & (
-    (Pick<LinkProps, 'to' | 'onClick'> & { href?: never }) | { href: string; to?: never }
-  );
+type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & {
+  wide?: never;
+  label?: never;
+  tone?: never;
+} & ((Pick<LinkProps, 'to' | 'onClick'> & { href?: never }) | { href: string; to?: never });
 
 /** The app's game launch action. Links retain native link navigation and buttons act in place. */
-export function GlassPlayButton({ className, size = 'md', wide, ...props }: PlayButtonProps | PlayLinkProps) {
+export function GlassPlayButton({
+  className,
+  size = 'md',
+  wide,
+  label,
+  tone,
+  ...props
+}: PlayButtonProps | PlayLinkProps) {
   const playClass = classes('ogm-glass-play', className);
   const iconSize = wide ? 28 : 24;
   const icon = (
@@ -175,13 +192,26 @@ export function GlassPlayButton({ className, size = 'md', wide, ...props }: Play
   }
   if (wide) {
     return (
-      <GlassButton {...props} className={playClass} tone="go" size="lg" aria-label={props['aria-label'] ?? 'Play'}>
+      <GlassButton
+        {...props}
+        className={playClass}
+        tone={tone ?? 'go'}
+        size="lg"
+        aria-label={props['aria-label'] ?? label ?? 'Play'}
+      >
         {icon}
+        {label}
       </GlassButton>
     );
   }
   return (
-    <GlassOrb {...props} className={playClass} tone="go" size={size} aria-label={props['aria-label'] ?? 'Play'}>
+    <GlassOrb
+      {...props}
+      className={playClass}
+      tone={tone ?? 'go'}
+      size={size}
+      aria-label={props['aria-label'] ?? 'Play'}
+    >
       {icon}
     </GlassOrb>
   );

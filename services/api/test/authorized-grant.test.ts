@@ -25,7 +25,7 @@ it('rechecks the session and permission without minting a URL grant', async () =
   >);
   const issue = vi.spyOn(grants, 'issueGrant').mockRejectedValue(new Error('must not mint'));
   expect(await authorizedGrant(deps, principal, ids.game, ids.build, headers)).toBe(true);
-  expect(getSession).toHaveBeenCalledWith({ headers });
+  expect(getSession).toHaveBeenCalledWith({ headers, query: { disableRefresh: true } });
   expect(issue).not.toHaveBeenCalled();
   getSession.mockResolvedValueOnce(null);
   expect(await authorizedGrant(deps, principal, ids.game, ids.build, headers)).toBe(false);

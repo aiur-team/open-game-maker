@@ -4,6 +4,14 @@ import { ENTRY_AUDIO_FILE } from './entry-audio.js';
 /** The filename and host query identify the v2 first-frame observer protocol. */
 export const FRAME_OBSERVER_FILE = '__ogm_frame_observer_v2.js';
 export const FRAME_OBSERVER = `(() => {
+  window.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') window.parent.postMessage({ type: 'ogm.frame.touch.v1' }, '*');
+    else if (event.pointerType === 'mouse' || event.pointerType === 'pen') window.parent.postMessage({ type: 'ogm.frame.other.v1' }, '*');
+  }, { capture: true, passive: true });
+  window.addEventListener('keydown', (event) => {
+    if (!event.repeat) window.parent.postMessage({ type: 'ogm.frame.other.v1' }, '*');
+  }, true);
+  window.__ogmTouchObserverV1 = true;
   // These drawing hooks run after the Mini game realm guards browser globals.
   const Canvas = window.HTMLCanvasElement;
   const getStyle = window.getComputedStyle.bind(window);

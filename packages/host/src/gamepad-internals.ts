@@ -26,7 +26,7 @@ export interface GamepadPollerOptions {
   raf?: (callback: FrameRequestCallback) => number;
   cancelRaf?: (handle: number) => void;
   now?: () => number;
-  onActivity?: (at: number) => void;
+  onActivity?: (at: number, fresh: boolean) => void;
   onConnection?: (pads: readonly ClaimedPad[]) => void;
   onSystemButton?: (button: GamepadSystemButton, playerIndex: number, input: GamepadSystemInput) => void;
 }
@@ -52,6 +52,13 @@ export function directionalVector(
       !blocked?.has(button) && !reserved?.has(button) && (pad.buttons[HOST_BUTTONS.indexOf(button)]?.pressed ?? false),
     );
   return { x: pressed(right) - pressed(left), y: pressed(down) - pressed(up) };
+}
+
+export function sampleSystemBack(systemHeld: Map<number, Set<HostButton>>, pad: StandardPad, back: HostButton): void {
+  const held = systemHeld.get(pad.index) ?? new Set<HostButton>();
+  if (pad.buttons[HOST_BUTTONS.indexOf(back)]?.pressed) held.add(back);
+  else held.delete(back);
+  systemHeld.set(pad.index, held);
 }
 
 export function neutralActions(actions: Record<string, ActionValue>): Record<string, ActionValue> {

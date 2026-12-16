@@ -13,9 +13,12 @@ import { findGame } from '../games/games.js';
 import { assertGameListable } from '../games/listing.js';
 import { registerExistingGame, registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
-import { findGameBySlugOrId } from '../games/slug.js';
+import { existingOperatorRegistration } from './register-identity.js';
 
-export const OperatorRegisterBody = RegisterGameBody.extend({ slug: z.string().min(1).max(48) }).strict();
+export const OperatorRegisterBody = RegisterGameBody.extend({
+  slug: z.string().min(1).max(48),
+  createOnly: z.literal(true).optional(),
+}).strict();
 
 type Input = z.infer<typeof OperatorRegisterBody>;
 
@@ -23,17 +26,7 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
   const { db } = deps;
   registrationSlug(body.repo.path, body.slug);
   const descriptionCheck = validateRegistrationDescription(body.daemon.checkoutPath, body.repo.path);
-  const existing = findGameBySlugOrId(db, body.slug);
-  if (
-    existing &&
-    (existing.slug !== body.slug ||
-      existing.githubOwner?.toLowerCase() !== body.repo.owner.toLowerCase() ||
-      existing.githubRepo?.toLowerCase() !== body.repo.name.toLowerCase() ||
-      existing.githubPath !== body.repo.path)
-  ) {
-    throw new HttpError(409, 'game_slug_taken');
-  }
-  // A re-registration without an owner keeps the game's owner; only a new game falls back to the instance owner.
+  const existing = existingOperatorRegistration(db, body);
   let ownerId = body.ownerId ?? existing?.ownerId ?? deps.config.instanceOwnerId;
   if (!ownerId) {
     const repoOwners = db
@@ -94,7 +87,7 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
     const portOwner = db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.port, daemon.port)).get();
     if (portOwner && portOwner.slug !== current.slug) throw new HttpError(409, 'daemon_port_taken');
     if (body.visibility === 'listed' && existing.visibility !== 'listed')
-      assertGameListable(db, existing, daemon.checkoutPath);
+      assertGameListable(deps, existing, daemon.checkoutPath);
     db.transaction((tx) => {
       tx.update(schema.gameDaemons)
         .set({ port: daemon.port, checkoutPath: daemon.checkoutPath, unit: daemon.unit, envFile: daemon.envFile })
@@ -122,6 +115,7 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
       repo: body.repo,
       daemon,
       ...(body.visibility === undefined ? {} : { visibility: body.visibility }),
+      instanceAudience: deps.config.instanceAudience,
       repoVisibility: body.repoVisibility,
       shareRepoDaemon: true,
     }),

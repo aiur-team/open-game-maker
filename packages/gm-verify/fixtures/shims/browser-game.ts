@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { boot } from '../../../sdk/src/core/boot.js';
 import { createShimHostV1 } from '../../../sdk/src/shim-core/host.js';
-import { observeFirstFrame } from '../../../sdk/src/shim-mgba/first-frame.js';
+import { observeFirstFrame } from '../../../sdk/src/shim-core/web/first-frame.js';
 import { createCounterGame } from '../../../sdk/src/test/fixtures/counter-game.js';
 import { makeDraw } from './draw.js';
 import { fixtureGame, loadReport, type Flavor, type Save } from './game.js';

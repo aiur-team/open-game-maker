@@ -6,7 +6,7 @@ import { missingPointerControls } from '../core/boot-capabilities.js';
 import type { BuildKind, Runtime } from '../core/runtime.js';
 import { loadReport } from '../shim-mgba/load-report.js';
 import type { EmptyDesign, ExternalGameContext, ExternalGameOptions } from './boot.js';
-import { installExternalControls } from './boot-input.js';
+import { finishExternalSession, installExternalControls, prepareExternalClose } from './boot-input.js';
 import { externalModule } from './boot-module.js';
 import { createExternalStorage, type ExternalStorage } from './storage.js';
 
@@ -23,15 +23,20 @@ export class ExternalSession {
   initialized = false;
   active = false;
   disposed = false;
+  closing = false;
+  finishing = false;
   lastSettings: PlayerSettings | undefined;
   lastViewport: Viewport | undefined;
   lastSave: SaveData<unknown> | undefined;
   release = () => {};
   cleanup = () => {};
   flushMenuResume = () => {};
+  flushSave: ((acknowledge: () => void) => void) | undefined;
+  disposeNow = () => this.runtime.dispose();
   attachCanvas: (canvas?: HTMLCanvasElement) => void = () => {};
   private frameObserved = false;
   private firstFrameSignaled = false;
+  private checkpointPending = false;
 
   constructor(
     readonly options: ExternalGameOptions,
@@ -49,7 +54,7 @@ export class ExternalSession {
   probeState = () => (this.initialized && this.probeEnabled ? (this.adapter.state?.() ?? null) : null);
 
   resumeEngine() {
-    if (!this.active || this.paused || this.restoring || this.disposed) return;
+    if (!this.active || this.paused || this.restoring || this.closing || this.disposed) return;
     if (this.started) this.adapter.resume();
     else this.begin();
     this.flushMenuResume();
@@ -63,6 +68,12 @@ export class ExternalSession {
         build: this.build,
         headless: true,
         relayFaults: true,
+        onSaveFlushReady: (flush) => {
+          this.flushSave = flush;
+        },
+        onLifecycleDispose: (dispose) => (this.runtime ? finishExternalSession(this) : dispose()),
+        onClosingCapture: () => prepareExternalClose(this),
+        isClosing: () => this.closing,
         ...(this.storage ? { testTextState: this.probeState } : {}),
       });
     } catch (error) {
@@ -79,6 +90,11 @@ export class ExternalSession {
       throw error;
     }
     const runtime = this.runtime;
+    if (this.disposed) throw new DOMException('External game disposed during startup', 'AbortError');
+    if (this.adapter.prepareDispose) {
+      this.disposeNow = runtime.dispose.bind(runtime);
+      runtime.dispose = () => finishExternalSession(this);
+    }
     runtime.hooks.ready = false;
     const pointerError = missingPointerControls(runtime.host.capabilities, this.manifest.inputs);
     if (pointerError) {
@@ -107,12 +123,12 @@ export class ExternalSession {
     return runtime;
   }
 
-  reportFailure(error: unknown) {
+  reportFailure(error: unknown, code: 'runtime_failed' | 'runtime-out-of-memory' = 'runtime_failed') {
     if (this.disposed) return;
     const send = this.runtime.send as (type: string, payload: unknown) => void;
-    send('error', { code: 'runtime_failed', message: String(error).slice(0, 500) });
+    send('error', { code, message: String(error).slice(0, 500) });
     try {
-      this.runtime.dispose();
+      this.disposeNow();
     } catch {
       // Preserve the startup failure; disposal still attempts every cleanup.
     }
@@ -137,6 +153,10 @@ export class ExternalSession {
       if (this.lastSettings) this.adapter.settings?.(this.lastSettings);
       if (this.lastViewport) this.adapter.viewport?.(this.lastViewport);
       this.initialized = true;
+      if (this.checkpointPending) {
+        this.checkpointPending = false;
+        this.runtime.host.events.emit('checkpoint', {});
+      }
       this.flushMenuResume();
       this.announceFirstFrame();
     } catch (error) {
@@ -152,6 +172,15 @@ export class ExternalSession {
       signal: this.abort.signal,
       attachCanvas: (canvas) => this.attachCanvas(canvas),
       isPaused: () => this.paused || this.restoring,
+      fail: (error, code) => this.reportFailure(error, code),
+      checkpoint: () => {
+        if (this.disposed) return;
+        if (this.initialized) this.runtime.host.events.emit('checkpoint', {});
+        else this.checkpointPending = true;
+      },
+      saveFailed: () => {
+        if (!this.disposed) this.runtime.send('error', { code: 'save_unavailable', message: 'Save failed' });
+      },
       ...(this.storage ? { storage: this.storage } : {}),
       firstFrame: () => {
         this.frameObserved = true;
@@ -161,8 +190,8 @@ export class ExternalSession {
         if (this.disposed || !this.frameObserved || this.paused || this.restoring) return;
         try {
           this.runtime.render();
-        } catch (error) {
-          this.reportFailure(error);
+        } catch {
+          queueMicrotask(() => this.reportFailure(new Error('The game engine stopped unexpectedly.')));
         }
       },
       progress: (value) => {

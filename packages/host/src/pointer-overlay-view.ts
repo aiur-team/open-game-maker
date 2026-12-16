@@ -2,6 +2,15 @@ import type { PointerControls } from '@ogm/contracts/input';
 
 import type { CursorState, PointerPoint, PointerRect } from './pointer-cursor.js';
 
+export function labelPointerSurface(surface: HTMLElement, pcActive: boolean): void {
+  surface.setAttribute(
+    'aria-description',
+    pcActive
+      ? 'Use W, A, S and D to walk, move the mouse to look, left-click to attack and right-click to block.'
+      : 'Use arrow keys to move, Enter or Space to click, Q to right-click, F to toggle drag, and plus or minus to zoom.',
+  );
+}
+
 const icons = {
   click:
     '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7H6V9a6 6 0 0 1 6-6z" fill="currentColor"/><path d="M6 10h12"/>',
@@ -247,7 +256,9 @@ export function paintPointerView(
     });
   view.trail.hidden = pcActive || !pointing || dragging;
   if (pointing) Object.assign(view.trail.style, { left: `${x(pointing.x) - 24}px`, top: `${y(pointing.y) - 96}px` });
-  view.buttons.hidden = pcActive || source === 'gamepad' || (!coarse && source !== 'touch');
+  view.buttons.hidden =
+    view.root.dataset.controls === 'hide' ||
+    (view.root.dataset.controls !== 'show' && (pcActive || source === 'gamepad' || (!coarse && source !== 'touch')));
   view.legend.hidden = source !== 'gamepad' || !hint;
   view.pcLegend.hidden = !pcActive || !pcHint;
 }

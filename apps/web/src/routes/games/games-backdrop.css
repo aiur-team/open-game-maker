@@ -1,0 +1,42 @@
+.app-chrome:has(.games-backdrop) > .studio-backdrop {
+  display: none;
+}
+
+.games-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--ogm-ground-night);
+}
+
+.games-backdrop span {
+  position: absolute;
+  inset: -25%;
+  will-change: transform, filter;
+}
+
+.games-backdrop span:nth-child(1) {
+  background: var(--glow-1);
+  transform: translate(-22%, -17%) rotate(-12deg);
+}
+
+.games-backdrop span:nth-child(2) {
+  background: var(--glow-2);
+  transform: translate(22%, -12%) rotate(12deg);
+}
+
+.games-backdrop span:nth-child(3) {
+  background: var(--glow-3);
+  transform: translate(0%, 21%) rotate(-8deg);
+}
+
+.games-backdrop[data-paused='true'] span {
+  will-change: auto;
+}
+
+.games-loading {
+  position: relative;
+  z-index: 1;
+}

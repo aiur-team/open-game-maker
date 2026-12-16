@@ -25,6 +25,18 @@ function reasons(content: string, path?: string) {
 }
 
 describe('email detection in asset paths', () => {
+  it.each([
+    'page@22f4a9c7bd192fec4eff27eef7870701.webm',
+    'preview@22f4a9c7bd192fec4eff27eef7870701.PNG',
+    'preview@22f4a9c7bd192fec4eff27eef7870701.mp4',
+    'preview@capture.webm',
+    'preview@capture.png',
+    'sfx@session.mp3',
+  ])('allows media filename %s in paths and references', (filename) => {
+    expect(pathRule(boundaryInput('', `docs/${filename}`))).toEqual([]);
+    expect(reasons(`Open [the capture](assets-local/review/${filename}).`)).toEqual([]);
+  });
+
   it('allows a scaled image filename but still checks file names for personal information', () => {
     const scaled = boundaryInput('', 'assets/sprite@2x.png');
     expect(pathRule(scaled)).toEqual([]);
@@ -32,10 +44,13 @@ describe('email detection in asset paths', () => {
     expect(pathRule(boundaryInput('', 'notes/owner@example.com.png'))).toHaveLength(1);
   });
 
-  it('allows scaled image references while still detecting an explicit email link', () => {
+  it('checks real addresses in prose and explicit email links', () => {
     expect(reasons('Load sprite@2x.png and assets/poster@12x.webp.')).toEqual([]);
     expect(reasons('Contact <MAILTO:owner@2x.png>')).toHaveLength(1);
     expect(reasons('Contact owner@2x.example.com or owner@2x.com.')).toHaveLength(1);
+    expect(pathRule(boundaryInput('', 'docs/_owner@example.org.webm'))).toHaveLength(1);
+    expect(reasons('Email owner@example.org.webm or view assets/capture@session.webm.')).toHaveLength(1);
+    expect(reasons('Contact <mailto:owner@example.webm>')).toHaveLength(1);
   });
 
   it('allows scale-suffixed asset lock companions and still detects adjacent email addresses', () => {

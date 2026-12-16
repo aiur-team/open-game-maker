@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
 import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { apiMediaProps, apiResourceUrl } from '../../lib/api/origin';
 import { ReviewNoteField } from './ReReviewCheckbox';
 import { MediaMeta } from './MediaMeta';
 import './review-matrix.css';
@@ -38,8 +39,8 @@ export function ReviewMatrix({ rows, votes, onVote, disabled = false }: ReviewMa
     if (kind === 'video') {
       return (
         <video
-          src={cell.media.url}
-          poster={cell.media.poster}
+          {...apiMediaProps(cell.media.url)}
+          poster={apiResourceUrl(cell.media.poster)}
           autoPlay
           muted
           loop
@@ -48,8 +49,8 @@ export function ReviewMatrix({ rows, votes, onVote, disabled = false }: ReviewMa
         />
       );
     }
-    if (kind === 'audio') return <audio src={cell.media.url} controls aria-label={cell.label} />;
-    return <img src={cell.media.url} alt={cell.label} />;
+    if (kind === 'audio') return <audio {...apiMediaProps(cell.media.url)} controls aria-label={cell.label} />;
+    return <img {...apiMediaProps(cell.media.url)} alt={cell.label} />;
   };
   const actions = (cell: MatrixCell, value: Vote = votes[cell.optionId] ?? {}, inDialog = false) => (
     <div className="review-matrix-actions" aria-label={`${cell.label} vote`}>

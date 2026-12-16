@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 
-import { Icon } from '../../components/Icon';
 import { CatalogueIcon, GlassOrb, GlassStepDots } from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import type { StepKey } from './options';
@@ -68,15 +67,9 @@ export function NewGameFrame({
     >
       <header className={canvasHeader ? 'new-game-head new-canvas-head' : 'new-game-head'}>
         <div className="new-head-back">
-          {canvasHeader ? (
-            <GlassOrb size="md" aria-label="Back" onClick={back} disabled={finishing}>
-              <Icon name="caretLeft" />
-            </GlassOrb>
-          ) : (
-            <GlassOrb className="new-back" aria-label="Back" onClick={back} disabled={finishing}>
-              <CatalogueIcon name="back" size={20} />
-            </GlassOrb>
-          )}
+          <GlassOrb className="new-back" aria-label="Back" onClick={back} disabled={finishing}>
+            <CatalogueIcon name="back" size={20} />
+          </GlassOrb>
         </div>
         <h1>{title}</h1>
         {dots}

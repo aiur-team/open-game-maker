@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { bridge, message, adapter, manifest, launch } from './boot-test-fixture.js';
 import { bootExternalGame } from './index.js';
 import * as standalone from '../shim-mgba/standalone.js';
+import { alternateKeyCode } from '../shim-core/web/keys.js';
 
 it('routes Escape from a dynamically created game to the host once per press', async () => {
   const { engine } = adapter();
@@ -175,6 +176,44 @@ it('accepts a dynamically created canvas and keeps keyboard rebinding and dispos
   const key = new KeyboardEvent('keydown', { code: 'KeyH', cancelable: true });
   canvas.dispatchEvent(key);
   expect(key.defaultPrevented).toBe(false);
+});
+
+it('routes opted-in arrow aliases through host input and later keyboard remapping', async () => {
+  const { engine, action, start } = adapter();
+  engine.input.keyboardAlias = alternateKeyCode;
+  const canvas = document.createElement('canvas');
+  const runtime = await launch(engine, false, { ...manifest(), controlBindings: { ArrowUp: 'go' } }, canvas, []);
+  try {
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'Numpad8' }));
+    runtime.clock.advance(20);
+    expect(action).toHaveBeenLastCalledWith(true, 0);
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'Numpad8' }));
+    runtime.clock.advance(20);
+    expect(action).toHaveBeenLastCalledWith(false, 0);
+    message('settings', {
+      mute: false,
+      volume: 1,
+      textScale: 1,
+      reduceMotion: false,
+      keyboardBindings: { Numpad8: 'go' },
+    });
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' }));
+    runtime.clock.advance(20);
+    expect(action).toHaveBeenLastCalledWith(true, 0);
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowUp' }));
+    message('settings', {
+      mute: false,
+      volume: 1,
+      textScale: 1,
+      reduceMotion: false,
+      keyboardBindings: { ArrowUp: 'go', Numpad8: 'start' },
+    });
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'Numpad8' }));
+    runtime.clock.advance(20);
+    expect(start).toHaveBeenLastCalledWith(true, 0);
+  } finally {
+    runtime.dispose();
+  }
 });
 
 it('leaves native canvas touch and pointer gestures to the game', async () => {

@@ -12,10 +12,10 @@ async function main(): Promise<void> {
     !slug ||
     !buildId ||
     ![gameId, slug, buildId].every((id) => /^[A-Za-z0-9_-]{1,200}$/u.test(id)) ||
-    (phase !== 'candidate' && phase !== 'live' && phase !== 'promotion') ||
+    (phase !== 'candidate' && phase !== 'live' && phase !== 'promotion' && phase !== 'unavailable') ||
     extra.length
   ) {
-    process.stderr.write('usage: ogm-game-repair <game id> <slug> <build id> <candidate|live|promotion>\n');
+    process.stderr.write('usage: ogm-game-repair <game id> <slug> <build id> <candidate|live|promotion|unavailable>\n');
     process.exitCode = 64;
     return;
   }
@@ -29,9 +29,11 @@ async function main(): Promise<void> {
   const failure =
     phase === 'candidate' ? 'The candidate failed before promotion.' : 'The live build failed after promotion.';
   const body =
-    phase === 'promotion'
-      ? `The release policy refused promotion for build \`${buildId}\` after the real-path play check passed.`
-      : `The real-path play check confirmed a game failure for build \`${buildId}\`. ${failure}`;
+    phase === 'unavailable'
+      ? 'The released game has no usable published build.'
+      : phase === 'promotion'
+        ? `The release policy refused promotion for build \`${buildId}\` after the real-path play check passed.`
+        : `The real-path play check confirmed a game failure for build \`${buildId}\`. ${failure}`;
   // Browser output can contain untrusted text and access grants. The ticket only contains fixed text and identifiers.
   const response = await fetch(endpoint, {
     method: 'POST',

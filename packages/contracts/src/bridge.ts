@@ -1,5 +1,7 @@
 import { hostGameInputSchema } from './game-input.js';
 import { z } from 'zod';
+import { envelope, messageId } from './bridge-envelope.js';
+export { envelope, type Envelope } from './bridge-envelope.js';
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
@@ -29,6 +31,7 @@ import {
   netStatePayloadSchema,
 } from './net.js';
 import { textEntryOptionsSchema, textEntryValueSchema } from './portable.js';
+import { externalTextInputSchema, externalUrlRequestSchema } from './external-game.js';
 export { textEntryOptionsSchema } from './portable.js';
 
 /** Wire-protocol major; separate from the npm version. */
@@ -38,25 +41,6 @@ export const BRIDGE_MAX_BYTES = 262_144;
 export const BRIDGE_MAX_MSGS_PER_S = 120;
 /** A 64 KiB snapshot or event, base64-encoded (the wire is a JSON string). */
 export const NET_DATA_MAX_CHARS = Math.ceil(65_536 / 3) * 4;
-
-export type Envelope<T extends string, P> = { v: 1; id: string; t: T; payload: P; replyTo?: string };
-
-const messageId = z.string().min(1).max(64);
-
-/**
- * One bridge message. The envelope is strict; payload objects are loose so clients ignore
- * unknown fields. `replyTo` names the `id` of an earlier message (`test.*` → `test.result`);
- * that ordering is checked by the bridge runtime, not here.
- */
-export function envelope<T extends string, P extends z.ZodType>(t: T, payload: P) {
-  return z.strictObject({
-    v: z.literal(1),
-    id: messageId,
-    t: z.literal(t),
-    payload,
-    replyTo: messageId.optional(),
-  });
-}
 
 /** T08 §4 patch (Immer / RFC 6902 subset). OGM-040 re-exports this rather than redefining it. */
 export const patchSchema = z.looseObject({
@@ -126,7 +110,7 @@ export const hostToGameSchema = z
     envelope('navigation.menuResume', empty),
     envelope('lifecycle.pause', empty),
     envelope('lifecycle.resume', empty),
-    envelope('lifecycle.suspend', empty),
+    envelope('lifecycle.suspend', z.looseObject({ closing: z.boolean().optional() })),
     envelope('host.quit', empty),
     envelope('host.textEntry.result', z.looseObject({ value: textEntryValueSchema.nullable() })).extend({
       replyTo: messageId,
@@ -218,6 +202,7 @@ export const hostToGameSchema = z
         musicVolume: z.number().min(0).max(1).optional(),
         haptics: z.boolean().optional(),
         touchSide: z.enum(['left', 'right']).optional(),
+        onScreenControls: z.enum(['auto', 'show', 'hide']).optional(),
         gameOptions: z
           .record(z.string(), z.union([z.boolean(), z.string().describe('Text option value'), z.number()]))
           .optional(),
@@ -231,7 +216,7 @@ export const hostToGameSchema = z
     ),
     envelope('save.restore', save),
     /** Serialize now. An explicit Auto save also refreshes the game's fallback for unsafe autosaves. */
-    envelope('save.capture', z.looseObject({ forAutoSave: z.boolean().optional() })),
+    envelope('save.capture', z.looseObject({ forAutoSave: z.boolean().optional(), closing: z.boolean().optional() })),
     envelope('report.capture', empty),
     envelope(
       'net.players',
@@ -336,10 +321,7 @@ export const hostToGameSchema = z
   .meta({ id: 'HostToGame' });
 export type HostToGame = z.infer<typeof hostToGameSchema>;
 
-/**
- * A published bundle inlines its manifest, and the cache plan rewrites the build-relative media paths in it to the
- * shared `/a/<sha256>.<ext>` address (#1250), so the handshake accepts either form for the logo and loading images.
- */
+/** Published manifests accept their original or shared-cache media paths in the handshake (#1250). */
 const sharedMedia = (extensions: string) => z.string().regex(new RegExp(`^/a/[0-9a-f]{64}\\.(${extensions})$`, 'u'));
 const buildLoading = gameManifestSchema.shape.loading.unwrap().shape;
 const readyManifestSchema = builtGameManifestSchema.extend({
@@ -360,6 +342,8 @@ export const gameToHostSchema = z
   .discriminatedUnion('t', [
     envelope('lifecycle.suspend.ack', empty).extend({ replyTo: messageId }),
     envelope('host.textEntry.open', textEntryOptionsSchema),
+    envelope('host.external.openURL', externalUrlRequestSchema),
+    envelope('host.external.textInput', externalTextInputSchema),
     envelope(
       'scenes.request',
       z.union([
@@ -491,8 +475,8 @@ export const gameToHostSchema = z
     envelope('host.back', z.looseObject({ enabled: z.boolean(), label: z.string().min(1).max(80).optional() })),
     /** Back was pressed and nothing in the game handles it: the host reloads the game at its root screen. */
     envelope('host.root', z.looseObject({})),
-    /** Host hotkeys while the iframe has focus. */
     envelope('input.rawKey', z.looseObject({ code: z.string().max(32), down: z.boolean() })),
+    envelope('input.modality', z.looseObject({ kind: z.enum(['touch', 'other']) })),
     /** The host fills identity and slot. */
     envelope('save.write', save),
     envelope('save.restored', z.looseObject({ save: save.optional() })),

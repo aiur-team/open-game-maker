@@ -10,7 +10,7 @@ ROOT="$(realpath "$(dirname "${BASH_SOURCE[0]}")/../../..")"
 DRY_RUN=false
 NIGHTLY_SHA=''
 WEB_PREVIOUS_SHA=''
-# --stage <dir>: build and stage exactly as a deploy, copy the payload to <dir> for the internal preview (#1660,
+# --stage <dir>: build with the same-origin API and copy the payload to <dir> for the internal preview (#1660,
 # ops/bin/ogm-web-preview), and stop: no load check, no upload, no publish record, no Netlify credit.
 STAGE_DIR=''
 case "${1:-}" in
@@ -120,8 +120,13 @@ else
 fi
 INSTANCE_LOGO_URL="$(node "$ROOT/apps/web/tools/instance-branding.mjs")"
 
-# The /api and /auth proxy target is a host value, so _redirects is written here and never kept in the repo.
-REDIRECTS="$(node "$ROOT/apps/web/tools/redirects.mjs")"
+# The public app reaches the API directly. Preview stages always use the loopback same-origin proxy.
+API_ORIGIN=''
+REDIRECTS=''
+if [[ -z "$STAGE_DIR" ]]; then
+  API_ORIGIN="$(node "$ROOT/apps/web/tools/games-origin.mjs" --api-origin)"
+  REDIRECTS="$(node "$ROOT/apps/web/tools/redirects.mjs")"
+fi
 if [[ "$DRY_RUN" == true ]]; then
   printf '%s\n' "$REDIRECTS"
 fi
@@ -191,6 +196,7 @@ fi
 WEB_PREVIEW=0
 if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then WEB_PREVIEW=1; fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
+  VITE_API_ORIGIN="$API_ORIGIN" \
   VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" VITE_WEB_PREVIEW="$WEB_PREVIEW" \
   pnpm --dir "$ROOT/apps/web" exec vite build; then
   record_check web-build passed
@@ -225,7 +231,7 @@ node "$ROOT/apps/web/tools/stage-prototype.mjs" \
 # Keep the checked-in showcase images when the archived prototype build lacks
 # its separately captured Goblin Cellar stills.
 cp -R "$ROOT/apps/web/public/proto/art/." "$DEPLOY_DIR/proto/art/"
-printf '%s\n' "$REDIRECTS" >"$DEPLOY_DIR/_redirects"
+if [[ -n "$REDIRECTS" ]]; then printf '%s\n' "$REDIRECTS" >"$DEPLOY_DIR/_redirects"; fi
 node "$ROOT/apps/web/tools/webauthn-origins.mjs" "$DEPLOY_DIR"
 if [[ "$INSTANCE_ALL_ASSETS" == 0 && -d "$DEPLOY_DIR/art/packs" ]]; then
   find "$DEPLOY_DIR/art/packs" -maxdepth 1 -type f -name 'synty-*' -delete

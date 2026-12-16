@@ -13,6 +13,7 @@ import { BranchNotFound } from '../design/store.js';
 import { CapActive } from '../branches/service.js';
 import { MergeBuildMissing } from '../branches/merge.js';
 import { declineOffer, offerChange, pendingOffers, takeOffer } from './offers.js';
+import { forkTree } from './fork-tree.js';
 import { ForkError, forkGame, listForks } from './service.js';
 
 export const prefix = '/api/v1';
@@ -51,10 +52,10 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     const actor = actorFromPrincipal(principal);
     const gameId = c.req.param('gameId');
-    return c.json({
-      ...listForks(c.get('deps'), gameId, actor),
-      offers: pendingOffers(c.get('deps'), gameId, actor),
-    });
+    const deps = c.get('deps');
+    const result = listForks(deps, gameId, actor);
+    const offers = pendingOffers(deps, gameId, actor);
+    return c.json({ ...result, ...forkTree(deps, gameId, actor, result.forks, offers), offers });
   })
   .post('/games/:gameId/offers', async (c) => {
     const principal = requirePrincipal(c, ['user']);

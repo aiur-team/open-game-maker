@@ -84,7 +84,7 @@ export async function authorizedGrantRole(
   if (!role) return null;
   const auth = authContextFor(deps)?.auth;
   if (auth) {
-    const session = await auth.api.getSession({ headers }).catch(() => null);
+    const session = await auth.api.getSession({ headers, query: { disableRefresh: true } }).catch(() => null);
     if (!session || session.user.id !== principal.userId) return null;
   }
   // Authentication may await; a concurrent permission or release change wins.

@@ -1,7 +1,7 @@
 import { changelogBackfillRoutes } from './changelog-routes.js';
 import { facts } from './game-facts.js';
 import { createHash } from 'node:crypto';
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { and, eq, sql } from 'drizzle-orm';
 
@@ -9,13 +9,14 @@ import { RepositoryRebindRequestSchema, ReviewSubmission, reviewPath } from '@og
 import { schema } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
-import { hasInternalCredential } from '../app/internal-auth.js';
+import { requireOperator } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { ARCHIVE_LIMITS } from '../builds/untar.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { reviewNumber } from '../reviews/numbers.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { gameResponse } from '../games/games.js';
+import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
 import { rebindOperatorGame } from './rebind-game.js';
 import { PUBLISH_ACTOR, publishArchive } from './publish.js';
@@ -68,10 +69,6 @@ const releaseCheckBody = z.union([
   z.object({ result: z.literal('failed'), releaseId: z.string().min(1).max(200) }).strict(),
 ]);
 
-function requireOperator(c: Context<ApiBindings>): void {
-  if (!hasInternalCredential(c)) throw new HttpError(401, 'unauthenticated');
-}
-
 function gameFor(deps: AppDeps, ref: string) {
   const game = findGameBySlugOrId(deps.db, ref);
   if (!game) throw new HttpError(404, 'game_not_found');
@@ -91,6 +88,7 @@ function releaseOutcome(deps: AppDeps, buildId: string) {
 }
 
 const routes = new Hono<ApiBindings>()
+  .route('/game-imports', operatorGameImportRoutes)
   .route('/', changelogBackfillRoutes)
   .get('/games/:ref/review-change/:pr', (c) => {
     requireOperator(c);
@@ -253,7 +251,7 @@ const routes = new Hono<ApiBindings>()
   .post('/games/:slug/rebind', async (c) => {
     requireOperator(c);
     const body = await parseBody(c, RepositoryRebindRequestSchema);
-    return c.json(rebindOperatorGame(c.get('deps').db, c.req.param('slug'), body));
+    return c.json(rebindOperatorGame(c.get('deps'), c.req.param('slug'), body));
   })
   .post(
     '/games/:ref/prototype-reviews/media',

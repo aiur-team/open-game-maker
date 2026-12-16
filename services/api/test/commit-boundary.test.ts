@@ -132,3 +132,40 @@ describe('commit boundary internal routes', () => {
     expect((await app.request('/internal/games/missing/pii-terms', { headers })).status).toBe(404);
   });
 });
+describe('commit boundary profile terms', () => {
+  it('omits only role labels for known QA accounts from the protected terms', async () => {
+    const deps = makeDeps();
+    seed(deps);
+    const accounts = [
+      { name: 'QA Player', email: 'qa-player@example.invalid', role: 'player', addedBy: 'u-admin:qa:old-run' },
+      { name: 'QA Maker', email: 'qa-maker@example.invalid', role: 'maker', addedBy: 'qa-health' },
+      { name: 'QA Admin', email: 'qa-admin@example.invalid', role: 'admin', addedBy: 'u-admin' },
+      { name: 'QA Player', email: 'human-player@example.invalid', role: 'player', addedBy: 'u-admin' },
+      { name: 'Casey Example', email: 'renamed-qa@example.invalid', role: 'player', addedBy: 'qa' },
+    ] as const;
+    for (const { name, email, role, addedBy } of accounts) {
+      deps.db.insert(schema.allowedUsers).values({ email, role, addedBy, addedAt: now.toISOString() }).run();
+      deps.db
+        .insert(schema.user)
+        .values({ id: email, name, email, emailVerified: true, createdAt: now, updatedAt: now })
+        .run();
+    }
+    deps.db.insert(schema.qaUsers).values({ email: accounts[2].email }).run();
+    const { app } = await makeApp(deps);
+
+    const response = await app.request('/internal/games/game-1/pii-terms', { headers });
+    expect(response.status).toBe(200);
+    const { terms } = await response.json<{ terms: string[] }>();
+    expect(terms.toSorted()).toEqual(
+      [
+        'Alice Example',
+        'alice@example.com',
+        'Bob Example',
+        'bob@example.com',
+        'QA Player',
+        'Casey Example',
+        ...accounts.map(({ email }) => email),
+      ].sort(),
+    );
+  });
+});

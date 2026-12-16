@@ -595,7 +595,7 @@ test('opens game tools from the editor menu', async ({ page }) => {
   await expect(menu.getByRole('button', { name: /^Activity/ })).toBeVisible();
 });
 
-test('keeps the phone menu row clear of style media', async ({ page, isMobile }, testInfo) => {
+test('keeps phone Back clear of style media', async ({ page, isMobile }, testInfo) => {
   testInfo.setTimeout(90_000);
   test.skip(!isMobile, 'phone layout acceptance path');
   await installAuthRoutes(page, { signedIn: true });
@@ -607,16 +607,16 @@ test('keeps the phone menu row clear of style media', async ({ page, isMobile },
   await page.waitForFunction(() => window.__ogmHost?.get('new') !== undefined);
   await page.getByRole('button', { name: 'Isometric' }).dispatchEvent('click');
 
-  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
   const media = page.locator('.new-style-track');
   await expect(media).toHaveCount(2);
-  const [menuBox, mediaTop] = await Promise.all([
-    menu.evaluate((element) => element.getBoundingClientRect().toJSON()),
+  const [backBox, mediaTop] = await Promise.all([
+    back.evaluate((element) => element.getBoundingClientRect().toJSON()),
     media.evaluateAll((elements) => Math.min(...elements.map((element) => element.getBoundingClientRect().top))),
   ]);
 
-  expect(menuBox.bottom).toBeLessThanOrEqual(mediaTop);
-  await capturePhone(page, testInfo, 'new-style-menu-row');
+  expect(backBox.bottom).toBeLessThanOrEqual(mediaTop);
+  await capturePhone(page, testInfo, 'new-style-back-row');
 });
 
 async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blobsDecisions> = []) {
