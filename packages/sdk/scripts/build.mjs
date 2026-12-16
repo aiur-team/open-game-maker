@@ -37,6 +37,7 @@ await build({
     'shim-emscripten/index': 'src/shim-emscripten/index.ts',
     'shim-freeciv/index': 'src/shim-freeciv/index.ts',
     'shim-luanti/index': 'src/shim-luanti/index.ts',
+    'shim-openrct2/index': 'src/shim-openrct2/index.ts',
     'shim-mgba/index': 'src/shim-mgba/index.ts',
     'shim-jsloop/index': 'src/shim-jsloop/index.ts',
     'test/index': 'src/test/index.ts',
@@ -74,6 +75,9 @@ await build({
 
 copyFileSync(EFFEKSEER_WASM, resolve(packageRoot, 'dist/vfx/effekseer.wasm'));
 // TypeScript emits the Node-only stage. Keep its native sources beside it.
+cpSync(resolve(packageRoot, 'src/shim-openrct2/native'), resolve(packageRoot, 'dist/shim-openrct2/native'), {
+  recursive: true,
+});
 cpSync(resolve(packageRoot, 'src/shim-emscripten/native'), resolve(packageRoot, 'dist/shim-emscripten/native'), {
   recursive: true,
 });

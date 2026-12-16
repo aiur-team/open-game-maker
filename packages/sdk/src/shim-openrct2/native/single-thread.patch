@@ -1,0 +1,52 @@
+diff --git a/src/openrct2/Context.cpp b/src/openrct2/Context.cpp
+index 6fc84a4..63f3183 100644
+--- a/src/openrct2/Context.cpp
++++ b/src/openrct2/Context.cpp
+@@ -1192,0 +1193 @@ namespace OpenRCT2
++#ifndef DISABLE_VERSION_CHECKER
+@@ -1202,0 +1204 @@ namespace OpenRCT2
++#endif
+diff --git a/src/openrct2/config/Config.cpp b/src/openrct2/config/Config.cpp
+index ccad03c..8273ebd 100644
+--- a/src/openrct2/config/Config.cpp
++++ b/src/openrct2/config/Config.cpp
+@@ -243,2 +243,2 @@ namespace OpenRCT2::Config
+-#ifdef _DEBUG
+-            // Always have multi-threading disabled in debug builds, this makes things slower.
++#if defined(_DEBUG) || (defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__))
++            // The non-threaded browser build and debug builds run jobs on the current thread.
+diff --git a/src/openrct2/core/BackgroundWorker.hpp b/src/openrct2/core/BackgroundWorker.hpp
+index 708ea51..0b06dec 100644
+--- a/src/openrct2/core/BackgroundWorker.hpp
++++ b/src/openrct2/core/BackgroundWorker.hpp
+@@ -180,0 +181 @@ namespace OpenRCT2
++#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+@@ -190,0 +192 @@ namespace OpenRCT2
++#endif
+@@ -244,0 +247 @@ namespace OpenRCT2
++#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+@@ -245,0 +249 @@ namespace OpenRCT2
++#endif
+@@ -246,0 +251,3 @@ namespace OpenRCT2
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++            job->run();
++#else
+@@ -247,0 +255 @@ namespace OpenRCT2
++#endif
+diff --git a/src/openrct2/core/JobPool.cpp b/src/openrct2/core/JobPool.cpp
+index 5f2e9e3..8c708bb 100644
+--- a/src/openrct2/core/JobPool.cpp
++++ b/src/openrct2/core/JobPool.cpp
+@@ -21,0 +22,3 @@ JobPool::JobPool(size_t maxThreads)
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++    (void)maxThreads;
++#else
+@@ -26,0 +30 @@ JobPool::JobPool(size_t maxThreads)
++#endif
+@@ -45,0 +50,4 @@ void JobPool::AddTask(std::function<void()> workFn, std::function<void()> comple
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++    workFn();
++    _completed.emplace_back(std::move(workFn), std::move(completionFn));
++#else
+@@ -50,0 +59 @@ void JobPool::AddTask(std::function<void()> workFn, std::function<void()> comple
++#endif
