@@ -50,6 +50,7 @@ What to expose (Kevin 2026-11-04, spec v0.4):
 `GameInstance.applyDesign` receives the complete next design plus its patches. Read changed tunables from `next`,
 replace the runtime's current design, and update active systems from that design; do not reread imported defaults.
 Use patches only to decide which runtime work is required.
+For opt-in `GameInstance.liveEdit`, see `packages/sdk/README.md` (app support is still pending).
 
 Return `'live'` after values that can update the active scene are applied. Return `'restart-scene'` only for structural
 changes that require rebuilding scene topology, physics, or placement state. A numeric change is not structural just

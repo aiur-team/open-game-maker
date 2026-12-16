@@ -1,5 +1,5 @@
 import { html, file } from './server-files.js';
-import { servePointerApp, servePointerGame } from './pointer-routes.js';
+import { servePointerApp, serveFixtureGame } from './pointer-routes.js';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { frameObserverRoute } from './observer-routes.js';
@@ -86,7 +86,7 @@ const game = createServer(async (request, response) => {
     return response.end('scoped asset');
   }
   if (path === '/g/menu-game/draft-1/game.js') return file(response, `${root}/dist/test/menu-game/main.js`);
-  if (await servePointerGame(path, response, root, html, file)) return;
+  if (await serveFixtureGame(path, response, root, html, file)) return;
   if (path === '/g/menu-game/draft-1/index.html') {
     return html(
       response,
