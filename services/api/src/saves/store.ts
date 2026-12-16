@@ -287,10 +287,11 @@ export function getSaveRevision(
   return revisionFromRow(row);
 }
 
-export function listSaveSlots(sqlite: Sqlite, userId: string, gameId: string): StoredSaveSlot[] {
+/** Recovery can view a branch's latest retained save while writes still target the global slot head. */
+export function listSaveSlots(sqlite: Sqlite, userId: string, gameId: string, branchId?: string): StoredSaveSlot[] {
   return sqlite
     .prepare<
-      [string, string],
+      [string | null, string | null, string, string],
       {
         user_id: string;
         game_id: string;
@@ -304,15 +305,19 @@ export function listSaveSlots(sqlite: Sqlite, userId: string, gameId: string): S
         payload: Buffer;
       }
     >(
-      `SELECT s.user_id, s.game_id, s.slot_id, s.kind, s.label, s.head_revision,
+      `SELECT s.user_id, s.game_id, s.slot_id, s.kind, s.label, r.revision AS head_revision,
               r.save_schema_version AS head_schema, r.created_at AS saved_at, r.build_id, r.payload
        FROM save_slots s
        JOIN save_revisions r ON r.user_id = s.user_id AND r.game_id = s.game_id
-         AND r.slot_id = s.slot_id AND r.revision = s.head_revision
+         AND r.slot_id = s.slot_id
+         AND r.revision = CASE WHEN ? IS NULL THEN s.head_revision ELSE (
+           SELECT MAX(b.revision) FROM save_revisions b
+           WHERE b.user_id = s.user_id AND b.game_id = s.game_id AND b.slot_id = s.slot_id AND b.branch_id = ?
+         ) END
        WHERE s.user_id = ? AND s.game_id = ?
        ORDER BY CASE s.slot_id WHEN 'auto' THEN 0 ELSE CAST(s.slot_id AS INTEGER) END`,
     )
-    .all(userId, gameId)
+    .all(branchId ?? null, branchId ?? null, userId, gameId)
     .map((row) => ({
       userId: row.user_id,
       gameId: row.game_id,
@@ -339,11 +344,12 @@ export function listSaveRevisionSummaries(
   userId: string,
   gameId: string,
   slotId: SaveSlotId,
-  previews?: { before: number; schema: number; migratesFrom?: number },
+  options?: { branchId?: string; previews?: { before: number; schema: number; migratesFrom?: number } },
 ): StoredSaveRevisionSummary[] {
+  const { branchId, previews } = options ?? {};
   return sqlite
     .prepare<
-      [number | null, number | null, number | null, string, string, SaveSlotId],
+      [number | null, number | null, number | null, string, string, SaveSlotId, string | null, string | null],
       Omit<StoredSaveRevisionSummary, 'thumbnail' | 'releaseVersion'> & {
         releaseVersion: string | null;
         screenshotPayload: Buffer | null;
@@ -357,10 +363,19 @@ export function listSaveRevisionSummaries(
               CASE WHEN r.revision < ? AND (r.save_schema_version = ? OR r.save_schema_version = ?)
                 THEN r.payload END AS screenshotPayload
        FROM save_revisions r
-       WHERE r.user_id = ? AND r.game_id = ? AND r.slot_id = ?
+       WHERE r.user_id = ? AND r.game_id = ? AND r.slot_id = ? AND (? IS NULL OR r.branch_id = ?)
        ORDER BY r.revision DESC`,
     )
-    .all(previews?.before ?? null, previews?.schema ?? null, previews?.migratesFrom ?? null, userId, gameId, slotId)
+    .all(
+      previews?.before ?? null,
+      previews?.schema ?? null,
+      previews?.migratesFrom ?? null,
+      userId,
+      gameId,
+      slotId,
+      branchId ?? null,
+      branchId ?? null,
+    )
     .map(({ releaseVersion, screenshotPayload, ...summary }) => ({
       ...summary,
       releaseVersion: releaseVersion ?? undefined,

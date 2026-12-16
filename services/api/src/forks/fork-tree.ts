@@ -7,6 +7,7 @@ import { getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
 import { listReleases, releaseResponse } from '../releases/release-response.js';
 import { releaseCheck, releaseFailed } from '../releases/release-check-store.js';
 import type { ForkOffer } from './offers.js';
+import { forkReleaseHistory, latestForkChanges } from './fork-history.js';
 import { canManageForks } from './permissions.js';
 import type { ForksResult } from './service.js';
 
@@ -106,19 +107,8 @@ function forkDetails(
       : undefined;
   const release = canPlay ? publishedFork(deps, game) : undefined;
   const playable = canPlay && (Boolean(release) || game.ownerId === actor.userId || actor.platformRole === 'admin');
-  const notes = release?.kind === 'rollback' ? [] : (release?.changelog.items ?? []);
-  const initialOnly = notes.length > 0 && notes.every((note) => note.text === 'Initial game release');
-  const features = notes
-    .filter((note) => note.text !== 'Initial game release')
-    .map((note) => ({ text: note.text, version: release!.version }));
-  if (
-    !features.length &&
-    release &&
-    release.kind !== 'rollback' &&
-    !initialOnly &&
-    !['Updates', 'Initial game release'].includes(release.changelog.summary)
-  )
-    features.push({ text: release.changelog.summary, version: release.version });
+  const playerView = latestForkChanges(release);
+  const publisherView = release && canManageForks(game, actor) ? forkReleaseHistory(deps, game.id, release) : undefined;
   const merged =
     canViewLineage && playable && release && !offered.has(fork.id) ? mergedRelease(deps, gameId, fork.id) : undefined;
   const mergedRow = merged?.releaseId
@@ -140,9 +130,8 @@ function forkDetails(
       game.visibility === 'listed' && game.releaseState === 'released' && game.delistedAt === null && Boolean(release),
     baseReleaseId: safeBase?.id ?? null,
     baseVersion: safeBase?.version ?? null,
-    versionsAhead: release?.seq === 1 && (initialOnly || features.length > 0) ? (initialOnly ? 0 : 1) : null,
-    features,
-    featuresComplete: release?.seq === 1 && release.kind !== 'rollback',
+    ...playerView,
+    ...(publisherView ? { publisherView } : {}),
     status: offered.has(fork.id) ? 'offered' : confirmedMerged ? 'merged' : 'open',
     mergedIntoReleaseId,
   };
