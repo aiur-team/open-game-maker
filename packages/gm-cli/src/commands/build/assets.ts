@@ -158,7 +158,7 @@ export const command: GmCommand = {
     await assertNoSymlinks(ctx.cwd, outDir);
     await assertNoSymlinks(ctx.cwd, manifestDir);
     await assertNoSymlinks(ctx.cwd, join(ctx.cwd, '.gm/cache/assets'));
-    const policyFailures = await vendoredFailures(ctx.cwd, ctx.assetsRoot, lock, ctx.stagedAssetsRoot);
+    const policyFailures = await vendoredFailures(ctx.cwd, ctx.assetsRoot, lock, ctx);
     if (policyFailures.length) {
       reportBuildFailures(ctx, { tiers, failures: strict ? policyFailures.slice(0, 1) : policyFailures, strict });
       return EXIT.failed;

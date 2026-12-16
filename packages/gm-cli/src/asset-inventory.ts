@@ -119,11 +119,17 @@ async function isStagedLibrary(root: string, stagedRoot: string | undefined, dig
 export async function checkedGameInventory(
   cwd: string,
   root: string | null,
-  options: { fresh?: boolean; requireHost?: boolean; stagedRoot?: string; pinned?: boolean } = {},
+  options: {
+    fresh?: boolean;
+    requireHost?: boolean;
+    stagedRoot?: string;
+    pinned?: boolean;
+    committedRoot?: string;
+  } = {},
 ): Promise<GameInventory> {
   const snapshot = await readGameInventory(cwd);
   const staged = root && !options.requireHost && (await isStagedLibrary(root, options.stagedRoot, snapshot.digest));
-  if (!options.pinned) await requireCommittedInventory(cwd, snapshot.text, Boolean(staged));
+  if (!options.pinned) await requireCommittedInventory(options.committedRoot ?? cwd, snapshot.text, Boolean(staged));
   if (!root) {
     if (options.requireHost) throw new Error('asset library is required for publishing');
     return snapshot;

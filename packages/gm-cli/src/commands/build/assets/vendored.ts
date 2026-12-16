@@ -6,6 +6,7 @@ import { inventoryMatches, inventorySources } from '@ogm/asset-cards';
 import { derivativeFailures } from '@ogm/game-repo-template';
 
 import { checkedGameInventory } from '../../../asset-inventory.js';
+import type { GmContext } from '../../../command.js';
 import { entrySource, isLibraryVendor } from '../../../resolve.js';
 import { assertNoSymlinks } from './files.js';
 import type { BuildFailure } from './types.js';
@@ -23,7 +24,7 @@ export async function vendoredFailures(
   cwd: string,
   assetsRoot: string | null,
   lock: AssetsLock,
-  stagedAssetsRoot?: string,
+  options: Pick<GmContext, 'stagedAssetsRoot' | 'inventorySourceRoot'> = {},
 ): Promise<BuildFailure[]> {
   const vendored = lock.assets.filter((entry) => entrySource(entry) === 'vendored');
   if (!vendored.length) return [];
@@ -80,7 +81,10 @@ export async function vendoredFailures(
   }
   if (failures.length) return failures;
   try {
-    const { inventory } = await checkedGameInventory(cwd, assetsRoot, { stagedRoot: stagedAssetsRoot });
+    const { inventory } = await checkedGameInventory(cwd, assetsRoot, {
+      stagedRoot: options.stagedAssetsRoot,
+      committedRoot: options.inventorySourceRoot,
+    });
     const sources = inventorySources(inventory);
     for (const { entry, detail } of derivativeFailures(lock.assets, [], sources)) {
       failures.push({ id: entry.id, message: detail });
