@@ -147,3 +147,19 @@
     grid-row: 1 / span 2;
   }
 }
+
+.fork-staging {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.fork-staging h4 {
+  margin: 0;
+}
+
+.fork-staging p {
+  grid-column: 1 / -1;
+  margin: 0;
+}

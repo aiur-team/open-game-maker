@@ -28,7 +28,7 @@ Approved changes become versions. Preview designs on a copy. Map maker saves upd
 
 ## Forks
 
-Fork a published game. Open **Forks** to inspect copies; owners review offers in a new version.
+Fork a published game. Open **Forks** to inspect copies; owners review offers in a new version. Direct merge into main is unavailable because private staging is not yet available.
 
 ## Replay a run
 
