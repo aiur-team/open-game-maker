@@ -12,6 +12,7 @@ it('registers the ticket board for canvas sync', () => {
     page: 'review',
     is_interactive: true,
   });
+  expect(canvas.order.filter((item) => item === 'WorkflowProgress.dc.html')).toHaveLength(1);
 });
 
 it('links the only review eye to the matching waiting review card', () => {

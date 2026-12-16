@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Editor · game UI library</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f0e16}
+.board{box-sizing:border-box;width:1320px;min-height:960px;padding:18px 20px;color:var(--ink);font:700 14px var(--body)}
+.board-controls{display:flex;align-items:center;gap:18px;margin-bottom:14px;flex-wrap:wrap}
+.board-group{display:flex;gap:4px;padding:4px;border:1px solid var(--rule);border-radius:var(--r-pill);background:var(--night-2)}
+.board-group button{cursor:pointer;border:0;border-radius:var(--r-pill);padding:8px 14px;background:transparent;color:var(--muted);font:inherit}
+.board-group button[aria-pressed=true]{background:var(--ink);color:var(--dark)}
+.board-group button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.board-preview{display:flex;justify-content:center}
+.editor-screen{width:390px;height:844px}
+.editor-screen.landscape{width:844px;height:390px}
+.editor-screen.tablet{width:820px;height:1180px}
+.editor-screen.desktop{width:1280px;height:800px}
+.game-placeholder{position:absolute;inset:0 0 50%;display:grid;place-content:center;justify-items:center;gap:12px;color:var(--muted);font:700 14px var(--body)}
+.editor-top{height:64px;padding:10px;gap:8px}
+.editor-top .mode{padding:3px;gap:2px}
+.editor-top .mode button{flex:none;width:42px;height:42px;padding:0;border-radius:50%;display:grid;place-items:center}
+.editor-top .mode button[aria-pressed=true]{background:var(--gloss),var(--yellow)}
+.editor-top .game-name{align-self:center;margin:0 8px;font:600 18px var(--display);text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.editor-rail{position:absolute;z-index:6;left:10px;top:66px}
+.editor-rail a.pick{color:var(--ink-2)}
+.library-panel{position:absolute;z-index:5;right:0;bottom:0;width:420px;height:min(760px,calc(100% - 70px));border-radius:26px 26px 0 0}
+.editor-screen.phone .library-panel{left:0;width:auto;height:50%}
+.editor-screen.landscape .library-panel{width:340px;height:calc(100% - 66px);border-radius:26px 0 0 26px}
+.library-panel .dp-body{padding:0 12px 12px}
+.library-viewport{flex:1;min-height:0;overflow:auto;border-radius:12px;background:#2b2838;scrollbar-color:var(--muted) var(--night-3);scrollbar-width:thin}
+.library-viewport:focus-visible{outline:3px solid var(--aqua);outline-offset:-3px}
+.library-viewport::-webkit-scrollbar{width:10px;height:10px}
+.library-viewport::-webkit-scrollbar-track{background:var(--night-3)}
+.library-viewport::-webkit-scrollbar-thumb{background:var(--muted);border-radius:8px}
+.library-frame{display:block;width:960px;height:720px;border:0}
+.library-loading,.library-error{display:flex;flex:1;min-height:0;flex-direction:column;gap:14px;padding:14px;border-radius:12px;background:var(--night-2)}
+.library-loading p,.library-error p{margin:0;color:var(--ink-2)}
+.library-loading .line,.library-loading .tile{border-radius:8px;background:rgba(242,234,214,.12)}
+.library-loading .line{height:20px;width:54%}.library-loading .line.short{width:34%}
+.library-loading .pair{display:flex;gap:8px}.library-loading .tile{width:38%;height:54px}
+.library-error{justify-content:center;align-items:flex-start}
+.library-composer{position:absolute;left:12px;right:12px;bottom:14px;max-width:720px;margin:auto}
+</style>
+</helmet>
+<div class="board">
+<div class="board-controls">
+<div class="board-group" role="group" aria-label="Preview size"><sc-for list="{{layouts}}" as="item"><button type="button" aria-pressed="{{item.active}}" onClick="{{item.select}}" ref="{{item.focus}}">{{item.label}}</button></sc-for></div>
+<div class="board-group" role="group" aria-label="Library state"><sc-for list="{{states}}" as="item"><button type="button" aria-pressed="{{item.active}}" onClick="{{item.select}}" ref="{{item.focus}}">{{item.label}}</button></sc-for></div>
+</div>
+<div class="board-preview">
+<div class="{{screenClass}}" data-screen-layout="{{layout}}" data-library-state="{{status}}">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="game-placeholder" role="img" aria-label="Sample game preview"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg><span>Sample game preview</span></div>
+<header class="top editor-top pinned-nav">
+<a class="orb" href="Games.dc.html" aria-label="Games"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="seg mode" role="group" aria-label="Mode"><a href="CellarPlay.dc.html" aria-label="Play" style="width:42px;height:42px;display:grid;place-items:center;color:var(--muted)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></a><button type="button" aria-pressed="true" aria-label="Edit"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button></div>
+<sc-if value="{{showGameName}}"><span class="game-name">Goblin Cellar</span></sc-if>
+<span class="sp"></span>
+<a class="orb" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+</header>
+<nav class="picks pane editor-rail" aria-label="Editor panels">
+<a class="pick" href="V2SceneNew.dc.html" aria-label="Map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"></path></svg></a>
+<a class="pick" href="V2CellarArena.dc.html" aria-label="Arena"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l11 11M4 4h4M4 4v4M20 4 9 15M20 4h-4M20 4v4M6 18l-2 2M18 18l2 2M7 13l4 4M17 13l-4 4"></path></svg></a>
+<sc-if value="{{hasLibrary}}"><button class="pick" type="button" aria-label="UI" aria-pressed="{{showPanel}}" onClick="{{togglePanel}}" ref="{{focusPick}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></button></sc-if>
+<a class="pick" href="V2CellarSound.dc.html" aria-label="Audio"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="17" cy="16" r="3"></circle></svg></a>
+<button class="pick" type="button" aria-label="Chat" onClick="{{showChat}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"></path></svg></button>
+</nav>
+<sc-if value="{{showComposer}}"><div class="library-composer" ref="{{focusComposer}}"><dc-import name="ChatComposer" placeholder="Ask for a change" hint-size="100%,52px"></dc-import></div></sc-if>
+<sc-if value="{{showPanel}}">
+<section class="pane strong dp library-panel" aria-label="UI library">
+<div class="dp-hd"><span class="h3">UI</span><button class="orb sm" type="button" aria-label="Collapse panel" onClick="{{togglePanel}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="dp-body">
+<sc-if value="{{gallery}}"><div class="library-viewport" tabindex="0" aria-label="UI component gallery, scroll to browse"><iframe class="library-frame" title="Goblin Cellar UI component gallery" src="CellarStates.dc.html" sandbox="allow-scripts"></iframe></div></sc-if>
+<sc-if value="{{loading}}"><div class="library-loading" role="status"><p>Loading UI…</p><div class="line"></div><div class="pair"><div class="tile"></div><div class="tile"></div></div><div class="line short"></div><div class="pair"><div class="tile"></div><div class="tile"></div></div></div></sc-if>
+<sc-if value="{{error}}"><div class="library-error" role="alert"><p>Could not load the UI library.</p><button class="btn sm" type="button" onClick="{{retry}}">Try again</button></div></sc-if>
+</div>
+</section>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1320,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const state = this.state || {};
+    const layout = state.layout || 'phone';
+    const status = state.status || 'gallery';
+    const hasLibrary = status !== 'no-library';
+    const showPanel = hasLibrary && state.open !== false;
+    const focus = (id) => (element) => {
+      if (this.focusAfter === id) { this.focusAfter = ''; element.focus(); }
+    };
+    const options = (items, current, key) => items.map(([id, label]) => ({
+      label, active: id === current, focus: focus(key + id),
+      select: () => {
+        this.focusAfter = key + id;
+        this.setState(key === 'layout' ? { layout: id } : { status: id, open: true });
+      }
+    }));
+    return {
+      layout, status, hasLibrary, showPanel, showComposer: !showPanel,
+      gallery: status === 'gallery', loading: status === 'loading', error: status === 'error',
+      showGameName: layout === 'desktop' || layout === 'tablet',
+      screenClass: 'g editor-screen ' + layout,
+      layouts: options([['phone','Phone'],['landscape','Landscape'],['tablet','Tablet'],['desktop','Desktop']], layout, 'layout'),
+      states: options([['gallery','Gallery'],['loading','Loading'],['error','Error'],['no-library','No library']], status, 'status'),
+      focusPick: focus('pick'),
+      focusComposer: (element) => { if (this.focusAfter === 'composer') { this.focusAfter = ''; element.querySelector('input')?.focus(); } },
+      showChat: () => { this.focusAfter = 'composer'; this.setState({ open: false }); },
+      togglePanel: () => { this.focusAfter = 'pick'; this.setState({ open: !showPanel }); },
+      retry: () => { this.focusAfter = 'pick'; this.setState({ status: 'loading' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

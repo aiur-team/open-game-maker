@@ -96,6 +96,7 @@ export function GameDetail({
   onEdit,
   editLoading = false,
   canManage = false,
+  initialCogOpen = false,
   canViewForks = false,
   allowDownload = false,
   moderation,
@@ -113,6 +114,7 @@ export function GameDetail({
   editLoading?: boolean;
   /** Whether the viewer may open the cog (Activity, Versions, and Access for the owner). */
   canManage?: boolean;
+  initialCogOpen?: boolean;
   /** Whether the current account may inspect forks. */
   canViewForks?: boolean;
   /** Whether the current account may open the handheld download picker. */
@@ -133,7 +135,7 @@ export function GameDetail({
   const canDownload = Boolean(allowDownload && onPlay && game.canPlay !== false);
   const settings = manageGame || Boolean(moderateGame) || showForks || canDownload;
   const cog = useRef<HTMLButtonElement>(null);
-  const [cogOpen, setCogOpen] = useState(false);
+  const [cogOpen, setCogOpen] = useState(initialCogOpen);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const downloadTrigger = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -142,7 +144,19 @@ export function GameDetail({
       downloadTrigger.current = null;
     }
   }, [downloadOpen]);
-  useLayoutEffect(() => setCogOpen(false), [game.id, game.ownerId, canManage, canViewForks, allowDownload]);
+  const cogContext = useRef({ gameId: game.id, ownerId: game.ownerId, canManage, canViewForks, allowDownload });
+  useLayoutEffect(() => {
+    const previous = cogContext.current;
+    if (
+      previous.gameId !== game.id ||
+      previous.ownerId !== game.ownerId ||
+      previous.canManage !== canManage ||
+      previous.canViewForks !== canViewForks ||
+      previous.allowDownload !== allowDownload
+    )
+      setCogOpen(false);
+    cogContext.current = { gameId: game.id, ownerId: game.ownerId, canManage, canViewForks, allowDownload };
+  }, [game.id, game.ownerId, canManage, canViewForks, allowDownload]);
   useLayoutEffect(() => {
     if (!canDownload) setDownloadOpen(false);
   }, [canDownload]);

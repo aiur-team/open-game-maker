@@ -256,7 +256,11 @@
             },
             "payload": {
               "type": "object",
-              "properties": {},
+              "properties": {
+                "closing": {
+                  "type": "boolean"
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {
@@ -1876,6 +1880,56 @@
                   "minLength": 1,
                   "maxLength": 32
                 },
+                "touches": {
+                  "minItems": 1,
+                  "maxItems": 256,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "move",
+                          "end",
+                          "cancel"
+                        ]
+                      },
+                      "id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "position": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "position"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "actions": {
                   "type": "object",
                   "propertyNames": {
@@ -2240,6 +2294,9 @@
               "type": "object",
               "properties": {
                 "forAutoSave": {
+                  "type": "boolean"
+                },
+                "closing": {
                   "type": "boolean"
                 }
               },
@@ -4306,6 +4363,56 @@
                   "minLength": 1,
                   "maxLength": 32
                 },
+                "touches": {
+                  "minItems": 1,
+                  "maxItems": 256,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "move",
+                          "end",
+                          "cancel"
+                        ]
+                      },
+                      "id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "position": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "position"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "actions": {
                   "type": "object",
                   "propertyNames": {
@@ -4528,6 +4635,158 @@
                 "maxLength"
               ],
               "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "host.external.openURL"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s/?#]+",
+                  "format": "uri"
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "host.external.textInput"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "rect": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": -8192,
+                      "maximum": 8192
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": -8192,
+                      "maximum": 8192
+                    },
+                    "width": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 8192
+                    },
+                    "height": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 8192
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                },
+                "options": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "initials",
+                        "name",
+                        "code"
+                      ]
+                    },
+                    "maxLength": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 256
+                    },
+                    "charset": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "initial": {
+                      "type": "string",
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "maxLength"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "enabled",
+                "rect"
+              ],
+              "additionalProperties": false
             },
             "replyTo": {
               "type": "string",
@@ -5038,6 +5297,9 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "touchEvents": {
+                                "type": "boolean"
+                              },
                               "pc": {
                                 "type": "object",
                                 "properties": {
@@ -5187,7 +5449,33 @@
                               "layout",
                               "buttons"
                             ],
-                            "additionalProperties": {}
+                            "additionalProperties": {},
+                            "allOf": [
+                              {
+                                "if": {
+                                  "properties": {
+                                    "touchEvents": {
+                                      "const": true
+                                    }
+                                  },
+                                  "required": [
+                                    "touchEvents"
+                                  ]
+                                },
+                                "then": {
+                                  "properties": {
+                                    "pointer": {},
+                                    "kind": {
+                                      "const": "pointer"
+                                    }
+                                  },
+                                  "required": [
+                                    "pointer",
+                                    "kind"
+                                  ]
+                                }
+                              }
+                            ]
                           }
                         },
                         "icons": {
@@ -6065,6 +6353,56 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 32
+                    },
+                    "touches": {
+                      "minItems": 1,
+                      "maxItems": 256,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "start",
+                              "move",
+                              "end",
+                              "cancel"
+                            ]
+                          },
+                          "id": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "position": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "y": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "position"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "actions": {
                       "type": "object",

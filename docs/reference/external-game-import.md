@@ -226,6 +226,23 @@ relative path. Older `sha256-tree-v1` records remain readable but are stale unti
 The digest identifies the output, but does not establish a reproducible build: use a fresh isolated checkout and compare
 independent builds when reproducibility is required.
 
+### Source and updates in Games
+
+An owner can open **Source & updates** from an imported game's settings cog. It shows the recorded fork and upstream;
+the browser build and adapter coverage remain **Not checked** until there is evidence for those claims. The app checks
+for a newer public GitHub default-branch commit when this page opens. It only reports an update when the import receipt's
+repository ID matches GitHub, the registered checkout's committed recipe and origin agree, and the declared pin belongs
+to the recorded upstream history. The check uses the host's local checkout, which can lag the remote main branch. Private
+upstreams cannot currently be checked. A missing receipt or checkout, an identity mismatch, an unreachable upstream,
+or divergent history leaves the update unknown or shows a check failure. Older local import records identify their source
+as unverified. The app does not monitor in the background; successful checks are cached for 15 minutes and rate limited.
+
+**Later** is saved for that account in the current browser. **Integrate with an agent** opens a draft describing the
+specific revisions; no job starts until the creator sends it. It requests a fresh rights approval for the new pin before
+copying source. The job and review flow decide the outcome, and a completed job alone does not prove that a new source
+pin was integrated. When the same pin pair is still shown after a finished job, review the previous conversation and
+the remote source before choosing the explicit retry; the app cannot confirm that the host checkout is current.
+
 After preparing the fork's OGM manifest and daemon configuration, use `gm games register <slug> --repo <owner/repo>
 --folder . --title <title> --checkout <new-checkout>` and the normal release checks. Registration and the existing
 publisher have their own build and rights requirements; this recipe does not bypass them. The supported catalog and

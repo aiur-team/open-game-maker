@@ -24,7 +24,7 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   execFileSync(process.execPath, [runner], { env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '1' } });
   const report = readFileSync(summary, 'utf8');
   expect(report).toContain('failed (exit 1)');
-  for (const issue of [3076, 3077, 3078, 3079, 3080, 3081, 3158]) expect(report).toContain(`#${issue}`);
+  for (const issue of [3076, 3077, 3078, 3079, 3080, 3081, 3158, 3205]) expect(report).toContain(`#${issue}`);
   const [blockingCall, quarantineCall] = readFileSync(calls, 'utf8').trim().split('\n');
   const pattern = blockingCall!.split('--grep-invert ')[1]!;
   expect(quarantineCall).toContain(
@@ -36,9 +36,19 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     'desktop: asset-scope.spec.ts: artist cards still share a row above the compact breakpoint',
     'desktop: ui-library.spec.ts: opens a collection from its deep link for an admin',
     'desktop: ui-library.spec.ts: uses the shared rim on tinted cards as well as ordinary cards',
+    'desktop: app-switch-pause.spec.ts: a tab reloaded in the background comes back paused where the player left it',
+    'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 640',
+    'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 752',
+    'desktop: multiplayer-pause.spec.ts: two SDK clients stop and resume on the same per-seat tick',
     'phone: admin.spec.ts: keeps the menu orb clear of the admin title on a phone',
     'phone: admin.spec.ts: walks Settings, Admin and Users across portrait and landscape',
+    'phone: chat-bar.spec.ts: dictates a message and speaks the Executor reply to a pointed live voice turn',
   ].sort();
+  for (const entry of expected.filter((item) =>
+    /: (app-switch-pause|handheld-app|multiplayer-pause|chat-bar)\.spec\.ts: /.test(item),
+  )) {
+    expect(report).toContain(`- ${entry.replace(/: [^:]+\.spec\.ts:/, ':')} ([#3205](`);
+  }
   const list = (filter: string, shard = '') => {
     const output = execFileSync(
       'pnpm',
@@ -49,7 +59,11 @@ it('runs quarantine separately without masking failures in the blocking suite', 
         '--list',
         '--pass-with-no-tests',
         'e2e/admin.spec.ts',
+        'e2e/app-switch-pause.spec.ts',
         'e2e/asset-scope.spec.ts',
+        'e2e/chat-bar.spec.ts',
+        'e2e/handheld-app.spec.ts',
+        'e2e/multiplayer-pause.spec.ts',
         'e2e/ui-library.spec.ts',
         filter,
         pattern,
