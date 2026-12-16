@@ -12,6 +12,7 @@ import { planUsed } from './assets-export/plan.js';
 import { sha256File } from './lock.js';
 import { refusalsForCheck } from './rules.js';
 import { MIME } from './commands/packs/index.js';
+import { writePublishCard } from './publish-asset-card.js';
 import { loadPublishIndex } from './publish-index-cache.js';
 import { readPublishInventory } from './publish-inventory.js';
 
@@ -53,12 +54,6 @@ export async function legacyBlobGrants(game: string): Promise<Map<string, Publis
     }
   }
   return grants;
-}
-
-async function writeCard(target: string, card: ResolvedCard): Promise<void> {
-  const raw = Object.fromEntries(Object.entries(card).filter(([key]) => key !== 'resolved' && key !== 'library_root'));
-  await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, JSON.stringify(raw));
 }
 
 /** Copy only verified, in-game licensed lock entries into the game sandbox. */
@@ -132,9 +127,9 @@ export async function stagePublishAssets(
     const collection = index?.collections[card.collection];
     if (!collection) throw new Error(`missing collection for ${card.id}`);
     const pack = join(destination, 'packs', slug);
-    await writeCard(join(pack, 'collection.card.json'), collection);
+    await writePublishCard(join(pack, 'collection.card.json'), collection);
     const name = createHash('sha256').update(card.id).digest('hex');
-    await writeCard(join(pack, 'cards', `${name}.card.json`), card);
+    await writePublishCard(join(pack, 'cards', `${name}.card.json`), card);
   }
   const blobStore = blobRoot
     ? new FsBlobStore({ root: blobRoot, signingKey: 'unused', publicOrigin: 'http://127.0.0.1' })

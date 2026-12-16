@@ -1,4 +1,13 @@
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { LIBRARY_INVENTORY_FILE } from '@ogm/asset-cards';
@@ -47,4 +56,11 @@ export function stagePublishMetadata(game: string, snapshot: string, files: read
     else if (file === 'manifest.json') stageGameManifest(source, target);
     else cpSync(source, target, { verbatimSymlinks: true });
   }
+}
+
+/** Pin policy inputs before checking them and before running the game build. */
+export function createPublishMetadataSnapshot(game: string, scratch: string, standalone: boolean): string {
+  const snapshot = mkdtempSync(join(scratch, 'asset-manifests-'));
+  stagePublishMetadata(game, snapshot, publishAssetManifests, standalone);
+  return snapshot;
 }

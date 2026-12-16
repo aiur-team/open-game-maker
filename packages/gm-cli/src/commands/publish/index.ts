@@ -33,6 +33,7 @@ import { saveMain, scanMain } from '../../used-in.js';
 import { mergePrototypeReviews, parsePrototypeReview } from '../../prototype-review.js';
 import { isTestPath } from '../../pr-review-check.js';
 import {
+  publishChildEnv,
   publishSandboxEnv,
   sandboxExecutable,
   sandboxPath,
@@ -47,7 +48,7 @@ import { publishAssetManifests, readPublishInventory } from '../../publish-inven
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
-import { stagePublishMetadata } from '../../stage-game-manifest.js';
+import { createPublishMetadataSnapshot, stagePublishMetadata } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
 import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe, readGamePackage } from '../../fork-build.js';
 import {
@@ -244,9 +245,7 @@ export const command: GmCommand = {
     if (!checkout) throw new UsageError('no checkout', 'pass --checkout <path> or register the game with a daemon');
     if (!existsSync(checkout)) throw new UsageError(`checkout not found: ${checkout}`, 'pass --checkout <path>');
     // The build never sees the token; a fetch that wants credentials fails instead of prompting.
-    const childEnv: Record<string, string | undefined> = { ...ctx.env, GIT_TERMINAL_PROMPT: '0' };
-    delete childEnv.OGM_INTERNAL_TOKEN;
-    delete childEnv.OGM_PUBLISH_STAGED_ASSETS;
+    const childEnv = publishChildEnv(ctx.env);
     const sandbox = { profile: '', workspace: '', launcher: '', path: '' };
     const hostCommand = (cmd: string, extraEnv: Record<string, string>) => {
       const env = { ...childEnv, ...extraEnv };
@@ -564,9 +563,7 @@ export const command: GmCommand = {
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
       let rightsSnapshot: string;
       try {
-        // Pin policy inputs before checking them and before running the game build.
-        rightsSnapshot = mkdtempSync(join(scratch, 'asset-manifests-'));
-        stagePublishMetadata(game, rightsSnapshot, publishAssetManifests, standalone);
+        rightsSnapshot = createPublishMetadataSnapshot(game, scratch, standalone);
         await stagePublishAssets(
           game,
           stagedAssets,
