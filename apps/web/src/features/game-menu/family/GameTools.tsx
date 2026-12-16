@@ -18,12 +18,12 @@ import { api } from '../../../lib/api/client';
 import { adminKeys } from '../../../routes/admin/api';
 import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
-import { VariantsTool } from './VariantsTool';
+import { ForksTool } from './ForksTool';
 import { VersionsTool } from './VersionsTool';
 import './access-tool.css';
 import './menu-family.css';
 
-export type ToolName = 'activity' | 'versions' | 'variants' | 'access' | 'settings';
+export type ToolName = 'activity' | 'versions' | 'forks' | 'access' | 'settings';
 
 export type ToolGame = {
   id: string;
@@ -35,7 +35,7 @@ export type ToolGame = {
 const TOOLS: Record<ToolName, { label: string; icon: string; color: string }> = {
   activity: { label: 'Activity', icon: 'activity', color: 'var(--purple-b)' },
   versions: { label: 'Versions', icon: 'versions', color: 'var(--green-b)' },
-  variants: { label: 'Variants', icon: 'fork', color: 'var(--orange-b)' },
+  forks: { label: 'Forks', icon: 'fork', color: 'var(--orange-b)' },
   access: { label: 'Access', icon: 'person', color: 'var(--blue-b)' },
   settings: { label: 'Settings', icon: 'settings', color: 'var(--yellow-b)' },
 };
@@ -56,7 +56,7 @@ const useAccess = (gameId: string, enabled: boolean) =>
     enabled,
   });
 
-/** Activity, Versions, Variants, Access and (where the caller has them) Settings, as tiles with their current state. */
+/** Activity, Versions, Forks, Access and (where the caller has them) Settings, as tiles with their current state. */
 export function GameToolTiles({
   game,
   tools,
@@ -250,16 +250,18 @@ export function GameTool({
   game,
   settings,
   onNavigate,
+  onBack,
 }: {
   tool: ToolName;
   game: ToolGame;
   /** The Settings tool's rows come from the caller. */
   settings?: ReactNode;
   onNavigate?(): void;
+  onBack?(): void;
 }) {
   if (tool === 'activity') return <ActivityTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} />;
-  if (tool === 'variants') return <VariantsTool gameId={game.id} onNavigate={onNavigate} />;
+  if (tool === 'forks') return <ForksTool gameId={game.id} onNavigate={onNavigate} onBack={onBack} />;
   if (tool === 'access') return <AccessTool gameId={game.id} ownerId={game.ownerId} />;
   return <>{settings}</>;
 }
@@ -269,22 +271,24 @@ export function CogTools({
   game,
   onEscape,
   managementTools = true,
+  showForks = false,
   settings,
 }: {
   game: ToolGame;
   onEscape(): void;
   managementTools?: boolean;
+  showForks?: boolean;
   settings?: ReactNode;
 }) {
   const [tool, setTool] = useState<ToolName>();
   const root = useRef<HTMLDivElement>(null);
-  const tools: ToolName[] = managementTools ? ['activity', 'versions', 'variants'] : [];
+  const tools: ToolName[] = managementTools ? ['activity', 'versions', 'forks'] : showForks ? ['forks'] : [];
   if (managementTools && game.canManageAccess) tools.push('access');
   if (settings) tools.push('settings');
   const activeTool = tool && tools.includes(tool) ? tool : undefined;
   useEffect(() => {
     if (tool && !activeTool) setTool(undefined);
-    root.current?.querySelector('button')?.focus({ preventScroll: true });
+    if (activeTool !== 'forks') root.current?.querySelector('button')?.focus({ preventScroll: true });
     root.current?.scrollIntoView?.({ block: 'nearest' });
   }, [tool, activeTool]);
   return (
@@ -308,7 +312,7 @@ export function CogTools({
             </GlassOrb>
             <h3>{toolLabel(activeTool)}</h3>
           </div>
-          <GameTool tool={activeTool} game={game} settings={settings} />
+          <GameTool tool={activeTool} game={game} settings={settings} onBack={() => setTool(undefined)} />
         </>
       ) : (
         <GameToolTiles game={game} tools={tools} onOpen={setTool} />

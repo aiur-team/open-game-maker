@@ -28,6 +28,7 @@ export function directCardMedia<T extends CardMedia>(c: Context<ApiBindings>, ga
   const session = c.get('sessionId');
   if (principal.kind !== 'user' || !session) return game;
   const origin = new URL(deps.config.gamesOrigin).origin;
+  const apiOrigin = deps.config.publicApiOrigin;
   const cardImagePrefix = `/api/v1/games/${encodeURIComponent(game.id)}/card-image/`;
   let issue: ReturnType<typeof mediaGrantIssuer> | undefined;
   let cardBuild: string | null | undefined;
@@ -36,12 +37,13 @@ export function directCardMedia<T extends CardMedia>(c: Context<ApiBindings>, ga
     return `${origin}/m/${game.id}/${build}/${issue(build, file, cardArt)}/${file}`;
   };
   const direct = (url: string): string => {
-    const [, gameId, buildId, file] = PROXIED.exec(url) ?? [];
+    const path = apiOrigin && url.startsWith(`${apiOrigin}/`) ? url.slice(apiOrigin.length) : url;
+    const [, gameId, buildId, file] = PROXIED.exec(path) ?? [];
     if (gameId === game.id && buildId && file) return mediaUrl(buildId, file, false);
-    if (!url.startsWith(cardImagePrefix)) return url;
+    if (!path.startsWith(cardImagePrefix)) return url;
     cardBuild ??= gameMediaBuilds(deps, [game.id])[0]?.buildId ?? null;
     if (!cardBuild) return url;
-    const source = Buffer.from(url.slice(cardImagePrefix.length), 'base64url').toString('utf8');
+    const source = Buffer.from(path.slice(cardImagePrefix.length), 'base64url').toString('utf8');
     const prefix = `${origin}/g/${game.id}/${cardBuild}/`;
     if (source.startsWith(prefix)) return mediaUrl(cardBuild, source.slice(prefix.length), true);
     return source.startsWith(`${origin}/a/`) ? mediaUrl(cardBuild, source.slice(origin.length + 1), true) : url;
@@ -70,19 +72,21 @@ export function directCardJson(c: Context<ApiBindings>, game: CardMedia & Record
 }
 
 /** The games host asks this on every direct media request: the same rule the /api media proxy applies. */
-export async function allowsCardMedia(
+export async function authorizeCardMedia(
   deps: AppDeps,
   request: { gameId: string; buildId: string; media: string; file: string },
-): Promise<boolean> {
+): Promise<{ allowed: boolean; selectedCardBlob?: boolean }> {
   const { gameId, buildId, media, file } = request;
   const resource = { game: gameId, build: buildId, file };
   const grant = readMediaGrant(deps, media, resource);
-  if (!grant) return false;
+  if (!grant) return { allowed: false };
   const principal = await resolvePrincipal(deps, grant.headers, true);
-  if (principal?.kind !== 'user' || principal.userId !== grant.userId) return false;
+  if (principal?.kind !== 'user' || principal.userId !== grant.userId) return { allowed: false };
   const allowed = grant.cardArt
-    ? await isSelectedCardImage(deps, gameId, buildId, file)
+    ? await isSelectedCardImage(deps, gameId, buildId, file, principal)
     : (await authorizedGrant(deps, principal, gameId, buildId, grant.headers)) ||
       (file === 'media/trailer-landscape.mp4' && !!(await authorizedCardTrailer(deps, principal, gameId, buildId)));
-  return allowed && readMediaGrant(deps, media, resource) !== null;
+  if (!allowed || !readMediaGrant(deps, media, resource)) return { allowed: false };
+  // A selected shared image can be named by a legacy display sidecar without appearing in the cache plan.
+  return { allowed: true, ...(grant.cardArt && file.startsWith('a/') ? { selectedCardBlob: true } : {}) };
 }

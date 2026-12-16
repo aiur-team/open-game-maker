@@ -44,7 +44,11 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
       INSERT INTO game_access (game_id, email, access, updated_by, updated_at) VALUES ('g1', 'p@example.com', 'play', 'u1', 't');
     `);
     const triggers = () =>
-      sqlite.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all();
+      sqlite
+        .prepare(
+          "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name <> 'games_test_flag' ORDER BY name",
+        )
+        .all();
     const triggersBefore = triggers();
     const rows = () =>
       Object.fromEntries(
@@ -68,6 +72,11 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
       '20261213020817_snapshot_playable_build.sql',
       '20261213035613_room_share_codes.sql',
       '20261213152114_new_game_logos.sql',
+      '20261214154816_fork_offers.sql',
+      '20261215000000_game_test_flag.sql',
+      '20261215000001_release_changelog.sql',
+      '20261215000002_release_changelog_backfills.sql',
+      '20261215205305_game_imports.sql',
     ]);
 
     for (const table of TABLES) {
@@ -76,7 +85,7 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
     }
     expect(rows()).toEqual({
       ...before,
-      games: before.games!.map((row) => ({ ...row, new_game_logo: null })),
+      games: before.games!.map((row) => ({ ...row, new_game_logo: null, test: 0 })),
     });
     // Rebuilding games drops its triggers; fork provenance must stay immutable, and child rows must not cascade away.
     expect(triggers()).toEqual(triggersBefore);

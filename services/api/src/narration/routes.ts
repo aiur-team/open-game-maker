@@ -1,3 +1,4 @@
+import { resourceOrigin } from '../app/browser-origins.js';
 import { Hono } from 'hono';
 import { Readable } from 'node:stream';
 import { serveAuthorizedBlob, type BlobHash } from '@ogm/blob-store';
@@ -46,8 +47,10 @@ export default new Hono<ApiBindings>()
       result.map((item) => {
         if (!('key' in item)) return item;
         const url = (id: string) =>
-          new URL(`/api/v1/games/${encodeURIComponent(gameId)}/narration/blobs/${id.slice(7)}`, deps.config.appOrigin)
-            .href;
+          new URL(
+            `/api/v1/games/${encodeURIComponent(gameId)}/narration/blobs/${id.slice(7)}`,
+            resourceOrigin(deps.config, c.req.raw),
+          ).href;
         return { ...item, audio_url: url(item.audio_id), alignment_url: url(item.alignment_id) };
       }),
     );

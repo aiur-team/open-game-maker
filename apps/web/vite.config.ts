@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 
@@ -5,7 +6,7 @@ import react from '@vitejs/plugin-react';
 import { crossOriginIsolationHeaders, requestsIsolatedGameShell } from '@ogm/contracts';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 
-// OGM_API_PORT is a local developer override; production requests stay same-origin.
+// The local dev server keeps its same-origin proxy.
 // eslint-disable-next-line no-restricted-properties
 const apiPort = process.env.OGM_API_PORT ?? '8787';
 const apiTarget = `http://127.0.0.1:${apiPort}`;
@@ -26,6 +27,18 @@ function showcaseScenes(): Plugin {
   };
 }
 
+// tools/town.sh stages the title town's bake files at public/town-bake/<content hash>/ (#3003), so they are served
+// immutable; the app's poster URL names that hash. Without a staged town (CI) the old path stays.
+function townBake(): string {
+  try {
+    return (
+      readdirSync(resolve(import.meta.dirname, 'public/town-bake')).find((name) => /^[0-9a-f]{12}$/u.test(name)) ?? ''
+    );
+  } catch {
+    return '';
+  }
+}
+
 // The title town decompresses its own .gz files (models.bin.gz); Vite's static server would add Content-Encoding: gzip
 // and the browser would decompress them first. Serve them as plain bytes, as Netlify does.
 function rawTownGzip(): Plugin {
@@ -34,7 +47,7 @@ function rawTownGzip(): Plugin {
     (req, res, next) => {
       const path = decodeURIComponent((req.url ?? '').split('?')[0]!);
       const file = resolve(root, `.${path}`);
-      if (!path.startsWith('/town/') || !path.endsWith('.gz') || !file.startsWith(root + sep)) return next();
+      if (!/^\/town(-bake)?\//u.test(path) || !path.endsWith('.gz') || !file.startsWith(root + sep)) return next();
       readFile(file).then(
         (body) => {
           res.setHeader('Content-Type', 'application/gzip');
@@ -51,10 +64,29 @@ function rawTownGzip(): Plugin {
   };
 }
 
+// Serve a separate copy of the static entry so the public site can opt in through path-based _headers.
+function threadedStaticEntry(): Plugin {
+  return {
+    name: 'ogm-threaded-static-entry',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const index = bundle['index.html'];
+        if (index?.type !== 'asset') throw new Error('missing built app shell');
+        this.emitFile({ type: 'asset', fileName: '_threaded/index.html', source: index.source });
+      },
+    },
+  };
+}
+
 function isolatedGameShell(): Plugin {
   const serve: Connect.NextHandleFunction = (req, res, next) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (requestsIsolatedGameShell(url.pathname, url.searchParams)) {
+    if (
+      /^\/_threaded(?:\/(?:index\.html)?)?$/u.test(url.pathname) ||
+      requestsIsolatedGameShell(url.pathname, url.searchParams)
+    ) {
       Object.entries(crossOriginIsolationHeaders).forEach(([name, value]) => res.setHeader(name, value));
       res.setHeader('Cache-Control', 'no-store');
     }
@@ -68,7 +100,8 @@ function isolatedGameShell(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), rawTownGzip(), showcaseScenes(), isolatedGameShell()],
+  plugins: [react(), rawTownGzip(), showcaseScenes(), isolatedGameShell(), threadedStaticEntry()],
+  define: { __TOWN_BAKE__: JSON.stringify(townBake()) },
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -79,7 +112,8 @@ export default defineConfig({
     },
   },
   build: {
-    sourcemap: true,
+    // Maps stay in dist/ for local debugging; deploy.sh leaves them out of the payload (#3003).
+    sourcemap: 'hidden',
     target: 'es2022',
   },
   test: {

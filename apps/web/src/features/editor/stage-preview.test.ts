@@ -82,3 +82,28 @@ describe('stage preview', () => {
     }
   });
 });
+
+it('loads protected stage media and its poster from the configured API origin', async () => {
+  vi.resetModules();
+  vi.stubEnv('VITE_API_ORIGIN', 'https://api.example.test');
+  try {
+    const { mountStagePreview: mount } = await import('./stage-preview');
+    const container = document.createElement('div');
+    const controller = mount(
+      container,
+      { kind: 'clip', url: '/blobs/sha256/clip', poster: '/blobs/sha256/poster' },
+      vi.fn(),
+    );
+    try {
+      const video = container.querySelector('video');
+      expect(video?.src).toBe('https://api.example.test/blobs/sha256/clip');
+      expect(video?.poster).toBe('https://api.example.test/blobs/sha256/poster');
+      expect(video?.crossOrigin).toBe('use-credentials');
+    } finally {
+      controller.dispose();
+    }
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});

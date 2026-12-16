@@ -53,6 +53,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.clearAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -113,8 +114,8 @@ describe('SignInScreen', { timeout: 10_000 }, () => {
     fireEvent.click(google);
     expect(auth.authClient.signIn.social).toHaveBeenCalledWith({
       provider: 'google',
-      callbackURL: '/games',
-      errorCallbackURL: '/signin?next=%2Fgames',
+      callbackURL: `${window.location.origin}/games`,
+      errorCallbackURL: `${window.location.origin}/signin?next=%2Fgames`,
     });
     expect(auth.authClient.signIn.magicLink).not.toHaveBeenCalled();
   });
@@ -137,35 +138,6 @@ describe('SignInScreen', { timeout: 10_000 }, () => {
     expect(auth.authClient.signIn.magicLink).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'kim@example.com', callbackURL: expect.stringContaining('/signin?') }),
     );
-  });
-
-  it('offers only magic-link sign-in on a preview build even with Google and passkeys available', async () => {
-    vi.stubEnv('VITE_WEB_PREVIEW', '1');
-    vi.stubGlobal('PublicKeyCredential', { isConditionalMediationAvailable: vi.fn(async () => true) });
-    renderSignIn('/signin?next=%2Fgames');
-
-    const input = await screen.findByLabelText('Email');
-    expect(input).toHaveAttribute('autocomplete', 'email');
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Send sign-in link']);
-    expect(auth.authClient.signIn.passkey).not.toHaveBeenCalled();
-    fireEvent.change(input, { target: { value: 'kim@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Check your email');
-    expect(auth.authClient.signIn.magicLink).toHaveBeenCalledWith({
-      email: 'kim@example.com',
-      callbackURL: `${window.location.origin}/signin?next=%2Fgames&magic=1`,
-    });
-  });
-
-  it('returns a signed-in preview user to their destination without offering passkey enrollment', async () => {
-    vi.stubEnv('VITE_WEB_PREVIEW', '1');
-    enablePasskeys();
-    auth.useSession.mockReturnValue({ data: { user: { id: 'u1' } }, isPending: false });
-    renderSignIn('/signin?next=%2Fgames&magic=1');
-
-    expect(await screen.findByRole('heading', { name: 'Games destination' })).toBeVisible();
-    expect(auth.authClient.useListPasskeys).not.toHaveBeenCalled();
   });
 
   it('keeps the sent confirmation tied to the submitted email', async () => {

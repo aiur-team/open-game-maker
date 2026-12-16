@@ -1,18 +1,12 @@
-import { readFileSync } from 'node:fs';
-
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { detail, gameId, MP4, STILL } from './support/ticket-detail-fixtures';
 import { openClosedTicket, openRunningTicket, openTicketBuilds } from '../../../packages/gm-cli/src/qa-review-checks';
 import { openChat } from '../../../packages/gm-cli/src/qa-voice-e2e';
 
 // Kevin opens the hammer, taps a running ticket and a closed one, and sees each one's summary, status, media and
 // timeline on his phone (#873). The API's ticket detail is mocked in the shape services/api answers.
-const gameId = 'g_87300000-0000-4000-8000-000000000001';
-const MP4 = readFileSync(new URL('./fixtures/tiny.mp4', import.meta.url));
-const STILL = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
-  <rect width="480" height="270" fill="#3c3836"/><ellipse cx="240" cy="190" rx="150" ry="46" fill="#689d6a"/>
-</svg>`;
 const VIEWPORTS = [
   { width: 390, height: 844 },
   { width: 844, height: 390 },
@@ -20,54 +14,39 @@ const VIEWPORTS = [
   { width: 1180, height: 820 },
 ];
 
-const detail = (ticket: string, running: boolean) => ({
-  ticket,
-  title: running ? 'Forest backdrop' : 'Blob trailer',
-  status: running ? 'working' : 'done',
-  phase: running ? 'work' : null,
-  running,
-  activity: running ? 'Capturing stills' : null,
-  summary: running
-    ? 'Painting the forest behind the blobs; the first stills are in.'
-    : 'The trailer loops now and shipped after your second look.',
-  issueUrl: `https://github.com/owner/blobs/issues/${ticket}`,
-  pr: running ? null : { number: 66, url: 'https://github.com/owner/blobs/pull/66', state: 'merged', ci: 'passed' },
-  mediaPending: 0,
-  media: [
-    {
-      id: 's',
-      kind: 'image',
-      blobId: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      caption: 'Forest still',
-    },
-    {
-      id: 'c',
-      kind: 'video',
-      blobId: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-      caption: 'Opening cut',
-    },
-    {
-      id: 'a',
-      kind: 'audio',
-      blobId: 'sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
-      caption: null,
-    },
-  ],
-  timeline: [
-    { at: '2026-11-17T09:00:00Z', kind: 'round_started', label: 'Round 1 started', quote: null },
-    { at: '2026-11-17T10:00:00Z', kind: 'creator_verdict', label: 'Needs changes', quote: 'make it loop' },
-    ...(running ? [] : [{ at: '2026-11-17T12:00:00Z', kind: 'pr_merged', label: null, quote: null }]),
-  ],
-});
-
 test.use({ serviceWorkers: 'block' });
 
 test('opens a build conversation through the voice check path', async ({ page, baseURL }, testInfo) => {
   testInfo.setTimeout(180_000);
   await installAuthRoutes(page, { signedIn: true });
   await installApi(page);
+  await page.route('**/api/v1/jobs/j_12/chat*', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body:
+        Array.from(
+          { length: 20 },
+          (_, index) =>
+            `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify({ id: `m_${index}`, job_id: 'j_12', at: '2026-11-01T09:12:30Z', actor: 'agent', kind: 'text', text: `Build message ${index}` })}\n`,
+        ).join('\n') + '\n',
+    }),
+  );
   await openChat(page, baseURL!, 'Forest backdrop');
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
+  const header = conversation.locator('.conversation-dialog-head');
+  await expect(header).toHaveClass(/ogm-pinned-nav/);
+  await expect(conversation.getByText('Build message 19')).toBeVisible();
+  const log = conversation.getByRole('log');
+  await log.evaluate((el) => (el.scrollTop = 150));
+  expect(
+    await log.evaluate((el) => {
+      const nav = document.querySelector('.job-conversation-models .conversation-dialog-head')!.getBoundingClientRect();
+      return [...el.querySelectorAll('.build-chat-row')].some((message) => {
+        const row = message.getBoundingClientRect();
+        return row.top < nav.bottom && row.bottom > nav.top;
+      });
+    }),
+  ).toBe(true);
   await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
   await expect(conversation.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await expect(page.locator('.ticket-detail-dialog')).toHaveCount(0);

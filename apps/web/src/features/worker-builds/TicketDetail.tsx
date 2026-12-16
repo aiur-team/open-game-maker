@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Icon } from '../../components/Icon';
 import { api } from '../../lib/api/client';
+import { apiMediaProps } from '../../lib/api/origin';
 import { blobUrl } from '../../lib/blob-url';
 import { TicketScenes } from './TicketScenes';
 import '../build-chat/conversation-modal.css';
@@ -79,7 +80,7 @@ export function TicketDetail({
       api<TicketDetailView>(`/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}/detail`),
     // A running ticket keeps producing stills and rounds, and media still copying arrives on a later read; a closed
     // ticket with all its media in place does not change.
-    refetchInterval: (query) => (query.state.data?.running || query.state.data?.mediaPending ? 5_000 : false),
+    refetchInterval: ({ state }) => (state.data?.running ? 30_000 : state.data?.mediaPending ? 5_000 : false),
     retry: false,
   });
   const data = detail.data;
@@ -149,10 +150,12 @@ export function TicketMedia({ media }: { media: TicketDetailView['media'] }) {
       {media.map((item) => (
         <li key={item.id} className={`ticket-detail-${item.kind}`}>
           <figure>
-            {item.kind === 'image' && <img src={blobUrl(item.blobId)} alt={item.caption ?? ''} loading="lazy" />}
+            {item.kind === 'image' && (
+              <img {...apiMediaProps(blobUrl(item.blobId))} alt={item.caption ?? ''} loading="lazy" />
+            )}
             {item.kind === 'video' && (
               <video
-                src={blobUrl(item.blobId)}
+                {...apiMediaProps(blobUrl(item.blobId))}
                 controls
                 playsInline
                 muted
@@ -161,7 +164,12 @@ export function TicketMedia({ media }: { media: TicketDetailView['media'] }) {
               />
             )}
             {item.kind === 'audio' && (
-              <audio src={blobUrl(item.blobId)} controls preload="metadata" aria-label={item.caption ?? undefined} />
+              <audio
+                {...apiMediaProps(blobUrl(item.blobId))}
+                controls
+                preload="metadata"
+                aria-label={item.caption ?? undefined}
+              />
             )}
             {item.caption && <figcaption>{item.caption}</figcaption>}
           </figure>

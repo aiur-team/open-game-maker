@@ -13,9 +13,12 @@ import { GlassMenuItem } from '../../components/glass';
 import { useOptionalGameMenu } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { SaveSlotsSheet } from './SaveSlotsSheet';
+import { SnapshotShareRow } from './SnapshotShareRow';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
+export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
 import { loadBindings } from './control-bindings';
+import { loadGameOptions, storeGamePreference } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
 import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
@@ -30,7 +33,6 @@ import './pause-menu.css';
 import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/BugComposer';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
 import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
-
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
 
 type PlatformHudProps = {
@@ -50,6 +52,7 @@ type PlatformHudProps = {
   /** The global game menu pauses solo play while it is open; room play remains live. */
   paused: boolean;
   resumeDisabled?: boolean;
+  checkpointing?: boolean;
   pauseName?: string;
   resumeAt?: number;
   serverOffsetMs?: number;
@@ -62,7 +65,7 @@ type PlatformHudProps = {
   manualLoadDisabled?: boolean;
   setCloseLocked?(locked: boolean): void;
   onSaveSnapshot?(save: SaveData<unknown>): void;
-  onSavePersisted?(save: SaveData<unknown>): void;
+  onSavePersisted?(save: SaveData<unknown>, restored?: boolean): void;
   /** The running build's save schema; absent when the build did not report one. */
   saveSchema?: number;
   /** The one older schema the build still migrates; absent when it cannot migrate. */
@@ -95,32 +98,6 @@ type PlatformHudProps = {
 const defaultCreditsApi = (gameId: string, buildId: string) => getCredits(gameId, buildId);
 const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
 
-function loadGameOptions(gameId: string, options: NonNullable<GameManifest['gameOptions']>) {
-  let stored: unknown;
-  try {
-    stored = JSON.parse(localStorage.getItem(`ogm.game-options.${gameId}`) ?? '{}');
-  } catch {
-    stored = {};
-  }
-  return Object.fromEntries(
-    options.map((option) => {
-      const value =
-        typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>)[option.id] : undefined;
-      const valid =
-        option.kind === 'toggle'
-          ? typeof value === 'boolean'
-          : option.kind === 'choice'
-            ? typeof value === 'string' && option.choices.some((choice) => choice.value === value)
-            : typeof value === 'number' &&
-              Number.isFinite(value) &&
-              value >= option.min &&
-              value <= option.max &&
-              Math.abs((value - option.min) / option.step - Math.round((value - option.min) / option.step)) < 1e-9;
-      return [option.id, valid ? (value as boolean | string | number) : option.default];
-    }),
-  );
-}
-
 export function PlatformHud({
   build,
   frame,
@@ -135,6 +112,7 @@ export function PlatformHud({
   open,
   paused,
   resumeDisabled,
+  checkpointing = false,
   pauseName,
   resumeAt,
   serverOffsetMs = 0,
@@ -178,7 +156,6 @@ export function PlatformHud({
     setHostsPlayMenu?.(true);
     return () => setHostsPlayMenu?.(false);
   }, [setHostsPlayMenu]);
-  // The game's own extras (a room invite) sit in More; players never get them (#1420).
   const hasExtras = !playerOnly && (gameMenu?.controls?.extras.length ?? 0) > 0;
   useLayoutEffect(() => {
     setPausePanelVisible?.(visible);
@@ -234,7 +211,9 @@ export function PlatformHud({
 
   useEffect(() => {
     const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast));
-    const stopLoadError = frame.onSaveLoadError(() => toast('Load failed'));
+    const stopLoadError = frame.onSaveLoadError((message) =>
+      toast(message === 'Save failed' || message === 'Load failed; saving is off' ? message : 'Load failed'),
+    );
     return () => {
       stopEvent();
       stopLoadError();
@@ -355,14 +334,6 @@ export function PlatformHud({
     shade.addEventListener('keydown', handleMenuKeyDown);
     return () => shade.removeEventListener('keydown', handleMenuKeyDown);
   };
-  const store = (key: string, value: object | null) => {
-    try {
-      if (value) localStorage.setItem(key, JSON.stringify(value));
-      else localStorage.removeItem(key);
-    } catch {
-      /* Storage is optional. */
-    }
-  };
   const update = (patch: Partial<PlayerSettings>) => setSettings((current) => ({ ...current, ...patch }));
   const openBug = onFileBug
     ? () => {
@@ -404,6 +375,7 @@ export function PlatformHud({
     body = (
       <>
         <div className="mf-rows">
+          <SnapshotShareRow action={gameMenu?.controls?.actions.find((action) => action.id === 'snapshot')} />
           {pages
             .filter((item) => item.shown)
             .map((item) => {
@@ -431,11 +403,11 @@ export function PlatformHud({
         reservedKeys={controlReservedKeys}
         onChange={(next) => {
           setBindings(next);
-          store(`ogm.controls.${gameId}`, next);
+          storeGamePreference(`ogm.controls.${gameId}`, next);
         }}
         onReset={() => {
           setBindings({ ...controlBindings });
-          store(`ogm.controls.${gameId}`, null);
+          storeGamePreference(`ogm.controls.${gameId}`, null);
         }}
       />
     );
@@ -447,7 +419,7 @@ export function PlatformHud({
         values={optionValues}
         onChange={(values) => {
           setOptionValues(values);
-          store(`ogm.game-options.${gameId}`, values);
+          storeGamePreference(`ogm.game-options.${gameId}`, values);
         }}
       />
     );
@@ -480,7 +452,7 @@ export function PlatformHud({
               playRef={playRef}
               onChange={(values) => {
                 setOptionValues(values);
-                store(`ogm.game-options.${gameId}`, values);
+                storeGamePreference(`ogm.game-options.${gameId}`, values);
               }}
               onPlay={() => onRunOptionsClose?.(true)}
             />
@@ -505,7 +477,7 @@ export function PlatformHud({
           slots={slots}
           historyThumbnails={historyThumbnails}
           detailSlot={detailSlot}
-          busy={saveBusy}
+          busy={saveBusy || checkpointing}
           loadDisabled={manualLoadDisabled}
           saveDisabled={saveWritesDisabled || !frame.captureSave}
           manualAutoSave={manualAutoSave}

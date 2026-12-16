@@ -10,6 +10,7 @@ Env (through `@ogm/config`): `OGM_API_PORT`, `OGM_PUBLIC_API_PORT`, `OGM_ANALYTI
 context adds `OGM_APP_ORIGIN`, `OGM_SESSION_SECRET`, `OGM_WS_TOKEN_SECRET` and the optional
 `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SMTP_URL`, `SMTP_FROM`, `OGM_QA_EMAILS`, `OGM_PREVIEW_ORIGINS` (see
 `docs/ops/netlify-proxy.md`). Room lifecycle calls add `OGM_ROOMS_INTERNAL_URL` and `OGM_ROOMS_INTERNAL_SECRET`.
+Startup requires `OGM_ARTIFACT_PROOF_SECRET` in `api.env`. Use the same key in `games.env` for authenticated asset requests.
 The sign-in allow list lives in the `allowed_users` table (lowercase email, `player` / `maker` / `admin` role,
 who added it, when) and admins manage it at `/admin/users`. `OGM_ALLOWED_EMAILS` and `OGM_MAINTAINER_EMAILS` are
 read once, on the first start after this table exists: the allowed addresses become `maker` rows and the
@@ -112,6 +113,12 @@ curl -s http://127.0.0.1:$OGM_API_PORT/healthz
 After the draft-budget migration, agent routes return `503 legacy_draft_cleanup_pending` while the API stops
 ticket-backed drafts created before reservations existed. Cleanup retries until cancellation is confirmed; ordinary
 play remains available. Check `draft-scope-cleanup-failed` logs and restore access to the affected daemon if it persists.
+
+## Game ticket detail
+
+`GET /api/v1/games/:gameId/tickets/:ticket/detail` checks ticket membership before returning the ticket summary,
+dated timeline events and signed OGM media. It includes the Aiur snapshot's `version` when the daemon supplies one. The same
+version may have more media on a later read as OGM finishes copying the files. Aiur timeline cursors remain server-side.
 
 ## Adding a context
 

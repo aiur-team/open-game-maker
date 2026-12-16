@@ -28,10 +28,15 @@ import smallscaleint
 import smallscaleint_thumbnails
 import limezu_layout
 import limezu_source_cards
+from collection_views import collection_view
+from collection_describe import MERGE_TOOL, describe_from_row, status_for
+from sonniss_rights import PACK_RIGHTS_REF, sonniss_pack_basis
 import tinyrpg_layout
 import ansimuz_fx
 import caseportman_sfx
 import pixel_drops
+import collection_card_safety
+from collection_card_safety import get_path, set_path
 
 REPO = Path(__file__).resolve().parents[2]
 TAGS = Path(__file__).parent / "data" / "collection_tags.jsonl"
@@ -148,10 +153,6 @@ def processing_for(row: dict, status: str) -> str:
     return "local-only" if status == "quarantined" else row["processing"]
 
 
-def status_for(describe: dict) -> str:
-    return "tagged" if all(describe.get(k) for k in ("description", "objects", "roles")) else "draft"
-
-
 def counts(ext_dir: Path, category):
     """Files by C3 kind, from extensions. Images in icon/UI packs count as ui, textures folders as texture."""
     c = Counter()
@@ -172,24 +173,6 @@ def counts(ext_dir: Path, category):
     return dict(sorted(c.items()))
 
 
-def get_path(d: dict, path: str):
-    for part in path.split("."):
-        if not isinstance(d, dict) or part not in d:
-            return None
-        d = d[part]
-    return d
-
-
-def set_path(d: dict, path: str, value) -> None:
-    *head, last = path.split(".")
-    for part in head:
-        d = d.setdefault(part, {})
-    if value is None:
-        d.pop(last, None)
-    else:
-        d[last] = value
-
-
 def without_at(card: dict) -> dict:
     c = copy.deepcopy(card)
     for entry in c.get("provenance", {}).values():
@@ -200,6 +183,7 @@ def without_at(card: dict) -> dict:
 def preserve_item_locks(pack: Path, cards: list[dict]) -> list[dict]:
     """Keep human-locked item fields and refuse to discard locked obsolete cards."""
     expected = {smallscaleint.card_path(pack, card): card for card in cards}
+    collection_card_safety.check_item_storage(pack, expected, pack.name == pixel_drops.NB3)
     for path in (pack / 'cards').rglob('*.card.json'):
         old = json.loads(path.read_text())
         locks = {field: entry for field, entry in old.get('provenance', {}).items() if entry.get('locked')}
@@ -214,6 +198,8 @@ def preserve_item_locks(pack: Path, cards: list[dict]) -> list[dict]:
         for field, entry in locks.items():
             set_path(expected[path], field, copy.deepcopy(get_path(old, field)))
             expected[path]['provenance'][field] = entry
+    if pack.name == pixel_drops.NB3:
+        collection_card_safety.check_existing_cards(expected)
     return cards
 
 
@@ -222,14 +208,17 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     pid, ver, vendor = m["id"], m["current"], m["vendor"]
     v = m["versions"][ver]
     row = license_row(m["license"], table)
+    if pid == pixel_drops.NB3 or pj.parent.name == pixel_drops.NB3:
+        collection_card_safety.check_nb3_pack(pj.parent, m, old, row['id'])
+        return collection_card_safety.merge_tags(old, tags.get(pid), NOW, f'{m["title"]} ({vendor.capitalize()})')
     day = v.get("added") or TODAY
     ref = m.get("license_source") or row["ref"]
     # Decisions only narrow, so they always survive; an interpretation belongs to the licence it was made for.
     same_licence = old is not None and table.get(str(old.get("license", "")).lower(), {}).get("id") == row["id"]
     old_rights = (old or {}).get("rights", {})
     old_basis = old_rights.get("basis", [])
-    kept = [b for b in old_basis
-            if b["type"] == "decision" or (b["type"] == "interpretation" and same_licence)]
+    kept = [b for b in old_basis if b.get("ref") != PACK_RIGHTS_REF
+            and (b["type"] == "decision" or (b["type"] == "interpretation" and same_licence))]
     basis = basis_from_row(row, ref, day)
     intake_credit_confirmed = False
     # A pack-level confirmation remains valid only for the same evidence and
@@ -258,12 +247,16 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
         if confirmed:
             basis = [copy.deepcopy(confirmed)]
             intake_credit_confirmed = intake_credit
-    basis += kept
+    basis.extend(sonniss_pack_basis(m, basis[0]) + kept)
     if intake_credit_confirmed and len(basis) == len(old_basis):
         # The matching licence and retained entries account for the entire intake record.
         basis = copy.deepcopy(old_basis)
     t = tags.get(pid)
-    # An importer's card (Sidetrax) keeps its describe and collection info; a tags row or this tool's own card is rebuilt.
+    preserve_backfill = False
+    if (t or {}).get("merge_only"):
+        preserve_backfill = (same_licence and old.get("id") == f"t1:{pid}@{ver}" and any(
+            entry.get("tool") == MERGE_TOOL for entry in old["provenance"].values()))
+        t = None  # Intake backfill rows are applied only by merge_collection_tags.py.
     keep_old = old is not None and t is None and not old["provenance"]["*"].get("tool", "").startswith("build_collection_cards")
     confirmation = next((b for b in basis if b.get('type') == 'license' and b.get('confirmed_by')), None)
     confirmation_note = (f", confirmed {confirmation['date']}" + ('' if row.get('confirmed') else ' (prior collection)')) if confirmation else ', unconfirmed'
@@ -276,14 +269,10 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
         prov = {**old.get("provenance", {}), "rights": prov["rights"]}
     else:
         if t:
-            describe = {"description": t["d"], "objects": t["o"], "environments": t["e"], "settings": t["s"], "roles": t["r"]}
-            if t.get("sf"):
-                describe["style_family"] = t["sf"]
-            if t["pov"]:
-                describe["pov_fit"] = t["pov"]
-            prov["describe"] = {"by": "model", "model": "claude-opus-5-5", "tool": "gm-tag-collection@0.1", "at": NOW, "confidence": 0.7,
+            describe = describe_from_row(t)
+            prov["describe"] = {"by": "model", "model": t.get("model", "claude-opus-5-5"), "tool": "gm-tag-collection@0.1", "at": NOW, "confidence": 0.7,
                                 "input": "pack title, top folders and filename words; no images seen"}
-        elif intake_credit_confirmed:
+        elif preserve_backfill or intake_credit_confirmed:
             # Intake's tags may only exist on the prior card. Keep them while updating file counts.
             describe = copy.deepcopy(old.get("describe", {}))
             prov.update({key: entry for key, entry in old["provenance"].items()
@@ -308,7 +297,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                                          "input": "packages/asset-cards/data/style-families.json"}
         prov["describe.set"] = {"by": "code", "tool": TOOL, "at": NOW,
                                 "input": "packages/asset-cards/data/style-families.json"}
-    else:
+    elif not preserve_backfill:
         describe.pop("set", None)
         prov.pop("describe.set", None)
     old_info = (old or {}).get("collection_info", {})
@@ -355,19 +344,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             out["flags"] = ["missing-preview"]
     legacy_iso = out["describe"].get("style_family") == "isometric-2d"
     smallscaleint.decorate_collection(out, pid, pj.parent)
-    views = out["describe"].get("pov_fit", [])
-    drawn_view = (t or {}).get("view")
-    if not drawn_view and legacy_iso and all(view == "iso" for view in views) and "top-down" not in pid and "topdown" not in pid:
-        drawn_view = "iso"
-    if drawn_view:
-        out["collection_info"]["drawn_view"] = drawn_view
-        out["provenance"]["collection_info.drawn_view"] = {
-            "by": "code", "tool": TOOL, "at": NOW, "input": "unambiguous legacy drawn view",
-        }
-    elif t is None and intake_credit_confirmed and "drawn_view" in old_info:
-        out["collection_info"]["drawn_view"] = old_info["drawn_view"]
-        if "collection_info.drawn_view" in old["provenance"]:
-            out["provenance"]["collection_info.drawn_view"] = old["provenance"]["collection_info.drawn_view"]
+    collection_view(out, pid, t, legacy_iso, intake_credit_confirmed, old, NOW, TOOL)
     if out["describe"].get("style_family") == "isometric-2d":
         out["describe"].pop("style_family")
         out["provenance"].pop("describe.style_family", None)
@@ -479,7 +456,7 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
                 paths = [smallscaleint.card_path(pj.parent, item) for item in cards]
                 if len(paths) != len(set(paths)):
                     raise ValueError(f'duplicate item card path in {pid}')
-                items[pid] = preserve_item_locks(pj.parent, cards)
+                items[pid] = preserve_item_locks(pj.parent, limezu_source_cards.preserve_views(pj.parent, cards) if is_source else cards)
         except (KeyError, OSError, ValueError, json.JSONDecodeError) as e:
             errors[pid] = [str(e).strip('"')]
     smallscale_items = {pid: cards for pid, cards in items.items() if pid in smallscaleint.PACKS}
@@ -509,7 +486,7 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
         r["item_cards"] += len(items.get(pid, []))
         if pid in items:
             smallscaleint.write_cards(cc.parent, items[pid], dry_run)
-            if pid in smallscaleint.PACKS:
+            if pid in smallscaleint.SET_PACKS:
                 sheet_collections[pid], sheet_cards[pid] = c, items[pid]
         if cc.exists() and json.loads(cc.read_text()) == c:
             r["unchanged"] += 1
@@ -520,7 +497,7 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
     installed_smallscaleint = {
         path.parent.name
         for path in (root / "packs").glob("*/pack.json")
-        if path.parent.name in smallscaleint.PACKS
+        if path.parent.name in smallscaleint.SET_PACKS
     }
     if sheet_cards and set(sheet_cards) == installed_smallscaleint and not dry_run:
         smallscaleint.write_contact_sheets(root, sheet_collections, sheet_cards)

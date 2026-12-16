@@ -3,3 +3,4 @@ export { InputMerger, type InputBridge, type InputMergerOptions } from './merger
 export { defaultInputMapping } from './mapping.js';
 export { PointerInput, type PointerInputOptions } from './pointer.js';
 export { TouchInput } from './touch.js';
+export { connectExternalPointer, createDomPointerSink, type ExternalPointerEvent } from '../external/pointer.js';

@@ -14,6 +14,8 @@ type MediaKind = 'image' | 'video' | 'audio';
 // a Command's, so the browser never holds an aiur credential and a clip gets the blob route's range reads.
 export type TicketDetailView = {
   ticket: string;
+  // Aiur's snapshot version. OGM media copies can finish without a new Aiur snapshot.
+  version?: string;
   title: string;
   status: string;
   phase: string | null;
@@ -149,13 +151,13 @@ export async function ticketDetailView(
     items.map(async (item, index) => {
       const hash = copies[index]!;
       if (hash === 'pending' || hash === 'failed') return [];
-      await sign(hash);
+      const url = await sign(hash);
       return [
         {
           id: item.id,
           kind: KIND[item.kind]!,
           blobId: hash,
-          url: new URL(`/blobs/sha256/${hash.slice(7)}`, deps.config.appOrigin).href,
+          url,
           caption: text(item.caption),
           capturedAt: text(item.created_at),
         },
@@ -165,6 +167,7 @@ export async function ticketDetailView(
   const prUrl = read.pr ? githubLink(read.pr.url, 'pull') : null;
   return {
     ticket,
+    version: read.version,
     title: read.title,
     status: read.status,
     phase: text(read.phase),
@@ -178,12 +181,10 @@ export async function ticketDetailView(
         : null,
     media: media.flat(),
     mediaPending: copies.filter((copy) => copy === 'pending').length,
-    timeline: read.timeline.map((entry) => ({
-      at: entry.at,
-      kind: entry.kind,
-      label: text(entry.label),
-      quote: text(entry.detail?.quote),
-    })),
+    // The browser timeline formats the time of each event. Undated daemon events have no time to display.
+    timeline: read.timeline.flatMap(({ at, kind, label, detail }) =>
+      at === null ? [] : [{ at, kind, label: text(label), quote: text(detail?.quote) }],
+    ),
   };
 }
 

@@ -80,6 +80,7 @@ import { startQaReportDelivery } from './reports/qa-outbox.js';
 const log = (line: LogLine) => console.log(JSON.stringify({ service: 'api', ...line }));
 
 const env = loadApiEnv();
+const resourceMaintainers = parseEmailList(loadAuthEnv().OGM_MAINTAINER_EMAILS);
 const { sqlite, db } = openDb(join(env.OGM_DATA_DIR, 'ogm.sqlite3'));
 log({ event: 'migrated', ...migrate({ sqlite }) });
 const home = homedir();
@@ -112,7 +113,7 @@ const deps: AppDeps = {
   sqlite,
   config: {
     internalToken: env.OGM_INTERNAL_TOKEN,
-    ...(env.OGM_ARTIFACT_PROOF_SECRET ? { artifactProofSecret: env.OGM_ARTIFACT_PROOF_SECRET } : {}),
+    artifactProofSecret: env.OGM_ARTIFACT_PROOF_SECRET,
     jobTokenSecret: env.OGM_JOB_TOKEN_SECRET,
     blobSigningKey: env.OGM_BLOB_SIGNING_KEY,
     appOrigin: env.OGM_APP_ORIGIN,
@@ -376,12 +377,11 @@ const feed = startFeedConsumers({
   log,
 });
 
-deps.reviewPlayGate = (url, cookie, userId) => reviewPlayGate(deps, url, cookie, userId);
+deps.reviewPlayGate = (url, userId) => reviewPlayGate(deps, url, userId);
 deps.reviewLiveVersion = (game, ticket) => currentLiveVersion(deps, game, ticket);
 const app = createApp(deps);
 for (const { prefix, file } of (await scanRoutes(app, { deps })).mounted) log({ event: 'mounted', prefix, file });
 const qaReportDelivery = startQaReportDelivery(deps);
-const resourceMaintainers = parseEmailList(loadAuthEnv().OGM_MAINTAINER_EMAILS);
 let resourceMailPending: Promise<void> | null = null;
 const resourceMailTick = () => {
   if (resourceMailPending || !deps.registry.mailSender) return;

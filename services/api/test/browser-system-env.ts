@@ -1,0 +1,29 @@
+export type DirectApiFixture = { origin: string; cookieDomain: string; previewOrigin?: string };
+
+export function setBrowserSystemEnv(scratch: string, appOrigin: string, directApi?: DirectApiFixture): () => void {
+  const overrides: Record<string, string> = {
+    TMPDIR: scratch,
+    OGM_APP_ORIGIN: appOrigin,
+    OGM_SESSION_SECRET: 'local-test-session-secret-0123456789',
+    OGM_WS_TOKEN_SECRET: 'local-test-websocket-secret-0123456789',
+    OGM_ALLOWED_EMAILS: 'player@example.test,peer@example.test',
+    OGM_MAINTAINER_EMAILS: '',
+    GOOGLE_CLIENT_ID: '',
+    GOOGLE_CLIENT_SECRET: '',
+    SMTP_URL: '',
+    SMTP_FROM: '',
+    OGM_PUBLIC_API_ORIGIN: directApi?.origin ?? '',
+    OGM_AUTH_COOKIE_DOMAIN: directApi?.cookieDomain ?? '',
+    OGM_PREVIEW_ORIGINS: directApi?.previewOrigin ?? '',
+  };
+  // eslint-disable-next-line no-restricted-properties -- test-only auth setup reads its environment at startup.
+  const testEnvironment = process.env;
+  const previous = Object.fromEntries(Object.keys(overrides).map((key) => [key, testEnvironment[key]]));
+  Object.assign(testEnvironment, overrides);
+  return () => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete testEnvironment[key];
+      else testEnvironment[key] = value;
+    }
+  };
+}

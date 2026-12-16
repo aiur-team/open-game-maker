@@ -56,8 +56,12 @@ export function GamesScreen({
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const spotlightDismissed = isSpotlightDismissed(location.state);
-
+  const spotlightState = location.state as {
+    autoSpotlight?: unknown;
+    spotlightDismissed?: unknown;
+    scrollToSpotlight?: unknown;
+  } | null;
+  const spotlightDismissed = spotlightState?.spotlightDismissed === true;
   const { data: session } = useSession();
   const me = useAdminMe(Boolean(session));
   const userId = session?.user?.id;
@@ -130,10 +134,11 @@ export function GamesScreen({
       me.attested !== false &&
       me.data?.user?.id === session?.user?.id &&
       me.data?.capability === 'creator');
-  const attestedAccount =
-    me.attested && me.data?.user?.id === userId && !libraryDenied && !creatorRevoked ? me.data : undefined;
-  const canManage = attestedAccount?.capability === 'creator';
-  const moderation = userId && requireAdmin(attestedAccount ?? null) === 'ok' ? { userId, sessionId } : undefined;
+  const attestedAccount = me.attested && me.data?.user?.id === userId && !libraryDenied ? me.data : undefined;
+  const canManage =
+    !creatorRevoked && attestedAccount?.capability === 'creator' && attestedAccount.platformRole !== 'qa';
+  const moderation =
+    !creatorRevoked && userId && requireAdmin(attestedAccount ?? null) === 'ok' ? { userId, sessionId } : undefined;
   const jobsQuery = useActiveJobs();
   const editorDowngraded = editLoading && (creatorRevoked || (me.attested && me.data?.capability !== 'creator'));
   const realGames =
@@ -159,6 +164,8 @@ export function GamesScreen({
   );
   const jobs = editSnapshot?.jobs ?? (canCreate ? (jobsQuery.data ?? []) : []);
   const selected = games.find((game) => game.id === selectedId) ?? null;
+  const autoSpotlight = selectedId === spotlightState?.autoSpotlight;
+  const activeTrailer = autoSpotlight ? undefined : selected?.trailerUrl;
   const setupBlocked = selected && isGameSetupIncomplete(selected);
   const branchesQuery = useBranches(selected?.delistedAt || setupBlocked ? null : (selected?.id ?? null));
   const branches = branchesQuery.data ?? [];
@@ -181,14 +188,13 @@ export function GamesScreen({
   );
   const initialViewChosen = useRef(false);
   const fitsThumbnailRow = gridCapacity !== null && sortedGames.length <= gridCapacity;
-
   useEffect(() => {
     setMusic('menu');
     return () => setMusic('off');
   }, []);
   useEffect(() => () => stopTrailers(), []);
   useEffect(() => () => scrollSettling.current?.finish(), []);
-  useEffect(() => stopOtherTrailers(selected?.trailerUrl), [selected?.trailerUrl]);
+  useEffect(() => stopOtherTrailers(activeTrailer), [activeTrailer]);
   useLayoutEffect(() => {
     if (!selectedId) return;
     return () => {
@@ -197,9 +203,7 @@ export function GamesScreen({
       window.scrollTo({ top: window.scrollY, behavior: 'instant' });
     };
   }, [selectedId]);
-
   const branch = branches.find((item) => item.name === 'main') ?? branches[0];
-
   const captureTransition = () => {
     pendingRects.current = measureTiles(gridRef.current);
     pendingCovers.current = measureCovers(gridRef.current);
@@ -286,7 +290,8 @@ export function GamesScreen({
     if (!first || selectedId || spotlightDismissed || !fitsThumbnailRow) return;
     const next = new URLSearchParams(searchParams);
     next.set('spotlight', first.id);
-    setSearchParams(next, { replace: true });
+    // Keep the initial spotlight open for browsing without starting playback.
+    setSearchParams(next, { replace: true, state: { autoSpotlight: first.id } });
   }, [
     fitsThumbnailRow,
     gamesQuery.isPending,
@@ -321,13 +326,7 @@ export function GamesScreen({
         scrollSettling.current?.finish();
         scrollSettling.current = null;
       }
-      if (
-        selectedId &&
-        previousSelection !== selectedId &&
-        typeof location.state === 'object' &&
-        location.state !== null &&
-        (location.state as { scrollToSpotlight?: unknown }).scrollToSpotlight === selectedId
-      ) {
+      if (selectedId && previousSelection !== selectedId && spotlightState?.scrollToSpotlight === selectedId) {
         const cell = [...grid.querySelectorAll<HTMLElement>('[data-game-id]')].find(
           (item) => item.dataset.gameId === selectedId,
         );
@@ -425,6 +424,7 @@ export function GamesScreen({
                     key={game.id}
                     game={game}
                     selected={game.id === selected?.id}
+                    playTrailer={!autoSpotlight}
                     openId={selected?.id}
                     eager={index < FIRST_SCREEN}
                     accent={game.id === selected?.id ? gameAccent(game) : undefined}
@@ -464,7 +464,10 @@ export function GamesScreen({
                               : undefined
                           }
                           editLoading={editLoading}
-                          canManage={canManage}
+                          canManage={canManage && (selected.ownerId === userId || Boolean(moderation))}
+                          canViewForks={Boolean(
+                            attestedAccount && (!creatorRevoked || attestedAccount.capability === 'player'),
+                          )}
                           moderation={moderation}
                           publishedVersion={publishedVersion}
                           onClose={close}
@@ -537,15 +540,6 @@ function subscribeLandscape(callback: () => void) {
 }
 function landscapeSnapshot() {
   return typeof window.matchMedia === 'function' && window.matchMedia(landscapeQuery).matches;
-}
-
-// The dismissal rides on the history entry so the few-games select view stays dismissed.
-function isSpotlightDismissed(state: unknown): boolean {
-  return (
-    typeof state === 'object' &&
-    state !== null &&
-    (state as { spotlightDismissed?: unknown }).spotlightDismissed === true
-  );
 }
 
 function sortGames(games: GameSummary[], jobs: ReadonlyMap<string, JobView>): GameSummary[] {

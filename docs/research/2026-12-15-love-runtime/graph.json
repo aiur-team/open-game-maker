@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "feature_slug": "love-runtime",
+  "plan_version": 2,
+  "capstone": "PM5",
+  "product_features": [
+    {
+      "slug": "love-runtime",
+      "label": "LÖVE runtime and first LÖVE game",
+      "ticket_ids": [
+        "LV1",
+        "LV2",
+        "LV3",
+        "LV4",
+        "LV5",
+        "LV6",
+        "LV7",
+        "LV8",
+        "LV9",
+        "LV10",
+        "PM1a",
+        "PM1b",
+        "PM2",
+        "PM3",
+        "PM4",
+        "PM5",
+        "PM6"
+      ]
+    }
+  ],
+  "tickets": [
+    {
+      "id": "LV1",
+      "title": "Record the narrowed asset rule: small game-owned assets may live in the game repo",
+      "lane": "assets",
+      "complexity": 1,
+      "estimate_agent_days": 1.0,
+      "depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "Kevin decision taken 2026-12-15"
+      ],
+      "tracker": "its-everdred/open-game-maker#3102",
+      "document": "tickets/LV1.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "LV2",
+      "title": "Vendored game-owned assets in game repos",
+      "lane": "assets",
+      "complexity": 2,
+      "estimate_agent_days": 2.5,
+      "depends_on": [],
+      "serializes_with": [
+        "LV10"
+      ],
+      "suggested_after": [],
+      "gates": [
+        "LV1 decision (already taken; LV1 records it in parallel)"
+      ],
+      "tracker": "its-everdred/open-game-maker#3103",
+      "document": "tickets/LV2.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "LV3",
+      "title": "Revive the Emscripten shim (#2703) on current main",
+      "lane": "runtime",
+      "complexity": 2,
+      "estimate_agent_days": 1.0,
+      "depends_on": [],
+      "serializes_with": [
+        "LV4",
+        "LV6"
+      ],
+      "suggested_after": [],
+      "gates": [
+        "Reopen #2703 or supersede it (Kevin approved revival 2026-12-15)"
+      ],
+      "tracker": "its-everdred/open-game-maker#3104",
+      "document": "tickets/LV3.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "LV4",
+      "title": "One boot path for external shims (bootExternalGame) and one binding skeleton",
+      "lane": "runtime",
+      "complexity": 2,
+      "estimate_agent_days": 1.5,
+      "depends_on": [
+        "LV3"
+      ],
+      "serializes_with": [
+        "LV6",
+        "LV10"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "its-everdred/open-game-maker#3105",
+      "document": "tickets/LV4.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "LV5",
+      "title": "Shared web-runtime helpers extracted from shim-mgba and shim-jsloop",
+      "lane": "runtime",
+      "complexity": 3,
+      "estimate_agent_days": 2.0,
+      "depends_on": [],
+      "serializes_with": [
+        "LV6",
+        "#2699"
+      ],
+      "suggested_after": [],
+      "gates": [
+        "Hold or order #2699 (open, agent:queued) so it does not edit shim-mgba concurrently"
+      ],
+      "tracker": "its-everdred/open-game-maker#3106",
+      "document": "tickets/LV5.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "LV6",
+      "title": "Prebuilt-runtime profile in shim-emscripten, loadable by the games-host frame",
+      "lane": "runtime",
+      "complexity": 4,
+      "estimate_agent_days": 4.5,
+      "depends_on": [
+        "LV3",
+        "LV4",
+        "LV5"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "its-everdred/open-game-maker#3107",
+      "document": "tickets/LV6.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "LV7",
+      "title": "LÖVE preset: pinned love.js 11.5, glue patches, game.love, Lua boot layer",
+      "lane": "love",
+      "complexity": 3,
+      "estimate_agent_days": 3.5,
+      "depends_on": [
+        "LV6"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "its-everdred/open-game-maker#3108",
+      "document": "tickets/LV7.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "LV8",
+      "title": "LÖVE conformance fixture (CC0) in gm-verify",
+      "lane": "love",
+      "complexity": 3,
+      "estimate_agent_days": 2.0,
+      "depends_on": [
+        "LV7"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "its-everdred/open-game-maker#3109",
+      "document": "tickets/LV8.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "LV9",
+      "title": "Touch text entry for Emscripten games",
+      "lane": "love",
+      "complexity": 2,
+      "estimate_agent_days": 1.5,
+      "depends_on": [
+        "LV7"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "its-everdred/open-game-maker#3110",
+      "document": "tickets/LV9.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "LV10",
+      "title": "OGM overlay folder in a root-registered fork",
+      "lane": "repo",
+      "complexity": 3,
+      "estimate_agent_days": 4.0,
+      "depends_on": [
+        "LV2"
+      ],
+      "serializes_with": [
+        "LV2",
+        "LV4"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "its-everdred/open-game-maker#3111",
+      "document": "tickets/LV10.md",
+      "repo": "its-everdred/open-game-maker"
+    },
+    {
+      "id": "PM1a",
+      "title": "Game data: manifest, credits, rights, lock, catalogue card",
+      "lane": "game",
+      "complexity": 2,
+      "estimate_agent_days": 1.0,
+      "depends_on": [
+        "LV1",
+        "LV2",
+        "LV10"
+      ],
+      "external_depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "private game repo #2",
+      "document": "tickets/PM.md",
+      "repo": "private game fork"
+    },
+    {
+      "id": "PM1b",
+      "title": "Adapter scaffold on the LÖVE preset",
+      "lane": "game",
+      "complexity": 1,
+      "estimate_agent_days": 0.5,
+      "depends_on": [
+        "PM1a",
+        "LV7"
+      ],
+      "external_depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "private game repo #3",
+      "document": "tickets/PM.md",
+      "repo": "private game fork"
+    },
+    {
+      "id": "PM2",
+      "title": "Adapter config: saves, input map, host touch layout, hide own stick",
+      "lane": "game",
+      "complexity": 2,
+      "estimate_agent_days": 1.5,
+      "depends_on": [
+        "PM1b"
+      ],
+      "external_depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "private game repo #4",
+      "document": "tickets/PM.md",
+      "repo": "private game fork"
+    },
+    {
+      "id": "PM3",
+      "title": "Upstream-candidate fixes as labelled patches",
+      "lane": "game",
+      "complexity": 1,
+      "estimate_agent_days": 0.5,
+      "depends_on": [
+        "PM1b"
+      ],
+      "external_depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "private game repo #5",
+      "document": "tickets/PM.md",
+      "repo": "private game fork"
+    },
+    {
+      "id": "PM4",
+      "title": "Conformance and journeys on the real game in CI",
+      "lane": "game",
+      "complexity": 2,
+      "estimate_agent_days": 1.5,
+      "depends_on": [
+        "PM2",
+        "PM3",
+        "LV8"
+      ],
+      "external_depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": "private game repo #6",
+      "document": "tickets/PM.md",
+      "repo": "private game fork"
+    },
+    {
+      "id": "PM5",
+      "title": "Capstone: private draft live, cloud save on two devices, iPhone QA",
+      "lane": "game",
+      "complexity": 3,
+      "estimate_agent_days": 2.0,
+      "depends_on": [
+        "PM4",
+        "LV9"
+      ],
+      "external_depends_on": [
+        "#2698"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "Kevin device QA"
+      ],
+      "tracker": "private game repo #7",
+      "document": "tickets/PM.md",
+      "repo": "private game fork"
+    },
+    {
+      "id": "PM6",
+      "title": "Upstream PR to the original repo after PM5",
+      "lane": "game",
+      "complexity": 1,
+      "estimate_agent_days": 0.5,
+      "depends_on": [
+        "PM5"
+      ],
+      "external_depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "Kevin approves the upstream PR"
+      ],
+      "tracker": "private game repo #8",
+      "document": "tickets/PM.md",
+      "repo": "private game fork"
+    }
+  ],
+  "umbrella": "its-everdred/open-game-maker#3101"
+}

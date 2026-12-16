@@ -1,3 +1,4 @@
+import { apiMediaProps } from '../../lib/api/origin';
 import type { ReactNode } from 'react';
 import { MediaMeta } from '../../features/worker-builds/MediaMeta';
 import type { Round } from './RoundReviews';
@@ -11,14 +12,18 @@ function MediaItem({ item }: { item: Item }) {
   const media = (
     <div className="review-deck-playable worker-review-media">
       {item.kind === 'still' ? (
-        <img className="review-deck-media" src={url} alt={item.role === 'target' ? 'Concept target' : 'Review'} />
+        <img
+          className="review-deck-media"
+          {...apiMediaProps(url)}
+          alt={item.role === 'target' ? 'Concept target' : 'Review'}
+        />
       ) : item.kind === 'audio' ? (
-        <audio src={url} controls aria-label="Review audio" />
+        <audio {...apiMediaProps(url)} controls aria-label="Review audio" />
       ) : (
         <video
           className="review-deck-media"
           style={{ pointerEvents: 'auto' }}
-          src={url}
+          {...apiMediaProps(url)}
           controls
           playsInline
           autoPlay

@@ -63,9 +63,13 @@ const sdkExports = {
     dispose: 1,
     applyDesign: 1,
     serialize: 1,
+    serializeAsync: 1,
     onSaveWritten: 1,
     restore: 1,
+    restoreAsync: 1,
+    onStartupRestored: 1,
     migrate: 1,
+    migrateAsync: 1,
     pick: 1,
     worldToScreen: 1,
     screenToWorld: 1,
@@ -78,6 +82,7 @@ const sdkExports = {
     net: 1,
     qa: 1,
     canSaveNow: 1,
+    canRestoreNow: 1,
   } satisfies Record<keyof GameInstance<unknown, unknown>, 1>,
 };
 

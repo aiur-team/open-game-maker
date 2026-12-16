@@ -1,3 +1,5 @@
+import { poke, whileAwake } from '../../lib/awake';
+import { apiUrl } from '../../lib/api/origin';
 import type { BuildChatMessage } from '@ogm/contracts';
 
 export type StreamedChatMessage = Omit<BuildChatMessage, 'id' | 'kind'> & {
@@ -42,14 +44,14 @@ function reconcileMessages(
 }
 
 export function chatStreamUrl(jobId: string, since: number): string {
-  return `/api/v1/jobs/${encodeURIComponent(jobId)}/chat?since=${since}`;
+  return apiUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}/chat?since=${since}`);
 }
 
 export function subscribeChat(
   jobId: string,
   initialSince: number,
   onMessage: (message: StreamedChatMessage, sequence: number, live: boolean) => void,
-  makeEventSource: EventSourceFactory = (url) => new EventSource(url),
+  makeEventSource: EventSourceFactory = (url) => new EventSource(url, { withCredentials: true }),
 ): () => void {
   let since = initialSince;
   let source: EventSource | undefined;
@@ -76,7 +78,9 @@ export function subscribeChat(
         const parsed = JSON.parse(message.data) as StreamedChatMessage;
         const sequence = Number(message.lastEventId);
         if (Number.isSafeInteger(sequence) && sequence >= 0) since = Math.max(since, sequence);
-        onMessage(parsed, since, replayBoundary !== undefined && sequence > replayBoundary);
+        const live = replayBoundary !== undefined && sequence > replayBoundary;
+        if (live) poke();
+        onMessage(parsed, since, live);
       } catch {
         // A malformed row is isolated to this event; the next valid row can still advance the chat.
       }
@@ -91,11 +95,18 @@ export function subscribeChat(
     };
   };
 
-  open();
+  /* An idle tab disconnects; the chat resumes after the last row seen when it wakes. */
+  const stop = whileAwake(() => {
+    open();
+    return () => {
+      clearTimeout(retry);
+      source?.close();
+      source = undefined;
+    };
+  });
   return () => {
     stopped = true;
-    clearTimeout(retry);
-    source?.close();
+    stop();
   };
 }
 

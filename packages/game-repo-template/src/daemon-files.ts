@@ -18,6 +18,11 @@ const SHARED_ROOTS = ['packages'] as const;
 const CLONE = '%%CLONE%%';
 const GAME_SCOPE = '%%GAME_SCOPE%%';
 const PUBLISH_HOST = '%%PUBLISH_HOST%%';
+const BUILD_INTEGRITY = '%%BUILD_INTEGRITY%%';
+
+function hookTemplate(): string {
+  return replaceLine(readTemplate('hooks.sh'), BUILD_INTEGRITY, readTemplate('build-integrity.sh').trimEnd());
+}
 
 /**
  * The same text for every game repo, except when a game slug is given: then the hook clones the instance repository
@@ -27,20 +32,12 @@ export function renderDaemonFiles(context: DaemonFilesContext = {}): DaemonFiles
   const gameSlug = context.gameSlug?.trim();
   if (gameSlug === undefined || gameSlug === '') {
     return {
-      hooks: replaceLine(
-        replaceLine(readTemplate('hooks.sh'), CLONE, plainClone()),
-        PUBLISH_HOST,
-        publishHost(context),
-      ),
+      hooks: replaceLine(replaceLine(hookTemplate(), CLONE, plainClone()), PUBLISH_HOST, publishHost(context)),
       prompt: withoutLine(readTemplate('prompt.md.liquid'), GAME_SCOPE),
     };
   }
   return {
-    hooks: replaceLine(
-      replaceLine(readTemplate('hooks.sh'), CLONE, sparseClone(gameSlug)),
-      PUBLISH_HOST,
-      publishHost(context),
-    ),
+    hooks: replaceLine(replaceLine(hookTemplate(), CLONE, sparseClone(gameSlug)), PUBLISH_HOST, publishHost(context)),
     prompt: replaceLine(readTemplate('prompt.md.liquid'), GAME_SCOPE, gameScope(gameSlug)),
   };
 }

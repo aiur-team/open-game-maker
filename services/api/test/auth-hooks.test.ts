@@ -179,7 +179,7 @@ describe('allow-list enforcement on Better Auth', () => {
     expect(await listed.json()).toEqual(neutral);
     expect(await unlisted.json()).toEqual(neutral);
     expect(outbox(deps)().map(({ to }) => to)).toEqual(['kim@example.com']);
-    expect(deps.sqlite.prepare('SELECT count(*) FROM verification').pluck().get()).toBe(1);
+    expect(deps.sqlite.prepare('SELECT count(*) FROM verification').pluck().get()).toBe(2);
     expect(users(deps)).toEqual([]);
   });
 

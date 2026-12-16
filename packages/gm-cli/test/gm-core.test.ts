@@ -22,7 +22,7 @@ describe('gm skill pack', () => {
       .replace(/<!-- preferences:start -->[\s\S]*?<!-- preferences:end -->/, '')
       .trimEnd()
       .split('\n');
-    expect(routing.length).toBeLessThanOrEqual(122); /* 12-14: +2 rows for the pixel bake-off skills Kevin kept */
+    expect(routing.length).toBeLessThanOrEqual(123); /* 12-14: +2 pixel bake-off rows, +1 resources rule (#2979) */
     for (const name of firstParty) expect(text).toContain(`| ${name} |`);
     for (const activity of [
       'asset_pipeline',
@@ -37,6 +37,10 @@ describe('gm skill pack', () => {
     ]) {
       expect(text).toContain(activity);
     }
+    // Kevin (2026-12-14): agents check our skills, then the one external resources list, before building, unasked.
+    expect(text).toContain(
+      '`gm skills search <words>`); 2) then check [external-resources.md](references/external-resources.md)',
+    );
     expect(text).toContain('gm check');
     expect(text).toContain('gm test');
     expect(text).toContain('gm run');

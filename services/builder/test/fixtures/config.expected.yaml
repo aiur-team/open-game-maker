@@ -149,6 +149,7 @@ agent:
         - gm-core
         - gm-multiplayer-ready
         - gm-qa
+        - gm-qa-multiplayer
       role:game-design:
         - gm-core
         - gm-research
@@ -161,6 +162,9 @@ agent:
         - gm-pack-adapter
         - gm-asset-showcase
         - gm-dream-loop
+      role:import-game:
+        - gm-core
+        - gm-import-game
       phase:mock:
         - gm-design-loop
         - gm-design-review

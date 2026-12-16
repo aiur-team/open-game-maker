@@ -5,7 +5,7 @@
 // usage: ogm-qa-signin [--role maker|player|admin] [--origin <app origin>] [--out <file>]
 //
 //   --role    the QA account (default: maker)
-//   --origin  where the cookie is used (default: OGM_APP_ORIGIN in api.env)
+//   --origin  where the cookie is used (default: the QA origin, the tailnet preview; qa-app-origin.ts, #2999)
 //   --out     the storage state (default: ~/.config/ogm/qa/storage.json; the directory is 700, the file 600)
 //
 // Sessions last 24 hours. Prints the account, never the cookie.
@@ -14,6 +14,7 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'n
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { qaAppOrigin } from './qa-app-origin.ts';
 
 const stop = (message, code = 1) => {
   console.error(`ogm-qa-signin: ${message}`);
@@ -59,7 +60,12 @@ const response = await fetch(`http://127.0.0.1:${port}/internal/qa/${path}`, {
 if (!response.ok) stop(`the API refused (${response.status})`);
 const { cookie, expiresAt } = await response.json();
 
-const site = new URL(flags.origin ?? app);
+let site;
+try {
+  site = new URL(qaAppOrigin({ ...process.env, OGM_ENV_DIR: envDir }, flags.origin));
+} catch (error) {
+  stop(error.message, 65);
+}
 const out = flags.out ?? join(homedir(), '.config/ogm/qa/storage.json');
 const state = {
   cookies: [

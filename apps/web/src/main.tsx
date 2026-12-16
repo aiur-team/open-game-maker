@@ -13,34 +13,40 @@ import { flushQueue, installErrorCapture } from './features/bug-report';
 import { installTextScale } from './features/settings/text-scale';
 import { installTheme } from './features/settings/theme';
 import { installTelemetry } from './features/telemetry/telemetry';
+import { watchAwake } from './lib/awake';
 import { initFocus, startGamepadPoller } from './lib/input';
-import { watchPlayDocument } from './routes/game/play-document';
+import { preparePlayDocument, watchPlayDocument } from './routes/game/play-document';
 import './tokens.css';
+import './coming-soon.css';
 import './app/chrome.css';
+import './app/pinned-chrome.css';
 import './app/reviews.css';
 
-applyHashRedirect();
-installTextScale();
-installTheme();
+if (!preparePlayDocument()) {
+  applyHashRedirect();
+  installTextScale();
+  installTheme();
+  watchAwake();
 
-const router = createAppRouter();
-watchPlayDocument(router, new URL(window.location.href), () => window.location.reload());
-installTestHook(router);
-registerServiceWorker();
-if (import.meta.env.PROD) watchForNewDeploy();
-installErrorCapture();
-installTelemetry();
-void flushQueue();
-initFocus();
-startGamepadPoller();
+  const router = createAppRouter();
+  watchPlayDocument(router, new URL(window.location.href), () => window.location.reload());
+  installTestHook(router);
+  registerServiceWorker();
+  if (import.meta.env.PROD) watchForNewDeploy();
+  installErrorCapture();
+  installTelemetry();
+  void flushQueue();
+  initFocus();
+  startGamepadPoller();
 
-const root = document.querySelector('#root');
-if (!root) throw new Error('missing #root');
+  const root = document.querySelector('#root');
+  if (!root) throw new Error('missing #root');
 
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App router={router} />
-    </QueryClientProvider>
-  </StrictMode>,
-);
+  createRoot(root).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App router={router} />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}

@@ -9,6 +9,7 @@ import { expect, it, vi } from 'vitest';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 import { invalidateArtifactGrants, SESSION_GRANT_WINDOW_MS } from '../src/artifacts/session-grants.js';
 import { setAllowedRole } from '../src/auth/allow-list.js';
+import type { DisplayImage } from '../src/builds/display-images.js';
 import { signIn } from './auth-helpers.js';
 import { makeApp } from './helpers.js';
 import { ids, insertBuild, setup } from './release-fixtures.js';
@@ -57,13 +58,14 @@ async function fixture(releaseState: 'coming_soon' | 'released') {
       return (await response.json()) as { allowed: boolean };
     },
   });
-  const card = async (cookie: string, route: 'list' | 'detail' = 'list') => {
-    const response = await app.request(route === 'list' ? '/api/v1/games' : `/api/v1/games/${ids.game}`, {
+  const card = async (cookie: string, route: 'list' | 'detail' = 'list', origin = '') => {
+    const path = route === 'list' ? '/api/v1/games' : `/api/v1/games/${ids.game}`;
+    const response = await app.request(`${origin}${path}`, {
       headers: { cookie },
     });
     const body = (await response.json()) as { games?: Array<Record<string, unknown>> } & Record<string, unknown>;
     const found = route === 'list' ? body.games!.find((game) => game.id === ids.game)! : body;
-    return found as { trailerUrl?: string; coverUrl?: string };
+    return found as { trailerUrl?: string; coverUrl?: string; coverImage?: DisplayImage };
   };
   const gamesOrigin = new URL(deps.config.gamesOrigin).origin;
   const read = (url: string, init?: RequestInit) => host.request(new URL(url).pathname, init);
@@ -71,12 +73,20 @@ async function fixture(releaseState: 'coming_soon' | 'released') {
 }
 
 it('serves a gated trailer from the games origin under a stable private cache key', async () => {
-  const { buildId, player, card, read, gamesOrigin, host } = await fixture('coming_soon');
-  const url = (await card(player.session)).trailerUrl!;
+  const { deps, buildId, player, card, read, gamesOrigin, host } = await fixture('coming_soon');
+  const apiOrigin = 'https://api.example.test';
+  deps.config.publicApiOrigin = apiOrigin;
+  const listed = await card(player.session, 'list', apiOrigin);
+  const url = listed.trailerUrl!;
+  const coverUrl = listed.coverUrl!;
   expect(url.startsWith(`${gamesOrigin}/m/${ids.game}/${buildId}/`)).toBe(true);
   expect(url.endsWith('/media/trailer-landscape.mp4')).toBe(true);
   expect((await card(player.session)).trailerUrl).toBe(url);
-  expect((await card(player.session, 'detail')).trailerUrl).toBe(url);
+  const detail = await card(player.session, 'detail', apiOrigin);
+  expect(detail.trailerUrl).toBe(url);
+  expect(detail.coverUrl).toBe(coverUrl);
+  expect(coverUrl.startsWith(`${gamesOrigin}/m/${ids.game}/${buildId}/`)).toBe(true);
+  expect(await (await read(coverUrl)).text()).toBe('card image');
 
   const full = await read(url);
   expect(full.status).toBe(200);
@@ -223,15 +233,52 @@ it('fails closed, uncached, when the API cannot answer', async () => {
 });
 
 it('serves only selected coming soon artwork on the games origin', async () => {
-  const { deps, player, card, read, gamesOrigin } = await fixture('coming_soon');
-  const url = (await card(player.session)).coverUrl!;
+  const { deps, buildId, owner, player, card, read, gamesOrigin } = await fixture('coming_soon');
+  const directory = join(deps.config.gamesRoot, ids.game, buildId);
+  writeFileSync(
+    join(directory, 'assets.lock.json'),
+    JSON.stringify({
+      audience: 'private',
+      assets: [{ id: 'restricted-card', rights: { redistribution: 'none', audience: 'private' } }],
+    }),
+  );
+  const variant = 'legacy shared art';
+  const digest = createHash('sha256').update(variant).digest('hex');
+  mkdirSync(join(deps.config.gamesRoot, '_a'), { recursive: true });
+  writeFileSync(blobPath(deps.config.gamesRoot, `${digest}.png`), variant);
+  writeFileSync(
+    join(directory, '.ogm-display.json'),
+    JSON.stringify({
+      images: {
+        'media/thumbnail.png': {
+          width: 1,
+          height: 1,
+          sources: Object.fromEntries(
+            ['avif', 'webp', 'png'].map((format) => [format, [{ width: 1, path: `/a/${digest}.${format}` }]]),
+          ),
+        },
+      },
+    }),
+  );
+  const playerCard = await card(player.session);
+  const url = playerCard.coverUrl!;
+  const variantUrl = playerCard.coverImage!.sources.png[0]!.path;
   expect(url.startsWith(`${gamesOrigin}/m/`)).toBe(true);
   const image = await read(url);
   expect(image.status).toBe(200);
   expect(image.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
   expect((await read(url.replace('thumbnail.png', 'trailer-landscape.mp4'))).status).toBe(404);
-  deps.db.update(schema.games).set({ delistedAt: new Date().toISOString() }).where(eq(schema.games.id, ids.game)).run();
+  expect(await (await read(variantUrl)).text()).toBe(variant);
+  expect((await read(variantUrl.replace(digest, 'f'.repeat(64)))).status).toBe(404);
+  const ownerUrl = (await card(owner.session)).coverUrl!;
+  deps.db.update(schema.games).set({ visibility: 'private' }).where(eq(schema.games.id, ids.game)).run();
+  expect((await read(url)).status).toBe(200);
+  deps.db.delete(schema.gameEarlyAccess).where(eq(schema.gameEarlyAccess.gameId, ids.game)).run();
   expect((await read(url)).status).toBe(404);
+  expect((await read(variantUrl)).status).toBe(404);
+  expect((await read(ownerUrl)).status).toBe(200);
+  deps.db.update(schema.games).set({ delistedAt: new Date().toISOString() }).where(eq(schema.games.id, ids.game)).run();
+  expect((await read(ownerUrl)).status).toBe(404);
 });
 
 it('moves a card cover off the proxy too', async () => {

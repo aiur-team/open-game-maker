@@ -110,8 +110,8 @@ describe('style-families.json', () => {
     expect(familyFor('kenney-music-loops')).toBeUndefined();
   });
 
-  it('groups the Tiny Swords companion packs in one pixel-art set', () => {
-    for (const id of ['pixelfrog-tiny-swords', 'pixelfrog-tiny-swords-enemy']) {
+  it('groups the Tiny Swords companion packs in Drawn under the existing set ID', () => {
+    for (const id of ['pixelfrog-tiny-swords', 'pixelfrog-tiny-swords-enemy', 'pixelfrog-tiny-swords-warfare']) {
       expect(familyFor(id)).toBe('pixel-art');
       expect(setFor(id)?.id).toBe('pixelfrog-tiny-swords');
     }

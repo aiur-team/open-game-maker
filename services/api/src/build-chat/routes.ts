@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 
 import { ChatPostBody, ChatSinceQuery, type ChatMessagesPage } from '@ogm/contracts';
+import { resourceOrigin } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
 import { principalMiddleware, requirePrincipal } from '../app/principal.js';
 import { readBoundedBody } from '../app/read-body.js';
@@ -135,13 +136,14 @@ function allow(window: Map<string, number[]>, key: string, limit: number, now = 
 }
 
 // Creator rows carry their attachments; other rows never do, so they skip the lookup.
-function messageOf(deps: AppDeps, row: ChatRow) {
+function messageOf(deps: AppDeps, row: ChatRow, origin: string) {
   const attachments = row.actor === 'creator' ? messageAttachments(deps.sqlite, row.id).map(toChatAttachment) : [];
-  return toMessage(row, deps.config.appOrigin, attachments);
+  return toMessage(row, origin, attachments);
 }
 
 function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
   const deps = c.get('deps');
+  const origin = resourceOrigin(deps.config, c.req.raw);
   const userId = requirePrincipal(c, ['user']).userId;
   const headers = new Headers(c.req.raw.headers);
   const auth = new Hono<ApiBindings>();
@@ -192,7 +194,7 @@ function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
                   finish();
                   return;
                 }
-                const message = await messageOf(deps, row);
+                const message = await messageOf(deps, row, origin);
                 if (!(await allowed())) {
                   finish();
                   return;
@@ -238,9 +240,11 @@ export default new Hono<ApiBindings>()
   .get('/:jobId/chat/messages', async (c) => {
     const job = await authorizedChatJob(c, true);
     const since = sinceOf(c);
-    const rows = listSince(c.get('deps').sqlite, job.jobId, since);
+    const deps = c.get('deps');
+    const origin = resourceOrigin(deps.config, c.req.raw);
+    const rows = listSince(deps.sqlite, job.jobId, since);
     const page: ChatMessagesPage = {
-      messages: await Promise.all(rows.filter(shownInChat).map((row) => messageOf(c.get('deps'), row))),
+      messages: await Promise.all(rows.filter(shownInChat).map((row) => messageOf(deps, row, origin))),
       last_seq: rows.at(-1)?.seq ?? since,
     };
     return c.json(page);
@@ -312,5 +316,5 @@ export default new Hono<ApiBindings>()
       .catch((error: unknown) => {
         deps.log({ event: 'chat-mirror-error', jobId: job.jobId, error: (error as Error).name });
       });
-    return c.json(await toMessage(row, deps.config.appOrigin, attachments.map(toChatAttachment)), 201);
+    return c.json(await toMessage(row, resourceOrigin(deps.config, c.req.raw), attachments.map(toChatAttachment)), 201);
   });

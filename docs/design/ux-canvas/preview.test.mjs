@@ -4,43 +4,138 @@ import { resolve } from 'node:path';
 
 import { expect, it } from 'vitest';
 
-const project = resolve('docs/design/ux-canvas/project');
-const runtime = readFileSync(resolve(project, 'support.js'), 'utf8');
+import { preview } from './test-preview.mjs';
 
-function preview(file, props = {}, connectedDoc) {
-  const parser = new DOMParser();
-  const location = new URL(file, 'https://preview.test/project/');
-  const parsed = parser.parseFromString(
-    readFileSync(resolve(project, '..', '.' + location.pathname), 'utf8'),
-    'text/html',
-  );
-  const doc = connectedDoc ?? parsed;
-  if (connectedDoc) {
-    doc.head.replaceChildren(...parsed.head.childNodes);
-    doc.body.replaceChildren(...parsed.body.childNodes);
-  }
-  const script = doc.querySelector('[data-dc-script]');
-  const spec = JSON.parse(script.getAttribute('data-props'));
-  for (const [name, value] of Object.entries(props)) {
-    spec[name].default = value;
-  }
-  script.setAttribute('data-props', JSON.stringify(spec));
-  class LocalRequest {
-    open(_method, path) {
-      this.path = new URL(path, location).pathname;
-    }
-    send() {
-      this.responseText = readFileSync(resolve(project, '..', '.' + this.path), 'utf8');
-      this.onload?.();
-    }
-  }
-  const start = new Function('window', 'document', 'location', 'XMLHttpRequest', 'DOMParser', runtime);
-  // Component scripts are compiled with new Function and read the outer browser location.
-  window.history.replaceState(null, '', location.pathname + location.search);
-  start({}, doc, location, LocalRequest, DOMParser);
-  if (doc.readyState === 'loading') doc.dispatchEvent(new Event('DOMContentLoaded'));
-  return doc.querySelector('x-dc');
+const project = resolve('docs/design/ux-canvas/project');
+
+function attachMenuPreview(root, destination) {
+  const doc = root.ownerDocument;
+  const script = doc.querySelector('script[data-menu-preview]');
+  if (script) new Function('document', 'location', script.textContent)(doc, destination);
+  return script !== null;
 }
+
+it('labels the game menu and the copies artboard as Forks', () => {
+  const menu = preview('EditMenu.dc.html');
+  const fork = Array.from(menu.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Forks');
+  expect(fork).toBeDefined();
+  const destination = { href: '' };
+  attachMenuPreview(menu, destination);
+  fork?.click();
+  expect(destination.href).toBe('Forks.dc.html');
+  const settings = preview('AccessEntry.dc.html');
+  expect(settings.querySelector('a[href="Forks.dc.html"] .t')?.textContent.trim()).toBe('Forks');
+  const exportSettings = preview('ExportMore.dc.html');
+  expect(exportSettings.querySelector('a[href="Forks.dc.html"] .t')?.textContent.trim()).toBe('Forks');
+  const forks = preview('Forks.dc.html');
+  expect(forks.querySelector('.sec .cap')?.textContent.trim()).toBe('Forks 2');
+  expect(forks.querySelector('button.btn.new')?.textContent.trim()).toBe('Fork this game');
+});
+
+it('keeps Forks and Catalogue reachable from the editor menu', () => {
+  const menu = preview('EditMenu.dc.html');
+  const destination = { href: '' };
+  attachMenuPreview(menu, destination);
+
+  Array.from(menu.querySelectorAll('button'))
+    .find((button) => button.textContent.trim() === 'Forks')
+    .click();
+  expect(destination.href).toBe('Forks.dc.html');
+  menu.querySelector('button[aria-label="More"]').click();
+  const catalogue = Array.from(menu.querySelectorAll('a')).find((link) => link.textContent.trim() === 'Catalogue');
+  expect(catalogue?.getAttribute('href')).toBe('ABCatalogue.dc.html');
+});
+
+it('keeps the editor prototype hotspots attached to the current artboards', () => {
+  const { links } = JSON.parse(readFileSync(resolve(project, 'prototype-links.json'), 'utf8'));
+  const boards = [
+    'V2CellarArena',
+    'V2NavCollapsed',
+    'V2CellarSound',
+    'V2SettingsArena',
+    'V2SettingsMap',
+    'V2PlaceDrag',
+    'V2PlaceDrop',
+    'V2PlaceEdit',
+    'V2SceneNew',
+    'V2SceneFloors',
+    'V2SceneCrypt',
+    'V2SceneSettings',
+    'V2ScenePool',
+    'V2BlobsSound',
+  ];
+  const missing = [];
+  for (const board of boards) {
+    const root = preview(board + '.dc.html');
+    for (const hotspot of links[board] ?? []) {
+      if (!hotspot.sel) continue;
+      const matched = Array.from(root.querySelectorAll(hotspot.sel)).some((element) => {
+        const text = element.textContent.replace(/\s+/g, ' ').trim();
+        return (
+          (hotspot.text == null || text === hotspot.text) &&
+          (hotspot.textStart == null || text.startsWith(hotspot.textStart))
+        );
+      });
+      if (!matched) missing.push(`${board}: ${hotspot.sel}`);
+    }
+  }
+  expect(missing).toEqual([]);
+});
+
+it('matches explicit prototype hotspots on the current screens', () => {
+  const { screens, links } = JSON.parse(readFileSync(resolve(project, 'prototype-links.json'), 'utf8'));
+  const boards = new Set(screens.flatMap((screen) => [screen.board, ...Object.values(screen.variants ?? {})]));
+  const missing = [];
+  for (const board of boards) {
+    if (!links[board]) continue;
+    const root = preview(board + '.dc.html');
+    if (attachMenuPreview(root, { href: '' })) root.querySelector('button[aria-label="More"]')?.click();
+    for (const hotspot of links[board]) {
+      if (!hotspot.sel) continue;
+      const matched = Array.from(root.querySelectorAll(hotspot.sel)).some((element) => {
+        const text = element.textContent.replace(/\s+/g, ' ').trim();
+        return (
+          (hotspot.text == null || text === hotspot.text) &&
+          (hotspot.textStart == null || text.startsWith(hotspot.textStart))
+        );
+      });
+      if (!matched) missing.push(`${board}: ${hotspot.sel} ${hotspot.text ?? hotspot.textStart ?? ''}`);
+    }
+  }
+  expect(missing).toEqual([]);
+});
+
+it.each([
+  ['NgFontsLandscape', 'NgSoundA'],
+  ['NgSoundALandscape', 'NgLogo'],
+  ['NgLogoLandscape', 'NewGameChat'],
+])('%s follows the current Next flow', (board, target) => {
+  const root = preview(board + '.dc.html');
+  const doc = root.ownerDocument;
+  const create = doc.createElement.bind(doc);
+  let destination;
+  doc.createElement = (tag) => {
+    const element = create(tag);
+    if (tag === 'a')
+      element.click = () => {
+        destination = element.getAttribute('href');
+      };
+    return element;
+  };
+  const prototype = readFileSync(resolve(project, 'proto.js'), 'utf8');
+  const storage = { getItem: () => null, setItem: () => {} };
+  new Function('document', 'location', 'Element', 'MutationObserver', 'sessionStorage', prototype)(
+    doc,
+    { pathname: `/project/${board}.dc.html` },
+    Element,
+    MutationObserver,
+    storage,
+  );
+  const next = root.querySelector('[aria-label="Next"]');
+  expect(next).not.toBeNull();
+  next.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  expect(destination).toBe(target + '.dc.html');
+});
 
 it.each([
   ['ExportDeviceLandscape', 'Miyoo Mini Flip', 'ExportCheckLandscape'],
@@ -306,7 +401,9 @@ it.each(['V2LokiTuning', 'V2LokiTuningLandscape', 'V2LokiTuningDesktop'])(
     const root = preview(file + '.dc.html');
     const categories = root.querySelectorAll('nav[aria-label="Categories"] .ctile');
     expect(Array.from(categories, (tile) => tile.getAttribute('aria-label'))).toEqual(['Arena', 'Tuning', 'Sound']);
-    expect(root.querySelector('nav[aria-label="Categories"] a[aria-label="Arena"]')?.getAttribute('href')).toBe('V2LokiArena.dc.html');
+    expect(root.querySelector('nav[aria-label="Categories"] a[aria-label="Arena"]')?.getAttribute('href')).toBe(
+      'V2LokiArena.dc.html',
+    );
     expect(root.querySelector('[aria-label="Subcategories"]').textContent).toContain('Cheats');
     expect(root.querySelector('[aria-label="Subcategories"]').textContent).not.toContain('Sound');
     expect(root.querySelector('nav[aria-label="Tools"]')).toBeNull();
@@ -334,7 +431,9 @@ it('keeps controls reachable in the landscape Editor v2 panel', () => {
   style.textContent = readFileSync(resolve(project, 'editor-v2.css'), 'utf8');
   document.head.append(style);
   try {
-    const rules = Array.from(style.sheet.cssRules).filter((rule) => rule.selectorText && body.matches(rule.selectorText));
+    const rules = Array.from(style.sheet.cssRules).filter(
+      (rule) => rule.selectorText && body.matches(rule.selectorText),
+    );
     expect(rules.some((rule) => rule.style.getPropertyValue('overflow-y') === 'auto')).toBe(true);
     expect(rules.some((rule) => rule.style.getPropertyValue('mask-image'))).toBe(false);
   } finally {
@@ -368,18 +467,21 @@ it.each([
 });
 
 // Kevin r13: a top-level Arena to pick any enemy or boss, set its stats and test it.
-it.each(['V2LokiArena', 'V2LokiArenaLandscape', 'V2LokiArenaDesktop'])('lets %s pick an enemy and test its stats', (file) => {
-  const root = preview(file + '.dc.html');
-  const nav = root.querySelector('nav[aria-label="Categories"]');
-  expect(nav.querySelector('[aria-pressed="true"]').getAttribute('aria-label')).toBe('Arena');
-  expect(root.querySelector('[aria-label="Subcategories"]').textContent).toContain('Bosses');
-  expect(root.querySelector('.ab-asset[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('Slime');
-  for (const stat of ['Health', 'Damage', 'Speed', 'How many']) {
-    expect(root.querySelector(`[role="slider"][aria-label="${stat}"]`)).not.toBeNull();
-  }
-  expect(Array.from(root.querySelectorAll('button'), (b) => b.textContent)).toContain('Test');
-  expect(root.querySelector('nav[aria-label="Tools"]')).toBeNull();
-});
+it.each(['V2LokiArena', 'V2LokiArenaLandscape', 'V2LokiArenaDesktop'])(
+  'lets %s pick an enemy and test its stats',
+  (file) => {
+    const root = preview(file + '.dc.html');
+    const nav = root.querySelector('nav[aria-label="Categories"]');
+    expect(nav.querySelector('[aria-pressed="true"]').getAttribute('aria-label')).toBe('Arena');
+    expect(root.querySelector('[aria-label="Subcategories"]').textContent).toContain('Bosses');
+    expect(root.querySelector('.ab-asset[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('Slime');
+    for (const stat of ['Health', 'Damage', 'Speed', 'How many']) {
+      expect(root.querySelector(`[role="slider"][aria-label="${stat}"]`)).not.toBeNull();
+    }
+    expect(Array.from(root.querySelectorAll('button'), (b) => b.textContent)).toContain('Test');
+    expect(root.querySelector('nav[aria-label="Tools"]')).toBeNull();
+  },
+);
 
 // Kevin r13: the Stage tab no longer fits the Blobs redesign.
 it.each(['V2BlobsSound', 'V2BlobsSoundLandscape', 'V2BlobsSoundDesktop'])('has no Stage tab on %s', (file) => {

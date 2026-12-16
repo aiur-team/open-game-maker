@@ -1,11 +1,23 @@
 /*
   X-Robots-Tag: noindex, nofollow
+/_threaded
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/_threaded/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
 /sw.js
   Cache-Control: no-cache
 /town/*
   Cache-Control: no-cache
+/town-bake/*
+  Cache-Control: public, max-age=31536000, immutable
+/art/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+/.well-known/webauthn
+  Content-Type: application/json
 /site.webmanifest
   Content-Type: application/manifest+json
 /proto/sw.js

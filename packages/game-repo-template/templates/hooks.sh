@@ -72,6 +72,10 @@ after_create: |
       echo "required gm-new-game skill is unavailable" >&2
       exit 1
     fi
+    if [ ! -f .claude/skills/gm-release-version/SKILL.md ]; then
+      echo "required gm-release-version skill is unavailable" >&2
+      exit 1
+    fi
     node -e '
       const ok = (a) => /^a_[0-9a-f-]{36}$/.test(a.blob) && /^\.gm\/inbox\/attachments\/[A-Za-z0-9][A-Za-z0-9._-]{0,239}$/.test(a.path);
       for (const a of require("./.gm/context/bundle.json").attachments || []) if (ok(a)) console.log(a.blob + " " + a.path);
@@ -173,7 +177,7 @@ before_run: |
       finally { if (output!==undefined) fs.closeSync(output); if (tmp) fs.rmSync(tmp,{force:true}); if (dest!==undefined) fs.closeSync(dest); if (inbox!==undefined) fs.closeSync(inbox); fs.closeSync(gm); }
     '
   }
-  if [ ! -f $context_path/bundle.json ] && [ -n "$ticket" ] && [ -n "$secret" ] && [ -n "${OGM_INTERNAL_URL:-}" ]; then
+  if { [ ! -f $context_path/bundle.json ] || [ ! -f .claude/skills/gm-release-version/SKILL.md ]; } && [ -n "$ticket" ] && [ -n "$secret" ] && [ -n "${OGM_INTERNAL_URL:-}" ]; then
     status="$(safe_curl bundle.retry -sS --max-time 20 --retry 3 --retry-connrefused --retry-delay 1 -H "Authorization: Bearer ${secret}" -H "X-OGM-Preview-Token: ${preview_token}" -H "X-OGM-Workspace: ${workspace_hash}" \
       "${OGM_INTERNAL_URL:-http://127.0.0.1:0}/internal/jobs/by-ticket/${ticket}/bundle" -w '%{http_code}')" || status=000
     if [ "$status" = 200 ]; then
@@ -262,10 +266,11 @@ before_run: |
     rm -f $context_path/attachments.retry
   fi
   kind="$(node -p "require('$context_path/bundle.json').kind || ''" 2>/dev/null || true)"
-  if { [ "$kind" = feature ] && [ ! -f .claude/skills/gm-design-loop/SKILL.md ]; } || { [ "$kind" = new_game ] && { [ ! -f .claude/skills/gm-new-game/scripts/context.mjs ] || [ ! -f .claude/skills/gm-new-game/scripts/relay.mjs ] || [ ! -f .claude/skills/gm-new-game/scripts/child.mjs ]; }; } || { [ "$recovered_bundle" = yes ] && { [ "$kind" = feature ] || [ "$kind" = new_game ]; }; }; then
+  if { [ -f $context_path/bundle.json ] && [ ! -f .claude/skills/gm-release-version/SKILL.md ]; } || { [ "$kind" = feature ] && [ ! -f .claude/skills/gm-design-loop/SKILL.md ]; } || { [ "$kind" = new_game ] && { [ ! -f .claude/skills/gm-new-game/scripts/context.mjs ] || [ ! -f .claude/skills/gm-new-game/scripts/relay.mjs ] || [ ! -f .claude/skills/gm-new-game/scripts/child.mjs ]; }; } || { [ "$recovered_bundle" = yes ] && { [ "$kind" = feature ] || [ "$kind" = new_game ]; }; }; then
     url="$(node -e 'const v=require(process.env.OGM_CONTEXT_PATH+"/bundle.json").skillPackVersion; const b=new URL(process.env.OGM_INTERNAL_URL); if(typeof v!=="string" || !/^[A-Za-z0-9._+-]{1,120}$/.test(v) || b.protocol!=="http:" || b.hostname!=="127.0.0.1" || b.username || b.password) process.exit(1); process.stdout.write(new URL("/internal/skills/"+encodeURIComponent(v)+".tgz",b).href)')" || exit 1
     if [ -z "$secret" ] || ! safe_curl skills.tgz -fsS --max-time 60 --retry 3 --retry-connrefused --retry-delay 1 -H "Authorization: Bearer ${secret}" "$url"; then
       if [ "$kind" = new_game ]; then echo "required gm-new-game skill is unavailable" >&2
+      elif [ "$kind" = repair ]; then echo "required gm-release-version skill is unavailable" >&2
       else echo "required gm-design-loop skill is unavailable" >&2; fi
       exit 1
     fi
@@ -288,6 +293,7 @@ before_run: |
         fi
       done
     done
+    if [ ! -f .claude/skills/gm-release-version/SKILL.md ]; then echo "required gm-release-version skill is unavailable" >&2; exit 1; fi
     if [ "$kind" = feature ] && [ ! -f .claude/skills/gm-design-loop/SKILL.md ]; then
       echo "required gm-design-loop skill is unavailable" >&2
       exit 1
@@ -359,52 +365,7 @@ before_remove: |
     ' || true)"
   fi
   workspace_root="$root"
-  source_clean() {
-    local runtime_dir ignored status
-    local -a generated=() ignored_generated=()
-    if [ "$root" = "$workspace_root" ]; then
-      if [ "${1:-}" = built ]; then
-        ignored_generated=(':(exclude)public/a/**' ':(exclude)public/assets/**')
-      fi
-      for runtime_dir in context preview tmp live cache inbox outbox asset-history; do
-        generated+=(":(exclude).gm/$runtime_dir/**")
-      done
-      generated+=(':(exclude).gm/publish-assets.*/**' ':(exclude).gm/publish-cache.*/**' \
-        ':(exclude).gm/publish-npm-cache.*/**' ':(exclude).gm/publish-previous.*/**' \
-        ':(exclude).gm/fork-build.lock' ':(exclude)node_modules/**' ':(exclude)dist/**' \
-        ':(exclude)logs/**' ':(exclude).aiur-runtime/**' ':(exclude).claude/settings.local.json')
-      ignored="$(git -C "$workspace_root" ls-files --others --ignored --exclude-standard -- . \
-        ':(exclude).gm/**' ':(exclude)node_modules/**' ':(exclude)dist/**' \
-        ':(exclude)logs/**' ':(exclude).aiur-runtime/**' ':(exclude).claude/settings.local.json' \
-        ':(exclude).claude/skills/gm-*' ':(exclude).codex/skills/gm-*' ':(exclude).agents/skills/gm-*' "${ignored_generated[@]}")" || return 1
-      [ -z "$ignored" ] || return 1
-    fi
-    [ "$(git -C "$workspace_root" rev-parse HEAD)" = "$sha" ] || return 1
-    git -C "$workspace_root" diff --quiet HEAD -- || return 1
-    status="$(git -C "$workspace_root" status --porcelain --untracked-files=all -- . \
-      ':(exclude).claude/skills/gm-*' ':(exclude).codex/skills/gm-*' ':(exclude).agents/skills/gm-*' "${generated[@]}")" || return 1
-    [ -z "$status" ]
-  }
-  skill_fingerprint() {
-    node -e '
-      const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-      const hash = crypto.createHash("sha256");
-      function visit(file) {
-        const stat = fs.lstatSync(file);
-        hash.update(JSON.stringify([file, stat.mode, stat.size]));
-        if (stat.isSymbolicLink()) hash.update(fs.readlinkSync(file));
-        else if (stat.isDirectory()) for (const name of fs.readdirSync(file).sort()) visit(path.join(file, name));
-        else if (stat.isFile()) hash.update(fs.readFileSync(file));
-        else throw new Error("unsupported skill file");
-      }
-      for (const dir of [".claude/skills", ".codex/skills", ".agents/skills"]) {
-        if (!fs.existsSync(dir)) continue;
-        if (!fs.lstatSync(dir).isDirectory() || fs.lstatSync(path.dirname(dir)).isSymbolicLink()) throw new Error("unsafe skill directory");
-        for (const name of fs.readdirSync(dir).filter((n) => n.startsWith("gm-")).sort()) visit(path.join(dir, name));
-      }
-      process.stdout.write(hash.digest("hex"));
-    '
-  }
+  %%BUILD_INTEGRITY%%
   # Only the host wrapper sees daemon credentials; game commands run without external network access.
   game_package() {
     local runtime result denied allowed sandbox_launcher path_entry canonical safe_path=''
@@ -518,6 +479,9 @@ before_remove: |
     visibility="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const v=JSON.parse(s).visibility;if(v==="public" || v==="private")process.stdout.write(v)}catch{}})')"
     game_slug="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const v=JSON.parse(s).slug;if(typeof v==="string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v))process.stdout.write(v)}catch{}})')"
     repository_hash="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const v=JSON.parse(s).repositoryHash;if(typeof v==="string" && /^[a-f0-9]{64}$/.test(v))process.stdout.write(v)}catch{}})')"
+    published_sha="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const v=JSON.parse(s).publishedSha;if(v===null){process.stdout.write("-");return}if(typeof v==="string" && /^[a-f0-9]{40}$/.test(v)){process.stdout.write(v);return}}catch{}process.stdout.write("__INVALID__")})')"
+    release_identity="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const o=JSON.parse(s),i=o.publishedReleaseId,t=o.publishedTag;if(i===null&&t===null){process.stdout.write("- -");return}if(typeof i==="string"&&/^[A-Za-z0-9_-]{1,200}$/.test(i)&&typeof t==="string"&&/^[A-Za-z0-9._/-]{1,200}$/.test(t)&&!t.includes("..")){process.stdout.write(i+" "+t);return}}catch{}process.stdout.write("__INVALID__ __INVALID__")})')"
+    read -r published_release published_tag <<< "$release_identity"
     game_root="$root"
     if [ -n "$game_path" ]; then
       game_root=''
@@ -865,6 +829,14 @@ before_remove: |
       trap - EXIT
     fi
     artifact_hash=''
+    if [ "$source_result" = passed ] && [ "$test_result" = passed ] && [ "$snapshot_result" = passed ] && [ "$integrity_result" = passed ]; then
+      notes_helper="$(dirname "$publish_helper")/publish-release-notes-helper.js"
+      if [ -z "$published_sha" ] || [ "$published_sha" = '__INVALID__' ] || [ "$published_release" = '__INVALID__' ] || [ ! -f "$notes_helper" ] ||
+        ! (set -C; GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false node "$notes_helper" "$workspace_root" "$published_sha" "$sha" "$game_path" "$visibility" "$published_release" "$published_tag" "$ticket" > "$snapshot/.ogm-release-notes.json"); then
+        echo "release changelog could not be prepared: nothing uploaded" >&2
+        source_result=failed
+      fi
+    fi
     if [ "$source_result" = passed ] && [ "$test_result" = passed ] && [ "$snapshot_result" = passed ] && [ "$integrity_result" = passed ]; then
       if tar --format=ustar -czf "$stage.tgz" -C "$snapshot" .; then
         artifact_hash="$(sha256sum "$stage.tgz" | cut -d ' ' -f 1)"

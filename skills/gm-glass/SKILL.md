@@ -18,8 +18,9 @@ requires of a mock round.
 Match the artboard exactly: layout, spacing, sizes, colours, type, radii and glass effects (preference
 `approved-design-parity`: "i care about replicating even the smallest details"). Build from the shared components in
 `apps/web/src/components/glass/` and the generated tokens; after editing `tokens.json`, run
-`node apps/web/tools/generate-glass-tokens.mjs` and commit the regenerated `apps/web/src/glass-tokens.css` (`--check`
-verifies it is current). Never create a competing design system or change a game's own art to match app chrome.
+`node apps/web/tools/generate-glass-tokens.mjs` and commit any changes to the generated
+`apps/web/src/glass-tokens.css` and `apps/web/public/glass-pointer-tokens.css` (`--check` verifies both). Never create
+a competing design system or change a game's own art to match app chrome.
 
 For web craft, load the [impeccable skill](../vendor/impeccable/impeccable/SKILL.md) (`critique`, `audit`, `polish`,
 `layout`, `typeset`, `adapt`; gm-core sets its environment). The artboard and the creator's decisions win over its
@@ -81,4 +82,5 @@ record the exact post-deploy check instead of claiming it ran. App deploys are c
 23:00–05:00 Pacific); merging is not a deploy, and the Executor deploys.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § UI design and app screens](../gm-core/references/external-resources.md#ui-design-and-app-screens).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

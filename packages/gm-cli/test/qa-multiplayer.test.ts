@@ -1,0 +1,57 @@
+import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { describe, expect, it, vi } from 'vitest';
+
+import { countConsoleErrors } from '../src/qa-multiplayer-browser.js';
+import { multiplayerOrigin, sessionPaths, validMatchEvidence } from '../src/qa-multiplayer-config.js';
+import type { QaPage } from '../src/qa-multiplayer-types.js';
+
+const attack = { id: 'epoch:1:7:attack', from: 0, to: 1 };
+
+describe('multiplayer QA configuration', () => {
+  it('always refuses public app origins, including an environment override', () => {
+    const env = { OGM_QA_ALLOW_PUBLIC: '1' };
+    for (const origin of ['https://makeopen.games', 'https://weaver.makeopen.games', 'https://demo.netlify.app'])
+      expect(() => multiplayerOrigin(origin, env)).toThrow();
+    expect(multiplayerOrigin('http://127.0.0.1:4321', env)).toBe('http://127.0.0.1:4321');
+  });
+
+  it('requires two different existing storage states, including through symlinks', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'multiplayer-states-'));
+    const maker = join(dir, 'maker.json');
+    const player = join(dir, 'player.json');
+    const alias = join(dir, 'alias.json');
+    writeFileSync(maker, '{}');
+    writeFileSync(player, '{}');
+    symlinkSync(maker, alias);
+    expect(sessionPaths({ OGM_QA_MAKER_STORAGE_STATE: maker, OGM_QA_PLAYER_STORAGE_STATE: player }, dir)).toEqual([
+      maker,
+      player,
+    ]);
+    expect(() =>
+      sessionPaths({ OGM_QA_MAKER_STORAGE_STATE: maker, OGM_QA_PLAYER_STORAGE_STATE: alias }, dir),
+    ).toThrow();
+    expect(() => sessionPaths({}, dir)).toThrow();
+  });
+
+  it('accepts only the same cross-seat attack on both clients and two end screens', () => {
+    expect(validMatchEvidence({ attacks: [attack, { ...attack }], ended: [true, true] })).toBe(true);
+    expect(validMatchEvidence({ attacks: [attack, { ...attack, id: 'different' }], ended: [true, true] })).toBe(false);
+    expect(validMatchEvidence({ attacks: [attack, { ...attack, from: 1 }], ended: [true, true] })).toBe(false);
+    expect(validMatchEvidence({ attacks: [attack, attack], ended: [true, false] })).toBe(false);
+  });
+});
+
+it('counts console errors without collecting their contents', () => {
+  const handlers = new Map<string, (...args: any[]) => void>();
+  const errors = { count: 0 };
+  countConsoleErrors(
+    { on: (name: string, handler: (...args: any[]) => void) => handlers.set(name, handler) } as unknown as QaPage,
+    errors,
+  );
+  handlers.get('pageerror')?.(new Error('private details'));
+  handlers.get('console')?.({ type: () => 'error' });
+  expect(errors).toEqual({ count: 2 });
+});

@@ -28,12 +28,8 @@ export function main(environment: NodeJS.ProcessEnv = env, options: { readRuntim
   const readRuntime =
     options.readRuntime ??
     (() => readFileSync(fileURLToPath(import.meta.resolve('@gm/host/frame-runtime-bundle')), 'utf8'));
-  const frameRuntimeSource = config.artifactProofSecret
-    ? loadFrameRuntime(readRuntime, config.enforceFrameAssetAuth)
-    : undefined;
-  const check = async (
-    request: object,
-  ): Promise<{ allowed: boolean; cacheable?: boolean; previewAccessId?: string }> => {
+  const frameRuntimeSource = loadFrameRuntime(readRuntime, config.enforceFrameAssetAuth);
+  const check = async (request: object) => {
     if (!config.apiInternalUrl) throw new Error('authorization service unavailable');
     return checkAuthorizationApi(config.apiInternalUrl, request);
   };

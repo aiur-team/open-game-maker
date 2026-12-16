@@ -42,6 +42,8 @@ export const c09Hints: Check = {
     if ((manifest.overrides.migrate ?? []).length > 0 && !ctx.game.hasMigrateOverride) {
       return fail('overrides.migrate is set but the module has no migrateOverride');
     }
+    if (manifest.capabilities.includes('external-game') && controls.length === 0)
+      return unchecked('no editor controls: override folding is not applicable to this external game');
 
     let folded = design;
     const patches: Patch[] = [];

@@ -1,0 +1,72 @@
+<!doctype html>
+<html data-proto="GameSettings" lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game settings</title>
+<script src="./support.js"></script>
+<script src="./proto.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+.gs-card{position:absolute;left:12px;right:12px;top:72px;border:3px solid var(--green);border-radius:30px;overflow:hidden;background:#24242a;box-shadow:0 10px 24px -6px rgba(0,0,0,.5)}
+.gs-cover{position:relative;height:196px}
+.gs-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.gs-x{position:absolute;top:12px;right:12px}
+.gs-body{padding:14px 14px 16px;background:linear-gradient(180deg,#2b3024,#23261f)}
+.gs-head{display:flex;align-items:flex-start;gap:10px}
+.gs-head .t{font:700 26px/1.1 var(--display);color:var(--ink)}
+.gs-head .s{font:700 14px/1.3 var(--body);color:var(--muted);margin-top:4px}
+.gs-plays{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:16px;border:1px solid rgba(242,234,214,.25);font:700 14px/1 var(--body);color:var(--ink-2);white-space:nowrap}
+.gs-orbs{display:flex;gap:10px;margin:14px 0}
+.gs-orbs .on{box-shadow:inset 0 0 0 2px rgba(242,234,214,.5)}
+.gs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gs-tile{display:flex;align-items:center;gap:12px;min-height:60px;padding:0 12px;border-radius:22px;background:rgba(15,14,22,.42);text-decoration:none;color:var(--ink)}
+.gs-tile .ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;border:1.5px solid var(--k);background:color-mix(in srgb,var(--k) 18%,transparent);color:var(--k)}
+.gs-tile .tt{font:700 17px/1.1 var(--display);color:var(--ink)}
+.gs-tile .ss{font:700 12px/1.2 var(--body);color:var(--muted);margin-top:2px}
+</style>
+</helmet>
+<div class="g phone">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:68px;padding-top:6px">
+<a href="Main.dc.html" aria-label="Home"><img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker"></a>
+<div class="sp"></div>
+<a class="orb" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+</div>
+<div class="gs-card">
+<div class="gs-cover"><img src="/_blob/a131695640ad1f3d6bef0ab38ad78371" alt=""><a class="orb gs-x" href="{{closeHref}}" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a></div>
+<div class="gs-body">
+<div class="gs-head"><div><div class="t">Blobs VS Blocks</div><div class="s">{{ownerLabel}}</div></div><span class="gs-plays"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"></path></svg>12 plays</span></div>
+<div class="gs-orbs">
+<a class="orb" href="PlayView.dc.html" aria-label="Play Blobs VS Blocks" style="background:var(--gloss),rgba(148,215,66,.35)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></a>
+<button class="orb on" type="button" aria-label="Blobs VS Blocks settings" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+</div>
+<div class="gs-grid">
+<a class="gs-tile" href="Activity.dc.html" style="--k:#d795e4"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg></span><span class="tt">Activity</span></a>
+<a class="gs-tile" href="Versions.dc.html" style="--k:#94d742"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v9a4 4 0 0 0 4 4h6M14 14l3 3-3 3M7 4l-2 2M7 4l2 2"></path></svg></span><span class="tt">Versions</span></a>
+<a class="gs-tile" href="ForksTree.dc.html" style="--k:#ff9133"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span class="tt">Forks</span></a>
+<a class="gs-tile" href="AccessEntry.dc.html" style="--k:#74c8ed"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M5 21v-1a7 7 0 0 1 14 0v1"></path></svg></span><span><span class="tt" style="display:block">Access</span><span class="ss" style="display:block">5 people</span></span></a>
+<a class="gs-tile" href="ABAllowlist.dc.html" style="--k:#ffbf32"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></span><span class="tt">Assets</span></a>
+<sc-if value="{{isImported}}" hint-placeholder-val="{{ false }}">
+<a class="gs-tile" href="ExternalGames.dc.html" data-visible-for="imported-games" style="--k:#74c8ed"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></svg></span><span class="tt">Source &amp; updates</span></a>
+</sc-if>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"gameOrigin":{"editor":"enum","options":["native","imported"],"default":"native"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var imported = this.props.gameOrigin === 'imported';
+    if (typeof location !== 'undefined') imported = imported || new URLSearchParams(location.search).get('origin') === 'imported';
+    return { isImported: imported, ownerLabel: imported ? 'Kim · Imported example' : 'Kim', closeHref: imported ? 'GamesOpen.dc.html?origin=imported' : 'Games.dc.html' };
+  }
+}
+</script>
+</body>
+</html>

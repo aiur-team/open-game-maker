@@ -1,17 +1,21 @@
+import { configureHostCapabilities } from './boot-capabilities.js';
 import { missingWasmRequirement } from '@ogm/contracts/browser';
 import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
-import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, Viewport } from '@ogm/contracts/game';
+import type { GameModule, PlayerSettings, Viewport } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
-import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
-import { BridgeError, openGameBridge } from '@ogm/iframe-bridge';
+import { openGameBridge } from '@ogm/iframe-bridge';
 import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
+import { captureGameSave } from './capture-game-save.js';
+import { createNativeSaveOperations, savePrivacy } from './native-save-operations.js';
 import { EventRing } from './events.js';
-import { installFaultRelay } from './faults.js';
+import { installFaultRelay, sanitizeDiagnostic } from './faults.js';
 import { linkedHd2d, watchHd2d } from './hd2d-link.js';
 import { SdkHostApi, type SendEnvelope } from './host-api.js';
-import { RuntimeImpl, type BuildKind, type Runtime } from './runtime.js';
+import { restoreGameSave } from './restore-game-save.js';
+import { readyManifest } from './ready-manifest.js';
+import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
 import { SeededRng } from './rng.js';
 import { GM_PAUSED_FLAG, GM_PAUSE_EVENT } from '../audio/unlock.js';
 import { deliverMenuFrame, setMenuControlInputs } from '../menu/host-frames.js';
@@ -27,7 +31,7 @@ import { createReportFrameRing } from '../saves/report-frame-ring.js';
 import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
 import { onThreeRender } from '../three/render-events.js';
 import { installQa } from './qa.js';
-import { declaredScenarios, startScenario } from './scenarios.js';
+import { startScenario } from './scenarios.js';
 import { dispatchTest } from '../test/dispatch.js';
 import { SdkHooks } from '../test/hooks.js';
 
@@ -37,6 +41,10 @@ export interface BootOptions {
   hostOrigin?: string;
   build?: BuildKind;
   headless?: boolean;
+  /** Retain fault reporting when the game owns its render loop. */
+  relayFaults?: boolean;
+  /** @internal Supply diagnostic text state independently of the durable save. */
+  testTextState?: () => unknown;
 }
 
 function canonicalOrigin(origin: string): string {
@@ -65,32 +73,6 @@ function runtimeRng(): SeededRng {
   return new SeededRng(seed);
 }
 
-function compiledBuild(): BuildKind {
-  return typeof __GM_BUILD__ === 'undefined' ? 'draft' : __GM_BUILD__;
-}
-
-/**
- * The manifest a build reports once mounted: the game's own manifest plus the save facts the host needs to judge a
- * stored slot before it offers Load. Both come from the running instance, so a static `manifest.json` cannot drift
- * from the code that actually writes saves — and a build without a `migrate` hook cannot claim a migration it lacks.
- */
-function readyManifest<D, S>(
-  module: GameModule<D, S>,
-  instance: GameInstance<D, S>,
-  inScenario: boolean,
-): GameManifest {
-  const names = declaredScenarios(module);
-  const manifest: GameManifest = names.length ? { ...module.manifest, scenarios: names } : module.manifest;
-  /* A scenario run is a slice, not the player's game: the host neither restores nor keeps its saves. */
-  if (inScenario) return { ...manifest, saves: false, manualSaveSlots: false };
-  if (!manifest.saves) return manifest;
-  const saveSchema = instance.serialize().saveSchemaVersion;
-  const next: GameManifest = { ...manifest, saveSchema };
-  if (typeof instance.migrate === 'function' && saveSchema > 0) next.migratesFrom = saveSchema - 1;
-  else delete next.migratesFrom;
-  return next;
-}
-
 export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions = {}): Promise<Runtime<D, S>> {
   const configuredHostOrigin = options.hostOrigin ?? module.manifest.hostOrigin;
   const offline = readOfflineFrameIdentity();
@@ -102,6 +84,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const events = new EventRing();
   const runtimeState: { current?: RuntimeImpl<D, S>; host?: SdkHostApi } = {};
   const saveMachineState: { current?: SaveMachine<S> } = {};
+  const nativeSaves = createNativeSaveOperations();
+  const serializeNative = nativeSaves.run;
   let flushSuspend: SaveMachine<S>['suspend'] | undefined;
   let awaitingStartupSave = false;
   let captureCache: { pause(): void; resume(): void } | undefined;
@@ -141,17 +125,25 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     rejectHello = reject;
   });
 
-  const send: SendEnvelope = (type, payload, replyTo, id) => {
+  const sendEnvelope = (type: string, payload: unknown, replyTo?: string, id?: string) => {
+    const safePayload =
+      type === 'error' &&
+      payload !== null &&
+      typeof payload === 'object' &&
+      'message' in payload &&
+      typeof payload.message === 'string'
+        ? { ...payload, message: sanitizeDiagnostic(payload.message) }
+        : payload;
     const envelope: Envelope<string, unknown> = {
       v: 1,
       id: id ?? `sdk-${++nextId}`,
       t: type,
-      payload,
+      payload: safePayload,
       ...(replyTo ? { replyTo } : {}),
     };
-    bridge.send(envelope);
-    return envelope.id;
+    return { id: envelope.id, delivery: bridge.send(envelope) };
   };
+  const send: SendEnvelope = (type, payload, replyTo, id) => sendEnvelope(type, payload, replyTo, id).id;
 
   const sceneHost: { current?: SdkHostApi } = {};
   const handleIncoming = (raw: Envelope<string, unknown>) => {
@@ -204,16 +196,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   }
 
   const isMini = hello.payload.tier === 'mini';
-  const ownedData = hello.payload.capabilities.includes(OWNED_DATA_PLAY);
-  const canCaptureFrames = !isMini && !ownedData;
-  const saveForHost = <T extends SaveData<unknown>>(save: T): T => {
-    if (!ownedData || save.thumbnail === undefined) return save;
-    const nativeSave = { ...save };
-    delete nativeSave.thumbnail;
-    return nativeSave;
-  };
+  const { canCaptureFrames, saveForHost } = savePrivacy(hello.payload.capabilities, isMini);
 
-  const build: BuildKind = compiledBuild() === 'published' ? 'published' : (options.build ?? compiledBuild());
+  const build = resolveBuildKind(options.build);
   const replayEnabled = new URLSearchParams(location.search).get('replay') === '1';
   const replayMode = replayEnabled && new URLSearchParams(location.search).get('replayMode') === '1';
   if (build === 'published' && new URLSearchParams(location.search).get('build') === 'test' && !replayEnabled) {
@@ -236,7 +221,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   }
 
   const stopFaults =
-    typeof window !== 'undefined' && !options.headless
+    typeof window !== 'undefined' && (!options.headless || options.relayFaults)
       ? installFaultRelay(window, (fault) => send('fault', fault))
       : () => undefined;
   const rng = runtimeRng();
@@ -288,10 +273,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     onRestored: invalidateSaveThumbnail,
   });
   try {
-    const capabilities = hello.payload.capabilities;
-    host.setCapabilities(
-      replayMode ? capabilities.filter((capability) => capability !== 'host.textEntry') : capabilities,
-    );
+    configureHostCapabilities(host, hello.payload.capabilities, replayMode, module.manifest.inputs, options.headless);
     const initialDesign = module.designSchema.parse({});
     designState.current = structuredClone(initialDesign);
     const scenario = startScenario(module, typeof location === 'undefined' ? '' : location.search);
@@ -324,6 +306,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtimeState.current = runtime;
     if (host.textEntryActive) refreshLocalInputHold();
     runtime.addCleanup(() => {
+      awaitingStartupSave = false;
       cancelPausePreparation?.();
       if (networkResumeTimer !== undefined) clearTimeout(networkResumeTimer);
     });
@@ -346,7 +329,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         resetClock: (tick) => runtime.clock.reset(tick),
       }),
     );
-    const hooks = new SdkHooks(runtime, module.manifest, marks);
+    const hooks = new SdkHooks(runtime, module.manifest, marks, options.testTextState);
     runtime.attachHooks(hooks);
     host.test.register(hooks);
     const onFrame = (callback: () => void) => {
@@ -403,18 +386,23 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
       runtime.addCleanup(() => reports.dispose());
     }
+    const savesEnabled = !scenario && module.manifest.saves;
     const saveMachine = createSaveMachine({
-      instance,
-      // A scenario run never writes the player's save.
-      send: scenario ? () => undefined : (type, save) => send(type, saveForHost(save)),
-      onSaveWritten: (save) => {
-        if (!scenario) instance.onSaveWritten?.(save);
+      instance: {
+        serialize: () => instance.serialize(),
+        get serializeAsync() {
+          return instance.serializeAsync ? () => serializeNative(() => instance.serializeAsync!()) : undefined;
+        },
+        canSaveNow: () => instance.canSaveNow?.() !== false,
       },
+      send: savesEnabled ? (type, save) => sendEnvelope(type, saveForHost(save)).delivery : () => undefined,
+      onSaveWritten: savesEnabled ? (save) => instance.onSaveWritten?.(save) : undefined,
       captureThumbnail: thumbnails ? () => reportScreenshot?.(lastSaveRestoreAt) : undefined,
       isSuspended: () => arena.active,
+      onError: () => send('error', { code: 'save_unavailable', message: 'Save failed' }),
     });
     saveMachineState.current = saveMachine;
-    if (!scenario && module.manifest.saves) flushSuspend = saveMachine.suspend;
+    if (savesEnabled) flushSuspend = saveMachine.suspend;
     runtime.addCleanup(() => saveMachine.dispose());
     runtime.onStep(() => saveMachine.markDirty());
     host.setSaveHandler(() => {
@@ -698,11 +686,26 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           }
           return;
         }
-        case 'editor.arena':
+        case 'editor.arena': {
+          const { phase, operationId } = envelope.payload;
+          // Arena rollback is synchronous and must be isolated from native save work.
+          if (nativeSaves.pending > 0 && (phase === 'edit' || phase === 'play')) {
+            send(
+              'error',
+              {
+                code: `editor_arena_${phase}_failed`,
+                message: 'Wait for the save operation to finish before opening the arena',
+                ...(operationId === undefined ? {} : { operationId }),
+              },
+              envelope.id,
+            );
+            return;
+          }
           if (arena.apply(active, envelope, roomAttached)) {
             for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
           }
           return;
+        }
         case 'editor.select':
           if (active.instance.setSelection) active.instance.setSelection(envelope.payload.ids);
           else send('error', { code: 'unsupported', message: 'selection is not supported' }, envelope.id);
@@ -797,76 +800,43 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'report.capture':
           send('report.captured', { screenshot: reportScreenshot?.() }, envelope.id);
           return;
-        case 'save.capture': {
-          /* Capture this moment for a save slot or named snapshot. */
-          if (arena.active) {
-            send(
-              'error',
-              { code: 'save_unavailable', message: 'close the arena before capturing a save' },
-              envelope.id,
-            );
-            return;
-          }
-          if (active.instance.canSaveNow?.() === false) {
-            send('error', { code: 'save_unavailable', message: 'the game cannot save at this moment' }, envelope.id);
-            return;
-          }
-          const { thumbnail: suppliedThumbnail, ...save } = saveForHost(structuredClone(active.instance.serialize()));
-          const thumbnail = suppliedThumbnail ?? reportScreenshot?.(lastSaveRestoreAt);
-          const autoSaveMachine =
-            envelope.payload.forAutoSave &&
-            active.mode === 'play' &&
-            module.manifest.saves &&
-            module.manifest.manualSaveSlots
-              ? saveMachineState.current
-              : undefined;
-          const autoReady = autoSaveMachine ? { autoSaveReady: true as const } : {};
-          let captured = thumbnail ? { ...save, thumbnail } : save;
-          try {
-            send('save.captured', { save: captured, ...autoReady }, envelope.id);
-          } catch (error) {
-            // The bridge rejects an oversized envelope before sending it. Retry without the optional image.
-            if (!thumbnail || !(error instanceof BridgeError) || error.code !== 'too_large') throw error;
-            captured = save;
-            send('save.captured', { save: captured, ...autoReady }, envelope.id);
-          }
-          autoSaveMachine?.rememberSafe(captured);
+        case 'save.capture':
+          captureGameSave({
+            envelope,
+            instance: active.instance,
+            arenaActive: arena.active,
+            nativeWorkPending: nativeSaves.pending > 0,
+            serializeNative,
+            saveForHost,
+            screenshot: () => reportScreenshot?.(lastSaveRestoreAt),
+            autoSaveMachine: () =>
+              envelope.payload.forAutoSave &&
+              active.mode === 'play' &&
+              module.manifest.saves &&
+              module.manifest.manualSaveSlots
+                ? saveMachineState.current
+                : undefined,
+            send,
+          });
           return;
-        }
-        case 'save.restore': {
-          if (arena.active) {
-            send(
-              'error',
-              { code: 'save_unsupported', message: 'close the arena before restoring a save' },
-              envelope.id,
-            );
-            return;
-          }
-          let save = envelope.payload as SaveData<unknown>;
-          const currentVersion = active.instance.serialize().saveSchemaVersion;
-          const requiresMigration = save.saveSchemaVersion !== currentVersion;
-          if (requiresMigration) {
-            if (save.saveSchemaVersion !== currentVersion - 1 || !active.instance.migrate) {
-              send('error', { code: 'save_unsupported', message: 'save version is not supported' }, envelope.id);
-              return;
-            }
-            save = active.instance.migrate(save);
-            if (save.saveSchemaVersion !== currentVersion) {
-              throw new Error(`Save migration returned schema ${save.saveSchemaVersion}, expected ${currentVersion}`);
-            }
-            if (!save.thumbnail && envelope.payload.thumbnail)
-              save = { ...save, thumbnail: envelope.payload.thumbnail };
-          }
-          active.instance.restore(save as SaveData<S>);
-          invalidateSaveThumbnail();
-          saveMachineState.current?.restored(save as SaveData<S>);
-          if (requiresMigration) {
-            saveMachineState.current?.migrated(save as SaveData<S>);
-          }
-          awaitingStartupSave = false;
-          send('save.restored', { save: saveForHost(save) }, envelope.id);
+        case 'save.restore':
+          restoreGameSave({
+            envelope,
+            instance: active.instance,
+            arenaActive: arena.active,
+            machine: saveMachineState.current,
+            nativeWorkPending: nativeSaves.pending > 0,
+            serializeNative,
+            send,
+            saveForHost,
+            finished: (save) => {
+              invalidateSaveThumbnail();
+              if (!awaitingStartupSave) return;
+              awaitingStartupSave = false;
+              active.instance.onStartupRestored?.(save);
+            },
+          });
           return;
-        }
         case 'net.room.detached': {
           const attachmentDeferred = roomDisconnecting || deferredRoomMessages.length > 0;
           roomAttached = false;

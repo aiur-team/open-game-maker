@@ -16,7 +16,7 @@ import { bootstrapPreviewHtml, PREVIEW_BOOTSTRAP, PREVIEW_BOOTSTRAP_FILE } from 
 import { artifactBlobIndex } from './blob-index.js';
 import { isVerifiedAsset } from './verified-asset.js';
 import { AUDIO_DIAG_HTML, AUDIO_DIAG_JS } from './audio-diag.js';
-import type { AuthorizationRequest } from './authorization-check.js';
+import type { AuthorizationRequest, AuthorizationResult } from './authorization-check.js';
 import { mountCardMedia } from './card-media.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
 import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
@@ -39,7 +39,7 @@ export interface GamesHostOptions {
   requireGameGrants?: boolean;
   /** Keep authorization-scoped draft, preview and live paths during the app-shell rollout. */
   allowLegacyFrameAssets?: boolean;
-  authorize?: (request: AuthorizationRequest) => Promise<boolean | { allowed: boolean; cacheable?: boolean }>;
+  authorize?: (request: AuthorizationRequest) => Promise<boolean | AuthorizationResult>;
   onAuthorizationFailure?: (diagnostic: AuthorizationDiagnostic) => void;
   /** How long an allowed check is reused for the same request (default 10 s). Denials and failures are never reused. */
   authorizationReuseMs?: number;
@@ -64,17 +64,14 @@ export function createApp(options: GamesHostOptions): Hono {
     reported.add(context.req.raw);
     options.onAuthorizationFailure?.(diagnostic);
   };
-  /* A game boot fetches hundreds of files through one draft grant at once; each used to make its own API call, and on a
-   * loaded host most timed out and 404ed (Blobs: 264 of 329 blobs, 2026-11-29). Identical checks in flight share one call.
-   * Sharing only in-flight calls still cost one API round trip per wave of files: at load ~70 each took ~4.5 s and some hit
-   * the 8 s timeout, so Blobs took over a minute to load and a 503 file could stall its boot (2026-12-03). An allowed
-   * result is therefore reused for a few seconds; a denial or failure is never reused, so revocation lags by at most that. */
+  /* Game boot requests share identical checks in flight. Reuse allowed build checks briefly across waves of files so
+   * API round trips cannot stall high-demand boots (Blobs, 2026-12-03). Media always gets a fresh check, and no route
+   * reuses a denial or failure. */
   const reuseMs = options.authorizationReuseMs ?? 10_000;
-  type Authorization = { allowed: boolean; cacheable?: boolean };
-  const inFlight = new Map<string, Promise<Authorization>>();
-  const allowedUntil = new Map<string, { until: number; result: Authorization }>();
+  const inFlight = new Map<string, Promise<AuthorizationResult>>();
+  const allowedUntil = new Map<string, { until: number; result: AuthorizationResult }>();
   const authorize = options.authorize
-    ? (request: Parameters<NonNullable<GamesHostOptions['authorize']>>[0], fresh = false): Promise<Authorization> => {
+    ? (request: AuthorizationRequest, fresh = false): Promise<AuthorizationResult> => {
         const key = JSON.stringify(request);
         const until = allowedUntil.get(key);
         if (until !== undefined && !fresh) {
@@ -102,14 +99,16 @@ export function createApp(options: GamesHostOptions): Hono {
     : undefined;
   const checkAuthorization = async (
     context: Context,
-    request: Parameters<NonNullable<GamesHostOptions['authorize']>>[0],
+    request: AuthorizationRequest,
     fresh = false,
+    onAllowed?: (result: AuthorizationResult) => void,
   ): Promise<'allowed' | 'denied' | 'unavailable'> => {
     let outcome: AuthorizationDiagnostic['outcome'] = 'not_allowed';
     try {
       const result = await authorize?.(request, fresh);
       if (result?.allowed) {
         if (result.cacheable === true) cacheableFiles.add(context.req.raw);
+        onAllowed?.(result);
         return 'allowed';
       }
     } catch (error) {

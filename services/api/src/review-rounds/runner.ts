@@ -9,11 +9,13 @@ import { dispatchRework } from './rework.js';
 import { advanceChanged } from './advance-changed.js';
 import { advanceApproval } from './approval.js';
 import { listTracks, reviewCheckout } from './tracks.js';
-import { phaseOwner, otherPhaseInProgress } from './owners.js';
+import { otherPhaseInProgress } from './owners.js';
 import { reviewDaemonForGame } from './daemon.js';
 import type { ReviewIssues } from './issues.js';
-import { inspectReviewOwners } from './monitor.js';
+import { periodicOwnerInspection } from './owner-inspection.js';
 import { syncCommandVerdicts } from './command-verdicts.js';
+import { createVerdictReads } from './verdict-reads.js';
+import { claimTrackOwners, isLiveRound, liveTrackSnapshot } from './live-tracks.js';
 import { queueReviewReminders } from './reminders.js';
 import { stopReview } from './kill.js';
 import { settlePublishedChanges } from './published-changed.js';
@@ -24,28 +26,6 @@ import { isQaGame, isQaReviewTicket } from '../qa/state.js';
 import { markReviewAnswered } from './answer-guard.js';
 import { latestRoundForTicket, type ReviewRound } from './store.js';
 import { inboxDismissals, inboxMessageKey, settleInbox } from '../commands/dismissals.js';
-
-function isLiveRound(round: { id: string; media: string }): boolean {
-  try {
-    const media: unknown = JSON.parse(round.media);
-    return (
-      Array.isArray(media) &&
-      media.some((item: { kind?: string; ref?: string }) => item.kind === 'build' && item.ref === `live-${round.id}`)
-    );
-  } catch {
-    return false;
-  }
-}
-
-function liveTrackSnapshot(db: Db, round: { id: string; media: string }): ReviewTrack | undefined {
-  if (!isLiveRound(round)) return undefined;
-  const row = db
-    .select()
-    .from(schema.appMeta)
-    .where(eq(schema.appMeta.key, `review:track:${round.id}`))
-    .get();
-  return row ? ReviewTrack.parse(JSON.parse(row.value)) : undefined;
-}
 
 export function createReviewSync(deps: {
   db: Db;
@@ -61,7 +41,9 @@ export function createReviewSync(deps: {
 }) {
   const now = deps.now ?? Date.now;
   let delivering: Promise<void> | undefined;
+  const inspectOwners = periodicOwnerInspection(now);
   const lastAttempt = new Map<string, number>();
+  const verdictReads = createVerdictReads(deps.clientForGame, now);
   const shouldAttempt = (key: string) => {
     if (!deps.backgroundDeliveries) return true;
     const last = lastAttempt.get(key);
@@ -248,7 +230,7 @@ export function createReviewSync(deps: {
     } else {
       await deliver();
     }
-    await syncCommandVerdicts(deps.db, deps.clientForGame, () => new Date(now()).toISOString(), deps.log);
+    await syncCommandVerdicts(deps.db, verdictReads(), () => new Date(now()).toISOString(), deps.log);
     if (deps.sqlite) {
       for (const notification of queueReviewReminders(deps.db, deps.sqlite, now())) {
         void deps.publishReminder?.(notification).catch((error: unknown) => {
@@ -389,11 +371,7 @@ export function createReviewSync(deps: {
             : daemon && (await reviewCheckout(daemon.checkoutPath, round.ticket, daemon.repo));
           if (!checkout && !snapshot) throw new Error('review_game_not_configured');
           const tracks = checkout ? await listTracks(checkout, game.githubPath, round.sha) : [];
-          const currentTracks = checkout ? await listTracks(checkout, game.githubPath) : [];
-          for (const candidate of [...tracks, ...currentTracks]) {
-            const first = candidate.phases[0];
-            if (first) phaseOwner(deps.db, round.gameId, candidate, first.id);
-          }
+          await claimTrackOwners(deps.db, round, daemon, checkout, game.githubPath, tracks);
           const track = snapshot ?? tracks.find((candidate) => candidate.id === round.track);
           if (!track) throw new Error('review_track_not_found');
           if (round.verdict === 'kill') {
@@ -447,7 +425,7 @@ export function createReviewSync(deps: {
     } catch (error) {
       deps.log({ event: 'preview_change_sync_error', error: (error as Error).name });
     }
-    await inspectReviewOwners({
+    await inspectOwners({
       db: deps.db,
       clientForGame: deps.clientForGame,
       log: deps.log,

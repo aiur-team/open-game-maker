@@ -29,6 +29,7 @@ from smallscaleint import NOW, png_info, source  # noqa: E402
 REPO = Path(__file__).resolve().parents[2]
 
 TOOL = 'pixel-drops@0.1'
+NB3 = 'nb3-pixel-character-craft'
 SKIP_DIRS = {'legacy', '__macosx'}
 LAYOUT_DIRS = {'png', 'pngs', 'spritesheet', 'spritesheets', 'sprite sheets', 'grid', 'packed', 'lit', 'strict',
                'individual sprites', 'separated files', 'frames', 'separateanim', 'separate anim'}
@@ -57,12 +58,16 @@ PACKS = {
     'untiedgames-super-pixel-effects-gigapack-free': ('none', 'fx'),
     'bdragon1727-1050-rpg-effects-free': ('none', 'fx'),
     'pixelboy-ninja-adventure': ('topdown', 'prop'),
+    'ansimuz-gothicvania-legacy': ('side', 'prop'),
+    'hattap-ufo-asset-pack': ('side', 'character'),
+    'pixelfrog-tiny-swords-enemy': ('topdown', 'character'),
     'pixelfrog-tiny-swords': ('three-quarter', 'prop'),
     '0x72-dungeontileset-ii': ('three-quarter', 'prop'),
     'clockworkraven-raven-fantasy-icons-free': ('none', 'icon'),
     'chierit-boss-minotaur-free': ('side', 'character'),
     'chierit-boss-demon-slime-free': ('side', 'character'),
     'maxparata-monogon-isometric-dungeon-sample': ('iso', 'prop'),
+    NB3: ('none', 'character'),
 }
 
 # Kenney 2D: judgment per pack (pack name and folders, store previews where the name was unclear, 2026-12-11).
@@ -211,7 +216,7 @@ def build_cards(root: Path, collection: dict) -> list[dict]:
     pack, version = collection['id'].rsplit('@', 1)
     pack_id = pack.split(':', 1)[1]
     view, default_subkind, kenney = profile(pack_id)
-    pixel_art = collection.get('describe', {}).get('style_family') == 'pixel-art'
+    pixel_art = pack_id == NB3 or collection.get('describe', {}).get('style_family') == 'pixel-art'
     groups = defaultdict(list)
     for path in (kenney_png_files(root) if kenney else png_files(root)):
         rel = kenney_rel(path.relative_to(root)) if kenney else path.relative_to(root)
@@ -232,6 +237,19 @@ def build_cards(root: Path, collection: dict) -> list[dict]:
     cards, used = [], set()
     for (dirs, name), members in sorted(groups.items()):
         primary, animation = measure(root, name, members)
+        if pack_id == NB3:
+            primary = next((path for path, _ in members if path.relative_to(root).parts[-4:-1]
+                            == ('mannequins', 'studio_64', 'topdown4') and path.name in ('walk.png', 'idle.png')), primary)
+            animation = None
+        rel = primary.relative_to(root)
+        if (pack_id == NB3 and rel.parts[-4:-1] == ('mannequins', 'studio_64', 'topdown4')
+                and rel.name in ('walk.png', 'idle.png')):
+            # NB3's 64px sheets have eight frames across and S/E/N/W rows, not two square frames.
+            animation = None
+            if png_info(primary)[:2] == (512, 256):
+                animation = {'name': name, 'frames': list(range(8)), 'directions': ['S', 'E', 'N', 'W'],
+                             'frame_size': {'width': 64, 'height': 64},
+                             'sheets': [{'path': rel.as_posix(), 'frame_w': 64, 'frame_h': 64, 'cols': 8, 'rows': 4}]}
         rel_words = words('/'.join((*dirs[1:], name)))  # the top folder is the vendor's wrapper ('…Tileset II v1.7')
         base = slug('-'.join((*dirs[-2:], name))) or 'item'
         ident, n = base, 2
@@ -242,14 +260,23 @@ def build_cards(root: Path, collection: dict) -> list[dict]:
         others = sorted({path for path, _ in members} - {primary}, key=lambda path: path.relative_to(root).as_posix())
         files = [source(root, primary, True), *(source(root, path) for path in others)]
         subkind = subkind_of(rel_words, default_subkind)
-        sprite = {'drawn_view': view}
+        item_view = view
+        if pack_id == NB3 and ('topdown4' in rel.parts or ('mannequins_3x2' in rel.parts
+                and re.fullmatch(r'ref2_walk_[SEN]_3x2\.png', rel.name))):
+            item_view = 'topdown'
+        sprite = {'drawn_view': item_view}
         if animation:
             sprite['animations'] = [animation]
+            if animation.get('directions') and animation.get('sheets'):
+                sprite['directions'] = animation['directions']
+                sprite['sheet'] = {key: animation['sheets'][0][key] for key in ('frame_w', 'frame_h', 'cols', 'rows')}
         title = re.sub(r'[_\-]+', ' ', name).strip() or ident
         owner = [part for part in dirs[1:] if part.lower() != 'variants'][-1:]  # 'Walk' -> 'CaveLion2 Walk'
         if owner and words(owner[0]).strip() not in words(name):
             title = f"{re.sub(r'[_-]+', ' ', owner[0]).strip()} {title}"
         objects = objects_of(title) or [default_subkind]
+        if pack_id == 'ansimuz-gothicvania-legacy' and 'TinyRPG' in primary.relative_to(root).parts:
+            sprite['drawn_view'] = 'topdown'
         cards.append({'schema': collection['schema'], 'vocab': collection['vocab'],
                       'id': f'{pack}/{ident}@{version}', 'card_type': 'asset', 'status': 'measured',
                       'title': title, 'kind': 'ui' if subkind in UI_SUBKINDS else 'sprite', 'subkind': subkind,
@@ -259,6 +286,8 @@ def build_cards(root: Path, collection: dict) -> list[dict]:
                       **({} if subkind in UI_SUBKINDS and not animation else {'sprite': sprite}),
                       'provenance': {'*': {'by': 'code', 'tool': TOOL, 'at': NOW,
                                            'input': 'PNG headers, file and folder names, PVFX manifests'}}})
+    if pack_id == NB3 and not cards:
+        raise ValueError('no NB3 item cards generated; existing cards left untouched')
     return cards
 
 
@@ -267,16 +296,33 @@ def main(argv=None) -> int:
     import build_collection_cards as builder
     import drop_contact_sheets
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('packs', nargs='*', default=sorted(PACKS), help='pack ids (default: every pack in PACKS)')
+    parser.add_argument('packs', nargs='*', help='pack ids (default: every installed pack in PACKS)')
     parser.add_argument('--root', type=Path, default=REPO / 'assets-local')
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args(argv)
     failed = 0
-    for pack_id in args.packs:
+    packs = args.packs or [pid for pid in sorted(PACKS) if (args.root / 'packs' / pid).exists()]
+    for pack_id in packs:
         pack = args.root / 'packs' / pack_id
-        collection = json.loads((pack / 'collection.card.json').read_text())
-        cards = build_cards(pack / collection['collection_info']['version'] / 'extracted', collection)
-        failures = builder.validate({f'{pack_id}::{i}': card for i, card in enumerate(cards)})
+        try:
+            collection = json.loads((pack / 'collection.card.json').read_text())
+            if collection['id'].rsplit('@', 1)[0].split(':', 1)[-1] != pack_id:
+                raise ValueError('collection does not belong to the requested pack')
+            if pack_id == NB3:
+                if collection.get('status') == 'rejected':
+                    raise ValueError('NB3 collection is rejected')
+                manifest = json.loads((pack / 'pack.json').read_text())
+                license_id = builder.license_row(manifest.get('license'), builder.load_table())['id']
+                builder.collection_card_safety.check_nb3_pack(pack, manifest, collection, license_id)
+            cards = builder.preserve_item_locks(pack, build_cards(pack / collection['collection_info']['version'] / 'extracted', collection))
+        except (OSError, ValueError, KeyError) as error:
+            failed += 1
+            print(f'{pack_id}: {error}; nothing written')
+            continue
+        documents = {f'{pack_id}::{i}': card for i, card in enumerate(cards)}
+        if pack_id == NB3:
+            documents[pack_id] = collection
+        failures = builder.validate(documents)
         if failures:
             failed += 1
             print(f'{pack_id}: {len(failures)} invalid cards, nothing written; first: {next(iter(failures.values()))[0]}')

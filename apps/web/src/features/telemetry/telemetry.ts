@@ -1,9 +1,10 @@
 import type { ClientEvent, CrashKind, PlayStep } from '@ogm/contracts/browser';
+import { apiUrl } from '../../lib/api/origin';
 
 // Operator telemetry: app opens, play heartbeats and crashes go to the API, where the host listener
 // tells the Executor within a minute. Nothing here may throw into the app.
 
-const ENDPOINT = '/api/v1/telemetry/client-events';
+const ENDPOINT = apiUrl('/api/v1/telemetry/client-events');
 const MAX_BATCH = 20;
 const MAX_BATCH_BYTES = 48 * 1024;
 const encoder = new TextEncoder();
@@ -103,7 +104,8 @@ export function flush(beacon = false): void {
 // False when the browser refused or has no beacon, so the batch goes by fetch instead of being lost.
 function sendBeacon(body: string): boolean {
   try {
-    return navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: 'application/json' })) ?? false;
+    // The endpoint parses JSON from the bounded body. A safelisted type avoids an unload-time CORS preflight.
+    return navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: 'text/plain' })) ?? false;
   } catch {
     return false;
   }

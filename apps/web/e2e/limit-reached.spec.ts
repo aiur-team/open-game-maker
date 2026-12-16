@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 // #2255: a request refused at zero Minerals shows the approved LimitReached sheet (prototypes/ogm-glass/
 // LimitReached.html) with the real reset time and the request kept, at phone portrait and phone landscape.
@@ -24,13 +25,13 @@ test('an edit-chat request refused at zero Minerals shows the Limit reached shee
   await expect(sheet).toContainText('Playing and editing by hand stay free.');
   await expect(sheet).toContainText('“Make the torches warmer” is saved');
   await page.waitForTimeout(700); /* the sheet's spring entrance */
-  await page.screenshot({ path: testInfo.outputPath('limit-reached-390x844.png') });
+  await artifactShot(page, { path: testInfo.outputPath('limit-reached-390x844.png') });
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: testInfo.outputPath('limit-reached-844x390.png') });
+  await artifactShot(page, { path: testInfo.outputPath('limit-reached-844x390.png') });
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: testInfo.outputPath('limit-reached-1180x820.png') });
+  await artifactShot(page, { path: testInfo.outputPath('limit-reached-1180x820.png') });
 
   await sheet.getByRole('button', { name: 'Remind me' }).click();
   await expect(sheet.getByRole('button', { name: 'Reminder set' })).toBeDisabled();

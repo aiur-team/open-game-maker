@@ -1,0 +1,362 @@
+--- review-all-build.py
++++ review-all-build.py
+@@ -820,4 +820,7 @@
+
+
++_PR_LOOK_SOURCES = {}
++
++
+ def render_cards(done):
+     """PC pack renders (2026-11-27): one card per pack-renders/<slug>/card.json, near the top, GIFs first and full width.
+@@ -825,4 +828,6 @@
+     out = []
+     titles = _j(f'{SCRATCH}/card-titles.json') or {}
++    play_links = _j(f'{SCRATCH}/play-links.json') or {}
++    _PR_LOOK_SOURCES.clear()
+     # c84 12-10 (Kevin: "you keep adding this card"): an answered or retired pr-look card is remembered by its tickets + title,
+     # so the same round under a renamed folder (new key) stays off the page. A new round needs a new title.
+@@ -837,8 +842,10 @@
+         if not isinstance(e, dict):
+             continue
+-        if prlook and not e.get('pr'):  # c129: a PR named only in 'link' (core#2578 start screens, PR 2592) still makes it a built screen, never a look round
+-            m_ = re.search(r'github\.com/[^/]+/[^/]+/pull/(\d+)', str(e.get('link') or ''))
++        if prlook and (not e.get('pr') or not e.get('repo')):
++            m_ = re.search(r'github\.com/([^/]+/[^/]+)/pull/(\d+)', str(e.get('link') or ''))
+             if m_:
+-                e['pr'] = int(m_.group(1))
++                e['pr'] = e.get('pr') or int(m_.group(2))
++                if not e.get('repo') and str(e['pr']) == m_.group(2):
++                    e['repo'] = m_.group(1)
+         # c119 (Kevin 12-11 ~6:50am PT: "close all asset cards from review, that was way too many to pick from. i mainly want
+         # updates from artists of existing packs i own + big bundle sales."): a pack-watch card shows only an update to an
+@@ -848,4 +855,6 @@
+         key = ('pr-look-' if prlook else 'pack-renders-') + ''.join(ch if ch.isalnum() or ch in '-_' else '-' for ch in slug)[:80]
+         key = (_j(f'{SCRATCH}/rekey.json') or {}).get(key, key)  # s34: re-card under a new key after an answered pick
++        if prlook and str(e.get('repo') or '').endswith('/open-games') and str(e.get('pr')).isdigit():
++            _PR_LOOK_SOURCES[key] = (e, play_links.get(key, ''))
+         tk = sorted({str(t) for t in (e['tickets'] if isinstance(e.get('tickets'), list) else []) + [e.get('ticket')] if t})
+         fp = '|'.join(tk) + '|' + str(e.get('title') or '').strip().lower() if prlook and tk and e.get('title') else ''
+@@ -878,5 +887,6 @@
+         if not prlook and ph:  # s39: phone-first
+             paths = [ph[0]] + [p for p in paths if p != ph[0]]
+-        if not paths and not (prlook and any(prlook_play(e).get(k) for k in ('play', 'play2'))):  # c134: or a preview_url Play (core#2483 scroll tilt)  # c106 (Kevin, card-every-round: "Play link if no media"): a round with a Play link is carded without media (og#1665 r2 was dropped)
++        play = prlook_play(e, play_links.get(key, '')) if prlook else {}
++        if not paths and not any(play.get(k) for k in ('play', 'play2')):
+             continue
+         omedia = {}  # s32: a media note 'A: ...' goes on the option labelled 'A ...'
+@@ -887,5 +897,5 @@
+         opts = e.get('options') if isinstance(e.get('options'), list) and e['options'] else (['Approve look', 'Needs changes'] if prlook else ['Like', 'Dislike', 'Use for Dusk Helm'])
+         out.append({'key': key, 'repo': 'core', 'ticket': 0, 'decision': '', 'title': str(titles.get(key) or e.get('title') or slug),
+-                    'at': mtime_iso(cj), 'mode': 'review', 'top': 2 if slug == 'bf-free-packs' else 1, 'big': 1, **(prlook_play(e) if prlook else {}), **({'shipped': 1} if e.get('shipped') else {}), **({'aliases': [str(a) for a in e['answers']]} if isinstance(e.get('answers'), list) else {}),  # c12: Command ids this card also answers (audit grep); s47: card.json shipped -> chip
++                    'at': mtime_iso(cj), 'mode': 'review', 'top': 2 if slug == 'bf-free-packs' else 1, 'big': 1, **play, **({'shipped': 1} if e.get('shipped') else {}), **({'aliases': [str(a) for a in e['answers']]} if isinstance(e.get('answers'), list) else {}),  # c12: Command ids this card also answers (audit grep); s47: card.json shipped -> chip
+
+                     'shared': labelled(media_list(paths), {'clips': [{'path': p, 'label': l} for p, l in labels.items()]}),
+@@ -906,8 +916,6 @@
+
+
+-def prlook_play(e):
+-    """s34 (Kevin via coordinator 11-27): a pr-look card plays the reviewed moment on prod, /g/<id>/play?scenario=.
+-    Until the PR is merged, prod lacks the change: the button says 'Play (live build)'; card.json preview_url adds
+-    'Play this round'. A scenario not declared on main would land on the title, so it is dropped then."""
++def prlook_play(e, override=''):
++    """Use current-release Play for game PRs and preserve app-flow links."""
+     from urllib.parse import parse_qs, quote
+     gid = ''
+@@ -918,4 +926,7 @@
+     except Exception:
+         pass
++    repo, pr = str(e.get('repo') or ''), e.get('pr')
++    if repo.endswith('/open-games') and str(pr).isdigit():
++        return game_pr_play(e, gid, APP_ORIGIN, _pv, pr_state, published_slices, override)
+     res = {}
+     if gid:
+@@ -924,5 +935,5 @@
+         sc = sc or str(e.get('play_scenario') or '')  # c95: or card.json play_scenario (og#1679 random floors)
+         url = APP_ORIGIN + '/g/' + gid + '/play' + ('?scenario=' + quote(sc, safe='/') if sc and sc in published_slices(gid) else '')
+-        merged = pr_merged(str(e.get('repo') or ''), e.get('pr')) and pr_published(str(e.get('repo') or ''), e.get('pr'), str(e.get('game') or ''))  # c114: merged is not live (og#1725 published its parent)
++        merged = pr_merged(repo, pr)
+         res = {'play': url, 'playtext': 'Play' if merged else 'Play (live build)'}
+     ap = _pv(e.get('play'))
+@@ -938,4 +949,15 @@
+
+
++def restore_cached_prlook(card):
++    source = _PR_LOOK_SOURCES.get(card['key'])
++    if not source and not (card.get('game_pr_play') or str(card.get('prref') or '').startswith('open-games#')):
++        return card
++    links = prlook_play(*source) if source else {'game_pr_play': True}
++    restored = {name: value for name, value in card.items()
++                if name not in ('play', 'playtext', 'play2', 'play2text', 'playnote')}
++    restored.update(links)
++    return restored
++
++
+ def pr_touches_code(repo, pr):
+     """c114: True when the PR changes any games/<slug>/src or app/package source file (a built screen); cached per PR, and
+@@ -957,39 +979,164 @@
+
+
+-def pr_published(repo, pr, slug):
+-    """c114: True when the game's last successful publish (~/.local/state/ogm/publishes.ndjson) built a commit that contains
+-    the PR's merge commit. Core PRs and unknowns count as published (app deploys are judged elsewhere)."""
+-    if 'open-games' not in repo or not slug:
+-        return True
++_PR_STATES = {}
++
++
++def pr_state(repo, pr, fresh=False):
++    if not repo or not pr:
++        return None
++    key = f'{repo}#{pr}'
++    if key in _PR_STATES:
++        return _PR_STATES[key]
++    path = f'{SCRATCH}/pr-merged-cache.json'
++    cache = _j(path) or {}
++    entry = cache.get(key, {})
++    if entry.get('merged'):
++        return 'MERGED'
++    if not fresh and time.time() - entry.get('t', 0) < 600:
++        return entry.get('state')
++    state = None
+     try:
+-        mc = subprocess.run(['gh', 'pr', 'view', str(pr), '-R', repo, '--json', 'mergeCommit', '-q', '.mergeCommit.oid'], capture_output=True, text=True, timeout=30).stdout.strip()
+-        last = [json.loads(l) for l in open(os.path.expanduser('~/.local/state/ogm/publishes.ndjson')) if f'"slug": "{slug}"' in l]
+-        sha = next((x['sha'] for x in reversed(last) if x.get('exit') == 0 and x.get('sha')), '')
+-        if not mc or not sha:
+-            return not mc
+-        og = os.path.expanduser('~/games/open-games')
+-        if subprocess.run(['git', '-C', og, 'cat-file', '-e', sha], capture_output=True).returncode or subprocess.run(['git', '-C', og, 'cat-file', '-e', mc], capture_output=True).returncode:
+-            subprocess.run(['git', '-C', og, 'fetch', '-q', 'origin', '+main:refs/remotes/relay-pub/main'], capture_output=True, timeout=120)
+-        return subprocess.run(['git', '-C', og, 'merge-base', '--is-ancestor', mc, sha], capture_output=True).returncode == 0
+-    except Exception:
+-        return True
++        result = subprocess.run(['gh', 'pr', 'view', str(pr), '-R', repo, '--json', 'state', '-q', '.state'],
++                                capture_output=True, text=True, timeout=30, check=True)
++        if result.stdout.strip() in ('OPEN', 'MERGED', 'CLOSED'):
++            state = result.stdout.strip()
++            cache[key] = {'state': state, 'merged': state == 'MERGED', 't': time.time()}
++            json.dump(cache, open(path, 'w'))
++    except (OSError, subprocess.SubprocessError):
++        pass
++    _PR_STATES[key] = state
++    return state
+
+
+ def pr_merged(repo, pr):
+-    cache = _j(f'{SCRATCH}/pr-merged-cache.json') or {}
+-    k = f'{repo}#{pr}'
+-    if not repo or not pr:
++    return pr_state(repo, pr) == 'MERGED'
++
++
++def check_published_release(game_id, repo, pr):
++    """Return the release commit, confirmed pending publication, or an unchecked result."""
++    import sqlite3
++    from contextlib import closing
++
++    database = os.path.expanduser('~/.local/share/ogm/data/ogm.sqlite3')
++    query = """
++        SELECT b.git_sha FROM games g
++        JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id
++        JOIN builds b ON b.id = r.build_id AND b.game_id = g.id
++        JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = b.id
++        WHERE g.id = ? AND g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
++          AND NOT EXISTS (
++            SELECT 1 FROM app_meta m WHERE m.key = 'game-release-check:' || b.id AND m.value = 'failed'
++          )
++    """
++    try:
++        with closing(sqlite3.connect(f'file:{database}?mode=ro', uri=True)) as db:
++            row = db.execute(query, (game_id,)).fetchone()
++        if not row or not re.fullmatch(r'[0-9a-f]{40}', row[0] or ''):
++            return 'unchecked', None
++        sha = row[0]
++        merge = subprocess.run(
++            ['gh', 'pr', 'view', str(pr), '-R', repo, '--json', 'mergeCommit', '-q', '.mergeCommit.oid'],
++            capture_output=True, text=True, timeout=30, check=True,
++        ).stdout.strip()
++        if not re.fullmatch(r'[0-9a-f]{40}', merge):
++            return 'unchecked', None
++        git = ['git', '-C', os.path.expanduser('~/games/open-games')]
++        if any(subprocess.run(git + ['cat-file', '-e', commit], capture_output=True, timeout=30).returncode
++               for commit in (sha, merge)):
++            subprocess.run(git + ['fetch', '-q', 'origin', '+main:refs/remotes/relay-pub/main'],
++                           capture_output=True, timeout=120)
++        ancestor = subprocess.run(git + ['merge-base', '--is-ancestor', merge, sha],
++                                  capture_output=True, timeout=30).returncode
++        if ancestor == 0:
++            return 'published', sha
++        if ancestor == 1:
++            return 'pending', None
++    except (OSError, sqlite3.Error, subprocess.SubprocessError):
++        pass
++    return 'unchecked', None
++
++
++def scenario_in(value):
++    from urllib.parse import parse_qs, urlsplit
++
++    try:
++        return (parse_qs(urlsplit(value).query).get('scenario') or [''])[0]
++    except ValueError:
++        return ''
++
++
++def draft_game_play(card, game_id, origin, links, scenario, state):
++    """Prefer a ticket workspace preview and retain scoped pins only for an open PR."""
++    from urllib.parse import parse_qs, quote, urlsplit
++
++    slug = str(card.get('game') or '')
++    ticket = str(card.get('ticket') or '')
++    game_path = f'/g/{quote(game_id, safe="")}'
++    slug_path = f'/play/{quote(slug, safe="")}'
++    pinned = ''
++    for link in links:
++        if not link.startswith(f'{origin}/'):
++            continue
++        try:
++            url = urlsplit(link)
++        except ValueError:
++            continue
++        query = parse_qs(url.query, keep_blank_values=True)
++        if (slug and ticket.isdigit() and url.path == f'/live/{quote(slug, safe="")}/{ticket}'
++                and 'build' not in query and scenario and query.get('scenario') == [scenario]):
++            return link
++        if (not pinned and state == 'OPEN' and game_id and scenario and query.get('scenario') == [scenario]
++                and url.path.rstrip('/') in (game_path, f'{game_path}/play', slug_path)
++                and len(query.get('build', [])) == 1 and query['build'][0].strip()):
++            pinned = link
++    return pinned
++
++
++def game_pr_play(card, game_id, origin, preview_url, pr_state, published_slices, override=''):
++    """Use the reviewed scenario on the current release or a verified draft link."""
++    from urllib.parse import quote
++
++    repo, pr = str(card.get('repo') or ''), card.get('pr')
++    play, play_url, preview, override = (
++        preview_url(value) for value in (card.get('play'), card.get('playUrl'), card.get('preview_url'), override)
++    )
++    scenario = (scenario_in(play) or scenario_in(play_url)
++                or str(card.get('scenario') or card.get('play_scenario') or '')
++                or scenario_in(preview) or scenario_in(override))
++    result = {'game_pr_play': True}
++    # An OPEN cache entry from an earlier relay build cannot authorize a pin after a merge.
++    state = pr_state(repo, pr, fresh=True) if game_id else None
++    if state == 'MERGED':
++        publication, sha = check_published_release(game_id, repo, pr)
++        if publication == 'published' and scenario and scenario in published_slices(game_id, sha):
++            result.update(play=f'{origin}/g/{quote(game_id, safe="")}/play?scenario={quote(scenario, safe="/")}',
++                          playtext='Play')
++        if publication != 'pending':
++            return result
++    elif state != 'OPEN':
++        return result
++    draft = draft_game_play(card, game_id, origin, (preview, play, play_url, override), scenario, state)
++    if draft:
++        result.update(play=draft, playtext='Play this round')
++    return result
++
++
++def is_game_play_link(value, origin, preview_url):
++    """Distinguish alternate game Play links from evidence and app navigation."""
++    from urllib.parse import parse_qs, urlsplit
++
++    value = preview_url(value)
++    if not value.startswith(f'{origin}/'):
+         return False
+-    if cache.get(k, {}).get('merged') or time.time() - cache.get(k, {}).get('t', 0) < 600:
+-        return bool(cache.get(k, {}).get('merged'))
+     try:
+-        r = subprocess.run(['gh', 'pr', 'view', str(pr), '-R', repo, '--json', 'state', '-q', '.state'], capture_output=True, text=True, timeout=30)
+-        st = r.stdout.strip()
+-    except Exception:
+-        st = ''
+-    if st:
+-        cache[k] = {'merged': st == 'MERGED', 't': time.time()}
+-        json.dump(cache, open(f'{SCRATCH}/pr-merged-cache.json', 'w'))
+-    return st == 'MERGED'
++        url = urlsplit(value)
++    except ValueError:
++        return False
++    query = parse_qs(url.query, keep_blank_values=True)
++    return url.path.startswith(('/live/', '/play/')) or (
++        url.path.startswith('/g/') and (
++            url.path.rstrip('/').endswith('/play') or 'build' in query or 'scenario' in query
++        )
++    )
+
+
+@@ -1071,12 +1218,13 @@
+
+
+-def published_slices(gid):
+-    """Slice names declared in the game's src/scenarios.ts on Open-Games main (what publishes), else empty:
+-    a Play link to an undeclared slice lands on the title (main 2026-11-23)."""
+-    if gid not in _SLICES:
+-        if not _SLICES:  # s77: inv/main went stale (04:54Z) and dropped torch-sound; refresh once per build
++def published_slices(gid, revision=None):
++    """Read declared scenarios at the supplied release commit, or main for legacy cards."""
++    key = (gid, revision)
++    if key not in _SLICES:
++        if revision is None and not any(ref is None for _, ref in _SLICES):  # s77: inv/main went stale (04:54Z) and dropped torch-sound; refresh once per build
+             try: subprocess.run(['git', '-C', os.path.expanduser('~/games/open-games'), 'fetch', '-q', 'origin', '+main:refs/remotes/inv/main'], capture_output=True, timeout=60)
+             except Exception: pass
+         names = set()
++        ref = revision or 'refs/remotes/inv/main'
+         try:
+             import sqlite3
+@@ -1085,5 +1233,5 @@
+             if row:
+                 r = subprocess.run(['git', '-C', os.path.expanduser('~/games/open-games'), 'show',
+-                                    f'refs/remotes/inv/main:games/{row[0]}/src/scenarios.ts'], capture_output=True, text=True, timeout=30)
++                                    f'{ref}:games/{row[0]}/src/scenarios.ts'], capture_output=True, text=True, timeout=30)
+                 m = re.search(r'sliceFixtures\s*=\s*\{(.*?)\}', r.stdout, re.S)
+                 if m:
+@@ -1091,5 +1239,5 @@
+                 # s74: Blobs declares its scenarios in src/features/declared-scenarios.ts (DECLARED_SCENARIOS)
+                 r3 = subprocess.run(['git', '-C', os.path.expanduser('~/games/open-games'), 'show',
+-                                     f'refs/remotes/inv/main:games/{row[0]}/src/features/declared-scenarios.ts'], capture_output=True, text=True, timeout=30)
++                                     f'{ref}:games/{row[0]}/src/features/declared-scenarios.ts'], capture_output=True, text=True, timeout=30)
+                 m3 = re.search(r'DECLARED_SCENARIOS[^=]*=\s*\{(.*?)\};', r3.stdout, re.S)
+                 if m3:
+@@ -1098,5 +1246,5 @@
+                 # s80: RestoreBound declares 'export const scenarios = {' in src/game.ts (mash-battle, wait-battle)
+                 r4 = subprocess.run(['git', '-C', os.path.expanduser('~/games/open-games'), 'show',
+-                                     f'refs/remotes/inv/main:games/{row[0]}/src/game.ts'], capture_output=True, text=True, timeout=30)
++                                     f'{ref}:games/{row[0]}/src/game.ts'], capture_output=True, text=True, timeout=30)
+                 m4 = re.search(r'export const scenarios\s*=\s*\{(.*?)\n\};', r4.stdout, re.S)
+                 if m4:
+@@ -1104,5 +1252,5 @@
+                 # s73: games that declare slices in gm.manifest.json 'scenarios' (goblin-cellar) have no scenarios.ts
+                 r2 = subprocess.run(['git', '-C', os.path.expanduser('~/games/open-games'), 'show',
+-                                     f'refs/remotes/inv/main:games/{row[0]}/gm.manifest.json'], capture_output=True, text=True, timeout=30)
++                                     f'{ref}:games/{row[0]}/gm.manifest.json'], capture_output=True, text=True, timeout=30)
+                 try:
+                     names |= {str(x) for x in (json.loads(r2.stdout or '{}').get('scenarios') or []) if isinstance(x, str)}
+@@ -1111,6 +1259,6 @@
+         except Exception:
+             pass
+-        _SLICES[gid] = names
+-    return _SLICES[gid]
++        _SLICES[key] = names
++    return _SLICES[key]
+
+
+@@ -1865,5 +2013,5 @@
+         if k in have or k not in cc or any(c['ticket'] == cc[k]['ticket'] and (c['title'] == cc[k]['title'] or c['key'].startswith('dec_') and _ms(c['at']) > d.get('at', 0)) for c in cards): continue  # re-raised or a follow-up question: the new card replaces it
+         if re.match(r'(needs|change)', str(d.get('label', '')), re.I) and not (d.get('note') or '').strip() and time.time() * 1000 - d.get('at', 0) < 86400000:
+-            cards.append(cc[k])
++            cards.append(restore_cached_prlook(cc[k]))
+     keep = []
+     for c in cards:
+@@ -1955,4 +2103,9 @@
+         if c['key'] in _cl: c['links'] = (c.get('links') or []) + [l for l in _cl[c['key']] if str(l.get('url', '')).startswith('https://')]
+     for c in cards:
++        if c.pop('game_pr_play', False):
++            if is_game_play_link(c.get('link'), APP_ORIGIN, _pv):
++                c.pop('link', None)
++            c['links'] = [link for link in c.get('links', []) if not is_game_play_link(link.get('url'), APP_ORIGIN, _pv)]
++            continue
+         if c.get('play'): pass
+         elif play_link(c): c['play'] = play_link(c)

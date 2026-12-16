@@ -1,7 +1,8 @@
 import type { GameManifest } from '@ogm/contracts/game';
-import { HOST_BUTTONS, type HostBinding, type HostButton } from '@ogm/contracts/input';
+import { HOST_BUTTONS, type ActionValue, type HostBinding, type HostButton } from '@ogm/contracts/input';
 
-export type GamepadMapping = Record<string, HostBinding>;
+export type GamepadBinding = HostBinding | 'shoulders';
+export type GamepadMapping = Record<string, GamepadBinding>;
 export type ActionKinds = GameManifest['inputs']['actions'];
 export const DEFAULT_GAMEPAD_BUTTONS = ['south', 'west', 'east', 'north', 'l1', 'r1', 'l2', 'r2', 'select'] as const;
 
@@ -12,9 +13,9 @@ export const DPAD_DIRECTIONS: readonly HostButton[] = Object.values(DPAD_BUTTONS
 export const FACE_DIRECTIONS = Object.values(FACE_BUTTONS);
 
 // Track each physical axis so a horizontal-only binding can recover independently.
-export const STICK_AXES = { leftStick: 0, leftStickY: 1, rightStick: 2, rightStickY: 3 } as const;
+export const STICK_AXES = { leftStickX: 0, leftStickY: 1, rightStickX: 2, rightStickY: 3 } as const;
 export type StickAxis = keyof typeof STICK_AXES;
-export type PhysicalBinding = HostButton | StickAxis;
+export type PhysicalBinding = HostButton | StickAxis | 'leftStick' | 'rightStick';
 export const PHYSICAL_BINDINGS: PhysicalBinding[] = [...(Object.keys(STICK_AXES) as StickAxis[]), ...HOST_BUTTONS];
 
 export function normalizeDiagonal({ x, y }: { x: number; y: number }): { x: number; y: number } {
@@ -44,4 +45,25 @@ export function defaultGamepadMapping(actions: ActionKinds, explicit?: GamepadMa
     }
   }
   return mapping;
+}
+
+export function active(value: ActionValue): boolean {
+  return typeof value === 'boolean' ? value : typeof value === 'number' ? value !== 0 : value.x !== 0 || value.y !== 0;
+}
+
+export function deadZone(value: number): number {
+  return Math.abs(value) < 0.15 ? 0 : value;
+}
+
+export function sameActions(left: Record<string, ActionValue>, right: Record<string, ActionValue>): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+export function neutralActions(actions: Record<string, ActionValue>): Record<string, ActionValue> {
+  return Object.fromEntries(
+    Object.entries(actions).map(([action, value]) => [
+      action,
+      typeof value === 'boolean' ? false : typeof value === 'number' ? 0 : { x: 0, y: 0 },
+    ]),
+  );
 }

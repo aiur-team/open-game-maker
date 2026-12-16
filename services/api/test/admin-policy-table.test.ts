@@ -24,6 +24,7 @@ function allowTester(deps: Awaited<ReturnType<typeof seededApp>>['deps']) {
 }
 
 const ok = (status: number, other = 200) => ({ owner: status, admin: status, member: 403, otherAdmin: other });
+const missingImport = 'imp_60df2d99-605f-486f-911f-26e467739511';
 const ROUTES: Row[] = [
   { method: 'GET', path: '/invites', expect: ok(200) },
   { method: 'DELETE', path: `/invites/${X.invite}`, expect: ok(204, 204) },
@@ -49,6 +50,9 @@ const ROUTES: Row[] = [
     },
     expect: ok(201, 201),
   },
+  { method: 'POST', path: '/game-imports', expect: ok(422, 422) },
+  { method: 'GET', path: `/game-imports/${missingImport}`, expect: ok(404, 404) },
+  { method: 'POST', path: `/game-imports/${missingImport}/cancel`, expect: ok(404, 404) },
   // Admin > Games lists every game to a platform admin, so its row actions reach X's game too.
   { method: 'POST', path: `/games/${X.game}/delist`, expect: ok(200, 200) },
   { method: 'POST', path: `/games/${X.game}/relist`, expect: ok(200, 200) },
@@ -133,6 +137,7 @@ describe('admin policy table', () => {
       path
         .split('?')[0]
         .replace(/\/users\/[^/]+/, '/users/:email')
+        .replace(`/game-imports/${missingImport}`, '/game-imports/:id')
         .replace(/\/(u|g|i|m)-[a-z0-9]+/g, (_, kind: string) => `/${PARAM[kind]}`);
     expect(new Set(ROUTES.map((row) => `${row.method} ${template(row.path)}`))).toEqual(new Set(mounted));
   });

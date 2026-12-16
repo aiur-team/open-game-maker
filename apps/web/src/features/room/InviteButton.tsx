@@ -1,19 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
-import { PROTOCOL_VERSION, type AuthorityMode, type RoomPin } from '@ogm/contracts/browser';
+import type { AuthorityMode } from '@ogm/contracts/browser';
 
-import { api } from '../../lib/api/client';
 import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { pushToast } from '../../lib/notify/slice';
 import { shareInvite } from './share';
-
-export type CreatedRoom = {
-  roomId: string;
-  grant: string;
-  pin: RoomPin;
-  roomsUrl: string;
-};
+import { isRoomInviteHandoff } from './invite-scope';
+import { prepareRoomInvite, type PendingRoomInvite, type RoomCreated, type RoomInvite } from './invite-attempt';
+export type { CreatedRoom, PendingRoomInvite } from './invite-attempt';
 
 type InviteButtonProps = {
   branchId: string;
@@ -21,12 +16,12 @@ type InviteButtonProps = {
   gameId: string;
   maxPlayers?: number;
   authorityMode?: AuthorityMode;
-  onRoomCreated?: (room: CreatedRoom) => void;
+  onRoomCreated?: RoomCreated;
+  identityScope?: string;
+  pendingRoom?: RefObject<PendingRoomInvite | undefined>;
   roomId?: string;
   initialPhase?: 'editing' | 'playing';
 };
-
-type RoomInvite = { url: string; code: string };
 
 export function InviteButton({
   branchId,
@@ -35,14 +30,35 @@ export function InviteButton({
   maxPlayers = 4,
   authorityMode,
   onRoomCreated,
+  identityScope,
+  pendingRoom,
   roomId,
   initialPhase = 'playing',
 }: InviteButtonProps) {
   const activeRef = useRef(true);
   const previousRoom = useRef(roomId);
-  const [busy, setBusy] = useState(false);
+  const localPendingRoom = useRef<PendingRoomInvite | undefined>(undefined);
+  const pending = pendingRoom ?? localPendingRoom;
+  const scope = identityScope
+    ? JSON.stringify([identityScope, gameId, branchId, buildId, maxPlayers, authorityMode, initialPhase, roomId])
+    : undefined;
+  const token = useMemo(() => (scope === undefined ? undefined : { scope }), [scope]);
+  const activeToken = useRef<typeof token>(undefined);
+  const [busyToken, setBusyToken] = useState<typeof token>(undefined);
+  const busy = token !== undefined && busyToken === token;
   const [confirmation, setConfirmation] = useState<string>();
-  const [invitation, setInvitation] = useState<RoomInvite>();
+  const [storedInvitation, setInvitation] = useState<{ scope: string; invitation: RoomInvite }>();
+  const invitation = storedInvitation && storedInvitation.scope === scope ? storedInvitation.invitation : undefined;
+  useLayoutEffect(() => {
+    activeToken.current = token;
+    if (isRoomInviteHandoff(pending.current, identityScope) && pending.current?.invitation && scope) {
+      setInvitation({ scope, invitation: pending.current.invitation });
+      pending.current = undefined;
+    } else if (pending.current?.scope !== scope) pending.current = undefined;
+    return () => {
+      if (activeToken.current === token) activeToken.current = undefined;
+    };
+  }, [identityScope, pending, scope, token]);
 
   useEffect(() => {
     if (previousRoom.current !== undefined && previousRoom.current !== roomId) setInvitation(undefined);
@@ -56,36 +72,29 @@ export function InviteButton({
   }, []);
 
   const invite = async () => {
-    if (busy) return;
-    setBusy(true);
+    if (busy || !token || activeToken.current !== token) return;
+    setBusyToken(token);
     setConfirmation(undefined);
+    const isCurrent = () => activeToken.current === token;
     try {
-      const created =
-        roomId === undefined
-          ? await api<CreatedRoom>(`/games/${encodeURIComponent(gameId)}/rooms`, {
-              method: 'POST',
-              json: {
-                branchId,
-                buildId,
-                maxPlayers,
-                protocol: PROTOCOL_VERSION,
-                initialPhase,
-                ...(authorityMode ? { mode: authorityMode } : {}),
-              },
-            })
-          : undefined;
-      const id = created?.roomId ?? roomId!;
-      const result = await api<RoomInvite>(`/rooms/${encodeURIComponent(id)}/invites`, {
-        method: 'POST',
-        json: {},
+      const result = await prepareRoomInvite({
+        gameId,
+        branchId,
+        buildId,
+        maxPlayers,
+        authorityMode,
+        initialPhase,
+        roomId,
+        scope: token.scope,
+        pending,
+        isCurrent,
+        onRoomCreated,
       });
-      if (!activeRef.current) return;
-      if (created) onRoomCreated?.(created);
-      setInvitation(result);
+      if (result && isCurrent()) setInvitation({ scope: token.scope, invitation: result });
     } catch {
-      if (activeRef.current) pushToast('Could not share invite');
+      if (isCurrent()) pushToast('Could not share invite');
     } finally {
-      if (activeRef.current) setBusy(false);
+      if (activeRef.current) setBusyToken((current) => (current === token ? undefined : current));
     }
   };
 
@@ -102,7 +111,7 @@ export function InviteButton({
 
   return (
     <span className="room-invite-control">
-      <GlassOrb className="room-invite" aria-label="Invite" disabled={busy} onClick={invite}>
+      <GlassOrb className="room-invite" aria-label="Invite" disabled={busy || !token} onClick={invite}>
         <Icon name="link" />
       </GlassOrb>
       {invitation ? (

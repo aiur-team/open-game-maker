@@ -1,6 +1,6 @@
 import type { Context, Hono } from 'hono';
 
-import type { AuthorizationRequest } from './authorization-check.js';
+import type { AuthorizationRequest, AuthorizationResult } from './authorization-check.js';
 import { artifactBlobIndex, blobPath, buildDir, isComplete, lookupBuildFile } from './layout.js';
 
 const FILE =
@@ -11,6 +11,7 @@ type Check = (
   context: Context,
   request: AuthorizationRequest,
   fresh: boolean,
+  onAllowed: (result: AuthorizationResult) => void,
 ) => Promise<'allowed' | 'denied' | 'unavailable'>;
 type Failure = (context: Context, result: 'denied' | 'unavailable') => Response;
 type ServeFile = (context: Context, file: string, headers: Record<string, string>) => Promise<Response>;
@@ -44,7 +45,10 @@ export function mountCardMedia(app: Hono, root: string, check: Check, failure: F
       return context.text('Not Found', 404);
     }
     // Never a reused answer: signing out or losing access closes the URL at once.
-    const result = await check(context, { gameId, buildId, media: token, file: name }, true);
+    let selectedCardBlob = false;
+    const result = await check(context, { gameId, buildId, media: token, file: name }, true, (decision) => {
+      selectedCardBlob = decision.selectedCardBlob === true;
+    });
     if (result !== 'allowed') return failure(context, result);
     if (!(await isComplete(directory))) return context.text('Not Found', 404);
     const lookup = await lookupBuildFile(directory, name).catch(() => undefined);
@@ -52,7 +56,8 @@ export function mountCardMedia(app: Hono, root: string, check: Check, failure: F
     let file = 'path' in lookup ? lookup.path : null;
     if (file === null && name.startsWith('a/')) {
       const blob = name.slice(2);
-      if ((await artifactBlobIndex(directory, gameId, buildId)).names.has(blob)) file = blobPath(root, blob);
+      if (selectedCardBlob || (await artifactBlobIndex(directory, gameId, buildId)).names.has(blob))
+        file = blobPath(root, blob);
     }
     return file === null
       ? context.text('Not Found', 404)

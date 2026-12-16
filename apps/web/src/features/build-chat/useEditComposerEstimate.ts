@@ -8,7 +8,7 @@ import { EDIT_JOB_COMPLEXITY } from './edit';
 const ESTIMATE_MAX_AGE_MS = 30_000;
 const estimateNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
-function estimateQuote(estimate: MemberEstimate): ComposerCostQuote | undefined {
+export function estimateQuote(estimate: MemberEstimate): ComposerCostQuote | undefined {
   const { allowance, rangeUnits } = estimate;
   if (!allowance) return;
   const { rangePercent, overBalance, remainingPercent } = allowance;

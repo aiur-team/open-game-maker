@@ -1,0 +1,106 @@
+import { Icon } from '../../../../components/Icon';
+import {
+  GlassActivityBanner,
+  GlassCover,
+  GlassMenuItem,
+  GlassPane,
+  GlassScrollParallax,
+  GlassStatus,
+  GlassTag,
+} from '../../../../components/glass';
+import { EMPTY_STATE_ENTRY, WORK_CARD_ENTRY } from '../canvas-catalogue';
+import { lib, Row, type Collection } from './shared';
+
+export const CARDS_COLLECTION: Collection = {
+  id: 'cards',
+  title: 'Cards and panels',
+  rule: 'Every surface that groups content is a GlassPane; a picture card is a GlassCover. Never a div with its own blur and border.',
+  entries: [
+    {
+      id: 'glass-pane',
+      name: 'GlassPane',
+      status: 'preferred',
+      rule: 'Cards, groups and floating panels. Use the card surface for content, strong for floating panels, and tint for a state.',
+      importLine: lib('GlassPane'),
+      exports: ['GlassPane'],
+      material: 'glass',
+      demo: () => (
+        <Row>
+          <GlassPane className="ui-demo-card">Pane</GlassPane>
+          <GlassPane surface="card" className="ui-demo-card">
+            Card
+          </GlassPane>
+          <GlassPane surface="well" className="ui-demo-card">
+            Well{' '}
+            <GlassStatus size="sm" tone="wait">
+              3
+            </GlassStatus>
+          </GlassPane>
+          <GlassPane strong className="ui-demo-card">
+            Strong
+          </GlassPane>
+          <GlassPane tint="go" className="ui-demo-card">
+            Tint
+          </GlassPane>
+        </Row>
+      ),
+    },
+    WORK_CARD_ENTRY,
+    {
+      id: 'glass-menu-card',
+      name: 'GlassMenuItem as card',
+      status: 'use',
+      rule: 'A card that opens a ticket. Pass a still when available, and use the attention rim for work that needs you.',
+      importLine: lib('GlassMenuItem'),
+      exports: [],
+      material: 'glass',
+      demo: () => <GlassMenuItem card={{ emphasis: 'attention' }}>Dusk and torch</GlassMenuItem>,
+    },
+    {
+      id: 'glass-cover',
+      name: 'GlassCover',
+      status: 'preferred',
+      rule: 'A game or asset shown by its picture, wide or phone aspect. Pass logo or logoInArt to show its title as artwork.',
+      importLine: lib('GlassCover'),
+      exports: ['GlassCover'],
+      material: 'flat',
+      demo: () => (
+        <div className="ui-demo-cover">
+          <GlassCover
+            title="Open Game Maker"
+            image="/proto/art/goblin-play.webp"
+            logo="/brand/logo.webp"
+            badges={<GlassTag>New</GlassTag>}
+          />
+        </div>
+      ),
+    },
+    EMPTY_STATE_ENTRY,
+    {
+      id: 'glass-scroll-parallax',
+      name: 'GlassScrollParallax',
+      status: 'use',
+      rule: 'Opt-in viewport motion for a card and its art; respects reduced motion.',
+      importLine: lib('GlassScrollParallax'),
+      exports: ['GlassScrollParallax'],
+      material: 'flat',
+      demo: () => (
+        <GlassScrollParallax className="ui-demo-cover">
+          <GlassCover data-parallax-card title="Goblin Cellar" image="/proto/art/goblin-play.webp" />
+        </GlassScrollParallax>
+      ),
+    },
+    {
+      id: 'glass-activity-banner',
+      name: 'GlassActivityBanner',
+      status: 'use',
+      rule: 'One line of live work that opens its detail (build running).',
+      importLine: lib('GlassActivityBanner'),
+      exports: ['GlassActivityBanner'],
+      material: 'glass',
+      demo: () => (
+        <GlassActivityBanner endIcon={<Icon name="caretRight" />}>Building Goblin Cellar</GlassActivityBanner>
+      ),
+    },
+  ],
+};

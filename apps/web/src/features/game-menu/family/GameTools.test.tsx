@@ -30,6 +30,10 @@ vi.mock('../../worker-builds/usePastTickets', () => ({
   }),
 }));
 vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
+vi.mock('../../../routes/admin/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../routes/admin/api')>()),
+  useAdminMe: () => ({ attested: true, data: { user: { id: 'owner' }, capability: 'creator', platformRole: 'none' } }),
+}));
 
 afterEach(() => {
   cleanup();
@@ -50,22 +54,48 @@ const releases = [1, 2].map((n) => ({
   publishedAt: '2026-12-01T00:00:00Z',
   changelog: { summary: `Change ${n}`, items: [] },
 }));
-const allVariants = {
+const allForks = {
   forkedFrom: { id: 'g0', title: 'Blobs VS Blocks' },
   forkReleaseId: 'r2',
   canOffer: false,
+  canManageForks: true,
+  history: [{ id: 'r2', version: '2', live: true }],
   offers: [] as object[],
-  variants: [
-    { id: 'g2', title: 'Blobs Zen', creatorName: 'Ada', published: true },
-    { id: 'g3', title: 'Blobs Night', creatorName: 'Owner', published: false },
+  forks: [
+    {
+      id: 'g2',
+      title: 'Blobs Zen',
+      creatorName: 'Ada',
+      published: true,
+      canPlay: true,
+      baseReleaseId: 'r2',
+      baseVersion: '2',
+      versionsAhead: 1,
+      features: [],
+      status: 'open',
+      mergedIntoReleaseId: null,
+    },
+    {
+      id: 'g3',
+      title: 'Blobs Night',
+      creatorName: 'Owner',
+      published: false,
+      canPlay: true,
+      baseReleaseId: 'r2',
+      baseVersion: '2',
+      versionsAhead: null,
+      features: [],
+      status: 'open',
+      mergedIntoReleaseId: null,
+    },
   ],
 };
-let variants_: object = allVariants;
+let forks_: object = allForks;
 let forkStatus = 201;
 let branches_: object[] = [{ id: 'main', name: 'main', status: 'active', version: '3', latestBuildId: null }];
 
 beforeEach(() => {
-  variants_ = allVariants;
+  forks_ = allForks;
   forkStatus = 201;
   branches_ = [{ id: 'main', name: 'main', status: 'active', version: '3', latestBuildId: null }];
 });
@@ -78,29 +108,42 @@ function renderCog(game: Partial<ToolGame> = {}) {
         JSON.stringify(
           init?.method === 'PUT'
             ? {}
-            : url.endsWith('/take')
-              ? { offer: {}, plan: { id: 'merge1', targetBranchId: 'b7' } }
-              : url.endsWith('/offers') || url.endsWith('/decline')
-                ? {}
-                : url.endsWith('/fork')
-                  ? forkStatus === 201
-                    ? { game: { id: 'g9' } }
-                    : { rights: [{ asset: 'pack/hero.png' }] }
-                  : url.endsWith('/variants')
-                    ? variants_
-                    : url.includes('/access')
-                      ? { users }
-                      : url.endsWith('/branches')
-                        ? { branches: branches_ }
-                        : url.endsWith('/builds')
-                          ? { builds: [] }
-                          : url.endsWith('/releases')
-                            ? { releases }
-                            : game_,
+            : url.endsWith('/budget/estimate')
+              ? {
+                  sizeClass: 'small',
+                  rangeUnits: [2, 4],
+                  confidence: 'low',
+                  fits: true,
+                  allowance: { rangePercent: [2, 4], remainingPercent: 40, overBalance: false },
+                }
+              : url.endsWith('/take')
+                ? { offer: {}, plan: { id: 'merge1', targetBranchId: 'b7' } }
+                : url.endsWith('/offers') || url.endsWith('/decline')
+                  ? {}
+                  : url.endsWith('/fork')
+                    ? forkStatus === 201
+                      ? { game: { id: 'g9' } }
+                      : { rights: [{ asset: 'pack/hero.png' }] }
+                    : url.endsWith('/forks')
+                      ? forks_
+                      : url.includes('/access')
+                        ? { users }
+                        : url.endsWith('/branches')
+                          ? { branches: branches_ }
+                          : url.endsWith('/builds')
+                            ? { builds: [] }
+                            : url.endsWith('/releases')
+                              ? { releases }
+                              : game_,
         ),
         {
           status: url.endsWith('/fork') ? forkStatus : 200,
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'content-type': 'application/json',
+            'x-ogm-user-id': 'owner',
+            'x-ogm-capability': 'creator',
+            'x-ogm-platform-role': 'none',
+          },
         },
       ),
   );
@@ -154,9 +197,17 @@ it('explains the agent-edit limit on the version edit link', async () => {
 
 // Core #2423: tiles, rows, folds, segmented choices, orbs and status pills come from the UI library.
 it('builds every tool from the UI library', async () => {
-  variants_ = {
-    ...allVariants,
-    offers: [{ id: 'offer1', title: 'Chain', from: { id: 'g2', title: 'Blobs Zen' }, creatorName: 'Ada' }],
+  forks_ = {
+    ...allForks,
+    offers: [
+      {
+        id: 'offer1',
+        title: 'Chain',
+        from: { id: 'g2', title: 'Blobs Zen' },
+        creatorName: 'Ada',
+        estimateSummary: 'Add chain sounds',
+      },
+    ],
   };
   renderCog();
   const container = document.body;
@@ -177,9 +228,12 @@ it('builds every tool from the UI library', async () => {
   expect(screen.getByRole('button', { name: /^New version/ })).toHaveClass('ogm-glass-menu-item');
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
-  expect(await screen.findByRole('button', { name: 'Decline Chain' })).toHaveClass('ogm-glass-orb');
-  expect(screen.getByRole('button', { name: /^Make my own version/ })).toHaveClass('ogm-glass-menu-item');
+  fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
+  expect(screen.getByRole('button', { name: 'Back to game' })).toHaveFocus();
+  fireEvent.click(await screen.findByRole('button', { name: /Blobs Zen/ }));
+  expect(screen.getByRole('button', { name: 'Decline Chain' })).toHaveClass('ogm-glass-orb');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to forks' }));
+  expect(screen.getByRole('button', { name: /^Fork this game/ })).toHaveClass('ogm-glass-button');
   expect(rawControls(container)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
@@ -341,16 +395,15 @@ it('keeps Escape inside the rollback dialog', async () => {
 });
 
 // Ticket 1455: a game's copies sit under it; someone else's shows once published, and anyone may make their own.
-it('lists the original and the variants, and makes your own version from the published release', async () => {
+it('lists the original and the forks, and makes your own version from the published release', async () => {
   const { fetcher, path } = renderCog();
-  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
   expect(await screen.findByRole('link', { name: /Blobs VS Blocks\s*Original/ })).toHaveAttribute('href', '/g/g0');
-  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Zen\s*Ada$/ })).toHaveAttribute(
-    'href',
-    '/g/g2?mode=play',
-  );
-  expect(screen.getByRole('link', { name: 'Play', description: /Blobs Night.*Not published/ })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Make my own version' }));
+  fireEvent.click(screen.getByRole('button', { name: /Blobs Zen/ }));
+  expect(screen.getByRole('button', { name: 'Play this fork' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to forks' }));
+  expect(screen.getByRole('button', { name: /Blobs Night/ })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Fork this game' }));
   await waitFor(() => expect(path()).toBe('/g/g9'));
   expect(fetcher).toHaveBeenCalledWith(
     '/api/v1/games/g1/fork',
@@ -361,43 +414,46 @@ it('lists the original and the variants, and makes your own version from the pub
 it('says why a game whose assets are protected cannot be copied', async () => {
   forkStatus = 422;
   renderCog();
-  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Make my own version' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Fork this game' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('This game uses assets that can’t be copied');
 });
 
 it('offers no copy when the game cannot be copied', async () => {
-  variants_ = { forkedFrom: null, forkReleaseId: null, canOffer: false, variants: [], offers: [] };
+  forks_ = { ...allForks, forkedFrom: null, forkReleaseId: null, canOffer: false, forks: [], offers: [] };
   const { fetcher } = renderCog();
-  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
-  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/v1/games/g1/variants', expect.anything()));
+  fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/v1/games/g1/forks', expect.anything()));
   await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
-  expect(screen.queryByRole('button', { name: 'Make my own version' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Fork this game' })).toBeNull();
 });
 
 // Ticket 2340: a copy's maker offers a version's changes back; the original's owner reviews it in a new version or
 // declines it.
 it("lists what was offered back, and reviews an offer in a new version's merge or declines it", async () => {
-  variants_ = {
-    ...allVariants,
+  forks_ = {
+    ...allForks,
     offers: [
-      { id: 'offer1', title: 'Chain counter sound', from: { id: 'g2', title: 'Blobs Zen' }, creatorName: 'Ada' },
+      {
+        id: 'offer1',
+        title: 'Chain counter sound',
+        from: { id: 'g2', title: 'Blobs Zen' },
+        creatorName: 'Ada',
+        estimateSummary: 'Add chain sounds',
+      },
     ],
   };
   const { fetcher, path } = renderCog();
-  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
-  const offered = await screen.findByRole('group', { name: 'Offered back' });
-  expect(offered).toHaveTextContent('Chain counter sound');
-  expect(offered).toHaveTextContent('From Blobs Zen');
-
-  fireEvent.click(within(offered).getByRole('button', { name: 'Decline Chain counter sound' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Blobs Zen/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Decline Chain counter sound' }));
   await waitFor(() =>
     expect(fetcher).toHaveBeenCalledWith(
       '/api/v1/games/g1/offers/offer1/decline',
       expect.objectContaining({ method: 'POST' }),
     ),
   );
-  fireEvent.click(within(offered).getByRole('button', { name: 'Review Chain counter sound' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Review offer' }));
   await waitFor(() => expect(path()).toBe('/g/g1/merge/merge1'));
   expect(fetcher).toHaveBeenCalledWith(
     '/api/v1/games/g1/offers/offer1/take',
@@ -406,13 +462,13 @@ it("lists what was offered back, and reviews an offer in a new version's merge o
 });
 
 it("offers a copy's changed versions back to the original", async () => {
-  variants_ = { ...allVariants, canOffer: true };
+  forks_ = { ...allForks, canOffer: true };
   branches_ = [
     { id: 'main', name: 'main', status: 'active', headRev: 2 },
     { id: 'b2', name: 'Night sky', status: 'active', headRev: 0 },
   ];
   const { fetcher } = renderCog();
-  fireEvent.click(screen.getByRole('button', { name: /^Variants/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Forks/ }));
   const group = await screen.findByRole('group', { name: 'Offer back to Blobs VS Blocks' });
   expect(within(group).queryByRole('button', { name: /Night sky/ })).toBeNull();
   fireEvent.click(within(group).getByRole('button', { name: /All my changes/ }));
