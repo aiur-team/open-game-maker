@@ -47,7 +47,7 @@
 <sc-if value="{{hasSibs}}" hint-placeholder-val="{{ true }}"><div class="ab-chips" role="group" aria-label="{{sibName}}"><sc-for list="{{sibs}}" as="sb" hint-placeholder-count="4"><button class="gb" aria-pressed="{{sb.on}}" onClick="{{sb.go}}">{{sb.name}}</button></sc-for></div></sc-if>
 <sc-if value="{{railFacet}}" hint-placeholder-val="{{ false }}"><div class="ab-chips" role="group" aria-label="{{facetName}}"><sc-for list="{{facets}}" as="f" hint-placeholder-count="3"><button class="gb" aria-pressed="{{f.on}}" onClick="{{f.pick}}">{{f.name}}</button></sc-for></div></sc-if>
 <sc-if value="{{packOn}}" hint-placeholder-val="{{ false }}"><button class="gb ab-filter-clear" onClick="{{clearPacks}}">Reset pack filter</button></sc-if>
-<div class="ab-checks" role="group" aria-label="Packs"><sc-for list="{{packs}}" as="pk" hint-placeholder-count="4"><button class="ab-ck" aria-pressed="{{pk.on}}" onClick="{{pk.pick}}"><span class="bx"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="nm">{{pk.name}}</span><span class="cnt">{{pk.count}}</span></button></sc-for></div>
+<div class="ab-checks" role="group" aria-label="Packs"><sc-for list="{{packs}}" as="pk" hint-placeholder-count="4"><button class="ab-ck" aria-pressed="{{pk.on}}" onClick="{{pk.pick}}"><span class="bx"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="ab-pack-thumb" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"></path></svg><sc-if value="{{pk.img}}" hint-placeholder-val="{{ true }}"><img src="{{pk.img}}" class="{{pk.imgCls}}" alt="" ref="{{pk.imageRef}}"></sc-if></span><span class="nm">{{pk.name}}</span><span class="cnt">{{pk.count}}</span></button></sc-for></div>
 </aside>
 </sc-if>
 <div class="ab-col">
@@ -182,7 +182,7 @@
 <section class="pane strong ab-sheet ab-filter-sheet" role="dialog" aria-modal="true" aria-label="Filter by pack" onKeyDown="{{filterKey}}">
 <div class="ab-grab" aria-hidden="true"></div>
 <div class="ab-filter-head"><span class="h3">Filter by pack</span><button class="fb ic" aria-label="Close filters" ref="{{filterCloseRef}}" onClick="{{closeFilter}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-<div class="ab-filter-list" role="group" aria-label="Packs"><sc-for list="{{draftPacks}}" as="pk" hint-placeholder-count="3"><button class="ab-ck" aria-pressed="{{pk.on}}" ref="{{pk.focus}}" onClick="{{pk.pick}}"><span class="bx"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="nm">{{pk.name}}</span><span class="cnt">{{pk.count}}</span></button></sc-for><sc-if value="{{noPacks}}" hint-placeholder-val="{{ false }}"><div class="ab-filter-empty">No packs in this view.</div></sc-if></div>
+<div class="ab-filter-list" role="group" aria-label="Packs"><sc-for list="{{draftPacks}}" as="pk" hint-placeholder-count="3"><button class="ab-ck" aria-pressed="{{pk.on}}" ref="{{pk.focus}}" onClick="{{pk.pick}}"><span class="bx"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="ab-pack-thumb" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"></path></svg><sc-if value="{{pk.img}}" hint-placeholder-val="{{ true }}"><img src="{{pk.img}}" class="{{pk.imgCls}}" alt="" ref="{{pk.imageRef}}"></sc-if></span><span class="nm">{{pk.name}}</span><span class="cnt">{{pk.count}}</span></button></sc-for><sc-if value="{{noPacks}}" hint-placeholder-val="{{ false }}"><div class="ab-filter-empty">No packs in this view.</div></sc-if></div>
 <div class="ab-filter-actions"><button class="gb" ref="{{filterResetRef}}" onClick="{{resetFilter}}">Reset</button><button class="gb acc" aria-label="Apply filters" onClick="{{applyFilter}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button></div>
 </section>
 </sc-if>
@@ -195,7 +195,7 @@ class Component extends DCLogic {
     if (this.props.previewDemo && !this._demo) {
       const assets = this._d.assets;
       [['example-knight', 'kk-knight', 'Example adventurers'], ['example-barbarian', 'kk-barbarian', 'Example adventurers'], ['example-skeleton', 'kk-skel-warrior', 'Example monsters'], ['example-necromancer', 'kk-necromancer', 'Example monsters']].forEach(([id, source, pack]) => {
-        assets[id] = Object.assign({}, assets[source], { id, pack });
+        assets[id] = Object.assign({}, assets[source], { id, pack, example: true });
       });
       this._d.tree.kids.push({ id: 'example', name: 'Example', kids: [{ id: 'lowpoly', name: 'Low poly', kids: [
         { id: 'adventurers', name: 'Example adventurers', sub: 'Pack', assets: ['example-knight', 'example-barbarian'] },
@@ -457,6 +457,17 @@ class Component extends DCLogic {
     /* sub-filter: the packs under this level (scope applied, pack filter not) */
     const scoped = this.assetsUnder(n).filter((id) => !p.game || s.scope === 'all' || this.status(id) === 'ok');
     const packNames = Array.from(new Set(scoped.map((id) => d.assets[id].pack).concat(Object.keys(s.packs), s.filter ? Object.keys(s.draftPacks) : [])));
+    const packImages = {};
+    for (const id of this.assetsUnder(n)) {
+      const asset = d.assets[id];
+      if (!packImages[asset.pack] && asset.img && !asset.example) packImages[asset.pack] = asset;
+    }
+    const packImageRef = (image) => {
+      if (!image) return;
+      image.addEventListener('error', () => { image.hidden = true; });
+      image.addEventListener('load', () => { image.hidden = false; });
+      if (image.complete && !image.naturalWidth) image.hidden = true;
+    };
     const packOn = Object.keys(s.packs).length > 0;
     const resultCount = n.kids && !albumNodes.length ? cats.reduce((total, cat) => total + Number(cat.count), 0) : this.visible(this.assetsUnder(n)).length;
     const sorts = ['', 'az', 'za'];
@@ -555,11 +566,13 @@ class Component extends DCLogic {
       emptyMessage: showRail ? 'No assets match these packs. Reset the pack filter.' : 'No assets match these packs. Open the filter to reset it.',
       draftPacks: packNames.map((pk) => ({
         name: pk, on: s.draftPacks[pk] ? 'true' : 'false', count: String(scoped.filter((id) => d.assets[id].pack === pk).length),
+        img: packImages[pk]?.img, imgCls: packImages[pk]?.cls || '', imageRef: packImageRef,
         focus: (el) => { if (el && s.filterFocus === 'pack:' + pk) el.focus(); },
         pick: () => { const draftPacks = Object.assign({}, s.draftPacks); if (draftPacks[pk]) delete draftPacks[pk]; else draftPacks[pk] = true; this.set({ draftPacks, filterFocus: 'pack:' + pk }); }
       })),
       packs: packNames.map((pk) => ({
         name: pk, on: s.packs[pk] ? 'true' : 'false', count: String(scoped.filter((id) => d.assets[id].pack === pk).length),
+        img: packImages[pk]?.img, imgCls: packImages[pk]?.cls || '', imageRef: packImageRef,
         pick: () => { const packs = Object.assign({}, s.packs); if (packs[pk]) delete packs[pk]; else packs[pk] = true; this.set({ packs }); }
       })),
       sortOn: s.sort ? 'true' : 'false', sortLabel: sortNames[s.sort], sortIcon: !s.sort,

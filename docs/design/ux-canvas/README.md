@@ -25,10 +25,11 @@ stills, `executor/shell-local`), never reused from older captures in `assets-loc
 
 `project/ABCatalogueFilters.dc.html` contains the phone card family, deep breadcrumb, filter sheet and its selected,
 applied, reopened and empty states, plus the allowlist and desktop rail. Its pack counts and assets are the shared
-browser's illustrative fixtures, not a check of the real library. The pre-opened sheet panels are static reference
-states; use the unfiltered panel to try the interaction. The sheet is a proposal awaiting Kevin's look;
-the existing `design:approved` label is not approval of this sheet. The NUC registers the board in `canvas.json` when
-it syncs the approved design. Labelled local stills are in `stills/2844/`.
+browser's illustrative fixtures, not a check of the real library. Pack previews use existing catalogue item images;
+the fictional Example adventurers and Example monsters packs have no pack images and use the placeholder. The
+pre-opened sheet panels are static reference states; use the unfiltered panel to try the interaction. The board is
+registered in `canvas.json`, but the sheet remains a proposal awaiting Kevin's look; the existing `design:approved`
+label is not approval of this sheet. Labelled local stills are in `stills/2844/`.
 
 ## Canvas sync and file budget
 

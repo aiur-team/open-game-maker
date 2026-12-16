@@ -41,6 +41,50 @@ it('shows every review state in one board with the expected initial selection', 
   );
 });
 
+it('shows matching catalogue images for pack filters on phone and desktop', () => {
+  const phone = preview('AssetBrowser.dc.html', { start: 'visual/pixel/ssi/characters' });
+  button(phone, 'Filter by pack').click();
+  const pack = button(sheet(phone), 'SSI 2D Character Pack 2');
+  expect(pack.querySelector('.ab-pack-thumb img')?.getAttribute('src')).toContain('2f990f2e76e5e08942d756e1a93294e8');
+  expect(pack.querySelector('img')?.getAttribute('alt')).toBe('');
+  const image = pack.querySelector('.ab-pack-thumb img');
+  image.dispatchEvent(new Event('error'));
+  expect(image.hidden).toBe(true);
+  image.dispatchEvent(new Event('load'));
+  expect(image.hidden).toBe(false);
+
+  const desktop = preview('AssetBrowser.dc.html', { wide: true, start: 'visual/pixel/ssi/characters' });
+  const row = button(desktop.querySelector('.ab-rail'), 'SSI 2D Character Pack 2');
+  expect(row.querySelector('.ab-pack-thumb img')?.getAttribute('src')).toContain('2f990f2e76e5e08942d756e1a93294e8');
+});
+
+it('keeps a selected pack image after its assets leave scope and uses a placeholder for example packs', () => {
+  const allowlist = preview('AssetBrowser.dc.html', {
+    surface: 'allowlist',
+    game: true,
+    start: 'visual/pixel/ssi/characters',
+  });
+  button(allowlist, 'All assets').click();
+  button(allowlist, 'Filter by pack').click();
+  button(sheet(allowlist), 'SSI 2D Character Pack 2').click();
+  button(sheet(allowlist), 'Apply filters').click();
+  button(allowlist, 'Allowed').click();
+  button(allowlist, 'Filter by pack, 1 on').click();
+  const selected = button(sheet(allowlist), 'SSI 2D Character Pack 2');
+  expect(selected.querySelector('.cnt').textContent).toBe('0');
+  expect(selected.querySelector('.ab-pack-thumb img')?.getAttribute('src')).toContain(
+    '2f990f2e76e5e08942d756e1a93294e8',
+  );
+
+  const example = preview('AssetBrowser.dc.html', { start: 'example/lowpoly', previewDemo: true });
+  button(example, 'Filter by pack').click();
+  for (const name of ['Example adventurers', 'Example monsters']) {
+    const thumb = button(sheet(example), name).querySelector('.ab-pack-thumb');
+    expect(thumb?.querySelector('img')).toBeNull();
+    expect(thumb?.querySelector('svg')).not.toBeNull();
+  }
+});
+
 it('counts only results visible under the active view facet', () => {
   const root = preview('AssetBrowser.dc.html', { start: 'visual/pixel' });
   button(root, 'Top-down').click();
