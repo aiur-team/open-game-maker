@@ -105,7 +105,7 @@ it('writes a conforming registry when the prototype builder adds its index board
   expect(format(canvasPath, '--check').status).toBe(0);
   const canvas = JSON.parse(readFileSync(canvasPath, 'utf8'));
   expect(canvas.boards['Screens.dc.html']).toBeDefined();
-  expect(canvas.order).toEqual(['Coverage.dc.html', 'Screens.dc.html', 'Existing']);
+  expect(canvas.order).toEqual(['Coverage.dc.html', 'Existing', 'Screens.dc.html']);
   expect(canvas.boards.Existing.title.charCodeAt(0)).toBe(0xd800);
 });
 

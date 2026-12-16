@@ -134,10 +134,7 @@ def main():
             canvas["boards"][key] = {"x": cov["x"] + cov["w"] + 120, "y": cov["y"], "w": 1280, "h": 1600,
                                      "title": "Prototype: every screen", "page": cov.get("page"),
                                      "expand": "fill", "is_interactive": True}
-            if "Coverage.dc.html" in canvas["order"]:
-                canvas["order"].insert(canvas["order"].index("Coverage.dc.html") + 1, key)
-            else:
-                canvas["order"].append(key)
+            canvas["order"].append(key)
             changed.append("canvas.json")
             if not check:
                 write_canvas(proj / "canvas.json", canvas)
