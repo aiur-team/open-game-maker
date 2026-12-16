@@ -2,7 +2,6 @@ import type { Context } from 'hono';
 import { resolvePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
-import { gameMediaBuilds } from '../games/media.js';
 import { isSelectedCardImage } from '../games/public-card.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedCardTrailer } from './card-trailer.js';
@@ -22,7 +21,11 @@ type CardMedia = {
 };
 
 /** Point a game card's build art and trailer at the games origin, so the bytes skip the app's /api proxy. */
-export function directCardMedia<T extends CardMedia>(c: Context<ApiBindings>, game: T): T {
+export function directCardMedia<T extends CardMedia>(
+  c: Context<ApiBindings>,
+  cardBuild: string | null | undefined,
+  game: T,
+): T {
   const deps = c.get('deps');
   const principal = c.get('principal');
   const session = c.get('sessionId');
@@ -31,7 +34,6 @@ export function directCardMedia<T extends CardMedia>(c: Context<ApiBindings>, ga
   const apiOrigin = deps.config.publicApiOrigin;
   const cardImagePrefix = `/api/v1/games/${encodeURIComponent(game.id)}/card-image/`;
   let issue: ReturnType<typeof mediaGrantIssuer> | undefined;
-  let cardBuild: string | null | undefined;
   const mediaUrl = (build: string, file: string, cardArt: boolean) => {
     issue ??= mediaGrantIssuer(deps, session, principal.userId, game.id);
     return `${origin}/m/${game.id}/${build}/${issue(build, file, cardArt)}/${file}`;
@@ -40,9 +42,7 @@ export function directCardMedia<T extends CardMedia>(c: Context<ApiBindings>, ga
     const path = apiOrigin && url.startsWith(`${apiOrigin}/`) ? url.slice(apiOrigin.length) : url;
     const [, gameId, buildId, file] = PROXIED.exec(path) ?? [];
     if (gameId === game.id && buildId && file) return mediaUrl(buildId, file, false);
-    if (!path.startsWith(cardImagePrefix)) return url;
-    cardBuild ??= gameMediaBuilds(deps, [game.id])[0]?.buildId ?? null;
-    if (!cardBuild) return url;
+    if (!cardBuild || !path.startsWith(cardImagePrefix)) return url;
     const source = Buffer.from(path.slice(cardImagePrefix.length), 'base64url').toString('utf8');
     const prefix = `${origin}/g/${game.id}/${cardBuild}/`;
     if (source.startsWith(prefix)) return mediaUrl(cardBuild, source.slice(prefix.length), true);
@@ -67,8 +67,12 @@ export function directCardMedia<T extends CardMedia>(c: Context<ApiBindings>, ga
   };
 }
 
-export function directCardJson(c: Context<ApiBindings>, game: CardMedia & Record<string, unknown>): Response {
-  return c.json(directCardMedia(c, game));
+export function directCardJson(
+  c: Context<ApiBindings>,
+  cardBuild: string | null | undefined,
+  game: CardMedia & Record<string, unknown>,
+): Response {
+  return c.json(directCardMedia(c, cardBuild, game));
 }
 
 /** The games host asks this on every direct media request: the same rule the /api media proxy applies. */

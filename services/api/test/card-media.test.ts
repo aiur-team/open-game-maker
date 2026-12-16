@@ -246,6 +246,8 @@ it('serves only selected coming soon artwork on the games origin', async () => {
   const digest = createHash('sha256').update(variant).digest('hex');
   mkdirSync(join(deps.config.gamesRoot, '_a'), { recursive: true });
   writeFileSync(blobPath(deps.config.gamesRoot, `${digest}.png`), variant);
+  mkdirSync(join(directory, 'a'), { recursive: true });
+  writeFileSync(join(directory, 'a', `${digest}.png`), 'build-local file');
   writeFileSync(
     join(directory, '.ogm-display.json'),
     JSON.stringify({

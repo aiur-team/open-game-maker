@@ -51,17 +51,17 @@ export function mountCardMedia(app: Hono, root: string, check: Check, failure: F
     });
     if (result !== 'allowed') return failure(context, result);
     if (!(await isComplete(directory))) return context.text('Not Found', 404);
+    const fileHeaders = { ETag: `"${buildId}:${encodeURIComponent(name)}"` };
+    if (selectedCardBlob && name.startsWith('a/'))
+      return serveFile(context, blobPath(root, name.slice(2)), fileHeaders);
     const lookup = await lookupBuildFile(directory, name).catch(() => undefined);
     if (!lookup) return context.text('Service Unavailable', 503);
     let file = 'path' in lookup ? lookup.path : null;
     if (file === null && name.startsWith('a/')) {
       const blob = name.slice(2);
-      if (selectedCardBlob || (await artifactBlobIndex(directory, gameId, buildId)).names.has(blob))
-        file = blobPath(root, blob);
+      if ((await artifactBlobIndex(directory, gameId, buildId)).names.has(blob)) file = blobPath(root, blob);
     }
-    return file === null
-      ? context.text('Not Found', 404)
-      : serveFile(context, file, { ETag: `"${buildId}:${encodeURIComponent(name)}"` });
+    return file === null ? context.text('Not Found', 404) : serveFile(context, file, fileHeaders);
   };
   app.on(['GET', 'HEAD'], '/m/:gameId/:buildId/:token/*', async (context) => {
     const response = await read(context);

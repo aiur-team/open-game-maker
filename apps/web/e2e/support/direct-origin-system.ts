@@ -101,6 +101,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false) {
   let edge: Server | undefined;
   let staticApp: Server | undefined;
   let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
+  let restoreFetch: (() => void) | undefined;
   const upstreams = new Map<string, string>();
   const close = async () => {
     try {
@@ -108,6 +109,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false) {
       if (staticApp) await stop(staticApp);
       await system?.close();
     } finally {
+      restoreFetch?.();
       await rm(directory, { force: true, recursive: true });
     }
   };
@@ -146,6 +148,18 @@ export async function startDirectOriginSystem(usePreviewProxy = false) {
     staticApp = await startApp(outDir, system.origin, usePreviewProxy);
     upstreams.set(new URL(appOrigin).hostname, `http://127.0.0.1:${(staticApp.address() as AddressInfo).port}`);
     upstreams.set(apiHost, system.origin);
+    // Chromium reaches the games alias through the test edge. Node's API reads the same files on loopback.
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      const upstream = upstreams.get(gamesHost);
+      if (input instanceof URL && input.origin === gamesOrigin && upstream) {
+        return originalFetch(new URL(input.pathname + input.search, upstream), init);
+      }
+      return originalFetch(input, init);
+    };
+    restoreFetch = () => {
+      globalThis.fetch = originalFetch;
+    };
     return {
       appOrigin,
       apiOrigin,

@@ -114,6 +114,7 @@ async function checkCardMedia(
   await expect(page.locator('video[data-playing]')).toHaveCount(0);
 
   const fetchedTrailers = trailerRequests();
+  await page.goto(`${stack.appOrigin}/`, { waitUntil: 'domcontentloaded' });
   await openPassiveSpotlight(page, stack);
   expect(trailerRequests()).toEqual(fetchedTrailers);
 }

@@ -29,7 +29,7 @@ import {
   listGames,
   provisionGame,
 } from './games.js';
-import { gameMedia, withWizardLogo } from './media.js';
+import { gameMedia, gameMediaBuilds, withWizardLogo } from './media.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { directCardJson, directCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
@@ -267,11 +267,10 @@ const routes = new Hono<ApiBindings>()
       games.map((game) => game.id),
       { principal, headers: c.req.raw.headers, apiOrigin },
     );
-    // A coming soon card shows the same artwork to everyone. The card-image route checks access.
-    const cardMedia = await gameMedia(
-      c.get('deps'),
-      games.filter((game) => game.releaseState === 'coming_soon').map((game) => game.id),
-    );
+    const cardIds = games.filter((game) => game.releaseState === 'coming_soon').map((game) => game.id);
+    const cardBuilds = gameMediaBuilds(c.get('deps'), cardIds);
+    const cardBuildIds = new Map(cardBuilds.map(({ gameId, buildId }) => [gameId, buildId]));
+    const cardMedia = await gameMedia(c.get('deps'), cardIds, undefined, undefined, cardBuilds);
     const stats = gameStats(db, games);
     const creatorNames = gameCreatorNames(db, games);
     const access = games.length ? gameAccesses(db, principal.userId) : new Map<string, 'hide' | 'play' | 'edit'>();
@@ -330,7 +329,7 @@ const routes = new Hono<ApiBindings>()
           game.releaseState === 'coming_soon'
             ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
             : viewerMedia;
-        return directCardMedia(c, {
+        return directCardMedia(c, cardBuildIds.get(game.id), {
           ...gameResponse(game),
           creatorName: creatorNames.get(game.id),
           ...(canPlay ? {} : { repo: null, ownerId: '' }),
@@ -372,9 +371,10 @@ const routes = new Hono<ApiBindings>()
       }),
     );
     const apiOrigin = publicResourceRoot(c.get('deps').config, c.req.raw);
+    const cardBuilds = game.releaseState === 'coming_soon' ? gameMediaBuilds(c.get('deps'), [game.id]) : [];
     const [viewerMediaByGame, cardMediaByGame] = await Promise.all([
       gameMedia(c.get('deps'), [game.id], { principal, headers: c.req.raw.headers, apiOrigin }),
-      game.releaseState === 'coming_soon' ? gameMedia(c.get('deps'), [game.id]) : undefined,
+      cardBuilds.length ? gameMedia(c.get('deps'), [game.id], undefined, undefined, cardBuilds) : undefined,
     ]);
     const viewerMedia = viewerMediaByGame.get(game.id);
     const card = cardMediaByGame?.get(game.id);
@@ -388,7 +388,7 @@ const routes = new Hono<ApiBindings>()
       game.releaseState === 'coming_soon'
         ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
         : viewerMedia;
-    return directCardJson(c, {
+    return directCardJson(c, cardBuilds[0]?.buildId, {
       ...gameResponse(game),
       creatorName: gameCreatorName(c.get('deps').db, game),
       canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
