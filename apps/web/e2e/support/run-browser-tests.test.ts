@@ -24,7 +24,7 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   execFileSync(process.execPath, [runner], { env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '1' } });
   const report = readFileSync(summary, 'utf8');
   expect(report).toContain('failed (exit 1)');
-  for (const issue of [3076, 3077, 3078, 3079, 3080, 3081]) expect(report).toContain(`#${issue}`);
+  for (const issue of [3076, 3077, 3078, 3079, 3080, 3081, 3158]) expect(report).toContain(`#${issue}`);
   const [blockingCall, quarantineCall] = readFileSync(calls, 'utf8').trim().split('\n');
   const pattern = blockingCall!.split('--grep-invert ')[1]!;
   expect(quarantineCall).toContain(

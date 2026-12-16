@@ -306,6 +306,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtimeState.current = runtime;
     if (host.textEntryActive) refreshLocalInputHold();
     runtime.addCleanup(() => {
+      awaitingStartupSave = false;
       cancelPausePreparation?.();
       if (networkResumeTimer !== undefined) clearTimeout(networkResumeTimer);
     });
@@ -818,34 +819,24 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             send,
           });
           return;
-        case 'save.restore': {
-          if (arena.active) {
-            send(
-              'error',
-              { code: 'save_unsupported', message: 'close the arena before restoring a save' },
-              envelope.id,
-            );
-            return;
-          }
-          if (active.instance.canRestoreNow?.() === false) {
-            send('error', { code: 'save_unsupported', message: 'Restart the game to restore this save' }, envelope.id);
-            return;
-          }
+        case 'save.restore':
           restoreGameSave({
             envelope,
             instance: active.instance,
+            arenaActive: arena.active,
             machine: saveMachineState.current,
             nativeWorkPending: nativeSaves.pending > 0,
             serializeNative,
             send,
             saveForHost,
-            finished: () => {
+            finished: (save) => {
               invalidateSaveThumbnail();
+              if (!awaitingStartupSave) return;
               awaitingStartupSave = false;
+              active.instance.onStartupRestored?.(save);
             },
           });
           return;
-        }
         case 'net.room.detached': {
           const attachmentDeferred = roomDisconnecting || deferredRoomMessages.length > 0;
           roomAttached = false;

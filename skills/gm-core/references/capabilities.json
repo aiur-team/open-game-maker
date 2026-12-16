@@ -177,6 +177,11 @@
       "kind": "game-design",
       "labels": ["role:game-design"],
       "match": ["new game", "scope", "game plan", "game flow", "core loop"]
+    },
+    {
+      "kind": "import-game",
+      "labels": ["role:import-game"],
+      "match": ["external game", "import a game", "import game", "game import", "gm games import"]
     }
   ]
 }

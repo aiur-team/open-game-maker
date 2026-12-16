@@ -122,14 +122,8 @@ import { roomFacts } from './room-facts';
 import { replacePlayDocument, takeReloadedPlayId, trackPlayDocument } from './play-document';
 import { recordPlay } from './recordPlay';
 import { saveOptions, unavailableSaveOptions } from './startup-save';
-import {
-  captureSnapshot,
-  deliverSnapshotLink,
-  failSnapshotOpen,
-  markSnapshotOpen,
-  snapshotName,
-  snapshotRestoreOptions,
-} from './play-snapshot';
+import { captureSnapshot, failSnapshotOpen, markSnapshotOpen, snapshotRestoreOptions } from './play-snapshot';
+import { useSnapshotShareAction } from './use-snapshot-share-action';
 import { usePlayTelemetry } from './play-telemetry';
 import { useStableLaunchSnapshot } from './launch-snapshot';
 import { getRunningReleaseId } from './published-release';
@@ -354,7 +348,9 @@ export function GameScreen({
   const frameFaults = useRef({ count: 0 });
   const frameReleaseId = useRef<string | undefined>(undefined);
   const frameBuildId = useRef<string | undefined>(undefined);
-  const framePermit = useRef<{ frame: GameFrameController; permit?: string } | undefined>(undefined);
+  const frameCapture = useRef<
+    { frame: GameFrameController; permit?: string; scenario?: { name: string; seed?: number } } | undefined
+  >(undefined);
   const frameMountedInEditor = useRef<GameFrameController | undefined>(undefined);
   useEffect(
     () => registerReportCapture(gameId, () => frameRef.current?.captureReport?.() ?? Promise.resolve(undefined)),
@@ -1159,12 +1155,24 @@ export function GameScreen({
       freezeSaveScope();
     setFrameState(initialFrameState);
     if (sceneSelection === null) resetSceneFrame.current = false;
-    return { container, generation, snapshot, framePreview, frameStage };
+    // A snapshot without an explicit scenario seed uses the SDK's default for that scenario.
+    const replayEnabled =
+      !isSlice &&
+      roomId === undefined &&
+      !framePreview &&
+      !(snapshotId && scenario && requestedReplaySeed === undefined);
+    const replayFrameSeed = replayEnabled ? replaySeed : undefined;
+    const frameSeed = replayFrameSeed === undefined ? seed : String(replayFrameSeed);
+    const params =
+      scenario === null && frameSeed === null
+        ? undefined
+        : { ...(scenario === null ? {} : { scenario }), ...(frameSeed === null ? {} : { seed: frameSeed }) };
+    return { container, generation, snapshot, framePreview, frameStage, replayEnabled, replayFrameSeed, params };
   };
   type PreparedFrame = NonNullable<ReturnType<typeof prepareFrame>>;
 
   const createFrame = (
-    { container, generation, snapshot, framePreview, frameStage }: PreparedFrame,
+    { container, generation, snapshot, framePreview, frameStage, replayEnabled, params }: PreparedFrame,
     {
       faults,
       restoreOnStart,
@@ -1177,8 +1185,8 @@ export function GameScreen({
       away: ReturnType<typeof readAway>;
     },
   ): GameFrameController => {
-    const recordReplay = mode === 'play' && !isSlice && roomId === undefined && !framePreview;
-    const enableReplay = mode === 'edit' && !isSlice && roomId === undefined && !framePreview;
+    const recordReplay = mode === 'play' && replayEnabled;
+    const enableReplay = mode === 'edit' && replayEnabled;
     return frameStage
       ? mountStagePreview(container, frameStage, setFrameState)
       : snapshot.buildId === NO_BUILD_ID && !framePreview
@@ -1201,14 +1209,7 @@ export function GameScreen({
             ...(isolated ? { wasmThreads: true } : {}),
             ...(recordReplay || enableReplay ? { replay: { seed: replaySeed } } : {}),
             gateEntryAudio: holdingListRef.current || entryWasHeld.current,
-            ...(scenario === null && seed === null && !recordReplay && !enableReplay
-              ? {}
-              : {
-                  params: {
-                    ...(scenario === null ? {} : { scenario }),
-                    ...(recordReplay || enableReplay ? { seed: String(replaySeed) } : seed === null ? {} : { seed }),
-                  },
-                }),
+            ...(params ? { params } : {}),
             ...(isolatedSnapshot ? { canResume: () => resumeOrDeferSnapshot(generation) } : {}),
             ...(restoreOnStart
               ? frameScope.unavailable
@@ -1264,7 +1265,10 @@ export function GameScreen({
           });
   };
 
-  const finishFrame = (controller: GameFrameController, { generation, snapshot, framePreview }: PreparedFrame) => {
+  const finishFrame = (
+    controller: GameFrameController,
+    { generation, snapshot, framePreview, replayFrameSeed }: PreparedFrame,
+  ) => {
     if (mode === 'edit') {
       frameMountedInEditor.current = controller;
       controller.setEditorMusicMuted?.(true, loadSettings());
@@ -1273,9 +1277,10 @@ export function GameScreen({
     frameReleaseId.current = framePreview || linkedSnapshot ? undefined : releaseIdAtLaunch(snapshot.buildId);
     playerSaves?.setReleaseId(frameReleaseId.current);
     frameBuildId.current = snapshot.buildId;
-    framePermit.current = {
+    frameCapture.current = {
       frame: controller,
       permit: linkedSnapshot?.snapshotPermit ?? snapshotCandidate?.snapshotPermit,
+      scenario: scenario ? { name: scenario, seed: replayFrameSeed ?? requestedReplaySeed } : undefined,
     };
     const reportBuildId = framePreview?.buildId ?? snapshot.buildId;
     setBugContext({ gameId, buildHash: reportBuildId });
@@ -1294,7 +1299,7 @@ export function GameScreen({
         frameBuildId.current = undefined;
       }
       setSceneFrame((current) => (current?.frame === controller ? undefined : current));
-      if (framePermit.current?.frame === controller) framePermit.current = undefined;
+      if (frameCapture.current?.frame === controller) frameCapture.current = undefined;
       setMountedFrame((current) => (current?.controller === controller ? undefined : current));
       if (frameMountedInEditor.current === controller) frameMountedInEditor.current = undefined;
     };
@@ -1615,7 +1620,6 @@ export function GameScreen({
     runningRelease?.version ??
     (lastRunningRelease?.buildId === runningBuildId ? lastRunningRelease?.version : undefined);
   const canCaptureSnapshot = !snapshotsUnavailable && !frameState.manifest?.importedSave;
-  /** Keeps this moment of play as a named snapshot (#2330) and returns its link; rejects when it cannot. */
   const keepMoment = useCallback(
     async (name: string, options?: { omitThumbnail?: boolean; signal?: AbortSignal }): Promise<string> => {
       const frame = frameRef.current;
@@ -1634,10 +1638,13 @@ export function GameScreen({
       const design = frame.captureDesign();
       if (design.buildId !== runningBuildId) throw new Error('snapshot_unavailable');
       const designVersion = frame.captureDesignVersion?.();
+      const context = frameCapture.current?.frame === frame ? frameCapture.current : undefined;
       return captureSnapshot({
         gameId,
         buildId: runningBuildId,
         name,
+        scenario: context?.scenario,
+        ...(context?.permit && (canCaptureDraft || !snapshotId) ? { snapshotPermit: context.permit } : {}),
         ...options,
         capture: async () => {
           const save = await frame.captureSave!();
@@ -1658,17 +1665,11 @@ export function GameScreen({
         ...(canCaptureDraft
           ? {
               editorDesign: { rev: design.rev, doc: design.doc, buildId: runningBuildId },
-              ...(framePermit.current?.frame === frame && framePermit.current.permit
-                ? { snapshotPermit: framePermit.current.permit }
-                : {}),
             }
           : {}),
         ...(!canCaptureDraft && !snapshotId
           ? {
               playingDesign: { rev: design.rev, doc: design.doc, buildId: runningBuildId },
-              ...(framePermit.current?.frame === frame && framePermit.current.permit
-                ? { snapshotPermit: framePermit.current.permit }
-                : {}),
             }
           : {}),
       });
@@ -1845,26 +1846,12 @@ export function GameScreen({
     ],
   );
   const preferenceAction = useGamePreferenceActions({ gameId, game: game.data, mode, canEdit, queryClient });
-  /* Keep this moment: a link that reopens the game here, on this build, without touching anyone's save (#2330). */
-  const snapshotAction = useMemo(
-    () =>
-      signedIn && roomId === undefined && canCaptureSnapshot
-        ? [
-            {
-              id: 'snapshot',
-              label: 'Share this moment',
-              icon: 'link',
-              disabled: frameState.bridgeState !== 'ready' || scenePreviewActive,
-              onSelect: (): void => {
-                void keepMoment(snapshotName(game.data?.title)).then(deliverSnapshotLink, () =>
-                  pushToast('Could not keep this moment'),
-                );
-              },
-            },
-          ]
-        : [],
-    [frameState.bridgeState, game.data?.title, keepMoment, roomId, scenePreviewActive, signedIn],
-  );
+  const snapshotAction = useSnapshotShareAction({
+    available: signedIn && roomId === undefined && canCaptureSnapshot,
+    disabled: frameState.bridgeState !== 'ready' || scenePreviewActive,
+    title: game.data?.title,
+    keepMoment,
+  });
   const askChangeActions = useMemo(
     () =>
       canCreate

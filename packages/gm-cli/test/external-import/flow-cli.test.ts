@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { redact } from '@ogm/config';
 import { ImportRunId, ImportRunView } from '@ogm/contracts';
 import { expect, it, vi } from 'vitest';
 
@@ -60,8 +61,13 @@ it('plans from the CLI without opening host ports and reads the saved run throug
   const plan = JSON.parse(result.out[0]!);
   expect(plan).toMatchObject({
     source,
+    treeDigest: 'b'.repeat(64),
+    planDigest: expect.stringMatching(/^[0-9a-f]{64}$/u),
     target: { repository: 'its-everdred/cli-import-fixture', visibility: 'private' },
     candidate: {
+      family: 'vite',
+      packageManager: 'pnpm',
+      version: '10.24.0',
       build: {
         install: [{ command: 'pnpm', args: ['install', '--frozen-lockfile'] }],
         build: [{ command: 'pnpm', args: ['run', 'build'] }],
@@ -70,6 +76,7 @@ it('plans from the CLI without opening host ports and reads the saved run throug
     },
     blockers: [{ stage: 'rights', code: 'rights_review_required' }],
     evidence: evidenceDigests,
+    hostSteps: ['provision', 'adapt', 'build', 'conformance', 'register', 'complete'],
   });
   const id = ImportRunId.parse(plan.id);
   const status = await gm(['games', 'import-status', '--run', id, ...stateFlags], { cwd, env });
@@ -92,4 +99,5 @@ it('plans from the CLI without opening host ports and reads the saved run throug
   expect(readOperatorImportFile).not.toHaveBeenCalled();
   expect(result.out[0]).not.toContain(env.GH_TOKEN);
   expect(status.out[0]).not.toContain(cwd);
+  if (redact('OGM_PRINT_IMPORT_FIXTURE_PLAN') === '<set>') console.log(result.out[0]);
 });

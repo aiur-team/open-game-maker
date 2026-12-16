@@ -1,0 +1,15 @@
+{
+  "id": "mock-bakeoff-size",
+  "date": "2026-12-15",
+  "quote": "make the bake-off smaller so that we don't have to do so much duplicate work",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3140",
+  "scope": "all",
+  "topic": "mock-bakeoff-size",
+  "value": "compare-masters-skip-derivatives",
+  "owner_ticket": 3140,
+  "check": {
+    "kind": "review-only",
+    "reason": "Confirm the Executor host broker caps paid comparisons per ticket and skips derivatives by default. The active broker policy lives outside this checkout."
+  },
+  "status": "active"
+}

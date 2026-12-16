@@ -60,6 +60,10 @@ it. Saves remain usable when no canvas image is available, such as a tainted or 
 restore requires a build that can hold startup. For older synchronous builds that support the hold, startup accepts a
 restore acknowledgement without a save payload. Loading a slot during play requires an acknowledgement containing the save.
 
+Implement `GameInstance.onStartupRestored(save)` to select a renderer from restored state. The SDK calls it
+synchronously once after the startup save has been migrated and applied, before acknowledging the restore to the host.
+On a fresh launch, choose the default renderer during startup. Use `restore` or `restoreAsync` to apply save data.
+
 Imported games can keep native save files in an OGM bundle using `packImportedSave` and `unpackImportedSave` from
 `@ogm/contracts/browser`. The adapter supplies only its declared save/config files, with relative paths, and declares
 the same `importedSave` compatibility facts in the manifest. Do not include licensed game data, executables, or caches.
