@@ -232,6 +232,34 @@ describe('ticket detail media copies', () => {
     })),
   });
 
+  it('copies only the newest still or clip for a task thumbnail', async () => {
+    const { app, ticketDetailMedia } = await setup(async (id) => ({
+      ...detail(id),
+      media: [
+        { id: 'old', kind: 'image', created_at: '2026-01-01T00:00:00Z', url: `/api/v1/tickets/${id}/media/old` },
+        { id: 'new', kind: 'video', created_at: '2026-01-03T00:00:00Z', url: `/api/v1/tickets/${id}/media/new` },
+        { id: 'audio', kind: 'audio', created_at: '2026-01-04T00:00:00Z', url: `/api/v1/tickets/${id}/media/audio` },
+        { id: 'middle', kind: 'image', created_at: '2026-01-02T00:00:00Z', url: `/api/v1/tickets/${id}/media/middle` },
+      ],
+    }));
+    const response = await app.request(`/api/v1/games/${ids.game}/tickets/11/detail?taskThumbnail=1`, {
+      headers: { ...asUser(ids.user), cookie: 'session=test' },
+    });
+    const body = (await response.json()) as { media: { id: string }[] };
+    expect(body.media.map((item) => item.id)).toEqual(['new']);
+    expect(ticketDetailMedia).toHaveBeenCalledTimes(1);
+    expect(ticketDetailMedia).toHaveBeenCalledWith('11', '/api/v1/tickets/11/media/new', expect.anything());
+  });
+
+  it('reports a failed thumbnail copy so a closed task can retry it', async () => {
+    const { app, ticketDetailMedia } = await setup(async (id) => detail(id));
+    ticketDetailMedia.mockRejectedValue(new Error('temporarily unavailable'));
+    const response = await app.request(`/api/v1/games/${ids.game}/tickets/11/detail?taskThumbnail=1`, {
+      headers: { ...asUser(ids.user), cookie: 'session=test' },
+    });
+    expect(await response.json()).toMatchObject({ media: [], mediaPending: 0, mediaFailed: true });
+  });
+
   it('reports a copy that outlasts the wait as pending and lists it on a later read', async () => {
     Object.assign(aiurMediaTiming, { inboxWaitMs: 20 });
     const { get, ticketDetailMedia } = await setup(async (id) => detail(id));
