@@ -2,6 +2,7 @@ import type { ActionFrame, GameManifest } from '@ogm/contracts';
 
 import type { BuildKind } from '../core/runtime.js';
 import { bootExternalGame } from '../external/boot.js';
+import { alternateKeyCode } from '../shim-core/web/keys.js';
 import { configureJsLoopManifest, jsLoopConfigSchema, jsLoopStorageConfig, type JsLoopConfigV1 } from './config.js';
 import { launchJsLoop, type JsLoopRuntime } from './runtime.js';
 
@@ -41,6 +42,7 @@ export async function bootJsLoop(config: JsLoopConfigV1, inputManifest: GameMani
       ...(storage ? { storage: { config: storage } } : {}),
       input: {
         pauseAction: 'pause',
+        keyboardAlias: alternateKeyCode,
         bindings: Object.fromEntries(
           Object.keys(manifest.inputs.actions).map((action) => [
             action,
