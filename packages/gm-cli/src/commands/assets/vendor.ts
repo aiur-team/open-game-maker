@@ -211,9 +211,8 @@ async function applyPlans(cwd: string, lock: AssetsLock, plans: VendorPlan[]): P
 
 export const command: GmCommand = {
   name: 'assets vendor',
-  summary: 'copy redistributable locked assets into this game repo',
+  summary: 'copy redistributable locked files; library packs must stay on the host',
   usage: '<id...>',
-  example: 'assets vendor t1:kenney-mini-dungeon/character-orc@2.0',
   flags: {},
   async run(ctx, args) {
     const ids = [...new Set(args)];

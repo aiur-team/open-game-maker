@@ -56,8 +56,9 @@ describe('renderInstanceTemplate', () => {
     };
     for (const path of [
       'games/blobs/assets/sprites/hero.png',
-      'games/blobs/public/music/theme.mp3',
-      'games/blobs/models/hero.glb',
+      'games/blobs/assets/music/theme.mp3',
+      'games/blobs/assets/models/hero.glb',
+      'games/blobs/art/sheet.png',
       'games/blobs/review/208/sheet-390x844.png',
       'games/blobs/assets.lock.json',
     ]) {
@@ -71,6 +72,11 @@ describe('renderInstanceTemplate', () => {
       'games/blobs/.pnpm-store/cache.tar',
       'assets-local/review/blobs/208/sheet-390x844.png',
       'games/blobs/assets-local/private.png',
+      'games/blobs/public/media/private.png',
+      'games/blobs/lineup.png',
+      'games/blobs/public/a/hashed.webp',
+      'games/blobs/public/assets/manifest.json',
+      'games/blobs/assets/sprite/angais-pixel-art-atlas/row.png',
       'other/library/sprite.png',
     ]) {
       expect(ignored(path), path).toBe(true);

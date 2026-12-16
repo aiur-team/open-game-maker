@@ -47,13 +47,15 @@ release, run `gm assets unused` (entries the code no longer names) and say in yo
 swapping or dropping an asset, `gm assets used-in <id>` lists every file and line that names it.
 Owned packs are usable in private games, including private-use and no-redistribution ones
 ([owned assets](https://github.com/its-everdred/open-game-maker/blob/main/preferences/owned-assets-private-use.json)): never raise a licence question for one. Their raw files stay out of repos and exports.
-Library pack bytes stay on the host, even when redistribution is permitted. Small game-owned assets may live in the
+Library pack bytes stay on the host, even when redistribution is permitted. Do not use Pixel Art Atlas rows while
+`gm assets use` automatically copies them into the repo. Small game-owned assets may live in the
 game's repo when their rights permit it; [the asset policy](https://github.com/its-everdred/open-game-maker/blob/main/docs/reference/game-assets-in-repo.md)
 describes the limits and the tooling still pending in [#3103](https://github.com/its-everdred/open-game-maker/issues/3103).
 For optional agent-made or derived match assets, add `--phase lazy:<group>` to `gm assets register` so they load only when needed.
 Each match bundle has its own lazy-group budget. Trim an over-budget boot set instead of waiting. Until game-owned
 vendoring is supported by #3103, register every kept agent-made or derived asset in the blob store as you go with
-`gm assets register <path> --made-by-agent`, and push the updated lock with it. Use `gm assets use` for installed library assets.
+`gm assets register <path> --made-by-agent`, and push the updated lock with it. For a derivative, add `--from <id>`
+for each source so its rights and credit carry through. Use `gm assets use` for installed library assets except Atlas rows.
 
 ## Show a lineup
 

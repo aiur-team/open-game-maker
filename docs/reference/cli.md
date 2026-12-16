@@ -1108,7 +1108,7 @@ licence must agree with the card. Every accepted entry copies the combined metad
 it. Each entry also names the curated set its pack belongs to (`set`), when it has one.
 Currently Pixel Art Atlas use automatically materializes the selected 16x16 row and nearest-neighbour 2x and 4x
 PNGs into the game, while the other 1.4 million rows remain in the library arrays. This behavior predates the asset
-policy: do not copy library pack bytes into a game repository.
+policy: do not use Pixel Art Atlas rows while the command automatically copies library pack bytes into the game.
 
 `assets.lock.json` is the game's asset list: the build ships only what it lists. `gm check assets`, and so
 `gm build assets` and `gm publish`, fail on an asset id that the game's `src/` or `index.html` names in a string
@@ -1144,12 +1144,10 @@ budget. For compatibility, `loading-assets.json` remains readable in the same fo
 inventories alongside `assets.lock.json` and applies the same authorization and rights checks; conflicting entries
 with the same id are rejected.
 
-Use `gm assets vendor` to materialise an already-locked asset under `assets/`; the command verifies every pinned hash
-and updates the lock source to `vendored`. Only assets whose effective rights allow free redistribution can be
-vendored. The command names each refused id and leaves that entry as a library or blob reference. The same copying
-is available through `gm assets use --vendor`. Neither command may be used to copy library pack assets: they stay on
-the host under [the asset policy](game-assets-in-repo.md). The game-owned vendoring workflow remains tracked by
-[#3103](https://github.com/its-everdred/open-game-maker/issues/3103).
+[The asset policy](game-assets-in-repo.md) keeps library pack bytes on the host: do not copy them with `gm assets vendor`
+or `gm assets use --vendor`. These commands currently materialise eligible locked files under `assets/`, verify their
+pinned hashes and update the lock source to `vendored`; entries whose rights do not allow free redistribution are
+refused. The game-owned vendoring workflow remains tracked by [#3103](https://github.com/its-everdred/open-game-maker/issues/3103).
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its

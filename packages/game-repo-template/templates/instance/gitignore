@@ -1,4 +1,4 @@
-# Library and other assets outside games stay local; game-owned assets may be tracked.
+# Small game-owned assets may be tracked in a game's assets/ or art/ directory.
 *.aac
 *.flac
 *.gif
@@ -14,7 +14,8 @@
 *.webm
 *.webp
 !**/assets.lock.json
-!games/*/**
+!games/*/assets/**
+!games/*/art/**
 
 # Local caches, build output and temporary captures must not be committed.
 node_modules/
@@ -24,5 +25,11 @@ dist/
 assets-local/
 shots/
 
+# Asset builds and automatic Atlas copies can contain host-library bytes.
+/games/*/public/a/
+/games/*/public/assets/
+/games/*/assets/sprite/angais-pixel-art-atlas/
+
 # Sheets, stills and clips a pull request links are review evidence, not game assets: commit them under
 # games/<game>/review/<ticket>/ so they outlive the worker's workspace (`gm look evidence`).
+!games/*/review/**
