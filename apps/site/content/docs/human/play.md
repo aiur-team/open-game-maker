@@ -33,7 +33,7 @@ Fork published games or inspect copies in **Forks**. Owners review offers in a n
 
 ## Replay a run
 
-In supported games, use editor replays to revisit a run or jump to an event.
+In supported games, use editor replays to revisit runs or jump to events.
 
 ## Steam Deck and handhelds
 
