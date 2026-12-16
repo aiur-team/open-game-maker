@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ReviewDeck } from './ReviewDeck';
-import { resetReviewDrafts, useIsSent, usePictureChoiceDraft, useSentChoice } from './drafts';
+import { markSent, reopenDraft, resetReviewDrafts, useIsSent, usePictureChoiceDraft, useSentChoice } from './drafts';
 import { deckCommand } from './review-deck-fixture';
 import { readSessionCommands, scopedAnswerKey } from '../worker-builds/useAnsweredReviews';
 import { renderHook } from '@testing-library/react';
@@ -18,13 +18,13 @@ const command = deckCommand({
   options: [{ id: 'v1', label: 'Voice one', media: { url: '/voice.png', width: 8, height: 8, kind: 'image' } }],
 });
 const owner = { creatorId: 'u1', sessionId: 's1' };
-function renderDeck(onAnswered = vi.fn()) {
+function renderDeck(onAnswered = vi.fn(), correcting = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return {
     onAnswered,
     ...render(
       <QueryClientProvider client={client}>
-        <ReviewDeck gameId="g" command={command} owner={owner} onAnswered={onAnswered} />
+        <ReviewDeck gameId="g" command={command} owner={owner} onAnswered={onAnswered} correcting={correcting} />
       </QueryClientProvider>,
     ),
   };
@@ -73,6 +73,58 @@ it('keeps one pending request across reopening and shows its accepted result', a
   expect(screen.getByText('Picked Voice one')).toBeVisible();
   expect(answer).toHaveBeenCalledTimes(1);
   expect(renderHook(() => useIsSent(command)).result.current).toBe(true);
+});
+
+it('opens a saved answer for correction without reporting the old answer as new', async () => {
+  markSent(command, 'None of these');
+  reopenDraft(command);
+  answer.mockResolvedValue('sent');
+  const view = renderDeck(vi.fn(), true);
+  expect(view.onAnswered).not.toHaveBeenCalled();
+  expect(renderHook(() => useIsSent(command)).result.current).toBe(true);
+  expect(renderHook(() => useSentChoice(command)).result.current).toBe('None of these');
+  expect(answer).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  await waitFor(() => expect(view.onAnswered).toHaveBeenCalledExactlyOnceWith('Picked Voice one'));
+  expect(renderHook(() => useSentChoice(command)).result.current).toBe('Picked Voice one');
+  expect(answer).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a correction pending across another reopen without sending twice', async () => {
+  let finish!: (value: 'sent') => void;
+  answer.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  markSent(command, 'None of these');
+  reopenDraft(command);
+  const first = renderDeck(vi.fn(), true);
+  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+  first.unmount();
+
+  expect(reopenDraft(command)).toBe(false);
+  const second = renderDeck(vi.fn(), true);
+  expect(screen.getByRole('button', { name: 'Like' })).toBeDisabled();
+  expect(second.onAnswered).not.toHaveBeenCalled();
+  await act(async () => finish('sent'));
+  await waitFor(() => expect(second.onAnswered).toHaveBeenCalledExactlyOnceWith('Picked Voice one'));
+  expect(answer).toHaveBeenCalledTimes(1);
+});
+
+it('allows a fresh correction after a previous correction failed', async () => {
+  answer.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('sent');
+  markSent(command, 'None of these');
+  reopenDraft(command);
+  const first = renderDeck(vi.fn(), true);
+  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('did not send');
+  first.unmount();
+
+  reopenDraft(command);
+  const second = renderDeck(vi.fn(), true);
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
+  await waitFor(() => expect(second.onAnswered).toHaveBeenCalledExactlyOnceWith('Picked Voice one'));
+  expect(answer).toHaveBeenCalledTimes(2);
 });
 
 it('does not save a choice when the expected creator is rejected', async () => {

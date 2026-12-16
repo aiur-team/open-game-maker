@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route, type TestInfo } from '@playwright/
 
 import type { GameCommand } from '@ogm/contracts';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 
 // The Blobs character voices deck Kevin judged on his iPhone (#631): eight cards, each a character's portrait with its
 // voice. He heard nothing, had to press Send, and the card did not fit his screen. Each card must play its voice, the
@@ -199,7 +199,7 @@ async function openDeck(page: Page) {
     if (path.startsWith(`/api/v1/games/${gameId}/review-drafts/`)) return route.fulfill({ status: 204 });
     if (path === `/api/v1/games/${gameId}/commands/${DECISION}/answer`) {
       answerBodies.push(JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>);
-      return json(route, { status: 'answered', decision_id: DECISION, option_id: 'pip' });
+      return authenticatedJson(route, { status: 'answered', decision_id: DECISION, option_id: 'pip' });
     }
     if (path === '/api/v1/jobs' || path === '/api/v1/jobs/active') return json(route, { jobs: [] });
     return json(route, { error: 'not_mocked', path }, 404);

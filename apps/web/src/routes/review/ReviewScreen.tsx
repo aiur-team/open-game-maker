@@ -16,7 +16,13 @@ import {
   useDucking,
   type DecisionVoiceTarget,
 } from '../../features/commands-inbox/decision-voice';
-import { reopenDraft, useIsSent, useSentChoice, useServerDrafts } from '../../features/commands-inbox/drafts';
+import {
+  reopenDraft,
+  useDeckSendStatus,
+  useIsSent,
+  useSentChoice,
+  useServerDrafts,
+} from '../../features/commands-inbox/drafts';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ReviewDeck } from '../../features/commands-inbox/ReviewDeck';
 import { ReportReview, type ReportVerdict } from '../../features/commands-inbox/ReportReview';
@@ -256,6 +262,7 @@ function ReviewScreen({
   const [saved, setSaved] = useState<string>();
   const [savedChoice, setSavedChoice] = useState<{ version: string; choice?: string }>();
   const storedChoice = useSentChoice(command ?? seen);
+  const correctionStatus = useDeckSendStatus(command ?? seen);
   const activeVersion = useRef('');
   activeVersion.current = `${(command ?? seen)?.decision_id}:${(command ?? seen)?.version}`;
   const currentChoice = savedChoice?.version === activeVersion.current ? savedChoice.choice : undefined;
@@ -345,13 +352,15 @@ function ReviewScreen({
       >
         <div className="review-screen-body review-screen-steps">
           {(currentChoice || storedChoice) && <GlassStatus tone="done">{currentChoice || storedChoice}</GlassStatus>}
+          {correctionStatus === 'failed' && <p role="alert">The change did not send. Try again.</p>}
           {nav?.prev}
           {/* A Command with no job answers through its game's own aiur, which cannot take a changed answer. */}
           {answered.job_id === null ? null : (
             <GlassButton
+              disabled={correctionStatus === 'pending'}
               onClick={() => {
                 // A correction starts from a fresh deck rather than the votes already sent.
-                reopenDraft(answered);
+                if (!reopenDraft(answered)) return;
                 setSaved(undefined);
                 setCorrecting((count) => count + 1);
               }}
@@ -439,6 +448,7 @@ function ReviewScreen({
           voice={voice}
           onAnswered={onAnswered}
           onSendingChange={setReviewSending}
+          correcting={correcting > 0}
         />
         <details className="review-screen-question">
           <summary>{withoutLinks(shown.question)}</summary>

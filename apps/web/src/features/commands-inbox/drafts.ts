@@ -122,6 +122,13 @@ export function useSentChoice(command: GameCommand | undefined): string | undefi
   return useDraftStore((store) => (command ? store.drafts[draftKey(command)]?.sentChoice : undefined));
 }
 
+export function useDeckSendStatus(command: GameCommand | undefined): 'pending' | 'failed' | 'idle' {
+  return useDraftStore((store) => {
+    const draft = command ? store.drafts[draftKey(command)] : undefined;
+    return draft?.pendingToken ? 'pending' : draft?.sendFailed ? 'failed' : 'idle';
+  });
+}
+
 export function markSent(command: GameCommand, sentChoice?: string): void {
   const key = draftKey(command);
   useDraftStore.setState((store) => {
@@ -132,11 +139,18 @@ export function markSent(command: GameCommand, sentChoice?: string): void {
 
 // Changing a saved answer: the deck starts untouched rather than from the votes already sent. The answer stays sent
 // until a new one goes out, so leaving mid-change keeps the question answered.
-export function reopenDraft(command: GameCommand): void {
+export function reopenDraft(command: GameCommand): boolean {
   const key = draftKey(command);
-  useDraftStore.setState((store) => ({
-    drafts: { ...store.drafts, [key]: { ...(store.drafts[key] ?? EMPTY), deck: initialDeck(), picture: undefined } },
-  }));
+  let reopened = false;
+  useDraftStore.setState((store) => {
+    const draft = store.drafts[key] ?? EMPTY;
+    if (draft.pendingToken) return store;
+    reopened = true;
+    return {
+      drafts: { ...store.drafts, [key]: { ...draft, deck: initialDeck(), picture: undefined, sendFailed: false } },
+    };
+  });
+  return reopened;
 }
 
 // A row's state in the inbox: untouched, started (some cards judged) or sent.

@@ -26,6 +26,15 @@ import './review-glass.css';
 
 type Card = GameCommand['options'][number];
 type Verdict = 'like' | 'dislike';
+type ReviewDeckProps = {
+  gameId: string;
+  command: GameCommand;
+  onAnswered?(choice?: string): void;
+  voice?: ReactNode;
+  owner?: { creatorId: string; sessionId?: string };
+  onSendingChange?(sending: boolean): void;
+  correcting?: boolean;
+};
 
 export function ReviewDeck({
   gameId,
@@ -34,14 +43,8 @@ export function ReviewDeck({
   voice,
   owner,
   onSendingChange,
-}: {
-  gameId: string;
-  command: GameCommand;
-  onAnswered?(choice?: string): void;
-  voice?: ReactNode;
-  owner?: { creatorId: string; sessionId?: string };
-  onSendingChange?(sending: boolean): void;
-}) {
+  correcting = false,
+}: ReviewDeckProps) {
   useServerDrafts(gameId);
   const [state, dispatch] = useDeckDraft(command);
   const draft = useReviewDraft(command);
@@ -50,7 +53,7 @@ export function ReviewDeck({
   }, [state.sending, onSendingChange]);
   const [error, setError] = useState<string>();
   const [savedChoice, setSavedChoice] = useState<string>();
-  const [editingSent, setEditingSent] = useState(false);
+  const [editingSent, setEditingSent] = useState(correcting && !draft.pendingToken);
   const notified = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -60,12 +63,14 @@ export function ReviewDeck({
     };
   }, []);
   useEffect(() => {
-    if (draft.sent && !editingSent && !notified.current) {
+    if (draft.sent && !draft.pendingToken && !draft.sendFailed && !editingSent && !notified.current) {
       notified.current = true;
       onAnswered?.(draft.sentChoice);
     }
-  }, [draft.sent, draft.sentChoice, editingSent, onAnswered]);
-  const visibleChoice = savedChoice ?? (!editingSent && draft.sent ? draft.sentChoice : undefined);
+  }, [draft.sent, draft.sentChoice, draft.pendingToken, draft.sendFailed, editingSent, onAnswered]);
+  const visibleChoice =
+    savedChoice ??
+    (!editingSent && draft.sent && !draft.pendingToken && !draft.sendFailed ? draft.sentChoice : undefined);
   // The card on its way off screen after a vote; that card is judged once it has gone, even if the deck changed
   // under it meanwhile (votes cast on another device arriving).
   const [leaving, setLeaving] = useState<{ optionId: string; verdict: Verdict } | null>(null);

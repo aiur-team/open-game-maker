@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { useEffect } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { GameCommand } from '@ogm/contracts';
-import { resetReviewDrafts } from '../../features/commands-inbox/drafts';
+import { beginDeckSend, finishDeckSend, markSent, resetReviewDrafts } from '../../features/commands-inbox/drafts';
 import { ShortReviewScreen } from './ReviewScreen';
 
 const command: GameCommand = {
@@ -76,4 +76,22 @@ it('opens a new version instead of displaying the previous saved choice', () => 
   view.rerender(<QueryClientProvider client={client}>{route()}</QueryClientProvider>);
   expect(screen.getByText('Saved')).toBeVisible();
   expect(screen.queryByText('Picked Blue')).toBeNull();
+});
+
+it('disables Change until an in-flight correction finishes', () => {
+  markSent(command, 'Picked Blue');
+  const token = beginDeckSend(command);
+  render(<QueryClientProvider client={new QueryClient()}>{route()}</QueryClientProvider>);
+  expect(screen.getByRole('button', { name: 'Change' })).toBeDisabled();
+  act(() => finishDeckSend(command, token, 'Picked Blue'));
+  expect(screen.getByRole('button', { name: 'Change' })).toBeEnabled();
+});
+
+it('reports a correction failure while displaying a saved review', () => {
+  markSent(command, 'Picked Blue');
+  const token = beginDeckSend(command);
+  render(<QueryClientProvider client={new QueryClient()}>{route()}</QueryClientProvider>);
+  act(() => finishDeckSend(command, token));
+  expect(screen.getByRole('alert')).toHaveTextContent('The change did not send');
+  expect(screen.getByRole('button', { name: 'Change' })).toBeEnabled();
 });
