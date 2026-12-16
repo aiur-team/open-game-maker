@@ -200,6 +200,48 @@ it('discards a delayed checkpoint when the host requests an explicit restore', a
   closePorts(left, right);
 });
 
+it('keeps snapshot order when a migration arrives after a newer capture reply', async () => {
+  const [left, right] = ports();
+  let now = 0;
+  const received = vi.fn();
+  const host = attachPort(left, { validate, onMessage: received });
+  const game = attachPort(right, {
+    validate,
+    now: () => now,
+    onMessage: (request) => {
+      if (request.t === 'save.capture')
+        game.send({
+          v: 1,
+          id: 'final',
+          t: 'save.captured',
+          replyTo: request.id,
+          payload: { save: { saveSchemaVersion: 1, data: bundle(16) } },
+        });
+    },
+  });
+  for (let n = 0; n < 5; n++)
+    game.send({
+      v: 1,
+      id: `s${n}`,
+      t: 'save.write',
+      payload: { saveSchemaVersion: 1, data: bundle(16), reason: n === 4 ? 'migration' : 'checkpoint' },
+    });
+  const captured = await host.request<{ payload: { save: { _ogmOrder: { stream: string; sequence: number } } } }>({
+    v: 1,
+    id: 'capture',
+    t: 'save.capture',
+    payload: {},
+  });
+  now = 1_000;
+  await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(5), { timeout: 2_000 });
+  const delayed = received.mock.calls.at(-1)![0].payload._ogmOrder as { stream: string; sequence: number };
+  expect(delayed.stream).toBe(captured.payload.save._ogmOrder.stream);
+  expect(delayed.sequence).toBeLessThan(captured.payload.save._ogmOrder.sequence);
+  host.close();
+  game.close();
+  closePorts(left, right);
+});
+
 it('reserves binary-save capacity after ordinary bridge traffic exhausts its budget', async () => {
   const [left, right] = ports();
   const received = vi.fn();

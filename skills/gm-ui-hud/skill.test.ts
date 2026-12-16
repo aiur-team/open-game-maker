@@ -48,6 +48,7 @@ const sdkExports = {
     events: 1,
     settings: { onChange: 1 } satisfies Record<keyof HostApi['settings'], 1>,
     haptics: { pulse: 1 } satisfies Record<keyof HostApi['haptics'], 1>,
+    external: { openURL: 1, textInput: 1 } satisfies Record<keyof NonNullable<HostApi['external']>, 1>,
     test: 1,
     setHostPauseVisible: 1,
     requestPause: 1,

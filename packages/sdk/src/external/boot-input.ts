@@ -6,10 +6,21 @@ type Input = ReturnType<typeof createExternalInput>;
 type Canvas = { current?: HTMLCanvasElement };
 type PointerRetirement = NonNullable<ReturnType<Input['setPointerLayout']>>;
 
-function finishPageHide(session: ExternalSession): void {
-  const { runtime } = session;
+export function prepareExternalClose(session: ExternalSession): void {
+  if (session.closing || session.disposed || !session.runtime) return;
+  session.closing = true;
+  session.paused = true;
+  session.runtime.clock.pause();
+  session.release();
+  if (session.started) session.adapter.pause();
+  session.adapter.prepareDispose?.();
+}
+
+export function finishExternalSession(session: ExternalSession): void {
+  if (session.finishing || session.disposed) return;
+  session.finishing = true;
   if (!session.storage || !session.initialized || !session.flushSave) {
-    runtime.dispose();
+    session.disposeNow();
     return;
   }
   let finished = false;
@@ -17,14 +28,11 @@ function finishPageHide(session: ExternalSession): void {
     if (finished) return;
     finished = true;
     clearTimeout(timeout);
-    runtime.dispose();
+    session.disposeNow();
   };
   const timeout = setTimeout(finish, 1000);
   try {
-    session.paused = true;
-    runtime.clock.pause();
-    session.release();
-    session.adapter.pause();
+    prepareExternalClose(session);
     session.flushSave(finish);
   } catch (error) {
     finish();
@@ -168,7 +176,7 @@ function listenControls(session: ExternalSession, input: Input, canvas: Canvas, 
   const onPageHide = (event: PageTransitionEvent) => {
     if (!event.persisted && !hiding) {
       hiding = true;
-      finishPageHide(session);
+      finishExternalSession(session);
     }
   };
   window.addEventListener('keydown', onKey, true);
@@ -217,7 +225,7 @@ export function installExternalControls(session: ExternalSession): (canvas?: HTM
     canPause && canResumeMenu ? () => runtime.host.requestPause?.() : undefined,
     () => runtime.localPlayerIndex,
     () => runtime.clock.paused || session.restoring,
-    () => session.initialized && !session.disposed && !session.restoring && !runtime.clock.paused,
+    () => session.initialized && !session.closing && !session.disposed && !session.restoring && !runtime.clock.paused,
   );
   session.release = input.release;
   const control = canvasControl(session, input, canPause);

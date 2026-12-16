@@ -214,7 +214,7 @@ export class TouchOverlay {
     this.resetControls();
     const controls = this.inputs.controls;
     const selected = controls && Object.hasOwn(controls, this.layout) ? controls[this.layout] : undefined;
-    if (selected?.kind === 'pointer' && selected.pointer) return this.renderPointer(selected.pointer, selected.pc);
+    if (selected?.kind === 'pointer' && selected.pointer) return this.renderPointer(selected.pointer, selected);
     if (this.inputs.controls && !selected) return this.refreshVisibility();
     const entries = Object.entries(this.inputs.actions);
     if (!selected && this.touch === 'tap') return this.refreshVisibility();
@@ -362,8 +362,8 @@ export class TouchOverlay {
     this.outsideMenu = [];
   }
 
-  private renderPointer(controls: PointerControls, pc?: PcPointerControls): void {
-    this.pointer = mountPointerOverlay(this.options, controls, pc, {
+  private renderPointer(controls: PointerControls, set: { pc?: PcPointerControls; touchEvents?: boolean }): void {
+    this.pointer = mountPointerOverlay(this.options, controls, set, {
       window: this.hostWindow,
       coarse: this.coarsePointer,
       surface: SURFACE,
