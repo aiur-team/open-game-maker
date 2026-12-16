@@ -20,6 +20,7 @@ export interface GameTextSnapshot {
   tick: number;
   mode: 'play' | 'edit';
   state: unknown;
+  stateUnavailable?: boolean;
   rngState: RngState;
   players: unknown[];
   net: { role: 'host' | 'peer'; localPlayerIndex: number; players: number[] };
@@ -161,6 +162,7 @@ export class SdkHooks<D, S> implements RuntimeHooks {
   }
 
   renderGameToText(): GameTextSnapshot {
+    const state = this.textState ? this.textState() : this.runtime.instance.serialize().data;
     const snapshot: GameTextSnapshot = {
       coords:
         this.manifest.dimension === '2d'
@@ -168,7 +170,10 @@ export class SdkHooks<D, S> implements RuntimeHooks {
           : '3d world, x right, y up, z toward camera, metres',
       tick: this.runtime.clock.tick,
       mode: this.runtime.mode,
-      state: structuredClone(this.textState ? this.textState() : this.runtime.instance.serialize().data),
+      state: structuredClone(state),
+      ...(state == null && (this.textState || this.manifest.capabilities.includes('external-game'))
+        ? { stateUnavailable: true }
+        : {}),
       rngState: this.runtime.rng.snapshot(),
       players: structuredClone(this.runtime.players),
       net: {

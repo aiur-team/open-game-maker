@@ -26,6 +26,8 @@ export interface ExternalStorageConfig {
   entryLimit?: number;
   /** Keys to capture. Other localStorage keys remain in memory and share its quota. */
   localStorage?: readonly string[];
+  /** Return true for valid restored data before any declared storage is changed. */
+  validateLocalStorage?(values: ReadonlyMap<string, string>): boolean;
   indexedDB?: ExternalIndexedConfig;
   memfs?: { root: string; files: readonly string[] };
 }
@@ -67,6 +69,11 @@ function validateStorageConfig(config: ExternalStorageConfig) {
     throw new Error('Invalid imported storage quota');
   if (!config.localStorage && !config.indexedDB && !config.memfs)
     throw new Error('No imported storage backend declared');
+  if (
+    config.validateLocalStorage !== undefined &&
+    (typeof config.validateLocalStorage !== 'function' || !config.localStorage)
+  )
+    throw new Error('Invalid imported localStorage validator');
   const declaredEntries =
     (config.localStorage?.length ?? 0) +
     (config.memfs?.files.length ?? 0) +
@@ -117,6 +124,7 @@ async function restoreBundle(
     indexed?: ReturnType<typeof createIndexedStorage>;
     memfs?: ReturnType<typeof createMemfsStorage>;
     allowedNative: Set<string>;
+    validateLocalStorage?: ExternalStorageConfig['validateLocalStorage'];
     requireActive(): void;
     requireWithinLimit(files: StorageFile[], entries: number): void;
   },
@@ -160,6 +168,8 @@ async function restoreBundle(
   const unlock = local?.lock();
   try {
     const applyLocal = local?.prepare(localEntries);
+    if (options.validateLocalStorage && options.validateLocalStorage(new Map(localEntries)) !== true)
+      throw new Error('Invalid restored localStorage');
     const applyIndexed = indexed?.prepare(indexedEntries);
     const undoNative = memfs?.restore(nativeFiles);
     try {
@@ -245,7 +255,6 @@ export function createExternalStorage(config: ExternalStorageConfig) {
   }
 
   const requireWithinLimit = storageQuota(byteLimit, entryLimit);
-
   return {
     localStorage: local?.storage,
     indexedDB: indexed?.factory,
@@ -294,6 +303,7 @@ export function createExternalStorage(config: ExternalStorageConfig) {
           indexed,
           memfs,
           allowedNative,
+          validateLocalStorage: config.validateLocalStorage,
           requireActive,
           requireWithinLimit,
         }).then(checkpoints.reset),

@@ -1,6 +1,5 @@
-import type { ActionFrame, GameManifest, GameModule, PlayerSettings, SaveData } from '@ogm/contracts';
-import type { ShimAdapterV1, ShimHostV1, ShimRuntimeV1 } from '@gm/sdk/shim-core';
-import { z } from 'zod';
+import type { ActionFrame, GameManifest, PlayerSettings, SaveData } from '@ogm/contracts';
+import { createExternalShim, type ShimAdapterV1, type ShimRuntimeV1 } from '@gm/sdk/shim-core';
 
 import type { Engine } from '../generated/upstream/engine.js';
 
@@ -29,6 +28,14 @@ export function saveBytes(save: SaveData<unknown>): number[] {
   return data as number[];
 }
 
+function restoredBytes(saved: string): number[] {
+  try {
+    return saveBytes({ saveSchemaVersion: SAVE_SCHEMA, data: JSON.parse(saved) });
+  } catch {
+    throw new Error('Unsupported save');
+  }
+}
+
 export const adapter = {
   family: 'standalone-fixture',
   protocolVersion: 1,
@@ -44,6 +51,7 @@ export const adapter = {
     const stops: (() => void)[] = [];
     const applyGain = () => engine.setGain(paused || disposed || settings.mute ? 0 : settings.volume);
     const release = () => {
+      startHeld = false;
       engine.hold(false);
       engine.steer(0);
     };
@@ -99,42 +107,79 @@ export const adapter = {
   },
 } satisfies ShimAdapterV1<AdapterConfig, number[]>;
 
-/** The SDK module and the adapter around one engine, so the pause and restore wiring is what the tests drive. */
-export function createGame(manifest: GameManifest, engine: Engine) {
-  let shim: AdapterRuntime | undefined;
-  let paused = false;
-  const setPaused = (value: boolean) => {
-    paused = value;
-    shim?.setPaused(value);
-  };
-  const module: GameModule<unknown, number[]> = {
-    manifest,
-    designSchema: z.looseObject({}).prefault({}),
-    controls: [],
-    async mount() {
-      return {
-        pause: () => setPaused(true),
-        resume: () => setPaused(false),
-        dispose: () => shim?.dispose(),
-        applyDesign: () => 'live',
-        serialize: () => ({ saveSchemaVersion: SAVE_SCHEMA, data: engine.read() }),
-        restore: (save: SaveData<number[]>) => engine.write(saveBytes(save)),
-        net: {
-          spawn() {},
-          despawn() {},
-          snapshot: () => ({ tick: 0, state: null }),
-          applySnapshot() {},
-          hud: () => ({}),
+/** Connect this engine to the external-game lifecycle and its scoped save storage. */
+export function createExternalGame(
+  manifest: GameManifest,
+  engine: Engine,
+  config: Pick<AdapterConfig, 'title' | 'onStep' | 'draw'>,
+) {
+  let storage: Storage | undefined;
+  return createExternalShim<number[]>({
+    actions: Object.keys(manifest.inputs.actions),
+    pauseAction: 'start',
+    ...(manifest.saves
+      ? {
+          waitForCheckpoint: true,
+          storage: {
+            config: {
+              saveSchemaVersion: SAVE_SCHEMA,
+              compatibility: {
+                upstream: 'standalone-fixture',
+                engine: 'standalone-fixture',
+                game: manifest.id,
+                mods: [],
+                shim: 'standalone-v1',
+                format: 'standalone-state-v1',
+                namespace: manifest.id,
+              },
+              localStorage: ['save'],
+              validateLocalStorage(values) {
+                const saved = values.get('save');
+                if (saved === undefined) return false;
+                restoredBytes(saved);
+                return true;
+              },
+            },
+            beforeCapture() {
+              if (!storage) throw new Error('Standalone save storage is unavailable');
+              storage.setItem('save', JSON.stringify(engine.read()));
+            },
+          },
+        }
+      : {}),
+    start(context, host, checkpoint) {
+      storage = context.storage?.localStorage;
+      if (manifest.saves && !storage) throw new Error('Standalone save storage is unavailable');
+      const saved = storage?.getItem('save');
+      if (saved != null) engine.write(restoredBytes(saved));
+      let firstFrame = false;
+      const runtime = adapter.boot(
+        {
+          ...config,
+          engine,
+          draw(nextEngine) {
+            config.draw(nextEngine);
+            if (firstFrame) context.renderedFrame();
+          },
+          requestPause() {
+            // External input owns pause when it can also send menu-resume pulses.
+            if (!context.host.capabilities.has('host.pause') || !context.host.capabilities.has('host.menuResume')) {
+              context.host.requestPause?.();
+            }
+          },
         },
-      };
+        {
+          ...host,
+          ready() {
+            host.ready();
+            firstFrame = true;
+            context.renderedFrame();
+            checkpoint();
+          },
+        },
+      );
+      runtime.setPaused(context.isPaused());
+      return { runtime };
     },
-  };
-  return {
-    module,
-    boot(config: Omit<AdapterConfig, 'engine'>, host: ShimHostV1<number[]>): AdapterRuntime {
-      shim = adapter.boot({ ...config, engine }, host);
-      shim.setPaused(paused);
-      return shim;
-    },
-  };
+  });
 }
