@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, cpSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -34,6 +34,7 @@ await build({
     'saves/index': 'src/saves/index.ts',
     'scenery/index': 'src/scenery/index.ts',
     'shim-core/index': 'src/shim-core/index.ts',
+    'shim-emscripten/index': 'src/shim-emscripten/index.ts',
     'shim-freeciv/index': 'src/shim-freeciv/index.ts',
     'shim-luanti/index': 'src/shim-luanti/index.ts',
     'shim-mgba/index': 'src/shim-mgba/index.ts',
@@ -72,3 +73,7 @@ await build({
 });
 
 copyFileSync(EFFEKSEER_WASM, resolve(packageRoot, 'dist/vfx/effekseer.wasm'));
+// TypeScript emits the Node-only stage. Keep its native sources beside it.
+cpSync(resolve(packageRoot, 'src/shim-emscripten/native'), resolve(packageRoot, 'dist/shim-emscripten/native'), {
+  recursive: true,
+});

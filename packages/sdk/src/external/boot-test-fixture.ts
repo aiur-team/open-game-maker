@@ -1,4 +1,4 @@
-import type { ActionValue, Envelope, HostToGame } from '@ogm/contracts';
+import type { ActionValue, Envelope, GameManifest, HostToGame } from '@ogm/contracts';
 import { afterEach, beforeEach, expect, vi, type Mock } from 'vitest';
 
 import { bootExternalGame, type ExternalGameAdapter } from './index.js';
@@ -69,7 +69,7 @@ export function manifest() {
 export async function launch(
   engine: ExternalGameAdapter,
   startupHold = false,
-  declared = manifest(),
+  declared: GameManifest = manifest(),
   canvas?: HTMLCanvasElement,
   capabilities: string[] = ['host.pause', 'host.menuResume', 'host.externalGamepadMappings'],
   playerIndex = 0,

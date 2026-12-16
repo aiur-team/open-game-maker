@@ -88,6 +88,11 @@ export function createShimHostV1<Save>(
     loadProgress(progress) {
       if (!disposed && !frameReported) runtime.send('load.progress', progress);
     },
+    reportError(kind) {
+      if (disposed) return;
+      const message = kind === 'startup' ? 'The game engine could not start.' : 'The game engine stopped unexpectedly.';
+      runtime.send('error', { code: 'runtime_failed', message });
+    },
     ready() {
       if (disposed || frameReported) return;
       if (!restoreCompleted) throw new Error('Shim startup restore must complete before the first frame');
