@@ -308,11 +308,14 @@ describe('change detection', () => {
     expect(results.game_typecheck).toBe('false');
   });
 
-  it.each(['contracts', 'sdk', 'host'])('typechecks games for a change in packages/%s', (name) => {
+  it.each(['contracts', 'sdk', 'host', 'gm-cli'])('typechecks games for a change in packages/%s', (name) => {
     const previous = git('rev-parse', 'HEAD');
     const dir = join(scratch, 'packages', name, 'src');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'mapping.ts'), 'export type GamepadMapping = string;\n');
+    writeFileSync(
+      join(dir, name === 'gm-cli' ? 'legacy-publish-rights.ts' : 'mapping.ts'),
+      'export type T = string;\n',
+    );
     expect(detect('pull_request', commit(`${name} contract change`), previous).game_typecheck).toBe('true');
   });
 });

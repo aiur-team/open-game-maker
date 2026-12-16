@@ -130,6 +130,11 @@ separation from 0 to 10. It exits successfully only when all three scores are at
 gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 ```
 
+`gm publish <slug> --check` checks a committed tree without publishing. Until
+[open-games#1961](https://github.com/its-everdred/open-games/issues/1961) is complete, checks for Blobs and
+RestoreBound in `its-everdred/open-games` report legacy asset-rights findings but exit successfully if those are the
+only findings. JSON output still reports `allowed: false`; the host release gate continues to refuse publication.
+
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
 games are eligible for automatic release, and private games keep their existing access. On a host with the release
@@ -1148,10 +1153,15 @@ budget. For compatibility, `loading-assets.json` remains readable in the same fo
 inventories alongside `assets.lock.json` and applies the same authorization and rights checks; conflicting entries
 with the same id are rejected.
 
-[The asset policy](game-assets-in-repo.md) keeps library pack bytes on the host: do not copy them with `gm assets vendor`
-or `gm assets use --vendor`. Currently, `vendor` materialises locked files under `assets/` after verifying their pinned
-hashes; `use --vendor` copies catalogue files and records their hashes in the lock. Both refuse entries whose rights do
-not allow free redistribution. The game-owned vendoring workflow remains tracked by [#3103](https://github.com/its-everdred/open-game-maker/issues/3103).
+Use `gm assets vendor` to materialise an already-locked game-owned asset under `assets/`; the command verifies every pinned hash
+and updates the lock source to `vendored`. [The asset policy](game-assets-in-repo.md) keeps library pack assets on the host;
+neither `gm assets vendor` nor `gm assets use --vendor` may copy them. Repo files must permit free
+redistribution, be at most 25 MiB each and total at most 64 MiB per game. Run `gm assets inventory` on the host to
+write `assets.inventory.json`, then commit it with the game. It records the library inventory and source rights with a
+checksum so an offline build or vendor operation can check for copies and derivative rights. When a host library is
+available, the checks also compare it with the snapshot and report a mismatch. Refresh and commit the inventory after
+the library or source rights change. Publishing always checks against the complete host library and refuses a missing,
+invalid, or mismatched snapshot.
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its

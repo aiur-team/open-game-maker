@@ -1,9 +1,11 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
-import type { AssetMetadata } from '@ogm/contracts';
+import type { AssetMetadata, AssetsLock } from '@ogm/contracts';
 
-import { gm, library } from './helpers.js';
+import { fixtureAssetInventory } from '../../../scripts/test/fixture-asset-inventory.js';
+import { gm, library, tempDir } from './helpers.js';
 
 export const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
 export const WALL = 't1:kenney-mini-dungeon/wall@2.0';
@@ -83,7 +85,76 @@ export function preparedLibrary(): string {
       2,
     )}\n`,
   );
+  fixtureAssetInventory(root);
   return root;
+}
+
+/** An available, empty inventory for tests whose blob fixtures are game-owned. */
+export function emptyLibrary(): string {
+  const root = tempDir('gm-empty-library-');
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+  return root;
+}
+
+/** Create and commit the inventory a game uses for offline policy checks. */
+export async function commitInventory(cwd: string, root: string): Promise<void> {
+  const result = await gm(['assets', 'inventory'], { cwd, env: { OGM_ASSETS_ROOT: root } });
+  if (result.code !== 0) throw new Error(result.err.join('\n'));
+  const git = (...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'ignore' });
+  if (!existsSync(join(cwd, '.git'))) git('init', '-q');
+  git('add', 'assets.inventory.json');
+  const message = join(tempDir('gm-inventory-message-'), 'message');
+  writeFileSync(message, 'Refresh inventory\n');
+  git(
+    '-c',
+    'user.name=Fixture',
+    '-c',
+    'user.email=fixture@example.test',
+    '-c',
+    'commit.gpgsign=false',
+    'commit',
+    '--allow-empty',
+    '--no-verify',
+    '-q',
+    '-F',
+    message,
+  );
+}
+
+/** Seed a previously vendored fixture without using the now-refused library vendor commands. */
+export function seedLegacyVendored(cwd: string, root: string, id: string, destination: string): void {
+  const lockPath = join(cwd, 'assets.lock.json');
+  const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as AssetsLock;
+  const entry = lock.assets.find((asset) => asset.id === id);
+  if (!entry) throw new Error(`fixture has no entry ${id}`);
+  const files = [{ path: entry.path, sha256: entry.sha256 }, ...(entry.files ?? [])].map((file) => {
+    const path = join(destination, basename(file.path));
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    copyFileSync(join(root, 'packs/kenney-mini-dungeon/2.0/extracted', file.path), join(cwd, path));
+    return { path, sha256: file.sha256 };
+  });
+  entry.path = files[0]!.path;
+  entry.source = 'vendored';
+  if (entry.files) entry.files = files.slice(1);
+  writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+}
+
+export function seedGameBlob(cwd: string, root: string, blobs: string, id: string): string {
+  const path = join(cwd, 'assets.lock.json');
+  const lock = JSON.parse(readFileSync(path, 'utf8')) as AssetsLock;
+  const entry = lock.assets.find((asset) => asset.id === id);
+  if (!entry) throw new Error(`fixture has no entry ${id}`);
+  mkdirSync(join(blobs, 'blobs/sha256'), { recursive: true });
+  for (const file of [{ path: entry.path, sha256: entry.sha256 }, ...(entry.files ?? [])]) {
+    copyFileSync(
+      join(root, 'packs/kenney-mini-dungeon/2.0/extracted', file.path),
+      join(blobs, 'blobs/sha256', file.sha256),
+    );
+  }
+  entry.id = 't3:fixture/model/asset';
+  entry.source = 'blob';
+  writeFileSync(path, `${JSON.stringify(lock, null, 2)}\n`);
+  return entry.id;
 }
 
 export async function useOrc(cwd: string, root: string) {

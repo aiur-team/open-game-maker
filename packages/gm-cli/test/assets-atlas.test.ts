@@ -11,7 +11,8 @@ import {
 } from '@ogm/asset-cards';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-
+import { fixtureAssetInventory } from '../../../scripts/test/fixture-asset-inventory.js';
+import { commitInventory } from './assets-fixture.js';
 import { gm, library, tempDir } from './helpers.js';
 
 function npy(descr: string, shape: number[], bytes: Buffer): Buffer {
@@ -118,7 +119,6 @@ function atlasLibrary(): string {
   });
   return root;
 }
-
 describe('gm assets Pixel Art Atlas', () => {
   it('searches caption and subject text, marks JSON and text, and filters generated assets', async () => {
     const assets = atlasLibrary();
@@ -175,7 +175,6 @@ describe('gm assets Pixel Art Atlas', () => {
     );
     expect(refused.code).toBe(0);
   });
-
   it('ignores the legacy setting in a host game checkout', async () => {
     const assets = atlasLibrary();
     const root = tempDir('gm-atlas-host-setting-');
@@ -254,9 +253,9 @@ describe('gm assets Pixel Art Atlas', () => {
     expect(refused.err.join('\n')).toContain('subject summaries cannot be used');
     expect(existsSync(join(game, 'assets.lock.json'))).toBe(false);
   });
-
   it('uses one row as native, 2x and 4x PNGs with marker, license, set and credits', async () => {
     const assets = atlasLibrary();
+    fixtureAssetInventory(assets);
     const game = tempDir('gm-atlas-game-');
     const result = await gm(
       ['assets', 'use', 't1:angais-pixel-art-atlas/sprites/0@1.4m', '--family', 'pixel-art', '--pov', 'topdown'],
@@ -290,6 +289,7 @@ describe('gm assets Pixel Art Atlas', () => {
     expect([...pixel.subarray(0, 4)]).toEqual([255, 0, 0, 255]);
     expect(readFileSync(join(game, 'CREDITS.md'), 'utf8')).toContain('[AI-generated: Krea 2 Turbo + pixel-art LoRA]');
     expect((await gm(['check', 'assets'], { cwd: game, env: { OGM_ASSETS_ROOT: assets } })).code).toBe(0);
+    await commitInventory(game, assets);
     expect(
       (
         await gm(['build', 'assets', '--tier', 'low', '--budget', 'low'], {

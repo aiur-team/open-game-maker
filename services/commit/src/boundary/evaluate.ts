@@ -3,6 +3,7 @@ import type { BoundaryVerdict } from '@ogm/contracts';
 import { summarizeBoundaryVerdict } from '../result.js';
 import { denylistRule } from './rules/denylist.js';
 import { gameFolderRule } from './rules/game-folder.js';
+import { derivativeRightsRule, lockTransitionRule } from './rules/lock-transition.js';
 import { pathRule } from './rules/path.js';
 import { piiRule } from './rules/pii.js';
 import { rightsRule } from './rules/rights.js';
@@ -20,15 +21,22 @@ export const boundaryRules: readonly BoundaryRule[] = [
   piiRule,
   vendoredRule,
   rightsRule,
+  derivativeRightsRule,
+  lockTransitionRule,
 ];
+
+/** Evaluate individual rules; host callers must use evaluateBoundary to require inventory evidence. */
+export function evaluateRules(input: BoundaryInput, rules: readonly BoundaryRule[] = boundaryRules): BoundaryVerdict {
+  const reasons = rules.flatMap((rule) => rule(input));
+  const verdict = { allowed: reasons.length === 0, reasons };
+  return input.reportAllFindings ? verdict : summarizeBoundaryVerdict(verdict);
+}
 
 export function evaluateBoundary(
   input: BoundaryInput,
   rules: readonly BoundaryRule[] = boundaryRules,
 ): BoundaryVerdict {
-  const reasons = rules.flatMap((rule) => rule(input));
-  const verdict = { allowed: reasons.length === 0, reasons };
-  return input.reportAllFindings ? verdict : summarizeBoundaryVerdict(verdict);
+  return evaluateRules({ ...input, requireLibraryVerification: true }, rules);
 }
 
 export function evaluateDiff(input: Omit<BoundaryInput, 'mode'>): BoundaryVerdict {

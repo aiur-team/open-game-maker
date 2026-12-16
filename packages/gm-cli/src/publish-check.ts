@@ -10,6 +10,7 @@ import { boundaryProfileTerms, gameFolder, githubCheckoutRepository } from '@ogm
 
 import { EXIT, UsageError, type GmContext } from './command.js';
 import { printJson } from './context.js';
+import { legacyPublishRightsIssue } from './legacy-publish-rights.js';
 import { workspaceRoot } from './outbox.js';
 
 class PolicyUnavailable extends Error {}
@@ -61,7 +62,13 @@ function localPolicy(
   checkout: string,
   verifiedVisibility: 'public' | 'private' | undefined,
   gitEnv: Record<string, string>,
-): { gamePath: string; visibility: 'public' | 'private'; blocklistFile: string; profileNames: string[] } {
+): {
+  gamePath: string;
+  repository: string;
+  visibility: 'public' | 'private';
+  blocklistFile: string;
+  profileNames: string[];
+} {
   const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
   const api = readPolicyEnv(join(envDir, 'api.env'));
   const commit = readPolicyEnv(join(envDir, 'ogm-commit.env'));
@@ -134,6 +141,7 @@ function localPolicy(
     });
     return {
       gamePath: game.github_path ?? gameFolder(slug),
+      repository: `${owner}/${name}`.toLowerCase(),
       visibility: game.repo_visibility === 'public' ? 'public' : verifiedVisibility!,
       blocklistFile: commitEnv.OGM_BLOCKLIST_FILE ?? join(commitEnv.OGM_DATA_DIR, 'blocklist.txt'),
       profileNames: boundaryProfileTerms(validatedProfiles),
@@ -162,16 +170,20 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
       ...policy,
       checkout,
       gitSettings,
+      assetsRoot: ctx.assetsRoot,
       ref: typeof flags.sha === 'string' ? flags.sha : 'HEAD',
     });
     if (blocklistUnavailable) {
       ctx.err('blocklist unavailable');
       return EXIT.host;
     }
+    const legacyIssue = legacyPublishRightsIssue(policy.repository, slug, policy.gamePath, verdict);
     if (ctx.json) printJson(ctx, verdict);
     else if (verdict.allowed) ctx.out('release gate passed');
     else for (const { path, detail } of verdict.reasons) ctx.err(path ? `${path}: ${detail}` : detail);
-    return verdict.allowed ? EXIT.ok : EXIT.failed;
+    if (legacyIssue)
+      ctx.err(`${slug}: legacy rights allowlist applies to checks only; publishing remains blocked: ${legacyIssue}`);
+    return verdict.allowed || legacyIssue ? EXIT.ok : EXIT.failed;
   } catch (error) {
     const reason =
       error instanceof PolicyUnavailable ? error.message : error instanceof Error ? error.name : 'UnknownError';

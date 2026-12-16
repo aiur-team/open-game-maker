@@ -6,7 +6,8 @@ unencrypted, in one volume, and use stored or deflate entries. Files are streame
 against the ZIP checksum. Imports allow up to 10,000 files, 4 GiB per file, and 8 GiB in total.
 
 The player can remove a pack from **Game files** or choose **Delete files and sign out** from Settings. An imported
-pack is available only on that device and browser profile. OpenRCT2 playback still needs a reviewed adapter and build.
+pack is available only on that device and browser profile. OpenRCT2 playback still needs a reviewed adapter and build;
+the [experimental worker proof](shim-openrct2.md) is not yet approved for play.
 
 A game's optional `ownedData` manifest declaration describes a pack ID, title, supported input kinds, required marker
 paths, optional SHA-256 edition markers, and an intended mount. It contains metadata, not file bytes. The declaration
