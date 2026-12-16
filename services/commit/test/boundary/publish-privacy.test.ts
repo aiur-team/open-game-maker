@@ -86,7 +86,8 @@ it('accepts a shell dimension list and still catches a phone number on the same 
 
 it('reports every finding in the release tree', () => {
   const source = file('src/config.ts', Array.from({ length: 60 }, () => `const key = '${token}';`).join('\n'));
-  const release = evaluateBoundary(input(source), [secretRule]);
+  const release = evaluateBoundary({ ...input(source), reportAllFindings: true }, [secretRule]);
   expect(release.reasons).toHaveLength(60);
   expect(release.reasons.at(-1)?.detail).toBe('high-entropy string at line 60');
+  expect(evaluateBoundary(input(source), [secretRule]).reasons.at(-1)?.detail).toBe('… and 10 more');
 });

@@ -23,7 +23,7 @@ it('matches the publish gate for the same committed game tree', async () => {
   const game = join(repo, 'games', 'alpha');
   mkdirSync(join(game, 'docs'), { recursive: true });
   writeFileSync(join(game, 'assets.lock.json'), JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [] }));
-  writeFileSync(join(game, 'docs', 'token.md'), `ghp_${'x'.repeat(25)}\n`);
+  writeFileSync(join(game, 'docs', 'token.md'), `ghp_${'x'.repeat(25)}\n`.repeat(55));
   writeFileSync(join(game, 'docs', 'mock.png'), Buffer.alloc(32 * 1024 + 1, 65));
   const blocklistFile = join(root, 'blocklist.txt');
   writeFileSync(blocklistFile, '');
@@ -55,6 +55,7 @@ it('matches the publish gate for the same committed game tree', async () => {
     profileNames: [],
   });
   expect(local.verdict).toEqual(published);
+  expect(local.verdict.reasons).toHaveLength(56);
   expect(local.verdict.reasons.map(({ detail }) => detail)).toEqual(
     expect.arrayContaining([
       'token-like string at line 1',
