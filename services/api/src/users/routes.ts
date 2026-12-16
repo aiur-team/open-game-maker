@@ -60,7 +60,7 @@ async function sendInvite(deps: AppDeps, address: string, gameId?: string): Prom
   if (!auth) throw new HttpError(503, 'mail_sender_unavailable');
   const callback = new URL(gameId ? `/g/${encodeURIComponent(gameId)}` : '/games', deps.config.appOrigin);
   const response = await auth.auth.handler(
-    new Request(new URL('/auth/sign-in/magic-link', deps.config.appOrigin), {
+    new Request(new URL('/auth/sign-in/magic-link', deps.config.publicApiOrigin ?? deps.config.appOrigin), {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: deps.config.appOrigin },
       body: JSON.stringify({ email: address, callbackURL: callback.href }),

@@ -6,14 +6,23 @@ import type { SaveMachine } from '../saves/machine.js';
 export function restoreGameSave<D, S>(options: {
   envelope: Extract<HostToGame, { t: 'save.restore' }>;
   instance: GameInstance<D, S>;
+  arenaActive: boolean;
   machine?: SaveMachine<S>;
   nativeWorkPending: boolean;
   serializeNative: <T>(work: () => Promise<T> | T) => Promise<T>;
   send: (type: string, payload: unknown, replyTo: string) => unknown;
   saveForHost: <T extends SaveData<unknown>>(save: T) => T;
-  finished: () => void;
+  finished: (save: SaveData<S>) => void;
 }): void {
   const { envelope, instance, machine, nativeWorkPending, serializeNative, send, saveForHost, finished } = options;
+  if (options.arenaActive) {
+    send('error', { code: 'save_unsupported', message: 'close the arena before restoring a save' }, envelope.id);
+    return;
+  }
+  if (instance.canRestoreNow?.() === false) {
+    send('error', { code: 'save_unsupported', message: 'Restart the game to restore this save' }, envelope.id);
+    return;
+  }
   const save = envelope.payload as SaveData<unknown>;
   const currentVersion = instance.serialize().saveSchemaVersion;
   const requiresMigration = save.saveSchemaVersion !== currentVersion;
@@ -31,7 +40,7 @@ export function restoreGameSave<D, S>(options: {
     return !migrated.thumbnail && save.thumbnail ? { ...migrated, thumbnail: save.thumbnail } : migrated;
   };
   const reply = (restored: SaveData<S>) => {
-    finished();
+    finished(restored);
     if (requiresMigration) machine?.migrated(restored);
     send('save.restored', { save: saveForHost(restored) }, envelope.id);
   };

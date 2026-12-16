@@ -14,11 +14,12 @@ function frameElement() {
 }
 
 it.each([
-  { frameRenderer: 'GPU', verdict: 'pass', failures: [] },
-  { frameRenderer: 'no WebGL', verdict: 'fail', failures: ['no WebGL'] },
+  { frameRenderer: 'GPU', blockedByLoading: false, verdict: 'pass', failures: [] },
+  { frameRenderer: 'no WebGL', blockedByLoading: false, verdict: 'fail', failures: ['no WebGL'] },
+  { frameRenderer: 'GPU', blockedByLoading: true, verdict: 'fail', failures: ['loading layer stayed visible'] },
 ] as const)(
-  'measures the hosted iframe renderer $frameRenderer, not the app chrome',
-  async ({ frameRenderer, verdict, failures }) => {
+  'checks the hosted iframe renderer $frameRenderer and any requested loading wait ($blockedByLoading)',
+  async ({ frameRenderer, blockedByLoading, verdict, failures }) => {
     const game = {
       url: () => 'https://games.example.test/frame-bootstrap/game/build/index.html',
       evaluate: vi
@@ -34,6 +35,7 @@ it.each([
       goto: vi.fn().mockResolvedValue({ ok: () => true }),
       on: vi.fn(),
       frames: () => [wrongGame, game],
+      locator: vi.fn(() => ({ waitFor: vi.fn().mockRejectedValue(new Error('loading layer stayed visible')) })),
       evaluate: vi
         .fn()
         .mockImplementation((fn: () => unknown) =>
@@ -49,6 +51,7 @@ it.each([
     const app = {
       url: 'https://app.example.test/g/game?build=build',
       cookie: { name: 'session', value: 'secret', url: 'https://app.example.test' },
+      ...(blockedByLoading ? { waitForLoading: true as const } : {}),
     };
     const result = await qaOpen(browser, 'https://games.example.test/g/game/build/', {
       outDir,
@@ -56,12 +59,17 @@ it.each([
       app,
     });
     expect(result.verdict).toBe(verdict);
-    expect(result.viewports[0]?.renderer).toBe(frameRenderer);
+    expect(result.viewports[0]?.renderer).toBe(blockedByLoading ? 'unavailable' : frameRenderer);
     expect(result.viewports[0]?.failures).toEqual(failures);
     expect(context.addCookies).toHaveBeenCalledWith([app.cookie]);
     expect(page.goto).toHaveBeenCalledWith(app.url, expect.anything());
     expect(wrongGame.evaluate).not.toHaveBeenCalled();
-    expect(page.screenshot).toHaveBeenCalledWith(expect.objectContaining({ clip: expect.any(Object) }));
+    if (blockedByLoading) {
+      expect(page.locator).toHaveBeenCalledWith('.game-loading-layer');
+      expect(page.screenshot).not.toHaveBeenCalled();
+    } else {
+      expect(page.screenshot).toHaveBeenCalledWith(expect.objectContaining({ clip: expect.any(Object) }));
+    }
     expect(readFileSync(join(outDir, 'qa-open.json'), 'utf8')).not.toContain('secret');
   },
 );
@@ -95,7 +103,7 @@ it('reports an absent hosted frame then checks the other viewport', async () => 
       app: { url: page.url(), cookie: { name: 'session', value: 'secret', url: 'https://app.example.test' } },
     });
     expect(result.verdict).toBe('fail');
-    expect(result.viewports[0]).toMatchObject({ viewport: 'phone', still: '', ttiMs: null });
+    expect(result.viewports[0]).toMatchObject({ viewport: 'phone', still: '', ttiMs: null, sessionRequired: true });
     expect(result.viewports[0]?.failures).toEqual([expect.stringContaining('storage state is signed out')]);
     expect(result.viewports[1]).toMatchObject({ viewport: 'desktop', still: 'open-desktop.png', failures: [] });
     expect(page.screenshot).toHaveBeenCalledOnce();

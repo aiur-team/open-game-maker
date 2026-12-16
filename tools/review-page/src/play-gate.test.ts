@@ -47,10 +47,18 @@ it('fails closed and records the reason when the QA storage state is not configu
 it('fails closed without a checker, for another origin, and on checker failure', () => {
   expect(checkedPlay(url)).toBe(false);
   expect(checkedPlay('https://elsewhere.example/live/1', config)).toBe(false);
-  expect(checkedPlay('https://app.example.test/g/game/play?scenario=one', config)).toBe(false);
+  expect(checkedPlay('https://app.example.test/play/game?scenario=one', config)).toBe(false);
   expect(exec).not.toHaveBeenCalled();
   exec.mockReturnValue('invalid JSON');
   expect(checkedPlay(url, config)).toBe(false);
+});
+
+it('requires scenario evidence for a passing release link', () => {
+  const released = 'https://app.example.test/g/game/play?scenario=one';
+  exec.mockReturnValueOnce(JSON.stringify({ ...pass, url: released, scenarioUnchecked: 'no declared scenarios' }));
+  exec.mockReturnValueOnce(JSON.stringify({ ...pass, url: released }));
+  expect(checkedPlay(released, config)).toBe(false);
+  expect(checkedPlay(released, config)).toBe(true);
 });
 
 it('retains a failed checker report without enabling Play', () => {

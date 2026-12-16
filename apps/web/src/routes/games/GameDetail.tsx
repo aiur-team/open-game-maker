@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { apiMediaProps } from '../../lib/api/origin';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
@@ -93,6 +94,7 @@ export function GameDetail({
   onEdit,
   editLoading = false,
   canManage = false,
+  canViewForks = false,
   moderation,
   publishedVersion,
   onClose,
@@ -108,6 +110,8 @@ export function GameDetail({
   editLoading?: boolean;
   /** Whether the viewer may open the cog (Activity, Versions, and Access for the owner). */
   canManage?: boolean;
+  /** Whether the current account may inspect forks. */
+  canViewForks?: boolean;
   moderation?: ModerationScope;
   publishedVersion?: string | null;
   onInitialContentSettled?(): void;
@@ -120,10 +124,11 @@ export function GameDetail({
   const edit = Boolean(onEdit && game.canEdit !== false);
   const manageGame = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
   const moderateGame = !game.id.startsWith('showcase:') ? moderation : undefined;
-  const settings = manageGame || Boolean(moderateGame);
+  const showForks = canViewForks && !game.id.startsWith('showcase:') && game.canPlay !== false;
+  const settings = manageGame || Boolean(moderateGame) || showForks;
   const cog = useRef<HTMLButtonElement>(null);
   const [cogOpen, setCogOpen] = useState(false);
-  useEffect(() => setCogOpen(false), [game.id]);
+  useLayoutEffect(() => setCogOpen(false), [game.id, game.ownerId, canManage, canViewForks]);
   useLayoutEffect(() => close.current?.focus({ preventScroll: true }), [game.id]);
   return (
     <section
@@ -172,7 +177,7 @@ export function GameDetail({
         <div className="games-title-row">
           {(game.trailerUrl || game.logoInArt) && game.logoMeta && game.logoUrl ? (
             <h1 aria-label={game.title}>
-              <img className="games-detail-logo" src={game.logoUrl} alt="" />
+              <img className="games-detail-logo" {...apiMediaProps(game.logoUrl)} alt="" />
             </h1>
           ) : (
             <h1>{game.title}</h1>
@@ -240,6 +245,7 @@ export function GameDetail({
               canManageAccess: manageGame && game.canManageAccess,
             }}
             managementTools={manageGame}
+            showForks={showForks}
             settings={
               moderateGame ? (
                 <GameModerationActions

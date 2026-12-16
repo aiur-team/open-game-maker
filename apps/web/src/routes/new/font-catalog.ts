@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import type { Font } from '@ogm/contracts';
 
 export type FontAsset = {
@@ -29,7 +30,7 @@ export async function fetchFontAssets(signal?: AbortSignal, allowAiGenerated = t
     const query = new URLSearchParams({ kind: 'font', limit: '100' });
     if (!allowAiGenerated) query.set('aiGenerated', 'false');
     if (cursor) query.set('cursor', cursor);
-    const response = await fetch(`/api/catalog/assets?${query}`, { credentials: 'include', signal });
+    const response = await fetch(apiUrl(`/api/catalog/assets?${query}`), { credentials: 'include', signal });
     if (!response.ok) throw new Error('Font catalogue unavailable');
     const page = (await response.json()) as { assets: FontAsset[]; nextCursor: string | null };
     for (const asset of page.assets) {

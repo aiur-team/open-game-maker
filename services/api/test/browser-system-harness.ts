@@ -13,29 +13,32 @@ import { completeBuildCache } from '../src/builds/cache-plan.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
+import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
 import { makeApp, makeDeps } from './helpers.js';
 
 const run = promisify(execFile);
 
+async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined) {
+  if (!directApi) return (await makeApp(deps)).app.fetch;
+  // Browser preparation builds the API. Use its executable routes so Playwright does not transform the full API tree.
+  const [{ createApp, scanRoutes }, { publicFetch }] = await Promise.all([
+    import('../dist/app/app.js'),
+    import('../dist/app/public-fetch.js'),
+  ]);
+  const app = createApp(deps);
+  await scanRoutes(app, { deps });
+  return publicFetch(app.fetch, deps.config.internalToken);
+}
+
 /** Start the actual API routes with a private database, mail outbox and filesystem. */
-export async function startBrowserSystem(appOrigin: string, editorBuildDirectory?: string, gamesOrigin?: string) {
+export async function startBrowserSystem(
+  appOrigin: string,
+  editorBuildDirectory?: string,
+  gamesOrigin?: string,
+  directApi?: DirectApiFixture,
+) {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-browser-system-'));
-  const overrides: Record<string, string> = {
-    TMPDIR: scratch,
-    OGM_APP_ORIGIN: appOrigin,
-    OGM_SESSION_SECRET: 'local-test-session-secret-0123456789',
-    OGM_WS_TOKEN_SECRET: 'local-test-websocket-secret-0123456789',
-    OGM_ALLOWED_EMAILS: 'player@example.test,peer@example.test',
-    OGM_MAINTAINER_EMAILS: '',
-    GOOGLE_CLIENT_ID: '',
-    GOOGLE_CLIENT_SECRET: '',
-    SMTP_URL: '',
-    SMTP_FROM: '',
-  };
-  // eslint-disable-next-line no-restricted-properties -- test-only auth setup reads its environment at startup.
-  const testEnvironment = process.env;
-  const previous = Object.fromEntries(Object.keys(overrides).map((key) => [key, testEnvironment[key]]));
-  Object.assign(testEnvironment, overrides);
+  const restoreEnv = setBrowserSystemEnv(scratch, appOrigin, directApi);
   let deps: ReturnType<typeof makeDeps> | undefined;
   let server: ReturnType<typeof serve> | undefined;
   let gamesServer: ReturnType<typeof serve> | undefined;
@@ -63,10 +66,7 @@ export async function startBrowserSystem(appOrigin: string, editorBuildDirectory
       try {
         deps?.sqlite.close();
       } finally {
-        for (const [key, value] of Object.entries(previous)) {
-          if (value === undefined) delete testEnvironment[key];
-          else testEnvironment[key] = value;
-        }
+        restoreEnv();
         rmSync(scratch, { recursive: true, force: true });
       }
     }
@@ -76,8 +76,8 @@ export async function startBrowserSystem(appOrigin: string, editorBuildDirectory
     deps.config.appOrigin = appOrigin;
     if (gamesOrigin) deps.config.gamesOrigin = gamesOrigin;
     deps.reviewLogPath = join(scratch, 'review-feed.log');
-    const { app } = await makeApp(deps);
-    server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
+    const fetchRequest = await fixtureFetch(deps, directApi);
+    server = serve({ fetch: fetchRequest, hostname: '127.0.0.1', port: 0 });
     await new Promise<void>((resolve, reject) => {
       server!.once('listening', resolve);
       server!.once('error', reject);
@@ -212,7 +212,7 @@ export async function startBrowserSystem(appOrigin: string, editorBuildDirectory
           })
           .run();
         const gameHost = createGamesHost({
-          appOrigin,
+          appOrigin: directApi?.previewOrigin ?? appOrigin,
           root: deps!.config.gamesRoot,
           version: 'test',
           workerScript: join(scratch, 'game-cache.js'),

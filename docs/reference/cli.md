@@ -33,6 +33,11 @@ set in `gm.lock.json` and pins the exact `@gm/pack-<set>` version.
 
 ## Import an external game
 
+`gm games import <github-url> --slug <slug> --dry-run --json` inspects the pinned source and saves a local plan. On the
+Executor host, `gm games import --apply <plan-id> --rights <file> --host <file>` starts the reviewed private draft.
+Use `gm games import --resume <run-id> --host <file>` to continue and `gm games import-status --run <run-id> --json`
+to read the progress and receipts. See the [private import and host setup steps](external-game-import.md).
+
 `gm games import --recipe <file> --owner <github-owner> --checkout <new-path>` forks a pinned external repository.
 `gm games supported [<game-id>] --catalog <file>` lists or inspects supported releases from an authenticated catalog
 export. Add `--catalog <file> --entry <game-id> --release <version>` to `gm games import` to check the selected
@@ -148,6 +153,10 @@ file to change the production build deadline. It defaults to 1,800,000 milliseco
 reports its deadline directly.
 
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
+
+For a pinned draft review link, run `gm qa preview-play <pinned-review-url> [--json]` on the API host. The API opens the
+specified build and scenario on the tailnet preview as the fixed QA admin and revokes its session after the check.
+See [Review Play checks](../ops/review-play-check.md#check-a-pinned-draft-before-sending-it-for-review).
 
 For a review relay, add `--require-session` to verify that the private storage state belongs to a signed-in account that can open the link; the review page uses the fixed QA admin's. `--require-qa` also demands the read-only `qa` platform role, which no account can be given any more. Any supplied storage state is checked for an active session, even without either flag; omit it for an anonymous check. The check fails closed if the required session is missing or expired, and reports access denial, a missing Play button and missing frame evidence separately. It does not grant access or change game visibility.
 
@@ -1107,13 +1116,17 @@ files (`*.test.*`, `*.spec.*`) are not read. `gm assets unused` lists entries wh
 any more; an id built at runtime in a template literal (`` `t3:${game}/voice/${line}` ``) counts as naming every entry
 it can match, but it never fails a build.
 
-The instance is family-only, so an owned asset whose pack forbids redistribution (`redistribution: none`) may be used
-by any private game: one whose repository is private and whose lock does not say `"audience": "public"` (an absent
-`audience` means private). Its builds are served only behind login. `gm assets use`, `gm check assets`,
-`gm build assets` and the commit check refuse it in a public game, naming the entry; it is never vendored. The lock
-keeps each entry's licence and rights, so a later export or public release checks them again. `gm publish`, and the API's publish and rollback, refuse a listed game's build holding such entries; the API refuses to
-list a game (or release a coming-soon one) while its source lock or its live release holds them, naming each. The
-pack's rights record is never changed.
+An owned asset whose pack forbids redistribution (`redistribution: none`) may be used in a private repository
+whose lock has a private or omitted `audience`. `gm assets use`, `gm check assets`, `gm build assets` and the commit
+check enforce these restrictions. The asset stays in the library or blob store, and its lock entry carries the
+licence and rights for later release and export checks.
+
+For listed games, `gm publish` allows these assets when the operator API confirms that delivery requires game
+grants. The game lock and each manifest carrying a restricted asset must have a private or omitted audience.
+Each restricted entry must declare private rights. This applies to game assets, loading art, and host media.
+`gm publish` refuses these assets for unscoped listed games and when an older API omits the grant setting.
+The release and listing API also check the asset manifests' audience and rights. Coming-soon card artwork requires
+sign-in and catalogue access when the selected build's archived manifests record restricted assets.
 
 `gm assets used-in` reads the same code and prints where each listed asset is used: `<id>  <game>  <file>:<line>`, or
 one `{ id, usedIn: [{ game, file, line }] }` object per asset with `--json`. Inside a game it reads that game; in an

@@ -89,7 +89,7 @@ describe('game detail', () => {
     }
   });
   // Kevin, 2026-11-29: Publish, Versions, Activity and Access leave the opened game for one settings cog.
-  it('gives the owner one settings cog and a player only Play', () => {
+  it('gives the owner and player access to the game settings cog', () => {
     const view = detail({ ...blobs, canManageAccess: true, canEdit: true }, { canManage: true });
     for (const name of ['Publish', 'Versions', 'Activity', 'Access', 'Release', 'Coming Soon'])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -105,8 +105,8 @@ describe('game detail', () => {
     for (const button of view.container.querySelectorAll('button'))
       expect(button.matches('.ogm-glass-button, .ogm-glass-orb, .ogm-glass-menu-item')).toBe(true);
     cleanup();
-    detail({ ...blobs, canManageAccess: false, canEdit: false }, { canManage: true });
-    expect(screen.queryByRole('button', { name: 'Blobs settings' })).not.toBeInTheDocument();
+    detail({ ...blobs, canManageAccess: false, canEdit: false }, { canViewForks: true });
+    expect(screen.getByRole('button', { name: 'Blobs settings' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
   it('does not offer play or edit to a restricted viewer', () => {

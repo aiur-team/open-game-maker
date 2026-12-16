@@ -11,7 +11,7 @@ One repository holds every game an instance makes:
 
 - `games/<slug>/`: one game per directory. Add one with `gm new <game-2d|game-3d> <slug>`.
 - `packages/<name>/`: packages shared by this instance's games.
-- `docs/<slug>/decisions.json`: the game's decision inventory.
+- `games/<slug>/docs/decisions.json` and `docs/<slug>/decisions.json`: the game-local and instance-root parts of the decision inventory. Readers combine both, preferring game-local entries when IDs match.
 
 Game-specific features stay in the game's directory. Games commit `assets.lock.json` references, never asset files.
 An external game keeps its source and build in its own repository; the adapter does not move its upstream files into

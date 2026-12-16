@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { testLandingScenarios } from './core-batch-landing.mjs';
+import { applyHostedCheckRace, testLandingScenarios } from './core-batch-landing.mjs';
 
 const fixture = fileURLToPath(import.meta.url);
 const root = resolve(dirname(fixture), '../../..');
@@ -30,6 +30,7 @@ function checkout(tree, revision) {
 }
 
 function commit(tree, file) {
+  mkdirSync(dirname(join(tree, file)), { recursive: true });
   writeFileSync(join(tree, file), `${file}\n`);
   git(tree, 'add', file);
   git(tree, 'commit', '--quiet', '--message', file);
@@ -106,8 +107,31 @@ function mockGithub(args) {
   assert.ok(!args.includes('--slurp'), 'unknown flag: --slurp');
   const state = readJson(process.env.CORE_BATCH_FIXTURE);
   const remote = process.env.CORE_BATCH_REMOTE;
+  if (state.trackHeads) {
+    for (const entry of state.pulls.filter((pull) => pull.number < 900)) {
+      entry.head.sha = git(remote, 'rev-parse', `refs/heads/${entry.head.ref}`);
+      entry.base.sha = git(remote, 'rev-parse', `refs/heads/${entry.base.ref}`);
+      git(remote, 'update-ref', `refs/pull/${entry.number}/head`, entry.head.sha);
+    }
+    writeJson(process.env.CORE_BATCH_FIXTURE, state);
+  }
   if (args[0] === 'api' && args[1] === 'user') return actor;
   assert.equal(args[0], 'api');
+  if (args[1] === 'graphql') {
+    const query = args.find((value) => value.startsWith('query='));
+    assert.ok(query?.includes('BASE_REF_CHANGED_EVENT'));
+    const numbers = [...query.matchAll(/p(\d+):pullRequest\(number:\d+\)/g)].map((match) => match[1]);
+    return {
+      data: {
+        repository: Object.fromEntries(
+          numbers.map((number) => [
+            `p${number}`,
+            { timelineItems: { nodes: state.restackOrigins?.[number] ? [state.restackOrigins[number]] : [] } },
+          ]),
+        ),
+      },
+    };
+  }
   const endpoint = args.find((value) => value.startsWith(`repos/${repository}/`));
   assert.ok(endpoint, `Unexpected gh command ${args.join(' ')}`);
   const methodIndex = args.findIndex((value) => value === '--method' || value === '-X');
@@ -122,6 +146,10 @@ function mockGithub(args) {
 
   if (method === 'GET') {
     if (kind === 'pulls' && !id) {
+      if (endpoint.includes('state=closed')) {
+        const head = new URLSearchParams(endpoint.split('?')[1]).get('head')?.split(':').at(-1);
+        return (state.closedPulls ?? []).filter((entry) => entry.head.ref === head);
+      }
       const open = state.pulls
         .map((entry) => pullAfterLanding(entry, remote, state.hiddenMerges))
         .filter((entry) => entry.state === 'open');
@@ -161,11 +189,8 @@ function mockGithub(args) {
     if (kind === 'commits' && operation === 'check-runs') {
       const conclusion = state.checks[id];
       if (!conclusion) return paginated({ total_count: 0, check_runs: [] });
-      if (state.racingHead && state.pulls.some((entry) => entry.number >= 900 && entry.head.sha === id)) {
-        git(remote, 'update-ref', 'refs/heads/main', state.racingHead);
-        delete state.racingHead;
-        writeJson(process.env.CORE_BATCH_FIXTURE, state);
-      }
+      const batchCheck = state.pulls.some((entry) => entry.number >= 900 && entry.head.sha === id);
+      if (batchCheck && applyHostedCheckRace(state, remote, git)) writeJson(process.env.CORE_BATCH_FIXTURE, state);
       return paginated(
         { total_count: 2, check_runs: [required(id, 'success')] },
         { total_count: 2, check_runs: [{ ...required(id, conclusion), id: 2 }] },
@@ -174,7 +199,7 @@ function mockGithub(args) {
     if (kind === 'commits' && operation === 'statuses') return paginated([]);
     if (kind === 'actions' && id === 'jobs') return { run_id: 500, run_attempt: 1 };
     if (path === 'actions/runs/500/attempts/1/jobs') {
-      return paginated({ jobs: state.hostedJobs ?? [{ name: 'gates', conclusion: 'failure' }] });
+      return paginated({ jobs: state.hostedJobs ?? [{ name: 'Open Games typecheck', conclusion: 'failure' }] });
     }
     if (kind === 'compare') {
       const [base, head] = id.split('...');
@@ -241,6 +266,7 @@ function setup(parent, name, entries, maxSize) {
   const state = join(temp, 'github.json');
   const queue = join(temp, 'queue');
   const bin = join(temp, 'bin');
+  let restack = false;
   mkdirSync(tree, { recursive: true });
   mkdirSync(remote);
   mkdirSync(bin);
@@ -294,6 +320,9 @@ exec "$CORE_BATCH_FIXTURE_REAL_GIT" "$@"
     setMaxSize(value) {
       maxSize = value;
     },
+    setRestack(value) {
+      restack = value;
+    },
     read: () => readJson(state),
     update(fn) {
       const data = readJson(state);
@@ -311,6 +340,7 @@ exec "$CORE_BATCH_FIXTURE_REAL_GIT" "$@"
           CORE_BATCH_REPO: repository,
           CORE_BATCH_REMOTE: remote,
           CORE_BATCH_MAX_SIZE: maxSize,
+          CORE_BATCH_RESTACK: restack ? '1' : '0',
           CORE_BATCH_STATE_DIR: join(temp, 'state'),
           CORE_BATCH_QUEUE_FILE: existsSync(queue) ? queue : undefined,
           CORE_BATCH_AIUR_CLI: join(bin, 'aiur-main'),
@@ -337,6 +367,99 @@ function runTests() {
   const temp = mkdtempSync(join(tmpdir(), 'core-batch-test.'));
   try {
     testLandingScenarios(temp, { setup, passes, git, checkout, commit });
+
+    const protectedRestack = setup(temp, 'protected-restack', [[106, 'ops/executor/restack.ts']]);
+    const protectedResult = protectedRestack.run();
+    passes(protectedResult);
+    assert.match(protectedResult.output, /#106: waiting for review of this head/);
+    assert.equal(protectedRestack.read().writes.length, 0);
+
+    const unresolved = setup(temp, 'unresolved-restack', [
+      [151, 'waiting-stack'],
+      [152, 'independent'],
+    ]);
+    unresolved.update((current) => {
+      current.restackOrigins = {
+        151: {
+          __typename: 'BaseRefChangedEvent',
+          id: 'retarget-151',
+          previousRefName: 'aiur/150',
+          currentRefName: 'main',
+          createdAt: '2026-12-15T00:01:00Z',
+        },
+      };
+    });
+    const disabled = unresolved.run('--dry-run');
+    passes(disabled);
+    assert.match(disabled.output, /Core batch on \w+: \[151 152\]/);
+    unresolved.setRestack(true);
+    const heldRestack = unresolved.run();
+    passes(heldRestack);
+    assert.match(heldRestack.output, /Core batch on \w+: \[152\]/);
+    const unrelatedBatch = unresolved.read().pulls.find((entry) => entry.number === 900);
+    assert.ok(unrelatedBatch);
+    assert.equal(
+      git(unresolved.remote, 'diff', '--name-only', unresolved.base, unrelatedBatch.head.sha),
+      'independent',
+    );
+
+    const successfulRestack = setup(temp, 'successful-restack', [
+      [153, 'parent'],
+      [154, 'child', { parent: 153 }],
+    ]);
+    const [parent, child] = successfulRestack.read().pulls;
+    checkout(successfulRestack.tree, successfulRestack.base);
+    git(successfulRestack.tree, 'merge', '--quiet', '--no-ff', '-m', 'Land parent', parent.head.sha);
+    const landed = git(successfulRestack.tree, 'rev-parse', 'HEAD');
+    git(
+      successfulRestack.tree,
+      'push',
+      '--quiet',
+      successfulRestack.remote,
+      'HEAD:refs/heads/main',
+      `${parent.head.sha}:refs/heads/${parent.head.ref}`,
+      `${child.head.sha}:refs/heads/${child.head.ref}`,
+    );
+    successfulRestack.update((current) => {
+      current.pulls = current.pulls.filter((entry) => entry.number !== parent.number);
+      current.pulls[0].base.sha = landed;
+      current.closedPulls = [
+        {
+          ...parent,
+          state: 'closed',
+          merged: true,
+          merged_at: '2026-12-15T00:00:00Z',
+          merge_commit_sha: landed,
+          base: { ...parent.base, sha: successfulRestack.base },
+        },
+      ];
+      current.restackOrigins = {
+        154: {
+          __typename: 'BaseRefChangedEvent',
+          id: 'retarget-154',
+          previousRefName: parent.head.ref,
+          currentRefName: 'main',
+          createdAt: '2026-12-15T00:01:00Z',
+        },
+      };
+      current.trackHeads = true;
+    });
+    successfulRestack.setRestack(true);
+    const rewritten = successfulRestack.run();
+    passes(rewritten);
+    assert.match(rewritten.output, /#154: rebased 1 PR\(s\) onto main/);
+    assert.match(rewritten.output, /Core batch on \w+: \[\]/);
+    const newHead = git(successfulRestack.remote, 'rev-parse', `refs/heads/${child.head.ref}`);
+    assert.notEqual(newHead, child.head.sha);
+    const refreshed = successfulRestack.run();
+    passes(refreshed);
+    assert.match(refreshed.output, /Core batch on \w+: \[154\]/);
+    const refreshedBatch = successfulRestack.read().pulls.find((entry) => entry.number === 900);
+    assert.ok(refreshedBatch);
+    assert.equal(
+      git(successfulRestack.remote, 'show', '-s', '--format=%P', refreshedBatch.head.sha).split(' ')[1],
+      newHead,
+    );
 
     let data;
     const ranked = setup(temp, 'live-queue', [
@@ -448,6 +571,29 @@ function runTests() {
       'independent',
       'a ready child cannot bring a held ancestor into the batch',
     );
+
+    const forked = setup(temp, 'fork-ancestor', [
+      [131, 'fork-parent'],
+      [132, 'fork-child', { parent: 131 }],
+      [133, 'independent'],
+    ]);
+    const [forkParent, forkChild] = forked.read().pulls;
+    checkout(forked.tree, forkChild.head.sha);
+    git(forked.tree, 'rm', '--quiet', 'fork-parent');
+    git(forked.tree, 'commit', '--quiet', '-m', 'Remove fork content');
+    const forkChildHead = git(forked.tree, 'rev-parse', 'HEAD');
+    git(forked.tree, 'push', '--quiet', forked.remote, 'HEAD:refs/pull/132/head');
+    git(forked.tree, 'merge-base', '--is-ancestor', forkParent.head.sha, forkChildHead);
+    assert.equal(git(forked.tree, 'ls-tree', '--name-only', forkChildHead, 'fork-parent'), '');
+    forked.update((current) => {
+      current.pulls[0].head.repo.full_name = 'fixture/fork';
+      current.pulls[1].head.sha = forkChildHead;
+      current.checks[forkChildHead] = 'queued';
+    });
+    passes(forked.run());
+    const forkBatch = forked.read().pulls.find((entry) => entry.number === 900);
+    assert.ok(forkBatch);
+    assert.equal(git(forked.remote, 'diff', '--name-only', forked.base, forkBatch.head.sha), 'independent');
 
     const readyStack = setup(temp, 'ready-ancestor', [
       [141, 'ready-parent'],

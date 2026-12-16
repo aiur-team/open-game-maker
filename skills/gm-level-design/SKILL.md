@@ -101,4 +101,5 @@ one still, and the workpad record below.
 - Never hand-place structural pieces or hand-pick terrain edge tiles; a missing kind is an adapter gap to raise.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Maps and levels](../gm-core/references/external-resources.md#maps-and-levels).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build`, `gm context`, `gm look sheet`, `gm maps check`, `gm maps search`, `gm run`, `gm scene pull`, `gm scene push`, `gm test`, `gm verify scene`.

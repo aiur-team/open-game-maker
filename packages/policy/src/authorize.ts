@@ -23,6 +23,7 @@ export function authorize(actor: Actor, action: Action, resource: Resource = {})
   if (actor.platformRole === 'qa') return action === 'game.play' ? allowed() : denied('qa_read_only');
   /* Admin sees and does everything (Kevin 2026-12-09); the API still hides delisted games from everyone else. */
   if (actor.platformRole === 'admin') return allowed();
+  if (action === 'admin.game_import.manage') return denied('admin_required');
   if (action === 'game.fork' && actor.capability !== 'creator') return denied('creator_required');
   if (ownerActions.has(action) && resource.ownerId === undefined) return denied('owner_required');
 

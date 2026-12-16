@@ -27,3 +27,11 @@ export const gameConversationTurns = sqliteTable(
     index('game_conversation_history').on(table.gameId, table.userId, table.scope, table.seq),
   ],
 );
+
+export const gameConversationChanges = sqliteTable('game_conversation_changes', {
+  seq: integer('seq').primaryKey({ autoIncrement: true }),
+  turnId: text('turn_id')
+    .notNull()
+    .unique()
+    .references(() => gameConversationTurns.id, { onDelete: 'cascade' }),
+});

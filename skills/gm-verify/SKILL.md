@@ -62,4 +62,5 @@ Use phone-safe H.264 for MP4s: `-profile:v main -level:v 4.1 -r <fps>`.
 For a black, flat or incorrect model, read `vendor/gamedev/threejs-materials-lighting/SKILL.md`.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm check`, `gm look check`, `gm look profile`, `gm review`, `gm shot`, `gm test`.

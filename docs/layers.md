@@ -59,15 +59,16 @@ Parity advises only (Kevin, 2026-12-08, #2154: "Advise only"); it was blocking b
 
 ## Core merge batches
 
-The Executor runs [`executor/core-batch.sh`](../executor/core-batch.sh) from a trusted main checkout through
+The Executor can run [`executor/core-batch.sh`](../executor/core-batch.sh) from a trusted main checkout through
 `ogm-ship-on-green.timer`. It selects ready core PRs with a green or pending `required` check, respects `hold-for-look`
-and PC ownership, and orders the batch by the core queue. PC-owned PRs need an explicit `--include-pc` run.
+and PC ownership, and orders the batch by the core queue. PC-owned PRs need an explicit `--include-pc` run. Declare
+prerequisites in the PR's [Host steps checklist](../ops/patches/ship-on-green.md) for either core drain.
 
 The runner merges the selected heads in order into a scratch checkout and validates the union of affected packages. It
 bisects failures and reports an isolated failure against the PR head that produced it. The passing set gets one batch
 PR on `executor/core-batch/<id>`. After GitHub's `required` check passes, the runner rechecks the member heads and
-fast-forwards protected `main` to the tested batch head with a lease on the original base. The original PR heads are
-ancestors of that head. The journal ends each invocation with `exit=<n> core-batch <id>`.
+lands the tested batch head with a GitHub merge commit. The original PR heads are ancestors of that commit. The journal
+ends each invocation with `exit=<n> core-batch <id>`.
 
 The [Executor host instructions](../ops/patches/core-batch.md) cover installation, verification and rollback.
 

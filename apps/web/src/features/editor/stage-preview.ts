@@ -1,5 +1,6 @@
 import type { GameManifest } from '@ogm/contracts/browser';
 
+import { apiResourceCredentials, apiResourceUrl } from '../../lib/api/origin';
 import type { GameFrameController, GameFrameState } from './frame';
 import type { EditorStage } from './api';
 
@@ -43,12 +44,14 @@ export function mountStagePreview(
   onState: (state: GameFrameState) => void,
 ): GameFrameController {
   const media = document.createElement(stage.kind === 'clip' ? 'video' : 'img');
+  const credentials = apiResourceCredentials(stage.url);
+  if (credentials) media.crossOrigin = credentials;
   if (media instanceof HTMLVideoElement) {
     media.autoplay = true;
     media.loop = true;
     media.muted = true;
     media.playsInline = true;
-    if (stage.poster) media.poster = stage.poster;
+    if (stage.poster) media.poster = apiResourceUrl(stage.poster);
   } else {
     media.alt = '';
   }
@@ -86,7 +89,7 @@ export function mountStagePreview(
     },
     { once: true },
   );
-  media.src = stage.url;
+  media.src = apiResourceUrl(stage.url);
   const noop = () => {};
   return {
     state: () => state,

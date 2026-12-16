@@ -1,3 +1,4 @@
+import { apiResourceUrl } from '../../lib/api/origin';
 import { type EnergyView, type MemberJob } from '@ogm/contracts/browser';
 
 import { isTerminal } from '../build-chat/jobs';
@@ -37,7 +38,7 @@ function reviewMedia(review: WorkerReview): string | undefined {
   const media = review.round.media.find(
     (item) => item.role !== 'target' && (item.kind === 'still' || item.kind === 'clip'),
   );
-  return media?.id ? blobUrl(media.id) : media?.url;
+  return media?.id ? blobUrl(media.id) : apiResourceUrl(media?.url);
 }
 
 function commandImage(command: ReviewCommand): string | undefined {

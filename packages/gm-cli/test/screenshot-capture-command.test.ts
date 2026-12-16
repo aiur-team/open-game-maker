@@ -1,24 +1,25 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GmContext } from '../src/command.js';
+import { command } from '../src/commands/qa/screenshot-capture.js';
+import { SCREENSHOT_VIEWS } from '../src/screenshot-freshness.js';
+import { ScreenshotSessionError } from '../src/screenshot-host-capture.js';
 
-const sha = 'a'.repeat(40);
-const build = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
-const app = { url: 'https://app.test/g/blobs', cookie: { name: 'n', value: 'v', url: 'https://app.test' } };
-const opened: { url: string; app: unknown }[] = [];
-
-vi.mock('../src/commands/publish/index.js', () => ({
-  hostEnv: () => ({ OGM_INTERNAL_TOKEN: 't', OGM_API_PORT: 1, OGM_GAMES_ORIGIN: 'https://games.test' }),
-  request: async () => ({ status: 200, body: JSON.stringify({ build: { id: build, gitSha: sha } }) }),
+const { screenshotGame, opened, browserSession } = vi.hoisted(() => ({
+  screenshotGame: vi.fn(),
+  opened: vi.fn(),
+  browserSession: { rejected: false },
 }));
-vi.mock('../src/qa-hosted.js', () => ({ hostedBuild: () => app }));
+vi.mock('../src/screenshot-live.js', () => ({ screenshotGame }));
 vi.mock('../src/qa.js', () => ({ withBrowser: (_ctx: unknown, run: (browser: null) => unknown) => run(null) }));
 vi.mock('@ogm/gm-verify', () => ({
   qaOpen: async (_browser: unknown, url: string, options: { outDir: string; viewports: string[]; app: unknown }) => {
-    opened.push({ url, app: options.app });
+    opened(url, options.app, options.viewports);
+    if (browserSession.rejected) return { verdict: 'fail', viewports: [{ sessionRequired: true }] };
     for (const view of options.viewports) writeFileSync(join(options.outDir, `open-${view}.png`), view);
+    writeFileSync(join(options.outDir, 'qa-open.json'), '{}');
     return {
       verdict: 'pass',
       viewports: options.viewports.map((view) => ({ viewport: view, still: `open-${view}.png`, failures: [] })),
@@ -26,14 +27,81 @@ vi.mock('@ogm/gm-verify', () => ({
   },
 }));
 
-const dir = mkdtempSync(join(tmpdir(), 'capture-command-'));
+const sha = 'a'.repeat(40);
+const build = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+const gameId = 'g_blobs-registration-id';
+const releaseId = 'rel_example';
+const original = {
+  gameId,
+  visibility: 'listed',
+  releaseState: 'released',
+  build: { id: build, gitSha: sha, releaseId },
+};
+let dir: string;
+let ctx: GmContext;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'capture-command-'));
+  ctx = { cwd: dir, env: { OGM_ENV_DIR: dir }, out: () => {} } as unknown as GmContext;
+  writeFileSync(join(dir, 'api.env'), 'OGM_GAMES_ORIGIN=https://games.test\nOGM_APP_ORIGIN=https://app.test\n');
+  writeFileSync(join(dir, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=n\nOGM_QA_SESSION_COOKIE=v\n');
+  writeFileSync(join(dir, 'qa-health-player.env'), 'OGM_QA_SESSION_COOKIE_NAME=n\nOGM_QA_SESSION_COOKIE=player\n');
+  screenshotGame.mockReset().mockResolvedValue(original);
+  opened.mockClear();
+  browserSession.rejected = false;
+});
+
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('gm qa screenshot-capture', () => {
-  it('boots the build inside the app shell, since a build opened on its own never starts', async () => {
-    const { command } = await import('../src/commands/qa/screenshot-capture.js');
-    const ctx = { cwd: dir, env: {}, out: () => {} } as unknown as GmContext;
+  it('opens the published release in the signed-in app, matching the registered game ID in the frame URL', async () => {
     await command.run(ctx, ['blobs', build, sha], { out: 'shots' });
-    expect(opened).toEqual([{ url: `https://games.test/g/blobs/${build}/`, app }]);
+    expect(opened).toHaveBeenCalledWith(
+      `https://games.test/g/${gameId}/${build}/`,
+      {
+        url: `https://app.test/g/${gameId}?mode=play`,
+        cookie: { name: 'n', value: 'player', url: 'https://app.test' },
+        waitForLoading: true,
+      },
+      SCREENSHOT_VIEWS,
+    );
+    const root = join(dir, 'shots', 'blobs');
+    const captured = join(root, readFileSync(join(root, 'current'), 'utf8').trim());
+    expect(JSON.parse(readFileSync(join(captured, 'screenshots.json'), 'utf8'))).toMatchObject({
+      slug: 'blobs',
+      buildId: build,
+      sha,
+      releaseId,
+    });
+    expect(existsSync(join(captured, 'qa-open.json'))).toBe(false);
+  });
+
+  it('keeps the previous capture when the serving release changes during the browser run', async () => {
+    await command.run(ctx, ['blobs', build, sha], { out: 'shots' });
+    const pointer = join(dir, 'shots', 'blobs', 'current');
+    const previous = readFileSync(pointer, 'utf8');
+    screenshotGame
+      .mockResolvedValueOnce(original)
+      .mockResolvedValueOnce({ ...original, build: { ...original.build, releaseId: 'rel_rollback' } });
+    await expect(command.run(ctx, ['blobs', build, sha], { out: 'shots' })).rejects.toThrow(
+      'the serving build changed during screenshot capture',
+    );
+    expect(readFileSync(pointer, 'utf8')).toBe(previous);
+  });
+
+  it('reports a missing session before opening the browser', async () => {
+    rmSync(join(dir, 'qa-health-player.env'));
+    await expect(command.run(ctx, ['blobs', build, sha], { out: 'shots' })).rejects.toBeInstanceOf(
+      ScreenshotSessionError,
+    );
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('reports a locally unexpired session rejected by the app', async () => {
+    browserSession.rejected = true;
+    await expect(command.run(ctx, ['blobs', build, sha], { out: 'shots' })).rejects.toBeInstanceOf(
+      ScreenshotSessionError,
+    );
+    expect(existsSync(join(dir, 'shots', 'blobs', 'current'))).toBe(false);
   });
 });

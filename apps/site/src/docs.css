@@ -51,12 +51,6 @@ header {
   text-decoration: none;
   line-height: 0.9;
 }
-.brand span {
-  display: block;
-  font: 700 9px var(--mono);
-  letter-spacing: 0.18em;
-  margin-top: 5px;
-}
 .topnav {
   margin-left: auto;
   display: flex;
@@ -239,6 +233,8 @@ code {
 .onpage nav {
   position: sticky;
   top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
 }
 .onpage strong {
   display: block;
@@ -283,6 +279,9 @@ code {
 }
 .article a {
   font-weight: 700;
+}
+.article :not(pre) > code {
+  overflow-wrap: anywhere;
 }
 .article h2 {
   margin-top: 44px;
@@ -395,7 +394,7 @@ td code {
     justify-content: space-between;
   }
   .toggle {
-    margin: 15px 0 0;
+    margin: 15px 0 14px;
   }
   .nav {
     display: none;
@@ -408,6 +407,7 @@ td code {
   }
   .mobile-nav {
     display: block;
+    margin-top: 6px;
   }
   main {
     padding: 38px 20px 70px;

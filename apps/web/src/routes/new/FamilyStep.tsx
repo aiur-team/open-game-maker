@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Icon } from '../../components/Icon';
 import { GlassOption, UsedInBadge } from '../../components/glass';
+import { apiMediaProps } from '../../lib/api/origin';
 import { setsForFamily, type CatalogFamily, type PickerFamily, type StyleChoice } from './catalog';
 import { fetchAdjustUsage } from './adjust-catalog';
 import type { Option } from './options';
@@ -78,7 +79,7 @@ function LookChoice({
       data-style-family={family.id}
       label={family.label}
       aria-label={family.label}
-      icon={image ? <img src={image} alt="" /> : <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />}
+      icon={image ? <img {...apiMediaProps(image)} alt="" /> : <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />}
       selected={sets.some((set) => set.id === selected && (selectedPickerFamilyId ?? set.familyId) === family.id)}
       accent="info"
       material="look"

@@ -8,6 +8,10 @@ import { artifactShot } from './support/artifact-shot';
 
 test('shows Forks in the game settings cog on a phone', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'the test captures the phone layout');
+  await page.route('**/*', (route) => {
+    const host = new URL(route.request().url()).hostname;
+    return host === '127.0.0.1' || host === 'localhost' ? route.fallback() : route.abort();
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);

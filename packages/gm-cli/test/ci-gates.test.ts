@@ -42,6 +42,9 @@ describe('job graph', () => {
     expect(jobs.voice_host.if).toBe("needs.changes.outputs.voice_host != 'false'");
     expect(jobs.handheld_runtime.if).toBe("needs.changes.outputs.handheld != 'false'");
     expect(jobs.browser.if).toBe(`needs.changes.outputs.browser_matrix != '${noShards}'`);
+    expect(jobs.changes.outputs.game_typecheck).toBe('${{ steps.detect.outputs.game_typecheck }}');
+    expect(jobs.game_typecheck.needs).toContain('changes');
+    expect(jobs.game_typecheck.if).toBe("needs.changes.outputs.game_typecheck == 'true'");
   });
 
   it('assigns every gm-cli browser file to exactly one explicit shard', () => {
@@ -61,20 +64,106 @@ describe('job graph', () => {
     expect(commands('browser')).toContain('test_args=("${test_files[@]}")');
     expect(commands('browser')).not.toContain('test_args=(--');
   });
+
+  it('installs the browser capture tools on CI and propagates installation failures', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gm-browser-setup-'));
+    const log = join(dir, 'calls');
+    const setup = JSON.parse(readFileSync(join(root, 'packages/gm-cli/package.json'), 'utf8')).scripts[
+      'pretest:browser'
+    ] as string;
+    try {
+      writeFileSync(log, '');
+      writeFileSync(
+        join(dir, 'pnpm'),
+        '#!/bin/sh\nprintf "playwright\\n" >> "$SETUP_LOG"\nexit "$PLAYWRIGHT_STATUS"\n',
+        {
+          mode: 0o755,
+        },
+      );
+      writeFileSync(join(dir, 'sudo'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$SETUP_LOG"\nexit "$SETUP_STATUS"\n', {
+        mode: 0o755,
+      });
+      const run = (ci: string, status = '0', playwrightStatus = '0') =>
+        spawnSync('/bin/sh', ['-c', setup], {
+          env: { PATH: dir, CI: ci, SETUP_LOG: log, SETUP_STATUS: status, PLAYWRIGHT_STATUS: playwrightStatus },
+        });
+      expect(run('').status).toBe(0);
+      expect(readFileSync(log, 'utf8')).toBe('');
+      expect(run('1').status).toBe(0);
+      expect(readFileSync(log, 'utf8')).toContain('apt-get install -y --no-install-recommends ffmpeg=7:6.1.1-3ubuntu5');
+      expect(run('1', '7').status).toBe(7);
+      writeFileSync(log, '');
+      expect(run('1', '0', '9').status).toBe(9);
+      expect(readFileSync(log, 'utf8')).toBe('playwright\n');
+      writeFileSync(join(dir, 'ffmpeg'), '#!/bin/sh\n', { mode: 0o755 });
+      writeFileSync(log, '');
+      expect(run('1').status).toBe(0);
+      expect(readFileSync(log, 'utf8')).toContain('ffmpeg=7:6.1.1-3ubuntu5');
+      writeFileSync(join(dir, 'ffprobe'), '#!/bin/sh\n', { mode: 0o755 });
+      writeFileSync(log, '');
+      expect(run('1').status).toBe(0);
+      expect(readFileSync(log, 'utf8')).toBe('playwright\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Open Games checkout', () => {
+  const [preflight, coreCheckout, gamesCheckout] = jobs.game_typecheck.steps;
+
+  it('allows a trusted branch with a configured read key', () => {
+    expect(preflight.env).toEqual({
+      FORK_PR:
+        "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}",
+      OPEN_GAMES_READ_KEY_PRESENT: "${{ secrets.OPEN_GAMES_READ_KEY != '' }}",
+    });
+    const run = (fork: string, keyPresent: string) =>
+      spawnSync('bash', ['-e', '-c', preflight.run], {
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, FORK_PR: fork, OPEN_GAMES_READ_KEY_PRESENT: keyPresent },
+      });
+
+    expect(run('false', 'true').status).toBe(0);
+    const unconfigured = run('false', 'false');
+    expect(unconfigured.status).toBe(1);
+    expect(unconfigured.stdout).toContain('Configure OPEN_GAMES_READ_KEY');
+    const fork = run('true', 'true');
+    expect(fork.status).toBe(1);
+    expect(fork.stdout).toContain('A maintainer must review');
+  });
+
+  it('gives the private checkout the read key and clears both checkout credentials', () => {
+    expect(coreCheckout.uses).toMatch(/^actions\/checkout@/);
+    expect(coreCheckout.with['persist-credentials']).toBe(false);
+    expect(gamesCheckout.uses).toMatch(/^actions\/checkout@/);
+    expect(gamesCheckout.with).toMatchObject({
+      repository: 'its-everdred/open-games',
+      'ssh-key': '${{ secrets.OPEN_GAMES_READ_KEY }}',
+      'persist-credentials': false,
+    });
+    expect(gamesCheckout.with.token).toBeUndefined();
+  });
 });
 
 describe('required', () => {
-  const script = (jobs.required.steps as Step[])[0].run ?? '';
+  const step = (jobs.required.steps as (Step & { env: Record<string, string> })[])[0];
+  const script = step.run ?? '';
   // The step's own env block, as [variable, job it reads], so a miswired variable fails too.
-  const env = Object.entries((jobs.required.steps as { env: Record<string, string> }[])[0].env)
+  const env = Object.entries(step.env)
     .filter(([, value]) => value.includes('.result'))
     .map(([variable, value]) => [variable, /needs\.(\w+)\.result/.exec(value)?.[1] ?? '']);
   const needs: string[] = jobs.required.needs;
   const skippable = ['voice_host', 'handheld_runtime'];
-  const run = (overrides: Record<string, string>, browserMatrix = someShards) => {
+  const run = (overrides: Record<string, string>, { browserMatrix = someShards, gameTypecheck = 'true' } = {}) => {
     const results = Object.fromEntries(env.map(([variable, job]) => [variable, overrides[job] ?? 'success']));
     return spawnSync('bash', ['-e', '-c', script], {
-      env: { PATH: process.env.PATH, BROWSER_MATRIX: browserMatrix, ...results },
+      env: {
+        PATH: process.env.PATH,
+        BROWSER_MATRIX: browserMatrix,
+        GAME_TYPECHECK_SELECTED: gameTypecheck,
+        ...results,
+      },
     }).status;
   };
 
@@ -86,10 +175,20 @@ describe('required', () => {
   });
 
   it('passes a browser skip only when detection selected no shard', () => {
-    expect(run({ browser: 'skipped' }, noShards)).toBe(0);
-    expect(run({ browser: 'skipped' }, someShards)).toBe(1);
-    expect(run({ browser: 'skipped', changes: 'failure' }, noShards)).toBe(1);
-    expect(run({ browser: 'skipped' }, '')).toBe(1);
+    expect(run({ browser: 'skipped' }, { browserMatrix: noShards })).toBe(0);
+    expect(run({ browser: 'skipped' })).toBe(1);
+    expect(run({ browser: 'skipped', changes: 'failure' }, { browserMatrix: noShards })).toBe(1);
+    expect(run({ browser: 'skipped' }, { browserMatrix: '' })).toBe(1);
+  });
+
+  it('passes a game typecheck skip only when detection excluded the change', () => {
+    expect(needs).toContain('game_typecheck');
+    expect(step.env.GAME_TYPECHECK_SELECTED).toBe('${{ needs.changes.outputs.game_typecheck }}');
+    expect(run({ game_typecheck: 'success' })).toBe(0);
+    expect(run({ game_typecheck: 'failure' })).toBe(1);
+    expect(run({ game_typecheck: 'skipped' })).toBe(1);
+    expect(run({ game_typecheck: 'skipped' }, { gameTypecheck: '' })).toBe(1);
+    expect(run({ game_typecheck: 'skipped' }, { gameTypecheck: 'false' })).toBe(0);
   });
 
   it('fails on a failed gate or any other skipped or failed job', () => {
@@ -104,6 +203,23 @@ describe('required', () => {
     for (const job of needs.filter((id) => id !== 'browser')) expect(batch).toContain(`'${jobs[job].name}'`);
   });
 });
+
+function writeDetectionFixtures(scratch: string) {
+  cpSync(join(root, '.github/scripts'), join(scratch, '.github/scripts'), { recursive: true });
+  cpSync(join(root, '.github/browser-shards.json'), join(scratch, '.github/browser-shards.json'));
+  // The two packages with their own browser suite, and one in the packages suite.
+  for (const [dir, name] of [
+    ['apps/web', '@ogm/web'],
+    ['packages/gm-cli', '@ogm/gm-cli'],
+    ['packages/host', '@gm/host'],
+  ]) {
+    mkdirSync(join(scratch, dir), { recursive: true });
+    writeFileSync(join(scratch, dir, 'package.json'), JSON.stringify({ name, scripts: { 'test:browser': 'x' } }));
+  }
+  mkdirSync(join(scratch, 'ops'));
+  writeFileSync(join(scratch, 'ops/voice-paths'), 'services/voice-host/\n');
+  writeFileSync(join(scratch, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n  - 'packages/*'\n");
+}
 
 describe('change detection', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'ogm-ci-changes-'));
@@ -125,20 +241,7 @@ describe('change detection', () => {
     return git('rev-parse', 'HEAD');
   };
 
-  cpSync(join(root, '.github/scripts'), join(scratch, '.github/scripts'), { recursive: true });
-  cpSync(join(root, '.github/browser-shards.json'), join(scratch, '.github/browser-shards.json'));
-  // The two packages with their own browser suite, and one in the packages suite.
-  for (const [dir, name] of [
-    ['packages/web', '@ogm/web'],
-    ['packages/gm-cli', '@ogm/gm-cli'],
-    ['packages/host', '@gm/host'],
-  ]) {
-    mkdirSync(join(scratch, dir), { recursive: true });
-    writeFileSync(join(scratch, dir, 'package.json'), JSON.stringify({ name, scripts: { 'test:browser': 'x' } }));
-  }
-  mkdirSync(join(scratch, 'ops'));
-  writeFileSync(join(scratch, 'ops/voice-paths'), 'services/voice-host/\n');
-  writeFileSync(join(scratch, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+  writeDetectionFixtures(scratch);
   git('init', '-q', '-b', 'main');
   const base = commit('base');
   writeFileSync(join(scratch, 'notes.md'), 'docs only\n');
@@ -147,7 +250,7 @@ describe('change detection', () => {
   writeFileSync(join(scratch, 'bin/gh'), `#!/usr/bin/env bash\necho ${base}\n`);
   chmodSync(join(scratch, 'bin/gh'), 0o755);
 
-  const detect = (event: string, headSha = head) => {
+  const detect = (event: string, headSha = head, baseSha = base) => {
     const output = join(scratch, 'bin', `${event}-${headSha}.out`);
     const script = (jobs.changes.steps as Step[]).find((step) => step.id === 'detect')?.run ?? '';
     execFileSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
@@ -155,7 +258,7 @@ describe('change detection', () => {
       env: {
         ...env,
         EVENT_NAME: event,
-        PR_BASE_SHA: base,
+        PR_BASE_SHA: baseSha,
         PR_HEAD_SHA: headSha,
         GITHUB_SHA: headSha,
         GITHUB_OUTPUT: output,
@@ -169,10 +272,15 @@ describe('change detection', () => {
     );
   };
 
-  it('filters a docs-only pull request but runs every job on a main push', () => {
-    expect(detect('pull_request')).toMatchObject({ browser_matrix: noShards, voice_host: 'false', handheld: 'false' });
+  it('filters docs-only changes and runs every browser shard on a main push', () => {
+    expect(detect('pull_request')).toMatchObject({
+      browser_matrix: noShards,
+      voice_host: 'false',
+      handheld: 'false',
+      game_typecheck: 'false',
+    });
     const push = detect('push');
-    expect(push).toMatchObject({ voice_host: 'true', handheld: 'true' });
+    expect(push).toMatchObject({ voice_host: 'true', handheld: 'true', game_typecheck: 'false' });
     expect(JSON.parse(push.browser_matrix!).include.map((shard: { shard: string }) => shard.shard)).toEqual([
       'web 1/2',
       'web 2/2',
@@ -191,9 +299,20 @@ describe('change detection', () => {
     expect(detect('pull_request', commit('native change'))).toMatchObject({ voice_host: 'true', handheld: 'true' });
   });
 
-  it('selects only the browser shards whose suite a pull request touches', () => {
-    writeFileSync(join(scratch, 'packages/web/changed'), 'changed\n');
-    const shards = JSON.parse(detect('pull_request', commit('web change')).browser_matrix!).include;
+  it('selects web browser shards and skips game typechecking for an app-only change', () => {
+    const previous = git('rev-parse', 'HEAD');
+    writeFileSync(join(scratch, 'apps/web/changed'), 'changed\n');
+    const results = detect('pull_request', commit('web change'), previous);
+    const shards = JSON.parse(results.browser_matrix!).include;
     expect(shards.map((shard: { shard: string }) => shard.shard)).toEqual(['web 1/2', 'web 2/2']);
+    expect(results.game_typecheck).toBe('false');
+  });
+
+  it.each(['contracts', 'sdk', 'host'])('typechecks games for a change in packages/%s', (name) => {
+    const previous = git('rev-parse', 'HEAD');
+    const dir = join(scratch, 'packages', name, 'src');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'mapping.ts'), 'export type GamepadMapping = string;\n');
+    expect(detect('pull_request', commit(`${name} contract change`), previous).game_typecheck).toBe('true');
   });
 });

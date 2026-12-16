@@ -7,6 +7,7 @@ import type { Report } from '../src/features/bug-report/send';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi, installGameApi } from './support/mock-game-api';
 import { artifactShot } from './support/artifact-shot';
+import { installMenuData } from './support/game-menu-data';
 
 type GameHook = { bridgeState: string };
 type FixtureHook = { messages: Array<{ t: string }>; send(type: string, payload: object): void };
@@ -17,126 +18,17 @@ const bridgeOrigin = `http://127.0.0.1:${bridgePort}`;
 const still = 'data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAACwAgCdASoQABgAPpE4l0eloyIhMAgAsBIJaQAAeyAA/vYTUSR8cAAA';
 
 test.use({ serviceWorkers: 'block' });
+test.beforeEach(async ({ page }) => {
+  await page.route('**/*', (route) => {
+    const host = new URL(route.request().url()).hostname;
+    return host === '127.0.0.1' || host === 'localhost' ? route.fallback() : route.abort();
+  });
+});
 
 const viewports = [
   { name: 'portrait', width: 390, height: 844 },
   { name: 'landscape', width: 844, height: 390 },
 ];
-
-const workers = [
-  {
-    ticket: '969',
-    title: 'Dusk and torch',
-    percent: 80,
-    etaSeconds: null,
-    state: 'in-progress',
-    last: 'Warmer torch or cooler dusk?',
-  },
-  {
-    ticket: '41',
-    title: 'Forest road',
-    percent: 55,
-    etaSeconds: null,
-    state: 'in-progress',
-    last: 'Placing tree clusters from the forests',
-  },
-  {
-    ticket: '22',
-    title: 'First half playable',
-    percent: 64,
-    etaSeconds: null,
-    state: 'in-progress',
-    last: 'Wiring the boss door',
-  },
-  { ticket: '16', title: 'UI kit with liquid orbs', percent: null, etaSeconds: null, state: 'human-review' },
-];
-
-/** The game's tickets, a review ready with a still, a decision waiting on #969, and Energy readings. */
-async function installMenuData(page: Page) {
-  await page.route('**/api/v1/**', async (route) => {
-    const url = new URL(route.request().url());
-    const path = url.pathname.slice('/api/v1'.length);
-    const json = (body: unknown) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    if (path === '/games' && route.request().method() === 'GET')
-      return json({ games: [{ id: 'game', title: 'Goblin Cellar', ownerId: 'u1', live: true }] });
-    if (path === '/games/game' && route.request().method() === 'GET')
-      return json({
-        id: 'game',
-        ownerId: 'u1',
-        title: 'Goblin Cellar',
-        visibility: 'private',
-        canEdit: true,
-        repoVisibility: 'private',
-      });
-    if (path === '/games/game/workers') return json({ workers });
-    if (path === '/games/game/branches')
-      return json({
-        branches: [{ id: 'main', name: 'main', status: 'active', version: '3', latestBuildId: 'b_3' }],
-      });
-    if (path === '/games/game/builds') return json({ builds: [{ id: 'b_3', branchId: 'main', status: 'tested' }] });
-    if (path === '/games/game/releases') return json({ releases: [] });
-    if (path === '/games/game/forks')
-      return json({
-        forkedFrom: null,
-        forkReleaseId: 'rel_1',
-        canOffer: false,
-        offers: [
-          {
-            id: 'offer_1',
-            title: 'Chain counter sound',
-            from: { id: 'g_night', title: 'Goblin Cellar Night' },
-            creatorName: 'Ada',
-          },
-        ],
-        forks: [
-          { id: 'g_night', title: 'Goblin Cellar Night', creatorName: 'Ada', published: true },
-          { id: 'g_mine', title: 'Goblin Cellar Zen', creatorName: 'Kevin', published: false },
-        ],
-      });
-    if (path === '/games/game/review-rounds')
-      return json({
-        rounds: [
-          {
-            id: 'round-16',
-            ticket: '16',
-            question: 'Liquid orbs, round 4',
-            media: [{ kind: 'still', url: `${url.origin}/proto/art/town.png` }],
-          },
-        ],
-      });
-    if (path === '/games/game/previews') return json({ previews: [] });
-    if (path.startsWith('/me/commands')) return json({ commands: [], question_sessions: [] });
-    if (path === '/energy')
-      return json({
-        level: 'healthy',
-        preference: 'balanced',
-        windows: [],
-        services: [],
-        sources: [
-          {
-            id: 'claude:week',
-            label: 'Claude',
-            usedPercent: 62,
-            resetsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
-            basis: 'reported',
-            observedAt: null,
-            stale: false,
-          },
-          {
-            id: 'codex:primary',
-            label: 'Codex',
-            usedPercent: 91,
-            resetsAt: new Date(Date.now() + 9 * 86_400_000).toISOString(),
-            basis: 'reported',
-            observedAt: null,
-            stale: false,
-          },
-        ],
-      });
-    return route.fallback();
-  });
-}
 
 async function openGame(page: Page, query: string) {
   await page.goto(`/g/game?${query}`, { waitUntil: 'domcontentloaded' });
@@ -229,14 +121,17 @@ for (const viewport of viewports) {
     await dialog.getByRole('button', { name: 'Back' }).click();
     // Ticket 1455: the game's copies and Fork this game open in place too.
     await dialog.getByRole('button', { name: /^Forks/ }).click();
-    const firstCopy = dialog.getByRole('link', { name: 'Play', exact: true }).first();
-    await expect(firstCopy).toHaveAccessibleDescription(/Goblin Cellar Night/);
-    await expect(dialog.getByRole('button', { name: 'Fork this game' })).toBeEnabled();
-    // Ticket 2340: a change offered back by a copy's maker waits under Offered back.
-    await expect(dialog.getByRole('button', { name: 'Review Chain counter sound' })).toBeEnabled();
+    const forks = page.getByRole('dialog', { name: 'Forks' });
+    await expect(forks.getByRole('button', { name: 'Fork this game' })).toBeEnabled();
+    await forks.getByRole('button', { name: /Goblin Cellar Night/ }).click();
+    const details = page.getByRole('dialog', { name: 'Fork details' });
+    await expect(details.getByRole('button', { name: 'Play this fork' })).toBeEnabled();
+    // Ticket 2340: an offered change can still be opened for review.
+    await expect(details.getByRole('button', { name: 'Review offer' })).toBeEnabled();
     await page.waitForTimeout(400);
     await artifactShot(page, { path: testInfo.outputPath(`edit-forks-${viewport.name}.png`), timeout: 400_000 });
-    await dialog.getByRole('button', { name: 'Back' }).click();
+    await details.getByRole('button', { name: 'Back to forks' }).click();
+    await forks.getByRole('button', { name: 'Back to game' }).click();
     await dialog.getByRole('button', { name: 'More' }).click();
     await expect(dialog.getByRole('link', { name: /^Minerals .*Gas / })).toBeVisible();
     await artifactShot(page, { path: testInfo.outputPath(`edit-more-${viewport.name}.png`), timeout: 400_000 });

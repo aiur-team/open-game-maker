@@ -20,6 +20,7 @@ const contexts = new WeakMap<AppDeps, AuthContext>();
 export function setup(deps: AppDeps): void {
   const env = loadAuthEnv();
   deps.config.previewOrigins = parsePreviewOrigins(env.OGM_PREVIEW_ORIGINS);
+  if (env.publicApi) deps.config.publicApiOrigin = env.publicApi.origin;
   const mail = selectMailSender(env, deps.sqlite);
   // The sign-in allow list lives in `allowed_users`. The env lists are the one-time seed of that
   // table; after it, only the admin screen changes who may sign in. Maintainers stay an operator

@@ -1,8 +1,9 @@
+import { apiMediaProps } from '../../lib/api/origin';
 import { useState } from 'react';
 import './glass-asset-flag.css';
 
 type FlagImage = { title: string; image: string };
-type FlagGame = FlagImage & { id: string };
+type FlagGame = FlagImage & { id: string; comingSoonLogo?: boolean };
 type Props = {
   asset: FlagImage & { pack: string };
   games: FlagGame[];
@@ -79,7 +80,9 @@ export function GlassAssetFlag({
             aria-pressed={selected === item.id}
             onClick={() => setSelected(item.id)}
           >
-            {item.image && <img src={item.image} alt="" />}
+            {item.image && (
+              <img {...apiMediaProps(item.image)} data-coming-soon-logo={item.comingSoonLogo || undefined} alt="" />
+            )}
             <span className="ogm-asset-flag-shade" />
             <span className="ogm-asset-flag-name">{item.title}</span>
             {selected === item.id && (

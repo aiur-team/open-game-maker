@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { editorAssetCompatible } from '../../features/editor/editor-asset-compatibility';
 import { ApiError, api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
-import { cataloguePacks, catalogueWaveform, type Asset } from '../../routes/catalogue/api';
+import { cataloguePacks, catalogueWaveform, showcaseThumb, type Asset } from '../../routes/catalogue/api';
 import { useCatalog } from '../../routes/new/catalog';
 import { GlassAssetBrowser, GlassButton } from '../glass';
 import type {
@@ -33,7 +33,7 @@ export type SoundRatings = Readonly<Record<string, SoundReview>>;
 
 type Props = {
   surface?: AssetBrowserSurface;
-  game?: { id: string; name: string; image?: string };
+  game?: { id: string; name: string; image?: string; comingSoonLogo?: boolean };
   query?: string;
   use?: 'all' | 'in-game';
   kinds?: readonly string[];
@@ -371,7 +371,7 @@ export function AssetBrowser({
       ...category,
       icon: icons[category.id] ?? sample?.kind,
       subtitle: category.packs === 1 ? '1 pack' : `${category.packs} packs`,
-      thumb: path.length && scene?.startsWith('/api/catalog/style-sets/') ? { src: scene, mode: 'cover' } : undefined,
+      thumb: path.length ? showcaseThumb(scene) : undefined,
       thumbnail:
         user && thumbnailPath
           ? game

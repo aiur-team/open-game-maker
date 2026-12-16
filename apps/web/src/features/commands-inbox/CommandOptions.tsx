@@ -2,6 +2,7 @@ import type { CommandReview, GameCommand } from '@ogm/contracts';
 import { useEffect, useRef, useState } from 'react';
 
 import { GlassNoteField, GlassPictureChoice } from '../../components/glass';
+import { apiMediaProps, apiResourceUrl } from '../../lib/api/origin';
 import { ReReviewCheckbox } from '../worker-builds/ReReviewCheckbox';
 import { mediaKindOf, withoutLinks } from './review';
 
@@ -76,29 +77,34 @@ export function CommandOptions({
               option.media &&
               mediaKindOf(option.media) !== 'audio' &&
               (mediaKindOf(option.media) === 'image' ? (
-                <img alt="" src={option.media.url} />
+                <img alt="" {...apiMediaProps(option.media.url)} />
               ) : (
                 <video
                   data-review-loop
                   loop
                   muted
                   playsInline
-                  poster={option.media.poster}
+                  poster={apiResourceUrl(option.media.poster)}
                   preload="metadata"
-                  src={option.media.url}
+                  {...apiMediaProps(option.media.url)}
                 />
               ))
             }
             detail={option.id === command.recommend ? <>Builder&apos;s pick</> : undefined}
           />
           {option.media && mediaKindOf(option.media) === 'audio' && (
-            <audio controls preload="metadata" src={option.media.url} aria-label={withoutLinks(option.label)} />
+            <audio
+              controls
+              preload="metadata"
+              {...apiMediaProps(option.media.url)}
+              aria-label={withoutLinks(option.label)}
+            />
           )}
           {option.audio && (
             <audio
               controls
               preload="metadata"
-              src={option.audio.url}
+              {...apiMediaProps(option.audio.url)}
               aria-label={`${withoutLinks(option.label)} audio`}
             />
           )}
@@ -107,7 +113,7 @@ export function CommandOptions({
               key={clip.url}
               controls
               preload="metadata"
-              src={clip.url}
+              {...apiMediaProps(clip.url)}
               aria-label={`${withoutLinks(option.label)} audio ${index + 1}`}
             />
           ))}

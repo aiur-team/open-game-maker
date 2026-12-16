@@ -139,16 +139,24 @@ export const LEGACY_FRAME = /^\/d\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/[A-Za-z0-
  */
 export async function routeGameToLocal(context: BrowserContext, app: AppFrame & { localUrl: string }): Promise<void> {
   const appOrigin = new URL(app.url).origin;
+  const assetPath = /^\/api\/v1\/artifacts\/bytes\/[^/]+\/[^/]+\/(.+)$/u;
   let gamesOrigin: string | undefined;
-  // The app authenticates the frame and then fetches each asset from its own origin.
-  // Replace only byte responses, retaining the real app's binding and bootstrap flow.
+  // Replace only the app broker's byte responses. The real API handles binding and CORS preflight.
   await context.route(
-    (url) => url.origin === appOrigin && /^\/api\/v1\/artifacts\/bytes\/[^/]+\/[^/]+\/.+/u.test(url.pathname),
+    (url) => assetPath.test(url.pathname),
     async (route) => {
       const request = route.request();
       if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.fallback();
       const url = new URL(request.url());
-      const match = /^\/api\/v1\/artifacts\/bytes\/[^/]+\/[^/]+\/(.+)$/u.exec(url.pathname);
+      const crossOrigin = url.origin !== appOrigin;
+      if (
+        crossOrigin &&
+        ((await request.headerValue('origin')) !== appOrigin ||
+          (await request.headerValue('x-ogm-artifact-request')) !== '1')
+      ) {
+        return route.fallback();
+      }
+      const match = assetPath.exec(url.pathname);
       if (!match) return route.fallback();
       const local = new URL(match[1]!, app.localUrl);
       if (local.origin !== new URL(app.localUrl).origin || !local.pathname.startsWith(new URL(app.localUrl).pathname))
@@ -165,6 +173,12 @@ export async function routeGameToLocal(context: BrowserContext, app: AppFrame & 
         'x-ogm-transformed-integrity': 'identity',
         'cache-control': 'no-store',
       };
+      if (crossOrigin) {
+        headers['access-control-allow-origin'] = appOrigin;
+        headers['access-control-allow-credentials'] = 'true';
+        headers['access-control-expose-headers'] =
+          'accept-ranges, content-range, x-ogm-asset-content-type, x-ogm-transformed-integrity';
+      }
       for (const name of [
         'content-range',
         'accept-ranges',
@@ -226,6 +240,15 @@ export function captureParams({ appOrigin, tier }: { appOrigin: string; tier: We
 
 export type GameFrameSelection = { allowLegacy?: boolean; expectedBuildUrl?: string };
 
+export class GameFrameSessionError extends Error {
+  constructor(url: string) {
+    super(
+      `the app showed Sign in at ${url}: the storage state is signed out; mint a new one with ops/bin/ogm-qa-signin`,
+    );
+    this.name = 'GameFrameSessionError';
+  }
+}
+
 /** The game's frame inside the app shell, once the app has mounted it. */
 export async function gameFrame(
   page: Page,
@@ -260,10 +283,9 @@ export async function gameFrame(
         .first()
         .isVisible()
         .catch(() => false);
+      if (signIn) throw new GameFrameSessionError(page.url());
       throw new Error(
-        signIn
-          ? `the app showed Sign in at ${page.url()}: the storage state is signed out; mint a new one with ops/bin/ogm-qa-signin`
-          : `the app at ${page.url()} mounted no ${expected ? `frame for game ${gameId}, build ${buildId}` : 'game frame'} within ${timeoutMs} ms`,
+        `the app at ${page.url()} mounted no ${expected ? `frame for game ${gameId}, build ${buildId}` : 'game frame'} within ${timeoutMs} ms`,
       );
     }
     await page.waitForTimeout(200);

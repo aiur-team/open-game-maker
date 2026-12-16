@@ -26,6 +26,7 @@ the candidate CI environment.
 | `CORE_BATCH_PC_RUNNER` | Absolute path to an alternative executable that reserves a PC CI slot when available. Overrides the bundled sender. |
 | `CORE_BATCH_NUC_RUNNER` | Absolute path to an alternative isolated NUC runner that uses the host's heavy gate. The default runs through `heavy-run.sh`. |
 | `CORE_BATCH_PNPM_STORE` | Absolute path to a prefilled pnpm store on a runner. Defaults to `pnpm store path` from its trusted checkout. |
+| `CORE_BATCH_RESTACK` | Set to `1` after the [stacked PR rollout](restack.md) to rebase already-retargeted stacks during the core batch pass. Defaults off. |
 
 ### Runner setup
 
@@ -49,6 +50,9 @@ can send the exact batch to hosted `required` for full validation.
 Run `executor/core-batch.sh --dry-run` with the service's queue and state configuration to check candidate discovery
 and order. Use `--include-pc` on an explicit PC request. The timed invocation omits this flag. An idle batch runner
 starts validation on the first eligible PR at the next timer pass, even when it is alone in the queue.
+
+The runner skips PRs with pending [required host steps](ship-on-green.md) and checks each member's current PR body
+again before landing a batch.
 
 ## Cutover
 

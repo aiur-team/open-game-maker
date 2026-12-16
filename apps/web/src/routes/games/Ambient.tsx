@@ -1,3 +1,4 @@
+import { apiMediaProps } from '../../lib/api/origin';
 import { Cover } from './Cover';
 import type { GameSummary } from './types';
 
@@ -7,7 +8,7 @@ export function Ambient({ game }: { game: GameSummary }) {
   return (
     <div className="showcase-ambient" aria-hidden="true">
       {!game.coverUrl && game.trailerUrl ? (
-        <video src={game.trailerUrl} muted playsInline preload="auto" tabIndex={-1} />
+        <video {...apiMediaProps(game.trailerUrl)} muted playsInline preload="auto" tabIndex={-1} />
       ) : (
         <Cover game={game} hero />
       )}

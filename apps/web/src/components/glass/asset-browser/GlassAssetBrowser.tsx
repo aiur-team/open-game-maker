@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { apiMediaProps } from '../../../lib/api/origin';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane } from '../Glass';
 import { GlassToast } from '../GlassChrome';
@@ -16,7 +17,6 @@ import { AssetBrowserReviewDialog } from './AssetBrowserReviewDialog';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
 import type { AssetBrowserFacet, AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
 import './asset-browser.css';
-
 const scopeOptions = [
   { value: 'allowed', label: 'Allowed' },
   { value: 'all', label: 'All assets' },
@@ -113,8 +113,8 @@ export function GlassAssetBrowser({
     >
       {game && (
         <div className="asset-browser-context">
-          <span className="asset-browser-game">
-            {game.image && <img src={game.image} alt="" />}
+          <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
+            {game.image && <img {...apiMediaProps(game.image)} alt="" />}
             <span>{game.name}</span>
           </span>
           <GlassSegmented

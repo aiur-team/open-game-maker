@@ -1,6 +1,44 @@
+import { QueryClient } from '@tanstack/react-query';
 import { editorApi, host, renderGame, readyPlayFrame, mockPublishedBuild } from './GameScreen.test.fixture';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+
+it('opens an unpinned review scenario from the published build for the owner', async () => {
+  editorApi.getOptionalPublished.mockResolvedValue({
+    available: true,
+    modified: true,
+    value: { gameId: 'game', buildId: 'published', id: 'release' },
+  });
+  editorApi.getBuildDesign.mockResolvedValue({
+    rev: 0,
+    buildId: 'published',
+    doc: { schemaVersion: 1, globals: {}, entities: {} },
+  });
+  renderGame('/g/game?scenario=combat-chain&mode=play&slice=1');
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+  expect(host.mountGameFrame.mock.lastCall?.[0]).toMatchObject({
+    buildId: 'published',
+    params: { scenario: 'combat-chain' },
+  });
+  expect(editorApi.getDesignSnapshot).not.toHaveBeenCalled();
+});
+
+it('does not open editor design from an unpinned review link after unpublishing', async () => {
+  editorApi.getOptionalPublished.mockResolvedValue({ available: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
+  const key = ['design', 'game', 'main', 'owner', undefined, true, false];
+  const snapshot = { rev: 0, buildId: 'draft', doc: { schemaVersion: 1, globals: {}, entities: {} } };
+  client.setQueryData([...key, 'public-play'], { snapshot, release: { available: false } });
+  client.setQueryData([...key, 'published-scenario'], {
+    snapshot: { ...snapshot, buildId: 'published' },
+    release: { available: true, modified: true, value: { gameId: 'game', buildId: 'published', id: 'release' } },
+  });
+  renderGame('/g/game?scenario=combat-chain&mode=play&slice=1', client);
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+  expect(editorApi.getOptionalPublished).toHaveBeenCalled();
+  expect(editorApi.getDesignSnapshot).not.toHaveBeenCalled();
+  expect(host.mountGameFrame).not.toHaveBeenCalled();
+});
 
 it('leaves the solo away snapshot intact when a scenario closes', async () => {
   const stored = JSON.stringify({
@@ -95,6 +133,48 @@ it('shares a link to this moment from the menu', async () => {
     vi.unstubAllGlobals();
   }
 });
+
+it.each([undefined, '12345'])(
+  'reopens a captured scenario with seed %s even when the save has no scene',
+  async (seed) => {
+    mockPublishedBuild();
+    const scenario = 'combat/goblin-cave';
+    const save = { saveSchemaVersion: 1, data: { position: [4, 9], goblinHealth: 2 } };
+    const design = { rev: 0, buildId: 'build', doc: { schemaVersion: 1, globals: {}, entities: {} } };
+    const writeText = vi.fn<(link: string) => Promise<void>>().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, share: undefined, clipboard: { writeText } });
+    Object.assign(host.controller, { captureSave: vi.fn(async () => save), captureDesign: () => design });
+    editorApi.createPlaySnapshot.mockResolvedValue({ id: 'snap_2', gameId: 'game', buildId: 'build' });
+    editorApi.getPlaySnapshot.mockResolvedValue({ id: 'snap_2', buildId: 'build', save });
+    try {
+      const capture = renderGame(
+        `/g/game?mode=play&slice=1&scenario=${encodeURIComponent(scenario)}${seed ? `&seed=${seed}` : ''}`,
+      );
+      await readyPlayFrame(undefined, false, [], true, false, 'published');
+      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+      expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith('game', expect.objectContaining({ save }));
+      capture.unmount();
+      host.mountGameFrame.mockClear();
+
+      const link = new URL(writeText.mock.calls[0]![0]);
+      renderGame(`${link.pathname}${link.search}`);
+      await readyPlayFrame();
+      const frame = host.mountGameFrame.mock.lastCall?.[0];
+      expect(frame?.params).toEqual(seed ? { scenario, seed } : { scenario });
+      if (!seed) expect(frame).not.toHaveProperty('replay');
+      await expect(frame?.startupRestore?.({ saves: false })).resolves.toEqual(save);
+      expect(editorApi.getPlaySnapshot).toHaveBeenCalledWith('game', 'snap_2');
+      expect(editorApi.getOptionalSaves).not.toHaveBeenCalled();
+      expect(editorApi.putSave).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(host.controller, 'captureSave');
+      Reflect.deleteProperty(host.controller, 'captureDesign');
+      vi.unstubAllGlobals();
+    }
+  },
+);
 
 it('omits the moment sharing action for binary save builds', async () => {
   mockPublishedBuild();

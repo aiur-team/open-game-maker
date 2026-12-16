@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { apiResourceUrl } from '../../lib/api/origin';
 import { onChange, status } from '../../lib/sound';
 import { playTrailer, stopTrailers, syncTrailerSound, trailerVideo } from './trailerVideo';
 import type { GameSummary } from './types';
@@ -23,7 +24,7 @@ export function GameTrailer({ game, transparentPoster = false }: { game: GameSum
     const video = trailerVideo(trailerUrl);
     video.removeAttribute('aria-hidden');
     video.setAttribute('aria-label', `${title} trailer`);
-    if (poster) video.poster = poster;
+    if (poster) video.poster = apiResourceUrl(poster);
     playing.current = video;
     host.current?.replaceChildren(video);
     video.style.cssText = '';

@@ -16,3 +16,18 @@ export function publishedPlayLink(value: string): string | undefined {
   }
   return undefined;
 }
+
+/** Canonical scenario links follow the current release. */
+export function releasedPlayLink(value: string | undefined): URL | undefined {
+  const link = value && publishedPlayLink(value);
+  if (!link) return undefined;
+  const url = new URL(link);
+  if (
+    /^\/g\/[^/]+\/play\/?$/u.test(url.pathname) &&
+    !url.hash &&
+    url.searchParams.size === 1 &&
+    url.searchParams.get('scenario')?.trim()
+  )
+    return url;
+  return undefined;
+}

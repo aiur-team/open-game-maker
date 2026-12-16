@@ -57,6 +57,12 @@ own record: copy the source image's record, set `file` to the composite and add 
 
 ## Limits and failures
 
+- The Executor broker supports the paid Nano Banana 3 comparison for image mocks. `--bakeoff auto` (default) skips
+  request IDs or output paths naming a sheet, frame, variant, strip, animation, walk or cycle. Use `--bakeoff off`
+  to skip the comparison or `--bakeoff on` to request it for a derivative. Both `auto` and `on` respect the fleet
+  and per-ticket caps. The per-ticket default is four comparisons per UTC day. The receipt's `bakeoff.file` names
+  a successful comparison and `bakeoff.skipped` gives the reason for a cap or request-based skip. The separate
+  repository `ogm-mock-broker` user unit has its own bake-off policy and ignores this flag.
 - Daily cap: 400 images across the fleet. A cap refusal is a blocker for the Executor, not a reason to switch tools.
 - `no answer from the mock broker` means the broker is down: write `Executor: mock broker not answering` in the workpad
   and continue independent work.

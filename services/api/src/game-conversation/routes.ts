@@ -10,6 +10,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
+import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { AdmissionRefused, admit } from '../jobs/admission.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
 import { isEnergyProbe } from '../qa/energy-probe.js';
@@ -85,18 +86,41 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined) {
   return { deps, principal, scope, thread, adapter };
 }
 
+async function refreshPrincipal(c: Context<ApiBindings>, userId: string): Promise<void> {
+  const sessionId = c.get('sessionId');
+  c.set('sessionId', undefined);
+  c.set('agentAuthenticated', false);
+  for (const resolve of c.get('deps').registry.principalResolvers) {
+    const principal = await resolve(c);
+    if (!principal) continue;
+    if (
+      principal.kind !== 'user' ||
+      principal.userId !== userId ||
+      principal.platformRole === 'qa' ||
+      (sessionId && c.get('sessionId') !== sessionId)
+    )
+      throw new HttpError(403, 'forbidden');
+    c.set('principal', principal);
+    return;
+  }
+  throw new HttpError(403, 'forbidden');
+}
+
 export default new Hono<ApiBindings>()
   .get(path, (c) => {
     const { branch, after } = parseQuery(c, readQuery);
     const { deps, thread } = threadFor(c, branch);
-    const messages = history(deps.db, thread, after).map(presentTurn);
-    return c.json({ messages, nextAfter: messages.at(-1)?.seq ?? after });
+    const changes = history(deps.db, thread, after);
+    // Upsert by turn id; its original seq remains the display order.
+    const messages = changes.map(({ turn }) => presentTurn(turn));
+    return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after });
   })
   .post(path, async (c) => {
     const { branch } = parseQuery(c, sendQuery);
     const { deps, principal, scope, thread, adapter } = threadFor(c, branch);
     const { requestId, message } = await parseBody(c, messageBody);
     if (!allowTurn(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
+    requireMeteredDispatch(c);
     const turn = beginTurn(deps.db, thread, requestId, message);
     if (turn.message !== message) throw new HttpError(409, 'conversation_request_conflict');
     if (turn.reply) return c.json(presentTurn(turn));
@@ -119,6 +143,7 @@ export default new Hono<ApiBindings>()
       throw new HttpError(502, 'conversation_reply_unavailable');
     }
     // The provider may take time. Check that the caller still has access to this exact thread.
+    await refreshPrincipal(c, principal.userId);
     if (threadFor(c, branch).thread.scope !== thread.scope) throw new HttpError(409, 'conversation_scope_changed');
     return c.json(presentTurn(saveAnswer(deps.db, thread, turn.id, answer)));
   })

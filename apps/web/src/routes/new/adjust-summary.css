@@ -1,3 +1,6 @@
+.app-chrome:has(.new-game-screen[data-step='summary']) > .studio-scroll-edge {
+  display: none;
+}
 .adjust-summary {
   display: flex;
   flex-direction: column;
@@ -31,13 +34,13 @@
 .adjust-summary-rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
 }
 .adjust-summary-count {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
+  margin: 0 0 6px;
   padding: 4px 4px 2px;
   color: var(--ogm-ink-muted);
   font: 800 11px/1 var(--ogm-font-body);

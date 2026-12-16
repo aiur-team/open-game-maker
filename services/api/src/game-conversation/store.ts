@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import type { ConversationAnswer } from './adapter.js';
 
 const turns = schema.gameConversationTurns;
+const changes = schema.gameConversationChanges;
 export type Turn = typeof turns.$inferSelect;
 export type Thread = Pick<Turn, 'gameId' | 'userId' | 'scope'>;
 
@@ -42,10 +43,11 @@ export function readTurn(db: Db, thread: Thread, id: string): Turn | undefined {
 
 export function history(db: Db, thread: Thread, after: number) {
   return db
-    .select()
-    .from(turns)
-    .where(and(inThread(thread), gt(turns.seq, after)))
-    .orderBy(asc(turns.seq))
+    .select({ cursor: changes.seq, turn: turns })
+    .from(changes)
+    .innerJoin(turns, eq(changes.turnId, turns.id))
+    .where(and(inThread(thread), gt(changes.seq, after)))
+    .orderBy(asc(changes.seq))
     .limit(50)
     .all();
 }

@@ -38,6 +38,7 @@ jobs:
       voice_host: ${{ steps.detect.outputs.voice_host }}
       main_base: ${{ steps.detect.outputs.main_base }}
       handheld: ${{ steps.detect.outputs.handheld }}
+      game_typecheck: ${{ steps.detect.outputs.game_typecheck }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -99,6 +100,22 @@ jobs:
           else
             echo "handheld=true" >> "$GITHUB_OUTPUT"
           fi
+
+          # Check the scope on all event types, including main pushes that superseded pending CI runs.
+          game_typecheck=true
+          if [[ "$diff_available" == "true" ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              base=$(git merge-base "$base" "$head")
+            fi
+            if bash .github/scripts/game-contract-changes.sh "$base" "$head"; then
+              game_typecheck=true
+            elif [[ $? == 1 ]]; then
+              game_typecheck=false
+            else
+              exit 1
+            fi
+          fi
+          echo "game_typecheck=$game_typecheck" >> "$GITHUB_OUTPUT"
 
   pr_body:
     # Runs beside the heavy jobs and fails in about 2 minutes, not at the end of the 20-minute workspace job (#1761).
@@ -348,6 +365,48 @@ jobs:
             echo "no browser tests"
           fi
 
+  game_typecheck:
+    name: Open Games typecheck
+    needs: [changes, gates]
+    if: needs.changes.outputs.game_typecheck == 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require a trusted branch and game checkout access
+        env:
+          FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          OPEN_GAMES_READ_KEY_PRESENT: ${{ secrets.OPEN_GAMES_READ_KEY != '' }}
+        run: |
+          if [[ "$FORK_PR" == "true" ]]; then
+            echo '::error::A maintainer must review this change and run it from a branch in the core repository to check the private games.'
+            exit 1
+          fi
+          if [[ "$OPEN_GAMES_READ_KEY_PRESENT" != "true" ]]; then
+            echo '::error::Configure OPEN_GAMES_READ_KEY with a read-only deploy key for its-everdred/open-games.'
+            exit 1
+          fi
+      # The bump script builds and packs the exact candidate from a clean checkout.
+      - uses: actions/checkout@v4
+        with:
+          path: core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: its-everdred/open-games
+          ref: main
+          path: open-games
+          ssh-key: ${{ secrets.OPEN_GAMES_READ_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - name: Typecheck the games against the candidate core
+        run: bash core/.github/scripts/game-typecheck.sh core open-games
+
   ops:
     name: ops shell tests
     needs: build
@@ -459,7 +518,7 @@ jobs:
 
   required:
     name: required
-    needs: [changes, pr_body, gates, build, workspace, browser, ops, voice_host, handheld_runtime]
+    needs: [changes, pr_body, gates, build, workspace, browser, ops, voice_host, handheld_runtime, game_typecheck]
     # Report dependency failures on active runs and let cancelled runs release the concurrency slot.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -476,6 +535,8 @@ jobs:
           OPS_RESULT: ${{ needs.ops.result }}
           VOICE_HOST_RESULT: ${{ needs.voice_host.result }}
           HANDHELD_RESULT: ${{ needs.handheld_runtime.result }}
+          GAME_TYPECHECK_RESULT: ${{ needs.game_typecheck.result }}
+          GAME_TYPECHECK_SELECTED: ${{ needs.changes.outputs.game_typecheck }}
         run: |
           # Only the path-filtered jobs may be skipped. Browser counts as skipped on purpose only when detection
           # selected no shard; a skip from a failed dependency still fails here (#3027).
@@ -484,10 +545,14 @@ jobs:
             [[ "$BROWSER_RESULT" == "success" ]] && return 0
             [[ "$BROWSER_RESULT" == "skipped" && "$CHANGES_RESULT" == "success" ]] && jq -e '.include == []' <<< "$BROWSER_MATRIX" > /dev/null
           }
+          game_typecheck_ok() {
+            [[ "$GAME_TYPECHECK_RESULT" == "success" ]] ||
+              [[ "$GAME_TYPECHECK_RESULT" == "skipped" && "$GAME_TYPECHECK_SELECTED" == "false" ]]
+          }
 
-          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT"; then
+          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
             exit 0
           fi
 
-          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT" >&2
+          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
           exit 1
