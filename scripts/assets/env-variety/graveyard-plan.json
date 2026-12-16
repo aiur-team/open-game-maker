@@ -1,0 +1,332 @@
+{
+ "grave-mossy-a4-1206-v1": {
+  "camera": {
+   "x": 576,
+   "y": 192,
+   "width": 640,
+   "height": 576
+  },
+  "extras": [
+   {
+    "asset": "pack:Stone A4",
+    "facing": "N",
+    "x": 0,
+    "y": 2,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a4-1206-v1",
+    "facing": "N",
+    "x": 2,
+    "y": 0,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A4",
+    "facing": "E",
+    "x": 2,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a4-1206-v1",
+    "facing": "E",
+    "x": 4,
+    "y": 1,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A4",
+    "facing": "S",
+    "x": 3,
+    "y": 5,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a4-1206-v1",
+    "facing": "S",
+    "x": 5,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A4",
+    "facing": "W",
+    "x": 5,
+    "y": 6,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a4-1206-v1",
+    "facing": "W",
+    "x": 7,
+    "y": 4,
+    "layer": "decor"
+   }
+  ]
+ },
+ "grave-mossy-a5-1206-v1": {
+  "camera": {
+   "x": 576,
+   "y": 192,
+   "width": 640,
+   "height": 576
+  },
+  "extras": [
+   {
+    "asset": "pack:Stone A5",
+    "facing": "N",
+    "x": 0,
+    "y": 2,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a5-1206-v1",
+    "facing": "N",
+    "x": 2,
+    "y": 0,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A5",
+    "facing": "E",
+    "x": 2,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a5-1206-v1",
+    "facing": "E",
+    "x": 4,
+    "y": 1,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A5",
+    "facing": "S",
+    "x": 3,
+    "y": 5,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a5-1206-v1",
+    "facing": "S",
+    "x": 5,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A5",
+    "facing": "W",
+    "x": 5,
+    "y": 6,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a5-1206-v1",
+    "facing": "W",
+    "x": 7,
+    "y": 4,
+    "layer": "decor"
+   }
+  ]
+ },
+ "grave-mossy-a13-1206-v1": {
+  "camera": {
+   "x": 576,
+   "y": 192,
+   "width": 640,
+   "height": 576
+  },
+  "extras": [
+   {
+    "asset": "pack:Stone A13",
+    "facing": "N",
+    "x": 0,
+    "y": 2,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a13-1206-v1",
+    "facing": "N",
+    "x": 2,
+    "y": 0,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A13",
+    "facing": "E",
+    "x": 2,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a13-1206-v1",
+    "facing": "E",
+    "x": 4,
+    "y": 1,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A13",
+    "facing": "S",
+    "x": 3,
+    "y": 5,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a13-1206-v1",
+    "facing": "S",
+    "x": 5,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A13",
+    "facing": "W",
+    "x": 5,
+    "y": 6,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a13-1206-v1",
+    "facing": "W",
+    "x": 7,
+    "y": 4,
+    "layer": "decor"
+   }
+  ]
+ },
+ "grave-mossy-a14-1206-v1": {
+  "camera": {
+   "x": 576,
+   "y": 192,
+   "width": 640,
+   "height": 576
+  },
+  "extras": [
+   {
+    "asset": "pack:Stone A14",
+    "facing": "N",
+    "x": 0,
+    "y": 2,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a14-1206-v1",
+    "facing": "N",
+    "x": 2,
+    "y": 0,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A14",
+    "facing": "E",
+    "x": 2,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a14-1206-v1",
+    "facing": "E",
+    "x": 4,
+    "y": 1,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A14",
+    "facing": "S",
+    "x": 3,
+    "y": 5,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a14-1206-v1",
+    "facing": "S",
+    "x": 5,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A14",
+    "facing": "W",
+    "x": 5,
+    "y": 6,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a14-1206-v1",
+    "facing": "W",
+    "x": 7,
+    "y": 4,
+    "layer": "decor"
+   }
+  ]
+ },
+ "grave-mossy-a15-1206-v1": {
+  "camera": {
+   "x": 576,
+   "y": 192,
+   "width": 640,
+   "height": 576
+  },
+  "extras": [
+   {
+    "asset": "pack:Stone A15",
+    "facing": "N",
+    "x": 0,
+    "y": 2,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a15-1206-v1",
+    "facing": "N",
+    "x": 2,
+    "y": 0,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A15",
+    "facing": "E",
+    "x": 2,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a15-1206-v1",
+    "facing": "E",
+    "x": 4,
+    "y": 1,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A15",
+    "facing": "S",
+    "x": 3,
+    "y": 5,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a15-1206-v1",
+    "facing": "S",
+    "x": 5,
+    "y": 3,
+    "layer": "decor"
+   },
+   {
+    "asset": "pack:Stone A15",
+    "facing": "W",
+    "x": 5,
+    "y": 6,
+    "layer": "decor"
+   },
+   {
+    "asset": "variant:grave-mossy-a15-1206-v1",
+    "facing": "W",
+    "x": 7,
+    "y": 4,
+    "layer": "decor"
+   }
+  ]
+ }
+}

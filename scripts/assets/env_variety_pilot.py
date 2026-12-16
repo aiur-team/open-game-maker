@@ -287,7 +287,13 @@ def sources_of(recipe: dict) -> list[str]:
     return sorted(set(names))
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    recipes: list[dict] | None = None,
+    generator: str = "scripts/assets/env_variety_pilot.py",
+    exclusive: bool = False,
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("env", type=Path, help="the pack's Environment directory (read only)")
     parser.add_argument("out", type=Path)
@@ -296,17 +302,35 @@ def main(argv: list[str] | None = None) -> int:
     env, out = args.env.resolve(), args.out.resolve()
     if "packs" in out.parts:
         parser.error("refusing to write variants inside a pack directory")
-    unknown = sorted(set(args.only or []) - {recipe["id"] for recipe in RECIPES})
+    recipes = RECIPES if recipes is None else recipes
+    unknown = sorted(set(args.only or []) - {recipe["id"] for recipe in recipes})
     if unknown:
         parser.error(f"unknown variant ids: {', '.join(unknown)}")
     pack_root = env
     while pack_root.parent != pack_root and pack_root.parent.name != "packs":
         pack_root = pack_root.parent
-    for recipe in RECIPES:
-        if args.only and recipe["id"] not in args.only:
-            continue
+    selected = [recipe for recipe in recipes if not args.only or recipe["id"] in args.only]
+    if exclusive:
+        if pack_root.parent.name != "packs":
+            parser.error("source must be under packs/<pack-id> to record provenance")
+        existing = [
+            recipe["id"] for recipe in selected
+            if (out / recipe["id"]).exists() or (out / recipe["id"]).is_symlink()
+        ]
+        if existing:
+            parser.error(f"variants already exist; use a new revision: {', '.join(existing)}")
+        missing = [
+            f"{name}_{facing}.png"
+            for recipe in selected
+            for name in sources_of(recipe)
+            for facing in FACINGS
+            if not (env / f"{name}_{facing}.png").is_file()
+        ]
+        if missing:
+            parser.error(f"missing source sprites: {', '.join(sorted(set(missing)))}")
+    for recipe in selected:
         target = out / recipe["id"]
-        target.mkdir(parents=True, exist_ok=True)
+        target.mkdir(parents=True, exist_ok=not exclusive)
         for facing in FACINGS:
             Image.fromarray(build(recipe, env, facing)).save(target / f"{facing}.png")
         (target / "recipe.json").write_text(
@@ -318,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
                     "op": recipe["op"],
                     "params": {k: v for k, v in recipe.items() if k not in ("id", "gap", "op")},
                     "derived_from": [f"{pack_root.name}/Environment/{name}_<N|E|S|W>.png" for name in sources_of(recipe)],
-                    "generator": "scripts/assets/env_variety_pilot.py",
+                    "generator": generator,
                     "model": None,
                     "cost_usd": 0,
                     "ai_generated": False,

@@ -113,24 +113,70 @@ def number(value) -> str:
     return f"{value:.2f}" if isinstance(value, (int, float)) else "n/a"
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    recipes: list[dict] | None = None,
+    report_name: str = "VALIDATION.md",
+    required_metadata: dict | None = None,
+) -> int:
     args = argv if argv is not None else sys.argv[1:]
     if len(args) != 2:
         print(__doc__)
         return 2
-    env, root = Path(args[0]), Path(args[1])
+    env, root = Path(args[0]).resolve(), Path(args[1]).resolve()
+    if "packs" in root.parts:
+        print("refusing to write validation inside a pack directory", file=sys.stderr)
+        return 2
+    if (root / report_name).is_symlink():
+        print("refusing to write validation through a symlink", file=sys.stderr)
+        return 2
     lines = [
         "# Pilot validation",
         "",
         "| Variant | Op | Facings passing | Contact px | Anchor dx | Scale (w, h) | Foreign colours | Palette dist. | Lum. hist. |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    expected = {recipe["id"] for recipe in pilot.RECIPES}
+    definitions = {recipe["id"]: recipe for recipe in (pilot.RECIPES if recipes is None else recipes)}
+    expected = set(definitions)
     found = {path.parent.name for path in root.glob("*/recipe.json")}
     missing = sorted(expected - found)
     failed = bool(missing)
+    pack_root = env
+    while pack_root.parent != pack_root and pack_root.parent.name != "packs":
+        pack_root = pack_root.parent
+    invalid = []
     for recipe_path in sorted(root.glob("*/recipe.json")):
+        expected_recipe = definitions.get(recipe_path.parent.name)
+        if recipes is not None and expected_recipe is None:
+            continue  # A shared output directory can contain other revisions.
+        if (
+            recipe_path.parent.is_symlink()
+            or recipe_path.is_symlink()
+            or (recipe_path.parent / "validation.json").is_symlink()
+            or not recipe_path.parent.resolve().is_relative_to(root)
+        ):
+            invalid.append(recipe_path.parent.name)
+            failed = True
+            continue
         recipe = json.loads(recipe_path.read_text())
+        if expected_recipe is not None:
+            params = {k: v for k, v in expected_recipe.items() if k not in ("id", "gap", "op")}
+            names = pilot.sources_of(expected_recipe)
+            sources = recipe.get("derived_from", [])
+            expected_sources = [f"{pack_root.name}/Environment/{name}_<N|E|S|W>.png" for name in names]
+            if (
+                any(recipe.get(key) != expected_recipe[key] for key in ("id", "gap", "op"))
+                or recipe.get("params") != params
+                or sources != expected_sources
+                or any(
+                    key not in recipe or type(recipe[key]) is not type(value) or recipe[key] != value
+                    for key, value in (required_metadata or {}).items()
+                )
+            ):
+                invalid.append(recipe_path.parent.name)
+                failed = True
+                continue
         op, primary = recipe["op"], primary_of(recipe)
         names = pilot.sources_of({**recipe["params"], "id": recipe["id"]})
         facings = {}
@@ -138,8 +184,13 @@ def main(argv: list[str] | None = None) -> int:
             variant = np.asarray(Image.open(recipe_path.parent / f"{facing}.png").convert("RGBA"))
             # compositions turn their parts per facing, so any facing of a named source is a legitimate colour
             sources = [pilot.load(env, name, other) for name in names for other in pilot.FACINGS]
-            result = check(variant, pilot.load(env, primary, facing), sources, op)
+            original = pilot.load(env, primary, facing)
+            result = check(variant, original, sources, op)
+            if recipes is not None and op == "moss":
+                result["changed"] = not np.array_equal(variant, original)
+                result["pass"] &= result["changed"]
             result["score"] = score(env / f"{primary}_{facing}.png", recipe_path.parent / f"{facing}.png")
+            result["pass"] &= "error" not in result["score"]
             facings[facing] = result
         (recipe_path.parent / "validation.json").write_text(
             json.dumps({"primary_source": primary, "facings": facings}, indent=1) + "\n"
@@ -156,13 +207,15 @@ def main(argv: list[str] | None = None) -> int:
         )
     if missing:
         lines += ["", f"**Missing variants (not generated): {', '.join(missing)}**"]
+    if invalid:
+        lines += ["", f"**Invalid recipe metadata: {', '.join(invalid)}**"]
     lines += [
         "",
         "Contact and anchor dx: variant minus primary source (lowest visible row; ground-contact x), per facing "
         "N E S W. Scale and score columns are "
         "the S facing against its primary source.",
     ]
-    (root / "VALIDATION.md").write_text("\n".join(lines) + "\n")
+    (root / report_name).write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     return 1 if failed else 0
 
