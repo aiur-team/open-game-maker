@@ -1,9 +1,8 @@
+import { createResumeGate, pausableTimeout, type PauseSource } from '../shim-core/pausable-timeout.js';
 import { createFreecivWorkerBridge, type FreecivWorkerBridge, type FreecivWorkerOptions } from './worker.js';
-
 const RESTORE_PATH = '/wg/resume.sav.gz';
 const MAX_INT32 = 2_147_483_647;
 const DEFAULT_STARTUP_TIMEOUT_MS = 30_000;
-
 export interface FreecivClientOptions extends Omit<FreecivWorkerOptions, 'files'> {
   /** Canvas attached to the game document. The pinned SDL build uses the ID `canvas`. */
   canvas: HTMLCanvasElement;
@@ -15,7 +14,6 @@ export interface FreecivClientOptions extends Omit<FreecivWorkerOptions, 'files'
   restore?: Uint8Array;
   timeoutMs?: number;
 }
-
 export interface FreecivClientSession {
   /** Resolves after the initial call to main succeeds and, for restore, the first server socket handoff. */
   readonly started: Promise<void>;
@@ -91,7 +89,7 @@ function copyStartupFiles(
 }
 
 /** Launch the pinned Emscripten client once in a frame owned by the game. */
-export function mountFreecivClient(options: FreecivClientOptions): FreecivClientSession {
+export function mountFreecivClient(options: FreecivClientOptions, pause?: PauseSource): FreecivClientSession {
   const { canvas, clientScriptUrl, timeoutMs = DEFAULT_STARTUP_TIMEOUT_MS, files, restore, ...workerOptions } = options;
   const document = canvas.ownerDocument;
   const frame = document.defaultView as (Window & { Module?: FreecivClientModule }) | null;
@@ -109,7 +107,6 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
     throw new Error('Freeciv client script must be served from the game document origin');
   }
   if (!isPositiveInt32(timeoutMs)) throw new Error('Invalid Freeciv startup timeout');
-
   let startupFiles = copyStartupFiles(files, restore, workerOptions);
   const restoring = restore !== undefined;
   const args = restoring ? ['--file', RESTORE_PATH] : [];
@@ -123,6 +120,8 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
   let state: 'loading' | 'starting' | 'started' | 'disposed' = 'loading';
   let serverStarted = false;
   let mainReturned = false;
+  let stopTimer = () => {};
+  const resume = createResumeGate(pause);
   let serverConnected = false;
   const bridge = createFreecivWorkerBridge({
     ...workerOptions,
@@ -139,28 +138,26 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
       }
     },
   });
-
   function stop(error?: Error): void {
     if (state === 'disposed') return;
     const wasStarted = state === 'started';
     state = 'disposed';
     startupFiles = {};
-    clearTimeout(timer);
+    stopTimer();
+    resume.dispose();
     script.onerror = null;
     script.remove();
     bridge.dispose();
     if (!wasStarted) rejectStarted(error ?? new Error('Freeciv client startup was disposed'));
     if (error) workerOptions.onError(error);
   }
-
   function finishStartup(): void {
     if (state !== 'starting' || !mainReturned || (restoring && !serverConnected)) return;
     state = 'started';
-    clearTimeout(timer);
+    stopTimer();
     script.onerror = null;
     resolveStarted();
   }
-
   const module: FreecivClientModule = {
     ...bridge.hooks,
     canvas,
@@ -190,7 +187,7 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
       },
     },
     onRuntimeInitialized() {
-      if (state !== 'loading') return;
+      if (state !== 'loading' || resume.defer(() => module.onRuntimeInitialized())) return;
       state = 'starting';
       try {
         const { FS } = module;
@@ -221,7 +218,7 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
   // SDL resolves #canvas for sizing and input independently of Module.canvas.
   if (canvas.id !== 'canvas') canvas.id = 'canvas';
   frame.Module = module;
-  const timer = setTimeout(() => stop(new Error('Freeciv client startup timed out')), timeoutMs);
+  stopTimer = pausableTimeout(() => stop(new Error('Freeciv client startup timed out')), timeoutMs, pause);
   try {
     document.head.append(script);
   } catch (cause) {
