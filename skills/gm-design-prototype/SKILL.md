@@ -47,7 +47,7 @@ Follow `gm-design-loop` for every turn; this skill adds only what the prototype 
   Register each new artboard in its own `docs/design/ux-canvas/boards/<id>.json` file, with its order rank in that
   file. Before publishing to Claude Design, assemble a temporary `canvas.json` using the `--export` command in
   `docs/design/ux-canvas/README.md`. Import an artifact-bridge export with `--import <path>`
-  from outside `project/`; never commit the single-file canvas manifest. See `docs/design/ux-canvas/README.md` for
+  from outside `docs/design/ux-canvas/`; never commit the single-file canvas manifest. See `docs/design/ux-canvas/README.md` for
   the file shape and sync steps. CI checks the registry with `--check`.
   Serve `docs/design/ux-canvas` on `127.0.0.1:8765` and run
   `node docs/design/ux-canvas/tools/verify-proto.mjs http://127.0.0.1:8765 docs/design/ux-canvas/project <shots-dir>`

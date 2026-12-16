@@ -10,7 +10,7 @@ export const prototype = join(root, 'docs/design/ux-canvas/tools/build-proto.py'
 const scratch: string[] = [];
 
 export function tempDir() {
-  const dir = mkdtempSync(join(process.env.OGM_TEST_HOME || tmpdir(), 'canvas-registry-'));
+  const dir = mkdtempSync(join(tmpdir(), 'canvas-registry-'));
   scratch.push(dir);
   return dir;
 }
@@ -24,7 +24,7 @@ export function importCanvas(project: string, canvas: object) {
   for (const id of Object.keys((canvas as { boards: Record<string, unknown> }).boards)) {
     if (!existsSync(join(project, id))) writeFileSync(join(project, id), '');
   }
-  const input = join(project, '..', 'input.json');
+  const input = join(tempDir(), 'input.json');
   writeFileSync(input, JSON.stringify(canvas));
   const result = run(project, '--import', input);
   expect(result.status, result.stderr).toBe(0);

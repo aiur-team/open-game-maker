@@ -102,7 +102,6 @@ it('merges two branches adding adjacent ids at the same position without a confl
     importCanvas(project, addition);
     expect(git('status', '--porcelain').split('\n').filter(Boolean)).toEqual([
       `?? boards/${id}.json`,
-      '?? input.json',
       `?? project/${id}`,
     ]);
     git('add', 'boards', 'project');
@@ -139,6 +138,7 @@ it('rejects invalid JSON numbers and duplicate keys before changing a registry',
   expect(run(project, '--import', input).stderr).toContain('invalid JSON number');
   expect(exportCanvas(project)).toEqual(canvas);
   expect(run(project, '--export', join(project, 'canvas.json')).status).not.toBe(0);
+  expect(run(project, '--export', join(dir, 'canvas.json')).status).not.toBe(0);
 });
 
 it('rejects incomplete metadata and overlong ids without changing existing files', () => {

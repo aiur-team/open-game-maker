@@ -128,11 +128,36 @@ def registry_lock(project, exclusive=False, create=False):
         os.close(descriptor)
 
 
+def reject_shared_registry(project, scan=False):
+    project = Path(project)
+    root = project.parent
+
+    def reject(path):
+        raise ValueError(
+            f"stray single-file registry: {path}; move it outside the canvas directory and run "
+            "python3 docs/design/ux-canvas/tools/canvas_registry.py --import <canvas-file>"
+        )
+
+    for path in (root / "canvas.json", project / "canvas.json"):
+        if path.exists() or path.is_symlink():
+            reject(path)
+    if scan:
+        for path in root.rglob("*.json"):
+            if path.is_relative_to(root / "boards"):
+                continue
+            try:
+                candidate = json.loads(path.read_text(encoding="utf-8"))
+            except (UnicodeError, ValueError):
+                if path.name != "canvas-meta.json" and any(word in path.stem.lower() for word in ("canvas", "registry")):
+                    reject(path)
+                continue
+            if isinstance(candidate, dict) and "boards" in candidate:
+                reject(path)
+
+
 def read_records(project):
     project = Path(project)
-    legacy = project / "canvas.json"
-    if legacy.exists() or legacy.is_symlink():
-        raise ValueError(f"stray single-file registry: {legacy}")
+    reject_shared_registry(project)
     meta = read_json(project / "canvas-meta.json")
     if not isinstance(meta, dict) or "boards" in meta or "order" in meta:
         raise ValueError("canvas-meta.json must be an object without boards or order")
@@ -351,9 +376,7 @@ def write_canvas(project, canvas, expected=None):
 
 
 def _write_canvas(project, canvas, expected):
-    legacy = project / "canvas.json"
-    if legacy.exists() or legacy.is_symlink():
-        raise ValueError(f"stray single-file registry: {legacy}")
+    reject_shared_registry(project)
     validate_canvas(canvas)
     check_artboards(project, canvas)
     metadata_path = project / "canvas-meta.json"
@@ -399,6 +422,8 @@ def main():
     parser.add_argument("--project", type=Path, default=DEFAULT)
     args = parser.parse_args()
     try:
+        if args.check:
+            reject_shared_registry(args.project, scan=True)
         if args.source:
             write_canvas(args.project, read_json(args.source))
         elif args.rank_after:
@@ -420,8 +445,8 @@ def main():
             elif args.output:
                 output = Path(args.output)
                 target = output.resolve()
-                if target.is_relative_to(args.project.resolve()) or target.is_relative_to((args.project.parent / "boards").resolve()):
-                    raise ValueError("export canvas.json outside the project and board registry directories")
+                if target.is_relative_to(args.project.parent.resolve()):
+                    raise ValueError("export canvas.json outside the canvas directory")
                 write_files([(output, json_text(canvas))])
     except (OSError, UnicodeError, ValueError, TypeError, OverflowError, RuntimeError) as error:
         print(f"canvas registry: {error}", file=sys.stderr)

@@ -41,7 +41,7 @@ Pages and canvas notes remain in the metadata file; change them only when the de
 The NUC canvas sync and artifact-bridge export must use the assembler at the boundary. Assemble the repo registry to a
 temporary file and publish its contents as `project/canvas.json`; do not upload the `boards/` folder or the repo-only
 metadata file to the canvas. Copy any new artboards into `project/` first, then import a downloaded live `canvas.json`
-from outside `project/` and run the check:
+from outside `docs/design/ux-canvas/` and run the check. Run these commands from the repository root:
 
 ```sh
 python3 docs/design/ux-canvas/tools/canvas_registry.py --export /tmp/ogm-canvas.json
@@ -53,8 +53,9 @@ Import preserves the existing ranks when only new boards are inserted, and refus
 drop repo boards. Reconcile changes to existing boards, pages and notes before importing: their values are taken from
 the live export. Reconcile missing boards before importing. Registry tools coordinate concurrent reads and writes;
 avoid editing board files directly while a sync or import is running. It rejects duplicate keys and invalid boards; CI rejects
-malformed board files, duplicate IDs or ranks, missing artboards, unknown pages and a stray `project/canvas.json`. The `--project <path>` option points the tools
-to another project directory, with its registry in the sibling `boards/` directory.
+malformed board files, duplicate IDs or ranks, missing artboards, unknown pages and a shared canvas registry anywhere under
+`docs/design/ux-canvas/`. Move any such file outside that directory before importing it. The `--project <path>` option
+points the tools to another project directory, with its registry in the sibling `boards/` directory.
 
 Before each sync, export the current live canvas and count the own files in `project/` on both sides. The `_blob/`
 directory is a sibling of `project/` and sits outside this count. Run the same read-only checker on the live export
