@@ -25,6 +25,23 @@ const game: GameSummary = {
   canManageRelease: true,
 };
 
+it('restores the settings cog when returning from a game tool', () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ users: [] })),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <GameDetail game={game} onClose={vi.fn()} canManage initialCogOpen />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('button', { name: 'Castle settings' })).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('button', { name: /^Activity/ })).toBeVisible();
+});
+
 it('closes owner tools on downgrade but lets an attested player reopen Forks', () => {
   vi.stubGlobal(
     'fetch',
