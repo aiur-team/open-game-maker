@@ -253,7 +253,17 @@ export async function startBrowserSystem(
         const game = deps!.sqlite.prepare('SELECT owner_id FROM games LIMIT 1').get() as
           { owner_id: string } | undefined;
         if (!game) throw new Error('seed a game before publishing');
-        deps!.sqlite.prepare("UPDATE games SET visibility = 'listed'").run();
+        deps!.db
+          .update(schema.games)
+          .set({
+            visibility: 'listed',
+            ...(directApi && {
+              githubOwner: 'example',
+              githubRepo: 'game',
+              repoUrl: 'https://example.test/example/game',
+            }),
+          })
+          .run();
         publishBuild(game.owner_id);
       },
       makePlayer() {

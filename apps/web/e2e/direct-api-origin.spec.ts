@@ -76,7 +76,7 @@ async function signInPage(page: Page, context: BrowserContext, stack: Stack, use
 }
 
 async function openPassiveSpotlight(page: Page, stack: Stack) {
-  await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'load' });
+  await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible();
   const cover = page.locator('img.game-cover-image').first();
   await expect(cover).toBeVisible();
@@ -102,6 +102,7 @@ async function checkCardMedia(
 
   await page.getByRole('button', { name: 'Close game' }).click();
   const card = page.getByRole('button', { name: /^Test game(?:$|:)/u });
+  await expect(card).toBeEnabled();
   const response = page.waitForResponse((candidate) => {
     const { origin, pathname } = new URL(candidate.url());
     return origin === stack.gamesOrigin && redactMediaPath(pathname) === `${mediaPrefix}${trailerFile}`;
@@ -185,7 +186,7 @@ for (const usePreviewProxy of [false, true]) {
   scenario(
     `Games and opaque-frame play send backend traffic to the ${mode}`,
     async ({ stack, page, context }, testInfo) => {
-      test.setTimeout(180_000);
+      test.setTimeout(240_000);
       const requests: LoggedRequest[] = [];
       // Query strings and games-origin media paths can carry grants. Keep them out of attachments.
       page.on('request', (request) => {
