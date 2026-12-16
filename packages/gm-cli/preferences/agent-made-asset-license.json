@@ -9,7 +9,7 @@
   "owner_ticket": 3212,
   "check": {
     "kind": "review-only",
-    "reason": "Verify new intake records default to MIT, preserve source restrictions and honor explicit terms when the intake writer lands."
+    "reason": "Review the intake writer's defaults, explicit terms and inherited rights."
   },
   "status": "active"
 }
