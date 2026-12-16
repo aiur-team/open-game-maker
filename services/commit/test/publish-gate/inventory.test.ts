@@ -1,0 +1,206 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, it } from 'vitest';
+
+import { createLibraryInventory, parseLibraryInventory, verifyLibraryInventory } from '@ogm/asset-cards';
+import type { AssetsLock } from '@ogm/contracts';
+
+import { buildInlineTreeInput } from '../../src/boundary/inputs.js';
+import { RealBoundaryGate } from '../../src/publish-gate/gate.js';
+import { contextWith } from '../helpers.js';
+import { treeRequest } from './tree-fixture.js';
+
+it('rejects duplicate inline inventory files', () => {
+  expect(() =>
+    buildInlineTreeInput({
+      files: [
+        { path: 'assets.inventory.json', content: '{}' },
+        { path: './assets.inventory.json', content: '{}' },
+      ],
+      visibility: 'private',
+      blocklist: new Set(),
+      profileNames: [],
+    }),
+  ).toThrow('duplicate asset inventory files');
+});
+
+it('refuses publishing when the committed inventory is invalid, even with an accessible library', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'release-inventory-'));
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+  const contents = 'independent art';
+  const lock: AssetsLock = {
+    version: 1,
+    family: 'any',
+    pov: 'iso',
+    assets: [
+      {
+        id: 't3:game/art/asset',
+        path: 'art/asset.txt',
+        sha256: createHash('sha256').update(contents).digest('hex'),
+        source: 'vendored',
+        license: 'CC0-1.0',
+        rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+        added: '2026-12-15',
+      },
+    ],
+  };
+  const request = treeRequest(lock, { 'art/asset.txt': contents, 'assets.inventory.json': '{"invalid":true}' });
+  const gate = new RealBoundaryGate({
+    app: contextWith(request).app,
+    api: { activeRepositories: async () => [], piiTerms: async () => [] },
+    blocklist: { load: async () => new Set<string>() },
+    assetsRoot: root,
+  });
+
+  const verdict = await gate.evaluate({
+    kind: 'release',
+    gameId: 'game-1',
+    repository: { owner: 'alice', name: 'game', visibility: 'private' },
+    sha: 'release-sha',
+  });
+  expect(verdict.allowed).toBe(false);
+  expect(verdict.reasons.some(({ detail }) => detail.includes('inventory'))).toBe(true);
+});
+
+it('refuses a release after a pack omitted from the catalogue appears in a nested directory', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'release-inventory-drift-'));
+  mkdirSync(join(root, 'packs'));
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+  const snapshot = await createLibraryInventory(root, []);
+  const inventory = parseLibraryInventory(snapshot);
+  await verifyLibraryInventory(root, inventory);
+  const contents = 'independent art';
+  const lock: AssetsLock = {
+    version: 1,
+    family: 'any',
+    pov: 'iso',
+    assets: [
+      {
+        id: 't3:game/art/asset',
+        path: 'art/asset.txt',
+        sha256: createHash('sha256').update(contents).digest('hex'),
+        source: 'vendored',
+        license: 'CC0-1.0',
+        rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+        added: '2026-12-15',
+      },
+    ],
+  };
+  const request = treeRequest(lock, { 'art/asset.txt': contents, 'assets.inventory.json': snapshot });
+  const gate = new RealBoundaryGate({
+    app: contextWith(request).app,
+    api: { activeRepositories: async () => [], piiTerms: async () => [] },
+    blocklist: { load: async () => new Set<string>() },
+    assetsRoot: root,
+  });
+  const release = {
+    kind: 'release' as const,
+    gameId: 'game-1',
+    repository: { owner: 'alice', name: 'game', visibility: 'private' as const },
+    sha: 'release-sha',
+  };
+  expect((await gate.evaluate(release)).allowed).toBe(true);
+  mkdirSync(join(root, 'packs', 'omitted', '1', 'extracted'), { recursive: true });
+  writeFileSync(join(root, 'packs', 'omitted', '1', 'extracted', 'new.txt'), 'library');
+
+  const verdict = await gate.evaluate(release);
+  expect(verdict.allowed).toBe(false);
+  expect(verdict.reasons.some(({ detail }) => detail.includes('inventory mismatch'))).toBe(true);
+});
+
+it('reports all release findings alongside a host inventory mismatch', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'release-inventory-report-'));
+  mkdirSync(join(root, 'packs'));
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+  const snapshot = await createLibraryInventory(root, []);
+  mkdirSync(join(root, 'packs', 'omitted', '1', 'extracted'), { recursive: true });
+  writeFileSync(join(root, 'packs', 'omitted', '1', 'extracted', 'new.txt'), 'library');
+  const lock: AssetsLock = { version: 1, family: 'any', pov: 'iso', assets: [] };
+  const token = `ghp_${'x'.repeat(25)}`;
+  const source = Array.from({ length: 60 }, () => `const key = '${token}';`).join('\n');
+  const request = treeRequest(lock, { 'assets.inventory.json': snapshot, 'src/config.ts': source });
+  const gate = new RealBoundaryGate({
+    app: contextWith(request).app,
+    api: { activeRepositories: async () => [], piiTerms: async () => [] },
+    blocklist: { load: async () => new Set<string>() },
+    assetsRoot: root,
+  });
+
+  const verdict = await gate.evaluate({
+    kind: 'release',
+    gameId: 'game-1',
+    repository: { owner: 'alice', name: 'game', visibility: 'private' },
+    sha: 'release-sha',
+  });
+  expect(verdict.reasons.filter(({ code }) => code === 'secret')).toHaveLength(60);
+  expect(verdict.reasons.some(({ detail }) => detail.includes('inventory mismatch'))).toBe(true);
+});
+
+it('accepts a checked inventory with nonempty packed hashes at the release boundary', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'release-packed-inventory-'));
+  const pack = join(root, 'packs', 'fixture');
+  mkdirSync(join(pack, '1', 'extracted'), { recursive: true });
+  writeFileSync(
+    join(root, 'catalog.json'),
+    JSON.stringify({ packs: [{ id: 'fixture', version: '1', files: 1 }], inspiration: [] }),
+  );
+  writeFileSync(
+    join(pack, 'pack.json'),
+    JSON.stringify({ id: 'fixture', current: '1', versions: { '1': { extracted_files: 1 } } }),
+  );
+  writeFileSync(join(pack, '1', 'extracted', 'library.txt'), 'a library file');
+  const snapshot = await createLibraryInventory(root, []);
+  const contents = 'independent art';
+  const lock: AssetsLock = {
+    version: 1,
+    family: 'any',
+    pov: 'iso',
+    assets: [
+      {
+        id: 't3:game/art/asset',
+        path: 'art/asset.txt',
+        sha256: createHash('sha256').update(contents).digest('hex'),
+        source: 'vendored',
+        license: 'CC0-1.0',
+        rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+        added: '2026-12-15',
+      },
+    ],
+  };
+  const request = treeRequest(lock, { 'art/asset.txt': contents, 'assets.inventory.json': snapshot });
+  const gate = new RealBoundaryGate({
+    app: contextWith(request).app,
+    api: { activeRepositories: async () => [], piiTerms: async () => [] },
+    blocklist: { load: async () => new Set<string>() },
+    assetsRoot: root,
+  });
+  await expect(
+    gate.evaluate({
+      kind: 'release',
+      gameId: 'game-1',
+      repository: { owner: 'alice', name: 'game', visibility: 'private' },
+      sha: 'release-sha',
+    }),
+  ).resolves.toEqual({ allowed: true, reasons: [] });
+
+  // Duplicate keys must remain visible to the secret scanner even when JSON parsing keeps the later value.
+  const token = `ghp_${'x'.repeat(25)}`;
+  const version = JSON.parse(snapshot).version;
+  const duplicate = snapshot.replace(`"version":${version}`, `"version":"${token}","version":${version}`);
+  const suspicious = new RealBoundaryGate({
+    app: contextWith(treeRequest(lock, { 'art/asset.txt': contents, 'assets.inventory.json': duplicate })).app,
+    api: { activeRepositories: async () => [], piiTerms: async () => [] },
+    blocklist: { load: async () => new Set<string>() },
+    assetsRoot: root,
+  });
+  const verdict = await suspicious.evaluate({
+    kind: 'release',
+    gameId: 'game-1',
+    repository: { owner: 'alice', name: 'game', visibility: 'private' },
+    sha: 'release-sha',
+  });
+  expect(verdict.reasons).toContainEqual(expect.objectContaining({ code: 'secret' }));
+});

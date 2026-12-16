@@ -40,7 +40,8 @@ function makeChecker(missing: boolean, registryFetch: typeof fetch) {
       return encoded(parameters.file_sha === 'manifest' ? manifest : stringify(head));
     if (route.endsWith('/pulls/{pull_number}')) return { base: { sha: 'base' }, head: { sha: 'head' } };
     if (route.endsWith('/contents/{path}')) {
-      if (parameters.path === 'assets.lock.json') throw new GitHubRequestError('missing', 404);
+      if (String(parameters.path).endsWith('assets.inventory.json')) throw new GitHubRequestError('missing', 404);
+      if (parameters.path === `${gamePath}/assets.lock.json`) throw new GitHubRequestError('missing', 404);
       expect(parameters.ref).toBe('base');
       if (missing) throw new GitHubRequestError('missing', 404);
       return encoded(stringify(base));

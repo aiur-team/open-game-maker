@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 import { resolveSheetSources, rewriteSpriteSheets, spriteSheetPaths } from '../src/commands/build/assets/sheets.js';
+import { seedLegacyVendored } from './assets-fixture.js';
 import { gm, library, tempDir } from './helpers.js';
 
 const HERO = 't1:kenney-mini-dungeon/character-hero@2.0';
@@ -176,20 +177,27 @@ describe('gm build assets on a multi-sheet sprite card', () => {
     expect(sheetPaths(entry.meta)).toEqual([WALK, WALK_SHADOWLESS, IDLE]);
   });
 
-  it('publishes the same sheets for a repo copy, resolving each by the basename beside the primary', async () => {
+  it('builds a multi-sheet library reference and refuses a vendored library copy', async () => {
     const root = await multiSheetLibrary();
     const referenced = tempDir('gm-build-sheets-library-');
     const vendored = tempDir('gm-build-sheets-vendored-');
     await useHero(referenced, root);
-    await useHero(vendored, root, '--vendor');
+    await useHero(vendored, root);
+    seedLegacyVendored(vendored, root, HERO, 'assets/sprite/kenney-mini-dungeon');
 
-    for (const cwd of [referenced, vendored]) {
-      const built = await gm(['build', 'assets', '--no-cache'], { cwd, env: { OGM_ASSETS_ROOT: root } });
-      expect(built, JSON.stringify(built)).toMatchObject({ code: 0, err: [] });
-    }
+    const referencedBuild = await gm(['build', 'assets', '--no-cache'], {
+      cwd: referenced,
+      env: { OGM_ASSETS_ROOT: root },
+    });
+    expect(referencedBuild, JSON.stringify(referencedBuild)).toMatchObject({ code: 0, err: [] });
+    const vendoredBuild = await gm(['build', 'assets', '--no-cache'], {
+      cwd: vendored,
+      env: { OGM_ASSETS_ROOT: root },
+    });
+    expect(vendoredBuild.code).toBe(1);
+    expect(vendoredBuild.err.join('\n')).toContain('library assets must be referenced');
 
-    expect(read(vendored, 'public/assets/manifest.json')).toBe(read(referenced, 'public/assets/manifest.json'));
-    const hero = assetManifestSchema.parse(JSON.parse(read(vendored, 'public/assets/manifest.json'))).assets[HERO]!;
+    const hero = assetManifestSchema.parse(JSON.parse(read(referenced, 'public/assets/manifest.json'))).assets[HERO]!;
     const sheets = sheetPaths(hero.meta);
     expect(sheets).toHaveLength(3);
     expect(sheets.every((name) => /^[0-9a-f]{64}\.webp$/.test(name))).toBe(true);
