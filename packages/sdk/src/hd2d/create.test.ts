@@ -5,11 +5,15 @@ const calls = vi.hoisted(() => ({ log: [] as string[], created: [] as { kind: st
 
 function fake(kind: string, args: unknown[]) {
   calls.created.push({ kind, args });
+  let emitterCount = 0;
   const record =
     (name: string) =>
     (...values: unknown[]) =>
       calls.log.push(`${kind}.${name}(${values.map((value) => JSON.stringify(value)).join(',')})`);
   return {
+    get emitterCount() {
+      return emitterCount;
+    },
     apply: record('apply'),
     configure: record('configure'),
     setAtmosphere: record('setAtmosphere'),
@@ -18,12 +22,16 @@ function fake(kind: string, args: unknown[]) {
     setConditions: record('setConditions'),
     emit(...values: unknown[]) {
       record('emit')(...values);
+      emitterCount += 1;
       return {
         setPosition: record('handle.setPosition'),
         setIntensity: record('handle.setIntensity'),
         setEffect: record('handle.setEffect'),
         stop: record('handle.stop'),
-        dispose: record('handle.dispose'),
+        dispose() {
+          emitterCount -= 1;
+          record('handle.dispose')();
+        },
       };
     },
     update: record('update'),

@@ -35,3 +35,56 @@ it('applies an editor preset and area edit to the moving, visible runtime cloud'
   expect(Object.keys(effects)).toEqual([]);
   driver.dispose();
 });
+
+it('keeps a surviving emitter handle when another authored emitter is removed', () => {
+  const backend: ParticleBackend = { begin() {}, screen() {}, draw() {}, end() {}, dispose() {} };
+  const effects: Record<string, ParticleEffect> = {};
+  const driver = createParticleDriver(backend, { effects });
+  const first: Hd2dEmitter = { preset: 'forest-leaves', at: [0, 0, 0] };
+  const second: Hd2dEmitter = { preset: 'forest-motes', at: [1, 0, 0] };
+  const scene = createSceneEmitters(driver, effects, [first, second]);
+  const removed = scene.handles[0]!;
+  const survivor = scene.handles[1]!;
+  survivor.setPosition([42, 0, 0]);
+  scene.apply([second]);
+  expect(scene.handles).toEqual([survivor]);
+  removed.configure({ preset: 'campfire-embers' });
+  expect(effects['0']!.seed).toBe(11);
+  driver.dispose();
+});
+
+it('keeps a moving emitter when another emitter is inserted during an area edit', () => {
+  const backend: ParticleBackend = { begin() {}, screen() {}, draw() {}, end() {}, dispose() {} };
+  const effects: Record<string, ParticleEffect> = {};
+  const driver = createParticleDriver(backend, { effects });
+  const first: Hd2dEmitter = { preset: 'forest-leaves', at: [0, 0, 0] };
+  const second: Hd2dEmitter = { preset: 'forest-motes', at: [10, 0, 0] };
+  const scene = createSceneEmitters(driver, effects, [first, second]);
+  const moving = scene.handles[0]!;
+  const survivor = scene.handles[1]!;
+  moving.setPosition([42, 0, 0]);
+  scene.apply([{ preset: 'campfire-embers', at: [100, 0, 0] }, { ...first, area: [2, 3, 4] }, second]);
+  expect(scene.handles[1]).toBe(moving);
+  expect(scene.handles[2]).toBe(survivor);
+  driver.dispose();
+});
+
+it('rejects capacity overflow before changing any handles and permits a clean retry', () => {
+  const backend: ParticleBackend = { begin() {}, screen() {}, draw() {}, end() {}, dispose() {} };
+  const effects: Record<string, ParticleEffect> = {};
+  const driver = createParticleDriver(backend, { effects });
+  const first: Hd2dEmitter = { preset: 'forest-leaves', at: [0, 0, 0] };
+  const second: Hd2dEmitter = { preset: 'forest-motes', at: [1, 0, 0] };
+  const scene = createSceneEmitters(driver, effects, [first, second]);
+  const original = [...scene.handles];
+  const extras = Array.from({ length: 5 }, () => driver.emit('0', { at: [0, 0, 0] }));
+  const next = [first, second, { ...first, at: [2, 0, 0] }, { ...second, at: [3, 0, 0] }] as Hd2dEmitter[];
+  expect(() => scene.apply(next)).toThrow(RangeError);
+  expect(scene.handles).toEqual(original);
+  expect(Object.keys(effects)).toEqual(['0', '1']);
+  extras[0]!.dispose();
+  scene.apply(next);
+  expect(scene.handles).toHaveLength(4);
+  expect(scene.handles.slice(0, 2)).toEqual(original);
+  driver.dispose();
+});

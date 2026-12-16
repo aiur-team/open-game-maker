@@ -1,14 +1,25 @@
 import type { SeededRng } from '../../core/rng.js';
 import { PARTICLE_LIMITS, type ParticleEffect } from './schema.js';
-import { checkIntensity, emitterHandle, newEmitter, position, prepareSlot, type Emitter } from './pool-controls.js';
+import {
+  canSpawn,
+  checkIntensity,
+  emitterHandle,
+  newEmitter,
+  position,
+  prepareSlot,
+  trackCap,
+  type Emitter,
+} from './pool-controls.js';
 import type { WindField } from './wind.js';
 
 export const FIXED_STEP_MS = 1000 / 60;
 export const MAX_SUBSTEPS = 4;
-export const MAX_SPEED = 4;
+const MAX_SPEED = 4;
 
 /** Live particles are packed into indices `[0, count)`; adapters draw that range. */
 export interface ParticleViews {
+  /** Stable identity across packed-slot swaps. */
+  readonly id: Float64Array;
   readonly x: Float32Array;
   readonly y: Float32Array;
   readonly z: Float32Array;
@@ -46,6 +57,7 @@ export interface ParticlePool {
 
 export function createParticlePool(effects: Readonly<Record<string, ParticleEffect>>, wind?: WindField): ParticlePool {
   const capacity = PARTICLE_LIMITS.visible;
+  const id = new Float64Array(capacity);
   const x = new Float32Array(capacity);
   const y = new Float32Array(capacity);
   const z = new Float32Array(capacity);
@@ -64,13 +76,14 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
   const particleEffects: (ParticleEffect | undefined)[] = new Array(capacity);
   const slots: (Emitter | null)[] = new Array<Emitter | null>(PARTICLE_LIMITS.emitters).fill(null);
   let emitted = 0;
-  const columns = [x, y, z, vx, vy, vz, age, life, rot, spin, size, alpha, family, owner, generation];
+  let nextId = 0;
+  const columns = [id, x, y, z, vx, vy, vz, age, life, rot, spin, size, alpha, family, owner, generation];
   let accumulator = 0;
   let timeMs = 0;
   let count = 0;
   let soft = 0;
-
   const views: ParticleViews = {
+    id,
     x,
     y,
     z,
@@ -90,6 +103,7 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
   function spawn(slot: number, emitter: Emitter): void {
     const { effect, rng } = emitter;
     const index = count;
+    id[index] = ++nextId;
     let ox = 0;
     let oy = 0;
     let oz = 0;
@@ -120,6 +134,7 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
     owner[index] = slot;
     generation[index] = emitter.generation;
     particleEffects[index] = effect;
+    trackCap(emitter, effect, 1);
     emitter.live += 1;
     emitter.current += 1;
     if (effect.family === 'soft') soft += 1;
@@ -130,6 +145,7 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
   function kill(index: number): void {
     const emitter = slots[owner[index]!]!;
     emitter.live -= 1;
+    trackCap(emitter, particleEffects[index]!, -1);
     if (generation[index] === emitter.generation) emitter.current -= 1;
     if (family[index] === 1) soft -= 1;
     count -= 1;
@@ -184,10 +200,9 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
       if (!emitter?.active || emitter.effect.quality === 'off') continue;
       const tier = emitter.effect.quality === 'low' ? 0.5 : 1;
       emitter.accumulator += emitter.effect.rate * emitter.intensity * tier * seconds;
-      const isSoft = emitter.effect.family === 'soft';
       while (emitter.accumulator >= 1) {
         emitter.accumulator -= 1;
-        if (count >= capacity || emitter.current >= emitter.cap || (isSoft && soft >= PARTICLE_LIMITS.soft)) {
+        if (!canSpawn(emitter, count, soft)) {
           emitter.accumulator = 0;
           break;
         }

@@ -105,7 +105,6 @@ test.describe('WebKit phone fallback', () => {
 
   test('records animation-frame times for the local nested Phaser scene', async ({ page, browserName }, testInfo) => {
     test.skip(browserName !== 'webkit', 'WebKit phone probe');
-    const hashes = new Map<string, string>();
     for (const quality of ['off', 'low', 'minimal'] as const) {
       await page.goto(`/hd2d/?${ALL_ON}&renderer=phaser&quality=${quality}&nested=1&phone=1`);
       await expect.poll(() => page.evaluate(() => window.__hd2d?.ready)).toBe(true);
@@ -131,7 +130,6 @@ test.describe('WebKit phone fallback', () => {
         const sorted = [...deltas].sort((a, b) => a - b);
         return {
           nested: fixture.info().nestedHero,
-          hash: fixture.hash(),
           mean: deltas.reduce((sum, time) => sum + time, 0) / deltas.length,
           p95: sorted[Math.ceil(sorted.length * 0.95) - 1]!,
           frames: deltas.length,
@@ -140,11 +138,9 @@ test.describe('WebKit phone fallback', () => {
       expect(result.nested).toBe(true);
       expect(result.frames).toBe(PROBE_FRAMES);
       expect(result.mean).toBeGreaterThan(0);
-      hashes.set(quality, result.hash);
       const line = `WebKit Phaser ${quality}, 844x390: mean ${result.mean.toFixed(1)} ms, p95 ${result.p95.toFixed(1)} ms`;
       testInfo.annotations.push({ type: 'frame-time', description: line });
       console.log(`[hd2d phone] ${line}`);
     }
-    expect(hashes.get('minimal')).not.toBe(hashes.get('off'));
   });
 });

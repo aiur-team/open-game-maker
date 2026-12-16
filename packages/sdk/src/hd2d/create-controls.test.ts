@@ -5,11 +5,15 @@ const calls = vi.hoisted(() => ({ log: [] as string[], created: [] as { kind: st
 
 function fake(kind: string, args: unknown[]) {
   calls.created.push({ kind, args });
+  let emitterCount = 0;
   const record =
     (name: string) =>
     (...values: unknown[]) =>
       calls.log.push(`${kind}.${name}(${values.map((value) => JSON.stringify(value)).join(',')})`);
   return {
+    get emitterCount() {
+      return emitterCount;
+    },
     apply: record('apply'),
     configure: record('configure'),
     setAtmosphere: record('setAtmosphere'),
@@ -18,12 +22,16 @@ function fake(kind: string, args: unknown[]) {
     setConditions: record('setConditions'),
     emit(...values: unknown[]) {
       record('emit')(...values);
+      emitterCount += 1;
       return {
         setPosition: record('handle.setPosition'),
         setIntensity: record('handle.setIntensity'),
         setEffect: record('handle.setEffect'),
         stop: record('handle.stop'),
-        dispose: record('handle.dispose'),
+        dispose() {
+          emitterCount -= 1;
+          record('handle.dispose')();
+        },
       };
     },
     update: record('update'),
@@ -57,6 +65,47 @@ beforeEach(() => {
 });
 
 describe('scene emitter controls', () => {
+  it('leaves the editor document and other effects unchanged when capacity is exhausted', () => {
+    const hd2d = createHd2d(threeTarget().target, HD2D_FOREST_DEFAULTS);
+    for (let index = 0; index < 6; index += 1) hd2d.particles.emit('0', { at: [0, 0, 0] });
+    calls.log.length = 0;
+    const next = {
+      ...HD2D_FOREST_DEFAULTS,
+      lighting: { ...HD2D_FOREST_DEFAULTS.lighting, ambient: { color: '#ffffff', intensity: 1 } },
+      particles: {
+        ...HD2D_FOREST_DEFAULTS.particles,
+        emitters: [
+          ...HD2D_FOREST_DEFAULTS.particles.emitters,
+          { preset: 'forest-leaves', at: [1, 0, 0] as [number, number, number] },
+        ],
+      },
+    };
+    expect(() => hd2d.applyScene(next)).toThrow(RangeError);
+    expect(linkedHd2d()!.state().doc).toEqual(HD2D_FOREST_DEFAULTS);
+    expect(logged('lighting.apply')).toEqual([]);
+    expect(hd2d.emitters).toHaveLength(2);
+    hd2d.dispose();
+  });
+
+  it('updates wind before prewarming an emitter added by the same edit', () => {
+    const hd2d = createHd2d(threeTarget().target, HD2D_FOREST_DEFAULTS);
+    calls.log.length = 0;
+    const wind = { ...HD2D_FOREST_DEFAULTS.particles.wind, strength: 2 };
+    hd2d.applyScene({
+      ...HD2D_FOREST_DEFAULTS,
+      particles: {
+        ...HD2D_FOREST_DEFAULTS.particles,
+        wind,
+        emitters: [...HD2D_FOREST_DEFAULTS.particles.emitters, { preset: 'forest-leaves', at: [1, 0, 0] }],
+      },
+    });
+    expect(calls.log.indexOf(`particles.setWind(${JSON.stringify(wind)})`)).toBeGreaterThanOrEqual(0);
+    expect(calls.log.indexOf(`particles.setWind(${JSON.stringify(wind)})`)).toBeLessThan(
+      calls.log.findIndex((entry) => entry.startsWith('particles.emit')),
+    );
+    hd2d.dispose();
+  });
+
   it('keeps runtime motion and density when the editor changes only the preset and area', () => {
     const base = {
       ...HD2D_FOREST_DEFAULTS,

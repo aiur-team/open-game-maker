@@ -36,6 +36,8 @@ export interface ParticlesOptions {
 
 export interface Particles {
   emit(name: string, options: EmitOptions): ParticleHandle;
+  /** Emitters currently occupying the shared driver limit, including those fading out. */
+  readonly emitterCount: number;
   setWind(wind: Partial<WindSettings>): void;
   setQuality(quality: ParticleQuality): void;
   update(timeMs: number): void;
@@ -130,7 +132,9 @@ interface Emission {
 function tieredEffect(effect: ParticleEffect, quality: ParticleQuality, seed: number, ordinal: number): ParticleEffect {
   const tier = effectiveQuality(effect.quality, quality);
   const density = quality === 'minimal' ? LOW_DENSITY / 2 : tier === 'low' ? LOW_DENSITY : 1;
-  return { ...effect, seed: effect.seed + seed * 7919 + ordinal * 104729, rate: effect.rate * density, quality: tier };
+  const mixedSeed = effect.seed + seed * 7919 + ordinal * 104729;
+  if (!Number.isFinite(mixedSeed)) throw new RangeError('rng seed must be finite');
+  return { ...effect, seed: mixedSeed >>> 0, rate: effect.rate * density, quality: tier };
 }
 
 function emissionHandle(
@@ -154,7 +158,7 @@ function emissionHandle(
     },
     setEffect(next) {
       const effect = particleEffectSchema.parse(next);
-      emission.inner.setEffect({ ...tieredEffect(effect, quality(), seed, emission.ordinal), seed: effect.seed });
+      emission.inner.setEffect(tieredEffect(effect, quality(), seed, emission.ordinal));
       emission.effect = effect;
       emission.identity.setPalette((effect.palette ?? ['#ffffff']).map(hexColor));
     },
@@ -205,6 +209,9 @@ export function createParticleDriver(backend: ParticleBackend, options: Particle
   return {
     get drawn() {
       return drawn;
+    },
+    get emitterCount() {
+      return emissions.length;
     },
     emit(name, emitOptions) {
       const effect = effects[name];

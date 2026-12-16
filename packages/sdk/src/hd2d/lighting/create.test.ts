@@ -89,6 +89,23 @@ describe('quality tiers', () => {
     lighting.dispose();
   });
 
+  it('limits native three.js point lights as quality decreases', () => {
+    const scene = new Scene();
+    const lighting = createThreeLighting(
+      { renderer: {} as WebGLRenderer, scene, camera: new OrthographicCamera() },
+      many,
+      { quality: 'high' },
+    );
+    const count = () => scene.children.filter((child) => child instanceof PointLight).length;
+    expect(count()).toBe(8);
+    lighting.setQuality('low');
+    expect(count()).toBe(4);
+    lighting.setQuality('minimal');
+    expect(count()).toBe(2);
+    lighting.dispose();
+    expect(count()).toBe(0);
+  });
+
   it('caps three.js lights per tier and restores them after off', () => {
     const scene = new Scene();
     const lighting = createThreeLighting(

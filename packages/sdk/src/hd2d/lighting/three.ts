@@ -46,7 +46,7 @@ varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 /**
- * three.js lighting: preallocated point lights (intensity animated, never added or removed in play) light the
+ * three.js lighting: preallocated point lights (added or removed only when the quality changes) light the
  * normal-mapped sprite planes; one post pass grades the frame and composites the low-resolution light field.
  */
 export function createThreeLighting(
@@ -107,8 +107,8 @@ export function createThreeLighting(
   function setQuality(next: LightingQuality): void {
     quality = next;
     const on = attached();
-    for (const object of [ambient, ...points]) {
-      if (on) scene.add(object);
+    for (const [index, object] of [ambient, ...points].entries()) {
+      if (on && (index === 0 || index <= maxLightsFor(next))) scene.add(object);
       else scene.remove(object);
     }
     // Only unhook when the scene still points at us, so other lighting instances keep their own hooks.

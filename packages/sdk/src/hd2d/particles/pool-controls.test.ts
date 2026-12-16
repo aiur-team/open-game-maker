@@ -27,6 +27,43 @@ describe('live emitter controls', () => {
     expect(pool.views.count).toBeGreaterThan(0);
   });
 
+  it('uses the new effect seed for future particles', () => {
+    const run = (seed: number) => {
+      const pool = createParticlePool({ off: { ...leaves, quality: 'off' } });
+      const emitter = pool.emit('off', { at: [0, 0, 0] });
+      emitter.setEffect({ ...leaves, seed, rate: 60 });
+      pool.step(FRAME);
+      return pool.views.x[0];
+    };
+    expect(run(1)).toBe(run(1));
+    expect(run(1)).not.toBe(run(999));
+  });
+
+  it('bounds live particles when the emitter area is edited repeatedly', () => {
+    const effect = { ...leaves, count: 1, rate: 60, lifetime: [10, 10] as [number, number] };
+    const pool = createParticlePool({ effect });
+    const emitter = pool.emit('effect', { at: [0, 0, 0] });
+    for (let frame = 0; frame < 60; frame += 1) {
+      emitter.setEffect({ ...effect, emitter: { shape: 'box', size: [frame % 2, 0, 0] } });
+      pool.step(FRAME);
+    }
+    expect(pool.views.count).toBeLessThanOrEqual(2);
+  });
+
+  it('starts a smaller replacement preset while the previous cloud is still alive', () => {
+    const old = { ...leaves, count: 20, rate: 60, lifetime: [10, 10] as [number, number] };
+    const pool = createParticlePool({ old });
+    const emitter = pool.emit('old', { at: [0, 0, 0] });
+    for (let frame = 0; frame < 40; frame += 1) pool.step(FRAME);
+    expect(pool.views.count).toBe(20);
+    emitter.setEffect({ ...old, count: 4, family: 'soft' });
+    pool.step(FRAME);
+    expect(Array.from(pool.views.family.subarray(0, pool.views.count))).toContain(1);
+    expect(pool.views.count).toBeLessThanOrEqual(21);
+  });
+});
+
+describe('live particle continuity', () => {
   it('keeps existing particles on their original gravity and wind response after a preset change', () => {
     const still = {
       ...leaves,

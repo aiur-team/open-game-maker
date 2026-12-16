@@ -5,11 +5,13 @@ import type { EmitOptions, ParticleHandle } from './pool.js';
 export interface Emitter {
   effect: ParticleEffect;
   rng: SeededRng;
+  seedOffset: number;
   at: [number, number, number];
   intensity: number;
   accumulator: number;
   active: boolean;
   live: number;
+  liveCaps: Record<ParticleEffect['family'], Map<number, number>>;
   generation: number;
   current: number;
   cap: number;
@@ -28,6 +30,30 @@ export function position(at: EmitOptions['at']): [number, number, number] {
 }
 
 const capFor = (effect: ParticleEffect) => (effect.quality === 'low' ? Math.floor(effect.count / 2) : effect.count);
+
+/** Permit a small overlap while old particles fade, bounded across repeated edits. */
+export function canSpawn(emitter: Emitter, count: number, soft: number): boolean {
+  let largest = emitter.cap;
+  let familyLive = 0;
+  for (const [cap, live] of emitter.liveCaps[emitter.effect.family]) {
+    largest = Math.max(largest, cap);
+    familyLive += live;
+  }
+  return (
+    count < PARTICLE_LIMITS.visible &&
+    emitter.current < emitter.cap &&
+    familyLive < largest + Math.ceil(emitter.cap / 4) &&
+    (emitter.effect.family !== 'soft' || soft < PARTICLE_LIMITS.soft)
+  );
+}
+
+export function trackCap(emitter: Emitter, effect: ParticleEffect, change: 1 | -1): void {
+  const cap = capFor(effect);
+  const caps = emitter.liveCaps[effect.family];
+  const count = (caps.get(cap) ?? 0) + change;
+  if (count === 0) caps.delete(cap);
+  else caps.set(cap, count);
+}
 
 export function prepareSlot(emitter: Emitter, slots: (Emitter | null)[], slot: number, next: ParticleEffect): number {
   if (!emitter.active) return slot;
@@ -49,11 +75,13 @@ export function newEmitter(
   return {
     effect,
     rng: new SeededRng(effect.seed + ordinal * 0x9e3779b9),
+    seedOffset: ordinal * 0x9e3779b9,
     at,
     intensity,
     accumulator: 0,
     active: true,
     live: 0,
+    liveCaps: { pixel: new Map(), soft: new Map() },
     generation: 0,
     current: 0,
     cap: capFor(effect),
@@ -78,6 +106,7 @@ export function emitterHandle(
     setEffect(value) {
       const effect = particleEffectSchema.parse(value);
       prepareEffect(effect);
+      if (effect.seed !== emitter.effect.seed) emitter.rng.setSeed(effect.seed + emitter.seedOffset);
       emitter.effect = effect;
       emitter.cap = capFor(effect);
       emitter.generation = (emitter.generation + 1) >>> 0;

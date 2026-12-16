@@ -45,3 +45,18 @@ it('keeps a bounded set of effects visible when the shared controller uses minim
   expect(context.draw).toHaveBeenCalled();
   vfx.destroy();
 });
+
+it('keeps capacity monotonic for a single effect across the reduced tiers', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ getExtension: () => null } as never);
+  vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
+  const canvas = document.createElement('canvas');
+  document.body.append(canvas);
+  const vfx = await createVfx({ canvas, wasmUrl: '/runtime.wasm', maxEffects: 1, quality: 'low', budget: false });
+  await vfx.load('spark', '/spark.efk');
+  const handle = vfx.play('spark', 0, 0);
+  expect(handle?.alive).toBe(true);
+  vfx.setQuality('minimal');
+  expect(handle?.alive).toBe(true);
+  expect(vfx.play('spark', 0, 0)).toBeNull();
+  vfx.destroy();
+});

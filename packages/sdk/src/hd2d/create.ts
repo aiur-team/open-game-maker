@@ -157,8 +157,12 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
       };
     },
     applyScene(next) {
-      const previous = scene;
-      scene = parseHd2dScene(next);
+      const parsed = parseHd2dScene(next);
+      emitters.assertCapacity(parsed.particles.emitters);
+      if (JSON.stringify(parsed.particles.wind) !== JSON.stringify(scene.particles.wind))
+        particles.setWind(parsed.particles.wind);
+      emitters.apply(parsed.particles.emitters);
+      scene = parsed;
       authored = scene;
       lighting.apply(scene.lighting);
       // A renamed, late-spawned or respawned hero rebinds focus; the same document re-applied repairs a stale one.
@@ -169,9 +173,6 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
         focus.configure(focusConfig());
         focus.setAtmosphere(scene.atmosphere);
       }
-      emitters.apply(scene.particles.emitters);
-      if (JSON.stringify(scene.particles.wind) !== JSON.stringify(previous.particles.wind))
-        particles.setWind(scene.particles.wind);
       syncParticleLook();
       link.changed();
     },

@@ -61,6 +61,45 @@ describe('live particle controls', () => {
     particles.emit('forest-leaves', { at: [0, 0, 0] });
     particles.update(0);
     expect(particles.drawn).toBeGreaterThan(0);
+    const high = createParticleDriver(recorder().backend, { quality: 'high' });
+    high.emit('forest-leaves', { at: [0, 0, 0] });
+    high.update(0);
+    expect(particles.drawn).toBeLessThan(high.drawn);
+  });
+
+  it('colors a replacement particle from its new preset even at the same position', () => {
+    const { backend, drawn } = recorder();
+    const effect = {
+      ...PARTICLE_PRESETS['forest-leaves']!,
+      emitter: { shape: 'point' as const },
+      palette: ['#ff0000'],
+      rate: 60,
+      lifetime: [1 / 60, 1 / 60] as [number, number],
+      velocity: { x: [0, 0] as [number, number], y: [0, 0] as [number, number], z: [0, 0] as [number, number] },
+      gravity: [0, 0, 0] as [number, number, number],
+      windResponse: 0,
+    };
+    const particles = createParticleDriver(backend, { effects: { point: effect } });
+    const handle = particles.emit('point', { at: [0, 0, 0] });
+    particles.update(0);
+    expect(drawn[0]!.color).toBe(0xff0000);
+    handle.setEffect({ ...effect, palette: ['#0000ff'] });
+    particles.update(1000 / 60);
+    expect(drawn[0]!.color).toBe(0x0000ff);
+  });
+
+  it('keeps a second soft emitter visible while the first emitter area is repeatedly edited', () => {
+    const { backend, drawn } = recorder();
+    const particles = createParticleDriver(backend);
+    const first = particles.emit('forest-leaves', { at: [0, 0, 0], intensity: 4 });
+    particles.emit('forest-motes', { at: [100, 0, 0] });
+    particles.update(0);
+    const embers = PARTICLE_PRESETS['campfire-embers']!;
+    for (let frame = 1; frame <= 300; frame += 1) {
+      first.setEffect({ ...embers, emitter: { shape: 'box', size: [frame % 2 ? 0.1 : 0.2, 0, 0] } });
+      particles.update((frame * 1000) / 60);
+    }
+    expect(drawn.filter((particle) => particle.family === 1 && particle.x > 90).length).toBeGreaterThan(10);
   });
 });
 
