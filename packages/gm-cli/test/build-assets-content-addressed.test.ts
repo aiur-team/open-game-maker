@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 import {
@@ -14,7 +14,7 @@ import {
 } from '@ogm/contracts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-
+import { commitInventory, emptyLibrary } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 
 const ffmpegAvailable = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0;
@@ -22,7 +22,6 @@ const ffmpegAvailable = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).s
 function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
-
 function wav(frequency = 440): Buffer {
   const sampleRate = 8_000;
   const samples = 800;
@@ -45,7 +44,6 @@ function wav(frequency = 440): Buffer {
   }
   return bytes;
 }
-
 async function game(includeAudio = false): Promise<string> {
   const cwd = tempDir('gm-content-addressed-');
   const sprite = await sharp({ create: { width: 8, height: 8, channels: 4, background: '#c45' } })
@@ -136,9 +134,9 @@ async function game(includeAudio = false): Promise<string> {
       2,
     )}\n`,
   );
+  await commitInventory(cwd, emptyLibrary());
   return cwd;
 }
-
 function manifest(cwd: string): AssetManifest {
   return assetManifestSchema.parse(JSON.parse(readFileSync(join(cwd, 'public/assets/manifest.json'), 'utf8')));
 }
@@ -146,7 +144,6 @@ function manifest(cwd: string): AssetManifest {
 function plan(cwd: string): CachePlan {
   return cachePlanSchema.parse(JSON.parse(readFileSync(join(cwd, 'public/assets/cache-plan.json'), 'utf8')));
 }
-
 function addFixtureAsset(cwd: string, entry: Partial<LockEntry>): void {
   const path = join(cwd, 'assets.lock.json');
   const lock = JSON.parse(readFileSync(path, 'utf8')) as { assets: LockEntry[] };
@@ -154,14 +151,17 @@ function addFixtureAsset(cwd: string, entry: Partial<LockEntry>): void {
   writeFileSync(path, JSON.stringify(lock));
 }
 
-function addBudgetFiller(cwd: string, bytes: number, phase: LockEntry['phase']): string {
+function addBudgetFiller(cwd: string, bytes: number, phase: LockEntry['phase'], blobs?: string): string {
   const path = 'assets/font/filler.woff2';
   // The font recipe copies bytes, which makes a synthetic payload sufficient to exercise the gate.
   const font = Buffer.alloc(bytes);
   const digest = sha256(font);
-  mkdirSync(join(cwd, 'assets/font'), { recursive: true });
-  writeFileSync(join(cwd, path), font);
-  addFixtureAsset(cwd, { id: 't3:fixture/font/filler', path, sha256: digest, phase });
+  const destination = blobs ? join(blobs, 'blobs/sha256', digest) : join(cwd, path);
+  mkdirSync(dirname(destination), { recursive: true });
+  writeFileSync(destination, font);
+  const entry: Partial<LockEntry> = { id: 't3:fixture/font/filler', path, sha256: digest, phase };
+  if (blobs) entry.source = 'blob';
+  addFixtureAsset(cwd, entry);
   return digest;
 }
 
@@ -243,12 +243,12 @@ describe('gm build assets content addresses', () => {
     expect(result.code).toBe(0);
     expect(result.err.join('\n')).toMatch(/mini budget exceeded: mini boot .* warn/);
   });
-
   it('fails a Mini bundle 30 percent over budget and names the largest lazy file', async () => {
     const cwd = await game();
-    const digest = addBudgetFiller(cwd, Math.ceil(PROFILES.mini.budgets.bundle! * 1.3), 'lazy:font');
-
-    const result = await gm(['build', 'assets', '--tier', 'mini', '--no-cache'], { cwd });
+    const blobs = tempDir('gm-budget-blobs-');
+    const digest = addBudgetFiller(cwd, Math.ceil(PROFILES.mini.budgets.bundle! * 1.3), 'lazy:font', blobs);
+    const env = { OGM_BLOB_ROOT: blobs };
+    const result = await gm(['build', 'assets', '--tier', 'mini', '--no-cache'], { cwd, env });
     expect(result.code).toBe(1);
     expect(result.err.join('\n')).toContain('mini budget exceeded: mini bundle');
     expect(result.err.join('\n')).toContain(`Largest files: /a/${digest}.woff2 [t3:fixture/font/filler]`);

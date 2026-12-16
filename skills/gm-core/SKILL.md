@@ -52,10 +52,8 @@ At Save, paid generation always asks the Executor first, including when Energy i
 Wrap long work in the Agent Workpad with `<!-- gm-activity: <activity> start -->` and `<!-- gm-activity: <activity> end -->`. Use one of: `asset_pipeline`, `level_and_map_building`, `gameplay_code`, `animation_and_vfx`, `audio`, `ui_and_hud`, `playtesting_and_verification`, `deploy_and_release`, `writing`.
 
 ## `gm` cheat sheet
-- `gm assets search|facets|info` finds and inspects candidate cards.
-<!-- game-owned-assets:start -->
-- `gm assets sheet` shows options; `gm assets use|register|variant|list|unused|why` records them; `gm assets validate` checks glTF. Lock named assets. Keep packs on the host and skip Atlas; follow [gm-assets](../gm-assets/SKILL.md) to vendor game-owned files.
-<!-- game-owned-assets:end -->
+- `gm assets search|facets|info` finds and inspects candidate cards. <!-- game-owned-assets:start -->
+- `gm assets sheet` shows options; `gm assets use|register|variant|list|unused|why` records them; `gm assets validate` checks glTF. Lock named assets. Keep packs on the host and skip Atlas; follow [gm-assets](../gm-assets/SKILL.md) to vendor game-owned files. <!-- game-owned-assets:end -->
 - `gm-map-inspiration` owns agent-only map choice; `gm maps search|info` supplies layout facts and graphs; `gm maps check` checks a derived layout. Edit a shared scene with `gm scene pull <game> <scene>`, change `doc` in the copy it writes under `.gm/scenes/`, then `gm scene push`; a refused push lists what the creator owns: pull again and build around it.
 - `gm check`, `gm test`, and `gm run` are the definition-of-done gates; `gm shot` captures evidence; `gm perf` checks frame and resource budgets.
 - `gm docs pattern` retrieves a mechanic card without loading a whole reference game; `gm chat post` sends the current still or clip to the build chat.
