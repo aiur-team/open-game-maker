@@ -1,23 +1,41 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
 
+const gamesEndpoint = '**/api/v1/games';
+const fixtureTile = '[data-game-id="g_2"] .game-tile';
+
 test.use({ serviceWorkers: 'block' });
 
-test('moves three glows only while the games list is visible and motion is allowed', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
+  // The preview serves static files. API requests must use the fixtures registered below.
   await page.route('**/*', (route) => {
-    const host = new URL(route.request().url()).hostname;
-    return host === '127.0.0.1' || host === 'localhost' ? route.continue() : route.abort();
+    const { hostname, pathname } = new URL(route.request().url());
+    const isLocal = hostname === '127.0.0.1' || hostname === 'localhost';
+    const usesProxy = pathname.startsWith('/api/') || pathname.startsWith('/auth/') || pathname.startsWith('/blobs/');
+    return isLocal && !usesProxy ? route.continue() : route.abort();
   });
+  await installAuthRoutes(page, { signedIn: true });
+  await mockGamesRoutes(page);
+});
+
+async function openGames(page: Page, path: string) {
+  const [response] = await Promise.all([
+    page.waitForResponse(gamesEndpoint),
+    page.goto(path, { waitUntil: 'domcontentloaded' }),
+  ]);
+  expect(response.ok(), 'the mocked games list should load').toBe(true);
+  await expect(page.locator(fixtureTile)).toBeVisible({ timeout: 30_000 });
+}
+
+test('resumes three games-list glows after closing a spotlight, restoring motion, and reloading', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
     history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, '');
     let seed = 2949;
     Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   });
-  await installAuthRoutes(page, { signedIn: true });
-  await mockGamesRoutes(page);
-  await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
+  await openGames(page, '/all?test');
 
   const backdrop = page.locator('.games-backdrop');
   const layers = backdrop.locator('span');
@@ -55,14 +73,15 @@ test('moves three glows only while the games list is visible and motion is allow
   );
   expect(moves).toBe(true);
 
-  await page.locator('[data-game-id="g_2"] .game-tile').click();
-  await expect(page.getByRole('button', { name: 'Close game' })).toBeVisible();
+  await page.locator(fixtureTile).click();
+  const closeGame = page.getByRole('button', { name: 'Close game' });
+  await expect(closeGame).toBeVisible();
   await expect(backdrop).toHaveAttribute('data-paused', 'true');
   await expect
     .poll(() => layers.evaluateAll((nodes) => nodes.every((node) => node.getAnimations()[0]?.playState === 'paused')))
     .toBe(true);
 
-  await page.getByRole('button', { name: 'Close game' }).click();
+  await closeGame.click();
   await expect(backdrop).toHaveAttribute('data-paused', 'false');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(backdrop).toHaveAttribute('data-paused', 'true');
@@ -72,33 +91,31 @@ test('moves three glows only while the games list is visible and motion is allow
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(backdrop).toHaveAttribute('data-paused', 'false');
 
-  await page.goto('/all?test&spotlight=missing', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.games-screen')).toBeVisible();
+  await openGames(page, '/all?test&spotlight=missing');
+  await expect(closeGame).toBeHidden();
   await expect(backdrop).toHaveAttribute('data-paused', 'false');
-  await page.goto('/new?test', { waitUntil: 'domcontentloaded' });
-  await expect(backdrop).toHaveCount(0);
+  await expect
+    .poll(() => layers.evaluateAll((nodes) => nodes.map((node) => node.getAnimations()[0]?.playState)))
+    .toEqual(['running', 'running', 'running']);
+  await page.getByRole('button', { name: 'New game', exact: true }).click();
+  await expect(page).toHaveURL(/\/new$/);
   await expect(page.locator('.studio-backdrop')).toBeVisible();
+  await expect(backdrop).toHaveCount(0);
 });
 
 test('keeps the loading indicator above the backdrop with reduced motion', async ({ page }) => {
-  await page.route('**/*', (route) => {
-    const host = new URL(route.request().url()).hostname;
-    return host === '127.0.0.1' || host === 'localhost' ? route.continue() : route.abort();
-  });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await installAuthRoutes(page, { signedIn: true });
-  await mockGamesRoutes(page);
-  let releaseGames!: () => void;
-  const pendingGames = new Promise<void>((resolve) => {
-    releaseGames = resolve;
-  });
-  await page.route('**/api/v1/games', async (route) => {
+  const { promise: pendingGames, resolve: releaseGames } = Promise.withResolvers<void>();
+  await page.route(gamesEndpoint, async (route) => {
     await pendingGames;
-    await route.fulfill({ json: { games: [] } });
+    await route.fallback();
   });
+  const loading = page.getByRole('progressbar', { name: 'Loading' });
   try {
-    await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
-    const loading = page.getByRole('progressbar', { name: 'Loading' });
+    await Promise.all([
+      page.waitForRequest(gamesEndpoint),
+      page.goto('/all?test&spotlight=missing', { waitUntil: 'domcontentloaded' }),
+    ]);
     await expect(loading).toBeVisible();
     const isOnTop = await loading.evaluate((element) => {
       const backdrop = document.querySelector<HTMLElement>('.games-backdrop')!;
@@ -112,17 +129,13 @@ test('keeps the loading indicator above the backdrop with reduced motion', async
   } finally {
     releaseGames();
   }
+  await expect(page.locator(fixtureTile)).toBeVisible();
+  await expect(loading).toBeHidden();
 });
 
 test('holds the same paused frame while the editor opens', async ({ page }) => {
-  await page.route('**/*', (route) => {
-    const host = new URL(route.request().url()).hostname;
-    return host === '127.0.0.1' || host === 'localhost' ? route.continue() : route.abort();
-  });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, ''));
-  await installAuthRoutes(page, { signedIn: true });
-  await mockGamesRoutes(page);
   let releaseGame!: () => void;
   const pendingGame = new Promise<void>((resolve) => {
     releaseGame = resolve;
@@ -132,8 +145,8 @@ test('holds the same paused frame while the editor opens', async ({ page }) => {
     await route.abort();
   });
   try {
-    await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-game-id="g_2"] .game-tile').click();
+    await openGames(page, '/all?test');
+    await page.locator(fixtureTile).click();
     const backdrop = page.locator('.games-backdrop');
     await expect(backdrop).toHaveAttribute('data-paused', 'true');
     const frames = () =>
