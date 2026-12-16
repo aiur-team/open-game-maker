@@ -43,7 +43,7 @@ export interface BootOptions {
   headless?: boolean;
   /** Retain fault reporting when the game owns its render loop. */
   relayFaults?: boolean;
-  /** @internal Supply diagnostic text state independently of the durable save. */
+  /** @internal Supply diagnostic text state independently of the durable save; null means unavailable. */
   testTextState?: () => unknown;
 }
 

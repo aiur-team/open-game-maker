@@ -7,10 +7,10 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
+import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
 import { findGame, findVisibleGame } from './games.js';
 import { restrictedAssets } from './listing.js';
 import { gameMedia, gameMediaBuilds } from './media.js';
-import type { DisplayImage } from '../builds/display-images.js';
 
 type Media = {
   logoUrl?: string;
@@ -128,22 +128,39 @@ function cardPath(gameId: string, url: string): string {
   return `/api/v1/games/${encodeURIComponent(gameId)}/card-image/${Buffer.from(url).toString('base64url')}`;
 }
 
+/** Coming-soon artwork exposes only the images selected for the card, including shared display variants. */
+export async function isSelectedCardImage(
+  deps: AppDeps,
+  gameId: string,
+  buildId: string,
+  file: string,
+  principal: Principal,
+): Promise<boolean> {
+  const selection = () => {
+    const game = findGame(deps.db, gameId);
+    if (game.delistedAt !== null || game.releaseState !== 'coming_soon') return undefined;
+    const [selected] = gameMediaBuilds(deps, [gameId]);
+    return selected?.buildId === buildId ? selected : undefined;
+  };
+  const selected = selection();
+  if (!selected || !/\.(?:png|webp|avif)$/u.test(file)) return false;
+  const media = (await gameMedia(deps, [gameId], undefined, undefined, [selected])).get(gameId);
+  if (!media || !selection()) return false;
+  const origin = deps.config.gamesOrigin.replace(/\/$/u, '');
+  const path = file.startsWith('a/') ? file : `g/${gameId}/${buildId}/${file}`;
+  const url = `${origin}/${path}`;
+  if (!cardUrls(media).includes(url)) return false;
+  await resolveCardImage(deps, gameId, buildId, url, principal);
+  return !!selection();
+}
+
 /** Expose only card artwork; build files and all other game media still require host authorization. */
 export function publicCardMedia(gameId: string, media: Media | undefined, apiOrigin = ''): Media | undefined {
   if (!media) return undefined;
   const browserPath = (url: string) => apiOrigin + cardPath(gameId, url);
   const safe = (url: string | undefined) =>
     url && /\.(?:png|webp|avif)$/u.test(new URL(url).pathname) ? browserPath(url) : undefined;
-  const image = (value: Media['logoImage']) =>
-    value && {
-      ...value,
-      sources: Object.fromEntries(
-        Object.entries(value.sources).map(([format, entries]) => [
-          format,
-          entries.map((entry) => ({ ...entry, path: browserPath(entry.path) })),
-        ]),
-      ) as typeof value.sources,
-    };
+  const image = (value: Media['logoImage']) => value && mapImagePaths(value, browserPath);
   const logoImage = image(media.logoImage);
   const coverImage = image(media.coverImage);
   return {
@@ -186,6 +203,22 @@ export async function readPublicCardImage(
   const media = (await gameMedia(deps, [gameId], undefined, undefined, [selected])).get(gameId);
   const url = Buffer.from(token, 'base64url').toString('utf8');
   if (!media || !cardUrls(media).includes(url)) throw new HttpError(404, 'image_not_found');
+  const { path, type } = await resolveCardImage(deps, gameId, buildId, url, principal);
+  return {
+    bytes: await readFile(path).catch(() => {
+      throw new HttpError(404, 'image_not_found');
+    }),
+    type,
+  };
+}
+
+async function resolveCardImage(
+  deps: AppDeps,
+  gameId: string,
+  buildId: string,
+  url: string,
+  principal: Principal,
+): Promise<{ path: string; type: string }> {
   const parsed = new URL(url);
   if (parsed.origin !== new URL(deps.config.gamesOrigin).origin) throw new HttpError(404, 'image_not_found');
   const extension = extname(parsed.pathname);
@@ -207,7 +240,7 @@ export async function readPublicCardImage(
     if (!path) throw new Error('invalid path');
     const info = await stat(path);
     if (!info.isFile() || info.size > 16 * 1024 * 1024) throw new Error('invalid image');
-    return { bytes: await readFile(path), type };
+    return { path, type };
   } catch {
     throw new HttpError(404, 'image_not_found');
   }

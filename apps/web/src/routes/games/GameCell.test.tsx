@@ -9,6 +9,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('keeps the automatic spotlight open with its cover until trailer playback is requested', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const game = { id: 'g', title: 'Game', createdAt: '', ownerId: '', repo: null, trailerUrl: '/trailer.mp4' };
+  const spotlight = (
+    <section>
+      <h2>Game</h2>
+      <span data-cover-slot />
+    </section>
+  );
+  const props = { game, selected: true, tile: null, spotlight };
+  const view = render(<GameCell {...props} playTrailer={false} />);
+  try {
+    act(() => vi.runOnlyPendingTimers());
+    expect(view.getByRole('heading', { name: 'Game' })).toBeVisible();
+    expect(view.container.querySelector('video')).toBeNull();
+    expect(play).not.toHaveBeenCalled();
+
+    view.rerender(<GameCell {...props} playTrailer />);
+    act(() => vi.runOnlyPendingTimers());
+    expect(view.container.querySelector('video')).toHaveAttribute('src', '/trailer.mp4');
+    expect(play).toHaveBeenCalledOnce();
+  } finally {
+    view.unmount();
+    act(() => vi.runOnlyPendingTimers());
+    vi.useRealTimers();
+  }
+});
+
 it('keeps the settled spotlight size when a render occurs during expansion', () => {
   vi.stubGlobal(
     'matchMedia',

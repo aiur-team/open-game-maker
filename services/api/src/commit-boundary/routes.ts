@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 
-import { gameFolder } from '@ogm/contracts';
+import { boundaryProfileTerms, gameFolder } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { asc, eq, isNotNull } from 'drizzle-orm';
 
@@ -14,12 +14,6 @@ export const prefix = '/internal';
 function requireCommitService(c: Context<ApiBindings>): void {
   const principal = requirePrincipal(c, ['service']);
   if (principal.service !== 'commit') throw new HttpError(403, 'forbidden');
-}
-
-function personalName(name: string, email: string): string | undefined {
-  const trimmed = name.trim();
-  if (trimmed.toLocaleLowerCase() === email.toLocaleLowerCase()) return undefined;
-  return /\s/u.test(trimmed) ? trimmed : undefined;
 }
 
 const repositoryColumns = {
@@ -108,15 +102,7 @@ const routes = new Hono<ApiBindings>()
       .from(schema.user)
       .orderBy(asc(schema.user.name))
       .all();
-    const terms = [
-      ...new Set(
-        profiles.flatMap(({ name, email }) => {
-          const profileName = personalName(name, email);
-          return profileName === undefined ? [email] : [profileName, email];
-        }),
-      ),
-    ];
-    return c.json({ terms });
+    return c.json({ terms: boundaryProfileTerms(profiles) });
   });
 
 export default routes;

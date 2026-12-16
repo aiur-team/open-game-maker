@@ -239,7 +239,7 @@ export async function startBrowserSystem(
         const address = gamesServer.address();
         if (!address || typeof address === 'string') throw new Error('games host did not bind a TCP port');
         const origin = `http://127.0.0.1:${address.port}`;
-        deps!.config.gamesOrigin = origin;
+        deps!.config.gamesOrigin = directApi && gamesOrigin ? gamesOrigin : origin;
         return { origin, gameId, buildId, branchId: branch.id };
       },
       editorTransactions: () =>
@@ -250,10 +250,10 @@ export async function startBrowserSystem(
           }[]
         ).map(({ label, commands_json }) => ({ label, commands: JSON.parse(commands_json) as unknown })),
       publishListed() {
-        const game = deps!.sqlite.prepare('SELECT owner_id FROM games LIMIT 1').get() as
-          { owner_id: string } | undefined;
+        const game = deps!.sqlite
+          .prepare("UPDATE games SET visibility = 'listed', repo_url = coalesce(repo_url, ?) RETURNING owner_id")
+          .get(directApi ? 'https://example.test/example/game' : null) as { owner_id: string } | undefined;
         if (!game) throw new Error('seed a game before publishing');
-        deps!.sqlite.prepare("UPDATE games SET visibility = 'listed'").run();
         publishBuild(game.owner_id);
       },
       makePlayer() {

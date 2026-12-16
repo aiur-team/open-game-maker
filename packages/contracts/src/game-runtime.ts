@@ -108,6 +108,8 @@ export interface GmTestHooks {
     tick: number;
     mode: 'play' | 'edit';
     state: unknown;
+    /** The runtime cannot expose diagnostic state for this snapshot. */
+    stateUnavailable?: boolean;
     players: unknown[];
     rngState?: { seed: number; state: number };
   };

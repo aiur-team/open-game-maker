@@ -547,6 +547,15 @@ After enabling `OGM_ENFORCE_FRAME_ASSET_AUTH`, purge any reverse proxy or CDN ca
 and `/l/`. Verify the new game cache worker has activated and raw requests to those games-host paths return 404.
 Clients can retain bytes they already downloaded.
 
+### Card art and trailers come from the games origin
+
+The games list and detail responses point a card's build art and trailer at
+`<games origin>/m/<game>/<build>/<token>/media/…`, so the bytes never cross the app's `/api` proxy. The token stays the
+same during a six-hour issuance window for one sign-in session. Browsers keep the file
+(`private, max-age=31536000, immutable`). The games host asks the API about every network request, so signing out or
+losing access closes the URL at the origin. A URL works for at most twelve hours and authorizes one media file. Keep
+games-host media URLs out of access logs. Deploy the API and games host together.
+
 ### Verify a game-workspace publish
 
 An agent workspace does not have the host's internal token or signed-in QA session. For a ticket that needs a merged
