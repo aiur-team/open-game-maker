@@ -28,6 +28,7 @@ import { insertChatRow } from '../build-chat/store.js';
 import { findGame, getGameAccess, requireGameVisibility } from '../games/games.js';
 import { energySource } from '../energy/source.js';
 import { energyBlock } from '../energy/view.js';
+import { guardExternalIntegration } from '../external-games/admission.js';
 import type { AppEvents } from '../app/events.js';
 import { acceptedFor } from './repo.js';
 import { creatorHoldsSlot } from './creator-slot.js';
@@ -124,7 +125,6 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
   const now = (deps.now ?? (() => new Date()))();
   const game = requireJobAdmissionGame(deps.db, request, actor);
   if (request.branchId !== 'main') throw new HttpError(409, 'branch_not_main');
-
   const outcome = deps.sqlite
     .transaction(() => {
       if (request.idempotencyKey?.startsWith('planner:')) {
@@ -185,7 +185,7 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
           };
         }
       }
-
+      guardExternalIntegration(deps.db, request);
       if (deps.plannerChild) {
         const child = deps.plannerChild;
         const existing = deps.db

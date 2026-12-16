@@ -47,6 +47,7 @@ type SpotlightState = {
   autoSpotlight?: unknown;
   spotlightDismissed?: unknown;
   scrollToSpotlight?: unknown;
+  restoreCog?: unknown;
 };
 
 export function GamesScreen({
@@ -211,7 +212,6 @@ export function GamesScreen({
     pendingRects.current = measureTiles(gridRef.current);
     pendingCovers.current = measureCovers(gridRef.current);
   };
-
   const select = (index: number) => {
     if (editLoading) return;
     const game = sortedGames[index];
@@ -224,7 +224,6 @@ export function GamesScreen({
     // Commit selection before another key can close it using the previous location.
     setSearchParams(next, { state: { scrollToSpotlight: game.id }, flushSync: true });
   };
-
   const close = () => {
     if (editLoading) {
       onCancelEdit?.();
@@ -468,6 +467,7 @@ export function GamesScreen({
                           }
                           editLoading={editLoading}
                           canManage={canManage && (selected.ownerId === userId || Boolean(moderation))}
+                          initialCogOpen={spotlightState?.restoreCog === selected.id}
                           canViewForks={canUsePlayerTools}
                           allowDownload={canUsePlayerTools}
                           moderation={moderation}
