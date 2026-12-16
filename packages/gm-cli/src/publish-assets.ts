@@ -7,6 +7,7 @@ import { cardById, type ResolvedCard } from '@ogm/asset-cards';
 import type { LockEntry } from '@ogm/contracts';
 import { FsBlobStore } from '@ogm/blob-store';
 
+import { checkedPublishInventory, STAGED_INVENTORY_MARKER } from './asset-inventory.js';
 import { planUsed } from './assets-export/plan.js';
 import { sha256File } from './lock.js';
 import { refusalsForCheck } from './rules.js';
@@ -54,6 +55,12 @@ export async function legacyBlobGrants(game: string): Promise<Map<string, Publis
   return grants;
 }
 
+async function writeCard(target: string, card: ResolvedCard): Promise<void> {
+  const raw = Object.fromEntries(Object.entries(card).filter(([key]) => key !== 'resolved' && key !== 'library_root'));
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, JSON.stringify(raw));
+}
+
 /** Copy only verified, in-game licensed lock entries into the game sandbox. */
 export async function stagePublishAssets(
   game: string,
@@ -66,7 +73,9 @@ export async function stagePublishAssets(
   inventoryRoot = game,
 ): Promise<void> {
   const { lock } = await readPublishInventory(inventoryRoot);
+  const inventoryDigest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? []);
   await mkdir(join(destination, 'packs'), { recursive: true });
+  if (inventoryDigest) await writeFile(join(destination, STAGED_INVENTORY_MARKER), `${inventoryDigest}\n`);
   if (!lock || lock.assets.length === 0) return;
   const index = assetsRoot
     ? await loadPublishIndex(
@@ -117,13 +126,6 @@ export async function stagePublishAssets(
   // Stage only this game's pinned files, their cards, and the associated collection metadata.
   const plan = await planUsed([{ id: 'publish', dir: game, lock }], assetsRoot, blobRoot, index, true, false);
   if (plan.missing.length) throw new Error(`cannot stage assets: ${plan.missing.join('; ')}`);
-  const writeCard = async (target: string, card: ResolvedCard) => {
-    const raw = Object.fromEntries(
-      Object.entries(card).filter(([key]) => key !== 'resolved' && key !== 'library_root'),
-    );
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, JSON.stringify(raw));
-  };
   for (const card of cards.values()) {
     if (!card.collection) continue;
     const { slug } = collectionParts(card.id);

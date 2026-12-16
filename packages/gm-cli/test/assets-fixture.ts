@@ -1,4 +1,5 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import type { AssetMetadata, AssetsLock } from '@ogm/contracts';
@@ -93,6 +94,31 @@ export function emptyLibrary(): string {
   const root = tempDir('gm-empty-library-');
   writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
   return root;
+}
+
+/** Create and commit the inventory a game uses for offline policy checks. */
+export async function commitInventory(cwd: string, root: string): Promise<void> {
+  const result = await gm(['assets', 'inventory'], { cwd, env: { OGM_ASSETS_ROOT: root } });
+  if (result.code !== 0) throw new Error(result.err.join('\n'));
+  const git = (...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'ignore' });
+  if (!existsSync(join(cwd, '.git'))) git('init', '-q');
+  git('add', 'assets.inventory.json');
+  const message = join(tempDir('gm-inventory-message-'), 'message');
+  writeFileSync(message, 'Refresh inventory\n');
+  git(
+    '-c',
+    'user.name=Fixture',
+    '-c',
+    'user.email=fixture@example.test',
+    '-c',
+    'commit.gpgsign=false',
+    'commit',
+    '--allow-empty',
+    '--no-verify',
+    '-q',
+    '-F',
+    message,
+  );
 }
 
 /** Seed a previously vendored fixture without using the now-refused library vendor commands. */

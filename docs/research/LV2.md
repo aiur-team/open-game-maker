@@ -34,13 +34,16 @@ host library and should be referenced rather than copied into a game repository.
 ## Verification and limitations
 
 Synthetic tests exercise a 300 KiB file with its updated lock, stale locks, nested game paths, deletions, renames,
-restricted rights, size limits, and standalone generated, upstream and derived files. The build and vendor command
-compare lock hashes with manifests, cards and the actual files in the host library, including uncarded files. They
-require a readable catalogue and refuse missing catalogued packs, malformed manifests and unsafe links. An empty or
-incomplete host library cannot prove the contents of packs omitted from its catalogue, so the catalogue and host library
-must describe the full library. Checking matching file sizes avoids hashing unrelated large files but still requires a
-filesystem walk; large-library performance has not been benchmarked.
+restricted rights, size limits, and standalone generated, upstream and derived files. `gm assets inventory` records
+the library hashes and verified source rights in a checksummed manifest committed with the game. Offline builds use
+that manifest; a reachable host library must match it, and publication requires host verification. A pack missing from
+the catalogue is an inventory mismatch. Paths in the manifest are hashed, and unsafe source metadata is refused.
 
-The boundary and build resolve library derivatives from current host cards and refuse unknown, restricted, cyclic or
-unverifiable provenance. The commit service needs `OGM_ASSETS_ROOT` for off-lock library sources. Standalone callers
-must supply verified source rights for off-lock derivatives; generated and upstream files need no such source.
+An initial inventory hashes the host library. Repeated checks use a private cache after verifying live file and directory
+identity, size, mtime and ctime; changed files are rehashed. This assumes the host filesystem reports those timestamps
+reliably. The manifest allows up to 80 MiB of metadata, while vendored game files remain limited to 25 MiB each and
+64 MiB per game. A synthetic 314,190-hash inventory fits; the production library's size and scan time remain unmeasured.
+
+The boundary and build refuse unknown, restricted, cyclic or unverifiable derivative provenance. The commit service
+needs the complete host library at `OGM_ASSETS_ROOT` for publication. Standalone callers supply both the verified
+inventory and independently verified source rights for off-lock derivatives.

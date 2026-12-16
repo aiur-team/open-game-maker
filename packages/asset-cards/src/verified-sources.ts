@@ -6,7 +6,7 @@ import { packOf } from './families.js';
 import { rightsForCard } from './lock-entry.js';
 import type { CardIndex } from './types.js';
 
-type Source = Pick<LockEntry, 'id' | 'license' | 'rights' | 'derived_from' | 'meta'>;
+export type Source = Pick<LockEntry, 'id' | 'license' | 'rights' | 'derived_from' | 'meta'>;
 const issuedSources = new WeakSet<object>();
 
 /** Resolve source rights from current validated cards, including their recorded ancestors. */
@@ -57,6 +57,12 @@ export async function verifiedAssetSources(root: string, ids: Iterable<string>):
     });
     pending.push(...derived_from);
   }
+  return issueAssetSources(sources.values());
+}
+
+/** Build the immutable source view used by the rights boundary. */
+export function issueAssetSources(values: Iterable<Source>): ReadonlyMap<string, Source> {
+  const sources = new Map([...values].map((source) => [source.id, structuredClone(source)]));
   for (const source of sources.values()) {
     Object.freeze(source.rights.uses);
     Object.freeze(source.rights);

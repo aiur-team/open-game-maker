@@ -2,10 +2,10 @@ import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
-import { verifiedAssetSources } from '@ogm/asset-cards';
-import { derivativeFailures, derivativeSourceIds } from '@ogm/game-repo-template';
+import { inventoryMatches, inventorySources } from '@ogm/asset-cards';
+import { derivativeFailures } from '@ogm/game-repo-template';
 
-import { libraryMatches } from '../../../library-hashes.js';
+import { checkedGameInventory } from '../../../asset-inventory.js';
 import { entrySource, isLibraryVendor } from '../../../resolve.js';
 import { assertNoSymlinks } from './files.js';
 import type { BuildFailure } from './types.js';
@@ -23,6 +23,7 @@ export async function vendoredFailures(
   cwd: string,
   assetsRoot: string | null,
   lock: AssetsLock,
+  stagedAssetsRoot?: string,
 ): Promise<BuildFailure[]> {
   const vendored = lock.assets.filter((entry) => entrySource(entry) === 'vendored');
   if (!vendored.length) return [];
@@ -52,7 +53,6 @@ export async function vendoredFailures(
   );
   let total = 0;
   const counted = new Set<string>();
-  const sizes = new Set<number>();
   for (const entry of vendored) {
     for (const file of lockedFiles(entry)) {
       if (libraryHashes.has(file.sha256)) {
@@ -69,7 +69,6 @@ export async function vendoredFailures(
         const info = await stat(path);
         if (!info.isFile()) continue;
         total += info.size;
-        sizes.add(info.size);
         if (info.size > MAX_FILE_BYTES) failures.push({ id: entry.id, message: `${file.path} exceeds 25 MiB` });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -80,16 +79,17 @@ export async function vendoredFailures(
     failures.push({ id: 'assets.lock.json', message: 'vendored game assets exceed 64 MiB in total' });
   }
   if (failures.length) return failures;
-  if (!assetsRoot)
-    return [{ id: 'assets.lock.json', message: 'asset library catalogue is required for vendored files' }];
   try {
-    const sources = await verifiedAssetSources(assetsRoot, lock.assets.flatMap(derivativeSourceIds));
+    const { inventory } = await checkedGameInventory(cwd, assetsRoot, { stagedRoot: stagedAssetsRoot });
+    const sources = inventorySources(inventory);
     for (const { entry, detail } of derivativeFailures(lock.assets, [], sources)) {
       failures.push({ id: entry.id, message: detail });
     }
-    for (const hash of await libraryMatches(assetsRoot, hashes, sizes, vendored)) libraryHashes.add(hash);
-  } catch {
-    return [{ id: 'assets.lock.json', message: 'could not read the configured asset library catalogue' }];
+    for (const hash of inventoryMatches(inventory, hashes, vendored)) libraryHashes.add(hash);
+  } catch (error) {
+    return [
+      { id: 'assets.lock.json', message: error instanceof Error ? error.message : 'asset inventory unavailable' },
+    ];
   }
   for (const entry of vendored) {
     for (const file of lockedFiles(entry)) {

@@ -410,8 +410,7 @@ export async function buildForkSnapshot(
         savedTracked.push({ source, backup });
       }
     }
-    mkdirSync(profile);
-    mkdirSync(runtime);
+    for (const dir of [profile, runtime]) mkdirSync(dir);
     ensureForkDirectory(game, cache);
     if (verifyDist) {
       const local = relative(gm, output);
@@ -522,6 +521,7 @@ export async function buildForkSnapshot(
         NODE_ENV: 'production',
         OGM_BUILD_OUTPUT_DIR: verifyDist ?? output,
         OGM_ASSETS_ROOT: stagedAssets,
+        OGM_PUBLISH_STAGED_ASSETS: stagedAssets,
         OGM_BLOB_ROOT: join(stagedAssets, 'blob-store'),
         GM_ASSET_CACHE_DIR: assetCache,
         npm_config_cache: cache,
@@ -530,7 +530,7 @@ export async function buildForkSnapshot(
       profile,
     );
     const buildScript = manager === 'pnpm' && !pnpmBuildArgs ? (readGamePackage(game, true).scripts?.build ?? '') : '';
-    if (manager === 'pnpm' && buildScript.includes('--outDir'))
+    if (buildScript.includes('--outDir'))
       throw new CommandError('the build script must allow the isolated output directory');
     const commands =
       manager === 'npm'

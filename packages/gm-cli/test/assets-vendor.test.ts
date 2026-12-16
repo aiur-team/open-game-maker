@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AssetsLock } from '@ogm/contracts';
 
 import { vendorPath } from '../src/commands/assets/vendor.js';
-import { ORC, SYNTY, WALL, emptyLibrary, preparedLibrary, seedGameBlob, useOrc } from './assets-fixture.js';
+import { ORC, SYNTY, WALL, commitInventory, emptyLibrary } from './assets-fixture.js';
+import { preparedLibrary, seedGameBlob, useOrc } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 
 const copyFailure = vi.hoisted(() => ({ sourceSuffix: null as string | null }));
@@ -29,8 +30,10 @@ function lock(cwd: string): AssetsLock {
   return JSON.parse(readFileSync(join(cwd, 'assets.lock.json'), 'utf8')) as AssetsLock;
 }
 
-const vendor = (cwd: string, blobs: string, id: string, root = emptyLibrary()) =>
-  gm(['assets', 'vendor', id], { cwd, env: { OGM_BLOB_ROOT: blobs, OGM_ASSETS_ROOT: root } });
+const vendor = async (cwd: string, blobs: string, id: string, root = emptyLibrary()) => {
+  if (!existsSync(join(cwd, 'assets.inventory.json'))) await commitInventory(cwd, root);
+  return gm(['assets', 'vendor', id], { cwd, env: { OGM_BLOB_ROOT: blobs, OGM_ASSETS_ROOT: root } });
+};
 
 describe('gm assets vendor', () => {
   afterEach(() => {

@@ -1,16 +1,18 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
 /** Complete synthetic inventory for the small asset-card fixture, never a real host library. */
 export function fixtureAssetInventory(root: string): void {
   const packs: Array<{ id: string; version: string; files: number }> = [];
-  for (const [id, version] of [
-    ['kenney-mini-dungeon', '2.0'],
-    ['synty-polygon-goblin-war-camp', 'v3'],
-  ]) {
-    const pack = join(root, 'packs', id!);
-    const extracted = join(pack, version!, 'extracted');
+  const packsRoot = join(root, 'packs');
+  for (const entry of readdirSync(packsRoot, { withFileTypes: true }).filter((item) => item.isDirectory())) {
+    const id = entry.name;
+    const pack = join(packsRoot, id);
+    const collection = join(pack, 'collection.card.json');
+    const card = existsSync(collection) ? JSON.parse(readFileSync(collection, 'utf8')) : {};
+    const version = card.collection_info?.version ?? (id === 'kenney-mini-dungeon' ? '2.0' : id === 'synty-polygon-goblin-war-camp' ? 'v3' : '1');
+    const extracted = join(pack, version, 'extracted');
     mkdirSync(extracted, { recursive: true });
     const lines: string[] = [];
     const scan = (folder: string) => {
@@ -25,14 +27,14 @@ export function fixtureAssetInventory(root: string): void {
       }
     };
     scan(extracted);
-    writeFileSync(join(pack, version!, 'hash-manifest.txt'), lines.length ? `${lines.join('\n')}\n` : '');
+    writeFileSync(join(pack, version, 'hash-manifest.txt'), lines.length ? `${lines.join('\n')}\n` : '');
     const path = join(pack, 'pack.json');
-    const manifest = JSON.parse(readFileSync(path, 'utf8'));
+    const manifest = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
     manifest.id = id;
     manifest.current = version;
-    manifest.versions = { [version!]: { extracted_files: lines.length } };
+    manifest.versions = { [version]: { extracted_files: lines.length } };
     writeFileSync(path, JSON.stringify(manifest));
-    packs.push({ id: id!, version: version!, files: lines.length });
+    packs.push({ id, version, files: lines.length });
   }
   const inspiration = [{ id: 'profantasy-cartographers-annual' }];
   const manifest = join(root, 'private/hash-manifests/profantasy-cartographers-annual-illustrative.txt');

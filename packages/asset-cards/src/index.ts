@@ -151,6 +151,20 @@ export { openPublishedCatalog, type CatalogSource, type PublishedCatalog } from 
 export { catalogScopeDetails } from './catalog-scope.js';
 export { warmAtlasCounts } from './atlas-counts.js';
 export { isVerifiedAssetSources, verifiedAssetSources } from './verified-sources.js';
+export { inventoryHasPrivateData } from './inventory-snapshot-privacy.js';
+export {
+  LIBRARY_INVENTORY_FILE,
+  MAX_LIBRARY_INVENTORY_BYTES,
+  createLibraryInventory,
+  parseLibraryInventory,
+  verifyLibraryInventory,
+  isInventoryHostVerification,
+  inventoryMatches,
+  inventorySources,
+  verifyInventoryHashes,
+  type LibraryInventory,
+  type InventoryHostVerification,
+} from './inventory-snapshot.js';
 export {
   libraryHashStatus,
   libraryMatches,

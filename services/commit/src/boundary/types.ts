@@ -41,6 +41,11 @@ export type BoundaryInput = {
   /** Source rights independently resolved from the host library catalogue. */
   verifiedSources?: ReadonlyMap<string, DerivativeSource>;
   libraryVerification?: LibraryVerification;
+  /** Inventory read from the selected commit, never from a caller's working tree. */
+  inventoryText?: string | null;
+  inventoryFailure?: string;
+  /** The packed hashes from a parsed inventory; scanners still inspect all other raw text. */
+  inventoryHashPayload?: string;
   /** Host entry points require catalogue evidence; isolated rule tests can evaluate individual rules without it. */
   requireLibraryVerification?: true;
 };

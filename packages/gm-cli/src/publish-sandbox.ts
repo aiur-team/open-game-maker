@@ -197,6 +197,7 @@ export function publishSandboxEnv(env: Record<string, string | undefined>, profi
     'NODE_ENV',
     'OGM_BUILD_OUTPUT_DIR',
     'OGM_ASSETS_ROOT',
+    'OGM_PUBLISH_STAGED_ASSETS',
     'OGM_BLOB_ROOT',
     'GM_ASSET_CACHE_DIR',
     'GM_VERIFY_SOFTWARE_GL',

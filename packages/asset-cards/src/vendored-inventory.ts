@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 
 import { validateCard, type LockEntry } from '@ogm/contracts';
 
-import { ATLAS_PACK, ATLAS_VERSION, atlasRowId } from './atlas-identity.js';
+import { ATLAS_PACK, ATLAS_VERSION, atlasRowId, isAtlasRenderedPath } from './atlas-identity.js';
 import { buildIndex } from './build.js';
 
 const LINE = /^([0-9a-f]{64}) {2}([0-9]+) {2}([^\n]+)$/;
@@ -128,7 +128,7 @@ async function manifestMatches(
   }
 }
 
-async function validateCatalogue(root: string): Promise<void> {
+export async function validateCatalogue(root: string): Promise<void> {
   const value: unknown = JSON.parse(await readFile(join(root, 'catalog.json'), 'utf8'));
   if (
     !value ||
@@ -170,12 +170,9 @@ async function validateCatalogue(root: string): Promise<void> {
 async function requireDeclared(root: string, top: string, metadata: string, declared: Set<string>): Promise<void> {
   const parent = join(root, top);
   for (const name of await directories(parent)) {
-    try {
-      const info = await lstat(join(parent, name, metadata));
-      if (!info.isFile() || !declared.has(name)) throw new Error('library catalogue omits a collection');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    }
+    if (!declared.has(name)) throw new Error('library catalogue omits a collection');
+    const info = await lstat(join(parent, name, metadata));
+    if (!info.isFile()) throw new Error('library collection metadata is missing');
   }
 }
 
@@ -210,7 +207,7 @@ async function validateVersions(root: string, id: string, current: string, expec
     }
     const count = details.extracted_files as number;
     if (version === current && count !== expected) throw new Error('library catalogue is stale');
-    await validatePack(join(packRoot, version), count);
+    await validatePack(join(packRoot, version), count, id === ATLAS_PACK && version === ATLAS_VERSION);
   }
 }
 
@@ -233,7 +230,7 @@ async function validateInspiration(root: string, id: string): Promise<void> {
   }
 }
 
-async function validatePack(root: string, expected: number): Promise<void> {
+async function validatePack(root: string, expected: number, atlas: boolean): Promise<void> {
   const extracted = join(root, 'extracted');
   if (!(await lstat(extracted)).isDirectory()) throw new Error('library extraction unavailable');
   let manifest: string;
@@ -241,7 +238,7 @@ async function validatePack(root: string, expected: number): Promise<void> {
     manifest = await readFile(join(root, 'hash-manifest.txt'), 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    if ((await countFiles(extracted)) !== expected)
+    if ((await countFiles(extracted, atlas)) !== expected)
       throw new Error('library extraction is incomplete', { cause: error });
     return;
   }
@@ -266,13 +263,15 @@ async function validatePack(root: string, expected: number): Promise<void> {
   }
 }
 
-async function countFiles(root: string): Promise<number> {
+async function countFiles(root: string, atlas: boolean, prefix = ''): Promise<number> {
   let count = 0;
   for (const item of await readdir(root, { withFileTypes: true })) {
     if (item.isSymbolicLink()) throw new Error('library contains a symbolic link');
-    if (item.isDirectory()) count += await countFiles(join(root, item.name));
-    else if (item.isFile()) count++;
-    else throw new Error('library contains an unsupported file');
+    const path = prefix ? `${prefix}/${item.name}` : item.name;
+    if (item.isDirectory()) count += await countFiles(join(root, item.name), atlas, path);
+    else if (item.isFile()) {
+      if (!(atlas && isAtlasRenderedPath(path))) count++;
+    } else throw new Error('library contains an unsupported file');
   }
   return count;
 }
@@ -378,15 +377,26 @@ export async function verifyLibraryHashes(
   sizes?: ReadonlySet<number>,
   atlasEntries: readonly LockEntry[] = [],
 ): Promise<LibraryVerification> {
+  const matches = await libraryMatches(root, hashes, sizes, atlasEntries);
+  return issueLibraryVerification(hashes, sizes, atlasEntries, matches);
+}
+
+/** Issue an immutable proof for hashes already checked by a validated inventory. */
+export function issueLibraryVerification(
+  hashes: ReadonlySet<string>,
+  sizes: ReadonlySet<number> | undefined,
+  atlasEntries: readonly LockEntry[],
+  matches: ReadonlySet<string>,
+): LibraryVerification {
   const checked = new Set(hashes);
   const checkedSizes = sizes ? new Set(sizes) : undefined;
-  const matches = await libraryMatches(root, checked, sizes, atlasEntries);
-  const atlas = atlasExceptions(root, atlasEntries);
+  const matched = new Set(matches);
+  const atlas = atlasExceptions('/', atlasEntries);
   const proof: LibraryVerification = Object.freeze({
     status(hash: string, id?: string, bytes?: number) {
       if (!checked.has(hash)) return 'unverified';
       if (checkedSizes && (bytes === undefined || !checkedSizes.has(bytes))) return 'unverified';
-      if (matches.has(hash)) return 'library';
+      if (matched.has(hash)) return 'library';
       if (atlas.paths.has(hash) && (!id || !atlas.cards.has(`${id}\0${hash}`))) return 'unverified';
       return 'safe';
     },

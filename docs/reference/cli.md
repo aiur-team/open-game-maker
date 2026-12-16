@@ -1145,8 +1145,12 @@ with the same id are rejected.
 
 Use `gm assets vendor` to materialise an already-locked game-owned asset under `assets/`; the command verifies every pinned hash
 and updates the lock source to `vendored`. Library pack assets stay on the host. Repo files must permit free
-redistribution, be at most 25 MiB each and total at most 64 MiB per game. Vendoring and asset builds require the
-complete host library to check for copies; the command refuses when the catalogue or source rights cannot be verified.
+redistribution, be at most 25 MiB each and total at most 64 MiB per game. Run `gm assets inventory` on the host to
+write `assets.inventory.json`, then commit it with the game. It records the library inventory and source rights with a
+checksum so an offline build or vendor operation can check for copies and derivative rights. When a host library is
+available, the checks also compare it with the snapshot and report a mismatch. Refresh and commit the inventory after
+the library or source rights change. Publishing always checks against the complete host library and refuses a missing,
+invalid, or mismatched snapshot.
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its

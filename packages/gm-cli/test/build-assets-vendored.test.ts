@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import type { LockEntry } from '@ogm/contracts';
 
 import { vendoredFailures } from '../src/commands/build/assets/vendored.js';
-import { ORC, SYNTY, preparedLibrary } from './assets-fixture.js';
+import { command as checkAssets } from '../src/commands/check/assets.js';
+import { ORC, SYNTY, commitInventory, emptyLibrary, preparedLibrary } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 
 const MIB = 1024 * 1024;
@@ -46,10 +47,37 @@ function writeGame(entry: LockEntry, size = 0): string {
 }
 
 async function build(cwd: string, root?: string) {
+  if (root) {
+    try {
+      await commitInventory(cwd, root);
+    } catch {
+      // An invalid host cannot generate a snapshot; use a complete empty one to exercise mismatch detection.
+      await commitInventory(cwd, emptyLibrary());
+    }
+  }
   return gm(['build', 'assets', '--strict', '--no-cache'], {
     cwd,
     env: root === undefined ? {} : { OGM_ASSETS_ROOT: root },
   });
+}
+
+function addPack(root: string, id: string, version: string, filename: string, content: string): void {
+  const pack = join(root, 'packs', id);
+  const extracted = join(pack, version, 'extracted');
+  mkdirSync(dirname(join(extracted, filename)), { recursive: true });
+  writeFileSync(join(extracted, filename), content);
+  writeFileSync(
+    join(pack, version, 'hash-manifest.txt'),
+    `${hash(content)}  ${Buffer.byteLength(content)}  ${filename}\n`,
+  );
+  writeFileSync(
+    join(pack, 'pack.json'),
+    JSON.stringify({ id, current: version, versions: { [version]: { extracted_files: 1 } } }),
+  );
+  const path = join(root, 'catalog.json');
+  const catalogue = JSON.parse(readFileSync(path, 'utf8')) as { packs: unknown[]; inspiration: unknown[] };
+  catalogue.packs.push({ id, version, files: 1 });
+  writeFileSync(path, JSON.stringify(catalogue));
 }
 
 describe('game-owned vendored build policy', () => {
@@ -62,11 +90,11 @@ describe('game-owned vendored build policy', () => {
     writeFileSync(join(extracted, 'uncarded.woff2'), 'fixture');
     const copy = await build(writeGame(entry), root);
     expect(copy.code).toBe(1);
-    expect(copy.err.join('\n')).toContain('library asset');
+    expect(copy.err.join('\n')).toContain('inventory mismatch');
 
     const unavailable = await build(writeGame(entry));
     expect(unavailable.code).toBe(1);
-    expect(unavailable.err.join('\n')).toContain('asset library');
+    expect(unavailable.err.join('\n')).toContain('assets.inventory.json');
   });
 
   it('refuses a missing pack or malformed manifest rather than treating the inventory as complete', async () => {
@@ -75,14 +103,14 @@ describe('game-owned vendored build policy', () => {
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: 'missing', version: '1' }] }));
     const missing = await build(writeGame(entry), root);
     expect(missing.code).toBe(1);
-    expect(missing.err.join('\n')).toContain('asset library');
+    expect(missing.err.join('\n')).toContain('inventory mismatch');
 
     const directory = join(root, 'packs/missing/1/extracted');
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(root, 'packs/missing/1/hash-manifest.txt'), 'invalid manifest line\n');
     const malformed = await build(writeGame(entry), root);
     expect(malformed.code).toBe(1);
-    expect(malformed.err.join('\n')).toContain('asset library');
+    expect(malformed.err.join('\n')).toContain('inventory mismatch');
   });
 
   it('refuses partial extractions and collections omitted from the catalogue', async () => {
@@ -102,18 +130,18 @@ describe('game-owned vendored build policy', () => {
     writeFileSync(join(pack, '1/hash-manifest.txt'), `${hash('a')}  1  a.txt\n${hash('b')}  1  missing.txt\n`);
     const partial = await build(writeGame(entry), root);
     expect(partial.code).toBe(1);
-    expect(partial.err.join('\n')).toContain('asset library');
+    expect(partial.err.join('\n')).toContain('inventory mismatch');
 
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
     const omitted = await build(writeGame(entry), root);
     expect(omitted.code).toBe(1);
-    expect(omitted.err.join('\n')).toContain('asset library');
+    expect(omitted.err.join('\n')).toContain('inventory mismatch');
 
     const lost = tempDir('gm-policy-library-');
     writeFileSync(join(lost, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [{ id: 'missing' }] }));
     const inspiration = await build(writeGame(entry), lost);
     expect(inspiration.code).toBe(1);
-    expect(inspiration.err.join('\n')).toContain('asset library');
+    expect(inspiration.err.join('\n')).toContain('inventory mismatch');
   });
 
   it('checks a complete legacy extraction without an import hash manifest', async () => {
@@ -153,17 +181,38 @@ describe('game-owned library matching', () => {
   it('allows the matching cached Atlas row but not identical bytes from a different pack', async () => {
     const root = tempDir('gm-atlas-inventory-');
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-    const rendered = join(root, 'packs/angais-pixel-art-atlas/1.4m/extracted/rendered');
-    mkdirSync(rendered, { recursive: true });
-    writeFileSync(join(rendered, '0.png'), 'fixture');
+    addPack(root, 'angais-pixel-art-atlas', '1.4m', 'rendered/0.png', 'fixture');
     const entry = { ...owned('art/0.png', hash('fixture')), id: 't1:angais-pixel-art-atlas/sprites/0@1.4m' };
     const cwd = writeGame(entry);
     const lock = { version: 1 as const, family: 'any' as const, pov: 'side' as const, assets: [entry] };
+    await commitInventory(cwd, root);
     expect(await vendoredFailures(cwd, root, lock)).toEqual([]);
+    const errors: string[] = [];
+    const offlineContext = {
+      cwd,
+      assetsRoot: null,
+      blobRoot: null,
+      blocklistFile: null,
+      skillsDir: null,
+      config: { verifySoftwareGl: false, verifyQueue: false },
+      json: false,
+      limit: 20,
+      fields: null,
+      out: () => undefined,
+      err: (line) => errors.push(line),
+      emit: () => undefined,
+    };
+    const offlineCheck = await checkAssets.run(offlineContext, [], { publish: false, skipFiles: true });
+    expect(offlineCheck, errors.join('\n')).toBe(0);
+    errors.length = 0;
+    const missingRoot = await checkAssets.run({ ...offlineContext, assetsRoot: join(cwd, 'unmounted-library') }, [], {
+      publish: false,
+      skipFiles: true,
+    });
+    expect(missingRoot, errors.join('\n')).toBe(0);
 
-    const other = join(root, 'packs/other/1/extracted');
-    mkdirSync(other, { recursive: true });
-    writeFileSync(join(other, 'copy.png'), 'fixture');
+    addPack(root, 'other', '1', 'copy.png', 'fixture');
+    await commitInventory(cwd, root);
     expect(await vendoredFailures(cwd, root, lock)).toContainEqual(
       expect.objectContaining({ message: expect.stringContaining('library asset') }),
     );
@@ -230,6 +279,7 @@ describe('game-owned vendored restrictions', () => {
     const root = tempDir('gm-policy-library-');
     const directory = join(root, 'private/hash-manifests');
     mkdirSync(directory, { recursive: true });
+    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
     writeFileSync(join(directory, 'collection.txt'), `${entry.sha256}  7  item.woff2\n`);
     const result = await build(cwd, root);
     expect(result.code).toBe(1);
@@ -244,9 +294,8 @@ describe('game-owned vendored restrictions', () => {
     if (part === 'primary') writeFileSync(join(cwd, entry.path), 'library-file');
     if (entry.files) writeFileSync(join(cwd, entry.files[0]!.path), 'library-file');
     const root = tempDir('gm-policy-library-');
-    mkdirSync(join(root, 'packs/pack/1'), { recursive: true });
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-    writeFileSync(join(root, 'packs/pack/1/hash-manifest.txt'), `${duplicate}  12  item.txt\n`);
+    addPack(root, 'pack', '1', 'item.txt', 'library-file');
     const result = await build(cwd, root);
     expect(result.code).toBe(1);
     expect(result.err.join('\n')).toContain('library asset');
@@ -317,22 +366,19 @@ describe('game-owned vendored size and source checks', () => {
     expect(result.err.join('\n')).toContain('symbolic link');
   });
 
-  it('refuses a vendored build when the configured library cannot be read', async () => {
-    const cwd = writeGame(owned('art/item.txt', hash('fixture')));
+  it('uses a committed snapshot when the configured library is unavailable', async () => {
+    const cwd = writeGame(owned('art/item.woff2', hash('fixture')));
     const result = await build(cwd, join(tempDir('gm-policy-library-'), 'missing'));
-    expect(result.code).toBe(1);
-    expect(result.err.join('\n')).toContain('asset library');
+    expect(result.code, result.err.join('\n')).toBe(0);
   });
 
   it('builds game-owned bytes from the repo and refuses a matching library file', async () => {
     const entry = owned('art/item.woff2', hash('fixture'));
     const cwd = writeGame(entry);
     const root = tempDir('gm-policy-library-');
-    const directory = join(root, 'packs/pack/1');
-    mkdirSync(directory, { recursive: true });
-    const manifest = join(directory, 'hash-manifest.txt');
     writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-    writeFileSync(manifest, `${entry.sha256}  7  item.woff2\n`);
+    addPack(root, 'pack', '1', 'item.woff2', 'fixture');
+    const manifest = join(root, 'packs/pack/1/hash-manifest.txt');
     const duplicate = await build(cwd, root);
     expect(duplicate.code).toBe(1);
     expect(duplicate.err.join('\n')).toContain('matches a library asset');
@@ -345,7 +391,8 @@ describe('game-owned vendored size and source checks', () => {
     );
     expect((await build(cwd, root)).err).toHaveLength(1);
 
-    writeFileSync(manifest, `${hash('other')}  5  other.woff2\n`);
+    writeFileSync(manifest, `${hash('other')}  5  item.woff2\n`);
+    writeFileSync(join(root, 'packs/pack/1/extracted/item.woff2'), 'other');
     const built = await build(cwd, root);
     expect(built.code).toBe(0);
     expect(readFileSync(join(cwd, 'public/a', `${entry.sha256}.woff2`), 'utf8')).toBe('fixture');

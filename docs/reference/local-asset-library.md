@@ -108,10 +108,13 @@ returns no source file or preview path; rendering comes from the game's chosen v
 
 ## Hash blocklist and preview blobs
 
-Vendored game files are compared with the host library before a build or repository boundary check. The catalogue must
-cover every pack and inspiration collection; pack versions need complete extracted files and accurate inventory counts,
-and inspiration collections need their hash manifests. The commit service reads the same library through
-`OGM_ASSETS_ROOT` in `ogm-commit.env`. Missing or incomplete evidence causes a refusal.
+Run `gm assets inventory` in the game on the host and commit the resulting `assets.inventory.json`. Its checksum makes
+changes visible, and builds without a library use the committed inventory to check vendored files and source rights.
+When the library is available, checks compare the inventory against it; a mismatch requires a refreshed, committed
+inventory. Publishing always verifies against the full host library, which the commit service reads through
+`OGM_ASSETS_ROOT` in `ogm-commit.env`. The catalogue must cover every pack and inspiration collection, with complete
+extractions and manifests. Missing, incomplete, or mismatched evidence causes a refusal. Inventory metadata can be up
+to 80 MiB; the 25 MiB limit for each vendored game asset is unchanged.
 
 `gm packs blocklist` hashes every file of each collection whose resolved `redistribution` is `none`: `packs/<id>/<version>/{originals,extracted}` (or all of `inspiration/<id>/`), every preview its cards reference, `derived/<id>/`, and the lines of its `collection_info.hash_manifest` (re-prefixed `manifest/<id>/`). It writes one sorted `sha256  bytes  path` line per file to `$OGM_BLOCKLIST_FILE`, else `private/blocklist/redistribution-none.txt`, with paths relative to `assets-local/`. The commit service refuses any file whose sha256 is listed. Re-runs only hash files whose size or mtime changed (`private/blocklist/cache.json`); `--no-cache` rehashes everything. Rights come from a fresh read of the cards, and an unreadable collection card makes the command exit 1.
 

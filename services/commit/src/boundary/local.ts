@@ -75,7 +75,7 @@ export async function checkLocalBoundary(options: {
       blocklist,
       profileNames: options.profileNames,
     });
-    const verdict = evaluateBoundary(await withVerifiedSources(input, options.assetsRoot));
+    const verdict = evaluateBoundary(await withVerifiedSources(input, options.assetsRoot, { requireHost: true }));
     return { verdict, blocklistUnavailable: blocklist === null };
   } catch (error) {
     // Malformed committed locks are deterministic release refusals, not transient host failures.

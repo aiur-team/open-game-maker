@@ -322,6 +322,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'internal app preview origins (space-separated) that may sign in (optional)',
   },
   { name: 'OGM_ASSETS_ROOT', unit: 'shared', kind: 'path', doc: 'assets-local library root for gm and intake' },
+  { name: 'OGM_PUBLISH_STAGED_ASSETS', unit: 'gm', kind: 'path', doc: 'partial asset root for a publish build' },
   {
     name: 'OGM_FORK_ASSET_HISTORY_DIR',
     unit: 'gm',

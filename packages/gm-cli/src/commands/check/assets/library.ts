@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { stat } from 'node:fs/promises';
 
 import { buildPackIndex, cardById, packOf, resolve as resolveCard, type ResolvedCard } from '@ogm/asset-cards';
 import { collectionParts } from '@ogm/asset-cards/lock-entry';
@@ -10,14 +11,26 @@ export function isLibrarySource(id: string): boolean {
   return /^t[12]:/.test(id);
 }
 
+export async function unavailableLibrary(root: string | null): Promise<boolean> {
+  if (!root) return true;
+  try {
+    await stat(root);
+    return false;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
+    throw error;
+  }
+}
+
 export async function readAssetLibrary(
   ctx: GmContext,
   directIds: string[],
   sourceIds: ReadonlySet<string>,
   checkingExport: boolean,
+  needsLibraryFiles: boolean,
 ) {
   const hasLibraryEntries = directIds.some((id) => !id.startsWith('t3:'));
-  const assetsRoot = hasLibraryEntries && !checkingExport ? requireAssetsRoot(ctx) : ctx.assetsRoot;
+  const assetsRoot = needsLibraryFiles && !checkingExport ? requireAssetsRoot(ctx) : ctx.assetsRoot;
   /* Only the relevant packs: the library-wide index can be stale and rebuilding it waits on a host lock (#2102). */
   const packIds = new Set([...directIds, ...sourceIds].map((id) => packOf(id) ?? ''));
   let unreadableLibrary = false;

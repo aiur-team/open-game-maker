@@ -1,5 +1,7 @@
 import { posix } from 'node:path';
 
+import { LIBRARY_INVENTORY_FILE, MAX_LIBRARY_INVENTORY_BYTES } from '@ogm/asset-cards';
+
 import { gameRelative } from '../game-relative.js';
 import type { LockTransitionInput } from '../pinned-files.js';
 import type { BoundaryReason, BoundaryRule } from '../types.js';
@@ -57,7 +59,11 @@ export const sizeRule: BoundaryRule = (input) => {
       counted.add(relative);
       vendoredBytes += file.bytes;
     }
-    if (file.bytes > MAX_FILE_BYTES) reasons.push(reason(file.path, 'file is larger than 25 MiB'));
+    const inventory = relative === LIBRARY_INVENTORY_FILE && !vendoredPaths.has(relative);
+    const limit = inventory ? MAX_LIBRARY_INVENTORY_BYTES : MAX_FILE_BYTES;
+    if (file.bytes > limit) {
+      reasons.push(reason(file.path, `file is larger than ${limit / MIB} MiB`));
+    }
     const extension = posix.extname(file.path).slice(1).toLocaleLowerCase();
     if (file.binary && !BINARY_EXTENSIONS.has(extension)) {
       reasons.push(reason(file.path, 'file type not allowed in a game repository'));

@@ -60,8 +60,8 @@ export class RealBoundaryGate implements BoundaryGate {
     this.#assetsRoot = options.assetsRoot;
   }
 
-  async #evaluate(input: BoundaryInput): Promise<BoundaryVerdict> {
-    return evaluateBoundary(await withVerifiedSources(input, this.#assetsRoot));
+  async #evaluate(input: BoundaryInput, requireHost = false): Promise<BoundaryVerdict> {
+    return evaluateBoundary(await withVerifiedSources(input, this.#assetsRoot, { requireHost }));
   }
 
   async evaluate(input: GateInput): Promise<BoundaryVerdict> {
@@ -138,6 +138,7 @@ export class RealBoundaryGate implements BoundaryGate {
       });
       return this.#evaluate(
         input.kind === 'release' && input.privateInstance === true ? { ...tree, privateInstance: true } : tree,
+        input.kind === 'release',
       );
     } catch (error) {
       if (error instanceof GitHubRateLimitError) throw error;

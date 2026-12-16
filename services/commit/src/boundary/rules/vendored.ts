@@ -91,6 +91,9 @@ export const vendoredRule: BoundaryRule = (input) => {
   }
 
   const reasons: BoundaryReason[] = [];
+  if (input.requireLibraryVerification && input.inventoryFailure) {
+    reasons.push({ code: 'rights', path: 'assets.inventory.json', detail: input.inventoryFailure });
+  }
   for (const file of input.requireLibraryVerification ? libraryCandidates(input) : []) {
     const status = libraryHashStatus(input.libraryVerification, file.sha256, file.id, file.bytes);
     if (status === 'library') {

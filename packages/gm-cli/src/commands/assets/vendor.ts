@@ -4,12 +4,12 @@ import { copyFile, lstat, mkdir, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
-import { verifiedAssetSources } from '@ogm/asset-cards';
-import { derivativeFailures, derivativeSourceIds } from '@ogm/game-repo-template';
+import { inventoryMatches, inventorySources } from '@ogm/asset-cards';
+import { derivativeFailures } from '@ogm/game-repo-template';
 
+import { checkedGameInventory } from '../../asset-inventory.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { resolveContainedPath } from '../../context.js';
-import { libraryMatches } from '../../library-hashes.js';
 import { readLock, sha256File, writeLock } from '../../lock.js';
 import {
   entrySource,
@@ -246,12 +246,8 @@ export const command: GmCommand = {
     if ([...wanted].some((hash) => forbidden.has(hash))) {
       throw new UsageError('library asset or restricted blob bytes cannot be vendored', 'gm assets use <id>');
     }
-    if (!ctx.assetsRoot && wanted.size > 0) {
-      throw new UsageError('asset library catalogue is required for vendored files', 'gm assets vendor <id>');
-    }
-    if (ctx.assetsRoot && wanted.size > 0) {
+    if (wanted.size > 0) {
       try {
-        const sizes = new Set<number>();
         const snapshot = new Map<string, number>();
         for (const entry of lock.assets.filter(
           (asset) => entrySource(asset) === 'vendored' || ids.includes(asset.id),
@@ -270,7 +266,6 @@ export const command: GmCommand = {
             if (size > 25 * 1024 * 1024) {
               throw new UsageError(`${file.path} exceeds 25 MiB`, `gm assets why ${entry.id}`);
             }
-            sizes.add(size);
             const path = entrySource(entry) === 'vendored' ? file.path : vendorPath(entry, file.path);
             if (path !== null) snapshot.set(path, size);
           }
@@ -278,16 +273,20 @@ export const command: GmCommand = {
         if ([...snapshot.values()].reduce((sum, size) => sum + size, 0) > 64 * 1024 * 1024) {
           throw new UsageError('vendored game assets exceed 64 MiB in total', 'gm assets vendor <id>');
         }
-        const sources = await verifiedAssetSources(ctx.assetsRoot, lock.assets.flatMap(derivativeSourceIds));
+        const { inventory } = await checkedGameInventory(ctx.cwd, ctx.assetsRoot);
+        const sources = inventorySources(inventory);
         const proposed = lock.assets.map((entry) =>
           ids.includes(entry.id) ? { ...entry, source: 'vendored' as const } : entry,
         );
         const failure = derivativeFailures(proposed, [], sources)[0];
         if (failure) throw new UsageError(failure.detail, `gm assets why ${failure.entry.id}`);
-        for (const hash of await libraryMatches(ctx.assetsRoot, wanted, sizes, lock.assets)) forbidden.add(hash);
+        for (const hash of inventoryMatches(inventory, wanted, lock.assets)) forbidden.add(hash);
       } catch (error) {
         if (error instanceof UsageError) throw error;
-        throw new UsageError('could not read the configured asset library catalogue', 'gm assets vendor <id>');
+        throw new UsageError(
+          error instanceof Error ? error.message : 'asset inventory unavailable',
+          'gm assets inventory',
+        );
       }
     }
     if ([...wanted].some((hash) => forbidden.has(hash))) {

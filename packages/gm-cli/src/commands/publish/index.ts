@@ -246,6 +246,7 @@ export const command: GmCommand = {
     // The build never sees the token; a fetch that wants credentials fails instead of prompting.
     const childEnv: Record<string, string | undefined> = { ...ctx.env, GIT_TERMINAL_PROMPT: '0' };
     delete childEnv.OGM_INTERNAL_TOKEN;
+    delete childEnv.OGM_PUBLISH_STAGED_ASSETS;
     const sandbox = { profile: '', workspace: '', launcher: '', path: '' };
     const hostCommand = (cmd: string, extraEnv: Record<string, string>) => {
       const env = { ...childEnv, ...extraEnv };
@@ -563,24 +564,26 @@ export const command: GmCommand = {
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
       let rightsSnapshot: string;
       try {
+        // Pin policy inputs before checking them and before running the game build.
+        rightsSnapshot = mkdtempSync(join(scratch, 'asset-manifests-'));
+        stagePublishMetadata(game, rightsSnapshot, publishAssetManifests, standalone);
         await stagePublishAssets(
           game,
           stagedAssets,
           assetsRoot ?? null,
           standalone ? null : (blobRoot ?? null),
           privateDelivery ? 'private' : facts.repoVisibility,
-          standalone ? undefined : await legacyBlobGrants(game),
+          standalone ? undefined : await legacyBlobGrants(rightsSnapshot),
           publishIndexCache,
+          rightsSnapshot,
         );
-        // Pin the checked manifests outside the build sandbox for release and card delivery.
-        rightsSnapshot = mkdtempSync(join(scratch, 'asset-manifests-'));
-        stagePublishMetadata(game, rightsSnapshot, publishAssetManifests, standalone);
         checks.push({ name: 'asset rights and files', result: 'passed' });
       } catch (error) {
         await failCheck('asset rights and files');
         throw new CommandError(stagingError(error));
       }
       buildEnv.OGM_ASSETS_ROOT = stagedAssets;
+      buildEnv.OGM_PUBLISH_STAGED_ASSETS = stagedAssets;
       buildEnv.OGM_BLOB_ROOT = join(stagedAssets, 'blob-store');
       buildEnv.GM_ASSET_CACHE_DIR = mkdtempSync(join(work, '.gm-assets-cache-'));
       /*

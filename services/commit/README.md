@@ -107,8 +107,9 @@ install -m 600 services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-
 | `OGM_GITHUB_WEBHOOK_SECRET` | optional, see Events |
 | `OGM_BUILDER_BOT_LOGIN` | same as `api.env`; invited to the instance repository with push |
 
-Existing installations must add `OGM_ASSETS_ROOT` to `ogm-commit.env` and restart the unit before checking
-vendored assets. It must point to the complete host library; missing or incomplete inventory causes a refusal.
+Existing installations must add `OGM_ASSETS_ROOT` to `ogm-commit.env` and restart the unit before publishing games
+with vendored assets. It must point to the complete host library. Each game commits an `assets.inventory.json` generated
+with `gm assets inventory`; publication refuses a missing, incomplete, or mismatched inventory.
 
 ### Shared tokens
 
