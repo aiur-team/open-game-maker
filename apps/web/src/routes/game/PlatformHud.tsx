@@ -13,7 +13,7 @@ import { Icon } from '../../components/Icon';
 import { GlassMenuItem } from '../../components/glass';
 import { useOptionalGameMenu } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
-import { SaveSlotsSheet } from './SaveSlotsSheet';
+import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
 import { SnapshotShareRow } from './SnapshotShareRow';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
@@ -72,6 +72,7 @@ type PlatformHudProps = {
   /** The one older schema the build still migrates; absent when it cannot migrate. */
   migratesFrom?: number;
   saveApi?: PlatformSaveApi;
+  saveRecovery?: PlatformSaveRecovery;
   toast?: (message: string) => void;
   creditsApi?: (gameId: string, buildId: string) => Promise<CreditsDocument>;
   onLeave?(): void;
@@ -128,6 +129,7 @@ export function PlatformHud({
   saveSchema,
   migratesFrom,
   saveApi,
+  saveRecovery,
   toast = pushToast,
   creditsApi = getCredits,
   onLeave,
@@ -186,13 +188,7 @@ export function PlatformHud({
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
 
-  const {
-    slots,
-    historyThumbnails,
-    busy: saveBusy,
-    load,
-    save,
-  } = usePlatformSaves({
+  const saveModel = usePlatformSaves({
     frame,
     gameId,
     saves,
@@ -206,8 +202,15 @@ export function PlatformHud({
     historySlot: visible && page === 'saves' ? detailSlot : undefined,
     saveContext,
     saveApi,
+    restartForSave: saveRecovery?.restart,
     toast,
   });
+  const { busy: saveBusy } = saveModel;
+  const recovery =
+    saves && saveRecovery && saveApi?.recovery
+      ? { api: saveApi.recovery, accountLabel: saveRecovery.accountLabel }
+      : undefined;
+  const savesShown = recovery !== undefined || (manualSaveSlots && saveModel.slots !== undefined);
 
   useEffect(() => {
     const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast));
@@ -260,11 +263,11 @@ export function PlatformHud({
   }, [page, visible]);
 
   useEffect(() => {
-    if (!visible || (page === 'saves' && slots === undefined)) {
+    if (!visible || (page === 'saves' && !savesShown)) {
       setPage(visible ? 'more' : 'pause');
       setDetailSlot(undefined);
     }
-  }, [page, slots, visible]);
+  }, [page, savesShown, visible]);
 
   /* Requested ids in the game's order; ids the manifest does not declare are dropped. */
   const runOptionList = runOptions
@@ -356,7 +359,7 @@ export function PlatformHud({
       title: 'Saves',
       icon: 'publish',
       color: 'var(--green-b)',
-      shown: manualSaveSlots && slots !== undefined,
+      shown: savesShown,
     },
     {
       page: 'download',
@@ -472,28 +475,20 @@ export function PlatformHud({
           captureReplay={captureBugReplay}
           onBack={back}
         />
-      ) : visible && page === 'saves' && slots !== undefined ? (
-        <SaveSlotsSheet
-          slots={slots}
-          historyThumbnails={historyThumbnails}
+      ) : visible && page === 'saves' && savesShown ? (
+        <PlatformSavePanel
+          model={saveModel}
+          recovery={recovery}
+          gameTitle={gameTitle}
           detailSlot={detailSlot}
           busy={saveBusy || checkpointing}
           loadDisabled={manualLoadDisabled}
           saveDisabled={saveWritesDisabled || !frame.captureSave}
           manualAutoSave={manualAutoSave}
           onOpenSlot={setDetailSlot}
-          onLoad={(id, revision) => {
-            void load(id, revision).then((loaded) => {
-              if (loaded) onResume();
-            });
-          }}
-          onSave={save}
-          onBack={() => setDetailSlot(undefined)}
-          onEscape={() => setPage('more')}
-          onClose={() => {
-            setDetailSlot(undefined);
-            setPage('pause');
-          }}
+          onBack={back}
+          onClose={() => setPage('pause')}
+          onResume={onResume}
         />
       ) : visible && page === 'download' ? (
         <div
