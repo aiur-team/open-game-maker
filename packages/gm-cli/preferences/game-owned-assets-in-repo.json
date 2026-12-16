@@ -9,7 +9,7 @@
   "owner_ticket": 3102,
   "check": {
     "kind": "review-only",
-    "reason": "Until #3103 lets the boundary and template accept vendored game-owned entries, review that small generated or upstream assets are allowed in game repos and that library pack assets are still only referenced."
+    "reason": "Review that vendored generated or upstream assets are game-owned and permitted, and that library pack assets are only referenced."
   },
   "status": "active"
 }

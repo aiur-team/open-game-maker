@@ -107,22 +107,25 @@ describe('known library copies', () => {
     expect(existsSync(join(cwd, 'assets'))).toBe(false);
   });
 
-  it('suggests references for missing library copies while retaining the atlas restore route', async () => {
+  it('suggests references for missing library copies without recommending Atlas copies', async () => {
     const cwd = tempDir();
     expect((await useOrc(cwd, preparedLibrary())).code).toBe(0);
     const lock = JSON.parse(readFileSync(join(cwd, 'assets.lock.json'), 'utf8')) as AssetsLock;
     const entry = { ...lock.assets[0]!, path: 'assets/missing.glb', source: 'vendored' as const };
     const where = { cwd, assetsRoot: null, blobRoot: null };
-    expect(await resolveEntry(entry, where)).toMatchObject({ ok: false, fix: `gm assets use ${ORC}` });
+    expect(await resolveEntry(entry, where)).toMatchObject({
+      ok: false,
+      fix: expect.stringContaining(`host reference (gm assets use ${ORC})`),
+    });
 
     const id = 't1:angais-pixel-art-atlas/sprites/0@1.4m';
     expect(await resolveEntry({ ...entry, id }, where)).toMatchObject({
       ok: false,
-      fix: `gm assets use ${id} --vendor`,
+      fix: expect.stringContaining('do not use Pixel Art Atlas rows'),
     });
     expect(await resolveEntry({ ...entry, id: 't3:fixture/art/item' }, where)).toMatchObject({
       ok: false,
-      fix: 'restore assets/missing.glb or update its sha256 in assets.lock.json',
+      fix: 'restore game-owned file assets/missing.glb or update its sha256 in assets.lock.json',
     });
   });
 });

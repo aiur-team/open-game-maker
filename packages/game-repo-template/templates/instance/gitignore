@@ -1,9 +1,4 @@
-node_modules/
-.pnpm-store/
-.gm/
-dist/
-
-# D-ASSETS-REFERENCE: asset bytes stay in the instance asset library.
+# Small game-owned assets may be tracked in a game's assets/ or art/ directory.
 *.aac
 *.flac
 *.gif
@@ -19,6 +14,25 @@ dist/
 *.webm
 *.webp
 !**/assets.lock.json
+!games/*/assets/**
+!games/*/art/**
+
+# Local caches, build output and temporary captures must not be committed.
+node_modules/
+.pnpm-store/
+.gm/
+dist/
+assets-local/
+shots/
+
+# Asset builds and automatic Atlas copies can contain host-library bytes.
+/games/*/public/a/
+/games/*/public/assets/
+/games/*/assets/sprite/angais-pixel-art-atlas/
+# Sprite Forge uses these paths for work-in-progress takes and private references.
+/games/*/art/master/
+/games/*/art/refs/
+/games/*/art/inbox/
 
 # Sheets, stills and clips a pull request links are review evidence, not game assets: commit them under
 # games/<game>/review/<ticket>/ so they outlive the worker's workspace (`gm look evidence`).

@@ -457,7 +457,9 @@ describe('vendored rule', () => {
         {
           code: 'rights',
           path: 'assets/stray.png',
-          detail: expect.stringMatching(/vendored entry with a matching path and sha256$/u),
+          detail: expect.stringMatching(
+            /library pack assets stay on the host.*matching path and sha256.*Try: gm assets register$/u,
+          ),
         },
       ],
     });
@@ -490,15 +492,6 @@ describe('vendored rule', () => {
     const entry = { ...cc0, files: [{ path: 'assets/props/barrel.png', sha256: textureSha }] };
     const files = [png(cc0.path, { sha256: cc0.sha256 }), png('assets/props/barrel.png', { sha256: textureSha })];
     expect(evaluateDiff(input({ files, lockfile: lock([entry]) }))).toEqual({ allowed: true, reasons: [] });
-  });
-
-  it('points a copied library entry back to gm assets use', () => {
-    const library = { ...cc0, id: 't1:kenney-dungeon/barrel@1.0', source: 'library' };
-    expect(
-      evaluateDiff(input({ files: [png(cc0.path, { sha256: cc0.sha256 })], lockfile: lock([library]) })).reasons,
-    ).toEqual([
-      expect.objectContaining({ path: cc0.path, detail: expect.stringContaining(`Try: gm assets use ${library.id}`) }),
-    ]);
   });
 
   it('refuses a locked file whose rights do not allow redistribution, even marked vendored', () => {

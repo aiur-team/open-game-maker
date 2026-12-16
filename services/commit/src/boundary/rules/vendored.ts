@@ -1,4 +1,4 @@
-import { isLibraryVendor } from '@ogm/asset-cards/lookup';
+import { isAtlasSpriteId, isLibraryVendor } from '@ogm/asset-cards/lookup';
 import { libraryHashStatus } from '@ogm/asset-cards';
 import type { LockEntry } from '@ogm/contracts';
 
@@ -9,7 +9,8 @@ import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
 /** Binaries above this size anywhere in the repo are treated as asset bytes (D-ASSETS-REFERENCE). */
 export const MAX_UNVENDORED_BINARY_BYTES = 32 * 1024;
 
-const RULE = 'game-owned assets need a vendored entry with a matching path and sha256';
+const RULE =
+  'library pack assets stay on the host; game-owned assets need a vendored entry with a matching path and sha256';
 
 function isAssetBytes(file: BoundaryFile, path: string): boolean {
   if (file.status === 'removed') return false;
@@ -49,7 +50,9 @@ function refusal(file: BoundaryFile, entries: LockEntry[]): BoundaryReason {
     return reason(
       isVendored(free)
         ? `${free.id} does not lock this path; add the file to assets.lock.json`
-        : `${free.id} is a library asset; remove the copy and reference it. Try: gm assets use ${free.id}`,
+        : isAtlasSpriteId(free.id)
+          ? `${free.id} is a library asset; ${RULE}. Remove the copy and choose another asset`
+          : `${free.id} is a library asset; ${RULE}. Remove the copy and reference it. Try: gm assets use ${free.id}`,
     );
   }
   const [restricted] = entries;
@@ -58,7 +61,7 @@ function refusal(file: BoundaryFile, entries: LockEntry[]): BoundaryReason {
       `${restricted.id}: rights do not allow redistribution in the repo; ${RULE}. Try: remove the file, gm build assets resolves it`,
     );
   }
-  return reason(`asset bytes are not in assets.lock.json; ${RULE}`);
+  return reason(`asset bytes are not in assets.lock.json; ${RULE}. Try: gm assets register`);
 }
 
 /**

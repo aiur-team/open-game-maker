@@ -546,8 +546,8 @@ reason. Removing a declaration without a retirement entry fails the changed-scop
 
 `gm look check --changed` gates the PR on changed stills and targets against `origin/main` (or the supplied base), plus repeatable `--screen` IDs. Other failures are reported as inherited and do not fail the gate. Git-ignored renders cannot be attributed by a diff: the scope selects this ticket's renders, and other renders are reported as inherited. Visual path and game entry-point changes require a current `design/look-scope.json`: after committing visual changes, capturing fresh stills with `gm run --verify-source`, and committing any tracked stills, use `gm look scope add <screen> --still <png>` for each screen and its looked-at stills, then commit the manifest. CI can replay its recorded images, answers and look references. The manifest is reviewable evidence, not a cryptographically authenticated broker signature. `--all` audits everything. `gm look check` gates on the vision look requests (`gm-image-mock`, `request-mock.py --kind look`), which log
 each answer or broker error to `.gm-mock/looks.jsonl` with the git blob id of every image they judged. It judges each
-`tN.png` still committed at HEAD in the game folder (outside `review/`, which holds PR evidence), or, when none is committed (an instance repository ignores
-`*.png`), each `tN.png` rendered there. The newest look on exactly those bytes decides: its answer's last line must be
+`tN.png` still committed at HEAD in the game folder (outside `review/`, which holds PR evidence), or, when none is committed (the instance scaffold ignores
+`shots/`), each `tN.png` rendered there. The newest look on exactly those bytes decides: its answer's last line must be
 `VERDICT: pass`. A `VERDICT: fail`, an answer that does not end in a verdict, no look on those bytes, or no stills at all
 exits 1. A broker error or timeout (for example a 402) is reported as `blocked` and also exits 1; it is never a pass.
 For a failed look, the check prints the answer so its reported differences can guide the next fixes. New look requests
@@ -1106,8 +1106,9 @@ absent fields from the asset or collection card. Explicit blank or invalid manif
 licence must agree with the card. Every accepted entry copies the combined metadata into the lock and regenerates
 `CREDITS.md`; incomplete combined metadata is refused. `gm check assets` rejects older or hand-edited entries that omit
 it. Each entry also names the curated set its pack belongs to (`set`), when it has one.
-Pixel Art Atlas rows are the exception to reference-only use: the selected 16x16 row and nearest-neighbour 2x and 4x
-PNGs are materialized into the game automatically, while the other 1.4 million rows remain in the library arrays.
+Currently Pixel Art Atlas use automatically materializes the selected 16x16 row and nearest-neighbour 2x and 4x
+PNGs into the game, while the other 1.4 million rows remain in the library arrays. This behavior predates the asset
+policy: do not use Pixel Art Atlas rows while the command automatically copies library pack bytes into the game.
 
 `assets.lock.json` is the game's asset list: the build ships only what it lists. `gm check assets`, and so
 `gm build assets` and `gm publish`, fail on an asset id that the game's `src/` or `index.html` names in a string
@@ -1144,7 +1145,8 @@ inventories alongside `assets.lock.json` and applies the same authorization and 
 with the same id are rejected.
 
 Use `gm assets vendor` to materialise an already-locked game-owned asset under `assets/`; the command verifies every pinned hash
-and updates the lock source to `vendored`. Library pack assets stay on the host. Repo files must permit free
+and updates the lock source to `vendored`. [The asset policy](game-assets-in-repo.md) keeps library pack assets on the host;
+neither `gm assets vendor` nor `gm assets use --vendor` may copy them. Repo files must permit free
 redistribution, be at most 25 MiB each and total at most 64 MiB per game. Run `gm assets inventory` on the host to
 write `assets.inventory.json`, then commit it with the game. It records the library inventory and source rights with a
 checksum so an offline build or vendor operation can check for copies and derivative rights. When a host library is

@@ -48,9 +48,11 @@ export function repoPaths(entry: LockEntry, card?: ResolvedCard): string[] {
 
 function fixFor(entry: LockEntry, source: EntrySource): string {
   if (source === 'vendored') {
-    return entry.id.startsWith('t3:')
-      ? `restore ${entry.path} or update its sha256 in assets.lock.json`
-      : `gm assets use ${entry.id}${isAtlasSpriteId(entry.id) ? ' --vendor' : ''}`;
+    if (entry.id.startsWith('t3:'))
+      return `restore game-owned file ${entry.path} or update its sha256 in assets.lock.json`;
+    if (isAtlasSpriteId(entry.id))
+      return 'replace the library-pack entry with a host reference or choose another asset; do not use Pixel Art Atlas rows';
+    return `replace the library-pack entry with a host reference (gm assets use ${entry.id}) or choose another asset`;
   }
   if (source === 'blob') return 'restore the instance blob store (OGM_BLOB_ROOT) from its backup';
   const { tier, slug } = collectionParts(entry.id);

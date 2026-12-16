@@ -221,7 +221,7 @@ async function applyPlans(cwd: string, lock: AssetsLock, plans: VendorPlan[]): P
 
 export const command: GmCommand = {
   name: 'assets vendor',
-  summary: 'copy redistributable game-owned assets into this game repo',
+  summary: 'copy redistributable game-owned assets; library packs must stay on the host',
   usage: '<id...>',
   example: 'assets vendor t3:coin-hop/model/door',
   flags: {},
