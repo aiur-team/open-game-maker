@@ -9,7 +9,7 @@
   "owner_ticket": 3177,
   "check": {
     "kind": "review-only",
-    "reason": "Publish tests cover both audiences. Verify the deployed host selects private and a listed release with private assets succeeds behind game grants."
+    "reason": "Verify host configuration."
   },
   "status": "active",
   "compatible_with": ["owned-assets-private-use", "private-app-preview"]
