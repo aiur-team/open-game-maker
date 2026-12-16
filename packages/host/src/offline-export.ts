@@ -51,7 +51,7 @@ export function mountOfflineExport(
       const header =
         `<meta http-equiv="Content-Security-Policy" content="${offlineCsp(nonce, "frame-src 'none'")}; base-uri ${OFFLINE_CONTENT_ORIGIN}">` +
         `<base href="${OFFLINE_CONTENT_ORIGIN}/">` +
-        `<script nonce="${nonce}">window[${serialize(OFFLINE_EXPORT_KEY)}]=${serialize(identity)};window.__gmOfflineFiles=${serialize(page.files)};</script>` +
+        `<script nonce="${nonce}">window[${serialize(OFFLINE_EXPORT_KEY)}]=${serialize(identity)};window.__gmOfflineFiles=${serialize(page.files)};window.addEventListener('pointerdown',e=>{if(['touch','mouse','pen'].includes(e.pointerType))window.parent.postMessage({type:e.pointerType==='touch'?'ogm.frame.touch.v1':'ogm.frame.other.v1'},'*')},{capture:true,passive:true});window.addEventListener('keydown',e=>{if(!e.repeat)window.parent.postMessage({type:'ogm.frame.other.v1'},'*')},true);window.__ogmTouchObserverV1=true;</script>` +
         `<script nonce="${nonce}">${page.frameScript}</script>`;
       return page.html
         .replace(/<head\b[^>]*>/iu, (tag) => tag + header)

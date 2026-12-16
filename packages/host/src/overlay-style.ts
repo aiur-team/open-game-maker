@@ -49,6 +49,10 @@ export function styleHostButton(button: HTMLButtonElement, label: string, surfac
   });
 }
 
+export function applyLayout(controls: HTMLElement[], layout: string): void {
+  for (const control of controls) control.style.visibility = layout === 'menu' ? 'hidden' : '';
+}
+
 export const LANDSCAPE_CSS = `
 [data-ogm-mid-controls] {
   --ogm-mid-ceiling: calc(100% - ${MID_SIZE + MID_TOP_CLEARANCE}px - env(safe-area-inset-top, 0px));
