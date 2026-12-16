@@ -12,7 +12,7 @@
 <x-dc>
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
-<style>body{margin:0}</style>
+<style>body{margin:0}.ab-pack-thumb.stack img:first-of-type{left:1px;bottom:1px}.ab-pack-thumb.stack img:nth-of-type(2){right:1px;top:1px}</style>
 </helmet>
 <div class="g cat ab rim {{rootCls}}" style="font-family:var(--body);color:var(--ink)">
 <sc-if value="{{hasGame}}" hint-placeholder-val="{{ true }}">
@@ -455,9 +455,12 @@ class Component extends DCLogic {
     const sh = s.sheet ? d.assets[s.sheet] : null;
     const dl = s.sheet ? (s.dl[s.sheet] || d.dislikes[s.sheet] || {}) : {};
     /* sub-filter: the packs under this level (scope applied, pack filter not) */
-    const scoped = this.assetsUnder(n).filter((id) => !p.game || s.scope === 'all' || this.status(id) === 'ok');
+    const viewIds = fnode === n && facet.kind === 'view' && fval
+      ? kids.filter((k) => !k.view || k.view === fval).flatMap((k) => this.assetsUnder(k))
+      : this.assetsUnder(n);
+    const scoped = viewIds.filter((id) => !p.game || s.scope === 'all' || this.status(id) === 'ok');
     const packNames = Array.from(new Set(scoped.map((id) => d.assets[id].pack).concat(Object.keys(s.packs), s.filter ? Object.keys(s.draftPacks) : [])));
-    const packImages = {}, scopedPackImages = {}, packNameSet = new Set(packNames);
+    const packImages = {}, scopedPackImages = {}, packNameSet = new Set(packNames), scopedSet = new Set(scoped);
     const addPackImage = (groups, asset) => {
       const images = groups[asset.pack] || (groups[asset.pack] = []);
       if (images.some((image) => image.id === asset.id)) return;
@@ -468,7 +471,7 @@ class Component extends DCLogic {
       const asset = d.assets[id];
       if (asset.img && !asset.example && packNameSet.has(asset.pack)) {
         addPackImage(packImages, asset);
-        if (!p.game || s.scope === 'all' || this.status(id) === 'ok') addPackImage(scopedPackImages, asset);
+        if (scopedSet.has(id)) addPackImage(scopedPackImages, asset);
       }
     }
     const packImageRef = (image) => {

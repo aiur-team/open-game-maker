@@ -73,9 +73,9 @@ it('stacks item previews for multi-item packs on phone and desktop', () => {
   extra.dispatchEvent(new Event('load'));
   expect(extra.hidden).toBe(false);
   const crossCategory = button(sheet(phone), 'SSI Fantasy Tileset Isometric');
+  expect(crossCategory.querySelector('.cnt').textContent).toBe('1');
   expect(Array.from(crossCategory.querySelectorAll('.ab-pack-thumb img'), (image) => image.getAttribute('src'))).toEqual([
     expect.stringContaining('5e13d91aba568994ed4a0c4657ed2c51'),
-    expect.stringContaining('119c33ececd311531eabf0650a0cc0f8'),
   ]);
   expect(button(sheet(phone), 'SSI 2D Character Knight').querySelectorAll('.ab-pack-thumb img')).toHaveLength(1);
   pack.click();
@@ -86,10 +86,22 @@ it('stacks item previews for multi-item packs on phone and desktop', () => {
   button(desktop, 'All assets').click();
   expect(button(desktop.querySelector('.ab-rail'), 'SSI 2D Character Pack 2').querySelectorAll('.ab-pack-thumb img'))
     .toHaveLength(2);
+  const desktopSingle = button(desktop.querySelector('.ab-rail'), 'SSI Fantasy Tileset Isometric');
+  expect(desktopSingle.querySelector('.cnt').textContent).toBe('1');
+  expect(desktopSingle.querySelectorAll('.ab-pack-thumb img')).toHaveLength(1);
 
   const monsters = preview('AssetBrowser.dc.html', { start: 'visual/pixel/ssi/monsters' });
   button(monsters, 'Filter by pack').click();
   expect(button(sheet(monsters), 'SSI 2D HD Undead Pack 1').querySelectorAll('.ab-pack-thumb img')).toHaveLength(2);
+
+  const environment = preview('AssetBrowser.dc.html', { start: 'visual/pixel/ssi/environment' });
+  button(environment, 'Filter by pack').click();
+  const tileset = button(sheet(environment), 'SSI Fantasy Tileset Isometric');
+  expect(tileset.querySelector('.cnt').textContent).toBe('4');
+  expect(Array.from(tileset.querySelectorAll('.ab-pack-thumb img'), (image) => image.getAttribute('src'))).toEqual([
+    expect.stringContaining('6ecd3200932a089ccb766a8b2d96b8c6'),
+    expect.stringContaining('e833cb2d827d05e87d9067df668e0afe'),
+  ]);
 
   const audio = preview('AssetBrowser.dc.html', { start: 'audio/music/chip/abschip' });
   button(audio, 'Filter by pack').click();
@@ -127,13 +139,16 @@ it('keeps a selected pack image after its assets leave scope and uses a placehol
 
 it('counts only results visible under the active view facet', () => {
   const root = preview('AssetBrowser.dc.html', { start: 'visual/pixel' });
-  button(root, 'Top-down').click();
   button(root, 'Filter by pack').click();
   button(sheet(root), 'SSI 2D Character Pack 2').click();
   button(sheet(root), 'Apply filters').click();
+  button(root, 'Top-down').click();
   expect(root.querySelectorAll('.ab-cat')).toHaveLength(0);
   expect(root.textContent).toContain('0 assets');
   expect(root.textContent).toContain('No assets match these packs');
+  button(root, 'Filter by pack, 1 on').click();
+  expect(button(sheet(root), 'SSI 2D Character Pack 2').querySelector('.cnt').textContent).toBe('0');
+  expect(button(sheet(root), 'Kenney Tiny Dungeon').querySelector('.cnt').textContent).toBe('7');
 });
 
 it('applies, cancels, and resets pack filters without losing the breadcrumb', () => {

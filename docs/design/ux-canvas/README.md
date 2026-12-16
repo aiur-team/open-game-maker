@@ -26,9 +26,10 @@ stills, `executor/shell-local`), never reused from older captures in `assets-loc
 `project/ABCatalogueFilters.dc.html` contains the phone card family, deep breadcrumb, filter sheet and its selected,
 applied, reopened and empty states, plus the allowlist and desktop rail. Its pack counts and assets are the shared
 browser's illustrative fixtures, not a check of the real library. The open sheet shows up to two existing catalogue
-item images for a full pack and one for a single item. The selected sheet keeps its single previews as approved in
-round 2; the revised open sheet awaits another look. Counts reflect matches in the current category, while previews
-can include other items from the same pack. Pack previews use existing catalogue item images;
+item images from the current view when a pack has at least two matches, and one image for a single match. The selected
+sheet keeps its single previews as approved in round 2; the revised open sheet awaits another look. Counts and stacked
+previews reflect the current category, view and allowed-assets scope. A selected pack with no current matches keeps a
+single preview from elsewhere in that pack. Pack previews use existing catalogue item images;
 the fictional Example adventurers and Example monsters packs have no pack images and use the placeholder. The
 pre-opened sheet panels are static reference states; use the unfiltered panel to try the interaction. The board is
 registered in `canvas.json`, but the sheet remains a proposal awaiting Kevin's look; the existing `design:approved`
