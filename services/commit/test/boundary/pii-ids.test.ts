@@ -31,6 +31,7 @@ describe('email detection in asset paths', () => {
     'preview@22f4a9c7bd192fec4eff27eef7870701.mp4',
     'preview@capture.webm',
     'preview@capture.png',
+    'sfx@session.mp3',
   ])('allows media filename %s in paths and references', (filename) => {
     expect(pathRule(boundaryInput('', `docs/${filename}`))).toEqual([]);
     expect(reasons(`Open [the capture](assets-local/review/${filename}).`)).toEqual([]);
