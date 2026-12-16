@@ -255,7 +255,6 @@ export function createExternalStorage(config: ExternalStorageConfig) {
   }
 
   const requireWithinLimit = storageQuota(byteLimit, entryLimit);
-
   return {
     localStorage: local?.storage,
     indexedDB: indexed?.factory,
