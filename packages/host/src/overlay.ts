@@ -21,7 +21,15 @@ export { actionIcon, actionLabel };
 type TouchMode = RigInputMapping['touch'];
 
 /* The overlay's one look: a dark glass disc, a light rim, and dark ink on the light nub or a count badge. */
-const { SURFACE, RIM, INK } = style;
+const SURFACE = 'rgba(0, 0, 0, 0.35)';
+const RIM = 'rgba(255, 255, 255, 0.6)';
+const INK = 'rgba(0, 0, 0, 0.7)';
+
+function createHostButton(document: Document, label: string): HTMLButtonElement {
+  const button = document.createElement('button');
+  style.styleHostButton(button, label, SURFACE, RIM);
+  return button;
+}
 
 export interface TouchOverlayOptions {
   layer: HTMLElement;
@@ -74,12 +82,8 @@ export class TouchOverlay {
     this.hostDocument = options.document ?? document;
     this.coarsePointer =
       options.coarsePointer ?? (() => this.hostWindow.matchMedia?.('(pointer: coarse)').matches ?? false);
-    this.modality = new OverlayModality(
-      this.now,
-      this.coarsePointer,
-      () => this.deactivate(true),
-      () => this.refreshVisibility(),
-    );
+    const refresh = () => this.refreshVisibility();
+    this.modality = new OverlayModality(this.now, this.coarsePointer, () => this.deactivate(true), refresh);
     if (!this.hostDocument.getElementById('ogm-touch-landscape-style')) {
       const styleElement = this.hostDocument.createElement('style');
       styleElement.id = 'ogm-touch-landscape-style';
@@ -123,7 +127,7 @@ export class TouchOverlay {
     /* Whether the stick floats depends on `menu`, so entering or leaving it re-renders even without declared sets. */
     if (this.inputs.controls || this.inputs.touchGroups || menuChanged) this.render();
     else {
-      this.applyLayout();
+      style.applyLayout(this.outsideMenu, this.layout);
       this.refreshVisibility();
     }
   }
@@ -331,7 +335,7 @@ export class TouchOverlay {
       if (!selected && !style.MENU_BUTTONS.includes(index)) this.outsideMenu.push(button);
       layer.append(button);
     });
-    this.applyLayout();
+    style.applyLayout(this.outsideMenu, this.layout);
     this.refreshVisibility();
     this.observeRaisedRow(raisedRow, clusterMid);
   }
@@ -369,7 +373,7 @@ export class TouchOverlay {
       coarse: this.coarsePointer,
       surface: SURFACE,
       rim: RIM,
-      createButton: (label) => style.createHostButton(this.hostDocument, label),
+      createButton: (label) => createHostButton(this.hostDocument, label),
       track: (button, action, label, onDisabled) => this.trackButtonState(button, action, label, onDisabled),
     });
     this.pointer.setSide(this.touchSide);
@@ -689,7 +693,7 @@ export class TouchOverlay {
     declaration?: NonNullable<GameManifest['inputs']['controls']>[string]['buttons'][number],
   ): HTMLButtonElement {
     const label = declaration?.label ?? actionLabel(action);
-    const button = style.createHostButton(this.hostDocument, label);
+    const button = createHostButton(this.hostDocument, label);
     button.dataset.action = action;
     if (declaration) {
       button.dataset.behavior = declaration.behavior;
@@ -873,10 +877,6 @@ export class TouchOverlay {
 
   private shown(control: HTMLElement): boolean {
     return this.options.layer.contains(control) && !this.options.layer.hidden && control.style.visibility !== 'hidden';
-  }
-
-  private applyLayout(): void {
-    for (const control of this.outsideMenu) control.style.visibility = this.layout === 'menu' ? 'hidden' : '';
   }
 
   private refreshVisibility(): void {

@@ -5,9 +5,6 @@ export const STICK_SIZE = 100;
 export const STICK_TRAVEL = STICK_SIZE / 2;
 export const STICK_NUB_SIZE = 44;
 export const MID_SIZE = 56;
-export const SURFACE = 'rgba(0, 0, 0, 0.35)';
-export const RIM = 'rgba(255, 255, 255, 0.6)';
-export const INK = 'rgba(0, 0, 0, 0.7)';
 /* The nub can travel past the ring. Leave room for it and a gap above a touch at the top of the zone. */
 export const MID_STICK_CLEARANCE = STICK_TRAVEL + STICK_NUB_SIZE / 2 + 12;
 /* The shell puts its 50px Back and Menu orbs 12px below the safe top. Keep a 12px gap below those. */
@@ -36,8 +33,7 @@ export function observeClusterClear(
   return observer;
 }
 
-export function createHostButton(document: Document, label: string): HTMLButtonElement {
-  const button = document.createElement('button');
+export function styleHostButton(button: HTMLButtonElement, label: string, surface: string, rim: string): void {
   button.type = 'button';
   button.setAttribute('aria-label', label);
   Object.assign(button.style, {
@@ -46,12 +42,15 @@ export function createHostButton(document: Document, label: string): HTMLButtonE
     padding: '0',
     color: 'white',
     borderRadius: '50%',
-    background: SURFACE,
-    border: `1px solid ${RIM}`,
+    background: surface,
+    border: `1px solid ${rim}`,
     pointerEvents: 'auto',
     touchAction: 'none',
   });
-  return button;
+}
+
+export function applyLayout(controls: HTMLElement[], layout: string): void {
+  for (const control of controls) control.style.visibility = layout === 'menu' ? 'hidden' : '';
 }
 
 export const LANDSCAPE_CSS = `
