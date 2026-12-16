@@ -54,6 +54,7 @@ export function TaskReviewRow({
   return (
     <div
       className="studio-review-row"
+      data-decision-pending={!shared.readOnlyReviewGames.includes(gameId) ? '' : undefined}
       data-task-row-key={card.key}
       data-stack={position}
       data-swipe={swiping || undefined}

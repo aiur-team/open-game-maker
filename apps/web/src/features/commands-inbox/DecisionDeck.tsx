@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import type { CreatorCommand } from '@ogm/contracts';
 
-import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassDialog, GlassOrb, GlassStatus } from '../../components/glass';
 import { CommandOptions } from './CommandOptions';
 import { answerCommand } from './commands';
 import { withoutLinks } from './review';
@@ -12,25 +12,28 @@ import '../build-chat/conversation-modal.css';
 import './commands-inbox.css';
 import './decision-deck.css';
 import { Icon } from '../../components/Icon';
+import { rememberScopedAnswer } from '../worker-builds/useAnsweredReviews';
 
 // The menu's decision modal (#596): one open decision at a time, from any of the creator's games. Once it is answered
 // the deck offers the next open decision in the menu's order, so the creator walks the whole inbox without going back
-// to the list; answering the last one closes the deck (a review deck stays on its sent state until closed). The decision
-// on screen is kept as it was opened: the inbox refetches after an answer and drops it. What is next is read from that
+// to the list. The decision on screen is kept as it was opened: the inbox refetches after an answer and drops it. What is next is read from that
 // refetched list, so a decision answered elsewhere meanwhile is never offered.
 export function DecisionDeck({
   commands,
   first,
   onClose,
+  owner,
 }: {
   commands: readonly CreatorCommand[];
   first: CreatorCommand;
   onClose(): void;
+  owner?: { creatorId: string; sessionId?: string };
 }) {
   const [current, setCurrent] = useState(first);
   const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
+  const [choice, setChoice] = useState<{ key: string; label: string }>();
 
   const done = answered.has(keyOf(current));
   const currentIndex = commands.findIndex((command) => keyOf(command) === keyOf(current));
@@ -40,18 +43,29 @@ export function DecisionDeck({
       : commands;
   const next = ordered.find((command) => keyOf(command) !== keyOf(current) && !answered.has(keyOf(command)));
   const markAnswered = () => setAnswered((before) => new Set(before).add(keyOf(current)));
-  // The last open decision answered: nothing is left to walk to. Closing here, not after the answer's await, means an
-  // answer that lands after the creator closed this deck can never close the next one they open.
-  const finished = done && next === undefined && !current.report && !isReviewDeck(current);
-  useEffect(() => {
-    if (finished) onClose();
-  }, [finished, onClose]);
   const answer = async (optionId: string, review?: import('@ogm/contracts').CommandReview) => {
     setSending(true);
     setError(undefined);
     try {
-      if (review) await answerCommand(current.game_id, current, optionId, review);
-      else await answerCommand(current.game_id, current, optionId);
+      const result = owner
+        ? await answerCommand(current.game_id, current, optionId, review, owner.creatorId)
+        : review
+          ? await answerCommand(current.game_id, current, optionId, review)
+          : await answerCommand(current.game_id, current, optionId);
+      const label = withoutLinks(current.options.find((option) => option.id === optionId)?.label ?? optionId);
+      if (owner && (!review || result === 'ledger-pending'))
+        rememberScopedAnswer(
+          owner.creatorId,
+          owner.sessionId,
+          current,
+          {
+            ...(review ?? { likes: [optionId], dislikes: [] }),
+            optionId,
+            choice: `Picked ${label}`,
+          },
+          result === 'ledger-pending',
+        );
+      setChoice({ key: keyOf(current), label });
       markAnswered();
     } catch {
       setError('That answer did not send. Try again.');
@@ -76,6 +90,7 @@ export function DecisionDeck({
           key={keyOf(current)}
           gameId={current.game_id}
           command={current}
+          creatorId={owner?.creatorId}
           onClose={onClose}
           onAnswered={markAnswered}
           onNext={next ? () => setCurrent(next) : undefined}
@@ -94,10 +109,17 @@ export function DecisionDeck({
       <GlassOrb className="conversation-dialog-close" size="sm" aria-label="Close" onClick={onClose}>
         <Icon name="close" />
       </GlassOrb>
-      <div className="decision-deck-body">
+      <div className="decision-deck-body" data-decision-pending={!done && !isReviewDeck(current) ? '' : undefined}>
         <p className="commands-inbox-question">{withoutLinks(current.question)}</p>
+        {done && choice?.key === keyOf(current) && <GlassStatus tone="done">Picked {choice.label}</GlassStatus>}
         {isReviewDeck(current) ? (
-          <ReviewDeck key={keyOf(current)} gameId={current.game_id} command={current} onAnswered={markAnswered} />
+          <ReviewDeck
+            key={keyOf(current)}
+            gameId={current.game_id}
+            command={current}
+            owner={owner}
+            onAnswered={markAnswered}
+          />
         ) : (
           <CommandOptions
             key={`${keyOf(current)}:${current.version}`}

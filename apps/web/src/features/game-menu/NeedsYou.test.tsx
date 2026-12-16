@@ -406,10 +406,16 @@ it('opens a text question omitted from the direct feed while keeping other games
   };
   const view = render(<NeedsYou {...props} readOnlyReviewGames={[]} />);
   fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.studio-review-row')).toHaveAttribute(
+    'data-decision-pending',
+  );
   fireEvent.click(screen.getByRole('button', { name: /^Queued question/ }));
   expect(onDecision).toHaveBeenCalledWith(command, ['g1:d1']);
   onDecision.mockClear();
   view.rerender(<NeedsYou {...props} readOnlyReviewGames={['g1']} />);
+  expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.studio-review-row')).not.toHaveAttribute(
+    'data-decision-pending',
+  );
   fireEvent.click(screen.getByRole('button', { name: /^Queued question/ }));
   expect(onDecision).not.toHaveBeenCalled();
 });

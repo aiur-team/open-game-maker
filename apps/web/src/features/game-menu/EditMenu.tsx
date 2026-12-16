@@ -10,6 +10,7 @@ import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { ReviewCommand, ReviewTarget } from '../worker-builds/review-command';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
+import type { AnsweredScope } from '../worker-builds/useAnsweredReviews';
 import { GameTool, GameToolTiles, toolLabel, type ToolGame, type ToolName } from './family/GameTools';
 import { MenuPanel, MenuShade } from './family/MenuPanel';
 import { MenuActions } from './family/MenuActions';
@@ -51,6 +52,7 @@ type EditMenuProps = {
     incomplete: boolean;
   };
   creatorId?: string;
+  answerScope?: AnsweredScope;
   gamePath?: string;
   title?: string;
   onBug?(): void;
@@ -87,6 +89,7 @@ export function EditMenu({
   decisions,
   inbox,
   creatorId,
+  answerScope,
   gamePath,
   title = 'Menu',
   onBug,
@@ -128,7 +131,6 @@ export function EditMenu({
     ...(toolGame?.canManageAccess ? (['access'] as const) : []),
     ...(switches.length ? (['settings'] as const) : []),
   ];
-
   useEffect(() => {
     if (open) {
       // A hidden page drops focus to the document, where Escape would close the whole menu.
@@ -149,7 +151,6 @@ export function EditMenu({
       setView(undefined);
     }
   };
-
   useEffect(() => {
     const container = shade.current;
     if (!container || !open || suspended) return;
@@ -174,7 +175,6 @@ export function EditMenu({
     container.addEventListener('keydown', trapTab);
     return () => container.removeEventListener('keydown', trapTab);
   }, [open, suspended]);
-
   return (
     <MenuShade
       id="studio-menu-panel"
@@ -381,6 +381,7 @@ export function EditMenu({
       {review ? (
         <ReviewInbox
           creatorId={creatorId}
+          answerScope={answerScope}
           workers={inbox.workers}
           reviews={inbox.reviews}
           commands={inbox.commands}
@@ -397,7 +398,6 @@ export function EditMenu({
     </MenuShade>
   );
 }
-
 // Resource readings use the same data as the resource screen.
 function EnergySection({ onClose }: { onClose(): void }) {
   const energy = useEnergy();

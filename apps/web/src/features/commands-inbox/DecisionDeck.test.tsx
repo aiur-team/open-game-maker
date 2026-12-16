@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -100,6 +100,7 @@ describe('DecisionDeck', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Option B' }));
     await screen.findByRole('button', { name: 'Next decision' });
+    expect(screen.getByText('Picked Option B')).toHaveClass('ogm-status-done');
     expect(answers.answerCommand).toHaveBeenCalledWith('g_castle', commands[1], 'b');
 
     fireEvent.click(screen.getByRole('button', { name: 'Next decision' }));
@@ -111,8 +112,8 @@ describe('DecisionDeck', () => {
     expect(screen.getByRole('dialog', { name: 'Topic d3' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Option A' }));
-    // The last open decision answered: the deck closes.
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(await screen.findByText('Picked Option A')).toHaveClass('ogm-status-done');
+    expect(onClose).not.toHaveBeenCalled();
     expect(answers.answerCommand).toHaveBeenCalledTimes(3);
   });
 
@@ -144,7 +145,6 @@ describe('DecisionDeck', () => {
   it('tells apart two games’ decisions that share an id', async () => {
     const commands = [command('d1', 'g_blobs'), { ...command('d1', 'g_castle'), summary: 'Castle topic' }];
     render(<DecisionDeck commands={commands} first={commands[0]!} onClose={vi.fn()} />);
-
     fireEvent.click(screen.getByRole('button', { name: 'Option A' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Next decision' }));
 
@@ -158,9 +158,7 @@ describe('DecisionDeck', () => {
     const commands = [command('d1'), command('d2')];
     const onClose = vi.fn();
     render(<DecisionDeck commands={commands} first={commands[0]!} onClose={onClose} />);
-
     fireEvent.click(screen.getByRole('button', { name: 'Option A' }));
-
     expect(await screen.findByRole('alert')).toHaveTextContent('That answer did not send. Try again.');
     expect(screen.getByRole('button', { name: 'Option A' })).toBeEnabled();
 
@@ -168,14 +166,15 @@ describe('DecisionDeck', () => {
     expect(screen.getByRole('dialog', { name: 'Topic d2' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
-    // The refused decision is not walked back to: answering the last other one closes the deck.
+    // The refused decision is not walked back to; the final answer remains visible.
     fireEvent.click(screen.getByRole('button', { name: 'Option A' }));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(await screen.findByText('Picked Option A')).toHaveClass('ogm-status-done');
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   // The inbox refetches while an answer is sent; a decision answered elsewhere meanwhile drops out of it. The deck must
-  // close rather than strand the creator on an answered decision with nothing to walk to.
-  it('closes when the next decision was answered elsewhere while this answer was sending', async () => {
+  // show the choice even when there is no longer a next decision.
+  it('shows the choice when the next decision was answered elsewhere while this answer was sending', async () => {
     const commands = [command('d1'), command('d2')];
     const onClose = vi.fn();
     const view = render(<DecisionDeck commands={commands} first={commands[0]!} onClose={onClose} />);
@@ -185,7 +184,8 @@ describe('DecisionDeck', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Option A' }));
 
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(await screen.findByText('Picked Option A')).toHaveClass('ogm-status-done');
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   // An answer that lands after the creator closed the deck must not close the next deck they opened.

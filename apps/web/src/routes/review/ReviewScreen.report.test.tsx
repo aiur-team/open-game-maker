@@ -171,10 +171,10 @@ it('keeps a report and its confirmation visible when the command leaves the inbo
       },
     },
   ];
-  let finish!: () => void;
+  let finish!: (result: 'sent') => void;
   vi.mocked(answerCommand).mockImplementationOnce(
     () =>
-      new Promise<void>((resolve) => {
+      new Promise<'sent'>((resolve) => {
         finish = resolve;
       }),
   );
@@ -184,7 +184,7 @@ it('keeps a report and its confirmation visible when the command leaves the inbo
   view.rerender(screenRoute());
   expect(screen.getByText(/The door is stuck/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Needs info' })).toBeDisabled();
-  await act(async () => finish());
+  await act(async () => finish('sent'));
   expect(screen.getByText('Needs info sent')).toBeVisible();
 });
 
@@ -229,7 +229,7 @@ it('continues to the next numbered review after answering a report', async () =>
     },
     { ...command, command_id: 'next', decision_id: 'next', review_number: 2 },
   ];
-  vi.mocked(answerCommand).mockResolvedValueOnce(undefined);
+  vi.mocked(answerCommand).mockResolvedValueOnce('sent');
   renderScreen();
   fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
   await screen.findByText('Needs info sent');
@@ -253,7 +253,7 @@ it.each(['sending', 'saved'])('hides the previous session’s report while %s', 
     },
   ];
   if (phase === 'sending') vi.mocked(answerCommand).mockImplementationOnce(() => new Promise(() => {}));
-  else vi.mocked(answerCommand).mockResolvedValueOnce(undefined);
+  else vi.mocked(answerCommand).mockResolvedValueOnce('sent');
   const view = renderScreen();
   fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
   if (phase === 'saved') await screen.findByText('Needs info sent');

@@ -1,13 +1,16 @@
 import type { CommandReviewEntry } from '@ogm/contracts/browser';
 import type { Round } from '../../routes/review/RoundReviews';
 import type { TaskContext } from './taskScopes';
+import { ledgerChoice, ledgerSummary, matchesLedger, pairLedgerAnswers } from '../worker-builds/decision-choice';
+import { commandSource } from '../worker-builds/review-command';
+import type { SessionAnsweredCommand } from '../worker-builds/useAnsweredReviews';
 
-export type TaskHistoryItem = { id: string; title: string; summary: string; at: string };
+export type TaskHistoryItem = { id: string; title: string; summary: string; choice?: string; at: string };
 export type PreviewChange = { id: string; postedAt: string; sha: string };
 
 function verdict(round: Round): string {
   return round.verdict === 'approved'
-    ? 'Approved'
+    ? 'Looks right'
     : round.verdict === 'needs_work'
       ? 'Needs work'
       : round.verdict === 'kill'
@@ -22,6 +25,7 @@ export function taskHistory(
   rounds: readonly Round[],
   ledger: readonly CommandReviewEntry[],
   changes: readonly PreviewChange[],
+  sessionAnswers: readonly SessionAnsweredCommand[] = [],
 ): TaskHistoryItem[] {
   if (!context || (!context.ticket && !context.jobId)) return [];
   const answered = ledger.filter(
@@ -29,28 +33,48 @@ export function taskHistory(
       (context.ticket && entry.ticket === context.ticket) ||
       (!entry.ticket && context.jobId && entry.job_id === context.jobId),
   );
+  const scopedAnswers = sessionAnswers.filter(({ command }) =>
+    Boolean(
+      commandSource(command) === context.gameId &&
+      ((context.ticket && command.ticket === context.ticket) ||
+        (!command.ticket && context.jobId && command.job_id === context.jobId)),
+    ),
+  );
+  const matches = pairLedgerAnswers(answered, scopedAnswers);
+  const paired = new Set(matches.values());
   const items: TaskHistoryItem[] = [
+    ...scopedAnswers
+      .filter((item) => item.localChoice && item.review?.choice && !paired.has(item))
+      .map(({ command, review, at }) => ({
+        id: `session:${command.decision_id}:${command.version}`,
+        title: command.question || command.title,
+        choice: review!.choice,
+        summary: review!.notes ?? '',
+        at: at ?? command.opened_at,
+      })),
     ...answered.map((entry) => ({
       id: `answer:${entry.id}`,
       title: entry.question || entry.title,
-      summary:
-        [
-          ...entry.likes.map((item) => `Liked ${item.label}`),
-          ...entry.dislikes.map((item) => `Disliked ${item.label}${item.reason ? `: ${item.reason}` : ''}`),
-          ...(entry.notes ? [entry.notes] : []),
-        ].join(' · ') || `Picked ${entry.option_id}`,
+      choice:
+        matches.get(entry.id)?.review?.choice ??
+        (scopedAnswers.some((item) => item.localChoice && matchesLedger(entry, item))
+          ? undefined
+          : ledgerChoice(entry)),
+      summary: ledgerSummary(entry),
       at: entry.at,
     })),
     ...rounds
-      .filter(
-        (round) =>
-          (round.verdict || round.superseded) &&
-          !round.decisionIds?.some((id) => answered.some((entry) => entry.decision_id === id)),
-      )
+      .filter((round) => round.verdict || round.superseded)
       .map((round) => ({
         id: `round:${round.id}`,
         title: round.question || 'Review this round',
-        summary: `${verdict(round)}${round.round ? ` · Round ${round.round}` : ''}`,
+        choice: round.verdict && round.verdict !== 'dismissed' ? verdict(round) : undefined,
+        summary: [
+          !round.verdict || round.verdict === 'dismissed' ? verdict(round) : undefined,
+          round.round ? `Round ${round.round}` : undefined,
+        ]
+          .filter(Boolean)
+          .join(' · '),
         at: round.verdictAt || round.postedAt || '',
       })),
     ...changes.map((item) => ({

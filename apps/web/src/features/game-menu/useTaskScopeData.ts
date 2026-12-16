@@ -6,6 +6,7 @@ import { useSession } from '../../lib/api/session';
 import type { Round } from '../../routes/review/RoundReviews';
 import type { TaskContext, TaskSection } from './taskScopes';
 import { taskHistory, type PreviewChange } from './taskHistory';
+import { readSessionCommands, scopedAnswerKey } from '../worker-builds/useAnsweredReviews';
 
 export function useTaskScopeData(
   gameIds: readonly string[],
@@ -74,6 +75,7 @@ export function useTaskScopeData(
       history.isError ? [] : (history.data?.rounds ?? []),
       !includeLedger || ledger.isError ? [] : (ledger.data?.reviews ?? []),
       history.isError ? [] : (history.data?.previewChanges ?? []),
+      includeLedger && creatorId ? readSessionCommands(scopedAnswerKey(creatorId, session?.session?.id)) : [],
     ),
     orderError: orders.some(
       (order) => order.isError || (order.data && !isEmptyOrder(order.data) && !parseBuildOrder(order.data).ok),

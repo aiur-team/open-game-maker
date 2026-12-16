@@ -7,6 +7,21 @@
   overflow: auto;
 }
 
+.decision-deck .decision-deck-body[data-decision-pending] {
+  padding: 12px;
+  border: 1px solid var(--ogm-role-needs-you);
+  border-radius: var(--ogm-radius-md);
+}
+
+.decision-deck-body > .ogm-glass-status {
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .decision-deck-next {
   justify-self: end;
 }

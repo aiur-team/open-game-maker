@@ -38,6 +38,7 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
   const first = command(1, 'Dusk and torch', 'Warmer torch or cooler dusk?');
   const second = command(2, 'The far path', 'Which path should lead into the woods?');
   const answers: unknown[] = [];
+  let answered = false;
   const drafts = new Map<string, unknown>();
   await page.route('**/review-example/*.svg', (route) =>
     route.fulfill({
@@ -48,10 +49,13 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v1/games/resolve/dusk-helm') return json(route, { game });
-    if (path === `/api/v1/games/${gameId}/commands`) return json(route, { commands: [first, second] });
+    if (path === `/api/v1/games/${gameId}/commands`)
+      return json(route, { commands: answered ? [second] : [first, second] });
     if (path === `/api/v1/games/${gameId}/commands/review-1/answer`) {
       answers.push(route.request().postDataJSON());
-      return answers.length === 1 ? json(route, { error: 'unavailable' }, 503) : json(route, { status: 'answered' });
+      if (answers.length === 1) return json(route, { error: 'unavailable' }, 503);
+      answered = true;
+      return json(route, { status: 'answered' });
     }
     if (path === `/api/v1/games/${gameId}/tickets/57/conversation`) {
       return json(route, { messages: [{ text: 'The dusk pass is ready.' }], workerUnavailable: false });
@@ -75,9 +79,13 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
     if (path === '/api/v1/me') return route.fallback();
     return json(route, { error: 'not_mocked' }, 404);
   });
-
+  await page.route('**/*', (route) => {
+    const host = new URL(route.request().url()).hostname;
+    return host === '127.0.0.1' || host === 'localhost' ? route.fallback() : route.abort();
+  });
   await page.goto('/dusk-helm/review/1');
   await expect(page.getByRole('heading', { name: first.question })).toBeVisible();
+  await expect(page.locator('.picture-review-question')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
   await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   const cooler = page.getByRole('button', { name: 'B, cooler dusk' });
@@ -96,7 +104,6 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
   await expect(cooler).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Keep the torch readable.');
   await expect(page.getByRole('checkbox', { name: 'Re-review' })).toBeChecked();
-
   await page.getByRole('button', { name: 'Open conversation' }).click();
   const conversation = page.getByRole('dialog', { name: first.title });
   await expect(conversation.getByText('The dusk pass is ready.')).toBeVisible();
@@ -117,6 +124,7 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
   await expect(page.getByRole('alert')).toHaveText('The review did not send. Try again.');
   await page.getByRole('button', { name: 'Send B' }).click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+  await expect(page.getByText('Picked cooler dusk')).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   expect(answers).toEqual(
     Array.from({ length: 2 }, () => ({
       option_id: 'dusk',
@@ -127,5 +135,10 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
 });
 
 async function json(route: Route, body: unknown, status = 200) {
-  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await route.fulfill({
+    status,
+    headers: { 'x-ogm-user-id': 'u1' },
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
 }

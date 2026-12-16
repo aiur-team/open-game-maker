@@ -27,6 +27,7 @@ export function TaskDecisionRow({
   return (
     <div
       className="studio-review-row"
+      data-decision-pending={!shared.readOnlyReviewGames.includes(command.game_id) ? '' : undefined}
       data-task-row-key={key}
       data-swipe={swiping || undefined}
       {...(dismissable ? shared.inboxSwipe(key, () => onDismiss(command)) : {})}
@@ -95,6 +96,7 @@ export function TaskSessionRow({
   return (
     <div
       className="studio-review-row"
+      data-decision-pending={!shared.readOnlyReviewGames.includes(session.game_id) ? '' : undefined}
       data-task-row-key={key}
       data-swipe={swiping || undefined}
       {...(dismissable ? shared.inboxSwipe(key, () => onDismiss(session)) : {})}

@@ -9,7 +9,6 @@ import {
   GlassOrb,
   GlassPane,
   GlassPinnedNav,
-  GlassRow,
   GlassSegmented,
   GlassStatus,
   GlassToast,
@@ -34,7 +33,7 @@ import {
   type TaskScope,
   type TaskSection,
 } from './taskScopes';
-import { TaskThumbnail } from './ReviewThumbnail';
+import { TaskHistoryRow } from './TaskHistoryRow';
 import type { Ticket } from './useTaskImages';
 import { useTaskFocus } from './useTaskFocus';
 import type { TaskImage } from './taskImages';
@@ -542,25 +541,14 @@ export function NeedsYou({
                   Earlier rounds <span>{earlier.length}</span>
                 </h3>
                 {earlier.map((item) => (
-                  <GlassRow key={item.id} className="game-menu-rev studio-task-history">
-                    <TaskThumbnail
-                      image={
-                        scopeContext?.ticket
-                          ? taskImages.get(`${scopeContext.gameId}:${scopeContext.ticket}`)?.url
-                          : undefined
-                      }
-                      clip={
-                        scopeContext?.ticket
-                          ? taskImages.get(`${scopeContext.gameId}:${scopeContext.ticket}`)?.clip
-                          : false
-                      }
-                      cover={scopeContext ? gameCovers.get(scopeContext.gameId) : undefined}
-                    />
-                    <span className="game-menu-rev-text">
-                      <strong className="game-menu-rev-title">{item.title}</strong>
-                      <span className="game-menu-rev-sub">{item.summary}</span>
-                    </span>
-                  </GlassRow>
+                  <TaskHistoryRow
+                    key={item.id}
+                    item={item}
+                    image={
+                      scopeContext?.ticket ? taskImages.get(`${scopeContext.gameId}:${scopeContext.ticket}`) : undefined
+                    }
+                    cover={scopeContext ? gameCovers.get(scopeContext.gameId) : undefined}
+                  />
                 ))}
               </section>
             )}

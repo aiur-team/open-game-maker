@@ -155,8 +155,18 @@
 
 .review-screen-steps {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 28px;
+}
+
+.review-screen-steps .ogm-status-done {
+  align-self: center;
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* The deck's screen fits the phone it is on: the header, the card at the largest size that fits, the controls

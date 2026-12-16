@@ -12,11 +12,10 @@ import { TicketMedia, type TicketDetailView } from './TicketDetail';
 import { TicketHeading } from './TicketHeading';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
-import { GlassButton, GlassChatMessage, GlassDialog, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassChatMessage, GlassDialog, GlassOrb, GlassStatus } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-
-export type ConversationTarget =
-  { gameId: string; ticket: string; title: string } | { source: 'core'; daemon?: 'pc'; ticket: string; title: string };
+import type { ConversationTarget } from './review-conversation-target';
+export type { ConversationTarget } from './review-conversation-target';
 
 export function TicketConversation({
   ticket,
@@ -182,6 +181,7 @@ export function TicketConversation({
               onTabChange={setTab}
               working={chat?.workerState === 'running'}
             />
+            {ticket.decisionChoice && <GlassStatus tone="done">{ticket.decisionChoice}</GlassStatus>}
             {tab === 'chat' &&
               chat?.messages.map((message, index) => (
                 <GlassChatMessage

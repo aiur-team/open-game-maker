@@ -201,6 +201,8 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
   const scope = list.getByRole('group', { name: 'Tasks scope' });
   await expect(scope.getByRole('button', { name: 'This chat' })).toHaveAttribute('aria-pressed', 'true');
   await expect(list.getByRole('button', { name: /^Which road/ })).toBeVisible();
+  const pendingRow = list.getByRole('button', { name: /^Which road/ }).locator('..');
+  await expect(pendingRow).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
   await expect(list.getByRole('button', { name: /^Which road/ }).locator(`img[src*="${thumbnailHash}"]`)).toBeVisible();
   await expect(
     list
@@ -210,14 +212,25 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
       .locator(`img[src*="${thumbnailHash}"]`),
   ).toBeVisible();
   await expect(list.getByText('Earlier road')).toBeVisible();
-  await expect(list.getByText('Approved')).toBeVisible();
-  await expect(list.getByText('Liked Golden path')).toBeVisible();
+  await expect(list.getByText('Looks right')).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  const answer = list.locator('.studio-task-history').filter({ hasText: 'Road choice' });
+  const choice = answer.getByText('Picked Golden path');
+  await expect(choice).toBeVisible();
+  await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   await expect(list.getByText('Other answer')).toHaveCount(0);
   await expect(list.getByRole('button', { name: /^Which knight/ })).toHaveCount(0);
   await scope.getByRole('button', { name: 'Dusk Helm' }).click();
   await expect(list.getByRole('region', { name: 'World' })).toContainText('Which road?');
+  await expect(list.getByRole('button', { name: /^Which road/ }).locator('..')).toHaveCSS(
+    'border-top-color',
+    'rgb(255, 145, 51)',
+  );
   await expect(list.getByRole('region', { name: 'Characters' })).toContainText('Which knight?');
   await scope.getByRole('button', { name: 'All games' }).click();
+  await expect(list.getByRole('button', { name: /^Which dungeon/ }).locator('..')).toHaveCSS(
+    'border-top-color',
+    'rgb(255, 145, 51)',
+  );
   await expect(list.getByRole('region', { name: 'Looks' })).toContainText('Goblin Cellar');
   await expect(list.getByRole('button', { name: /Which dungeon\?, Goblin Cellar/ })).toBeVisible();
   await list
@@ -233,4 +246,56 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
     await page.setViewportSize(viewport);
     await expect(scope).toBeVisible();
   }
+});
+
+test('shows the pending and answered states when a task decision is made', async ({ page }) => {
+  await installLocalRoutes(page);
+  let picked = '';
+  const command = {
+    game_id: 'g_helm',
+    game_title: 'Dusk Helm',
+    job_id: null,
+    ticket: '41',
+    title: 'Forest color',
+    command_id: 'forest',
+    decision_id: 'forest',
+    version: 1,
+    question: 'Which forest?',
+    options: [
+      { id: 'a', label: 'Golden forest' },
+      { id: 'b', label: 'Blue forest' },
+    ],
+    blocking: false,
+    opened_at: '2026-11-03T17:00:00Z',
+  };
+  await page.route(/\/api\/v1\/me\/commands(?:\?.*)?$/, (route) =>
+    json(route, { commands: picked ? [] : [command], question_sessions: [] }),
+  );
+  await page.route('**/api/v1/games/g_helm/commands/forest/answer', (route) => {
+    picked = (route.request().postDataJSON() as { option_id: string }).option_id;
+    return json(route, { status: 'answered', option_id: picked });
+  });
+  await page.goto('/all?test');
+  await page.waitForFunction(() => Boolean(window.__ogmHost?.get('jobs')));
+  await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
+  const tasks = page.getByRole('dialog', { name: 'Tasks' });
+  const row = tasks.getByRole('button', { name: /^Which forest/ });
+  await expect(row.locator('..')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
+  await row.click();
+  const decision = page.getByRole('dialog', { name: 'Forest color' });
+  await expect(decision.locator('.decision-deck-body')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
+  await decision.getByRole('button', { name: 'Blue forest' }).click();
+  const choice = decision.getByText('Picked Blue forest');
+  await expect(choice).toBeVisible();
+  await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  await expect(decision.locator('.decision-deck-body')).not.toHaveAttribute('data-decision-pending');
+  expect(picked).toBe('b');
+  await page.reload();
+  await page.waitForFunction(() => Boolean(window.__ogmHost?.get('jobs')));
+  await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Tasks' }).getByText('Picked Blue forest')).toBeVisible();
 });

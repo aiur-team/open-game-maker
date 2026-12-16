@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { GameCommand } from '@ogm/contracts/browser';
 
@@ -8,8 +8,31 @@ import { GlassButton } from '../../components/glass';
 import { answerCommand } from '../../features/commands-inbox/commands';
 import { markSent } from '../../features/commands-inbox/drafts';
 import { letterOf, withoutLinks } from '../../features/commands-inbox/review';
+import { commandChoice } from '../../features/worker-builds/decision-choice';
 
-export function ReviewChoice({ gameId, command }: { gameId: string; command: GameCommand }) {
+export function ReviewChoice({
+  gameId,
+  command,
+  creatorId,
+  sessionId,
+  disabled = false,
+}: {
+  gameId: string;
+  command: GameCommand;
+  creatorId?: string;
+  sessionId?: string;
+  disabled?: boolean;
+}) {
+  const identity = JSON.stringify([creatorId, sessionId, gameId, command.decision_id, command.version]);
+  const currentIdentity = useRef(identity);
+  currentIdentity.current = identity;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [note, setNote] = useState('');
   const [reReview, setReReview] = useState(false);
   const [votes, setVotes] = useState<Record<string, 'like' | 'dislike'>>({});
@@ -18,24 +41,33 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
     mutationFn: async ({
       optionId,
       review,
+      creator,
     }: {
       optionId: string;
       review?: import('@ogm/contracts/browser').CommandReview;
+      creator?: string;
+      identity: string;
     }) => {
       if (command.pick === 'many') {
-        await answerCommand(gameId, command, optionId, review);
+        if (creator) await answerCommand(gameId, command, optionId, review, creator);
+        else await answerCommand(gameId, command, optionId, review);
         return;
       }
-      await answerCommand(
-        gameId,
-        command,
-        optionId,
+      const actualReview =
         note.trim() || reReview
           ? { likes: [optionId], dislikes: [], ...(note.trim() ? { notes: note.trim() } : {}), reReview }
-          : undefined,
-      );
+          : undefined;
+      if (creator) await answerCommand(gameId, command, optionId, actualReview, creator);
+      else await answerCommand(gameId, command, optionId, actualReview);
     },
-    onSuccess: () => markSent(command),
+    onSuccess: (_data, { optionId, review, identity: submittedIdentity }) => {
+      if (mounted.current && currentIdentity.current === submittedIdentity)
+        markSent(
+          command,
+          commandChoice(command, review?.likes ?? [optionId], optionId) ??
+            (command.pick === 'many' ? 'None of these' : undefined),
+        );
+    },
   });
   if (command.pick === 'many') {
     const likes = command.options.filter(({ id }) => votes[id] === 'like').map(({ id }) => id);
@@ -51,7 +83,7 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
             <GlassButton
               tone={votes[option.id] === 'like' ? 'go' : 'glass'}
               aria-pressed={votes[option.id] === 'like'}
-              disabled={answer.isPending}
+              disabled={answer.isPending || disabled}
               onClick={() =>
                 setVotes((current) => {
                   const next = { ...current };
@@ -66,7 +98,7 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
             <GlassButton
               tone={votes[option.id] === 'dislike' ? 'danger' : 'glass'}
               aria-pressed={votes[option.id] === 'dislike'}
-              disabled={answer.isPending}
+              disabled={answer.isPending || disabled}
               onClick={() =>
                 setVotes((current) => {
                   const next = { ...current };
@@ -93,7 +125,7 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
           <ReReviewCheckbox checked={reReview} disabled={answer.isPending} onChange={setReReview} />
         </ReviewNoteField>
         <GlassButton
-          disabled={answer.isPending}
+          disabled={answer.isPending || disabled}
           onClick={() => {
             const likes = command.options.filter(({ id }) => votes[id] === 'like').map(({ id }) => id);
             const liked_notes = command.options.flatMap(({ id }) =>
@@ -109,7 +141,7 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
               ...(note.trim() ? { notes: note } : {}),
               reReview,
             };
-            answer.mutate({ optionId: selected, review });
+            answer.mutate({ optionId: selected, review, creator: creatorId, identity });
           }}
         >
           {likes.length || dislikes.length ? 'Send review' : 'None'}
@@ -127,9 +159,9 @@ export function ReviewChoice({ gameId, command }: { gameId: string; command: Gam
         {command.options.map((option) => (
           <GlassButton
             key={option.id}
-            disabled={answer.isPending}
+            disabled={answer.isPending || disabled}
             aria-label={`Choose ${letterOf(command.options, option.id)}: ${withoutLinks(option.label)}`}
-            onClick={() => answer.mutate({ optionId: option.id })}
+            onClick={() => answer.mutate({ optionId: option.id, creator: creatorId, identity })}
           >
             {letterOf(command.options, option.id)}
           </GlassButton>

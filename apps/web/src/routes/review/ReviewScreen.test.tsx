@@ -93,10 +93,10 @@ vi.mock('../../features/worker-builds/TicketScenes', () => ({
   ),
 }));
 vi.mock('../../features/commands-inbox/ReviewDeck', () => ({
-  ReviewDeck: ({ onAnswered, voice: control }: { onAnswered(): void; voice: React.ReactNode }) => (
+  ReviewDeck: ({ onAnswered, voice: control }: { onAnswered(choice: string): void; voice: React.ReactNode }) => (
     <>
       <div>{control}</div>
-      <button onClick={onAnswered} type="button">
+      <button onClick={() => onAnswered('Picked Knight, Theme')} type="button">
         Choose
       </button>
     </>
@@ -253,7 +253,6 @@ describe('the decision screen with voice', () => {
   // hanging up the call the creator is still in.
   it('shows Saved after a spoken choice and keeps the call', () => {
     const view = renderScreen();
-
     state.commands = [];
     view.rerender(
       <MemoryRouter initialEntries={['/blobs/review/1']}>
@@ -288,6 +287,7 @@ describe('the decision screen with voice', () => {
     renderScreen();
     fireEvent.click(screen.getByRole('button', { name: 'Choose' }));
     expect(screen.getByRole('heading', { name: 'Saved' })).toBeVisible();
+    expect(screen.getByText('Picked Knight, Theme')).toHaveClass('ogm-status-done');
     expect(screen.getByRole('button', { name: 'Change' })).toBeVisible();
     // Both are UI library controls: the X an orb, Change a glass button.
     expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-orb');
