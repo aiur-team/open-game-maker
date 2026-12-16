@@ -123,6 +123,9 @@ Apply all-game entries and entries matching the ticket game, role or lane. Run `
 - Files the creator attached are in `.gm/inbox/attachments/` (listed under `attachments` in the bundle); read them as part of your brief. Files sent later in the build chat land there too, and the message names each path.
 - Never edit `.gm/`, `.github/` or `skills.lock`, and never edit `assets.lock.json` by hand; use `gm assets use`.
 - For gameplay or visual changes, load `gm-editor-tuning`; declare useful tunables and test actions in the supported editor panels, and retire stale controls.
+- For each game with player-facing changes, follow `gm-release-version` and add or update
+  `release-notes/{{ issue.identifier }}.json` in the game's root in the same PR. Changes confined to the game's
+  `qa/`, `docs/`, `review/` and `tests/` directories are classified as internal automatically.
 - After every `gm run`, post a still to the build chat with `gm chat post`.
 - Done means `gm check`, `gm test` and `gm run` are green.
 - Before opening or updating the pull request, record each ticket screen with `gm look scope add <screen> --still <png>` (repeat `--still` for its looked-at stills), commit `design/look-scope.json`, and run `gm look check --changed`; it must pass. If it reports `blocked`, the look broker failed: do not open the pull request, and report the work as blocked in the workpad, never as a pass.
