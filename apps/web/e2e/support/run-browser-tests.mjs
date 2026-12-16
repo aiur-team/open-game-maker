@@ -9,10 +9,20 @@ const quarantine = [
   ['desktop', 'asset-scope.spec.ts', 'artist cards still share a row above the compact breakpoint', 3077],
   ['desktop', 'ui-library.spec.ts', 'opens a collection from its deep link for an admin', 3078],
   ['desktop', 'ui-library.spec.ts', 'uses the shared rim on tinted cards as well as ordinary cards', 3079],
-  ['desktop', 'games-background.spec.ts', 'moves three glows only while the games list is visible and motion is allowed', 3158],
+  [
+    'desktop',
+    'games-background.spec.ts',
+    'moves three glows only while the games list is visible and motion is allowed',
+    3158,
+  ],
   ['phone', 'admin.spec.ts', 'keeps the menu orb clear of the admin title on a phone', 3080],
   ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
-  ['phone', 'games-background.spec.ts', 'moves three glows only while the games list is visible and motion is allowed', 3158],
+  [
+    'phone',
+    'games-background.spec.ts',
+    'moves three glows only while the games list is visible and motion is allowed',
+    3158,
+  ],
 ];
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pattern = quarantine
