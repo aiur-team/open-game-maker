@@ -1,11 +1,20 @@
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import type { SaveData } from '@ogm/contracts/game';
 
+export interface SaveFlushOptions {
+  /** @internal Allow an external session to flush the save machine before teardown. */
+  onSaveFlushReady?(flush: (acknowledge: () => void) => void): void;
+}
+
 /** Serialize native save operations so capture, restore and migration cannot overlap. */
-export function createNativeSaveOperations() {
+export function createNativeSaveOperations(options: SaveFlushOptions = {}) {
   let operation: Promise<void> = Promise.resolve();
   let pending = 0;
   return {
+    registerFlush<T extends (acknowledge: () => void) => void>(flush: T): T {
+      options.onSaveFlushReady?.(flush);
+      return flush;
+    },
     get pending() {
       return pending;
     },

@@ -1,20 +1,48 @@
-/** Observe a visible, non-uniform WebGL frame, then restore the renderer methods. */
-export function observeFirstFrame(onFrame: () => void): () => void {
+/** Observe a visible WebGL frame; optionally report later draws until disposed. */
+export function observeFirstFrame(
+  onFrame: () => void,
+  options: { canvas?: HTMLCanvasElement; onDraw?(): void } = {},
+): () => void {
   const restorers: Array<() => void> = [];
   let observed = false;
+  let disposed = false;
+  let drawPending = false;
   let draws = 0;
   for (const ctor of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!ctor) continue;
-    for (const name of ['drawArrays', 'drawElements'] as const) {
+    for (const { name, countIndex, instanceIndex } of [
+      { name: 'drawArrays', countIndex: 2 },
+      { name: 'drawElements', countIndex: 1 },
+      { name: 'drawArraysInstanced', countIndex: 2, instanceIndex: 3 },
+      { name: 'drawElementsInstanced', countIndex: 1, instanceIndex: 4 },
+      { name: 'drawRangeElements', countIndex: 3 },
+    ]) {
       const proto = ctor.prototype;
       if (!Object.prototype.hasOwnProperty.call(proto, name)) continue;
-      const original = proto[name] as (...args: number[]) => void;
+      const original = Reflect.get(proto, name) as (...args: number[]) => void;
       const wrapped = function (this: WebGLRenderingContext, ...args: number[]) {
         original.apply(this, args);
-        const count = name === 'drawArrays' ? args[2] : args[1];
-        if (observed || !count || count < 0 || this.getParameter(this.FRAMEBUFFER_BINDING) !== null) return;
+        const count = args[countIndex];
+        const instances = instanceIndex === undefined ? 1 : args[instanceIndex];
+        if (disposed || !count || count < 0 || !instances || instances < 0 || (observed && drawPending)) return;
         const canvas = this.canvas;
-        if (!(canvas instanceof HTMLCanvasElement) || !canvas.isConnected) return;
+        if (
+          !(canvas instanceof HTMLCanvasElement) ||
+          !canvas.isConnected ||
+          (options.canvas && options.canvas !== canvas)
+        )
+          return;
+        if (this.getParameter(this.FRAMEBUFFER_BINDING) !== null) return;
+        if (observed) {
+          if (options.onDraw && !drawPending) {
+            drawPending = true;
+            queueMicrotask(() => {
+              drawPending = false;
+              if (!disposed) options.onDraw?.();
+            });
+          }
+          return;
+        }
         const bounds = canvas.getBoundingClientRect();
         if (
           bounds.width <= 0 ||
@@ -33,17 +61,19 @@ export function observeFirstFrame(onFrame: () => void): () => void {
         // GPU readbacks during startup. A uniform black boot frame is not ready.
         if (++draws % 8 !== 0 || !hasVisibleContent(this)) return;
         observed = true;
-        dispose();
+        if (!options.onDraw) dispose();
         queueMicrotask(onFrame);
       };
       Object.defineProperty(proto, name, { configurable: true, writable: true, value: wrapped });
       restorers.push(() => {
-        if (proto[name] === wrapped)
+        if (Reflect.get(proto, name) === wrapped)
           Object.defineProperty(proto, name, { configurable: true, writable: true, value: original });
       });
     }
   }
   function dispose() {
+    if (disposed) return;
+    disposed = true;
     for (const restore of restorers) restore();
   }
   return dispose;

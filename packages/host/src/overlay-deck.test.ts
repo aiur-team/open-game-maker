@@ -98,3 +98,61 @@ it.each(['mouse', 'pen'])('keeps the controls usable when clicked with a %s', (p
     layer.remove();
   }
 });
+
+it('honors the on-screen controls preference without bypassing a disabled or loading game', () => {
+  const layer = document.createElement('div');
+  const overlay = new TouchOverlay({
+    layer,
+    playerIndex: 0,
+    onFrame: vi.fn(),
+    touch: 'stick',
+    coarsePointer: () => false,
+    inputs: { actions: { move: 'stick', jump: 'button' } },
+  });
+  try {
+    expect(layer.hidden).toBe(true);
+    overlay.setOnScreenControls('show');
+    expect(layer.hidden).toBe(false);
+    overlay.setLoading(true);
+    expect(layer.hidden).toBe(true);
+    overlay.setLoading(false);
+    overlay.setOnScreenControls('hide');
+    expect(layer.hidden).toBe(true);
+    overlay.setOnScreenControls('auto');
+    expect(layer.hidden).toBe(true);
+    overlay.noteTouchInput();
+    expect(layer.hidden).toBe(false);
+  } finally {
+    overlay.dispose();
+  }
+});
+
+it('releases an active touch button when on-screen controls are hidden', () => {
+  const layer = document.createElement('div');
+  document.body.append(layer);
+  const onFrame = vi.fn();
+  const overlay = new TouchOverlay({
+    layer,
+    inputs: { actions: { jump: 'button' } },
+    touch: 'stick',
+    playerIndex: 0,
+    onFrame,
+    coarsePointer: () => true,
+  });
+  try {
+    layer
+      .querySelector<HTMLButtonElement>('[data-action="jump"]')!
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'touch' }));
+    expect(onFrame).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { jump: true } }));
+    overlay.setOnScreenControls('hide');
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        cancelPending: true,
+        actions: { jump: false },
+      }),
+    );
+  } finally {
+    overlay.dispose();
+    layer.remove();
+  }
+});

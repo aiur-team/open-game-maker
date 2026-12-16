@@ -1,0 +1,200 @@
+import { fireEvent } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { installControllerFocus } from './controller-focus';
+
+let dispose: (() => void) | undefined;
+afterEach(() => {
+  dispose?.();
+  document.body.replaceChildren();
+});
+
+function place(element: HTMLElement, x: number, y: number) {
+  const rect = { x, y, left: x, top: y, right: x + 80, bottom: y + 40, width: 80, height: 40, toJSON() {} };
+  element.getBoundingClientRect = () => rect;
+  element.getClientRects = () => [rect] as unknown as DOMRectList;
+}
+
+describe('controller focus', () => {
+  it('moves in the pressed direction, skipping disabled controls', () => {
+    document.body.innerHTML = '<button>First</button><button disabled>Disabled</button><button>Next</button>';
+    const [first, disabled, next] = document.querySelectorAll('button');
+    place(first!, 0, 0);
+    place(disabled!, 0, 50);
+    place(next!, 0, 100);
+    dispose = installControllerFocus();
+    first!.focus();
+
+    fireEvent.keyDown(first!, { key: 'ArrowDown' });
+
+    expect(next).toHaveFocus();
+  });
+
+  it('keeps focus inside the active dialog', () => {
+    document.body.innerHTML =
+      '<button>Outside</button><section role="dialog" aria-modal="true"><button>First</button><button>Last</button></section>';
+    const [outside, first, last] = document.querySelectorAll('button');
+    place(first!, 0, 0);
+    place(outside!, 0, 45);
+    place(last!, 0, 100);
+    dispose = installControllerFocus();
+    first!.focus();
+
+    fireEvent.keyDown(first!, { key: 'ArrowDown' });
+
+    expect(last).toHaveFocus();
+  });
+
+  it('leaves arrow keys to text editing and respects controls that already handled a key', () => {
+    document.body.innerHTML = '<input value="hello"><button>Next</button>';
+    const input = document.querySelector('input')!;
+    const next = document.querySelector('button')!;
+    place(input, 0, 0);
+    place(next, 0, 100);
+    dispose = installControllerFocus();
+    input.focus();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(next).toHaveFocus();
+    input.focus();
+    input.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input).toHaveFocus();
+  });
+});
+
+it('prefers controls inside an opened game over nearby background tiles', () => {
+  document.body.innerHTML =
+    '<button>Background</button><section data-controller-focus-scope><button>Close</button><button>Play</button></section>';
+  const [background, close, play] = document.querySelectorAll('button');
+  place(close!, 0, 0);
+  place(background!, 0, 45);
+  place(play!, 0, 100);
+  dispose = installControllerFocus();
+  close!.focus();
+  fireEvent.keyDown(close!, { key: 'ArrowDown' });
+  expect(play).toHaveFocus();
+});
+
+it('adjusts a native select and slider with controller left and right', () => {
+  document.body.innerHTML =
+    '<select aria-label="Mode"><option value="a">A</option><option value="b">B</option></select><input type="range" min="0" max="10" step="2" value="4">';
+  const select = document.querySelector('select')!;
+  const slider = document.querySelector('input')!;
+  dispose = installControllerFocus();
+  select.focus();
+  fireEvent.keyDown(select, { key: 'ArrowRight' });
+  expect(select).toHaveValue('b');
+  slider.focus();
+  fireEvent.keyDown(slider, { key: 'ArrowRight' });
+  expect(slider).toHaveValue('6');
+});
+
+it('enters the topmost modal instead of a background control when focus is lost', () => {
+  document.body.innerHTML =
+    '<button>Background</button><section role="dialog" aria-modal="true"><button>Dialog action</button></section>';
+  const [background, action] = document.querySelectorAll('button');
+  const modal = document.querySelector('section')!;
+  place(background!, 0, 0);
+  place(modal, 0, 0);
+  place(action!, 0, 100);
+  dispose = installControllerFocus();
+  document.body.focus();
+  fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+  expect(action).toHaveFocus();
+});
+
+it('leaves directional input with a focused running game frame', () => {
+  document.body.innerHTML = '<iframe title="Game"></iframe><button>Outside game</button>';
+  const frame = document.querySelector('iframe')!;
+  const button = document.querySelector('button')!;
+  place(frame, 0, 0);
+  place(button, 0, 100);
+  dispose = installControllerFocus();
+  frame.focus();
+  fireEvent.keyDown(frame, { key: 'ArrowDown' });
+  expect(frame).toHaveFocus();
+});
+
+it('lets a controller move horizontally out of a text field and through listbox buttons', () => {
+  document.body.innerHTML =
+    '<input value="Name"><button>Save</button><div role="listbox"><button>One</button><button>Two</button></div>';
+  const input = document.querySelector('input')!;
+  const [save, one, two] = document.querySelectorAll('button');
+  place(input, 0, 0);
+  place(save!, 100, 0);
+  place(one!, 0, 100);
+  place(two!, 100, 100);
+  dispose = installControllerFocus();
+  input.focus();
+  fireEvent.keyDown(input, { key: 'ArrowRight' });
+  expect(save).toHaveFocus();
+  one!.focus();
+  fireEvent.keyDown(one!, { key: 'ArrowRight' });
+  expect(two).toHaveFocus();
+});
+
+it('moves between ordinary controls and controls in an open shadow root', () => {
+  const before = document.createElement('button');
+  before.textContent = 'Before';
+  const host = document.createElement('div');
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.innerHTML = '<textarea></textarea><button>Send</button>';
+  document.body.append(before, host);
+  const input = shadow.querySelector('textarea')!;
+  const send = shadow.querySelector('button')!;
+  place(before, 0, 0);
+  place(input, 100, 0);
+  place(send, 200, 0);
+  dispose = installControllerFocus();
+  before.focus();
+  fireEvent.keyDown(before, { key: 'ArrowRight', composed: true });
+  expect(shadow.activeElement).toBe(input);
+  fireEvent.keyDown(input, { key: 'ArrowRight', composed: true });
+  expect(shadow.activeElement).toBe(send);
+});
+
+it('skips a shadow control under a hidden or disabled host', () => {
+  const start = document.createElement('button');
+  const host = document.createElement('div');
+  host.setAttribute('aria-disabled', 'true');
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.innerHTML = '<button>Unavailable</button>';
+  const end = document.createElement('button');
+  document.body.append(start, host, end);
+  place(start, 0, 0);
+  place(shadow.querySelector('button')!, 0, 50);
+  place(end, 0, 100);
+  dispose = installControllerFocus();
+  start.focus();
+  fireEvent.keyDown(start, { key: 'ArrowDown', composed: true });
+  expect(end).toHaveFocus();
+});
+
+it('lets controller focus leave a horizontal slider vertically', () => {
+  document.body.innerHTML = '<div tabindex="0" role="slider"></div><button>Next</button>';
+  const slider = document.querySelector<HTMLElement>('[role=slider]')!;
+  const next = document.querySelector('button')!;
+  place(slider, 0, 0);
+  place(next, 0, 100);
+  dispose = installControllerFocus();
+  slider.focus();
+  fireEvent.keyDown(slider, { key: 'ArrowDown' });
+  expect(next).toHaveFocus();
+});
+
+it('does not hand a dialog edge to the page-level spatial navigator', () => {
+  document.body.innerHTML = '<section role="dialog" aria-modal="true"><button>Only action</button></section>';
+  const button = document.querySelector('button')!;
+  place(button, 0, 0);
+  dispose = installControllerFocus();
+  button.focus();
+  const pageHandler = vi.fn();
+  window.addEventListener('keydown', pageHandler);
+  try {
+    fireEvent.keyDown(button, { key: 'ArrowDown' });
+    expect(button).toHaveFocus();
+    expect(pageHandler).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener('keydown', pageHandler);
+  }
+});

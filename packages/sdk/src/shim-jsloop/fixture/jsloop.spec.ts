@@ -208,6 +208,18 @@ test('the live SDK bridge owns key edges and Escape, and real frame activation c
   expect(await page.evaluate(() => window.__signalHost.csp)).toEqual([]);
 });
 
+test('keypad arrow aliases reach the staged game through the external shim', async ({ page }) => {
+  const { frame, pageErrors, external } = await start(page);
+  await frame.locator('#game').focus();
+  await page.keyboard.down('Numpad4');
+  await expect.poll(async () => (await stats(frame)).keyDown).toBe(1);
+  await page.keyboard.up('Numpad4');
+  await expect.poll(async () => (await stats(frame)).keyUp).toBe(1);
+  expect(await stats(frame)).toMatchObject({ keyDown: 1, keyUp: 1, turns: 1 });
+  expect(pageErrors).toEqual([]);
+  expect(external).toEqual([]);
+});
+
 test('the injected production mirror opens gain after a host-only activation', async ({ page }) => {
   const { frame, pageErrors, external } = await start(page, { mirrored: true });
   await page.locator('#mirror-gesture').click();

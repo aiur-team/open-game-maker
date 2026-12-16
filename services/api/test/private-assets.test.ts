@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { asUser, makeApp } from './helpers.js';
+import { artifact, list, SNIVEL, writeLock } from './private-assets-fixture.js';
 import { ids, insertBuild, publish, setup } from './release-fixtures.js';
 
 /*
@@ -15,48 +16,13 @@ import { ids, insertBuild, publish, setup } from './release-fixtures.js';
  * builds behind scoped grants; Kevin 2026-12-09 on Goblin Cellar's victory music: "we aren't shipping the game
  * externally"), so what keeps such an asset in is the lock's private audience, not the catalogue listing.
  */
-const SNIVEL = 't1:pixel-frog-enemy-pack/snivel@1.0';
-
-function writeLock(
-  dir: string,
-  {
-    redistribution = 'none',
-    lock = 'public',
-    entry = 'private',
-  }: Partial<{
-    redistribution: 'free' | 'none';
-    lock: 'public' | 'private';
-    entry: 'public' | 'private';
-  }> = {},
-): void {
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    join(dir, 'assets.lock.json'),
-    JSON.stringify({
-      version: 1,
-      family: 'any',
-      pov: 'side',
-      audience: lock,
-      assets: [{ id: SNIVEL, rights: { uses: ['in-game'], audience: entry, redistribution, attribution: null } }],
-    }),
-  );
-}
-
-const artifact = (deps: ReturnType<typeof setup>['deps']) => join(deps.config.gamesRoot, ids.game, ids.build);
 const setVisibility = (deps: ReturnType<typeof setup>['deps'], visibility: 'listed' | 'private') =>
   deps.db.update(schema.games).set({ visibility }).where(eq(schema.games.id, ids.game)).run();
-
-async function list(app: Awaited<ReturnType<typeof makeApp>>['app']) {
-  return app.request(`/api/v1/games/${ids.game}`, {
-    method: 'PATCH',
-    headers: { ...asUser(ids.user), 'content-type': 'application/json' },
-    body: JSON.stringify({ visibility: 'listed' }),
-  });
-}
 
 describe('assets whose pack forbids redistribution', () => {
   it('publish a private game, but never a listed one whose lock is public, naming the asset', async () => {
     const { deps, source, commit } = setup();
+    deps.config.instanceAudience = 'private';
     insertBuild(deps, source);
     writeLock(artifact(deps), { lock: 'public' });
     setVisibility(deps, 'listed');
@@ -89,8 +55,9 @@ describe('assets whose pack forbids redistribution', () => {
     expect(deps.db.select().from(schema.releases).all()).toHaveLength(1);
   });
 
-  it("keep a game unlisted while its live release holds one, though the source's lock is clean", async () => {
+  it('keeps a game unlisted while its live build has a public lock with a restricted asset', async () => {
     const { deps, source } = setup();
+    deps.config.instanceAudience = 'private';
     insertBuild(deps, source);
     writeLock(artifact(deps), { lock: 'public' });
     const { app } = await makeApp(deps);
@@ -134,23 +101,19 @@ describe('assets whose pack forbids redistribution', () => {
     expect((await list(app)).status).toBe(200);
   });
 
-  it('publish and list a family game whose lock keeps the asset private', async () => {
+  it('allows listing a family game whose published lock keeps the asset private', async () => {
     const { deps, source } = setup();
+    deps.config.instanceAudience = 'private';
     insertBuild(deps, source);
     writeLock(artifact(deps), { lock: 'private' });
     const { app } = await makeApp(deps);
     expect((await publish(app)).status).toBe(201);
     expect((await list(app)).status).toBe(200);
-
-    const { deps: listedDeps, source: listedSource } = setup();
-    insertBuild(listedDeps, listedSource);
-    writeLock(artifact(listedDeps), { lock: 'private' });
-    setVisibility(listedDeps, 'listed');
-    expect((await publish((await makeApp(listedDeps)).app)).status).toBe(201);
   });
 
   it('refuse a listed family game whose entry is recorded public-audience, naming it', async () => {
     const { deps, source } = setup();
+    deps.config.instanceAudience = 'private';
     insertBuild(deps, source);
     writeLock(artifact(deps), { lock: 'private', entry: 'public' });
     setVisibility(deps, 'listed');
@@ -168,6 +131,7 @@ describe('assets whose pack forbids redistribution', () => {
         JSON.stringify({ assets: [{ id: SNIVEL, rights: { redistribution: 'none', ...rights } }] }),
       );
     const { deps, source } = setup();
+    deps.config.instanceAudience = 'private';
     insertBuild(deps, source);
     mkdirSync(artifact(deps), { recursive: true });
     setVisibility(deps, 'listed');

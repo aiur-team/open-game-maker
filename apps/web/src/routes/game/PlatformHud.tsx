@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import type { CreditsDocument, GameManifest, PlayerSettings, SaveData } from '@ogm/contracts/browser';
+import type { CreditsDocument, GameManifest, SaveData } from '@ogm/contracts/browser';
 
 import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
-import { loadSettings, saveSettings } from '../../features/editor/hud/settings';
+import { usePlayerSettings } from '../../features/settings/usePlayerSettings';
+import { OnScreenControls } from '../../features/settings/OnScreenControls';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
 import { GlassMenuItem } from '../../components/glass';
@@ -95,7 +96,6 @@ type PlatformHudProps = {
   onResume(): void;
 };
 
-const defaultCreditsApi = (gameId: string, buildId: string) => getCredits(gameId, buildId);
 const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
 
 export function PlatformHud({
@@ -129,7 +129,7 @@ export function PlatformHud({
   migratesFrom,
   saveApi,
   toast = pushToast,
-  creditsApi = defaultCreditsApi,
+  creditsApi = getCredits,
   onLeave,
   onRestart,
   onEdit,
@@ -162,7 +162,7 @@ export function PlatformHud({
     return () => setPausePanelVisible?.(false);
   }, [setPausePanelVisible, visible]);
   const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
-  const [settings, setSettings] = useState<PlayerSettings>(() => loadSettings());
+  const [settings, update] = usePlayerSettings();
   const [page, setPage] = useState<Page>('pause');
   const [log, setLog] = useState('');
   const [reportErrorCount, setReportErrorCount] = useState(0);
@@ -229,9 +229,8 @@ export function PlatformHud({
   }, [gameId, controlBindings, actions, controlReservedKeys]);
 
   useEffect(() => {
-    const normalized = saveSettings(settings);
     frame.setSettings({
-      ...normalized,
+      ...settings,
       ...(gameOptions?.length ? { gameOptions: optionValues } : {}),
       ...(controlBindings ? { keyboardBindings: bindings } : {}),
     });
@@ -334,7 +333,6 @@ export function PlatformHud({
     shade.addEventListener('keydown', handleMenuKeyDown);
     return () => shade.removeEventListener('keydown', handleMenuKeyDown);
   };
-  const update = (patch: Partial<PlayerSettings>) => setSettings((current) => ({ ...current, ...patch }));
   const openBug = onFileBug
     ? () => {
         setLog(bugLog?.() ?? '');
@@ -396,20 +394,22 @@ export function PlatformHud({
     );
   else if (page === 'controls')
     body = (
-      <ControlsPage
-        actions={actions ?? {}}
-        defaults={controlBindings}
-        bindings={controlBindings ? bindings : undefined}
-        reservedKeys={controlReservedKeys}
-        onChange={(next) => {
-          setBindings(next);
-          storeGamePreference(`ogm.controls.${gameId}`, next);
-        }}
-        onReset={() => {
-          setBindings({ ...controlBindings });
-          storeGamePreference(`ogm.controls.${gameId}`, null);
-        }}
-      />
+      <OnScreenControls settings={settings} onChange={update}>
+        <ControlsPage
+          actions={actions ?? {}}
+          defaults={controlBindings}
+          bindings={controlBindings ? bindings : undefined}
+          reservedKeys={controlReservedKeys}
+          onChange={(next) => {
+            setBindings(next);
+            storeGamePreference(`ogm.controls.${gameId}`, next);
+          }}
+          onReset={() => {
+            setBindings({ ...controlBindings });
+            storeGamePreference(`ogm.controls.${gameId}`, null);
+          }}
+        />
+      </OnScreenControls>
     );
   else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
   else if (page === 'options')

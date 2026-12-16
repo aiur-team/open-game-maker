@@ -108,6 +108,8 @@ export interface GmTestHooks {
     tick: number;
     mode: 'play' | 'edit';
     state: unknown;
+    /** The runtime cannot expose diagnostic state for this snapshot. */
+    stateUnavailable?: boolean;
     players: unknown[];
     rngState?: { seed: number; state: number };
   };
@@ -138,6 +140,7 @@ export type PlayerSettings = {
   musicVolume?: number;
   haptics?: boolean;
   touchSide?: 'left' | 'right';
+  onScreenControls?: 'auto' | 'show' | 'hide';
   textScale: number;
   reduceMotion: boolean;
   /** No full-screen flashes (photosensitivity); the SDK feel module reads it. */

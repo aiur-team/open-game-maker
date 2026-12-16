@@ -2,8 +2,20 @@ import { expect, expectTypeOf, it, vi } from 'vitest';
 
 import { bridge, manifest, message } from '../external/boot-test-fixture.js';
 import { bootExternalGame } from '../external/boot.js';
-import { createEmscriptenGameAdapter, emscriptenAdapter, type EmscriptenConfigV1 } from './index.js';
+import {
+  createEmscriptenGameAdapter,
+  emscriptenAdapter,
+  emscriptenConfigV1Schema,
+  emscriptenRuntimeConfigV1Schema,
+  type EmscriptenConfigV1,
+} from './index.js';
 import { testConfig } from './test-config.js';
+
+it('keeps the native V1 schema type while the runtime schema accepts profiles', () => {
+  const native: EmscriptenConfigV1 = emscriptenConfigV1Schema.parse(testConfig);
+  expectTypeOf(native.files.factory).toEqualTypeOf<string>();
+  expect(emscriptenRuntimeConfigV1Schema.parse(native)).toEqual(native);
+});
 
 it('requires save-enabled games to use the external adapter', () => {
   type WithSave = EmscriptenConfigV1 & { save: NonNullable<EmscriptenConfigV1['save']> };

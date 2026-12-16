@@ -11,7 +11,6 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { createAdaptorServer } from '@hono/node-server';
-
 import { FsBlobStore } from '@ogm/blob-store';
 import { AiurHttpError, createAiurClient } from '@ogm/aiur-client';
 import { createDbDaemonStore, createFleet, createIntake, createIssuesClient, startFeedConsumers } from '@ogm/builder';
@@ -137,6 +136,7 @@ const deps: AppDeps = {
     artifactReleaseGate: env.OGM_ARTIFACT_RELEASE_GATE === true,
     gameReleaseCheck: env.OGM_GAME_RELEASE_CHECK === true,
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,
+    instanceAudience: env.OGM_INSTANCE_AUDIENCE,
     allowLegacyFrameAssets: env.OGM_ENFORCE_FRAME_ASSET_AUTH !== true,
     vapidKeyFile: env.OGM_VAPID_KEY_FILE,
     assetWatchToken: env.OGM_ASSET_WATCH_TOKEN,

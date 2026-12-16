@@ -1,6 +1,8 @@
-import type { ExternalGameAdapter } from '../external/boot.js';
+import type { ExternalGameAdapter, ExternalGameContext } from '../external/boot.js';
 import type { ExternalInputBinding } from '../external/input.js';
-import { emscriptenConfigV1Schema, emscriptenPauseAction, type EmscriptenConfigV1 } from './config.js';
+import { shimErrorMessage } from '../shim-core/error.js';
+import { alternateKeyCode } from '../shim-core/web/keys.js';
+import { emscriptenRuntimeConfigV1Schema, emscriptenPauseAction, type EmscriptenRuntimeConfigV1 } from './config.js';
 import { bootEmscripten } from './runtime.js';
 
 function ignoreReportedFailure(action: () => void) {
@@ -11,9 +13,26 @@ function ignoreReportedFailure(action: () => void) {
   }
 }
 
+function reportSaveFailure(context: ExternalGameContext, error: unknown) {
+  if (context.saveFailed) queueMicrotask(() => context.saveFailed?.());
+  else if (context.fail) queueMicrotask(() => context.fail?.(new Error('The game engine could not save.')));
+  else throw error;
+}
+
+function reportRuntimeFailure(context: ExternalGameContext, startup: boolean, code?: 'runtime-out-of-memory') {
+  const message = shimErrorMessage(startup ? 'startup' : 'runtime', code);
+  queueMicrotask(() => {
+    if (code) context.fail?.(new Error(message), code);
+    else context.fail?.(new Error(message));
+  });
+}
+
 /** Builds the family lifecycle for the SDK's existing external game and save transport. */
-export function createEmscriptenExternalAdapter(raw: EmscriptenConfigV1, boot = bootEmscripten): ExternalGameAdapter {
-  const config = emscriptenConfigV1Schema.parse(raw);
+export function createEmscriptenExternalAdapter(
+  raw: EmscriptenRuntimeConfigV1,
+  boot = bootEmscripten,
+): ExternalGameAdapter {
+  const config = emscriptenRuntimeConfigV1Schema.parse(raw);
   let runtime: ReturnType<typeof boot> | undefined;
   let checkpointReached = false;
   const bindings: Record<string, ExternalInputBinding> = { [emscriptenPauseAction]: () => undefined };
@@ -25,12 +44,21 @@ export function createEmscriptenExternalAdapter(raw: EmscriptenConfigV1, boot = 
     input: {
       bindings,
       pauseAction: emscriptenPauseAction,
+      ...(config.runtime?.kind === 'prebuilt' ? { keyboardAlias: alternateKeyCode } : {}),
       // The linked SDL drivers use the host bridge for keyboard and physical gamepad input.
       disableNativeReaders: () => () => undefined,
       release: () =>
         ignoreReportedFailure(() => runtime?.dispatchInput({ playerIndex: 0, actions: {}, cancelPending: true })),
     },
-    ...(config.save ? { storage: { config: config.save, canCapture: () => checkpointReached } } : {}),
+    ...(config.save
+      ? {
+          storage: {
+            config: config.save,
+            canCapture: () => checkpointReached,
+            beforeCapture: () => runtime?.prepareSaveCapture?.(),
+          },
+        }
+      : {}),
     async start(context) {
       let startupSettled = false;
       try {
@@ -54,29 +82,25 @@ export function createEmscriptenExternalAdapter(raw: EmscriptenConfigV1, boot = 
             onInput: () => () => undefined,
             loadProgress: context.progress,
             ready: context.firstFrame,
-            reportError(kind) {
-              const startup = !startupSettled || kind === 'startup';
-              queueMicrotask(() =>
-                context.fail?.(
-                  new Error(startup ? 'The game engine could not start.' : 'The game engine stopped unexpectedly.'),
-                ),
-              );
-            },
+            reportError: (kind, code) => reportRuntimeFailure(context, !startupSettled || kind === 'startup', code),
           },
           {
             storage: context.storage,
             onRenderedFrame: context.renderedFrame,
+            onStorageAttached() {
+              context.storage?.checkpointMemfs();
+              checkpointReached = true;
+            },
+            onSaveSnapshot() {
+              context.storage?.checkpointMemfs();
+            },
+            onSaveFailure: (error) => reportSaveFailure(context, error),
             onSaveCheckpoint() {
               if (!context.storage) return;
               try {
-                context.storage.checkpointMemfs();
+                if (config.runtime?.kind !== 'prebuilt') context.storage.checkpointMemfs();
               } catch (error) {
-                if (context.saveFailed) {
-                  queueMicrotask(() => context.saveFailed?.());
-                  return;
-                }
-                if (!context.fail) throw error;
-                queueMicrotask(() => context.fail?.(new Error('The game engine could not save.')));
+                reportSaveFailure(context, error);
                 return;
               }
               checkpointReached = true;

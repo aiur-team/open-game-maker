@@ -84,3 +84,29 @@ it('offers the resolution as a library segmented control and field', () => {
   expect(screen.getByRole('textbox', { name: 'Custom value' })).toHaveClass('ogm-glass-input');
   expect(rawControls(container)).toEqual([]);
 });
+
+it('does not save a custom resolution when controller text entry opens', async () => {
+  const { ControllerKeyboard } = await import('../../../lib/input/ControllerKeyboard');
+  const resolved = vi.fn();
+  render(
+    <>
+      <ConflictCard
+        conflict={conflict('both_changed', 1, 2)}
+        gameId="game"
+        mine={{ buildId: 'mine', rev: 1, doc: { schemaVersion: 1, globals: {}, entities: {} } }}
+        theirs={{ buildId: 'theirs', rev: 1, doc: { schemaVersion: 1, globals: {}, entities: {} } }}
+        onResolve={resolved}
+      />
+      <ControllerKeyboard />
+    </>,
+  );
+  const input = screen.getByRole('textbox', { name: 'Custom value' });
+  input.focus();
+  const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, composed: true });
+  Object.defineProperty(event, 'ogmGamepad', { value: true });
+  fireEvent(input, event);
+  expect(screen.getByRole('dialog', { name: 'Keyboard' })).toBeVisible();
+  expect(resolved).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(resolved).not.toHaveBeenCalled();
+});

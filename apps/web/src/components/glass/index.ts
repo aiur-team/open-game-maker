@@ -50,6 +50,8 @@ export { GlassAssetFlag } from './GlassAssetFlag';
 export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
 export { GlassScrollParallax } from './GlassScrollParallax';
 export { GlassPinnedNav } from './GlassPinnedNav';
+export { GlassMenuProgressOrb } from './GlassMenuProgressOrb';
+export { GlassLoadingRows } from './GlassLoadingRows';
 export {
   GlassAdjustTile,
   GlassAdjustPackRow,

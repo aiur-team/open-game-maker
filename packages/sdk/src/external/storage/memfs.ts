@@ -31,7 +31,7 @@ export function isPortableRelativeFile(path: string): boolean {
   );
 }
 
-function lstat(fs: ExternalMemfs, path: string) {
+export function lstat(fs: ExternalMemfs, path: string) {
   try {
     return fs.lstat(path);
   } catch (error) {
@@ -43,7 +43,7 @@ function lstat(fs: ExternalMemfs, path: string) {
   }
 }
 
-function parentDirectories(path: string) {
+export function parentDirectories(path: string) {
   const parts = path.slice(1).split('/');
   return parts.slice(0, -1).map((_part, index) => `/${parts.slice(0, index + 1).join('/')}`);
 }

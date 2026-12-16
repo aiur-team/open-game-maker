@@ -76,3 +76,21 @@ it('keeps touch controls visible when an already-held hotkey repeats or is relea
     frame.dispose();
   }
 });
+
+it('applies a saved on-screen controls preference to the active game frame', () => {
+  const { frame, game, layer } = phoneFrame();
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  try {
+    game('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true });
+    game('load.frame', {});
+    const settings = { mute: false, volume: 1, textScale: 1, reduceMotion: false };
+    frame.setSettings({ ...settings, onScreenControls: 'show' });
+    expect(layer.hidden).toBe(false);
+    frame.setSettings({ ...settings, onScreenControls: 'hide' });
+    expect(layer.hidden).toBe(true);
+    frame.setSettings(settings);
+    expect(layer.hidden).toBe(true);
+  } finally {
+    frame.dispose();
+  }
+});
