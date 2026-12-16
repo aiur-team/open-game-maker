@@ -2,16 +2,33 @@ import { Icon } from '../../components/Icon';
 import { useState } from 'react';
 import { apiMediaProps } from '../../lib/api/origin';
 import type { ReviewCard } from './model';
+import { taskImageForCard, type TaskImage } from './taskImages';
 
-export function ReviewThumbnail({ card, cover }: { card: ReviewCard; cover?: string | null }) {
+export function ReviewThumbnail({ card, cover, work }: { card: ReviewCard; cover?: string | null; work?: TaskImage }) {
+  const image = taskImageForCard(card, work);
+  const fallbackIcon = image?.clip
+    ? 'play'
+    : 'review' in card && card.review.kind !== 'standalone-preview' && card.review.round.category === 'art'
+      ? 'picture'
+      : 'chat';
+  return <TaskThumbnail image={image?.url} clip={image?.clip} cover={cover} fallbackIcon={fallbackIcon} />;
+}
+
+export function TaskThumbnail({
+  image: source,
+  clip = false,
+  cover,
+  fallbackIcon = 'chat',
+}: {
+  image?: string;
+  clip?: boolean;
+  cover?: string | null;
+  fallbackIcon?: string;
+}) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const [failedCover, setFailedCover] = useState<string>();
-  const image = card.image === failedUrl ? undefined : card.image;
-  const clip =
-    'review' in card &&
-    card.review.kind !== 'standalone-preview' &&
-    card.review.round.media.find((item) => item.role !== 'target' && (item.kind === 'still' || item.kind === 'clip'))
-      ?.kind === 'clip';
+  const image = source === failedUrl ? undefined : source;
+  const gameCover = cover && cover !== failedCover ? cover : undefined;
   return (
     <span className="studio-review-thumb">
       {image ? (
@@ -20,7 +37,10 @@ export function ReviewThumbnail({ card, cover }: { card: ReviewCard; cover?: str
             {...apiMediaProps(image)}
             muted
             playsInline
-            preload="auto"
+            preload="metadata"
+            onLoadedMetadata={(event) => {
+              if (event.currentTarget.duration > 0.01) event.currentTarget.currentTime = 0.01;
+            }}
             aria-hidden="true"
             onError={() => setFailedUrl(image)}
           />
@@ -29,10 +49,11 @@ export function ReviewThumbnail({ card, cover }: { card: ReviewCard; cover?: str
         )
       ) : (
         <span className="studio-review-thumb-fallback">
-          {cover && cover !== failedCover && (
-            <img {...apiMediaProps(cover)} alt="" onError={() => setFailedCover(cover)} />
+          {gameCover ? (
+            <img {...apiMediaProps(gameCover)} alt="" onError={() => setFailedCover(gameCover)} />
+          ) : (
+            <Icon name={fallbackIcon} />
           )}
-          <Icon name="chat" />
         </span>
       )}
       {image && clip && (

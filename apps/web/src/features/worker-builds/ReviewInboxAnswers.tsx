@@ -9,6 +9,51 @@ type AnswerRow =
   | { kind: 'saved-command'; item: AnsweredCommand; key: string }
   | { kind: 'session-command'; item: SessionAnsweredCommand; key: string };
 
+export function buildAnswerRows(
+  answeredReviews: WorkerReview[],
+  answeredCommands: ReviewCommand[],
+  savedCommands: AnsweredCommand[],
+  sessionAnsweredCommands: SessionAnsweredCommand[],
+): AnswerRow[] {
+  return [
+    ...answeredReviews.map((item) => ({ kind: 'review' as const, item, key: `answered-review:${keyOf(item)}` })),
+    ...answeredCommands.map((item) => ({ kind: 'command' as const, item, key: commandKey(item) })),
+    ...savedCommands
+      .filter(
+        (item) =>
+          !answeredCommands.some(
+            (command) => commandSource(command) === item.gameId && command.decision_id === item.review.decision_id,
+          ),
+      )
+      .map((item) => ({ kind: 'saved-command' as const, item, key: `saved-command:${item.review.id}` })),
+    ...sessionAnsweredCommands
+      .filter(
+        ({ command: item }) =>
+          !answeredCommands.some(
+            (answeredCommand) =>
+              commandSource(answeredCommand) === commandSource(item) &&
+              answeredCommand.decision_id === item.decision_id,
+          ) &&
+          !savedCommands.some(
+            (saved) => saved.gameId === commandSource(item) && saved.review.decision_id === item.decision_id,
+          ),
+      )
+      .map((item) => ({
+        kind: 'session-command' as const,
+        item,
+        key: `session-command:${commandSource(item.command)}:${item.command.decision_id}`,
+      })),
+  ];
+}
+
+export function keyOf(review: WorkerReview): string {
+  return `${review.gameId}:${review.kind}:${review.kind === 'round' ? review.round.id : review.preview.buildId}`;
+}
+
+export function commandKey(command: ReviewCommand): string {
+  return `command:${commandSource(command)}:${command.decision_id}:${command.version}`;
+}
+
 export function ReviewInboxAnswers({
   answerRows,
   sessionAnsweredCommands,

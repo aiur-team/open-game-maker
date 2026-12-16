@@ -68,7 +68,7 @@ import type { GameSummary } from '../routes/games/types';
 import { useGameMenu, type GameMenuAction } from './GameMenu';
 import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
-import { BuildPanel, combinedPercent, missingReviewTargets } from '../features/worker-builds/BuildTracker';
+import { BuildPanel, missingReviewTargets } from '../features/worker-builds/BuildTracker';
 import { useWorkers } from '../features/worker-builds/useWorkers';
 import { commandSource, readOnlyGameIds, withoutGameCommands } from '../features/worker-builds/review-command';
 import { useWorkerReviews } from '../features/worker-builds/useWorkerReviews';
@@ -80,6 +80,14 @@ import { EditMenu } from '../features/game-menu/EditMenu';
 import { BugComposer } from '../features/game-menu/BugComposer';
 import { NeedsYou } from '../features/game-menu/NeedsYou';
 import { reviewCards } from '../features/game-menu/model';
+import { useTaskListData } from '../features/game-menu/useTaskListData';
+import {
+  buildPercent,
+  closeTaskMenuOnPhone,
+  menuBuildProgress,
+  menuTaskCount,
+  taskDecisionDeck,
+} from '../features/game-menu/taskMenuSummary';
 
 const RECENT_BUILD_MS = 5 * 60 * 1000;
 const MAX_TRACKED_BUILDS = 100;
@@ -149,7 +157,6 @@ export function StudioMenu() {
   const actionPrincipal = admin.data?.platformRole === 'qa' ? undefined : reviewPrincipal;
   const builds = useMyJobs(Boolean(actionPrincipal));
   const visibleJobs = useMemo(() => (actionPrincipal ? builds.jobs : []), [actionPrincipal, builds.jobs]);
-  // Only the instance owner may read Commands; an API without the field keeps the old probe-and-hide behaviour.
   const commandPrincipal = admin.data && admin.data.commandOwner !== false ? actionPrincipal : undefined;
   const decisions = useCreatorCommands(commandPrincipal, session?.session?.id);
   const sound = useSyncExternalStore(onChange, status);
@@ -174,7 +181,6 @@ export function StudioMenu() {
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));
-  // The catalogue's close button returns here.
   const catalogueState = { from: `${location.pathname}${location.search}` };
   const gameId = game?.params.gameId;
   useEffect(() => {
@@ -265,17 +271,34 @@ export function StudioMenu() {
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
   const newestThreadText = useNewestThreadText(threadAccess ? actionPrincipal : undefined);
   const menuTargets = [...missingReviewTargets(workers, reviews, reviewCommandsAll), ...coreReview.targets];
-  const pendingReviews = reviewCards(carded.reviews, carded.commands, menuTargets).length;
-  const menuDecisions = decisions.commands.filter(
-    (command) =>
-      (gameId === undefined || commandSource(command) === gameId) &&
-      !reviewCommandsAll.some(
-        (review) => commandSource(review) === commandSource(command) && review.decision_id === command.decision_id,
-      ),
+  const menuBadge = menuTaskCount(
+    gameId,
+    reviewCards(carded.reviews, carded.commands, menuTargets),
+    decisions.commands,
+    decisions.sessions,
+    reviewCommandsAll,
   );
-  const menuSessions =
-    gameId === undefined ? decisions.sessions : decisions.sessions.filter((session) => session.game_id === gameId);
-  const menuBadge = pendingReviews + menuDecisions.length + menuSessions.length;
+  const taskList = useTaskListData({
+    gameId,
+    creatorId: reviewPrincipal,
+    commandPrincipal,
+    editorGameId: controls?.editorGameId === gameId ? gameId : undefined,
+    games:
+      admin.data?.capability === 'player' && !adminReviewGames.data ? [] : (adminReviewGames.data?.games ?? ownedGames),
+    ownedGames,
+    linked: Boolean(tasksLink),
+    jobs: visibleJobs,
+    reviews,
+    workers,
+    gameReview,
+    coreReview: allCore,
+    decisions,
+    scopeReady: reviewScopeReady,
+    sessionGames,
+    error: reviewError || gameReview.error || coreReview.error,
+    incomplete:
+      builds.isLoading || workersLoading || reviewsLoading || gameReview.loading || coreReview.loading || workerError,
+  });
   const editRequested = new URLSearchParams(location.search).get('mode') === 'edit';
   // In a game's editor the menu is the paused modal (#1326): its badge counts only what is ready for review.
   const isEdit =
@@ -295,8 +318,7 @@ export function StudioMenu() {
   useEffect(() => {
     if (isEdit) return () => setGameMenuOpen(false);
   }, [isEdit, setGameMenuOpen]);
-  const editTargets = [...missingReviewTargets(workers, reviews, reviewCommandsAll), ...coreReview.targets];
-  const editCards = reviewCards(carded.reviews, carded.commands, editTargets);
+  const editCards = reviewCards(carded.reviews, carded.commands, menuTargets);
   const editSessions = gameId ? decisions.sessions.filter((item) => item.game_id === gameId) : decisions.sessions;
   const editDecisions = decisions.commands.filter(
     (command) =>
@@ -306,13 +328,7 @@ export function StudioMenu() {
   const editBadge = editCards.length + editDecisions.length + editSessions.length;
   // Play mode carries no tickets or agent context, so the button shows no count over a game.
   const badge = canCreate ? (isEdit ? editBadge : isGameView ? 0 : menuBadge) : 0;
-  const menuProgress =
-    canCreate && (!isGameView || isEdit)
-      ? (combinedPercent(workers) ??
-        (visibleBuilds.length
-          ? Math.round(visibleBuilds.reduce((total, job) => total + buildPercent(job), 0) / visibleBuilds.length)
-          : undefined))
-      : undefined;
+  const menuProgress = canCreate && (!isGameView || isEdit) ? menuBuildProgress(workers, visibleBuilds) : undefined;
   const threadCommands = useMemo(
     // In a game, that game's Commands and the core's; on the library, all of them.
     () =>
@@ -725,18 +741,17 @@ export function StudioMenu() {
       initialOpen={Boolean(tasksLink && tasksLink.creatorId === reviewPrincipal)}
       initialCard={tasksLink && tasksLink.creatorId === reviewPrincipal ? tasksLink.card : undefined}
       onOpenChange={(next) => {
+        taskList.onOpenChange(next);
         if (!next) setTasksLink(undefined);
       }}
+      onUnmount={() => taskList.onOpenChange(false)}
       onCardLinked={() => setTasksLink((link) => link && { creatorId: link.creatorId })}
       gameTitles={gameTitles}
       gameCovers={new Map((gamesForCovers.data ?? []).map((item) => [item.id, item.coverUrl]))}
-      workers={workers}
-      reviews={carded.reviews}
-      commands={carded.commands}
-      targets={menuTargets}
-      decisions={menuDecisions}
+      menuProgress={menuProgress}
+      menuBadge={badge}
+      {...taskList.props}
       directCommands={decisions.commands}
-      sessions={menuSessions}
       readOnlyReviewGames={readOnlyReviewGames}
       executor={
         canCreate && threadAccess && creatorId
@@ -746,23 +761,12 @@ export function StudioMenu() {
             }
           : undefined
       }
-      error={reviewError || gameReview.error || coreReview.error}
-      incomplete={
-        builds.isLoading || workersLoading || reviewsLoading || gameReview.loading || coreReview.loading || workerError
-      }
-      onDecision={(command) => {
-        if (!(window.innerWidth >= 900 && window.innerWidth > window.innerHeight)) {
-          trigger.current?.focus();
-          close();
-        }
-        if (creatorId)
-          setDeck({ creatorId, sessionId: session?.session?.id, command, ...(gameId ? { gameScope: gameId } : {}) });
+      onDecision={(command, scopedKeys) => {
+        closeTaskMenuOnPhone(trigger, close);
+        if (creatorId) setDeck(taskDecisionDeck(creatorId, session?.session?.id, command, gameId, scopedKeys));
       }}
       onQuestions={(session) => {
-        if (!(window.innerWidth >= 900 && window.innerWidth > window.innerHeight)) {
-          trigger.current?.focus();
-          close();
-        }
+        closeTaskMenuOnPhone(trigger, close);
         if (creatorId) setQuestions({ creatorId, session });
       }}
     />
@@ -1035,7 +1039,7 @@ export function StudioMenu() {
             reviews: carded.reviews,
             commands: carded.commands,
             readOnlyReviewGames,
-            targets: editTargets,
+            targets: menuTargets,
             error: reviewError || gameReview.error || coreReview.error,
             incomplete:
               builds.isLoading ||
@@ -1126,11 +1130,11 @@ export function StudioMenu() {
       ) : null}
       {deck ? (
         <DecisionDeck
-          commands={
-            deck.gameScope
-              ? decisions.commands.filter((command) => commandSource(command) === deck.gameScope)
-              : decisions.commands
-          }
+          commands={decisions.commands.filter(
+            (command) =>
+              (!deck.gameScope || commandSource(command) === deck.gameScope) &&
+              (!deck.scopedKeys || deck.scopedKeys.includes(`${command.game_id}:${command.decision_id}`)),
+          )}
           first={deck.command}
           onClose={() => setDeck(undefined)}
         />
@@ -1356,8 +1360,4 @@ function buildStage(job: MemberJob): string {
   if (job.stageText) return job.stageText;
   if (job.stage) return JOB_STAGE_WORDS[job.stage];
   return job.state === 'done' ? 'Ready to try' : 'Building';
-}
-
-function buildPercent(job: MemberJob): number {
-  return job.state === 'done' ? 100 : (job.progressPercent ?? 0);
 }

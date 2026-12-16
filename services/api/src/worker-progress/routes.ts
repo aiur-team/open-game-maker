@@ -548,6 +548,6 @@ routes.get('/games/:gameId/tickets/:ticket/detail', async (c) => {
   });
   const sign = (hash: BlobHash) =>
     reviewMediaUrl(deps, `game:${game.id}`, hash, resourceOrigin(deps.config, c.req.raw));
-  return c.json(await ticketDetailView(deps, client, ticket, sign, read));
+  return c.json(await ticketDetailView(deps, client, ticket, sign, read, c.req.query('taskThumbnail') === '1'));
 });
 export default routes;
