@@ -1,11 +1,78 @@
 import type { GameManifest } from '@ogm/contracts/browser';
-import type { AwaySnapshot } from './away-pause';
+import { readAway, type AwaySnapshot } from './away-pause';
 
 import { getOptionalSaves, getSave } from '../../features/editor/api';
 import { saveSlotLoadable } from '../../features/editor/hud/saves';
 import { pushToast } from '../../lib/notify/slice';
 import { ApiError } from '../../lib/api/client';
 import { assertImportedSaveCompatible, type PlayerSaves } from './player-saves';
+import { snapshotRestoreOptions } from './play-snapshot';
+import type { MountGameFrameOptions } from '../../features/editor/frame';
+
+export type StartupSaveOptions = Pick<
+  MountGameFrameOptions,
+  | 'startupRestore'
+  | 'onStartupRestoreSuccess'
+  | 'onStartupRestoreError'
+  | 'onStartupRestored'
+  | 'resumeAfterStartup'
+  | 'failStartupOnRestoreError'
+>;
+
+type StartupScope = {
+  gameId: string;
+  buildId: string;
+  playerId: string;
+  branch: string;
+  unavailable: boolean;
+  saves?: PlayerSaves;
+};
+
+/** Select one source before the new frame can start. */
+export function selectStartupSave({
+  scope,
+  room,
+  menu,
+  awayHold,
+  openMenu,
+  reportError,
+  recover,
+  restorePlayer,
+  snapshotId,
+  onSnapshotRestored,
+}: {
+  scope: StartupScope;
+  room: { current: string | undefined };
+  menu: { current: boolean };
+  awayHold: { current: boolean };
+  openMenu(): void;
+  reportError(error: unknown): void;
+  recover?: StartupSaveOptions;
+  restorePlayer: boolean;
+  snapshotId?: string;
+  onSnapshotRestored(id: string): void;
+}): StartupSaveOptions {
+  if (recover) {
+    return {
+      ...recover,
+      resumeAfterStartup: () => !awayHold.current && !menu.current && document.visibilityState !== 'hidden',
+    };
+  }
+  const { gameId, buildId, playerId, branch, unavailable, saves } = scope;
+  saves?.resetRecoverySession();
+  if (restorePlayer) {
+    if (unavailable) return unavailableSaveOptions(reportError);
+    const away = readAway(gameId, buildId, playerId, { userId: playerId, branch });
+    if (away) {
+      awayHold.current = true;
+      openMenu();
+    }
+    return saveOptions(gameId, room, menu, away, awayHold, reportError, saves, playerId);
+  }
+  return snapshotId === undefined
+    ? {}
+    : snapshotRestoreOptions(gameId, snapshotId, buildId, () => onSnapshotRestored(snapshotId));
+}
 
 /** Play can still start without saves if a branch cannot be safely identified. */
 export function unavailableSaveOptions(onRestoreError?: (error: unknown) => void) {

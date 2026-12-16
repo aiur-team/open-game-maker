@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     | { userId: string; gameId: string; fetch: typeof globalThis.fetch; onState(slot: string, state: string): void },
   put: vi.fn(),
   loadLocal: vi.fn(),
+  keepRecoveryCopy: vi.fn().mockResolvedValue(undefined),
   confirmLocal: vi.fn(),
   protectUnversioned: vi.fn(),
   loadLocalSlots: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('@gm/sdk/saves', () => ({
     }
     put = mocks.put;
     loadLocal = mocks.loadLocal;
+    keepRecoveryCopy = mocks.keepRecoveryCopy;
     confirmLocal = mocks.confirmLocal;
     protectUnversioned = mocks.protectUnversioned;
     loadLocalSlots = mocks.loadLocalSlots;
@@ -345,6 +347,70 @@ it('refuses imported saves from another namespace before hydration', async () =>
   await expect(assertImportedSaveCompatible({ saveSchemaVersion: 1, data }, migration, false)).rejects.toThrow(
     'incompatible',
   );
+});
+
+it('rejects JSON from an imported recovery row unless the build declares that legacy schema', async () => {
+  const compatibility = {
+    upstream: 'u1',
+    engine: 'e1',
+    game: 'g1',
+    mods: [],
+    shim: 's1',
+    format: 'f1',
+    namespace: 'main',
+  };
+  const saves = new PlayerSaves({ userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' });
+  const legacy = { saveSchemaVersion: 1, data: { level: 4 } };
+  mocks.getOptionalSaves.mockResolvedValue({
+    available: true,
+    value: { slots: [{ slotId: 'auto', headRevision: 1, status: 'ok' }] },
+  });
+  mocks.getSave.mockResolvedValue({ save: legacy, revision: 1 });
+  const current = saves.forManifest({ importedSave: compatibility, saveSchema: 1 });
+  await expect(current.recovery?.read({ kind: 'cloud', revision: 1 })).rejects.toThrow('save incompatible');
+  current.forManifest({ importedSave: compatibility, saveSchema: 2, migratesFrom: 1 });
+  await expect(current.recovery?.read({ kind: 'cloud', revision: 1 })).resolves.toEqual(legacy);
+  expect(mocks.getOptionalSaves).toHaveBeenLastCalledWith(
+    'game_one',
+    { schema: 2, migratesFrom: 1 },
+    'user_one',
+    expect.any(AbortSignal),
+    'main',
+  );
+  saves.dispose();
+});
+
+it('uses order metadata to seal a local recovery checkpoint without storing it in the copy', async () => {
+  const compatibility = {
+    upstream: 'u1',
+    engine: 'love-11.5',
+    game: 'g1',
+    mods: [],
+    shim: 's1',
+    format: 'f1',
+    namespace: 'main',
+  };
+  const data = await packImportedSave({
+    saveSchemaVersion: 1,
+    compatibility,
+    files: [{ path: 'world', bytes: Uint8Array.of(1) }],
+  });
+  const saves = new PlayerSaves({ userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' });
+  const recovery = saves.forManifest({ importedSave: compatibility, saveSchema: 1 }).recovery!;
+  const payload = { saveSchemaVersion: 1, data };
+  mocks.loadLocal.mockResolvedValueOnce({ save: payload }).mockResolvedValueOnce(undefined);
+  await recovery.confirmLocal(await recovery.read({ kind: 'local', key: 'prior_copy' }), 'prior_copy');
+
+  const ordered = { ...payload, _ogmOrder: { stream: 'frame-a', sequence: 1 } };
+  const late = { ...payload, _ogmOrder: { stream: 'frame-a', sequence: 2 } };
+  await saves.checkpoint(ordered, { closing: true });
+  const [slot, stored] = mocks.keepRecoveryCopy.mock.lastCall!;
+  expect(slot).toBe('auto');
+  expect(stored).not.toHaveProperty('_ogmOrder');
+  expect(Array.from((stored as typeof payload).data)).toEqual(Array.from(data));
+  expect(saves.isSuperseded(late)).toBe(true);
+  expect(mocks.put).not.toHaveBeenCalled();
+  saves.dispose();
 });
 
 it('forwards the explicitly selected migration source instead of the current slot head', async () => {

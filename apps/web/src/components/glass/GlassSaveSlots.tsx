@@ -86,6 +86,7 @@ export function GlassSaveSheet({
   onClose,
   onEscape = onBack ?? onClose,
   busy,
+  contentSized,
   className,
   backdropClassName,
   children,
@@ -95,6 +96,7 @@ export function GlassSaveSheet({
   onClose(): void;
   onEscape?(): void;
   busy?: boolean;
+  contentSized?: boolean;
   className?: string;
   backdropClassName?: string;
   children: ReactNode;
@@ -104,7 +106,9 @@ export function GlassSaveSheet({
     <FocusZone id={focusId} boundary>
       <GlassDialog
         title={title}
-        className={['ogm-save-sheet', onBack && 'ogm-save-detail', className].filter(Boolean).join(' ')}
+        className={['ogm-save-sheet', onBack && 'ogm-save-detail', contentSized && 'ogm-save-content', className]
+          .filter(Boolean)
+          .join(' ')}
         backdropClassName={['ogm-save-shade', backdropClassName].filter(Boolean).join(' ')}
         inline
         part="panel"
@@ -123,20 +127,31 @@ export function GlassSaveSheet({
   );
 }
 
-function LoadButton({ action, spatial }: { action: Action; spatial?: boolean }) {
-  const focus = useControlFocus(Boolean(spatial && !action.disabled));
+export function GlassSaveButton({
+  children,
+  disabled,
+  spatial,
+  ...props
+}: ComponentPropsWithoutRef<typeof GlassButton> & { spatial?: boolean }) {
+  const focus = useControlFocus(Boolean(spatial && !disabled));
   return (
-    <GlassButton
-      {...focus}
-      className="ogm-save-action"
+    <GlassButton {...props} {...focus} className="ogm-save-action" size="sm" disabled={disabled}>
+      {children}
+    </GlassButton>
+  );
+}
+
+function LoadButton({ action, spatial }: { action: Action; spatial?: boolean }) {
+  return (
+    <GlassSaveButton
+      spatial={spatial}
       tone="go"
-      size="sm"
       aria-label={action.label}
       disabled={action.disabled}
       onClick={action.run}
     >
       Load
-    </GlassButton>
+    </GlassSaveButton>
   );
 }
 
@@ -147,6 +162,29 @@ function SavePreview({ thumbnail }: { thumbnail?: string }) {
       <img className="ogm-save-shot" src={thumbnail} alt="" draggable={false} />
       <span className="ogm-save-fade" aria-hidden="true" />
     </>
+  );
+}
+
+export function GlassSaveEntry({
+  title,
+  detail,
+  thumbnail,
+  action,
+}: {
+  title: ReactNode;
+  detail?: ReactNode;
+  thumbnail?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <GlassRow className="ogm-save-history-row ogm-save-entry" data-thumbnail={thumbnail ? true : undefined}>
+      <SavePreview thumbnail={thumbnail} />
+      <div className="ogm-save-copy">
+        <span className="ogm-save-title">{title}</span>
+        {detail !== undefined && <span className="ogm-save-meta">{detail}</span>}
+      </div>
+      {action}
+    </GlassRow>
   );
 }
 

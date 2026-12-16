@@ -12,7 +12,7 @@ export const EMPTY_DESIGN_DOC: DesignDoc = {
 };
 export const EMPTY_BUILD_ID = 'build_00000000000000000000000000';
 
-function buildAtRevision(chain: ReturnType<typeof readChain>, revision: number): string | null {
+export function buildAtRevision(chain: ReturnType<typeof readChain>, revision: number): string | null {
   const leaf = chain.at(-1)?.branch;
   if (!leaf) return null;
   let buildId = leaf.latestBuildId;

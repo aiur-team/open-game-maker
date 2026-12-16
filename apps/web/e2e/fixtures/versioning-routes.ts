@@ -112,9 +112,10 @@ export async function installVersioningRoutes(page: Page): Promise<VersioningApi
     if (path === '/games/game/branches/main/merges/plan_ae3/resolve-all' && method === 'POST') {
       const requestBody = body(request);
       resolveAll.push(requestBody);
+      const resolution = requestBody.resolution === 'theirs' ? 'theirs' : 'ours';
       state.plan = {
         ...state.plan,
-        conflicts: state.plan.conflicts.map((conflict) => ({ ...conflict, resolution: 'ours' })),
+        conflicts: state.plan.conflicts.map((conflict) => ({ ...conflict, resolution })),
       };
       return json(route, state.plan);
     }
