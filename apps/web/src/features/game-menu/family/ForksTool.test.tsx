@@ -121,6 +121,7 @@ it('hides merge controls from a player and preserves play', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
   expect(screen.getByRole('button', { name: 'Play this fork' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Merge into main' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Staging step' })).toBeNull();
   expect(screen.queryByText('Estimated merge cost')).toBeNull();
 });
 
@@ -188,12 +189,24 @@ it('keeps a merge disabled when the estimate is unavailable', async () => {
   expect(screen.getByRole('button', { name: 'Merge into main' })).toBeDisabled();
 });
 
-it('shows preparation while an offered change is being opened', async () => {
+it('explains why staging and the direct merge are unavailable', async () => {
+  setup();
+  fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
+  const staging = screen.getByRole('region', { name: 'Staging step' });
+  expect(staging).toHaveTextContent('Unavailable');
+  expect(staging).toHaveTextContent(/Private staging isn’t available yet/);
+  const merge = screen.getByRole('button', { name: 'Merge into main' });
+  expect(merge).toBeDisabled();
+  expect(merge).toHaveAccessibleDescription(expect.stringContaining('Private staging isn’t available yet'));
+});
+
+it('shows review preparation while an offered change is being opened', async () => {
   setup(data, estimate, new Promise<Response>(() => {}));
   fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
-  expect(screen.getByText(/Direct merge isn’t available yet/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Review offer' }));
   expect((await screen.findByText('Preparing Night Mode')).closest('[role="status"]')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Preparing review…' })).toBeDisabled();
+  expect(screen.getByText('Opening the changes in a new version. Main stays unchanged.')).toBeVisible();
 });
 
 it('disables the merge while decline is pending', async () => {
