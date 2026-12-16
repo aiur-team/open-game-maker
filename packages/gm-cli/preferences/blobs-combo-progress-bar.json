@@ -1,0 +1,15 @@
+{
+  "id": "blobs-combo-progress-bar",
+  "date": "2026-12-16",
+  "quote": "this is the thick progress bar i’m referring to that we want to keep at every level of combo. if a combo is too small to drop trash on enemy, it should be less than full.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3183#issuecomment-7777125383",
+  "scope": "game:blobs",
+  "topic": "versus-combo-progress-bar",
+  "value": "persistent-thick-meter-with-trash-threshold",
+  "owner_ticket": 3183,
+  "check": {
+    "kind": "review-only",
+    "reason": "The Blobs combo-track tests cover the rules threshold and visibility. A reviewer must confirm the original thick meter remains legible throughout the combo."
+  },
+  "status": "active"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "blobs-combo-stamp",
+  "date": "2026-12-16",
+  "quote": "i like the direction of the COMBO! but its still flat and we should stick to a single design. you can have different numbers of combo make the style grow more intense but it should still be cohesive. also don’t hide until combo complete",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3183#issuecomment-7777125383",
+  "scope": "game:blobs",
+  "topic": "versus-combo-stamp",
+  "value": "one-escalating-combo-stamp-through-completion",
+  "owner_ticket": 3183,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review chains of increasing length to judge whether the same stamp looks cohesive and builds in intensity. The Blobs combo-track tests cover visibility through clearing and pending pressure."
+  },
+  "status": "active"
+}
