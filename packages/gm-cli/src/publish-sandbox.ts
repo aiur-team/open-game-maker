@@ -77,6 +77,16 @@ export function sandboxExecutable(workspaces: string[], searchPath: string): str
   return trustedExecutable('codex', workspaces, searchPath);
 }
 
+/** Remove host-only values before invoking any game-controlled command. */
+export function publishChildEnv(
+  env: Record<string, string | undefined> | undefined,
+): Record<string, string | undefined> {
+  const child: Record<string, string | undefined> = { ...env, GIT_TERMINAL_PROMPT: '0' };
+  delete child.OGM_INTERNAL_TOKEN;
+  delete child.OGM_PUBLISH_STAGED_ASSETS;
+  return child;
+}
+
 /**
  * Create network-off check profiles which hide host credentials and other daemon workspaces.
  * `gamebuilder` (builds and tests) may write only the pnpm store's `projects` registry, where pnpm links each project.
@@ -197,6 +207,7 @@ export function publishSandboxEnv(env: Record<string, string | undefined>, profi
     'NODE_ENV',
     'OGM_BUILD_OUTPUT_DIR',
     'OGM_ASSETS_ROOT',
+    'OGM_PUBLISH_STAGED_ASSETS',
     'OGM_BLOB_ROOT',
     'GM_ASSET_CACHE_DIR',
     'GM_VERIFY_SOFTWARE_GL',

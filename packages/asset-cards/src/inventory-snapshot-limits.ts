@@ -1,0 +1,1 @@
+export const MAX_LIBRARY_INVENTORY_BYTES = 80 * 1024 * 1024;

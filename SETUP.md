@@ -181,7 +181,7 @@ cp services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-commit.env
 # Fill OGM_DATA_DIR=~/.local/share/ogm/data,
 # OGM_BLOB_ROOT=~/.local/share/ogm/blobs,
 # OGM_GAMES_ROOT=~/.local/share/ogm/games,
-# and OGM_ASSETS_ROOT=~/games/open-game-maker-2000/assets-local.
+# and OGM_ASSETS_ROOT=~/games/open-game-maker-2000/assets-local in api.env, intake.env, and ogm-commit.env.
 ```
 
 Writes: `~/.config/ogm/env`

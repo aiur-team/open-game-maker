@@ -1,5 +1,7 @@
 import { renderRepoTemplate, type RepoTemplate, type TemplateCtx } from './repo.js';
 
+export { derivativeFailures, derivativeSourceIds, rightsEscalate, type DerivativeSource } from './derivative-rights.js';
+
 export { renderDaemonFiles, sparsePaths, type DaemonFiles, type DaemonFilesContext } from './daemon-files.js';
 export { renderInstanceTemplate, type InstanceTemplate } from './instance.js';
 export { DAEMON_LABEL_SUFFIXES, LABELS, isDaemonLabel, STATE_SUFFIXES, type TemplateLabel } from './labels.js';

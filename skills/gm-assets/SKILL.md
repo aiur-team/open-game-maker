@@ -46,8 +46,8 @@ credits; the build ships only listed assets and fails naming any id the code use
 release, run `gm assets unused` (entries the code no longer names) and say in your report why each one stays. Before
 swapping or dropping an asset, `gm assets used-in <id>` lists every file and line that names it.
 Owned packs work privately, even without redistribution ([owned assets](https://github.com/its-everdred/open-game-maker/blob/main/preferences/owned-assets-private-use.json)); never ask about licences. Keep packs on host, not in repos; never export restricted ones.
-Small game-owned files may be in repos if rights allow ([policy](https://github.com/its-everdred/open-game-maker/blob/main/docs/reference/game-assets-in-repo.md)). Skip Pixel Art Atlas rows: `gm assets use` copies them.
-Until #3103, register kept made or derived assets in blobs with `gm assets register <path> --made-by-agent` and `--from <id>` per source; push the lock. Optional match assets use `--phase lazy:<group>`; each group is budgeted; trim boot overages.
+Small game-owned files may be vendored: follow the [policy and inventory steps](references/game-owned-assets.md). Skip Pixel Art Atlas rows: `gm assets use` copies them.
+Use `--from <id>` per source when registering derivatives. Optional match assets use `--phase lazy:<group>`; each group is budgeted; trim boot overages.
 
 ## Show a lineup
 
