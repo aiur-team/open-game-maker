@@ -58,6 +58,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Game access | [Game access](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#page-access) | Round 2 | Owner's game access list; Admin users and invite | #1497 |
 | Versions + rollback | [Versions](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Versions) | future | `/g/:id/versions`, releases | #1453 |
 | Cloud saves | [Saves, SavesSlot, SavesLandscape, SavesDesktop](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr) | existing | Pause menu → More → Saves (`SaveSlotsSheet`) | #2618, #1454 |
+| Imported save recovery | [Save recovery](../ux-canvas/project/SavesRecovery1386.dc.html) | existing | Pause menu → More → Saves (`SaveRecoverySheet`) | #1386 |
 | Forks + contributions | [Forks](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Forks) | future | `/g/:id/merge` | #1455 |
 | Map builder browse | [MapBrowse](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-MapBrowse) | future | editor/library, map | #1459 |
 | External games | [ExternalGames](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ExternalGames) | implemented | Games → imported game → settings cog → Source & updates; `/all/game/:gameId/source` | #2958, #1379, #1380, #1386 |

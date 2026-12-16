@@ -1,10 +1,18 @@
 import { useState } from 'react';
 
-import { GlassButton, GlassSaveHistory, GlassSaveSheet, GlassSaveSlot } from '../../../components/glass';
+import {
+  GlassButton,
+  GlassSaveButton,
+  GlassSaveEntry,
+  GlassSaveHistory,
+  GlassSaveSheet,
+  GlassSaveSlot,
+} from '../../../components/glass';
 
 export function SaveSheetDemo() {
   const [open, setOpen] = useState(false);
   const [slot, setSlot] = useState(false);
+  const [recovery, setRecovery] = useState(false);
   const sampleShot = '/proto/art/goblin-play.webp';
   const sampleAction = (label: string, disabled?: boolean) => ({ label, disabled, run: () => undefined });
   const close = () => {
@@ -14,6 +22,24 @@ export function SaveSheetDemo() {
   return (
     <>
       <GlassButton onClick={() => setOpen(true)}>Open saves</GlassButton>
+      <GlassButton onClick={() => setRecovery(true)}>Open save recovery</GlassButton>
+      {recovery && (
+        <GlassSaveSheet title="Save conflict" onClose={() => setRecovery(false)} contentSized>
+          <p className="ogm-save-notice">Both copies are kept. Loading replaces unsaved progress.</p>
+          <div className="ogm-save-history-list">
+            <GlassSaveEntry
+              thumbnail={sampleShot}
+              title="Today, 09:10"
+              detail="Synced · v14"
+              action={
+                <GlassSaveButton tone="go" spatial onClick={() => setRecovery(false)}>
+                  Load
+                </GlassSaveButton>
+              }
+            />
+          </div>
+        </GlassSaveSheet>
+      )}
       {open && (
         <GlassSaveSheet
           title={slot ? 'History' : 'Saves'}
