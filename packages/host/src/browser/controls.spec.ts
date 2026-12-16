@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { setPotionControls } from './potion-controls.fixture.js';
+
 // Kevin's iPhone (#1298): the controls covered Dusk Helm's loading screen and the PLAY plaque on its title.
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -249,32 +251,8 @@ for (const viewport of [
           : { top: 32, left: 8, right: 12, bottom: 20 };
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
       await expect.poll(() => page.evaluate(() => window.__host.ready.length)).toBe(1);
-      await page.evaluate((side) => {
-        const overlay = window.__host.frame.overlay;
-        overlay.setInputs(
-          {
-            actions: { move: 'stick', aim: 'stick', attack: 'button', block: 'button', heal: 'button', fire: 'button' },
-            controls: {
-              gameplay: {
-                layout: 'two-stick',
-                stick: 'move',
-                secondStick: 'aim',
-                secondStickMode: 'floating',
-                secondStickTap: 'attack',
-                buttons: [
-                  { action: 'block', icon: 'block', label: 'Block', behavior: 'hold', position: 'bottom-center' },
-                  { action: 'heal', icon: 'heart', label: 'Health potion', behavior: 'tap', position: 'mid-left' },
-                  { action: 'fire', icon: 'flame', label: 'Fire potion', behavior: 'tap', position: 'mid-right' },
-                ],
-              },
-            },
-          },
-          'two-stick',
-        );
-        overlay.setTouchSide(side);
-        overlay.setLayout('gameplay');
-        overlay.setBadges({ heal: 2, fire: 0 });
-      }, hand);
+      await setPotionControls(page, hand);
+      await page.evaluate(() => window.__host.frame.overlay.setBadges({ heal: 2, fire: 0 }));
       const box = async (selector: string) => {
         const rect = (await page.locator(selector).boundingBox())!;
         return { left: rect.x, top: rect.y, right: rect.x + rect.width, bottom: rect.y + rect.height };

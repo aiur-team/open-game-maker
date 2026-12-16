@@ -1,5 +1,7 @@
 import { expect, test, type Frame, type Locator, type Page } from '@playwright/test';
 
+import { setPotionControls } from './potion-controls.fixture.js';
+
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 const portrait = { width: 390, height: 844, insets: { top: 32, bottom: 20, left: 8, right: 12 } };
@@ -27,6 +29,7 @@ async function openState(page: Page, state: State): Promise<Frame> {
   );
   await page.setViewportSize(state.screen);
   await page.goto('/');
+  await page.addStyleTag({ content: '* { box-sizing: border-box; }' });
   await page.evaluate(() => {
     const meta = document.createElement('meta');
     meta.name = 'viewport';
@@ -36,37 +39,20 @@ async function openState(page: Page, state: State): Promise<Frame> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: state.screen.insets });
   await expect.poll(() => page.evaluate(() => window.__host.ready.length)).toBe(1);
-  await page.evaluate(
-    ({ hand, badges, disabled }) => {
-      const overlay = window.__host.frame.overlay;
-      overlay.setInputs(
-        {
-          actions: { move: 'stick', aim: 'stick', attack: 'button', block: 'button', heal: 'button', fire: 'button' },
-          controls: {
-            gameplay: {
-              layout: 'two-stick',
-              stick: 'move',
-              secondStick: 'aim',
-              secondStickMode: 'floating',
-              secondStickTap: 'attack',
-              buttons: [
-                { action: 'block', icon: 'block', label: 'Block', behavior: 'hold', position: 'bottom-center' },
-                { action: 'heal', icon: 'heart', label: 'Health potion', behavior: 'tap', position: 'mid-left' },
-                { action: 'fire', icon: 'flame', label: 'Fire potion', behavior: 'tap', position: 'mid-right' },
-              ],
-            },
-          },
-        },
-        'two-stick',
-      );
-      overlay.setTouchSide(hand);
-      overlay.setLayout('gameplay');
-      overlay.setButtonState({ badges, disabled });
-    },
-    { hand: state.hand, badges: state.badges, disabled: 'disabled' in state ? state.disabled : {} },
-  );
+  await setPotionControls(page, state.hand);
+  await page.evaluate(({ badges, disabled }) => window.__host.frame.overlay.setButtonState({ badges, disabled }), {
+    badges: state.badges,
+    disabled: 'disabled' in state ? state.disabled : {},
+  });
   const frame = page.frames().find((candidate) => candidate.url().includes('/g/fixture/'));
   expect(frame).toBeDefined();
+  await frame!.evaluate(() => {
+    document.addEventListener('pointerdown', () => {
+      document.documentElement.dataset.touchLeak = 'true';
+    });
+    document.dispatchEvent(new PointerEvent('pointerdown'));
+  });
+  expect(await frame!.evaluate(() => document.documentElement.dataset.touchLeak)).toBe('true');
   return frame!;
 }
 
@@ -78,6 +64,10 @@ async function box(locator: Locator): Promise<Box> {
 
 function apart(a: Box, b: Box): boolean {
   return a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+}
+
+function center(rect: Box): { x: number; y: number } {
+  return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
 }
 
 function isDisabled(state: State, action: 'heal' | 'fire'): boolean {
@@ -101,6 +91,7 @@ async function checkButton(page: Page, state: State, action: 'heal' | 'fire'): P
   await expect(button).toHaveCSS('opacity', disabled ? '0.4' : '1');
   await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.35)');
   await expect(button).toHaveCSS('border-top-color', 'rgba(255, 255, 255, 0.6)');
+  await expect(button).toHaveCSS('border-radius', '50%');
   await expect(button).toHaveAttribute(
     'aria-label',
     `${action === 'heal' ? 'Health' : 'Fire'} potion${count === undefined ? '' : `, ${count}`}`,
@@ -110,16 +101,25 @@ async function checkButton(page: Page, state: State, action: 'heal' | 'fire'): P
   const badge = button.locator('[data-badge]');
   if (count === undefined) await expect(badge).toHaveCount(0);
   else {
+    await expect(badge).toBeVisible();
     await expect(badge).toHaveText(String(count));
     await expect(badge).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.6)');
+    await expect(badge).toHaveCSS('opacity', '1');
     await expect(badge).toHaveCSS('height', '20px');
     await expect(badge).toHaveCSS('top', '-4px');
     await expect(badge).toHaveCSS('right', '-4px');
   }
   const icon = button.locator('svg');
+  await expect(icon).toBeVisible();
   await expect(icon).toHaveAttribute('viewBox', action === 'heal' ? '0 0 256 256' : '0 4 256 256');
   await expect(icon).toHaveCSS('width', '28px');
+  await expect(icon).toHaveCSS('height', '28px');
   await expect(icon.locator('g')).toHaveAttribute('stroke-width', '16');
+  await expect(icon.locator('g')).toHaveCSS('stroke', 'rgb(255, 255, 255)');
+  await expect(icon.locator('g')).toHaveCSS('fill', 'none');
+  const iconCenter = center(await box(icon));
+  expect(iconCenter.x).toBeCloseTo(center(rect).x);
+  expect(iconCenter.y).toBeCloseTo(center(rect).y);
   await expect(icon.locator('path').first()).toHaveAttribute(
     'd',
     action === 'heal'
@@ -138,20 +138,38 @@ async function checkPress(page: Page, frame: Frame, action: 'heal' | 'fire', dis
   const rect = await box(page.locator(`[data-action="${action}"]`));
   await frame.evaluate(() => {
     window.__frames.length = 0;
+    delete document.documentElement.dataset.touchLeak;
   });
-  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2);
-  const wasPressed = () =>
+  const position = center(rect);
+  expect(
+    await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-action]')?.getAttribute('data-action'),
+      position,
+    ),
+  ).toBe(action);
+  await page.touchscreen.tap(position.x, position.y);
+  const wasPressed = (name: string) =>
     frame.evaluate(
-      (name) => window.__frames.some((frame) => (frame as { actions: Record<string, unknown> }).actions[name] === true),
-      action,
+      (key) => window.__frames.some((frame) => (frame as { actions: Record<string, unknown> }).actions[key] === true),
+      name,
     );
-  if (!disabled) await expect.poll(wasPressed).toBe(true);
-  else {
-    await frame.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    );
-    expect(await wasPressed()).toBe(false);
+  if (disabled) {
+    const block = center(await box(page.locator('[data-action="block"]')));
+    await page.touchscreen.tap(block.x, block.y);
+    await expect.poll(() => wasPressed('block')).toBe(true);
+    expect(await wasPressed(action)).toBe(false);
+  } else {
+    await expect
+      .poll(() =>
+        frame.evaluate((name) => {
+          const frames = window.__frames as { actions: Record<string, unknown> }[];
+          const down = frames.findIndex((value) => value.actions[name] === true);
+          return down >= 0 && frames.slice(down + 1).some((value) => value.actions[name] === false);
+        }, action),
+      )
+      .toBe(true);
   }
+  expect(await frame.evaluate(() => document.documentElement.dataset.touchLeak)).toBeUndefined();
 }
 
 async function checkSticks(page: Page, state: State): Promise<void> {
@@ -161,10 +179,23 @@ async function checkSticks(page: Page, state: State): Promise<void> {
   expect(state.screen.height - block.y - block.height).toBeCloseTo(24 + state.screen.insets.bottom);
   for (const potion of potions) expect(apart(potion, block)).toBe(true);
   if (!('held' in state)) {
-    for (const action of ['move', 'aim']) {
-      await expect(page.locator(`[data-stick="${action}"]`)).toHaveCSS('opacity', '0.2');
-      const stick = await box(page.locator(`[data-stick="${action}"]`));
-      for (const potion of potions) expect(apart(potion, stick)).toBe(true);
+    for (const action of ['move', 'aim'] as const) {
+      const stick = page.locator(`[data-stick="${action}"]`);
+      await expect(stick).toHaveCSS('opacity', '0.2');
+      const rect = await box(stick);
+      const side = (action === 'move') === (state.hand === 'right') ? 'left' : 'right';
+      expect(rect.width).toBe(100);
+      expect(rect.height).toBe(100);
+      expect(side === 'left' ? rect.x : state.screen.width - rect.x - rect.width).toBeCloseTo(
+        24 + state.screen.insets[side],
+      );
+      expect(state.screen.height - rect.y - rect.height).toBeCloseTo(24 + state.screen.insets.bottom);
+      const nub = await box(stick.locator('span').first());
+      expect(nub.width).toBe(44);
+      expect(nub.height).toBe(44);
+      expect(center(nub).x).toBeCloseTo(center(rect).x);
+      expect(center(nub).y).toBeCloseTo(center(rect).y);
+      for (const potion of potions) expect(apart(potion, rect)).toBe(true);
     }
     return;
   }
@@ -183,10 +214,16 @@ async function checkSticks(page: Page, state: State): Promise<void> {
     type: 'touchMove',
     touchPoints: thumbs.map((thumb) => ({ ...thumb, y: thumb.y - 60 })),
   });
-  for (const action of ['move', 'aim']) {
+  for (const [index, action] of ['move', 'aim'].entries()) {
     const stick = page.locator(`[data-stick="${action}"]`);
     await expect(stick).toHaveCSS('opacity', '1');
-    for (const part of [await box(stick), await box(stick.locator('span').first())]) {
+    const ring = await box(stick);
+    const nub = await box(stick.locator('span').first());
+    expect(center(ring).x).toBeCloseTo(thumbs[index]!.x);
+    expect(center(ring).y).toBeCloseTo(thumbs[index]!.y);
+    expect(center(nub).x).toBeCloseTo(thumbs[index]!.x);
+    expect(center(nub).y).toBeCloseTo(thumbs[index]!.y - 50);
+    for (const part of [ring, nub]) {
       for (const potion of potions) expect(apart(potion, part)).toBe(true);
     }
   }
