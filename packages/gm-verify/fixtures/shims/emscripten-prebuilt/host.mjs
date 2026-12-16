@@ -123,7 +123,7 @@ globalThis.ogmEmscriptenFixtureHost = {
       },
       hello: msg('hello', {
         protocol: 1,
-        capabilities: ['host.pause', 'host.menuResume'],
+        capabilities: ['host.pause', 'host.menuResume', 'host.pointerControls.v1', 'host.pointerTouch.v1'],
         mode: 'play',
         build: 'test',
         playerIndex: 0,
@@ -190,6 +190,11 @@ globalThis.ogmEmscriptenFixtureHost = {
     });
     await flush();
   },
+  touch: async (touches) => {
+    send('input.frame', { playerIndex: 0, tick: ++sequence, source: 'touch', actions: {}, touches });
+    await flush();
+  },
+  externalRequests: () => incoming.filter((value) => value.t.startsWith('host.external.')),
   async advance(count, disposed = false) {
     if (!disposed) await flush();
     if (count > 0 && !disposed) await wait(() => signals.find((event) => event.kind === 'engine-read'));

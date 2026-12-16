@@ -21,6 +21,7 @@ type PrebuiltModule = {
   pauseMainLoop?(): void;
   resumeMainLoop?(): void;
   Browser?: { mainLoop?: { pause(): void; resume(): void } };
+  ogmPause?(): void;
   ogmResetFrameTime?(): void;
   ogmDispose?(): void;
 };
@@ -255,6 +256,7 @@ class PrebuiltSession {
     if (this.started && this.module) {
       const loop = this.config.runtime.pause === 'browserMainLoop' ? this.module.Browser!.mainLoop! : undefined;
       if (value) {
+        this.module.ogmPause?.();
         if (loop) loop.pause();
         else this.module.pauseMainLoop!();
       } else {

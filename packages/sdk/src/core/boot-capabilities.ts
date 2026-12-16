@@ -1,5 +1,5 @@
 import type { GameManifest } from '@ogm/contracts/game';
-import { POINTER_CONTROLS_CAPABILITY } from '@ogm/contracts/input';
+import { POINTER_CONTROLS_CAPABILITY, TOUCH_CONTROLS_CAPABILITY } from '@ogm/contracts/input';
 
 import type { SdkHostApi } from './host-api.js';
 
@@ -24,5 +24,7 @@ export function missingPointerControls(
 ): Error | undefined {
   if (inputs.controls?.gameplay?.kind === 'pointer' && !capabilities.has(POINTER_CONTROLS_CAPABILITY))
     return new Error('This game requires an Open Game Maker host with pointer controls.');
+  if (inputs.controls?.gameplay?.touchEvents && !capabilities.has(TOUCH_CONTROLS_CAPABILITY))
+    return new Error('This game requires an Open Game Maker host with touch contacts.');
   return undefined;
 }

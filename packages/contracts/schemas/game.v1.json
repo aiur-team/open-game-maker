@@ -462,6 +462,9 @@
                 ],
                 "additionalProperties": false
               },
+              "touchEvents": {
+                "type": "boolean"
+              },
               "pc": {
                 "type": "object",
                 "properties": {
