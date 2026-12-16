@@ -14,6 +14,7 @@ import './glass.css';
 import './glass-review.css';
 import './glass-slider.css';
 import './glass-segmented-dots.css';
+import './glass-segmented-touch.css';
 
 type Segment = { value: string; label: ReactNode; ariaLabel?: string; disabled?: boolean };
 export function GlassSegmented({
@@ -37,7 +38,7 @@ export function GlassSegmented({
   tone?: 'info';
   block?: boolean;
   rim?: 'line' | 'glass';
-  appearance?: 'default' | 'glossy' | 'icons' | 'dots';
+  appearance?: 'default' | 'glossy' | 'icons' | 'touch-icons' | 'dots';
   spatialFocus?: 'enabled' | 'initial';
   variant?: 'flat' | 'catalogue';
 }) {
@@ -46,7 +47,7 @@ export function GlassSegmented({
     <div
       className={[
         'ogm-glass-segmented',
-        `ogm-segment-${appearance}`,
+        appearance === 'touch-icons' ? 'ogm-segment-icons ogm-segment-touch' : `ogm-segment-${appearance}`,
         block && 'ogm-block',
         variant === 'flat' && 'ogm-segment-flat',
         rim === 'glass' && 'ogm-segment-glass-rim',

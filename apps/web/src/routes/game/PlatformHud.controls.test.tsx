@@ -112,6 +112,11 @@ it('keeps a key added to an action whose only default is Escape', () => {
 
 it('shares on-screen controls with the game host and keeps side controls disabled when hidden', async () => {
   const frame = openControls();
+  for (const name of ['Automatic', 'Show', 'Hide']) {
+    const button = screen.getByRole('button', { name });
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(button.textContent).toBe('');
+  }
   fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
   await waitFor(() =>
     expect(frame.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ onScreenControls: 'hide' })),
