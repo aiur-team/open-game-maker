@@ -48,6 +48,8 @@ export type BoundaryInput = {
   inventoryHashPayload?: string;
   /** Host entry points require catalogue evidence; isolated rule tests can evaluate individual rules without it. */
   requireLibraryVerification?: true;
+  /** Publish checks return every finding so one run can diagnose the whole game. */
+  reportAllFindings?: boolean;
 };
 
 export type BoundaryRule = (input: BoundaryInput) => BoundaryReason[];

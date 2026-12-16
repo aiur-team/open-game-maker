@@ -111,6 +111,34 @@ it('refuses a release after a pack omitted from the catalogue appears in a neste
   expect(verdict.reasons.some(({ detail }) => detail.includes('inventory mismatch'))).toBe(true);
 });
 
+it('reports all release findings alongside a host inventory mismatch', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'release-inventory-report-'));
+  mkdirSync(join(root, 'packs'));
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+  const snapshot = await createLibraryInventory(root, []);
+  mkdirSync(join(root, 'packs', 'omitted', '1', 'extracted'), { recursive: true });
+  writeFileSync(join(root, 'packs', 'omitted', '1', 'extracted', 'new.txt'), 'library');
+  const lock: AssetsLock = { version: 1, family: 'any', pov: 'iso', assets: [] };
+  const token = `ghp_${'x'.repeat(25)}`;
+  const source = Array.from({ length: 60 }, () => `const key = '${token}';`).join('\n');
+  const request = treeRequest(lock, { 'assets.inventory.json': snapshot, 'src/config.ts': source });
+  const gate = new RealBoundaryGate({
+    app: contextWith(request).app,
+    api: { activeRepositories: async () => [], piiTerms: async () => [] },
+    blocklist: { load: async () => new Set<string>() },
+    assetsRoot: root,
+  });
+
+  const verdict = await gate.evaluate({
+    kind: 'release',
+    gameId: 'game-1',
+    repository: { owner: 'alice', name: 'game', visibility: 'private' },
+    sha: 'release-sha',
+  });
+  expect(verdict.reasons.filter(({ code }) => code === 'secret')).toHaveLength(60);
+  expect(verdict.reasons.some(({ detail }) => detail.includes('inventory mismatch'))).toBe(true);
+});
+
 it('accepts a checked inventory with nonempty packed hashes at the release boundary', async () => {
   const root = mkdtempSync(join(tmpdir(), 'release-packed-inventory-'));
   const pack = join(root, 'packs', 'fixture');

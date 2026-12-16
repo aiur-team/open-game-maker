@@ -44,6 +44,21 @@ if ! CI=false bash scripts/bump-core.sh --vendor-only "$core" > "$logs/bump.log"
   echo 'Open-Games typecheck setup failed while vendoring the candidate core' >&2
   exit 1
 fi
+# Vendoring normally builds the CLI, but reuses a vendor set if the checkout already has one.
+if [[ ! -d "$core/node_modules" || ! -f "$core/packages/gm-cli/dist/index.js" ]]; then
+  if ! pnpm --dir "$core" install --frozen-lockfile ||
+    ! pnpm --dir "$core" --filter '@ogm/gm-cli...' --if-present run build; then
+    echo 'Open-Games publish privacy setup failed while building the candidate CLI' >&2
+    exit 1
+  fi
+fi
+
+result=0
+# The suite reports redacted findings for the committed tree on both publish paths.
+if ! OGM_OPEN_GAMES_CHECKOUT="$PWD" pnpm --dir "$core" --filter @ogm/gm-cli exec vitest run --reporter=default test/publish-open-games.test.ts; then
+  result=1
+fi
+
 # Pin every game to the candidate before installing the rewritten lockfile frozen.
 for game in "${games[@]}"; do
   if ! CI=false bash scripts/core-use.sh "$game" "$sha" > "$logs/pin-$game.log" 2>&1; then
@@ -70,7 +85,6 @@ report_diagnostics() {
   done
 }
 
-result=0
 for game in "${games[@]}"; do
   log="$logs/$game.log"
   if pnpm --dir "games/$game" run typecheck --pretty false > "$log" 2>&1; then

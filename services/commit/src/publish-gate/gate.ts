@@ -137,7 +137,11 @@ export class RealBoundaryGate implements BoundaryGate {
         ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
       });
       return this.#evaluate(
-        input.kind === 'release' && input.privateInstance === true ? { ...tree, privateInstance: true } : tree,
+        {
+          ...tree,
+          ...(input.kind === 'release' && input.privateInstance === true ? { privateInstance: true } : {}),
+          ...(input.kind === 'release' ? { reportAllFindings: true } : {}),
+        },
         input.kind === 'release',
       );
     } catch (error) {
