@@ -122,6 +122,40 @@ it('keeps contacts active when the same touch source also uses an overlay button
   dispose();
 });
 
+it('uses the currently selected pointer set and retires its held buttons when the set changes', () => {
+  let consume!: (frames: ActionFrame[], tick: number, applied: boolean) => void;
+  const runtime = {
+    host: { capabilities: new Set([POINTER_CONTROLS_CAPABILITY]) },
+    localPlayerIndex: 0,
+    onHostInputConsumed(listener: typeof consume) {
+      consume = listener;
+      return () => {};
+    },
+  };
+  const gameplay = { position: 'cursor', primary: 'click', secondary: 'context', drag: 'drag', zoom: 'zoom' };
+  const menu = { position: 'menuCursor', primary: 'select', secondary: 'back', drag: 'menuDrag', zoom: 'menuZoom' };
+  let selected = gameplay;
+  const receive = vi.fn();
+  const dispose = connectExternalPointer(runtime, {
+    controls: () => selected,
+    disableNativeReaders: () => {},
+    receive,
+  });
+  consume(
+    [{ playerIndex: 0, tick: 1, source: 'touch', actions: { cursor: { x: 0.2, y: 0.2 }, click: true } }],
+    1,
+    true,
+  );
+  selected = menu;
+  consume(
+    [{ playerIndex: 0, tick: 2, source: 'touch', actions: { menuCursor: { x: 0.8, y: 0.8 }, select: true } }],
+    2,
+    true,
+  );
+  expect(receive.mock.calls.map(([event]) => event.kind)).toEqual(['move', 'down', 'cancel', 'move', 'down']);
+  dispose();
+});
+
 it('reconstructs DOM touch lists without collapsing a pinch or twist into one pointer', () => {
   class FakeTouch {
     constructor(init: object) {
@@ -146,6 +180,8 @@ it('reconstructs DOM touch lists without collapsing a pinch or twist into one po
     for (const type of ['touchstart', 'touchmove', 'touchend']) {
       canvas.addEventListener(type, (event) => {
         const touch = event as unknown as FakeTouchEvent;
+        // SDL's Emscripten handler annotates changed Touch objects during dispatch.
+        for (const changed of touch.changedTouches) Object.assign(changed as object, { isChanged: true });
         events.push({ type, touches: touch.touches, changed: touch.changedTouches });
       });
     }
@@ -161,6 +197,9 @@ it('reconstructs DOM touch lists without collapsing a pinch or twist into one po
       ['touchend', 1],
     ]);
     expect(events[2]!.changed[0]).toMatchObject({ identifier: 1, clientX: 140, clientY: 80 });
+    expect(events[2]!.touches.find((value) => (value as { identifier: number }).identifier === 2)).not.toHaveProperty(
+      'isChanged',
+    );
   } finally {
     vi.unstubAllGlobals();
   }

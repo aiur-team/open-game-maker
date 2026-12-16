@@ -11,7 +11,8 @@ const lifecycle = [
   'else Module["dynCall_vi"](loop.func,loop.arg)}}',
   'Module["ogmPause"]=function(){ogmControl("pause")};',
   'Module["ogmResetFrameTime"]=function(){ogmControl("resume")};',
-  'Module["ogmDispose"]=function(){ogmControl("quit");Browser.mainLoop.pause();JSEvents.removeAllEventListeners()};',
+  'var ogmQuit=false;Module["ogmPrepareDispose"]=function(){if(!ogmQuit){ogmQuit=true;ogmControl("quit")}};',
+  'Module["ogmDispose"]=function(){Module["ogmPrepareDispose"]();Browser.mainLoop.pause();JSEvents.removeAllEventListeners()};',
 ].join('');
 
 /** Exact patches for Davidobot/love.js at loveRuntimeRevision. */

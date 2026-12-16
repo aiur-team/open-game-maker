@@ -260,6 +260,16 @@ function validatePointerSet(
   }
 }
 
+// Zod refinements are not emitted automatically; preserve this dependency for JSON Schema consumers too.
+const touchPointerJson = {
+  allOf: [
+    {
+      if: { properties: { touchEvents: { const: true } }, required: ['touchEvents'] },
+      then: { properties: { pointer: {}, kind: { const: 'pointer' } }, required: ['pointer', 'kind'] },
+    },
+  ],
+};
+
 /**
  * A named set describes the controls the host presents on one game screen or context. Strict, so a build catches a
  * misspelt key; the host reads published manifests with `hostControlSetSchema`.
@@ -269,7 +279,8 @@ export const controlSetSchema = z
     ...controlSetShape,
     buttons: z.array(z.strictObject(controlButtonShape)).max(5),
   })
-  .superRefine(validatePointerSet);
+  .superRefine(validatePointerSet)
+  .meta(touchPointerJson);
 export type ControlSet = z.infer<typeof controlSetSchema>;
 
 const hostControlKindSchema = z
@@ -297,7 +308,8 @@ export const hostControlSetSchema = z
       )
       .max(5),
   })
-  .superRefine(validatePointerSet);
+  .superRefine(validatePointerSet)
+  .meta(touchPointerJson);
 export type HostControlSet = z.infer<typeof hostControlSetSchema>;
 
 const knownSetKeys = new Set([...Object.keys(controlSetShape), 'buttons']);

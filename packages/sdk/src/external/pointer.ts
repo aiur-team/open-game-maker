@@ -22,7 +22,7 @@ export type ExternalPointerEvent = { position: Position; buttons: number } & (
 );
 
 export type ExternalPointerOptions = {
-  controls: PointerControls;
+  controls: PointerControls | (() => PointerControls | undefined);
   /** Staged games supply the source-pinned hook that turns off their native mouse and pad readers. */
   disableNativeReaders(): void | (() => void);
   /** Send a sample to one DOM or engine input path. */
@@ -51,6 +51,7 @@ export function connectExternalPointer(runtime: PointerRuntime, options: Externa
   let buttons = 0;
   let source: ActionFrame['source'] | undefined;
   let disposed = false;
+  let selected: PointerControls | undefined;
   const contacts = new Map<number, Position>();
 
   const cancelTouches = () => {
@@ -78,6 +79,12 @@ export function connectExternalPointer(runtime: PointerRuntime, options: Externa
           cancel();
           continue;
         }
+        const controls = typeof options.controls === 'function' ? options.controls() : options.controls;
+        if (controls !== selected) {
+          cancel();
+          selected = controls;
+        }
+        if (!controls) continue;
         if (frame.touches && frame.source === 'touch' && options.receiveTouch) {
           if (source && source !== 'touch') cancel();
           if (disposed) return;
@@ -90,7 +97,7 @@ export function connectExternalPointer(runtime: PointerRuntime, options: Externa
         }
         if (contacts.size && frame.source !== 'touch') cancelTouches();
         const actions = frame.actions;
-        const point = actions[options.controls.position];
+        const point = actions[controls.position];
         if (typeof point !== 'object' || !Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
         if (source !== frame.source) cancel();
         if (disposed) return;
@@ -101,8 +108,8 @@ export function connectExternalPointer(runtime: PointerRuntime, options: Externa
           options.receive({ kind: 'move', button: -1, position, buttons });
           if (disposed) return;
         }
-        const primary = actions[options.controls.primary] === true || actions[options.controls.drag] === true;
-        const nextButtons = Number(primary) | (actions[options.controls.secondary] === true ? 2 : 0);
+        const primary = actions[controls.primary] === true || actions[controls.drag] === true;
+        const nextButtons = Number(primary) | (actions[controls.secondary] === true ? 2 : 0);
         for (const [button, bit] of buttonBits) {
           if ((buttons & bit) === (nextButtons & bit)) continue;
           const down = (nextButtons & bit) !== 0;
@@ -110,7 +117,7 @@ export function connectExternalPointer(runtime: PointerRuntime, options: Externa
           options.receive({ kind: down ? 'down' : 'up', button, position, buttons });
           if (disposed) return;
         }
-        const zoom = actions[options.controls.zoom];
+        const zoom = actions[controls.zoom];
         if (typeof zoom === 'number' && Number.isFinite(zoom) && zoom !== 0) {
           options.receive({ kind: 'zoom', button: -1, position, buttons, delta: Math.max(-1, Math.min(1, zoom)) });
         }

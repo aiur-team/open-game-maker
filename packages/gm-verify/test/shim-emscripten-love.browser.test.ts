@@ -21,6 +21,7 @@ interface LoveFixtureHost {
   input(held: boolean): Promise<void>;
   observe(): Promise<{
     proof: string;
+    restored: string;
     inputDowns: number;
     gamepads: number;
     focus: string;
@@ -29,6 +30,11 @@ interface LoveFixtureHost {
   }>;
   touch(contacts: { kind: 'start' | 'move' | 'end'; id: number; position: { x: number; y: number } }[]): Promise<void>;
   externalRequests(): { t: string; payload: unknown }[];
+  capture(options?: { closing: boolean }): Promise<{ format: number; slot: string; bytes: number[] }>;
+  restore(save: { format: number; slot: string; bytes: number[] }): Promise<boolean>;
+  pagehideSave(): Promise<{ format: number; slot: string; bytes: number[] }>;
+  closeSave(kind: 'message' | 'direct'): Promise<{ format: number; slot: string; bytes: number[] }>;
+  suspendCloseSave(): Promise<{ format: number; slot: string; bytes: number[] }>;
   physicalKeys(): number;
   escape(): Promise<void>;
   flush(): Promise<void>;
@@ -48,6 +54,9 @@ const sha256 = (value: string) => createHash('sha256').update(value).digest('hex
 const revision = '1234567890abcdef1234567890abcdef12345678';
 const main = `
 function love.load()
+  love.filesystem.setIdentity('upstream-changed')
+  local prior = love.filesystem.read('proof.txt')
+  love.system.openURL('fixture:restored:' .. (prior or 'none'))
   local data, message = love.filesystem.read('missing.txt')
   local loader, loadMessage = love.filesystem.load('missing.lua')
   local triangles = love.math.triangulate({0, 0, 0, 0, 0, 0})
@@ -66,11 +75,17 @@ function love.load()
   love.keyboard.setTextInput(true, 10, 20, 200, 40)
 end
 function love.keypressed(key) if key == 'space' then love.system.openURL('fixture:key') end end
-function love.touchpressed() love.system.openURL('fixture:touch:start') end
-function love.touchmoved() love.system.openURL('fixture:touch:move') end
-function love.touchreleased() love.system.openURL('fixture:touch:end') end
+local function touch(kind, id, x, y)
+  love.system.openURL(('fixture:touch:%s|%s|%.2f|%.2f'):format(kind, tostring(id), x, y))
+end
+function love.touchpressed(id, x, y) touch('start', id, x, y) end
+function love.touchmoved(id, x, y) touch('move', id, x, y) end
+function love.touchreleased(id, x, y) touch('end', id, x, y) end
 function love.focus(value) love.system.openURL('fixture:focus:' .. tostring(value)) end
-function love.quit() love.system.openURL('fixture:quit') end
+function love.quit()
+  love.filesystem.write('proof.txt', 'quit-save')
+  love.system.openURL('fixture:quit')
+end
 function love.draw()
   love.graphics.setColor(1, 0, 0)
   love.graphics.rectangle('fill', 0, 0, 32, 32)
@@ -82,6 +97,7 @@ let hostServer: Awaited<ReturnType<typeof serveStatic>> | undefined;
 let bootstrap: Awaited<ReturnType<typeof serveBootstrap>> | undefined;
 let work: string;
 let config: EmscriptenPrebuiltConfigV1;
+let optionalConfig: EmscriptenPrebuiltConfigV1;
 
 async function prepareFixture() {
   work = await mkdtemp(join(tmpdir(), 'ogm-love-frame-'));
@@ -91,6 +107,11 @@ async function prepareFixture() {
   await mkdir(assets, { recursive: true });
   await writeFile(join(work, 'game/main.lua'), main);
   await writeFile(join(work, 'game/conf.lua'), conf);
+  await mkdir(join(work, 'optional'));
+  const optionalMain = `function love.load() love.filesystem.write('proof.txt', 'optional-pass') end\nfunction love.draw() love.graphics.rectangle('fill', 0, 0, 8, 8) end\n`;
+  const optionalConf = `function love.conf(t) t.modules.math=false; t.modules.keyboard=false; t.modules.system=false end\n`;
+  await writeFile(join(work, 'optional/main.lua'), optionalMain);
+  await writeFile(join(work, 'optional/conf.lua'), optionalConf);
   const cwd = process.cwd();
   try {
     process.chdir(work);
@@ -116,6 +137,29 @@ async function prepareFixture() {
       },
     );
     config = staged.config;
+    optionalConfig = (
+      await stageLove(
+        {
+          version: 1,
+          sourceRevision: revision,
+          gameDir: 'optional',
+          identity: 'fixture',
+          saveFiles: ['proof.txt'],
+          keys: {},
+          canvasId: 'game',
+          viewport: { width: 320, height: 180 },
+          mount: 'runtime/optional',
+          publicDir: 'host/assets',
+        },
+        {
+          upstreamVersion: revision,
+          inputs: [
+            { path: 'optional/main.lua', sha256: sha256(optionalMain) },
+            { path: 'optional/conf.lua', sha256: sha256(optionalConf) },
+          ],
+        },
+      )
+    ).config;
   } finally {
     process.chdir(cwd);
   }
@@ -144,7 +188,7 @@ afterAll(async () => {
   if (work) await rm(work, { recursive: true, force: true });
 });
 
-async function openPage(): Promise<{ page: Page; external: string[]; errors: string[] }> {
+async function openPage(selected = config): Promise<{ page: Page; external: string[]; errors: string[] }> {
   const page = await browser!.newPage({ serviceWorkers: 'block' });
   const external: string[] = [];
   const errors: string[] = [];
@@ -152,7 +196,8 @@ async function openPage(): Promise<{ page: Page; external: string[]; errors: str
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/*', async (route) => {
     const url = route.request().url();
-    if (allowed.has(new URL(url).origin)) await route.continue();
+    if (url.endsWith('/assets/configuration.json') && selected !== config) await route.fulfill({ json: selected });
+    else if (allowed.has(new URL(url).origin)) await route.continue();
     else {
       external.push(url);
       await route.abort();
@@ -162,7 +207,7 @@ async function openPage(): Promise<{ page: Page; external: string[]; errors: str
   await page.waitForFunction(() => typeof window.ogmEmscriptenFixtureHost === 'object');
   await page.evaluate(({ url, save }) => window.ogmEmscriptenFixtureHost.open(url, save), {
     url: bootstrap!.url,
-    save: config.save!,
+    save: selected.save!,
   });
   return { page, external, errors };
 }
@@ -208,14 +253,38 @@ test('boots the pinned LÖVE runtime in the real sandbox and isolates native inp
       { kind: 'move' as const, id: 11, position: { x: 0.4, y: 0.3 } },
       { kind: 'move' as const, id: 12, position: { x: 0.6, y: 0.7 } },
       { kind: 'end' as const, id: 11, position: { x: 0.4, y: 0.3 } },
-      { kind: 'end' as const, id: 12, position: { x: 0.6, y: 0.7 } },
     ];
     await page.evaluate((value) => window.ogmEmscriptenFixtureHost.touch(value), contacts);
     await expect
       .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).touches, {
         timeout: 10000,
       })
-      .toEqual(['start', 'start', 'move', 'move', 'end', 'end']);
+      .toHaveLength(5);
+    await page.evaluate(() =>
+      window.ogmEmscriptenFixtureHost.touch([
+        { kind: 'move', id: 12, position: { x: 0.5, y: 0.6 } },
+        { kind: 'end', id: 12, position: { x: 0.5, y: 0.6 } },
+      ]),
+    );
+    await expect
+      .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).touches)
+      .toHaveLength(7);
+    const events = (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).touches.map((value) =>
+      value.split('|'),
+    );
+    expect(events.map(([kind]) => kind)).toEqual(['start', 'start', 'move', 'move', 'end', 'move', 'end']);
+    expect(events[0]![1]).not.toBe(events[1]![1]);
+    expect(events.map((event) => event[1])).toEqual([
+      events[0]![1],
+      events[1]![1],
+      events[0]![1],
+      events[1]![1],
+      events[0]![1],
+      events[1]![1],
+      events[1]![1],
+    ]);
+    expect(Number(events[0]![2])).toBeLessThan(Number(events[2]![2]));
+    expect(Number(events[5]![2])).toBeLessThan(Number(events[3]![2]));
     await page.evaluate(() => window.ogmEmscriptenFixtureHost.escape());
     await expect
       .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).focus)
@@ -233,3 +302,71 @@ test('boots the pinned LÖVE runtime in the real sandbox and isolates native inp
     await page.close();
   }
 });
+
+test('starts a game that disables optional math, keyboard and system modules', async () => {
+  const { page, external, errors } = await openPage(optionalConfig);
+  try {
+    await page.evaluate(() => window.ogmEmscriptenFixtureHost.releaseStartup());
+    await expect
+      .poll(
+        async () => {
+          try {
+            const save = await page.evaluate(() => window.ogmEmscriptenFixtureHost.capture());
+            return Buffer.from(save.bytes).toString();
+          } catch {
+            return '';
+          }
+        },
+        { timeout: 10000 },
+      )
+      .toBe('optional-pass');
+    expect(external).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
+test.each(['pagehide', 'message', 'direct', 'leave', 'host-suspend'] as const)(
+  'captures quit saves on %s and restores them before the next start',
+  async (kind) => {
+    const { page, external, errors } = await openPage();
+    try {
+      await page.evaluate(() => window.ogmEmscriptenFixtureHost.releaseStartup());
+      await expect
+        .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).proof)
+        .toBe('pass');
+      const captured = await page.evaluate(() => window.ogmEmscriptenFixtureHost.capture());
+      expect(Buffer.from(captured.bytes).toString()).toBe('pass');
+      const quitSave = await page.evaluate(
+        (kind) =>
+          kind === 'pagehide'
+            ? window.ogmEmscriptenFixtureHost.pagehideSave()
+            : kind === 'leave'
+              ? window.ogmEmscriptenFixtureHost.capture({ closing: true })
+              : kind === 'host-suspend'
+                ? window.ogmEmscriptenFixtureHost.suspendCloseSave()
+                : window.ogmEmscriptenFixtureHost.closeSave(kind),
+        kind,
+      );
+      expect(Buffer.from(quitSave.bytes).toString()).toBe('quit-save');
+      if (kind === 'host-suspend') {
+        await page.evaluate(() => window.ogmEmscriptenFixtureHost.flush());
+        expect((await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).focus).toBe('false');
+      }
+      await page.evaluate(({ url, save }) => window.ogmEmscriptenFixtureHost.open(url, save), {
+        url: bootstrap!.url,
+        save: config.save!,
+      });
+      expect(await page.evaluate((value) => window.ogmEmscriptenFixtureHost.restore(value), quitSave)).toBe(true);
+      await page.evaluate(() => window.ogmEmscriptenFixtureHost.releaseStartup());
+      await expect
+        .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).restored)
+        .toBe('quit-save');
+      expect(external).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await page.close();
+    }
+  },
+);

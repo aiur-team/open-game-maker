@@ -78,7 +78,10 @@ export class PointerTouch {
     if (!Number.isSafeInteger(id) || id < 0 || id > MAX_TOUCH_ID) return;
     if (event.type === 'pointerdown') {
       if (this.contacts.has(id) || this.contacts.size >= MAX_TOUCH_CONTACTS) return;
-      if (!this.contacts.size) this.begin();
+      if (!this.contacts.size) {
+        this.begin();
+        this.surface.focus({ preventScroll: true });
+      }
       const position = normalizePointer(event.clientX, event.clientY, this.rect());
       this.contacts.set(id, position);
       try {

@@ -20,16 +20,32 @@ export async function bootLoveGame(options: {
   const canvas = document.getElementById(config.canvasId);
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error(`Missing LÖVE canvas: ${config.canvasId}`);
   const manifest = emscriptenAdapter.configureManifest(options.manifest, config);
-  const pointer = manifest.inputs.controls?.gameplay;
+  const sets = manifest.inputs.controls ?? {};
+  let pointer = sets.gameplay;
+  const hasPointer = Object.values(sets).some((set) => set.pointer);
+  const hasTouch = Object.values(sets).some((set) => set.touchEvents);
   const adapter = createEmscriptenGameAdapter(config, manifest);
   const start = adapter.start;
   const dispose = adapter.dispose;
   let stopMessages: (() => void) | undefined;
   let stopPointer: (() => void) | undefined;
+  let stopControls: (() => void) | undefined;
   let disposed = false;
   const previousMarker = canvas.getAttribute(lovePointerMarker);
-  if (pointer?.pointer) canvas.setAttribute(lovePointerMarker, '');
+  if (hasPointer) canvas.setAttribute(lovePointerMarker, '');
   adapter.start = (context) => {
+    const original = context.host.controls?.set;
+    if (original && context.host.controls) {
+      const controls = context.host.controls;
+      const set: typeof original = (value) => {
+        original(value);
+        pointer = sets[value.layout];
+      };
+      controls.set = set;
+      stopControls = () => {
+        if (controls.set === set) controls.set = original;
+      };
+    }
     if (context.host.external) stopMessages = listenLoveRequests(window, context.host.external, options.textInput);
     return start(context);
   };
@@ -43,6 +59,7 @@ export async function bootLoveGame(options: {
         dispose();
       } finally {
         stopMessages?.();
+        stopControls?.();
         if (previousMarker === null) canvas.removeAttribute(lovePointerMarker);
         else canvas.setAttribute(lovePointerMarker, previousMarker);
       }
@@ -57,12 +74,12 @@ export async function bootLoveGame(options: {
       ...(options.hostOrigin ? { hostOrigin: options.hostOrigin } : {}),
     });
     if (disposed) throw new Error('LÖVE game stopped during startup');
-    if (pointer?.pointer) {
+    if (hasPointer) {
       stopPointer = connectExternalPointer(runtime, {
-        controls: pointer.pointer,
+        controls: () => pointer?.pointer,
         disableNativeReaders: () => () => {},
         receive: createDomPointerSink(canvas, 'mouse'),
-        ...(pointer.touchEvents ? { receiveTouch: createDomTouchSink(canvas) } : {}),
+        ...(hasTouch ? { receiveTouch: createDomTouchSink(canvas) } : {}),
       });
     }
     return runtime;

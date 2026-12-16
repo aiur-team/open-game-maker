@@ -31,9 +31,13 @@ it('forwards two independent touch contacts and cancels them when the overlay st
   });
   try {
     const surface = layer.querySelector<HTMLElement>('[aria-label="Game pointer"]')!;
+    const other = document.createElement('button');
+    layer.append(other);
+    other.focus();
     const touch = (type: string, pointerId: number, clientX: number, clientY: number) =>
       surface.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId, clientX, clientY }));
     touch('pointerdown', 11, 120, 60);
+    expect(document.activeElement).toBe(surface);
     touch('pointerdown', 12, 260, 130);
     touch('pointermove', 11, 140, 70);
     overlay.setEnabled(false);

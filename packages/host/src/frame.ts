@@ -13,6 +13,7 @@ import type { PortablePad } from './binding.js';
 import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
 import { observedInput, wireInput } from './frame-input.js';
 import { wireFrameEvents, type ExternalRequest } from './frame-events.js';
+import { frameCloser } from './frame-close.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
@@ -321,7 +322,6 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     overlay.setLoading(false);
     options.onLoad?.({ t: 'load.frame', payload: {} });
   };
-
   let disposed = false;
   let closeTextEntry: ((value: string | null) => void) | undefined;
   let textEntryUsed = false;
@@ -339,8 +339,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     gamepads.stop();
     overlay.dispose();
     viewport.dispose();
-    bridge.close();
-    wrapper.remove();
+    closeFrame();
   };
   const bridge = new HostBridge({
     iframe,
@@ -374,6 +373,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       tier: options.tier,
     },
   });
+  const closeFrame = frameCloser(bridge, wrapper);
   reportAuthenticatedProgress = () => bridge.noteAuthenticatedBootProgress();
   const recorder = options.replay
     ? new ReplayRecorder(

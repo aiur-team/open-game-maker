@@ -110,7 +110,7 @@ export const hostToGameSchema = z
     envelope('navigation.menuResume', empty),
     envelope('lifecycle.pause', empty),
     envelope('lifecycle.resume', empty),
-    envelope('lifecycle.suspend', empty),
+    envelope('lifecycle.suspend', z.looseObject({ closing: z.boolean().optional() })),
     envelope('host.quit', empty),
     envelope('host.textEntry.result', z.looseObject({ value: textEntryValueSchema.nullable() })).extend({
       replyTo: messageId,
@@ -216,7 +216,7 @@ export const hostToGameSchema = z
     ),
     envelope('save.restore', save),
     /** Serialize now. An explicit Auto save also refreshes the game's fallback for unsafe autosaves. */
-    envelope('save.capture', z.looseObject({ forAutoSave: z.boolean().optional() })),
+    envelope('save.capture', z.looseObject({ forAutoSave: z.boolean().optional(), closing: z.boolean().optional() })),
     envelope('report.capture', empty),
     envelope(
       'net.players',

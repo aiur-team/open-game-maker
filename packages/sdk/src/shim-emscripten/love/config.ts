@@ -6,6 +6,8 @@ export interface LoveConfigV1 {
   sourceRevision: string;
   gameDir: string;
   identity: string;
+  /** Stable save-format identity; change only when existing saves are incompatible. */
+  saveCompatibility?: string;
   saveFiles: string[];
   keys: Record<string, { code: string; key: string; keyCode: number }>;
   textInput?: TextEntryOptions;

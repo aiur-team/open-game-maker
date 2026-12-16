@@ -1,5 +1,11 @@
 local read = love.filesystem.read
 local load = love.filesystem.load
+local identity = love.filesystem.getIdentity()
+local setIdentity = love.filesystem.setIdentity
+
+function love.filesystem.setIdentity(_, appendToPath)
+  return setIdentity(identity, appendToPath)
+end
 
 function love.filesystem.read(first, ...)
   local nextArg = select(1, ...)
@@ -17,7 +23,7 @@ function love.filesystem.load(path, ...)
   return load(path, ...)
 end
 
-love.math.triangulate = require('ogm-boot.triangulate')
+if love.math then love.math.triangulate = require('ogm-boot.triangulate') end
 
 love.thread = love.thread or {}
 function love.thread.newThread()
@@ -48,11 +54,15 @@ function love.thread.getChannel(name)
   return channels[name]
 end
 
-local openURL = love.system.openURL
-function love.system.openURL(url)
-  return openURL('ogm-url:' .. tostring(url))
+local openURL = love.system and love.system.openURL
+if openURL then
+  function love.system.openURL(url)
+    return openURL('ogm-url:' .. tostring(url))
+  end
 end
-function love.keyboard.setTextInput(enabled, x, y, width, height)
-  local values = { enabled and '1' or '0', x or 0, y or 0, width or 0, height or 0 }
-  return openURL('ogm-text:' .. table.concat(values, ','))
+if love.keyboard and openURL then
+  function love.keyboard.setTextInput(enabled, x, y, width, height)
+    local values = { enabled and '1' or '0', x or 0, y or 0, width or 0, height or 0 }
+    return openURL('ogm-text:' .. table.concat(values, ','))
+  end
 end

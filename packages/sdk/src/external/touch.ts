@@ -28,7 +28,7 @@ export function forwardTouch(
 
 /** Reconstruct DOM touch lists on the engine canvas, preserving each host contact's identity. */
 export function createDomTouchSink(target: HTMLElement): (contact: TouchContact) => void {
-  const active = new Map<number, Touch>();
+  const active = new Map<number, TouchInit>();
   return (contact) => {
     const view = target.ownerDocument.defaultView;
     if (!view || typeof view.Touch !== 'function' || typeof view.TouchEvent !== 'function') {
@@ -41,10 +41,12 @@ export function createDomTouchSink(target: HTMLElement): (contact: TouchContact)
     const bounds = target.getBoundingClientRect();
     const clientX = bounds.left + contact.position.x * bounds.width;
     const clientY = bounds.top + contact.position.y * bounds.height;
-    const touch = new view.Touch({ identifier: contact.id, target, clientX, clientY, pageX: clientX, pageY: clientY });
-    if (contact.kind === 'start' || contact.kind === 'move') active.set(contact.id, touch);
+    const init = { identifier: contact.id, target, clientX, clientY, pageX: clientX, pageY: clientY };
+    const touch = new view.Touch(init);
+    if (contact.kind === 'start' || contact.kind === 'move') active.set(contact.id, init);
     else active.delete(contact.id);
-    const touches = [...active.values()];
+    // Engines may annotate Touch objects; do not carry those annotations into later events.
+    const touches = [...active.entries()].map(([id, value]) => (id === contact.id ? touch : new view.Touch(value)));
     target.dispatchEvent(
       new view.TouchEvent(`touch${contact.kind}`, {
         bubbles: true,

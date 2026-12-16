@@ -8,13 +8,8 @@ export const externalUrlRequestSchema = z.strictObject({
     .string()
     .url()
     .max(2048)
-    .refine((value) => {
-      try {
-        return ['http:', 'https:'].includes(new URL(value).protocol);
-      } catch {
-        return false;
-      }
-    }, 'Expected an HTTP or HTTPS URL'),
+    .regex(/^[hH][tT][tT][pP][sS]?:\/\/[^\s/?#]+/u, 'Expected an HTTP or HTTPS URL')
+    .meta({ format: 'uri' }),
 });
 
 export const externalTextInputSchema = z.strictObject({

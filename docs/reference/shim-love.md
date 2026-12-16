@@ -15,6 +15,8 @@ contains the game revision and relative `gameDir`, a portable `identity`, declar
 optional `textInput` settings, `canvasId`, `viewport`, `mount`, and `publicDir`. `pins.upstreamVersion` must be the
 game revision; `pins.inputs` must name and hash every regular file below `gameDir`. Symlinks, extra or missing files,
 reserved boot names, overlapping input/output directories, and archives above the prebuilt payload limit are rejected.
+The optional `saveCompatibility` identifies the save format independently of the source revision; it defaults to the
+game identity. Change it only when old saves are incompatible.
 
 ```ts
 import { stageLove } from '@gm/sdk/shim-emscripten/love';
@@ -27,8 +29,9 @@ The generated `game.love` uses sorted names, stored ZIP entries and a fixed time
 `conf.lua` are the preset's boot files. The originals are copied as `game-main.lua` and `game-conf.lua`; a game that
 already uses either name or the `ogm-boot` directory is rejected. The source directory is left untouched. The preset
 overrides `t.version` to `11.5` and `t.identity` to the configured identity, mapping saves to
-`/home/web_user/love/<identity>`. Only `saveFiles` are included in host-backed saves. An empty `saveFiles` array disables
-the save bridge.
+`/home/web_user/love/<identity>`. Later calls to `love.filesystem.setIdentity` keep that configured identity so saves
+remain in the host-backed directory. Only `saveFiles` are included in host-backed saves. An empty `saveFiles` array
+disables the save bridge.
 
 In the game entry, load the staged config and boot it with the same manifest and optional text-input settings:
 
@@ -38,8 +41,8 @@ import { bootLoveGame } from '@gm/sdk/shim-emscripten/love/runtime';
 const runtime = await bootLoveGame({ config: stagedConfig, manifest, build: 'draft', textInput: loveConfig.textInput });
 ```
 
-The game's manifest supplies key defaults and controls. For host-mediated game-area touch, declare a `gameplay`
-pointer control set with `touchEvents: true`, the five distinct pointer action IDs and their matching action kinds.
+The game's manifest supplies key defaults and controls. For host-mediated game-area touch, declare a named pointer
+control set with `touchEvents: true`, the five distinct pointer action IDs and their matching action kinds.
 The host must advertise both `host.pointerControls.v1` and `host.pointerTouch.v1`; older hosts fail before gameplay
 instead of silently reducing a multi-touch gesture to one cursor. The pointer overlay batches ordered contact samples
 to leave room under the bridge's rate limit, then carries each contact's ID and position to the game canvas, so SDL
@@ -64,7 +67,7 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
 - Replace the upstream `window.open` call with an in-frame request event. The preset forwards HTTP(S) URLs and text-input
   activation and rectangle requests over the validated host bridge. `GameFrameOptions.onExternalRequest` lets the
   embedding host decide how to present them; without a handler no navigation or keyboard is opened. Text entry UI and
-  feeding typed text back to SDL are separate work in LV9.
+  feeding typed text back to SDL are separate work in LV9. Owned-data frames do not forward these requests.
 - Web Audio constructors are captured by the existing prebuilt audio controller, which applies host volume, mute and
   pause policies. No additional audio implementation is installed by this preset.
 

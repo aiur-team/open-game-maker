@@ -256,7 +256,11 @@
             },
             "payload": {
               "type": "object",
-              "properties": {},
+              "properties": {
+                "closing": {
+                  "type": "boolean"
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {
@@ -2290,6 +2294,9 @@
               "type": "object",
               "properties": {
                 "forAutoSave": {
+                  "type": "boolean"
+                },
+                "closing": {
                   "type": "boolean"
                 }
               },
@@ -4665,6 +4672,7 @@
                 "url": {
                   "type": "string",
                   "maxLength": 2048,
+                  "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s/?#]+",
                   "format": "uri"
                 }
               },
@@ -5441,7 +5449,33 @@
                               "layout",
                               "buttons"
                             ],
-                            "additionalProperties": {}
+                            "additionalProperties": {},
+                            "allOf": [
+                              {
+                                "if": {
+                                  "properties": {
+                                    "touchEvents": {
+                                      "const": true
+                                    }
+                                  },
+                                  "required": [
+                                    "touchEvents"
+                                  ]
+                                },
+                                "then": {
+                                  "properties": {
+                                    "pointer": {},
+                                    "kind": {
+                                      "const": "pointer"
+                                    }
+                                  },
+                                  "required": [
+                                    "pointer",
+                                    "kind"
+                                  ]
+                                }
+                              }
+                            ]
                           }
                         },
                         "icons": {

@@ -13,15 +13,15 @@ import type { GameFrameController } from '../../features/editor/frame';
 import { saveSlotLoadable, storeSaveWrite, type SaveSlotId, type SaveWrite } from '../../features/editor/hud/saves';
 import { autoHead, listQuery, useSaveHistory } from './use-save-history';
 import { useAutomaticSaveWrites } from './use-automatic-save-writes';
-
-export type PlatformSaveApi = {
+import type { SaveWriteOrdering } from './player-saves';
+import { frameSaveWrite } from './frame-save-write';
+export type PlatformSaveApi = Partial<SaveWriteOrdering> & {
   localFirst?: boolean;
   confirmRead?(slotId: SaveSlotId): Promise<void>;
   list(gameId: string, query?: SaveListQuery): Promise<OptionalCapability<{ slots: SaveSlot[] }>>;
   read(gameId: string, slotId: SaveSlotId, revision?: number): Promise<SaveData<unknown>>;
   write: SaveWrite;
 };
-
 type PlatformSavesOptions = {
   frame: GameFrameController;
   gameId: string;
@@ -74,6 +74,7 @@ export function usePlatformSaves({
       },
     [expectedUserId, providedSaveApi],
   );
+  const writeSave = frameSaveWrite(saveApi, frame);
   const [slots, setSlots] = useState<SaveSlot[]>();
   const historyThumbnails = useSaveHistory({
     slots,
@@ -95,7 +96,6 @@ export function usePlatformSaves({
   const manualRestoreFrame = useRef<GameFrameController | undefined>(undefined);
   slotsRef.current = slots;
   saveContextRef.current = saveContext;
-
   useEffect(() => {
     if (!saves) {
       setSlots(undefined);
@@ -201,9 +201,9 @@ export function usePlatformSaves({
       if (!latest.available) throw new Error('saves unavailable');
       const autoPayload =
         migrated && id !== 'auto' && isSaveBytes(restored.data) ? { ...restored, reason: 'checkpoint' } : payload;
-      await storeSaveWrite(gameId, 'auto', autoPayload, latest.value.slots, saveApi.write, writeContext);
+      await storeSaveWrite(gameId, 'auto', autoPayload, latest.value.slots, writeSave, writeContext);
       if (migrated && id !== 'auto' && revision === slot.headRevision)
-        await storeSaveWrite(gameId, id, payload, latest.value.slots, saveApi.write, {
+        await storeSaveWrite(gameId, id, payload, latest.value.slots, writeSave, {
           ...context,
           migratedFromRevision: revision,
         });
@@ -225,7 +225,7 @@ export function usePlatformSaves({
       // A manual slot must still have the head the player chose. Auto may advance in our own queue.
       const currentSlots = id === 'auto' ? (slotsRef.current ?? []) : slots;
       if (id === 'auto') action.expectedAutoHead = autoHead(currentSlots);
-      await storeSaveWrite(gameId, id, snapshot, currentSlots, saveApi.write, context);
+      await storeSaveWrite(gameId, id, snapshot, currentSlots, writeSave, context);
       action.phase = 'persisted';
       if (id === 'auto') onSavePersisted?.(snapshot);
     });

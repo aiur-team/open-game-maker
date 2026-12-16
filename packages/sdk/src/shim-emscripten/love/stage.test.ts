@@ -88,6 +88,25 @@ it('rejects modified or unpinned game files before publishing', async () => {
   expect(await readdir(root)).toEqual(['game']);
 });
 
+it('keeps saves compatible across source revisions until their compatibility version changes', async () => {
+  const first = await stageLove(config, pins);
+  const nextRevision = 'abcdef1234567890abcdef1234567890abcdef12';
+  const next = await stageLove(
+    { ...config, sourceRevision: nextRevision, publicDir: 'next' },
+    { ...pins, upstreamVersion: nextRevision },
+  );
+  expect(next.config.save?.compatibility).toEqual(first.config.save?.compatibility);
+  const changed = await stageLove(
+    { ...config, sourceRevision: nextRevision, publicDir: 'changed', saveCompatibility: 'format-2' },
+    { ...pins, upstreamVersion: nextRevision },
+  );
+  expect(changed.config.save?.compatibility).not.toEqual(first.config.save?.compatibility);
+});
+
+it.each(['', 'x'.repeat(201)])('rejects invalid save compatibility %s at staging', async (saveCompatibility) => {
+  await expect(stageLove({ ...config, saveCompatibility }, pins)).rejects.toThrow(/compatibility/i);
+});
+
 it('rejects names reserved for the boot layer', async () => {
   await writeFile('game/game-main.lua', 'would be overwritten');
   const conflict = {

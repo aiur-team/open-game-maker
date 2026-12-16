@@ -31,6 +31,13 @@ async function bootFiles(identity: string): Promise<Record<string, string>> {
 
 function validate(config: LoveConfigV1): void {
   if (
+    config.saveCompatibility !== undefined &&
+    (typeof config.saveCompatibility !== 'string' ||
+      config.saveCompatibility.length < 1 ||
+      config.saveCompatibility.length > 200)
+  )
+    throw new Error('Invalid LÖVE save compatibility');
+  if (
     config.version !== 1 ||
     !/^[a-f0-9]{40}$/u.test(config.sourceRevision) ||
     !/^[a-zA-Z0-9_-]{1,64}$/u.test(config.identity) ||
@@ -90,7 +97,7 @@ export async function stageLove(
             save: {
               saveSchemaVersion: 1,
               compatibility: {
-                upstream: config.sourceRevision,
+                upstream: config.saveCompatibility ?? config.identity,
                 engine: 'love-11.5',
                 game: config.identity,
                 mods: [],

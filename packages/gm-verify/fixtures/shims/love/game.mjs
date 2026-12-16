@@ -7,7 +7,7 @@ Object.defineProperty(navigator, 'getGamepads', {
   value: () => [{ index: 0, connected: true, id: 'fixture', mapping: 'standard', buttons: [], axes: [], timestamp: 0 }],
 });
 
-const stats = { inputDowns: 0, proof: '', focus: '', quit: false, touches: [] };
+const stats = { inputDowns: 0, proof: '', restored: '', focus: '', quit: false, touches: [] };
 const signal = (kind, value, id) =>
   parent.postMessage({ kind, value, id, time: performance.timeOrigin + performance.now() }, '*');
 addEventListener('ogm-love-message', ({ detail }) => {
@@ -16,6 +16,7 @@ addEventListener('ogm-love-message', ({ detail }) => {
     signal('engine-read', { proof: stats.proof });
   }
   if (detail === 'ogm-url:fixture:key') stats.inputDowns++;
+  if (detail.startsWith('ogm-url:fixture:restored:')) stats.restored = detail.slice('ogm-url:fixture:restored:'.length);
   if (detail.startsWith('ogm-url:fixture:focus:')) stats.focus = detail.slice('ogm-url:fixture:focus:'.length);
   if (detail === 'ogm-url:fixture:quit') stats.quit = true;
   if (detail.startsWith('ogm-url:fixture:touch:')) stats.touches.push(detail.slice('ogm-url:fixture:touch:'.length));
@@ -35,6 +36,7 @@ addEventListener('message', ({ data, source }) => {
       window.dispatchEvent(new KeyboardEvent(type, { code: 'Escape', key: 'Escape', bubbles: true }));
   }
   if (data.command === 'dispose') runtime?.dispose();
+  if (data.command === 'pagehide') dispatchEvent(new PageTransitionEvent('pagehide'));
   signal('reply', globalThis.ogmEmscriptenFixtureProbe(), data.id);
 });
 
