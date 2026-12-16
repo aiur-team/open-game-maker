@@ -16,6 +16,14 @@ type AuthFixture = {
 
 export const GOOGLE_CHOOSER = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=test';
 
+export async function authenticatedJson(route: Route, body: unknown) {
+  await route.fulfill({
+    contentType: 'application/json',
+    headers: { 'x-ogm-user-id': 'u1' },
+    body: JSON.stringify(body),
+  });
+}
+
 export async function installAuthRoutes(page: Page, fixture: AuthFixture = {}) {
   await page.route('**/auth/**', async (route) => {
     const request = route.request();

@@ -2,7 +2,7 @@ import { apiMediaProps } from '../../lib/api/origin';
 import { useState } from 'react';
 import type { GameCommand } from '@ogm/contracts';
 
-import { GlassButton, GlassOrb, GlassTag } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassStatus, GlassTag } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { queryClient } from '../../app/query';
 import { ApiError } from '../../lib/api/client';
@@ -26,6 +26,7 @@ export function ReportReview({
   onNext,
   onSending,
   saved,
+  creatorId,
 }: {
   gameId: string;
   command: GameCommand;
@@ -34,6 +35,7 @@ export function ReportReview({
   onNext?(): void;
   onSending?(sending: boolean): void;
   saved?: ReportVerdict;
+  creatorId?: string;
 }) {
   const [sent, setSent] = useState<ReportVerdict>();
   const [sending, setSending] = useState(false);
@@ -52,7 +54,8 @@ export function ReportReview({
     onSending?.(true);
     setError('');
     try {
-      await answerCommand(gameId, command, verdict);
+      if (creatorId) await answerCommand(gameId, command, verdict, undefined, creatorId);
+      else await answerCommand(gameId, command, verdict);
       setSent(verdict);
       onAnswered(verdict);
     } catch (failure) {
@@ -104,13 +107,17 @@ export function ReportReview({
         {sent || saved ? (
           <div className="report-review-sent" role="status">
             <h2>
-              {(saved ?? sent) === 'already_answered'
-                ? 'Already answered'
-                : (saved ?? sent) === 'needs_info'
-                  ? 'Needs info sent'
-                  : (saved ?? sent) === 'approve'
-                    ? 'Approved'
-                    : 'Declined'}
+              {(saved ?? sent) === 'already_answered' ? (
+                'Already answered'
+              ) : (
+                <GlassStatus tone="done">
+                  {(saved ?? sent) === 'needs_info'
+                    ? 'Needs info sent'
+                    : (saved ?? sent) === 'approve'
+                      ? 'Approved'
+                      : 'Declined'}
+                </GlassStatus>
+              )}
             </h2>
             <p>
               {(saved ?? sent) === 'already_answered'
@@ -187,7 +194,7 @@ export function ReportReview({
                 )}
               </section>
             )}
-            <div className="report-review-actions">
+            <div className="report-review-actions" data-decision-pending="">
               {actions.map(({ id, label, meaning }) => (
                 <div className="report-review-action" key={id}>
                   <GlassButton

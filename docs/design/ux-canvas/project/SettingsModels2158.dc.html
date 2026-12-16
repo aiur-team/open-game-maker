@@ -14,9 +14,8 @@
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
-/* Where this sits (#2158, round 2, Kevin 2026-12-16): no new long page. Each setting goes on the page that already
-   exists for it: Settings (new-ticket default), Resources (usage by model), the ticket chat pane (this ticket's model),
-   Admin > Resources (aiur priority order and accounts). The `page` prop picks which one this board draws. */
+/* Where this sits (#2158, round 3): no new view. Existing screens: Settings, Resources, ticket chat and Admin > Resources.
+   Reused: GlassSegmented, GlassSelect, the existing ticket header and navigation, progress bars and ChatComposer. */
 .sm-h{height:72px;align-items:center;padding:12px 14px 0}
 .sm-h .ttl{position:absolute;left:72px;right:72px;top:20px;height:44px;margin:0;font:700 26px/44px var(--display);text-align:center;pointer-events:none}
 .sm-h .orb.hm{width:44px;height:44px}
@@ -46,8 +45,8 @@
 .sm-rs .unk{color:#f0c25a}
 .sm-pick{flex-direction:column;align-items:stretch;gap:10px}
 .sm-pick .lbl{font:800 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
-.sm-pick .seg{flex-wrap:wrap;border-radius:22px}
-.sm-pick .seg button{height:auto;min-height:40px;padding:4px 10px;flex:1 1 auto}
+.sm-pick .seg{flex-wrap:wrap}
+.sm-pick select:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
 .sm-sum{font:700 13px/1.35 var(--body);color:var(--ink-2)}
 .sm-sum b{color:var(--ink)}
 .sm-src{font:700 11px/1.35 var(--body);color:var(--muted);padding:0 6px}
@@ -61,11 +60,16 @@
 .sm-pri .t small{font:700 12px/1.3 var(--body);color:var(--ink-2);white-space:nowrap}
 .sm-pri .s{font:700 12px/1.2 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sm-ro{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:#393643;color:var(--ink-2);font:800 10px/1 var(--body);letter-spacing:.06em}
-/* ticket pane: the chip under the work card opens this ticket's picker */
-.sm-chip{position:absolute;left:66px;top:86px;z-index:6;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--rule);background:rgba(15,14,22,.6);color:var(--ink);font:700 13px/1 var(--body)}
-.sm-chip[aria-expanded="true"]{background:var(--gloss),var(--ink);color:var(--dark)}
-.sm-sheet{top:auto;padding:16px 14px 18px;gap:12px;background:var(--card-gloss),#1c1a26;border:1px solid var(--rule);z-index:8}
-.sm-sheet .hd{display:flex;align-items:center;justify-content:space-between;font:700 18px/1 var(--display)}
+/* The ticket's choices and conversation share the existing chat pane. */
+.sm-ticket-pane{position:absolute;inset:0;overflow:hidden}
+.ticket-title{display:flex;flex:1;min-width:0;min-height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:8px 0}
+.chat-switch{position:absolute;left:14px;right:14px;top:90px;display:flex;gap:4px;height:46px;padding:4px;border:1px solid var(--rule);border-radius:var(--r-pill);background:rgba(15,14,22,.5);z-index:2}
+.chat-switch span,.chat-switch a{display:grid;place-items:center;flex:1;border-radius:var(--r-pill);font:700 14px var(--body)}
+.chat-switch span{background:var(--ink);color:var(--dark)}.chat-switch a{color:var(--muted)}
+.sm-ticket-body{position:absolute;inset:148px 14px 96px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.sm-ticket-pick{flex:none;gap:6px}
+.sm-ticket-thread{flex:1;min-height:0;overflow-y:auto;justify-content:safe flex-end}
+.sm-ticket-compose{position:absolute;left:12px;right:12px;bottom:18px}
 /* desktop: two columns, same sections */
 .wide.sm-desk{width:1440px;height:900px}
 .sm-desk .sm-h{height:96px;padding:24px 40px 0}
@@ -74,47 +78,51 @@
 .sm-desk .sm-col.r{overflow-y:auto}
 .sm-desk .sm-mods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .sm-desk .sm-mods .row{border-radius:18px;margin:0;border-color:rgba(242,234,214,.08)}
+.sm-ticket-scene{position:absolute;inset:14px 448px 14px 14px;border-radius:20px;background:rgba(9,8,14,.42);border:1px solid var(--rule);padding:22px;color:var(--muted)}
+.sm-ticket-scene strong{display:block;color:var(--ink);font:600 20px var(--display)}
+.sm-desk.sm-ticket .sm-ticket-pane{inset:14px 14px 14px auto;width:420px;border:1px solid var(--rule);border-radius:20px;background:var(--glass-fill-strong)}
 </style>
 </helmet>
 <div class="g {{rootCls}}" style="{{rootStyle}}" data-page="{{page}}" data-role="{{role}}">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
 <sc-if value="{{isTicket}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ticketDesktop}}" hint-placeholder-val="{{ false }}"><div class="sm-ticket-scene" aria-label="Game view"><strong>Forest road</strong>Game view</div></sc-if>
+<div class="sm-ticket-pane">
 <div class="top pinned-nav" style="height:auto">
 <a class="orb sm" href="Activity.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
-<div class="row wk pic" style="flex:1;min-width:0;min-height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding-top:8px;padding-bottom:8px"><img class="wk-img" src="/_blob/872297a93885b712cae462724579bd64" alt="">
+<div class="ticket-title" aria-label="Forest road, 55 percent complete">
 <div class="wk-t" style="display:flex;align-items:baseline;gap:8px"><span class="h3 t" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Forest road</span><span class="num" style="color:#74c8ed;font-size:18px">55%</span></div>
 <div class="bar thin"><b style="width:55%"></b></div>
 </div>
+<a class="orb sm" href="Conversation.dc.html" aria-label="Open game conversation"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"></path></svg></a>
 <a class="orb sm" href="https://github.com" aria-label="Open the issue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
 </div>
-<button class="sm-chip" data-part="ticket-chip" aria-expanded="{{sheetOpen}}" onClick="{{toggleSheet}}">{{chipTxt}}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
-<div class="thread" style="position:absolute;left:14px;right:14px;top:140px;bottom:96px;overflow:hidden;justify-content:flex-end">
-<div class="msg sys">Started from the plan · step 4 of 11</div>
-<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Laid the road from the approved forest set</div>
+<nav class="chat-switch" aria-label="Chat pane view"><span aria-current="page">Messages</span><a href="{{ticketHref}}">Ticket</a></nav>
+<div class="sm-ticket-body">
+<div class="row sm-pick sm-ticket-pick" data-part="ticket-inline">
+<div class="sm-sum">This ticket</div>
+<span class="lbl" id="tk-model">Model</span>
+<sc-if value="{{modelGroup.few}}"><div class="seg" role="group" aria-labelledby="tk-model"><sc-for list="{{modelGroup.options}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{modelGroup.many}}"><select class="input" aria-labelledby="tk-model" onChange="{{modelGroup.change}}" ref="{{modelGroup.focus}}"></select></sc-if>
+<span class="lbl" id="tk-class">Class</span>
+<sc-if value="{{classGroup.few}}"><div class="seg" role="group" aria-labelledby="tk-class"><sc-for list="{{classGroup.options}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{classGroup.many}}"><select class="input" aria-labelledby="tk-class" onChange="{{classGroup.change}}" ref="{{classGroup.focus}}"></select></sc-if>
+<span class="lbl" id="tk-effort">Effort</span>
+<sc-if value="{{effortGroup.few}}"><div class="seg" role="group" aria-labelledby="tk-effort"><sc-for list="{{effortGroup.options}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{effortGroup.many}}"><select class="input" aria-labelledby="tk-effort" onChange="{{effortGroup.change}}" ref="{{effortGroup.focus}}"></select></sc-if>
+<div class="sm-sum" data-part="ticket-summary">Forest road runs on <b>{{sumTxt}}</b>. Your Settings default is {{defTxt}}.</div>
+</div>
+<div class="thread sm-ticket-thread" ref="{{showLatest}}">
 <div class="msg a">Round 2 is up.<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Forest road round 2" style="height:170px"></div>
 <div class="msg me">Make the bend wider near the camp</div>
-<div class="step"><span class="pulse" style="width:8px;height:8px;background:#74c8ed;box-shadow:none"></span>Placing tree clusters</div>
+<div class="msg a">I’ll widen the bend and adjust the trees.</div>
 </div>
-<div style="position:absolute;left:12px;right:12px;bottom:18px">
+</div>
+<div class="sm-ticket-compose">
 <dc-import name="ChatComposer" placeholder="Message the agent" hint-size="100%,52px"></dc-import>
 </div>
-<sc-if value="{{isSheetOpen}}" hint-placeholder-val="{{ true }}">
-<div class="scrim" style="z-index:7;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(15,14,22,.45)" onClick="{{toggleSheet}}"></div>
-<div class="sheet sm-sheet" role="dialog" aria-label="Model for this ticket" data-part="ticket-sheet">
-<div class="hd"><span>This ticket</span><button class="orb sm" aria-label="Close" onClick="{{toggleSheet}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-<div class="sm-pick">
-<span class="lbl" id="tk-model">Model</span>
-<div class="seg" role="group" aria-labelledby="tk-model"><sc-for list="{{modelOpts}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
-<span class="lbl" id="tk-class">Class</span>
-<div class="seg" role="group" aria-labelledby="tk-class"><sc-for list="{{classOpts}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
-<span class="lbl" id="tk-effort">Effort</span>
-<div class="seg" role="group" aria-labelledby="tk-effort"><sc-for list="{{effortOpts}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
-<div class="sm-sum" data-part="ticket-summary">Forest road runs on <b>{{sumTxt}}</b>. Your Settings default is {{defTxt}}.</div>
-<div class="sm-src">Options are what aiur config lists for each model.</div>
 </div>
-</div>
-</sc-if>
 </sc-if>
 
 <sc-if value="{{notTicket}}" hint-placeholder-val="{{ true }}">
@@ -133,7 +141,7 @@
 <a class="row" href="ProdConnectGithub.dc.html"><div class="grow"><div class="t" style="font-size:16px">Connected as @kim</div></div></a>
 </div>
 <div class="sec" data-part="usage"><div class="cap">Usage</div>
-<a class="row sm-res-row" href="Resources.dc.html" data-part="resources"><span class="sm-ic sm-res"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg></span><div class="grow"><div class="t">Resources</div>
+<a class="row sm-res-row" href="{{resourcesHref}}" data-part="resources"><span class="sm-ic sm-res"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg></span><div class="grow"><div class="t">Resources</div>
 <div class="sm-pb"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals"><div class="bar thin min" role="meter" aria-label="Minerals left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><b style="width:62%"></b></div><span class="n">62%</span></div>
 <div class="sm-pb"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas"><div class="bar thin gas" role="meter" aria-label="Gas left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><b style="width:40%"></b></div><span class="n">40%</span></div>
 <div class="s">By model, game and task</div></div></a>
@@ -143,11 +151,14 @@
 <div class="sec" data-part="defaults"><div class="cap">New tickets</div>
 <div class="row sm-pick">
 <span class="lbl" id="sm-model">Model</span>
-<div class="seg" role="group" aria-labelledby="sm-model"><sc-for list="{{modelOpts}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
+<sc-if value="{{modelGroup.few}}"><div class="seg" role="group" aria-labelledby="sm-model"><sc-for list="{{modelGroup.options}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{modelGroup.many}}"><select class="input" aria-labelledby="sm-model" onChange="{{modelGroup.change}}" ref="{{modelGroup.focus}}"></select></sc-if>
 <span class="lbl" id="sm-class">Class</span>
-<div class="seg" role="group" aria-labelledby="sm-class"><sc-for list="{{classOpts}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
+<sc-if value="{{classGroup.few}}"><div class="seg" role="group" aria-labelledby="sm-class"><sc-for list="{{classGroup.options}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{classGroup.many}}"><select class="input" aria-labelledby="sm-class" onChange="{{classGroup.change}}" ref="{{classGroup.focus}}"></select></sc-if>
 <span class="lbl" id="sm-effort">Effort</span>
-<div class="seg" role="group" aria-labelledby="sm-effort"><sc-for list="{{effortOpts}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.name}}</button></sc-for></div>
+<sc-if value="{{effortGroup.few}}"><div class="seg" role="group" aria-labelledby="sm-effort"><sc-for list="{{effortGroup.options}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{effortGroup.many}}"><select class="input" aria-labelledby="sm-effort" onChange="{{effortGroup.change}}" ref="{{effortGroup.focus}}"></select></sc-if>
 <div class="sm-sum" data-part="summary">Your next ticket runs on <b>{{sumTxt}}</b>. Each ticket can change its own in the ticket chat.</div>
 </div>
 <div class="sm-src">Options are what aiur config lists for each model.</div>
@@ -186,7 +197,7 @@
 <div class="sm-pb txt"><span>Minerals</span><div class="bar thin {{p.barCls}}" role="meter" aria-label="{{p.route}} left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{p.left}}"><b style="{{p.barStyle}}"></b></div><span class="n">{{p.pctTxt}}</span></div></div></div>
 </sc-for>
 </div>
-<div class="sm-src">From <code>agent.priority</code> in aiur config; the daemon reloads it live. Change it there, not here. Work goes to the first route with Minerals left.</div>
+<div class="sm-src">From <code>agent.priority</code> in aiur config; the daemon reloads it live. Change it there, not here.</div>
 </div>
 </div>
 <div class="sm-col r">
@@ -208,20 +219,20 @@
 </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","options":["settings","resources","ticket","admin"],"default":"settings"},"layout":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"role":{"editor":"enum","options":["maker","admin"],"default":"maker"},"sheet":{"editor":"enum","options":["open","closed"],"default":"open"},"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","options":["settings","resources","ticket","admin"],"default":"settings"},"layout":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"role":{"editor":"enum","options":["maker","admin"],"default":"maker"},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     /* def = the Settings default; tk = the pick the user made for this ticket in the sample */
-    this.state = { def: { model: 'codex', cls: 'gpt-6.1-terra', effort: 'medium' }, tk: { model: 'claude', cls: 'Opus 5.5', effort: 'high' }, sheet: null };
+    this.state = { def: { model: 'codex', cls: 'gpt-6.1-terra', effort: 'medium' }, tk: { model: 'claude', cls: 'Opus 5.5', effort: 'high' } };
   }
   renderVals() {
     var self = this, st = this.state;
     var page = this.props.page || 'settings';
     var desk = this.props.layout === 'desktop';
     var admin = this.props.role === 'admin';
-    /* Options come from aiur config, never a list in the app: the API returns each backend in agent.priority with the
-       classes (models) and efforts that backend accepts. Sample response, 2026-12-16. left null = no reading yet. */
+    /* Illustrative configuration: the available-options and account-default write/dispatch contracts need confirmation.
+       left null = no reading yet. */
     var CONFIG = {
       models: [
         { id: 'claude', name: 'Claude', ini: 'C', icCls: 'sm-claude',
@@ -267,7 +278,38 @@ class Component extends DCLogic {
     var ticket = page === 'ticket';
     var cur = ticket ? (st.tk || st.def) : st.def;
     var pk = picker(cur, function (v) { self.setState(ticket ? { tk: v } : { def: v }); });
-    var sheetOpen = st.sheet === null ? this.props.sheet !== 'closed' : st.sheet;
+    var group = function (raw, key) {
+      var restore = function (el, target) {
+        if (self.focusAfter === target) {
+          self.focusAfter = null;
+          setTimeout(function () { el.focus(); }, 0);
+        }
+      };
+      var options = raw.map(function (o) {
+        return { name: o.name, on: o.on, pick: function (event) {
+          if (o.on === 'true') return;
+          self.focusAfter = key + (event && event.target.tagName === 'SELECT' ? ':select' : ':' + o.name);
+          o.pick();
+        }, focus: function (el) { restore(el, key + ':' + o.name); } };
+      });
+      return { options: options, few: options.length <= 4, many: options.length > 4,
+        change: function (event) {
+          var selected = options.filter(function (o) { return o.name === event.target.value; })[0];
+          if (selected) selected.pick(event);
+        },
+        focus: function (el) {
+          options.forEach(function (o) {
+            var option = el.ownerDocument.createElement('option');
+            option.value = o.name;
+            option.textContent = o.name;
+            el.appendChild(option);
+          });
+          var selected = options.filter(function (o) { return o.on === 'true'; })[0];
+          if (selected) el.value = selected.name;
+          restore(el, key + ':select');
+        }
+      };
+    };
     var models = CONFIG.models.map(function (m) {
       var p = pct(m.left);
       return { id: m.id, name: m.name, ini: m.ini, icCls: m.icCls, classTxt: m.classes.join(' · '),
@@ -280,18 +322,19 @@ class Component extends DCLogic {
         left: p.left, pctTxt: p.pctTxt, barCls: p.barCls, barStyle: p.barStyle };
     });
     var TITLES = { settings: 'Settings', resources: 'Resources', admin: 'Admin' };
-    var BACK = { settings: 'Games.dc.html', resources: 'ProdSettings.dc.html', admin: 'Games.dc.html' };
+    var BACK = { settings: 'Games.dc.html', resources: desk ? 'SettingsModels2158Desktop.dc.html' : 'SettingsModels2158.dc.html', admin: 'Games.dc.html' };
     return {
-      rootCls: desk ? 'wide sm-desk' : ticket ? 'phone rim chat' : 'phone', rootStyle: !desk && page === 'settings' ? 'height:900px' : '',
+      rootCls: desk ? 'wide sm-desk' + (ticket ? ' chat sm-ticket' : '') : ticket ? 'phone rim chat sm-ticket' : 'phone', rootStyle: !desk && page === 'settings' ? 'height:900px' : '',
       page: page, role: admin ? 'admin' : 'maker', roleLine: admin ? 'Admin' : 'Maker',
-      isTicket: ticket, notTicket: !ticket, isSettings: page === 'settings', isResources: page === 'resources',
+      isTicket: ticket, ticketDesktop: ticket && desk, notTicket: !ticket, isSettings: page === 'settings', isResources: page === 'resources',
       /* Admin > Resources is admin-only; a maker never gets the priority order or plan costs */
       isAdmin: page === 'admin' && admin,
       title: TITLES[page] || '', backHref: BACK[page] || 'Games.dc.html',
-      modelOpts: pk.modelOpts, classOpts: pk.classOpts, effortOpts: pk.effortOpts,
-      sumTxt: label(cur), defTxt: label(st.def), chipTxt: label(cur),
-      sheetOpen: String(sheetOpen), isSheetOpen: sheetOpen,
-      toggleSheet: function () { self.setState({ sheet: !sheetOpen }); },
+      resourcesHref: desk ? 'SettingsModels2158ResourcesDesktop.dc.html' : 'SettingsModels2158Resources.dc.html',
+      ticketHref: 'WorkflowProgress.dc.html?usage=' + (desk ? 'desktop' : 'phone') + '#ticket',
+      modelGroup: group(pk.modelOpts, 'model'), classGroup: group(pk.classOpts, 'class'), effortGroup: group(pk.effortOpts, 'effort'),
+      sumTxt: label(cur), defTxt: label(st.def),
+      showLatest: function (thread) { setTimeout(function () { thread.scrollTop = thread.scrollHeight; }, 0); },
       models: models, priority: priority
     };
   }

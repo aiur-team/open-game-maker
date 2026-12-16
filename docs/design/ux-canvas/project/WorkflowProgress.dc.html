@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ticket chat: progress and visual updates</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="workcard.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0f0e16}
+.board{box-sizing:border-box;width:1480px;min-height:1020px;padding:18px 20px;color:var(--ink);font:700 14px var(--body)}
+.where-note{max-width:1200px;margin:0 0 16px;line-height:1.45;color:var(--ink-2)}
+.where-note strong{color:var(--ink)}
+.board-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.board-group{display:flex;gap:4px;max-width:100%;padding:4px;border:1px solid var(--rule);border-radius:var(--r-pill);background:var(--night-2);overflow-x:auto}
+.board-group input,.pane-tabs input{position:absolute;opacity:0;width:1px;height:1px}
+.board-group label,.pane-tabs label{cursor:pointer;border-radius:var(--r-pill);padding:8px 12px;color:var(--muted);white-space:nowrap}
+.board-group input:checked+label,.pane-tabs input:checked+label{background:var(--ink);color:var(--dark)}
+.board-group input:focus-visible+label,.pane-tabs input:focus-visible+label{outline:3px solid var(--aqua);outline-offset:2px}
+.board-preview{display:flex;justify-content:center}
+.wp-screen{width:390px;height:844px;border-radius:38px}
+.scene{display:none;position:absolute;inset:14px 448px 14px 14px;border-radius:20px;background:rgba(9,8,14,.42);border:1px solid var(--rule);padding:22px;color:var(--muted)}
+.scene strong{display:block;color:var(--ink);font:600 20px var(--display)}
+.chat-pane{position:absolute;inset:0;overflow:hidden;background:rgba(15,14,22,.4)}
+.chat-header{position:absolute;inset:0 0 auto;height:86px;display:flex;align-items:flex-start;gap:10px;padding:14px 14px 0 16px;z-index:2}
+.chat-header .orb{flex:none}.chat-header .request-card{display:flex;flex:1;min-width:0;min-height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:8px 0}
+.chat-header .wk-t{display:flex;align-items:baseline;gap:6px}.chat-header .wk-t .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chat-header .num{display:none;color:var(--blue);font:700 18px var(--display);white-space:nowrap}.chat-header .num.meta-queued,.chat-header .num.meta-loading,.chat-header .num.meta-error{font-size:11px}.chat-header .bar b{display:none}
+x-dc:has(#wf-progress:checked) .meta-progress,x-dc:has(#wf-review:checked) .meta-review,x-dc:has(#wf-complete:checked) .meta-complete,x-dc:has(#wf-queued:checked) .meta-queued,x-dc:has(#wf-loading:checked) .meta-loading,x-dc:has(#wf-error:checked) .meta-error{display:block}
+.board-group input:disabled+label{opacity:.45;cursor:not-allowed}
+.pane-tabs{position:absolute;left:14px;right:14px;top:90px;height:46px;display:flex;gap:4px;padding:4px;border:1px solid var(--rule);border-radius:var(--r-pill);background:rgba(15,14,22,.5);z-index:2}
+.pane-tabs label,.pane-tabs a{display:grid;place-items:center;flex:1;padding:4px 10px;font:700 14px var(--body)}
+.pane-tabs a{color:var(--muted)}
+.chat-thread{position:absolute;left:14px;right:14px;top:148px;bottom:94px;overflow:auto;justify-content:flex-end}
+.chat-composer{position:absolute;left:12px;right:12px;bottom:18px}
+.ticket-scroll{display:none;position:absolute;inset:148px 14px 0;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--faint) transparent;padding:0 0 24px}
+x-dc:has(#view-ticket:checked) .ticket-scroll{display:block}
+x-dc:has(#view-ticket:checked) .chat-thread,x-dc:has(#view-ticket:checked) .chat-composer{display:none}
+.workflow-state{display:none;flex-direction:column;gap:12px}
+x-dc:has(#wf-progress:checked) .state-progress,x-dc:has(#wf-review:checked) .state-review,x-dc:has(#wf-complete:checked) .state-complete,x-dc:has(#wf-queued:checked) .state-queued,x-dc:has(#wf-loading:checked) .state-loading,x-dc:has(#wf-error:checked) .state-error{display:flex}
+.request{padding:14px 16px}
+.ask{font:600 16px/1.3 var(--display)}
+.progress-row{display:flex;align-items:center;gap:10px;margin-top:10px}.progress-row .bar{flex:1}.progress-row .bar>b{background:var(--purple)}
+.percent{font:700 16px var(--display);color:var(--purple)}.estimate{margin-top:6px;color:var(--muted);font:700 12px var(--body)}
+.section-title{margin:0 0 8px;font:700 15px/1.2 var(--display);color:var(--ink)}
+.stages{padding:14px 12px}.stage-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative}
+.stage-rail::before{content:"";position:absolute;left:14px;right:14px;top:17px;height:2px;background:var(--rule)}
+.stage-pair{display:flex;align-items:flex-start;justify-content:center;min-width:0;gap:2px;z-index:1}
+.stage-unit{display:flex;min-width:0;flex-direction:column;align-items:center;gap:5px}
+.stage-node{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--night-3);border:1px solid var(--rule);color:var(--muted)}
+.stage-node.done{background:var(--gloss),color-mix(in srgb,var(--purple) 60%,#2a2140);border-color:rgba(255,255,255,.35);color:var(--ink)}
+.stage-node.current{background:var(--gloss),var(--purple);border-color:rgba(255,255,255,.55);color:var(--dark)}
+.stage-node.future{background:var(--night);border-style:dashed;color:var(--faint)}
+.stage-name{font:700 10px/1 var(--body);color:var(--ink-2);white-space:nowrap}
+.review-gate{display:grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid rgba(255,255,255,.55);border-radius:50%}
+.g a.review-gate.waiting{background:var(--gloss),var(--orange);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 12px 30px -10px var(--orange)}
+.review-gate:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.count{color:var(--muted);font:700 12px var(--body)}.lanes{display:grid;gap:7px}.lane{padding:9px 12px}.lane-head{display:flex;align-items:center;gap:6px;margin-bottom:7px}.lane-head b{flex:1;font:600 14px var(--display)}
+.lane .pill{font-size:10px}.lane .bar>b{background:var(--blue)}.bar.dash{background:repeating-linear-gradient(90deg,rgba(242,234,214,.22) 0 8px,transparent 8px 14px)}
+.next-review{display:flex;align-items:center;gap:10px;padding:10px 12px;color:var(--ink)}.g a.next-review{color:var(--ink)}.next-review>span{flex:1}.next-review b,.next-review small{display:block}.next-review small{color:var(--muted)}
+.ticket-section{margin-top:18px}.timeline{display:grid;gap:0;padding:4px 14px}.event{display:grid;grid-template-columns:48px 1fr;gap:10px;padding:9px 0;font-size:13px}.event+.event{border-top:1px solid var(--rule)}.event time{color:var(--muted);font-variant-numeric:tabular-nums}.event b{font-weight:700}
+x-dc:has(#wf-queued:checked) .event-active{display:none}
+.feed-state{display:none}x-dc:has(#feed-filled:checked) .feed-filled,x-dc:has(#feed-empty:checked) .feed-empty,x-dc:has(#feed-loading:checked) .feed-loading,x-dc:has(#feed-error:checked) .feed-error{display:block}
+.feed-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.feed-grid figure{margin:0;min-width:0}.sample{aspect-ratio:16/10;display:grid;place-content:center;justify-items:center;gap:4px;border-radius:var(--r-md);background:#33313c;color:var(--muted);font-size:11px}.feed-grid figure:nth-child(2) .sample{background:#303a3c}.feed-grid figure:nth-child(3) .sample{background:#393341}.feed-grid figure:nth-child(4) .sample{background:#3c3535}
+.feed-grid figcaption{display:flex;flex-wrap:wrap;gap:2px 6px;margin:6px 2px 0;font:700 11px/1.3 var(--body);color:var(--muted)}.feed-grid figcaption b{color:var(--ink)}.feed-grid figcaption span:last-child{flex-basis:100%}
+.state-message{padding:18px}.state-message h2,.state-message h3{margin:0 0 6px;font:600 17px var(--display)}.state-message p{margin:0;color:var(--muted);font-size:13px}.state-message .btn{margin-top:12px}
+.skeleton{display:grid;gap:10px;padding:16px}.skeleton i{display:block;height:12px;border-radius:var(--r-pill);background:rgba(242,234,214,.14)}.skeleton i:first-child{width:65%}.feed-loading .skeleton{min-height:130px;align-content:center}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+x-dc:has(#size-landscape:checked) .wp-screen{width:844px;height:390px;border-radius:0}
+x-dc:has(#size-desktop:checked) .wp-screen{width:1440px;height:900px;border-radius:0}
+x-dc:has(#size-landscape:checked) .scene,x-dc:has(#size-desktop:checked) .scene{display:block}
+x-dc:has(#size-landscape:checked) .chat-pane,x-dc:has(#size-desktop:checked) .chat-pane{inset:14px 14px 14px auto;width:420px;border:1px solid var(--rule);border-radius:20px;background:var(--glass-fill-strong)}
+.board.in-app{position:fixed;inset:0;width:100%;height:100%;min-height:0;padding:0}
+.board.in-app .where-note,.board.in-app .board-controls{display:none}
+.board.in-app .board-preview{display:block;height:100%}
+.board.in-app .wp-screen{width:100%;height:100%;border-radius:0}
+@media(min-width:700px){.board.in-app .scene{display:block}.board.in-app .chat-pane{inset:14px 14px 14px auto;width:420px;border:1px solid var(--rule);border-radius:20px;background:var(--glass-fill-strong)}}
+@media(max-width:600px){.board{width:100%;min-height:100vh;padding:12px 0}.where-note{padding:0 12px}.board-controls{display:grid;gap:8px}.board-group{width:max-content;box-sizing:border-box}.board-preview{justify-content:flex-start;overflow:auto}}
+</style>
+</helmet>
+<div class="board" ref="{{connect}}">
+<div class="where-note"><strong>Where this sits:</strong> In Edit, open a request’s chat and select Ticket beside Messages. The ticket view keeps workflow stages, the ticket timeline and visual updates in the same chat pane.</div>
+<div class="board-controls">
+<div class="board-group" role="group" aria-label="Preview size"><input id="size-phone" type="radio" name="size" checked><label for="size-phone">Phone</label><input id="size-landscape" type="radio" name="size"><label for="size-landscape">Landscape</label><input id="size-desktop" type="radio" name="size"><label for="size-desktop">Desktop</label></div>
+<div class="board-group" role="group" aria-label="Workflow state"><input id="wf-progress" type="radio" name="workflow" checked><label for="wf-progress">In progress</label><input id="wf-review" type="radio" name="workflow"><label for="wf-review">Needs review</label><input id="wf-complete" type="radio" name="workflow"><label for="wf-complete">Complete</label><input id="wf-queued" type="radio" name="workflow"><label for="wf-queued">Waiting to start</label><input id="wf-loading" type="radio" name="workflow"><label for="wf-loading">Loading</label><input id="wf-error" type="radio" name="workflow"><label for="wf-error">Error</label></div>
+<div class="board-group" role="group" aria-label="Visual updates state"><input id="feed-filled" type="radio" name="feed" checked><label for="feed-filled">Stills</label><input id="feed-empty" type="radio" name="feed"><label for="feed-empty">No stills</label><input id="feed-loading" type="radio" name="feed"><label for="feed-loading">Stills loading</label><input id="feed-error" type="radio" name="feed"><label for="feed-error">Stills error</label></div>
+</div>
+<div class="board-preview"><div class="g chat wp-screen">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="scene" aria-label="Game view"><strong>Forest road</strong>Game view</div>
+<section class="chat-pane" aria-label="Forest road chat pane">
+<header class="chat-header"><a class="orb sm" href="Activity.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div class="request-card" aria-label="Forest road request"><div class="wk-t"><span class="h3 t">Forest road</span><span class="num meta-progress">55%</span><span class="num meta-review">80%</span><span class="num meta-complete">100%</span><span class="num meta-queued">Queued</span><span class="num meta-loading">Loading</span><span class="num meta-error">Unavailable</span></div><div class="bar thin"><b class="meta-progress" style="width:55%"></b><b class="meta-review" style="width:80%"></b><b class="meta-complete" style="width:100%"></b></div></div><a class="orb sm" href="Conversation.dc.html" aria-label="Open game conversation"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"></path></svg></a><a class="orb sm" href="https://github.com" aria-label="Open the issue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a></header>
+<div class="pane-tabs" role="group" aria-label="Chat pane view"><input id="view-messages" name="view" type="radio" checked><label for="view-messages">Messages</label><input id="view-ticket" name="view" type="radio"><label for="view-ticket">Ticket</label></div>
+<div class="thread chat-thread" aria-label="Messages"><div class="msg a">Round 2 is up.<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Forest road round 2" style="height:170px"></div><div class="msg me">Make the bend wider near the camp</div><div class="msg a">I’ll widen the bend and adjust the trees.</div></div>
+<div class="chat-composer"><dc-import name="ChatComposer" placeholder="Message the agent" hint-size="100%,52px"></dc-import></div>
+<main class="ticket-scroll" tabindex="0" aria-label="Ticket details">
+<div class="workflow-state state-progress">
+<section class="pane request" aria-label="Request progress"><div class="ask">Make the road bend wider near the camp</div><div class="progress-row"><div class="bar" role="progressbar" aria-label="Overall progress" aria-valuenow="55" aria-valuemin="0" aria-valuemax="100"><b style="width:55%"></b></div><b class="percent">55%</b></div><div class="estimate">About 2 h</div></section>
+<section class="pane stages" aria-label="Workflow stages and reviews"><div class="section-title">Workflow stages</div><div class="stage-rail" role="list" aria-label="Stages and review gates"><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node done" role="img" aria-label="Mock stage complete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="stage-name">Mock</span></div></div><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node done" role="img" aria-label="Prototype stage complete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="stage-name">Prototype</span></div></div><div class="stage-pair" role="listitem" aria-current="step"><div class="stage-unit"><span class="stage-node current" role="img" aria-label="Build stage in progress"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5"></path></svg></span><span class="stage-name">Build</span></div></div><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node future" role="img" aria-label="Check stage upcoming"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="stage-name">Check</span></div></div></div></section>
+<section aria-label="Parallel lanes"><div class="section-title">Working now <span class="count">3</span></div><div class="lanes"><div class="lane well"><div class="lane-head"><b>Road layout</b><span class="pill work">Working</span></div><div class="bar thin" role="progressbar" aria-label="Road layout progress" aria-valuenow="72" aria-valuemin="0" aria-valuemax="100"><b style="width:72%"></b></div></div><div class="lane well"><div class="lane-head"><b>Tree clusters</b><span class="pill work">Working</span></div><div class="bar thin" role="progressbar" aria-label="Tree clusters progress" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100"><b style="width:40%"></b></div></div><div class="lane well"><div class="lane-head"><b>Camp props</b><span class="pill wait">Waits on Road layout</span></div><div class="bar thin dash" aria-hidden="true"></div></div></div></section>
+<div class="pane tint next-review" style="--k:var(--purple)"><span><b>Round 3</b><small>After Build · about 40 min</small></span></div>
+</div><div class="workflow-state state-review">
+<section class="pane request" aria-label="Request progress"><div class="ask">Make the road bend wider near the camp</div><div class="progress-row"><div class="bar" role="progressbar" aria-label="Overall progress" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100"><b style="width:80%"></b></div><b class="percent">80%</b></div><div class="estimate">Ready for your review</div></section>
+<section class="pane stages" aria-label="Workflow stages and reviews"><div class="section-title">Workflow stages</div><div class="stage-rail" role="list" aria-label="Stages and review gates"><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node done" role="img" aria-label="Mock stage complete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="stage-name">Mock</span></div></div><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node done" role="img" aria-label="Prototype stage complete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="stage-name">Prototype</span></div></div><div class="stage-pair" role="listitem" aria-current="step"><div class="stage-unit"><span class="stage-node done" role="img" aria-label="Build stage complete"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5"></path></svg></span><span class="stage-name">Build</span></div><a class="review-gate waiting" href="AppTaskScopes.dc.html#review-dusk-helm-which-bend-reads-better" aria-label="Open Build review, Round 3"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"></path></svg></a></div><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node future" role="img" aria-label="Check stage upcoming"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="stage-name">Check</span></div></div></div></section>
+<section aria-label="Parallel lanes"><div class="section-title">Finished <span class="count">3</span></div><div class="lanes"><div class="lane well"><div class="lane-head"><b>Road layout</b><span class="pill work">Done</span></div><div class="bar thin" role="progressbar" aria-label="Road layout progress" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><b style="width:100%"></b></div></div><div class="lane well"><div class="lane-head"><b>Tree clusters</b><span class="pill work">Done</span></div><div class="bar thin" role="progressbar" aria-label="Tree clusters progress" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><b style="width:100%"></b></div></div><div class="lane well"><div class="lane-head"><b>Camp props</b><span class="pill work">Done</span></div><div class="bar thin" role="progressbar" aria-label="Camp props progress" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><b style="width:100%"></b></div></div></div></section>
+<div class="pane tint next-review" style="--k:var(--orange)"><span><b>Round 3</b><small>Ready for your review</small></span></div>
+</div><div class="workflow-state state-complete">
+<section class="pane request" aria-label="Request progress"><div class="ask">Make the road bend wider near the camp</div><div class="progress-row"><div class="bar" role="progressbar" aria-label="Overall progress" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><b style="width:100%"></b></div><b class="percent">100%</b></div><div class="estimate">Workflow complete</div></section>
+<section class="pane stages" aria-label="Workflow stages and reviews"><div class="section-title">Workflow stages</div><div class="stage-rail" role="list" aria-label="Stages and review gates"><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node done" role="img" aria-label="Mock stage complete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="stage-name">Mock</span></div></div><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node done" role="img" aria-label="Prototype stage complete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="stage-name">Prototype</span></div></div><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node done" role="img" aria-label="Build stage complete"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5"></path></svg></span><span class="stage-name">Build</span></div></div><div class="stage-pair" role="listitem"><div class="stage-unit"><span class="stage-node done" role="img" aria-label="Check stage complete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="stage-name">Check</span></div></div></div></section>
+<section aria-label="Parallel lanes"><div class="section-title">Finished <span class="count">3</span></div><div class="lanes"><div class="lane well"><div class="lane-head"><b>Road layout</b><span class="pill work">Done</span></div><div class="bar thin" role="progressbar" aria-label="Road layout progress" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><b style="width:100%"></b></div></div><div class="lane well"><div class="lane-head"><b>Tree clusters</b><span class="pill work">Done</span></div><div class="bar thin" role="progressbar" aria-label="Tree clusters progress" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><b style="width:100%"></b></div></div><div class="lane well"><div class="lane-head"><b>Camp props</b><span class="pill work">Done</span></div><div class="bar thin" role="progressbar" aria-label="Camp props progress" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><b style="width:100%"></b></div></div></div></section>
+
+</div><div class="workflow-state state-queued"><section class="pane request" aria-label="Request progress"><div class="ask">Make the road bend wider near the camp</div><div class="estimate">Waiting to start</div></section><div class="pane state-message"><h2>Waiting to start</h2><p>No work has started yet.</p></div></div>
+<div class="workflow-state state-loading" tabindex="-1" role="status" aria-label="Loading workflow progress"><div class="pane skeleton"><i></i><i></i><i></i></div><div class="pane skeleton"><i></i><i></i></div><span class="visually-hidden">Loading workflow progress</span></div>
+<div class="workflow-state state-error"><div class="pane state-message" role="alert"><h2>Couldn’t load workflow progress</h2><p>Check your connection and try again.</p><button class="btn sm" type="button" onClick="{{retryWorkflow}}">Try again</button></div></div>
+<section class="ticket-section" aria-label="Ticket timeline"><h2 class="section-title">Ticket timeline</h2><div class="well timeline"><div class="event event-active"><time>14:02</time><span>Placing tree clusters</span></div><div class="event event-active"><time>13:41</time><span>Laid the road from the approved forest set</span></div><div class="event event-active"><time>13:10</time><span>Searched 2,117 map layouts for forest roads</span></div><div class="event event-active"><time>12:36</time><span><b>Prototype</b> approved</span></div><div class="event event-active"><time>11:50</time><span>Started from the plan · step 4 of 11</span></div><div class="event"><time>11:48</time><span>Request queued from a game conversation</span></div></div></section>
+<section class="ticket-section" aria-label="Visual updates"><h2 class="section-title">Visual updates</h2><div class="feed-state feed-filled"><div class="feed-grid"><figure><div class="sample" role="img" aria-label="Sample still"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg><span>Sample still</span></div><figcaption><b>14:02</b><span>3 min ago</span><span>Tree clusters</span></figcaption></figure><figure><div class="sample" role="img" aria-label="Sample still"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg><span>Sample still</span></div><figcaption><b>13:41</b><span>24 min ago</span><span>Road layout</span></figcaption></figure><figure><div class="sample" role="img" aria-label="Sample still"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg><span>Sample still</span></div><figcaption><b>13:10</b><span>55 min ago</span><span>Road layout</span></figcaption></figure><figure><div class="sample" role="img" aria-label="Sample still"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg><span>Sample still</span></div><figcaption><b>12:36</b><span>1 h ago</span><span>Prototype</span></figcaption></figure></div></div><div class="feed-state feed-empty"><div class="pane state-message"><h3>No visual updates yet</h3><p>Stills from this request will appear here.</p></div></div><div class="feed-state feed-loading" tabindex="-1" role="status" aria-label="Loading visual updates"><div class="pane skeleton"><i></i><i></i><i></i></div></div><div class="feed-state feed-error"><div class="pane state-message" role="alert"><h3>Couldn’t load visual updates</h3><p>Check your connection and try again.</p><button class="btn sm" type="button" onClick="{{retryFeed}}">Try again</button></div></div></section>
+</main>
+</section>
+</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1480,"height":1020}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      connect: function (board) {
+        var filled = board.querySelector('#feed-filled');
+        function syncQueued() {
+          var queued = board.querySelector('#wf-queued').checked;
+          if (queued && filled.checked) board.querySelector('#feed-empty').click();
+          filled.disabled = queued;
+        }
+        board.querySelectorAll('input[name="workflow"]').forEach(function (input) { input.addEventListener('change', syncQueued); });
+        syncQueued();
+        if (location.hash === '#ticket' || location.hash === '#review') {
+          board.classList.add('in-app');
+          board.querySelector('#view-ticket').click();
+          if (location.hash === '#review') board.querySelector('#wf-review').click();
+          var usage = new URLSearchParams(location.search).get('usage');
+          if (usage === 'phone' || usage === 'desktop') {
+            var messages = board.querySelector('label[for="view-messages"]');
+            var returnLink = board.ownerDocument.createElement('a');
+            returnLink.href = usage === 'desktop' ? 'SettingsModels2158TicketDesktop.dc.html' : 'TicketChat.dc.html';
+            returnLink.textContent = messages.textContent;
+            returnLink.setAttribute('data-usage-return', '');
+            messages.replaceWith(returnLink);
+          }
+        }
+      },
+      retryWorkflow: function () { document.getElementById('wf-loading').click(); document.querySelector('.state-loading').focus(); },
+      retryFeed: function () { document.getElementById('feed-loading').click(); document.querySelector('.feed-loading').focus(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

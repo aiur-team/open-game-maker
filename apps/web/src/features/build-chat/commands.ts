@@ -14,10 +14,12 @@ export async function answerJobCommand(
   optionId: string,
   review?: CommandReview,
   expectedVersion?: number,
+  expectedUserId?: string,
 ): Promise<void> {
   await api(`/jobs/${encodeURIComponent(jobId)}/commands/${encodeURIComponent(commandId)}/answer`, {
     method: 'POST',
     reauthenticate: true,
+    ...(expectedUserId ? { expectedUserId } : {}),
     json: {
       option_id: optionId,
       ...(review === undefined ? {} : { review }),
