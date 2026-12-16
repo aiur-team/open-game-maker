@@ -139,6 +139,7 @@ export function GamesScreen({
   const attestedAccount = me.attested && me.data?.user?.id === userId && !libraryDenied ? me.data : undefined;
   const canManage =
     !creatorRevoked && attestedAccount?.capability === 'creator' && attestedAccount.platformRole !== 'qa';
+  const canUsePlayerTools = Boolean(attestedAccount && (!creatorRevoked || attestedAccount.capability === 'player'));
   const moderation =
     !creatorRevoked && userId && requireAdmin(attestedAccount ?? null) === 'ok' ? { userId, sessionId } : undefined;
   const jobsQuery = useActiveJobs();
@@ -467,9 +468,8 @@ export function GamesScreen({
                           }
                           editLoading={editLoading}
                           canManage={canManage && (selected.ownerId === userId || Boolean(moderation))}
-                          canViewForks={Boolean(
-                            attestedAccount && (!creatorRevoked || attestedAccount.capability === 'player'),
-                          )}
+                          canViewForks={canUsePlayerTools}
+                          allowDownload={canUsePlayerTools}
                           moderation={moderation}
                           publishedVersion={publishedVersion}
                           onClose={close}

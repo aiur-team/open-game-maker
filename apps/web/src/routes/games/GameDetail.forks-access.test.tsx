@@ -47,19 +47,22 @@ it('closes owner tools on downgrade but lets an attested player reopen Forks', (
   expect(screen.getByRole('button', { name: /^Forks/ })).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Access/ })).toBeNull();
   view.rerender(detail(false, false));
-  expect(screen.getByRole('button', { name: 'Castle settings' })).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByRole('button', { name: 'Castle settings' })).toBeNull();
   expect(screen.queryByRole('button', { name: /^Forks/ })).toBeNull();
 });
 
-it('lets a player open the existing handheld picker from the game cog', () => {
+it('lets an authorized player open the existing handheld picker from the game cog', () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const detail = (allowed: boolean) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <GameDetail game={game} onPlay={vi.fn()} onClose={vi.fn()} />
+        <GameDetail game={game} onPlay={vi.fn()} onClose={vi.fn()} {...(allowed ? { allowDownload: true } : {})} />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(detail(false));
+  expect(screen.queryByRole('button', { name: 'Castle settings' })).toBeNull();
+  view.rerender(detail(true));
   fireEvent.click(screen.getByRole('button', { name: 'Castle settings' }));
   fireEvent.click(screen.getByRole('button', { name: /Download/ }));
   expect(screen.getByRole('heading', { name: 'Play on a handheld' })).toBeVisible();
@@ -67,4 +70,22 @@ it('lets a player open the existing handheld picker from the game cog', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.queryByRole('heading', { name: 'Play on a handheld' })).toBeNull();
   expect(screen.getByRole('button', { name: /Download/ })).toHaveFocus();
+});
+
+it('closes the handheld picker and hides its entry when account permission is lost', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const detail = (allowDownload: boolean) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <GameDetail game={game} onPlay={vi.fn()} onClose={vi.fn()} allowDownload={allowDownload} />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const view = render(detail(true));
+  fireEvent.click(screen.getByRole('button', { name: 'Castle settings' }));
+  fireEvent.click(screen.getByRole('button', { name: /Download/ }));
+  expect(screen.getByRole('dialog', { name: 'Play on a handheld' })).toBeVisible();
+  view.rerender(detail(false));
+  expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Castle settings' })).toBeNull();
 });

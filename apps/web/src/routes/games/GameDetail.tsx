@@ -97,6 +97,7 @@ export function GameDetail({
   editLoading = false,
   canManage = false,
   canViewForks = false,
+  allowDownload = false,
   moderation,
   publishedVersion,
   onClose,
@@ -114,6 +115,8 @@ export function GameDetail({
   canManage?: boolean;
   /** Whether the current account may inspect forks. */
   canViewForks?: boolean;
+  /** Whether the current account may open the handheld download picker. */
+  allowDownload?: boolean;
   moderation?: ModerationScope;
   publishedVersion?: string | null;
   onInitialContentSettled?(): void;
@@ -127,7 +130,7 @@ export function GameDetail({
   const manageGame = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
   const moderateGame = !game.id.startsWith('showcase:') ? moderation : undefined;
   const showForks = canViewForks && !game.id.startsWith('showcase:') && game.canPlay !== false;
-  const canDownload = Boolean(onPlay && game.canPlay !== false);
+  const canDownload = Boolean(allowDownload && onPlay && game.canPlay !== false);
   const settings = manageGame || Boolean(moderateGame) || showForks || canDownload;
   const cog = useRef<HTMLButtonElement>(null);
   const [cogOpen, setCogOpen] = useState(false);
@@ -139,7 +142,10 @@ export function GameDetail({
       downloadTrigger.current = null;
     }
   }, [downloadOpen]);
-  useLayoutEffect(() => setCogOpen(false), [game.id, game.ownerId, canManage, canViewForks]);
+  useLayoutEffect(() => setCogOpen(false), [game.id, game.ownerId, canManage, canViewForks, allowDownload]);
+  useLayoutEffect(() => {
+    if (!canDownload) setDownloadOpen(false);
+  }, [canDownload]);
   useLayoutEffect(() => close.current?.focus({ preventScroll: true }), [game.id]);
   return (
     <section
