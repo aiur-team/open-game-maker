@@ -39,7 +39,6 @@ describe('scanRoutes', () => {
     const response = await app.request('/api/v1/zz-test/ping');
     expect([response.status, await response.text()]).toEqual([200, 'pong']);
   });
-
   it('ignores contexts without routes.ts, stray files and the app directory', async () => {
     const { mounted } = await scan(
       tempRoot({
@@ -50,7 +49,6 @@ describe('scanRoutes', () => {
     );
     expect(mounted).toEqual([]);
   });
-
   it('honours an exported prefix and runs setup with the deps first', async () => {
     const source = `import { Hono } from 'hono';
 export const prefix = '/internal/x';
@@ -125,6 +123,7 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       '/api/v1/energy',
       '/api/v1',
       '/api/v1',
+      '/api/v1',
       '/api/v1/games',
       '/api/v1',
       '/api/v1/game-drafts',
@@ -159,5 +158,6 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       '/api/v1/web-shell',
       '/api/v1',
     ]);
+    expect(mounted).toContainEqual({ prefix: '/api/v1', file: 'external-games/routes.ts' });
   });
 });
