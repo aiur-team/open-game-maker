@@ -8,6 +8,7 @@ import { authorize } from '@ogm/policy';
 import { and, count, eq, inArray, lt, sql } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
+import { publicResourceRoot } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
 import { budgetAudience, refusalView } from '../budget/audience.js';
 import { sameSecret } from '../app/internal-auth.js';
@@ -55,9 +56,7 @@ import {
   logoChoice,
   logoImageResponse,
 } from '../new-game/logos.js';
-
 export const prefix = '/api/v1';
-
 function editorGallery(media: { uiLibrary?: string; uiLibraryBuildId?: string } | undefined) {
   return media?.uiLibrary && media.uiLibraryBuildId
     ? { uiLibrary: media.uiLibrary, uiLibraryBuildId: media.uiLibraryBuildId }
@@ -173,11 +172,11 @@ const patchBody = z
 
 const routes = new Hono<ApiBindings>()
   .get('/games/:id/card-image/:token', async (c) => {
-    const image = await readPublicCardImage(c.get('deps'), c.req.param('id'), c.req.param('token'));
+    c.header('Cache-Control', 'no-store');
+    const image = await readPublicCardImage(c.var.deps, c.req.param('id'), c.req.param('token'), c.var.principal);
     c.header('Content-Type', image.type);
     c.header('Content-Security-Policy', "default-src 'none'; sandbox");
     c.header('X-Content-Type-Options', 'nosniff');
-    c.header('Cache-Control', 'no-store');
     return c.body(new Uint8Array(image.bytes));
   })
   .get('/games/:id/new-game-logo/:file', async (c) => {
@@ -261,13 +260,13 @@ const routes = new Hono<ApiBindings>()
         : listGames(db, actorFromPrincipal(principal));
     const plays = db.select().from(schema.gamePlays).where(eq(schema.gamePlays.userId, principal.userId)).all();
     const playedAt = new Map(plays.map((play) => [play.gameId, play.lastPlayedAt]));
+    const apiOrigin = publicResourceRoot(c.get('deps').config, c.req.raw);
     const media = await gameMedia(
       c.get('deps'),
       games.map((game) => game.id),
-      { principal, headers: c.req.raw.headers },
+      { principal, headers: c.req.raw.headers, apiOrigin },
     );
-    /* A coming soon card shows the same artwork to everyone, so it is read without the viewer's build access, as the
-       card-image route checks it. */
+    // A coming soon card shows the same artwork to everyone. The card-image route checks access.
     const cardMedia = await gameMedia(
       c.get('deps'),
       games.filter((game) => game.releaseState === 'coming_soon').map((game) => game.id),
@@ -328,7 +327,7 @@ const routes = new Hono<ApiBindings>()
         const trailerUrl = trailers.get(game.id);
         const artwork =
           game.releaseState === 'coming_soon'
-            ? { ...publicCardMedia(game.id, card), ...editorGallery(viewerMedia) }
+            ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
             : viewerMedia;
         return {
           ...gameResponse(game),
@@ -348,7 +347,7 @@ const routes = new Hono<ApiBindings>()
               }).ok),
           canPlay,
           ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game, logoRequests)),
-          ...(trailerUrl ? { trailerUrl } : {}),
+          ...(trailerUrl ? { trailerUrl: apiOrigin + trailerUrl } : {}),
           stats: stats.get(game.id),
           lastPlayedAt: playedAt.get(game.id) ?? null,
           live: live.has(game.id),
@@ -371,8 +370,9 @@ const routes = new Hono<ApiBindings>()
         gameAccess,
       }),
     );
+    const apiOrigin = publicResourceRoot(c.get('deps').config, c.req.raw);
     const [viewerMediaByGame, cardMediaByGame] = await Promise.all([
-      gameMedia(c.get('deps'), [game.id], { principal, headers: c.req.raw.headers }),
+      gameMedia(c.get('deps'), [game.id], { principal, headers: c.req.raw.headers, apiOrigin }),
       game.releaseState === 'coming_soon' ? gameMedia(c.get('deps'), [game.id]) : undefined,
     ]);
     const viewerMedia = viewerMediaByGame.get(game.id);
@@ -385,7 +385,7 @@ const routes = new Hono<ApiBindings>()
         : undefined;
     const artwork =
       game.releaseState === 'coming_soon'
-        ? { ...publicCardMedia(game.id, card), ...editorGallery(viewerMedia) }
+        ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
         : viewerMedia;
     const stats = gameStats(c.get('deps').db, [game]);
     return c.json({
@@ -401,7 +401,7 @@ const routes = new Hono<ApiBindings>()
           principal.platformRole === 'maintainer' ||
           game.ownerId === principal.userId),
       ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game)),
-      ...(trailerUrl ? { trailerUrl } : {}),
+      ...(trailerUrl ? { trailerUrl: apiOrigin + trailerUrl } : {}),
       stats: stats.get(game.id),
     });
   })

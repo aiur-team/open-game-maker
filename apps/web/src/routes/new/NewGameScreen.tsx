@@ -49,8 +49,7 @@ import {
 } from './options';
 import { useCreateGame } from './useCreateGame';
 import { admissionRefusal, admitNewGame, type AdmissionResult } from '../../features/scope-chat/admit';
-import './new.css';
-import './new-prototype.css';
+import './new-wizard-header.css';
 
 const STEP_COLORS: Record<ChoiceKey, string> = {
   genre: 'var(--orange-b)',
@@ -351,7 +350,7 @@ export function NewGameScreen({
         ) : soundStep ? (
           !previewId && (
             <footer className="new-game-foot">
-              <GlassButton className="new-sound-skip" size="lg" onClick={next}>
+              <GlassButton className="new-sound-skip" material="catalogue" size="lg" onClick={next}>
                 Skip
               </GlassButton>
               <GlassButton

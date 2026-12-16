@@ -1,3 +1,4 @@
+import { apiMediaProps } from '../../lib/api/origin';
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
@@ -14,7 +15,6 @@ import { useReviewDismissal } from './useReviewDismissal';
 import { ReviewThumbnail } from './ReviewThumbnail';
 import { groupReviews } from './groupReviews';
 import './game-menu.css';
-
 function WaitAge({ age }: { age: string | undefined }) {
   if (!age) return null;
   return (
@@ -604,7 +604,7 @@ export function NeedsYou({
                     >
                       <span className="studio-review-thumb">
                         <span className="studio-review-thumb-fallback">
-                          {gameCovers.get(id) && <img src={gameCovers.get(id) ?? undefined} alt="" />}
+                          {gameCovers.get(id) && <img {...apiMediaProps(gameCovers.get(id))} alt="" />}
                           <Icon name="mic" />
                         </span>
                       </span>

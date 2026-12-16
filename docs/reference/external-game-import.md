@@ -1,8 +1,102 @@
 # Importing a standalone external game
 
-An operator can fork an approved source repository, pin its provenance and build it outside the instance monorepo.
-This workflow prepares an import; it does not register, publish or list a game as supported. The source and any changes
-stay in the fork. A successful build is not a rights decision, a play test or a claim that a capability works.
+An operator can plan an external game from a GitHub source URL and apply the reviewed plan on the isolated import host.
+Each imported game gets a dedicated private repository and a private root registration. The recipe-based fork workflow
+is also available below.
+
+## Plan a private import
+
+```sh
+gm games import https://github.com/example/game --slug example-game --title "Example Game" --dry-run --json
+gm games import --apply <plan-id> --rights <rights.json> --host <host.json> --json
+gm games import --resume <run-id> --host <host.json> --json
+gm games import-status --run <run-id> --json
+```
+
+For a run admitted by the [admin import API](../research/2621.md), use its ID on the isolated Executor host.
+
+```sh
+gm games import --resume <run-id> --from-api --json
+gm games import --resume <run-id> --from-api --rights <rights.json> --host <host.json> --json
+```
+
+The command uses the existing loopback API port and internal credential from the Executor's API environment. It
+claims the current run revision, saves the inspected plan privately, and posts stage receipts as work proceeds.
+Read the plan evidence in the protected `api/<run-id>.json` record under the import state directory. Reuse that
+directory on each resume so the worker can reconcile a previous write and reuse its verified receipts.
+
+A local status read for an API-admitted run uses
+`gm games import-status --run <run-id> --state-dir <import-state-dir>/api --json`. The default import state
+directory is `~/.local/state/ogm/imports`.
+
+A cancellation request fences new progress. The current stage can stop or reconcile its result before a worker
+acknowledges cancellation. A lease or revision conflict stops the worker at its next checkpoint. Keep the local
+record and any completed artifacts for reconciliation. The admin API returns the sanitized status and game ID.
+
+Planning reads the advertised Git SHA and bounded tracked metadata. It saves a private local record under
+`~/.local/state/ogm/imports`. Use `--state-dir <directory>` consistently to select another operator-only state
+directory. The dry run reports the install and build commands, artifact path, plan digest, evidence and blockers. It
+does not create a GitHub repository, execute source or change the game registry. An explicit pin can be supplied as
+`https://github.com/example/game/tree/<full-sha>`. Conflicting lockfiles, ambiguous project roots and unrecognized build
+outputs require recipe input before a standalone import can proceed.
+
+Save the rights approval as an operator-owned `0600` JSON file. Use the plan's exact `planDigest` and `evidence` map
+of tracked relative paths to SHA-256 values. Include the complete reviewed scope and add hashes for any other tracked
+rights evidence. Review the pinned source and its reachable Git history because the destination preserves that
+history. The approval binds the reviewed source to private draft use.
+
+```json
+{
+  "planDigest": "<plan digest>",
+  "distribution": "private",
+  "reviewed": { "source": true, "history": true, "assets": true, "dependencies": true, "attribution": true },
+  "evidence": {
+    "LICENSE": "<SHA-256>",
+    "package.json": "<SHA-256>",
+    "pnpm-lock.yaml": "<SHA-256>"
+  }
+}
+```
+
+The apply and resume paths recheck the pinned revision and evidence. Before proceeding, run the host stages with the
+authorized GitHub and loopback API credentials on the isolated Executor host. Keep the host descriptor in an
+operator-owned `0600` file. Add sections as the host becomes ready. Use absolute host paths in this local file.
+
+- Set `planDigest` to the dry-run digest. Provisioning uses the authorized destination account and creates a private
+  repository with an import identity once the candidate setup and core pin are available. The original commit is
+  preserved as a parent of the candidate.
+- Set `candidate` with `coreRoot`, `coreRevision`, `adapter` and the reserved daemon `port`. The adapter directory
+  holds the reviewed `package.json`, `pnpm-lock.yaml`, `gm.manifest.json`, `index.html`, `vite.config.ts`,
+  `src/main.ts` and `src/adapter.ts`. Prepare the adapter using the pinned
+  [external game scaffold](external-game-adapter.md). Import retains the original under `upstream/source/` and uses
+  the standalone template and its core-package pinning to assemble the root. The initial push uses an empty branch
+  lease and requires GitHub Actions to be disabled.
+- Set `checkout` to the isolated clone of the candidate at its verified SHA. Set `build.sandboxBinary` to the installed
+  Linux sandbox binary and stage the offline inputs with `build.toolchains`, `build.corepackCache`,
+  `build.pnpmStore` or `build.npmCache` as required. Run the build against the clean checkout before staging daemon
+  configuration.
+- Set `conformance.conformanceToolchain` to the staged SDK runner directory containing `bin/gm-sdk` and
+  `conformance.browserCache` to the matching browser cache. The host needs an isolated loopback namespace so the
+  conformance runner can start its own HTTP server. Set `conformance.softwareGl` when the host uses SwiftShader.
+- After build and conformance, stage the actual ignored `.aiur/config` with the reserved port in the isolated checkout.
+  Resume to register a private draft. Registration uses the root path and create-only mode. Check Play signed in as
+  the authorized owner. Then add `play` with the registered `gameId`, GitHub `repositoryId`, candidate `revision`,
+  `artifactDigest`, `visibility: "private"`, `outcome: "passed"` and `evidenceDigest` from the private Play check.
+  Copy the artifact digest from the build entry in `receipts`. Use the run's status command above or the admin
+  progress endpoint for an API-admitted run.
+  Resume once more to finish the run.
+
+A lost write response leaves its intent in the run record. Resume reads the private repository, candidate branch or
+registry to reconcile that exact identity. If the result remains unknown or collides with existing data, status
+reports the blocker and preserves the existing repository and registration. The run reports stage receipts and
+digests. Host paths, command output and credentials stay on the host.
+
+Use the existing [release workflow](../ops/external-game-release-proof.md) for publication and the
+[supported catalog workflow](supported-games.md) for a catalog candidate.
+
+## Recipe-based fork workflow
+
+The fork workflow prepares a reviewed pinned build. Registration, publication and catalog entry are separate operations.
 
 ## Before starting
 

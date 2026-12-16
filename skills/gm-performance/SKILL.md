@@ -113,4 +113,5 @@ system in the stress frame, then the first hitch.
   (`references/timestep-and-ccd.md`), `vendor/phaser/particles`, `vendor/phaser/groups-and-containers`.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build assets`, `gm perf` (`--frames` for cadence and hitches), `gm qa health-check`, `gm run`, `gm test`.

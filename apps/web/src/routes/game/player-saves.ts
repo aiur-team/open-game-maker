@@ -1,3 +1,4 @@
+import { apiUrl } from '../../lib/api/origin';
 import { Outbox, SaveClient } from '@gm/sdk/saves';
 import {
   isSaveBytes,
@@ -84,7 +85,7 @@ export class PlayerSaves {
         throw new Error('save client closed');
       }
       return new SaveClient({
-        baseUrl: '/api/v1',
+        baseUrl: apiUrl('/api/v1'),
         userId: this.scope.userId,
         gameId: this.scope.gameId,
         deviceId: saveDeviceId(),
@@ -111,7 +112,7 @@ export class PlayerSaves {
       const headers = new Headers(init.headers);
       const key = headers.get('idempotency-key') ?? '';
       const deviceId = key.slice(0, key.lastIndexOf(':'));
-      const lease = await fetch(`/api/v1${savesPath(this.scope.gameId)}/lease`, {
+      const lease = await fetch(apiUrl(`/api/v1${savesPath(this.scope.gameId)}/lease`), {
         method: 'POST',
         credentials: 'include',
         signal: init.signal,

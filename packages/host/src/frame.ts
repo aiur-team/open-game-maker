@@ -36,10 +36,10 @@ export type GameLoadEvent =
 type GameFrameSource =
   | { gamesOrigin: string; offlineDocument?: never }
   | { gamesOrigin?: never; offlineDocument: (identity: OfflineFrameIdentity) => string };
-
 export type GameFrameOptions = GameFrameSource & {
   container: HTMLElement;
   appOrigin?: string;
+  assetApiUrl?: (path: string) => string;
   gameId: string;
   buildId: string;
   /** A scoped preview capability, served outside the published-build service worker scope. */
@@ -255,6 +255,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         buildId: options.buildId,
         params: source.searchParams,
         onProgress: () => reportAuthenticatedProgress(),
+        assetApiUrl: options.assetApiUrl,
         ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
         ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
         ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),
@@ -284,7 +285,6 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const layer = document.createElement('div');
   wrapper.append(iframe, layer);
   options.container.append(wrapper);
-
   let sdkSignalsFrame: boolean | undefined;
   let pendingObservedFrame = false;
   let classicsAcknowledged = false;

@@ -48,7 +48,10 @@ export function skillPackVersion(dir: string, baseVersion: string): string {
   const file = join(dir, 'gm-core', 'SKILL.md');
   const content = existsSync(file) ? readFileSync(file, 'utf8') : '';
   const section = /<!-- preferences:start -->[\s\S]*?<!-- preferences:end -->/.exec(content)?.[0] ?? '';
-  const digest = createHash('sha256').update(section).digest('hex').slice(0, 16);
+  const releaseSkill = join(dir, 'gm-release-version', 'SKILL.md');
+  const hash = createHash('sha256').update(section);
+  if (existsSync(releaseSkill)) hash.update('\0').update(readFileSync(releaseSkill, 'utf8'));
+  const digest = hash.digest('hex').slice(0, 16);
   return `${baseVersion}+${digest}`;
 }
 

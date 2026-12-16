@@ -1,3 +1,4 @@
+import { apiMediaProps } from '../../../lib/api/origin';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -216,7 +217,7 @@ export function SceneStrip({
             >
               <span className="scene-chip-picture">
                 {card.thumbnail ? (
-                  <img src={card.thumbnail} alt="" />
+                  <img {...apiMediaProps(card.thumbnail)} alt="" />
                 ) : (
                   <span className="scene-chip-letter">{card.title.charAt(0)}</span>
                 )}

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { GameCommand } from '@ogm/contracts';
 
 import { Icon } from '../../components/Icon';
+import { apiMediaProps } from '../../lib/api/origin';
 import { reviewTitle } from '../../routes/review/title';
 import { draftState, useIsSent, useReviewDraft } from './drafts';
 import { mediaKindOf, withoutLinks } from './review';
@@ -76,9 +77,9 @@ function RowThumb({ command }: { command: GameCommand }) {
       {media === undefined ? null : kind === 'audio' ? (
         <Icon name="soundOn" />
       ) : kind === 'video' && media.poster === undefined ? (
-        <video muted playsInline preload="metadata" src={media.url} />
+        <video muted playsInline preload="metadata" {...apiMediaProps(media.url)} />
       ) : (
-        <img alt="" src={media.poster ?? media.url} />
+        <img alt="" {...apiMediaProps(media.poster ?? media.url)} />
       )}
     </span>
   );

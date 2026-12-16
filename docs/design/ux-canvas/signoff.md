@@ -1,6 +1,6 @@
 # Canvas sign-off
 
-Kevin's verdict on each page and artboard of the canvas export (version 1797138793-33e7), as of 2026-12-13. Sources:
+Kevin's verdict on each page and artboard of the canvas export (version 1797339637-e9db), as of 2026-12-15. Sources:
 his review of the r13 Editor v2 cards (#2871, 2026-12-13), his review of the r12 Editor v2 cards (#2871, 2026-12-12, applied as r13), the Editor v2 design pass (#2871, 2026-12-12, r12), his wave 11 Needs-changes note on the cost estimate (#2622, 2026-12-12, applied as r11), his wave 10 Needs-changes note on two-way voice (#2617, 2026-12-12, applied as r10), his wave 8 Needs-changes notes (2026-12-12, applied as r9), his wave 7 Needs-changes notes (2026-12-12, applied as r8), his review notes on the handheld and held screens (2026-12-12, relayed by the Executor; applied as r7), his Settings wave 4 approval (#2583, 2026-12-12), the Executor's held-screens and handheld passes (2026-12-12), his wave review of 2026-12-12 (relayed by the coordinator),
 his picks on the review page (relayed on #2502), his approvals of the menu rows (flat, like prod), Toast, orbs and
 pills, the New Game sound phone views and the effects view (relayed by the coordinator, 2026-12-11), the asset browser review (#2538), the Resources review (#2539),
@@ -132,6 +132,7 @@ The sound browser also follows the one asset browser (ABSound, below).
 | VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop (new) | changes requested, applied (r10); awaiting his look; implementation authorised now (Kevin: nothing blocks tonight) | #2617 (phone, Needs changes): "still show text appearing in left and right chat bubbles like regular chat to show who is saying what" | applied (r10, canvas 1797105522-ea0c): the live transcript is the regular chat thread (`.thread` and `.msg` from `glass.css`, `.chat .msg.me`/`.msg.a` from `chat.css`): the creator's words in blue bubbles on the right, the agent's in dark bubbles on the left, its reply appearing as it speaks (dim not-yet-spoken words, purple caret); older turns fade out at the top. Orb, timer, mute, end and back to chat unchanged; landscape and desktop import the same screen and follow. Before r10: two-way voice, full screen (#2617), the transcript as two centred lines | held, r10 |
 | ComposerCost (new) | signed off (2026-12-12, wave 11); implementation authorised now (Kevin: nothing blocks tonight) | #2622: "i like this but move it out of input to the top right of card in line with \"Which one\""; wave 11 kept its plain white pill as the model for ComposerCostOver | applied (r9, canvas 1797104574-ff92): the estimate left the input; it is a Minerals pill ("~2–4%") at the top right of the "Which one?" card, in line with its title (`chat.css` .ask-hd, .cost-pills). Before r9: the Minerals estimate beside Send | held, r9 |
 | ComposerCostOver (new) | changes requested, applied (r11); awaiting his look; implementation authorised now (Kevin: nothing blocks tonight) | #2622: "move ⚠️8% left to a pill left of the ~12% pill in top right of card"; wave 11: "~12 stays while, only warning is highlighted" (read as "white") | applied (r11, canvas 1797106518-ab7f): the "~12%" Minerals pill is the plain white pill of ComposerCost (`.cost`, no `.over`); only the "⚠️ 8% left" warning pill, left of it, keeps the orange highlight. Before r11: both pills orange (r9: the warning pill left of the orange "~12%" pill at the card's top right, the line above the field gone; before r9 the estimate sat beside Send) | held, r9, r11 |
+| Conversation (new) | pending: Kevin's pick on #2973 is open (2026-12-15), not approved; draft for #3086 | — | game conversation states; AgentChat, TicketChat and NewGameChat link to it, ChatComposer passes the sent text to its host | #3086, #2973 |
 | EditMenu | no verdict yet; menu rows signed off (flat, like prod) | — | gas icon | A r2, C |
 | Editor, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic | no verdict yet | — | Editor: ChatComposer and gas icon | C (Editor) |
 | Prod* (7) | no verdict yet | — | prod stills | — |
@@ -203,7 +204,9 @@ The sound browser also follows the one asset browser (ABSound, below).
 | artboard | state | Kevin's words | canvas change | design pass |
 |---|---|---|---|---|
 | Saves, SavesSlot, SavesLandscape, SavesDesktop | changes requested, applied (r9); awaiting his look; implementation authorised now (Kevin: nothing blocks tonight) | #2618: "all saves manual and auto should include a screenshot of the game. remove number circles and add image to the left of the card with gradient fade behind date time text, remove \"Slot X\"" | applied (r9, canvas 1797104574-ff92): every save row, auto and manual (and each earlier revision in SavesSlot), shows a game screenshot on the left of the card fading into a dark band behind the date and time; no number circles and no slot names: a row is its date and time, with "Auto save · v14" or the version under it; SavesSlot is titled "History". Before r9: cloud saves (#2618); Saves is now "Cloud saves (#2618)" | held, r9 |
-| Forks, MapBrowse, ExternalGames, ModelSettings | no verdict yet | — | — | — |
+| MapBrowse, ModelSettings | no verdict yet | — | — | — |
+| Forks, ForksTree, ForksStates (new) | pending: Kevin's pick on #2967 is open (2026-12-15), not approved | — | Forks links to ForksTree; ForksTree redrawn and ForksStates added (owner fork card, player view, empty and merging states) from pc/2967 | #2967 |
+| ExternalGames | pending: Kevin's pick on #2958 is open (2026-12-15), not approved | — | "Source and updates" flow from pc/2958-external-game-design; GameSettings and GamesOpen changed with it | #2958 |
 
 ## Landscape & desktop
 
@@ -262,3 +265,10 @@ Every artboard on this page is new in 1797068688-cfe1; r7 (1797091876-5469) chan
 | PlayerScoreQR, PlayerScoreQR640 (new) | changes requested, applied (r7); awaiting his look | "there's no QR" | applied: the Mini shows the claim QR after a high score (#2671) | r7 |
 | ScoreClaim, ScoreClaimed | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Score claim by QR: claim, claimed (#2671) | handheld |
 | ScoresFlagged | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now | — | Owner review: flagged scores (#2672) | handheld |
+
+## Game conversation review (#2973)
+
+[Game conversation states](project/Conversation.dc.html) was approved with a change on 2026-12-15, as relayed by
+NUC-GM. Kevin asked to consolidate the duplicate states. The board now groups the examples under Chat, Work
+decision, Delivery, and Voice silence. The player view omits Work decision. The shared ChatComposer, TicketChat
+link, and explicit NewGameChat plan action are retained. This pass changes the prototype only.

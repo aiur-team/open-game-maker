@@ -114,8 +114,8 @@ describe('SignInScreen', { timeout: 10_000 }, () => {
     fireEvent.click(google);
     expect(auth.authClient.signIn.social).toHaveBeenCalledWith({
       provider: 'google',
-      callbackURL: '/games',
-      errorCallbackURL: '/signin?next=%2Fgames',
+      callbackURL: `${window.location.origin}/games`,
+      errorCallbackURL: `${window.location.origin}/signin?next=%2Fgames`,
     });
     expect(auth.authClient.signIn.magicLink).not.toHaveBeenCalled();
   });

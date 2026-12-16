@@ -440,7 +440,7 @@
         { "if": { "properties": { "kind": { "const": "sprite" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/sprite" } } } },
         { "if": { "properties": { "kind": { "const": "texture" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/texture" } } } },
         { "if": { "properties": { "kind": { "const": "vfx" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/vfx" } } } },
-        { "if": { "properties": { "kind": { "const": "audio" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/audio" } } } },
+        { "if": { "properties": { "kind": { "const": "audio" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "anyOf": [{ "$ref": "#/$defs/vocab/subkind/audio" }, { "type": "string", "pattern": "^voice/[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)*$" }] } } } },
         { "if": { "properties": { "kind": { "const": "ui" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/ui" } } } },
         { "if": { "properties": { "kind": { "const": "inspiration" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/inspiration" } } } },
         { "if": { "properties": { "kind": { "const": "tool" } }, "required": ["kind"] }, "then": { "properties": { "subkind": { "$ref": "#/$defs/vocab/subkind/tool" } } } }

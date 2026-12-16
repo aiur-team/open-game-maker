@@ -1,7 +1,7 @@
 """List every pack and download on disk with the preprocessing steps it still lacks (core #1774).
 
-A pack is up to today's standard when it is in catalog.json, has a collection card that is tagged, has item cards, and,
-for visual packs, a lineup or contact sheet and a set (or compatible_with) in its card. A download is anything under
+A pack is up to today's standard when it is in catalog.json, has a collection card, tags and item cards, and, for
+visual packs, a lineup or contact sheet and a set (or compatible_with) in its card. A download is anything under
 the download folders that no pack.json or pack id names; an inbox drop is open until it has an intake.json.
 A folder holding nothing but a fetch record (sources.json) is not a download. A download triaged without becoming a
 pack (installed elsewhere, a duplicate, declined, failed) is listed under "recorded" with the outcome, reason and
@@ -20,6 +20,7 @@ import argparse
 import json
 import re
 import time
+from itertools import chain
 from pathlib import Path
 
 DEFAULT_LIBRARY = Path(__file__).resolve().parents[2] / "assets-local"
@@ -82,6 +83,23 @@ def age_h(p: Path, now: float) -> float:
         return 0.0
 
 
+def audio_item_tags_covered(first: dict, more_cards) -> bool:
+    """Pure music packs carry both tag dimensions on each active music card."""
+    found_music = False
+    found_other_audio = False
+    for card in chain((first,), (read_json(path) or {} for path in more_cards)):
+        if card.get("kind") != "audio" or card.get("status") in ("quarantined", "rejected"):
+            continue
+        if not str(card.get("subkind", "")).startswith("music/"):
+            found_other_audio = True
+            continue
+        found_music = True
+        describe = card.get("describe")
+        if not isinstance(describe, dict) or not describe.get("moods") or not describe.get("genre"):
+            return False
+    return not found_other_audio if found_music else first.get("status") == "tagged"
+
+
 def pack_missing(d: Path, entry, card) -> list:
     missing = []
     if entry is None:
@@ -91,13 +109,16 @@ def pack_missing(d: Path, entry, card) -> list:
     if card is None:
         return missing + ["card"]
     cards = d / "cards"
-    item = next(cards.rglob("*.card.json"), None) if cards.is_dir() else None
-    # Music packs carry their tags (moods, genres) on the item cards and keep the collection card a draft.
-    if card.get("status") != "tagged" and (item is None or (read_json(item) or {}).get("status") != "tagged"):
-        missing.append("tags")
+    items = cards.rglob("*.card.json")
+    item = next(items, None)
+    category = (entry or {}).get("category")
+    if card.get("status") != "tagged":
+        first = (read_json(item) or {}) if item is not None else {}
+        covered = audio_item_tags_covered(first, items) if category == "audio" else first.get("status") == "tagged"
+        if not covered:
+            missing.append("tags")
     if item is None:
         missing.append("item-cards")
-    category = (entry or {}).get("category")
     if category in VISUAL:
         if not (card.get("previews") or (d / "lineup.png").exists() or next(d.glob("*contact*"), None)
                 or (d / "sheets").is_dir()):

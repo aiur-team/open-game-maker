@@ -4,9 +4,14 @@ import { expect, test } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
+import { artifactShot } from './support/artifact-shot';
 
 test('shows Forks in the game settings cog on a phone', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'the test captures the phone layout');
+  await page.route('**/*', (route) => {
+    const host = new URL(route.request().url()).hostname;
+    return host === '127.0.0.1' || host === 'localhost' ? route.fallback() : route.abort();
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);
@@ -23,6 +28,6 @@ test('shows Forks in the game settings cog on a phone', async ({ page }, testInf
   await page.goto('/all?test&spotlight=g_1', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Midnight Crumbs settings' }).click();
   await page.locator('.mf-tool').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('games-cog-phone.png'), scale: 'css' });
+  await artifactShot(page, { path: testInfo.outputPath('games-cog-phone.png'), scale: 'css' });
   await expect(page.locator('.mf-tool').getByRole('button', { name: /^Forks/ })).toBeVisible();
 });

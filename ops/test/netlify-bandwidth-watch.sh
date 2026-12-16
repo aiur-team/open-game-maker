@@ -18,12 +18,13 @@ cleanup() {
 trap cleanup EXIT
 
 watcher=$repo/ops/bin/ogm-netlify-bandwidth-watch
-db=$scratch/ogm.sqlite3
+db=$scratch/data/ogm.sqlite3
 state=$scratch/watcher-state/sample.json
 attention=$scratch/attention
 config=$scratch/netlify.json
 out=$scratch/out
 err=$scratch/err
+mkdir "$scratch/data"
 
 cat > "$config" << 'JSON'
 {
@@ -179,7 +180,7 @@ run_ok --dry-run
 assert_grep '1.000 GB/h' "$out"
 cmp "$state" "$scratch/accepted" || fail 'an alerting dry-run changed the state'
 [[ ! -e $attention ]] || fail 'an alerting dry-run wrote attention'
-OGM_NETLIFY_ACCOUNT=fixture-team OGM_DATA_DIR=$scratch HS_ATTENTION=$attention \
+HOME=$scratch OGM_NETLIFY_ACCOUNT=fixture-team OGM_DATA_DIR='~/data' HS_ATTENTION=$attention \
   OGM_QA_ATTENTION=$scratch/secondary-attention watcher_service_env=1 run_ok
 [[ ! -e $scratch/secondary-attention ]] || fail 'OGM_QA_ATTENTION took precedence over HS_ATTENTION'
 assert_grep '1.000 GB/h' "$out"
@@ -187,8 +188,8 @@ assert_grep '480.0 credits/day' "$out"
 assert_grep 'HS_ATTENTION netlify:' "$out"
 assert_grep 'HS_ATTENTION netlify-automation:' "$out"
 assert_grep '1 automated app open in the last hour (burn-fixture.makeopen.games=1)' "$attention"
-assert_eq 1 "$(grep -Ec '^- [0-9]{2}:[0-9]{2}Z netlify: ' "$attention")" 'one burn attention'
-assert_eq 1 "$(grep -Ec '^- [0-9]{2}:[0-9]{2}Z netlify-automation: ' "$attention")" 'one automation attention'
+assert_eq 1 "$(grep -Ec '^- [0-9]{2}:[0-9]{2}Z HS_ATTENTION netlify: ' "$attention")" 'one burn attention'
+assert_eq 1 "$(grep -Ec '^- [0-9]{2}:[0-9]{2}Z HS_ATTENTION netlify-automation: ' "$attention")" 'one automation attention'
 assert_eq 2 "$(wc -l < "$attention")" 'exactly two attention lines'
 for host in qa-preview.example.test makeopen.games.example.test ignored-fixture expired-fixture future-fixture; do
   assert_not_grep "$host" "$attention"

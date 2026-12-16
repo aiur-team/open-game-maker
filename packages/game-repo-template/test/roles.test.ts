@@ -13,9 +13,8 @@ const skillFile = (skill: string) => join(WORKSPACE_ROOT, 'skills', TARGETS.get(
 /* #656, Kevin 2026-11-08: role labels decide which skills aiur inlines at the start of a game ticket, so the mapping
    has one source (gm-core's roles.md) and every config is derived from it, never retyped. */
 describe('ticket roles', () => {
-  it('reads the role table Kevin set from gm-core/references/roles.md', () => {
-    const byLabel = Object.fromEntries(readRoles().map((role) => [role.label, role.skills]));
-    expect(byLabel).toEqual({
+  it('emits the roles from gm-core/references/roles.md in by_label', () => {
+    expect(skillsConfig(readRoles()).by_label).toMatchObject({
       'role:visual': [
         'gm-core',
         'impeccable',
@@ -53,7 +52,7 @@ describe('ticket roles', () => {
       'role:design': ['gm-core', 'gm-design-implement', 'gm-design-loop', 'impeccable', 'gm-ui-hud', 'gm-verify'],
       'role:vfx': ['gm-core', 'gm-vfx', 'gm-performance', 'gm-verify'],
       'role:qa': ['gm-core', 'gm-qa', 'gm-verify', 'gm-playtest'],
-      'role:multiplayer': ['gm-core', 'gm-multiplayer-ready', 'gm-qa'],
+      'role:multiplayer': ['gm-core', 'gm-multiplayer-ready', 'gm-qa', 'gm-qa-multiplayer'],
       'role:game-design': ['gm-core', 'gm-research', 'gm-new-game', 'gm-image-mock'],
       'role:assets': [
         'gm-core',
@@ -63,6 +62,7 @@ describe('ticket roles', () => {
         'gm-asset-showcase',
         'gm-dream-loop',
       ],
+      'role:import-game': ['gm-core', 'gm-import-game'],
     });
   });
 

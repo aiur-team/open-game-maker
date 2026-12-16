@@ -1,12 +1,15 @@
 import { readFile, stat } from 'node:fs/promises';
 import { extname } from 'node:path';
+import type { Principal } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { blobPath, buildDir, resolveFile } from '@ogm/games-host/layout';
 import { and, eq, inArray } from 'drizzle-orm';
+import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
-import { findGame } from './games.js';
-import { gameMedia } from './media.js';
+import { findGame, findVisibleGame } from './games.js';
+import { restrictedAssets } from './listing.js';
+import { gameMedia, gameMediaBuilds } from './media.js';
 import type { DisplayImage } from '../builds/display-images.js';
 
 type Media = {
@@ -58,7 +61,11 @@ function testedTrailerUrl(
   prefix: string,
   tested?: TestedBuilds,
 ): string | undefined {
-  const url = media?.trailerUrl;
+  const rawUrl = media?.trailerUrl;
+  const url =
+    deps.config.publicApiOrigin && rawUrl?.startsWith(`${deps.config.publicApiOrigin}/api/`)
+      ? rawUrl.slice(deps.config.publicApiOrigin.length)
+      : rawUrl;
   if (!url?.startsWith(prefix)) return undefined;
   const match = /^([A-Za-z0-9_-]+)\/media\/trailer-landscape\.mp4$/u.exec(url.slice(prefix.length));
   if (!match) return undefined;
@@ -122,17 +129,18 @@ function cardPath(gameId: string, url: string): string {
 }
 
 /** Expose only card artwork; build files and all other game media still require host authorization. */
-export function publicCardMedia(gameId: string, media: Media | undefined): Media | undefined {
+export function publicCardMedia(gameId: string, media: Media | undefined, apiOrigin = ''): Media | undefined {
   if (!media) return undefined;
+  const browserPath = (url: string) => apiOrigin + cardPath(gameId, url);
   const safe = (url: string | undefined) =>
-    url && /\.(?:png|webp|avif)$/u.test(new URL(url).pathname) ? cardPath(gameId, url) : undefined;
+    url && /\.(?:png|webp|avif)$/u.test(new URL(url).pathname) ? browserPath(url) : undefined;
   const image = (value: Media['logoImage']) =>
     value && {
       ...value,
       sources: Object.fromEntries(
         Object.entries(value.sources).map(([format, entries]) => [
           format,
-          entries.map((entry) => ({ ...entry, path: cardPath(gameId, entry.path) })),
+          entries.map((entry) => ({ ...entry, path: browserPath(entry.path) })),
         ]),
       ) as typeof value.sources,
     };
@@ -152,15 +160,30 @@ export function publicCardMedia(gameId: string, media: Media | undefined): Media
   };
 }
 
+function canViewRestrictedCard(deps: AppDeps, gameId: string, principal: Principal): boolean {
+  if (principal.kind !== 'user') return false;
+  try {
+    findVisibleGame(deps.db, gameId, actorFromPrincipal(principal));
+    return true;
+  } catch (error) {
+    if (!(error instanceof HttpError) || (error.status !== 403 && error.status !== 404)) throw error;
+    return false;
+  }
+}
+
 export async function readPublicCardImage(
   deps: AppDeps,
   gameId: string,
   token: string,
+  principal: Principal,
 ): Promise<{ bytes: Buffer; type: string }> {
   const game = findGame(deps.db, gameId);
   if (game.delistedAt !== null || game.releaseState !== 'coming_soon' || !/^[A-Za-z0-9_-]{1,2048}$/u.test(token))
     throw new HttpError(404, 'image_not_found');
-  const media = (await gameMedia(deps, [gameId])).get(gameId);
+  const [selected] = gameMediaBuilds(deps, [gameId]);
+  if (!selected?.buildId) throw new HttpError(404, 'image_not_found');
+  const { buildId } = selected;
+  const media = (await gameMedia(deps, [gameId], undefined, undefined, [selected])).get(gameId);
   const url = Buffer.from(token, 'base64url').toString('utf8');
   if (!media || !cardUrls(media).includes(url)) throw new HttpError(404, 'image_not_found');
   const parsed = new URL(url);
@@ -173,9 +196,13 @@ export async function readPublicCardImage(
   const parts = parsed.pathname.split('/');
   let path: string | null = null;
   try {
+    const directory = buildDir(deps.config.gamesRoot, gameId, buildId);
+    // Card variants have no per-file rights record. Use the build that selected this URL, including shared blobs.
+    if (!canViewRestrictedCard(deps, gameId, principal) && restrictedAssets(directory, 'anonymous').length)
+      throw new HttpError(404, 'image_not_found');
     if (parts.length === 3 && parts[1] === 'a' && parts[2]) path = blobPath(deps.config.gamesRoot, parts[2]);
-    if (parts.length >= 5 && parts[1] === 'g' && parts[2] === gameId && parts[3]) {
-      path = await resolveFile(buildDir(deps.config.gamesRoot, gameId, parts[3]), parts.slice(4).join('/'));
+    if (parts.length >= 5 && parts[1] === 'g' && parts[2] === gameId && parts[3] === buildId) {
+      path = await resolveFile(directory, parts.slice(4).join('/'));
     }
     if (!path) throw new Error('invalid path');
     const info = await stat(path);

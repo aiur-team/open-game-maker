@@ -12,13 +12,14 @@ const MANIFESTS = ['assets.lock.json', 'loading-assets.json', 'host-media/assets
  * Ids in `<dir>`'s asset manifests whose pack forbids redistribution and that may reach the public; none when there
  * is no manifest. A listed game is still sign-in only (allow-listed sign-in, every build served behind a scoped
  * grant), so an entry recorded `audience: private` in a manifest that does not declare `audience: public` stays
- * allowed (#2217; Kevin 2026-12-09: "we aren't shipping the game externally").
+ * allowed (#2217; Kevin 2026-12-09: "we aren't shipping the game externally"). Anonymous delivery excludes every
+ * no-redistribution entry.
  */
-export function restrictedAssets(dir: string): string[] {
-  return MANIFESTS.flatMap((name) => restrictedIn(dir, name));
+export function restrictedAssets(dir: string, access: 'signed-in' | 'anonymous' = 'signed-in'): string[] {
+  return MANIFESTS.flatMap((name) => restrictedIn(dir, name, access));
 }
 
-function restrictedIn(dir: string, name: string): string[] {
+function restrictedIn(dir: string, name: string, access: 'signed-in' | 'anonymous'): string[] {
   let raw: string;
   try {
     raw = readFileSync(join(dir, name), 'utf8');
@@ -40,7 +41,9 @@ function restrictedIn(dir: string, name: string): string[] {
       : []
   )
     .filter(
-      (entry) => entry?.rights?.redistribution === 'none' && (publicManifest || entry.rights.audience !== 'private'),
+      (entry) =>
+        entry?.rights?.redistribution === 'none' &&
+        (access === 'anonymous' || publicManifest || entry.rights.audience !== 'private'),
     )
     .map((entry) => String(entry?.id));
 }

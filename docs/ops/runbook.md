@@ -142,9 +142,10 @@ The commit file must also set the shared `OGM_INTERNAL_TOKEN` so boundary checks
 creator PII terms. The Aiur Executor's unit needs the same `OGM_INTERNAL_TOKEN`: it reads a New Game request's private
 context through the API's `/internal/new-game` routes, can mint a scoped one-hour token for the worker it starts, and
 puts neither credential in the parent issue ([New Game request parent issue](../reference/new-game-request.md)).
-For authenticated asset byte requests, generate a separate `OGM_ARTIFACT_PROOF_SECRET` and set the same value in
-`api.env` and `games.env` (mode `0600`). Build the games host with the frame runtime. Frame setup fails if either
-service lacks the secret or the values differ. Restart both services after changing it.
+Before starting the API and games host, generate a separate `OGM_ARTIFACT_PROOF_SECRET` and set the same value in
+`api.env` and `games.env` (mode `0600`). Each service exits at startup if its key is missing or invalid and names
+its env file in the error. The key is required even while the legacy routes are enabled. Build the games host with
+the frame runtime. Restart both services after changing the key, then verify signed-in play to confirm the values agree.
 
 The service rollout preserves existing signed-in draft, preview and live links while the current web shell is deployed.
 Keep `OGM_REQUIRE_GAME_GRANTS` enabled throughout. After the services update, verify signed-in play in an authorized
@@ -170,7 +171,7 @@ fallback when it is blank.
 
 | Unit file        | Fill                                                                                                                                                                                                                                                                                                                                                                     | Optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_CHAT_POLL_MS`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
+| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` ([public app API](api-own-origin.md)), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_CHAT_POLL_MS`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
 | `rooms.env`      | `OGM_ROOMS_PORT`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `games.env`      | `OGM_GAMES_PORT`, `OGM_GAMES_ROOT`, `OGM_APP_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                                     | `OGM_GAMES_SW` (defaults to the workspace's built `packages/host/dist/game-cache.js`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `voice-host.env` | `OGM_VOICE_PORT`, `OGM_VOICE_INTERNAL_PORT`, `OGM_API_INTERNAL_URL`, `OGM_VOICE_PROVIDER` (`fake`)                                                                                                                                                                                                                                                                       | Live ElevenLabs only: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `OGM_VOICE_LLM`, `OGM_VOICE_CLEANUP_ROOT`; tuning: `OGM_VOICE_MAX_SESSIONS`, `OGM_VOICE_RENDER_DIR`, `OGM_VOICE_NARRATION_ENABLED`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -320,6 +321,25 @@ Run one now:
 ```
 systemctl --user start ogm-backup && journalctl --user -u ogm-backup -n 5
 ```
+
+## Release changelog rollout and backfill
+
+Pause and drain publishers, then take and verify a database backup before deploying the release-changelog changes.
+Record release and tag-reservation counts and run `PRAGMA foreign_key_check` for comparison. Deploy the games host
+and API first; the API applies the two `release_changelog` migrations on startup. Confirm both migration markers,
+the counts, and the foreign-key check before starting the updated CLI and daemon hooks. New automatic builds without
+changelog metadata are refused, so rebuild any work staged by an older daemon.
+
+For each game, use a checkout containing its release tags and commits. Preview the last 50 releases with
+`gm release changelog-backfill <slug> --checkout <game-repository> --limit 50`, review the resulting ticket wording and
+links, and only then rerun the command with `--apply` when authorized. It preserves existing notes and adds a separate
+supplement to the immutable release record. Do not run it against a shared database as part of development or tests.
+Check the game's Versions view and published release after applying. Investigate `release_notes_missing`,
+`release_notes_stale`, `release_notes_invalid`, and unclassified-change errors before resuming affected publishers.
+
+To roll back, stop or revert updated builders before the API: an older API does not remove their internal metadata
+from uploaded artifacts. The additive schema may remain, but older API versions will not show supplemented notes.
+Restoring a database backup discards releases written after that backup, so coordinate that separately.
 
 ## Restore
 
@@ -1205,30 +1225,4 @@ change roles during the check.
 
 ### Published screenshot evidence
 
-`apps/site/screenshots.json` lists each marketing-site image that shows a published game, with its hash and the build
-it was captured from (`null` when unknown). After a game publish, run the check from the repository root:
-
-```
-gm qa screenshot-check --ledger <publish-ledger.ndjson>
-```
-
-It fails for every listed image that is older than the latest build in its game's ledger lines, has no recorded build, or
-changed without an inventory update. A logged build can still be waiting on or have skipped its release, so confirm it is
-live before recapturing. A publish that writes no ledger line (a direct `gm publish`, a rollback) is not seen.
-
-To capture the exact hosted build into a private host directory:
-
-```
-gm qa screenshot-capture <slug> <build-id> <full-sha> --out <private-screenshot-root>
-```
-
-The capture loads the build in the signed-in app shell (it needs a current QA session, `ops/bin/ogm-qa-session`):
-phone portrait first, then phone landscape, both tablet orientations and desktop. It keeps the previous complete set if
-a capture fails. Open each image before using it: a published build has no ready signal, so a still can show its
-loading screen. When you
-replace a site image, update its hash and build in the inventory. Never copy private game captures to the public site.
-The Dusk Helm screenshots already on the public front page stay there (creator, 2026-12-14, `dec_615bed258b865f55`:
-"Keep Dusk Helm: Like.").
-
-Game tiles, covers and loading art come from each published build's own media, so a game changes them in its repository.
-The check does not cover them or a build's trailer.
+See [Published screenshot evidence](published-screenshots.md) for the release QA timer, site inventory and capture commands.

@@ -13,9 +13,12 @@ import { findGame } from '../games/games.js';
 import { assertGameListable } from '../games/listing.js';
 import { registerExistingGame, registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
-import { findGameBySlugOrId } from '../games/slug.js';
+import { existingOperatorRegistration } from './register-identity.js';
 
-export const OperatorRegisterBody = RegisterGameBody.extend({ slug: z.string().min(1).max(48) }).strict();
+export const OperatorRegisterBody = RegisterGameBody.extend({
+  slug: z.string().min(1).max(48),
+  createOnly: z.literal(true).optional(),
+}).strict();
 
 type Input = z.infer<typeof OperatorRegisterBody>;
 
@@ -23,16 +26,7 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
   const { db } = deps;
   registrationSlug(body.repo.path, body.slug);
   const descriptionCheck = validateRegistrationDescription(body.daemon.checkoutPath, body.repo.path);
-  const existing = findGameBySlugOrId(db, body.slug);
-  if (
-    existing &&
-    (existing.slug !== body.slug ||
-      existing.githubOwner?.toLowerCase() !== body.repo.owner.toLowerCase() ||
-      existing.githubRepo?.toLowerCase() !== body.repo.name.toLowerCase() ||
-      existing.githubPath !== body.repo.path)
-  ) {
-    throw new HttpError(409, 'game_slug_taken');
-  }
+  const existing = existingOperatorRegistration(db, body);
   // A re-registration without an owner keeps the game's owner; only a new game falls back to the instance owner.
   let ownerId = body.ownerId ?? existing?.ownerId ?? deps.config.instanceOwnerId;
   if (!ownerId) {

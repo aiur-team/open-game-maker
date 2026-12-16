@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /** @param {string} name */
@@ -6,6 +8,38 @@ const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const readme = read('README.md');
 const signoff = read('signoff.md');
 const gaps = read('gaps.md');
+
+it('includes every blob referenced by the exported project', () => {
+  const canvas = fileURLToPath(new URL('.', import.meta.url));
+  const blobs = new Set(
+    readdirSync(join(canvas, '_blob'), { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name),
+  );
+  const sources = readdirSync(join(canvas, 'project'), { recursive: true, withFileTypes: true });
+  const missing = [];
+
+  for (const source of sources) {
+    if (!source.isFile()) continue;
+    const path = join(source.parentPath, source.name);
+    const bytes = readFileSync(path);
+    if (!bytes.includes('_blob/')) continue;
+    const content = bytes.toString('utf8');
+    const ids = new Set(Array.from(content.matchAll(/\b_blob\/([\w.-]+)/g), ([, id]) => id));
+
+    // Some boards prepend the blob directory to IDs stored in their script data.
+    if (/['"`]\/_blob\/['"`]/.test(content)) {
+      for (const [, id] of content.matchAll(/['"`]([\da-f]{32})['"`]/gi)) ids.add(id);
+    }
+
+    for (const id of ids) {
+      if (!blobs.has(id)) missing.push(`${relative(canvas, path)} -> _blob/${id}`);
+    }
+  }
+
+  missing.sort();
+  expect(missing, `Missing canvas blobs:\n${missing.join('\n')}`).toEqual([]);
+});
 
 describe('canvas implementation handoff', () => {
   it('identifies the same current export in the README and signoff', () => {

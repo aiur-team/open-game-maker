@@ -623,11 +623,11 @@ describe('GameScreen', () => {
     expect(host.controller.dispose).not.toHaveBeenCalled();
   }, 10_000);
 
-  it('opens the same published build for the creator as for their room guests', async () => {
+  it('opens the exact published release design for the creator in Play', async () => {
     editorApi.getOptionalPublished.mockResolvedValue({
       available: true,
       modified: true,
-      value: { buildId: 'release' },
+      value: { buildId: 'release', id: 'release-id' },
     });
     editorApi.getBuildDesign.mockResolvedValue({
       rev: 0,
@@ -635,13 +635,12 @@ describe('GameScreen', () => {
       doc: { schemaVersion: 1, globals: {}, entities: {} },
     });
     renderGame('/g/game?mode=play');
-
     await waitFor(() =>
       expect(host.mountGameFrame).toHaveBeenCalledWith(
         expect.objectContaining({ buildId: 'release', build: 'published', mode: 'play' }),
       ),
     );
-    expect(editorApi.getDesignSnapshot).not.toHaveBeenCalled();
+    expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', { buildId: 'release', id: 'release-id' });
   });
 
   it('does not duplicate the published lookup while stale design refreshes on a revisit', async () => {

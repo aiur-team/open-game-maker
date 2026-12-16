@@ -25,7 +25,7 @@ import type { ScenerySource } from './api';
 import { disposeModel } from './dispose-model';
 import type { GameFrameController, GameFrameState } from './frame';
 import { mountPaintedPreview } from './painted-preview';
-
+import { loadSceneModel, sceneImageUrl } from './scene-media';
 /** A local diorama for a game that does not yet have a runnable build. */
 export function mountSceneryPreview(
   container: HTMLElement,
@@ -109,10 +109,10 @@ export function mountSceneryPreview(
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const urls = new Map(source.assets.map((asset) => [asset.id, asset.url]));
   const painted = source.scene.backdrop
-    ? createPaintedBackground(scene, (id) => {
+    ? createPaintedBackground(scene, (id, image) => {
         const url = urls.get(id);
         if (!url) throw new Error('asset unavailable');
-        return url;
+        return sceneImageUrl(image, url);
       })
     : undefined;
   const models = new Map<string, ReturnType<GLTFLoader['loadAsync']>>();
@@ -123,7 +123,7 @@ export function mountSceneryPreview(
       if (!url) throw new Error('asset unavailable');
       let model = models.get(id);
       if (!model) {
-        model = loader.loadAsync(url);
+        model = loadSceneModel(loader, url);
         models.set(id, model);
       }
       return (await model).scene.clone(true);

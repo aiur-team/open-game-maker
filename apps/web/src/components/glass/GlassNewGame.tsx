@@ -5,6 +5,7 @@ import { CatalogueIcon } from './CatalogueIcon';
 import { GlassButton, GlassRow } from './Glass';
 import { GlassOption } from './GlassMedia';
 import './new-game.css';
+import './summary-row.css';
 
 type WantChoice = 'want' | 'avoid';
 type Appearance = 'canvas' | 'new-game';

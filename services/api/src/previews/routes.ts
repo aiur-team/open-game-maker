@@ -17,7 +17,7 @@ import { findGameBySlugOrId } from '../games/slug.js';
 import { requirePrincipal } from '../app/principal.js';
 import { bindPreview, canAccessDraft } from '../artifacts/grants.js';
 import { artifactEpoch } from '../artifacts/session-grants.js';
-import { allowedAppOrigin } from '../artifacts/app-origin.js';
+import { allowedArtifactRequest } from '../artifacts/app-origin.js';
 import { currentArtifactSession } from '../artifacts/current-session.js';
 import type { GameRow } from '../games/games.js';
 import { issueLiveAccess } from './live.js';
@@ -115,10 +115,7 @@ export default new Hono<ApiBindings>()
       );
     if (!(isReviewAdmin(deps, principal) && isLiveReview) && !canAccessDraft(deps, game, principal))
       throw new HttpError(404, 'live_preview_not_found');
-    const origin = c.req.header('origin');
-    const site = c.req.header('sec-fetch-site');
-    if (!allowedAppOrigin(deps, origin) || (site && site !== 'same-origin'))
-      throw new HttpError(404, 'live_preview_not_found');
+    if (!allowedArtifactRequest(c)) throw new HttpError(404, 'live_preview_not_found');
     const userEpoch = artifactEpoch(deps.db, 'user', principal.userId);
     const gameEpoch = artifactEpoch(deps.db, 'game', game.id);
     const live = await issueLiveAccess(deps, game, c.req.param('ticket'));

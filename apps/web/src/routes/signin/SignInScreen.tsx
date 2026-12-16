@@ -191,8 +191,8 @@ export function SignInScreen() {
                 void run('google', () =>
                   authClient.signIn.social({
                     provider: 'google',
-                    callbackURL: next,
-                    errorCallbackURL: `${errorCallback.pathname}${errorCallback.search}`,
+                    callbackURL: new URL(next, window.location.origin).href,
+                    errorCallbackURL: errorCallback.href,
                   }),
                 )
               }

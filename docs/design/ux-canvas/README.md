@@ -1,12 +1,14 @@
 # OGM app: full UX (canvas export)
 
-This is an export of the Claude Design canvas "OGM app: full UX":
-https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr
+This is an export of the Claude Design canvas "OGM app: full UX". The live canvas is on the kevinweaver2 login:
+https://claude.ai/artifact/M2cJ3xA4665QVqc26Tgsgz (ported 2026-12-14 from the its.everdred copy
+https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr, last changed at 1797300584-7428). The live canvas uses new blob
+ids; this folder keeps the original ids (`~/.local/state/ogm/artifact-port/ux-canvas.idmap.tsv` maps them).
 
-- Re-exported 2026-12-12 from version 1797138793-33e7 (earlier exports: 1797112244-8cb2, 1797016371-0661, 1797031595-de98,
+- Re-exported 2026-12-15 from version 1797339637-e9db of the live canvas (earlier exports: 1797300584-7428, 1797138793-33e7, 1797112244-8cb2, 1797016371-0661, 1797031595-de98,
   1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1, 1797091876-5469,
   1797098160-6b22, 1797100681-57cc, 1797104574-ff92, 1797105522-ea0c, 1797106518-ab7f).
-- 17 pages and 316 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
+- 18 pages and 336 artboards (84 of them on the archive page). Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
   holds the layout, notes and page order.
 
 Other files in this folder:
@@ -18,6 +20,40 @@ Other files in this folder:
 
 Design-wave rule: game images on the canvas are captured fresh from the current live build at wave time (app-shell
 stills, `executor/shell-local`), never reused from older captures in `assets-local/review` or earlier canvas assets.
+
+## Canvas sync and file budget
+
+Before each sync, export the current live canvas and count the own files in `project/` on both sides. The `_blob/`
+directory is a sibling of `project/` and sits outside this count. Run the same read-only checker on the live export
+and the repo mirror. For the repo mirror, run from the repository root.
+
+```sh
+python3 scripts/design/canvas-unreferenced.py docs/design/ux-canvas/project
+```
+
+Count the resulting live manifest by applying the planned additions and removals to the current live paths. If the
+sync would go over 480 own files, archive unreferenced assets and aim for 470 or fewer. The canvas accepts at most
+512 own files. Keep `glass.css`, `themes.css` and other shared styles. Inline small styles and scripts used by a
+single artboard in its `<helmet>` or script block. Small artboard families can also share an existing stylesheet.
+
+The checker scans `.dc.html`, `.css`, `.js` and `canvas.json` across the entire project, including Archive boards.
+It requires the project manifest and every artboard listed there before reporting candidates.
+It looks for assets in `assets/`, `previews/` and `prod/` and media files anywhere under `project/`. It lists an asset
+only when its project-relative path, basename and stem are all absent. Review the list for references assembled
+dynamically before pruning. Copy each selected file to a durable archive outside the project, preserving its path in
+a manifest with `path`, `sha256` and `bytes` columns. Verify the copy's SHA-256 and byte count against its source
+before removing it. Every removal needs its archive copy and manifest row first.
+
+When pruning and inlining leave too little headroom, move still-used media into the canvas's asset store. Keep the
+artboards and their archive status. Copy and verify each original file, upload the unchanged bytes with
+`upload_asset`, then replace the source path with the returned `/_blob/<id>` in the artboards. Check all uses of
+the old path before removing it. For the repo mirror, keep the same bytes in the sibling `_blob/` directory and
+use its blob ID, which may differ from the live ID.
+
+Apply the reviewed file edits and removals together in a single patch publish based on the latest live version.
+Preserve live edits in `Games.dc.html`, `AccessEntry.dc.html`, `Export.dc.html`, `glass.css` and `canvas.json`.
+Re-export after publishing to verify the live count and the patch, and apply the same cleanup to the repo mirror.
+Capture before and after stills for any artboards whose styles or scripts move.
 
 ## Viewing offline
 
@@ -48,15 +84,16 @@ Run the browserless preview and handoff regression tests from the repository roo
 pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs
 ```
 
+`export.test.mjs` lists any missing `_blob/` files alongside the project files that reference them.
+
 ## Files kept out of git (over 1 MB)
 
 These files are on the host, at the same paths under `~/games/open-game-maker-2000/assets-local/design/ux-canvas/`:
 
 - `_blob/cf800d793cb7c2159afcaaa5b1aeb355` (Goblin Cellar logo)
-- `_blob/cba57211a7252590dd9c2d98e1da74a3` (Goblin Cellar thumbnail)
 - `project/previews/0fe5d59178ed.mp3`, `1e77b1e1b727.mp3` and `23ab977124ca.mp3` (NgMusic previews)
 
-Copy them in to see those images and hear those tracks.
+Copy in the previews to hear those tracks offline.
 
 ## Pages → artboards
 
@@ -65,13 +102,13 @@ Copy them in to see those images and hear those tracks.
 - **New Game** (23): NgGenre, NgLook, NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NewGameChat, ProdNewGenre, ProdNewVibe, ProdNewFamily, ProdNewWorld, ProdNewPlayers, ProdNewView, NgVibe, NgWorld, NgPlayers, NgLogo, NgLogoLandscape, NgLogoDesktop
 - **New Game: sound** (13): round 2 (latest): NgSoundA, NgSoundALandscape, NgSoundAEffects, NgSoundAEffectsLandscape, NgSoundB, NgSoundBLandscape, NgSoundFilters; round 1, superseded: NgMusicA, NgMusicALandscape, NgMusicB, NgMusicBLandscape, NgMusicC, NgMusicCLandscape
 - **Play** (13): PlayView, PauseMenuPlayer, PauseMenu, BugReport, LimitReached, ProdPlayGc, ProdPlayGcMenu, ProdSliceGc, ProdPlayRef, ProdShowcase, ProdLive, ProdNotFound, ProdPlayGcBug
-- **Edit** (20): Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820, VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop, ComposerCost, ComposerCostOver
+- **Edit** (21): Conversation (pending, #3086/#2973), Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820, VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop, ComposerCost, ComposerCostOver
 - **Editor v2** (36): V2CellarArena, V2CellarArenaLandscape, V2CellarArenaDesktop, V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop, V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop, V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop, V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop, V2LokiTuning, V2LokiTuningLandscape, V2LokiTuningDesktop, V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop, V2PlaceDrag, V2PlaceDrop, V2PlaceEdit, V2PlacePlay, V2SceneNew, V2SceneFloors, V2SceneCrypt, V2SceneSettings, V2ScenePool, V2SceneTry, V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape, V2NavCollapsed, V2NavCollapsedLandscape
 - **Play / Edit test** (14): CellarLinks, CellarPlay, CellarPlayLandscape, CellarPlayTablet, CellarVictoryPortrait, CellarDefeatPortrait, CellarVictoryLandscape, CellarDefeatLandscape, CellarVictoryTablet, CellarDefeatTablet, CellarStates, ProdPlayGcPe, ProdPlayGcMenuPe, ProdSliceGcPe
 - **Review & activity** (12): Review, Activity ("Activity · list"), ActivityBoard, TicketChat, BuildOrder ("Activity · timeline"), ActivityBuildOrder, ActivityListDesktop, ActivityBoardDesktop, BuildOrderDesktop ("Activity · timeline, desktop"), ActivityBuildOrderDesktop, ProdReviewQa, ProdReviewBlobs
 - **Catalogue** (23): CatHome, CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap, CatFlag, CatAllowlist, CatAllowAdd, ProdCatalogue, ProdCatalogueFilters, AssetBrowser, ABCatalogue, ABNewGame, ABEditorPicks, ABChat, ABAllowlist, ABSound, ABCatalogueDesktop, AssetScope, AssetScopeStyles, AssetScopeLandscape, AssetScopeStylesLandscape
 - **Settings & admin** (31): Settings, Resources, Admin, Users, UsersInvite, UserType, ProdSettings, ProdSettingsCredits, ProdSettingsEnergy, ProdAdmin, ProdAdminMembers, ProdAdminInvites, ProdAdminUsers, ProdAdminBudgets, ProdAdminEnergy, ProdAdminBuilds, ProdAdminBuildDetail, ProdAdminIntake, ResourcesGames, ResourcesAdmin, ResourcesDesktop, ResourcesGamesDesktop, ResourcesAdminDesktop, SettingsGithubOff, AdminImport, AdminImportError, AdminImportDone, AdminMail, AdminMailOpen, AdminImportDesktop, AdminMailDesktop
-- **Future** (8): Saves, Forks, MapBrowse, ExternalGames, ModelSettings, SavesSlot, SavesLandscape, SavesDesktop
+- **Future** (9): Saves, Forks, ForksStates (pending, #2967), MapBrowse, ExternalGames, ModelSettings, SavesSlot, SavesLandscape, SavesDesktop
 - **Landscape & desktop** (31): TitleSoundLandscape, GamesLandscape, PauseLandscape, EditorLandscape, ArenaLandscape, AccessLandscape, UsersLandscape, CatHomeLandscape, NgAdjustLandscape, NgFontsLandscape, EditorDesktop, CatHomeDesktop, NgAdjustDesktop, NgFontsDesktop, DevPanelKit, ProdGamesLandscape, ProdPlayGcLandscape, ProdEditGcLandscape, ProdCatalogueLandscape, ProdSettingsLandscape, ProdGamesDesktop, ProdPlayGcDesktop, ProdEditGcDesktop, ProdCatalogueDesktop, ProdSettingsDesktop, ProdAdminDesktop, ProdAdminMembersDesktop, ProdAdminInvitesDesktop, ProdAdminBudgetsDesktop, ProdAdminBuildsDesktop, ProdAdminBuildDetailDesktop
 - **Open choices** (9): BannerA, BannerB, BannerC, ChatA, ChatB, StartA, StartB, PicksTabs, PanelDrawer
 - **Coverage** (1): Coverage
@@ -92,7 +129,21 @@ This sync added the canvas files the export lacked (the Report* bug-report board
 differ from the published canvas: the merge retains main's newer preview fixes and adds the prototype script line.
 The published artifact has not been updated with those merge changes.
 
-## Changes in 1797138793-33e7 (this export)
+## Changes in 1797339637-e9db (this export)
+
+Synced from the live canvas on 2026-12-15. The boards below are drafts for open tickets; Kevin's picks on them are
+pending, not approved (see `signoff.md`).
+
+- Conversation (new, Edit): game conversation states (#3086, #2973). AgentChat, TicketChat and NewGameChat link to it;
+  ChatComposer's send hands the sent text to its host.
+- ForksStates (new, Future): the owner fork card, player view and empty and merging states (#2967); Forks links to the
+  version tree and ForksTree is redrawn (pc/2967).
+- ExternalGames is now "Source and updates", with matching changes to GameSettings and GamesOpen (#2958,
+  pc/2958-external-game-design).
+- `_blob/cba57211a7252590dd9c2d98e1da74a3` (Goblin Cellar thumbnail, referenced by the Games boards) is now in git
+  (also added by #3092).
+
+## Changes in 1797138793-33e7
 
 Kevin's review of the r12 Editor v2 cards (#2871, 2026-12-12), applied as r13. Only his notes changed the canvas:
 

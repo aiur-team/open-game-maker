@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import type { Browser, Frame, Page } from 'playwright';
 
-import { gameFrame, VIEWPORTS, isSoftware, rendererString } from '../browser.js';
+import { gameFrame, GameFrameSessionError, VIEWPORTS, isSoftware, rendererString } from '../browser.js';
 import { ConsoleCollector } from '../console.js';
 import type { ConsoleEntry, ViewportName } from '../report.js';
 import { gameFramePixels, isBlank, pixelStats } from './pixels.js';
@@ -24,9 +24,16 @@ export type OpenViewport = {
   still: string;
   console: ConsoleEntry[];
   failures: string[];
+  sessionRequired?: true;
 };
 
 export type QaOpenResult = { url: string; verdict: 'pass' | 'fail'; viewports: OpenViewport[] };
+type OpenApp = {
+  url: string;
+  cookie: { name: string; value: string; url: string };
+  requireAuthenticated?: boolean;
+  waitForLoading?: true;
+};
 
 /** Collects page errors and console errors/warnings from a page into a collector. */
 export function watchConsole(page: Page, collector: ConsoleCollector): void {
@@ -82,7 +89,7 @@ async function openOne(
   viewport: ViewportName,
   outDir: string,
   timeoutMs: number,
-  app?: { url: string; cookie: { name: string; value: string; url: string }; requireAuthenticated?: boolean },
+  app?: OpenApp,
 ): Promise<OpenViewport> {
   const still = `open-${viewport}.png`;
   const stillPath = join(outDir, still);
@@ -98,17 +105,25 @@ async function openOne(
     const opened = await gotoBuild(page, app?.url ?? url, { waitUntil: 'commit', timeout: timeoutMs });
     if (opened) failures.push(opened);
     let target: Page | Frame = page;
+    let sessionRequired = false;
     if (app && !opened) {
       try {
         target = await gameFrame(page, new URL(app.url).origin, timeoutMs, {
           expectedBuildUrl: url,
           allowLegacy: app.requireAuthenticated !== true,
         });
+        if (app.waitForLoading) {
+          await page.locator('.game-loading-layer').waitFor({
+            state: 'hidden',
+            timeout: Math.max(1, timeoutMs - (Date.now() - started)),
+          });
+        }
       } catch (error) {
+        sessionRequired = error instanceof GameFrameSessionError;
         failures.push(errorText(error));
       }
     }
-    if (app && target === page)
+    if (app && (target === page || failures.length > 0))
       return {
         viewport,
         renderer: 'unavailable',
@@ -119,6 +134,7 @@ async function openOne(
         still: '',
         console: collector.list(),
         failures,
+        ...(sessionRequired ? { sessionRequired: true } : {}),
       };
     const screenshot = async (path?: string) =>
       target === page
@@ -171,16 +187,23 @@ export async function qaOpen(
     outDir: string;
     viewports?: ViewportName[];
     timeoutMs?: number;
-    app?: { url: string; cookie: { name: string; value: string; url: string }; requireAuthenticated?: boolean };
+    app?: OpenApp;
   },
 ): Promise<QaOpenResult> {
   mkdirSync(options.outDir, { recursive: true });
   rmSync(join(options.outDir, 'qa-open.json'), { force: true });
   const viewports: OpenViewport[] = [];
   for (const viewport of options.viewports ?? (['phone', 'desktop'] as const)) {
-    viewports.push(
-      await openOne(browser, url, viewport, options.outDir, options.timeoutMs ?? OPEN_TIMEOUT_MS, options.app),
+    const view = await openOne(
+      browser,
+      url,
+      viewport,
+      options.outDir,
+      options.timeoutMs ?? OPEN_TIMEOUT_MS,
+      options.app,
     );
+    viewports.push(view);
+    if (view.sessionRequired && options.app?.waitForLoading) break;
   }
   const result: QaOpenResult = {
     url,

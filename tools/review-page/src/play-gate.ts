@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { releasedPlayLink } from './published-play-link.ts';
 
 export type PlayGateConfig = { command: string; origins: string[]; storageState?: string; liveStorageState?: string };
 
@@ -6,7 +7,8 @@ export type PlayGateConfig = { command: string; origins: string[]; storageState?
 export function checkedPlay(url: string, config?: PlayGateConfig, record?: (report: unknown) => void): boolean {
   if (!config || !URL.canParse(url) || !config.origins.includes(new URL(url).origin)) return false;
   const target = new URL(url);
-  if (/^\/(?:g|play)\//u.test(target.pathname) && !target.searchParams.get('build')) return false;
+  const release = releasedPlayLink(url);
+  if (/^\/(?:g|play)\//u.test(target.pathname) && !target.searchParams.get('build') && !release) return false;
   const live = target.pathname.startsWith('/live/');
   const storageState = live ? (config.liveStorageState ?? config.storageState) : config.storageState;
   if (!storageState) {
@@ -28,6 +30,7 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
       sessionVerified?: unknown;
       durationMs?: unknown;
       generation?: unknown;
+      scenarioUnchecked?: unknown;
       viewport?: { width?: unknown; height?: unknown; deviceScaleFactor?: unknown; hasTouch?: unknown };
     };
     record?.(result);
@@ -36,6 +39,7 @@ export function checkedPlay(url: string, config?: PlayGateConfig, record?: (repo
       result.browser === 'webkit' &&
       result.verdict === 'pass' &&
       result.sessionVerified === true &&
+      (!release || result.scenarioUnchecked === undefined) &&
       typeof result.durationMs === 'number' &&
       result.durationMs >= 60_000 &&
       result.viewport?.width === 390 &&

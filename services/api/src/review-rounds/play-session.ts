@@ -34,3 +34,26 @@ export async function previewPlaySession(deps: AppDeps, preview: string, target:
     end: () => void deps.db.delete(schema.session).where(eq(schema.session.token, token)).run(),
   };
 }
+
+export async function checkPreviewPlay(
+  deps: AppDeps,
+  preview: string,
+  target: string,
+  slotOptions?: { waitMs: number; signal: AbortSignal },
+) {
+  const verify = await import('@ogm/gm-verify');
+  const slot = await verify.acquireSlot(slotOptions);
+  try {
+    const opened = await previewPlaySession(deps, preview, target).catch((error: Error) => {
+      deps.log({ event: 'review-play-check-setup-failed', level: 'warn', reason: error.message });
+      throw error;
+    });
+    try {
+      return await verify.checkReviewPlay(opened.url, undefined, opened.cookie);
+    } finally {
+      opened.end();
+    }
+  } finally {
+    slot.release();
+  }
+}

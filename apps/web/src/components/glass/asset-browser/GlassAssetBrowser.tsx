@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { apiMediaProps } from '../../../lib/api/origin';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane } from '../Glass';
 import { GlassToast } from '../GlassChrome';
@@ -13,9 +14,9 @@ import {
 } from './AssetBrowserCards';
 import { AssetBrowserTracks } from './AssetBrowserTracks';
 import { AssetBrowserReviewDialog } from './AssetBrowserReviewDialog';
+import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
 import type { AssetBrowserFacet, AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
 import './asset-browser.css';
-
 const scopeOptions = [
   { value: 'allowed', label: 'Allowed' },
   { value: 'all', label: 'All assets' },
@@ -86,7 +87,6 @@ export function GlassAssetBrowser({
   const bodyRef = useRef<HTMLDivElement>(null);
   const focusBreadcrumb = useRef(false);
   const pathKey = breadcrumbs.map(({ id }) => id).join('/');
-  const middleCrumb = breadcrumbs.length > 3 ? breadcrumbs.length - 3 : 0;
   const activePacks = packs?.options.filter((option) => option.selected).length ?? 0;
   const attachPrimary = surface === 'drawer' || !onAllow;
   useLayoutEffect(() => {
@@ -113,8 +113,8 @@ export function GlassAssetBrowser({
     >
       {game && (
         <div className="asset-browser-context">
-          <span className="asset-browser-game">
-            {game.image && <img src={game.image} alt="" />}
+          <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
+            {game.image && <img {...apiMediaProps(game.image)} alt="" />}
             <span>{game.name}</span>
           </span>
           <GlassSegmented
@@ -166,44 +166,7 @@ export function GlassAssetBrowser({
         )}
         <div className="asset-browser-column">
           <div className="asset-browser-nav">
-            <nav className="asset-browser-crumbs" aria-label="Breadcrumbs" ref={crumbRef}>
-              {breadcrumbs.map((crumb, index) => (
-                <span
-                  className="asset-browser-crumb-step"
-                  data-collapsed={(index > 0 && index < middleCrumb) || undefined}
-                  key={`${index}:${crumb.id}`}
-                >
-                  {index !== 0 && <CatalogueIcon name="chevronRight" size={14} />}
-                  <GlassButton
-                    className="asset-browser-crumb"
-                    aria-current={index === breadcrumbs.length - 1 ? 'page' : undefined}
-                    aria-label={crumb.label}
-                    tone="ghost"
-                    size="sm"
-                    embedded
-                    onClick={crumb.onClick}
-                  >
-                    {index === 0 && <CatalogueIcon name="grid" size={16} />}
-                    {index > 0 && index === middleCrumb && (
-                      <span className="asset-browser-crumb-short" aria-hidden="true">
-                        …
-                      </span>
-                    )}
-                    <span
-                      className={
-                        index === 0 && middleCrumb > 0
-                          ? 'asset-browser-deep-home'
-                          : index > 0 && index === middleCrumb
-                            ? 'asset-browser-crumb-full'
-                            : undefined
-                      }
-                    >
-                      {crumb.label === 'SSI (SmallScaleInt)' ? 'SSI' : crumb.label}
-                    </span>
-                  </GlassButton>
-                </span>
-              ))}
-            </nav>
+            <AssetBrowserBreadcrumbs breadcrumbs={breadcrumbs} navRef={crumbRef} pathKey={pathKey} />
             {(packs || sort) && (
               <div className="asset-browser-tools">
                 {packs && (

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 type GameHook = { bridgeState: string };
 type FixtureHook = { send(type: string, payload: object): void };
@@ -51,14 +52,14 @@ for (const viewport of viewports) {
     await failGame(page);
     await expect(page.locator('.screen-error')).toBeVisible();
     await expectModal(page, paused);
-    await page.screenshot({ path: testInfo.outputPath(`failed-menu-${viewport.width}x${viewport.height}.png`) });
+    await artifactShot(page, { path: testInfo.outputPath(`failed-menu-${viewport.width}x${viewport.height}.png`) });
 
     await paused.getByRole('button', { name: 'Resume', exact: true }).click();
     await expect(paused).toHaveCount(0);
     await expect(page.locator('.screen-error')).toBeInViewport({ ratio: 1 });
     expect(await page.locator('.screen-error').boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
     await expectTopmost(page, menu);
-    await page.screenshot({ path: testInfo.outputPath(`failed-${viewport.width}x${viewport.height}.png`) });
+    await artifactShot(page, { path: testInfo.outputPath(`failed-${viewport.width}x${viewport.height}.png`) });
 
     await menu.click();
     await expectTopmost(page, page.getByRole('dialog', { name: /^(Paused|Game menu)$/ }));

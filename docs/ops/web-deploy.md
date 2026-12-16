@@ -51,8 +51,8 @@ To suspend automatic app deploys, run
 
 On the release host, `ogm-netlify-bandwidth-watch.timer` checks the account's bandwidth counter and the telemetry
 database hourly. The service reports the rate between distinct counter samples in GB/h and estimated credits/day.
-It adds a `netlify:` attention when usage grows by more than 150 MB between samples and a `netlify-automation:`
-attention when QA browser user agents opened a public app host in the past hour.
+It writes `HS_ATTENTION netlify:` when usage grows by more than 150 MB between samples and
+`HS_ATTENTION netlify-automation:` when QA browser user agents opened a public app host in the past hour.
 
 1. Render the units with `ops/bin/ogm-host-setup.sh`. Create `~/.config/ogm/env/netlify-bandwidth-watch.env` with
    mode `0600` and `OGM_NETLIFY_ACCOUNT=<account-slug>`. The service reads the release user's existing Netlify CLI
@@ -66,6 +66,7 @@ To verify with live readings before enabling the timer, run the two commands fro
 release user. Replace `<absolute-db-path>` with the path to `ogm.sqlite3` from `OGM_DATA_DIR` in `api.env`. Wait for the
 next Netlify sample between commands. The second command should print the rate and no `HS_ATTENTION` lines during a
 quiet interval. If it reports the same timestamp, run it again after Netlify updates the sample.
+Keep the service as the sole writer of the persistent state. Use the scratch state below for manual checks.
 
 ```bash
 watch_scratch=$(mktemp -d)

@@ -1,5 +1,6 @@
 import { Icon } from '../../components/Icon';
 import { useState } from 'react';
+import { apiMediaProps } from '../../lib/api/origin';
 import type { ReviewCard } from './model';
 
 export function ReviewThumbnail({ card, cover }: { card: ReviewCard; cover?: string | null }) {
@@ -15,13 +16,22 @@ export function ReviewThumbnail({ card, cover }: { card: ReviewCard; cover?: str
     <span className="studio-review-thumb">
       {image ? (
         clip ? (
-          <video src={image} muted playsInline preload="auto" aria-hidden="true" onError={() => setFailedUrl(image)} />
+          <video
+            {...apiMediaProps(image)}
+            muted
+            playsInline
+            preload="auto"
+            aria-hidden="true"
+            onError={() => setFailedUrl(image)}
+          />
         ) : (
-          <img src={image} alt="" onError={() => setFailedUrl(image)} />
+          <img {...apiMediaProps(image)} alt="" onError={() => setFailedUrl(image)} />
         )
       ) : (
         <span className="studio-review-thumb-fallback">
-          {cover && cover !== failedCover && <img src={cover} alt="" onError={() => setFailedCover(cover)} />}
+          {cover && cover !== failedCover && (
+            <img {...apiMediaProps(cover)} alt="" onError={() => setFailedCover(cover)} />
+          )}
           <Icon name="chat" />
         </span>
       )}

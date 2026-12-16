@@ -215,11 +215,12 @@ export async function gameMedia(
   viewer?: {
     principal: Extract<Principal, { kind: 'user' }>;
     headers: Headers;
+    apiOrigin?: string;
   },
   operatorHeaders?: Headers,
+  branches = gameMediaBuilds(deps, gameIds),
 ): Promise<Map<string, GameMedia>> {
   if (!gameIds.length) return new Map();
-  const branches = gameMediaBuilds(deps, gameIds);
   const entries: Array<readonly [string, GameMedia]> = [];
   for (let index = 0; index < branches.length; index += 8) {
     entries.push(
@@ -242,16 +243,14 @@ export async function gameMedia(
             completeBuildTrailerFile(directory),
             manifestMedia(directory, owner),
           ]);
-          const origin =
-            viewer || operatorHeaders ? '/api/v1/artifacts/media' : deps.config.gamesOrigin.replace(/\/$/, '');
-          const prefix =
-            viewer || operatorHeaders
-              ? `${origin}/d/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`
-              : `${origin}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
+          const proxied = !!viewer || !!operatorHeaders;
+          const gamesOrigin = deps.config.gamesOrigin.replace(/\/$/, '');
+          const origin = proxied ? `${viewer?.apiOrigin ?? ''}/api/v1/artifacts/media` : gamesOrigin;
+          const prefix = `${origin}/${proxied ? 'd' : 'g'}/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
           const base = `${prefix}media`;
           const assetUrl = (path: string) =>
             path.startsWith('/a/')
-              ? operatorHeaders || viewer
+              ? proxied
                 ? `${prefix}a/${path.slice(3)}`
                 : `${origin}${path}`
               : `${prefix}${path}`;

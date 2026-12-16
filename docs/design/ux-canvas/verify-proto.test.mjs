@@ -32,9 +32,10 @@ function verify(scenario) {
     }),
   );
   writeFileSync(join(project, 'canvas.json'), JSON.stringify({ boards: {} }));
-  writeFileSync(join(project, 'Main.dc.html'), menu ? 'menu-preview.js' : '');
-  writeFileSync(join(project, 'PauseMenu.dc.html'), 'menu-preview.js');
-  writeFileSync(join(project, 'PauseLandscape.dc.html'), 'menu-preview.js');
+  const menuPreview = '<script data-menu-preview></script>';
+  writeFileSync(join(project, 'Main.dc.html'), menu ? menuPreview : '');
+  writeFileSync(join(project, 'PauseMenu.dc.html'), menuPreview);
+  writeFileSync(join(project, 'PauseLandscape.dc.html'), menuPreview);
   writeFileSync(join(project, 'Other.dc.html'), '');
   const mock = join(temp, 'playwright-mock.cjs');
   writeFileSync(

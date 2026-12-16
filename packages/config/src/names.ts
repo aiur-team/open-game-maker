@@ -1,5 +1,6 @@
+import { publicApiNames } from './public-api-names.js';
 import type { EnvKind } from './kinds.js';
-
+import { OGM_QA_ENV_NAMES } from './names-qa.js';
 export const OGM_ENV_UNITS = [
   'api',
   'rooms',
@@ -15,7 +16,6 @@ export const OGM_ENV_UNITS = [
   'web',
   'core-bump',
 ] as const;
-
 export type EnvUnit = (typeof OGM_ENV_UNITS)[number] | 'shared';
 
 export type EnvName = {
@@ -102,6 +102,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_COMMIT_PORT', unit: 'commit', kind: 'port', doc: 'loopback port of the commit service' },
   { name: 'OGM_VOICE_PORT', unit: 'voice-host', kind: 'port', doc: 'loopback port of the voice host' },
   { name: 'OGM_PUBLIC_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://<tailnet-host>:8443' },
+  ...publicApiNames,
   { name: 'OGM_GAMES_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://<tailnet-host>:10000' },
   { name: 'OGM_APP_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://makeopen.games (frame-ancestors, CORS)' },
   {
@@ -145,7 +146,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'VITE_API_ORIGIN',
     unit: 'web',
     kind: 'url',
-    doc: 'API origin deploy.sh writes into Netlify _redirects for /api and /auth (same as OGM_PUBLIC_ORIGIN)',
+    doc: 'direct API origin baked into the public app (same as OGM_PUBLIC_API_ORIGIN)',
   },
   {
     name: 'VITE_ICE_URLS',
@@ -230,18 +231,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'string',
     doc: 'instance owner user ID for operator game registration',
   },
-  {
-    name: 'OGM_QA_INSTANCE_REPO',
-    unit: 'api',
-    kind: 'string',
-    doc: 'separate owner/repository for games created by the QA account',
-  },
-  {
-    name: 'OGM_QA_AIUR_RELEASE_DIR',
-    unit: 'api',
-    kind: 'path',
-    doc: 'development Aiur release used only by the isolated review-daemon check',
-  },
+  ...OGM_QA_ENV_NAMES,
   {
     name: 'OGM_BUILDER_BOT_TOKEN',
     unit: 'api',

@@ -79,6 +79,10 @@ export function setup(overrides: Partial<ReleaseRuntime> = {}) {
   return { deps, runtime, source, operations, commit };
 }
 
+export function classifiedBuild(gitSha: string) {
+  return { gitSha, releaseNotesJson: JSON.stringify({ baseReleaseId: null, baseSha: null, entries: [] }) };
+}
+
 export function insertBuild(
   deps: ReturnType<typeof makeDeps>,
   source: MemoryBaseDocSource,
@@ -96,7 +100,7 @@ export function insertBuild(
       id,
       gameId: ids.game,
       branchId,
-      gitSha: sha,
+      ...classifiedBuild(sha),
       sdkVersion: '1.0.0',
       saveSchemaVersion: 1,
       achievementCatalogHash: hash,

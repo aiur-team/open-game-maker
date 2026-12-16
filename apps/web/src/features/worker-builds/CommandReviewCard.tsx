@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
-import type { VoiceTarget } from '@ogm/contracts';
 import { useQuery } from '@tanstack/react-query';
-import type { CommandAdvance, CommandOption, FidelityPhase } from '@ogm/contracts';
+import type { CommandAdvance, CommandOption, FidelityPhase, VoiceTarget } from '@ogm/contracts';
 import { commandPath, commandSource, ticketStatePath, type ReviewCommand } from './review-command';
 import { api, ApiError } from '../../lib/api/client';
+import { apiMediaProps } from '../../lib/api/origin';
 import { queryClient } from '../../app/query';
 import { creatorCommandsQueryKey, gameCommandsQueryKey } from '../commands-inbox/commands';
 import { letterOf, mediaKindOf, withoutLinks } from '../commands-inbox/review';
@@ -350,7 +350,7 @@ export function CommandReviewCard({
                   {option.playable ? (
                     <PlayableCard gameId={commandSource(command)} card={option} options={command.options} />
                   ) : option.media && mediaKindOf(option.media) === 'audio' ? (
-                    <audio controls src={option.media.url} aria-label={option.label} />
+                    <audio controls {...apiMediaProps(option.media.url)} aria-label={option.label} />
                   ) : option.media && mediaKindOf(option.media) === 'video' ? (
                     <>
                       <video
@@ -359,7 +359,7 @@ export function CommandReviewCard({
                         autoPlay
                         muted
                         loop
-                        src={option.media.url}
+                        {...apiMediaProps(option.media.url)}
                         className="review-deck-media"
                       />
                       {option.meta && <MediaMeta meta={option.meta} />}
@@ -370,24 +370,23 @@ export function CommandReviewCard({
                         type="button"
                         className="worker-review-image"
                         onClick={() => {
-                          if (suppressImageClick.current) {
-                            suppressImageClick.current = false;
-                            return;
-                          }
-                          setZoom({ url: option.media!.url, label: option.label });
+                          if (suppressImageClick.current) suppressImageClick.current = false;
+                          else setZoom({ url: option.media!.url, label: option.label });
                         }}
                       >
-                        <img src={option.media.url} alt={option.label} className="review-deck-media" />
+                        <img {...apiMediaProps(option.media.url)} alt={option.label} className="review-deck-media" />
                       </button>
                       {option.meta && <MediaMeta meta={option.meta} />}
                     </>
                   ) : null}
-                  {option.audio && <audio controls src={option.audio.url} aria-label={`${option.label} audio`} />}
+                  {option.audio && (
+                    <audio controls {...apiMediaProps(option.audio.url)} aria-label={`${option.label} audio`} />
+                  )}
                   {option.audioClips?.map((clip, index) => (
                     <audio
                       key={`${clip.url}:${index}`}
                       controls
-                      src={clip.url}
+                      {...apiMediaProps(clip.url)}
                       aria-label={`${option.label} audio ${index + 2}`}
                     />
                   ))}
@@ -562,7 +561,7 @@ export function CommandReviewCard({
         >
           <GlassDialog title="Review image" onClose={() => setZoom(undefined)}>
             <div className="worker-review-sheet worker-review-zoom">
-              <img src={zoom.url} alt={zoom.label} />
+              <img {...apiMediaProps(zoom.url)} alt={zoom.label} />
               <GlassButton onClick={() => setZoom(undefined)}>Close</GlassButton>
             </div>
           </GlassDialog>

@@ -118,6 +118,8 @@ Existing packs can be inspected for discovery metadata with `python3 -I scripts/
 
 `gm packs index --families` recomputes every style family's coverage from the rebuilt card index and rewrites `packages/asset-cards/data/style-families.json`. If a family offered during game creation no longer has characters, environment, or props, the command exits 1 and leaves the family file unchanged.
 
+In New Game, open **Look → Pixel art → Drawn** to preview Pixel Frog’s Tiny Swords Free Pack, Enemy Pack, and Warfare together. Use a private repository for games made with Drawn. The library stores the set record and baked preview under `sets/drawn/`. The `sets/pixelfrog-tiny-swords` directory link preserves the set ID used by existing selections and lets the signed-in showcase route find the media.
+
 ## `pack.json`
 
 ```json
@@ -188,6 +190,9 @@ assets-local/packs/<pack-id>/
   not made here — `gm build assets` (OGM-063) produces them from the polycount the card records.
 - Output is deterministic apart from `provenance.*.at`; re-running with unchanged sources rewrites no
   card. Locked human fields (`provenance` entries with `"locked": true`) survive a re-run.
+- On a shared library, pass `--skip-rebuild` when carding packs in batches. After the last batch, rebuild the
+  catalog and card index on the asset host.
+- A skeleton-only export with measured clips produces an animation card with its target rig ID.
 
 ## Scripts (`scripts/assets/`)
 
@@ -200,6 +205,9 @@ assets-local/packs/<pack-id>/
   Modern Farm uses 32 px originals as primary files and records matching sizes as companions; GIF timing comes from
   the GIF. Curated compatible packs are recorded as `pairs-with` collection
   relations when their manifests are installed.
+- `merge_collection_tags.py --only <pack-id-or-glob>` previews validated tag updates to existing collection cards.
+  Repeat `--only` to select more packs and pass `--write` to apply the updates. Existing rights, style sets, previews
+  and locked fields are preserved. Use this command to apply tag rows marked `merge_only`.
 - `limezu_sheets.py <pack-directory>` writes private Modern Farm contact pages. Run
   `node packages/asset-cards/scripts/farm-animal-frames.mjs <pack-directory>` first for measured lineup frames, and
   `node packages/asset-cards/scripts/farm-composites.mjs <pack-directory>` for example farmer sheets and layer order.

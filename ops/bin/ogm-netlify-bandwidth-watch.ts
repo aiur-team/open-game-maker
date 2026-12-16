@@ -192,7 +192,8 @@ function options() {
   const origin = values['test-endpoint']
     ? fixtureOrigin(values['test-endpoint'], values.config)
     : 'https://api.netlify.com';
-  const db = values.db || (env.OGM_DATA_DIR && join(env.OGM_DATA_DIR, 'ogm.sqlite3'));
+  const dataDir = env.OGM_DATA_DIR?.replace(/^~(?=\/|$)/u, () => homedir());
+  const db = values.db || (dataDir && join(dataDir, 'ogm.sqlite3'));
   if (!db) throw new Error('set --db or OGM_DATA_DIR to locate the telemetry database');
   return {
     endpoint: `${origin}/api/v1/accounts/${account}/bandwidth`,
@@ -234,11 +235,12 @@ async function watch(settings: ReturnType<typeof options>): Promise<void> {
     console.error('Netlify telemetry: cannot query the read-only client_events database');
     process.exitCode = 1;
   }
-  for (const { kind, message } of alerts) console.log(`HS_ATTENTION ${kind}: ${message}`);
+  const attentionLines = alerts.map(({ kind, message }) => `HS_ATTENTION ${kind}: ${message}`);
+  for (const line of attentionLines) console.log(line);
   if (settings.dryRun) return;
-  if (settings.attention && alerts.length) {
+  if (settings.attention && attentionLines.length) {
     const time = now.toISOString().slice(11, 16);
-    const lines = alerts.map(({ kind, message }) => `- ${time}Z ${kind}: ${message}\n`);
+    const lines = attentionLines.map((line) => `- ${time}Z ${line}\n`);
     appendFileSync(settings.attention, lines.join(''), { mode: 0o600 });
   }
   if (next.sample !== prior.sample || next.automation !== prior.automation) {

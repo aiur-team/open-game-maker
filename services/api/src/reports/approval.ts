@@ -39,16 +39,16 @@ export function webpSize(bytes: Buffer): { width: number; height: number } | und
   return undefined;
 }
 
-function screenshotMedia(deps: AppDeps, report: { id: string; screenshot: string | null }) {
+function screenshotMedia(origin: string, report: { id: string; screenshot: string | null }) {
   if (!report.screenshot) return undefined;
   const size = webpSize(Buffer.from(report.screenshot.split(',')[1]!, 'base64'));
   if (!size || size.width === 0 || size.height === 0) return undefined;
-  const url = new URL(`/api/v1/reports/${encodeURIComponent(report.id)}/screenshot`, deps.config.appOrigin);
+  const url = new URL(`/api/v1/reports/${encodeURIComponent(report.id)}/screenshot`, origin);
   return { url: url.href, kind: 'image' as const, ...size };
 }
 
 /** The owner's approval cards for a game's pending reports, oldest first, numbered like every review card. */
-export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: string): GameCommand[] {
+export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: string, origin?: string): GameCommand[] {
   if (game.ownerId !== userId) return [];
   const hidden = hiddenReporters(deps.db, game.ownerId);
   const rows = deps.db
@@ -88,7 +88,7 @@ export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: str
     )
     .all();
   const reports = rows.map((report): GameCommand => {
-    const media = screenshotMedia(deps, report);
+    const media = screenshotMedia(origin ?? deps.config.publicApiOrigin ?? deps.config.appOrigin, report);
     const description = reportDescription(report.text);
     const mode = description.diagnostics.find(({ key }) => key === 'mode')?.value;
     const device = reportDevice(description.diagnostics.find(({ key }) => key === 'agent')?.value);

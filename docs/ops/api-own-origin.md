@@ -1,43 +1,36 @@
-# Reaching the API without the Netlify proxy
+# Public app API origin
 
-Every `/api` and `/auth` call is a 200 rewrite through Netlify ([netlify-proxy.md](netlify-proxy.md)), billed as a web
-request plus its bandwidth. This compares the ways off it. Nothing here is set up yet: each one needs a DNS change,
-which is the operator's call.
+The public app is a static Netlify build. Browser JSON, auth, blob, media and authenticated game-byte requests use a
+separate HTTPS origin on the same site. The game iframe still navigates to the games host. It asks the app to load its
+protected bytes through the authenticated broker.
 
-## Constraints
+## Configure the public origin
 
-- Safari blocks third-party cookies, so the page and the API must share a site. A `ts.net` host cannot do that.
-- Tailscale Funnel serves only `*.ts.net` names, so it cannot answer for a `makeopen.games` name.
-- The session cookie is host-only on `weaver.makeopen.games`, and the passkey `rpID` and Google redirect URI name that
-  host.
+1. Point a DNS name on the app's site at a trusted TLS ingress. Forward API requests to the public loopback listener
+   `127.0.0.1:$OGM_PUBLIC_API_PORT`. Tailscale Funnel certificates cover the tailnet name, so a custom API domain
+   needs its own certificate and ingress. Preserve the public API Host header, replace `X-Forwarded-For` with the
+   trusted client address, and strip `X-Nf-Client-Connection-Ip` before forwarding requests.
+2. Set these values in `api.env` and `web.env` on the release host. Use bare HTTPS origins without paths and a cookie
+   parent domain that contains the app and API hosts. Every host under that cookie domain must be trusted with the cookie.
 
-## Recommendation: serve the whole app from the machine that runs the API
+   | File | Name | Value |
+   | --- | --- | --- |
+   | `api.env` | `OGM_APP_ORIGIN` | `https://<app-host>` |
+   | `api.env` | `OGM_PUBLIC_API_ORIGIN` | `https://<api-host>` |
+   | `api.env` | `OGM_AUTH_COOKIE_DOMAIN` | `.<site-domain>` |
+   | `web.env` | `OGM_PUBLIC_APP_ORIGIN` | `https://<app-host>` |
+   | `web.env` | `VITE_API_ORIGIN` | `https://<api-host>` |
 
-Point `weaver.makeopen.games` at the API host through a tunnel that accepts custom domains (Cloudflare Tunnel, free
-plan), and have that host serve the built web app for every path that is not `/api`, `/auth` or `/blobs`. Netlify keeps
-the marketing site.
+3. Restart the API before publishing the app. Check `https://<api-host>/healthz` from outside the tailnet and use the
+   [sign-in checks](netlify-proxy.md) when validating the new app build. The generated public `_redirects` contains the
+   host-alias redirects and SPA fallback. The public API must be ready before the web deploy.
+   Refresh app tabs already open at cutover so they pick up the build that calls the direct API.
 
-- **Cookies and sign-in do not change.** The origin is the same string as today: no CORS, no cookie `Domain`, no new
-  passkey `rpID`, no Google console edit, and signed-in people stay signed in.
-- **It removes the whole proxy bill**, not only API polls: media bandwidth, static files and app deploys (59 of them
-  cost about 885 credits in the 12 days to 2026-12-14).
-- **Work:** a static-file route with the headers `_headers` sets today, the `_redirects` web-shell paths handled
-  directly, the deploy script writing to a local folder, and the tunnel unit.
-- **Costs:** app availability follows the host (it already does for anything past the splash screen), traffic leaves on
-  its home connection, and the `makeopen.games` zone's DNS has to move to Cloudflare if it is not there already.
+The API uses credentialed CORS for the configured app origin. The public session cookie uses `Secure`, `HttpOnly`
+and `SameSite=Lax`. Local development and the [tailnet preview](ingress.md#internal-app-preview) leave the browser
+API origin empty and keep their same-origin proxy and host-only sessions. Keep `OGM_PUBLIC_ORIGIN` set to the ingress
+used by existing socket clients.
 
-## Alternative: `api.makeopen.games`, app stays on Netlify
-
-`api.` and `weaver.` are the same site, so `SameSite=Lax` cookies are sent, but they are different origins. It needs:
-
-- CORS with credentials on the API for `https://weaver.makeopen.games`, and `credentials: 'include'` on every `fetch`
-  and `EventSource` (`withCredentials`).
-- The cookie set for `Domain=makeopen.games` (Better Auth `crossSubDomainCookies`), which also sends the session to
-  every other `makeopen.games` host; or sign-in moved to the `api.` host, which moves the Google redirect URI and
-  re-issues every session.
-- A new `connect-src`, `img-src` and `media-src` in the CSP, an absolute API base in the client, and the
-  service worker's `/api/` exclusion redone.
-- The game shell paths (`/g/*`, `/:slug`) still proxied by Netlify.
-
-It still needs a tunnel or an open port with a certificate, so it costs as much to host as the recommendation and
-saves less.
+The dedicated `/_threaded/` static shell provides the cross-origin isolation headers when a threaded game needs them.
+Game links keep their original route and query. The preview continues to get isolation headers through its local
+web-shell authorization request.

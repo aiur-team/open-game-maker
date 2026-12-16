@@ -1,3 +1,4 @@
+import { resourceOrigin } from '../app/browser-origins.js';
 import { AiurHttpError, type AiurClient, type Decision } from '@ogm/aiur-client';
 import type { GameCommand } from '@ogm/contracts';
 import { Hono } from 'hono';
@@ -39,7 +40,6 @@ import {
   retainReviewTickets,
   reviewAnswerPending,
 } from '../review-rounds/answer-guard.js';
-
 export const prefix = '/api/v1';
 export const coreChatKey = (daemon: string, repo: { owner: string; name: string }, ticket: string) =>
   `ticket:core:${daemon}:${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}:${ticket}`;
@@ -149,7 +149,7 @@ export default new Hono<ApiBindings>()
                     deps,
                     client,
                     decision,
-                    (hash) => reviewMediaUrl(deps, 'core', hash),
+                    (hash) => reviewMediaUrl(deps, 'core', hash, resourceOrigin(deps.config, c.req.raw)),
                     repo ? { ...repo, ticket: decision.ticket.identifier } : undefined,
                   ),
                 );
