@@ -13,33 +13,37 @@ it('shows both sides of a save conflict without discarding either', () => {
   expect(root.querySelector('a[href*="state=copy"]')?.textContent).toContain('Review');
 });
 
-it('asks before stopping sync on another device or discarding a local copy', () => {
-  const takeover = board('takeover');
-  expect(text(takeover)).toContain('The other device will stop syncing');
-  expect(text(takeover)).toContain('Save and let it finish syncing first');
-  expect(text(takeover)).toContain('Use this device');
+it('keeps destructive discard explicit without a separate takeover screen', () => {
+  expect(text(preview('SavesRecovery1386.dc.html?state=takeover'))).toContain('Save conflict');
+  expect(text(board('takeover'))).toContain('Save conflict');
   const discard = board('discard');
   expect(text(discard)).toContain('cannot be undone');
   expect(text(discard)).toContain('cloud save stays');
   expect(text(discard)).toContain('Keep copy');
 });
 
-it('only offers compatible history and makes restore consequences clear', () => {
+it('loads compatible saves directly from their rows and explains the consequence', () => {
   const history = board('history');
-  expect(history.querySelector('[disabled]')?.textContent).toContain('Load');
-  expect(text(history)).toContain('Newer version');
-  expect(history.querySelector('a[href*="state=restore"]')?.textContent).toContain('Load');
+  const rows = [...history.querySelectorAll('.sr-row')];
+  expect(rows).toHaveLength(3);
+  expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('PlayView.dc.html?save=current');
+  expect(rows[1].querySelector('a')?.getAttribute('href')).toBe('PlayView.dc.html?save=previous');
+  expect(rows[2].querySelector('[disabled]')?.textContent).toContain('Load');
+  expect(text(rows[2])).toContain('Newer version');
+  expect(text(rows[1])).toContain('Updates on load');
+  expect(text(history)).toContain('Loading replaces unsaved progress');
   const sections = [...history.querySelectorAll('section')];
   expect(text(sections[0])).toContain('Current');
   expect(text(sections[0])).toContain('Today, 09:10');
   expect(text(sections[1])).toContain('Earlier');
   expect(text(sections[1])).not.toContain('Today, 09:10');
-  expect(text(board('restore'))).toContain('unsaved progress will be replaced');
+  expect(text(preview('SavesRecovery1386.dc.html?state=restore'))).toContain('Save conflict');
+  expect(text(board('restore'))).toContain('Save conflict');
+  expect(board('conflict').querySelector('a[href="PlayView.dc.html?save=cloud"]')?.textContent).toContain('Load');
+  expect(board('copy').querySelector('a[href="PlayView.dc.html?save=local"]')?.textContent).toContain('Load copy');
 });
 
-it('keeps the selected copy visible through restore and export confirmations', () => {
-  const earlier = preview('SavesRecovery1386.dc.html?state=restore&source=previous');
-  expect(text(earlier)).toContain('Yesterday, 21:44');
+it('keeps the selected copy visible through export confirmation', () => {
   const legacy = preview('SavesRecovery1386.dc.html?state=export&source=legacy');
   expect(text(legacy)).toContain('Mon, 20:15');
   expect(legacy.querySelector('a[aria-label="Back"]')?.getAttribute('href')).toContain('state=legacy');
