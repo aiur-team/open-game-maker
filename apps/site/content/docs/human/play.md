@@ -33,6 +33,6 @@ Fork a published game. Open **Forks** to inspect copies; owners review offers in
 
 In supported games, open a session replay in the editor to revisit a run or jump to an event.
 
-## Handheld export
+## Steam Deck and handhelds
 
-[Install Open Game Maker on Steam Deck and set up its controls](/docs/steam-deck/).
+Use the [online Steam Deck shortcut](/docs/steam-deck/). Native offline handheld export is planned.
