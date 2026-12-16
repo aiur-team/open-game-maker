@@ -87,6 +87,23 @@ describe('gm publish --check', () => {
     expect(network).not.toHaveBeenCalled();
   });
 
+  it('accepts QA media references and still reports real addresses', async () => {
+    const f = fixture();
+    const notes = join(f.game, 'docs', 'decisions.md');
+    const reference =
+      '[QA capture](assets-local/review/blobs/996-clip/ee908d0b/jiggle/page@22f4a9c7bd192fec4eff27eef7870701.webm)';
+    writeFileSync(notes, reference);
+    f.commit();
+    expect(await f.check()).toMatchObject({ code: 0, err: [] });
+
+    writeFileSync(notes, `${reference} Contact qa@example.org.`);
+    f.commit();
+    expect(await f.check()).toMatchObject({
+      code: 1,
+      err: ['games/blobs/docs/decisions.md: personal information (email address) at line 1'],
+    });
+  });
+
   it('reports the publish message for a token in a game document', async () => {
     const f = fixture();
     writeFileSync(join(f.game, 'docs', 'art.md'), `ghp_${'x'.repeat(25)}\n`);
