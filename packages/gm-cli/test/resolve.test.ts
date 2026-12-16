@@ -17,5 +17,8 @@ it('does not suggest copying a library pack when a vendored file is missing', as
   const result = await resolveEntry(entry, { cwd: tempDir(), assetsRoot: null, blobRoot: null });
 
   expect(result).toMatchObject({ ok: false, rule: 'missing-file', fix: expect.stringContaining('host reference') });
-  if (!result.ok) expect(result.fix).not.toContain('--vendor');
+  if (!result.ok) {
+    expect(result.fix).not.toContain('--vendor');
+    expect(result.fix).toContain('or choose another asset');
+  }
 });

@@ -45,7 +45,7 @@ export function repoPaths(entry: LockEntry, card?: ResolvedCard): string[] {
 
 function fixFor(entry: LockEntry, source: EntrySource): string {
   if (source === 'vendored') {
-    return 'restore game-owned files from history or backup; replace a library-pack entry with a host reference';
+    return 'restore game-owned files from history or backup; replace a library-pack entry with a host reference or choose another asset';
   }
   if (source === 'blob') return 'restore the instance blob store (OGM_BLOB_ROOT) from its backup';
   const { tier, slug } = collectionParts(entry.id);

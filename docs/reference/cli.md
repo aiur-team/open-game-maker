@@ -1145,9 +1145,9 @@ inventories alongside `assets.lock.json` and applies the same authorization and 
 with the same id are rejected.
 
 [The asset policy](game-assets-in-repo.md) keeps library pack bytes on the host: do not copy them with `gm assets vendor`
-or `gm assets use --vendor`. These commands currently materialise eligible locked files under `assets/`, verify their
-pinned hashes and update the lock source to `vendored`; entries whose rights do not allow free redistribution are
-refused. The game-owned vendoring workflow remains tracked by [#3103](https://github.com/its-everdred/open-game-maker/issues/3103).
+or `gm assets use --vendor`. Currently, `vendor` materialises locked files under `assets/` after verifying their pinned
+hashes; `use --vendor` copies catalogue files and records their hashes in the lock. Both refuse entries whose rights do
+not allow free redistribution. The game-owned vendoring workflow remains tracked by [#3103](https://github.com/its-everdred/open-game-maker/issues/3103).
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its
