@@ -1,0 +1,8 @@
+--- .aiur/prompt.md
++++ .aiur/prompt.md
+@@ -80,2 +80,5 @@
+   the workpad, emit `decision.requested` routed to the Executor (not "needs you"), and keep working meanwhile.
++- **Release notes:** Before marking a PR ready, follow `gm-release-version` and add or update
++  `games/<slug>/release-notes/<ticket-number>.json` in the same PR for each game with player-facing changes.
++  Changes confined to the game's `qa/`, `docs/`, `review/` and `tests/` directories are classified as internal automatically.
+ - **CI:** hosted GitHub Actions is off on this repo on purpose (no spend), so its check never starts. Never wait on

@@ -1,10 +1,28 @@
+export type AuthorizationRequest = {
+  gameId?: string;
+  buildId?: string;
+  blob?: string;
+  grant?: string;
+  preview?: string;
+  /** A card media URL's token, with the file it asks for. */
+  media?: string;
+  file?: string;
+};
+
+export type AuthorizationResult = {
+  allowed: boolean;
+  cacheable?: boolean;
+  previewAccessId?: string;
+  selectedCardBlob?: boolean;
+};
+
 /** Fail closed when the API cannot give an unambiguous authorization result. */
 export async function checkAuthorizationApi(
   origin: string,
   request: object,
   fetcher: typeof fetch = fetch,
   retryDelayMs = 250,
-): Promise<{ allowed: boolean; cacheable?: boolean; previewAccessId?: string }> {
+): Promise<AuthorizationResult> {
   /* One slow API call on a loaded host turned a game's script or stylesheet into a text/plain 503 that the browser never
    * retries, so the game failed to boot with a MIME error (#1782, 2026-12-05). A timeout, network error or 5xx gets one
    * more try after a short pause; a denial or other answer is never retried. */
@@ -32,5 +50,5 @@ export async function checkAuthorizationApi(
   const result: unknown = await response.json();
   if (typeof result !== 'object' || result === null || typeof Reflect.get(result, 'allowed') !== 'boolean')
     throw new Error('authorization response invalid');
-  return result as { allowed: boolean; cacheable?: boolean; previewAccessId?: string };
+  return result as AuthorizationResult;
 }

@@ -1,0 +1,68 @@
+--- og-batch.sh
++++ og-batch.sh
+@@ -65,5 +65,29 @@
+     fi
+     fin "$P" 1; continue; fi
+-  if git -C "$W0" -c user.name=ci -c user.email=ci@local merge -q --no-ff --no-edit "${SHA[$P]}" >/dev/null 2>&1; then inb+=("$P"); continue; fi
++  candidate_base=$(git -C "$W0" rev-parse HEAD) || { fin "$P" 2; continue; }
++  if git -C "$W0" -c user.name=ci -c user.email=ci@local merge -q --no-ff --no-edit "${SHA[$P]}" >/dev/null 2>&1; then
++    # The PR must classify its own diff. Bisection may remove earlier PRs with the same edits.
++    note_out=$(node "$HOME/ogm-stack/packages/gm-cli/dist/release-note-guard-helper.js" "$OG" "$merge_base" "${SHA[$P]}" "${BR[$P]}" 2>&1); note_rc=$?
++    if [ "$note_rc" = 0 ] && [ "$candidate_base" != "$merge_base" ]; then
++      # An identical note already on main or in the batch cannot classify new changes.
++      note_out=$(node "$HOME/ogm-stack/packages/gm-cli/dist/release-note-guard-helper.js" "$W0" "$candidate_base" "$(git -C "$W0" rev-parse HEAD)" "${BR[$P]}" 2>&1); note_rc=$?
++    fi
++    if [ "$note_rc" = 0 ]; then inb+=("$P"); continue; fi
++    if ! git -C "$W0" reset --hard "$candidate_base" >/dev/null; then
++      for Q in "${order[@]}"; do fin "$Q" 2; done
++      exit 2
++    fi
++    printf '%s\n' "$note_out" >> "$D/og-merge-$P.log"
++    if [ "$note_rc" != 3 ]; then plog "$P" "release note check unavailable; retry"; fin "$P" 2; continue; fi
++    plog "$P" "release note check failed; PR blocked before merge"
++    ct=$(ticket "$P")
++    if [ -n "$ct" ]; then
++      current=$(timeout 60 gh pr view "$P" -R "$R" --json headRefOid -q .headRefOid 2>/dev/null) || { fin "$P" 2; continue; }
++      if [ "$current" != "${SHA[$P]}" ]; then fin "$P" 5; continue; fi
++      held=$(timeout 60 gh issue view "$ct" -R "$R" --json labels -q '[.labels[].name]|any(.=="agent:paused" or .=="agent:parked" or startswith("hold:"))' 2>/dev/null) || { fin "$P" 2; continue; }
++      if [ "$held" = false ]; then "$D/og-rework.sh" "$ct" "PR #$P failed the release note check. $note_out" || { fin "$P" 2; continue; }; fi
++    fi
++    fin "$P" 1; continue
++  fi
+   git -C "$W0" merge --abort 2>/dev/null
+   if git -C "$OG" merge-tree --write-tree "$BASE" "${SHA[$P]}" >/dev/null 2>&1; then plog "$P" "conflicts with an earlier PR of this batch; next batch"; fin "$P" 2; continue; fi
+--- og-local-ci.sh
++++ og-local-ci.sh
+@@ -11,7 +11,20 @@
+ git -C "$OG" "${GH[@]}" fetch -q $U "+refs/pull/$P/head:refs/remotes/pr/$P" "+main:refs/remotes/og/main" || { echo "exit=2 og-ci $P"; exit 2; }
+ rm -rf "$W"; git -C "$OG" worktree prune; git -C "$OG" worktree add -q --detach "$W" "pr/$P" || { echo "exit=2 og-ci $P"; exit 2; }
+-want=$(gh pr view $P -R its-everdred/open-games --json headRefOid -q .headRefOid); [ "$(git -C "$W" rev-parse HEAD)" = "$want" ] || { echo "stale pr ref; retry"; git -C "$OG" worktree remove --force "$W"; echo "exit=3 og-ci $P"; exit 3; }
++# Check the PR head before dependency install. Batch mode already checked each PR separately.
++pr_info=$(gh pr view "$P" -R its-everdred/open-games --json headRefOid,headRefName -q '[.headRefOid,.headRefName]|@tsv') || {
++  git -C "$OG" worktree remove --force "$W"; echo "PR head unavailable; retry"; echo "exit=2 og-ci $P"; exit 2
++}
++IFS=$'\t' read -r want pr_branch <<< "$pr_info"
++if [ "$(git -C "$W" rev-parse HEAD)" != "$want" ]; then
++  git -C "$OG" worktree remove --force "$W"; echo "stale pr ref; retry"; echo "exit=3 og-ci $P"; exit 3
++fi
+ git -C "$W" -c user.name=ci -c user.email=ci@local merge -q --no-edit og/main >/dev/null 2>&1 || { echo "conflicts with main"; git -C "$OG" worktree remove --force "$W"; echo "exit=4 og-ci $P"; exit 4; }   # test what GitHub would merge
+ base=$(git -C "$W" rev-parse og/main)
++node "$HOME/ogm-stack/packages/gm-cli/dist/release-note-guard-helper.js" "$W" "$base" "$(git -C "$W" rev-parse HEAD)" "$pr_branch"; note_rc=$?
++if [ "$note_rc" != 0 ]; then
++  git -C "$OG" worktree remove --force "$W"
++  if [ "$note_rc" = 3 ]; then note_rc=1; else note_rc=2; fi
++  echo "exit=$note_rc og-ci $P"; exit "$note_rc"
++fi
+ echo "$want" > "$(dirname "$(readlink -f "$0")")/.og-ci-$P.sha"   # og-merge merges only this tested head (2026-11-13)
+ fi
+--- og-rework.sh
++++ og-rework.sh
+@@ -11,6 +11,6 @@
+ # c40 2026-12-06: fall back on anything that is not a confirmed rework (og#1410 at 20:53Z: an unrecognised result left it in human-review, unreworked).
+ case "$o" in *resumed*|*queued*|*recorded*|*'reads the reason'*|*decision=allow*) ;; *)   # aiur refuses rework at a full fleet (reported 2026-11-15): leave the reason as a comment and requeue
+-  timeout 60 gh issue comment "$1" -R $R --body "Executor (host-steps): $2" >/dev/null 2>&1
+-  timeout 60 gh issue edit "$1" -R $R --remove-label agent:human-review --remove-label agent:in-progress --remove-label agent:ci-wait --remove-label agent:ci-red --add-label agent:rework >/dev/null 2>&1
++  timeout 60 gh issue comment "$1" -R $R --body "Executor (host-steps): $2" >/dev/null 2>&1 || { [ ! -e "$D/.aiur-paused" ] || exit 2; }
++  timeout 60 gh issue edit "$1" -R $R --remove-label agent:human-review --remove-label agent:in-progress --remove-label agent:ci-wait --remove-label agent:ci-red --add-label agent:rework >/dev/null 2>&1 || { [ ! -e "$D/.aiur-paused" ] || exit 2; }
+   [ -e "$D/.aiur-paused" ] && exit 0
+   q=$(cd "$HOME/games/open-games" && timeout 100 "$D/retry.sh" --todo "$1" 2>&1 | tail -1); echo "$q"
