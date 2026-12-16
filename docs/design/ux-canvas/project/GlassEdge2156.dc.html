@@ -49,8 +49,8 @@ body{margin:0;background:#0f0e16}
 </helmet>
 <main class="edge-board">
 <h1>Glass edge comparison</h1>
-<p class="edge-intro">Compare the current library rim with a proposed shared rim. Component captures use the same current theme and backdrop; this is a review, not an approved change.</p>
-<div class="edge-recipe"><button type="button" class="edge-recipe-toggle" aria-expanded="{{recipeOpen}}" onClick="{{toggleRecipe}}" data-focus-key="recipe" ref="{{focusRecipe}}">Proposed shared rim recipe</button><sc-if value="{{recipeOpen}}"><code>linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.18) 16%, rgba(0,0,0,.32) 50%, rgba(255,255,255,.18) 84%, rgba(255,255,255,.68))</code></sc-if></div>
+<p class="edge-intro">Where this sits: shared buttons, cards, modals and pause menus throughout the app. Compare the previous library rim with the approved shared rim on the same theme and backdrop.</p>
+<div class="edge-recipe"><button type="button" class="edge-recipe-toggle" aria-expanded="{{recipeOpen}}" onClick="{{toggleRecipe}}" data-focus-key="recipe" ref="{{focusRecipe}}">Approved shared rim recipe</button><sc-if value="{{recipeOpen}}"><code>linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.18) 16%, rgba(0,0,0,.32) 50%, rgba(255,255,255,.18) 84%, rgba(255,255,255,.68))</code></sc-if></div>
 <div class="edge-controls">
 <div class="edge-group" role="group" aria-label="Component"><sc-for list="{{kinds}}" as="item"><button type="button" aria-pressed="{{item.active}}" onClick="{{item.select}}" data-focus-key="{{item.key}}" ref="{{item.focus}}">{{item.label}}</button></sc-for></div>
 <div class="edge-group" role="group" aria-label="Theme"><sc-for list="{{themes}}" as="item"><button type="button" aria-pressed="{{item.active}}" onClick="{{item.select}}" data-focus-key="{{item.key}}" ref="{{item.focus}}">{{item.label}}</button></sc-for></div>
@@ -174,7 +174,7 @@ class Component extends DCLogic {
         this.focusAfter = 'reference';
         this.setState({ reference: null, referenceName: '', referenceError: false });
       },
-      samples: [sample('Current', capture.before, 'Current library token.'), sample('Proposed', capture.proposed, kind === 'pause' ? 'Candidate rim; the header obscures its top edge.' : 'Candidate rim: brighter top and bottom, darker sides.')]
+      samples: [sample('Previous', capture.before, 'Previous library token.'), sample('Approved', capture.proposed, kind === 'pause' ? 'Approved rim; the header obscures its top edge.' : 'Approved rim: brighter top and bottom, darker sides.')]
     };
   }
 }
