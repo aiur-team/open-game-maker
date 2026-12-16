@@ -319,7 +319,7 @@ describe('denylist rule', () => {
 
 describe('rights rule', () => {
   const asset: LockEntry = {
-    id: 't1:kenney-dungeon/barrel@1.0',
+    id: 't3:fixture/assets/props/barrel.glb',
     sha256: cleanSha,
     path: 'assets/props/barrel.glb',
     source: 'vendored',
@@ -439,7 +439,7 @@ describe('rights rule', () => {
 
 describe('vendored rule', () => {
   const cc0: LockEntry = {
-    id: 't1:kenney-dungeon/barrel@1.0',
+    id: 't3:fixture/assets/props/barrel.glb',
     sha256: 'c'.repeat(64),
     path: 'assets/props/barrel.glb',
     source: 'vendored',
@@ -457,7 +457,7 @@ describe('vendored rule', () => {
         {
           code: 'rights',
           path: 'assets/stray.png',
-          detail: expect.stringMatching(/reference assets.*Try: gm assets register$/u),
+          detail: expect.stringMatching(/vendored entry with a matching path and sha256$/u),
         },
       ],
     });
@@ -465,7 +465,7 @@ describe('vendored rule', () => {
 
   it('refuses a stray PNG in assets/ even without a lock', () => {
     expect(evaluateDiff(input({ lockfile: null, files: [png('assets/stray.png')] })).reasons).toEqual([
-      expect.objectContaining({ code: 'rights', path: 'assets/stray.png', detail: expect.stringContaining('Try:') }),
+      expect.objectContaining({ path: 'assets/stray.png', detail: expect.stringContaining('vendored') }),
     ]);
   });
 
@@ -492,12 +492,12 @@ describe('vendored rule', () => {
     expect(evaluateDiff(input({ files, lockfile: lock([entry]) }))).toEqual({ allowed: true, reasons: [] });
   });
 
-  it('points a redistributable library entry at gm assets vendor', () => {
-    const library = { ...cc0, source: 'library' };
+  it('points a copied library entry back to gm assets use', () => {
+    const library = { ...cc0, id: 't1:kenney-dungeon/barrel@1.0', source: 'library' };
     expect(
       evaluateDiff(input({ files: [png(cc0.path, { sha256: cc0.sha256 })], lockfile: lock([library]) })).reasons,
     ).toEqual([
-      expect.objectContaining({ path: cc0.path, detail: expect.stringContaining(`Try: gm assets vendor ${cc0.id}`) }),
+      expect.objectContaining({ path: cc0.path, detail: expect.stringContaining(`Try: gm assets use ${library.id}`) }),
     ]);
   });
 

@@ -2,6 +2,7 @@ import type { BoundaryVerdict } from '@ogm/contracts';
 
 import { denylistRule } from './rules/denylist.js';
 import { gameFolderRule } from './rules/game-folder.js';
+import { derivativeRightsRule, lockTransitionRule } from './rules/lock-transition.js';
 import { pathRule } from './rules/path.js';
 import { piiRule } from './rules/pii.js';
 import { rightsRule } from './rules/rights.js';
@@ -19,6 +20,8 @@ export const boundaryRules: readonly BoundaryRule[] = [
   piiRule,
   vendoredRule,
   rightsRule,
+  derivativeRightsRule,
+  lockTransitionRule,
 ];
 
 export function evaluateBoundary(

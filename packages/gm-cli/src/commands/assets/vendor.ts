@@ -7,8 +7,16 @@ import type { AssetsLock, LockEntry } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { resolveContainedPath } from '../../context.js';
+import { libraryMatches } from '../../library-hashes.js';
 import { readLock, sha256File, writeLock } from '../../lock.js';
-import { entrySource, repoPaths, resolveEntry, type Locations, type ResolvedFile } from '../../resolve.js';
+import {
+  entrySource,
+  isLibraryVendor,
+  repoPaths,
+  resolveEntry,
+  type Locations,
+  type ResolvedFile,
+} from '../../resolve.js';
 
 type Refusal = { id: string; rule: string; detail: string; fix: string };
 type PlannedFile = ResolvedFile & { destination: string; repoPath: string; present: boolean };
@@ -211,9 +219,9 @@ async function applyPlans(cwd: string, lock: AssetsLock, plans: VendorPlan[]): P
 
 export const command: GmCommand = {
   name: 'assets vendor',
-  summary: 'copy redistributable locked assets into this game repo',
+  summary: 'copy redistributable game-owned assets into this game repo',
   usage: '<id...>',
-  example: 'assets vendor t1:kenney-mini-dungeon/character-orc@2.0',
+  example: 'assets vendor t3:coin-hop/model/door',
   flags: {},
   async run(ctx, args) {
     const ids = [...new Set(args)];
@@ -222,6 +230,27 @@ export const command: GmCommand = {
     if (lock === null) throw new UsageError('assets.lock.json not found', 'gm assets use <id>');
 
     const byId = new Map(lock.assets.map((entry) => [entry.id, entry]));
+    const library = ids.find((id) => byId.has(id) && isLibraryVendor(id));
+    if (library) throw new UsageError('library assets must be referenced, not vendored', `gm assets use ${library}`);
+    const hashes = (entry: LockEntry) => [entry.sha256, ...(entry.files ?? []).map((file) => file.sha256)];
+    const wanted = new Set(ids.flatMap((id) => (byId.has(id) ? hashes(byId.get(id)!) : [])));
+    const forbidden = new Set(
+      lock.assets
+        .filter(
+          (entry) => entry.source === 'library' || (entry.source === 'blob' && entry.rights.redistribution !== 'free'),
+        )
+        .flatMap(hashes),
+    );
+    if (ctx.assetsRoot && wanted.size > 0) {
+      try {
+        for (const hash of await libraryMatches(ctx.assetsRoot, wanted)) forbidden.add(hash);
+      } catch {
+        throw new UsageError('could not read the configured asset library catalogue', 'gm assets vendor <id>');
+      }
+    }
+    if ([...wanted].some((hash) => forbidden.has(hash))) {
+      throw new UsageError('library asset or restricted blob bytes cannot be vendored', 'gm assets use <id>');
+    }
     const held = new Map<string, string>(
       lock.assets.flatMap((entry) => repoPaths(entry).map((path) => [path.replaceAll('\\', '/'), entry.id] as const)),
     );

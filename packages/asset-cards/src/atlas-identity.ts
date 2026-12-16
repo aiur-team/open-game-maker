@@ -16,3 +16,8 @@ export function atlasRowId(id: string): number | undefined {
 export function isAtlasSpriteId(id: string): boolean {
   return atlasRowId(id) !== undefined;
 }
+
+/** Atlas sprites are generated outputs; other tier-1/2 IDs identify library assets. */
+export function isLibraryVendor(id: string): boolean {
+  return /^t[12]:/.test(id) && !isAtlasSpriteId(id);
+}
