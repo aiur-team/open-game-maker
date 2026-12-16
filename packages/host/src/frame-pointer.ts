@@ -15,6 +15,7 @@ export function frameCapabilities(capabilities: string[]): string[] {
       ...capabilities,
       'haptics',
       'host.textEntry',
+      'host.inputModality',
       POINTER_CONTROLS_CAPABILITY,
       'host.externalGamepadMappings',
     ]),

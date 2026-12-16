@@ -491,8 +491,8 @@ export const gameToHostSchema = z
     envelope('host.back', z.looseObject({ enabled: z.boolean(), label: z.string().min(1).max(80).optional() })),
     /** Back was pressed and nothing in the game handles it: the host reloads the game at its root screen. */
     envelope('host.root', z.looseObject({})),
-    /** Host hotkeys while the iframe has focus. */
     envelope('input.rawKey', z.looseObject({ code: z.string().max(32), down: z.boolean() })),
+    envelope('input.modality', z.looseObject({ kind: z.enum(['touch', 'other']) })),
     /** The host fills identity and slot. */
     envelope('save.write', save),
     envelope('save.restored', z.looseObject({ save: save.optional() })),

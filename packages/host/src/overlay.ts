@@ -13,6 +13,7 @@ import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/cont
 import type { PointerRect } from './pointer-cursor.js';
 import { PointerOverlay } from './pointer-overlay.js';
 import { mountPointerOverlay } from './pointer-overlay-host.js';
+import { OverlayModality, watchTouch } from './overlay-modality.js';
 import * as style from './overlay-style.js';
 
 export { actionIcon, actionLabel };
@@ -40,6 +41,7 @@ export interface TouchOverlayOptions {
   coarsePointer?: () => boolean;
   pointerRect?: () => PointerRect;
   onPointerPauseRequest?: () => void;
+  onTouchInput?: () => void;
   window?: Window;
   document?: Document;
 }
@@ -49,6 +51,8 @@ export class TouchOverlay {
   private readonly coarsePointer: () => boolean;
   private readonly hostWindow: Window;
   private readonly hostDocument: Document;
+  private readonly modality: OverlayModality;
+  private readonly stopTouch: () => void;
   private readonly actions: Record<string, ActionValue> = {};
   private inputs: GameManifest['inputs'];
   private touch: TouchMode;
@@ -58,8 +62,6 @@ export class TouchOverlay {
   private loading = false;
   private pointerPaused = false;
   private outsideMenu: HTMLElement[] = [];
-  private suppressedUntil = -Infinity;
-  private showTimer: ReturnType<typeof setTimeout> | undefined;
   private keepaliveTimer: ReturnType<typeof setInterval> | undefined;
   private clearDpadPointers: (() => void) | undefined;
   private lastDownTap: number | undefined;
@@ -80,6 +82,8 @@ export class TouchOverlay {
     this.hostDocument = options.document ?? document;
     this.coarsePointer =
       options.coarsePointer ?? (() => this.hostWindow.matchMedia?.('(pointer: coarse)').matches ?? false);
+    const refresh = () => this.refreshVisibility();
+    this.modality = new OverlayModality(this.now, this.coarsePointer, () => this.deactivate(true), refresh);
     if (!this.hostDocument.getElementById('ogm-touch-landscape-style')) {
       const styleElement = this.hostDocument.createElement('style');
       styleElement.id = 'ogm-touch-landscape-style';
@@ -89,6 +93,7 @@ export class TouchOverlay {
     Object.assign(options.layer.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
     this.hostWindow.addEventListener('keydown', this.onKeydown);
     this.hostDocument.addEventListener('gesturestart', this.preventGesture, { passive: false });
+    this.stopTouch = watchTouch(this.hostDocument, options.layer, this);
     this.render();
   }
 
@@ -122,7 +127,7 @@ export class TouchOverlay {
     /* Whether the stick floats depends on `menu`, so entering or leaving it re-renders even without declared sets. */
     if (this.inputs.controls || this.inputs.touchGroups || menuChanged) this.render();
     else {
-      this.applyLayout();
+      style.applyLayout(this.outsideMenu, this.layout);
       this.refreshVisibility();
     }
   }
@@ -165,12 +170,17 @@ export class TouchOverlay {
     return this.pointer?.focus() ?? false;
   }
 
-  noteGamepadInput(at = this.now()): void {
-    if (!this.pointer) this.suppress(at);
+  noteTouchInput(): void {
+    this.options.onTouchInput?.();
+    this.modality.noteTouch();
+  }
+
+  noteGamepadInput(at = this.now(), fresh = true): void {
+    this.modality.noteOther(at, fresh, !this.pointer);
   }
 
   noteKeyboardInput(at = this.now()): void {
-    if (!this.pointer) this.suppress(at);
+    this.modality.noteOther(at, true, !this.pointer);
   }
 
   acceptPointerGamepad(frame: ActionFrame, pad = 0): boolean {
@@ -185,7 +195,8 @@ export class TouchOverlay {
     this.clusterObserver?.disconnect();
     this.hostWindow.removeEventListener('keydown', this.onKeydown);
     this.hostDocument.removeEventListener('gesturestart', this.preventGesture);
-    if (this.showTimer) clearTimeout(this.showTimer);
+    this.stopTouch();
+    this.modality.dispose();
     if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
     this.options.layer.replaceChildren();
   }
@@ -324,7 +335,7 @@ export class TouchOverlay {
       if (!selected && !style.MENU_BUTTONS.includes(index)) this.outsideMenu.push(button);
       layer.append(button);
     });
-    this.applyLayout();
+    style.applyLayout(this.outsideMenu, this.layout);
     this.refreshVisibility();
     this.observeRaisedRow(raisedRow, clusterMid);
   }
@@ -854,7 +865,7 @@ export class TouchOverlay {
   }
 
   private emit(cancelPending = false): void {
-    if (!this.enabled || this.now() < this.suppressedUntil) return;
+    if (!this.enabled || this.modality.suppressed()) return;
     this.options.onFrame({
       playerIndex: this.options.playerIndex,
       tick: Math.max(0, Math.floor(this.now())),
@@ -864,26 +875,13 @@ export class TouchOverlay {
     });
   }
 
-  private suppress(at: number): void {
-    this.deactivate(true);
-    this.suppressedUntil = Math.max(this.suppressedUntil, at + 2_000);
-    if (this.showTimer) clearTimeout(this.showTimer);
-    this.showTimer = setTimeout(() => this.refreshVisibility(), Math.max(0, this.suppressedUntil - this.now()));
-    this.refreshVisibility();
-  }
-
   private shown(control: HTMLElement): boolean {
     return this.options.layer.contains(control) && !this.options.layer.hidden && control.style.visibility !== 'hidden';
   }
 
-  private applyLayout(): void {
-    for (const control of this.outsideMenu) control.style.visibility = this.layout === 'menu' ? 'hidden' : '';
-  }
-
   private refreshVisibility(): void {
     const inactive = !this.enabled || this.loading || this.layout === 'none';
-    const hidden =
-      inactive || (this.pointer ? this.pointerPaused : !this.coarsePointer() || this.now() < this.suppressedUntil);
+    const hidden = inactive || (this.pointer ? this.pointerPaused : this.modality.hidden());
     this.options.layer.hidden = hidden;
     this.options.layer.setAttribute('aria-hidden', String(hidden));
     this.pointer?.setEnabled(!hidden);
