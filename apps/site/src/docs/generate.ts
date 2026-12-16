@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { slugify } from './markdown.js';
 
@@ -78,18 +78,34 @@ function frontmatter(path: string): Record<string, string> {
   );
 }
 
+// Legacy source skills with no counterpart in the canonical directory.
+const legacySkillSources = ['gm-asset-intake', 'gm-pack-scout', 'gm-pack-watch'];
+
+function skillFiles(repositoryRoot: string): string[] {
+  // Runtime skill installations can contain obsolete or private metadata.
+  if (existsSync(join(repositoryRoot, '.git'))) {
+    const patterns = [':(glob).claude/skills/gm-*/SKILL.md', ':(glob)skills/gm-*/SKILL.md'];
+    return execFileSync('git', ['ls-files', '-z', '--', ...patterns], {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+    }).split('\0').filter(Boolean);
+  }
+  // In a source archive, only the canonical tree and shipped legacy entries are public sources.
+  const canonical = readdirSync(join(repositoryRoot, 'skills'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith('gm-'))
+    .map((entry) => join('skills', entry.name, 'SKILL.md'));
+  const legacy = legacySkillSources.map((name) => join('.claude', 'skills', name, 'SKILL.md'));
+  return [...legacy, ...canonical].filter((file) => existsSync(join(repositoryRoot, file)));
+}
+
 export function skillsReference(repositoryRoot: string): string {
-  // Local skill installations can contain obsolete or private metadata.
-  const files = execFileSync('git', ['ls-files', '-z', '--', '.claude/skills/gm-*/SKILL.md', 'skills/gm-*/SKILL.md'], {
-    cwd: repositoryRoot,
-    encoding: 'utf8',
-  }).split('\0').filter(Boolean);
+  const files = skillFiles(repositoryRoot);
   const paths = new Map(files.map((path) => [basename(dirname(path)), path]));
   const rows = [...paths.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, path]) => {
     const meta = frontmatter(join(repositoryRoot, path));
     return `| \`${meta.name}\` | ${escapeCell(meta.description ?? '')} |`;
   });
-  return [`${rows.length} skills, generated from tracked skill frontmatter.`, '', '| Skill | Load it when |', '|---|---|', ...rows].join(
+  return [`${rows.length} skills, generated from skill frontmatter.`, '', '| Skill | Load it when |', '|---|---|', ...rows].join(
     '\n',
   );
 }
