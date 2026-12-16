@@ -26,7 +26,10 @@ import {
 } from './standalone-build-receipt.js';
 import { verifyRecipeEvidence } from './verify-evidence.js';
 
-export type ImportBuildOptions = Partial<Omit<SandboxOptions, 'conformanceBrowserCache'>> & { stepTimeoutMs?: number };
+export type ImportBuildOptions = Partial<Omit<SandboxOptions, 'conformanceBrowserCache'>> & {
+  stepTimeoutMs?: number;
+  beforeArtifactPromotion?: () => Promise<void>;
+};
 export type ImportBuildReceipt = {
   sourceRevision: string;
   artifact: { path: string; algorithm: 'sha256-tree-v2'; sha256: string };
@@ -221,6 +224,7 @@ export async function buildGuardedImport(
     if (git(snapshot, ['rev-parse', 'HEAD'], env) !== sourceRevision || sourceChanged(snapshot, artifact, env))
       throw new CommandError('recipe changed the source revision or left uncommitted files');
     const sha256 = artifactDigest(snapshot, artifact);
+    if (options.beforeArtifactPromotion) await options.beforeArtifactPromotion();
     try {
       verifyBuildSource({ ...inputs, source: { ...source, revision: sourceRevision } }, true);
     } catch {

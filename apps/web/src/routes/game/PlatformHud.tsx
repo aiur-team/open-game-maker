@@ -13,6 +13,7 @@ import { GlassMenuItem } from '../../components/glass';
 import { useOptionalGameMenu } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { SaveSlotsSheet } from './SaveSlotsSheet';
+import { SnapshotShareRow } from './SnapshotShareRow';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
@@ -32,7 +33,6 @@ import './pause-menu.css';
 import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/BugComposer';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
 import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
-
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
 
 type PlatformHudProps = {
@@ -156,7 +156,6 @@ export function PlatformHud({
     setHostsPlayMenu?.(true);
     return () => setHostsPlayMenu?.(false);
   }, [setHostsPlayMenu]);
-  // The game's own extras (a room invite) sit in More; players never get them (#1420).
   const hasExtras = !playerOnly && (gameMenu?.controls?.extras.length ?? 0) > 0;
   useLayoutEffect(() => {
     setPausePanelVisible?.(visible);
@@ -376,6 +375,7 @@ export function PlatformHud({
     body = (
       <>
         <div className="mf-rows">
+          <SnapshotShareRow action={gameMenu?.controls?.actions.find((action) => action.id === 'snapshot')} />
           {pages
             .filter((item) => item.shown)
             .map((item) => {

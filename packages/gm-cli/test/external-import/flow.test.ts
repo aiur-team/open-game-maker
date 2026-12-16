@@ -4,6 +4,9 @@ import { join } from 'node:path';
 
 import { expect, it, vi } from 'vitest';
 
+import { ImportRunView, type ImportRunReceiptUpdate } from '@ogm/contracts';
+
+import { runApiImport, type ImportRunOperator } from '../../src/external-import/flow-api.js';
 import type { ImportPlan, RightsApproval, SourceReader } from '../../src/external-import/flow-plan.js';
 import { FileImportStore } from '../../src/external-import/flow-store.js';
 import {
@@ -76,7 +79,7 @@ function recordingHost(losses: { create?: 'before' | 'after'; register?: boolean
       async run(input) {
         actions.push('create repo');
         if (repos.has(input.plan.target.repository)) throw new ImportBlocked('repository_collision');
-        input.beginWrite();
+        await input.beginWrite();
         if (losses.create === 'before') throw new Error('connection lost before repo creation was observed');
         repos.set(target.repository, { claim: input.claimDigest, result: target });
         if (losses.create === 'after') throw new Error('repo creation response lost');
@@ -93,7 +96,7 @@ function recordingHost(losses: { create?: 'before' | 'after'; register?: boolean
       async run(input) {
         actions.push('adapt');
         expect(input.results.provision?.id).toBe(target.id);
-        input.beginWrite(candidate);
+        await input.beginWrite(candidate);
         return candidate;
       },
     },
@@ -115,7 +118,7 @@ function recordingHost(losses: { create?: 'before' | 'after'; register?: boolean
         actions.push('register root');
         if (games.has(input.plan.request.slug)) throw new ImportBlocked('repository_collision');
         expect(input.results.conformance?.reportDigest).toBe('1'.repeat(64));
-        input.beginWrite();
+        await input.beginWrite();
         games.set(request.slug, { claim: input.claimDigest, result: game });
         if (losses.register) throw new Error('registration response lost');
         return game;
@@ -280,7 +283,7 @@ hostTest('retries registration only after the API definitively refuses the write
   store.save(initialImport(plan));
   const { actions, ports } = recordingHost();
   ports.register.run = vi.fn(ports.register.run).mockImplementationOnce(async (input) => {
-    input.beginWrite();
+    await input.beginWrite();
     throw new ImportBlocked('host_required', true);
   });
 
@@ -324,4 +327,161 @@ hostTest('reconciles uncertain creation read-only and preserves an unidentified 
   expect(repos.get(target.repository)).toEqual(previous);
   expect(games.size).toBe(0);
   expect(actions).toEqual(['create repo', 'look up repo', 'look up repo']);
+});
+
+const remoteId = 'imp_a1b2c3d4-1234-4234-8234-123456789abc';
+
+function apiRun() {
+  const normalizedRequest = { ...request, upstreamUrl: 'https://github.com/example/fixture' };
+  let run = ImportRunView.parse({
+    schemaVersion: 1,
+    id: remoteId,
+    revision: 0,
+    status: 'planned',
+    currentStage: 'inspect',
+    source: { repository: source.repository },
+    target: { repository: target.repository, visibility: 'private' },
+    attempt: 0,
+    cancelRequested: false,
+    updatedAt: '2026-12-15T20:00:00.000Z',
+    blockers: [],
+    receipts: [],
+  });
+  const pending = () => ({ run, request: normalizedRequest });
+  const cancel = () => {
+    run = { ...run, cancelRequested: true, revision: run.revision + 1 };
+  };
+  const operator: ImportRunOperator = {
+    read: vi.fn(async () => pending()),
+    claim: vi.fn(async (revision) => {
+      expect(revision).toBe(run.revision);
+      run = { ...run, status: 'running', revision: revision + 1, attempt: run.attempt + 1 };
+      return { ...pending(), lease: { token: 'a1b2c3d4-1234-4234-8234-123456789abc', expiresAt: run.updatedAt } };
+    }),
+    update: vi.fn(async ({ revision, progress }) => {
+      if (revision !== run.revision) return undefined;
+      run = { ...run, ...progress, revision: revision + 1 };
+      return run;
+    }),
+  };
+  return { operator, pending, cancel };
+}
+
+hostTest('stops when cancellation invalidates the lease check immediately before a repo write', async () => {
+  const { readSource } = fixture();
+  const host = recordingHost();
+  const { operator, pending, cancel } = apiRun();
+  const store = new FileImportStore(join(tempDir(), 'api-imports'));
+  const plan = await planImport(request, readSource);
+  host.ports.provision.run = async (input) => {
+    cancel();
+    await input.beginWrite();
+    host.actions.push('create repo');
+    return target;
+  };
+
+  const view = await runApiImport(remoteId, operator, { store, readSource, ports: host.ports, rights: approval(plan) });
+
+  expect(view).toMatchObject({ status: 'cancelled', currentStage: 'provision', cancelRequested: true });
+  expect(view.receipts.map(({ stage }) => stage)).toEqual(['inspect', 'rights']);
+  expect(pending().run).toEqual(view);
+  expect(host.actions).toEqual([]);
+  expect(store.read(remoteId).intent?.writeStarted).toBeUndefined();
+});
+
+hostTest('replays a locally committed receipt after API lease loss without repeating the external write', async () => {
+  const { readSource } = fixture();
+  const host = recordingHost();
+  const { operator } = apiRun();
+  const store = new FileImportStore(join(tempDir(), 'api-imports'));
+  const plan = await planImport(request, readSource);
+  const update = operator.update.bind(operator);
+  let dropReceipt = true;
+  operator.update = async (input: ImportRunReceiptUpdate) => {
+    if (dropReceipt && input.progress.receipts.some(({ stage }) => stage === 'provision')) {
+      dropReceipt = false;
+      return undefined;
+    }
+    return update(input);
+  };
+  const options = { store, readSource, ports: host.ports, rights: approval(plan) };
+
+  await expect(runApiImport(remoteId, operator, options)).rejects.toMatchObject({ code: 'import_busy' });
+  expect(store.read(remoteId).view.receipts.at(-1)?.stage).toBe('provision');
+  const complete = await runApiImport(remoteId, operator, options);
+
+  expect(complete).toMatchObject({ status: 'complete', gameId: game.gameId });
+  expect(host.actions.filter((action) => action === 'create repo')).toHaveLength(1);
+});
+
+hostTest(
+  'blocks a claimed import with missing local evidence and avoids repository or registration writes',
+  async () => {
+    const { readSource } = fixture();
+    const host = recordingHost();
+    const { operator } = apiRun();
+    const options = { readSource, ports: host.ports };
+    const oldState = new FileImportStore(join(tempDir(), 'original'));
+    const emptyState = new FileImportStore(join(tempDir(), 'empty'));
+
+    const first = await runApiImport(remoteId, operator, { ...options, store: oldState });
+    expect(first.blockers).toEqual([{ stage: 'rights', code: 'rights_review_required' }]);
+    const recovered = await runApiImport(remoteId, operator, { ...options, store: emptyState });
+
+    expect(recovered.blockers).toEqual([{ stage: 'rights', code: 'outcome_unknown' }]);
+    expect(recovered.receipts).toEqual(first.receipts);
+    expect(readSource).toHaveBeenCalledTimes(1);
+    expect(host.actions).toEqual([]);
+  },
+);
+
+hostTest('renews the remote lease while a build runs longer than its initial lease', async () => {
+  const { readSource } = fixture();
+  const host = recordingHost();
+  const { operator } = apiRun();
+  const store = new FileImportStore(join(tempDir(), 'api-imports'));
+  const plan = await planImport(request, readSource);
+  const update = operator.update.bind(operator);
+  const lease = 15 * 60_000;
+  vi.useFakeTimers();
+  try {
+    let expiresAt = Date.now() + lease;
+    operator.update = async (input) => {
+      if (Date.now() >= expiresAt) return undefined;
+      const view = await update(input);
+      if (view?.status === 'running') expiresAt = Date.now() + lease;
+      return view;
+    };
+    const build = host.ports.build.run;
+    host.ports.build.run = async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, lease + 1));
+      return build(input);
+    };
+    const result = expect(
+      runApiImport(remoteId, operator, { store, readSource, ports: host.ports, rights: approval(plan) }),
+    ).resolves.toMatchObject({ status: 'complete', gameId: game.gameId });
+    await vi.advanceTimersByTimeAsync(lease + 1);
+    await result;
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+hostTest('records a completed in-flight repository receipt and cancels before adaptation', async () => {
+  const { readSource } = fixture();
+  const host = recordingHost();
+  const { operator, cancel } = apiRun();
+  const store = new FileImportStore(join(tempDir(), 'api-imports'));
+  const plan = await planImport(request, readSource);
+  const provision = host.ports.provision.run;
+  host.ports.provision.run = async (input) => {
+    const repo = await provision(input);
+    cancel();
+    return repo;
+  };
+  const view = await runApiImport(remoteId, operator, { store, readSource, ports: host.ports, rights: approval(plan) });
+  expect(view).toMatchObject({ status: 'cancelled', currentStage: 'provision', target });
+  expect(view.receipts.map(({ stage }) => stage)).toEqual(['inspect', 'rights', 'provision']);
+  expect(host.actions).toEqual(['create repo']);
 });

@@ -7,6 +7,7 @@ const expect = baseExpect.configure({ timeout: 20_000 });
 
 test.use({
   ignoreHTTPSErrors: true,
+  reducedMotion: 'reduce',
   serviceWorkers: 'block',
   launchOptions: {
     args: [
@@ -21,6 +22,12 @@ test.use({
 type Stack = Awaited<ReturnType<typeof startDirectOriginSystem>>;
 type LoggedRequest = { origin: string; method: string; pathname: string };
 const backendPath = /^\/(api|auth|blobs)(\/|$)/u;
+const cardMediaPath = /^\/m\/([^/]+)\/([^/]+)\/[^/]+(?=\/)/u;
+const trailerFile = '/media/trailer-landscape.mp4';
+
+function redactMediaPath(pathname: string): string {
+  return pathname.replace(cardMediaPath, '/m/$1/$2/[grant]');
+}
 
 async function enablePasskeys(page: Page, context: BrowserContext) {
   const cdp = await context.newCDPSession(page);
@@ -68,13 +75,54 @@ async function signInPage(page: Page, context: BrowserContext, stack: Stack, use
   }
 }
 
-async function playGame(page: Page, stack: Stack, requests: LoggedRequest[]) {
-  const game = await stack.publishGame();
-  await page.reload({ waitUntil: 'domcontentloaded' });
+async function openPassiveSpotlight(page: Page, stack: Stack) {
+  await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Test game' })).toBeVisible();
   const cover = page.locator('img.game-cover-image').first();
   await expect(cover).toBeVisible();
   await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
+  await expect(page.locator('.game-trailer-layer video')).toHaveCount(0);
+}
+
+async function checkCardMedia(
+  page: Page,
+  stack: Stack,
+  game: { gameId: string; buildId: string },
+  requests: LoggedRequest[],
+) {
+  const trailerRequests = () => requests.filter(({ pathname }) => pathname.endsWith(trailerFile));
+  const mediaPrefix = `/m/${game.gameId}/${game.buildId}/[grant]`;
+  await openPassiveSpotlight(page, stack);
+  expect(requests).toContainEqual({
+    origin: stack.gamesOrigin,
+    method: 'GET',
+    pathname: `${mediaPrefix}/media/thumbnail.png`,
+  });
+  expect(trailerRequests()).toEqual([]);
+
+  await page.getByRole('button', { name: 'Close game' }).click();
+  const card = page.getByRole('button', { name: /^Test game(?:$|:)/u });
+  await expect(card).toBeEnabled();
+  const response = page.waitForResponse((candidate) => {
+    const { origin, pathname } = new URL(candidate.url());
+    return origin === stack.gamesOrigin && redactMediaPath(pathname) === `${mediaPrefix}${trailerFile}`;
+  });
+  const [trailer] = await Promise.all([response, card.click()]);
+  expect(trailer.ok()).toBe(true);
+  expect(trailer.headers()['cache-control']).toBe('private, max-age=31536000, immutable');
+  await expect(page.locator('.game-trailer-layer video[data-playing]')).toBeVisible();
+  await page.getByRole('button', { name: 'Close game' }).click();
+  await expect(page.locator('video[data-playing]')).toHaveCount(0);
+
+  const fetchedTrailers = trailerRequests();
+  await page.goto(`${stack.appOrigin}/`, { waitUntil: 'domcontentloaded' });
+  await openPassiveSpotlight(page, stack);
+  expect(trailerRequests()).toEqual(fetchedTrailers);
+}
+
+async function playGame(page: Page, stack: Stack, requests: LoggedRequest[]) {
+  const game = await stack.publishGame();
+  await checkCardMedia(page, stack, game, requests);
   await page.goto(`${stack.appOrigin}/g/${game.gameId}`, { waitUntil: 'domcontentloaded' });
   const frame = page.frameLocator('.game-frame iframe');
   await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
@@ -92,11 +140,6 @@ async function playGame(page: Page, stack: Stack, requests: LoggedRequest[]) {
           origin: stack.backendOrigin,
           method: 'GET',
           pathname: `/api/v1/artifacts/bytes/${game.gameId}/${game.buildId}/manifest.json`,
-        },
-        {
-          origin: stack.backendOrigin,
-          method: 'GET',
-          pathname: `/api/v1/artifacts/media/d/${game.gameId}/${game.buildId}/media/thumbnail.png`,
         },
         {
           origin: stack.gamesOrigin,
@@ -143,13 +186,13 @@ for (const usePreviewProxy of [false, true]) {
   scenario(
     `Games and opaque-frame play send backend traffic to the ${mode}`,
     async ({ stack, page, context }, testInfo) => {
-      test.setTimeout(180_000);
+      test.setTimeout(240_000);
       const requests: LoggedRequest[] = [];
-      // Save origin, method and path only. Query strings can contain sign-in tokens.
+      // Query strings and games-origin media paths can carry grants. Keep them out of attachments.
       page.on('request', (request) => {
         const { origin, pathname } = new URL(request.url());
-        if (backendPath.test(pathname) || pathname.startsWith('/frame-bootstrap/')) {
-          requests.push({ origin, pathname, method: request.method() });
+        if (backendPath.test(pathname) || pathname.startsWith('/frame-bootstrap/') || cardMediaPath.test(pathname)) {
+          requests.push({ origin, pathname: redactMediaPath(pathname), method: request.method() });
         }
       });
       try {
@@ -177,6 +220,9 @@ for (const usePreviewProxy of [false, true]) {
         }
         expect(
           requests.filter(({ origin, pathname }) => backendPath.test(pathname) && origin !== stack.backendOrigin),
+        ).toEqual([]);
+        expect(
+          requests.filter(({ origin, pathname }) => pathname.endsWith(trailerFile) && origin !== stack.gamesOrigin),
         ).toEqual([]);
       } finally {
         const log = requests.map(({ origin, method, pathname }) => `${method} ${origin}${pathname}`).join('\n');

@@ -42,7 +42,7 @@ const PASSKEY_SIGN_IN_PATHS = new Set([
 export interface Auth {
   handler(request: Request): Promise<Response>;
   api: {
-    getSession(input: { headers: Headers }): Promise<{
+    getSession(input: { headers: Headers; query?: { disableRefresh?: boolean } }): Promise<{
       user: { id: string; name: string; email: string; emailVerified?: boolean };
       session: { id: string; createdAt: Date };
     } | null>;

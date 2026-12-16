@@ -5,9 +5,15 @@ const HERO = { x: 304, y: 228, width: 32, height: 48 };
 // The far tree line behind the clearing.
 const BACKGROUND = { x: 0, y: 40, width: 640, height: 90 };
 
-async function render(page: Page, renderer: 'phaser' | 'three', focus: 0 | 1, quality: 'low' | 'high') {
+async function render(
+  page: Page,
+  renderer: 'phaser' | 'three',
+  focus: 0 | 1,
+  quality: 'minimal' | 'low' | 'high',
+  nested = false,
+) {
   await page.setViewportSize({ width: 640, height: 360 });
-  await page.goto(`/hd2d/?renderer=${renderer}&focus=${focus}&quality=${quality}&seed=1`);
+  await page.goto(`/hd2d/?renderer=${renderer}&focus=${focus}&quality=${quality}&seed=1&nested=${Number(nested)}`);
   await expect.poll(() => page.evaluate(() => window.__hd2d?.ready)).toBe(true);
   return page.evaluate(
     async ({ hero, background }) => {
@@ -36,7 +42,13 @@ async function render(page: Page, renderer: 'phaser' | 'three', focus: 0 | 1, qu
           }
         return sum / (box.height * (box.width - 1));
       };
-      return { first, second, hero: Array.from(pixels(hero)), contrast: contrast(background) };
+      return {
+        first,
+        second,
+        hero: Array.from(pixels(hero)),
+        contrast: contrast(background),
+        nested: fixture.info().nestedHero,
+      };
     },
     { hero: HERO, background: BACKGROUND },
   );
@@ -53,3 +65,14 @@ for (const renderer of ['phaser', 'three'] as const)
       expect(on.contrast).toBeLessThan(off.contrast * 0.8);
     });
   }
+
+for (const quality of ['low', 'minimal'] as const)
+  test(`phaser nested world keeps the hero crisp with visible ${quality} blur`, async ({ page }) => {
+    const on = await render(page, 'phaser', 1, quality, true);
+    const off = await render(page, 'phaser', 0, quality, true);
+    expect(on.nested).toBe(true);
+    expect(off.nested).toBe(true);
+    expect(on.first).not.toBe(off.first);
+    expect(on.hero).toEqual(off.hero);
+    expect(on.contrast).toBeLessThan(off.contrast);
+  });

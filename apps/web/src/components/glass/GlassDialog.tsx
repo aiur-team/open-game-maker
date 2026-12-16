@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Dialog } from '../Dialog';
 import './glass.css';
 import './glass-voice.css';
+import './glass-dialog-fullscreen.css';
 
 /**
  * Modal sheet reuses the app's focus trap and focus restoration. `className` and `backdropClassName` only add a
@@ -34,7 +35,7 @@ export function GlassDialog({
   backdropClassName?: string;
   gameOverlay?: boolean;
   closeOnBackdrop?: boolean;
-  placement?: 'bottom';
+  placement?: 'bottom' | 'fullscreen';
   role?: 'dialog' | 'alertdialog';
   renderHeading?(title: ReactNode, id: string): ReactNode;
   variant?: 'sheet' | 'live-voice';
@@ -52,6 +53,7 @@ export function GlassDialog({
       className={[
         variant === 'live-voice' ? 'ogm-voice-dialog' : 'ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog',
         variant === 'sheet' && placement === 'bottom' && 'ogm-bottom',
+        variant === 'sheet' && placement === 'fullscreen' && 'ogm-fullscreen',
         className,
       ]
         .filter(Boolean)

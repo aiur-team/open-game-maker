@@ -11,6 +11,7 @@ import { navigateAssetFrame } from './asset-navigate.js';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import type { PortablePad } from './binding.js';
 import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
+import { observedInput, wireInput } from './frame-input.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
@@ -317,6 +318,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       }
       return;
     }
+    if (observedInput(event, overlay)) return;
     if (typeof event.data !== 'object' || event.data === null || event.data.type !== 'ogm.frame.ready.v2') return;
     if (sdkSignalsFrame === undefined) pendingObservedFrame = true;
     else if (!sdkSignalsFrame) firstFrame();
@@ -481,12 +483,13 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     onPointerPauseRequest: options.onPointerPauseRequest,
     pointerRect: () => pointerFrameRect(iframe, presentation),
     onFrame: sendInputFrame,
+    onTouchInput: () => gamepads.seedActivity(),
   });
   overlay.setLoading(true);
   let activeProfile = options.inputProfile ?? profileFor('');
   let pointerPad = 0;
   const gamepads = new GamepadPoller({
-    onActivity: (at) => overlay.noteGamepadInput(at),
+    onActivity: (at, fresh) => overlay.noteGamepadInput(at, fresh),
     onSystemButton: frameSystemButton(options, overlay, () => pointerPad),
     onConnection: (pads) => {
       pointerPad = pads[0]?.playerIndex ?? 0;
@@ -586,10 +589,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   });
   bridge.on('load.done', (payload) => options.onLoad?.({ t: 'load.done', payload }));
   bridge.on('audio.relay', (payload) => options.onAudioRelay?.(payload));
-  bridge.on('input.rawKey', ({ code, down }) => {
-    overlay.noteKeyboardInput();
-    options.onRawKey?.(code, down);
-  });
+  wireInput(bridge, overlay, options.onRawKey);
   updateGamepad();
   gamepads.setMode(options.mode === 'edit' ? 'edit' : 'play');
   overlay.setEnabled(options.mode === 'play');

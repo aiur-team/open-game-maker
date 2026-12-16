@@ -32,6 +32,7 @@ export class ExternalSession {
   attachCanvas: (canvas?: HTMLCanvasElement) => void = () => {};
   private frameObserved = false;
   private firstFrameSignaled = false;
+  private checkpointPending = false;
 
   constructor(
     readonly options: ExternalGameOptions,
@@ -137,6 +138,10 @@ export class ExternalSession {
       if (this.lastSettings) this.adapter.settings?.(this.lastSettings);
       if (this.lastViewport) this.adapter.viewport?.(this.lastViewport);
       this.initialized = true;
+      if (this.checkpointPending) {
+        this.checkpointPending = false;
+        this.runtime.host.events.emit('checkpoint', {});
+      }
       this.flushMenuResume();
       this.announceFirstFrame();
     } catch (error) {
@@ -152,6 +157,15 @@ export class ExternalSession {
       signal: this.abort.signal,
       attachCanvas: (canvas) => this.attachCanvas(canvas),
       isPaused: () => this.paused || this.restoring,
+      fail: (error) => this.reportFailure(error),
+      checkpoint: () => {
+        if (this.disposed) return;
+        if (this.initialized) this.runtime.host.events.emit('checkpoint', {});
+        else this.checkpointPending = true;
+      },
+      saveFailed: () => {
+        if (!this.disposed) this.runtime.send('error', { code: 'save_unavailable', message: 'Save failed' });
+      },
       ...(this.storage ? { storage: this.storage } : {}),
       firstFrame: () => {
         this.frameObserved = true;
@@ -161,8 +175,8 @@ export class ExternalSession {
         if (this.disposed || !this.frameObserved || this.paused || this.restoring) return;
         try {
           this.runtime.render();
-        } catch (error) {
-          this.reportFailure(error);
+        } catch {
+          queueMicrotask(() => this.reportFailure(new Error('The game engine stopped unexpectedly.')));
         }
       },
       progress: (value) => {

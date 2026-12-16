@@ -8,7 +8,7 @@ import { bootMgba } from './boot.js';
 vi.mock('../core/boot.js', () => ({ boot: vi.fn() }));
 vi.mock('./standalone.js', () => ({ installStandaloneHost: vi.fn() }));
 const { firstFrames } = vi.hoisted(() => ({ firstFrames: [] as Array<() => void> }));
-vi.mock('./first-frame.js', () => ({
+vi.mock('../shim-core/web/first-frame.js', () => ({
   observeFirstFrame: (onFrame: () => void) => {
     firstFrames.push(onFrame);
     return () => {};

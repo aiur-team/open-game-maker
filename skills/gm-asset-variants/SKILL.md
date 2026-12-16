@@ -66,4 +66,5 @@ Sprite Forge tools (`generate2dsprite`, `generate2dmap`, `generate2dmedia`, `vid
 `gm-sprite-forge`. Model-kit pitfalls (shared colour maps, joints, merged materials): [gotchas.md](references/gotchas.md).
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Character and item skins](../gm-core/references/external-resources.md#character-and-item-skins).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets info`, `gm assets register`, `gm assets search`, `gm assets sheet`, `gm assets use`, `gm assets variant`, `gm assets why`, `gm context`, `gm py`, `gm run`, `gm shot`.

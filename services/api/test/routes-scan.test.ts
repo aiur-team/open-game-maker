@@ -37,8 +37,7 @@ describe('scanRoutes', () => {
     const { app, mounted } = await scan(tempRoot({ 'zz-test': { 'routes.ts': ping } }));
     expect(mounted).toEqual([{ prefix: '/api/v1/zz-test', file: 'zz-test/routes.ts' }]);
     const response = await app.request('/api/v1/zz-test/ping');
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe('pong');
+    expect([response.status, await response.text()]).toEqual([200, 'pong']);
   });
 
   it('ignores contexts without routes.ts, stray files and the app directory', async () => {
@@ -127,6 +126,7 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       '/api/v1',
       '/api/v1',
       '/api/v1/games',
+      '/api/v1',
       '/api/v1/game-drafts',
       '/api/v1/admin/gameplay',
       '/api/v1',

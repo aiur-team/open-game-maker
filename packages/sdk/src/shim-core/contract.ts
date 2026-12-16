@@ -29,6 +29,8 @@ export interface ShimHostV1<Save = unknown> {
   readonly startupRestore?: ShimStartupRestoreV1<Save>;
   onInput(callback: (frame: ActionFrame) => void): () => void;
   loadProgress(progress: ShimLoadProgressV1): void;
+  /** Report a terminal engine failure without passing engine diagnostics or draft credentials to the host. */
+  reportError?(kind: 'startup' | 'runtime'): void;
   /** Call after an actual first frame. The SDK transport may already be ready for startup restore. */
   ready(): void;
 }

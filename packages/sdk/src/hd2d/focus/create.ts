@@ -48,13 +48,13 @@ export function focusBackend(target: FocusTarget): 'three' | 'phaser' | 'none' {
   return target.phaser.scene.renderer && 'gl' in target.phaser.scene.renderer ? 'phaser' : 'none';
 }
 
-/** Quality tiers: off bypasses everything, low renders effects at half resolution, high alone enables true DOF. */
+/** Quality tiers: off bypasses effects; minimal and low reduce resolution; high alone enables true DOF. */
 export function focusPlan(config: FocusConfig, pixelRatio = 1): { bypass: boolean; scale: number; bokeh: boolean } {
   if (config.quality === 'off') return { bypass: true, scale: 1, bokeh: false };
   const dprCap = Math.min(1, MAX_EFFECT_DPR / Math.max(pixelRatio, Number.EPSILON));
   return {
     bypass: false,
-    scale: (config.quality === 'low' ? 0.5 : 1) * dprCap,
+    scale: (config.quality === 'minimal' ? 0.25 : config.quality === 'low' ? 0.5 : 1) * dprCap,
     bokeh: config.mode === 'depthOfField' && config.quality === 'high',
   };
 }

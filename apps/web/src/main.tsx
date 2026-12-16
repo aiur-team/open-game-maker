@@ -17,6 +17,7 @@ import { watchAwake } from './lib/awake';
 import { initFocus, startGamepadPoller } from './lib/input';
 import { preparePlayDocument, watchPlayDocument } from './routes/game/play-document';
 import './tokens.css';
+import './coming-soon.css';
 import './app/chrome.css';
 import './app/pinned-chrome.css';
 import './app/reviews.css';

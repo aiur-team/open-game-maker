@@ -10,6 +10,7 @@ import type { DisplayImage, GameSummary } from '../games/types';
 
 type LoadingGame = {
   title: string;
+  releaseState?: GameSummary['releaseState'];
   coverUrl?: string | null;
   logoUrl?: string | null;
   logoInArt?: boolean;
@@ -89,6 +90,7 @@ export function LoadingLayer({
   return (
     <div
       className={`game-loading-layer${cover ? ' is-cover' : ''}${neutral ? ' is-neutral' : ''}${done && phase === 'leaving' ? ' is-done' : ''}`}
+      data-coming-soon={game.releaseState === 'coming_soon' || undefined}
     >
       <div className="game-loading-cover">
         <Cover game={game} />

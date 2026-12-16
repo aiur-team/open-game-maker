@@ -147,4 +147,5 @@ These are look rounds on a time box. The thresholds, tools and the one-operator-
 figure sizes), [sources.md](references/sources.md) (pixelcore credit and MIT notice, and what was dropped and why).
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Character and item skins](../gm-core/references/external-resources.md#character-and-item-skins).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm look readability`, `gm shot`, `gm verify`, `gm py`.

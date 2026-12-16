@@ -100,8 +100,15 @@ test('the budget caps effects per scene and steps quality down on slow frames', 
   // Ten 100 ms frames spend the budget: low halves the cap and stops the oldest effects past it.
   await page.evaluate(() => window.__vfx!.step(10, 100));
   expect(await page.evaluate(() => window.__vfx!.stats())).toMatchObject({ quality: 'low', effects: 2 });
-  // Ten more turn effects off: nothing plays and the canvas is hidden.
+  // Ten more keep one effect visible at minimal quality, even through further slow frames.
   await page.evaluate(() => window.__vfx!.step(10, 100));
+  expect(await page.evaluate(() => window.__vfx!.stats())).toMatchObject({ quality: 'minimal', effects: 1 });
+  expect(await page.evaluate(() => window.__vfx!.visibility())).not.toBe('hidden');
+  await page.evaluate(() => window.__vfx!.step(10, 100));
+  expect(await page.evaluate(() => window.__vfx!.stats())).toMatchObject({ quality: 'minimal', effects: 1 });
+
+  // A caller can still turn effects off explicitly.
+  await page.evaluate(() => window.__vfx!.setQuality('off'));
   expect(await page.evaluate(() => window.__vfx!.stats())).toMatchObject({ quality: 'off', effects: 0 });
   expect(await page.evaluate(() => window.__vfx!.play('torch', 100, 180))).toBe(false);
   expect(await page.evaluate(() => window.__vfx!.visibility())).toBe('hidden');

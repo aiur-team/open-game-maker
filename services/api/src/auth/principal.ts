@@ -24,7 +24,9 @@ export function sessionResolver(
   maintainers: ReadonlySet<string> = new Set(),
 ): Resolver {
   return async (c) => {
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    // A media URL's check must not slide the session's expiry: its holder is not the person using the app.
+    const query = { disableRefresh: c.get('keepSessionExpiry') === true };
+    const session = await auth.api.getSession({ headers: c.req.raw.headers, query });
     if (!session) return null;
     const email = session.user.email.trim().toLowerCase();
     const role = roleFor(email);

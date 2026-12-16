@@ -1,4 +1,7 @@
 import { EventEmitter } from 'node:events';
+import { execFileSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+import { tmpdir } from 'node:os';
 import { serve } from '@hono/node-server';
 import { expect, it, vi } from 'vitest';
 import { main } from '../src/index.js';
@@ -12,6 +15,22 @@ const environment = {
   OGM_API_INTERNAL_URL: 'http://127.0.0.1:4300',
   OGM_ARTIFACT_PROOF_SECRET: 'test-artifact-proof-secret',
 };
+
+it('reports the deployed checkout version when started outside it', async () => {
+  const repo = process.cwd();
+  const expected = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const cwd = vi.spyOn(process, 'cwd').mockReturnValue(tmpdir());
+  syncBuiltinESMExports();
+  try {
+    main(environment, { readRuntime: () => 'test runtime' });
+  } finally {
+    cwd.mockRestore();
+    syncBuiltinESMExports();
+  }
+  const fetch = vi.mocked(serve).mock.lastCall?.[0].fetch;
+  const response = await fetch!(new Request('http://127.0.0.1:3400/healthz'));
+  expect(await response.json()).toMatchObject({ version: expected });
+});
 
 it('refuses a non-loopback bind address', () => {
   expect(() =>

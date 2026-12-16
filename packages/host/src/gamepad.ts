@@ -1,12 +1,14 @@
 import { HOST_BUTTONS, MAX_PLAYERS, type ActionFrame, type ActionValue, type HostButton } from '@ogm/contracts/input';
 
 import type { StandardPad } from './input-profile.js';
+import { GamepadActivity } from './gamepad-activity.js';
 import { readGamepadBinding } from './gamepad-read.js';
 import {
   isActive,
   documentCaptures,
   neutralActions,
   padSnapshot,
+  sampleSystemBack,
   sameActions,
   type ActiveCapture,
   type CaptureGroup,
@@ -68,6 +70,7 @@ export class GamepadPoller {
   private readonly frameCallbacks = new Set<FrameCallback>();
   private readonly snapshotCallbacks = new Set<SnapshotCallback>();
   private readonly claims = new Map<number, ClaimedPad>();
+  private readonly activity = new GamepadActivity();
   private readonly newClaims = new Set<number>();
   private readonly systemHeld = new Map<number, Set<HostButton>>();
   private readonly blocked = new Map<number, Set<PhysicalBinding>>();
@@ -177,7 +180,7 @@ export class GamepadPoller {
         if (contextChanged || this.claims.has(pad.index)) {
           this.updatePhysicalBlocks(pad);
           if (back && !nextBindings.has(back)) this.blocked.get(pad.index)?.delete(back);
-          if (restoresSystemBack) this.sampleSystemBack(pad, back);
+          if (restoresSystemBack && this.options.onSystemButton) sampleSystemBack(this.systemHeld, pad, back);
         }
         const blocked = this.blocked.get(pad.index) ?? new Set<PhysicalBinding>();
         for (const stick of remappedSticks) {
@@ -270,6 +273,10 @@ export class GamepadPoller {
     delete this.captureGroup.capture;
   }
 
+  seedActivity(): void {
+    this.activity.sample(this.getGamepads(), this.analogButtonIndices);
+  }
+
   private blockHeldBindings(claimHeldPads = false): void {
     // Play and dialog dismissal can precede Ready or a new control layout.
     let connectionsChanged = false;
@@ -335,6 +342,7 @@ export class GamepadPoller {
   poll(at = this.now()): void {
     const capture = this.captureGroup.capture;
     const pads = Array.from(this.getGamepads());
+    const freshActivity = this.options.onActivity ? this.activity.sample(pads, this.analogButtonIndices) : undefined;
     const sampledAt = performance.timeOrigin + at;
     const connected = new Map(pads.flatMap((pad) => (pad?.connected ? [[pad.index, pad.id] as const] : [])));
     for (const deviceIndex of this.blocked.keys()) {
@@ -368,7 +376,7 @@ export class GamepadPoller {
       if (!pad?.connected) continue;
       if (capture) {
         if (capture.poller === this && this.captureGroup.capture === capture) {
-          if (this.hasButtonInput(pad)) this.options.onActivity?.(at);
+          if (this.hasButtonInput(pad)) this.options.onActivity?.(at, freshActivity?.has(pad.index) ?? false);
           capture.callback(padSnapshot(pad, this.claims.get(pad.index)?.playerIndex ?? 0), true);
         }
         continue;
@@ -389,7 +397,7 @@ export class GamepadPoller {
       const snapshot = padSnapshot(pad, playerIndex);
       if (this.hasButtonInput(pad) || pad.axes.some((value) => Math.abs(value) > 0.15)) {
         this.lastInputAt = at;
-        this.options.onActivity?.(at);
+        this.options.onActivity?.(at, freshActivity?.has(pad.index) ?? false);
       }
       this.readSystemEdges(pad, playerIndex);
       if (this.mode === 'edit') {
@@ -452,14 +460,6 @@ export class GamepadPoller {
       this.blocked.set(pad.index, nowBlocked);
       receive('back', playerIndex, { deviceIndex: pad.index, button: systemBack });
     }
-  }
-
-  private sampleSystemBack(pad: StandardPad, back: HostButton): void {
-    if (!this.options.onSystemButton) return;
-    const held = this.systemHeld.get(pad.index) ?? new Set<HostButton>();
-    if (pad.buttons[HOST_BUTTONS.indexOf(back)]?.pressed) held.add(back);
-    else held.delete(back);
-    this.systemHeld.set(pad.index, held);
   }
 
   private mapActions(pad: StandardPad): Record<string, ActionValue> {

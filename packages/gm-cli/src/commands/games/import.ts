@@ -36,7 +36,7 @@ export const command: GmCommand = {
   summary: 'import a reviewed GitHub source into a private standalone game',
   usage:
     '<url> --slug <slug> --dry-run [--title <title>] [--state-dir <dir>] | ' +
-    '(--apply <plan-id> | --resume <run-id>) [--rights <file>] [--host <file>] [--state-dir <dir>] | ' +
+    '(--apply <plan-id> | --resume <run-id> [--from-api]) [--rights <file>] [--host <file>] [--state-dir <dir>] | ' +
     '--recipe <file> --owner <github-owner> --checkout <new-path> [--name <fork-name>] [--catalog <file> --entry <id> --release <version>]',
   flags: {
     ...importFlowFlags,

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { ImportRequest, ImportRunView, ImportStage, ImportStatus, projectImportRunView } from '../src/index.js';
+import {
+  ImportRequest,
+  ImportRunReceiptUpdate,
+  ImportRunView,
+  ImportSourceIdentity,
+  ImportStage,
+  ImportStatus,
+  projectImportRunView,
+} from '../src/index.js';
 
 const commit = 'a'.repeat(40);
 const digest = 'b'.repeat(64);
@@ -97,5 +105,31 @@ describe('game import contracts', () => {
     expect(() =>
       projectImportRunView({ ...record, receipts: [{ ...view.receipts[0], evidenceDigest: record.token }] }),
     ).toThrow();
+  });
+
+  it('represents admission before inspection and still requires a complete source pin', () => {
+    const source = { repository: view.source.repository };
+    const admitted = {
+      ...view,
+      status: 'planned',
+      currentStage: 'inspect',
+      source,
+      blockers: [],
+      receipts: [],
+    };
+    expect(ImportRunView.parse(admitted).source).toEqual(source);
+    expect(ImportRunView.safeParse({ ...admitted, source: { ...source, id: 42 } }).success).toBe(false);
+    expect(ImportSourceIdentity.safeParse(source).success).toBe(false);
+    expect(ImportSourceIdentity.parse(view.source)).toEqual(view.source);
+  });
+
+  it('rejects fields reserved for the server inside a worker update', () => {
+    const { status, currentStage, source, target, blockers, receipts } = view;
+    const progress = { status, currentStage, source, target, blockers, receipts };
+    const update = { revision: 1, leaseToken: '60df2d99-605f-486f-911f-26e467739511', progress };
+    expect(ImportRunReceiptUpdate.parse(update)).toEqual(update);
+    expect(
+      ImportRunReceiptUpdate.safeParse({ ...update, progress: { ...progress, cancelRequested: false } }).success,
+    ).toBe(false);
   });
 });

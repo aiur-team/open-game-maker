@@ -23,7 +23,8 @@ import { ORC, preparedLibrary } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 import { isTestPath } from '../src/pr-review-check.js';
 import { ReviewSubmission } from '@ogm/contracts';
-import { operatorGame, writeGame } from './publish-game-fixture.js';
+import { git, operatorGame, restrictedAsset, writeGame, writePublishRightsFixtures } from './publish-game-fixture.js';
+import type { ListedGame } from './publish-game-fixture.js';
 
 const TOKEN = 'internal-token-for-publish-tests';
 
@@ -53,9 +54,8 @@ let remoteSha: string;
 let instanceSha: string;
 let brokenSha: string;
 let unlistedSha: string;
-let familyOnlySha: string;
-let hostMediaSha: string;
-let gameVisibility: 'listed' | 'private' = 'private';
+let rightsShas: ReturnType<typeof writePublishRightsFixtures>;
+let listedGame: ListedGame | undefined;
 let gameRepoPath = 'games/blobs';
 let fixturePublishedSha: string;
 let slowSha: string;
@@ -77,10 +77,6 @@ let untrackedMutationSha: string;
 function gameCommit(message: string): void {
   appendFileSync(join(origin, 'games', 'blobs', 'build.sh'), `\n# ${message}\n`);
   git(origin, 'commit', '-qam', message);
-}
-
-function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, encoding: 'utf8' }).trim();
 }
 
 function writeStandaloneGame(repo: string): void {
@@ -147,41 +143,7 @@ beforeAll(async () => {
   git(origin, 'add', '-A');
   git(origin, 'commit', '-qm', 'unlisted');
   unlistedSha = git(origin, 'rev-parse', 'HEAD');
-  // A private family game's lock holding a sprite whose pack forbids redistribution (Blobs' Snivel, #2141).
-  git(origin, 'switch', '-qc', 'family-only', 'main');
-  writeFileSync(
-    join(origin, 'games', 'blobs', 'assets.lock.json'),
-    JSON.stringify({
-      version: 1,
-      family: 'any',
-      pov: 'side',
-      audience: 'private',
-      assets: [
-        {
-          id: 't1:pixel-frog-enemy-pack/snivel@1.0',
-          sha256: 'a'.repeat(64),
-          path: 'Snivel/Idle.png',
-          source: 'library',
-          license: 'LicenseRef-PixelFrog',
-          rights: { uses: ['in-game'], audience: 'private', redistribution: 'none', attribution: null },
-          added: '2026-12-06',
-        },
-      ],
-    }),
-  );
-  git(origin, 'add', '-A');
-  git(origin, 'commit', '-qm', 'family-only sprite');
-  familyOnlySha = git(origin, 'rev-parse', 'HEAD');
-  // The same restricted sprite shipped only as host media, beside an empty game lock (#2193).
-  git(origin, 'switch', '-qc', 'host-media-only');
-  const familyLock = join(origin, 'games', 'blobs', 'assets.lock.json');
-  const family = JSON.parse(readFileSync(familyLock, 'utf8')) as { assets: unknown[] };
-  mkdirSync(join(origin, 'games', 'blobs', 'host-media'));
-  writeFileSync(join(origin, 'games', 'blobs', 'host-media', 'assets.lock.json'), JSON.stringify(family));
-  writeFileSync(familyLock, JSON.stringify({ ...family, assets: [] }));
-  git(origin, 'add', '-A');
-  git(origin, 'commit', '-qm', 'host media sprite');
-  hostMediaSha = git(origin, 'rev-parse', 'HEAD');
+  rightsShas = writePublishRightsFixtures(origin, join(root, 'blob-store'));
   git(origin, 'switch', '-qc', 'slow', 'main');
   writeFileSync(join(origin, 'games', 'blobs', 'build.sh'), 'sleep 2\n');
   git(origin, 'commit', '-qam', 'slow build fixture');
@@ -375,7 +337,7 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
           }),
         );
       if (request.method === 'GET' && request.url === '/internal/operator/games/blobs') {
-        return json(200, JSON.stringify(operatorGame(gameRepoPath, gameVisibility, checkout, fixturePublishedSha)));
+        return json(200, JSON.stringify(operatorGame(gameRepoPath, checkout, fixturePublishedSha, listedGame)));
       }
       if (
         request.method === 'GET' &&
@@ -470,6 +432,22 @@ async function publish(argv: string[], options: { home?: string; cwd?: string; e
     cache: read('args.cache'),
     sparse: read('args.sparse'),
   };
+}
+
+async function publishListed(
+  sha: string,
+  requireGameGrants: boolean | undefined,
+  repoVisibility: ListedGame['repoVisibility'] = 'private',
+) {
+  listedGame = { requireGameGrants, repoVisibility };
+  const previousUpload = uploadAnswer;
+  uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_family","buildId":"build_family"}' };
+  try {
+    return await publish(['blobs', '--sha', sha, '--api', api], { env: { OGM_BLOB_ROOT: join(root, 'blob-store') } });
+  } finally {
+    listedGame = undefined;
+    uploadAnswer = previousUpload;
+  }
 }
 
 describe('gm publish', () => {
@@ -1606,24 +1584,6 @@ describe('gm publish', () => {
     expect(requests.map((r) => r.method)).toEqual(['GET']);
   });
 
-  it('refuses to publish a listed game whose lock holds assets that forbid redistribution, naming them', async () => {
-    gameVisibility = 'listed';
-    try {
-      for (const sha of [familyOnlySha, hostMediaSha]) {
-        const run = await publish(['blobs', '--sha', sha, '--api', api]);
-        expect(run.code).toBe(1);
-        expect(run.err.join('\n')).toContain('a listed game cannot ship assets whose pack forbids redistribution');
-        expect(run.err.join('\n')).toContain('t1:pixel-frog-enemy-pack/snivel@1.0');
-        expect(run.pnpm).toBe('');
-      }
-    } finally {
-      gameVisibility = 'private';
-    }
-    /* The same lock in a private family game passes this check (it fails later only for the absent library). */
-    const family = await publish(['blobs', '--sha', familyOnlySha, '--api', api]);
-    expect(family.err.join('\n')).not.toContain('a listed game cannot ship');
-  });
-
   it('refuses with exit 2 and a next step: no slug outside a game, an unknown game, no token', async () => {
     const outside = await publish(['--api', api]);
     expect(outside.code).toBe(2);
@@ -1732,6 +1692,44 @@ describe('gm publish', () => {
       reviewAnswer = { status: 201, body: '{"id":"review-1","round":1,"state":"posted"}' };
     }
   });
+});
+
+const listedRightsRefusal = 'asset rights prohibit redistribution to this catalogue';
+
+function expectAssetLockRefusal(run: Awaited<ReturnType<typeof publish>>, message = listedRightsRefusal) {
+  expect(run.code).toBe(1);
+  expect(run.err.join('\n')).toContain(restrictedAsset);
+  expect(run.err.join('\n')).toContain(message);
+  expect(run.pnpm).toBe('');
+  expect(checkRecords).toContainEqual(expect.objectContaining({ checks: [{ name: 'asset lock', result: 'failed' }] }));
+}
+
+function expectPublished(run: Awaited<ReturnType<typeof publish>>) {
+  expect(run.code, run.err.join('\n')).toBe(0);
+  expect(requests).toContainEqual(
+    expect.objectContaining({ method: 'POST', url: '/internal/operator/games/blobs/builds' }),
+  );
+}
+
+it('publishes private assets when the listed game requires grants and has a private repository', async () => {
+  expectAssetLockRefusal(await publishListed(rightsShas.publicLock, true), 'audience public');
+  expectAssetLockRefusal(await publishListed(rightsShas.publicEntry, true));
+  expectAssetLockRefusal(await publishListed(rightsShas.privateLock, false));
+  expectAssetLockRefusal(await publishListed(rightsShas.privateLock, undefined));
+  expectAssetLockRefusal(await publishListed(rightsShas.privateLock, true, 'public'));
+  expectPublished(await publishListed(rightsShas.privateLock, true));
+});
+
+it('publishes private host media when the listed game requires grants and refuses public host media', async () => {
+  expectAssetLockRefusal(await publishListed(rightsShas.publicHost, true));
+  expectAssetLockRefusal(await publishListed(rightsShas.publicGameWithPrivateHost, true));
+  expectPublished(await publishListed(rightsShas.privateHost, true));
+  const archive = join(tempDir('gm-publish-archive-'), 'upload.tgz');
+  writeFileSync(archive, requests.find((request) => request.url === '/internal/operator/games/blobs/builds')!.body);
+  for (const file of ['host-media/assets.lock.json', 'loading-assets.json']) {
+    const manifest = JSON.parse(execFileSync('tar', ['-xzOf', archive, `./${file}`], { encoding: 'utf8' }));
+    expect(manifest.assets[0]).toMatchObject({ id: restrictedAsset, rights: { redistribution: 'none' } });
+  }
 });
 
 it('confirms a newly landed build after the upload times out', async () => {

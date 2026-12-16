@@ -2,6 +2,7 @@ import { html, file } from './server-files.js';
 import { servePointerApp, servePointerGame } from './pointer-routes.js';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { frameObserverRoute } from './observer-routes.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const templateRoots = new Map([
@@ -21,10 +22,9 @@ const app = createServer(async (request, response) => {
     '<!doctype html><meta charset="utf-8"><style>html,body,#game{margin:0;width:100%;height:100%}</style><div id="game"></div><script type="module" src="/app.js"></script>',
   );
 });
-
 const game = createServer(async (request, response) => {
-  const url = new URL(request.url ?? '/', 'http://127.0.0.1:4174');
-  const path = url.pathname;
+  const { url, path, observer } = frameObserverRoute(request, response);
+  if (observer === null) return;
   if (path === '/test/request-counts') {
     if (request.method === 'DELETE') requestCounts.clear();
     response.writeHead(200, { 'content-type': 'application/json' });
@@ -90,7 +90,7 @@ const game = createServer(async (request, response) => {
   if (path === '/g/menu-game/draft-1/index.html') {
     return html(
       response,
-      '<!doctype html><meta charset="utf-8"><div id="title"><button id="settings">Settings</button><button id="play" data-gm-primary>Play</button></div><script type="module" src="./game.js"></script>',
+      `<!doctype html><meta charset="utf-8">${observer}<div id="title"><button id="settings">Settings</button><button id="play" data-gm-primary>Play</button></div><script type="module" src="./game.js"></script>`,
     );
   }
   if (/^\/g\/[^/]+\/[^/]+\/game\.js$/.test(path)) {
@@ -126,7 +126,7 @@ const game = createServer(async (request, response) => {
   }
   return html(
     response,
-    '<!doctype html><meta charset="utf-8"><style>#canvas{width:160px;height:160px;background:#123}</style><button id="relay">relay audio</button><div id="canvas">game canvas</div><div id="cache-result"></div><script>navigator.serviceWorker?.register("/game-cache.js",{scope:"/g/"}).catch(()=>undefined)</script><script type="module" src="./game.js"></script>',
+    `<!doctype html><meta charset="utf-8">${observer}<style>#canvas{width:160px;height:160px;background:#123}</style><button id="relay">relay audio</button><div id="canvas">game canvas</div><div id="cache-result"></div><script>navigator.serviceWorker?.register("/game-cache.js",{scope:"/g/"}).catch(()=>undefined)</script><script type="module" src="./game.js"></script>`,
   );
 });
 

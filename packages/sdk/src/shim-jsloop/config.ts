@@ -4,6 +4,7 @@ import { z } from 'zod/mini';
 
 import type { ExternalStorageConfig } from '../external/storage.js';
 import { withShimManifestDefaults } from '../shim-core/manifest.js';
+import { normalizeKeyCode } from '../shim-core/web/keys.js';
 
 const name = z.string().check(z.regex(/^[a-z][a-z0-9_.-]{0,31}$/u));
 export const jsLoopPathSchema = z.string().check(
@@ -15,7 +16,9 @@ export const jsLoopPathSchema = z.string().check(
   ),
 );
 
-const keyboardCode = z.string().check(z.regex(/^(Arrow(Up|Down|Left|Right)|Space|Enter|Key[A-Z]|Digit[0-9])$/u));
+const keyboardCode = z
+  .string()
+  .check(z.regex(/^(Arrow(Up|Down|Left|Right)|Numpad[2468]|Space|Enter|Key[A-Z]|Digit[0-9])$/u));
 const keyBinding = z.strictObject({
   action: name,
   code: keyboardCode,
@@ -23,6 +26,7 @@ const keyBinding = z.strictObject({
 });
 
 function keyFor(code: string): string {
+  code = normalizeKeyCode(code);
   if (code === 'Space') return ' ';
   if (code.startsWith('Key')) return code.slice(3).toLowerCase();
   if (code.startsWith('Digit')) return code.slice(5);
@@ -34,7 +38,7 @@ const bindingList = z.array(keyBinding).check(
   z.refine(
     (bindings) =>
       new Set(bindings.map(({ action }) => action)).size === bindings.length &&
-      new Set(bindings.map(({ code }) => code)).size === bindings.length &&
+      new Set(bindings.map(({ code }) => normalizeKeyCode(code))).size === bindings.length &&
       bindings.every(({ action, code, key }) => key === keyFor(code) && !['pause', 'menu', 'start'].includes(action)),
     'keyboard bindings must be unique, match their physical code, and avoid OGM menu actions',
   ),
