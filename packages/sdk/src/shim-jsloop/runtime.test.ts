@@ -1,11 +1,12 @@
-import type { ActionFrame, SaveData } from '@ogm/contracts';
+import type { ActionFrame, GameManifest, SaveData } from '@ogm/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ShimHostV1 } from '../shim-core/index.js';
-import { createJsLoopAudio } from './audio.js';
+import { KeyboardInput } from '../input/keyboard.js';
+import { createAudioContextController as createJsLoopAudio } from '../shim-core/web/audio-context.js';
+import { alternateKeyCode, createKeyInput as createJsLoopInput } from '../shim-core/web/keys.js';
 import type { createJsLoopClock } from './clock.js';
-import type { JsLoopConfigV1 } from './config.js';
-import { createJsLoopInput } from './input.js';
+import { configureJsLoopManifest, jsLoopConfigSchema, type JsLoopConfigV1 } from './config.js';
 import { JSLOOP_BRIDGE_KEY, launchJsLoop } from './runtime.js';
 const signalStorage = {
   keys: ['signal.setting'],
@@ -93,6 +94,53 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(window, Symbol.for(JSLOOP_BRIDGE_KEY));
   vi.restoreAllMocks();
+});
+
+describe('JS-loop runtime', () => {
+  it('accepts Safari keypad-arrow bindings and rejects duplicate normalized arrows', () => {
+    const keypad = { action: 'up', code: 'Numpad8', key: 'ArrowUp' };
+    expect(jsLoopConfigSchema.safeParse({ ...config, bindings: [keypad] }).success).toBe(true);
+    expect(
+      jsLoopConfigSchema.safeParse({
+        ...config,
+        bindings: [keypad, { action: 'other', code: 'ArrowUp', key: 'ArrowUp' }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ['ArrowUp', 'Numpad8'],
+    ['Numpad8', 'ArrowUp'],
+  ])('routes host key %s with physical code %s to a synthetic arrow', (configuredCode, physicalCode) => {
+    const binding = { action: 'up', code: configuredCode, key: 'ArrowUp' };
+    const manifest = configureJsLoopManifest({ inputs: { actions: {} } } as GameManifest, {
+      ...config,
+      bindings: [binding],
+    });
+    const input = createJsLoopInput([binding], { now: () => 0 }, window);
+    const received: string[] = [];
+    input.addKeyListener('keydown', (event) => received.push(`${event.type}:${(event as KeyboardEvent).code}`));
+    input.addKeyListener('keyup', (event) => received.push(`${event.type}:${(event as KeyboardEvent).code}`));
+    input.setPaused(false);
+    const canvas = document.createElement('canvas');
+    const keyboard = new KeyboardInput(
+      canvas,
+      manifest.controlBindings!,
+      (actions) => input.dispatch({ playerIndex: 0, tick: 1, source: 'keyboard', actions }),
+      () => undefined,
+      undefined,
+      false,
+      alternateKeyCode,
+    );
+    try {
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { code: physicalCode }));
+      canvas.dispatchEvent(new KeyboardEvent('keyup', { code: physicalCode }));
+      expect(received).toEqual(['keydown:ArrowUp', 'keyup:ArrowUp']);
+    } finally {
+      keyboard.dispose();
+      input.dispose();
+    }
+  });
 });
 
 describe('JS-loop runtime', () => {
@@ -269,17 +317,18 @@ describe('JS-loop runtime', () => {
         status = 'closed';
       }),
     };
+    const resume = context.resume;
     const audio = createJsLoopAudio(window, () => context as unknown as AudioContext);
     try {
       const opened = audio.context();
       audio.setVolume(settings);
       audio.setPaused(false);
       await audio.resume(opened);
-      expect(context.resume).not.toHaveBeenCalled();
+      expect(resume).not.toHaveBeenCalled();
       expect(gain.gain.value).toBe(0);
       activation.isActive = true;
       await audio.resume(opened);
-      expect(context.resume).toHaveBeenCalledTimes(1);
+      expect(resume).toHaveBeenCalledTimes(1);
       expect(audio.destination(opened)).toBe(gain);
       expect(gain.gain.value).toBe(0.35);
       audio.setVolume({ ...settings, mute: true });
@@ -289,7 +338,7 @@ describe('JS-loop runtime', () => {
       expect(gain.gain.value).toBe(0);
       expect(context.suspend).toHaveBeenCalledTimes(1);
       audio.setPaused(false);
-      expect(context.resume).toHaveBeenCalledTimes(2);
+      expect(resume).toHaveBeenCalledTimes(2);
       expect(gain.gain.value).toBe(0.35);
     } finally {
       audio.dispose();

@@ -1,7 +1,7 @@
 import { boot } from '../core/boot.js';
 import type { BuildKind } from '../core/runtime.js';
 import { beginWasmStartup } from '../shim-core/startup.js';
-import { observeFirstFrame } from './first-frame.js';
+import { observeFirstFrame } from '../shim-core/web/first-frame.js';
 import { createHostInput } from './host-input.js';
 import { loadReport } from './load-report.js';
 import { createMgbaModule, type MgbaGameConfig } from './module.js';

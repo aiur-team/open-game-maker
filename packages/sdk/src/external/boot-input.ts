@@ -38,6 +38,7 @@ function canvasControl(session: ExternalSession, input: Input, canPause: boolean
       capturePointer: false,
       captureTouch: false,
       escapeAsAction: !canPause,
+      keyboardAlias: session.adapter.input.keyboardAlias,
       maxLocalPlayers: MAX_PLAYERS,
       mapping: { keyboard: manifest.controlBindings ?? {}, touch: 'tap', gamepad: {}, pointerLock: false },
     });
@@ -77,18 +78,21 @@ function listenControls(session: ExternalSession, input: Input, canvas: Canvas, 
   const heldPauseKeys = new Set<string>();
   const onKey = (event: KeyboardEvent) => {
     const bindings = session.lastSettings?.keyboardBindings ?? manifest.controlBindings ?? {};
+    const code = Object.hasOwn(bindings, event.code)
+      ? event.code
+      : (adapter.input.keyboardAlias?.(event.code) ?? event.code);
     if (event.type === 'keyup') {
       input.observePointerKey(event.code, undefined, false);
       if (heldPauseKeys.delete(event.code)) input.observeKeyboard(heldPauseKeys.size > 0, false);
     } else {
       if (event.target === canvas.current && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey)
-        input.observePointerKey(event.code, bindings[event.code], true);
+        input.observePointerKey(event.code, bindings[code], true);
     }
     if (
       event.type === 'keydown' &&
       event.code !== 'Escape' &&
       adapter.input.pauseAction &&
-      bindings[event.code] === adapter.input.pauseAction &&
+      bindings[code] === adapter.input.pauseAction &&
       event.target === canvas.current &&
       !event.ctrlKey &&
       !event.altKey &&
