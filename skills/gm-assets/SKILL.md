@@ -16,12 +16,10 @@ Order: **installed packs → free online packs → variants of what we have → 
 
 ## Search what we have
 
-Use `gm assets search <words> --allowed` in a game workspace and `gm assets info <id>` to inspect provenance and rights.
-Also run a separate `gm assets search <words> --kind tool` for **tools** (code libraries, shaders, generators and
-techniques such as `xprite-phase` for snow on pixel art) before drawing or coding. Tool discovery does not authorize
-using an item outside the game's allowlist; check its rights and the ticket's permission before adopting it. Add
-`--use all` to see tools whose licence nobody has confirmed yet. Name in the workpad what the
-search found, packs and tools, or that nothing fit (preference
+Inspect provenance and rights with `gm assets info <id>`.
+Before drawing or coding, search tools separately with `gm assets search <words> --kind tool`. Add `--use all`
+for tools with unconfirmed licences. Check rights and allowlist permission before use. Record what the pack and tool
+searches found in the workpad (preference
 [resources-before-scratch](https://github.com/its-everdred/open-game-maker/blob/main/preferences/resources-before-scratch.json)).
 Compare suitable packs privately; never ask the creator to choose a library or tileset. Use `gm assets sheet <id> --out
 <file>` to inspect existing previews before selection. Keep licensed source images on approved private surfaces.
@@ -35,21 +33,8 @@ A scene's palette is several kinds per category from more than one pack, not the
 
 ## Check the pack before making a piece
 
-Write the physical need first: footprint, height, joints or edges it has to meet, and the camera it will be seen from.
-Inventory the game's selected pack and permitted siblings before proposing new art. Search one name or synonym at a
-time (for a cliff, try `cliff`, `rock`, `ledge`, `slope`, and `wall`), then browse each whole pack without keywords
-to catch missing tags. For example, `gm assets search wall --pack kenney-modular-cave-kit --limit 50` finds likely
-matches. `gm assets search --pack kenney-modular-cave-kit --limit 50` starts the inventory. Follow the next-page
-offset until the last page. Use `gm assets info <id>` to check card facts and rights, and `gm assets sheet <id...>`
-or local renders to inspect the nearest fits. Check file-only rows against the pack inventory too. If the catalogue
-is stale or a pack could not be read, verify its local cards and inventory before calling the piece missing.
-Inventory within the game's asset scope even when its allowlist contains a smaller selection. Apply the allowlist
-when choosing sources to use in the game.
-
-Record the need, pack IDs, searches, originals inspected, and what each could serve in the workpad. Use an existing
-piece or the pack's assembler whenever it fits. A decision to make a piece names the missing footprint, shape or
-connection and why the closest originals can't fill it. Take that gap into
-[the pack-matching bake-off](../gm-asset-variants/SKILL.md#pack-matching-bake-off).
+[Inventory the pack and its siblings](../gm-asset-variants/references/pack-matching.md#check-the-pack-before-making-a-piece).
+Record what fits and what footprint, shape or join is missing before starting a variant or other new art.
 
 ## Environment assets
 

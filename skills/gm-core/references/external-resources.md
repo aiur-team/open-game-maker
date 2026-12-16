@@ -22,6 +22,20 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - **Adding one:** one line in its section: link, what it does, licence, status, date, the skill or ticket using it.
 - Asset packs (sprites, models, sounds) are not listed here: search them with `gm assets search` and `gm packs`.
 
+## Game Maker tool locations
+
+- **Packs and catalogue** use `gm assets search`, `gm packs`, `gm maps search` and
+  `<app-host>/catalogue?kind=<kind>&q=<words>`.
+- **Generation** uses gm-image-mock's broker (`scripts/request-mock.py`) for every generated image,
+  gm-sprite-forge and its agent-sprite-forge skills (`generate2dsprite`, `video2dsprite`, `codeart2d`) for sprites,
+  gm-voiceover for voice and gm-video for video.
+- **Verification and review** use `gm check`, `gm test`, `gm run`, `gm shot`, `gm look`, `gm verify`, `gm qa`,
+  `gm perf`, `gm trailer`, `gm live-build` and `gm review post`.
+- **Skill scripts** live under `skills/<skill>/scripts/`. The references under `vendor/` include `threejs`, `phaser`,
+  `gamedev`, `impeccable/impeccable` and `frontend-design`. Use the [role list](roles.md) to find the relevant one.
+- **Host-only work** includes PC studio renders, local CI, publishing and blob registration. Add an `Executor:`
+  entry to the workpad and list the staged files.
+
 ## By skill
 
 Each area names its skills and its tools in reach-for order; the full line (licence, status, date) is in the sections
