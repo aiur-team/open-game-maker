@@ -67,4 +67,12 @@ assert_grep '"value":"QA-COOKIE"' "$state"
 assert_grep '"domain":"app.example.test"' "$state"
 assert_not_grep 'QA-COOKIE' "$scratch/out"
 
+printf 'OGM_WEB_PREVIEW_ORIGIN=https://preview.example.test:8444\n' > "$OGM_ENV_DIR/web.env"
+qa_state=$scratch/qa/storage.json
+"$signin" --role qa --out "$qa_state" > "$scratch/out" 2>&1 || { cat "$scratch/out" >&2; fail 'the QA sign-in failed'; }
+assert_grep 'POST /internal/qa/health-session internal-secret {"email":"qa-health-qa@app.example.test","role":"qa"}' "$scratch/requests"
+assert_grep '"domain":"preview.example.test"' "$qa_state"
+assert_eq 600 "$(stat -c %a "$qa_state")" 'QA storage state is mode 600'
+assert_not_grep 'QA-COOKIE' "$scratch/out"
+
 printf 'qa-signin: ok\n'

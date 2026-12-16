@@ -23,3 +23,7 @@ export function isAgentRoute(path: string, method = 'GET'): boolean {
     AGENT_ROUTES.some((pattern) => pattern.test(path))
   );
 }
+
+export function isQaPreviewRead(path: string, method: string): boolean {
+  return method === 'GET' && /^\/api\/v1\/games\/[^/]+\/previews(?:\/[^/]+\/design)?$/u.test(path);
+}
