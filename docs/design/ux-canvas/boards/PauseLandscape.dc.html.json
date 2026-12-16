@@ -1,0 +1,13 @@
+{
+  "id": "PauseLandscape.dc.html",
+  "order": 73728,
+  "board": {
+    "x": 1848,
+    "y": 0,
+    "w": 844,
+    "h": 390,
+    "title": "Play menu",
+    "page": "layouts",
+    "is_interactive": true
+  }
+}

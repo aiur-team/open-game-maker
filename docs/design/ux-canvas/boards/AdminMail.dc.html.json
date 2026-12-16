@@ -1,0 +1,13 @@
+{
+  "id": "AdminMail.dc.html",
+  "order": 228352,
+  "board": {
+    "x": 10200,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Admin: mail outbox",
+    "page": "settings",
+    "is_interactive": true
+  }
+}

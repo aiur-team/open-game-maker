@@ -1,0 +1,13 @@
+{
+  "id": "Settings.dc.html",
+  "order": 59392,
+  "board": {
+    "x": 0,
+    "y": 14020,
+    "w": 390,
+    "h": 970,
+    "title": "Settings",
+    "page": "archive",
+    "radius": 38
+  }
+}

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import { resolve } from 'node:path';
 
 import { preview } from './test-preview.mjs';
+import { readCanvas } from './tools/canvas-registry.mjs';
 
 function click(root, label) {
   const button = [...root.querySelectorAll('button')].find((item) => item.textContent.trim() === label);
@@ -12,7 +12,7 @@ function click(root, label) {
 }
 
 it('registers one board with an inline review and a shared composer', () => {
-  const canvas = JSON.parse(readFileSync(resolve(import.meta.dirname, 'project/canvas.json'), 'utf8'));
+  const canvas = readCanvas(resolve(import.meta.dirname, 'project'));
   expect(canvas.boards['AppChatEmbeddedReview.dc.html']?.page).toBe('review');
 
   const root = preview('AppChatEmbeddedReview.dc.html');

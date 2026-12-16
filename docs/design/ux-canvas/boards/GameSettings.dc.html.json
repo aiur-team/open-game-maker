@@ -1,0 +1,14 @@
+{
+  "id": "GameSettings.dc.html",
+  "order": 344064,
+  "board": {
+    "x": 5104,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Game settings (prod grid + Assets)",
+    "page": "games",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

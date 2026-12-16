@@ -1,0 +1,14 @@
+{
+  "id": "VoiceLive.dc.html",
+  "order": 39936,
+  "board": {
+    "x": 3760,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Two-way voice",
+    "page": "edit",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

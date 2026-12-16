@@ -42,11 +42,13 @@ Follow `gm-design-loop` for every turn; this skill adds only what the prototype 
   catches up to it): `docs/design/ux-canvas/prototype-map.md` names the one current board per screen, and
   `project/prototype-links.json` wires its hotspots. Every approved UI change updates both in the same step: point the
   screen at the new board, update incoming hotspots and redirects from replaced boards, and move those boards to the
-  Archive page (a `canvas.json` page change; never delete a file). Run
+  Archive page (change the board registry entry; never delete a file). Run
   `python3 docs/design/ux-canvas/tools/build-proto.py docs/design/ux-canvas/project` to rebuild the prototype layer.
-  After editing or exporting the app canvas manifest, including an artifact-bridge export, run
-  `python3 docs/design/ux-canvas/tools/canvas_registry.py --write` on the repo copy; the optional path argument formats
-  a manifest elsewhere. Put new order entries beside related boards. CI checks this format.
+  Register each new artboard in its own `docs/design/ux-canvas/boards/<id>.json` file, with its order rank in that
+  file. Before publishing to Claude Design, assemble a temporary `canvas.json` using the `--export` command in
+  `docs/design/ux-canvas/README.md`. Import an artifact-bridge export with `--import <path>`
+  from outside `project/`; never commit the single-file canvas manifest. See `docs/design/ux-canvas/README.md` for
+  the file shape and sync steps. CI checks the registry with `--check`.
   Serve `docs/design/ux-canvas` on `127.0.0.1:8765` and run
   `node docs/design/ux-canvas/tools/verify-proto.mjs http://127.0.0.1:8765 docs/design/ux-canvas/project <shots-dir>`
   with Playwright and Chromium installed, then publish the changed files to the canvas in patch mode. The prototype

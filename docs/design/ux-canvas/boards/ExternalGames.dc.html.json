@@ -1,0 +1,13 @@
+{
+  "id": "ExternalGames.dc.html",
+  "order": 69632,
+  "board": {
+    "x": 1410,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "External games",
+    "page": "future",
+    "radius": 38
+  }
+}
