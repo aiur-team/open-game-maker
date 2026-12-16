@@ -44,3 +44,30 @@ it('delivers START after host menu resume even without an earlier START press', 
   input.dispose();
   expect(send).toHaveBeenLastCalledWith(0, 3, 0);
 });
+
+it('releases the menu-resume START pulse after six idle simulation steps', () => {
+  const send = vi.fn();
+  const input = createHostInput(send, vi.fn());
+  input.menuResume();
+  for (let i = 0; i < 5; i++) input.step();
+  expect(send.mock.calls).toEqual([[0, 3, 1]]);
+  input.step();
+  expect(send.mock.calls).toEqual([
+    [0, 3, 1],
+    [0, 3, 0],
+  ]);
+});
+
+it('counts a batch of input frames as one simulation step for the START pulse', () => {
+  const send = vi.fn();
+  const input = createHostInput(send, vi.fn());
+  const neutral = { ...frame, actions: {} };
+  input.menuResume();
+  input.step(Array.from({ length: 8 }, () => neutral));
+  expect(send.mock.calls).toEqual([[0, 3, 1]]);
+  for (let i = 0; i < 5; i++) input.step();
+  expect(send.mock.calls).toEqual([
+    [0, 3, 1],
+    [0, 3, 0],
+  ]);
+});

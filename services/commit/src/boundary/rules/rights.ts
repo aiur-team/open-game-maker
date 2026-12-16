@@ -67,7 +67,7 @@ export const rightsRule: BoundaryRule = (input) => {
       : [];
   }
 
-  /* Library and blob entries name bytes outside the repo (D-ASSETS-REFERENCE); only vendored ones own repo files. */
+  /* Library and blob entries name host bytes; only vendored entries own repo files (D-ASSETS-REFERENCE). */
   const repoFiles = new Map<string, { entry: LockEntry; sha256: string }>();
   for (const entry of input.lockfile.assets.filter(inRepo)) {
     for (const locked of [{ path: entry.path, sha256: entry.sha256 }, ...(entry.files ?? [])]) {

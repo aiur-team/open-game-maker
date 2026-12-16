@@ -37,6 +37,7 @@ import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
 import { getNarrationRenderer } from '../narration/render.js';
 import { authorizeChatJobAccess } from './authorization.js';
 import { isReviewAdmin } from '../games/review-admin.js';
+import { guardExternalChat } from '../external-games/admission.js';
 
 export const prefix = '/api/v1/jobs';
 
@@ -279,6 +280,7 @@ export default new Hono<ApiBindings>()
     if (!allow(runtime.posts, job.jobId, POSTS_PER_MINUTE)) throw new HttpError(429, 'rate_limited');
 
     const { row, attachments } = deps.sqlite.transaction(() => {
+      guardExternalChat(deps.db, job.jobId);
       const id = newMessageId();
       const attached =
         body.attachments === undefined

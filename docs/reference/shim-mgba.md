@@ -44,7 +44,8 @@ await stageMgbaRuntime({
 - **Input:** the host is the only controller layer. `withGbaKeypad` declares the ten keypad actions plus a `move`
   stick, mGBA's default keys, a `gameplay` d-pad set and a `menu` set (confirm and back icons); what the game declares
   wins. Held actions become libretro button edges for seat 0; the stick folds into the eight-way pad. START opens the
-  OGM pause first, and closing it passes START to the ROM.
+  OGM pause first, and closing it passes a START pulse to the ROM. The pulse releases after six simulation steps,
+  including idle steps.
 - **Settings:** OGM mute and volume drive the emulator volume.
 - **Saves:** battery SRAM is the OGM save (`saveSchemaVersion` 1, base64 bytes or null). A restored save is written
   before the ROM boots (the start waits up to `RESTORE_WAIT_MS` for the host's restore); a ROM save is noticed within

@@ -5,7 +5,7 @@ import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
 /** Binaries above this size anywhere in the repo are treated as asset bytes (D-ASSETS-REFERENCE). */
 export const MAX_UNVENDORED_BINARY_BYTES = 32 * 1024;
 
-const RULE = 'game repos reference assets, they do not carry them';
+const RULE = 'library pack assets stay on the host; small game-owned assets may be vendored when supported';
 
 function isAssetBytes(file: BoundaryFile): boolean {
   if (file.status === 'removed') return false;
@@ -35,7 +35,8 @@ function isVendored(entry: LockEntry): boolean {
 function refusal(file: BoundaryFile, entries: LockEntry[]): BoundaryReason {
   const reason = (detail: string): BoundaryReason => ({ code: 'rights', path: file.path, detail });
   const free = entries.find(vendorable);
-  if (free !== undefined) return reason(`${free.id} is not vendored; ${RULE}. Try: gm assets vendor ${free.id}`);
+  if (free !== undefined)
+    return reason(`${free.id} is not vendored; ${RULE}. Remove this copy and use its host reference`);
   const [restricted] = entries;
   if (restricted !== undefined) {
     return reason(
@@ -46,9 +47,8 @@ function refusal(file: BoundaryFile, entries: LockEntry[]): BoundaryReason {
 }
 
 /**
- * Asset bytes enter a game repo only through `gm assets vendor`: a file under `assets/`, or any binary over
- * {@link MAX_UNVENDORED_BINARY_BYTES}, must match a vendored lock entry whose rights allow free redistribution.
- * Legacy entries without `source` are vendored by contract.
+ * The current boundary requires a file under `assets/`, or any binary over {@link MAX_UNVENDORED_BINARY_BYTES},
+ * to match a vendored lock entry whose rights allow free redistribution. Legacy entries without `source` are vendored.
  */
 export const vendoredRule: BoundaryRule = (input) => {
   const bySha = new Map<string, LockEntry[]>();

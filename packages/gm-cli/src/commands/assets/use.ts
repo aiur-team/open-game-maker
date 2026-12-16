@@ -126,7 +126,7 @@ async function vendorFiles(cwd: string, copies: CopySource[]): Promise<Array<{ p
 
 export const command: GmCommand = {
   name: 'assets use',
-  summary: 'reference library assets from this game and update the rights lock and credits',
+  summary: 'reference assets and update credits; Pixel Art Atlas rows auto-copy and must not be used',
   usage: '<id...> [-f picks.txt] [--placeholder] [--exception reason] [--refresh] [--vendor [--dest assets]]',
   example: 'assets use t1:kenney-mini-dungeon/character-orc@2.0 --family chunky-low-poly --pov iso',
   flags: {
@@ -134,7 +134,7 @@ export const command: GmCommand = {
     vendor: {
       type: 'boolean',
       default: false,
-      help: 'copy the files into the repo (only assets whose rights allow free redistribution)',
+      help: 'copy files with free redistribution rights; never copy library pack assets',
     },
     dest: { type: 'string', default: 'assets', help: 'relative destination directory for --vendor' },
     placeholder: { type: 'boolean', default: false, help: 'allow placeholder-only rights' },

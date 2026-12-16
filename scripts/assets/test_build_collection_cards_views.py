@@ -1,4 +1,4 @@
-"""Collection card tests for camera metadata and describe-only backfills."""
+"""Collection card tests for camera metadata and preservation of authored tags."""
 import copy
 import json
 import sys
@@ -137,6 +137,32 @@ class MergeCollectionTags(unittest.TestCase):
         manifest = self.pack / 'pack.json'
         table = bcc.load_table()
         self.assertEqual(bcc.card(manifest, self.rows, table, self.card), bcc.card(manifest, {}, table, self.card))
+
+    def test_vendor_rebuild_preserves_corroborated_intake_metadata(self):
+        licence = 'LicenseRef-leohpaz-minifantasy'
+        pack = add_pack(self.root, 'acme-audio', 'acme', licence, {'hit.wav': b'RIFF'})
+        card = add_collection(pack)
+        confirmation = card['rights']['basis'][0]
+        confirmation.update(confirmed_by='kevin', date='2026-11-28', note='Approved fixture pack')
+        rights = {**bcc.effective([confirmation]), 'processing': 'local-only', 'basis': [confirmation]}
+        card.update(
+            title='Approved Dungeon Effects', status='tagged', rights=rights,
+            describe={'description': 'Dungeon effects', 'objects': ['doors'], 'roles': ['effect']},
+            previews={'clip': 'packs/acme-audio/demo.ogg'},
+        )
+        card['collection_info']['search_summary'] = 'Dungeon sound effects'
+        manifest_path = pack / 'pack.json'
+        manifest = json.loads(manifest_path.read_text())
+        manifest['usage_rights'] = {**rights, 'processing': 'any'}
+        manifest_path.write_text(json.dumps(manifest))
+        path = pack / 'collection.card.json'
+        path.write_text(json.dumps(card))
+
+        self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        rebuilt = json.loads(path.read_text())
+        for field in ('title', 'rights', 'status', 'describe', 'previews'):
+            self.assertEqual(rebuilt[field], card[field])
+        self.assertEqual(rebuilt['collection_info']['search_summary'], card['collection_info']['search_summary'])
 
     def test_refuses_a_card_for_a_different_pack_version(self):
         self.card['id'] = 't1:acme-dungeon@0.9'

@@ -38,6 +38,8 @@ export interface ExternalGameAdapter {
   /** Safe as soon as start is called, including while its promise is pending. */
   pause(): void;
   resume(): void;
+  /** Run the game's final callback while its storage and bridge are still available. */
+  prepareDispose?(): void;
   dispose(): void;
   input: ExternalInput;
   storage?: {

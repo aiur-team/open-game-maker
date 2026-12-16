@@ -4,6 +4,12 @@ import type { SaveData } from '@ogm/contracts/game';
 export interface SaveFlushOptions {
   /** @internal Allow an external session to flush the save machine before teardown. */
   onSaveFlushReady?(flush: (acknowledge: () => void) => void): void;
+  /** @internal Let external games flush their final save before disposal. */
+  onLifecycleDispose?(dispose: () => void): void;
+  /** @internal Prepare an imported game for its final host capture. */
+  onClosingCapture?(): void;
+  /** @internal Prevent a resumed host frame from restarting a closing external game. */
+  isClosing?(): boolean;
 }
 
 /** Serialize native save operations so capture, restore and migration cannot overlap. */

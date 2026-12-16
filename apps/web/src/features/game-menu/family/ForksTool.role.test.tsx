@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { ForksTool } from './ForksTool';
+import { playerForks, publisherForks } from './forks-types';
 import { setViewAs } from '../../../lib/api/view-as';
 
 const account = vi.hoisted(() => ({ capability: 'creator', platformRole: 'admin', attested: true }));
@@ -255,6 +256,55 @@ it('projects an administrator response to public data when viewing as creator', 
   );
   expect(await screen.findByText('No forks yet')).toBeVisible();
   expect(screen.queryByRole('button', { name: /Private fork/ })).toBeNull();
+});
+
+it('projects a public fork back to its player-visible release when previewing a lower role', () => {
+  const latest = { text: 'Night music', version: '1.1.0' };
+  const data = {
+    publicLiveReleaseId: 'live',
+    forkedFrom: null,
+    forkReleaseId: null,
+    canOffer: false,
+    canManageForks: true,
+    history: [{ id: 'live', version: '1.0.0', live: true }],
+    offers: [],
+    forks: [
+      {
+        id: 'fork',
+        title: 'Night Mode',
+        creatorName: 'Sam',
+        published: true,
+        baseReleaseId: 'base',
+        baseVersion: '1.0.0',
+        canPlay: true,
+        publiclyVisible: true,
+        status: 'open' as const,
+        mergedIntoReleaseId: null,
+        versionsAhead: null,
+        featuresComplete: false,
+        featuresScope: 'latest' as const,
+        features: [latest],
+        publisherView: {
+          versionsAhead: 2,
+          featuresComplete: false,
+          featuresScope: 'history' as const,
+          features: [{ text: 'Private old note', version: '1.0.0' }, latest],
+        },
+      },
+    ],
+  };
+
+  expect(playerForks(data).forks[0]).toMatchObject({
+    versionsAhead: null,
+    featuresComplete: false,
+    featuresScope: 'latest',
+    features: [latest],
+  });
+  expect(playerForks(data).forks[0]).not.toHaveProperty('publisherView');
+  expect(publisherForks(data).forks[0]).toMatchObject({
+    featuresScope: 'history',
+    features: [{ text: 'Private old note', version: '1.0.0' }, latest],
+  });
 });
 
 it('rejects responses without authenticated role headers', async () => {

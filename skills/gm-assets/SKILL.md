@@ -45,12 +45,9 @@ made: `gm assets register <path> --made-by-agent`). That writes the game's asset
 credits; the build ships only listed assets and fails naming any id the code uses that the list lacks. Before a
 release, run `gm assets unused` (entries the code no longer names) and say in your report why each one stays. Before
 swapping or dropping an asset, `gm assets used-in <id>` lists every file and line that names it.
-Owned packs are usable in private games, including private-use and no-redistribution ones
-([owned assets](https://github.com/its-everdred/open-game-maker/blob/main/preferences/owned-assets-private-use.json)): never raise a licence question for one. Their raw files stay out of repos and exports.
-For optional agent-made or derived match assets, add `--phase lazy:<group>` to `gm assets register` so they load only when needed.
-Each match bundle has its own lazy-group budget. Trim an over-budget boot set instead of waiting. Register every kept
-agent-made or derived asset in the blob store as you go with `gm assets register <path> --made-by-agent`, and push the
-updated lock with it. Use `gm assets use` for installed library assets.
+Owned packs work privately, even without redistribution ([owned assets](https://github.com/its-everdred/open-game-maker/blob/main/preferences/owned-assets-private-use.json)); never ask about licences. Keep packs on host, not in repos; never export restricted ones.
+Small game-owned files may be in repos if rights allow ([policy](https://github.com/its-everdred/open-game-maker/blob/main/docs/reference/game-assets-in-repo.md)). Skip Pixel Art Atlas rows: `gm assets use` copies them.
+Until #3103, register kept made or derived assets in blobs with `gm assets register <path> --made-by-agent` and `--from <id>` per source; push the lock. Optional match assets use `--phase lazy:<group>`; each group is budgeted; trim boot overages.
 
 ## Show a lineup
 

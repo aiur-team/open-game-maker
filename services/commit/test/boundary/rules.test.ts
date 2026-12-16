@@ -457,7 +457,7 @@ describe('vendored rule', () => {
         {
           code: 'rights',
           path: 'assets/stray.png',
-          detail: expect.stringMatching(/reference assets.*Try: gm assets register$/u),
+          detail: expect.stringMatching(/library pack assets stay on the host.*Try: gm assets register$/u),
         },
       ],
     });
@@ -492,13 +492,13 @@ describe('vendored rule', () => {
     expect(evaluateDiff(input({ files, lockfile: lock([entry]) }))).toEqual({ allowed: true, reasons: [] });
   });
 
-  it('points a redistributable library entry at gm assets vendor', () => {
+  it('tells agents to leave library entries on the host', () => {
     const library = { ...cc0, source: 'library' };
-    expect(
-      evaluateDiff(input({ files: [png(cc0.path, { sha256: cc0.sha256 })], lockfile: lock([library]) })).reasons,
-    ).toEqual([
-      expect.objectContaining({ path: cc0.path, detail: expect.stringContaining(`Try: gm assets vendor ${cc0.id}`) }),
-    ]);
+    const [reason] = evaluateDiff(
+      input({ files: [png(cc0.path, { sha256: cc0.sha256 })], lockfile: lock([library]) }),
+    ).reasons;
+    expect(reason?.detail).toContain('library pack assets stay on the host');
+    expect(reason?.detail).not.toContain('gm assets vendor');
   });
 
   it('refuses a locked file whose rights do not allow redistribution, even marked vendored', () => {

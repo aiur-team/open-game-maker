@@ -83,12 +83,21 @@
     overflow-y: auto;
   }
 
+  .controller-keyboard-rows {
+    gap: 4px;
+  }
+
   .controller-keyboard-row > button:only-child {
     max-width: none;
   }
 
+  .controller-keyboard-actions {
+    row-gap: 4px;
+  }
+
   .controller-keyboard-actions > button {
-    min-width: max-content;
+    min-width: min-content;
+    padding-block: 8px;
   }
 }
 

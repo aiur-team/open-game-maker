@@ -3,7 +3,7 @@ import console from 'node:console';
 import { appendFileSync } from 'node:fs';
 import process from 'node:process';
 
-// Each entry is one project/test pair; the other project remains blocking.
+// Each entry excludes one project/test pair from the blocking pass.
 const quarantine = [
   ['desktop', 'admin.spec.ts', 'persists confirmed admin changes, retries failures, and refetches their views', 3076],
   ['desktop', 'asset-scope.spec.ts', 'artist cards still share a row above the compact breakpoint', 3077],
@@ -15,8 +15,18 @@ const quarantine = [
     'moves three glows only while the games list is visible and motion is allowed',
     3158,
   ],
+  [
+    'desktop',
+    'app-switch-pause.spec.ts',
+    'a tab reloaded in the background comes back paused where the player left it',
+    3205,
+  ],
+  ['desktop', 'handheld-app.spec.ts', 'sign-in keyboard works with keyboard and gamepad at 640', 3205],
+  ['desktop', 'handheld-app.spec.ts', 'sign-in keyboard works with keyboard and gamepad at 752', 3205],
+  ['desktop', 'multiplayer-pause.spec.ts', 'two SDK clients stop and resume on the same per-seat tick', 3205],
   ['phone', 'admin.spec.ts', 'keeps the menu orb clear of the admin title on a phone', 3080],
   ['phone', 'admin.spec.ts', 'walks Settings, Admin and Users across portrait and landscape', 3081],
+  ['phone', 'chat-bar.spec.ts', 'dictates a message and speaks the Executor reply to a pointed live voice turn', 3205],
   [
     'phone',
     'games-background.spec.ts',

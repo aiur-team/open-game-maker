@@ -22,6 +22,12 @@ const REFERENCES = `
   UNION ALL SELECT build_id, 'release' FROM override_snapshots
   UNION ALL SELECT build_id, 'release' FROM game_health_release_events
   UNION ALL SELECT latest_build_id, 'branch head' FROM branches WHERE latest_build_id IS NOT NULL
+  UNION ALL SELECT source_build_id, 'fork offer' FROM fork_offers o
+    WHERE o.status = 'offered' OR (o.status = 'taken' AND EXISTS
+      (SELECT 1 FROM merge_plans m WHERE m.id = o.merge_plan_id AND m.status NOT IN ('landed', 'abandoned')))
+  UNION ALL SELECT source_base_build_id, 'fork offer' FROM fork_offers o
+    WHERE o.status = 'offered' OR (o.status = 'taken' AND EXISTS
+      (SELECT 1 FROM merge_plans m WHERE m.id = o.merge_plan_id AND m.status NOT IN ('landed', 'abandoned')))
   UNION ALL SELECT build_id, 'snapshot' FROM play_snapshots
   UNION ALL SELECT b.id, 'open review card' FROM builds b JOIN review_rounds r ON instr(r.media, b.id) > 0
     WHERE r.verdict IS NULL OR r.consumed_at IS NULL
