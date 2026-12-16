@@ -117,7 +117,7 @@ export function MergeScreen() {
     setActionError(undefined);
     setPendingResolutions((count) => count + 1);
     try {
-      await resolveAllMergeConflicts(gameId, plan.targetBranchId, planId, 'ours');
+      await resolveAllMergeConflicts(gameId, plan.targetBranchId, planId, 'theirs');
     } catch (error) {
       setActionError(mergeErrorMessage(error));
       await planQuery.refetch();

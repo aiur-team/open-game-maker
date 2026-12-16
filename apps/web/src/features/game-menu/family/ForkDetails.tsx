@@ -107,9 +107,11 @@ export function ForkDetails({
         <h3>
           {canManage && offer
             ? 'Known offered changes'
-            : fork.featuresComplete === false
-              ? 'Latest release changes'
-              : 'What’s new'}
+            : fork.featuresScope === 'history'
+              ? 'Known release changes'
+              : fork.featuresComplete === false
+                ? 'Latest release changes'
+                : 'What’s new'}
         </h3>
         {features.length ? (
           features.map((feature, index) => (
