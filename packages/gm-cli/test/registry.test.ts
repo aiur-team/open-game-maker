@@ -63,6 +63,15 @@ describe('command registry', () => {
     expect(bad.err[0]).toMatch(/--colour.*\. Try: gm help assets search$/);
   });
 
+  it('keeps asset command help aligned with the host library policy', async () => {
+    const use = (await gm(['help', 'assets', 'use'])).out.join('\n');
+    const vendor = (await gm(['help', 'assets', 'vendor'])).out.join('\n');
+    expect(use).toContain('Pixel Art Atlas');
+    expect(use).toContain('library pack assets');
+    expect(vendor).toContain('library packs must stay on the host');
+    expect(vendor).not.toContain('t1:kenney-mini-dungeon');
+  });
+
   it('lists group commands for bare groups, help, and unknown subcommands', async () => {
     const dir = tempDir();
     for (const [namespace, names] of Object.entries({ look: ['shell', 'scope add'], decisions: ['list', 'sync'] })) {
