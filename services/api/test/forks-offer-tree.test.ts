@@ -1,25 +1,13 @@
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
-import { appendTransaction, resolveBranch } from '../src/design/store.js';
+import * as forkHistory from '../src/forks/fork-history.js';
 import { recordReleaseCheck } from '../src/releases/release-check-store.js';
-import { fork, releaseId, world } from './forks-fixtures.js';
+import { releaseId } from './forks-fixtures.js';
+import { forker, viewer, offeredWorld, publishOfferedFork } from './forks-offer-fixtures.js';
 import { asUser, installUsers, makeApp, type TestUser } from './helpers.js';
 import { ids, now } from './release-fixtures.js';
-
-const makers: TestUser[] = ['a', 'b'].map((key) => ({
-  kind: 'user',
-  userId: `u_maker_${key}`,
-  displayName: `Maker ${key}`,
-  email: `maker-${key}@example.test`,
-  platformRole: 'none',
-  capability: 'creator',
-}));
-const [forker, viewer] = makers as [TestUser, TestUser];
 
 async function forks(app: Awaited<ReturnType<typeof makeApp>>['app'], gameId: string, userId: string) {
   const response = await app.request(`/api/v1/games/${gameId}/forks`, { headers: asUser(userId) });
@@ -31,135 +19,7 @@ async function forks(app: Awaited<ReturnType<typeof makeApp>>['app'], gameId: st
   };
 }
 
-async function forkedWorld() {
-  const context = await world();
-  installUsers(context.deps, makers);
-  context.deps.db
-    .update(schema.games)
-    .set({ publishedReleaseId: releaseId })
-    .where(eq(schema.games.id, ids.game))
-    .run();
-  const response = await fork(context.app, { visibility: 'private', name: 'Spooky night' }, forker.userId);
-  expect(response.status).toBe(201);
-  const forkId = ((await response.json()) as { game: { id: string } }).game.id;
-  return { ...context, forkId };
-}
-
 const owner = asUser(ids.user);
-const json = { 'content-type': 'application/json' };
-
-async function offeredWorld() {
-  const context = await forkedWorld();
-  const { deps } = context;
-  // The original has no checkout here, so a new version needs no git fork point.
-  deps.db.update(schema.games).set({ githubPath: null }).where(eq(schema.games.id, ids.game)).run();
-  deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(ids.build, ids.main);
-  await writeFile(join(context.artifactPath, 'manifest.json'), JSON.stringify(manifest()));
-  const copyMain = resolveBranch(deps.sqlite, context.forkId, 'main');
-  const gravity = (rev: number, value: number, gameId = context.forkId, branchId = copyMain.id) =>
-    appendTransaction(deps.sqlite, {
-      gameId,
-      branchId,
-      baseRev: rev - 1,
-      leaseToken: 0,
-      actor: ids.user,
-      kind: 'system',
-      label: `Gravity ${value}`,
-      baseBuildId: resolveBranch(deps.sqlite, gameId, branchId).latestBuildId!,
-      commands: [],
-      patches: [{ op: 'replace', path: ['globals', 'world.gravity'], value }],
-      inverse: [{ op: 'replace', path: ['globals', 'world.gravity'], value: 9.8 }],
-    });
-  gravity(1, 4);
-  const offer = (body: object = { title: 'Lighter gravity' }, userId = forker.userId) =>
-    context.app.request(`/api/v1/games/${context.forkId}/offers`, {
-      method: 'POST',
-      headers: { ...asUser(userId), ...json },
-      body: JSON.stringify(body),
-    });
-  const decide = (offerId: string, verb: 'take' | 'decline', headers = owner) =>
-    context.app.request(`/api/v1/games/${ids.game}/offers/${offerId}/${verb}`, { method: 'POST', headers });
-  const offersOf = async (userId: string) => {
-    const response = await context.app.request(`/api/v1/games/${ids.game}/forks`, { headers: asUser(userId) });
-    return ((await response.json()) as { offers: Array<{ id: string; title: string }> }).offers;
-  };
-  return { ...context, gravity, offer, decide, offersOf };
-}
-
-function manifest() {
-  return {
-    id: 'fixture',
-    sdk: '^1.0.0',
-    title: 'Fixture',
-    inputs: { actions: {} },
-    presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
-    view: 'topdown',
-    dimension: '2d',
-    capabilities: [],
-    palette: { categories: [], items: [] },
-    tools: [],
-    gizmos: {},
-    saves: false,
-    controls: [],
-    overrides: { aliases: {}, retired: [] },
-  };
-}
-
-async function publishOfferedFork(context: Awaited<ReturnType<typeof offeredWorld>>) {
-  const { deps, forkId } = context;
-  const branch = resolveBranch(deps.sqlite, forkId, 'main');
-  const build = deps.db.select().from(schema.builds).where(eq(schema.builds.gameId, forkId)).get()!;
-  const transactions = deps.db
-    .select()
-    .from(schema.designTransactions)
-    .where(eq(schema.designTransactions.branchId, branch.id))
-    .orderBy(schema.designTransactions.rev)
-    .all();
-  deps.db
-    .insert(schema.overrideSnapshots)
-    .values({
-      id: 'offered-snapshot',
-      gameId: forkId,
-      branchId: branch.id,
-      buildId: build.id,
-      headRev: branch.headRev,
-      sha256: 'f'.repeat(64),
-      entriesJson: '[]',
-      entityOpsJson: '[]',
-      foldSha: 'a'.repeat(40),
-      createdAt: now,
-    })
-    .run();
-  deps.db
-    .insert(schema.releases)
-    .values({
-      id: 'offered-release',
-      gameId: forkId,
-      seq: 1,
-      version: '1.0.0',
-      buildId: build.id,
-      snapshotId: 'offered-snapshot',
-      gitTag: 'fork/offered',
-      kind: 'publish',
-      changelogJson: JSON.stringify({
-        summary: 'Changes',
-        items: transactions.map((transaction) => ({
-          kind: 'add',
-          txId: transaction.id,
-          text: `Change ${transaction.rev}`,
-        })),
-      }),
-      publishedBy: forker.userId,
-      publishedAt: now,
-    })
-    .run();
-  deps.db
-    .update(schema.games)
-    .set({ visibility: 'listed', publishedReleaseId: 'offered-release' })
-    .where(eq(schema.games.id, forkId))
-    .run();
-  return { branch, transactions };
-}
 
 it('only exposes offer-scoped public notes and leaves private offer estimates unavailable', async () => {
   const context = await offeredWorld();
@@ -193,6 +53,151 @@ it('only exposes offer-scoped public notes and leaves private offer estimates un
   response = await context.app.request(`/api/v1/games/${ids.game}/forks`, { headers: owner });
   body = await response.json();
   expect(body.offers.find((offer: { id: string }) => offer.id === first.id).estimateSummary).toBeNull();
+});
+
+async function privateOfferHistoryWorld() {
+  const context = await offeredWorld();
+  context.gravity(2, 5);
+  const { transactions } = await publishOfferedFork(context);
+  context.deps.db
+    .insert(schema.releaseChangelogBackfills)
+    .values({
+      releaseId: 'offered-release',
+      changelogJson: JSON.stringify({
+        summary: 'First',
+        items: [{ kind: 'add', txId: transactions[0]!.id, text: 'Change 1 and an unoffered secret' }],
+      }),
+    })
+    .run();
+  const firstRelease = context.deps.db
+    .select()
+    .from(schema.releases)
+    .where(eq(schema.releases.id, 'offered-release'))
+    .get()!;
+  const snapshot = context.deps.db
+    .select()
+    .from(schema.overrideSnapshots)
+    .where(eq(schema.overrideSnapshots.id, 'offered-snapshot'))
+    .get()!;
+  context.deps.db
+    .update(schema.overrideSnapshots)
+    .set({ headRev: 1 })
+    .where(eq(schema.overrideSnapshots.id, snapshot.id))
+    .run();
+  context.deps.db
+    .insert(schema.overrideSnapshots)
+    .values({ ...snapshot, id: 'offered-snapshot-2' })
+    .run();
+  context.deps.db
+    .insert(schema.releases)
+    .values({
+      ...firstRelease,
+      id: 'offered-release-2',
+      seq: 2,
+      version: '1.1.0',
+      snapshotId: 'offered-snapshot-2',
+      gitTag: 'fork/offered-2',
+      predecessorReleaseId: 'offered-release',
+      changelogJson: JSON.stringify({
+        summary: 'Second',
+        items: [{ kind: 'add', txId: transactions[1]!.id, text: 'Change 2' }],
+      }),
+    })
+    .run();
+  context.deps.db
+    .update(schema.games)
+    .set({
+      visibility: 'private',
+      publishedReleaseId: 'offered-release-2',
+    })
+    .where(eq(schema.games.id, context.forkId))
+    .run();
+  return context;
+}
+
+it('shares only the offered revisions from a private fork across its active releases', async () => {
+  const context = await privateOfferHistoryWorld();
+  const first = (await (await context.offer({ fromRev: 1, toRev: 1, title: 'First' })).json()) as { id: string };
+  const second = (await (await context.offer({ fromRev: 2, toRev: 2, title: 'Second' })).json()) as { id: string };
+  const history = vi.spyOn(forkHistory, 'activeForkReleases');
+  const response = await context.app.request(`/api/v1/games/${ids.game}/forks`, { headers: owner });
+  expect(history).toHaveBeenCalledTimes(1);
+  history.mockRestore();
+  const body = await response.json();
+  expect(body.offers.find((offer: { id: string }) => offer.id === first.id)).toMatchObject({
+    features: [{ text: 'Gravity 4', version: '1.0.0' }],
+    estimateSummary: 'Merge changes: Gravity 4',
+  });
+  expect(body.offers.find((offer: { id: string }) => offer.id === second.id)).toMatchObject({
+    features: [{ text: 'Gravity 5', version: '1.1.0' }],
+    estimateSummary: 'Merge changes: Gravity 5',
+  });
+  expect(JSON.stringify(body.offers)).not.toContain('unoffered secret');
+  context.deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, context.forkId)).run();
+  const listed = await (await context.app.request(`/api/v1/games/${ids.game}/forks`, { headers: owner })).json();
+  expect(listed.offers.find((offer: { id: string }) => offer.id === first.id)).toMatchObject({
+    features: [],
+    estimateSummary: null,
+  });
+  expect(JSON.stringify(listed.offers)).not.toContain('unoffered secret');
+  context.deps.db.update(schema.games).set({ visibility: 'private' }).where(eq(schema.games.id, context.forkId)).run();
+  const player = await (
+    await context.app.request(`/api/v1/games/${ids.game}/forks`, {
+      headers: asUser(viewer.userId),
+    })
+  ).json();
+  expect(player.offers).toEqual([]);
+  expect(player.forks).toEqual([]);
+
+  context.deps.db.update(schema.games).set({ ownerId: viewer.userId }).where(eq(schema.games.id, context.forkId)).run();
+  const transferred = await (await context.app.request(`/api/v1/games/${ids.game}/forks`, { headers: owner })).json();
+  expect(transferred.offers.find((offer: { id: string }) => offer.id === first.id)).toMatchObject({
+    features: [],
+    estimateSummary: null,
+  });
+  context.deps.db.update(schema.games).set({ ownerId: forker.userId }).where(eq(schema.games.id, context.forkId)).run();
+  context.deps.db
+    .insert(schema.user)
+    .values({
+      id: ids.user,
+      email: 'creator@example.test',
+      name: 'Creator',
+      emailVerified: true,
+      createdAt: new Date(now),
+      updatedAt: new Date(now),
+    })
+    .run();
+  context.deps.db
+    .insert(schema.gameAccess)
+    .values({
+      gameId: context.forkId,
+      email: 'creator@example.test',
+      access: 'hide',
+      updatedBy: forker.userId,
+      updatedAt: now,
+    })
+    .run();
+  const hidden = await (await context.app.request(`/api/v1/games/${ids.game}/forks`, { headers: owner })).json();
+  expect(hidden.offers.find((offer: { id: string }) => offer.id === first.id)).toMatchObject({
+    features: [],
+    estimateSummary: null,
+  });
+});
+
+it('does not estimate a private offer from build bookkeeping or redacted labels', async () => {
+  const context = await offeredWorld();
+  context.gravity(2, 5, 'system', 'Switched to build 2');
+  context.gravity(3, 6, 'manual', 'Email sam@example.test');
+  await publishOfferedFork(context);
+  context.deps.db.update(schema.games).set({ visibility: 'private' }).where(eq(schema.games.id, context.forkId)).run();
+  const { id } = (await (await context.offer({ fromRev: 1, toRev: 3 })).json()) as { id: string };
+  const body = await (await context.app.request(`/api/v1/games/${ids.game}/forks`, { headers: owner })).json();
+  expect(body.offers.find((offer: { id: string }) => offer.id === id)).toMatchObject({
+    features: [{ text: 'Gravity 4', version: '1.0.0' }],
+    estimateSummary: null,
+  });
+  expect(JSON.stringify(body.offers)).not.toContain('sam@example.test');
+  expect(JSON.stringify(body.offers)).not.toContain('Switched to build');
 });
 
 it('requires edit authority for offer controls, even when the player or QA owns the game', async () => {

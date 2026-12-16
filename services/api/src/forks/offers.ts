@@ -1,4 +1,4 @@
-import type { MergePlan } from '@ogm/contracts';
+import type { MergePlan, Release } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import type { Actor } from '@ogm/policy';
 import { and, desc, eq } from 'drizzle-orm';
@@ -10,12 +10,17 @@ import { NameTaken, archiveBranch, createBranch, getBranch } from '../branches/s
 import { getDesignRuntime } from '../design/routes.js';
 import { stableId } from '../design/store.js';
 import { findVisibleGame, gameCreatorNames, getGameAccess, type GameRow } from '../games/games.js';
+import { sanitizeForRepo } from '../releases/changelog-policy.js';
 import type { ReleaseRuntime } from '../releases/service.js';
+import { activeForkReleases } from './fork-history.js';
 import { canPlayGame, publishedFork } from './fork-tree.js';
 import { canManageForks } from './permissions.js';
 import { ForkError } from './service.js';
 
 type OfferRow = typeof schema.forkOffers.$inferSelect;
+type Snapshot = { id: string; branchId: string; rev: number };
+type OfferFactsCache = { histories: Map<string, Release[]>; snapshots: Map<string, Map<string, Snapshot>> };
+type OfferedTransaction = { id: string; rev: number; label: string; kind: string };
 
 export type ForkOffer = {
   id: string;
@@ -35,7 +40,47 @@ function isOwner(game: GameRow, actor: Actor): boolean {
   return canManageForks(game, actor);
 }
 
-function offerFacts(deps: AppDeps, row: OfferRow, source: GameRow, actor: Actor) {
+function privateOfferNotes(
+  deps: AppDeps,
+  source: GameRow,
+  branchId: string,
+  transactions: OfferedTransaction[],
+  releases: Release[],
+  cache: OfferFactsCache,
+) {
+  let snapshots = cache.snapshots.get(source.id);
+  if (!snapshots) {
+    snapshots = new Map(
+      deps.db
+        .select({
+          id: schema.overrideSnapshots.id,
+          branchId: schema.overrideSnapshots.branchId,
+          rev: schema.overrideSnapshots.headRev,
+        })
+        .from(schema.overrideSnapshots)
+        .where(eq(schema.overrideSnapshots.gameId, source.id))
+        .all()
+        .map((snapshot) => [snapshot.id, snapshot]),
+    );
+    cache.snapshots.set(source.id, snapshots);
+  }
+  const labels = sanitizeForRepo(source, {
+    summary: 'Updates',
+    items: transactions.map((transaction) => ({ kind: 'change', txId: transaction.id, text: transaction.label })),
+  }).items;
+  return transactions.flatMap((transaction, index) => {
+    const text = labels[index]?.text;
+    const release = releases.find((candidate) => {
+      const snapshot = snapshots.get(candidate.snapshotId);
+      return snapshot?.branchId === branchId && snapshot.rev >= transaction.rev;
+    });
+    return transaction.kind === 'manual' && release && text && text !== '(edited)'
+      ? [{ txId: transaction.id, text, version: release.version }]
+      : [];
+  });
+}
+
+function offerFacts(deps: AppDeps, row: OfferRow, source: GameRow, actor: Actor, cache: OfferFactsCache) {
   const empty = { baseReleaseId: null, baseVersion: null, features: [], estimateSummary: null };
   try {
     const target = deps.db.select().from(schema.games).where(eq(schema.games.id, row.targetGameId)).get();
@@ -50,28 +95,39 @@ function offerFacts(deps: AppDeps, row: OfferRow, source: GameRow, actor: Actor)
             .get()
         : undefined;
     const result = { ...empty, baseReleaseId: base?.id ?? null, baseVersion: base?.version ?? null };
+    const publicFork =
+      source.visibility === 'listed' && source.releaseState === 'released' && source.delistedAt === null;
+    const privateOffer =
+      source.visibility === 'private' && source.delistedAt === null && source.ownerId === row.offeredBy;
     const shared =
-      source.visibility === 'listed' &&
-      source.releaseState === 'released' &&
-      source.delistedAt === null &&
-      getGameAccess(deps.db, source.id, actor.userId) !== 'hide'
+      (publicFork || privateOffer) && getGameAccess(deps.db, source.id, actor.userId) !== 'hide'
         ? publishedFork(deps, source)
         : undefined;
     if (!shared) return result;
     const transactions = deps.sqlite
-      .prepare<[string, string, number, number], { id: string }>(
-        'SELECT id FROM design_transactions WHERE game_id = ? AND branch_id = ? AND rev BETWEEN ? AND ? ORDER BY rev',
+      .prepare<[string, string, number, number], OfferedTransaction>(
+        'SELECT id, rev, label, kind FROM design_transactions WHERE game_id = ? AND branch_id = ? AND rev BETWEEN ? AND ? ORDER BY rev',
       )
       .all(source.id, row.sourceBranchId, row.fromRev, row.toRev);
     const ids = new Set(transactions.map((transaction) => transaction.id));
-    const notes = shared.changelog.items.filter((note) => note.txId && ids.has(note.txId));
+    let releases = [shared];
+    if (privateOffer) {
+      const key = `${source.id}:${shared.id}`;
+      releases = cache.histories.get(key) ?? activeForkReleases(deps, source.id, shared) ?? [shared];
+      cache.histories.set(key, releases);
+    }
+    const notes = privateOffer
+      ? privateOfferNotes(deps, source, row.sourceBranchId, transactions, releases, cache)
+      : shared.changelog.items
+          .filter((note) => note.txId && ids.has(note.txId))
+          .map((note) => ({ ...note, version: shared.version }));
     const covered = new Set(
       notes.filter((note) => note.txId && note.text !== '(edited)' && note.text.trim()).map((note) => note.txId),
     );
     const summary = `Merge changes: ${notes.map((note) => note.text).join('. ')}`;
     return {
       ...result,
-      features: notes.map((note) => ({ text: note.text, version: shared.version })),
+      features: notes.map((note) => ({ text: note.text, version: note.version })),
       estimateSummary:
         transactions.length === row.toRev - row.fromRev + 1 &&
         transactions.every((transaction) => covered.has(transaction.id)) &&
@@ -86,6 +142,7 @@ function offerFacts(deps: AppDeps, row: OfferRow, source: GameRow, actor: Actor)
 }
 
 function offerViews(deps: AppDeps, rows: OfferRow[], actor: Actor): ForkOffer[] {
+  const cache: OfferFactsCache = { histories: new Map(), snapshots: new Map() };
   const sources = rows.map((row) =>
     deps.db.select().from(schema.games).where(eq(schema.games.id, row.sourceGameId)).get()!,
   );
@@ -98,7 +155,7 @@ function offerViews(deps: AppDeps, rows: OfferRow[], actor: Actor): ForkOffer[] 
       from: { id: source.id, title: source.title },
       creatorName: names.get(row.sourceGameId) ?? 'Player',
       status: row.status,
-      ...offerFacts(deps, row, source, actor),
+      ...offerFacts(deps, row, source, actor, cache),
     };
   });
 }

@@ -16,6 +16,7 @@ import {
   forkNodes,
   normalizeForks,
   playerForks,
+  publisherForks,
   type ForkOffer,
   type Forks,
 } from './forks-types';
@@ -92,7 +93,7 @@ export function ForksTool({ gameId, onNavigate, onBack }: { gameId: string; onNa
       ? playerForks(response)
       : player
         ? authorizedPlayerForks(response)
-        : response
+        : publisherForks(response)
     : undefined;
   const versions = useQuery({
     queryKey: ['game', gameId, 'offerable-versions', userId, sessionId, accessScope],

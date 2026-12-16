@@ -124,6 +124,36 @@ it('hides merge controls from a player and preserves play', async () => {
   expect(screen.queryByText('Estimated merge cost')).toBeNull();
 });
 
+it('labels an incomplete multi-release history as known changes', async () => {
+  setup({
+    ...data,
+    canManageForks: false,
+    offers: [],
+    forks: [
+      {
+        ...data.forks[0]!,
+        features: [{ text: 'Night music', version: '1.1.0' }],
+        featuresComplete: false,
+        featuresScope: 'latest',
+        publisherView: {
+          versionsAhead: 2,
+          featuresComplete: false,
+          featuresScope: 'history',
+          features: [
+            { text: 'Lantern pickups', version: '1.0.0' },
+            { text: 'Night music', version: '1.1.0' },
+          ],
+        },
+        status: 'open',
+      },
+    ],
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Night Mode/ }));
+  expect(screen.getByRole('heading', { name: 'Known release changes' })).toBeVisible();
+  expect(screen.getByRole('button', { name: /Lantern pickups/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /Night music/ })).toBeVisible();
+});
+
 it('removes the owner-only offered status in the player preview', () => {
   const preview = playerForks({
     ...data,
