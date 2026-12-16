@@ -44,13 +44,19 @@ const hello = (build: 'draft' | 'test' | 'published' = 'draft') =>
   });
 
 async function start(
-  options: { helloBuild?: 'draft' | 'test' | 'published'; migrate?: boolean; manualSaveSlots?: boolean } = {},
+  options: {
+    helloBuild?: 'draft' | 'test' | 'published';
+    migrate?: boolean;
+    manualSaveSlots?: boolean;
+    startupHold?: true;
+  } = {},
 ) {
   const fixture = createCounterGame(options);
   if (options.manualSaveSlots) fixture.module.manifest = { ...fixture.module.manifest, manualSaveSlots: true };
   const pending = boot(fixture.module, { hostOrigin: 'https://app.test', headless: true });
   await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
-  bridge.onMessage!(hello(options.helloBuild));
+  const greeting = hello(options.helloBuild);
+  bridge.onMessage!({ ...greeting, payload: { ...greeting.payload, startupHold: options.startupHold } });
   return { ...fixture, runtime: await pending };
 }
 
@@ -71,6 +77,58 @@ beforeEach(() => {
   bridge.hostOrigin = undefined;
   bridge.onMessage = undefined;
 });
+
+it.each(['sync', 'async'])(
+  'signals %s startup restoration once with the applied save before resuming',
+  async (mode) => {
+    const { runtime } = await start({ startupHold: true });
+    const save = { saveSchemaVersion: 1, data: { counter: 42, entities: {}, players: [] } };
+    const request = message('save.restore', { saveSchemaVersion: 0, data: { counter: 42 } });
+    const onStartupRestored = vi.fn(() => ({
+      save: runtime.instance.serialize(),
+      paused: runtime.clock.paused,
+      acknowledged: bridge.send.mock.calls.some(([envelope]) => envelope.replyTo === request.id),
+    }));
+    runtime.instance.onStartupRestored = onStartupRestored;
+    let releaseHydration!: () => void;
+    if (mode === 'async') {
+      runtime.instance.restoreAsync = async (snapshot) => {
+        await new Promise<void>((resolve) => {
+          releaseHydration = resolve;
+        });
+        runtime.instance.restore(snapshot);
+      };
+    }
+    try {
+      const invalid = message('save.restore', { saveSchemaVersion: 2, data: {} });
+      bridge.onMessage!(invalid);
+      expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'error', replyTo: invalid.id }));
+      expect(onStartupRestored).not.toHaveBeenCalled();
+
+      bridge.onMessage!(request);
+      if (mode === 'async') {
+        await vi.waitFor(() => expect(releaseHydration).toBeTypeOf('function'));
+        expect(onStartupRestored).not.toHaveBeenCalled();
+        releaseHydration();
+      }
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.restored', replyTo: request.id })),
+      );
+      expect(onStartupRestored).toHaveBeenCalledExactlyOnceWith(save);
+      expect(onStartupRestored).toHaveReturnedWith({ save, paused: true, acknowledged: false });
+
+      delete runtime.instance.restoreAsync;
+      const manualSave = { ...save, data: { ...save.data, counter: 43 } };
+      const manual = message('save.restore', manualSave);
+      bridge.onMessage!(manual);
+      expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.restored', replyTo: manual.id }));
+      expect(runtime.instance.serialize()).toEqual(manualSave);
+      expect(onStartupRestored).toHaveBeenCalledOnce();
+    } finally {
+      runtime.dispose();
+    }
+  },
+);
 
 describe('native save coordination', () => {
   it('waits for native async capture and hydration before acknowledging either request', async () => {

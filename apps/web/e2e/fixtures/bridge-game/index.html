@@ -60,6 +60,8 @@
           send('design.applied', { rev: message.payload.rev, result: 'live' }, message.id);
         } else if (message.t === 'mode.set') {
           fixture.mode = message.payload.mode;
+        } else if (message.t === 'save.capture') {
+          send('save.captured', { save: { saveSchemaVersion: 1, data: { scene: 'cave' } } }, message.id);
         } else if (message.t === 'editor.pick') {
           send(
             'editor.picked',
