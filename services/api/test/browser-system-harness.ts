@@ -250,20 +250,10 @@ export async function startBrowserSystem(
           }[]
         ).map(({ label, commands_json }) => ({ label, commands: JSON.parse(commands_json) as unknown })),
       publishListed() {
-        const game = deps!.sqlite.prepare('SELECT owner_id FROM games LIMIT 1').get() as
-          { owner_id: string } | undefined;
+        const game = deps!.sqlite
+          .prepare("UPDATE games SET visibility = 'listed', repo_url = coalesce(repo_url, ?) RETURNING owner_id")
+          .get(directApi ? 'https://example.test/example/game' : null) as { owner_id: string } | undefined;
         if (!game) throw new Error('seed a game before publishing');
-        deps!.db
-          .update(schema.games)
-          .set({
-            visibility: 'listed',
-            ...(directApi && {
-              githubOwner: 'example',
-              githubRepo: 'game',
-              repoUrl: 'https://example.test/example/game',
-            }),
-          })
-          .run();
         publishBuild(game.owner_id);
       },
       makePlayer() {
