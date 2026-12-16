@@ -237,8 +237,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     'sandbox',
     isOpaque ? 'allow-scripts allow-pointer-lock' : 'allow-scripts allow-same-origin allow-pointer-lock',
   );
-  /* Opaque previews and srcdoc frames match no specific origin in the permissions policy. WebKit requires
-   * the wildcard for getGamepads() in these frames. A game-owned fullscreen element would cover the host controls. */
+  /* WebKit needs a getGamepads wildcard for opaque frames; game fullscreen would cover the host controls. */
   const isolationPermission = options.wasmThreads ? '; cross-origin-isolated *' : '';
   iframe.setAttribute('allow', `autoplay *; fullscreen 'none'; gamepad *${isolationPermission}`);
   iframe.setAttribute('referrerpolicy', 'origin');
@@ -643,6 +642,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     setSettings: (value) => {
       haptics.setSettings(value);
       overlay.setTouchSide(value.touchSide ?? 'right');
+      overlay.setOnScreenControls(value.onScreenControls ?? 'auto');
       settings.set(value);
     },
     releaseAudio: () => audioOutput?.release(),

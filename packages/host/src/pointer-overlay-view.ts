@@ -247,7 +247,9 @@ export function paintPointerView(
     });
   view.trail.hidden = pcActive || !pointing || dragging;
   if (pointing) Object.assign(view.trail.style, { left: `${x(pointing.x) - 24}px`, top: `${y(pointing.y) - 96}px` });
-  view.buttons.hidden = pcActive || source === 'gamepad' || (!coarse && source !== 'touch');
+  view.buttons.hidden =
+    view.root.dataset.controls === 'hide' ||
+    (view.root.dataset.controls !== 'show' && (pcActive || source === 'gamepad' || (!coarse && source !== 'touch')));
   view.legend.hidden = source !== 'gamepad' || !hint;
   view.pcLegend.hidden = !pcActive || !pcHint;
 }

@@ -47,6 +47,24 @@ it('closes owner tools on downgrade but lets an attested player reopen Forks', (
   expect(screen.getByRole('button', { name: /^Forks/ })).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Access/ })).toBeNull();
   view.rerender(detail(false, false));
-  expect(screen.queryByRole('button', { name: 'Castle settings' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Castle settings' })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('button', { name: /^Forks/ })).toBeNull();
+});
+
+it('lets a player open the existing handheld picker from the game cog', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <GameDetail game={game} onPlay={vi.fn()} onClose={vi.fn()} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Castle settings' }));
+  fireEvent.click(screen.getByRole('button', { name: /Download/ }));
+  expect(screen.getByRole('heading', { name: 'Play on a handheld' })).toBeVisible();
+  expect(screen.getByRole('button', { name: /Steam Deck/ })).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.queryByRole('heading', { name: 'Play on a handheld' })).toBeNull();
+  expect(screen.getByRole('button', { name: /Download/ })).toHaveFocus();
 });

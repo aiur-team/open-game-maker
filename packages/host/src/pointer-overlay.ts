@@ -103,6 +103,13 @@ export class PointerOverlay {
     this.root.dataset.side = side;
   }
 
+  setOnScreenControls(mode: 'auto' | 'show' | 'hide'): void {
+    if (this.root.dataset.controls === mode) return;
+    if (mode === 'hide' && (this.cursor.state.source === 'touch' || this.dragButtonSource)) this.cancel();
+    this.root.dataset.controls = mode;
+    this.paint();
+  }
+
   setEnabled(enabled: boolean): void {
     const starting = enabled && !this.enabled;
     if (!enabled) this.cancel();

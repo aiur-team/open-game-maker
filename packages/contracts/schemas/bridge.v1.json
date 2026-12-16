@@ -2085,6 +2085,14 @@
                     "right"
                   ]
                 },
+                "onScreenControls": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "show",
+                    "hide"
+                  ]
+                },
                 "gameOptions": {
                   "type": "object",
                   "propertyNames": {
