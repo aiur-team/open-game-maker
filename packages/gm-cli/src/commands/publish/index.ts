@@ -196,22 +196,25 @@ export async function request(url: string, init: RequestInit): Promise<{ status:
     }
   }
 }
-
 export const command: GmCommand = {
   name: 'publish',
   summary: "build a registered game at its repository's main (or a commit) and publish it",
-  usage: '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run]',
+  usage: '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check]',
   example: 'publish blobs --sha 4a3e51ee',
   flags: {
-    sha: { type: 'string', help: "commit or ref to build (default the game repository's remote main)" },
-    checkout: { type: 'string', help: "repository checkout to build from (default the game daemon's checkout)" },
+    sha: { type: 'string', help: 'commit or ref (default remote main, or HEAD with --check)' },
+    checkout: { type: 'string', help: "checkout path (default the daemon's, or cwd's repository with --check)" },
     api: { type: 'string', help: 'API base URL (default http://127.0.0.1:$OGM_API_PORT from api.env)' },
     keep: { type: 'boolean', default: false, help: 'keep the scratch worktree and the archive' },
     'dry-run': { type: 'boolean', default: false, help: 'show registered game facts without building or publishing' },
+    check: { type: 'boolean', default: false, help: 'check the committed game tree offline without publishing' },
+    'repo-visibility': { type: 'string', help: 'verified GitHub repository visibility for --check' },
   },
   async run(ctx, args, flags) {
     if (args.length > 1) throw new UsageError('gm publish takes at most one game slug', 'gm help publish');
     const slug = args[0] ?? slugFromCwd(ctx.cwd);
+    if (flags.check) return (await import('../../publish-check.js')).checkPublish(ctx, slug, flags);
+    if (flags['repo-visibility']) throw new UsageError('use --repo-visibility with --check', 'gm help publish');
     const home = ctx.home ?? homedir();
     const env = hostEnv(ctx, home);
     for (const name of ['OGM_PUBLISH_BUILD_TIMEOUT_MS', 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS'] as const)
@@ -230,7 +233,6 @@ export const command: GmCommand = {
     const say = (line: string) => {
       if (!ctx.json) ctx.out(line);
     };
-
     const facts = await readFacts(api, token, slug, request);
     const standalone = facts.repoPath === ROOT_GAME_PATH;
     if (flags['dry-run'] === true) {
@@ -241,7 +243,6 @@ export const command: GmCommand = {
     const checkout = typeof flags.checkout === 'string' ? flags.checkout : facts.checkout;
     if (!checkout) throw new UsageError('no checkout', 'pass --checkout <path> or register the game with a daemon');
     if (!existsSync(checkout)) throw new UsageError(`checkout not found: ${checkout}`, 'pass --checkout <path>');
-
     // The build never sees the token; a fetch that wants credentials fails instead of prompting.
     const childEnv: Record<string, string | undefined> = { ...ctx.env, GIT_TERMINAL_PROMPT: '0' };
     delete childEnv.OGM_INTERNAL_TOKEN;
@@ -354,7 +355,6 @@ export const command: GmCommand = {
       const commit = result.out.trim();
       return result.ok && /^[0-9a-f]{40}$/.test(commit) ? commit : null;
     };
-
     // The default is the remote's main as it is now: a stale instance checkout once built a broken old commit.
     const previousOriginMainSha = revParse('refs/remotes/origin/main');
     let commit: string | null;
