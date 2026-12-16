@@ -1,15 +1,6 @@
 import { apiUrl } from '../../lib/api/origin';
 import { Outbox, SaveClient } from '@gm/sdk/saves';
-import {
-  isSaveBytes,
-  sameImportedSaveCompatibility,
-  savesPath,
-  unpackImportedSave,
-  type GameManifest,
-  type SaveData,
-  type SaveListQuery,
-  type SaveSlot,
-} from '@ogm/contracts/browser';
+import { isSaveBytes, savesPath, type SaveData, type SaveListQuery, type SaveSlot } from '@ogm/contracts/browser';
 
 import {
   getOptionalSaves,
@@ -23,26 +14,19 @@ import {
 import type { SaveSlotId } from '../../features/editor/hud/saves';
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
+import {
+  assertImportedSaveCompatible,
+  assertRecoverableSave,
+  boundedRead,
+  IMPORTED_SAVE_READ_TIMEOUT_MS,
+  listImportedSaveSlots,
+  readImportedCloudRevision,
+  type SaveManifest,
+} from './save-read';
+import { PlayerSaveRecovery, type SaveRecoveryApi } from './save-recovery';
 
-export async function assertImportedSaveCompatible(
-  save: SaveData<unknown>,
-  manifest: Pick<GameManifest, 'importedSave' | 'importedSaveMigratesFrom' | 'migratesFrom'>,
-  allowMigration = true,
-): Promise<void> {
-  if (!isSaveBytes(save.data)) return;
-  const bundle = await unpackImportedSave(save.data);
-  const current = manifest.importedSave && sameImportedSaveCompatibility(bundle.compatibility, manifest.importedSave);
-  const predecessor =
-    allowMigration &&
-    save.saveSchemaVersion === manifest.migratesFrom &&
-    manifest.importedSaveMigratesFrom?.some((expected) =>
-      sameImportedSaveCompatibility(bundle.compatibility, expected),
-    );
-  if (bundle.saveSchemaVersion !== save.saveSchemaVersion || (!current && !predecessor))
-    throw new Error('imported save incompatible');
-}
+export { assertImportedSaveCompatible, assertRecoverableSave } from './save-read';
 
-type SaveManifest = Pick<GameManifest, 'importedSave' | 'importedSaveMigratesFrom' | 'migratesFrom' | 'saveSchema'>;
 type SaveOrder = { stream: string; sequence: number };
 export type SaveWriteOrdering = Pick<
   PlayerSaves,
@@ -54,24 +38,6 @@ function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
   return order && typeof order.stream === 'string' && Number.isSafeInteger(order.sequence) && order.sequence > 0
     ? order
     : undefined;
-}
-
-async function boundedRead<T>(work: (signal: AbortSignal) => Promise<T>, timeoutMs = 5_000): Promise<T> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      work(controller.signal),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          controller.abort();
-          reject(new Error('save request timed out'));
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
 }
 
 /** The player's account-bound outbox. Each upload reacquires the ordinary play lease before replay. */
@@ -95,8 +61,40 @@ export class PlayerSaves {
   private releaseId?: string;
   private readonly cloudHeads = new Map<SaveSlotId, number>();
   private readonly prepared = new Map<SaveSlotId, { save: SaveData<unknown>; revision?: number; local: boolean }>();
+  private readonly recoveryState: PlayerSaveRecovery;
 
-  constructor(private readonly scope: { userId: string; gameId: string; branch: string; buildId: string }) {}
+  constructor(private readonly scope: { userId: string; gameId: string; branch: string; buildId: string }) {
+    this.recoveryState = new PlayerSaveRecovery({
+      scope,
+      client: () => {
+        this.requireRecoveryManifest();
+        return this.client();
+      },
+      query: () => {
+        const manifest = this.requireRecoveryManifest();
+        return { schema: manifest.saveSchema, migratesFrom: manifest.migratesFrom };
+      },
+      verify: (save, allowMigration) => assertRecoverableSave(save, this.requireRecoveryManifest(), allowMigration),
+      listCloud: (query, recovery) => {
+        this.requireRecoveryManifest();
+        return recovery ? listImportedSaveSlots(this.scope, query) : this.cloudList(query);
+      },
+      readCloud: (revision) => readImportedCloudRevision(this.scope, this.requireRecoveryManifest(), revision),
+    });
+  }
+
+  get recovery(): SaveRecoveryApi | undefined {
+    return this.manifest?.importedSave === undefined ? undefined : this.recoveryState;
+  }
+
+  resetRecoverySession(): void {
+    this.recoveryState.resetSession();
+  }
+
+  private requireRecoveryManifest(): SaveManifest {
+    if (this.closed || this.suspended || !this.manifest?.importedSave) throw new Error('save recovery unavailable');
+    return this.manifest;
+  }
 
   private client(): Promise<SaveClient<unknown>> {
     this.clientPromise ??= Outbox.open('ogm-saves-v2').then((outbox) => {
@@ -267,10 +265,10 @@ export class PlayerSaves {
               this.scope.branch,
               signal,
               requestedRevision,
-              this.manifest?.importedSave ? 30_000 : undefined,
+              this.manifest?.importedSave ? IMPORTED_SAVE_READ_TIMEOUT_MS : undefined,
             ),
           // Imported save bodies can be much larger than JSON saves and slot metadata.
-          this.manifest?.importedSave ? 30_000 : undefined,
+          this.manifest?.importedSave ? IMPORTED_SAVE_READ_TIMEOUT_MS : undefined,
         );
         save = result.save;
         revision = result.revision;
@@ -314,9 +312,14 @@ export class PlayerSaves {
     }
     this.pendingWrites += 1;
     try {
-      const reason = saveReason(save);
       const persisted = { ...save };
       Reflect.deleteProperty(persisted, '_ogmOrder');
+      const localCheckpoint = slotId === 'auto' ? this.recoveryState.checkpoint(persisted) : undefined;
+      if (localCheckpoint) {
+        await localCheckpoint;
+        return { state: 'saved_local' };
+      }
+      const reason = saveReason(save);
       const result = await (
         await this.client()
       ).put(

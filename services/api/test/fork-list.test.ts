@@ -215,9 +215,9 @@ it("shows a maker's offer on the original's Forks, and taking it plans it into a
   };
   expect(plan).toMatchObject({
     sourceGameId: context.forkId,
-    status: 'planned',
-    auto: [{ op: 'replace', path: ['globals', 'world.gravity'], value: 4 }],
-    conflicts: [],
+    status: 'resolving',
+    auto: [],
+    conflicts: [{ path: '/globals/world.gravity', ours: { after: 4 }, theirs: { after: 9.8 } }],
   });
   const version = resolveBranch(context.deps.sqlite, ids.game, plan.targetBranchId);
   expect(version).toMatchObject({ name: 'Lighter gravity', status: 'active' });
@@ -226,6 +226,12 @@ it("shows a maker's offer on the original's Forks, and taking it plans it into a
   // The merge screen's routes read the plan and preview it against the new version, never main.
   const path = `/api/v1/games/${ids.game}/branches/${version.id}/merges/${plan.id}`;
   expect((await context.app.request(path, { headers: owner })).status).toBe(200);
+  const resolved = await context.app.request(`${path}/resolve-all`, {
+    method: 'POST',
+    headers: { ...owner, ...json },
+    body: JSON.stringify({ resolution: 'ours' }),
+  });
+  expect(resolved.status).toBe(200);
   const previewed = await context.app.request(`${path}/preview`, { method: 'POST', headers: owner });
   expect(previewed.status).toBe(200);
   expect(await previewed.json()).toMatchObject({ doc: { globals: { 'world.gravity': 4 } } });
