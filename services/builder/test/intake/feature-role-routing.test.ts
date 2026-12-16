@@ -30,6 +30,11 @@ function phaseBudgetFixture() {
   return { sizedPack, config, bytesFor };
 }
 
+it('keeps progression, concept and vfx roles when their skills fit together', () => {
+  const roles = ['role:progression', 'role:concept', 'role:vfx'];
+  expect(route('Build the feature', [], roles)).toEqual(roles);
+});
+
 describe('feature role routing', () => {
   it('selects roles for the title and acceptance criteria together', () => {
     expect(route('Adjust attack timing', ['Add a pause menu'], [])).toEqual(['role:ui', 'role:combat']);
