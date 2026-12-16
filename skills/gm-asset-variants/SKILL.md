@@ -86,8 +86,8 @@ specific blocker. Keep the gap open until all three have evidence.
 
 Put the three candidates beside the same untouched originals on one private review card. Show their footprint and
 joins at game scale, with the method, provenance, cost and verdict for each. Record why the recommended arm fits the
-pack and which game constraints still need checking. Register a chosen derivative only after it passes the style and
-game checks and its rights permit registration.
+pack and which game constraints still need checking. After the style check and rights review, register the chosen
+derivative before referencing it in the game. Then run the game's normal checks.
 
 ## Generation (every Sprite Forge tool follows this)
 
