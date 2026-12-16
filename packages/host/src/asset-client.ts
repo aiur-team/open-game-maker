@@ -47,7 +47,6 @@ const HEADER_NAMES = [
   'x-ogm-asset-content-type',
   'x-ogm-transformed-integrity',
 ] as const;
-
 // Only metadata delivered by the authenticated parent port is associated with a response body.
 const transformedIntegrity = new WeakMap<ArrayBuffer, string>();
 const setTransformedIntegrity = Function.prototype.call.bind(WeakMap.prototype.set) as (
@@ -61,7 +60,9 @@ const getTransformedIntegrity = Function.prototype.call.bind(WeakMap.prototype.g
 ) => string | undefined;
 export const transformedIntegrityFor = (bytes: ArrayBuffer): string | undefined =>
   getTransformedIntegrity(transformedIntegrity, bytes);
-
+/** Private adapters must verify the delivered bytes, not a server-supplied transformation claim. */
+export const requireExactIntegrity = (bytes: ArrayBuffer): void =>
+  setTransformedIntegrity(transformedIntegrity, bytes, 'identity');
 export class AssetResponseError extends Error {
   constructor(
     readonly status: number,
@@ -70,7 +71,6 @@ export class AssetResponseError extends Error {
     super('Asset unavailable');
   }
 }
-
 /** Read bytes over the port given to one opaque game frame. */
 export function createAssetClient(port: MessagePort): {
   read(path: string, maximumBytes?: number, signal?: AbortSignal): Promise<ArrayBuffer>;

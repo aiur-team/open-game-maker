@@ -124,6 +124,14 @@
       "types": "./dist/shim-core/stage.d.ts",
       "import": "./dist/shim-core/stage.js"
     },
+    "./shim-emscripten": {
+      "types": "./dist/shim-emscripten/index.d.ts",
+      "import": "./dist/shim-emscripten/index.js"
+    },
+    "./shim-emscripten/stage": {
+      "types": "./dist/shim-emscripten/stage.d.ts",
+      "import": "./dist/shim-emscripten/stage.js"
+    },
     "./shim-freeciv": {
       "types": "./dist/shim-freeciv/index.d.ts",
       "import": "./dist/shim-freeciv/index.js"

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?\\/(?!\\.{1,2}$)[a-z0-9._-]{1,100}$"
+        },
+        "ticket": {
+          "type": "string",
+          "pattern": "^[1-9]\\d{0,18}$"
+        },
+        "command_id": {
+          "type": "string",
+          "pattern": "^dec_[a-f0-9]{16}$"
+        },
+        "source": {
+          "type": "string",
+          "const": "game"
+        },
+        "daemon": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "game_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^g_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            {
+              "type": "string",
+              "pattern": "^g_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+            }
+          ]
+        },
+        "action": {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "type": "string",
+              "pattern": "^j_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "local_alias": {
+              "description": "Verify that the alias belongs to this Command and job before using it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^cp_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^m_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^m_[0-9a-f]{32}$"
+                }
+              ]
+            }
+          },
+          "required": [
+            "job_id"
+          ],
+          "additionalProperties": false,
+          "description": "When local_alias is absent, route the action with the canonical command_id."
+        }
+      },
+      "required": [
+        "repo",
+        "ticket",
+        "command_id",
+        "source",
+        "daemon",
+        "game_id"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?\\/(?!\\.{1,2}$)[a-z0-9._-]{1,100}$"
+        },
+        "ticket": {
+          "type": "string",
+          "pattern": "^[1-9]\\d{0,18}$"
+        },
+        "command_id": {
+          "type": "string",
+          "pattern": "^dec_[a-f0-9]{16}$"
+        },
+        "source": {
+          "type": "string",
+          "const": "core"
+        },
+        "daemon": {
+          "type": "string",
+          "enum": [
+            "core",
+            "pc"
+          ]
+        }
+      },
+      "required": [
+        "repo",
+        "ticket",
+        "command_id",
+        "source",
+        "daemon"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "description": "Verify the live Command and its repository, ticket, daemon and game binding. Deduplicate by source, daemon, repo, ticket and command_id, including game_id for game Tasks. Action is routing metadata, not identity.",
+  "$id": "https://open-game-maker-2000.local/schemas/tasks.identity.v1.json"
+}

@@ -102,7 +102,17 @@ printf '{"failures":[],"actualRole":"%s","sessionUserHash":"%s","emulatedDeviceS
 GM
 chmod +x "$scratch/gm"
 mkdir -p "$scratch/env"
+cat > "$scratch/identity" <<'SH'
+#!/usr/bin/env bash
+printf '%040x %040d %040d\n' "$PPID" 1 2
+SH
+cat > "$scratch/repair" <<'SH'
+#!/usr/bin/env bash
+exit 0
+SH
+chmod +x "$scratch/identity" "$scratch/repair"
 export OGM_QA_GM=$scratch/gm CALLS=$scratch/calls OGM_ENV_DIR=$scratch/env OGM_QA_ROOT=$scratch/qa
+export OGM_QA_HEALTH_IDENTITY_CMD=$scratch/identity OGM_QA_GAME_REPAIR=$scratch/repair
 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --attention "$scratch/attention" > "$scratch/out"
 assert_eq 12 "$(wc -l < "$scratch/calls")" 'every account type and browser is checked, including games with no slug'
 assert_grep 'blobs player/iphone: ok (emulated DPR: 1; session role: player)' "$scratch/out"
@@ -165,7 +175,7 @@ set +e
 STARVED=1 FAIL=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
 set -e
-assert_eq 1 "$rc" 'a game failure remains a P0 alongside host starvation'
+assert_eq 75 "$rc" 'host starvation remains retryable alongside a game failure'
 assert_grep 'P0 game health failed: blobs player/iphone: bridge error' "$scratch/out"
 : > "$scratch/attention"
 assert_grep 'qa health-check g1 b1' "$scratch/calls"
@@ -215,12 +225,12 @@ set +e
 NO_INVITE=1 EXTRA_FAILURE=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
 set -e
-assert_eq 1 "$rc" 'an access denial must not hide other failures'
+assert_eq 2 "$rc" 'an access denial alongside an HTTP outage remains incomplete'
 set +e
 NO_INVITE=1 CROSS_ORIGIN=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
 set -e
-assert_eq 1 "$rc" 'a denial on another origin must not be hidden'
+assert_eq 2 "$rc" 'a denial on another origin remains incomplete'
 set +e
 TIMEOUT=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
@@ -247,7 +257,7 @@ set +e
 TIMEOUT=1 FAIL=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
 set -e
-assert_eq 1 "$rc" 'game failure remains a P0 alongside a timeout'
+assert_eq 2 "$rc" 'a timeout remains retryable alongside a game failure'
 assert_grep 'health check exceeded its browser deadline; bridge error' "$scratch/out"
 set +e
 SAME_ACCOUNT=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"

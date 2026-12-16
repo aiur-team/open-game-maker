@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 
-import { gameFolder } from '@ogm/contracts';
+import { boundaryProfileTerms, gameFolder } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { asc, eq, isNotNull } from 'drizzle-orm';
+import { asc, eq, isNotNull, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
@@ -14,12 +14,6 @@ export const prefix = '/internal';
 function requireCommitService(c: Context<ApiBindings>): void {
   const principal = requirePrincipal(c, ['service']);
   if (principal.service !== 'commit') throw new HttpError(403, 'forbidden');
-}
-
-function personalName(name: string, email: string): string | undefined {
-  const trimmed = name.trim();
-  if (trimmed.toLocaleLowerCase() === email.toLocaleLowerCase()) return undefined;
-  return /\s/u.test(trimmed) ? trimmed : undefined;
 }
 
 const repositoryColumns = {
@@ -101,22 +95,21 @@ const routes = new Hono<ApiBindings>()
       .get();
     if (game === undefined) throw new HttpError(404, 'game_not_found');
 
-    // With no families (core#2272) any account may touch any game's history, so every account's name and email is
-    // scrubbed from every game's commits.
+    // With no families (core#2272) any account may touch any game's history. Read QA provenance with the profile.
+    const normalizedEmail = sql`lower(trim(${schema.user.email}))`;
     const profiles = deps.db
-      .select({ name: schema.user.name, email: schema.user.email })
+      .select({
+        name: schema.user.name,
+        email: schema.user.email,
+        addedBy: schema.allowedUsers.addedBy,
+        qaEmail: schema.qaUsers.email,
+      })
       .from(schema.user)
+      .leftJoin(schema.allowedUsers, eq(schema.allowedUsers.email, normalizedEmail))
+      .leftJoin(schema.qaUsers, eq(schema.qaUsers.email, normalizedEmail))
       .orderBy(asc(schema.user.name))
       .all();
-    const terms = [
-      ...new Set(
-        profiles.flatMap(({ name, email }) => {
-          const profileName = personalName(name, email);
-          return profileName === undefined ? [email] : [profileName, email];
-        }),
-      ),
-    ];
-    return c.json({ terms });
+    return c.json({ terms: boundaryProfileTerms(profiles) });
   });
 
 export default routes;

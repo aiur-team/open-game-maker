@@ -21,7 +21,7 @@ const server = createServer((req, res) => {
       return;
     }
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ cookie: { name: 'session', value: 'PRIVATE_COOKIE' }, expiresAt: '2099-01-01T00:00:00Z' }));
+    res.end(JSON.stringify({ email: JSON.parse(text).email, cookie: { name: 'session', value: 'PRIVATE_COOKIE' }, expiresAt: '2099-01-01T00:00:00Z' }));
   });
 });
 server.listen(0, '127.0.0.1', () => writeFileSync(`${root}/port`, String(server.address().port)));
@@ -39,6 +39,7 @@ for file in "$scratch/env/qa-health-owner.env" "$scratch/env/qa-health-player.en
   assert_eq 600 "$(stat -c %a "$file")" 'session file mode'
   assert_grep 'OGM_QA_SESSION_COOKIE=PRIVATE_COOKIE' "$file"
 done
+assert_grep 'OGM_QA_SESSION_EMAIL=qa-health-player@example.test' "$scratch/env/qa-health-player.env"
 if grep -q 'PRIVATE_' "$scratch/out"; then fail 'secrets reached stdout'; fi
 expires_in() {
   sed -i "s/^OGM_QA_SESSION_EXPIRES=.*/OGM_QA_SESSION_EXPIRES=$(date -u -d "+$1 hours" +%Y-%m-%dT%H:%M:%SZ)/" "$scratch/env/qa-health-$2.env"

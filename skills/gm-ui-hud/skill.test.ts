@@ -33,6 +33,7 @@ const sdkExports = {
     gameOptions: 1,
     keyboardBindings: 1,
     touchSide: 1,
+    onScreenControls: 1,
   } satisfies Record<keyof PlayerSettings, 1>,
   MultiplayerHooks: { spawn: 1, despawn: 1, snapshot: 1, applySnapshot: 1, hud: 1 } satisfies Record<
     keyof MultiplayerHooks,
@@ -67,6 +68,7 @@ const sdkExports = {
     onSaveWritten: 1,
     restore: 1,
     restoreAsync: 1,
+    onStartupRestored: 1,
     migrate: 1,
     migrateAsync: 1,
     pick: 1,

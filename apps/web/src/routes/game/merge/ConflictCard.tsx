@@ -100,7 +100,11 @@ export function ConflictCard({
               aria-label="Custom value"
               disabled={disabled}
               value={custom}
-              onBlur={saveCustom}
+              onBlur={(event) => {
+                if (event.relatedTarget instanceof Element && event.relatedTarget.closest('[data-controller-keyboard]'))
+                  return;
+                saveCustom();
+              }}
               onChange={(event) => setCustom(event.currentTarget.value)}
               onKeyDown={onCustomKeyDown}
             />

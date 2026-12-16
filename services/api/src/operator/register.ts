@@ -27,7 +27,6 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
   registrationSlug(body.repo.path, body.slug);
   const descriptionCheck = validateRegistrationDescription(body.daemon.checkoutPath, body.repo.path);
   const existing = existingOperatorRegistration(db, body);
-  // A re-registration without an owner keeps the game's owner; only a new game falls back to the instance owner.
   let ownerId = body.ownerId ?? existing?.ownerId ?? deps.config.instanceOwnerId;
   if (!ownerId) {
     const repoOwners = db
@@ -88,7 +87,7 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
     const portOwner = db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.port, daemon.port)).get();
     if (portOwner && portOwner.slug !== current.slug) throw new HttpError(409, 'daemon_port_taken');
     if (body.visibility === 'listed' && existing.visibility !== 'listed')
-      assertGameListable(db, existing, daemon.checkoutPath);
+      assertGameListable(deps, existing, daemon.checkoutPath);
     db.transaction((tx) => {
       tx.update(schema.gameDaemons)
         .set({ port: daemon.port, checkoutPath: daemon.checkoutPath, unit: daemon.unit, envFile: daemon.envFile })
@@ -116,6 +115,7 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
       repo: body.repo,
       daemon,
       ...(body.visibility === undefined ? {} : { visibility: body.visibility }),
+      instanceAudience: deps.config.instanceAudience,
       repoVisibility: body.repoVisibility,
       shareRepoDaemon: true,
     }),

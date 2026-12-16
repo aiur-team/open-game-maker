@@ -49,4 +49,5 @@ round: four shots averaging 3.5 s, "left out" list longer than the shot list). C
    (`--portrait` captures a 9:16 phone review cut to a review directory, never `public/media/`).
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Video and trailers](../gm-core/references/external-resources.md#video-and-trailers).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm trailer`; scripts: `scripts/assemble.py`, `scripts/capture.mjs`, `scripts/selfcheck.py`.

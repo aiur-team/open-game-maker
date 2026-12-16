@@ -119,17 +119,21 @@ export class RealBoundaryGate implements BoundaryGate {
         input.kind === 'release' || input.kind === 'restore_game'
           ? required(input.sha, 'sha')
           : (input.sha ?? (await mainHead(github.request, input.repository)));
-      return evaluateBoundary(
-        await buildTreeInput({
-          request: github.request,
-          repository: input.repository,
-          sha,
-          visibility: input.kind === 'set_visibility' ? 'public' : input.repository.visibility,
-          blocklist,
-          profileNames,
-          ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
-        }),
-      );
+      const tree = await buildTreeInput({
+        request: github.request,
+        repository: input.repository,
+        sha,
+        visibility: input.kind === 'set_visibility' ? 'public' : input.repository.visibility,
+        blocklist,
+        profileNames,
+        ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
+      });
+      if (input.kind !== 'release') return evaluateBoundary(tree);
+      return evaluateBoundary({
+        ...tree,
+        ...(input.privateInstance === true ? { privateInstance: true } : {}),
+        reportAllFindings: true,
+      });
     } catch (error) {
       if (error instanceof GitHubRateLimitError) throw error;
       return gateError(error);

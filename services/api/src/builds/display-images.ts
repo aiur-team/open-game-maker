@@ -85,3 +85,16 @@ export async function makeDisplayImages(
   }
   return images;
 }
+
+/** The same picture with every variant's address passed through `to`. */
+export function mapImagePaths(image: DisplayImage, to: (path: string) => string): DisplayImage {
+  return {
+    ...image,
+    sources: Object.fromEntries(
+      Object.entries(image.sources).map(([format, entries]) => [
+        format,
+        entries.map((entry) => ({ ...entry, path: to(entry.path) })),
+      ]),
+    ) as DisplayImage['sources'],
+  };
+}

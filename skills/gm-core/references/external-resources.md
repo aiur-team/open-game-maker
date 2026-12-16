@@ -8,13 +8,85 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - **Status:** **in-use** (a skill, script or game runs it) · **available** (licence fits; adopt it on a ticket) ·
   **reference-only** (study or copy the technique, don't ship the code: AGPL/GPL, source-available, or the wrong
   engine) · **punted** (Kevin or a review deferred it) · **rejected** (with why; don't re-propose without new facts).
+- **Kevin's ranking** (2026-12-15: "end in a bake off so we can prioritize, deprioritize and include feedback"):
+  **preferred** (Kevin liked it in a bake-off; reach for it first where it passed the shipping gates) · **in-bake-off**
+  (candidate for the linked trial) · **deprioritized** (Kevin disliked it; try other eligible tools first).
+  For normal work, try preferred, in-use, available, then deprioritized tools. Try in-bake-off candidates within
+  the linked trial. The current control remains the default while the trial is open.
+  Record each reviewed arm's Like as **preferred** or Dislike as **deprioritized**, with
+  `feedback: "<his words>" (<date>, card <key>)` on its catalog line. Update the matching routing row with the winner.
+  If no arm wins, keep the control first and record the feedback and result.
 - **Before adopting:** recheck licence and activity on the repo; a new dependency under 1,000 stars needs the exception
   named in the PR (AGENTS.md). No account, purchase or provider key without the Executor (spend and licence rules hold).
   `?` means the licence was not recorded.
 - **Adding one:** one line in its section: link, what it does, licence, status, date, the skill or ticket using it.
 - Asset packs (sprites, models, sounds) are not listed here: search them with `gm assets search` and `gm packs`.
 
-## Pixel art & sprites (37)
+## By skill
+
+Each area names its skills and its tools in reach-for order; the full line (licence, status, date) is in the sections
+below. Paid or credit-spending tools **need Kevin's OK**. Generated output is flagged AI-generated in its metadata, and
+pack files reach image generation only as mock references, from packs whose rights include `style-reference`.
+
+Animation repo verdicts come from [Ethan's thread](https://x.com/ethanm876/status/2132726287588548924), with truncated
+repo paths cross-checked against [the same list with full links](https://teapaw.org/Hartdrawss/status/2131758675211468849).
+The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/issues/3135) and waits for Kevin's arm selection.
+
+### UI design and app screens
+
+- **Skills:** gm-design-mock, gm-design-prototype, gm-design-implement, gm-glass, ce-design-iterator, `vendor/impeccable`, `vendor/frontend-design`.
+- **Reach for:** the approved Glass design and shared UI components. Use the approved Claude Design export where the task names one. Use impeccable or frontend-design for critique, Lucide / Tabler, Fontsource or Morphicons for parts, and CSS / Web Animations for approved motion. If Motion wins #3135, consider it for React layout, gesture and shared-element transitions.
+- **Cost and rights:** CSS and the local critique tools need no paid service. Check per-font licences. Claude Design is a hosted Executor step. Recraft needs Kevin's OK.
+
+### In-game UI and HUD skins
+
+- **Skills:** gm-ui-hud, gm-game-feel, gm-vfx, gm-input, gm-glass.
+- **Reach for:** the game's approved HUD and pack assets. Use CSS / Web Animations for DOM motion, `vendor/phaser/tweens` for engine-owned effects, and Effekseer or pixelfx for bursts. Use game-icons.net, Departure Mono or capsule-club-ui for compatible parts. In #3135, compare the native control with anime.js for DOM timelines and SVG motion, Motion for springs, and optional Two.js for vector bursts.
+- **Cost and rights:** the bake-off libraries run locally under MIT. Game-icons.net uses CC BY 3.0 or CC0 per icon, Departure Mono uses SIL OFL 1.1, and pack assets keep their source rights.
+
+### Character and item skins
+
+- **Skills:** gm-assets, gm-asset-variants, gm-image-mock, gm-pixel-art, gm-design-pixel-sprite, gm-sprite-forge, gm-3d.
+- **Reach for:** `gm assets search` to find the pack original. For locked GLB models, use `gm assets variant` to recolour or attach props and Blender for refits. For 2D palettes, follow gm-asset-variants' copy-and-recolour path, using xprite-phase or Spectral.js where they fit. Use Universal LPC for layered gear and the gm-image-mock broker for an authorised mock.
+- **Cost and rights:** local tools are free to run. The existing Codex broker covers approved mock generation. Record each LPC layer's licence and keep pack derivatives under their source rights. Only approved `style-reference` assets may enter the mock broker.
+
+### Sprites and animation
+
+- **Skills:** gm-sprite-forge, gm-sprite-animation, gm-design-pixel-sprite, gm-design-pixelart, gm-pixel-art; Sprite Forge's generate2dsprite, video2dsprite, codeart2d.
+- **Reach for:** pack sprites first. Use the Blender 8-direction render rig when starting from a 3D model, then Mesh2Motion for rigs, rembg / BiRefNet for cut-outs, or sprite-stacking for layered depth. Pick licensed clips such as Quaternius or the pack's own animations. Use Lottie Web as reference when working with existing rights-cleared Lottie JSON.
+- **Cost and rights:** the local render path requires no paid service. 100STYLE requires CC BY attribution. Mixamo is hosted and allows project use with limits on clip redistribution and ML training. Only upload meshes we own. fal spends credits, and paid Spine or Cascadeur licences need Kevin's OK.
+
+### Maps and levels
+
+- **Skills:** gm-level-design, gm-map-inspiration, gm-hd2d, gm-editor; Sprite Forge's generate2dmap.
+- **Reach for:** `gm maps search --maps` before designing. Use Tiled JSON for authored layouts, then Wave Function Collapse, simplex-noise or rot.js for procedural fill. Consider Konva for an editor canvas with draggable, transformable objects and app-defined snapping.
+- **Cost and rights:** all free and local; CC3+ is owned (layouts are inspiration, not shipped files).
+
+### Audio
+
+- **Skills:** gm-audio, gm-voiceover; the host pixabay-music skill.
+- **Reach for:** library tracks (`gm assets search`), analysed with beat_this, Essentia, CLAP and PyMusicLooper. Use ZzFX or jsfxr for SFX, Tone.js or BeepBox for code-composed music, and FluidSynth with GeneralUser GS or VSCO-2 / VCSL for MIDI renders. Use Freesound for single effects. For voices, follow gm-voiceover's local Chatterbox draft path or its authorised media-broker path for creator casting.
+- **Cost and rights:** check the licence of each sound, SoundFont and library track. Freesound licences vary per sound, so check usage rights and attribute where required. Voice references need consent or a synthetic preset. ElevenLabs is a paid API and needs Kevin's OK for new voices or uses.
+
+### Video and trailers
+
+- **Skills:** gm-video, gm-trailer, gm-asset-showcase.
+- **Reach for:** HyperFrames with ffmpeg for scripted compositions, gm-trailer's assembly scripts for gameplay cuts, and Unreal / Unity / Blender on the PC render studio for pack trailers. Use motion-skills or animate for beat timing and CCapture.js for canvas frame capture. Remotion, Motion Canvas and Manim are references for composition techniques.
+- **Cost and rights:** HyperFrames and ffmpeg render locally with rights-cleared inputs. Check the terms of the footage, music, fonts and pack assets. Remotion is source-available under eligibility-based terms. Grok video uses a paid provider and needs Kevin's OK.
+
+### 3D to 2D
+
+- **Skills:** gm-3d, gm-sprite-forge, gm-hd2d.
+- **Reach for:** a pack model through the Blender render rig (headless, `ogm-heavy.slice`), or the PC studio for Unity and Unreal; three.js for runtime 3D; glTF Transform / gltfpack to optimise; TripoSR or Stable Fast 3D for local image-to-3D.
+- **Cost and rights:** Blender is GPL software. Pack inputs and rendered derivatives keep their source rights. Check model terms for local image-to-3D. Hosted fal routes spend credits and belong to the authorised Executor route in gm-sprite-forge. Keep pack files local.
+
+### QA and capture
+
+- **Skills:** gm-verify, gm-qa, gm-qa-multiplayer, gm-playtest, gm-reference-qa, gm-performance.
+- **Reach for:** Playwright through `gm qa drive` for a solo journey or `gm qa multiplayer` for two accounts. Use `gm look shell --mp4` for local gameplay capture, pixelmatch and LPIPS for look diffs, axe-core for accessibility and web-vitals for performance. Use ffmpeg for review MP4s and gifenc for standalone share GIFs.
+- **Cost and rights:** all free and local.
+
+## Pixel art & sprites (38)
 
 - [Codex image generation (image_gen.imagegen)](https://openai.com/codex) — Free signed-in image generation for mocks via broker · ? · **in-use** · 2026-11-13 · used by gm-image-mock
 - [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) — Background removal segmentation model (used via rembg) · MIT · **available** · 2026-10-21
@@ -25,6 +97,7 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) — Layered 2D RPG character spritesheet generator · per-image CC0/CC-BY/CC-BY-SA/GPL · **available** · 2026-10-24 · used by gm packs sync lpc
 - [xprite-phase](https://github.com/rhinoc/xprite-phase) — Crisp per-pixel weather/weathering, palette-preserving relight (npm @xprite/phase) · MIT · **available** · 2026-11-29
 - [Aseprite](https://github.com/aseprite/aseprite) — Pixel art editor and animator · EULA (source-available) · **reference-only** · 2026-10-21
+- [aseprite-mcp-rust](https://github.com/asugan/aseprite-mcp-rust) — MCP server so agents draw, animate and export pixel art through Aseprite (144 tools, one Rust binary); needs an Aseprite install · no licence file · **reference-only** · 2026-12-16 · Kevin 12-16: tagged for pixel art
 - [FoozleCC render_8_direction_sprites](https://github.com/FoozleCC/blender_scripts/blob/main/render_8_direction_sprites) — Blender script rendering 8-direction sprite sheets · ? · **reference-only** · 2026-11-19
 - [Godot Pixel Renderer](https://github.com/bukkbeek/GodotPixelRenderer) — Godot 3D-to-pixel sprite renderer · ? · **reference-only** · 2026-11-19
 - [hitherdither](https://github.com/hbldh/hitherdither) — Python dithering library · ? · **reference-only** · 2026-11-19
@@ -54,7 +127,7 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - SDXL + pixel LoRA + ControlNet (local) — Local diffusion pixel sprite generation · OpenRAIL++ · **rejected (weak consistency, CPU too slow)** · 2026-11-19
 - [Stability image API (Core/Ultra)](https://docs.stability.ai/pricing) — Paid image generation API · ? · **rejected (trains on inputs by default, no advantage over OpenAI)** · 2026-10-21
 
-## 3D & render (54)
+## 3D & render (55)
 
 - [Blender](https://www.blender.org) — Headless 3D render rig for sprite rebuilds · GPL · **in-use** · 2026-11-19 · used by gm-sprite-forge, gm-3d
 - [fal.ai (TRELLIS image-to-3D)](https://fal.ai) — Hosted generation API; TRELLIS image-to-3D ~$0.02/model · ? · **in-use** · 2026-11-20 · used by gm-sprite-forge
@@ -91,6 +164,7 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - [Paprika3D Mixamo retarget guide](https://paprika3d.com/docs/guides/threejs-retarget-mixamo-animation) — Guide to retarget Mixamo clips in three.js · ? · **reference-only** · 2026-12-02 · used by gm-3d
 - [Poly Haven API](https://github.com/Poly-Haven/Public-API) — CC0 models/textures/HDRIs API · CC0 assets (API terms conflict) · **reference-only** · 2026-10-24
 - [ryzomblend](https://sourceforge.net/projects/ryzomblend/) — Blender conversion tools for Ryzom MMO art · ? · **reference-only** · 2026-11-26
+- [Lume](https://github.com/lume/lume) — GPU 3D HTML custom elements on three.js · MIT · **reference-only** · 2026-12-15 · ethanm876 thread (three.js and @gm/sdk/three cover it)
 - [Blender MCP (ahujasid)](https://github.com/ahujasid/blender-mcp) — LLM-driven Blender modelling over MCP, sandbox only · MIT · **punted** · 2026-10-21 · used by gm-pack-import, gm-kitbash-3d
 - [Blender official MCP server](https://www.blender.org/lab/mcp-server/) — Blender's own MCP server; runs LLM code unguarded · ? · **punted** · 2026-10-21
 - [Jiggle Physics (Blender add-on)](https://github.com/naelstrof/blender-jiggle-physics) — Bone jiggle physics for robes, capes, hair · GPL-3.0 · **punted** · 2026-11-24
@@ -197,12 +271,15 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) — 2B GPU TTS model · Apache-2.0 · **rejected (needs GPU)** · 2026-10-21
 - YuE2 Studio — AI music generator · ? · **rejected (Tone.js and BeepBox cover music)** · 2026-10-21
 
-## UI & design (30)
+## UI & design (33)
 
 - [anthropic frontend-design](https://github.com/anthropics/claude-plugins-official) — Anti-AI-default front-end design guidance · Apache-2.0 · **in-use** · 2026-10-24 · used by gm-ui-hud
 - Claude Design — Anthropic design canvas for UX passes · ? · **in-use** · 2026-12-12
+- [CSS animations / Web Animations API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Animations_API) — Browser-native DOM motion and the Blobs control in #3135 · built into browsers, no dependency · **in-use** · 2026-12-15
 - [game-icons.net](https://github.com/game-icons/icons) — 4,000+ SVG game icons · CC-BY-3.0 (some CC0) · **in-use** · 2026-10-24 · used by gm packs sync game-icons
 - [Norigin Spatial Navigation](https://github.com/NoriginMedia/Norigin-Spatial-Navigation) — Gamepad/D-pad spatial focus navigation · MIT · **in-use** · 2026-10-21
+- [Motion](https://github.com/motiondivision/motion) — React and vanilla JS springs, layout and gesture transitions (v15) · MIT core; paid Motion+ is separate · **in-bake-off** · 2026-12-15 · ethanm876 thread, #3135
+- [two.js](https://github.com/jonobr1/two.js) — Renderer-agnostic 2D vector drawing (SVG, canvas, WebGL); HUD bursts, code-drawn sprites · MIT · **in-bake-off** · 2026-12-15 · ethanm876 thread; #3135
 - [capsule-club-ui](https://github.com/finktheartist/capsule-club-ui) — Cel-shaded gacha/prize-reveal Web Components, 50 stickers, 78 foley sounds · MIT · **available** · 2026-12-07
 - Excalidraw — Hand-drawn style whiteboard/drawing component · ? · **available** · 2026-10-21
 - [Lucide / Tabler Icons](https://lucide.dev) — UI icon sets for editor and HUD · ISC / MIT · **available** · 2026-10-24
@@ -234,14 +311,14 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 
 - [Fontsource](https://fontsource.org) — Self-hosted Google Fonts via npm @fontsource · OFL mostly · **in-use** · 2026-10-24 · used by gm packs sync fontsource
 - Fredoka — Rounded display font in Goblin Cellar UI · OFL-1.1 · **in-use** · 2026-11-12 · used by game:goblin-cellar
-- [Departure Mono](https://github.com/rektdeckard/departure-mono) — Pixel mono font for pixel-game HUDs and menus · MIT · **available** · 2026-12-14
+- [Departure Mono](https://departuremono.com/) — Pixel mono font for pixel-game HUDs and menus · SIL OFL 1.1 · **available** · 2026-12-14
 - [Spectral.js](https://github.com/rvanwijnen/spectral.js) — Paint-like colour mixing; Blobs goo blends, palette work · MIT · **available** · 2026-12-14
 - [Lospec palettes](https://lospec.com/palette-list) — Pixel art colour palette library · no stated licence · **reference-only** · 2026-10-21
 - Flexoki, Mona Sans — Palette and typeface · various · **rejected (app already has palette and type)** · 2026-12-14
 - [Gruvbox](https://github.com/morhetz/gruvbox) — Retro colour palette formerly used for the app · MIT · **rejected (Kevin prefers brighter prototype palette)** · 2026-11-13
 - [Maple Mono](https://github.com/subframe7536/maple-font) — Code font · OFL · **rejected (no game use)** · 2026-12-14
 
-## Motion, animation, video & trailers (65)
+## Motion, animation, video & trailers (76)
 
 - [100STYLE dataset](https://www.ianxmason.com/100style/) — 100 walk-style mocap BVHs · CC BY 4.0 · **in-use** · 2026-11-21 · used by gm-sprite-forge
 - [100style-retarget (orangeduck)](https://github.com/orangeduck/100style-retarget) — 100STYLE retargeted to Geno skeleton · ? · **in-use** · 2026-11-21 · used by gm-sprite-forge
@@ -254,6 +331,8 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - [Mixamo](https://www.mixamo.com) — Auto-rigger and widest free humanoid animation clip set · free, royalty-free; no redistribution or ML training · **in-use** · 2026-10-21 · used by gm-3d
 - [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary2.html) — Humanoid locomotion, sword, roll, spell clips · CC0 · **in-use** · 2026-11-24 · used by gm-3d
 - [Unreal Engine (Movie Render Queue)](https://www.unrealengine.com) — Headless pack stills and trailers on PC render studio · ? · **in-use** · 2026-12-02 · used by gm-3d
+- [HyperFrames](https://github.com/heygen-com/hyperframes) — Deterministic HTML/CSS to video renderer; set `HYPERFRAMES_NO_TELEMETRY=1` · Apache-2.0 · **in-use** · 2026-11-03 · used by gm-video
+- [anime.js](https://github.com/juliangarnier/anime) — DOM, SVG and JS animation engine: timelines, stagger, SVG draw/morph (v5, 2026-12-01) · MIT · **in-bake-off** · 2026-12-15 · ethanm876 thread; #3135
 - [animate (cth9191)](https://github.com/cth9191/animate) — Procedural animation timed to music beats, for trailers · MIT · **available** · 2026-12-14
 - [app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) — Builds store screenshots end to end; thumbnails and marketing shots · MIT · **available** · 2026-12-14
 - [CCapture.js](https://github.com/spite/ccapture.js) — Canvas frame capture to video · MIT · **available** · 2026-10-21
@@ -264,6 +343,7 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - [Mesh2Motion](https://github.com/mesh2motion/mesh2motion-app) — Open-source browser auto-rig plus clip library · MIT code; CC0 art · **available** · 2026-11-24 · used by gm-3d
 - [motion-skills](https://github.com/iart-ai/motion-skills) — 56 agent skills for motion graphics and video (trailers, thumbnails) · MIT · **available** · 2026-12-14 · used by core #793
 - [Rokoko free mocap packs](https://www.rokoko.com/resources/rokoko-mocap-13-free-fight-animations) — Free fight/walk/idle mocap on Mixamo skeleton · free, any project incl. commercial · **available** · 2026-11-24 · used by gm-3d
+- [gifenc](https://github.com/mattdesl/gifenc) — Browser encoder for palette-limited share GIFs (under 1,000 stars at review) · MIT · **available** · 2026-12-15 · ethanm876 thread
 - [Expy Kit](https://github.com/pKrime/Expy-Kit) — Blender retarget add-on, predecessor of Retarget · ? · **reference-only** · 2026-11-19
 - Kimodo — Motion generation model (via godogen_assets) · ? · **reference-only** · 2026-10-24
 - [Mesh Avatar Studio](https://github.com/shinshin86/mesh-avatar-studio) — One drawing to animated WebGL character · MIT · **reference-only** · 2026-10-21
@@ -271,6 +351,11 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - [Rigonix3D](https://rigonix3d.com/) — Claims 300+ free clips with browser preview · ? · **reference-only** · 2026-11-24
 - [Rokoko Studio Live Blender add-on](https://github.com/Rokoko/rokoko-studio-live-blender) — Blender retarget add-on, GUI · free · **reference-only** · 2026-11-23
 - [SFU Motion Capture](http://mocap.cs.sfu.ca/) — Research BVH mocap · ? · **reference-only** · 2026-11-24
+- [lottie-web](https://github.com/airbnb/lottie-web) — Playback for existing Lottie animation JSON from tools such as Bodymovin · MIT player; check each animation's fonts, images and source rights · **reference-only** · 2026-12-15 · ethanm876 thread
+- [Manim](https://github.com/ManimCommunity/manim) — Python maths-explainer animation; diagrams for tutorials at most · MIT · **reference-only** · 2026-12-15 · ethanm876 thread
+- [Motion Canvas](https://github.com/motion-canvas/motion-canvas) — Code-driven vector video and audio synchronisation; overlaps HyperFrames · MIT · **reference-only** · 2026-12-15 · ethanm876 thread
+- [Remotion](https://github.com/remotion-dev/remotion) — React video renderer considered in [video, voice and 3D tool evaluation](https://github.com/its-everdred/open-game-maker/blob/main/docs/research/video-voice-3d-tools-2026-11-03.md) · source-available, [eligibility-based licence](https://www.remotion.dev/docs/license) · **reference-only** · 2026-12-15 · companion renderer to Remotion agent skills
+- [Remotion agent skills](https://github.com/remotion-dev/skills) — Remotion best-practice skills · repository declares no licence · **reference-only** · 2026-12-15 · ethanm876 thread
 - [Auto-Rig Pro](https://superhivemarket.com/products/auto-rig-pro/versions) — Blender rig and remap add-on, $50 · paid · **punted** · 2026-11-23
 - [Cascadeur](https://cascadeur.com/plans) — Physics-assisted keyframe animation · Indie $19/mo; free no FBX export · **punted** · 2026-11-23
 - [FreeMoCap](https://github.com/freemocap/freemocap) — Open-source multi-camera video motion capture · ? · **punted** · 2026-11-24 · used by gm-3d
@@ -308,6 +393,9 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - [UniRig](https://github.com/VAST-AI-Research/UniRig) — Learned auto-rigging · ? · **rejected (needs CUDA GPU)** · 2026-11-23
 - [Unreal Game Animation Sample](https://www.unrealengine.com/en-US/blog/game-animation-sample-project-is-now-available) — 500+ clips on UE5 mannequin · Unreal Engine only · **rejected (licence unclear outside Unreal)** · 2026-11-24
 - [Xsens free mocap](https://www.xsens.com/entertainment/free-xsens-motion-capture-animation-assets) — Free walk/sport/dance mocap · ? · **rejected (no combat)** · 2026-11-24
+- [Ola](https://github.com/franciscop/ola) — Number interpolation · MIT · **rejected (CSS / Web Animations and engine tweens cover it)** · 2026-12-15 · ethanm876 thread
+- [Shifty](https://github.com/jeremyckahn/shifty) — Low-level tween engine · MIT · **rejected (overlaps Phaser tweens and Web Animations)** · 2026-12-15 · ethanm876 thread
+- [TweenJS (CreateJS)](https://github.com/CreateJS/TweenJS) — CreateJS tweening library · MIT · **rejected (existing engine and browser tweens cover new work)** · 2026-12-15 · ethanm876 thread
 
 ## QA & testing (18)
 
@@ -330,12 +418,13 @@ anything from scratch, and say in the workpad what you checked (preference `reso
 - Moli (lexmount/moli) — Browser agent · ? · **rejected (new and hyped; Playwright stays)** · 2026-10-21
 - [openai/skills playwright-interactive](https://github.com/openai/skills) — Interactive Playwright skill requiring sandbox disabled · Apache-2.0 · **rejected (requires sandbox disabled)** · 2026-10-24 · used by gm-verify, gm-sprites-2d, gm-dialogue-narration
 
-## Maps & levels (7)
+## Maps & levels (8)
 
 - [ProFantasy Campaign Cartographer 3+](https://www.profantasy.com) — Owned map tool; 2,117 CC3+ layouts searchable via gm maps · ? · **in-use** · 2026-11-24 · used by gm-map-inspiration
 - [simplex-noise](https://github.com/jwagner/simplex-noise.js) — Noise for terrain · MIT · **available** · 2026-10-24
 - [Tiled](https://www.mapeditor.org) — Map editor; Tiled JSON chosen as adapter map format · GPL editor / BSD-2 libtiled · **available** · 2026-10-24
 - [Wave Function Collapse (mxgmn) + JS port](https://github.com/mxgmn/WaveFunctionCollapse) — Tile procgen by constraint propagation · MIT · **available** · 2026-10-24
+- [Konva](https://github.com/konvajs/konva) — Canvas scene graph with drag, transform and export for editor-mode 2D layouts · MIT · **available** · 2026-12-15 · ethanm876 thread
 - Bevy tile/asset crates (bevy_ecs_tilemap, bevy_ecs_ldtk, bevy_asset_loader) — Format/source adapter crates; closest analogue to pack adapters · ? · **reference-only** · 2026-11-01
 - [LDtk](https://github.com/deepnight/ldtk) — Level editor with editor-neutral map JSON · MIT · **reference-only** · 2026-10-24
 - RPG Maker — Fixed tileset/sheet format conventions prior art · ? · **reference-only** · 2026-11-01

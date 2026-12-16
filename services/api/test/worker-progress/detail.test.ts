@@ -18,6 +18,7 @@ const ids = {
   game: 'g_87300000-0000-4000-8000-000000000001',
 };
 const AT = '2026-11-17T10:00:00.000Z';
+const VERSION = `sha256:${'1'.repeat(64)}`;
 
 const tracked = (ticket: string, game: string, closed: boolean): TrackerTicket => ({
   ticket,
@@ -121,7 +122,15 @@ describe('ticket detail route', () => {
     expect(await response.json()).toMatchObject({ issueUrl: null, pr: null });
   }, 60_000);
   it('shows a closed ticket’s summary, PR, verdict quote and media the browser can load', async () => {
-    const { app, deps, get, ticketDetailMedia } = await setup(async (id) => detail(id));
+    const { app, deps, get, ticketDetailMedia } = await setup(async (id) => {
+      const upstream = detail(id);
+      return {
+        ...upstream,
+        version: VERSION,
+        next_cursor: 'ZW50cnkta2V5',
+        timeline: [...upstream.timeline, { at: null, kind: 'handoff', label: 'Undated handoff' }],
+      };
+    });
     const response = await get('11');
     expect(response.status, await response.clone().text()).toBe(200);
     const body = (await response.json()) as Record<string, unknown> & {
@@ -133,9 +142,14 @@ describe('ticket detail route', () => {
       summary: 'Round 2 trailer merged and the creator approved it.',
       status: 'done',
       running: false,
+      version: VERSION,
       pr: { number: 666, state: 'merged', ci: 'passed' },
     });
-    expect(body.timeline.find((entry) => entry.kind === 'creator_verdict')?.quote).toBe('trailers should loop');
+    expect(body).not.toHaveProperty('next_cursor');
+    expect(body.timeline).toEqual([
+      { at: AT, kind: 'pr_merged', label: null, quote: null },
+      { at: AT, kind: 'creator_verdict', label: 'Needs changes', quote: 'trailers should loop' },
+    ]);
     // Only showable kinds are listed, and each uses the app origin rather than the daemon's address.
     expect(body.media.map((item) => [item.kind, item.caption])).toEqual([['video', '23 s cut']]);
     expect(body.media[0]).toMatchObject({ capturedAt: AT });
@@ -161,9 +175,13 @@ describe('ticket detail route', () => {
     }));
     const response = await get('12');
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ running: true, activity: 'Capturing', status: 'working' });
+    const body = await response.json();
+    expect(body).toMatchObject({ running: true, activity: 'Capturing', status: 'working' });
+    expect(body).not.toHaveProperty('version');
   });
+});
 
+describe('ticket detail access and availability', () => {
   it('refuses another game’s ticket and another family without asking aiur', async () => {
     const { get, ticketDetail } = await setup(async (id) => detail(id));
     expect((await get('99')).status).toBe(404);
@@ -212,6 +230,34 @@ describe('ticket detail media copies', () => {
       mime: 'image/png',
       url: `/api/v1/tickets/${identifier}/media/m_${index}?sig=1`,
     })),
+  });
+
+  it('copies only the newest still or clip for a task thumbnail', async () => {
+    const { app, ticketDetailMedia } = await setup(async (id) => ({
+      ...detail(id),
+      media: [
+        { id: 'old', kind: 'image', created_at: '2026-01-01T00:00:00Z', url: `/api/v1/tickets/${id}/media/old` },
+        { id: 'new', kind: 'video', created_at: '2026-01-03T00:00:00Z', url: `/api/v1/tickets/${id}/media/new` },
+        { id: 'audio', kind: 'audio', created_at: '2026-01-04T00:00:00Z', url: `/api/v1/tickets/${id}/media/audio` },
+        { id: 'middle', kind: 'image', created_at: '2026-01-02T00:00:00Z', url: `/api/v1/tickets/${id}/media/middle` },
+      ],
+    }));
+    const response = await app.request(`/api/v1/games/${ids.game}/tickets/11/detail?taskThumbnail=1`, {
+      headers: { ...asUser(ids.user), cookie: 'session=test' },
+    });
+    const body = (await response.json()) as { media: { id: string }[] };
+    expect(body.media.map((item) => item.id)).toEqual(['new']);
+    expect(ticketDetailMedia).toHaveBeenCalledTimes(1);
+    expect(ticketDetailMedia).toHaveBeenCalledWith('11', '/api/v1/tickets/11/media/new', expect.anything());
+  });
+
+  it('reports a failed thumbnail copy so a closed task can retry it', async () => {
+    const { app, ticketDetailMedia } = await setup(async (id) => detail(id));
+    ticketDetailMedia.mockRejectedValue(new Error('temporarily unavailable'));
+    const response = await app.request(`/api/v1/games/${ids.game}/tickets/11/detail?taskThumbnail=1`, {
+      headers: { ...asUser(ids.user), cookie: 'session=test' },
+    });
+    expect(await response.json()).toMatchObject({ media: [], mediaPending: 0, mediaFailed: true });
   });
 
   it('reports a copy that outlasts the wait as pending and lists it on a later read', async () => {

@@ -3,6 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./local-boundary": {
+      "types": "./dist/boundary/local.d.ts",
+      "default": "./dist/boundary/local.js"
+    }
+  },
   "scripts": {
     "build": "tsc -b",
     "dev": "tsx src/index.ts",

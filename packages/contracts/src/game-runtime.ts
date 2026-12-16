@@ -64,6 +64,8 @@ export interface GameInstance<D, S> {
   restore(save: SaveData<S>): void;
   /** Optional native hydration; resolves only after the game can read the restored state. */
   restoreAsync?(save: SaveData<S>): Promise<void>;
+  /** Runs synchronously after a save is successfully applied during the startup hold, before the SDK acknowledges it. */
+  onStartupRestored?(save: SaveData<S>): void;
   migrate?(prev: SaveData<unknown>): SaveData<S>;
   /** Optional native migration for formats whose conversion or digesting is asynchronous. */
   migrateAsync?(prev: SaveData<unknown>): Promise<SaveData<S>>;
@@ -106,6 +108,8 @@ export interface GmTestHooks {
     tick: number;
     mode: 'play' | 'edit';
     state: unknown;
+    /** The runtime cannot expose diagnostic state for this snapshot. */
+    stateUnavailable?: boolean;
     players: unknown[];
     rngState?: { seed: number; state: number };
   };
@@ -136,6 +140,7 @@ export type PlayerSettings = {
   musicVolume?: number;
   haptics?: boolean;
   touchSide?: 'left' | 'right';
+  onScreenControls?: 'auto' | 'show' | 'hide';
   textScale: number;
   reduceMotion: boolean;
   /** No full-screen flashes (photosensitivity); the SDK feel module reads it. */

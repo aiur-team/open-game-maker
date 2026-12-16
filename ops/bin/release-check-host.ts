@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { parseEnv } from 'node:util';
+
+import { healthDeploymentCurrent, type HealthDeployment } from './game-health-state.ts';
 
 export type ReleaseBuild = { gameId: string; slug: string | null; buildId: string; gitSha: string };
 type CandidateBuild = ReleaseBuild & { designRev: number; playPassed?: boolean };
@@ -17,8 +19,12 @@ export type ReleaseInventory = {
   rejected: ReleaseBuild[];
   skipped?: ReviewBuild[];
 };
-type Failure = Pick<ReleaseBuild, 'gameId' | 'slug' | 'buildId'> & { releaseId?: string; designRev?: number };
-type QueuedVerdict = Failure & { verdict?: 'passed' };
+type Failure = Pick<ReleaseBuild, 'gameId' | 'slug' | 'buildId'> & {
+  releaseId?: string;
+  designRev?: number;
+  healthDeployment?: HealthDeployment;
+};
+type QueuedVerdict = Failure & { verdict?: 'passed'; repairDelivered?: boolean };
 type Result = {
   publishResult: 'published' | 'skipped' | 'failed' | 'pending';
   rolledBack?: boolean;
@@ -48,6 +54,11 @@ export function releaseChecksEnabled(api: NodeJS.Dict<string>): boolean {
 }
 
 export const validId = (value: string) => /^[A-Za-z0-9_-]+$/u.test(value);
+
+function liveVerdictName(releaseId: string, deployment?: HealthDeployment): string {
+  if (deployment && !/^[0-9a-f-]{36}$/u.test(deployment.generation)) throw new Error('invalid health generation');
+  return `live-${releaseId}${deployment ? `-health-${deployment.generation}` : ''}`;
+}
 
 export class ReleaseCheckHost {
   readonly state: string;
@@ -97,8 +108,15 @@ export class ReleaseCheckHost {
     });
   }
 
-  failure(build: Failure): Promise<Result> {
-    return this.queueVerdict(build);
+  failure(build: Failure, repairDelivered = false): Promise<Result> {
+    return this.queueVerdict(repairDelivered ? { ...build, repairDelivered } : build);
+  }
+
+  pendingLive(gameId: string, buildId: string, releaseId: string, deployment?: HealthDeployment): boolean {
+    if (![gameId, buildId, releaseId].every(validId)) throw new Error('invalid release check identifiers');
+    return existsSync(
+      join(this.state, 'failures', `${gameId}.${buildId}.${liveVerdictName(releaseId, deployment)}.json`),
+    );
   }
 
   /** Keep the exact verdict until the API and any resulting repair have both settled. */
@@ -111,7 +129,7 @@ export class ReleaseCheckHost {
     const dir = join(this.state, 'failures');
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const checked = releaseId
-      ? `live-${releaseId}`
+      ? liveVerdictName(releaseId, build.healthDeployment)
       : `${build.verdict === 'passed' ? 'promotion' : 'candidate'}-${designRev}`;
     const file = join(dir, `${gameId}.${buildId}.${checked}.json`);
     const temporary = `${file}.${randomUUID()}.tmp`;
@@ -123,8 +141,12 @@ export class ReleaseCheckHost {
   }
 
   private async deliverVerdict(build: QueuedVerdict, file: string): Promise<{ outcome: Result; delivered: boolean }> {
+    if (build.healthDeployment && !(await healthDeploymentCurrent(build.healthDeployment))) {
+      rmSync(file, { force: true });
+      return { outcome: { publishResult: 'skipped' }, delivered: true };
+    }
     const outcome = await this.submit(build, build.verdict ?? 'failed');
-    if (outcome.publishResult === 'failed') {
+    if (outcome.publishResult === 'failed' && !build.repairDelivered) {
       const script = process.env.OGM_QA_GAME_REPAIR || join(this.repo, 'ops/bin/ogm-game-repair');
       const issued = spawnSync(
         script,
@@ -138,6 +160,7 @@ export class ReleaseCheckHost {
       );
       if (issued.error || issued.status !== 0) return { outcome, delivered: false };
     } else if (
+      outcome.publishResult !== 'failed' &&
       outcome.publishResult !== 'skipped' &&
       !(outcome.publishResult === 'pending' && !build.releaseId) &&
       !(outcome.publishResult === 'published' && build.verdict === 'passed')

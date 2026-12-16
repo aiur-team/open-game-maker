@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Supported games · discovery states</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:var(--night)}
+.board{box-sizing:border-box;width:1480px;min-height:990px;padding:18px 20px;color:var(--ink);font:700 14px var(--body)}
+.board-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+.board-group button{padding:0 12px;cursor:pointer;white-space:nowrap}
+.board-group button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.board-preview{display:flex;justify-content:center}
+.sg-screen{width:390px;height:844px;border-radius:38px}
+.sg-screen[data-layout="landscape"]{width:844px;height:390px;border-radius:0}
+.sg-screen[data-layout="desktop"]{width:1440px;height:900px;border-radius:0}
+.sg .top{align-items:center}
+.sg .sg-heading{flex:1;text-align:center;min-width:0}
+.sg .sg-heading h1{font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg .sg-body{position:absolute;inset:80px 14px 0;overflow:auto;padding:8px 0 24px;scrollbar-color:var(--muted) transparent}
+.sg .sg-content{display:flex;flex-direction:column;gap:18px;max-width:760px;margin:auto}
+.sg .intro h2,.sg .message h2{margin:0 0 8px}
+.sg p{margin:0;color:var(--muted);line-height:1.45}
+.sg .search{position:relative;display:block}
+.sg .search svg{position:absolute;left:14px;top:16px;pointer-events:none}
+.sg .search .input{padding-left:44px}
+.sg select:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.sg .sample{font:700 12px/1.35 var(--body);color:var(--muted)}
+.sg .list{display:flex;flex-direction:column;--lgap:0px}
+.sg .game{gap:14px;min-height:92px;border-radius:0}
+.sg .game:first-child{border-radius:18px 18px 0 0}
+.sg .game:last-child{border-radius:0 0 18px 18px}
+.sg .game+.game{border-top-color:transparent}
+.sg .game:only-child{border-radius:18px}
+.sg .game .t{font-size:18px}
+.sg .game .t,.sg .game .sub{display:block}
+.sg .game .sub{margin-top:4px;white-space:normal}
+.sg .game-icon{width:62px;height:62px;flex:none;display:grid;place-items:center;border-radius:12px;background:var(--night-3);color:var(--blue)}
+.sg .game-icon.alt{color:var(--purple)}
+.sg .message{padding:22px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.sg .message h2{margin-bottom:0;max-width:100%;overflow-wrap:anywhere}
+.sg .message-icon{color:var(--blue)}
+.sg .actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.sg .detail-head{display:flex;align-items:center;gap:14px}
+.sg .detail-head .game-icon{width:72px;height:72px}
+.sg .detail-head h2{margin:0 0 5px}
+.sg .detail-columns{display:grid;gap:18px}
+.sg .detail-section h3{margin:0 0 10px}
+.sg .facts .row{min-height:46px;border-radius:0}
+.sg .facts .row:first-child{border-radius:16px 16px 0 0}
+.sg .facts .row:last-child{border-radius:0 0 16px 16px}
+.sg .facts .row+.row{border-top-color:transparent}
+.sg .facts .value{color:var(--muted);text-align:right;max-width:58%}
+.sg .skeleton{height:14px;border-radius:var(--r-pill);background:var(--night-3)}
+.sg .skeleton.short{width:46%}.sg .skeleton.medium{width:72%}
+.sg-screen[data-layout="landscape"] .sg-body{inset:66px 18px 0}
+.sg-screen[data-layout="landscape"] .top{height:60px;padding:8px 18px}
+.sg-screen[data-layout="landscape"] .sg-content{max-width:720px;gap:10px}
+.sg-screen[data-layout="landscape"] .message{padding:14px;gap:8px}
+.sg-screen[data-layout="desktop"] .glows i{width:900px;height:900px}
+.sg-screen[data-layout="desktop"] .top{left:max(0px,calc((100% - 1280px)/2));right:max(0px,calc((100% - 1280px)/2));height:96px;padding:24px 28px 0}
+.sg-screen[data-layout="desktop"] .sg-body{inset:108px 28px 24px}
+.sg-screen[data-layout="desktop"] .sg-content{max-width:940px;gap:22px}
+.sg-screen[data-layout="desktop"] .detail-columns{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:700px){.board{width:100%;padding:12px 0}.board-controls{padding:0 12px}.board-group{max-width:100%;overflow:auto}.board-preview{justify-content:flex-start;overflow:auto}}
+</style>
+</helmet>
+<div class="board">
+<div class="board-controls">
+<div class="board-group seg" role="group" aria-label="Preview size">
+<button type="button" aria-pressed="{{phone}}" onClick="{{sizePhone}}">Phone</button><button type="button" aria-pressed="{{landscape}}" onClick="{{sizeLandscape}}">Landscape</button><button type="button" aria-pressed="{{desktop}}" onClick="{{sizeDesktop}}">Desktop</button>
+</div>
+<div class="board-group seg" role="group" aria-label="Preview state">
+<button type="button" aria-pressed="{{empty}}" onClick="{{showEmpty}}">Empty</button><button type="button" aria-pressed="{{populated}}" onClick="{{showPopulated}}">Populated</button><button type="button" aria-pressed="{{detail}}" onClick="{{showDetail}}">Detail</button><button type="button" aria-pressed="{{noResults}}" onClick="{{showNoResults}}">No results</button><button type="button" aria-pressed="{{loading}}" onClick="{{showLoading}}">Loading</button><button type="button" aria-pressed="{{error}}" onClick="{{showError}}">Error</button>
+</div>
+</div>
+<div class="board-preview"><div class="g sg sg-screen" data-layout="{{layout}}">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top">
+<sc-if value="{{notDetail}}" hint-placeholder-val="{{ true }}"><a class="orb" href="Games.dc.html" aria-label="Back to Games"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a></sc-if>
+<sc-if value="{{detail}}" hint-placeholder-val="{{ false }}"><button class="orb" type="button" aria-label="Back to supported games" onClick="{{backToList}}" ref="{{backRef}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button></sc-if>
+<div class="sg-heading"><h1 class="h2">Supported games</h1></div>
+<a class="orb" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+</div>
+<main class="sg-body"><div class="sg-content">
+<sc-if value="{{empty}}" hint-placeholder-val="{{ true }}">
+<div class="intro"><h2 class="h2">Find a game to build on</h2><p>Browse games with verified integrations for Open Game Maker.</p></div>
+<section class="pane message"><svg class="message-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M8 10v4M6 12h4M15.5 11h.01M18 13h.01"></path></svg><h2 class="h3">No supported games yet</h2><p>Verified games will appear here. Your Games list is separate and stays as it is.</p><a class="btn sm" href="Games.dc.html">Back to Games</a></section>
+</sc-if>
+<sc-if value="{{listView}}" hint-placeholder-val="{{ false }}">
+<div class="intro"><h2 class="h2">Find a game to build on</h2><p>Browse games with verified integrations for Open Game Maker.</p></div>
+<label class="search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg><input class="input" type="search" aria-label="Search supported games" placeholder="Search supported games" value="{{searchValue}}" onInput="{{search}}" onCompositionStart="{{compositionStart}}" onCompositionEnd="{{compositionEnd}}" ref="{{searchRef}}"></label>
+<p class="sample">Example data for this design · not a real catalog entry</p>
+<sc-if value="{{populated}}" hint-placeholder-val="{{ true }}">
+<div class="list" aria-label="Supported games examples">
+<sc-if value="{{showFirst}}" hint-placeholder-val="{{ true }}"><button class="row game" type="button" aria-label="View Example game" onClick="{{showDetail}}" ref="{{firstRef}}"><span class="game-icon"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"></rect><path d="M8 10v4M6 12h4M15 11h.01M18 13h.01"></path></svg></span><span class="grow"><span class="t">Example game</span><span class="sub">A sample integration · Browser</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg></button></sc-if>
+<sc-if value="{{showSecond}}" hint-placeholder-val="{{ true }}"><button class="row game" type="button" aria-label="View Another example" onClick="{{showOtherDetail}}" ref="{{secondRef}}"><span class="game-icon alt"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 8h8v8H8z"></path></svg></span><span class="grow"><span class="t">Another example</span><span class="sub">A sample integration · Browser</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg></button></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}"><section class="pane message"><h2 class="h3">No games match “{{searchValue}}”</h2><p>Try another search to browse the examples.</p><button class="btn sm" type="button" aria-label="Clear search" onClick="{{clearSearch}}">Clear search</button></section></sc-if>
+</sc-if>
+<sc-if value="{{detail}}" hint-placeholder-val="{{ false }}">
+<div class="detail-head"><span class="game-icon{{exampleIconClass}}"><sc-if value="{{notOtherExample}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"></rect><path d="M8 10v4M6 12h4M15 11h.01M18 13h.01"></path></svg></sc-if><sc-if value="{{otherExample}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 8h8v8H8z"></path></svg></sc-if></span><div><h2 class="h2">{{exampleTitle}}</h2><p>Example data · not a supported title</p></div></div>
+<p>A sample game description would appear here, with the details for the reviewed release below.</p>
+<label class="field">Supported release<select class="input" aria-label="Supported release" onChange="{{selectRelease}}" ref="{{releaseRef}}"><option value="1.0.0">Example 1.0.0</option><option value="0.9.0">Example 0.9.0</option></select></label>
+<div class="detail-columns">
+<section class="detail-section"><h3 class="h3">Compatibility</h3><div class="facts"><div class="row"><span class="grow">Devices</span><span class="value">Browser</span></div><div class="row"><span class="grow">Controls</span><span class="value">{{controls}}</span></div><div class="row"><span class="grow">Saves</span><span class="value">Example support {{release}}</span></div><div class="row"><span class="grow">Editing</span><span class="value">Example support</span></div><div class="row"><span class="grow">Limitations</span><span class="value">Example note</span></div></div></section>
+<section class="detail-section"><h3 class="h3">Source and licence</h3><div class="facts"><div class="row"><span class="grow">Upstream</span><span class="value">Example repository</span></div><div class="row"><span class="grow">Licence</span><span class="value">Example licence</span></div><div class="row"><span class="grow">Shim</span><span class="value">Example shim {{release}}</span></div><div class="row"><span class="grow">Verification</span><span class="value">Example evidence {{release}}</span></div></div></section>
+</div>
+<section class="pane message"><h3 class="h3">Adding a game</h3><p>An operator reviews and imports the release, then registers the game for your instance.</p><a class="btn sm" href="Games.dc.html">Back to Games</a></section>
+</sc-if>
+<sc-if value="{{loading}}" hint-placeholder-val="{{ false }}"><div class="intro"><h2 class="h2">Find a game to build on</h2><p>Browse games with verified integrations for Open Game Maker.</p></div><section class="pane message" role="status"><h2 class="h3">Loading supported games…</h2><div class="skeleton medium"></div><div class="skeleton"></div><div class="skeleton short"></div></section></sc-if>
+<sc-if value="{{error}}" hint-placeholder-val="{{ false }}"><section class="pane message" role="alert"><h2 class="h3">Could not load supported games</h2><p>Check your connection and try again. Your Games list is unchanged.</p><div class="actions"><button class="btn info sm" type="button" aria-label="Try loading supported games again" onClick="{{showLoading}}">Try again</button><a href="BugReport.dc.html">Report a problem</a></div></section></sc-if>
+</div></main>
+</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1480,"height":990}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var state = this.state || {};
+    var view = state.view || 'empty';
+    var layout = state.layout || 'phone';
+    var query = state.query || '';
+    var term = query.trim().toLowerCase();
+    var showFirst = 'example game'.includes(term);
+    var showSecond = 'another example'.includes(term);
+    var release = state.release || '1.0.0';
+    var self = this;
+    function setView(value) { return function () { self.setState({ view: value }); }; }
+    function setLayout(value) { return function () { self.setState({ layout: value }); }; }
+    function applySearch(element) { self.searchCursor = element.selectionStart; self.setState({ query: element.value }); }
+    function focusRef(name) { return function (element) { if (self.focusTarget === name) { element.focus(); self.focusTarget = null; } }; }
+    function openDetail(other) { self.focusTarget = 'back'; self.setState({ view: 'detail', otherExample: other, release: '1.0.0' }); }
+    return {
+      layout: layout, phone: layout === 'phone', landscape: layout === 'landscape', desktop: layout === 'desktop',
+      empty: view === 'empty', populated: view === 'list' && (showFirst || showSecond), detail: view === 'detail', noResults: view === 'list' && !showFirst && !showSecond,
+      loading: view === 'loading', error: view === 'error', notDetail: view !== 'detail',
+      listView: view === 'list', searchValue: query, showFirst: showFirst, showSecond: showSecond,
+      otherExample: !!state.otherExample, notOtherExample: !state.otherExample,
+      exampleTitle: state.otherExample ? 'Another example' : 'Example game', exampleIconClass: state.otherExample ? ' alt' : '',
+      release: release, controls: release === '0.9.0' ? 'Keyboard' : 'Keyboard, gamepad',
+      sizePhone: setLayout('phone'), sizeLandscape: setLayout('landscape'), sizeDesktop: setLayout('desktop'),
+      showEmpty: setView('empty'), showPopulated: function () { self.setState({ view: 'list', query: '' }); },
+      backToList: function () { self.focusTarget = state.otherExample ? 'second' : 'first'; self.setState({ view: 'list' }); },
+      showDetail: function () { openDetail(false); }, showOtherDetail: function () { openDetail(true); },
+      backRef: focusRef('back'), firstRef: focusRef('first'), secondRef: focusRef('second'),
+      showNoResults: function () { self.setState({ view: 'list', query: 'moon' }); },
+      showLoading: setView('loading'), showError: setView('error'),
+      search: function (event) { if (!self.composing && !event.isComposing) applySearch(event.target); },
+      compositionStart: function () { self.composing = true; },
+      compositionEnd: function (event) { self.composing = false; applySearch(event.target); },
+      clearSearch: function () { self.searchCursor = 0; self.setState({ view: 'list', query: '' }); },
+      searchRef: function (element) { if (self.searchCursor != null) { element.focus(); element.setSelectionRange(self.searchCursor, self.searchCursor); self.searchCursor = null; } },
+      selectRelease: function (event) { self.restoreReleaseFocus = true; self.setState({ release: event.target.value }); },
+      releaseRef: function (element) { element.value = release; if (self.restoreReleaseFocus) { element.focus(); self.restoreReleaseFocus = false; } }
+    };
+  }
+}
+</script>
+</body>
+</html>

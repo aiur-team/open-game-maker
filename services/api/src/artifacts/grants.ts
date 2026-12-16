@@ -1,9 +1,8 @@
 import { createHmac, randomUUID } from 'node:crypto';
-import { Hono } from 'hono';
 import { and, eq } from 'drizzle-orm';
 import { schema } from '@ogm/db';
-import type { ApiBindings, AppDeps } from '../app/types.js';
-import { principalMiddleware } from '../app/principal.js';
+import type { AppDeps } from '../app/types.js';
+import { resolvePrincipal } from '../app/principal.js';
 import { authorize } from '@ogm/policy';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { getGameAccess, hasGameGrant } from '../games/games.js';
@@ -295,28 +294,17 @@ async function validOwner(deps: AppDeps, grant: Grant): Promise<boolean> {
     return false;
   // Re-resolve the original session on every request so sign-out, allow-list changes,
   // ownership changes and role demotion immediately invalidate an existing URL.
-  const app = new Hono<ApiBindings>();
-  app.use(async (c, next) => {
-    c.set('deps', deps);
-    await next();
-  });
-  app.use(principalMiddleware());
-  app.get('/', (c) => {
-    const principal = c.get('principal');
-    if (principal.kind !== 'user' || principal.userId !== grant.userId) return c.json({ allowed: false });
-    const allowed =
-      grant.kind === 'player'
-        ? authorize(actorFromPrincipal(principal), 'game.play', {
-            ownerId: game.ownerId,
-            visibility: game.visibility,
-            releaseState: game.releaseState,
-            granted: hasGameGrant(deps.db, game.id, principal.userId),
-            gameAccess: getGameAccess(deps.db, game.id, principal.userId),
-          }).ok
-        : (Boolean(grant.previewSource) && isReviewAdmin(deps, principal)) || canAccessDraft(deps, game, principal);
-    return c.json({ allowed });
-  });
-  const response = await app.request('http://127.0.0.1/', { headers: grant.headers });
-  if (!response.ok) return false;
-  return ((await response.json()) as { allowed: boolean }).allowed === true;
+  const principal = await resolvePrincipal(deps, grant.headers);
+  if (principal?.kind !== 'user' || principal.userId !== grant.userId) return false;
+  const allowed =
+    grant.kind === 'player'
+      ? authorize(actorFromPrincipal(principal), 'game.play', {
+          ownerId: game.ownerId,
+          visibility: game.visibility,
+          releaseState: game.releaseState,
+          granted: hasGameGrant(deps.db, game.id, principal.userId),
+          gameAccess: getGameAccess(deps.db, game.id, principal.userId),
+        }).ok
+      : (Boolean(grant.previewSource) && isReviewAdmin(deps, principal)) || canAccessDraft(deps, game, principal);
+  return allowed === true;
 }

@@ -77,6 +77,7 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
       '20261215000001_release_changelog.sql',
       '20261215000002_release_changelog_backfills.sql',
       '20261215205305_game_imports.sql',
+      '20261215205306_game_conversation.sql',
     ]);
 
     for (const table of TABLES) {
@@ -88,7 +89,11 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
       games: before.games!.map((row) => ({ ...row, new_game_logo: null, test: 0 })),
     });
     // Rebuilding games drops its triggers; fork provenance must stay immutable, and child rows must not cascade away.
-    expect(triggers()).toEqual(triggersBefore);
+    const triggersAfter = triggers() as { name: string; sql: string }[];
+    expect(triggersAfter.filter(({ name }) => !name.startsWith('game_conversation_turn_'))).toEqual(triggersBefore);
+    expect(
+      triggersAfter.filter(({ name }) => name.startsWith('game_conversation_turn_')).map(({ name }) => name),
+    ).toEqual(['game_conversation_turn_insert', 'game_conversation_turn_update']);
     expect(() => sqlite.prepare("UPDATE games SET forked_from_game_id = 'g2' WHERE id = 'g1'").run()).toThrow(
       /fork provenance/,
     );

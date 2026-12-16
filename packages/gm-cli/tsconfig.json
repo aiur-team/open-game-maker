@@ -7,6 +7,7 @@
   "include": ["src/**/*.ts"],
   "references": [
     { "path": "../config" },
+    { "path": "../../services/commit" },
     { "path": "../aiur-client" },
     { "path": "../sdk" },
     { "path": "../host" },

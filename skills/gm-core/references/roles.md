@@ -25,6 +25,7 @@ into each game daemon's config, and `gm plan check` refuses a ticket whose roles
 | `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gm-qa-multiplayer |
 | `role:game-design` | scope, flow, plans and creator options | gm-core, gm-research, gm-new-game, gm-image-mock |
 | `role:assets` | pack adapters, variants and showcases | gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop |
+| `role:import-game` | pinned external game imports and private Play verification | gm-core, gm-import-game |
 
 Every role set starts with gm-core: its [Load when… index](../SKILL.md#load-when) lists every other skill and its
 [Other tools](../SKILL.md#other-tools) every tool (gm CLI, generators, packs and catalogue, vendored skills, host steps).

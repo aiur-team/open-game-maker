@@ -17,6 +17,12 @@ export interface ExternalGameContext {
   renderedFrame(): void;
   /** Report genuine download or initialization progress while startup is still in flight. */
   progress(value: Extract<GameToHost, { t: 'load.progress' }>['payload']): void;
+  /** Report a terminal engine failure after the adapter has finished starting. */
+  fail?(error: Error, code?: 'runtime-out-of-memory'): void;
+  /** Persist a completed checkpoint once startup is ready to capture it. */
+  checkpoint?(): void;
+  /** Report a save failure without stopping the running game. */
+  saveFailed?(): void;
   /** Attach the canvas if the game creates it during startup. */
   attachCanvas(canvas: HTMLCanvasElement): void;
   /** Check this after asynchronous startup before advancing the simulation. */

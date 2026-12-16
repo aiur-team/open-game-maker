@@ -82,4 +82,5 @@ record the exact post-deploy check instead of claiming it ran. App deploys are c
 23:00–05:00 Pacific); merging is not a deploy, and the Executor deploys.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § UI design and app screens](../gm-core/references/external-resources.md#ui-design-and-app-screens).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

@@ -2,6 +2,7 @@ import { flushSync } from 'react-dom';
 import { RouterProvider } from 'react-router';
 
 import type { AppRouter } from './router';
+import { ControllerKeyboard } from '../lib/input/ControllerKeyboard';
 
 function flushRouterUpdate(callback: () => unknown): undefined {
   flushSync(callback);
@@ -9,5 +10,10 @@ function flushRouterUpdate(callback: () => unknown): undefined {
 }
 
 export function App({ router }: { router: AppRouter }) {
-  return <RouterProvider router={router} flushSync={flushRouterUpdate} />;
+  return (
+    <>
+      <RouterProvider router={router} flushSync={flushRouterUpdate} />
+      <ControllerKeyboard />
+    </>
+  );
 }

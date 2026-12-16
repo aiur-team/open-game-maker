@@ -7,6 +7,8 @@ export interface FreecivWorkerOptions {
   maxFilesBytes: number;
   maxSaveBytes: number;
   onSave(bytes: Uint8Array): void;
+  /** Invalid or oversized save bytes are recoverable; defaults to onError. */
+  onSaveError?(error: Error): void;
   /** Worker/start failures are reported after detaching the failed worker, before notifying its old ports. */
   onError(error: Error): void;
   /** Deferred until exit has drained or timed out; stop, disposal or a newer start cancels it. */
@@ -14,7 +16,6 @@ export interface FreecivWorkerOptions {
   /** Defaults to the frame's MessageChannel. */
   createChannel?(): MessageChannel;
 }
-
 /** Hooks to install on the client Module before loading the pinned port. One installed worker per client frame. */
 export interface FreecivWorkerBridge {
   readonly hooks: {
@@ -28,11 +29,9 @@ export interface FreecivWorkerBridge {
   /** Terminate the worker and release the client-side ports. Cannot be restarted. */
   dispose(): void;
 }
-
 function positiveLimit(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
-
 const EXIT_DRAIN_MS = 1000;
 
 function copyFiles(files: Readonly<Record<string, Uint8Array>>, limit: number) {
@@ -235,7 +234,7 @@ export function createFreecivWorkerBridge(options: FreecivWorkerOptions): Freeci
               !message.bytes.byteLength ||
               message.bytes.byteLength > maxSaveBytes
             ) {
-              options.onError(new Error('Invalid or oversized Freeciv save'));
+              (options.onSaveError ?? options.onError).call(options, new Error('Invalid or oversized Freeciv save'));
               return;
             }
             options.onSave(Uint8Array.from(message.bytes));

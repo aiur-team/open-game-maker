@@ -218,6 +218,7 @@ export const hostToGameSchema = z
         musicVolume: z.number().min(0).max(1).optional(),
         haptics: z.boolean().optional(),
         touchSide: z.enum(['left', 'right']).optional(),
+        onScreenControls: z.enum(['auto', 'show', 'hide']).optional(),
         gameOptions: z
           .record(z.string(), z.union([z.boolean(), z.string().describe('Text option value'), z.number()]))
           .optional(),
@@ -336,10 +337,7 @@ export const hostToGameSchema = z
   .meta({ id: 'HostToGame' });
 export type HostToGame = z.infer<typeof hostToGameSchema>;
 
-/**
- * A published bundle inlines its manifest, and the cache plan rewrites the build-relative media paths in it to the
- * shared `/a/<sha256>.<ext>` address (#1250), so the handshake accepts either form for the logo and loading images.
- */
+/** Published manifests accept their original or shared-cache media paths in the handshake (#1250). */
 const sharedMedia = (extensions: string) => z.string().regex(new RegExp(`^/a/[0-9a-f]{64}\\.(${extensions})$`, 'u'));
 const buildLoading = gameManifestSchema.shape.loading.unwrap().shape;
 const readyManifestSchema = builtGameManifestSchema.extend({
@@ -491,8 +489,8 @@ export const gameToHostSchema = z
     envelope('host.back', z.looseObject({ enabled: z.boolean(), label: z.string().min(1).max(80).optional() })),
     /** Back was pressed and nothing in the game handles it: the host reloads the game at its root screen. */
     envelope('host.root', z.looseObject({})),
-    /** Host hotkeys while the iframe has focus. */
     envelope('input.rawKey', z.looseObject({ code: z.string().max(32), down: z.boolean() })),
+    envelope('input.modality', z.looseObject({ kind: z.enum(['touch', 'other']) })),
     /** The host fills identity and slot. */
     envelope('save.write', save),
     envelope('save.restored', z.looseObject({ save: save.optional() })),

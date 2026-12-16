@@ -3,15 +3,17 @@ import type Phaser from 'phaser';
 
 import { blurForDepth, type FocusConfig } from '../focus/index.js';
 import { sampleShaftIntensity, type LightingPreset } from '../lighting/index.js';
+import type { Hd2dQuality } from '../quality.js';
 import { createParticlePool, FIXED_STEP_MS, type EmitOptions, type ParticleHandle, type ParticlePool } from './pool.js';
 import { PARTICLE_PRESETS } from './presets.js';
+import { createIdentity } from './identity.js';
 import { LEAF_SIZE } from './textures.js';
-import { PARTICLE_LIMITS, type ParticleEffect } from './schema.js';
+import { PARTICLE_LIMITS, particleEffectSchema, type ParticleEffect } from './schema.js';
 import { createWindField, type WindField, type WindSettings } from './wind.js';
 import { createPhaserParticles } from './phaser.js';
 import { createThreeParticles } from './three.js';
 
-export type ParticleQuality = 'off' | 'low' | 'high';
+export type ParticleQuality = Hd2dQuality;
 
 /**
  * Where particles draw. Pool units are y-up; Phaser maps them to screen pixels (`scale` pixels per unit, y flipped),
@@ -34,6 +36,8 @@ export interface ParticlesOptions {
 
 export interface Particles {
   emit(name: string, options: EmitOptions): ParticleHandle;
+  /** Emitters currently occupying the shared driver limit, including those fading out. */
+  readonly emitterCount: number;
   setWind(wind: Partial<WindSettings>): void;
   setQuality(quality: ParticleQuality): void;
   update(timeMs: number): void;
@@ -78,8 +82,6 @@ export const MOTE_SHADE = 0.3;
  * sampling noise stays under the half-of-high budget.
  */
 const LOW_DENSITY = 0.8;
-/** The core clamps particle speed to 4 units/s; the identity tracker allows that much motion per substep. */
-const MAX_SPEED = 4;
 /** Leaves flip in quarter turns so their pixels stay on the grid. */
 const LEAF_TURN = Math.PI / 2;
 
@@ -106,79 +108,13 @@ export function moteLook(
   out[1] = alpha * (MOTE_SHADE + (1 - MOTE_SHADE) * light) * spread;
 }
 
-function effectiveQuality(effect: ParticleQuality, scene: ParticleQuality): ParticleQuality {
+function effectiveQuality(effect: ParticleEffect['quality'], scene: ParticleQuality): ParticleEffect['quality'] {
   if (effect === 'off' || scene === 'off') return 'off';
-  return effect === 'low' || scene === 'low' ? 'low' : 'high';
+  return effect === 'low' || scene === 'low' || scene === 'minimal' ? 'low' : 'high';
 }
 
 function hexColor(hex: string): number {
   return Number.parseInt(hex.slice(1), 16);
-}
-
-/**
- * Keeps each particle's palette colour on that particle. The core packs live particles with swap-remove, so a
- * slot can change owner between steps; a particle is matched to the previous slot it is within one step's motion of.
- */
-function createIdentity(palette: readonly number[], seed: number) {
-  const capacity = PARTICLE_LIMITS.visible;
-  let x = new Float32Array(capacity);
-  let y = new Float32Array(capacity);
-  let z = new Float32Array(capacity);
-  let color = new Uint32Array(capacity);
-  let nx = new Float32Array(capacity);
-  let ny = new Float32Array(capacity);
-  let nz = new Float32Array(capacity);
-  let ncolor = new Uint32Array(capacity);
-  const matched = new Uint8Array(capacity);
-  const pending = new Uint16Array(capacity);
-  let count = 0;
-  let serial = seed >>> 0;
-  const near = (views: ParticlePool['views'], index: number, prev: number, tolerance: number) =>
-    Math.abs(views.x[index]! - x[prev]!) <= tolerance &&
-    Math.abs(views.y[index]! - y[prev]!) <= tolerance &&
-    Math.abs(views.z[index]! - z[prev]!) <= tolerance;
-
-  return {
-    get color() {
-      return color;
-    },
-    track(views: ParticlePool['views'], steps: number): void {
-      const tolerance = (MAX_SPEED * steps * FIXED_STEP_MS) / 1000 + 1e-4;
-      matched.fill(0, 0, count);
-      const next = views.count;
-      let waiting = 0;
-      for (let index = 0; index < next; index += 1) {
-        if (index < count && near(views, index, index, tolerance)) {
-          matched[index] = 1;
-          ncolor[index] = color[index]!;
-        } else pending[waiting++] = index;
-      }
-      for (let at = 0; at < waiting; at += 1) {
-        const index = pending[at]!;
-        let found = -1;
-        for (let prev = 0; prev < count && found < 0; prev += 1)
-          if (!matched[prev] && near(views, index, prev, tolerance)) found = prev;
-        if (found >= 0) {
-          matched[found] = 1;
-          ncolor[index] = color[found]!;
-        } else {
-          // A new particle: a deterministic walk through the palette.
-          serial = (Math.imul(serial, 1664525) + 1013904223) >>> 0;
-          ncolor[index] = palette[serial % palette.length]!;
-        }
-      }
-      for (let index = 0; index < next; index += 1) {
-        nx[index] = views.x[index]!;
-        ny[index] = views.y[index]!;
-        nz[index] = views.z[index]!;
-      }
-      [x, nx] = [nx, x];
-      [y, ny] = [ny, y];
-      [z, nz] = [nz, z];
-      [color, ncolor] = [ncolor, color];
-      count = next;
-    },
-  };
 }
 
 interface Emission {
@@ -191,6 +127,46 @@ interface Emission {
   inner: ParticleHandle;
   identity: ReturnType<typeof createIdentity>;
   stopped: boolean;
+}
+
+function tieredEffect(effect: ParticleEffect, quality: ParticleQuality, seed: number, ordinal: number): ParticleEffect {
+  const tier = effectiveQuality(effect.quality, quality);
+  const density = quality === 'minimal' ? LOW_DENSITY / 2 : tier === 'low' ? LOW_DENSITY : 1;
+  const mixedSeed = effect.seed + seed * 7919 + ordinal * 104729;
+  if (!Number.isFinite(mixedSeed)) throw new RangeError('rng seed must be finite');
+  return { ...effect, seed: mixedSeed >>> 0, rate: effect.rate * density, quality: tier };
+}
+
+function emissionHandle(
+  emission: Emission,
+  emissions: Emission[],
+  quality: () => ParticleQuality,
+  seed: number,
+): ParticleHandle {
+  return {
+    stop() {
+      emission.stopped = true;
+      emission.inner.stop();
+    },
+    setIntensity(value) {
+      emission.inner.setIntensity(value);
+      emission.intensity = value;
+    },
+    setPosition(at) {
+      emission.inner.setPosition(at);
+      emission.at = [...at];
+    },
+    setEffect(next) {
+      const effect = particleEffectSchema.parse(next);
+      emission.inner.setEffect(tieredEffect(effect, quality(), seed, emission.ordinal));
+      emission.effect = effect;
+      emission.identity.setPalette((effect.palette ?? ['#ffffff']).map(hexColor));
+    },
+    dispose() {
+      const index = emissions.indexOf(emission);
+      if (index >= 0) emissions.splice(index, 1);
+    },
+  };
 }
 
 /** Drives the core particle pool and draws it with a Phaser 4 or three.js backend; the target's key picks it. */
@@ -219,13 +195,7 @@ export function createParticleDriver(backend: ParticleBackend, options: Particle
 
   /** One pool per emit, prewarmed through a full lifetime so ambient effects start already in the air. */
   function start(emission: Omit<Emission, 'pool' | 'inner' | 'identity'>): Emission {
-    const tier = effectiveQuality(emission.effect.quality, quality);
-    const effect = {
-      ...emission.effect,
-      seed: emission.effect.seed + seed * 7919 + emission.ordinal * 104729,
-      rate: emission.effect.rate * (tier === 'low' ? LOW_DENSITY : 1),
-      quality: tier,
-    };
+    const effect = tieredEffect(emission.effect, quality, seed, emission.ordinal);
     const pool = createParticlePool({ [emission.name]: effect }, wind);
     const inner = pool.emit(emission.name, { at: emission.at, intensity: emission.intensity });
     const palette = (emission.effect.palette ?? ['#ffffff']).map(hexColor);
@@ -239,6 +209,9 @@ export function createParticleDriver(backend: ParticleBackend, options: Particle
   return {
     get drawn() {
       return drawn;
+    },
+    get emitterCount() {
+      return emissions.length;
     },
     emit(name, emitOptions) {
       const effect = effects[name];
@@ -254,20 +227,7 @@ export function createParticleDriver(backend: ParticleBackend, options: Particle
         stopped: false,
       });
       emissions.push(emission);
-      return {
-        stop() {
-          emission.stopped = true;
-          emission.inner.stop();
-        },
-        setIntensity(value) {
-          emission.inner.setIntensity(value);
-          emission.intensity = value;
-        },
-        dispose() {
-          const index = emissions.indexOf(emission);
-          if (index >= 0) emissions.splice(index, 1);
-        },
-      };
+      return emissionHandle(emission, emissions, () => quality, seed);
     },
     setWind(next) {
       wind.set(next);

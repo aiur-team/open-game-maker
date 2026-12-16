@@ -1,10 +1,11 @@
 import type { SaveData, Viewport } from '@ogm/contracts';
 
 import type { ShimHostV1, ShimRuntimeV1 } from '../shim-core/index.js';
-import { createJsLoopAudio } from './audio.js';
+import { createAudioContextController as createJsLoopAudio } from '../shim-core/web/audio-context.js';
+import { fitFrame } from '../shim-core/web/fit.js';
+import { createKeyInput as createJsLoopInput } from '../shim-core/web/keys.js';
 import { createJsLoopClock } from './clock.js';
 import { jsLoopConfigSchema, type JsLoopConfigV1 } from './config.js';
-import { createJsLoopInput } from './input.js';
 import { createJsLoopWorkerScope } from './workers.js';
 
 export const JSLOOP_BRIDGE_KEY = 'gm.sdk.shim-jsloop.v1';
@@ -33,16 +34,16 @@ function fitCanvases(config: Config['viewport'], view: Viewport, page: Window): 
   const width = (view.w || page.innerWidth) - safe.left - safe.right;
   const height = (view.h || page.innerHeight) - safe.top - safe.bottom;
   if (!(width > 0 && height > 0)) return false;
-  const scale = Math.min(width / config.width, height / config.height);
+  const frame = fitFrame({ ...view, w: view.w || page.innerWidth, h: view.h || page.innerHeight }, false, config);
   const canvases = config.canvases.map((id) => page.document.getElementById(id));
   if (!canvases.every((canvas): canvas is HTMLCanvasElement => canvas instanceof HTMLCanvasElement)) return false;
   for (const canvas of canvases) {
     Object.assign(canvas.style, {
       position: 'fixed',
-      left: `${safe.left + (width - config.width * scale) / 2}px`,
-      top: `${safe.top + (height - config.height * scale) / 2}px`,
-      width: `${config.width * scale}px`,
-      height: `${config.height * scale}px`,
+      left: `${frame.left}px`,
+      top: `${frame.top}px`,
+      width: `${frame.width}px`,
+      height: `${frame.height}px`,
       maxWidth: 'none',
       maxHeight: 'none',
       margin: '0',

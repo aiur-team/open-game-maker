@@ -32,7 +32,33 @@ describe('ticket detail', () => {
     expect(new Headers(fetchImpl.mock.calls[0]![1]?.headers).get('authorization')).toBe('Bearer client-secret');
     expect(read.summary?.text).toBe(detail.summary.text);
     expect(read.media[0]?.url).toBe(detail.media[0]!.url);
-    expect(read).toMatchObject({ version: 'sha256:abc' });
+    expect(read.version).toBe('sha256:abc');
+    expect(read.labels).toEqual(detail.labels);
+  });
+
+  it('can read an earlier timeline page with the cursor and paging metadata', async () => {
+    const timeline = [{ ...detail.timeline[0]!, at: null }];
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ ...detail, next_cursor: 'earlier+/=&' }))
+      .mockResolvedValueOnce(json({ ...detail, timeline, next_cursor: null }));
+    const client = createAiurClient(daemon, fetchImpl);
+    const signal = new AbortController().signal;
+    const latest = await client.ticketDetail('644', signal, { timelineLimit: 25 });
+    expect(latest.next_cursor).toBe('earlier+/=&');
+    const read = await client.ticketDetail('644', signal, {
+      timelineLimit: 25,
+      cursor: latest.next_cursor ?? undefined,
+    });
+
+    expect(fetchImpl.mock.calls[0]![0]).toBe('http://127.0.0.1:4000/api/v1/tickets/644/detail?timeline_limit=25');
+    expect(fetchImpl.mock.calls[1]![0]).toBe(
+      'http://127.0.0.1:4000/api/v1/tickets/644/detail?timeline_limit=25&cursor=earlier%2B%2F%3D%26',
+    );
+    expect(fetchImpl.mock.calls[1]![1]?.signal).toBe(signal);
+    expect(read.version).toBe('sha256:abc');
+    expect(read.next_cursor).toBeNull();
+    expect(read.timeline[0]?.at).toBeNull();
   });
 
   it('fetches a listed media file from this ticket’s media route', async () => {
