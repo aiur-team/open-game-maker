@@ -113,10 +113,24 @@ function localPolicy(
       githubCheckoutRepository(origin) !== `${owner}/${name}`.toLowerCase()
     )
       throw new PolicyUnavailable('checkout repository does not match registration');
-    const profiles = db.prepare('SELECT name, email FROM user ORDER BY name').all();
-    const validatedProfiles = profiles.map(({ name, email }) => {
-      if (typeof name !== 'string' || typeof email !== 'string') throw new PolicyUnavailable('invalid profile');
-      return { name, email };
+    const profiles = db
+      .prepare(
+        `SELECT u.name, u.email, a.added_by AS addedBy, q.email AS qaEmail
+         FROM user u
+         LEFT JOIN allowed_users a ON a.email = lower(trim(u.email))
+         LEFT JOIN qa_users q ON q.email = lower(trim(u.email))
+         ORDER BY u.name`,
+      )
+      .all();
+    const validatedProfiles = profiles.map(({ name, email, addedBy, qaEmail }) => {
+      if (
+        typeof name !== 'string' ||
+        typeof email !== 'string' ||
+        (addedBy !== null && typeof addedBy !== 'string') ||
+        (qaEmail !== null && typeof qaEmail !== 'string')
+      )
+        throw new PolicyUnavailable('invalid profile');
+      return { name, email, addedBy, qaEmail };
     });
     return {
       gamePath: game.github_path ?? gameFolder(slug),
