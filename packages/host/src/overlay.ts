@@ -402,7 +402,7 @@ export class TouchOverlay {
       ...(zone ? { opacity: style.STICK_REST_OPACITY, transition: 'opacity 150ms' } : {}),
     });
     const nub = this.hostDocument.createElement('span');
-    nub.style.display = 'block';
+    nub.style.display = 'grid';
     nub.style.width = `${style.STICK_NUB_SIZE}px`;
     nub.style.height = `${style.STICK_NUB_SIZE}px`;
     nub.style.margin = `calc((100% - ${style.STICK_NUB_SIZE}px) / 2)`;

@@ -106,6 +106,7 @@ async function checkButton(page: Page, state: State, action: 'heal' | 'fire'): P
     await expect(badge).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.6)');
     await expect(badge).toHaveCSS('opacity', '1');
     await expect(badge).toHaveCSS('height', '20px');
+    await expect(badge).toHaveCSS('min-width', '20px');
     await expect(badge).toHaveCSS('top', '-4px');
     await expect(badge).toHaveCSS('right', '-4px');
   }
@@ -172,9 +173,23 @@ async function checkPress(page: Page, frame: Frame, action: 'heal' | 'fire', dis
   expect(await frame.evaluate(() => document.documentElement.dataset.touchLeak)).toBeUndefined();
 }
 
+async function checkAimIcon(page: Page): Promise<void> {
+  const nub = page.locator('[data-stick="aim"] > span');
+  const icon = nub.locator('[data-icon="attack"] svg');
+  await expect(icon).toBeVisible();
+  const nubCenter = center(await box(nub));
+  const iconBox = await box(icon);
+  expect(iconBox.width).toBe(24);
+  expect(iconBox.height).toBe(24);
+  expect(center(iconBox).x).toBeCloseTo(nubCenter.x);
+  expect(center(iconBox).y).toBeCloseTo(nubCenter.y);
+}
+
 async function checkSticks(page: Page, state: State): Promise<void> {
   const potions = await Promise.all(['heal', 'fire'].map((action) => box(page.locator(`[data-action="${action}"]`))));
   const block = await box(page.locator('[data-action="block"]'));
+  expect(block.width).toBe(64);
+  expect(block.height).toBe(64);
   expect(block.x).toBeCloseTo((state.screen.width - 64) / 2);
   expect(state.screen.height - block.y - block.height).toBeCloseTo(24 + state.screen.insets.bottom);
   for (const potion of potions) expect(apart(potion, block)).toBe(true);
@@ -197,6 +212,7 @@ async function checkSticks(page: Page, state: State): Promise<void> {
       expect(center(nub).y).toBeCloseTo(center(rect).y);
       for (const potion of potions) expect(apart(potion, rect)).toBe(true);
     }
+    await checkAimIcon(page);
     return;
   }
   const cdp = await page.context().newCDPSession(page);
@@ -227,6 +243,7 @@ async function checkSticks(page: Page, state: State): Promise<void> {
       for (const potion of potions) expect(apart(potion, part)).toBe(true);
     }
   }
+  await checkAimIcon(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 

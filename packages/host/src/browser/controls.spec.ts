@@ -310,7 +310,13 @@ for (const viewport of [
         const nub = await box(`${selector} > span`);
         expect(center(disc).x).toBeCloseTo(thumb.x, 0);
         expect(center(disc).y).toBeCloseTo(thumb.y, 0);
+        expect(center(nub).x).toBeCloseTo(thumb.x, 0);
         expect(center(nub).y).toBeCloseTo(thumb.y - 50, 0);
+        if (action === 'aim') {
+          const icon = await box(`${selector} [data-icon] svg`);
+          expect(center(icon).x).toBeCloseTo(center(nub).x, 0);
+          expect(center(icon).y).toBeCloseTo(center(nub).y, 0);
+        }
         for (const potion of [heart, flame]) {
           expect(apart(potion, disc)).toBe(true);
           expect(apart(potion, nub)).toBe(true);
