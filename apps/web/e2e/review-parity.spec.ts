@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { openReviewDeck, openReviewItem } from '../../../packages/gm-cli/src/qa-review-checks';
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi } from './support/mock-game-api';
 
 // #1133: the in-app Needs Review deck against the review page Kevin used until now (#1124 items 1-9). One fixture per
@@ -553,14 +553,14 @@ async function install(page: Page): Promise<Api> {
           at: new Date().toISOString(),
         });
       }
-      return json(route, { status: 'answered', decision_id: answer[1], option_id: body.option_id });
+      return authenticatedJson(route, { status: 'answered', decision_id: answer[1], option_id: body.option_id });
     }
     if (/^\/api\/v1\/core\/tickets\/[^/]+\/state$/.test(path)) return json(route, { state: 'in-review' });
-    if (path === `/api/v1/games/${gameId}/reviews`) return json(route, { reviews: ledger });
+    if (path === `/api/v1/games/${gameId}/reviews`) return authenticatedJson(route, { reviews: ledger });
     if (path === `/api/v1/games/${gameId}/review-rounds`) return json(route, { rounds: [prototypeRound()] });
     if (/\/review-rounds\/[^/]+\/answer$/.test(path)) {
       roundAnswers.push(route.request().postDataJSON() as Record<string, unknown>);
-      return json(route, { status: 'answered' });
+      return authenticatedJson(route, { status: 'answered' });
     }
     if (path === `/api/v1/games/${gameId}/previews`) return json(route, { previews: [] });
     /* The game's editor page, where a build link lands: the branch head is another build than the reviewed one. */

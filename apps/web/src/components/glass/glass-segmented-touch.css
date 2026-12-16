@@ -1,0 +1,4 @@
+.ogm-glass-segmented.ogm-segment-touch > button {
+  width: var(--ogm-pill-sm);
+  height: var(--ogm-pill-sm);
+}

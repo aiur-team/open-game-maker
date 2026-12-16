@@ -148,6 +148,14 @@
       "types": "./dist/shim-luanti/index.d.ts",
       "import": "./dist/shim-luanti/index.js"
     },
+    "./shim-openrct2": {
+      "types": "./dist/shim-openrct2/index.d.ts",
+      "import": "./dist/shim-openrct2/index.js"
+    },
+    "./shim-openrct2/stage": {
+      "types": "./dist/shim-openrct2/stage.d.ts",
+      "import": "./dist/shim-openrct2/stage.js"
+    },
     "./shim-mgba": {
       "types": "./dist/shim-mgba/index.d.ts",
       "import": "./dist/shim-mgba/index.js"
