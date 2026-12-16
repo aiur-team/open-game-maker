@@ -45,13 +45,17 @@ function fixture({ entries = assets, copiedAsset = false, blocklistAvailable = t
         tree: [
           { path: 'assets.lock.json', mode: '100644', type: 'blob', sha: lockSha, size: lockBody.length },
           ...(copiedAsset
-            ? [{ path: 'public/copied-audio.ogg', mode: '100644', type: 'blob', sha: 'copied-asset', size: 1 }]
+            ? [
+                { path: 'public/copied-audio.ogg', mode: '100644', type: 'blob', sha: 'copied-asset', size: 1 },
+                { path: 'public\\copied-audio.ogg', mode: '100644', type: 'blob', sha: 'different-asset', size: 1 },
+              ]
             : []),
         ],
       };
     }
     if (route.endsWith('/git/blobs/{file_sha}')) {
-      return parameters.file_sha === lockSha ? encoded(lockBody) : encoded('x');
+      if (parameters.file_sha === lockSha) return encoded(lockBody);
+      return encoded(parameters.file_sha === 'copied-asset' ? 'x' : 'y');
     }
     throw new Error(`unexpected route ${route}`);
   });

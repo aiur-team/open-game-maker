@@ -658,20 +658,21 @@ before_remove: |
       echo "game scratch directory is not contained: nothing uploaded" >&2
       exit 0
     fi
+    stage="$(mktemp -d)" && mkdir "$stage/inventory" || exit 1
     asset_stage="$(mktemp -d "$root/.gm/publish-assets.XXXXXXXX")"
     cache_stage="$(mktemp -d "$root/.gm/publish-cache.XXXXXXXX")"
     npm_cache_stage="$(mktemp -d "$root/.gm/publish-npm-cache.XXXXXXXX")"
     assets_ready=0
     asset_stage_result=not-run
     asset_stage_blobs="$publish_blobs"
-    asset_stage_flags=()
+    asset_stage_mode=''
     if [ "$root" = "$workspace_root" ]; then
       asset_stage_blobs=''
-      asset_stage_flags+=(--standalone)
+      asset_stage_mode=--standalone
     fi
     if [ "$source_result" = passed ]; then asset_stage_result=failed; fi
     if [ "$source_result" = passed ] && [ -n "$publish_helper" ] && [ -f "$publish_helper" ] &&
-      node "$publish_helper" "$root" "$asset_stage" "$publish_assets" "$asset_stage_blobs" "$asset_visibility" "${asset_stage_flags[@]}" >&2; then
+      node "$publish_helper" "$root" "$asset_stage" "$publish_assets" "$asset_stage_blobs" "$asset_visibility" "$asset_stage_mode" "$stage/inventory" >&2; then
       assets_ready=1
       asset_stage_result=passed
     elif [ "$source_result" = passed ]; then
@@ -682,7 +683,6 @@ before_remove: |
     test_config_result=not-run
     test_artifact_hash=''
     test_build_hash=''
-    stage=''
     build_output_safe() {
       node -e '
         const fs=require("node:fs"), path=require("node:path");
@@ -745,9 +745,9 @@ before_remove: |
       build_result=passed
       snapshot_result=failed
       if build_output_safe "$root/dist"; then
-        stage="$(mktemp -d)"
         snapshot="$stage/dist"
-        if cp -PR --preserve=mode dist "$snapshot" && build_output_safe "$snapshot" && production_hash="$(build_hash "$snapshot")"; then
+        if cp -PR --preserve=mode dist "$snapshot" && build_output_safe "$snapshot" && production_hash="$(build_hash "$snapshot")" &&
+          cp -PR "$stage/inventory/." "$snapshot"; then
           snapshot_result=passed
           if [ "$build_manager" != npm ] && [ -f manifest.json ] && [ "$(realpath manifest.json)" = "$root/manifest.json" ]; then
             # Keep source metadata and use only the gallery path emitted by the build.
@@ -766,8 +766,8 @@ before_remove: |
               fs.writeFileSync(target, JSON.stringify(source, null, 2) + "\n", {flag: stat ? "w" : "wx"});
             ' "$snapshot/manifest.json" || snapshot_result=failed
           fi
-          for file in design/design.json achievements.json assets.lock.json; do
-            if [ "$build_manager" = npm ] && [ "$file" != assets.lock.json ]; then continue; fi
+          for file in design/design.json achievements.json; do
+            if [ "$build_manager" = npm ]; then continue; fi
             if [ -f "$file" ] && [ "$(realpath "$file")" = "$root/$file" ]; then
               mkdir -p "$snapshot/$(dirname "$file")" && cp -P "$file" "$snapshot/$file" || snapshot_result=failed
             fi

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { createApp } from '../../src/app/app.js';
 import { buildRoutes } from '../../src/builds/routes.js';
@@ -10,6 +11,7 @@ it('binds shared-repository jobs to their registered daemon', async () => {
   deps.db
     .update(schema.games)
     .set({ githubOwner: 'everdred-games', githubRepo: 'gm-g2', visibility: 'listed', repoVisibility: 'public' })
+    .where(eq(schema.games.id, ids.game))
     .run();
   const addDaemon = (slug: string, port: number) =>
     deps.db
@@ -59,7 +61,7 @@ it('binds shared-repository jobs to their registered daemon', async () => {
     visibility: 'public',
     assetVisibility: 'private',
   });
-  deps.db.update(schema.games).set({ visibility: 'private' }).run();
+  deps.db.update(schema.games).set({ visibility: 'private' }).where(eq(schema.games.id, ids.game)).run();
   expect(await (await request('shared-game')).json()).toMatchObject({
     visibility: 'public',
     assetVisibility: 'public',

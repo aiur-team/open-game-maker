@@ -82,7 +82,7 @@ export const rightsRule: BoundaryRule = (input) => {
   // A public source tree must contain neither the locked asset nor its companions.
   const sourceHashes =
     input.visibility === 'public' && input.privateInstance === true
-      ? new Set([...files.values()].map((file) => file.sha256))
+      ? new Set(input.files.filter((file) => file.status !== 'removed').map((file) => file.sha256))
       : undefined;
   const reasons: BoundaryReason[] = [];
   const checked = new Set<string>();

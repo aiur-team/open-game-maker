@@ -8,8 +8,6 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm'
 import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readChain, stableId } from '../design/store.js';
-import { catalogueAssetAccess, restrictedAssets } from '../games/listing.js';
-import { scanBuild } from '../gameplay/paid-integrations.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import type { CommitClient } from './commit-client.js';
 import { ReleaseError } from './errors.js';
@@ -32,6 +30,15 @@ import {
   skipSupersededCandidates,
 } from './release-check-store.js';
 import { requireReleaseArtifact } from './artifact.js';
+import {
+  privateInstanceDelivery,
+  releasePolicyFields,
+  requireCurrentReleasePolicy,
+  requireReleasePolicy,
+  requireSamePaidReleasePolicy,
+  requireSameReleasePolicy,
+  type ReleasePolicy,
+} from './release-policy.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
 type ReleaseRow = typeof schema.releases.$inferSelect;
@@ -42,13 +49,6 @@ type ReleaseTagInput = { version: string; slug: string; sourceSha: string };
 function releaseTag(input: ReleaseTagInput) {
   return { gitTag: `${input.slug}/v${input.version}`, sourceSha: input.sourceSha };
 }
-type ReleasePolicy = Pick<typeof schema.games.$inferSelect, 'visibility' | 'repoVisibility'>;
-
-const releasePolicyFields = {
-  visibility: schema.games.visibility,
-  repoVisibility: schema.games.repoVisibility,
-};
-
 export type ReleaseRuntime = {
   source: BaseDocSource;
   commit: CommitClient;
@@ -284,7 +284,7 @@ function appendRelease(
     changelog: Changelog;
     actor: string;
     noteIds?: string[];
-    policy?: ReleasePolicy;
+    policy: ReleasePolicy;
     paidApisAtValidation?: boolean;
     requireListed?: boolean;
     mode?: PublishMode;
@@ -399,44 +399,7 @@ function appendRelease(
     .immediate();
 }
 
-function privateInstanceDelivery(deps: AppDeps, game: ReleasePolicy): boolean {
-  return game.visibility === 'listed' && catalogueAssetAccess(deps.config.instanceAudience) === 'signed-in';
-}
-
-export async function requireReleasePolicy(
-  deps: AppDeps,
-  runtime: ReleaseRuntime,
-  artifactPath: string,
-  game: ReleasePolicy,
-  paidApisAllowed?: boolean,
-): Promise<void> {
-  const integrations = await scanBuild(artifactPath);
-  if (integrations.credentials.length > 0) throw new ReleaseError('provider_credential', 422);
-  if (integrations.paid.length > 0 && !(paidApisAllowed ?? paidApisDuringGameplay(deps.db)))
-    throw new ReleaseError('paid_integration', 422);
-  const privateDelivery = privateInstanceDelivery(deps, game);
-  const access = catalogueAssetAccess(deps.config.instanceAudience);
-  const restricted = game.visibility === 'listed' ? restrictedAssets(artifactPath, access) : [];
-  if (restricted.length > 0) {
-    const rights = restricted.map((id) => ({
-      code: 'rights' as const,
-      detail: `${id}: rights prohibit redistribution`,
-    }));
-    throw new ReleaseError('rights', 422, { rights });
-  }
-  const rights = await runtime.checkRights(artifactPath, privateDelivery ? 'private' : game.repoVisibility);
-  if (rights.length) throw new ReleaseError('rights', 422, { rights });
-}
-
-function requireSameReleasePolicy(checked: ReleasePolicy | undefined, current: ReleasePolicy): void {
-  if (checked && (checked.visibility !== current.visibility || checked.repoVisibility !== current.repoVisibility))
-    throw new ReleaseError('release_policy_changed', 409);
-}
-
-export function requireSamePaidReleasePolicy(deps: AppDeps, checked: boolean | undefined): void {
-  if (checked !== undefined && checked !== paidApisDuringGameplay(deps.db))
-    throw new ReleaseError('release_policy_changed', 409);
-}
+export { requireReleasePolicy, requireSamePaidReleasePolicy } from './release-policy.js';
 
 function requireReleaseJob(deps: AppDeps, gameId: string, jobId: string, allowDone: boolean): void {
   const job = deps.sqlite
@@ -490,19 +453,11 @@ export async function publish(
     throw error;
   }
   return withPublishLock(deps, input.gameId, async () => {
-    const current = deps.db
-      .select({
-        publishedReleaseId: schema.games.publishedReleaseId,
-        ...releasePolicyFields,
-      })
-      .from(schema.games)
-      .where(eq(schema.games.id, input.gameId))
-      .get();
-    if (!current || current.publishedReleaseId !== expected) throw new ReleaseError('pointer_moved', 409);
-    if (input.mode) requireSameReleasePolicy(game, current);
+    requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
     const { prepared } = await preparePublish(deps, input.gameId, input.buildId, input.changelog);
     const snapshot = await prepareSnapshot(deps, runtime, build, gated === true);
+    requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     const version = reserveReleaseVersion(deps, input.gameId, prepared.impact);
     const result = await runtime.commit.execute({
       kind: 'release',
@@ -527,7 +482,8 @@ export async function publish(
         actor: input.actor,
         slug: releaseSlug(game),
         ...(input.requireListed ? { requireListed: true } : {}),
-        ...(input.mode ? { mode: input.mode, policy: game } : {}),
+        policy: game,
+        ...(input.mode ? { mode: input.mode } : {}),
         ...(paidApisAtValidation !== undefined ? { paidApisAtValidation } : {}),
         ...(gated || input.mode === 'backfill' ? { designRev: snapshot.headRev } : {}),
         ...(input.activeJobId ? { activeJobId: input.activeJobId } : {}),
@@ -554,12 +510,7 @@ export async function rollback(
   const foldSha = snapshot.foldSha;
   const expected = game.publishedReleaseId;
   return withPublishLock(deps, input.gameId, async () => {
-    const current = deps.db
-      .select({ publishedReleaseId: schema.games.publishedReleaseId })
-      .from(schema.games)
-      .where(eq(schema.games.id, input.gameId))
-      .get();
-    if (!current || current.publishedReleaseId !== expected) throw new ReleaseError('pointer_moved', 409);
+    requireCurrentReleasePolicy(deps, game.id, expected, game);
     rejectFailedTarget();
 
     const saves = await affectedSaves(runtime, input.gameId, build);
@@ -571,6 +522,7 @@ export async function rollback(
       sha: foldSha,
     });
     if (!restored.ok) throw new ReleaseError('gate_refused', 403, { verdict: restored.verdict });
+    requireCurrentReleasePolicy(deps, game.id, expected, game);
     const version = reserveReleaseVersion(deps, input.gameId, saves !== null && saves > 0 ? 'major' : 'patch');
     const result = await runtime.commit.execute({
       kind: 'release',
@@ -589,6 +541,7 @@ export async function rollback(
       snapshotId: target.snapshotId,
       sourceSha: restored.sha,
       kind: 'rollback',
+      policy: game,
       restoresReleaseId: target.id,
       changelog,
       actor: input.actor,
