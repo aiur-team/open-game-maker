@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
 
-import { evaluateBoundary } from '../../src/boundary/evaluate.js';
+import { evaluateRules as evaluateBoundary } from '../../src/boundary/evaluate.js';
 import { buildDiffInput, buildInlineDiffInput, buildInlineTreeInput } from '../../src/boundary/inputs.js';
 import type { Repository } from '../../src/types.js';
 import { fakeRequest } from '../helpers.js';

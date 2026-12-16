@@ -27,6 +27,7 @@
     "pretest": "tsc -b"
   },
   "dependencies": {
+    "@ogm/asset-cards": "workspace:*",
     "@ogm/contracts": "workspace:*",
     "@ogm/core-release": "workspace:*"
   },

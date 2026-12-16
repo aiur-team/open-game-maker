@@ -150,3 +150,10 @@ export {
 export { openPublishedCatalog, type CatalogSource, type PublishedCatalog } from './catalog-snapshot.js';
 export { catalogScopeDetails } from './catalog-scope.js';
 export { warmAtlasCounts } from './atlas-counts.js';
+export { isVerifiedAssetSources, verifiedAssetSources } from './verified-sources.js';
+export {
+  libraryHashStatus,
+  libraryMatches,
+  verifyLibraryHashes,
+  type LibraryVerification,
+} from './vendored-inventory.js';

@@ -381,6 +381,9 @@ importers:
 
   packages/game-repo-template:
     dependencies:
+      '@ogm/asset-cards':
+        specifier: workspace:*
+        version: link:../asset-cards
       '@ogm/contracts':
         specifier: workspace:*
         version: link:../contracts

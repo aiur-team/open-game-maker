@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
 
-import { evaluateBoundary } from '../../src/boundary/evaluate.js';
+import { evaluateRules as evaluateBoundary } from '../../src/boundary/evaluate.js';
 import { buildDiffInput, buildInlineDiffInput } from '../../src/boundary/inputs.js';
 import { GitHubRequestError } from '../../src/github-request.js';
 import type { Repository } from '../../src/types.js';
@@ -128,6 +128,15 @@ describe('inline asset lock transitions', () => {
 });
 
 describe('vendored provenance', () => {
+  it('refuses an off-lock derivative whose source rights cannot be verified', async () => {
+    const derived = { ...entry('bytes'), derived_from: ['t1:fixture/source@1'] };
+    const verdict = await check(lock([]), lock([derived]), 'bytes');
+    expect(verdict.allowed).toBe(false);
+    expect(verdict.reasons).toContainEqual(
+      expect.objectContaining({ detail: expect.stringContaining('source rights') }),
+    );
+  });
+
   it('refuses new vendored library ids but allows generated atlas sprites', async () => {
     for (const id of ['t1:fixture/sheet@1', 't2:fixture/sheet@1']) {
       expect((await check(lock([]), lock([{ ...entry('bytes'), id }]), 'bytes')).allowed).toBe(false);

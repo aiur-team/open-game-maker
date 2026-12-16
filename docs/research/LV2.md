@@ -34,9 +34,13 @@ host library and should be referenced rather than copied into a game repository.
 ## Verification and limitations
 
 Synthetic tests exercise a 300 KiB file with its updated lock, stale locks, nested game paths, deletions, renames,
-restricted rights, size limits, and standalone generated, upstream and derived files. The build compares hashes from
-the lock, import manifests, private hash manifests and valid asset cards. It refuses an unreadable configured library.
-A runner without the host library cannot independently establish that a hash is absent from it; older packs may lack a
-manifest, invalid cards or malformed manifest lines are skipped, and an incomplete index cannot prove absence. A
-complete, indexed, portable library inventory is needed for a global no-copy guarantee. The boundary compares derivative
-rights when the source is in either lock; sources absent from both locks need host catalogue verification.
+restricted rights, size limits, and standalone generated, upstream and derived files. The build and vendor command
+compare lock hashes with manifests, cards and the actual files in the host library, including uncarded files. They
+require a readable catalogue and refuse missing catalogued packs, malformed manifests and unsafe links. An empty or
+incomplete host library cannot prove the contents of packs omitted from its catalogue, so the catalogue and host library
+must describe the full library. Checking matching file sizes avoids hashing unrelated large files but still requires a
+filesystem walk; large-library performance has not been benchmarked.
+
+The boundary and build resolve library derivatives from current host cards and refuse unknown, restricted, cyclic or
+unverifiable provenance. The commit service needs `OGM_ASSETS_ROOT` for off-lock library sources. Standalone callers
+must supply verified source rights for off-lock derivatives; generated and upstream files need no such source.

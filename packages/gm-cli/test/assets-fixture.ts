@@ -3,7 +3,8 @@ import { basename, dirname, join } from 'node:path';
 
 import type { AssetMetadata, AssetsLock } from '@ogm/contracts';
 
-import { gm, library } from './helpers.js';
+import { fixtureAssetInventory } from '../../../scripts/test/fixture-asset-inventory.js';
+import { gm, library, tempDir } from './helpers.js';
 
 export const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
 export const WALL = 't1:kenney-mini-dungeon/wall@2.0';
@@ -83,6 +84,14 @@ export function preparedLibrary(): string {
       2,
     )}\n`,
   );
+  fixtureAssetInventory(root);
+  return root;
+}
+
+/** An available, empty inventory for tests whose blob fixtures are game-owned. */
+export function emptyLibrary(): string {
+  const root = tempDir('gm-empty-library-');
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
   return root;
 }
 

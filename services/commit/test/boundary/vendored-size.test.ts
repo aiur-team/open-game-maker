@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
 
-import { evaluateTree, type BoundaryFile, type BoundaryInput } from '../../src/boundary/index.js';
+import { evaluateTree, type BoundaryFile, type BoundaryInput } from './rule-evaluator.js';
 
 it('limits vendored files in the complete game tree to 64 MiB', () => {
   const mib = 1024 * 1024;

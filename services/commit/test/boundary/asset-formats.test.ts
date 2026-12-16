@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { evaluateBoundary } from '../../src/boundary/evaluate.js';
+import { evaluateRules as evaluateBoundary } from '../../src/boundary/evaluate.js';
 import { buildInlineDiffInput } from '../../src/boundary/inputs.js';
 import type { Repository } from '../../src/types.js';
 import { fakeRequest } from '../helpers.js';

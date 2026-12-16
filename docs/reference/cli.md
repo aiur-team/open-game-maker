@@ -1143,9 +1143,10 @@ budget. For compatibility, `loading-assets.json` remains readable in the same fo
 inventories alongside `assets.lock.json` and applies the same authorization and rights checks; conflicting entries
 with the same id are rejected.
 
-Use `gm assets vendor` to materialise an already-locked asset under `assets/`; the command verifies every pinned hash
-and updates the lock source to `vendored`. Only assets whose effective rights allow free redistribution can be
-vendored. The command names each refused id and leaves that entry as a library or blob reference.
+Use `gm assets vendor` to materialise an already-locked game-owned asset under `assets/`; the command verifies every pinned hash
+and updates the lock source to `vendored`. Library pack assets stay on the host. Repo files must permit free
+redistribution, be at most 25 MiB each and total at most 64 MiB per game. Vendoring and asset builds require the
+complete host library to check for copies; the command refuses when the catalogue or source rights cannot be verified.
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its

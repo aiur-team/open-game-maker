@@ -1,7 +1,9 @@
 import { isLibraryVendor } from '@ogm/asset-cards/lookup';
+import { libraryHashStatus } from '@ogm/asset-cards';
 import type { LockEntry } from '@ogm/contracts';
 
 import { gameRelative } from '../game-relative.js';
+import { libraryCandidates } from '../library-candidates.js';
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
 
 /** Binaries above this size anywhere in the repo are treated as asset bytes (D-ASSETS-REFERENCE). */
@@ -89,6 +91,14 @@ export const vendoredRule: BoundaryRule = (input) => {
   }
 
   const reasons: BoundaryReason[] = [];
+  for (const file of input.requireLibraryVerification ? libraryCandidates(input) : []) {
+    const status = libraryHashStatus(input.libraryVerification, file.sha256, file.id, file.bytes);
+    if (status === 'library') {
+      reasons.push({ code: 'rights', path: file.path, detail: 'library asset bytes must be referenced' });
+    } else if (status === 'unverified') {
+      reasons.push({ code: 'rights', path: file.path, detail: 'asset library verification is unavailable' });
+    }
+  }
   for (const file of input.files) {
     const path = gameRelative(file.path, input.gamePath);
     if (!isAssetBytes(file, path) && !vendoredPaths.has(path)) continue;

@@ -1,11 +1,10 @@
 import { isLibraryVendor } from '@ogm/asset-cards/lookup';
 import type { LockEntry } from '@ogm/contracts';
+import { derivativeFailures, rightsEscalate } from '@ogm/game-repo-template';
 
 import { gameRelative } from '../game-relative.js';
 import type { LockTransitionInput } from '../pinned-files.js';
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
-
-const redistribution = ['none', 'in-build', 'free'] as const;
 
 function files(entry: LockEntry) {
   return [{ path: entry.path, sha256: entry.sha256 }, ...(entry.files ?? [])];
@@ -13,15 +12,6 @@ function files(entry: LockEntry) {
 
 function inRepo(entry: LockEntry): boolean {
   return (entry.source ?? 'vendored') === 'vendored';
-}
-
-function rightsEscalate(before: LockEntry, after: LockEntry): boolean {
-  return (
-    (before.rights.audience === 'private' && after.rights.audience === 'public') ||
-    redistribution.indexOf(after.rights.redistribution) > redistribution.indexOf(before.rights.redistribution) ||
-    after.rights.uses.some((use) => !before.rights.uses.includes(use)) ||
-    (before.rights.attribution !== null && before.rights.attribution !== after.rights.attribution)
-  );
 }
 
 function escalates(before: LockEntry, after: LockEntry): boolean {
@@ -72,18 +62,12 @@ function retainedPins(
 
 /** Current-lock source rights also apply when checking a complete release tree. */
 export const derivativeRightsRule: BoundaryRule = (input) => {
-  const assets = input.lockfile?.assets ?? [];
-  const byId = new Map(assets.map((entry) => [entry.id, entry]));
-  const reasons: BoundaryReason[] = [];
-  for (const entry of assets.filter(inRepo)) {
-    for (const sourceId of entry.derived_from ?? []) {
-      const source = byId.get(sourceId);
-      if (source && rightsEscalate(source, entry)) {
-        reasons.push({ code: 'rights', path: entry.path, detail: `${entry.id}: derivative exceeds source rights` });
-      }
-    }
-  }
-  return reasons;
+  const prior = (input as LockTransitionInput).baseLockfile?.assets ?? [];
+  return derivativeFailures(input.lockfile?.assets ?? [], prior, input.verifiedSources).map(({ entry, detail }) => ({
+    code: 'rights',
+    path: entry.path,
+    detail: `${entry.id}: ${detail}`,
+  }));
 };
 
 /** A head lock may add game-owned bytes but cannot grant itself new rights to an existing asset. */
@@ -130,12 +114,6 @@ export const lockTransitionRule: BoundaryRule = (input) => {
     if (!inRepo(entry)) continue;
     if (entry.rights.redistribution !== 'free') {
       reasons.push({ code: 'rights', path: entry.path, detail: `${entry.id}: repo files require free redistribution` });
-    }
-    for (const sourceId of entry.derived_from ?? []) {
-      const source = previousById.get(sourceId);
-      if (source && rightsEscalate(source, entry)) {
-        reasons.push({ code: 'rights', path: entry.path, detail: `${entry.id}: derivative exceeds source rights` });
-      }
     }
     if (isLibraryVendor(entry.id) && (!old || !inRepo(old))) {
       reasons.push({ code: 'rights', path: entry.path, detail: `${entry.id}: library assets must be referenced` });

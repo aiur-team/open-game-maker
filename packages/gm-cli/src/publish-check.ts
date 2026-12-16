@@ -162,6 +162,7 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
       ...policy,
       checkout,
       gitSettings,
+      assetsRoot: ctx.assetsRoot,
       ref: typeof flags.sha === 'string' ? flags.sha : 'HEAD',
     });
     if (blocklistUnavailable) {

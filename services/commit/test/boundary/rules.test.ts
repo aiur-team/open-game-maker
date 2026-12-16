@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
 
-import { evaluateDiff, evaluateTree, type BoundaryFile, type BoundaryInput } from '../../src/boundary/index.js';
+import { evaluateDiff, evaluateTree, type BoundaryFile, type BoundaryInput } from './rule-evaluator.js';
 
 const cleanSha = '0'.repeat(64);
 

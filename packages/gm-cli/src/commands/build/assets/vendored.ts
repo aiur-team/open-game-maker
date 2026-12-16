@@ -2,6 +2,8 @@ import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
+import { verifiedAssetSources } from '@ogm/asset-cards';
+import { derivativeFailures, derivativeSourceIds } from '@ogm/game-repo-template';
 
 import { libraryMatches } from '../../../library-hashes.js';
 import { entrySource, isLibraryVendor } from '../../../resolve.js';
@@ -48,16 +50,9 @@ export async function vendoredFailures(
       .flatMap((entry) => lockedFiles(entry).map((file) => file.sha256))
       .filter((hash) => !libraryHashes.has(hash)),
   );
-  if (assetsRoot) {
-    try {
-      for (const hash of await libraryMatches(assetsRoot, hashes)) libraryHashes.add(hash);
-    } catch {
-      return [{ id: 'assets.lock.json', message: 'could not read the configured asset library catalogue' }];
-    }
-  }
-
   let total = 0;
   const counted = new Set<string>();
+  const sizes = new Set<number>();
   for (const entry of vendored) {
     for (const file of lockedFiles(entry)) {
       if (libraryHashes.has(file.sha256)) {
@@ -74,6 +69,7 @@ export async function vendoredFailures(
         const info = await stat(path);
         if (!info.isFile()) continue;
         total += info.size;
+        sizes.add(info.size);
         if (info.size > MAX_FILE_BYTES) failures.push({ id: entry.id, message: `${file.path} exceeds 25 MiB` });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -82,6 +78,25 @@ export async function vendoredFailures(
   }
   if (total > MAX_GAME_BYTES) {
     failures.push({ id: 'assets.lock.json', message: 'vendored game assets exceed 64 MiB in total' });
+  }
+  if (failures.length) return failures;
+  if (!assetsRoot)
+    return [{ id: 'assets.lock.json', message: 'asset library catalogue is required for vendored files' }];
+  try {
+    const sources = await verifiedAssetSources(assetsRoot, lock.assets.flatMap(derivativeSourceIds));
+    for (const { entry, detail } of derivativeFailures(lock.assets, [], sources)) {
+      failures.push({ id: entry.id, message: detail });
+    }
+    for (const hash of await libraryMatches(assetsRoot, hashes, sizes, vendored)) libraryHashes.add(hash);
+  } catch {
+    return [{ id: 'assets.lock.json', message: 'could not read the configured asset library catalogue' }];
+  }
+  for (const entry of vendored) {
+    for (const file of lockedFiles(entry)) {
+      if (libraryHashes.has(file.sha256)) {
+        failures.push({ id: entry.id, message: `${file.path} matches a library asset; reference it instead` });
+      }
+    }
   }
   return failures;
 }

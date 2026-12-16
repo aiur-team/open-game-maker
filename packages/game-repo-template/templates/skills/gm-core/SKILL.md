@@ -14,6 +14,10 @@ Use Aiur's Run/intake workflow for filed work; OGM does not schedule work itself
 3. Done means the change works in the running product, meets the request and approved design, passes regression checks, and has evidence attached. Run `gm check`, `gm test` and `gm run`; return failed verification to implementation.
 4. For image sizing, follow the no-stretch rule in `gm-ui-hud`.
 
+<!-- game-owned-assets:start -->
+Keep library pack files on the host and reference them from the lock. Small game-owned generated or upstream files with free redistribution may be vendored in the game repo: record their paths, sha256, rights and provenance in `assets.lock.json`, with `derived_from` for derivatives. The limit is 25 MiB per file and 64 MiB per game; verify the host catalogue and source rights before vendoring.
+<!-- game-owned-assets:end -->
+
 <!-- preferences:start -->
 ## Creator preferences
 

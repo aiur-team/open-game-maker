@@ -18,6 +18,12 @@ import { DefaultTemplateSource, withGameTemplates } from './template-source.js';
 async function main(): Promise<void> {
   const config = loadCommitConfig();
   const log = (entry: Record<string, unknown>) => console.log(JSON.stringify(entry));
+  if (config.assetsRoot === undefined) {
+    log({
+      event: 'boundary-asset-library-not-configured',
+      message: 'vendored asset and derivative checks require the host asset library',
+    });
+  }
   const github = await createGitHubApp({
     log,
     appId: config.githubAppId,
@@ -36,7 +42,7 @@ async function main(): Promise<void> {
   const blocklist = createBlocklistLoader(config.blocklistFile, (message) =>
     log({ event: 'boundary-warning', message }),
   );
-  const checker = new BoundaryChecker({ app: github, api, blocklist });
+  const checker = new BoundaryChecker({ app: github, api, blocklist, assetsRoot: config.assetsRoot });
   const runBoundaryCheck = async (request: Parameters<BoundaryChecker['check']>[0]) => {
     await checker.check(request);
   };
@@ -49,7 +55,7 @@ async function main(): Promise<void> {
     installations: github,
     operations: {
       app: github,
-      gate: new RealBoundaryGate({ app: github, api, blocklist }),
+      gate: new RealBoundaryGate({ app: github, api, blocklist, assetsRoot: config.assetsRoot }),
       templates: withGameTemplates(new GameRepoTemplateSource(), new DefaultTemplateSource()),
       builderBotLogin: config.builderBotLogin,
       platformIssueRepo: config.platformIssueRepo,

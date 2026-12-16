@@ -1,4 +1,6 @@
 import type { AssetsLock, BoundaryVerdict } from '@ogm/contracts';
+import type { DerivativeSource } from '@ogm/game-repo-template';
+import type { LibraryVerification } from '@ogm/asset-cards';
 
 export type BoundaryReason = BoundaryVerdict['reasons'][number];
 export type BoundaryMode = 'diff' | 'tree';
@@ -36,6 +38,11 @@ export type BoundaryInput = {
   /** Registry-verified integrity values and public contact lines for this scoped lockfile. */
   verifiedLockfileIntegrities?: ReadonlySet<string>;
   publicLockfileEmailMatches?: ReadonlySet<string>;
+  /** Source rights independently resolved from the host library catalogue. */
+  verifiedSources?: ReadonlyMap<string, DerivativeSource>;
+  libraryVerification?: LibraryVerification;
+  /** Host entry points require catalogue evidence; isolated rule tests can evaluate individual rules without it. */
+  requireLibraryVerification?: true;
 };
 
 export type BoundaryRule = (input: BoundaryInput) => BoundaryReason[];

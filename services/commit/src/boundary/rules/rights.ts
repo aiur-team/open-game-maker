@@ -1,14 +1,7 @@
 import type { LockEntry } from '@ogm/contracts';
 
+import { gameRelative } from '../game-relative.js';
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
-
-/* Lock paths are relative to the game folder; in a games monorepo the tree's paths carry the game folder prefix. */
-function gameRelative(path: string, gamePath: string | undefined): string {
-  const normalized = path.replaceAll('\\', '/');
-  if (gamePath === undefined) return normalized;
-  const prefix = gamePath.replaceAll('\\', '/').replace(/\/+$/, '') + '/';
-  return normalized.startsWith(prefix) ? normalized.slice(prefix.length) : normalized;
-}
 
 function isAsset(file: BoundaryFile, gamePath: string | undefined): boolean {
   return file.status !== 'removed' && gameRelative(file.path, gamePath).startsWith('assets/');
@@ -71,7 +64,7 @@ export const rightsRule: BoundaryRule = (input) => {
   const repoFiles = new Map<string, { entry: LockEntry; sha256: string }>();
   for (const entry of input.lockfile.assets.filter(inRepo)) {
     for (const locked of [{ path: entry.path, sha256: entry.sha256 }, ...(entry.files ?? [])]) {
-      repoFiles.set(locked.path.replaceAll('\\', '/'), { entry, sha256: locked.sha256 });
+      repoFiles.set(gameRelative(locked.path, undefined), { entry, sha256: locked.sha256 });
     }
   }
   const files = new Map(

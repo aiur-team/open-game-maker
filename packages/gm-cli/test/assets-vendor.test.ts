@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AssetsLock } from '@ogm/contracts';
 
 import { vendorPath } from '../src/commands/assets/vendor.js';
-import { ORC, SYNTY, WALL, preparedLibrary, seedGameBlob, useOrc } from './assets-fixture.js';
+import { ORC, SYNTY, WALL, emptyLibrary, preparedLibrary, seedGameBlob, useOrc } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 
 const copyFailure = vi.hoisted(() => ({ sourceSuffix: null as string | null }));
@@ -29,6 +29,9 @@ function lock(cwd: string): AssetsLock {
   return JSON.parse(readFileSync(join(cwd, 'assets.lock.json'), 'utf8')) as AssetsLock;
 }
 
+const vendor = (cwd: string, blobs: string, id: string, root = emptyLibrary()) =>
+  gm(['assets', 'vendor', id], { cwd, env: { OGM_BLOB_ROOT: blobs, OGM_ASSETS_ROOT: root } });
+
 describe('gm assets vendor', () => {
   afterEach(() => {
     copyFailure.sourceSuffix = null;
@@ -44,7 +47,7 @@ describe('gm assets vendor', () => {
     });
     const id = seedGameBlob(cwd, root, blobs, WALL);
 
-    const result = await gm(['assets', 'vendor', id], { cwd, env: { OGM_BLOB_ROOT: blobs } });
+    const result = await vendor(cwd, blobs, id);
 
     expect(result).toEqual({ code: 0, out: [], err: [] });
     expect(readFileSync(join(cwd, 'assets/fixture/Models/GLB format/wall.glb'), 'utf8')).toBe('wall-bytes');
@@ -87,7 +90,7 @@ describe('gm assets vendor', () => {
     const id = seedGameBlob(cwd, root, blobs, ORC);
     writeFileSync(join(blobs, 'blobs/sha256', lock(cwd).assets[0]!.sha256), 'changed');
 
-    const result = await gm(['assets', 'vendor', id], { cwd, env: { OGM_BLOB_ROOT: blobs } });
+    const result = await vendor(cwd, blobs, id);
 
     expect(result.code).toBe(2);
     expect(result.err).toEqual([expect.stringMatching(new RegExp(`^${id}  sha-mismatch  `, 'u'))]);
@@ -104,7 +107,7 @@ describe('gm assets vendor', () => {
     const id = seedGameBlob(cwd, root, blobs, ORC);
     symlinkSync(outside, join(cwd, 'assets'));
 
-    const result = await gm(['assets', 'vendor', id], { cwd, env: { OGM_BLOB_ROOT: blobs } });
+    const result = await vendor(cwd, blobs, id);
 
     expect(result.code).toBe(2);
     expect(result.err).toEqual([expect.stringContaining(`${id}  unsafe-destination`)]);
@@ -140,15 +143,14 @@ describe('gm assets vendor', () => {
     const id = seedGameBlob(cwd, root, blobs, WALL);
     copyFailure.sourceSuffix = lock(cwd).assets[0]!.files![0]!.sha256;
 
-    await expect(gm(['assets', 'vendor', id], { cwd, env: { OGM_BLOB_ROOT: blobs } })).rejects.toThrow(
-      'injected copy failure',
-    );
+    const inventory = emptyLibrary();
+    await expect(vendor(cwd, blobs, id, inventory)).rejects.toThrow('injected copy failure');
 
     expect(existsSync(join(cwd, 'assets/fixture/Models/GLB format/wall.glb'))).toBe(false);
     expect(existsSync(join(cwd, 'assets/fixture/Models/GLB format/Textures/colormap.png'))).toBe(false);
     expect(lock(cwd).assets[0]).toMatchObject({ id, source: 'blob' });
 
-    const retried = await gm(['assets', 'vendor', id], { cwd, env: { OGM_BLOB_ROOT: blobs } });
+    const retried = await vendor(cwd, blobs, id, inventory);
     expect(retried).toEqual({ code: 0, out: [], err: [] });
     expect(lock(cwd).assets[0]).toMatchObject({ id, source: 'vendored' });
   });

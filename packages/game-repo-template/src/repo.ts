@@ -4,12 +4,14 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
 import { AssetsLockSchema, gameManifestSchema, renderCredits, type AssetsLock } from '@ogm/contracts';
+import { isVerifiedAssetSources, type LibraryVerification } from '@ogm/asset-cards';
 
 import type { CorePinBundle } from './core-pin.js';
 import { renderDaemonFiles } from './daemon-files.js';
 import { fill, isExecutable, readTemplate, WORKSPACE_ROOT } from './files.js';
 import { LABELS, type TemplateLabel } from './labels.js';
 import { checkedVendoredFiles } from './vendored-files.js';
+import { derivativeFailures, type DerivativeSource } from './derivative-rights.js';
 
 export type FileMode = '100644' | '100755' | '120000';
 // A `120000` entry is a symlink whose content is its relative target.
@@ -91,6 +93,10 @@ export type StandaloneCtx = {
   // Licensed blob references or game-owned vendored assets.
   assets?: AssetsLock['assets'];
   vendoredFiles?: Pick<StandaloneFile, 'path' | 'content'>[];
+  /** Source rights resolved from the host catalogue, never from the submitted asset lock. */
+  verifiedSources?: ReadonlyMap<string, DerivativeSource>;
+  /** Evidence produced by checking these exact files against the trusted host inventory. */
+  libraryVerification?: LibraryVerification;
 };
 export type StandaloneFile = { path: string; content: string | Uint8Array; mode?: FileMode };
 export type StandaloneTemplate = Omit<RepoTemplate, 'files'> & { files: StandaloneFile[] };
@@ -149,6 +155,9 @@ export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate
     throw new Error(
       `${loose.id}: use blob references or a free game-owned vendored asset with generated/upstream provenance`,
     );
+  const verifiedSources = isVerifiedAssetSources(ctx.verifiedSources) ? ctx.verifiedSources : undefined;
+  const derivative = derivativeFailures(lock.assets, [], verifiedSources)[0];
+  if (derivative) throw new Error(`${derivative.entry.id}: ${derivative.detail}`);
   const extra = lock.assets.flatMap((entry) => [
     ...Object.keys(entry).filter((key) => !LOCK_FIELDS.includes(key)),
     ...Object.keys(entry.rights).filter((key) => !RIGHTS_FIELDS.includes(key)),
@@ -195,7 +204,7 @@ export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate
     { path: UPSTREAM, content: upstream },
     ...pin.files,
   ];
-  files.push(...checkedVendoredFiles(lock, ctx.vendoredFiles ?? [], files));
+  files.push(...checkedVendoredFiles(lock, ctx.vendoredFiles ?? [], files, ctx.libraryVerification));
   return {
     files: files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     labels: LABELS.map((label) => ({ ...label })),
