@@ -1,21 +1,44 @@
 import { createHash } from 'node:crypto';
-import { ChangeNoteSchema, type ChangeNote } from '@ogm/contracts';
-import { z } from 'zod';
+import type { ChangeNote } from '@ogm/contracts';
 import { CommandError } from './command.js';
 import { firstGameBoundary, releaseBoundary, releasePaths, type ReleaseGit } from './publish-history.js';
+import { ReleaseNoteFileSchema } from './release-note-file.js';
+import {
+  changedReleaseFiles,
+  isCoreBumpRelease,
+  isGameScopedReleaseLockfile,
+  isInternalReleasePath,
+} from './release-note-paths.js';
 export { resolveReleaseSource } from './publish-history.js';
-const Note = z
-  .object({
-    impact: z.enum(['major', 'minor', 'patch']),
-    kind: z.enum(['fix', 'add', 'change', 'remove']).optional(),
-    url: ChangeNoteSchema.shape.url,
-    covers: z
-      .array(z.string().regex(/^(?:pr:[1-9][0-9]*|commit:[a-f0-9]{40})$/u))
-      .max(100)
-      .optional(),
-    text: z.string().trim().min(1).max(240),
-  })
-  .strict();
+
+function changedFiles(git: ReleaseGit, sha: string) {
+  const changes = changedReleaseFiles(git, `${sha}^`, sha);
+  if (changes) return changes;
+  const shallow = git(['rev-parse', '--is-shallow-repository']);
+  const parents = git(['rev-list', '--parents', '-n', '1', sha]);
+  if (!shallow.ok || shallow.out.trim() !== 'false' || !parents.ok || parents.out.trim() !== sha)
+    throw new CommandError('Release history is incomplete; fetch the missing commits before publishing.');
+  const files = git(['ls-tree', '-r', '--name-only', '-z', sha]);
+  if (!files.ok) throw new CommandError('Could not inspect a commit for release notes.');
+  return files.out
+    .split('\0')
+    .filter(Boolean)
+    .map((path) => ({ status: 'A', path }));
+}
+
+function relevantFiles(git: ReleaseGit, sha: string, subject: string, repoPath: string, paths: string[]) {
+  const files = changedFiles(git, sha);
+  if (!repoPath) return files;
+  const changedPaths = files.map(({ path }) => path);
+  if (/^Merge pull request #\d+ from [^/]+\/executor\/core-bump$/u.test(subject) && isCoreBumpRelease(changedPaths))
+    return [];
+  const gameScopedLockfile = isGameScopedReleaseLockfile(git, `${sha}^`, sha, changedPaths);
+  return files.filter(
+    ({ path }) =>
+      !(gameScopedLockfile && path === 'pnpm-lock.yaml') &&
+      paths.some((scope) => path === scope || path.startsWith(`${scope}/`)),
+  );
+}
 
 function fromTitle(title: string, sha: string): ChangeNote | undefined {
   const number = /\s*\(#(\d+)\)\s*$/u.exec(title)?.[1];
@@ -73,24 +96,23 @@ export function collectReleaseNotes(input: {
   const workerCommits = new Set(worker?.ok ? worker.out.split('\n').filter(Boolean) : []);
   const positions = new Map<string, number>();
   const prefix = `${repoPath ? `${repoPath}/` : ''}release-notes/`;
+  let hasUnreleasedWorkerChanges = false;
   for (const line of commits.out.split('\n').filter(Boolean)) {
     const [sha, subject = ''] = line.split('\t', 2);
     if (!sha || !/^[a-f0-9]{40}$/u.test(sha)) throw new CommandError('Invalid commit in release history.');
-    let files = git(['diff', '--name-only', '--diff-filter=AM', '-z', `${sha}^`, sha, '--', ...paths]);
-    if (!files.ok) {
-      const shallow = git(['rev-parse', '--is-shallow-repository']);
-      const parents = git(['rev-list', '--parents', '-n', '1', sha]);
-      if (!shallow.ok || shallow.out.trim() !== 'false' || !parents.ok || parents.out.trim() !== sha)
-        throw new CommandError('Release history is incomplete; fetch the missing commits before publishing.');
-      files = git(['ls-tree', '-r', '--name-only', '-z', sha, '--', ...paths]);
-    }
-    if (!files.ok) throw new CommandError('Could not inspect a commit for release notes.');
-    const noteFiles = files.out.split('\0').filter((name) => name.startsWith(prefix) && name.endsWith('.json'));
+    const files = relevantFiles(git, sha, subject, repoPath, paths);
+    if (files.every(({ path }) => isInternalReleasePath(path, repoPath))) continue;
+    hasUnreleasedWorkerChanges ||= workerCommits.has(sha);
+    const noteFiles = files
+      .filter(
+        ({ status, path }) => (status === 'A' || status === 'M') && path.startsWith(prefix) && path.endsWith('.json'),
+      )
+      .map(({ path }) => path);
     for (const file of noteFiles) {
       const content = git(['show', `${sha}:${file}`]);
-      let parsed: z.infer<typeof Note>;
+      let parsed: ReturnType<typeof ReleaseNoteFileSchema.parse>;
       try {
-        parsed = Note.parse(JSON.parse(content.out));
+        parsed = ReleaseNoteFileSchema.parse(JSON.parse(content.out));
       } catch {
         throw new CommandError(`Invalid release note: ${file}`);
       }
@@ -125,8 +147,7 @@ export function collectReleaseNotes(input: {
       }
     }
   }
-  const hasUnreleasedWorkerCommits = commits.out.split('\n').some((line) => workerCommits.has(line.split('\t', 1)[0]!));
-  if (input.ticket && hasUnreleasedWorkerCommits && !positions.has(`${prefix}${input.ticket}.json`))
+  if (input.ticket && hasUnreleasedWorkerChanges && !positions.has(`${prefix}${input.ticket}.json`))
     throw new CommandError(`Ticket ${input.ticket} needs a classified release note before publishing.`);
   if (!input.ticket || !positions.has(`${prefix}${input.ticket}.json`)) notes.push(...direct);
   const missing = unclassified.filter((note) => !note.source || !covered.has(note.source));
