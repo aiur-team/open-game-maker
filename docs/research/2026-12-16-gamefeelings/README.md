@@ -100,5 +100,5 @@ notes) · proprietary, reference use only, no scraping/training · **reference-o
 
 ## Bake-off
 
-Core ticket: Blobs chain clear and combo callout, game-feel arms from GameFeelings references (linked in the
-issue's Related work and from #3135).
+Core ticket [#3183](https://github.com/its-everdred/open-game-maker/issues/3183): Blobs chain clear and combo callout,
+game-feel arms B (chain count at the clear), C (focus lines + stamp), D (letter trails), optional E (cut-in).
