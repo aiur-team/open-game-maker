@@ -81,7 +81,7 @@ Small runtime differences from the canvas are possible.
 Run the browserless preview and handoff regression tests from the repository root:
 
 ```sh
-pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs
+pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs prototype.test.mjs verify-proto.test.mjs export.test.mjs saves-recovery.test.mjs
 ```
 
 `export.test.mjs` lists any missing `_blob/` files alongside the project files that reference them.
