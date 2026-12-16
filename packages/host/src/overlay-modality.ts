@@ -1,0 +1,59 @@
+export class OverlayModality {
+  private suppressedUntil = -Infinity;
+  private showTimer: ReturnType<typeof setTimeout> | undefined;
+  private touch = false;
+
+  constructor(
+    private readonly now: () => number,
+    private readonly coarsePointer: () => boolean,
+    private readonly deactivate: () => void,
+    private readonly refresh: () => void,
+  ) {}
+
+  noteOther(at: number, fresh = true, deactivate = true): void {
+    if (this.touch && !fresh) return;
+    if (deactivate) this.deactivate();
+    this.touch = false;
+    this.suppressedUntil = Math.max(this.suppressedUntil, at + 2_000);
+    if (this.showTimer) clearTimeout(this.showTimer);
+    this.showTimer = setTimeout(this.refresh, Math.max(0, this.suppressedUntil - this.now()));
+    this.refresh();
+  }
+
+  noteTouch(): void {
+    if (this.touch) return;
+    this.touch = true;
+    this.suppressedUntil = -Infinity;
+    if (this.showTimer) clearTimeout(this.showTimer);
+    this.showTimer = undefined;
+    this.refresh();
+  }
+
+  suppressed(): boolean {
+    return this.now() < this.suppressedUntil;
+  }
+
+  hidden(): boolean {
+    return (!this.coarsePointer() && !this.touch) || this.suppressed();
+  }
+
+  dispose(): void {
+    if (this.showTimer) clearTimeout(this.showTimer);
+  }
+}
+
+export function watchTouch(
+  document: Document,
+  layer: HTMLElement,
+  handlers: { noteTouchInput(): void; noteKeyboardInput(): void },
+): () => void {
+  const handle = (event: PointerEvent) => {
+    const target = event.target as Node | null;
+    if (!target || !(layer.parentElement ?? layer).contains(target)) return;
+    if (event.pointerType === 'touch') handlers.noteTouchInput();
+    else if (!layer.contains(target) && (event.pointerType === 'mouse' || event.pointerType === 'pen'))
+      handlers.noteKeyboardInput();
+  };
+  document.addEventListener('pointerdown', handle, { capture: true, passive: true });
+  return () => document.removeEventListener('pointerdown', handle, true);
+}
