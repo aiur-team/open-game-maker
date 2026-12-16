@@ -41,6 +41,49 @@ function scene(...objects: object[]) {
   } as unknown as Phaser.Scene;
 }
 
+it('blurs objects nested beside the hero without filtering their shared containers', () => {
+  const far = layer(0);
+  const hero = layer(50);
+  const near = layer(100);
+  const inner = Object.assign(layer(0).object, { list: [hero.object, near.object] });
+  const world = Object.assign(layer(0).object, { list: [far.object, inner] });
+  hero.object.parentContainer = inner;
+  near.object.parentContainer = inner;
+  inner.parentContainer = world;
+  far.object.parentContainer = world;
+
+  const focus = createFocus({ phaser: { scene: scene(world), hero: hero.object as never } }, DEFAULT_FOCUS);
+  focus.update(0);
+  expect(world.filters).toBeNull();
+  expect(inner.filters).toBeNull();
+  expect(hero.object.filters).toBeNull();
+  expect(far.list.find((filter) => filter.x !== undefined)?.x).toBeGreaterThan(0);
+  expect(near.list.find((filter) => filter.x !== undefined)?.x).toBeGreaterThan(0);
+  focus.dispose();
+  expect(far.list).toHaveLength(0);
+  expect(near.list).toHaveLength(0);
+});
+
+it('bounds active blur filters at the minimal tier while keeping the hero crisp', () => {
+  const layers = Array.from({ length: 20 }, (_, depth) => layer(depth));
+  const hero = layer(20);
+  const focus = createFocus(
+    { phaser: { scene: scene(...layers.map(({ object }) => object), hero.object), hero: hero.object as never } },
+    { ...DEFAULT_FOCUS, quality: 'minimal' },
+  );
+  focus.update(0);
+  const blurred = layers.filter(({ list }) => list.some((filter) => filter.x !== undefined && filter.active));
+  expect(blurred.length).toBeGreaterThan(0);
+  expect(blurred.length).toBeLessThanOrEqual(6);
+  expect(hero.object.filters).toBeNull();
+  focus.setQuality('high');
+  focus.update(16);
+  expect(
+    layers.filter(({ list }) => list.some((filter) => filter.x !== undefined && filter.active)).length,
+  ).toBeGreaterThan(6);
+  focus.dispose();
+});
+
 describe('Phaser focus backend', () => {
   it('uses lower shader quality on low without dropping the depth blur', () => {
     const far = layer(0);

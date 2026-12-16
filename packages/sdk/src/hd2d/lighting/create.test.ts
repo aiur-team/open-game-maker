@@ -79,6 +79,16 @@ describe('quality tiers', () => {
     lights: Array.from({ length: 6 }, (_, i) => ({ ...preset.lights![0]!, id: `lamp${i}` })),
   };
 
+  it('keeps lighting active with fewer lights at the minimal tier', () => {
+    const { scene, state } = fakePhaserScene();
+    const lighting = createPhaserLighting({ scene }, many, { quality: 'minimal' });
+    lighting.update(0);
+    expect(state.enabled).toBe(true);
+    expect(state.images).toHaveLength(2);
+    expect(state.lights).toHaveLength(2);
+    lighting.dispose();
+  });
+
   it('caps three.js lights per tier and restores them after off', () => {
     const scene = new Scene();
     const lighting = createThreeLighting(

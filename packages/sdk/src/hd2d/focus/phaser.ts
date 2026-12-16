@@ -8,6 +8,7 @@ import { screenOverlays } from '../overlays.js';
 type Layer = Phaser.GameObjects.GameObject & {
   depth: number;
   y: number;
+  getWorldTransformMatrix?(): { ty: number };
   enableFilters(): unknown;
   filters: { internal: Phaser.GameObjects.Components.FilterList } | null;
 };
@@ -20,6 +21,8 @@ interface Applied {
 const BLUR_STEPS = 1;
 /** How far one Phaser blur pass reaches per unit offset: the low shader samples at 1.333, the medium at 3.23. */
 const PASS_REACH = { low: 1.333, high: 3.2307692308 } as const;
+/** A bounded number of object filters keeps the cheapest fallback usable in dense scenes. */
+const MINIMAL_FILTERS = 6;
 
 function isLayer(object: Phaser.GameObjects.GameObject): object is Layer {
   const candidate = object as Partial<Layer>;
@@ -33,6 +36,59 @@ function topLevel(object: Phaser.GameObjects.GameObject): Phaser.GameObjects.Gam
   return current;
 }
 
+/** Containers are coordinate groups, so focus their children and leave the hero's ancestor chain crisp. */
+function layersIn(
+  objects: Phaser.GameObjects.GameObject[],
+  hero: Phaser.GameObjects.GameObject | undefined,
+  heroRoot: Phaser.GameObjects.GameObject | undefined,
+  layers: Layer[] = [],
+): Layer[] {
+  for (const object of objects) {
+    if (object === hero || screenOverlays.has(object)) continue;
+    const children = (object as Phaser.GameObjects.Container).list;
+    if (Array.isArray(children)) layersIn(children, hero, heroRoot, layers);
+    else if (object !== heroRoot && isLayer(object)) layers.push(object);
+  }
+  return layers;
+}
+
+function removeStale(applied: Map<Layer, Applied>, layers: Layer[]): void {
+  const current = new Set(layers);
+  for (const [layer, entry] of applied) {
+    if (current.has(layer)) continue;
+    layer.filters?.internal.remove(entry.blur);
+    layer.filters?.internal.remove(entry.haze);
+    applied.delete(layer);
+  }
+}
+
+function worldY(layer: Layer): number {
+  return layer.parentContainer ? (layer.getWorldTransformMatrix?.().ty ?? layer.y) : layer.y;
+}
+
+function visibleLayers(layers: Layer[], state: FocusState, focus: { y: number; depth: number }): Layer[] {
+  if (state.config.quality !== 'minimal') return layers;
+  return layers
+    .map((layer) => ({
+      layer,
+      distance:
+        state.config.mode === 'tiltShift' ? Math.abs(worldY(layer) - focus.y) : Math.abs(layer.depth - focus.depth),
+    }))
+    .sort((a, b) => b.distance - a.distance)
+    .slice(0, MINIMAL_FILTERS)
+    .map(({ layer }) => layer);
+}
+
+function depthRange(layers: Layer[], hero: Layer | undefined): [number, number] {
+  let min = hero?.depth ?? Number.POSITIVE_INFINITY;
+  let max = hero?.depth ?? Number.NEGATIVE_INFINITY;
+  for (const layer of layers) {
+    min = Math.min(min, layer.depth);
+    max = Math.max(max, layer.depth);
+  }
+  return [min, max];
+}
+
 /**
  * Phaser focus: each display-list object is a layer, blurred by its depth band (or its screen band in
  * tilt-shift) with a per-object filter and hazed toward the haze colour by depth. The hero (or the container
@@ -40,7 +96,7 @@ function topLevel(object: Phaser.GameObjects.GameObject): Phaser.GameObjects.Gam
  */
 export function createPhaserFocus(deps: PhaserFocusDeps, state: FocusState): FocusBackend {
   const { scene } = deps;
-  const hero = deps.hero && topLevel(deps.hero);
+  const hero = deps.hero;
   const camera = deps.camera ?? scene.cameras.main;
   const applied = new Map<Layer, Applied>();
   let lastTime: number | undefined;
@@ -71,17 +127,15 @@ export function createPhaserFocus(deps: PhaserFocusDeps, state: FocusState): Foc
         for (const entry of applied.values()) entry.blur.active = entry.haze.active = false;
         return;
       }
-      const layers = scene.children.list.filter(
-        (object): object is Layer => object !== hero && isLayer(object) && !screenOverlays.has(object),
-      );
-      const heroLayer = hero && isLayer(hero) ? hero : undefined;
-      const depths = layers.map((layer) => layer.depth).concat(heroLayer ? [heroLayer.depth] : []);
-      const min = Math.min(...depths);
-      const max = Math.max(...depths);
+      const heroRoot = hero && topLevel(hero);
+      const layers = layersIn(scene.children.list, hero, heroRoot);
+      const focalObject = heroRoot && !Array.isArray((heroRoot as Phaser.GameObjects.Container).list) ? heroRoot : hero;
+      const heroLayer = focalObject && isLayer(focalObject) ? focalObject : undefined;
+      const [min, max] = depthRange(layers, heroLayer);
       const target = config.target;
       const point =
         target === 'player'
-          ? heroLayer && { x: 0, y: heroLayer.y, z: heroLayer.depth }
+          ? heroLayer && { x: 0, y: worldY(heroLayer), z: heroLayer.depth }
           : { x: target.x, y: target.y, z: target.z ?? heroLayer?.depth ?? max };
       if (point) {
         const followed = state.follower.step(point, dt);
@@ -97,10 +151,12 @@ export function createPhaserFocus(deps: PhaserFocusDeps, state: FocusState): Foc
       }
       const blurQuality = config.quality === 'high' ? 1 : 0;
       const reach = PASS_REACH[config.quality === 'high' ? 'high' : 'low'] * BLUR_STEPS;
-      for (const layer of layers) {
+      const visible = visibleLayers(layers, state, focus);
+      removeStale(applied, visible);
+      for (const layer of visible) {
         const radius =
           config.mode === 'tiltShift'
-            ? tiltShiftWeight(config, 0.5 + (layer.y - focus.y) / camera.height) * 12
+            ? tiltShiftWeight(config, 0.5 + (worldY(layer) - focus.y) / camera.height) * 12
             : blurForDepth(config, (layer.depth - min) / span, focus01);
         // In 2D, haze distance is measured in game-object depth units back from the nearest layer.
         const amount = hazeMix(atmosphere, max - layer.depth);

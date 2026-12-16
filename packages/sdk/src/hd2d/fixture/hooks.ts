@@ -8,12 +8,15 @@ declare global {
     /** The HD-2D fixture's test hooks; the browser specs drive the clearing through them. */
     __hd2d?: {
       ready: boolean;
+      /** Advances the scene synchronously; the browser's normal frame loop renders it. */
+      step(ms: number): void;
       frame(ms: number): Promise<void>;
       hash(): string;
       info(): {
         renderer: 'phaser' | 'three';
         mounted: string[];
         frameMs: FrameStats;
+        nestedHero?: boolean;
         /** `?facade=1`: the running scene document as JSON. */
         scene?: string;
       };

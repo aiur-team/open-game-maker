@@ -1,10 +1,11 @@
-import { SeededRng } from '../../core/rng.js';
+import type { SeededRng } from '../../core/rng.js';
 import { PARTICLE_LIMITS, type ParticleEffect } from './schema.js';
+import { checkIntensity, emitterHandle, newEmitter, position, prepareSlot, type Emitter } from './pool-controls.js';
 import type { WindField } from './wind.js';
 
 export const FIXED_STEP_MS = 1000 / 60;
 export const MAX_SUBSTEPS = 4;
-const MAX_SPEED = 4;
+export const MAX_SPEED = 4;
 
 /** Live particles are packed into indices `[0, count)`; adapters draw that range. */
 export interface ParticleViews {
@@ -28,21 +29,12 @@ export interface ParticleHandle {
   /** Stops spawning; live particles finish their lifetime. */
   stop(): void;
   setIntensity(intensity: number): void;
+  /** Moves future particles; particles already in the air keep their positions. */
+  setPosition(at: EmitOptions['at']): void;
+  /** Changes future emissions without clearing the live particles. */
+  setEffect(effect: ParticleEffect): void;
   /** Stops spawning and removes this emitter's particles now. */
   dispose(): void;
-}
-
-interface Emitter {
-  effect: ParticleEffect;
-  rng: SeededRng;
-  at: [number, number, number];
-  intensity: number;
-  accumulator: number;
-  active: boolean;
-  live: number;
-  cap: number;
-  /** Wind at the emitter, sampled once per substep (noise calls allocate, so not per particle). */
-  gust: [number, number, number];
 }
 
 export interface ParticlePool {
@@ -50,11 +42,6 @@ export interface ParticlePool {
   /** Advances in fixed 1000/60 ms substeps (at most 4) and returns how many ran. */
   step(dtMs: number): number;
   emit(name: string, options: EmitOptions): ParticleHandle;
-}
-
-function checkIntensity(value: number): number {
-  if (!Number.isFinite(value) || value < 0) throw new RangeError('emitter intensity must be non-negative');
-  return value;
 }
 
 export function createParticlePool(effects: Readonly<Record<string, ParticleEffect>>, wind?: WindField): ParticlePool {
@@ -73,9 +60,11 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
   const alpha = new Float32Array(capacity);
   const family = new Uint8Array(capacity);
   const owner = new Uint8Array(capacity);
+  const generation = new Uint32Array(capacity);
+  const particleEffects: (ParticleEffect | undefined)[] = new Array(capacity);
   const slots: (Emitter | null)[] = new Array<Emitter | null>(PARTICLE_LIMITS.emitters).fill(null);
   let emitted = 0;
-  const columns = [x, y, z, vx, vy, vz, age, life, rot, spin, size, alpha, family, owner];
+  const columns = [x, y, z, vx, vy, vz, age, life, rot, spin, size, alpha, family, owner, generation];
   let accumulator = 0;
   let timeMs = 0;
   let count = 0;
@@ -129,7 +118,10 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
     alpha[index] = 1;
     family[index] = effect.family === 'soft' ? 1 : 0;
     owner[index] = slot;
+    generation[index] = emitter.generation;
+    particleEffects[index] = effect;
     emitter.live += 1;
+    emitter.current += 1;
     if (effect.family === 'soft') soft += 1;
     count += 1;
   }
@@ -138,10 +130,14 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
   function kill(index: number): void {
     const emitter = slots[owner[index]!]!;
     emitter.live -= 1;
+    if (generation[index] === emitter.generation) emitter.current -= 1;
     if (family[index] === 1) soft -= 1;
     count -= 1;
-    if (!emitter.active && emitter.live === 0) slots[owner[index]!] = null;
+    if ((!emitter.active || emitter.effect.quality === 'off') && emitter.live === 0) slots[owner[index]!] = null;
+    const movedEffect = particleEffects[count];
+    particleEffects[count] = undefined;
     if (index === count) return;
+    particleEffects[index] = movedEffect;
     for (let column = 0; column < columns.length; column += 1) columns[column]![index] = columns[column]![count]!;
   }
 
@@ -160,7 +156,7 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
         continue;
       }
       const emitter = slots[owner[index]!]!;
-      const effect = emitter.effect;
+      const effect = particleEffects[index]!;
       vx[index] += effect.gravity[0] * seconds;
       vy[index] += effect.gravity[1] * seconds;
       vz[index] += effect.gravity[2] * seconds;
@@ -185,13 +181,13 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
     }
     for (let slot = 0; slot < slots.length; slot += 1) {
       const emitter = slots[slot];
-      if (!emitter?.active) continue;
+      if (!emitter?.active || emitter.effect.quality === 'off') continue;
       const tier = emitter.effect.quality === 'low' ? 0.5 : 1;
       emitter.accumulator += emitter.effect.rate * emitter.intensity * tier * seconds;
       const isSoft = emitter.effect.family === 'soft';
       while (emitter.accumulator >= 1) {
         emitter.accumulator -= 1;
-        if (count >= capacity || emitter.live >= emitter.cap || (isSoft && soft >= PARTICLE_LIMITS.soft)) {
+        if (count >= capacity || emitter.current >= emitter.cap || (isSoft && soft >= PARTICLE_LIMITS.soft)) {
           emitter.accumulator = 0;
           break;
         }
@@ -218,42 +214,29 @@ export function createParticlePool(effects: Readonly<Record<string, ParticleEffe
     emit(name, options) {
       const effect = effects[name];
       if (!effect) throw new RangeError(`unknown particle effect: ${name}`);
-      if (options.at.length !== 3 || !options.at.every(Number.isFinite)) {
-        throw new RangeError('emitter position must be finite');
-      }
+      const at = position(options.at);
       const intensity = checkIntensity(options.intensity ?? 1);
       const off = effect.quality === 'off';
-      const slot = off ? -1 : slots.indexOf(null);
+      let slot = off ? -1 : slots.indexOf(null);
       if (!off && slot < 0) throw new RangeError(`particle emitter limit is ${PARTICLE_LIMITS.emitters}`);
-      const emitter: Emitter = {
-        effect,
-        /* Each emit gets its own deterministic stream; the first matches effect.seed. */
-        rng: new SeededRng(effect.seed + emitted++ * 0x9e3779b9),
-        at: [options.at[0], options.at[1], options.at[2]],
-        intensity,
-        accumulator: 0,
-        active: !off,
-        live: 0,
-        cap: effect.quality === 'low' ? Math.floor(effect.count / 2) : effect.count,
-        gust: [0, 0, 0],
-      };
+      const emitter = newEmitter(effect, at, intensity, emitted++);
       if (!off) slots[slot] = emitter;
       const stop = () => {
         emitter.active = false;
         if (emitter.live === 0 && slots[slot] === emitter) slots[slot] = null;
       };
-      return {
+      const prepareEffect = (next: ParticleEffect) => (slot = prepareSlot(emitter, slots, slot, next));
+      return emitterHandle(
+        emitter,
         stop,
-        setIntensity(value) {
-          emitter.intensity = checkIntensity(value);
-        },
-        dispose() {
-          if (slots[slot] !== emitter) return;
+        () => {
           emitter.active = false;
+          if (slots[slot] !== emitter) return;
           for (let index = count - 1; index >= 0; index -= 1) if (owner[index] === slot) kill(index);
           slots[slot] = null;
         },
-      };
+        prepareEffect,
+      );
     },
   };
 }
