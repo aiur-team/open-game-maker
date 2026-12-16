@@ -44,6 +44,9 @@ Follow `gm-design-loop` for every turn; this skill adds only what the prototype 
   screen at the new board, update incoming hotspots and redirects from replaced boards, and move those boards to the
   Archive page (a `canvas.json` page change; never delete a file). Run
   `python3 docs/design/ux-canvas/tools/build-proto.py docs/design/ux-canvas/project` to rebuild the prototype layer.
+  After editing or exporting the app canvas manifest, including an artifact-bridge export, run
+  `python3 docs/design/ux-canvas/tools/canvas_registry.py --write` on the repo copy; the optional path argument formats
+  a manifest elsewhere. Put new order entries beside related boards. CI checks this format.
   Serve `docs/design/ux-canvas` on `127.0.0.1:8765` and run
   `node docs/design/ux-canvas/tools/verify-proto.mjs http://127.0.0.1:8765 docs/design/ux-canvas/project <shots-dir>`
   with Playwright and Chromium installed, then publish the changed files to the canvas in patch mode. The prototype

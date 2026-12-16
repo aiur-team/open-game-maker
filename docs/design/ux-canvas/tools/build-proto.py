@@ -14,6 +14,8 @@ import pathlib
 import re
 import sys
 
+from canvas_registry import read_canvas, write_canvas
+
 HERE = pathlib.Path(__file__).resolve().parent
 SUPPORT = '<script src="./support.js"></script>'
 TAG = '<script src="./proto.js"></script>'
@@ -125,17 +127,20 @@ def main():
             changed.append(f.name)
             if not check:
                 f.write_text(page)
-        canvas = json.loads((proj / "canvas.json").read_text())
+        canvas = read_canvas(proj / "canvas.json")
         key = f"{index}.dc.html"
         if key not in canvas["boards"]:
             cov = canvas["boards"].get("Coverage.dc.html", {"x": 0, "y": 0, "w": 0, "page": None})
             canvas["boards"][key] = {"x": cov["x"] + cov["w"] + 120, "y": cov["y"], "w": 1280, "h": 1600,
                                      "title": "Prototype: every screen", "page": cov.get("page"),
                                      "expand": "fill", "is_interactive": True}
-            canvas["order"].append(key)
+            if "Coverage.dc.html" in canvas["order"]:
+                canvas["order"].insert(canvas["order"].index("Coverage.dc.html") + 1, key)
+            else:
+                canvas["order"].append(key)
             changed.append("canvas.json")
             if not check:
-                (proj / "canvas.json").write_text(json.dumps(canvas, separators=(",", ":"), ensure_ascii=False))
+                write_canvas(proj / "canvas.json", canvas)
     core = (HERE / "proto-core.js").read_text()
     js = core.replace("__LINKS__", json.dumps({k: links[k] for k in ("screens", "redirects", "links", "index") if k in links}, separators=(",", ":")))
     out = proj / "proto.js"

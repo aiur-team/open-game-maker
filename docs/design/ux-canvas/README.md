@@ -23,6 +23,20 @@ stills, `executor/shell-local`), never reused from older captures in `assets-loc
 
 ## Canvas sync and file budget
 
+`project/canvas.json` remains the manifest consumed by Claude Design. Its boards are sorted by id, one entry per line;
+notes and arrays keep their existing order, one entry per line. After editing the manifest or exporting it from the
+live canvas (including through artifact-bridge), normalize the repo copy before committing or syncing:
+
+```sh
+python3 docs/design/ux-canvas/tools/canvas_registry.py --write
+python3 docs/design/ux-canvas/tools/canvas_registry.py --check
+```
+
+The formatter accepts an optional manifest path for exports outside the repo. It preserves the board order and rejects
+duplicate keys; CI checks this format. Place new order entries beside related boards to reduce merge conflicts.
+Different additions at the same sorted board position or the same order position can still conflict and need a merge
+resolution.
+
 Before each sync, export the current live canvas and count the own files in `project/` on both sides. The `_blob/`
 directory is a sibling of `project/` and sits outside this count. Run the same read-only checker on the live export
 and the repo mirror. For the repo mirror, run from the repository root.
