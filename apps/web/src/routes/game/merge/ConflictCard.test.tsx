@@ -27,6 +27,29 @@ const conflict = (kind: MergeConflict['kind'], ours: unknown = false, theirs: un
 });
 
 describe('ConflictCard', () => {
+  it('keeps the target when Mine is selected for an offered deletion', () => {
+    const resolved = vi.fn();
+    render(
+      <ConflictCard
+        conflict={{
+          ...conflict('delete_vs_edit'),
+          ours: 'deleted',
+          theirs: { path: '/door', before: null, after: 'target door', txId: 'target' },
+        }}
+        gameId="game"
+        mine={{ buildId: 'mine', rev: 1, doc: { schemaVersion: 1, globals: {}, entities: {} } }}
+        theirs={{ buildId: 'theirs', rev: 1, doc: { schemaVersion: 1, globals: {}, entities: {} } }}
+        onResolve={resolved}
+      />,
+    );
+    expect(screen.getByText('target door').closest('p')).toHaveTextContent('Mine: target door');
+    expect(screen.getByText('deleted').closest('p')).toHaveTextContent('Theirs: deleted');
+    fireEvent.click(screen.getByRole('button', { name: 'Mine' }));
+    expect(resolved).toHaveBeenLastCalledWith('theirs');
+    fireEvent.click(screen.getByRole('button', { name: 'Theirs' }));
+    expect(resolved).toHaveBeenLastCalledWith('ours');
+  });
+
   it('offers Both only for delete-versus-edit and persists a typed scalar value', () => {
     const resolved = vi.fn();
     const view = render(
@@ -77,8 +100,8 @@ it('offers the resolution as a library segmented control and field', () => {
 
   expect(screen.getByRole('article', { name: 'Conflict /entities/door/props/locked' })).toHaveClass('ogm-glass-pane');
   expect(screen.getByRole('group', { name: 'Resolution' })).toHaveClass('ogm-glass-segmented');
-  expect(screen.getByRole('button', { name: 'Theirs' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Theirs' })).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(screen.getByRole('button', { name: 'Both' }));
   expect(resolved).toHaveBeenCalledWith('both');
   expect(screen.getByRole('textbox', { name: 'Custom value' })).toHaveClass('ogm-glass-input');

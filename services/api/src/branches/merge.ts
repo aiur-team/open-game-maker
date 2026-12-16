@@ -10,7 +10,7 @@ import type {
 } from '@ogm/contracts';
 import { MergePlanSchema } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
-import { InvalidResolution, apply, applyResolutions, externalSideDelta, planMerge, sideDelta } from '@ogm/design-log';
+import { InvalidResolution, apply, applyResolutions, planMerge, sideDelta } from '@ogm/design-log';
 
 import type { BaseDocSource } from '../design/base-doc.js';
 import { assertLeaseForWrite } from '../design/lease.js';
@@ -82,7 +82,7 @@ function emptyManifest(): GameManifest {
   } as GameManifest;
 }
 
-async function manifestFor(source: BaseDocSource, branch: Branch): Promise<GameManifest> {
+export async function manifestFor(source: BaseDocSource, branch: Branch): Promise<GameManifest> {
   return branch.latestBuildId ? source.manifest(branch.gameId, branch.latestBuildId) : emptyManifest();
 }
 
@@ -151,7 +151,7 @@ function transactionsThrough(sqlite: Sqlite, branch: Branch, afterRev: number): 
   );
 }
 
-function insertPlan(sqlite: Sqlite, plan: MergePlan, targetHeadRev: number, now: Date): void {
+export function insertPlan(sqlite: Sqlite, plan: MergePlan, targetHeadRev: number, now: Date): void {
   sqlite
     .prepare(
       `INSERT INTO merge_plans
@@ -207,55 +207,6 @@ export async function createMergePlan(
   return plan;
 }
 
-/**
- * Plans a fork's offered change (revisions fromRev..toRev of one of its versions) into a version of the original.
- * The two games share no log, so the original's side is what it holds now wherever it differs from the fork's base.
- */
-export async function createOfferMergePlan(
-  sqlite: Sqlite,
-  source: BaseDocSource,
-  input: {
-    gameId: string;
-    targetBranchId: string;
-    sourceGameId: string;
-    sourceBranchId: string;
-    fromRev: number;
-    toRev: number;
-  },
-  options: { id?: string; now?: Date } = {},
-): Promise<MergePlan> {
-  const sourceBranch = resolveBranch(sqlite, input.sourceGameId, input.sourceBranchId);
-  const targetBranch = resolveBranch(sqlite, input.gameId, input.targetBranchId);
-  const baseRev = input.fromRev - 1;
-  const [{ doc: baseDoc }, { doc: targetDoc }, oursManifest, theirsManifest] = await Promise.all([
-    snapshotAt(sqlite, source, sourceBranch.id, baseRev),
-    snapshotAt(sqlite, source, targetBranch.id),
-    manifestFor(source, sourceBranch),
-    manifestFor(source, targetBranch),
-  ]);
-  const offered = readTransactions(sqlite, sourceBranch.id, baseRev, Number.MAX_SAFE_INTEGER).filter(
-    (transaction) => transaction.rev <= input.toRev,
-  );
-  const ours = sideDelta(baseDoc, offered);
-  const theirs = externalSideDelta(baseDoc, targetDoc, ours);
-  const merge = planMerge({ baseDoc, ours, theirs, oursManifest, theirsManifest });
-  const now = options.now ?? new Date();
-  const plan: MergePlan = {
-    id: options.id ?? stableId('merge', now),
-    gameId: input.gameId,
-    sourceBranchId: sourceBranch.id,
-    sourceGameId: input.sourceGameId,
-    targetBranchId: targetBranch.id,
-    baseRev,
-    auto: merge.auto,
-    conflicts: merge.conflicts,
-    code: 'clean',
-    status: merge.conflicts.length > 0 ? 'resolving' : 'planned',
-  };
-  insertPlan(sqlite, plan, targetBranch.headRev, now);
-  return plan;
-}
-
 export function resolveMergeConflict(
   sqlite: Sqlite,
   gameId: string,
@@ -297,7 +248,10 @@ function assertMutable(plan: MergePlan): void {
 async function controlsForPlan(sqlite: Sqlite, source: BaseDocSource, plan: MergePlan): Promise<ControlDecl[]> {
   const sourceBranch = sourceBranchOf(sqlite, plan);
   const targetBranch = resolveBranch(sqlite, plan.gameId, plan.targetBranchId);
-  const [ours, theirs] = await Promise.all([manifestFor(source, sourceBranch), manifestFor(source, targetBranch)]);
+  const [ours, theirs] = await Promise.all([
+    plan.sourceBuildId ? source.manifest(sourceBranch.gameId, plan.sourceBuildId) : manifestFor(source, sourceBranch),
+    manifestFor(source, targetBranch),
+  ]);
   return [...new Map([...controlsOf(ours), ...controlsOf(theirs)].map((control) => [control.id, control])).values()];
 }
 
@@ -333,7 +287,7 @@ export async function previewMergePlan(
 function previousValue(doc: DesignDoc, path: Patch['path']): unknown {
   let value: unknown = doc;
   for (const part of path) {
-    if (typeof value !== 'object' || value === null) return undefined;
+    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, part)) return undefined;
     value = (value as Record<string | number, unknown>)[part];
   }
   return value;

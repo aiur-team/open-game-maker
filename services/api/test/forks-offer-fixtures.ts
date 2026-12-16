@@ -83,7 +83,7 @@ export async function offeredWorld() {
   return { ...context, gravity, offer, decide, offersOf };
 }
 
-function manifest() {
+export function manifest() {
   return {
     id: 'fixture',
     sdk: '^1.0.0',

@@ -33,7 +33,7 @@ describe('merge resolution rules', () => {
     const current = plan();
     const mine = allMine(current.conflicts);
 
-    expect(mine).toEqual({ first: 'ours', second: 'ours' });
+    expect(mine).toEqual({ first: 'theirs', second: 'theirs' });
     expect(canPreview(current, { first: 'ours' })).toBe(false);
     expect(canPreview(current, mine)).toBe(true);
   });

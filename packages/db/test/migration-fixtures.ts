@@ -85,4 +85,5 @@ export const expectedMigrations = [
   '20261215000002_release_changelog_backfills.sql',
   '20261215205305_game_imports.sql',
   '20261215205306_game_conversation.sql',
+  '20261216133619_fork_offer_source.sql',
 ];
