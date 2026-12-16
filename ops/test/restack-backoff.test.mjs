@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { writeGitShim } from './fixtures/restack-git-shim.mjs';
 
 const shim = mkdtempSync(join(tmpdir(), 'ogm-backoff-shim-'));
 const countFile = join(shim, 'fetch-count');
@@ -12,7 +13,7 @@ const priorWins = join(shim, 'prior-wins');
 const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
 const oldPath = process.env.PATH;
 writeFileSync(
-  join(shim, 'git'),
+  join(shim, 'git.cjs'),
   `#!/usr/bin/env node
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -35,6 +36,7 @@ process.exit(result.status ?? 1);
 `,
   { mode: 0o755 },
 );
+writeGitShim(shim, realGit, true);
 process.env.PATH = `${shim}:${oldPath}`;
 const { reconcileStacks } = await import('../executor/restack.ts');
 process.env.PATH = oldPath;

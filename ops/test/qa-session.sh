@@ -78,14 +78,34 @@ assert_grep 'qa_email_in_use' "$scratch/err"
 [[ ! -e $OGM_ENV_DIR/qa.env ]] || fail 'a refused run wrote qa.env'
 
 # A stalled internal API must not block a standalone run indefinitely.
+# Verify the production timeout and abort after the fake server receives the request.
+cat > "$scratch/short timeout.cjs" << 'NODE'
+const { watch } = require('node:fs');
+AbortSignal.timeout = (milliseconds) => {
+  if (milliseconds !== 30_000) throw new Error(`unexpected session timeout: ${milliseconds}`);
+  const controller = new AbortController();
+  const watcher = watch(process.env.OGM_TEST_REQUESTS, () => {
+    watcher.close();
+    controller.abort(new DOMException('Timed out', 'TimeoutError'));
+  });
+  return controller.signal;
+};
+NODE
+cat > "$scratch/node" << 'SH'
+#!/usr/bin/env bash
+exec "$OGM_TEST_NODE" --require "$OGM_TEST_TIMEOUT_PRELOAD" "$@"
+SH
+chmod +x "$scratch/node"
 start_server stall
 set +e
-timeout 60 "$session" > "$scratch/out" 2> "$scratch/err"
+OGM_TEST_NODE=$(command -v node) OGM_TEST_TIMEOUT_PRELOAD="$scratch/short timeout.cjs" OGM_TEST_REQUESTS="$scratch/requests" \
+  PATH="$scratch:$PATH" timeout 10 "$session" > "$scratch/out" 2> "$scratch/err"
 rc=$?
 set -e
 kill "$server_pid"
 assert_eq 1 "$rc" 'a stalled API is bounded by the session helper'
-assert_grep 'the API did not answer' "$scratch/err"
+assert_grep 'the API did not answer (TimeoutError)' "$scratch/err"
+assert_grep 'POST /internal/qa/session' "$scratch/requests"
 [[ ! -e $OGM_ENV_DIR/qa.env ]] || fail 'a stalled run wrote qa.env'
 
 # Saved: the fixed maker address comes from the app's host, the env file is 600, and the cookie is never printed.
