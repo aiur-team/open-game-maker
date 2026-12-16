@@ -189,6 +189,29 @@ function storageQuota(byteLimit: number, entryLimit: number) {
   };
 }
 
+async function packStorageSave(
+  saveSchemaVersion: number,
+  compatibility: ImportedSaveCompatibility,
+  files: Files,
+): Promise<SaveData<Uint8Array>> {
+  return { saveSchemaVersion, data: await packImportedSave({ saveSchemaVersion, compatibility, files }) };
+}
+
+function memfsCheckpoints(memfs: ReturnType<typeof createMemfsStorage> | undefined, requireActive: () => void) {
+  let snapshot: Map<string, Uint8Array> | undefined;
+  return {
+    checkpoint() {
+      requireActive();
+      if (!memfs) throw new Error('Imported storage has no MEMFS declaration');
+      snapshot = memfs.entries();
+    },
+    entries: () => snapshot ?? memfs?.entries() ?? new Map<string, Uint8Array>(),
+    reset: () => {
+      snapshot = undefined;
+    },
+  };
+}
+
 export function createExternalStorage(config: ExternalStorageConfig) {
   const { saveSchemaVersion, compatibility, byteLimit, entryLimit } = validateStorageConfig(config);
   const local = config.localStorage && createLocalStorage(config.localStorage, byteLimit, entryLimit);
@@ -202,6 +225,7 @@ export function createExternalStorage(config: ExternalStorageConfig) {
   function requireActive() {
     if (disposed) throw new Error('Imported storage is disposed');
   }
+  const checkpoints = memfsCheckpoints(memfs, requireActive);
 
   function enqueue<T>(operation: () => Promise<T>) {
     const result = tail.then(async () => {
@@ -221,15 +245,13 @@ export function createExternalStorage(config: ExternalStorageConfig) {
   }
 
   const requireWithinLimit = storageQuota(byteLimit, entryLimit);
-  async function save(files: Files): Promise<SaveData<Uint8Array>> {
-    return { saveSchemaVersion, data: await packImportedSave({ saveSchemaVersion, compatibility, files }) };
-  }
 
   return {
     localStorage: local?.storage,
     indexedDB: indexed?.factory,
     indexedDBKeyRange: indexed?.keyRange,
     canCapture: () => !disposed && working === 0 && (indexed?.canCapture() ?? true),
+    checkpointMemfs: checkpoints.checkpoint,
     attachMemfs(fs: ExternalMemfs) {
       requireActive();
       if (!memfs) throw new Error('Imported storage has no MEMFS declaration');
@@ -238,21 +260,21 @@ export function createExternalStorage(config: ExternalStorageConfig) {
     },
     empty() {
       requireActive();
-      return save([]);
+      return packStorageSave(saveSchemaVersion, compatibility, []);
     },
     capture() {
       return enqueue(async () => {
         const localEntries = local?.entries() ?? [];
         const indexedEntries = (await indexed?.entries()) ?? [];
         requireActive();
-        const nativeFiles = memfs?.entries() ?? new Map<string, Uint8Array>();
+        const nativeFiles = checkpoints.entries();
         const files: Files = [];
         if (localEntries.length) files.push({ path: localPath, bytes: encoder.encode(JSON.stringify(localEntries)) });
         if (indexedEntries.length)
           files.push({ path: indexedPath, bytes: encoder.encode(JSON.stringify(indexedEntries)) });
         for (const [path, bytes] of nativeFiles) files.push({ path: `${memfsPrefix}${path}`, bytes });
         requireWithinLimit(files, localEntries.length + indexedEntries.length + nativeFiles.size);
-        return save(files);
+        return packStorageSave(saveSchemaVersion, compatibility, files);
       });
     },
     restore(snapshot: SaveData<unknown>) {
@@ -274,12 +296,13 @@ export function createExternalStorage(config: ExternalStorageConfig) {
           allowedNative,
           requireActive,
           requireWithinLimit,
-        }),
+        }).then(checkpoints.reset),
       );
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      checkpoints.reset();
       try {
         indexed?.dispose();
       } finally {
