@@ -1,5 +1,7 @@
 You are working on GitHub issue `12` in an Open Game Maker game repository.
 
+By default, start your ticket branch from `main` and declare any prerequisite as a ticket dependency. Stack your PR on a prerequisite branch only when the ticket explicitly asks for a stack.
+
 Issue:
 
 - Number: `12`
