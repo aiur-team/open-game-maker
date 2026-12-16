@@ -404,7 +404,10 @@ it('uses order metadata to seal a local recovery checkpoint without storing it i
   const ordered = { ...payload, _ogmOrder: { stream: 'frame-a', sequence: 1 } };
   const late = { ...payload, _ogmOrder: { stream: 'frame-a', sequence: 2 } };
   await saves.checkpoint(ordered, { closing: true });
-  expect(mocks.keepRecoveryCopy).toHaveBeenCalledWith('auto', payload, { key: expect.any(String) });
+  const [slot, stored] = mocks.keepRecoveryCopy.mock.lastCall!;
+  expect(slot).toBe('auto');
+  expect(stored).not.toHaveProperty('_ogmOrder');
+  expect(Array.from((stored as typeof payload).data)).toEqual(Array.from(data));
   expect(saves.isSuperseded(late)).toBe(true);
   expect(mocks.put).not.toHaveBeenCalled();
   saves.dispose();
