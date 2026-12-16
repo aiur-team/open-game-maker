@@ -85,7 +85,8 @@ class Transitions(unittest.TestCase):
 
     def test_assembler_uses_the_transition_and_keeps_nominal_duration(self):
         p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": 9}])
-        with patch.object(assemble, "run") as run, patch.object(assemble, "check_segment_frames") as check:
+        with patch.object(assemble, "run") as run, patch.object(assemble, "check_audio_duration"), \
+                patch.object(assemble, "check_segment_frames") as check:
             result = assemble.assemble(p, Path("."), Path("/tmp/trailer-test.mp4"))
         commands = [call.args[0] for call in run.call_args_list]
         transition = next(cmd for cmd in commands if "-filter_complex" in cmd and "[vout]" in cmd)
@@ -99,7 +100,8 @@ class Transitions(unittest.TestCase):
     def test_pan_reaches_its_end_before_the_extra_frames(self):
         p = plan([{**shot(0, 4), "crop": [0, 0, 960, 540], "crop_to": [20, 0, 960, 540]},
                   {**shot(1, 4), "transition_frames": 9}])
-        with patch.object(assemble, "run") as run, patch.object(assemble, "check_segment_frames"):
+        with patch.object(assemble, "run") as run, patch.object(assemble, "check_audio_duration"), \
+                patch.object(assemble, "check_segment_frames"):
             assemble.assemble(p, Path("."), Path("/tmp/trailer-test.mp4"))
         first = run.call_args_list[0].args[0]
         crop = first[first.index("-vf") + 1]
@@ -120,7 +122,8 @@ class Transitions(unittest.TestCase):
         graphs = []
         for transition in (0, 9):
             p = plan([shot(0, 4), {**incoming, "transition_frames": transition}], music=music)
-            with patch.object(assemble, "run") as run, patch.object(assemble, "check_segment_frames"):
+            with patch.object(assemble, "run") as run, patch.object(assemble, "check_audio_duration"), \
+                    patch.object(assemble, "check_segment_frames"):
                 assemble.assemble(p, Path("."), Path("/tmp/trailer-test.mp4"))
             command = next(call.args[0] for call in run.call_args_list if "[aout]" in call.args[0])
             graphs.append(command[command.index("-filter_complex") + 1])

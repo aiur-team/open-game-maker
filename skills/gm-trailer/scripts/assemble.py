@@ -98,6 +98,19 @@ def check_segment_frames(path: Path, expected: int) -> None:
         raise CutError(f"{path.name} has {actual} frames; the shot and transition need {expected}")
 
 
+def check_audio_duration(path: Path, duration: float, fps: int) -> None:
+    try:
+        result = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+                                 "stream=duration", "-of", "json", str(path)],
+                                capture_output=True, text=True, check=True)
+        actual = float(json.loads(result.stdout)["streams"][0]["duration"])
+    except (OSError, subprocess.CalledProcessError, TypeError, ValueError, KeyError, IndexError) as error:
+        raise CutError(f"could not read audio duration in {path}: {error}") from error
+    # Beat durations round to frames and AAC timestamps round to milliseconds.
+    if not actual >= duration - 0.5 / fps - 0.001:
+        raise CutError(f"audio lasts {actual:.3f}s; the edit needs {duration:.3f}s")
+
+
 def check_frame(shot: dict, size: tuple[int, int]) -> None:
     """Refuse any crop that would stretch: crops are the output's aspect, and a pan keeps the crop size."""
     for key in ("crop", "crop_to"):
@@ -204,14 +217,17 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
              "-c:a", "aac", "-b:a", "160k", str(audio)])
         out.parent.mkdir(parents=True, exist_ok=True)
         if has_transitions:
+            check_audio_duration(audio, duration, fps)
             video_inputs = [arg for segment in segments for arg in ("-i", str(segment))]
             maps = ["-filter_complex", transition_filter(frame_times, fps), "-map", "[vout]", "-map", f"{len(segments)}:a"]
         else:
             video_inputs = ["-i", str(silent)]
             maps = ["-map", "0:v", "-map", "1:a"]
+        # With a transition graph, -shortest can stop before the video encoder drains its last frame.
         run(["ffmpeg", "-v", "error", "-y", *video_inputs, "-i", str(audio), *maps,
              "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.1", "-pix_fmt", "yuv420p", "-color_range", "tv", "-preset", "slow",
-             "-crf", "17", "-r", str(fps), "-c:a", "copy", "-shortest", "-movflags", "+faststart", str(out)])
+             "-crf", "17", "-r", str(fps), "-c:a", "copy", *([] if has_transitions else ["-shortest"]),
+             "-movflags", "+faststart", str(out)])
         if has_transitions:
             check_segment_frames(out, total_frames)
         return {"out": str(out), "seconds": round(duration, 3), "shots": len(times),
