@@ -1,0 +1,178 @@
+/* global performance, setTimeout, addEventListener, URL, location, document */
+import { envelope, gameManifestSchema, gameToHostSchema, packImportedSave, unpackImportedSave } from '@ogm/contracts';
+import { openHostBridge } from '../../../../iframe-bridge/src/host.js';
+import { z } from 'zod';
+const schema = z.union([
+  envelope('hello', z.looseObject({ protocol: z.number().int(), manifest: gameManifestSchema })),
+  gameToHostSchema,
+]);
+let host,
+  iframe,
+  signals = [],
+  incoming = [],
+  sequence = 0,
+  saveConfig;
+const now = () => performance.timeOrigin + performance.now();
+const wait = async (test) => {
+  for (let i = 0; i < 400; i++) {
+    const result = test();
+    if (result) return result;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('Fixture timed out after ' + incoming.map((message) => message.t).join(','));
+};
+addEventListener('message', ({ data, source }) => {
+  if (source === iframe?.contentWindow && data && typeof data.kind === 'string') signals.push(data);
+});
+const msg = (t, payload) => ({ v: 1, id: 'fixture-' + ++sequence, t, payload });
+const request = (type, payload) => host.request(msg(type, payload));
+const send = (type, payload) => host.send(msg(type, payload));
+const command = async (command, value) => {
+  const id = ++sequence;
+  iframe.contentWindow.postMessage({ kind: 'emscripten-fixture-command', id, command, value }, '*');
+  return (await wait(() => signals.find((item) => item.kind === 'reply' && item.id === id))).value;
+};
+const flush = async () => {
+  const response = await request('test.advanceTime', { ms: 20 });
+  if (response.t !== 'test.result') throw new Error('test.advanceTime failed');
+};
+globalThis.ogmEmscriptenFixtureHost = {
+  async open(gameUrl, save) {
+    saveConfig = save;
+    const url = new URL(gameUrl);
+    const origin = url.origin;
+    url.searchParams.set('appOrigin', location.origin);
+    host?.close();
+    iframe?.remove();
+    signals = [];
+    incoming = [];
+    iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.src = url.href;
+    document.body.append(iframe);
+    host = openHostBridge(iframe, {
+      opaqueOrigin: true,
+      gameOrigin: origin,
+      validate: (value) => {
+        const parsed = schema.safeParse(value);
+        return parsed.success ? parsed.data : null;
+      },
+      onMessage: (value) => {
+        incoming.push(value);
+        if (value.t === 'host.pause') send('lifecycle.pause', {});
+        if (value.t === 'load.frame') signals.push({ kind: 'complete', time: now() });
+      },
+      hello: msg('hello', {
+        protocol: 1,
+        capabilities: ['host.pause', 'host.menuResume'],
+        mode: 'play',
+        build: 'test',
+        playerIndex: 0,
+        startupHold: true,
+      }),
+    });
+    await host.ready;
+    const ready = await wait(() => incoming.find((x) => x.t === 'ready'));
+    if (!ready.payload.startupHold || !ready.payload.manifest.asyncSaves)
+      throw new Error('Expected held binary-capable frame');
+    await wait(() => incoming.find((x) => x.t === 'load.progress'));
+  },
+  async restore(sample) {
+    const packed = await packImportedSave({
+      saveSchemaVersion: sample.format,
+      compatibility: saveConfig.compatibility,
+      files: [{ path: 'memfs/checkpoint.dat', bytes: Uint8Array.from(sample.bytes) }],
+    });
+    const r = await request('save.restore', { saveSchemaVersion: sample.format, data: packed });
+    if (r.t !== 'save.restored') return false;
+    if (!(r.payload.save.data instanceof Uint8Array)) throw new Error('Expected binary restore acknowledgment');
+    signals.push({ kind: 'restore', time: now() });
+    return true;
+  },
+  async capture() {
+    const r = await request('save.capture', {});
+    if (r.t !== 'save.captured' || !(r.payload.save.data instanceof Uint8Array))
+      throw new Error('Expected binary capture: ' + JSON.stringify(r));
+    const decoded = await unpackImportedSave(r.payload.save.data);
+    return {
+      format: decoded.saveSchemaVersion,
+      slot: decoded.compatibility.namespace,
+      bytes: [...decoded.files[0].bytes],
+    };
+  },
+  async checkpoint() {
+    const packet = await wait(() =>
+      incoming.find((value) => value.t === 'save.write' && value.payload.reason === 'checkpoint'),
+    );
+    const decoded = await unpackImportedSave(packet.payload.data);
+    return {
+      format: decoded.saveSchemaVersion,
+      slot: decoded.compatibility.namespace,
+      bytes: [...decoded.files[0].bytes],
+    };
+  },
+  releaseStartup: async () => {
+    send('lifecycle.resume', {});
+    await flush();
+  },
+  input: async (jump, hostPause = false, cancelPending = false) => {
+    send('input.frame', {
+      playerIndex: 0,
+      tick: ++sequence,
+      source: 'gamepad',
+      actions: { jump, hostPause },
+      cancelPending,
+    });
+    await flush();
+  },
+  async advance(count, disposed = false) {
+    if (!disposed) await flush();
+    if (count > 0 && !disposed) await wait(() => signals.find((event) => event.kind === 'engine-read'));
+    return command('tick', count);
+  },
+  async observe() {
+    const game = (await command('observe')) ?? {
+      gameTicks: 0,
+      renderedFrames: 0,
+      audioTicks: 0,
+      inputDowns: 0,
+      inputUps: 0,
+      held: false,
+      nativeInputs: 0,
+      nativePauses: 0,
+      gain: 0,
+      registrations: 0,
+    };
+    return {
+      ...game,
+      bridgeReady: incoming.some((x) => x.t === 'ready'),
+      startupHold: incoming.find((x) => x.t === 'ready')?.payload.startupHold === true,
+      progress: incoming.filter((x) => x.t === 'load.progress').length,
+      completions: incoming.filter((x) => x.t === 'load.frame').length,
+      hostPauses: incoming.filter((x) => x.t === 'host.pause').length,
+      order: signals
+        .filter((x) => ['restore', 'engine-read', 'render', 'complete'].includes(x.kind))
+        .sort((a, b) => a.time - b.time)
+        .map((x) => x.kind),
+    };
+  },
+  async escape() {
+    await command('escape');
+    await flush();
+  },
+  async resume() {
+    send('lifecycle.resume', {});
+    await flush();
+  },
+  async setVolume(volume, mute) {
+    send('settings', { volume, mute, textScale: 1, reduceMotion: false });
+    await flush();
+  },
+  dispose: () => command('dispose'),
+  async read() {
+    return (await wait(() => signals.find((event) => event.kind === 'engine-read'))).value;
+  },
+  pauseCount: () => incoming.filter((event) => event.t === 'host.pause').length,
+  flush,
+  violations: () => signals.filter((event) => event.kind === 'csp'),
+};

@@ -106,4 +106,5 @@ Record a physical iPhone Safari playback check as post-deploy when the workspace
 
 ## Other skills and tools
 
+This skill's tools, preferred first: [external-resources.md § Video and trailers](../gm-core/references/external-resources.md#video-and-trailers).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm options check`.

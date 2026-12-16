@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-exec node "$(dirname -- "${BASH_SOURCE[0]}")/ogm-qa-game-health.ts" "$@"
+root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+mkdir -p "$root"
+exec flock -x "$root/game-health.lock" node "$(dirname -- "${BASH_SOURCE[0]}")/ogm-qa-game-health.ts" "$@"

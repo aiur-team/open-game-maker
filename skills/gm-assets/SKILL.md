@@ -135,4 +135,5 @@ Clone, never modify originals: `gm-asset-variants`. Procedural models only when 
 fits, and say that you did it.
 
 ## Other skills and tools
+Start with the preferred tools for [character and item skins](../gm-core/references/external-resources.md#character-and-item-skins) when making a variant.
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets allow`, `gm assets info`, `gm assets scope`, `gm assets register`, `gm assets search`, `gm assets sheet`, `gm assets unused`, `gm assets use`, `gm assets used-in`, `gm py`, `gm tools add`.

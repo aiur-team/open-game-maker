@@ -29,6 +29,8 @@ export interface ExternalInput {
   release(): void;
   /** A declared button action reserved for the host pause menu when available. */
   pauseAction?: string;
+  /** Optional fallback for equivalent keyboard codes; explicit bindings take precedence. */
+  keyboardAlias?: (code: string) => string | undefined;
   /** Explicit action-to-pad mappings per host control layout. Unlisted actions stay inactive in that layout. */
   gamepad?: Record<string, Record<string, ExternalGamepadBinding>>;
 }

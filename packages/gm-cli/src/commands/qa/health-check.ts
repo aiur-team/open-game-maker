@@ -98,7 +98,6 @@ export const command: GmCommand = {
       typeof flags.out !== 'string'
     )
       throw new UsageError('game, build, role, device and output are required', 'gm help qa health-check');
-
     const out = resolve(ctx.cwd, flags.out);
     mkdirSync(out, { recursive: true });
     const failures: string[] = [];
@@ -606,6 +605,7 @@ export const command: GmCommand = {
                         device,
                         software: ctx.config.verifySoftwareGl,
                         dnsArgs: dns?.args,
+                        singleBrowser: ctx.env?.OGM_QA_SINGLE_BROWSER === '1',
                       },
                       () => canvas.evaluate(sampleCanvasFrames),
                     );

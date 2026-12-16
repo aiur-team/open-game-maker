@@ -34,4 +34,5 @@ its actual `net.state` bridge messages and reads incoming or landed garbage from
 change game state or require test hooks.
 
 ## Other skills and tools
+Start with the preferred tools for [QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm qa multiplayer`.

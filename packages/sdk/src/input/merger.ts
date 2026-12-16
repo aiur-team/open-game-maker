@@ -23,6 +23,8 @@ export interface InputMergerOptions {
   captureTouch?: boolean;
   /** Allow an external game to bind Escape when no host pause menu exists. */
   escapeAsAction?: boolean;
+  /** Optional fallback for equivalent physical keyboard codes. Exact bindings take precedence. */
+  keyboardAlias?: (code: string) => string | undefined;
   bridge?: InputBridge;
   hotkeys?: string[];
   maxLocalPlayers?: number;
@@ -76,6 +78,7 @@ export class InputMerger {
         (key) => options.bridge?.send('input.rawKey', key),
         options.hotkeys,
         options.escapeAsAction,
+        options.keyboardAlias,
       );
       if (options.capturePointer !== false)
         this.pointer = new PointerInput({

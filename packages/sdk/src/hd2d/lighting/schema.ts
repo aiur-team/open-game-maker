@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { HD2D_QUALITIES } from '../quality.js';
 
 const ColorSchema = z.string().regex(/^#[\da-fA-F]{6}$/);
 
-export const LightingQualitySchema = z.enum(['off', 'low', 'high']);
+export const LightingQualitySchema = z.enum(HD2D_QUALITIES);
 export type LightingQuality = z.infer<typeof LightingQualitySchema>;
 
 export const LightingPresetSchema = z.object({
@@ -119,6 +120,8 @@ export function maxLightsFor(quality: LightingQuality): number {
   switch (quality) {
     case 'off':
       return 0;
+    case 'minimal':
+      return 2;
     case 'low':
       return 4;
     case 'high':

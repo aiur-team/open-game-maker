@@ -1,4 +1,5 @@
 export { createHd2d, type Hd2d, type Hd2dOptions, type Hd2dTarget } from './create.js';
+export type { Hd2dEmitterHandle } from './emitters.js';
 export {
   createFrameGovernor,
   createQualityController,

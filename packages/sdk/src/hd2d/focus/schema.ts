@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HD2D_QUALITIES } from '../quality.js';
 
 export const focusConfigSchema = z.strictObject({
   mode: z.enum(['off', 'depthBands', 'tiltShift', 'depthOfField']),
@@ -6,7 +7,7 @@ export const focusConfigSchema = z.strictObject({
   smoothing: z.number().min(0).max(1),
   strength: z.number().min(0).max(1),
   range: z.number().min(0).max(1),
-  quality: z.enum(['off', 'low', 'high']),
+  quality: z.enum(HD2D_QUALITIES),
 });
 
 export const sceneAtmosphereSchema = z.strictObject({

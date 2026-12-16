@@ -31,6 +31,11 @@ describe('focus backend selection', () => {
 });
 
 describe('focus quality fallbacks', () => {
+  it('keeps focus visible at a quarter-resolution minimal tier', () => {
+    expect(focusPlan({ ...DEFAULT_FOCUS, quality: 'minimal' })).toEqual({ bypass: false, scale: 0.25, bokeh: false });
+    expect(() => createFocus(phaserTarget({ gl: {} }), { ...DEFAULT_FOCUS, quality: 'minimal' })).not.toThrow();
+  });
+
   it('bypasses everything at off, renders at half resolution at low, and enables DOF only at high', () => {
     expect(focusPlan({ ...DEFAULT_FOCUS, quality: 'off' })).toEqual({ bypass: true, scale: 1, bokeh: false });
     expect(focusPlan({ ...DEFAULT_FOCUS, quality: 'low' })).toEqual({ bypass: false, scale: 0.5, bokeh: false });
