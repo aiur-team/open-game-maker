@@ -29,6 +29,10 @@ shots/
 /games/*/public/a/
 /games/*/public/assets/
 /games/*/assets/sprite/angais-pixel-art-atlas/
+# Sprite Forge uses these paths for work-in-progress takes and private references.
+/games/*/art/master/
+/games/*/art/refs/
+/games/*/art/inbox/
 
 # Sheets, stills and clips a pull request links are review evidence, not game assets: commit them under
 # games/<game>/review/<ticket>/ so they outlive the worker's workspace (`gm look evidence`).
