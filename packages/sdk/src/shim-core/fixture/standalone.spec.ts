@@ -15,7 +15,7 @@ declare global {
     standaloneFrameMessages: number;
     standaloneHost: {
       messages: Array<{ t: string; payload?: { manifest?: { asyncSaves?: boolean } } }>;
-      restore(invalid?: boolean): Promise<{ t: string; payload?: { code?: string } }>;
+      restore(kind?: 'invalid' | 'missing'): Promise<{ t: string; payload?: { code?: string } }>;
       capture(): Promise<{ t: string; code?: string; state?: string }>;
       send(type: string, payload: unknown): void;
     };
@@ -31,6 +31,7 @@ async function buildHost() {
     import manifest from ${JSON.stringify(join(template, 'gm.manifest.json'))};
     const adapter = createExternalGame(manifest, createEngine(), { title: 'Fixture', onStep: () => () => {}, draw() {} });
     const storage = createExternalStorage(adapter.storage.config);
+    const missing = await storage.capture();
     storage.localStorage.setItem('save', JSON.stringify([19, 128, 27]));
     const saved = await storage.capture();
     storage.localStorage.setItem('save', JSON.stringify([1, 2]));
@@ -49,9 +50,10 @@ async function buildHost() {
     let next = 0;
     window.standaloneHost = {
       messages,
-      async restore(useInvalid = false) {
+      async restore(kind) {
         await bridge.ready;
-        return bridge.request({ v: 1, id: 'restore-' + ++next, t: 'save.restore', payload: await (useInvalid ? invalid : saved) });
+        const payload = kind === 'invalid' ? invalid : kind === 'missing' ? missing : saved;
+        return bridge.request({ v: 1, id: 'restore-' + ++next, t: 'save.restore', payload });
       },
       async capture() {
         const reply = await bridge.request({ v: 1, id: 'capture-' + ++next, t: 'save.capture', payload: {} });
@@ -178,7 +180,11 @@ test('hosted startup restores before rendering and menu resume does not reopen p
       code: 'save_unavailable',
     });
     expect(await page.evaluate(() => window.standaloneHost.restore())).toMatchObject({ t: 'save.restored' });
-    expect(await page.evaluate(() => window.standaloneHost.restore(true))).toMatchObject({
+    expect(await page.evaluate(() => window.standaloneHost.restore('invalid'))).toMatchObject({
+      t: 'error',
+      payload: { code: 'save_restore_failed' },
+    });
+    expect(await page.evaluate(() => window.standaloneHost.restore('missing'))).toMatchObject({
       t: 'error',
       payload: { code: 'save_restore_failed' },
     });

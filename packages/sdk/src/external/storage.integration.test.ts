@@ -191,10 +191,11 @@ it('reports simulation state without serializing scoped saves into diagnostic or
   const { host, messages, runtime } = await launch();
   expect(runtime.instance.serialize().data).toBeInstanceOf(Uint8Array);
   const serialize = vi.spyOn(runtime.instance, 'serialize');
-  expect(runtime.hooks.renderGameToText().state).toBeNull();
+  expect(runtime.hooks.renderGameToText()).toMatchObject({ state: null, stateUnavailable: true });
 
   host.send({ v: 1, id: 'resume-probe', t: 'lifecycle.resume', payload: {} });
   await vi.waitFor(() => expect(messages.some(({ t }) => t === 'load.frame')).toBe(true));
+  expect(runtime.hooks.renderGameToText().stateUnavailable).toBeUndefined();
   runtime.hooks.advanceTime(2_000);
   expect(runtime.clock.tick).toBeGreaterThanOrEqual(60);
   const reply = await host.request({

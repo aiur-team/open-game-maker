@@ -13,18 +13,38 @@ describe('save round trip diff', () => {
   });
 });
 
-it.each([null, undefined])('does not report a round trip when game state is %s', async (state) => {
+it.each([{ state: undefined }, { state: null, stateUnavailable: true }, { state: {}, stateUnavailable: true }])(
+  'does not report a round trip when game state is unavailable: %j',
+  async (text) => {
+    const reload = vi.fn();
+    const page = { reload } as unknown as Page;
+    const frame = { evaluate: async (callback: () => unknown) => callback() } as unknown as Frame;
+    vi.stubGlobal('window', { __gm: { renderGameToText: () => text } });
+    try {
+      expect(await saveRoundTrip(page, frame, 'http://127.0.0.1', 1000)).toEqual({
+        ok: false,
+        differences: [],
+        error: 'the game exposes no serialized state',
+      });
+      expect(reload).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+it('accepts a native game whose serialized state is null', async () => {
+  const frame = {
+    evaluate: async (callback: () => unknown) => callback(),
+    url: () => 'https://games.test/g/game/build/index.html',
+    waitForFunction: vi.fn(),
+  } as unknown as Frame;
   const reload = vi.fn();
-  const page = { reload } as unknown as Page;
-  const frame = { evaluate: async (callback: () => unknown) => callback() } as unknown as Frame;
-  vi.stubGlobal('window', { __gm: { renderGameToText: () => ({ state }) } });
+  const page = { reload, frames: () => [frame] } as unknown as Page;
+  vi.stubGlobal('window', { __gm: { renderGameToText: () => ({ state: null }) } });
   try {
-    expect(await saveRoundTrip(page, frame, 'http://127.0.0.1', 1000)).toEqual({
-      ok: false,
-      differences: [],
-      error: 'the game exposes no serialized state',
-    });
-    expect(reload).not.toHaveBeenCalled();
+    expect(await saveRoundTrip(page, frame, 'http://127.0.0.1', 1000)).toEqual({ ok: true, differences: [] });
+    expect(reload).toHaveBeenCalledOnce();
   } finally {
     vi.unstubAllGlobals();
   }

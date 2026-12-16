@@ -135,7 +135,8 @@ export function createExternalGame(
               localStorage: ['save'],
               validateLocalStorage(values) {
                 const saved = values.get('save');
-                if (saved !== undefined) restoredBytes(saved);
+                if (saved === undefined) return false;
+                restoredBytes(saved);
                 return true;
               },
             },
