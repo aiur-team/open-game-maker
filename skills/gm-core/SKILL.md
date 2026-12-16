@@ -24,9 +24,8 @@ Start from approved work: `gm context` lists what this game's earlier tickets go
 
 **Never re-offer a rejected option.** `design/feedback.json` is the creator's rejection ledger and each entry's rule holds: run `gm options check` before the creator sees options; record a new rejection with `gm options reject`. Give each option its provenance (`gm decide … --provenance <id>=@<file>.json`): the check reads its packs, assets, generator and build time, and a ledger-carrying game refuses an option nobody can check.
 
-**A pack you cannot reach is a blocker, not a reason to drop a tier.** If `gm assets search` fails, the asset library is
-missing or unreadable, or a card's files will not load, stop asset work and tell the Executor (`Executor:` in the
-workpad) the path and the error. Never present procedural stand-ins, primitives or placeholders as options for a creator's choice; a choice shown with stand-ins is not a choice.
+**An inaccessible pack blocks asset work.** If `gm assets search` fails or the library or a card's files are inaccessible,
+give the Executor the path and error under `Executor:` in the workpad. Keep stand-ins, primitives and placeholders out of creator choices.
 
 DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved UI: `prototypes/ogm-glass/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in `gm-build`.
 
@@ -34,7 +33,7 @@ DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved UI: `pr
 Generic core, games supply data; stylised web games; no disallowed content; never auto-publish; never cut scope silently; agents never invite: [guardrails.md](references/guardrails.md).
 
 ## Build loop
-For an external game, follow the [external adapter guide](../gm-input/references/external-game-adapter.md). Before building any core or game ticket, run `gm work search <ticket topic>` from the relevant repository. Read matching tickets, open/recent PRs and tracked package, service, and skill paths. Reuse or extend a fit, and record why none apply in the workpad. If no Aiur feature matches, use ticket and path matches too; do not treat that as an empty result.<br>
+For a new external import, load [gm-import-game](../gm-import-game/SKILL.md). For adapter work, follow the [external adapter guide](../gm-input/references/external-game-adapter.md). Before building any core or game ticket, run `gm work search <ticket topic>` from the relevant repository. Read matching tickets, open/recent PRs and tracked package, service, and skill paths. Reuse or extend a fit, and record why none apply in the workpad. If no Aiur feature matches, use ticket and path matches too; do not treat that as an empty result.<br>
 **Ask, don't assume.** Never wait: product choices are raised non-blocking while the recommendation ships; engineering is decided, never asked. Before deciding anything a player would notice, ask with `gm decide`: a 2-5 word `--topic`, options showing the thing itself (`--media`, `--audio`, or `--playable` with `--preview`), and `--recommend` with a `--reason`; related questions share a topic, `--decision <id>` names the inventory entry it asks, and `design/decisions.json` and answered inventory entries refuse repeats unless reopened with `--revisit`. Engineering and operations questions never go to the creator: decide or tell the Executor. **You think of the decisions; the creator makes them:** `docs/<slug>/decisions.json` lists every product decision and tickets name ids under `## Creator decisions` (`references/decision-inventory.md`). When a round is due, what it shows, how to post it (`gm decisions raise`, `gm review post`), why it never blocks and what each verdict does: `gm-design-review`, loaded on every game ticket.
 A playable build that changes what the creator can do or see is delivered only with its prototype review (`gm-design-review`). Build the choice. After every `gm run`, send exactly one still or clip with `gm chat post`, unasked. Done means the change works in the running product, meets the request and approved design, passes regression checks, and has evidence attached. Run `gm check`, `gm test`, and `gm run` and answer the PR checklist from the evidence sheet; look first. A failed verification returns the ticket to implementation.
 
@@ -91,6 +90,7 @@ Every skill links here and to the index below; `gm help <command>` prints flags.
 | gm-reference-qa | Comparing a 3D asset (in Blender and in game) to its reference before review. |
 | gm-release-version | Before merging a game ticket: classify the change and record its concise release note for `gm publish`. |
 | gm-build | Installing or building in the network-off sandbox. |
+| gm-import-game | Planning an external game from a GitHub URL and verifying it in a dedicated private repository. |
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
 | gm-qa | QA-ing a hosted build like a player: phone and desktop, journeys, rooms across devices, report. |
 | gm-qa-multiplayer | Playing a complete two-account match with crossed-state evidence and a side-by-side clip. |
