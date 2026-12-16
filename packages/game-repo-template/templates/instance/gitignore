@@ -3,7 +3,7 @@ node_modules/
 .gm/
 dist/
 
-# D-ASSETS-REFERENCE: asset bytes stay in the instance asset library.
+# Current guard: common asset types are ignored, including game-owned assets.
 *.aac
 *.flac
 *.gif
