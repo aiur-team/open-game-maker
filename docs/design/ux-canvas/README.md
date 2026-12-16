@@ -27,7 +27,9 @@ stills, `executor/shell-local`), never reused from older captures in `assets-loc
 applied, reopened and empty states, plus the allowlist and desktop rail. Its pack counts and assets are the shared
 browser's illustrative fixtures, not a check of the real library. The open sheet shows up to two existing catalogue
 item images from the current view when a pack has at least two matches, and one image for a single match. The selected
-sheet keeps its single previews as approved in round 2; the revised open sheet awaits another look. Counts and stacked
+sheet keeps its single previews. On phone, transparent previews have no tile background or border, stacks fan right,
+and sub-pack labels omit SSI while it is the parent style in the breadcrumb. The desktop rail retains its approved
+round-3 appearance. The revised phone sheet awaits another look. Counts and stacked
 previews reflect the current category, view and allowed-assets scope. A selected pack with no current matches keeps a
 single preview from elsewhere in that pack. Pack previews use existing catalogue item images;
 the fictional Example adventurers and Example monsters packs have no pack images and use the placeholder. The

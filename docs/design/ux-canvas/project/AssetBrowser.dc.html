@@ -288,6 +288,7 @@ class Component extends DCLogic {
     const p = this.props || {};
     const { n, trail } = this.node(s.path);
     const path = trail.slice(1).map((x) => x.id);
+    const packLabel = (name) => !p.wide && path.includes('ssi') ? name.replace(/^SSI /, '') : name;
     const deep = trail.length > 3 && !p.wide;
     const crumbIdx = deep ? [0, -1].concat(trail.map((x, i) => i).slice(-2)) : trail.map((x, i) => i);
     const crumbs = crumbIdx.map((i, j) => {
@@ -364,7 +365,7 @@ class Component extends DCLogic {
             name: k.name, label: k.name + ', ' + vis.length, img, cls: cls === 'cover' ? 'cover' : cls,
             single: !mosaic, mosaic, quad, qCls: 'q' + quad.length,
             audio: isAudio && !top, d: isAudio ? first.d : '', count: String(vis.length),
-            sub: k.sub || (isAudio && k.assets ? first.lic : nPacks === 1 ? (k.assets ? d.assets[vis[0]].pack : '1 pack') : nPacks + ' packs'),
+            sub: k.sub || (isAudio && k.assets ? first.lic : nPacks === 1 ? (k.assets ? packLabel(d.assets[vis[0]].pack) : '1 pack') : nPacks + ' packs'),
             hidden: vis.length === 0,
             open: () => this.set({ path: path.concat(k.id), playing: '' }),
             rv: circle('c:' + path.concat(k.id).join('/'), k.name, false, false)
@@ -392,7 +393,7 @@ class Component extends DCLogic {
         const isSel = !!s.sel[id];
         const showOk = !!p.game && stv === 'ok' && !isSel;
         groupsMap[x.pack].push({
-          name: x.name, pack: x.pack, sub: dis ? 'Disliked' : (stv === 'no' ? 'Not yet allowed' : x.pack),
+          name: x.name, pack: x.pack, sub: dis ? 'Disliked' : (stv === 'no' ? 'Not yet allowed' : packLabel(x.pack)),
           img: x.img, cls: x.cls, lic: x.lic, hasLic: !!x.lic && x.lic !== 'In-game', ours: x.ours, dis,
           showOk, checkable: !dis && !showOk,
           stateCls: dis ? 'dis' : (stv === 'no' ? 'no' : ''),
@@ -479,6 +480,28 @@ class Component extends DCLogic {
       image.addEventListener('error', () => { image.hidden = true; });
       image.addEventListener('load', () => { image.hidden = false; });
       if (image.complete && !image.naturalWidth) image.hidden = true;
+    };
+    const phonePackImageRef = (image) => {
+      packImageRef(image);
+      if (!image) return;
+      const classify = () => {
+        if (!image.naturalWidth || !image.naturalHeight) return;
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+          const context = canvas.getContext('2d');
+          context.drawImage(image, 0, 0);
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          let transparent = false;
+          for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 255) { transparent = true; break; }
+          image.classList.toggle('transparent', transparent);
+          image.classList.toggle('opaque', !transparent);
+        } catch (_) {
+          image.classList.remove('transparent', 'opaque');
+        }
+      };
+      image.addEventListener('load', classify);
+      if (image.complete && image.naturalWidth) classify();
     };
     const packPreview = (pk, selected) => {
       const images = scopedPackImages[pk] || packImages[pk] || [];
@@ -584,8 +607,9 @@ class Component extends DCLogic {
       resultCount: String(resultCount), noResults: packOn && resultCount === 0, noPacks: packNames.length === 0,
       emptyMessage: showRail ? 'No assets match these packs. Reset the pack filter.' : 'No assets match these packs. Open the filter to reset it.',
       draftPacks: packNames.map((pk) => ({
-        name: pk, on: s.draftPacks[pk] ? 'true' : 'false', count: String(scoped.filter((id) => d.assets[id].pack === pk).length),
+        name: packLabel(pk), on: s.draftPacks[pk] ? 'true' : 'false', count: String(scoped.filter((id) => d.assets[id].pack === pk).length),
         ...packPreview(pk, draftPackOn),
+        imageRef: phonePackImageRef,
         focus: (el) => { if (el && s.filterFocus === 'pack:' + pk) el.focus(); },
         pick: () => { const draftPacks = Object.assign({}, s.draftPacks); if (draftPacks[pk]) delete draftPacks[pk]; else draftPacks[pk] = true; this.set({ draftPacks, filterFocus: 'pack:' + pk }); }
       })),
@@ -630,7 +654,7 @@ class Component extends DCLogic {
         this.set({ votes: setVote(selIds, { v: 'up' }), sel: {}, toast: selIds.length + ' thumbs up' });
       },
       toast: s.toast,
-      sheet: sh ? { name: sh.name, pack: sh.pack, img: sh.img, date: dl.date, words: dl.words, source: dl.source } : null,
+      sheet: sh ? { name: sh.name, pack: packLabel(sh.pack), img: sh.img, date: dl.date, words: dl.words, source: dl.source } : null,
       closeSheet: () => this.set({ sheet: '' }),
       keepHidden: () => this.set({ sheet: '' }),
       allowSheet: () => {
