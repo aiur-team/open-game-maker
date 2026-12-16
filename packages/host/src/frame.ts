@@ -21,7 +21,8 @@ import { SettingsController, type Settings } from './settings.js';
 import { mountTextEntry } from './text-entry-view.js';
 import { ViewportTracker } from './viewport.js';
 import { ReplayRecorder, type ReplayRecord } from './replay.js';
-import { configureOwnedDataFrame, ownedDataBuildApproved, type OwnedDataFrameLaunch } from './owned-data.js';
+import { configureOwnedDataFrame, ownedDataFrameAllowed, type OwnedDataFrameLaunch } from './owned-data.js';
+import { navigateFrameAssets } from './owned-data-authenticated.js';
 
 type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;
 type GameType = GameToHost['t'];
@@ -197,23 +198,9 @@ function hostedSource(options: GameFrameOptions, origin: string, isPreview: bool
 
 export function createGameFrame(options: GameFrameOptions): GameFrame {
   const { ownedData } = options;
-  if (
-    ownedData &&
-    (options.authenticatedAssets ||
-      options.offlineDocument !== undefined ||
-      options.preview ||
-      options.live ||
-      options.mode !== 'play' ||
-      options.build !== 'published' ||
-      options.replay ||
-      options.audioOutput ||
-      options.gateEntryAudio ||
-      Object.keys(options.params ?? {}).length > 0 ||
-      !ownedDataBuildApproved(ownedData, options.gameId, options.buildId, options.draftGrant))
-  )
-    throw new HostError('owned-data-build');
-  const isPreview = !!(options.preview || options.live || options.draftGrant);
   const authenticated = options.authenticatedAssets === true;
+  if (!ownedDataFrameAllowed(options, authenticated, ownedData)) throw new HostError('owned-data-build');
+  const isPreview = !!(options.preview || options.live || options.draftGrant);
   if (authenticated && options.offlineDocument !== undefined) throw new TypeError('unexpected offline document');
   if (authenticated && options.live && !options.liveTicket) throw new TypeError('missing live ticket');
   if (authenticated && options.preview && !options.previewTicket) throw new TypeError('missing preview ticket');
@@ -250,17 +237,21 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   if (origins) {
     const source = hostedSource(options, gameOrigin, isPreview, authenticated);
     if (authenticated) {
-      navigation = navigateAssetFrame(iframe, {
-        gamesOrigin: gameOrigin,
-        gameId: options.gameId,
-        buildId: options.buildId,
-        params: source.searchParams,
-        onProgress: () => reportAuthenticatedProgress(),
-        assetApiUrl: options.assetApiUrl,
-        ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
-        ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
-        ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),
-      });
+      navigation = navigateFrameAssets(
+        iframe,
+        options,
+        source,
+        origins.appOrigin,
+        ownedData,
+        () => reportAuthenticatedProgress(),
+        () => {
+          try {
+            options.onError?.({ code: 'owned-data-frame', message: 'The game could not start.' });
+          } finally {
+            dispose();
+          }
+        },
+      );
     } else if (ownedData) stopOwnedData = configureOwnedDataFrame(iframe, source, origins.appOrigin, ownedData);
     else iframe.src = source.href;
   } else if (options.offlineDocument) {
