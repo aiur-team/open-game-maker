@@ -154,6 +154,10 @@ reports its deadline directly.
 
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
 
+On the API host, `ops/bin/ogm-qa-signin --role qa --out <qa-state>` creates the platform QA session for review reads.
+Pass `--require-qa` to verify the role and retry once with a fresh QA session on the configured QA origin when the
+saved session expires. For an editor-only `/live/` link, pass `--require-session` with the editor's storage state.
+
 For a pinned draft review link, run `gm qa preview-play <pinned-review-url> [--json]` on the API host. The API opens the
 specified build and scenario on the tailnet preview as the fixed QA admin and revokes its session after the check.
 See [Review Play checks](../ops/review-play-check.md#check-a-pinned-draft-before-sending-it-for-review).

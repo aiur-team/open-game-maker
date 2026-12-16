@@ -11,6 +11,7 @@ const pass = {
   browser: 'webkit',
   verdict: 'pass',
   sessionVerified: true,
+  sessionRole: 'qa',
   durationMs: 60_000,
   viewport: { width: 390, height: 844, deviceScaleFactor: 3, hasTouch: true },
 };
@@ -21,7 +22,7 @@ it('accepts only a passing iPhone WebKit check for the exact URL', () => {
   expect(checkedPlay(url, config)).toBe(true);
   expect(exec).toHaveBeenCalledWith(
     config.command,
-    ['qa', 'review-play', url, '--json', '--require-session', '--storage-state', config.storageState],
+    ['qa', 'review-play', url, '--json', '--require-qa', '--storage-state', config.storageState],
     expect.any(Object),
   );
   for (const bad of [
@@ -30,6 +31,7 @@ it('accepts only a passing iPhone WebKit check for the exact URL', () => {
     { ...pass, durationMs: 59_999 },
     { ...pass, verdict: 'fail' },
     { ...pass, sessionVerified: false },
+    { ...pass, sessionRole: undefined },
     { ...pass, viewport: { ...pass.viewport, deviceScaleFactor: 2 } },
   ]) {
     exec.mockReturnValue(JSON.stringify(bad));
@@ -107,7 +109,14 @@ it('does not enable a live link without verified session evidence', () => {
 
 it('keeps using an existing authorized session for live links when no separate live state is configured', () => {
   const liveUrl = 'https://app.example.test/live/game/42?scenario=one';
-  exec.mockReturnValue(JSON.stringify({ ...pass, url: liveUrl, generation: '00000000-0000-0000-0000-000000000000' }));
+  exec.mockReturnValue(
+    JSON.stringify({
+      ...pass,
+      url: liveUrl,
+      sessionRole: undefined,
+      generation: '00000000-0000-0000-0000-000000000000',
+    }),
+  );
   expect(checkedPlay(liveUrl, config)).toBe(true);
   expect(exec).toHaveBeenCalledWith(
     config.command,

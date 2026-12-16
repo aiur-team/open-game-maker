@@ -23,6 +23,9 @@ export function ensureFixedQaAccount(
   };
   if (email !== qaAccountEmail(input.role, input.appOrigin)) throw refuse('qa_email_not_fixed');
   if (input.maintainers.has(email)) throw refuse('qa_email_in_use');
+  // The marker grants platform QA access while the underlying allow-list role stays player.
+  const qa = input.role === 'qa';
+  const allowListRole = qa ? 'player' : input.role;
   return db.transaction((tx) => {
     const allowed = tx.select().from(schema.allowedUsers).where(eq(schema.allowedUsers.email, email)).get();
     const user = tx
@@ -32,12 +35,14 @@ export function ensureFixedQaAccount(
       .get();
     if (allowed ? !isQaAddedBy(allowed.addedBy) : user !== undefined) throw refuse('qa_email_in_use');
     const marked = tx.select().from(schema.qaUsers).where(eq(schema.qaUsers.email, email)).get();
-    if (marked || (allowed && allowed.role !== input.role)) throw refuse('qa_account_mismatch');
+    if (allowed && (allowed.role !== allowListRole || Boolean(marked) !== qa)) throw refuse('qa_account_mismatch');
     const now = new Date();
-    if (!allowed)
+    if (!allowed) {
       tx.insert(schema.allowedUsers)
-        .values({ email, role: input.role, addedBy: 'qa-health', addedAt: now.toISOString() })
+        .values({ email, role: allowListRole, addedBy: 'qa-health', addedAt: now.toISOString() })
         .run();
+      if (qa) tx.insert(schema.qaUsers).values({ email }).run();
+    }
     if (user) return { userId: user.id, email };
     const userId = `u_${randomUUID()}`;
     tx.insert(schema.user)
