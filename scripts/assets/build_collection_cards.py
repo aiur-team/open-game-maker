@@ -198,9 +198,11 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     pid, ver, vendor = m["id"], m["current"], m["vendor"]
     v = m["versions"][ver]
     row = license_row(m["license"], table)
+    compatibility = STYLE_COMPATIBILITY_BY_PACK.get(pid, {})
     if pid == pixel_drops.NB3 or pj.parent.name == pixel_drops.NB3:
         collection_card_safety.check_nb3_pack(pj.parent, m, old, row['id'])
-        return collection_card_safety.merge_tags(old, tags.get(pid), NOW, f'{m["title"]} ({vendor.capitalize()})')
+        return collection_card_safety.merge_tags(old, tags.get(pid), NOW, f'{m["title"]} ({vendor.capitalize()})',
+                                                 compatibility=compatibility, style_tool=TOOL)
     day = v.get("added") or TODAY
     ref = m.get("license_source") or row["ref"]
     # Decisions only narrow, so they always survive; an interpretation belongs to the licence it was made for.
@@ -260,13 +262,8 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             info["family_coverage"] = {name: letter in t.get("fc", "") for letter, name in FAMILY_COVERAGE.items()}
         elif preserve_intake and "family_coverage" in old["collection_info"]:
             info["family_coverage"] = old["collection_info"]["family_coverage"]
-    if compatibility := STYLE_COMPATIBILITY_BY_PACK.get(pid):
-        describe["style_family"] = compatibility["family"]
-        describe["set"] = compatibility["set"]
-        prov["describe.style_family"] = {"by": "code", "tool": TOOL, "at": NOW,
-                                         "input": "packages/asset-cards/data/style-families.json"}
-        prov["describe.set"] = {"by": "code", "tool": TOOL, "at": NOW,
-                                "input": "packages/asset-cards/data/style-families.json"}
+    if compatibility:
+        collection_card_safety.apply_style_compatibility(describe, prov, compatibility, NOW, TOOL)
     elif not preserve_backfill:
         describe.pop("set", None)
         prov.pop("describe.set", None)
@@ -282,7 +279,6 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     out = {"schema": "ogm.asset-card/1.0", "vocab": VOCAB, "id": f"t1:{pid}@{ver}", "card_type": "collection", "status": None,
            "title": old["title"] if keep_old or preserve_intake else f"{m['title']} ({vendor.capitalize()})", "license": row["id"],
            "rights": None, "describe": describe, "collection_info": info, "provenance": prov}
-    compatibility = STYLE_COMPATIBILITY_BY_PACK.get(pid, {})
     prior_related = (old or {}).get('related', []) if not (old or {}).get('provenance', {}).get('related', {}).get('tool', '').startswith(TOOL) else []
     related = copy.deepcopy(prior_related)
     for peer in compatibility.get('compatible_with', []):
@@ -315,7 +311,8 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     legacy_iso = out["describe"].get("style_family") == "isometric-2d"
     smallscaleint.decorate_collection(out, pid, pj.parent)
     collection_view(out, pid, t, legacy_iso, preserve_intake, old, NOW, TOOL)
-    if out["describe"].get("style_family") == "isometric-2d":
+    # Keep curated scope tags. SmallScaleInt already has a set-based search alias.
+    if out["describe"].get("style_family") == "isometric-2d" and compatibility.get("set") in (None, "smallscaleint"):
         out["describe"].pop("style_family")
         out["provenance"].pop("describe.style_family", None)
     locks = {path: entry for path, entry in (old or {}).get("provenance", {}).items() if entry.get("locked") and path != "*"}

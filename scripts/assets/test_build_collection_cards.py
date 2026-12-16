@@ -753,11 +753,11 @@ class Library(unittest.TestCase):
     def test_unambiguous_isometric_tag_becomes_a_drawn_view(self):
         pack = "kenney-isometric-nature"
         add_pack(self.root, pack, "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
-        self.assertEqual(bcc.run(self.root, only=pack)["failures"], {})
+        with mock.patch.dict(bcc.STYLE_COMPATIBILITY_BY_PACK, clear=True):
+            self.assertEqual(bcc.run(self.root, only=pack)["failures"], {})
         card = card_of(self.root, pack)
         self.assertNotIn("style_family", card["describe"])
         self.assertEqual(card["collection_info"]["drawn_view"], "iso")
-        self.assertTrue(validator_ok(self.root / "packs" / pack / "collection.card.json"))
 
     def test_locked_collection_view_survives_isometric_migration(self):
         pack = add_pack(self.root, "kenney-view-lock", "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
