@@ -106,7 +106,10 @@ test('runs the cross-origin editor transaction, undo, and mode flow', async ({ p
     await expect(page.locator('[data-focus-zone="editor-inspector"]')).toBeAttached();
   }
 
-  await page.getByRole('button', { name: /Play/ }).click({ force: true });
+  await page
+    .getByRole('group', { name: 'Mode' })
+    .getByRole('button', { name: 'Play', exact: true })
+    .click({ force: true });
   await expect
     .poll(() => playFrameState(page), { timeout: 10_000 })
     .toEqual({
