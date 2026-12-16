@@ -33,7 +33,7 @@ it.each([{ state: undefined }, { state: null, stateUnavailable: true }, { state:
   },
 );
 
-it('accepts a native game whose serialized state is null', async () => {
+it('accepts null state only when the game reports it is available', async () => {
   const frame = {
     evaluate: async (callback: () => unknown) => callback(),
     url: () => 'https://games.test/g/game/build/index.html',
@@ -41,9 +41,17 @@ it('accepts a native game whose serialized state is null', async () => {
   } as unknown as Frame;
   const reload = vi.fn();
   const page = { reload, frames: () => [frame] } as unknown as Page;
-  vi.stubGlobal('window', { __gm: { renderGameToText: () => ({ state: null }) } });
+  let stateUnavailable = false;
+  vi.stubGlobal('window', { __gm: { renderGameToText: () => ({ state: null, stateUnavailable }) } });
   try {
     expect(await saveRoundTrip(page, frame, 'http://127.0.0.1', 1000)).toEqual({ ok: true, differences: [] });
+    expect(reload).toHaveBeenCalledOnce();
+    stateUnavailable = true;
+    expect(await saveRoundTrip(page, frame, 'http://127.0.0.1', 1000)).toEqual({
+      ok: false,
+      differences: [],
+      error: 'the game exposes no serialized state',
+    });
     expect(reload).toHaveBeenCalledOnce();
   } finally {
     vi.unstubAllGlobals();
