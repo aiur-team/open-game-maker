@@ -11,7 +11,8 @@ export type ChatAsset = {
 
 export const newGameAssetDraftKey = 'new-game';
 export const executorAssetDraftKey = 'executor-thread';
-export const editorAssetDraftKey = (gameId: string, branchId: string) => JSON.stringify(['edit', gameId, branchId]);
+export const editorAssetDraftKey = (gameId: string, branchId: string, scopeKey?: string) =>
+  JSON.stringify(scopeKey ? ['edit', gameId, branchId, scopeKey] : ['edit', gameId, branchId]);
 
 const empty: readonly ChatAsset[] = [];
 const drafts = create<Record<string, readonly ChatAsset[]>>()(() => ({}));
