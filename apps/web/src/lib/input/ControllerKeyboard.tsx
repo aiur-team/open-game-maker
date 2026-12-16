@@ -33,6 +33,7 @@ export function ControllerKeyboard() {
   const [shift, setShift] = useState(false);
   const [showSymbols, setShowSymbols] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
+  const caret = useRef<HTMLSpanElement>(null);
   const titleId = useId();
 
   useEffect(() => {
@@ -71,6 +72,23 @@ export function ControllerKeyboard() {
       if (field.isConnected) field.focus();
     };
   }, [entry?.field]);
+
+  useLayoutEffect(() => {
+    const marker = caret.current;
+    const preview = marker?.parentElement?.parentElement;
+    if (!marker || !preview) return;
+    const keepVisible = () => {
+      const bounds = preview.getBoundingClientRect();
+      const cursor = marker.getBoundingClientRect();
+      if (cursor.left < bounds.left + 12) preview.scrollLeft += cursor.left - bounds.left - 12;
+      else if (cursor.right > bounds.right - 12) preview.scrollLeft += cursor.right - bounds.right + 12;
+      if (cursor.top < bounds.top + 8) preview.scrollTop += cursor.top - bounds.top - 8;
+      else if (cursor.bottom > bounds.bottom - 8) preview.scrollTop += cursor.bottom - bounds.bottom + 8;
+    };
+    keepVisible();
+    window.addEventListener('resize', keepVisible);
+    return () => window.removeEventListener('resize', keepVisible);
+  }, [entry?.field, entry?.value, entry?.end]);
 
   if (!entry) return null;
 
@@ -139,7 +157,11 @@ export function ControllerKeyboard() {
           {entry.numeric ? 'Numeric keyboard' : 'Keyboard'}
         </span>
         <GlassRow className="controller-keyboard-value">
-          <output aria-live="polite">{shown}</output>
+          <output aria-live="polite">
+            {shown.slice(0, entry.end)}
+            <span ref={caret} aria-hidden="true" />
+            {shown.slice(entry.end)}
+          </output>
         </GlassRow>
         <div className="controller-keyboard-rows">
           {rows.map((row, index) => (
