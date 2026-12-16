@@ -1,5 +1,6 @@
 import { apiMediaProps } from '../../lib/api/origin';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
@@ -10,6 +11,7 @@ import { DisplayImage } from './DisplayImage';
 import { Ambient } from './Ambient';
 import { CogGlyph } from './CogGlyph';
 import { CogTools } from '../../features/game-menu/family/GameTools';
+import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
 import { GameModerationActions } from './GameModerationActions';
 import type { ModerationScope } from './useModerationDirectory';
 import { GameTrailer } from './GameTrailer';
@@ -95,6 +97,7 @@ export function GameDetail({
   editLoading = false,
   canManage = false,
   canViewForks = false,
+  allowDownload = false,
   moderation,
   publishedVersion,
   onClose,
@@ -112,6 +115,8 @@ export function GameDetail({
   canManage?: boolean;
   /** Whether the current account may inspect forks. */
   canViewForks?: boolean;
+  /** Whether the current account may open the handheld download picker. */
+  allowDownload?: boolean;
   moderation?: ModerationScope;
   publishedVersion?: string | null;
   onInitialContentSettled?(): void;
@@ -125,14 +130,27 @@ export function GameDetail({
   const manageGame = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
   const moderateGame = !game.id.startsWith('showcase:') ? moderation : undefined;
   const showForks = canViewForks && !game.id.startsWith('showcase:') && game.canPlay !== false;
-  const settings = manageGame || Boolean(moderateGame) || showForks;
+  const canDownload = Boolean(allowDownload && onPlay && game.canPlay !== false);
+  const settings = manageGame || Boolean(moderateGame) || showForks || canDownload;
   const cog = useRef<HTMLButtonElement>(null);
   const [cogOpen, setCogOpen] = useState(false);
-  useLayoutEffect(() => setCogOpen(false), [game.id, game.ownerId, canManage, canViewForks]);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const downloadTrigger = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!downloadOpen && downloadTrigger.current?.isConnected) {
+      downloadTrigger.current.focus();
+      downloadTrigger.current = null;
+    }
+  }, [downloadOpen]);
+  useLayoutEffect(() => setCogOpen(false), [game.id, game.ownerId, canManage, canViewForks, allowDownload]);
+  useLayoutEffect(() => {
+    if (!canDownload) setDownloadOpen(false);
+  }, [canDownload]);
   useLayoutEffect(() => close.current?.focus({ preventScroll: true }), [game.id]);
   return (
     <section
       className="games-spotlight"
+      data-controller-focus-scope
       aria-live="polite"
       aria-label={`${game.title} spotlight`}
       onKeyDown={(event) => {
@@ -246,6 +264,14 @@ export function GameDetail({
             }}
             managementTools={manageGame}
             showForks={showForks}
+            onDownload={
+              canDownload
+                ? () => {
+                    downloadTrigger.current = document.activeElement as HTMLElement;
+                    setDownloadOpen(true);
+                  }
+                : undefined
+            }
             settings={
               moderateGame ? (
                 <GameModerationActions
@@ -262,6 +288,17 @@ export function GameDetail({
             }}
           />
         ) : null}
+        {downloadOpen &&
+          createPortal(
+            <div className="ogm-glass-scrim deck-export-scrim" data-gm-overlay-allowed>
+              <DeckExportSheet
+                onBack={() => setDownloadOpen(false)}
+                onClose={() => setDownloadOpen(false)}
+                resumeDisabled={false}
+              />
+            </div>,
+            document.body,
+          )}
         {/* Decisions sit under the actions so Play and Edit keep their place however many are waiting. */}
         {!game.delistedAt && !game.id.startsWith('showcase:') && (
           <CommandsInbox

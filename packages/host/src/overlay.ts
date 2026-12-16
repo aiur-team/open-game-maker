@@ -10,6 +10,7 @@ import type {
 
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
+import { observeRaisedRow } from './overlay-appearance.js';
 import type { PointerRect } from './pointer-cursor.js';
 import { PointerOverlay } from './pointer-overlay.js';
 import { mountPointerOverlay } from './pointer-overlay-host.js';
@@ -30,7 +31,6 @@ function createHostButton(document: Document, label: string): HTMLButtonElement 
   style.styleHostButton(button, label, SURFACE, RIM);
   return button;
 }
-
 export interface TouchOverlayOptions {
   layer: HTMLElement;
   inputs: GameManifest['inputs'];
@@ -58,6 +58,7 @@ export class TouchOverlay {
   private touch: TouchMode;
   private enabled = true;
   private touchSide: 'left' | 'right' = 'right';
+  private onScreenControls: 'auto' | 'show' | 'hide' = 'auto';
   private layout: ControlsLayout = 'gameplay';
   private loading = false;
   private pointerPaused = false;
@@ -110,6 +111,13 @@ export class TouchOverlay {
     this.deactivate(true);
     this.touchSide = side;
     this.render();
+  }
+
+  setOnScreenControls(mode: 'auto' | 'show' | 'hide'): void {
+    if (mode === this.onScreenControls) return;
+    if (mode === 'hide') this.deactivate(true);
+    this.onScreenControls = mode;
+    this.refreshVisibility();
   }
 
   setEnabled(enabled: boolean): void {
@@ -337,20 +345,7 @@ export class TouchOverlay {
     });
     style.applyLayout(this.outsideMenu, this.layout);
     this.refreshVisibility();
-    this.observeRaisedRow(raisedRow, clusterMid);
-  }
-
-  private observeRaisedRow(row: HTMLElement[], mid: HTMLElement | undefined): void {
-    const primary = row[0];
-    if (primary && mid)
-      this.clusterObserver = style.observeClusterClear(
-        primary,
-        mid,
-        row,
-        this.options.layer,
-        this.touchSide,
-        style.BUTTON_PITCH,
-      );
+    this.clusterObserver = observeRaisedRow(raisedRow, clusterMid, this.options.layer, this.touchSide);
   }
 
   private resetControls(): void {
@@ -881,9 +876,14 @@ export class TouchOverlay {
 
   private refreshVisibility(): void {
     const inactive = !this.enabled || this.loading || this.layout === 'none';
-    const hidden = inactive || (this.pointer ? this.pointerPaused : this.modality.hidden());
+    const hidden =
+      inactive ||
+      (this.pointer
+        ? this.pointerPaused
+        : this.onScreenControls === 'hide' || (this.onScreenControls === 'auto' && this.modality.hidden()));
     this.options.layer.hidden = hidden;
     this.options.layer.setAttribute('aria-hidden', String(hidden));
+    this.pointer?.setOnScreenControls(this.onScreenControls);
     this.pointer?.setEnabled(!hidden);
   }
 

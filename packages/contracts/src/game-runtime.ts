@@ -140,6 +140,7 @@ export type PlayerSettings = {
   musicVolume?: number;
   haptics?: boolean;
   touchSide?: 'left' | 'right';
+  onScreenControls?: 'auto' | 'show' | 'hide';
   textScale: number;
   reduceMotion: boolean;
   /** No full-screen flashes (photosensitivity); the SDK feel module reads it. */

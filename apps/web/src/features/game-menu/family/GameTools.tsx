@@ -23,7 +23,7 @@ import { VersionsTool } from './VersionsTool';
 import './access-tool.css';
 import './menu-family.css';
 
-export type ToolName = 'activity' | 'versions' | 'forks' | 'access' | 'settings';
+export type ToolName = 'activity' | 'versions' | 'forks' | 'access' | 'settings' | 'download';
 
 export type ToolGame = {
   id: string;
@@ -38,6 +38,7 @@ const TOOLS: Record<ToolName, { label: string; icon: string; color: string }> = 
   forks: { label: 'Forks', icon: 'fork', color: 'var(--orange-b)' },
   access: { label: 'Access', icon: 'person', color: 'var(--blue-b)' },
   settings: { label: 'Settings', icon: 'settings', color: 'var(--yellow-b)' },
+  download: { label: 'Download', icon: 'download', color: 'var(--green-b)' },
 };
 type User = {
   email: string;
@@ -272,12 +273,14 @@ export function CogTools({
   onEscape,
   managementTools = true,
   showForks = false,
+  onDownload,
   settings,
 }: {
   game: ToolGame;
   onEscape(): void;
   managementTools?: boolean;
   showForks?: boolean;
+  onDownload?(): void;
   settings?: ReactNode;
 }) {
   const [tool, setTool] = useState<ToolName>();
@@ -285,6 +288,7 @@ export function CogTools({
   const tools: ToolName[] = managementTools ? ['activity', 'versions', 'forks'] : showForks ? ['forks'] : [];
   if (managementTools && game.canManageAccess) tools.push('access');
   if (settings) tools.push('settings');
+  if (onDownload) tools.push('download');
   const activeTool = tool && tools.includes(tool) ? tool : undefined;
   useEffect(() => {
     if (tool && !activeTool) setTool(undefined);
@@ -315,7 +319,11 @@ export function CogTools({
           <GameTool tool={activeTool} game={game} settings={settings} onBack={() => setTool(undefined)} />
         </>
       ) : (
-        <GameToolTiles game={game} tools={tools} onOpen={setTool} />
+        <GameToolTiles
+          game={game}
+          tools={tools}
+          onOpen={(next) => (next === 'download' ? onDownload?.() : setTool(next))}
+        />
       )}
     </div>
   );
