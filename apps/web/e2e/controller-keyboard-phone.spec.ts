@@ -25,7 +25,8 @@ async function inspectKeys(keyboard: Locator, size: Size, mode: string) {
           box.top < sheet.top ||
           box.right > sheet.right ||
           box.bottom > sheet.bottom ||
-          button.scrollWidth > button.clientWidth + 1,
+          button.scrollWidth > button.clientWidth + 1 ||
+          button.scrollHeight > button.clientHeight + 1,
       };
     });
   });
@@ -170,3 +171,28 @@ for (const phone of [
     }
   });
 }
+
+test('large multiline keyboard fits with wider fallback text', async ({ page, hasTouch }) => {
+  test.setTimeout(120_000);
+  await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
+  await installAuthRoutes(page);
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.fallback() : route.abort();
+  });
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = '.controller-keyboard-actions > button { font-family: monospace; letter-spacing: 1px; }';
+      document.head.append(style);
+    });
+  });
+
+  for (const size of [
+    { width: 360, height: 740 },
+    { width: 390, height: 844 },
+  ]) {
+    await test.step(`multiline at ${size.width}x${size.height}`, () =>
+      checkKeyboard(page, size, 'multiline', hasTouch, 2));
+  }
+});
