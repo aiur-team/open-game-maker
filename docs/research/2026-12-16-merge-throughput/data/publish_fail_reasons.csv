@@ -1,0 +1,22 @@
+game,reason,count
+blobs,"t3:blobs/sprites/select-goblin Try: make the game private, or replace them ;",14
+goblin-cellar,"t3:goblin-cellar/music/victory Try: make the game private, or replace them ;",10
+blobs,games/blobs/qa/garbage-acceptance.md: personal information (profile term) at line N games/blobs/qa/garbage-acc,5
+goblin-cellar,games/goblin-cellar/review/1731/mocks/swamp-r4-portrait.png: asset bytes are not in assets.lock.json; game rep,2
+goblin-cellar,"Node.js v24.14.0 exit status 1, signal none ;",2
+house-of-loki,building games/house-of-loki at <sha> Unclassified changes: pr:N;,2
+dusk-helm,"building games/dusk-helm at <sha> Unclassified changes: pr:N, p;",2
+blobs,not published (<sha>): auto_publish_failed github rate limited ;,1
+blobs,games/blobs/review/322/r3/title-r3.gif: file type not allowed in a game repository … and 1246 more ;,1
+restorebound,building games/restorebound at <sha> Unclassified changes: pr:N. Add release notes with gm-release-version bef,1
+blobs,games/blobs/docs/decisions.json: personal information (email address) at line N games/blobs/docs/decisions.md:,1
+blobs,"Node.js v24.14.0 exit status 1, signal none ;",1
+blobs,not published (<sha>): auto_publish_failed CommitUnavailable: fetch failed ;,1
+blobs,not published (<sha>): auto_publish_failed CommitUnavailable: The operation was aborted due to timeout ;,1
+blobs,games/blobs/assets.lock.json: high-entropy string at line N games/blobs/assets.lock.json: high-entropy string ,1
+blobs,The API does not provide a valid release boundary. Update the API before publishing. ;,1
+blobs,og-publish: failed (exit 1);,1
+blobs,games/blobs/src/ui/lobby.ts: high-entropy string at line N games/blobs/tests/lobby-entry.test.ts: high-entropy,1
+house-of-loki,"building games/house-of-loki at <sha> cannot stage game assets: ENOENT: no such file or directory, stat <path>",1
+blobs,"og-publish: failed (exit 1, CommitUnavailable, after a retry): not published (<sha>): auto_publish_failed Comm",1
+restorebound,not published (<sha>): auto_publish_failed games/restorebound/docs/character-art-inventory.md: token-like stri,1

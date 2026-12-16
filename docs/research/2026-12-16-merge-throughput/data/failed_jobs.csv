@@ -1,0 +1,26 @@
+event,job,failed,failed_then_passed_same_sha
+pull_request,browser tests (web 1/2),401,65
+pull_request,browser tests (web 2/2),302,29
+pull_request,workspace,296,17
+pull_request,browser tests (gm-cli),227,0
+pull_request,browser tests (packages),172,7
+push,browser tests (web 1/2),86,0
+pull_request,ops shell tests,62,7
+push,browser tests (web 2/2),55,2
+push,workspace,44,0
+push,browser tests (gm-cli),31,0
+pull_request,gates,27,0
+push,browser tests (packages),23,0
+pull_request,PR body check,16,6
+pull_request,browser tests (web),11,2
+pull_request,App design parity (advisory),9,0
+push,ops shell tests,7,0
+pull_request,build,4,0
+pull_request,handheld runtime (x86 + armhf),2,0
+push,gates,2,0
+pull_request,browser tests (gm-cli 3/3),2,1
+push,browser tests (web),1,0
+pull_request,browser tests (gm-cli 1/3),1,1
+pull_request,Open Games typecheck,1,0
+pull_request,browser tests (gm-cli 2/3),1,1
+push,browser tests (gm-cli 3/3),1,0

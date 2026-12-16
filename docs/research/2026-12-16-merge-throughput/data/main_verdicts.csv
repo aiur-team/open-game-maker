@@ -1,0 +1,100 @@
+state,start,end,hours,first_run,first_sha,failed_jobs,failed_steps
+success,2026-12-09T00:00Z,2026-12-09T15:37Z,15.63,48009270572,1f6257ce0,,
+failure,2026-12-09T15:37Z,2026-12-09T17:17Z,1.67,48324383935,556c247d8,browser tests (web),Browser tests (packages that declare test:browser)
+success,2026-12-09T17:17Z,2026-12-09T18:15Z,0.96,48329436558,57abe0c3a,,
+failure,2026-12-09T18:15Z,2026-12-09T18:25Z,0.16,48341592983,512093b09,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-09T18:25Z,2026-12-09T18:36Z,0.19,48344490414,50db8247c,,
+failure,2026-12-09T18:36Z,2026-12-09T18:44Z,0.13,48352181557,32e81fb18,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-09T18:44Z,2026-12-09T18:51Z,0.12,48360050761,f63fe837f,,
+failure,2026-12-09T18:51Z,2026-12-09T18:57Z,0.1,48361678854,46e1b3e8f,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-09T18:57Z,2026-12-09T20:29Z,1.53,48371734934,004bd7c62,,
+failure,2026-12-09T20:29Z,2026-12-09T21:00Z,0.5,48392856055,aa3a31d2f,workspace,Run pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
+success,2026-12-09T21:00Z,2026-12-09T22:26Z,1.44,48397200550,5cf3dca7b,,
+failure,2026-12-09T22:26Z,2026-12-09T22:54Z,0.47,48414472954,f97184b5f,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-09T22:54Z,2026-12-09T22:55Z,0.01,48418239997,99edad61c,,
+failure,2026-12-09T22:55Z,2026-12-09T23:46Z,0.85,48420079217,43dfe3b52,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-09T23:46Z,2026-12-10T01:03Z,1.29,48428904870,3f7f24704,,
+failure,2026-12-10T01:03Z,2026-12-10T01:14Z,0.18,48439397329,c4d7f3487,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T01:14Z,2026-12-10T02:14Z,1.0,48440557367,df08c809c,,
+failure,2026-12-10T02:14Z,2026-12-10T02:14Z,0.0,48447781753,d504a98e3,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T02:14Z,2026-12-10T03:53Z,1.64,48448168117,01853592e,,
+failure,2026-12-10T03:53Z,2026-12-10T04:19Z,0.44,48460454303,805a2ead2,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T04:19Z,2026-12-10T04:46Z,0.46,48465476542,6cb0aa3ad,,
+failure,2026-12-10T04:46Z,2026-12-10T05:55Z,1.14,48468244276,e1926def4,browser tests (web 2/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T05:55Z,2026-12-10T09:38Z,3.71,48474617042,3513b7a93,,
+failure,2026-12-10T09:38Z,2026-12-10T09:47Z,0.15,48483365112,c4c76ade5,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T09:47Z,2026-12-10T09:47Z,0.0,48486821294,af58e4278,,
+failure,2026-12-10T09:47Z,2026-12-10T09:47Z,0.01,48488681106,d97c06e4c,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T09:47Z,2026-12-10T10:01Z,0.23,48488697193,3499a249f,,
+failure,2026-12-10T10:01Z,2026-12-10T10:18Z,0.28,48489527728,ef0660117,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T10:18Z,2026-12-10T10:28Z,0.17,48492023739,a03f49745,,
+failure,2026-12-10T10:28Z,2026-12-10T10:37Z,0.15,48492311214,042d33ddc,browser tests (web 2/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T10:37Z,2026-12-10T10:37Z,0.0,48492478001,8ccaa6bd2,,
+failure,2026-12-10T10:37Z,2026-12-10T10:39Z,0.02,48498021402,546aff631,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T10:39Z,2026-12-10T10:40Z,0.02,48501747490,0d38876fd,,
+failure,2026-12-10T10:40Z,2026-12-10T10:44Z,0.07,48502233021,3e592e162,browser tests (web 2/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T10:44Z,2026-12-10T11:02Z,0.31,48502261535,3aa9e3f51,,
+failure,2026-12-10T11:02Z,2026-12-10T11:22Z,0.33,48507225348,eb633ec05,browser tests (web 1/2);ops shell tests,"Browser tests (packages that declare test:browser);Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)"
+success,2026-12-10T11:22Z,2026-12-10T11:48Z,0.44,48527044064,5aad42df5,,
+failure,2026-12-10T11:48Z,2026-12-10T12:03Z,0.25,48533719336,361b0b6a8,browser tests (web 2/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T12:03Z,2026-12-10T13:40Z,1.61,48536304726,953d82371,,
+failure,2026-12-10T13:40Z,2026-12-10T14:22Z,0.7,48552568862,1d32e24eb,browser tests (web 1/2);browser tests (web 2/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T14:22Z,2026-12-10T15:46Z,1.4,48561338289,c10a3b205,,
+failure,2026-12-10T15:46Z,2026-12-10T21:17Z,5.51,48577558232,ba9bf560d,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-10T21:17Z,2026-12-10T22:38Z,1.35,48643330124,111de77c7,,
+failure,2026-12-10T22:38Z,2026-12-11T01:02Z,2.41,48654706858,d0351576f,browser tests (web 1/2);workspace,Browser tests (packages that declare test:browser);Run pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
+success,2026-12-11T01:02Z,2026-12-11T01:24Z,0.36,48657473514,825d6754c,,
+failure,2026-12-11T01:24Z,2026-12-11T03:19Z,1.92,48659282109,31158d282,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T03:19Z,2026-12-11T04:06Z,0.78,48662865758,e1a50e664,,
+failure,2026-12-11T04:06Z,2026-12-11T04:19Z,0.21,48662881893,3665ef1bb,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T04:19Z,2026-12-11T07:10Z,2.85,48666276696,d535be9b6,,
+failure,2026-12-11T07:10Z,2026-12-11T08:08Z,0.96,48683512402,ca7f1b971,browser tests (web 2/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T08:08Z,2026-12-11T08:08Z,0.0,48687110666,4d220bb6f,,
+failure,2026-12-11T08:08Z,2026-12-11T08:20Z,0.2,48687126706,6a05b5116,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T08:20Z,2026-12-11T08:37Z,0.28,48687140518,27ba2525c,,
+failure,2026-12-11T08:37Z,2026-12-11T09:12Z,0.59,48691276603,59bfe6dcc,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T09:12Z,2026-12-11T10:17Z,1.08,48693280651,1bbe35ff2,,
+failure,2026-12-11T10:17Z,2026-12-11T11:36Z,1.32,48695939517,0b0a6c5f4,browser tests (web 2/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T11:36Z,2026-12-11T11:36Z,0.0,48707174334,f1117e98c,,
+failure,2026-12-11T11:36Z,2026-12-11T11:36Z,0.0,48709353887,2d2cb403a,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T11:36Z,2026-12-11T11:39Z,0.04,48711784527,16b8e7d8e,,
+failure,2026-12-11T11:39Z,2026-12-11T11:46Z,0.12,48724875854,80ad80d85,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T11:46Z,2026-12-11T11:49Z,0.05,48725539806,758e02bcc,,
+failure,2026-12-11T11:49Z,2026-12-11T11:49Z,0.0,48728828927,e77cd8fbf,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T11:49Z,2026-12-11T12:16Z,0.46,48731438194,ba076b242,,
+failure,2026-12-11T12:16Z,2026-12-11T12:16Z,0.0,48740752034,71325a5c0,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T12:16Z,2026-12-11T13:04Z,0.79,48748454493,5875bd2bc,,
+failure,2026-12-11T13:04Z,2026-12-11T14:07Z,1.06,48778324028,b500a9984,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T14:07Z,2026-12-11T16:31Z,2.4,48792741677,1f357e432,,
+failure,2026-12-11T16:31Z,2026-12-11T17:37Z,1.1,48817310817,2d795309f,browser tests (packages),Browser tests (packages that declare test:browser)
+success,2026-12-11T17:37Z,2026-12-11T18:28Z,0.85,48830964555,0f9086856,,
+failure,2026-12-11T18:28Z,2026-12-11T21:10Z,2.7,48842278459,904514133,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T21:10Z,2026-12-11T21:13Z,0.05,48851259635,ad472e32b,,
+failure,2026-12-11T21:13Z,2026-12-11T23:21Z,2.13,48853478190,e56d4e1bc,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-11T23:21Z,2026-12-12T08:07Z,8.76,48856554008,45f142b5c,,
+failure,2026-12-12T08:07Z,2026-12-12T12:08Z,4.02,48931514482,9f57b95ed,ops shell tests,Install Chromium
+success,2026-12-12T12:08Z,2026-12-12T13:32Z,1.39,48934019817,1cb8d09fd,,
+failure,2026-12-12T13:32Z,2026-12-12T13:32Z,0.0,48934877321,a38274a23,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-12T13:32Z,2026-12-12T13:42Z,0.17,48935488480,5188d4c21,,
+failure,2026-12-12T13:42Z,2026-12-12T14:51Z,1.15,48936394802,2fd2a93e0,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-12T14:51Z,2026-12-12T14:52Z,0.02,48936839217,3f58c47e2,,
+failure,2026-12-12T14:52Z,2026-12-13T03:32Z,12.66,48939521164,b7bfe35a6,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-13T03:32Z,2026-12-13T08:07Z,4.59,49038740466,1c5eac6af,,
+failure,2026-12-13T08:07Z,2026-12-15T01:26Z,41.31,49060649864,9293210a1,browser tests (gm-cli),Browser tests (packages that declare test:browser)
+success,2026-12-15T01:26Z,2026-12-15T02:02Z,0.59,49429470475,a0e4f16d4,,
+failure,2026-12-15T02:02Z,2026-12-15T08:09Z,6.11,49436011893,761beee2a,workspace,Run pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
+success,2026-12-15T08:09Z,2026-12-15T08:43Z,0.57,49479225653,1c608ab70,,
+failure,2026-12-15T08:43Z,2026-12-15T11:46Z,3.06,49492731483,7f0f45dc5,browser tests (web 1/2);workspace,Browser tests (packages that declare test:browser);Run pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
+success,2026-12-15T11:46Z,2026-12-15T16:36Z,4.83,49523847936,c0d8f9809,,
+failure,2026-12-15T16:36Z,2026-12-15T18:18Z,1.69,49585231476,38c1b9c39,gates,Source size gate
+success,2026-12-15T18:18Z,2026-12-15T22:56Z,4.64,49599112826,3ccbc14d7,browser tests (web 2/2),Browser tests (packages that declare test:browser)
+failure,2026-12-15T22:56Z,2026-12-15T23:36Z,0.66,49660875664,430f26540,browser tests (web 2/2),Browser tests (packages that declare test:browser)
+success,2026-12-15T23:36Z,2026-12-16T03:09Z,3.56,49664612888,330e8908a,,
+failure,2026-12-16T03:09Z,2026-12-16T03:50Z,0.68,49702142806,97b353297,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-16T03:50Z,2026-12-16T07:41Z,3.84,49702870949,3faa1fed0,,
+failure,2026-12-16T07:41Z,2026-12-16T09:08Z,1.46,49739109096,c720b21e7,browser tests (web 2/2),Browser tests (packages that declare test:browser)
+success,2026-12-16T09:08Z,2026-12-16T10:14Z,1.09,49753161492,54a2fcbcf,,
+failure,2026-12-16T10:14Z,2026-12-16T11:36Z,1.37,49765210720,65cef94b4,browser tests (gm-cli 3/3);ops shell tests,"Browser tests (packages that declare test:browser);Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)"
+success,2026-12-16T11:36Z,2026-12-16T12:16Z,0.67,49778573095,38b7aac60,,
+failure,2026-12-16T12:16Z,2026-12-16T13:03Z,0.77,49782171752,93cc651d4,browser tests (web 1/2),Browser tests (packages that declare test:browser)
+success,2026-12-16T13:03Z,2026-12-16T16:00Z,2.95,49789443356,96055874a,,

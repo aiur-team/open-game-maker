@@ -1,0 +1,8 @@
+day,bump started,og-merge started,bump merged,red bump,deferred: og-merge in flight,"no vendored change, skipped",bump script failed,core-bump-auto failed
+2026-12-09,2,3,3,3,0,0,0,0
+2026-12-10,11,11,10,0,0,0,0,0
+2026-12-11,7,7,7,0,1,0,0,2
+2026-12-12,10,10,9,1,0,0,0,0
+2026-12-13,1,1,1,4,1,0,0,0
+2026-12-14,6,6,5,0,0,0,0,0
+2026-12-15,2,2,3,0,0,0,0,0

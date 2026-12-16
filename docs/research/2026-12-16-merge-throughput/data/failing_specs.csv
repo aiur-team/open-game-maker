@@ -1,0 +1,32 @@
+shard,location,failed_jobs,flake_like,on_main_push,example_message
+workspace,packages/gm-cli/src/commands/packs/index.ts:128,7,7,0,Error: catalog.json changed while the catalogue snapshot was being built
+workspace,services/api/test/catalog-waveforms.test.ts:203,4,4,0,Error: Test timed out in 20000ms.
+workspace,packages/gm-cli/test/host-screens.test.ts:25,3,0,0,"AssertionError: expected 'not inside a git workspace. Try: run …' to contain 'screen ""pause"" is host-owned'"
+workspace,apps/web/src/routes/game/GameScreen.test.tsx:624,2,2,0,"AssertionError: expected ""vi.fn()"" to be called at least once"
+workspace,apps/web/src/routes/game/play-frame.testing.ts:52,2,2,0,"AssertionError: expected ""vi.fn()"" to be called at least once"
+workspace,apps/web/src/icons.test.ts:7,2,0,0,"AssertionError: haptics: expected '<svg viewBox=""0 0 24 24"" fill=""none"" …' to match /^<svg viewBox=""-?\d+ -?\d+ 256 2…/svg>$"
+web 1/2,apps/web/e2e/thumbnail-scene.test.ts:266,1,1,0,Error: Test timed out in 5000ms.
+packages,.github:59,1,0,0,"Type '""iso""' is not assignable to type '""fixed"" | ""topdown"" | ""side"" | ""follow"" | ""fps"" | ""orbit""'."
+workspace,.github:59,1,0,0,"Type '""iso""' is not assignable to type '""fixed"" | ""topdown"" | ""side"" | ""follow"" | ""fps"" | ""orbit""'."
+web,.github:59,1,0,0,"Type '""iso""' is not assignable to type '""fixed"" | ""topdown"" | ""side"" | ""follow"" | ""fps"" | ""orbit""'."
+workspace,packages/contracts/test/game.test.ts:36,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/contracts/test/game.test.ts:27,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/contracts/test/bridge.test.ts:177,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/contracts/test/game.test.ts:90,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/contracts/test/game.test.ts:74,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/contracts/test/game.test.ts:95,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/contracts/test/bridge.test.ts:85,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/contracts/test/bridge.test.ts:186,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/contracts/test/bridge.test.ts:198,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/contracts/test/game.test.ts:60,1,0,0,AssertionError: expected false to be true // Object.is equality
+workspace,packages/gm-cli/test/qa-play-command.test.ts:474,1,0,0,AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]
+workspace,packages/gm-cli/test/qa-play-command.test.ts:391,1,0,0,AssertionError: expected 1 to be +0 // Object.is equality
+workspace,packages/gm-cli/test/qa-play-command.test.ts:453,1,0,0,"AssertionError: expected [ …(4) ] to deeply equal [ StringContaining{…}, …(1) ]"
+workspace,packages/gm-cli/test/qa-play-command.test.ts:436,1,0,0,AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]
+workspace,packages/gm-cli/test/qa-play-command.test.ts:446,1,0,0,"AssertionError: expected [ …(2) ] to deeply equal [ StringContaining{…}, …(1) ]"
+workspace,packages/gm-cli/test/qa-play-command.test.ts:470,1,0,0,AssertionError: expected [ …(2) ] to deeply equal [ StringContaining{…} ]
+workspace,packages/gm-cli/test/qa-play-command.test.ts:441,1,0,0,"AssertionError: expected [ …(3) ] to deeply equal [ StringContaining{…}, …(1) ]"
+workspace,services/api/test/games.test.ts:1466,1,0,0,AssertionError: expected 200 to be 409 // Object.is equality
+workspace,.github:55,1,0,0,Type '{ capabilities: number; input: number; rng: number; viewport: { current: 1; onChange: 1; }; events: number; settings: { onChange: 1; }
+packages,.github:55,1,0,0,Type '{ capabilities: number; input: number; rng: number; viewport: { current: 1; onChange: 1; }; events: number; settings: { onChange: 1; }
+web,.github:55,1,0,0,Type '{ capabilities: number; input: number; rng: number; viewport: { current: 1; onChange: 1; }; events: number; settings: { onChange: 1; }

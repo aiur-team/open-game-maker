@@ -1,0 +1,4 @@
+reason,count,distinct_prs
+conflicts with main or batch,90,55
+red on its own in batch,48,36
+"passed batch, GitHub refused merge after main moved",39,34

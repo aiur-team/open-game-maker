@@ -1,0 +1,11 @@
+repo,main_merges_while_open,prs,with_sync_commit,with_force_push,pushes_p50,open_to_merge_p50_h
+core,0-5,123,12,2,1.0,0.89
+core,5-20,228,60,5,2.0,1.98
+core,20-50,79,39,7,4.0,7.63
+core,50-100,40,32,3,7.0,21.17
+core,100-inf,44,37,9,13.0,45.94
+games,0-5,190,32,7,1.0,0.4
+games,5-20,37,15,3,3.0,3.07
+games,20-50,15,7,5,3.0,17.19
+games,50-100,5,4,0,6.0,33.9
+games,100-inf,12,11,1,10.5,372.23
