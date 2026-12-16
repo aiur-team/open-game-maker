@@ -5,7 +5,7 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
-import { GlassComposerCost, GlassPinnedNav, GlassSegmented } from '../../components/glass';
+import { GlassComposerCost } from '../../components/glass';
 import { ChatHead } from './ChatHead';
 import { api } from '../../lib/api/client';
 import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
@@ -22,17 +22,12 @@ import { editAdmissionKey, editJobRequest } from './edit';
 import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageRows } from './MessageList';
-import { ConversationReviews } from '../worker-builds/ConversationReviews';
+import { useJobTicketViews } from './JobTicketViews';
 import { reduceMessages, subscribeChat, type StreamedChatMessage } from './stream';
 import { useEditComposerEstimate } from './useEditComposerEstimate';
 import './chat.css';
 
 type Refusal = Extract<AdmissionResult, { kind: 'refused' }>;
-
-const CONVERSATION_TABS = [
-  { value: 'chat', label: 'Chat' },
-  { value: 'reviews', label: 'Reviews' },
-] as const;
 
 export function Chat({
   jobId,
@@ -81,7 +76,7 @@ export function Chat({
   const estimate = useEditComposerEstimate(composerRef, estimateGameId);
   const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
-  const [tab, setTab] = useState<'chat' | 'reviews'>('chat');
+  const ticketViews = useJobTicketViews(job, heading, headerActions);
   const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
@@ -249,37 +244,16 @@ export function Chat({
       ) : (
         costPills && <div className="build-chat-edit-cost">{costPills}</div>
       )}
-      {(job?.aiurIssueNumber != null || (!heading && headerActions)) && (
-        <GlassPinnedNav className="build-chat-tabs">
-          {job?.aiurIssueNumber != null && (
-            <GlassSegmented
-              label="Conversation"
-              value={tab}
-              options={CONVERSATION_TABS}
-              onValueChange={(value) => setTab(value as typeof tab)}
-            />
-          )}
-          {!heading && headerActions}
-        </GlassPinnedNav>
-      )}
+      {ticketViews.navigation}
       {paused && (
         <p className="build-chat-paused" role="status">
           {paused}
         </p>
       )}
-      {job?.aiurIssueNumber != null && (
-        <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
-          <ConversationReviews
-            gameId={job.gameId}
-            ticket={String(job.aiurIssueNumber)}
-            creatorId={job.creatorId}
-            jobId={job.id}
-            visible={tab === 'reviews'}
-          />
-        </div>
-      )}
-      <div style={{ display: tab === 'chat' ? 'contents' : 'none' }}>
+      {ticketViews.content}
+      <div style={{ display: ticketViews.showChat ? 'contents' : 'none' }}>
         <Conversation
+          composerVisible={ticketViews.showChat}
           beforeComposer={admissionStatus}
           composer={{
             reading: composerReading,

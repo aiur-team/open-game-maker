@@ -7,11 +7,13 @@ export function Conversation({
   children,
   composer,
   beforeComposer,
+  composerVisible,
   logClassName = 'build-chat-messages',
 }: {
   children: ReactNode;
   composer?: ComponentProps<typeof AiurComposer>;
   beforeComposer?: ReactNode;
+  composerVisible?: boolean;
   logClassName?: string;
 }) {
   const log = useRef<HTMLDivElement>(null);
@@ -39,7 +41,14 @@ export function Conversation({
         {children}
       </div>
       {beforeComposer}
-      {composer && <AiurComposer {...composer} />}
+      {composer &&
+        (composerVisible === undefined ? (
+          <AiurComposer {...composer} />
+        ) : (
+          <div style={{ display: composerVisible ? 'contents' : 'none' }}>
+            <AiurComposer {...composer} isVisible={composerVisible} />
+          </div>
+        ))}
     </>
   );
 }

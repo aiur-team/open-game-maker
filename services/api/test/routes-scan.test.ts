@@ -82,7 +82,6 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       /b\/routes\.ts: route GET \/same\/ping is already mounted by a\/routes\.ts/,
     );
   });
-
   it('lets shared-prefix contexts use different methods on the same path', async () => {
     const get = `import { Hono } from 'hono';\nexport const prefix = '/same';\nexport default new Hono().get('/ping', c => c.text('get'));\n`;
     const post = `import { Hono } from 'hono';\nexport const prefix = '/same';\nexport default new Hono().post('/ping', c => c.text('post'));\n`;
@@ -153,6 +152,7 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       '/api/v1',
       '/api/v1/supported-games',
       '/api/v1/telemetry',
+      '/api/v1',
       '/api/v1/admin/users',
       '/',
       '/api/v1/web-shell',

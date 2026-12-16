@@ -26,7 +26,7 @@ import {
   type VoiceAvailability,
 } from './voice';
 import type { StreamedChatMessage } from './stream';
-
+import { stopComposerVoice } from './stop-composer-voice';
 type Props = {
   jobId: string;
   voiceTarget?: VoiceTarget;
@@ -55,9 +55,9 @@ type Props = {
   autoFocus?: boolean;
   /** The voice conversation's target is on its way: the switch to voice shows now and says so until it lands. */
   voicePending?: boolean;
+  isVisible?: boolean;
   openExecutorVoice?: OpenExecutorVoice;
 };
-
 /** Host adapters for the pinned upstream composer; no provider credentials enter the component. */
 export function AiurComposer({
   jobId,
@@ -86,6 +86,7 @@ export function AiurComposer({
   sendDisabled = false,
   autoFocus = false,
   voicePending = false,
+  isVisible = true,
   openExecutorVoice,
 }: Props) {
   const ref = useRef<ComposerElement>(null);
@@ -151,10 +152,9 @@ export function AiurComposer({
   }, [showVoice, voiceStartedAt]);
   useEffect(
     () => () => {
-      voiceRef.current?.end();
-      cancelDictation.current?.();
+      stopComposerVoice(ref.current, voiceRef.current, cancelDictation.current);
     },
-    [],
+    [isVisible],
   );
   useEffect(() => {
     if (voiceTarget?.kind === 'edit' && lastVoiceSession.current !== voiceTarget.session_id) {

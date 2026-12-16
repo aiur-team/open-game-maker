@@ -13,6 +13,7 @@ import './glass.css';
 import './glass-card.css';
 import './glass-catalogue-button.css';
 import './glass-quiet-orb.css';
+import './glass-progress-waiting.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
@@ -332,7 +333,7 @@ type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   value: number;
   label: string;
   as?: 'div' | 'span';
-  tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
+  tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas' | 'waiting';
   size?: 'md' | 'lg';
 };
 export function GlassProgress({

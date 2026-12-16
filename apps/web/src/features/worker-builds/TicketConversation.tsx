@@ -3,16 +3,17 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { VoiceTarget } from '@ogm/contracts';
 import { api, ApiError } from '../../lib/api/client';
-import { blobUrl } from '../../lib/blob-url';
 import { Conversation } from '../build-chat/Conversation';
 import { inlineTextAttachment } from '../build-chat/attachments';
 import { buildChatTitle } from '../build-chat/edit';
 import { ConversationReviews } from './ConversationReviews';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
 import { TicketHeading } from './TicketHeading';
+import { TicketWorkflow } from './TicketWorkflow';
+import { TicketMessages, type TicketMessage } from './TicketMessages';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
-import { GlassButton, GlassChatMessage, GlassDialog, GlassOrb, GlassStatus } from '../../components/glass';
+import { GlassButton, GlassDialog, GlassOrb, GlassStatus } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import type { ConversationTarget } from './review-conversation-target';
 export type { ConversationTarget } from './review-conversation-target';
@@ -34,7 +35,7 @@ export function TicketConversation({
 }) {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useState<'chat' | 'ticket' | 'reviews'>(initialTab);
   const queryClient = useQueryClient();
   // Pasted text never uploads; the composer hands back its id and the words go into the message.
   const pasted = useRef(new Map<string, string>());
@@ -65,13 +66,7 @@ export function TicketConversation({
     queryKey: ['ticket-conversation', creatorId, source, ticket.ticket],
     queryFn: () =>
       api<{
-        messages: {
-          text: string;
-          actor?: 'creator';
-          pending?: boolean;
-          id?: string;
-          images?: { name: string; id: string }[];
-        }[];
+        messages: TicketMessage[];
         workerUnavailable: boolean;
         workerState?: string;
       }>(path),
@@ -87,7 +82,7 @@ export function TicketConversation({
     typeof errorBody === 'object' &&
     'error' in errorBody &&
     errorBody.error === 'ticket_conversation_unavailable';
-  const canReviewWithoutChat = conversation.isFetchedAfterMount && tab === 'reviews' && chatUnavailable;
+  const canReviewWithoutChat = conversation.isFetchedAfterMount && tab !== 'chat' && chatUnavailable;
   const showConversationError = conversation.isFetchedAfterMount && conversation.isError && !canReviewWithoutChat;
   // A previous visit's cached content must wait for the current ticket scope check.
   const chat = conversation.isFetchedAfterMount && conversation.isSuccess ? conversation.data : undefined;
@@ -155,89 +150,77 @@ export function TicketConversation({
           <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </GlassOrb>
-          <Conversation
-            composer={
-              tab === 'chat' && !conversation.isError
-                ? {
-                    dictationTarget,
-                    jobId: ticket.ticket,
-                    voiceTarget,
-                    assetGame: 'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId },
-                    taggedMessageLimit: 10_000,
-                    inlineTextAttachments: true,
-                    postText: post,
-                    uploadAttachment: upload,
-                    attachmentsEnabled: !('source' in ticket),
-                  }
-                : undefined
-            }
-          >
-            <TicketHeading
-              id={id}
-              heading={heading}
-              reviewVoice={reviewVoice}
-              hasReviews={!('source' in ticket)}
-              tab={tab}
-              onTabChange={setTab}
-              working={chat?.workerState === 'running'}
+          <TicketHeading
+            id={id}
+            heading={heading}
+            reviewVoice={reviewVoice}
+            hasReviews={!('source' in ticket)}
+            tab={tab}
+            onTabChange={setTab}
+            working={tab === 'chat' && chat?.workerState === 'running'}
+          />
+          <div style={{ display: tab === 'ticket' ? 'none' : 'contents' }}>
+            <Conversation
+              composerVisible={tab === 'chat'}
+              composer={
+                !conversation.isError
+                  ? {
+                      dictationTarget,
+                      jobId: ticket.ticket,
+                      voiceTarget,
+                      assetGame: 'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId },
+                      taggedMessageLimit: 10_000,
+                      inlineTextAttachments: true,
+                      postText: post,
+                      uploadAttachment: upload,
+                      attachmentsEnabled: !('source' in ticket),
+                    }
+                  : undefined
+              }
+            >
+              {ticket.decisionChoice && <GlassStatus tone="done">{ticket.decisionChoice}</GlassStatus>}
+              {tab === 'chat' && chat && <TicketMessages messages={chat.messages} sending={sending} resend={resend} />}
+              {!conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
+              {showConversationError && <p role="alert">Could not load this conversation.</p>}
+              {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
+              {tab === 'chat' && chat?.messages.length === 0 && <p>No messages yet.</p>}
+              {tab === 'reviews' && (
+                <GlassButton size="sm" onClick={() => setTab('ticket')}>
+                  Back to ticket
+                </GlassButton>
+              )}
+              {canReadReviews && (
+                <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
+                  <ConversationReviews
+                    gameId={ticket.gameId}
+                    ticket={ticket.ticket}
+                    creatorId={creatorId}
+                    onAnswered={() => {
+                      setTab('chat');
+                      void conversation.refetch();
+                    }}
+                    inline
+                    visible={tab === 'reviews'}
+                    showEmpty={tab === 'reviews'}
+                  />
+                </div>
+              )}
+              {showArtifacts &&
+                tab === 'reviews' &&
+                canReadReviews &&
+                artifacts.isFetchedAfterMount &&
+                artifacts.isSuccess && <TicketMedia media={artifacts.data.media} />}
+            </Conversation>
+          </div>
+          {tab === 'ticket' && !('source' in ticket) && (
+            <TicketWorkflow
+              gameId={ticket.gameId}
+              ticket={ticket.ticket}
+              creatorId={creatorId}
+              activity={showArtifacts}
+              onReviews={() => setTab('reviews')}
             />
-            {ticket.decisionChoice && <GlassStatus tone="done">{ticket.decisionChoice}</GlassStatus>}
-            {tab === 'chat' &&
-              chat?.messages.map((message, index) => (
-                <GlassChatMessage
-                  key={message.id ?? index}
-                  tone={message.actor === 'creator' ? 'self' : 'agent'}
-                  className="build-chat-row text"
-                >
-                  {message.text}
-                  {message.images?.map((image) => (
-                    <img
-                      key={image.id}
-                      className="ticket-conversation-image"
-                      src={blobUrl(image.id)}
-                      alt={image.name}
-                    />
-                  ))}
-                  {message.pending && (
-                    <>
-                      {' '}
-                      (delivery unconfirmed){' '}
-                      {message.id && (
-                        <GlassButton
-                          size="sm"
-                          disabled={sending}
-                          onClick={() => void resend({ text: message.text, id: message.id! })}
-                        >
-                          Retry
-                        </GlassButton>
-                      )}
-                    </>
-                  )}
-                </GlassChatMessage>
-              ))}
-            {!conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
-            {showConversationError && <p role="alert">Could not load this conversation.</p>}
-            {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
-            {tab === 'chat' && chat?.messages.length === 0 && <p>No messages yet.</p>}
-            {canReadReviews && (
-              <ConversationReviews
-                gameId={ticket.gameId}
-                ticket={ticket.ticket}
-                creatorId={creatorId}
-                onAnswered={() => {
-                  setTab('chat');
-                  void conversation.refetch();
-                }}
-                inline
-                showEmpty={tab === 'reviews'}
-              />
-            )}
-            {showArtifacts &&
-              tab === 'reviews' &&
-              canReadReviews &&
-              artifacts.isFetchedAfterMount &&
-              artifacts.isSuccess && <TicketMedia media={artifacts.data.media} />}
-          </Conversation>
+          )}
           {tab === 'chat' && !conversation.isError && sendError && (
             <p role="alert">Message delivery could not be confirmed. Try again.</p>
           )}

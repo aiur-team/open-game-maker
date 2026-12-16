@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { GlassChatStep, GlassPinnedNav, GlassSegmented } from '../../components/glass';
 
-/** A ticket conversation's pinned head: title, review voice, Chat/Reviews tabs and the working step. */
+/** A ticket conversation's pinned head: title, review voice, Messages/Ticket tabs and the working step. */
 export function TicketHeading({
   id,
   heading,
@@ -16,8 +16,8 @@ export function TicketHeading({
   heading: ReactNode;
   reviewVoice?: ReactNode;
   hasReviews: boolean;
-  tab: 'chat' | 'reviews';
-  onTabChange(tab: 'chat' | 'reviews'): void;
+  tab: 'chat' | 'ticket' | 'reviews';
+  onTabChange(tab: 'chat' | 'ticket'): void;
   working: boolean;
 }) {
   return (
@@ -27,12 +27,12 @@ export function TicketHeading({
       {hasReviews && (
         <GlassSegmented
           label="Conversation"
-          value={tab}
+          value={tab === 'chat' ? 'chat' : 'ticket'}
           options={[
-            { value: 'chat', label: 'Chat' },
-            { value: 'reviews', label: 'Reviews' },
+            { value: 'chat', label: 'Messages' },
+            { value: 'ticket', label: 'Ticket' },
           ]}
-          onValueChange={(value) => onTabChange(value === 'reviews' ? 'reviews' : 'chat')}
+          onValueChange={(value) => onTabChange(value === 'ticket' ? 'ticket' : 'chat')}
         />
       )}
       {working && (
