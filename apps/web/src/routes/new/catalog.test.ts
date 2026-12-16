@@ -66,6 +66,35 @@ describe('styleChoices', () => {
     ]);
   });
 
+  it('keeps the saved whole-family Look choice when the family gains its first set', () => {
+    const set = { ...family.sets[0]!, creationChoice: false };
+    const loose = { id: 'loose', name: 'Loose pack', thumbnailUrl: null, aiGenerated: false };
+    const flat: CatalogFamily = {
+      ...family,
+      id: 'flat-cartoon',
+      label: 'Flat cartoon',
+      packs: [...set.packs, loose],
+      sets: [set],
+    };
+
+    expect(styleChoices([flat])).toEqual([expect.objectContaining({ id: flat.id, packs: flat.packs })]);
+    expect(setsForFamily([flat], flat.id)).toEqual(styleChoices([flat]));
+    expect(adjustStyleChoices([flat])).toEqual([
+      expect.objectContaining({ id: set.id, packs: set.packs }),
+      expect.objectContaining({ id: `family:${flat.id}`, packs: [loose] }),
+    ]);
+  });
+
+  it('leaves accessory sets in Adjust when another set is offered in Look', () => {
+    const [accessories, world] = family.sets;
+    const mixed = { ...family, sets: [{ ...accessories!, creationChoice: false }, world!] };
+    const pixel = { ...family, id: 'pixel-art', sets: [] };
+
+    expect(styleChoices([mixed]).map(({ id }) => id)).toEqual([world!.id]);
+    expect(setsForFamily([mixed, pixel], pixel.id).map(({ id }) => id)).toEqual([pixel.id]);
+    expect(adjustStyleChoices([mixed]).map(({ id }) => id)).toEqual([accessories!.id, world!.id]);
+  });
+
   it('keeps canonical choices unique while exposing picker-family aliases', () => {
     const pixel: CatalogFamily = {
       ...family,
