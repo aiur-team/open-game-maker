@@ -86,7 +86,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - **Reach for:** Playwright through `gm qa drive` for a solo journey or `gm qa multiplayer` for two accounts. Use `gm look shell --mp4` for local gameplay capture, pixelmatch and LPIPS for look diffs, axe-core for accessibility and web-vitals for performance. Use ffmpeg for review MP4s and gifenc for standalone share GIFs.
 - **Cost and rights:** all free and local.
 
-## Pixel art & sprites (37)
+## Pixel art & sprites (38)
 
 - [Codex image generation (image_gen.imagegen)](https://openai.com/codex) — Free signed-in image generation for mocks via broker · ? · **in-use** · 2026-11-13 · used by gm-image-mock
 - [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) — Background removal segmentation model (used via rembg) · MIT · **available** · 2026-10-21
@@ -97,6 +97,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) — Layered 2D RPG character spritesheet generator · per-image CC0/CC-BY/CC-BY-SA/GPL · **available** · 2026-10-24 · used by gm packs sync lpc
 - [xprite-phase](https://github.com/rhinoc/xprite-phase) — Crisp per-pixel weather/weathering, palette-preserving relight (npm @xprite/phase) · MIT · **available** · 2026-11-29
 - [Aseprite](https://github.com/aseprite/aseprite) — Pixel art editor and animator · EULA (source-available) · **reference-only** · 2026-10-21
+- [aseprite-mcp-rust](https://github.com/asugan/aseprite-mcp-rust) — MCP server so agents draw, animate and export pixel art through Aseprite (144 tools, one Rust binary); needs an Aseprite install · no licence file · **reference-only** · 2026-12-16 · Kevin 12-16: tagged for pixel art
 - [FoozleCC render_8_direction_sprites](https://github.com/FoozleCC/blender_scripts/blob/main/render_8_direction_sprites) — Blender script rendering 8-direction sprite sheets · ? · **reference-only** · 2026-11-19
 - [Godot Pixel Renderer](https://github.com/bukkbeek/GodotPixelRenderer) — Godot 3D-to-pixel sprite renderer · ? · **reference-only** · 2026-11-19
 - [hitherdither](https://github.com/hbldh/hitherdither) — Python dithering library · ? · **reference-only** · 2026-11-19
