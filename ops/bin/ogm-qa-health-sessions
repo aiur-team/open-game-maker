@@ -46,8 +46,9 @@ async function save(role, name = role) {
   });
   if (!response.ok) throw new Error(`health session ${role} failed (HTTP ${response.status})`);
   const session = await response.json();
+  if (session.email !== email) throw new Error('health session account mismatch');
   const tmp = `${path}.tmp-${process.pid}`;
-  const body = `OGM_QA_SESSION_COOKIE_NAME=${session.cookie.name}\nOGM_QA_SESSION_COOKIE=${session.cookie.value}\nOGM_QA_SESSION_EXPIRES=${session.expiresAt}\n`;
+  const body = `OGM_QA_SESSION_EMAIL=${email}\nOGM_QA_SESSION_COOKIE_NAME=${session.cookie.name}\nOGM_QA_SESSION_COOKIE=${session.cookie.value}\nOGM_QA_SESSION_EXPIRES=${session.expiresAt}\n`;
   writeFileSync(tmp, body, { mode: 0o600 });
   chmodSync(tmp, 0o600);
   renameSync(tmp, path);
