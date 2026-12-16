@@ -84,6 +84,7 @@ export function facts(deps: AppDeps, game: GameRow) {
       repoVisibility: game.repoVisibility,
     },
     visibility: game.visibility,
+    requireGameGrants: deps.config.requireGameGrants === true,
     releaseState: game.releaseState,
     daemon: daemon
       ? {

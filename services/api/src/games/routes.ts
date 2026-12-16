@@ -172,11 +172,11 @@ const patchBody = z
 
 const routes = new Hono<ApiBindings>()
   .get('/games/:id/card-image/:token', async (c) => {
-    const image = await readPublicCardImage(c.get('deps'), c.req.param('id'), c.req.param('token'));
+    c.header('Cache-Control', 'no-store');
+    const image = await readPublicCardImage(c.var.deps, c.req.param('id'), c.req.param('token'), c.var.principal);
     c.header('Content-Type', image.type);
     c.header('Content-Security-Policy', "default-src 'none'; sandbox");
     c.header('X-Content-Type-Options', 'nosniff');
-    c.header('Cache-Control', 'no-store');
     return c.body(new Uint8Array(image.bytes));
   })
   .get('/games/:id/new-game-logo/:file', async (c) => {

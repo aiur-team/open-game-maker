@@ -28,7 +28,7 @@ Approved changes become versions. Preview designs on a copy. Map maker saves upd
 
 ## Forks
 
-A fork is a separate game copied from a published release. Its maker can offer changes back to the original.
+Fork a published game. Open **Forks** to inspect copies; owners review offers in a new version.
 
 ## Replay a run
 

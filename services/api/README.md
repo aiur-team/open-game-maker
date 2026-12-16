@@ -114,6 +114,12 @@ After the draft-budget migration, agent routes return `503 legacy_draft_cleanup_
 ticket-backed drafts created before reservations existed. Cleanup retries until cancellation is confirmed; ordinary
 play remains available. Check `draft-scope-cleanup-failed` logs and restore access to the affected daemon if it persists.
 
+## Game ticket detail
+
+`GET /api/v1/games/:gameId/tickets/:ticket/detail` checks ticket membership before returning the ticket summary,
+dated timeline events and signed OGM media. It includes the Aiur snapshot's `version` when the daemon supplies one. The same
+version may have more media on a later read as OGM finishes copying the files. Aiur timeline cursors remain server-side.
+
 ## Adding a context
 
 Create `src/<context>/routes.ts` whose default export is a `new Hono<ApiBindings>()`. It mounts at
