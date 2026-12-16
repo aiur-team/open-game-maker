@@ -103,6 +103,37 @@ describe('OpenRCT2 worker port', () => {
     expect(worker.postMessage).not.toHaveBeenCalled();
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
+});
+
+describe('OpenRCT2 worker shutdown', () => {
+  it('requests native cleanup after an uncaught worker error', async () => {
+    const { port, worker, signal, firstFrame, failed } = fixture();
+    const start = port.start({ files, settings, paused: false, signal: signal.signal, firstFrame, failed });
+    worker.send({ type: 'started' });
+    await start;
+    const event = { preventDefault: vi.fn() } as unknown as ErrorEvent;
+    worker.onerror!(event);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(failed).toHaveBeenCalledOnce();
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ type: 'dispose' });
+    expect(worker.terminate).not.toHaveBeenCalled();
+    worker.send({ type: 'disposed' });
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it('requests cleanup when forwarding an input message throws', async () => {
+    const { port, worker, signal, firstFrame, failed } = fixture();
+    const start = port.start({ files, settings, paused: false, signal: signal.signal, firstFrame, failed });
+    worker.send({ type: 'started' });
+    await start;
+    worker.postMessage.mockImplementationOnce(() => {
+      throw new Error('uncloneable');
+    });
+    expect(() => port.dispatchInput({ playerIndex: 0, actions: {}, tick: 0, source: 'keyboard' })).toThrow();
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ type: 'dispose' });
+    worker.send({ type: 'disposed' });
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
 
   it('forcibly terminates a worker that does not acknowledge cleanup', async () => {
     vi.useFakeTimers();

@@ -38,14 +38,19 @@ function stopWorker(worker: Worker, graceful: boolean) {
 
 function listenWorker(
   worker: Worker,
-  handlers: { disposed(): boolean; started(): void; firstFrame(): void; failed(code?: unknown): void },
+  handlers: {
+    disposed(): boolean;
+    started(): void;
+    firstFrame(): void;
+    failed(code?: unknown, stopped?: boolean): void;
+  },
 ) {
   worker.onmessage = (event: MessageEvent<unknown>) => {
     if (handlers.disposed() || !event.data || typeof event.data !== 'object') return;
     const message = event.data as { type?: unknown; code?: unknown };
     if (message.type === 'started') handlers.started();
     else if (message.type === 'first-frame') handlers.firstFrame();
-    else if (message.type === 'error') handlers.failed(message.code);
+    else if (message.type === 'error') handlers.failed(message.code, true);
   };
   worker.onerror = (event) => {
     event.preventDefault();
@@ -77,12 +82,12 @@ export function createOpenRCT2WorkerPort(options: { createWorker(): Worker; canv
     }
     if (current) stopWorker(current, graceful);
   }
-  function fail(code?: unknown) {
+  function fail(code?: unknown, stopped = false) {
     if (disposed) return;
     const error = new Error(
       code === 'runtime-out-of-memory' ? 'OpenRCT2 worker: out of memory' : 'OpenRCT2 worker failed',
     );
-    close(error, false);
+    close(error, !stopped);
     request?.failed(error);
   }
   function send(message: unknown) {
@@ -91,7 +96,7 @@ export function createOpenRCT2WorkerPort(options: { createWorker(): Worker; canv
       worker.postMessage(message);
     } catch {
       const error = new Error('OpenRCT2 worker failed');
-      close(error, false);
+      close(error);
       throw error;
     }
   }
