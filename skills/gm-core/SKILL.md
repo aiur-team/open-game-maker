@@ -24,9 +24,8 @@ Start from approved work: `gm context` lists what this game's earlier tickets go
 
 **Never re-offer a rejected option.** `design/feedback.json` is the creator's rejection ledger and each entry's rule holds: run `gm options check` before the creator sees options; record a new rejection with `gm options reject`. Give each option its provenance (`gm decide … --provenance <id>=@<file>.json`): the check reads its packs, assets, generator and build time, and a ledger-carrying game refuses an option nobody can check.
 
-**A pack you cannot reach is a blocker, not a reason to drop a tier.** If `gm assets search` fails, the asset library is
-missing or unreadable, or a card's files will not load, stop asset work and tell the Executor (`Executor:` in the
-workpad) the path and the error. Never present procedural stand-ins, primitives or placeholders as options for a creator's choice; a choice shown with stand-ins is not a choice.
+**An inaccessible pack blocks asset work.** If `gm assets search` fails or the library or a card's files are inaccessible,
+give the Executor the path and error under `Executor:` in the workpad. Keep stand-ins, primitives and placeholders out of creator choices.
 
 DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved UI: `prototypes/ogm-glass/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in `gm-build`.
 

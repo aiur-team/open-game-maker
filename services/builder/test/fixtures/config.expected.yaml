@@ -162,6 +162,9 @@ agent:
         - gm-pack-adapter
         - gm-asset-showcase
         - gm-dream-loop
+      role:import-game:
+        - gm-core
+        - gm-import-game
       phase:mock:
         - gm-design-loop
         - gm-design-review
