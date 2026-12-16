@@ -1,3 +1,4 @@
+import { Pill } from '../../../components/Pill';
 import { BUTTONS_COLLECTION } from './buttons-catalogue';
 import { EDITOR_COLLECTION, NEW_GAME_COLLECTION } from './canvas-catalogue';
 import { ASSETS_COLLECTION } from './collections/assets';
@@ -21,7 +22,22 @@ export const COLLECTIONS: Collection[] = [
   CARDS_COLLECTION,
   MODALS_COLLECTION,
   FORMS_COLLECTION,
-  PROGRESS_COLLECTION,
+  {
+    ...PROGRESS_COLLECTION,
+    entries: [
+      ...PROGRESS_COLLECTION.entries,
+      {
+        id: 'legacy-pill',
+        name: 'Pill (components/Pill)',
+        status: 'deprecated',
+        rule: 'Use GlassTag.',
+        importLine: "import { Pill } from '../components/Pill';",
+        exports: [],
+        material: 'glass',
+        demo: () => <Pill>Old pill</Pill>,
+      },
+    ],
+  },
   NAVIGATION_COLLECTION,
   CHAT_COLLECTION,
   ASSETS_COLLECTION,

@@ -1,5 +1,4 @@
 import { Icon } from '../../../../components/Icon';
-import { Pill } from '../../../../components/Pill';
 import {
   GlassActivityRow,
   GlassLoadingRows,
@@ -159,16 +158,6 @@ export const PROGRESS_COLLECTION: Collection = {
           <GlassResourceMeter resource="minerals" value={72} icon={mineral} detail="Resets Monday" />
         </div>
       ),
-    },
-    {
-      id: 'legacy-pill',
-      name: 'Pill (components/Pill)',
-      status: 'deprecated',
-      rule: 'Use GlassTag.',
-      importLine: "import { Pill } from '../components/Pill';",
-      exports: [],
-      material: 'glass',
-      demo: () => <Pill>Old pill</Pill>,
     },
   ],
 };
