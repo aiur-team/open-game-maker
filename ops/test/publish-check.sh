@@ -52,6 +52,7 @@ with sqlite3.connect(sys.argv[1]) as db:
     db.execute("INSERT INTO games VALUES ('g_alpha', 'alpha', 'games/alpha', NULL, NULL, 'private')")
     db.execute("INSERT INTO games VALUES ('g_beta', 'beta', 'games/beta', NULL, NULL, 'private')")
     db.execute("INSERT INTO games VALUES ('g_gamma', 'gamma', 'games/gamma', NULL, NULL, 'private')")
+    db.execute("INSERT INTO games VALUES ('g_blobs', 'blobs', 'games/blobs', NULL, NULL, 'private')")
 PY
 cat > "$tmp/bin/pnpm" <<'SH'
 #!/usr/bin/env bash
@@ -144,6 +145,21 @@ export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 if VISIBILITY=invalid "$executor/og-release-check.sh" --visibility > /dev/null; then exit 1; fi
 if "$executor/og-release-check.sh" --selection "$tmp/missing-selection" > /dev/null 2>&1; then exit 1; fi
 if printf '0\n../bad\n' | "$executor/og-release-check.sh" --selection - > /dev/null; then exit 1; fi
+
+# The actual CLI's legacy verdict reaches the preflight as a visible warning, not a retry.
+legacy_repo="$tmp/legacy-repo"
+mkdir -p "$legacy_repo/games/blobs/assets"
+printf '{"version":1,"family":"any","pov":"iso","assets":[]}\n' > "$legacy_repo/games/blobs/assets.lock.json"
+dd if=/dev/zero of="$legacy_repo/games/blobs/assets/mock.png" bs=1024 count=33 status=none
+git -C "$legacy_repo" init -q -b main
+git -C "$legacy_repo" remote add origin https://github.com/its-everdred/open-games.git
+git -C "$legacy_repo" add -A
+git -C "$legacy_repo" commit -qm legacy
+legacy_sha=$(git -C "$legacy_repo" rev-parse HEAD)
+"$executor/og-release-check.sh" "$legacy_repo" "$legacy_sha" private blobs > "$tmp/legacy.log"
+grep -Fq 'asset bytes are not in assets.lock.json' "$tmp/legacy.log"
+grep -Fq 'https://github.com/its-everdred/open-games/issues/1961' "$tmp/legacy.log"
+
 mkdir -p "$repo/games/alpha/docs" "$repo/games/beta"
 printf '{}\n' > "$repo/package.json"
 printf '{}\n' > "$repo/games/alpha/package.json"

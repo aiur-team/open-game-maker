@@ -130,6 +130,11 @@ separation from 0 to 10. It exits successfully only when all three scores are at
 gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 ```
 
+`gm publish <slug> --check` checks a committed tree without publishing. Until
+[open-games#1961](https://github.com/its-everdred/open-games/issues/1961) is complete, checks for Blobs and
+RestoreBound in `its-everdred/open-games` report legacy asset-rights findings but exit successfully if those are the
+only findings. JSON output still reports `allowed: false`; the host release gate continues to refuse publication.
+
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
 games are eligible for automatic release, and private games keep their existing access. On a host with the release
