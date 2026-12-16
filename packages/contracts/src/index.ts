@@ -84,3 +84,4 @@ export * from './game-csp.js';
 export * from './report-approval.js';
 export * from './imported-saves.js';
 export * from './game-import.js';
+export * from './profile-terms.js';

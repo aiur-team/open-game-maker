@@ -1,0 +1,274 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { gm, tempDir } from './helpers.js';
+import { git } from './publish-game-fixture.js';
+
+function fixture(visibility: 'private' | 'public' = 'private') {
+  const root = tempDir('publish-check-');
+  const repo = join(root, 'repo');
+  const game = join(repo, 'games', 'blobs');
+  const data = join(root, 'data');
+  const envDir = join(root, '.config', 'ogm', 'env');
+  mkdirSync(join(game, 'docs'), { recursive: true });
+  mkdirSync(data);
+  mkdirSync(envDir, { recursive: true });
+  writeFileSync(join(envDir, 'api.env'), 'OGM_INSTANCE_REPO=owner/games\n');
+  writeFileSync(join(envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${data}\n`);
+  writeFileSync(join(game, 'assets.lock.json'), JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [] }));
+  const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
+  db.exec(
+    'CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT); CREATE TABLE user (name TEXT, email TEXT)',
+  );
+  db.prepare('INSERT INTO games VALUES (?, ?, ?, ?, ?, ?)').run(
+    'g_blobs',
+    'blobs',
+    'games/blobs',
+    null,
+    null,
+    visibility,
+  );
+  db.prepare('INSERT INTO user VALUES (?, ?)').run('Sample Name', 'sample@example.invalid');
+  db.close();
+  writeFileSync(join(data, 'blocklist.txt'), '');
+  git(repo, 'init', '-q');
+  git(repo, 'remote', 'add', 'origin', 'https://github.com/owner/games.git');
+  const commit = () => {
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'fixture');
+  };
+  const check = (
+    args: string[] = [],
+    env: Record<string, string> = {},
+    repoVisibility: 'public' | 'private' | null = 'private',
+  ) =>
+    gm(
+      [
+        'publish',
+        'blobs',
+        '--check',
+        '--checkout',
+        repo,
+        ...(repoVisibility ? ['--repo-visibility', repoVisibility] : []),
+        ...args,
+      ],
+      {
+        cwd: repo,
+        home: root,
+        env: { OGM_DATA_DIR: data, ...env },
+      },
+    );
+  return { root, repo, game, data, envDir, commit, check };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe('gm publish --check', () => {
+  it('checks a clean committed tree without contacting the API or uploading', async () => {
+    const f = fixture();
+    const network = vi.fn(() => {
+      throw new Error('network was used');
+    });
+    vi.stubGlobal('fetch', network);
+    f.commit();
+
+    const result = await f.check();
+    expect(result.code).toBe(0);
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it('reports the publish message for a token in a game document', async () => {
+    const f = fixture();
+    writeFileSync(join(f.game, 'docs', 'art.md'), `ghp_${'x'.repeat(25)}\n`);
+    f.commit();
+
+    const result = await f.check();
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('games/blobs/docs/art.md: token-like string at line 1');
+  });
+
+  it('reports the publish message for unregistered image bytes', async () => {
+    const f = fixture();
+    writeFileSync(join(f.game, 'docs', 'mock.png'), Buffer.alloc(32 * 1024 + 1, 65));
+    f.commit();
+
+    const result = await f.check();
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('games/blobs/docs/mock.png: asset bytes are not in assets.lock.json');
+  });
+
+  it('uses the host privacy terms and blocklist as the release gate does', async () => {
+    const f = fixture('public');
+    const bytes = 'not redistributable';
+    writeFileSync(join(f.game, 'docs', 'named.txt'), 'Sample Name\n');
+    writeFileSync(join(f.game, 'docs', 'blocked.txt'), bytes);
+    writeFileSync(join(f.data, 'blocklist.txt'), createHash('sha256').update(bytes).digest('hex'));
+    f.commit();
+
+    const result = await f.check();
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain(
+      'games/blobs/docs/named.txt: personal information (profile term) at line 1',
+    );
+    expect(result.err.join('\n')).toContain('games/blobs/docs/blocked.txt: file matches a non-redistributable asset');
+  });
+
+  it('checks the selected commit and ignores other games and uncommitted files', async () => {
+    const f = fixture();
+    const other = join(f.repo, 'games', 'other', 'docs');
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, 'other.md'), `ghp_${'x'.repeat(25)}\n`);
+    f.commit();
+    const clean = git(f.repo, 'rev-parse', 'HEAD');
+    writeFileSync(join(f.game, 'docs', 'dirty.md'), `ghp_${'x'.repeat(25)}\n`);
+    expect((await f.check()).code).toBe(0);
+    f.commit();
+    expect((await f.check()).code).toBe(1);
+    expect((await f.check(['--sha', clean])).code).toBe(0);
+  });
+
+  it('fails closed when the host policy or blocklist is unavailable', async () => {
+    const f = fixture('public');
+    f.commit();
+    expect((await f.check([], { OGM_DATA_DIR: join(f.root, 'missing') })).code).toBe(75);
+    expect((await f.check([], { OGM_ENV_DIR: join(f.root, 'missing-config') })).code).toBe(75);
+    writeFileSync(join(f.envDir, 'ogm-commit.env'), `OGM_BLOCKLIST_FILE=${join(f.root, 'missing-blocklist')}\n`);
+    const result = await f.check();
+    expect(result.code).toBe(75);
+    expect(result.err.join('\n')).toContain('blocklist unavailable');
+  });
+});
+
+describe('gm publish --check policy inputs', () => {
+  it('retries when an unavailable blocklist is hidden beyond the verdict limit', async () => {
+    const f = fixture('public');
+    for (let i = 0; i < 51; i += 1) writeFileSync(join(f.game, 'docs', `bad-${i}.unknown`), Buffer.from([0]));
+    f.commit();
+    writeFileSync(join(f.envDir, 'ogm-commit.env'), `OGM_BLOCKLIST_FILE=${join(f.root, 'missing-blocklist')}\n`);
+    const result = await f.check();
+    expect(result.code).toBe(75);
+    expect(result.err.join('\n')).toContain('blocklist unavailable');
+  });
+
+  it('requires verified visibility and applies public rules when the repository is public', async () => {
+    const f = fixture();
+    writeFileSync(join(f.game, 'docs', 'source.map'), '{}');
+    f.commit();
+    const unverified = await f.check([], {}, null);
+    expect(unverified.code).toBe(75);
+    expect(unverified.err.join('\n')).toContain('repository visibility unavailable');
+    expect((await f.check([], {}, 'private')).code).toBe(0);
+    expect((await f.check([], {}, 'public')).code).toBe(1);
+  });
+
+  it('rejects visibility flags when not in check-only mode', async () => {
+    const f = fixture();
+    const result = await gm(['publish', 'blobs', '--repo-visibility', 'private'], { cwd: f.repo, home: f.root });
+    expect(result.code).not.toBe(0);
+    expect(result.err.join('\n')).toContain('use --repo-visibility with --check');
+  });
+
+  it('does not downgrade a registered public game or check another repository', async () => {
+    const f = fixture('public');
+    writeFileSync(join(f.game, 'docs', 'source.map'), '{}');
+    f.commit();
+    expect((await f.check([], {}, 'private')).code).toBe(1);
+    git(f.repo, 'remote', 'set-url', 'origin', 'https://github.com/other/games.git');
+    expect((await f.check()).code).toBe(75);
+  });
+});
+
+describe('gm publish --check commit policy', () => {
+  it('uses quoted commit-service configuration rather than the caller blocklist', async () => {
+    const f = fixture();
+    const bytes = 'not redistributable';
+    const blocklist = join(f.data, 'policy list.txt');
+    writeFileSync(join(f.game, 'docs', 'blocked.txt'), bytes);
+    writeFileSync(blocklist, createHash('sha256').update(bytes).digest('hex'));
+    writeFileSync(join(f.envDir, 'ogm-commit.env'), `OGM_BLOCKLIST_FILE='${blocklist}'\n`);
+    f.commit();
+    const result = await f.check([], { OGM_BLOCKLIST_FILE: join(f.data, 'blocklist.txt') });
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('file matches a non-redistributable asset');
+  });
+
+  it('uses the commit data directory default instead of the caller blocklist', async () => {
+    const f = fixture();
+    const bytes = 'not redistributable';
+    writeFileSync(join(f.game, 'docs', 'blocked.txt'), bytes);
+    writeFileSync(join(f.data, 'blocklist.txt'), createHash('sha256').update(bytes).digest('hex'));
+    const empty = join(f.data, 'caller-blocklist.txt');
+    writeFileSync(empty, '');
+    f.commit();
+    const result = await f.check([], { OGM_BLOCKLIST_FILE: empty });
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('file matches a non-redistributable asset');
+  });
+
+  it('preserves hash characters in unquoted systemd values and rejects unsupported escapes', async () => {
+    const f = fixture();
+    const bytes = 'not redistributable';
+    const blocklist = join(f.data, 'blocklist#private');
+    writeFileSync(join(f.game, 'docs', 'blocked.txt'), bytes);
+    writeFileSync(blocklist, createHash('sha256').update(bytes).digest('hex'));
+    writeFileSync(join(f.envDir, 'ogm-commit.env'), `OTHER_VALUE=O'Brien\nOGM_BLOCKLIST_FILE=${blocklist}\n`);
+    f.commit();
+    expect((await f.check()).code).toBe(1);
+    writeFileSync(join(f.envDir, 'ogm-commit.env'), `OGM_BLOCKLIST_FILE=${f.data}/policy\\ list\n`);
+    expect((await f.check()).code).toBe(75);
+  });
+
+  it('checks the effective first origin URL including Git aliases', async () => {
+    const f = fixture();
+    f.commit();
+    git(f.repo, 'config', 'url.https://github.com/.insteadOf', 'gh:');
+    git(f.repo, 'remote', 'set-url', 'origin', 'gh:owner/games');
+    expect((await f.check()).code).toBe(0);
+    git(f.repo, 'config', '--add', 'remote.origin.url', 'https://github.com/other/games.git');
+    expect((await f.check()).code).toBe(0);
+    git(f.repo, 'config', '--unset-all', 'remote.origin.url');
+    git(f.repo, 'config', '--add', 'remote.origin.url', 'https://github.com/other/games.git');
+    git(f.repo, 'config', '--add', 'remote.origin.url', 'https://github.com/owner/games.git');
+    expect((await f.check()).code).toBe(75);
+  });
+
+  it('ignores inherited Git routing when checking the origin and tree', async () => {
+    const f = fixture();
+    f.commit();
+    const other = join(f.root, 'other');
+    mkdirSync(other);
+    git(other, 'init', '-q');
+    git(other, 'remote', 'add', 'origin', 'https://github.com/owner/games.git');
+    git(f.repo, 'remote', 'set-url', 'origin', 'https://github.com/other/games.git');
+    vi.stubEnv('GIT_DIR', join(other, '.git'));
+    expect((await f.check()).code).toBe(75);
+  });
+
+  it('retries a missing private blocklist', async () => {
+    const f = fixture();
+    f.commit();
+    writeFileSync(join(f.envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${join(f.root, 'missing')}\n`);
+    for (const args of [[], ['--json']]) {
+      const result = await f.check(args);
+      expect(result.code).toBe(75);
+      expect(result.out).toEqual([]);
+      expect(result.err.join('\n')).toContain('blocklist unavailable');
+    }
+  });
+
+  it.each(['{', '{}'])('reports malformed lock %s as a release refusal', async (lock) => {
+    const f = fixture();
+    writeFileSync(join(f.game, 'assets.lock.json'), lock);
+    f.commit();
+    const result = await f.check();
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain(`gate error: ${lock === '{' ? 'SyntaxError' : 'BoundaryInputError'}`);
+  });
+});

@@ -430,6 +430,9 @@ importers:
       '@ogm/blob-store':
         specifier: workspace:*
         version: link:../blob-store
+      '@ogm/commit':
+        specifier: workspace:*
+        version: link:../../services/commit
       '@ogm/config':
         specifier: workspace:*
         version: link:../config
