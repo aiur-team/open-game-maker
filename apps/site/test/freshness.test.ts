@@ -1,7 +1,7 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -17,9 +17,23 @@ function scratchCheckout(): string {
   const root = join(scratch, 'repo');
   mkdirSync(join(root, 'apps'), { recursive: true });
   for (const name of readdirSync(repositoryRoot)) {
-    if (name !== 'apps' && name !== 'SETUP.md' && name !== '.git')
+    if (name !== 'apps' && name !== 'SETUP.md' && name !== '.git' && name !== '.claude')
       symlinkSync(join(repositoryRoot, name), join(root, name));
   }
+  const trackedRuntimeSources = execFileSync('git', ['ls-files', '-z', '--', ':(glob).claude/skills/gm-*/SKILL.md'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+  })
+    .split('\0')
+    .filter(Boolean);
+  for (const file of trackedRuntimeSources) {
+    const destination = join(root, file);
+    mkdirSync(dirname(destination), { recursive: true });
+    cpSync(join(repositoryRoot, file), destination);
+  }
+  const localSkill = join(root, '.claude/skills/gm-local-only');
+  mkdirSync(localSkill, { recursive: true });
+  writeFileSync(join(localSkill, 'SKILL.md'), '---\nname: gm-local-only\ndescription: Local installation\n---\n');
   for (const name of readdirSync(join(repositoryRoot, 'apps'))) {
     if (name !== 'site') symlinkSync(join(repositoryRoot, 'apps', name), join(root, 'apps', name));
   }
@@ -40,12 +54,18 @@ function check(root: string) {
 }
 
 describe('tools/build.mts --check', () => {
-  it('passes on the committed tree and fails after a one-character YAML change', () => {
+  it('builds docs without Git metadata and fails after a one-character YAML change', () => {
     const root = scratchCheckout();
 
     const fresh = check(root);
     expect(fresh.stderr).toBe('');
     expect(fresh.status).toBe(0);
+    const skills = readFileSync(join(root, 'apps/site/dist/docs/agent/skills/index.html'), 'utf8');
+    const checkoutSkills = readFileSync(join(siteDir, 'dist/docs/agent/skills/index.html'), 'utf8');
+    const skillRows = (html: string) => html.match(/<td><code>gm-[\w-]+<\/code><\/td>/g);
+    expect(skillRows(skills)).toContain('<td><code>gm-assets</code></td>');
+    expect(skillRows(skills)).toEqual(skillRows(checkoutSkills));
+    expect(skills).not.toContain('gm-local-only');
 
     const yamlPath = join(root, 'apps/site/content/setup.yaml');
     const yaml = readFileSync(yamlPath, 'utf8');

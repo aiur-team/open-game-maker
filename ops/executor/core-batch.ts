@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 import { Github, batchBranch, isSha, type Candidate, type Pull } from './core-batch-github.ts';
 import { queueTickets } from './core-batch-queue.ts';
+import { restackOpen } from './restack-discovery.ts';
 
 type Batch = {
   branch: string;
@@ -40,7 +41,7 @@ const dryRun = options.includes('--dry-run');
 const includePC = options.includes('--include-pc');
 const maxSize = Number(process.env.CORE_BATCH_MAX_SIZE ?? 4);
 const protectedPath =
-  /^(?:\.github\/|\.claude\/|\.codex\/|executor\/|ops\/executor\/(?:core-batch|host-steps\.ts$|ship-on-green\.ts$)|scripts\/[^/]*merge)|(?:^|\/)(?:\.env[^/]*|AGENTS\.md|CLAUDE\.md)$|(?:^|\/)skills\//;
+  /^(?:\.github\/|\.claude\/|\.codex\/|executor\/|ops\/executor\/(?:core-batch|restack|host-steps\.ts$|ship-on-green\.ts$)|scripts\/[^/]*merge)|(?:^|\/)(?:\.env[^/]*|AGENTS\.md|CLAUDE\.md)$|(?:^|\/)skills\//;
 const scratchGitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
 let scratch = '';
 
@@ -55,7 +56,6 @@ function git(repo: string, ...args: string[]) {
 function readState<T>(file: string): T | undefined {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as T) : undefined;
 }
-
 function writeState(file: string, value: unknown) {
   const tmp = `${file}.${id}`;
   writeFileSync(tmp, JSON.stringify(value), { mode: 0o600, flag: 'wx' });
@@ -65,13 +65,11 @@ function writeState(file: string, value: unknown) {
 function remoteUrl() {
   return remote === 'origin' ? git(root, 'remote', 'get-url', 'origin') : remote;
 }
-
 function remoteMain() {
   const sha = git(root, 'ls-remote', '--refs', remoteUrl(), 'refs/heads/main').split(/\s/)[0];
   if (!isSha(sha)) throw new Error('could not resolve remote main');
   return sha;
 }
-
 function remoteMatches(batch: Batch) {
   const expected = new Map<string, string>([
     ['refs/heads/main', batch.base],
@@ -96,7 +94,6 @@ function newScratch() {
   git(repo, 'init', '--bare', '--template=', '-q');
   return repo;
 }
-
 function isAncestor(repo: string, ancestor: string, descendant: string) {
   const result = spawnSync('git', ['-C', repo, 'merge-base', '--is-ancestor', ancestor, descendant]);
   if (result.status !== 0 && result.status !== 1) throw new Error('could not verify merge ancestry');
@@ -106,8 +103,7 @@ function isAncestor(repo: string, ancestor: string, descendant: string) {
 function embeddedPull(repo: string, base: string, head: string, members: Candidate[], open: Pull[]) {
   return open.find(
     (pr) =>
-      !pr.head.ref.startsWith(batchBranch) &&
-      pr.head.repo?.full_name.toLowerCase() === github.repo.toLowerCase() &&
+      !(pr.head.repo?.full_name.toLowerCase() === github.repo.toLowerCase() && pr.head.ref.startsWith(batchBranch)) &&
       !members.some((member) => member.number === pr.number) &&
       isSha(pr.head.sha) &&
       spawnSync('git', ['-C', repo, 'cat-file', '-e', `${pr.head.sha}^{commit}`]).status === 0 &&
@@ -521,7 +517,10 @@ function main() {
     open = github.pulls();
   }
   const base = remoteMain();
-  const candidates = ordered(open, base);
+  const restack = restackOpen(github, open, base, remoteUrl(), state, dryRun);
+  open = restack.open;
+  const eligible = open.filter((pull) => !restack.held.has(pull.number));
+  const candidates = ordered(eligible, base);
   console.log(`Core batch on ${base}: [${candidates.map(({ number }) => number).join(' ')}]`);
   if (candidates.length && !dryRun) build(base, candidates, open);
 }

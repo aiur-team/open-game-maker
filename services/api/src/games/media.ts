@@ -218,9 +218,9 @@ export async function gameMedia(
     apiOrigin?: string;
   },
   operatorHeaders?: Headers,
+  branches = gameMediaBuilds(deps, gameIds),
 ): Promise<Map<string, GameMedia>> {
   if (!gameIds.length) return new Map();
-  const branches = gameMediaBuilds(deps, gameIds);
   const entries: Array<readonly [string, GameMedia]> = [];
   for (let index = 0; index < branches.length; index += 8) {
     entries.push(

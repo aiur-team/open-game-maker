@@ -67,6 +67,7 @@ const sdkExports = {
     onSaveWritten: 1,
     restore: 1,
     restoreAsync: 1,
+    onStartupRestored: 1,
     migrate: 1,
     migrateAsync: 1,
     pick: 1,

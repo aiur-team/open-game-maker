@@ -65,6 +65,10 @@ describe('gm skills route', () => {
     expect(routeAsk('Hudson menus', kinds)).toEqual([{ kind: 'ui', labels: ['role:ui'], hits: ['menu'] }]);
   });
 
+  it('routes an external game import to role:import-game', () => {
+    expect(labelsFor('Import an external game from GitHub')).toEqual(['role:import-game']);
+  });
+
   it('prints the labels first, then each kind with the words it matched', async () => {
     const result = await gm(['skills', 'route', 'Blobs: block clears get their own sound']);
     expect(result.code).toBe(0);

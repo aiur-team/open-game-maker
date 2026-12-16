@@ -42,25 +42,14 @@ import {
 import { publishBuildHash } from '../../publish-build-hash.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { readFacts } from '../../publish-facts.js';
-import {
-  legacyBlobGrants,
-  readPublishInventory,
-  readPublishLock,
-  stagePublishAssets,
-  stagingError,
-} from '../../publish-assets.js';
+import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
+import { publishAssetManifests, readPublishInventory } from '../../publish-inventory.js';
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
-import { stageGameManifest } from '../../stage-game-manifest.js';
+import { stagePublishMetadata } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
-import {
-  assertForkBuildOutput,
-  assertRegularBuildFiles,
-  forkBuildRecipe,
-  hasForkMetadataFile,
-  readGamePackage,
-} from '../../fork-build.js';
+import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe, readGamePackage } from '../../fork-build.js';
 import {
   failedTestFiles,
   hostSaturated,
@@ -91,9 +80,7 @@ const ENV = {
 } as const;
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
-// The archive the daemon's hook uploads: dist/ plus the repository's own manifest, base design, achievements and
-// asset lock (the API's release rights check judges the build's a/ files against it).
-const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json', 'assets.lock.json'];
+const FROM_REPO = ['manifest.json', 'design/design.json', 'achievements.json'];
 
 class RequestUncertain extends CommandError {}
 class RequestTimeout extends RequestUncertain {}
@@ -515,12 +502,8 @@ export const command: GmCommand = {
       let listed: string[];
       let restricted: string[];
       try {
-        const lock = await readPublishLock(game);
-        listed = lock?.assets.map((entry) => entry.id) ?? [];
-        /* Host media and loading art ship too, from their own manifests. */
-        restricted = ((await readPublishInventory(game))?.assets ?? [])
-          .filter((entry) => entry.rights.redistribution === 'none')
-          .map((entry) => entry.id);
+        const allowPrivateAudience = facts.requireGameGrants && facts.repoVisibility === 'private';
+        ({ gameAssetIds: listed, restricted } = await readPublishInventory(game, allowPrivateAudience));
       } catch (error) {
         await failCheck('asset lock');
         throw new CommandError(
@@ -530,7 +513,7 @@ export const command: GmCommand = {
       if (facts.listed && restricted.length > 0) {
         await failCheck('asset lock');
         throw new CommandError(
-          `a listed game cannot ship assets whose pack forbids redistribution:\n${restricted.join('\n')}\nTry: make the game private, or replace them`,
+          `asset rights prohibit redistribution to this catalogue:\n${restricted.join('\n')}\nTry: use assets with redistribution rights, or publish from a private repository with game grants and private asset audience`,
         );
       }
       const missingAssets = unlisted(listed, await scanReferences(game));
@@ -578,6 +561,7 @@ export const command: GmCommand = {
       ];
       const buildEnv: Record<string, string> = { NODE_ENV: 'production' };
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
+      let rightsSnapshot: string;
       try {
         await stagePublishAssets(
           game,
@@ -588,6 +572,9 @@ export const command: GmCommand = {
           standalone ? undefined : await legacyBlobGrants(game),
           publishIndexCache,
         );
+        // Pin the checked manifests outside the build sandbox for release and card delivery.
+        rightsSnapshot = mkdtempSync(join(scratch, 'asset-manifests-'));
+        stagePublishMetadata(game, rightsSnapshot, publishAssetManifests, standalone);
         checks.push({ name: 'asset rights and files', result: 'passed' });
       } catch (error) {
         await failCheck('asset rights and files');
@@ -656,13 +643,8 @@ export const command: GmCommand = {
         validateForkOutput();
         productionHash = publishBuildHash(dist);
         cpSync(dist, productionSnapshot, { recursive: true, verbatimSymlinks: true });
-        for (const file of recipe ? ['assets.lock.json'] : FROM_REPO) {
-          const source = join(game, file);
-          if (standalone ? !hasForkMetadataFile(game, file, 'publish') : !existsSync(source)) continue;
-          mkdirSync(dirname(join(productionSnapshot, file)), { recursive: true });
-          if (file === 'manifest.json') stageGameManifest(source, join(productionSnapshot, file));
-          else cpSync(source, join(productionSnapshot, file), { verbatimSymlinks: true });
-        }
+        if (!recipe) stagePublishMetadata(game, productionSnapshot, FROM_REPO, standalone);
+        stagePublishMetadata(rightsSnapshot, productionSnapshot, publishAssetManifests, true);
         if (standalone) assertRegularBuildFiles(productionSnapshot, 'fork publish snapshots');
       } catch (error) {
         await failCheck('production snapshot');
