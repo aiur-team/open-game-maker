@@ -1,9 +1,10 @@
 import type { ActionFrame, PcPointerControls, PointerControls } from '@ogm/contracts/input';
 
 import { PcPointer, type PcPointerFrame } from './pc-pointer.js';
-import { createPointerView, paintPointerView } from './pointer-overlay-view.js';
+import { createPointerView, labelPointerSurface, paintPointerView } from './pointer-overlay-view.js';
 import { arrows, mouseButtons, neutralPad, samplePointerGamepad } from './pointer-overlay-input.js';
 import { PointerCursor, normalizePointer, type PointerPoint, type PointerRect } from './pointer-cursor.js';
+import { PointerTouch, touchFrame } from './pointer-touch.js';
 
 type PointerOverlayOptions = {
   layer: HTMLElement;
@@ -15,6 +16,7 @@ type PointerOverlayOptions = {
   surface: string;
   rim: string;
   controls: PointerControls;
+  touchEvents?: boolean;
   pc?: PcPointerControls;
   requestPause?: () => void;
   playerIndex: number;
@@ -33,6 +35,7 @@ export class PointerOverlay {
   private readonly pcLegend: HTMLElement;
   private readonly pc: PcPointer | undefined;
   private readonly cursor: PointerCursor;
+  private readonly directTouch: PointerTouch | undefined;
   private readonly lifecycle: AbortController;
   private readonly observer: ResizeObserver | undefined;
   private enabled = false;
@@ -85,13 +88,29 @@ export class PointerOverlay {
     this.legend = view.legend;
     this.pcLegend = view.pcLegend;
     const send = (frame: PcPointerFrame) => {
+      this.directTouch?.flush();
       onFrame({ ...frame, tick: this.tick++ });
       this.paint();
     };
     this.cursor = new PointerCursor(controls, playerIndex, send);
+    if (options.touchEvents)
+      this.directTouch = new PointerTouch(
+        this.surface,
+        options.rect,
+        () => this.enabled,
+        () => {
+          if (this.pcActive) {
+            this.leavePc();
+            this.paint();
+          }
+          if (this.cursor.state.source !== 'touch') this.cursor.cancel();
+        },
+        (touches) => onFrame(touchFrame(controls, this.cursor.state, playerIndex, this.tick++, touches)),
+        this.lifecycle.signal,
+      );
     this.pc = options.pc && new PcPointer(options.pc, controls, playerIndex, send);
     this.pcActive = Boolean(this.pc && !options.coarse());
-    this.labelSurface();
+    labelPointerSurface(this.surface, this.pcActive);
     this.listen();
     const Resize = document.defaultView?.ResizeObserver;
     this.observer = Resize ? new Resize(() => this.paint()) : undefined;
@@ -227,16 +246,6 @@ export class PointerOverlay {
   private point(event: MouseEvent): PointerPoint {
     return normalizePointer(event.clientX, event.clientY, this.options.rect());
   }
-
-  private labelSurface(): void {
-    this.surface.setAttribute(
-      'aria-description',
-      this.pcActive
-        ? 'Use W, A, S and D to walk, move the mouse to look, left-click to attack and right-click to block.'
-        : 'Use arrow keys to move, Enter or Space to click, Q to right-click, F to toggle drag, and plus or minus to zoom.',
-    );
-  }
-
   private showPcHint(): void {
     if (this.pcHintShown) return;
     this.pcHintShown = true;
@@ -254,12 +263,11 @@ export class PointerOverlay {
     this.clearMotion();
     this.pcActive = true;
     this.cursor.cancel();
-    this.labelSurface();
+    labelPointerSurface(this.surface, this.pcActive);
     this.showPcHint();
     this.paint();
     return true;
   }
-
   private leavePc(): void {
     if (!this.pcActive) return;
     this.pcActive = false;
@@ -268,15 +276,13 @@ export class PointerOverlay {
     this.pcPoint = undefined;
     this.pcButtons = 0;
     this.pc?.cancel();
-    this.labelSurface();
+    labelPointerSurface(this.surface, this.pcActive);
   }
-
   private releaseMouse(): void {
     const id = this.mouseId;
     this.mouseId = undefined;
     if (id !== undefined && this.surface.hasPointerCapture?.(id)) this.surface.releasePointerCapture(id);
   }
-
   private pointerDown = (event: PointerEvent) => {
     if (!this.enabled || this.touch || this.mouseId !== undefined) return;
     this.flushMotion();
@@ -328,7 +334,6 @@ export class PointerOverlay {
     this.pcButtons = buttons;
     this.pc?.mouse(buttons);
   }
-
   private queueMotion = (event: PointerEvent) => {
     if (!this.enabled) return;
     if (this.touch ? event.pointerId !== this.touch.id : event.pointerType === 'touch') return;
@@ -369,7 +374,6 @@ export class PointerOverlay {
     this.pendingMotion = undefined;
     this.pcMotion = { x: 0, y: 0 };
   }
-
   private pointerMove = (event: PointerEvent) => {
     if (!this.enabled) return;
     if (this.touch?.id === event.pointerId) {
@@ -409,13 +413,11 @@ export class PointerOverlay {
   private captureLost = (event: PointerEvent) => {
     if (this.touch?.id === event.pointerId || this.mouseId === event.pointerId) this.cancel();
   };
-
   private toggleDrag(source: 'touch' | 'keyboard', fromButton = false): void {
     const { source: activeSource, drag: dragging } = this.cursor.state;
     const drag = activeSource !== source || !dragging;
     if (this.cursor.update(source, { drag })) this.dragButtonSource = fromButton && drag ? source : undefined;
   }
-
   private keyDown = (event: KeyboardEvent) => {
     if (!this.enabled || event.altKey || event.metaKey || event.ctrlKey) return;
     if (event.code === 'Escape' && this.options.requestPause) {
@@ -460,6 +462,7 @@ export class PointerOverlay {
   };
 
   private cancel = () => {
+    this.directTouch?.cancel();
     this.clearMotion();
     this.releaseMouse();
     this.touch = undefined;

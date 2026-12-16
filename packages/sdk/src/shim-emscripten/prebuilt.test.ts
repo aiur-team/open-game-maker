@@ -110,6 +110,7 @@ it('holds prebuilt main during startup pause, installs payloads, and resets the 
     }),
     pauseMainLoop: vi.fn(),
     resumeMainLoop: vi.fn(),
+    ogmPause: vi.fn(),
     ogmResetFrameTime: vi.fn(),
     ogmDispose: vi.fn(),
   };
@@ -162,7 +163,9 @@ it('holds prebuilt main during startup pause, installs payloads, and resets the 
   expect(main).toHaveBeenCalledOnce();
   runtime.setPaused(true);
   runtime.setPaused(false);
+  expect(module.ogmPause).toHaveBeenCalledOnce();
   expect(module.pauseMainLoop).toHaveBeenCalledOnce();
+  expect(module.ogmPause.mock.invocationCallOrder[0]).toBeLessThan(module.pauseMainLoop.mock.invocationCallOrder[0]!);
   expect(module.ogmResetFrameTime).toHaveBeenCalledOnce();
   expect(module.resumeMainLoop).toHaveBeenCalledOnce();
   runtime.dispose();

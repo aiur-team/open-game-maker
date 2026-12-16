@@ -715,6 +715,9 @@ importers:
       fastnoise-lite:
         specifier: 1.1.1
         version: 1.1.1
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       idb:
         specifier: 8.0.3
         version: 8.0.3
