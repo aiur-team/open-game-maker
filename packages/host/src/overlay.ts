@@ -402,10 +402,10 @@ export class TouchOverlay {
       ...(zone ? { opacity: style.STICK_REST_OPACITY, transition: 'opacity 150ms' } : {}),
     });
     const nub = this.hostDocument.createElement('span');
-    nub.style.display = 'block';
+    nub.style.display = 'grid';
     nub.style.width = `${style.STICK_NUB_SIZE}px`;
     nub.style.height = `${style.STICK_NUB_SIZE}px`;
-    nub.style.margin = `${(style.STICK_SIZE - style.STICK_NUB_SIZE) / 2}px`;
+    nub.style.margin = `calc((100% - ${style.STICK_NUB_SIZE}px) / 2)`;
     nub.style.borderRadius = '50%';
     nub.style.background = RIM;
     if (tap) style.addStickIcon(this.hostDocument, nub, actionIcon(tap, this.inputs.icons), INK);
