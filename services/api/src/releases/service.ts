@@ -8,7 +8,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm'
 import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readChain, stableId } from '../design/store.js';
-import { restrictedAssets } from '../games/listing.js';
+import { catalogueAssetAccess, restrictedAssets } from '../games/listing.js';
 import { scanBuild } from '../gameplay/paid-integrations.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import type { CommitClient } from './commit-client.js';
@@ -399,27 +399,8 @@ function appendRelease(
     .immediate();
 }
 
-// A release is what players run: it holds no provider credential, and names no paid provider while paid APIs during
-// gameplay are off (a build ingested while they were on is refused once they are off). A listed game's release holds
-// no asset whose pack forbids redistribution unless the lock keeps it sign-in only (#2141, #2217).
-async function requireGameplayCompliant(
-  deps: AppDeps,
-  artifactPath: string,
-  listed: boolean,
-  paidApisAllowed?: boolean,
-): Promise<void> {
-  const integrations = await scanBuild(artifactPath);
-  if (integrations.credentials.length > 0) throw new ReleaseError('provider_credential', 422);
-  if (integrations.paid.length > 0 && !(paidApisAllowed ?? paidApisDuringGameplay(deps.db)))
-    throw new ReleaseError('paid_integration', 422);
-  const restricted = listed ? restrictedAssets(artifactPath) : [];
-  if (restricted.length > 0) {
-    const rights = restricted.map((id) => ({
-      code: 'rights' as const,
-      detail: `${id}: rights prohibit redistribution`,
-    }));
-    throw new ReleaseError('rights', 422, { rights });
-  }
+function privateInstanceDelivery(deps: AppDeps, game: ReleasePolicy): boolean {
+  return game.visibility === 'listed' && catalogueAssetAccess(deps.config.instanceAudience) === 'signed-in';
 }
 
 export async function requireReleasePolicy(
@@ -429,8 +410,21 @@ export async function requireReleasePolicy(
   game: ReleasePolicy,
   paidApisAllowed?: boolean,
 ): Promise<void> {
-  await requireGameplayCompliant(deps, artifactPath, game.visibility === 'listed', paidApisAllowed);
-  const rights = await runtime.checkRights(artifactPath, game.repoVisibility);
+  const integrations = await scanBuild(artifactPath);
+  if (integrations.credentials.length > 0) throw new ReleaseError('provider_credential', 422);
+  if (integrations.paid.length > 0 && !(paidApisAllowed ?? paidApisDuringGameplay(deps.db)))
+    throw new ReleaseError('paid_integration', 422);
+  const privateDelivery = privateInstanceDelivery(deps, game);
+  const access = catalogueAssetAccess(deps.config.instanceAudience);
+  const restricted = game.visibility === 'listed' ? restrictedAssets(artifactPath, access) : [];
+  if (restricted.length > 0) {
+    const rights = restricted.map((id) => ({
+      code: 'rights' as const,
+      detail: `${id}: rights prohibit redistribution`,
+    }));
+    throw new ReleaseError('rights', 422, { rights });
+  }
+  const rights = await runtime.checkRights(artifactPath, privateDelivery ? 'private' : game.repoVisibility);
   if (rights.length) throw new ReleaseError('rights', 422, { rights });
 }
 
@@ -516,6 +510,7 @@ export async function publish(
       sha: snapshot.foldSha!,
       semver: version,
       changelog: renderChangelog(prepared.changelog),
+      ...(privateInstanceDelivery(deps, game) ? { privateInstance: true } : {}),
     });
     if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
     return releaseResponse(
@@ -583,6 +578,7 @@ export async function rollback(
       sha: restored.sha,
       semver: version,
       changelog: changelog.summary,
+      ...(privateInstanceDelivery(deps, game) ? { privateInstance: true } : {}),
     });
     if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
     const row = appendRelease(deps, runtime, {

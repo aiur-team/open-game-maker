@@ -502,23 +502,21 @@ const routes = new Hono<ApiBindings>()
           ownerId: game.ownerId,
         }),
       );
-    const db = c.get('deps').db;
+    const deps = c.get('deps');
     const { preserveSlug, preserveVisibility, logo, ...requestedChanges } = body;
     const changes =
       body.releaseState === 'released' && game.releaseState === 'coming_soon' && !preserveVisibility
         ? { ...requestedChanges, visibility: 'listed' as const }
         : requestedChanges;
-    if (changes.visibility === 'listed' && game.visibility !== 'listed') assertGameListable(db, game);
+    if (changes.visibility === 'listed' && game.visibility !== 'listed') assertGameListable(deps, game);
     const title = changes.title;
     const slug =
       title !== undefined && title !== game.title && !preserveSlug
-        ? assignSlug(db, title, { gameId: game.id, slug: game.slug })
+        ? assignSlug(deps.db, title, { gameId: game.id, slug: game.slug })
         : game.slug;
-    db.transaction((tx) => {
+    deps.db.transaction((tx) => {
       const logoChange =
-        logo === undefined
-          ? {}
-          : { newGameLogo: chooseGameLogo(c.get('deps'), game.ownerId, title ?? game.title, logo) };
+        logo === undefined ? {} : { newGameLogo: chooseGameLogo(deps, game.ownerId, title ?? game.title, logo) };
       tx.update(schema.games)
         .set({ ...changes, slug, ...logoChange })
         .where(eq(schema.games.id, game.id))
@@ -536,8 +534,8 @@ const routes = new Hono<ApiBindings>()
           .values({ gameId: game.id, gameSlug: slug, createdAt: new Date().toISOString() })
           .run();
     });
-    const updated = findGame(db, game.id);
-    return c.json({ ...gameResponse(updated), creatorName: gameCreatorName(db, updated) });
+    const updated = findGame(deps.db, game.id);
+    return c.json({ ...gameResponse(updated), creatorName: gameCreatorName(deps.db, updated) });
   })
   .post('/games/:id/provision', async (c) => {
     const principal = requirePrincipal(c, ['user']);

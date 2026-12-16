@@ -138,6 +138,15 @@ Set it to a positive integer in `api.env` and restart the API to change it. Admi
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
 
+Deploy the API, commit service, CLI and builder hook template together before enabling a private audience.
+The API refreshes fleet-managed hooks at startup. Update any separately registered publishing hooks to use
+`assetVisibility` from the daemon publish context for asset staging. Set
+`OGM_INSTANCE_AUDIENCE=private` in `api.env` and restart the API. This requires scoped game grants
+(`OGM_REQUIRE_GAME_GRANTS` defaults to `true`). Listed releases can include private assets
+whose licences prohibit redistribution when their entries declare private rights and their manifests have private
+or omitted audiences. `public` is the default when the value is blank or omitted. A public instance refuses these
+assets in listed releases.
+
 The commit file must also set the shared `OGM_INTERNAL_TOKEN` so boundary checks can read active repositories and
 creator PII terms. The Aiur Executor's unit needs the same `OGM_INTERNAL_TOKEN`: it reads a New Game request's private
 context through the API's `/internal/new-game` routes, can mint a scoped one-hour token for the worker it starts, and
@@ -472,9 +481,9 @@ review. Commit original source assets instead; do not blanket-ignore a directory
 An unignored generated file is preserved and reported rather than treated as a completed live build.
 
 Worker previews and live builds stage library assets permitted in public repositories when the worker can read the
-configured asset root. The final hook and operator publish use the registered repository visibility when
-staging library assets. Shared blob entries require independent per-game authorization throughout the standalone
-build and publish flow.
+configured asset root. The final hook uses the registered repository visibility when staging library assets.
+Operator publish uses private delivery rules for listed games on a private instance. Shared blob entries require
+independent per-game authorization throughout the standalone build and publish flow.
 
 For an externally registered daemon, install the trusted repository workspace hooks described in
 [New Game planning](../reference/new-game-request.md#automatic-planning). Install the deployed `gm-design-loop`

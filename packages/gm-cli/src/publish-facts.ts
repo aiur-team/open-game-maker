@@ -9,6 +9,7 @@ export type Facts = {
   repoVisibility: 'public' | 'private';
   listed: boolean;
   requireGameGrants: boolean;
+  instanceAudience: 'public' | 'private';
   checkout: string;
   repo: { owner: string; name: string };
   lastReviewedSha: string | null;
@@ -36,6 +37,7 @@ export async function readFacts(api: string, token: string, slug: string, reques
     };
     visibility?: 'listed' | 'private';
     requireGameGrants?: boolean;
+    instanceAudience?: 'public' | 'private';
     daemon?: { checkoutPath?: string | null } | null;
     latestPrototypeReview?: { sha?: string } | null;
     build?: { gitSha?: string } | null;
@@ -71,6 +73,7 @@ export async function readFacts(api: string, token: string, slug: string, reques
     repoVisibility: answer.game?.repoVisibility === 'private' ? 'private' : 'public',
     listed: answer.visibility === 'listed',
     requireGameGrants: answer.requireGameGrants === true,
+    instanceAudience: answer.instanceAudience === 'private' ? 'private' : 'public',
     checkout: answer.daemon?.checkoutPath ?? '',
     repo: { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' },
     lastReviewedSha: answer.latestPrototypeReview?.sha ?? null,

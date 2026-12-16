@@ -476,7 +476,7 @@ before_remove: |
     context="$(curl -fsS --max-time 20 -H "Authorization: Bearer ${secret}" -H "X-OGM-Preview-Token: ${preview_token}" -H "X-OGM-Workspace: ${workspace_hash}" -H "x-gm-sha: $sha" \
       "${OGM_INTERNAL_URL:-http://127.0.0.1:0}/internal/jobs/by-ticket/${ticket}/publish-context")" || context=''
     game_path="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const p=JSON.parse(s).path;if(p===null || p==="")return;if(typeof p==="string" && !p.startsWith("/") && !p.split("/").includes("..")){process.stdout.write(p);return}}catch{}process.stdout.write("__INVALID__")})')"
-    visibility="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const v=JSON.parse(s).visibility;if(v==="public" || v==="private")process.stdout.write(v)}catch{}})')"
+    read -r visibility asset_visibility < <(node -e 'try{const {visibility,assetVisibility=visibility}=JSON.parse(require("node:fs").readFileSync(0,"utf8"));if([visibility,assetVisibility].every(v=>v==="public" || v==="private"))console.log(visibility,assetVisibility)}catch{}' <<< "$context")
     game_slug="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const v=JSON.parse(s).slug;if(typeof v==="string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v))process.stdout.write(v)}catch{}})')"
     repository_hash="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const v=JSON.parse(s).repositoryHash;if(typeof v==="string" && /^[a-f0-9]{64}$/.test(v))process.stdout.write(v)}catch{}})')"
     published_sha="$(printf '%s' "$context" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const v=JSON.parse(s).publishedSha;if(v===null){process.stdout.write("-");return}if(typeof v==="string" && /^[a-f0-9]{40}$/.test(v)){process.stdout.write(v);return}}catch{}process.stdout.write("__INVALID__")})')"
@@ -671,7 +671,7 @@ before_remove: |
     fi
     if [ "$source_result" = passed ]; then asset_stage_result=failed; fi
     if [ "$source_result" = passed ] && [ -n "$publish_helper" ] && [ -f "$publish_helper" ] &&
-      node "$publish_helper" "$root" "$asset_stage" "$publish_assets" "$asset_stage_blobs" "$visibility" "${asset_stage_flags[@]}" >&2; then
+      node "$publish_helper" "$root" "$asset_stage" "$publish_assets" "$asset_stage_blobs" "$asset_visibility" "${asset_stage_flags[@]}" >&2; then
       assets_ready=1
       asset_stage_result=passed
     elif [ "$source_result" = passed ]; then
