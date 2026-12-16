@@ -19,6 +19,10 @@
       "default": "./dist/sw/register.js"
     },
     "./frame-runtime-bundle": "./dist/frame-runtime.bundle.js",
+    "./owned-data-assets": {
+      "types": "./dist/owned-data-assets.d.ts",
+      "default": "./dist/owned-data-assets.js"
+    },
     "./offline-export": {
       "types": "./dist/offline-export.d.ts",
       "default": "./dist/offline-export.js"
