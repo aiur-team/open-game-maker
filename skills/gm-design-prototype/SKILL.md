@@ -52,4 +52,5 @@ Follow `gm-design-loop` for every turn; this skill adds only what the prototype 
   the same ticket (`gm-design-review`).
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § UI design and app screens](../gm-core/references/external-resources.md#ui-design-and-app-screens).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

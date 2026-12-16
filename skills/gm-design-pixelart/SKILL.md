@@ -88,4 +88,5 @@ Original "Mode A" (an image tool in the agent) is `request-mock.py` -> mock brok
 | feet float | frames shifted by head top | extractor maps by grid; do not re-align by head |
 | magenta fringe on pink clothes | key collision | avoid pure magenta in the design |
 
+Start with the preferred tools for [sprites and animation](../gm-core/references/external-resources.md#sprites-and-animation).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

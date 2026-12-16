@@ -79,4 +79,5 @@ Before handoff:
 - The workpad lists the searches, the shortlist, the choice and why (the hourly pass audits it).
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Maps and levels](../gm-core/references/external-resources.md#maps-and-levels).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build`, `gm maps check`, `gm maps index`, `gm maps info`, `gm maps search`, `gm run`, `gm test`, `gm verify scene`.

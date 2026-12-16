@@ -124,4 +124,5 @@ Voice samples go through the same broker; how to make, cast and post them: `gm-v
 - The brief, prompt card and feasibility list are in the round folder, so the prototype step can rebuild the mock.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Character and item skins](../gm-core/references/external-resources.md#character-and-item-skins).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets search`, `gm assets sheet`, `gm context`, `gm design current`, `gm look check`, `gm options check`, `gm shot`; scripts: `scripts/request-mock.py`.
