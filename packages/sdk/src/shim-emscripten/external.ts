@@ -118,6 +118,7 @@ export function createEmscriptenExternalAdapter(
     },
     pause: () => ignoreReportedFailure(() => runtime?.setPaused(true)),
     resume: () => ignoreReportedFailure(() => runtime?.setPaused(false)),
+    ...(config.runtime?.kind === 'prebuilt' ? { prepareDispose: () => runtime?.prepareDispose?.() } : {}),
     dispose() {
       const closing = runtime;
       runtime = undefined;

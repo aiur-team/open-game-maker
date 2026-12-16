@@ -21,7 +21,9 @@ type PrebuiltModule = {
   pauseMainLoop?(): void;
   resumeMainLoop?(): void;
   Browser?: { mainLoop?: { pause(): void; resume(): void } };
+  ogmPause?(): void;
   ogmResetFrameTime?(): void;
+  ogmPrepareDispose?(): void;
   ogmDispose?(): void;
 };
 
@@ -74,6 +76,7 @@ export function bootPrebuilt(
     setPaused: (paused) => session.guard(() => session.setPaused(paused)),
     setVolume: (settings) => session.guard(() => session.setVolume(settings)),
     prepareSaveCapture: () => session.prepareSaveCapture(),
+    prepareDispose: () => session.prepareDispose(),
     dispose: () => session.dispose(),
   };
 }
@@ -235,6 +238,10 @@ class PrebuiltSession {
     this.storageHandle?.beforeCapture();
   }
 
+  prepareDispose() {
+    if (this.started && !this.disposed) this.module?.ogmPrepareDispose?.();
+  }
+
   dispatchInput(frame: InputFrame) {
     if (this.disposed || frame.playerIndex !== 0 || ('source' in frame && frame.source === 'network')) return;
     if (frame.cancelPending) {
@@ -255,6 +262,7 @@ class PrebuiltSession {
     if (this.started && this.module) {
       const loop = this.config.runtime.pause === 'browserMainLoop' ? this.module.Browser!.mainLoop! : undefined;
       if (value) {
+        this.module.ogmPause?.();
         if (loop) loop.pause();
         else this.module.pauseMainLoop!();
       } else {
@@ -290,6 +298,9 @@ class PrebuiltSession {
     for (const cleanup of [
       ...this.unsubs.splice(0),
       () => this.startupReport?.finish(),
+      () => {
+        if (this.started) module?.ogmPrepareDispose?.();
+      },
       () => this.storageHandle?.dispose(),
       () => this.input.dispose(),
       () => {

@@ -543,7 +543,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       }
       if (dispatchTest(envelope, host.registeredHooks() ?? active.hooks, send)) return;
     }
-
     try {
       switch (envelope.t) {
         case 'hello':
@@ -619,12 +618,13 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'lifecycle.suspend': {
           const acknowledge = () => send('lifecycle.suspend.ack', {}, envelope.id);
-          // The host may still be loading the slot. Leave it intact until startup restores or resumes.
+          if (envelope.payload.closing && !awaitingStartupSave) options.onClosingCapture?.();
           if (awaitingStartupSave || !flushSuspend) acknowledge();
           else flushSuspend(acknowledge);
           return;
         }
         case 'lifecycle.resume':
+          if (options.isClosing?.()) return;
           awaitingStartupSave = false;
           if (lifecyclePaused && !arena.needsRecovery) announcePause(false);
           lifecyclePaused = false;
@@ -638,8 +638,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           events.push(++eventCursor, 'resume');
           return;
         case 'lifecycle.dispose':
-          active.dispose();
-          return;
+          return options.onLifecycleDispose ? options.onLifecycleDispose(() => active.dispose()) : active.dispose();
         case 'mode.set':
           active.setMode(envelope.payload.mode);
           return;
@@ -803,6 +802,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'save.capture':
           captureGameSave({
             envelope,
+            onClosing: options.onClosingCapture,
             instance: active.instance,
             arenaActive: arena.active,
             nativeWorkPending: nativeSaves.pending > 0,
