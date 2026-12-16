@@ -38,7 +38,7 @@ export function main(environment: NodeJS.ProcessEnv = env, options: { readRuntim
   const app = createApp({
     appOrigin: config.appOrigin,
     root: config.root,
-    version: readGitVersion(),
+    version: readGitVersion(fileURLToPath(new URL('../../..', import.meta.url))),
     workerScript: config.workerScript,
     frameRuntimeSource,
     releaseGate: config.releaseGate,

@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { HealthResponse } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
@@ -6,6 +9,22 @@ import { recordDaemonReadTokenStatus, recordSupervisorTokenStatus } from '../src
 import { makeApp } from './helpers.js';
 
 describe('GET /healthz', () => {
+  it('uses the deployed checkout version when the API starts outside it', () => {
+    const repo = fileURLToPath(new URL('../../..', import.meta.url));
+    const module = new URL('../src/app/version.ts', import.meta.url).href;
+    const expected = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const actual = execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { readGitVersion } from ${JSON.stringify(module)}; process.stdout.write(readGitVersion());`,
+      ],
+      { cwd: tmpdir(), encoding: 'utf8' },
+    );
+    expect(actual).toBe(expected);
+  });
+
   it('answers in the shared health.v1 shape', async () => {
     const { app } = await makeApp();
     const response = await app.request('/healthz');
