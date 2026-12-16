@@ -35,7 +35,7 @@ export const MODALS_COLLECTION: Collection = {
       id: 'glass-dialog',
       name: 'GlassDialog',
       status: 'preferred',
-      rule: 'Modal with focus trap and focus return. Never build a modal on components/Dialog directly.',
+      rule: 'Modal with focus trap and focus return. Use placement="fullscreen" for a full-screen view. Never build a modal on components/Dialog directly.',
       importLine: lib('GlassDialog'),
       exports: ['GlassDialog'],
       material: 'glass',

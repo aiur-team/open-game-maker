@@ -57,7 +57,6 @@ export function GamesScreen({
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const spotlightDismissed = isSpotlightDismissed(location.state);
-
   const { data: session } = useSession();
   const me = useAdminMe(Boolean(session));
   const userId = session?.user?.id;
@@ -130,10 +129,11 @@ export function GamesScreen({
       me.attested !== false &&
       me.data?.user?.id === session?.user?.id &&
       me.data?.capability === 'creator');
-  const attestedAccount =
-    me.attested && me.data?.user?.id === userId && !libraryDenied && !creatorRevoked ? me.data : undefined;
-  const canManage = attestedAccount?.capability === 'creator';
-  const moderation = userId && requireAdmin(attestedAccount ?? null) === 'ok' ? { userId, sessionId } : undefined;
+  const attestedAccount = me.attested && me.data?.user?.id === userId && !libraryDenied ? me.data : undefined;
+  const canManage =
+    !creatorRevoked && attestedAccount?.capability === 'creator' && attestedAccount.platformRole !== 'qa';
+  const moderation =
+    !creatorRevoked && userId && requireAdmin(attestedAccount ?? null) === 'ok' ? { userId, sessionId } : undefined;
   const jobsQuery = useActiveJobs();
   const editorDowngraded = editLoading && (creatorRevoked || (me.attested && me.data?.capability !== 'creator'));
   const realGames =
@@ -181,7 +181,6 @@ export function GamesScreen({
   );
   const initialViewChosen = useRef(false);
   const fitsThumbnailRow = gridCapacity !== null && sortedGames.length <= gridCapacity;
-
   useEffect(() => {
     setMusic('menu');
     return () => setMusic('off');
@@ -197,9 +196,7 @@ export function GamesScreen({
       window.scrollTo({ top: window.scrollY, behavior: 'instant' });
     };
   }, [selectedId]);
-
   const branch = branches.find((item) => item.name === 'main') ?? branches[0];
-
   const captureTransition = () => {
     pendingRects.current = measureTiles(gridRef.current);
     pendingCovers.current = measureCovers(gridRef.current);
@@ -464,7 +461,10 @@ export function GamesScreen({
                               : undefined
                           }
                           editLoading={editLoading}
-                          canManage={canManage}
+                          canManage={canManage && (selected.ownerId === userId || Boolean(moderation))}
+                          canViewForks={Boolean(
+                            attestedAccount && (!creatorRevoked || attestedAccount.capability === 'player'),
+                          )}
                           moderation={moderation}
                           publishedVersion={publishedVersion}
                           onClose={close}

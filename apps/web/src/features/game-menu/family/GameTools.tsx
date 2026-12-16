@@ -250,16 +250,18 @@ export function GameTool({
   game,
   settings,
   onNavigate,
+  onBack,
 }: {
   tool: ToolName;
   game: ToolGame;
   /** The Settings tool's rows come from the caller. */
   settings?: ReactNode;
   onNavigate?(): void;
+  onBack?(): void;
 }) {
   if (tool === 'activity') return <ActivityTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} />;
-  if (tool === 'forks') return <ForksTool gameId={game.id} onNavigate={onNavigate} />;
+  if (tool === 'forks') return <ForksTool gameId={game.id} onNavigate={onNavigate} onBack={onBack} />;
   if (tool === 'access') return <AccessTool gameId={game.id} ownerId={game.ownerId} />;
   return <>{settings}</>;
 }
@@ -269,22 +271,24 @@ export function CogTools({
   game,
   onEscape,
   managementTools = true,
+  showForks = false,
   settings,
 }: {
   game: ToolGame;
   onEscape(): void;
   managementTools?: boolean;
+  showForks?: boolean;
   settings?: ReactNode;
 }) {
   const [tool, setTool] = useState<ToolName>();
   const root = useRef<HTMLDivElement>(null);
-  const tools: ToolName[] = managementTools ? ['activity', 'versions', 'forks'] : [];
+  const tools: ToolName[] = managementTools ? ['activity', 'versions', 'forks'] : showForks ? ['forks'] : [];
   if (managementTools && game.canManageAccess) tools.push('access');
   if (settings) tools.push('settings');
   const activeTool = tool && tools.includes(tool) ? tool : undefined;
   useEffect(() => {
     if (tool && !activeTool) setTool(undefined);
-    root.current?.querySelector('button')?.focus({ preventScroll: true });
+    if (activeTool !== 'forks') root.current?.querySelector('button')?.focus({ preventScroll: true });
     root.current?.scrollIntoView?.({ block: 'nearest' });
   }, [tool, activeTool]);
   return (
@@ -308,7 +312,7 @@ export function CogTools({
             </GlassOrb>
             <h3>{toolLabel(activeTool)}</h3>
           </div>
-          <GameTool tool={activeTool} game={game} settings={settings} />
+          <GameTool tool={activeTool} game={game} settings={settings} onBack={() => setTool(undefined)} />
         </>
       ) : (
         <GameToolTiles game={game} tools={tools} onOpen={setTool} />
