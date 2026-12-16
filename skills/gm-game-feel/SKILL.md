@@ -109,4 +109,5 @@ ranges from the card, tuned by outcome (`gm-editor-tuning/references/tune-by-out
   `vendor/phaser/cameras`, `vendor/phaser/physics-arcade`, `vendor/gamedev/physics-tuning`.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm docs pattern`, `gm qa playtest`, `gm run`, `gm test`.

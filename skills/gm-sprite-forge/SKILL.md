@@ -112,4 +112,5 @@ set `rigged` on the cell and check each frame against the pack clip with `script
 - [generated-library.md](references/generated-library.md): promote and rerun approved assets.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § Sprites and animation](../gm-core/references/external-resources.md#sprites-and-animation).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets register`, `gm py`, `gm py setup`, `gm run`, `gm shot`, `gm sprite`, `gm sprite-forge`; its `scripts/` folder.
