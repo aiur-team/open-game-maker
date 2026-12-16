@@ -1,6 +1,6 @@
-import type { EmscriptenConfigV1 } from './config.js';
+import type { EmscriptenNativeConfigV1 } from './config.js';
 
-export const testConfig: EmscriptenConfigV1 = {
+export const testConfig: EmscriptenNativeConfigV1 = {
   version: 1,
   sourceRevision: '1'.repeat(40),
   artifactSha256: '2'.repeat(64),

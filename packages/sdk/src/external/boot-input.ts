@@ -6,6 +6,32 @@ type Input = ReturnType<typeof createExternalInput>;
 type Canvas = { current?: HTMLCanvasElement };
 type PointerRetirement = NonNullable<ReturnType<Input['setPointerLayout']>>;
 
+function finishPageHide(session: ExternalSession): void {
+  const { runtime } = session;
+  if (!session.storage || !session.initialized || !session.flushSave) {
+    runtime.dispose();
+    return;
+  }
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timeout);
+    runtime.dispose();
+  };
+  const timeout = setTimeout(finish, 1000);
+  try {
+    session.paused = true;
+    runtime.clock.pause();
+    session.release();
+    session.adapter.pause();
+    session.flushSave(finish);
+  } catch (error) {
+    finish();
+    throw error;
+  }
+}
+
 function retireBatch(frames: ActionFrame[], retired: PointerRetirement[], input: Input): void {
   const prior = [...retired];
   for (const frame of frames) {
@@ -138,8 +164,12 @@ function listenControls(session: ExternalSession, input: Input, canvas: Canvas, 
     menuResumePending = true;
     session.flushMenuResume();
   };
+  let hiding = false;
   const onPageHide = (event: PageTransitionEvent) => {
-    if (!event.persisted) runtime.dispose();
+    if (!event.persisted && !hiding) {
+      hiding = true;
+      finishPageHide(session);
+    }
   };
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('keyup', onKey, true);

@@ -1,6 +1,12 @@
 import type { ActionFrame } from '@ogm/contracts';
 
-export type KeyBinding = { readonly action: string; readonly code: string; readonly key: string };
+export type KeyBinding = {
+  readonly action: string;
+  readonly code: string;
+  readonly key: string;
+  readonly keyCode?: number;
+  readonly preserveCode?: boolean;
+};
 
 const keypadArrows: Readonly<Record<string, string>> = {
   Numpad8: 'ArrowUp',
@@ -91,9 +97,14 @@ function createEdgeDispatcher(target: EventTarget, clock: { now(): number }, dra
       return depth > 0;
     },
     emit(type: KeyEventType, binding: KeyBinding): void {
-      const code = normalizeKeyCode(binding.code);
+      const code = binding.preserveCode ? binding.code : normalizeKeyCode(binding.code);
       const key = code === binding.code ? binding.key : code;
       const event = new KeyboardEvent(type, { code, key, cancelable: true, repeat: false });
+      if (binding.keyCode !== undefined) {
+        const arrows: Record<string, number> = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
+        const keyCode = code === binding.code ? binding.keyCode : (arrows[code] ?? binding.keyCode);
+        Object.defineProperties(event, { keyCode: { value: keyCode }, which: { value: keyCode } });
+      }
       Object.defineProperty(event, 'timeStamp', { value: clock.now() });
       depth += 1;
       try {

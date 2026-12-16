@@ -2,13 +2,22 @@ import type { ActionFrame, ActionValue, PlayerSettings, Viewport } from '@ogm/co
 
 import type { ExternalMemfs, ExternalStorage } from '../external/storage.js';
 import type { ShimHostV1, ShimRuntimeV1 } from '../shim-core/index.js';
-import { emscriptenConfigV1Schema, type EmscriptenBindingV1, type EmscriptenConfigV1 } from './config.js';
+import {
+  emscriptenRuntimeConfigV1Schema,
+  type EmscriptenBindingV1,
+  type EmscriptenRuntimeConfigV1,
+  type EmscriptenNativeConfigV1,
+} from './config.js';
+import { bootPrebuilt, type PrebuiltBootOptions } from './prebuilt.js';
+import { fitEmscriptenViewport } from './viewport.js';
 
 export const emscriptenCapabilities = { input: true, audio: true, saves: false } as const;
 
 export type EmscriptenRuntimeV1 = ShimRuntimeV1<never, typeof emscriptenCapabilities> & {
   /** Settles after compilation, preload, and the first invocation of main. */
   readonly startup: Promise<void>;
+  /** Promote a completed pending prebuilt save before host capture. */
+  prepareSaveCapture?(): void;
 };
 
 interface EmscriptenModule {
@@ -38,7 +47,7 @@ interface FactoryOptions {
 type LoadFactory = (url: string) => Promise<{ default(options: FactoryOptions): Promise<EmscriptenModule> }>;
 type ShimInputFrame = Pick<ActionFrame, 'actions' | 'playerIndex' | 'cancelPending'>;
 
-interface BootOptions {
+interface BootOptions extends PrebuiltBootOptions {
   loadFactory?: LoadFactory;
   storage?: Pick<ExternalStorage, 'attachMemfs'>;
   onRenderedFrame?(): void;
@@ -61,17 +70,18 @@ const bridgeExports = [
 const canvasMarker = 'data-ogm-emscripten-canvas';
 
 export function bootEmscripten(
-  raw: EmscriptenConfigV1,
+  raw: EmscriptenRuntimeConfigV1,
   host: ShimHostV1<never>,
   options: BootOptions = {},
 ): EmscriptenRuntimeV1 & { dispatchInput(frame: ShimInputFrame): void } {
-  const config = emscriptenConfigV1Schema.parse(raw);
+  const config = emscriptenRuntimeConfigV1Schema.parse(raw);
   if (Boolean(config.save) !== Boolean(options.storage) || host.startupRestore) {
     throw new Error('Emscripten startup restore requires the shared shim save backend');
   }
   const canvas = document.getElementById(config.canvasId);
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error(`Missing Emscripten canvas: ${config.canvasId}`);
   if (document.querySelector(`[${canvasMarker}]`)) throw new Error('An Emscripten canvas is already attached');
+  if (!('files' in config)) return bootPrebuilt(config, host, options, canvas);
   const session = new EmscriptenSession(config, host, options, canvas);
   return {
     startup: session.startup,
@@ -104,7 +114,7 @@ class EmscriptenSession {
   private latestViewport: Viewport;
 
   constructor(
-    private readonly config: EmscriptenConfigV1,
+    private readonly config: EmscriptenNativeConfigV1,
     private readonly host: ShimHostV1<never>,
     private readonly options: BootOptions,
     private readonly canvas: HTMLCanvasElement,
@@ -168,7 +178,7 @@ class EmscriptenSession {
 
   private updateViewport(view: Viewport) {
     this.latestViewport = view;
-    const size = fitCanvas(view, this.config.viewport);
+    const size = fitEmscriptenViewport(view, this.config.viewport);
     if (!size) return;
     const changed = this.canvas.width !== size.backingWidth || this.canvas.height !== size.backingHeight;
     if (this.started && this.module && (changed || !this.nativeSizeApplied)) {
@@ -382,24 +392,4 @@ function applyBinding(module: EmscriptenModule, binding: EmscriptenBindingV1, x:
       module._ogm_sdl_pad_axis(binding.yAxis, y);
       break;
   }
-}
-
-function fitCanvas(view: Viewport, screen: EmscriptenConfigV1['viewport']) {
-  const { top, left, bottom, right } = view.safe;
-  if (![view.w, view.h, top, left, bottom, right].every((value) => Number.isFinite(value) && value >= 0)) return;
-  const availableWidth = view.w - left - right;
-  const availableHeight = view.h - top - bottom;
-  const fit = Math.min(availableWidth / screen.width, availableHeight / screen.height);
-  if (fit <= 0) return;
-  const width = screen.width * fit;
-  const height = screen.height * fit;
-  const dpr = Math.min(2, Number.isFinite(view.dpr) && view.dpr > 0 ? view.dpr : 1);
-  return {
-    width,
-    height,
-    left: left + (availableWidth - width) / 2,
-    top: top + (availableHeight - height) / 2,
-    backingWidth: Math.max(1, Math.floor(width * dpr)),
-    backingHeight: Math.max(1, Math.floor(height * dpr)),
-  };
 }

@@ -18,7 +18,7 @@ export interface ExternalGameContext {
   /** Report genuine download or initialization progress while startup is still in flight. */
   progress(value: Extract<GameToHost, { t: 'load.progress' }>['payload']): void;
   /** Report a terminal engine failure after the adapter has finished starting. */
-  fail?(error: Error): void;
+  fail?(error: Error, code?: 'runtime-out-of-memory'): void;
   /** Persist a completed checkpoint once startup is ready to capture it. */
   checkpoint?(): void;
   /** Report a save failure without stopping the running game. */
