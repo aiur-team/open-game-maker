@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { BoundaryVerdict, boundaryProfileTerms, githubCheckoutRepository } from '@ogm/contracts';
-import { it } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { RealBoundaryGate } from '../../../services/commit/src/publish-gate/gate.js';
 import { contextWith } from '../../../services/commit/test/helpers.js';
@@ -48,8 +48,8 @@ function localPolicy(checkout: string, games: string[]) {
   return { home, envDir };
 }
 
-function finding({ code, path, detail }: BoundaryVerdict['reasons'][number]): string {
-  if (publicLogs !== 'true') return `${code} ${JSON.stringify(path ?? '')} ${detail}`;
+function finding({ code, path, detail }: BoundaryVerdict['reasons'][number], redact: boolean): string {
+  if (!redact) return `${code} ${JSON.stringify(path ?? '')} ${detail}`;
   // The game source is private and these CI logs are public. Include every reason without echoing source-derived text.
   const file = path ? ` file:${createHash('sha256').update(path).digest('hex').slice(0, 12)}` : '';
   const diagnostic =
@@ -70,13 +70,32 @@ function parseVerdict(stdout: string[]): BoundaryVerdict | undefined {
   }
 }
 
-function report(label: string, verdict: BoundaryVerdict | undefined): string[] {
+function report(label: string, verdict: BoundaryVerdict | undefined, redact = publicLogs === 'true'): string[] {
   if (!verdict) return [`${label}: no verdict`];
   return [
     `${label}: ${verdict.allowed ? 'pass' : 'blocked'} (${verdict.reasons.length} reported findings)`,
-    ...verdict.reasons.map((reason) => `  ${finding(reason)}`),
+    ...verdict.reasons.map((reason) => `  ${finding(reason, redact)}`),
   ];
 }
+
+it('reports all findings while redacting private paths and free-text details from CI logs', () => {
+  const path = 'games/example/private-file.txt';
+  const privateDetail = 'source-derived reason';
+  const verdict: BoundaryVerdict = {
+    allowed: false,
+    reasons: [
+      { code: 'secret', path, detail: 'high-entropy string at line 9' },
+      { code: 'rights', path, detail: privateDetail },
+    ],
+  };
+  const publicReport = report('example hosted', verdict, true);
+  expect(publicReport).toEqual([
+    'example hosted: blocked (2 reported findings)',
+    expect.stringMatching(/^ {2}secret file:[0-9a-f]{12} high-entropy string at line 9$/u),
+    expect.stringMatching(/^ {2}rights file:[0-9a-f]{12}$/u),
+  ]);
+  expect(report('example hosted', verdict, false).join('\n')).toContain(`${JSON.stringify(path)} ${privateDetail}`);
+});
 
 it.skipIf(!gameCheckout)(
   'allows every active Open Games game through the CLI and hosted publish gates',
