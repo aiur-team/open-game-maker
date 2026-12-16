@@ -1,0 +1,23 @@
+// @vitest-environment jsdom
+import { expect, it, vi } from 'vitest';
+
+import { listenLoveRequests } from './messages.js';
+
+it('routes validated URL and text-input requests to the host and stops on disposal', () => {
+  const host = { openURL: vi.fn(), textInput: vi.fn() };
+  const stop = listenLoveRequests(window, host, { kind: 'name', maxLength: 16 });
+  const request = (detail: unknown) => window.dispatchEvent(new CustomEvent('ogm-love-message', { detail }));
+  request('ogm-url:https://example.org/help');
+  request('ogm-url:javascript:alert(1)');
+  request('ogm-text:1,10,20,200,40');
+  request('ogm-text:0,0,0,0,0');
+  request('ogm-text:1,NaN,0,0,0');
+  expect(host.openURL).toHaveBeenCalledExactlyOnceWith('https://example.org/help');
+  expect(host.textInput.mock.calls.map(([value]) => value)).toEqual([
+    { enabled: true, rect: { x: 10, y: 20, width: 200, height: 40 }, options: { kind: 'name', maxLength: 16 } },
+    { enabled: false, rect: { x: 0, y: 0, width: 0, height: 0 }, options: { kind: 'name', maxLength: 16 } },
+  ]);
+  stop();
+  request('ogm-url:https://example.org/after-dispose');
+  expect(host.openURL).toHaveBeenCalledOnce();
+});

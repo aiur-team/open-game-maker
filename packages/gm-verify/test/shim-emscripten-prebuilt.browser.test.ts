@@ -1,18 +1,13 @@
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadEnv } from '@ogm/config';
-import { build } from 'esbuild';
 import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
-import { frameBootstrap } from '../../../services/games-host/src/frame-bootstrap.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from '../../../services/games-host/src/audio-output.js';
 import type { EmscriptenConfigV1, EmscriptenPrebuiltConfigV1 } from '../../sdk/src/shim-emscripten/config.js';
 import { emscriptenArtifactDigest, emscriptenStage } from '../../sdk/src/shim-emscripten/stage.js';
@@ -20,6 +15,7 @@ import { launch } from '../src/browser.js';
 import { serveStatic } from '../src/server.js';
 import { registerShimConformance, type ShimObservation, type ShimSaveSample } from '../src/shims/conformance.js';
 import { registerRuntimeRegressionChecks } from '../fixtures/shims/emscripten-prebuilt/checks.js';
+import { bundleFixture, serveBootstrap } from './shim-frame-fixture.js';
 
 type FixtureSave = NonNullable<EmscriptenConfigV1['save']>;
 interface FixtureHost {
@@ -68,11 +64,6 @@ declare global {
 }
 
 const fixtureRoot = fileURLToPath(new URL('../fixtures/shims/emscripten-prebuilt/', import.meta.url));
-const contractsBrowser = createRequire(import.meta.url).resolve('@ogm/contracts/browser');
-const zodBrowser = join(
-  dirname(createRequire(new URL('../../sdk/package.json', import.meta.url)).resolve('zod/package.json')),
-  'index.js',
-);
 const sample: ShimSaveSample = { format: 1, slot: 'prebuilt-fixture', bytes: [11, 4, 75] };
 const payload = [74, 65, 82, 33];
 const wasm = Buffer.from(
@@ -96,73 +87,6 @@ async function stageFrom(directory: string, value: EmscriptenPrebuiltConfigV1) {
   } finally {
     process.chdir(cwd);
   }
-}
-
-async function bundle(entry: string, outfile: string) {
-  await build({
-    entryPoints: [join(fixtureRoot, entry)],
-    bundle: true,
-    format: 'esm',
-    outfile,
-    plugins: [
-      {
-        name: 'fixture browser contracts',
-        setup(api) {
-          api.onResolve({ filter: /^@ogm\/contracts$/ }, () => ({ path: contractsBrowser }));
-          api.onResolve({ filter: /^zod$/ }, () => ({ path: zodBrowser }));
-        },
-      },
-    ],
-  });
-}
-
-async function serveBootstrap(appOrigin: string) {
-  const runtime = (
-    await build({
-      entryPoints: [fileURLToPath(new URL('../../host/src/frame-runtime.ts', import.meta.url))],
-      bundle: true,
-      write: false,
-      format: 'iife',
-      globalName: 'OGMFrameRuntime',
-      platform: 'browser',
-    })
-  ).outputFiles[0]!.text;
-  const server = createServer((request, response) => {
-    const chunks: Buffer[] = [];
-    request.on('data', (chunk: Buffer) => chunks.push(chunk));
-    request.on('end', () => {
-      const headers = new Headers();
-      for (const [key, value] of Object.entries(request.headers))
-        if (typeof value === 'string') headers.set(key, value);
-      const path = new URL(request.url ?? '/', 'http://127.0.0.1');
-      if (path.pathname !== '/frame-bootstrap/game/build/index.html' || request.method !== 'POST') {
-        response.writeHead(404).end();
-        return;
-      }
-      const incoming = new Request(`http://127.0.0.1${path.pathname}`, {
-        method: 'POST',
-        headers,
-        body: Buffer.concat(chunks).toString('utf8'),
-      });
-      void frameBootstrap(incoming, appOrigin, 'game', 'build', runtime)
-        .then(async (result) => {
-          result.headers.forEach((value, key) => response.setHeader(key, value));
-          response.writeHead(result.status).end(await result.text());
-        })
-        .catch(() => response.writeHead(500).end());
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return {
-    origin,
-    url: `${origin}/frame-bootstrap/game/build/index.html`,
-    close: () =>
-      new Promise<void>((resolve) => {
-        server.closeAllConnections();
-        server.close(() => resolve());
-      }),
-  };
 }
 
 async function prepareFixture() {
@@ -228,8 +152,8 @@ async function prepareFixture() {
     ),
     writeFile(join(assets, AUDIO_OUTPUT_FILE), AUDIO_OUTPUT),
     writeFile(join(host, 'index.html'), '<script type="module" src="host.mjs"></script>'),
-    bundle('entry.mjs', join(assets, 'entry.mjs')),
-    bundle('host.mjs', join(host, 'host.mjs')),
+    bundleFixture(join(fixtureRoot, 'entry.mjs'), join(assets, 'entry.mjs')),
+    bundleFixture(join(fixtureRoot, 'host.mjs'), join(host, 'host.mjs')),
   ]);
   await stageFrom(work, config);
   hostServer = await serveStatic(host);

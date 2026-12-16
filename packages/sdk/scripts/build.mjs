@@ -35,6 +35,7 @@ await build({
     'scenery/index': 'src/scenery/index.ts',
     'shim-core/index': 'src/shim-core/index.ts',
     'shim-emscripten/index': 'src/shim-emscripten/index.ts',
+    'shim-emscripten/love/runtime': 'src/shim-emscripten/love/runtime.ts',
     'shim-freeciv/index': 'src/shim-freeciv/index.ts',
     'shim-luanti/index': 'src/shim-luanti/index.ts',
     'shim-openrct2/index': 'src/shim-openrct2/index.ts',
@@ -81,3 +82,10 @@ cpSync(resolve(packageRoot, 'src/shim-openrct2/native'), resolve(packageRoot, 'd
 cpSync(resolve(packageRoot, 'src/shim-emscripten/native'), resolve(packageRoot, 'dist/shim-emscripten/native'), {
   recursive: true,
 });
+for (const directory of ['ogm-boot', 'vendor']) {
+  cpSync(
+    resolve(packageRoot, `src/shim-emscripten/love/${directory}`),
+    resolve(packageRoot, `dist/shim-emscripten/love/${directory}`),
+    { recursive: true },
+  );
+}
