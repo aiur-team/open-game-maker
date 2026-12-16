@@ -1,23 +1,27 @@
-import { GlassMenuItem, GlassRow } from '../../components/glass';
+import { GlassMenuItem, GlassRow, GlassStatus } from '../../components/glass';
 
 export function AnsweredReviewCard({
   title,
   summary,
+  choice,
   onClick,
 }: {
   title: string;
   summary: string;
+  choice?: string;
   onClick?: () => void;
 }) {
   return onClick ? (
     <GlassMenuItem className="worker-review-answered" onClick={onClick}>
       <strong>{title}</strong>
-      <span>{summary}</span>
+      {choice && <GlassStatus tone="done">{choice}</GlassStatus>}
+      {summary && summary !== choice && <span>{summary}</span>}
     </GlassMenuItem>
   ) : (
     <GlassRow className="worker-review-answered">
       <strong>{title}</strong>
-      <span>{summary}</span>
+      {choice && <GlassStatus tone="done">{choice}</GlassStatus>}
+      {summary && summary !== choice && <span>{summary}</span>}
     </GlassRow>
   );
 }

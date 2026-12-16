@@ -11,6 +11,7 @@ import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { CommandReviewCard } from './CommandReviewCard';
 import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
+import { commandConversation } from './review-conversation-target';
 import { ReviewInboxAnswers, buildAnswerRows, keyOf, commandKey, sentSummary } from './ReviewInboxAnswers';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
@@ -283,6 +284,7 @@ export function ReviewInbox({
           <ReportUnavailable onClose={onClose} />
         ) : (
           <ReportReview
+            creatorId={creatorId}
             key={commandKey(command)}
             gameId={command.game_id}
             command={command}
@@ -347,6 +349,7 @@ export function ReviewInbox({
           ) : null}
           {error && <p role="alert">Could not load all reviews.</p>}
           <CommandReviewCard
+            onLedgerPending={(review) => rememberCommand(command, review, true)}
             key={`${commandSource(command)}:${command.decision_id}`}
             command={command}
             creatorId={creatorId}
@@ -358,15 +361,8 @@ export function ReviewInbox({
             onAnswered={(review) => {
               setAnswered((seen) => new Set(seen).add(commandKey(command)));
               rememberCommand(command, review);
-              if (!('source' in command) && command.ticket)
-                setConversation({ gameId: command.game_id, ticket: command.ticket, title: command.title });
-              else if ('source' in command && command.ticket)
-                setConversation({
-                  source: 'core',
-                  daemon: command.daemon,
-                  ticket: command.ticket,
-                  title: command.title,
-                });
+              const target = commandConversation(command, review.choice);
+              if (target) setConversation(target);
             }}
           />
         </div>
@@ -435,7 +431,7 @@ export function ReviewInbox({
       </ReviewDialog>
     );
   }
-  const done = () => {
+  const done = (decisionChoice?: string) => {
     const seen = new Set(answered).add(keyOf(current));
     setAnswered(seen);
     const ticket = current.kind === 'standalone-preview' ? current.preview.ticket : current.round.ticket;
@@ -444,6 +440,7 @@ export function ReviewInbox({
       gameId: current.gameId,
       ticket,
       title: current.kind === 'standalone-preview' ? (current.preview.title ?? `Ticket ${ticket}`) : `Ticket ${ticket}`,
+      decisionChoice,
     });
   };
   return (
@@ -478,6 +475,7 @@ export function ReviewInbox({
           <div key={keyOf(current)}>
             <RoundCard
               gameId={current.gameId}
+              creatorId={creatorId}
               round={current.round}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
@@ -497,6 +495,7 @@ export function ReviewInbox({
           <div key={keyOf(current)}>
             <PreviewCard
               gameId={current.gameId}
+              creatorId={creatorId}
               preview={current.preview}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
