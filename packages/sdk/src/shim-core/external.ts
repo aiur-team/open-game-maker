@@ -46,7 +46,8 @@ export function createExternalShim<Save = unknown>(options: ExternalShimOptions<
   const checkpoint = () => {
     if (disposed || !context?.storage) return;
     checkpointReached = true;
-    context.host.events.emit('checkpoint', {});
+    if (context.checkpoint) context.checkpoint();
+    else context.host.events.emit('checkpoint', {});
   };
   const storage = options.storage;
   return {
